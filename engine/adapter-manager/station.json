@@ -1,0 +1,32 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "adapter-manager",
+ "name": "Adapter manager",
+ "kind": "service",
+ "state": "found",
+ "purpose": "LoRA adapters per base model: which files belong to a model, which adapter a request uses, their ids on the server.",
+ "after": [
+  "gguf-reader"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "adapterBaseKey",
+    "adapterOwner",
+    "meshAdapters",
+    "adapterRecency",
+    "meshAdapterSet",
+    "adapterSwapLater",
+    "loraFor",
+    "turnRole"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/web/meridian-adapters.js"
+  }
+ ]
+}

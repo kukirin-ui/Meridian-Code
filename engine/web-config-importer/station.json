@@ -1,0 +1,13 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "web-config-importer",
+ "name": "Web configuration importer",
+ "kind": "converter",
+ "state": "planned",
+ "purpose": "A configuration found online to a candidate entry with its source link.",
+ "after": [
+  "verified-configuration-base"
+ ],
+ "found": []
+}

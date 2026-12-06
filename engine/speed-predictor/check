@@ -1,0 +1,4 @@
+#!/bin/sh
+# speed-predictor check: says whether the station is ready (0) or not
+echo "NOTBUILT speed-predictor"
+exit 3

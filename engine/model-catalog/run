@@ -1,0 +1,4 @@
+#!/bin/sh
+# model-catalog run: starts the station's work
+echo "NOTBUILT model-catalog: the station is set up, its program is not written yet"
+exit 3

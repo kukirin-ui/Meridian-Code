@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "workspace-selector",
+ "name": "Workspace selector",
+ "kind": "ui",
+ "state": "found",
+ "purpose": "The world the owner is working in; it changes what he edits, never where requests go.",
+ "after": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "workPort"
+   ]
+  }
+ ]
+}

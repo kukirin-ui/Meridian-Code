@@ -1,0 +1,46 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "settings-to-flags",
+ "name": "Settings to flags",
+ "kind": "converter",
+ "state": "found",
+ "purpose": "The composed configuration to llama-server flags, for one world and one build.",
+ "after": [
+  "config-composer"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "sq",
+    "ADV_KEYS",
+    "SPEC_KEYS",
+    "ADV_FLAGS",
+    "maskCores",
+    "ADV_GONE",
+    "tuneMigrate",
+    "advOk",
+    "meshNgl",
+    "meshSplit",
+    "meshTs",
+    "smeMode",
+    "smeEnv",
+    "llamaEnv",
+    "familyOf",
+    "draftFor",
+    "draftFind",
+    "DRAFT_PMIN",
+    "draftFlags",
+    "specOpts",
+    "slotsOn",
+    "memOpts",
+    "loadMode",
+    "THINK_BUDGET",
+    "thinkFlags",
+    "meshOpts"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# world-ensure run: starts the station's work
+echo "NOTBUILT world-ensure: the station is set up, its program is not written yet"
+exit 3

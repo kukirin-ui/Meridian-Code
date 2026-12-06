@@ -1,0 +1,4 @@
+#!/bin/sh
+# meridian-engine check: says whether the station is ready (0) or not
+echo "NOTBUILT meridian-engine"
+exit 3

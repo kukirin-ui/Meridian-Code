@@ -1,0 +1,32 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "moe-world-8080",
+ "name": "MoE world 8080",
+ "kind": "endpoint",
+ "state": "found",
+ "purpose": "The MoE port: dense part in real RAM and on the GPU, experts mapped from storage.",
+ "after": [
+  "world-starter"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/moe.js",
+   "symbols": [
+    "gb",
+    "st",
+    "info",
+    "kvMB",
+    "parse",
+    "probe",
+    "tier",
+    "fit",
+    "masterModel",
+    "active",
+    "route",
+    "failed"
+   ]
+  }
+ ]
+}

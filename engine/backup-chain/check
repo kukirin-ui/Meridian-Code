@@ -1,0 +1,4 @@
+#!/bin/sh
+# backup-chain check: says whether the station is ready (0) or not
+echo "NOTBUILT backup-chain"
+exit 3

@@ -1,0 +1,4 @@
+#!/bin/sh
+# bench-output-to-config-record check: says whether the station is ready (0) or not
+echo "NOTBUILT bench-output-to-config-record"
+exit 3

@@ -1,0 +1,4 @@
+#!/bin/sh
+# config-composer check: says whether the station is ready (0) or not
+echo "NOTBUILT config-composer"
+exit 3

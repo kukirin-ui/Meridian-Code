@@ -1,0 +1,23 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "search-index-endpoint-8086",
+ "name": "Search endpoint 8086",
+ "kind": "endpoint",
+ "state": "found",
+ "purpose": "The search server in front of the index: cosine first, then the reranker orders the best 30.",
+ "after": [
+  "search-world-8085",
+  "search-index"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "knowledge/pack/vector-search-server.py",
+   "symbols": [
+    "Handler",
+    "main"
+   ]
+  }
+ ]
+}

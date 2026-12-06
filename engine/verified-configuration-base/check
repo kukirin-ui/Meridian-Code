@@ -1,0 +1,4 @@
+#!/bin/sh
+# verified-configuration-base check: says whether the station is ready (0) or not
+echo "NOTBUILT verified-configuration-base"
+exit 3

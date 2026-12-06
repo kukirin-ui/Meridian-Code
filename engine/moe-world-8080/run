@@ -1,0 +1,4 @@
+#!/bin/sh
+# moe-world-8080 run: starts the station's work
+echo "NOTBUILT moe-world-8080: the station is set up, its program is not written yet"
+exit 3

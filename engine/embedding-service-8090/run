@@ -1,0 +1,4 @@
+#!/bin/sh
+# embedding-service-8090 run: starts the station's work
+echo "NOTBUILT embedding-service-8090: the station is set up, its program is not written yet"
+exit 3

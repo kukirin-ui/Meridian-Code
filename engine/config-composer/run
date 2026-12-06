@@ -1,0 +1,4 @@
+#!/bin/sh
+# config-composer run: starts the station's work
+echo "NOTBUILT config-composer: the station is set up, its program is not written yet"
+exit 3

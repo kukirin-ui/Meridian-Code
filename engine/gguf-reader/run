@@ -1,0 +1,4 @@
+#!/bin/sh
+# gguf-reader run: starts the station's work
+echo "NOTBUILT gguf-reader: the station is set up, its program is not written yet"
+exit 3

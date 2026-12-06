@@ -1,0 +1,4 @@
+#!/bin/sh
+# cpu-world-8082 check: says whether the station is ready (0) or not
+echo "NOTBUILT cpu-world-8082"
+exit 3

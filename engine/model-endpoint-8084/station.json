@@ -1,0 +1,13 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "model-endpoint-8084",
+ "name": "Model endpoint 8084",
+ "kind": "endpoint",
+ "state": "planned",
+ "purpose": "A spare endpoint for any model, off by default.",
+ "after": [
+  "world-starter"
+ ],
+ "found": []
+}

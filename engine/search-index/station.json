@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "search-index",
+ "name": "Search index",
+ "kind": "store",
+ "state": "found",
+ "purpose": "The vectors of every card, and the cosine search over them.",
+ "after": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "knowledge/pack/vector-search-server.py",
+   "symbols": [
+    "Index"
+   ]
+  }
+ ]
+}

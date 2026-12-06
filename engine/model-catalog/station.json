@@ -1,0 +1,28 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "model-catalog",
+ "name": "Model catalog",
+ "kind": "store",
+ "state": "proposed",
+ "purpose": "The model files on the phone: found, added, moved, sized; embedding and reranker files kept apart.",
+ "after": [
+  "gguf-reader"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "meshPath",
+    "isEmbeddingModel",
+    "meshModels",
+    "meshName",
+    "scanModels",
+    "addModel",
+    "xferModel",
+    "autoSizeNext"
+   ]
+  }
+ ]
+}

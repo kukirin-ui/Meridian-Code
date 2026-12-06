@@ -1,0 +1,4 @@
+#!/bin/sh
+# workspace-selector run: starts the station's work
+echo "NOTBUILT workspace-selector: the station is set up, its program is not written yet"
+exit 3

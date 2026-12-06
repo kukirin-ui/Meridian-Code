@@ -1,0 +1,30 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "search-world-8085",
+ "name": "Search world 8085",
+ "kind": "endpoint",
+ "state": "found",
+ "purpose": "The embedding model: text to vectors for search by meaning; Core starts it with the search.",
+ "after": [
+  "world-starter"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "knowledge/pack/scripts/search-up.sh"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/search-model.js"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/port-windows.js",
+   "symbols": [
+    "embedScript",
+    "embedVerdict"
+   ]
+  }
+ ]
+}

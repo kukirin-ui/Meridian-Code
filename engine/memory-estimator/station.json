@@ -1,0 +1,28 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "memory-estimator",
+ "name": "Memory estimator",
+ "kind": "converter",
+ "state": "found",
+ "purpose": "Model metadata plus settings to the RAM a run needs: weights, chat memory (KV), compute buffers, prompt cache.",
+ "after": [
+  "gguf-reader"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "KVB",
+    "kvLayers",
+    "recurrentBytes",
+    "fitEstimate",
+    "fitBackendName",
+    "realCtx",
+    "estTok",
+    "fitToContext"
+   ]
+  }
+ ]
+}

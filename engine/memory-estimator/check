@@ -1,0 +1,4 @@
+#!/bin/sh
+# memory-estimator check: says whether the station is ready (0) or not
+echo "NOTBUILT memory-estimator"
+exit 3
