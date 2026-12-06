@@ -1,0 +1,4 @@
+#!/bin/sh
+# backup-chain run: starts the station's work
+echo "NOTBUILT backup-chain: the station is set up, its program is not written yet"
+exit 3

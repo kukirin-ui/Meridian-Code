@@ -1,0 +1,4 @@
+#!/bin/sh
+# gpu-world-8081 run: starts the station's work
+echo "NOTBUILT gpu-world-8081: the station is set up, its program is not written yet"
+exit 3

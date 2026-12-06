@@ -1,0 +1,43 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "residency-manager",
+ "name": "Residency manager",
+ "kind": "service",
+ "state": "found",
+ "purpose": "Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.",
+ "after": [
+  "world-starter"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/Residency.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/WorkService.java",
+   "symbols": [
+    "WAKING",
+    "wake",
+    "wakeWait"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "fwTable",
+    "fwPorts",
+    "fwOf",
+    "fwState",
+    "fwSet",
+    "fwIdleScript",
+    "IDLE_WATCH",
+    "fwWatch",
+    "fwAlone",
+    "wakeWrite"
+   ]
+  }
+ ]
+}

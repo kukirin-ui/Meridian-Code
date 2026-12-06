@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "nullcloud-endpoint-8083",
+ "name": "NullCloud endpoint 8083",
+ "kind": "endpoint",
+ "state": "found",
+ "purpose": "NullCloud's own model server, last in NullCloud's order; normally empty.",
+ "after": [
+  "world-starter"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "docs/ports.json",
+   "json": "models.servers.8083"
+  }
+ ]
+}

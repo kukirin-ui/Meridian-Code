@@ -1,0 +1,36 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "reranker-8089",
+ "name": "Reranker 8089",
+ "kind": "endpoint",
+ "state": "found",
+ "purpose": "Reads the question and each candidate together and orders them; 8086 wakes it and lets it sleep.",
+ "after": [
+  "world-starter"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/port-windows.js",
+   "symbols": [
+    "SEM_DEF",
+    "semCfg",
+    "semModel",
+    "semFound",
+    "semScript",
+    "semWriteSoon",
+    "semStart",
+    "rerankScript",
+    "rerankVerdict"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "knowledge/pack/vector-search-server.py",
+   "symbols": [
+    "Reranker"
+   ]
+  }
+ ]
+}

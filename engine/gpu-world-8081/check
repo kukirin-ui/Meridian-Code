@@ -1,0 +1,4 @@
+#!/bin/sh
+# gpu-world-8081 check: says whether the station is ready (0) or not
+echo "NOTBUILT gpu-world-8081"
+exit 3

@@ -1,0 +1,4 @@
+#!/bin/sh
+# moe-world-8080 check: says whether the station is ready (0) or not
+echo "NOTBUILT moe-world-8080"
+exit 3

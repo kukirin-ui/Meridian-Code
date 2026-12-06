@@ -1,0 +1,4 @@
+#!/bin/sh
+# gguf-reader check: says whether the station is ready (0) or not
+echo "NOTBUILT gguf-reader"
+exit 3

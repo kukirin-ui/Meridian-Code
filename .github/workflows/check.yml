@@ -1,0 +1,9 @@
+name: check
+on: [push, pull_request]
+jobs:
+  stations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every station is complete and the order is current
+        run: python3 tools/check.py --check

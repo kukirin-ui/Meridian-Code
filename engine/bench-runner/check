@@ -1,0 +1,4 @@
+#!/bin/sh
+# bench-runner check: says whether the station is ready (0) or not
+echo "NOTBUILT bench-runner"
+exit 3

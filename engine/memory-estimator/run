@@ -1,0 +1,4 @@
+#!/bin/sh
+# memory-estimator run: starts the station's work
+echo "NOTBUILT memory-estimator: the station is set up, its program is not written yet"
+exit 3

@@ -1,0 +1,31 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "bench-output-to-config-record",
+ "name": "Bench result to configuration",
+ "kind": "converter",
+ "state": "found",
+ "purpose": "A measured run to an entry in the configuration base.",
+ "after": [
+  "bench-runner",
+  "verified-configuration-base"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/autotune.js",
+   "symbols": [
+    "keepUndo",
+    "write",
+    "undo",
+    "label",
+    "rank",
+    "markBest",
+    "decide",
+    "choices",
+    "pack",
+    "use"
+   ]
+  }
+ ]
+}

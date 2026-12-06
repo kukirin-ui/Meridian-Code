@@ -1,0 +1,34 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "build-manager",
+ "name": "Build manager",
+ "kind": "service",
+ "state": "found",
+ "purpose": "One build per preset, built once, copied into each world that uses it; never two builds at a time.",
+ "after": [
+  "builder"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/tweaks-pro.js",
+   "symbols": [
+    "launch",
+    "parse",
+    "compare",
+    "cmpModel"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/ports-page.js",
+   "symbols": [
+    "buildLog",
+    "bline",
+    "act",
+    "take"
+   ]
+  }
+ ]
+}

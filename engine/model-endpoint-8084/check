@@ -1,0 +1,4 @@
+#!/bin/sh
+# model-endpoint-8084 check: says whether the station is ready (0) or not
+echo "NOTBUILT model-endpoint-8084"
+exit 3

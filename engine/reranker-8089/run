@@ -1,0 +1,4 @@
+#!/bin/sh
+# reranker-8089 run: starts the station's work
+echo "NOTBUILT reranker-8089: the station is set up, its program is not written yet"
+exit 3

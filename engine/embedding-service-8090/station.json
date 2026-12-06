@@ -1,0 +1,11 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "embedding-service-8090",
+ "name": "Embedding service 8090",
+ "kind": "endpoint",
+ "state": "merged",
+ "purpose": "Merged into search-world-8085 in 3.0.37: it duplicated 8085.",
+ "after": [],
+ "found": []
+}

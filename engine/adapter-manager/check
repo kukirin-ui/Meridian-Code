@@ -1,0 +1,4 @@
+#!/bin/sh
+# adapter-manager check: says whether the station is ready (0) or not
+echo "NOTBUILT adapter-manager"
+exit 3

@@ -1,0 +1,51 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "config-composer",
+ "name": "Configuration composer",
+ "kind": "service",
+ "state": "found",
+ "purpose": "Owner's basics plus a chosen configuration plus his changes: the one set of values a world starts with.",
+ "after": [
+  "verified-configuration-base",
+  "gguf-reader",
+  "memory-estimator"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "meshTune",
+    "meshTuneFor",
+    "portTune",
+    "samplingFor"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/model-cards.js"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/tweaks-pro.js",
+   "symbols": [
+    "RUN_KEYS",
+    "saved",
+    "capture",
+    "apply",
+    "clean"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/autotune.js",
+   "symbols": [
+    "fitCtx",
+    "layers",
+    "nglOf",
+    "coresMask"
+   ]
+  }
+ ]
+}

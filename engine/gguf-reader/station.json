@@ -1,0 +1,22 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "gguf-reader",
+ "name": "GGUF reader",
+ "kind": "converter",
+ "state": "found",
+ "purpose": "Reads a model file's header: architecture, layers, experts, context length, vocabulary, size.",
+ "after": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "ggufMeta",
+    "bpwOf",
+    "paramsFromMeta",
+    "fitReadMeta"
+   ]
+  }
+ ]
+}

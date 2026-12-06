@@ -1,0 +1,24 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "builder",
+ "name": "Builder",
+ "kind": "script",
+ "state": "found",
+ "purpose": "Builds one llama.cpp from one preset, static, in its own CMake folder.",
+ "after": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/tweaks-pro.js",
+   "symbols": [
+    "all",
+    "cfg",
+    "problems",
+    "packages",
+    "cmakeArgs",
+    "script"
+   ]
+  }
+ ]
+}

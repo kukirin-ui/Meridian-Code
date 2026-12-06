@@ -1,0 +1,4 @@
+#!/bin/sh
+# cpu-world-8082 run: starts the station's work
+echo "NOTBUILT cpu-world-8082: the station is set up, its program is not written yet"
+exit 3

@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "speed-predictor",
+ "name": "Speed predictor",
+ "kind": "converter",
+ "state": "proposed",
+ "purpose": "How fast a model will write on this phone before it is loaded, from speeds this phone really showed.",
+ "after": [
+  "gguf-reader",
+  "bench-runner"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/speed-predict.js"
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# bench-runner run: starts the station's work
+echo "NOTBUILT bench-runner: the station is set up, its program is not written yet"
+exit 3

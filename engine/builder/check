@@ -1,0 +1,4 @@
+#!/bin/sh
+# builder check: says whether the station is ready (0) or not
+echo "NOTBUILT builder"
+exit 3
