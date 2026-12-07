@@ -35,7 +35,7 @@ public final class CodeSlice {
         public final String path; public final List<String> lines;
         public Source(String path, List<String> lines) { this.path = path; this.lines = Collections.unmodifiableList(new ArrayList<>(lines)); }
         /** line n (1-based); past either end it reads "undefined", as the old JavaScript read it */
-        String line(int n) { return n >= 1 && n <= lines.size() ? lines.get(n - 1) : "undefined"; }
+        public String line(int n) { return n >= 1 && n <= lines.size() ? lines.get(n - 1) : "undefined"; }
     }
 
     /** what failed: the language, what the run printed, its exit, and the output it should have printed (or "") */
@@ -54,8 +54,8 @@ public final class CodeSlice {
     /** lines a to b (1-based, inclusive) of a file */
     public static final class Seg {
         public final String file; public int a, b;
-        Seg(String file, int a, int b) { this.file = file; this.a = a; this.b = b; }
-        int size() { return b - a + 1; }
+        public Seg(String file, int a, int b) { this.file = file; this.a = a; this.b = b; }
+        public int size() { return b - a + 1; }
         @Override public String toString() { return file + ":" + a + "-" + b; }
     }
 
@@ -68,7 +68,7 @@ public final class CodeSlice {
     /** a part the model rewrites whole; name is the function it is, or "" */
     public static final class Region {
         public final String file; public int a, b; public String name;
-        Region(String file, int a, int b, String name) { this.file = file; this.a = a; this.b = b; this.name = name; }
+        public Region(String file, int a, int b, String name) { this.file = file; this.a = a; this.b = b; this.name = name; }
         @Override public String toString() { return file + ":" + a + "-" + b + (name == null || name.isEmpty() ? "" : " " + name); }
     }
 
@@ -107,7 +107,8 @@ public final class CodeSlice {
         return null;
     }
 
-    static Source fileOf(List<Source> files, String p) { for (Source f : files) if (f.path.equals(p)) return f; return null; }
+    /** the file at this path, or null */
+    public static Source fileOf(List<Source> files, String p) { for (Source f : files) if (f.path.equals(p)) return f; return null; }
 
     /* ---------------------------------------------------------------- blocks: the function a line sits in */
     private static final Pattern LEAD = Pattern.compile("^[ \\t]*"), COMMENT_LINE = Js.re("^\\s*(#|\\/\\/|--)"), END = Js.re("^\\s*end\\b");
@@ -184,7 +185,8 @@ public final class CodeSlice {
         return out;
     }
 
-    static int count(List<Seg> segs) { int n = 0; for (Seg s : segs) n += s.size(); return n; }
+    /** how many lines the segments hold */
+    public static int count(List<Seg> segs) { int n = 0; for (Seg s : segs) n += s.size(); return n; }
 
     /** the lines the error points at, best first (at most 6) */
     static List<Hit> hitsOf(Failure c, List<Source> files) {

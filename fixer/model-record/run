@@ -1,4 +1,4 @@
 #!/bin/sh
 # model-record run
-echo "NOTBUILT model-record"
-exit 3
+echo "LIBRARY model-record: used inside the fixer, nothing to run alone"
+exit 0

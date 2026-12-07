@@ -1,4 +1,4 @@
 #!/bin/sh
 # model-repair run
-echo "NOTBUILT model-repair"
-exit 3
+echo "LIBRARY model-repair: used inside the fixer, nothing to run alone"
+exit 0

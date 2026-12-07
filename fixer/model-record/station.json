@@ -4,10 +4,12 @@
  "id": "model-record",
  "name": "Model record",
  "kind": "store",
- "state": "proposed",
+ "state": "built",
  "purpose": "How each model did on fixes: outcomes per model and task size, so the right line is asked first.",
  "after": [
-  "model-repair"
+  "model-repair",
+  "kernel/jscompat",
+  "kernel/json"
  ],
  "found": [
   {

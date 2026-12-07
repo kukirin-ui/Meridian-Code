@@ -4,11 +4,14 @@
  "id": "model-repair",
  "name": "Model repair",
  "kind": "service",
- "state": "proposed",
+ "state": "built",
  "purpose": "Asks a model for a fix in a fixed block form (a GBNF grammar), samples several and lets the Sandbox decide (Agentless: sample, then test).",
  "after": [
   "code-slice",
-  "ladder"
+  "ladder",
+  "templates",
+  "kernel/jscompat",
+  "kernel/json"
  ],
  "found": [
   {
