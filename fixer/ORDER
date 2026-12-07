@@ -6,6 +6,7 @@ families                           built     evidence
 checks                             built     families
 causes                             built     checks
 fingerprint                        built     evidence, kernel/text
+hitting-sets                       built     -
 isisnot                            built     evidence
 ladder                             built     causes, checks, kernel/proof
 audit                              proposed  ladder
@@ -13,3 +14,5 @@ model-repair                       proposed  code-slice, ladder
 model-record                       proposed  model-repair
 sbfl                               built     kernel/jscompat
 struct                             built     kernel/text, kernel/jscompat, sbfl
+system-model                       built     hitting-sets, kernel/json, kernel/jscompat
+mbd                                built     system-model, hitting-sets, kernel/json, kernel/jscompat

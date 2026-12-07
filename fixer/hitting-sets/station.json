@@ -1,0 +1,17 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "hitting-sets",
+ "name": "Hitting sets",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Every minimal set of components that has a member in every conflict (Reiter's HS-tree with closing and reuse), and the entropy of a distribution.",
+ "after": [],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/parallel/web/meridian-mbd.js",
+  "where": "minimiseConflicts, hittingSets, entropy",
+  "how": "rewritten in Java; the same answers, held by MbdSameAsOldTest (160 sessions, 663 states, 300 conflict collections)"
+ }
+}

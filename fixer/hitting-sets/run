@@ -1,0 +1,4 @@
+#!/bin/sh
+# hitting-sets run
+echo "LIBRARY hitting-sets: used by other stations, nothing to run alone"
+exit 0

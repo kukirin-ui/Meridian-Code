@@ -116,7 +116,7 @@ public final class Search {
                 for (Query.Word m : gs.get(gi)) {
                     int df = ix.df(m.w);
                     if (df == 0) continue;
-                    double idf = Math.log(1 + (N - df + 0.5) / (df + 0.5)), v = 0;
+                    double idf = StrictMath.log(1 + (N - df + 0.5) / (df + 0.5)), v = 0;
                     for (int f = 0; f < Index.FIELDS.length; f++) {
                         Integer tf = d.tf.get(f).get(m.w);
                         if (tf == null || tf == 0) continue;
