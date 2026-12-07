@@ -1,0 +1,4 @@
+#!/bin/sh
+# causes run
+echo "LIBRARY causes: used inside the fixer, nothing to run alone"
+exit 0

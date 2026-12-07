@@ -1,0 +1,4 @@
+#!/bin/sh
+# ddmin run
+echo "LIBRARY ddmin: used inside the fixer, nothing to run alone"
+exit 0

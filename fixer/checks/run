@@ -1,0 +1,4 @@
+#!/bin/sh
+# checks run
+echo "LIBRARY checks: used inside the fixer, nothing to run alone"
+exit 0

@@ -1,0 +1,22 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "ladder",
+ "name": "Ladder",
+ "kind": "service",
+ "state": "built",
+ "purpose": "The fix rungs smallest first, walked one at a time; a failed verification goes back to diagnosis; when a fix may become a recipe.",
+ "after": [
+  "causes",
+  "checks"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/parallel/web/meridian-diag.js",
+   "symbols": [
+    "UNDO_CMD"
+   ]
+  }
+ ]
+}

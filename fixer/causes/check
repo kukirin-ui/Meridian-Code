@@ -1,0 +1,4 @@
+#!/bin/sh
+# causes check
+echo "READY causes: tested in CI (gradle :fixer:causes:test)"
+exit 0

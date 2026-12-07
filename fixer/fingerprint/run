@@ -1,0 +1,4 @@
+#!/bin/sh
+# fingerprint run
+echo "LIBRARY fingerprint: used inside the fixer, nothing to run alone"
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/sh
+# families run
+echo "LIBRARY families: used inside the fixer, nothing to run alone"
+exit 0

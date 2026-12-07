@@ -1,0 +1,4 @@
+#!/bin/sh
+# ladder check
+echo "READY ladder: tested in CI (gradle :fixer:ladder:test)"
+exit 0

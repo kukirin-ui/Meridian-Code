@@ -1,0 +1,28 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "evidence",
+ "name": "Evidence",
+ "kind": "converter",
+ "state": "built",
+ "purpose": "A failure to a snapshot: what ran, what it printed, how it ended, facts about the phone; secrets removed, what is missing listed.",
+ "after": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/parallel/web/meridian-diag.js",
+   "symbols": [
+    "SECRET_NAME",
+    "SECRET_PAT",
+    "redact",
+    "ERR_LINE",
+    "readError",
+    "SIGNALS",
+    "signalOf",
+    "newId",
+    "snapshot",
+    "EVIDENCE"
+   ]
+  }
+ ]
+}

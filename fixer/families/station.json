@@ -1,0 +1,27 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "families",
+ "name": "Families",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Which kind of failure this is: every family that shows signs, the primary (what the user was doing) and up to three contributing ones.",
+ "after": [
+  "evidence"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/parallel/web/meridian-diag.js",
+   "symbols": [
+    "register",
+    "classify",
+    "ctxFor"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/parallel/web/meridian-diag-methods.js"
+  }
+ ]
+}

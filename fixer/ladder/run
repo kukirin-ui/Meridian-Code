@@ -1,0 +1,4 @@
+#!/bin/sh
+# ladder run
+echo "LIBRARY ladder: used inside the fixer, nothing to run alone"
+exit 0

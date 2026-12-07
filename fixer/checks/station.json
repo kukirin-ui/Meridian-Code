@@ -1,0 +1,26 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "checks",
+ "name": "Checks",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "Read-only checks of an investigation and the guard that decides what is read-only.",
+ "after": [
+  "families"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/parallel/web/meridian-diag.js",
+   "symbols": [
+    "readOnlyCommand",
+    "planChecks",
+    "judgeChecks",
+    "probeScript",
+    "parseProbe",
+    "applyEvidence"
+   ]
+  }
+ ]
+}

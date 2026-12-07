@@ -1,0 +1,18 @@
+import groovy.json.JsonSlurper
+
+// One rule for every station with code: plain Java 11 (it runs on Android and in tests alike), JUnit 4, and a project
+// dependency for each station named in its "after" that has code too.
+subprojects { p ->
+    if (!new File(p.projectDir, 'src/main/java').isDirectory()) return
+    apply plugin: 'java-library'
+    repositories { mavenCentral() }
+    java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
+    tasks.withType(JavaCompile).configureEach { options.release = 11; options.compilerArgs += ['-Xlint:all', '-Werror'] }
+    dependencies { testImplementation 'junit:junit:4.13.2' }
+    def meta = new JsonSlurper().parse(new File(p.projectDir, 'station.json'))
+    def area = p.projectDir.parentFile.name
+    (meta.after ?: []).each { dep ->
+        if (new File(p.projectDir.parentFile, "${dep}/src/main/java").isDirectory()) p.dependencies.add('api', p.project(":${area}:${dep}"))
+    }
+    test { testLogging { events 'failed'; exceptionFormat 'full' } }
+}
