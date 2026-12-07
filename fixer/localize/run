@@ -1,0 +1,4 @@
+#!/bin/sh
+# localize run
+echo "LIBRARY localize: used by other stations, nothing to run alone"
+exit 0

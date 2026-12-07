@@ -1,0 +1,4 @@
+#!/bin/sh
+# templates check
+echo "READY templates: tested in CI (gradle :fixer:templates:test)"
+exit 0

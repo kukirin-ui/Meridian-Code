@@ -1,0 +1,22 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "localize",
+ "name": "Localize",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Where the fault is, ranked from the error alone: named places, lines with an unknown name, for a wrong output the print line and a backward slice from the values that differ; spectrum coverage reweighs it.",
+ "after": [
+  "error-facts",
+  "program",
+  "sbfl",
+  "kernel/jscompat"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/parallel/web/meridian-repair.js",
+  "where": "localize, outputSlice, fmtOf, splitArgs, changedIds, slice, guardExits, isGlobal, callees, callsIn, assignRe",
+  "how": "rewritten in Java; the same answers, held by RepairSameAsOldTest (108 real generated cases in 9 languages, 81 repair loops)"
+ }
+}

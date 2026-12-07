@@ -1,0 +1,4 @@
+#!/bin/sh
+# localize check
+echo "READY localize: tested in CI (gradle :fixer:localize:test)"
+exit 0

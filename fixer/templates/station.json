@@ -1,0 +1,24 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "templates",
+ "name": "Fix templates",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Every candidate fix, cheapest and most likely first (TBar): error-tied patterns, then generic mutations on the ranked lines weighed by suspicion and what the patterns learned; Core lessons filter out what failed before; the learned priors.",
+ "after": [
+  "localize",
+  "error-facts",
+  "program",
+  "sbfl",
+  "kernel/jscompat",
+  "kernel/json"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/parallel/web/meridian-repair.js",
+  "where": "the patterns (name, textNumber, import, syntax, closers, null, close, type, operator, invert, offByOne, return, args, unwrap, lone, widen, donor, replay), diffHunks, change, changeKey, lessonKeys, candidates, priors, learnedWeight, learn, seedFromCards, counted, learned",
+  "how": "rewritten in Java; the same answers, held by RepairSameAsOldTest (108 real generated cases in 9 languages, 81 repair loops)"
+ }
+}

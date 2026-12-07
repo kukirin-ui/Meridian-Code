@@ -25,9 +25,111 @@ public final class Js {
     /** the inside of SPACE, for a class of its own ("[^" + SPACE_CHARS + ",;]") */
     public static final String SPACE_CHARS = SPACE.substring(1, SPACE.length() - 1);
 
-    /** a JavaScript regular expression: \b and \s written out (write \S as [^...SPACE_CHARS] yourself) */
-    public static Pattern re(String re, int flags) { return Pattern.compile(re.replace("\\b", WB).replace("\\s", SPACE), flags); }
-    public static Pattern re(String re) { return re(re, 0); }
+    /** flags of a JavaScript regular expression */
+    public static final int I = 1, M = 2;
+
+    /**
+     * A JavaScript regular expression in Java's syntax with JavaScript's meaning: \b \B \s \S as JavaScript reads them
+     * (ASCII word characters, Unicode spaces), . and $ and ^ as JavaScript reads them (with and without the m flag), a [
+     * or & inside a class literal (Java would nest or intersect), a { that is no quantifier literal.
+     */
+    public static Pattern re(String js, int flags) {
+        StringBuilder o = new StringBuilder(); boolean cls = false; boolean m = (flags & M) != 0;
+        String LT = "\\n\\r\\u2028\\u2029";
+        for (int i = 0; i < js.length(); i++) {
+            char c = js.charAt(i);
+            if (c == '\\' && i + 1 < js.length()) {
+                char n = js.charAt(++i);
+                if (cls) {
+                    if (n == 's') o.append(SPACE_CHARS);
+                    else if (n == 'S') o.append("\\S");          /* [\s\S]: everything, as in JavaScript */
+                    else if (n == 'b') o.append("\\x08");
+                    else o.append('\\').append(n);
+                } else if (n == 's') o.append(SPACE);
+                else if (n == 'S') o.append("[^").append(SPACE_CHARS).append(']');
+                else if (n == 'b') o.append(WB);
+                else if (n == 'B') o.append("(?:(?<=[A-Za-z0-9_])(?=[A-Za-z0-9_])|(?<![A-Za-z0-9_])(?![A-Za-z0-9_]))");
+                else if (n == '/') o.append('/');
+                else o.append('\\').append(n);
+                continue;
+            }
+            if (cls) {
+                if (c == ']') { cls = false; o.append(c); }
+                else if (c == '[' || c == '&') o.append('\\').append(c);
+                else o.append(c);
+                continue;
+            }
+            if (c == '[') {
+                cls = true; o.append('[');
+                if (i + 1 < js.length() && js.charAt(i + 1) == '^') { o.append('^'); i++; }
+                if (i + 1 < js.length() && js.charAt(i + 1) == ']') { o.append("\\]"); i++; }   /* a ] first is literal in Java, not in JavaScript: rare, kept literal */
+                continue;
+            }
+            if (c == '.') { o.append("[^").append(LT).append(']'); continue; }
+            if (c == '$') { o.append(m ? "(?=[" + LT + "]|\\z)" : "\\z"); continue; }
+            if (c == '^') { o.append(m ? "(?:(?<=[" + LT + "])|\\A)" : "\\A"); continue; }
+            if (c == '{' && !js.substring(i).matches("(?s)\\{\\d+(,\\d*)?\\}.*")) { o.append("\\{"); continue; }
+            o.append(c);
+        }
+        return Pattern.compile(o.toString(), (flags & I) != 0 ? Pattern.CASE_INSENSITIVE : 0);
+    }
+    public static Pattern re(String js) { return re(js, 0); }
+
+    /** s.replace(re, repl): repl in JavaScript's form ($1, $&, $$ ...); all matches or the first */
+    public static String replace(Pattern re, String s, String repl, boolean all) {
+        return replace(re, s, m -> expand(repl, m, s), all);
+    }
+    /** s.replace(re, function) */
+    public static String replace(Pattern re, String s, java.util.function.Function<java.util.regex.Matcher, String> fn, boolean all) {
+        java.util.regex.Matcher m = re.matcher(s);
+        StringBuilder b = new StringBuilder(); int last = 0, from = 0;
+        while (from <= s.length() && m.find(from)) {
+            b.append(s, last, m.start()).append(fn.apply(m)); last = m.end();
+            if (!all) break;
+            from = m.end() == m.start() ? m.end() + 1 : m.end();
+        }
+        return b.append(s.substring(last)).toString();
+    }
+    static String expand(String r, java.util.regex.Matcher m, String s) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < r.length(); i++) {
+            char c = r.charAt(i);
+            if (c != '$' || i + 1 >= r.length()) { b.append(c); continue; }
+            char n = r.charAt(i + 1);
+            if (n == '$') { b.append('$'); i++; }
+            else if (n == '&') { b.append(m.group()); i++; }
+            else if (n == '`') { b.append(s, 0, m.start()); i++; }
+            else if (n == '\'') { b.append(s.substring(m.end())); i++; }
+            else if (n >= '0' && n <= '9') {
+                int g1 = n - '0', g2 = i + 2 < r.length() && Character.isDigit(r.charAt(i + 2)) ? g1 * 10 + (r.charAt(i + 2) - '0') : -1;
+                if (g2 >= 1 && g2 <= m.groupCount()) { String v = m.group(g2); b.append(v == null ? "" : v); i += 2; }
+                else if (g1 >= 1 && g1 <= m.groupCount()) { String v = m.group(g1); b.append(v == null ? "" : v); i++; }
+                else b.append(c);
+            } else b.append(c);
+        }
+        return b.toString();
+    }
+    /** s.replace(text, repl) with a plain text: the first occurrence only, repl in JavaScript's form */
+    public static String replaceFirst(String s, String text, String repl) {
+        java.util.regex.Matcher m = Pattern.compile(Pattern.quote(text)).matcher(s);
+        if (!m.find()) return s;
+        return s.substring(0, m.start()) + expand(repl, m, s) + s.substring(m.end());
+    }
+    /** s.split(re): JavaScript keeps the captured separators, and every empty piece */
+    public static List<String> split(Pattern re, String s) {
+        List<String> out = new ArrayList<>();
+        java.util.regex.Matcher m = re.matcher(s); int last = 0;
+        while (m.find()) {
+            if (m.end() == m.start()) { if (m.start() >= s.length()) break; continue; }
+            out.add(s.substring(last, m.start()));
+            for (int g = 1; g <= m.groupCount(); g++) out.add(m.group(g));
+            last = m.end();
+        }
+        out.add(s.substring(last));
+        return out;
+    }
+    /** s.match(re with g): every match, or an empty list */
+    public static List<String> all(Pattern re, String s) { List<String> o = new ArrayList<>(); java.util.regex.Matcher m = re.matcher(s); while (m.find()) o.add(m.group()); return o; }
 
     /** JavaScript's String.prototype.trim */
     public static String trim(String s) {
