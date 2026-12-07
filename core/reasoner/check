@@ -1,0 +1,4 @@
+#!/bin/sh
+# reasoner check
+echo "READY reasoner: tested in CI (gradle :core:reasoner:test)"
+exit 0

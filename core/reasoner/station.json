@@ -1,0 +1,20 @@
+{
+ "station": 1,
+ "area": "core",
+ "id": "reasoner",
+ "name": "Reasoner",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Reasoning without a model: the three likeliest explanations of a failure with their probabilities, and the one check that best tells them apart; never the same idea twice.",
+ "after": [
+  "kernel/bandit",
+  "fixer/hitting-sets",
+  "kernel/json"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Reasoner.java"
+  }
+ ]
+}

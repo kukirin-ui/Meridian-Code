@@ -1,0 +1,4 @@
+#!/bin/sh
+# reasoner run
+echo "LIBRARY reasoner: used inside Core, nothing to run alone"
+exit 0
