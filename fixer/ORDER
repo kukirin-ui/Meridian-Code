@@ -16,7 +16,7 @@ program                            built     kernel/jscompat
 error-facts                        built     program, kernel/jscompat
 sbfl                               built     kernel/jscompat
 localize                           built     error-facts, program, sbfl, kernel/jscompat
-struct                             built     kernel/text, kernel/jscompat, sbfl
+struct                             built     kernel/text, kernel/jscompat, sbfl, kernel/json
 system-model                       built     hitting-sets, kernel/json, kernel/jscompat
 mbd                                built     system-model, hitting-sets, kernel/json, kernel/jscompat
 templates                          built     localize, error-facts, program, sbfl, kernel/jscompat, kernel/json
