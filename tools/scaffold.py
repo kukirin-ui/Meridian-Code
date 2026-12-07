@@ -23,13 +23,13 @@ SKIP = ("tools", "gradle", "build", "atlas")
 
 ALL_RULES = [
     ("Uses only the stations named in `after` in station.json.", "Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check.py (import scan, not written yet)."),
-    ("Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.", "tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (not built yet)."),
+    ("Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.", "tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end)."),
     ("The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.", "tools/coverage.py and this station's tests."),
 ]
 KIND_RULES = {
     "store": ("Every read and write of its data goes through this station; nobody else opens its files or tables.", "not checked yet."),
     "endpoint": ("Starts and stops only through its run script, and declares the RAM it needs and its limit before it starts.", "os/ budget check before start (not built yet)."),
-    "service": ("When it dies it is restarted by its rule; past its limit it stays stopped and the stop is recorded.", "os/supervisor (not built yet)."),
+    "service": ("When it dies it is restarted by its rule; past its limit it stays stopped and the stop is recorded.", "os/supervisor (built; wired at the end)."),
     "converter": ("The same input gives the same output: no clock and no randomness unless they are passed in.", "not checked yet (a run-twice test per station)."),
     "rule": ("Changes only through a decision record.", "review (no tool)."),
     "script": ("Running it twice is safe: the second run changes nothing the first did not.", "not checked yet (a run-twice test per station)."),
