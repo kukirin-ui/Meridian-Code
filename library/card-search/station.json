@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "card-search",
+ "name": "Card search",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "The fix library's search: query words (letters and digits, at most 12), the FTS MATCH text, and the score that ranks hits.",
+ "after": [
+  "card"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/core/android/core/src/main/java/com/meridian/core/data/LibCards.java",
+  "where": "lines 154-208",
+  "how": "ported whole into src, bodies unchanged"
+ }
+}

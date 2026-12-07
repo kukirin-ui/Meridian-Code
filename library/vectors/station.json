@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "vectors",
+ "name": "Vectors",
+ "kind": "store",
+ "state": "built",
+ "purpose": "The vector store of the fix cards (int8 with a scale per card) and the cards closest to a question's vector.",
+ "after": [
+  "kernel/json"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "shared/web/meridian-knowledge.js",
+  "where": "decodeVectors, vectorSearch (lines 357-375, 393-411)",
+  "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
+ }
+}

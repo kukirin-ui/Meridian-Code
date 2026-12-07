@@ -1,0 +1,4 @@
+#!/bin/sh
+# detector run
+echo "LIBRARY detector: used by other stations, nothing to run alone"
+exit 0

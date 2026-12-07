@@ -1,0 +1,4 @@
+#!/bin/sh
+# json run
+echo "LIBRARY json: used by other stations, nothing to run alone"
+exit 0

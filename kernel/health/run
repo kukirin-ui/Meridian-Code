@@ -1,0 +1,4 @@
+#!/bin/sh
+# health run
+echo "LIBRARY health: used by other stations, nothing to run alone"
+exit 0

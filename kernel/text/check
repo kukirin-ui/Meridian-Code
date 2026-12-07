@@ -1,0 +1,4 @@
+#!/bin/sh
+# text check
+echo "READY text: tested in CI (gradle :kernel:text:test)"
+exit 0

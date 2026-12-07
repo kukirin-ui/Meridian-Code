@@ -1,0 +1,17 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "words",
+ "name": "Words",
+ "kind": "converter",
+ "state": "built",
+ "purpose": "The library's words, English and Croatian: fold, stem, words, tokens without stop words.",
+ "after": [],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "shared/web/meridian-knowledge.js",
+  "where": "fold, stem, words, toks, STOP (lines 44-64)",
+  "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
+ }
+}

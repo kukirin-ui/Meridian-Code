@@ -1,0 +1,4 @@
+#!/bin/sh
+# model-context run
+echo "LIBRARY model-context: used by other stations, nothing to run alone"
+exit 0

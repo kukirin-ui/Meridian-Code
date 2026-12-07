@@ -1,0 +1,4 @@
+#!/bin/sh
+# words run
+echo "LIBRARY words: used by other stations, nothing to run alone"
+exit 0

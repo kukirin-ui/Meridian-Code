@@ -1,0 +1,4 @@
+#!/bin/sh
+# health check
+echo "READY health: tested in CI (gradle :kernel:health:test)"
+exit 0

@@ -5,10 +5,11 @@
  "name": "Ladder",
  "kind": "service",
  "state": "built",
- "purpose": "The fix rungs smallest first, walked one at a time; a failed verification goes back to diagnosis; when a fix may become a recipe.",
+ "purpose": "The fix rungs smallest first, walked one at a time; a failed verification goes back to diagnosis.",
  "after": [
   "causes",
-  "checks"
+  "checks",
+  "kernel/proof"
  ],
  "found": [
   {

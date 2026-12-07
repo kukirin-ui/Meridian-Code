@@ -5,9 +5,9 @@ code-slice                         proposed  evidence
 families                           built     evidence
 checks                             built     families
 causes                             built     checks
-fingerprint                        built     evidence
+fingerprint                        built     evidence, kernel/text
 isisnot                            built     evidence
-ladder                             built     causes, checks
+ladder                             built     causes, checks, kernel/proof
 audit                              proposed  ladder
 model-repair                       proposed  code-slice, ladder
 model-record                       proposed  model-repair

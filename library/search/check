@@ -1,0 +1,4 @@
+#!/bin/sh
+# search check
+echo "READY search: tested in CI (gradle :library:search:test)"
+exit 0

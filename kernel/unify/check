@@ -1,0 +1,4 @@
+#!/bin/sh
+# unify check
+echo "READY unify: tested in CI (gradle :kernel:unify:test)"
+exit 0

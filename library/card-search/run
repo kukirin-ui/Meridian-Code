@@ -1,0 +1,4 @@
+#!/bin/sh
+# card-search run
+echo "LIBRARY card-search: used by other stations, nothing to run alone"
+exit 0

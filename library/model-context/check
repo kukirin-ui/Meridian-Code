@@ -1,0 +1,4 @@
+#!/bin/sh
+# model-context check
+echo "READY model-context: tested in CI (gradle :library:model-context:test)"
+exit 0

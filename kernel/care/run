@@ -1,0 +1,4 @@
+#!/bin/sh
+# care run
+echo "LIBRARY care: used by other stations, nothing to run alone"
+exit 0

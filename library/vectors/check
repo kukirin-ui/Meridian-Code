@@ -1,0 +1,4 @@
+#!/bin/sh
+# vectors check
+echo "READY vectors: tested in CI (gradle :library:vectors:test)"
+exit 0

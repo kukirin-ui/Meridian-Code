@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "index",
+ "name": "Index",
+ "kind": "store",
+ "state": "built",
+ "purpose": "The index over the cards: token counts and lengths per field, document frequency, average lengths, cards by id and short id, a card id named in a question.",
+ "after": [
+  "words"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "shared/web/meridian-knowledge.js",
+  "where": "F, ensure, idRef, card (lines 132-158, 198-204, 491)",
+  "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
+ }
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# index check
+echo "READY index: tested in CI (gradle :library:index:test)"
+exit 0

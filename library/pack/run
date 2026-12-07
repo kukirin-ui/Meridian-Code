@@ -1,0 +1,4 @@
+#!/bin/sh
+# pack run
+echo "LIBRARY pack: used by other stations, nothing to run alone"
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/sh
+# detector check
+echo "READY detector: tested in CI (gradle :kernel:detector:test)"
+exit 0

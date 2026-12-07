@@ -7,7 +7,8 @@
  "state": "built",
  "purpose": "The same failure seen twice gets the same id, so a fix that worked once is found again.",
  "after": [
-  "evidence"
+  "evidence",
+  "kernel/text"
  ],
  "found": []
 }

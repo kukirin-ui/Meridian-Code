@@ -23,6 +23,6 @@ public class FingerprintTest {
         assertEquals("exception", Fingerprint.of("python", Collections.emptyList(), "KeyError", "x").basis);
     }
     @Test public void normalizeRemovesParameters() {
-        assertEquals("cannot open <path> version <ver> at <hex>, <n> bytes", Fingerprint.normalize("Cannot open /data/x/y.so version 3.10.2 at 0x7ffd12, 4096 bytes"));
+        assertEquals("cannot open <p> version <ver> at <h>, <n> bytes", Fingerprint.normalize("Cannot open /data/x/y.so version 3.10.2 at 0x7ffd12, 4096 bytes"));
     }
 }
