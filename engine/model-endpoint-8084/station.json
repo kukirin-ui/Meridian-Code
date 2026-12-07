@@ -9,5 +9,9 @@
  "after": [
   "world-starter"
  ],
- "found": []
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A spare endpoint for any model, off by default."
 }

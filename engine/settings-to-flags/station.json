@@ -42,5 +42,9 @@
     "meshOpts"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The composed configuration to llama-server flags, for one world and one build."
 }

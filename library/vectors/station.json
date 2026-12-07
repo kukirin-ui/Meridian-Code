@@ -15,5 +15,9 @@
   "path": "shared/web/meridian-knowledge.js",
   "where": "decodeVectors, vectorSearch (lines 357-375, 393-411)",
   "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The vector store of the fix cards (int8 with a scale per card) and the cards closest to a question's vector."
 }

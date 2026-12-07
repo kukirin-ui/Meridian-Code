@@ -15,5 +15,9 @@
    "path": "docs/ports.json",
    "json": "models.servers.8083"
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "NullCloud's own model server, when it has one."
 }

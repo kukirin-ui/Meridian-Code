@@ -24,3 +24,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: SupervisorTest.aStartThatFailsIsADeath.
 4. REST_FOR_ONE stops the stations after the dead one, last-started first, and starts them again in order.  
    Checked by: SupervisorTest.restForOneTakesTheOnesAfterIt.
+5. Every start and every end of a station is a beat on its pulse, with how long it ran; no station it runs is silent.  
+   Checked by: SupervisorTest.everyStartAndEveryEndIsABeat.

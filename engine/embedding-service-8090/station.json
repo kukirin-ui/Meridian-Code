@@ -7,5 +7,9 @@
  "state": "merged",
  "purpose": "Merged into search-world-8085 in 3.0.37: it duplicated 8085.",
  "after": [],
- "found": []
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Merged into search-world-8085 in 3.0.37: it duplicated 8085."
 }

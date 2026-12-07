@@ -15,5 +15,9 @@
   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Kernel.java",
   "where": "Care (lines 316-337)",
   "how": "ported whole into src, bodies unchanged"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Whether upkeep runs now: urgency times benefit against cost scaled by the phone's load."
 }

@@ -21,5 +21,9 @@
     "known"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The list of worlds: the declared ones and those the owner added, with role, preset and state."
 }

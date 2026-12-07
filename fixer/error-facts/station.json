@@ -16,5 +16,9 @@
   "path": "apps/parallel/web/meridian-repair.js",
   "where": "LOC, locations, NAME_RX, namesIn, suggestions, MOD_RX, missingModule, STD, BUILTINS, isSyntax, isDiff, errClass, differing",
   "how": "rewritten in Java; the same answers, held by RepairSameAsOldTest (108 real generated cases in 9 languages, 81 repair loops)"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "What an error text says, in 10 languages: the file:line places in reading order, unknown names, the compiler's suggestions, a missing module, syntax or not, the error class, the output lines that differ."
 }

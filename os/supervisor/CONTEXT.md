@@ -14,7 +14,8 @@ src/main/java/meridian/os/supervisor/Supervisor.java, tested in src/test (gradle
     wait           1 s before a restart, doubling while restarts are inside the period, at most 60 s
     exited()       decides and records · apply() stops and starts (after the wait) · reset() after a fix
 
-Starter (how a station is started and stopped) and Recorder (where decisions go: the Trust Ledger's fields) are ports.
+Starter (how a station is started and stopped), Recorder (where decisions go: the Trust Ledger's fields) and Beats (the
+pulse: every start and every end, with how long it ran) are ports.
 
 ## Where it comes from
 

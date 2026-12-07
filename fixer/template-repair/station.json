@@ -18,5 +18,9 @@
   "path": "apps/parallel/web/meridian-repair.js",
   "where": "repair, budgetFor, errorFrom, reach, progress, better, lineSim, firstLoc, skillsFor, SK_*",
   "how": "rewritten in Java; the same answers, held by RepairSameAsOldTest (108 real generated cases in 9 languages, 81 repair loops)"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The repair loop: each candidate proven or refused by a real Sandbox run, a beam of 2 three levels deep over real progress, a budget of 40 runs (fewer for slow compiles); every run teaches the priors."
 }

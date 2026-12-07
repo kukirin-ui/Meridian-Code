@@ -13,5 +13,9 @@
   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Kernel.java",
   "where": "Trust (lines 29-57), Env (341-378)",
   "how": "ported whole into src, bodies unchanged"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Five evidence labels (UNVERIFIED, INFERRED, SOURCE, OBSERVED, VERIFIED), how a record moves between them, and the scope a label holds in (Android version and phone)."
 }

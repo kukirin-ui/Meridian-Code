@@ -26,5 +26,9 @@
     "parse"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Makes a world's build match its preset: copy an existing build, or build once in the background."
 }

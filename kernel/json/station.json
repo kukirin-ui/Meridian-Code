@@ -13,5 +13,9 @@
   "path": "apps/core/android/core/src/main/java/com/meridian/core/data/PortRules.java",
   "where": "parse (lines 138-206); LibCards.json (505-550)",
   "how": "ported whole into src, bodies unchanged"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "JSON for every station: a strict reader (RFC 8259) and a writer it reads back the same."
 }

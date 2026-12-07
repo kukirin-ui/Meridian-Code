@@ -16,5 +16,9 @@
   "path": "apps/core/android/core/src/main/java/com/meridian/core/data/LibCards.java",
   "where": "lines 275-503",
   "how": "ported whole into src, bodies unchanged"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A stored library card in the Knowledge Tree: which cards become knowledge, the trust label they show, and how a card's Grade..Hash block is found, kept and merged."
 }

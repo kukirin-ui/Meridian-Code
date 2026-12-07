@@ -18,5 +18,9 @@
     "label"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The helper model server; Chat loads it."
 }

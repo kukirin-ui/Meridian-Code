@@ -18,5 +18,9 @@
   "path": "apps/parallel/web/meridian-struct.js",
   "where": "abstract, toks, corpusStats, scorePair, similarity, mineTemplates, rankCards, topSimilar",
   "how": "rewritten in Java; the same answers, held by StructSameAsOldTest"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Parallel learns code templates from proven fixes."
 }

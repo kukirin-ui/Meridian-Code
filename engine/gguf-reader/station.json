@@ -18,5 +18,9 @@
     "fitReadMeta"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Reads a model file's header: architecture, layers, experts, context length, vocabulary, size."
 }

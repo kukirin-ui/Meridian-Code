@@ -24,5 +24,9 @@
     "autoSizeNext"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The model files on the phone: found, added, moved, sized; embedding and reranker files kept apart."
 }

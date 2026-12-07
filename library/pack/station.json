@@ -15,5 +15,9 @@
   "path": "shared/web/meridian-knowledge.js",
   "where": "FAMILY, fill, sizeFor, agent, prefixFor (lines 295-311)",
   "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The shipped cards and their branches, plus what the phone learned."
 }

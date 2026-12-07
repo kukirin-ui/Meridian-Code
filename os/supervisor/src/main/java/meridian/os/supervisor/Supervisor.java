@@ -24,8 +24,9 @@ import java.util.function.LongSupplier;
  *   wait           before a restart: 1 s, doubling with each restart still inside the period, at most 60 s
  *
  * Two steps, so the waiting is the caller's: exited() decides and records; apply() stops and starts. A start that fails
- * counts as another death. How a station is started and stopped, and where the records go, are ports (Starter,
- * Recorder): Termux or a process on the phone, a fake in tests; the Trust Ledger or a log.
+ * counts as another death. How a station is started and stopped, where the records go and where the beats go are ports
+ * (Starter, Recorder, Beats): Termux or a process on the phone, a fake in tests; the Trust Ledger or a log; the pulse.
+ * Every start and every end is a beat, so a station the supervisor runs can never be silent.
  */
 public final class Supervisor {
     public enum Restart { PERMANENT, TRANSIENT, TEMPORARY }
@@ -48,6 +49,11 @@ public final class Supervisor {
     public interface Starter { boolean start(String id); void stop(String id); }
     /** where every decision is written (the Trust Ledger's fields) */
     public interface Recorder { void record(String event, String subject, String decision, String reason); }
+    /** every station's pulse: the supervisor beats for whatever it starts or sees end, so no station is silent */
+    public interface Beats {
+        void beat(String id, boolean ok, long ms, String note, String err);
+        Beats NONE = (id, ok, ms, note, err) -> { };
+    }
 
     /** what exited() decided: stop these (in this order), wait, start these (in this order) */
     public static final class Decision {
@@ -58,13 +64,18 @@ public final class Supervisor {
     }
 
     private final Strategy strategy; private final List<Child> order; private final Starter starter; private final Recorder recorder; private final LongSupplier clock;
+    private final Beats beats; private final Map<String, Long> startedAt = new LinkedHashMap<>();
     private final Map<String, Child> byId = new LinkedHashMap<>();
     private final Map<String, State> state = new LinkedHashMap<>();
     private final Map<String, Deque<Long>> restarts = new LinkedHashMap<>();
 
     /** children in their start order: each one may need the ones before it */
     public Supervisor(Strategy strategy, List<Child> children, Starter starter, Recorder recorder, LongSupplier clock) {
-        this.strategy = strategy; this.order = new ArrayList<>(children); this.starter = starter; this.recorder = recorder; this.clock = clock;
+        this(strategy, children, starter, recorder, Beats.NONE, clock);
+    }
+
+    public Supervisor(Strategy strategy, List<Child> children, Starter starter, Recorder recorder, Beats beats, LongSupplier clock) {
+        this.beats = beats; this.strategy = strategy; this.order = new ArrayList<>(children); this.starter = starter; this.recorder = recorder; this.clock = clock;
         for (Child c : order) {
             if (byId.put(c.id, c) != null) throw new IllegalArgumentException("two children named " + c.id);
             state.put(c.id, State.NEW); restarts.put(c.id, new ArrayDeque<>());
@@ -76,7 +87,7 @@ public final class Supervisor {
         List<Decision> out = new ArrayList<>();
         for (Child c : order) {
             if (state.get(c.id) != State.NEW) continue;
-            if (starter.start(c.id)) { state.put(c.id, State.RUNNING); recorder.record("supervisor.start", c.id, "running", ""); }
+            if (starter.start(c.id)) started(c.id, "started");
             else out.add(exited(c.id, false, "did not start"));
         }
         return out;
@@ -89,6 +100,8 @@ public final class Supervisor {
         if (state.get(id) == State.GIVEN_UP) return new Decision(id, Outcome.IGNORED, List.of(), List.of(), 0);
         state.put(id, State.STOPPED);
         String reason = (normal ? "ended normally" : "died") + (why == null || why.isEmpty() ? "" : ": " + why);
+        Long since = startedAt.remove(id); long ran = since == null ? 0 : Math.max(0, clock.getAsLong() - since);
+        beats.beat(id, normal, ran, normal ? "ended" : null, normal ? null : reason);
         if (c.restart == Restart.TEMPORARY || (c.restart == Restart.TRANSIENT && normal)) {
             recorder.record("supervisor.exit", id, "left stopped", reason + " (" + c.restart + ")");
             return new Decision(id, Outcome.LEFT_STOPPED, List.of(), List.of(), 0);
@@ -122,7 +135,7 @@ public final class Supervisor {
         for (String s : d.stop) { starter.stop(s); state.put(s, State.STOPPED); }
         for (String s : d.start) {
             if (state.get(s) == State.GIVEN_UP) continue;
-            if (starter.start(s)) { state.put(s, State.RUNNING); recorder.record("supervisor.start", s, "running", "restarted"); }
+            if (starter.start(s)) started(s, "restarted");
             else return exited(s, false, "did not start");
         }
         return null;
@@ -133,6 +146,12 @@ public final class Supervisor {
         if (!byId.containsKey(id)) throw new IllegalArgumentException("not a child: " + id);
         restarts.get(id).clear(); state.put(id, State.NEW);
         recorder.record("supervisor.reset", id, "reset", "restart history cleared");
+    }
+
+    private void started(String id, String how) {
+        state.put(id, State.RUNNING); startedAt.put(id, clock.getAsLong());
+        recorder.record("supervisor.start", id, "running", how.equals("started") ? "" : how);
+        beats.beat(id, true, 0, how, null);
     }
 
     public synchronized State state(String id) { return state.get(id); }

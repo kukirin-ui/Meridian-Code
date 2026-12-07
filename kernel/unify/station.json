@@ -15,5 +15,9 @@
   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Kernel.java",
   "where": "Unify (lines 446-511)",
   "how": "ported whole into src, bodies unchanged"
- }
+ },
+ "runs": "dormant",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Kernel.Unify: finds the rule behind several fixes. Written and tested, not running yet (the night's learning, step 4)."
 }

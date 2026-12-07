@@ -18,5 +18,9 @@
   "path": "apps/parallel/web/meridian-mbd.js",
   "where": "session, observationsFromAndroidNet",
   "how": "rewritten in Java; the same answers, held by MbdSameAsOldTest (160 sessions, 663 states, 300 conflict collections)"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Consistency-based diagnosis from evidence: diagnoses with probabilities, the check that tells most (GDE), a repair only when confirmed, and all of it in words; Android's network measurements as evidence."
 }
