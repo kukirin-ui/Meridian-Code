@@ -1,0 +1,4 @@
+#!/bin/sh
+# ledger run
+echo "LIBRARY ledger: used inside Core, nothing to run alone"
+exit 0
