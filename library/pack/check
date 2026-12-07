@@ -1,0 +1,4 @@
+#!/bin/sh
+# pack check
+echo "READY pack: tested in CI (gradle :library:pack:test)"
+exit 0

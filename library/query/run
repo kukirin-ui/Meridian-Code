@@ -1,0 +1,4 @@
+#!/bin/sh
+# query run
+echo "LIBRARY query: used by other stations, nothing to run alone"
+exit 0

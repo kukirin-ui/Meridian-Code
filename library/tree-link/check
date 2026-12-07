@@ -1,0 +1,4 @@
+#!/bin/sh
+# tree-link check
+echo "READY tree-link: tested in CI (gradle :library:tree-link:test)"
+exit 0

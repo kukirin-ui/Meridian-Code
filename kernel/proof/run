@@ -1,0 +1,4 @@
+#!/bin/sh
+# proof run
+echo "LIBRARY proof: used by other stations, nothing to run alone"
+exit 0

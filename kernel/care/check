@@ -1,0 +1,4 @@
+#!/bin/sh
+# care check
+echo "READY care: tested in CI (gradle :kernel:care:test)"
+exit 0

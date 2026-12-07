@@ -1,0 +1,4 @@
+#!/bin/sh
+# card run
+echo "LIBRARY card: used by other stations, nothing to run alone"
+exit 0

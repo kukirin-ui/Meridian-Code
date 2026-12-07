@@ -1,0 +1,17 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "text",
+ "name": "Text",
+ "kind": "converter",
+ "state": "built",
+ "purpose": "Text to numbers: tokens, PATH abstraction (strings, paths, hex, numbers become slots), BM25, TF-IDF cosine, SimHash near-duplicates.",
+ "after": [],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Kernel.java",
+  "where": "Text (lines 177-266)",
+  "how": "ported whole into src, bodies unchanged"
+ }
+}

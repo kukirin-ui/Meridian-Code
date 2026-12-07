@@ -1,0 +1,4 @@
+#!/bin/sh
+# card-search check
+echo "READY card-search: tested in CI (gradle :library:card-search:test)"
+exit 0

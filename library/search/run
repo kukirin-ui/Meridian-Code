@@ -1,0 +1,4 @@
+#!/bin/sh
+# search run
+echo "LIBRARY search: used by other stations, nothing to run alone"
+exit 0

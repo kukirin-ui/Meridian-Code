@@ -1,0 +1,4 @@
+#!/bin/sh
+# index run
+echo "LIBRARY index: used by other stations, nothing to run alone"
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/sh
+# rhythm check
+echo "READY rhythm: tested in CI (gradle :kernel:rhythm:test)"
+exit 0

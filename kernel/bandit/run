@@ -1,0 +1,4 @@
+#!/bin/sh
+# bandit run
+echo "LIBRARY bandit: used by other stations, nothing to run alone"
+exit 0

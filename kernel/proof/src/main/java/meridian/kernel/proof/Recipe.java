@@ -1,4 +1,4 @@
-package meridian.fixer.ladder;
+package meridian.kernel.proof;
 
 /**
  * When a fix that worked once may become a verified recipe. All three must PASS, measured, not assumed:
@@ -8,12 +8,12 @@ package meridian.fixer.ladder;
  * Anything not measured is UNKNOWN, and UNKNOWN is not a pass. A Risk (a rate of failures seen) carries no cause and is
  * never proven this way; it only goes to the detector and the morning report.
  */
-public final class Proof {
+public final class Recipe {
     public enum Mark { PASS, FAIL, UNKNOWN }
 
     public final Mark necessity, negative, goal;
 
-    public Proof(Mark necessity, Mark negative, Mark goal) {
+    public Recipe(Mark necessity, Mark negative, Mark goal) {
         this.necessity = necessity == null ? Mark.UNKNOWN : necessity;
         this.negative = negative == null ? Mark.UNKNOWN : negative;
         this.goal = goal == null ? Mark.UNKNOWN : goal;

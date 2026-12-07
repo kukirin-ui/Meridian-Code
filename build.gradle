@@ -12,7 +12,8 @@ subprojects { p ->
     def meta = new JsonSlurper().parse(new File(p.projectDir, 'station.json'))
     def area = p.projectDir.parentFile.name
     (meta.after ?: []).each { dep ->
-        if (new File(p.projectDir.parentFile, "${dep}/src/main/java").isDirectory()) p.dependencies.add('api', p.project(":${area}:${dep}"))
+        def path = dep.contains('/') ? dep : "${area}/${dep}"
+        if (new File(rootDir, "${path}/src/main/java").isDirectory()) p.dependencies.add('api', p.project(':' + path.replace('/', ':')))
     }
     test { testLogging { events 'failed'; exceptionFormat 'full' } }
 }

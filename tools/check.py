@@ -9,7 +9,8 @@ A station is a folder with:
     conf/ data/ log/   its own settings, data and log, nobody else's
     found/         the old code it recognized, set aside untouched (tools/harvest.py)
 
-The order: a station comes after every station named in its "after". ORDER lists the stations so that each one follows
+The order: a station comes after every station named in its "after" ("name" in its own area, "area/name" in another
+area; a station of another area must exist, its order is that area's own). ORDER lists the stations so that each one follows
 everything it needs; a loop is an error, because then no order exists.
 
     python3 tools/check.py           check, and rewrite <area>/ORDER
@@ -27,13 +28,14 @@ STATES = {"found", "planned", "proposed", "merged", "built"}
 def areas():
     for a in sorted(os.listdir(ROOT)):
         p = os.path.join(ROOT, a)
-        if os.path.isdir(p) and not a.startswith(".") and a != "tools":
+        if os.path.isdir(p) and not a.startswith(".") and a not in ("tools", "gradle", "build"):
             yield a, p
 
 
 def main():
     only_check = "--check" in sys.argv
     errs = []
+    everywhere = {a + "/" + n for a, ap in areas() for n in os.listdir(ap) if os.path.isfile(os.path.join(ap, n, "station.json"))}
     for area, ap in areas():
         st = {}
         for name in sorted(os.listdir(ap)):
@@ -69,7 +71,10 @@ def main():
             st[name] = m
         for name, m in st.items():
             for a in m.get("after", []):
-                if a not in st:
+                if "/" in a:
+                    if a not in everywhere:
+                        errs.append("%s/%s: after names %s, which is not a station" % (area, name, a))
+                elif a not in st:
                     errs.append("%s/%s: after names %s, which is not a station of %s" % (area, name, a, area))
         # the order: Kahn's algorithm, alphabetical among stations that are ready at the same time
         need = {n: set(a for a in m.get("after", []) if a in st) for n, m in st.items()}

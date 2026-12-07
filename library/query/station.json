@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "query",
+ "name": "Query",
+ "kind": "converter",
+ "state": "built",
+ "purpose": "A question as word groups: phrases, Croatian roots to English card words, English synonyms; a Croatian case ending on a known word is that word.",
+ "after": [
+  "words"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "shared/web/meridian-knowledge.js",
+  "where": "PHRASES, HR, EN, groups (lines 65-131)",
+  "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
+ }
+}

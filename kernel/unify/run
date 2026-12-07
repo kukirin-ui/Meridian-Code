@@ -1,0 +1,4 @@
+#!/bin/sh
+# unify run
+echo "LIBRARY unify: used by other stations, nothing to run alone"
+exit 0

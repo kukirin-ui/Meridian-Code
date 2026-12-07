@@ -1,0 +1,4 @@
+#!/bin/sh
+# query check
+echo "READY query: tested in CI (gradle :library:query:test)"
+exit 0

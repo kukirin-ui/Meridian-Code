@@ -1,0 +1,4 @@
+#!/bin/sh
+# tree-link run
+echo "LIBRARY tree-link: used by other stations, nothing to run alone"
+exit 0

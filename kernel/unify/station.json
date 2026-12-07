@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "unify",
+ "name": "Unify",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Anti-unification: two concrete fixes that worked become one rule with holes, kept only when the regression guard accepts it.",
+ "after": [
+  "text"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Kernel.java",
+  "where": "Unify (lines 446-511)",
+  "how": "ported whole into src, bodies unchanged"
+ }
+}

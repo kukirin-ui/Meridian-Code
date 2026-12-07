@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "pack",
+ "name": "Pack",
+ "kind": "store",
+ "state": "built",
+ "purpose": "The knowledge pack (data/knowledge-pack.json, 3559 cards) and the agent layer's text for each app and model size.",
+ "after": [
+  "kernel/json"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "shared/web/meridian-knowledge.js",
+  "where": "FAMILY, fill, sizeFor, agent, prefixFor (lines 295-311)",
+  "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
+ }
+}

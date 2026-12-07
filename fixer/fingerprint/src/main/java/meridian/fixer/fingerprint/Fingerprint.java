@@ -5,7 +5,9 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
+import meridian.kernel.text.Text;
 
 /**
  * The same failure seen twice gets the same fingerprint, so a fix that worked once is found again.
@@ -24,25 +26,23 @@ public final class Fingerprint {
         Result(String id, String basis, List<String> parts) { this.id = id; this.basis = basis; this.parts = parts; }
     }
 
-    private static final Pattern QUOTED = Pattern.compile("'[^'\\n]*'|\"[^\"\\n]*\"|`[^`\\n]*`|‘[^’\\n]*’");
-    /** a compiler's "file.c:12:5:" position: which file and where are parameters of the same error */
+    /* what Kernel's PATH abstraction (kernel/text) does not cover, applied before it: a compiler's "file.c:12:5:" position,
+       versions (before the numbers in them become <N>), commit-like hex without 0x, and backtick or curly quotes */
     private static final Pattern POSITION = Pattern.compile("[\\w.+-]+\\.\\w+:\\d+(?::\\d+)?:?");
-    private static final Pattern HEX = Pattern.compile("\\b0x[0-9a-fA-F]+\\b|\\b[0-9a-f]{7,40}\\b");
-    private static final Pattern PATH = Pattern.compile("(?:~|\\.{1,2})?/[\\w.@+-]+(?:/[\\w.@+-]+)+");
-    private static final Pattern VERSION = Pattern.compile("\\bv?\\d+(?:\\.\\d+)+\\b");
-    private static final Pattern NUMBER = Pattern.compile("\\b\\d+\\b");
+    private static final Pattern VERSION = Pattern.compile("\\bv?\\d+(?:\\.\\d+){1,3}\\b");
+    private static final Pattern HASH = Pattern.compile("\\b[0-9a-f]{7,40}\\b");
+    private static final Pattern OTHER_QUOTES = Pattern.compile("`[^`\\n]{0,200}`|\u2018[^\u2019\\n]{0,200}\u2019");
     private static final Pattern SPACE = Pattern.compile("\\s+");
 
     /** the message without its parameters: "No such file '/a/b/c.h' at line 12" and the same with other values match */
     public static String normalize(String message) {
         if (message == null) return "";
-        String t = QUOTED.matcher(message).replaceAll("<v>");
-        t = PATH.matcher(t).replaceAll("<path>");
+        String t = OTHER_QUOTES.matcher(message).replaceAll("<S>");
         t = POSITION.matcher(t).replaceAll("<at>");
-        t = HEX.matcher(t).replaceAll("<hex>");
         t = VERSION.matcher(t).replaceAll("<ver>");
-        t = NUMBER.matcher(t).replaceAll("<n>");
-        return SPACE.matcher(t).replaceAll(" ").trim().toLowerCase();
+        t = HASH.matcher(t).replaceAll("<H>");
+        t = Text.abstractPath(t);
+        return SPACE.matcher(t).replaceAll(" ").trim().toLowerCase(Locale.ROOT);
     }
 
     /**

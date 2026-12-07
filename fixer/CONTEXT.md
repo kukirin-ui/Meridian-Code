@@ -18,7 +18,7 @@ them by what each needs first.
   https://www.st.cs.uni-saarland.de/papers/tse2002/tse2002.pdf
 - Confidence only from checks: HIGH needs a check that confirmed it; UNKNOWN is never proof (causes).
 - A fix ladder from inspect to advanced recovery; a failed verification goes back to diagnosis (ladder).
-- A fix becomes a recipe only with necessity, a negative check and the goal still done, all measured (ladder/Proof).
+- A fix becomes a recipe only with necessity, a negative check and the goal still done, all measured (kernel/proof, Recipe).
 - Agentless (sample several model fixes, let the tests decide) and a GBNF grammar for the reply form (model-repair, proposed).
 
 ## Found and fixed while rewriting

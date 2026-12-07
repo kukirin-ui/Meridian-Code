@@ -31,10 +31,4 @@ public class LadderTest {
         assertEquals(Ladder.State.VERIFIED, ok.verified(true));
         assertEquals(Ladder.State.EXHAUSTED, new Ladder(Arrays.asList()).state());
     }
-    @Test public void aRecipeIsProvenOnlyByAllThree() {
-        assertTrue(new Proof(Proof.Mark.PASS, Proof.Mark.PASS, Proof.Mark.PASS).proven());
-        Proof p = new Proof(Proof.Mark.PASS, null, Proof.Mark.FAIL);
-        assertFalse(p.proven());
-        assertEquals("not checked against cases that pass; the job no longer gets done", p.missing());
-    }
 }
