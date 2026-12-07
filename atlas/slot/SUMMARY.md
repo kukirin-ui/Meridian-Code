@@ -20,8 +20,8 @@ station named: the station is known; area only: the area is known, the station g
 |---|---|---|---|---|
 | front | 5302 | 100635 | 0 | 0 |
 | fixer | 2637 | 1372 | 22612 | 0 |
-| core | 1294 | 13818 | 4374 | 0 |
-| checks | 6883 | 12809 | 1142 | 0 |
+| core | 1233 | 13818 | 3950 | 0 |
+| checks | 6944 | 13233 | 1142 | 0 |
 | retire | 614 | 0 | 0 | 13219 |
 | tools | 781 | 1907 | 4493 | 0 |
 | engine | 857 | 2222 | 3867 | 0 |

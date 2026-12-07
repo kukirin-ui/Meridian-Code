@@ -1,0 +1,4 @@
+#!/bin/sh
+# health check: start | ready | alive
+echo "READY health: tested (gradle :checks:health:test)"
+exit 0

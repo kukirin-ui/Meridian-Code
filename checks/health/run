@@ -1,0 +1,4 @@
+#!/bin/sh
+# health run
+echo "LIBRARY health: used inside Core, nothing to run alone"
+exit 0
