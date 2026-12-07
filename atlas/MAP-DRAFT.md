@@ -156,13 +156,13 @@ Each script does one task, can be run again at any time with the same result, an
 | Script | Task | State |
 |---|---|---|
 | tools/inventory.py | list every file and every unit of the old system | done |
-| tools/slot.py | give every unit its area and station, from one rules file you can read (atlas/slots.json); list what has no place yet | to write |
-| tools/scaffold.py | make a station with all its files (station.json, CONTEXT, RULES, TASK, run, check, conf) | to write |
+| tools/slot.py | give every unit its area and station, from one rules file you can read (atlas/slots.json); list what has no place yet | done |
+| tools/scaffold.py | make a station with all its files (station.json, CONTEXT, RULES, TASK, run, check, conf); `fill` adds what is missing everywhere | done |
 | tools/harvest.py | copy a station's old code into its found/, untouched, with where it came from | done |
 | tools/golden.py | run the old code to record its answers, for the same-as-old tests | to write (today one golden script per station) |
 | tools/smali-map.py | for every smali method: which Java class and station will replace it (smali is rewritten, never copied) | to write |
-| tools/coverage.py | nothing lost: every old unit is built, taken, retired with a reason, or test or data; fails otherwise | to write |
-| tools/check.py | every station complete, dependencies declared, order current | done |
+| tools/coverage.py | nothing lost: every old file and unit has a place, every station claim exists; fails otherwise | done |
+| tools/check.py | every station and area complete, only allowed names in a station folder, dependencies declared, order current | done |
 
 ## 8. The phone's folder
 
