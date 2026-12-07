@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.function.ToIntFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import meridian.kernel.jscompat.Js;
 import meridian.library.words.Words;
 
 /**
@@ -38,7 +39,7 @@ public final class Query {
         { "\\bwireless debugging\\b|\\bbezicno (otklanjanje|debug)\\w*\\b", "wireless debugging adb" },
     };
     private static final Pattern[] PHRASE_RE = new Pattern[PHRASES.length];
-    static { for (int i = 0; i < PHRASES.length; i++) PHRASE_RE[i] = Words.js((String) PHRASES[i][0]); }
+    static { for (int i = 0; i < PHRASES.length; i++) PHRASE_RE[i] = Js.re((String) PHRASES[i][0]); }
 
     /* Croatian roots (folded, unstemmed word starts with the root) -> English card words */
     private static final String[][] HR = {

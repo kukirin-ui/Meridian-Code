@@ -3,6 +3,7 @@ bandit                             built     -
 care                               built     bandit
 detector                           built     -
 health                             built     -
+jscompat                           built     -
 json                               built     -
 proof                              built     -
 rhythm                             built     -

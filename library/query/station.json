@@ -7,7 +7,8 @@
  "state": "built",
  "purpose": "A question as word groups: phrases, Croatian roots to English card words, English synonyms; a Croatian case ending on a known word is that word.",
  "after": [
-  "words"
+  "words",
+  "kernel/jscompat"
  ],
  "found": [],
  "from": {

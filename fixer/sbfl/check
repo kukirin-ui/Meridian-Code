@@ -1,0 +1,4 @@
+#!/bin/sh
+# sbfl check
+echo "READY sbfl: tested in CI (gradle :fixer:sbfl:test)"
+exit 0

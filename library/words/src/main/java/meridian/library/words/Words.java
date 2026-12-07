@@ -8,28 +8,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
+import meridian.kernel.jscompat.Js;
 
 /**
  * The library's words, English and Croatian: fold (lower case, no diacritics, đ is d), a light stem, the words of a text and
  * its tokens (stop words out, stemmed). From meridian-knowledge.js (fold, stem, words, toks), the same results to the byte.
  *
- * JavaScript and Java differ in three places this class closes, so the same text gives the same tokens on both:
- *   \b and \w are ASCII in JavaScript: WB is that boundary written out;
- *   \s and trim() in JavaScript include the Unicode spaces (no-break space, BOM ...): JS_SPACE and jsTrim;
+ * JavaScript's \b, \s and trim() come from kernel/jscompat, so the same text gives the same tokens on both; and
  *   the old stop list was a plain JavaScript object, so "constructor" (a property every object has) also counted as a stop
  *   word: it is in STOP here, or a query with that word would be read differently.
  */
 public final class Words {
     private Words() { }
-
-    /** JavaScript's \b (ASCII word characters) */
-    public static final String WB = "(?:(?<=[A-Za-z0-9_])(?![A-Za-z0-9_])|(?<![A-Za-z0-9_])(?=[A-Za-z0-9_]))";
-    /** JavaScript's \s */
-    public static final String JS_SPACE = "[\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]";
-
-    /** a JavaScript regular expression with \b written out (\s too, when asked) */
-    public static Pattern js(String re, int flags) { return Pattern.compile(re.replace("\\b", WB).replace("\\s", JS_SPACE), flags); }
-    public static Pattern js(String re) { return js(re, 0); }
 
     public static final Set<String> STOP;
     static {
@@ -58,7 +48,7 @@ public final class Words {
 
     /* "Wi-Fi" and "wifi", "e-mail" and "email" are one word: a short hyphenated pair is joined */
     private static final Pattern PAIR = Pattern.compile("(^|[^a-z0-9])([a-z]{1,3})-([a-z]{1,3})(?![a-z0-9])");
-    private static final Pattern NOT_WORD = Pattern.compile("[^a-z0-9.+#_-]+"), SPACES = js("\\s+"), ENDS = Pattern.compile("^[.\\-_]+|[.\\-_]+$");
+    private static final Pattern NOT_WORD = Pattern.compile("[^a-z0-9.+#_-]+"), SPACES = Js.re("\\s+"), ENDS = Pattern.compile("^[.\\-_]+|[.\\-_]+$");
     public static List<String> words(String s) {
         String t = NOT_WORD.matcher(PAIR.matcher(fold(s)).replaceAll("$1$2$3")).replaceAll(" ");
         List<String> out = new ArrayList<>();
@@ -73,17 +63,5 @@ public final class Words {
         List<String> out = new ArrayList<>();
         for (String w : words(s)) if (!STOP.contains(w)) out.add(stem(w));
         return out;
-    }
-
-    /** JavaScript's String.prototype.trim (its whitespace and line terminators, not Java's control characters) */
-    public static String jsTrim(String s) {
-        int a = 0, b = s.length();
-        while (a < b && jsSpace(s.charAt(a))) a++;
-        while (b > a && jsSpace(s.charAt(b - 1))) b--;
-        return s.substring(a, b);
-    }
-    static boolean jsSpace(char c) {
-        return c == '\t' || c == '\n' || c == 0x0B || c == '\f' || c == '\r' || c == ' ' || c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A)
-            || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000 || c == 0xFEFF;
     }
 }

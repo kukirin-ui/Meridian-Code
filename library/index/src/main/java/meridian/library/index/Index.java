@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import meridian.kernel.jscompat.Js;
 import meridian.library.words.Words;
 
 /**
@@ -69,7 +70,7 @@ public final class Index {
 
     /** a card id in the question ("t16", "M07", "r19-confirm-...", "05.C.TERMUX"), or null */
     public Map<String, Object> idRef(String q) {
-        for (String w : Words.js("\\s+").split(NOT_ID.matcher(Words.fold(q)).replaceAll(" "), -1)) {
+        for (String w : Js.re("\\s+").split(NOT_ID.matcher(Words.fold(q)).replaceAll(" "), -1)) {
             if (w.isEmpty()) continue;
             if (byId.containsKey(w)) return byId.get(w);
             if (REF.matcher(w).matches() && shortId.containsKey(w)) return shortId.get(w);

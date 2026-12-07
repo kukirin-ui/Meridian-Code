@@ -1,0 +1,4 @@
+#!/bin/sh
+# jscompat run
+echo "LIBRARY jscompat: used by other stations, nothing to run alone"
+exit 0

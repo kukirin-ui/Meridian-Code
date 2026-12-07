@@ -6,7 +6,9 @@
  "kind": "converter",
  "state": "built",
  "purpose": "The library's words, English and Croatian: fold, stem, words, tokens without stop words.",
- "after": [],
+ "after": [
+  "kernel/jscompat"
+ ],
  "found": [],
  "from": {
   "repo": "clean-meridian",

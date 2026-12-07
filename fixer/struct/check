@@ -1,0 +1,4 @@
+#!/bin/sh
+# struct check
+echo "READY struct: tested in CI (gradle :fixer:struct:test)"
+exit 0
