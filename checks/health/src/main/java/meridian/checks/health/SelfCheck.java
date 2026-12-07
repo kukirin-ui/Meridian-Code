@@ -67,9 +67,11 @@ public final class SelfCheck {
         public AppState(String app, String status, String why, List<String> miss) { this.app = app; this.status = status; this.why = why; this.miss = miss == null ? List.of() : miss; } }
     public static final class Node { public final String id, name, repair, manual, say; public final Pulse.State state;
         public Node(String id, String name, Pulse.State state, String say, String repair, String manual) { this.id = id; this.name = name; this.state = state; this.say = say; this.repair = repair == null ? "" : repair; this.manual = manual == null ? "" : manual; } }
-    /** a model port: should it answer now (it was started, or it is kept always), did it, and what it said */
-    public static final class Port { public final int port; public final String name; public final boolean wanted, up; public final String err;
-        public Port(int port, String name, boolean wanted, boolean up, String err) { this.port = port; this.name = name; this.wanted = wanted; this.up = up; this.err = err; } }
+    /** a model port: should it answer now (it was started, or it is kept always), did it, is it still loading its model, what it said */
+    public static final class Port { public final int port; public final String name; public final boolean wanted, up, loading; public final String err;
+        public Port(int port, String name, boolean wanted, boolean up, String err) { this(port, name, wanted, up, false, err); }
+        public Port(int port, String name, boolean wanted, boolean up, boolean loading, String err) {
+            this.port = port; this.name = name; this.wanted = wanted; this.up = up; this.loading = loading; this.err = err; } }
     /** a round trip through the Termux bridge: a job that only echoes, and whether it came back */
     public static final class Trip { public final boolean ok; public final long ms; public final String out;
         public Trip(boolean ok, long ms, String out) { this.ok = ok; this.ms = ms; this.out = out == null ? "" : out; } }
@@ -154,7 +156,7 @@ public final class SelfCheck {
         }
         /* new: model ports that should answer and do not */
         for (Port p : f.ports) {
-            if (!p.wanted || p.up) continue;
+            if (!p.wanted || p.up || p.loading) continue;
             out.add(new Finding("world:" + p.port, 2, p.name + " (" + p.port + ") does not answer.",
                 "It was started and should answer its health request" + (p.err == null || p.err.isEmpty() ? "." : "; it said: " + Catalogue.gist(p.err) + ".")
                     + " Jobs that need it go to another seat or wait.", FIX_TEXT.get("world"), true, null));
