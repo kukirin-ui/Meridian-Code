@@ -13,7 +13,8 @@ Everything that is wrong, in one list: each problem in one sentence, why it matt
     Roster                  each app against facts Core reads itself
     autoAllowed, summary, repairScore, beatFindings, stepOf, searchVerdict, plainWhy
 
-Pure: whoever calls look() reads the facts (Core's stores, each port's /health, a Termux echo job, os/folder-guard).
+Pure: whoever calls look() reads the facts. Two of them are here: PortProbe (GET /health on 127.0.0.1:<port>, 200 ready,
+503 loading) and TermuxTrip (the echo job and what its answer means); sending the job is the bridge's work (phone/).
 
 Same as old: golden/run.sh compiles the old MaintRules, Recovery and Roster unchanged, cuts the pure members out of
 the old Maintenance unchanged (make_old.py), and records their answers on random cases; HealthSameAsOldTest checks every
