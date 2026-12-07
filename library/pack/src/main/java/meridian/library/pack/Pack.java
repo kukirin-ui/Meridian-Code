@@ -9,7 +9,7 @@ import java.util.Map;
 import meridian.kernel.json.Json;
 
 /**
- * The knowledge pack (data/knowledge-pack.json: the cards, the agent layer for each model size and the tools of each app)
+ * The knowledge pack (knowledge-pack.json, a resource of this station: the cards, the agent layer for each model size and the tools of each app)
  * and the agent layer's text for an app: who and where the model is. From meridian-knowledge.js (FAMILY, famOf, fill,
  * sizeFor, agent, prefixFor). Read-only: an owner's edit makes a new pack, it never changes this one.
  */
@@ -38,6 +38,17 @@ public final class Pack {
         List<Map<String, Object>> cs = new ArrayList<>();
         for (Object c : (List<Object>) m.get("cards")) if (c instanceof Map) cs.add((Map<String, Object>) c);
         cards = Collections.unmodifiableList(cs);
+    }
+
+    /** the pack this station carries */
+    public static Pack builtIn() {
+        try (java.io.InputStream in = Pack.class.getResourceAsStream("/knowledge-pack.json")) {
+            if (in == null) throw new IllegalStateException("knowledge-pack.json is not on the class path");
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            return new Pack(new String(b.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
     }
 
     /** an app by id or package, or null */

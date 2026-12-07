@@ -14,4 +14,4 @@ From meridian-knowledge.js (FAMILY, fill, sizeFor, agent, prefixFor (lines 295-3
 
 ## Data
 
-- data/knowledge-pack.json: the pack as Core serves it (version 2026-11-18, 3559 cards: 99 proven, 2927 verified, 394 inbox, 139 method)
+- src/main/resources/knowledge-pack.json: the pack as Core serves it (version 2026-11-18, 3559 cards: 99 proven, 2927 verified, 394 inbox, 139 method)
