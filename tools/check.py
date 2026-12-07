@@ -4,6 +4,8 @@
 A station is a folder with:
     station.json   what it is (id, name, kind, state, purpose), what it needs first (after) and what it found in the old code
     CONTEXT.md     the same in plain words: what the old code really does, inputs, outputs, open questions
+    RULES.md       what it must always and never do, and what checks each rule
+    TASK.md        its open work, while it is not built
     run            its program (exit 3 = NOTBUILT while it is not written)
     check          says whether it is ready (0) or not
     conf/ data/ log/   its own settings, data and log, nobody else's
@@ -23,6 +25,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KINDS = {"service", "script", "converter", "store", "endpoint", "rule", "ui"}
 STATES = {"found", "planned", "proposed", "merged", "built"}
+# the only names a station folder may hold (build/ is Gradle's output and is not tracked)
+ALLOWED = {"station.json", "CONTEXT.md", "RULES.md", "TASK.md", "run", "check", "conf", "data", "log", "found", "src", "build",
+           "golden", "golden.js", "golden.py"}
+AREA_FILES = ("AGENTS.md", "RULES.md", "ROADMAP.md", "ORDER")
 
 
 def areas():
@@ -38,9 +44,14 @@ def main():
     everywhere = {a + "/" + n for a, ap in areas() for n in os.listdir(ap) if os.path.isfile(os.path.join(ap, n, "station.json"))}
     for area, ap in areas():
         st = {}
+        for f in AREA_FILES[:3]:
+            if not os.path.isfile(os.path.join(ap, f)):
+                errs.append(area + ": " + f + " missing (python3 tools/scaffold.py fill)")
         for name in sorted(os.listdir(ap)):
             d = os.path.join(ap, name)
             if not os.path.isdir(d):
+                if name not in AREA_FILES and name != "CONTEXT.md":
+                    errs.append(area + ": not allowed in an area folder: " + name)
                 continue
             where = area + "/" + name
             try:
@@ -56,7 +67,11 @@ def main():
                 errs.append(where + ": kind must be one of " + ", ".join(sorted(KINDS)))
             if m.get("state") not in STATES:
                 errs.append(where + ": state must be one of " + ", ".join(sorted(STATES)))
-            for f in ("CONTEXT.md", "run", "check"):
+            extra = sorted(set(os.listdir(d)) - ALLOWED)
+            if extra:
+                errs.append(where + ": not allowed in a station folder: " + ", ".join(extra))
+            need = ["CONTEXT.md", "RULES.md", "run", "check"] + (["TASK.md"] if m.get("state") != "built" else [])
+            for f in need:
                 if not os.path.isfile(os.path.join(d, f)):
                     errs.append(where + ": " + f + " missing")
             for f in ("run", "check"):
