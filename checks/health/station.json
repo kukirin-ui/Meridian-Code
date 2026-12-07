@@ -1,0 +1,59 @@
+{
+ "station": 1,
+ "area": "checks",
+ "id": "health",
+ "name": "Self-check",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Everything that is wrong, in one list: each problem in one sentence, why it matters, and its repair; repairs Core may run by itself are bounded (read-write mode, never suspended, 3 a day each). Checks what the old Core checked and what it never did: the model ports, the Termux bridge, the apps' check-ins, the phone's folder.",
+ "after": [
+  "checks/pulse",
+  "kernel/health",
+  "kernel/json"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java",
+   "symbols": [
+    "Finding",
+    "autoAllowed",
+    "summary",
+    "look",
+    "repairScore",
+    "beatFindings",
+    "recentErrors",
+    "errors",
+    "seenKey",
+    "stillShown",
+    "FIX_TEXT",
+    "stepOf",
+    "searchVerdict",
+    "plainWhy",
+    "STILL_LOADING",
+    "OFF",
+    "MAX_AUTO_PER_DAY"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/MaintRules.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Recovery.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Roster.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Health.java"
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core's own look at itself: what needs you, with a repair where one exists."
+}

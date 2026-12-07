@@ -1,0 +1,316 @@
+package meridian.checks.health;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import meridian.checks.pulse.Pulse;
+import meridian.kernel.health.State;
+
+/**
+ * Everything that is wrong, in one list. look(Facts) turns what Core knows into findings: each problem in one sentence,
+ * why it matters, its repair (or where the owner taps), whether Core may run that repair by itself.
+ *
+ * From the old Core (Maintenance 3.0.32, same words and order): Survival Mode, the deep check's age, the Caretaker's last
+ * run, setup, search by meaning, Termux's permission, apps that stopped, the day's errors through the catalogue, the
+ * roster, the pulse. New, what nothing checked before: every model port that should answer and does not, a round trip
+ * through the Termux bridge, the phone's folder (os/folder-guard's findings).
+ *
+ * Pure: the facts are read by whoever calls it (on the phone: Core's stores, an HTTP look at each port, a Termux job).
+ */
+public final class SelfCheck {
+    private SelfCheck() { }
+
+    public static final String READ = "read", WRITE = "write";
+    public static final int MAX_AUTO_PER_DAY = 3;
+    public static final long DAY = 24L * 3600_000L, DEEP_EVERY = 7 * DAY, CRASH_DAYS = 7 * DAY;
+    public static final String STILL_LOADING = "still loading", OFF = "off by you";
+    public static final String[] FAMILY = { "chat", "gaming", "parallel", "nullcloud" };
+
+    /** one problem; level 2 needs the owner, 1 is worth a look; fix null: only the owner can, see where */
+    public static final class Finding {
+        public final String id, title, why, fix, where; public final boolean auto; public final int level;
+        public Finding(String id, int level, String title, String why, String fix, boolean auto, String where) {
+            this.id = id; this.level = level; this.title = title; this.why = why; this.fix = fix; this.auto = auto; this.where = where;
+        }
+        @Override public String toString() { return id + " [" + level + "] " + title; }
+    }
+
+    public static final Map<String, String> FIX_TEXT;
+    static {
+        Map<String, String> m = new HashMap<>();
+        m.put("storage", "Run the Caretaker's upkeep: it compacts the knowledge and gives space back (your files are never touched)");
+        m.put("deepcheck", "Check the knowledge database and the Trust Ledger");
+        m.put("care", "Run the Caretaker's upkeep now");
+        m.put("search", "Start search by meaning again in Termux and wait until it answers");
+        m.put("termuxagain", "Run Termux's part of setup again: it reinstalls what is missing (models already on the phone stay)");
+        m.put("setup", "Continue setup: a damaged download is fetched again and checked");
+        m.put("world", "Start this model server again with its own settings");
+        FIX_TEXT = Collections.unmodifiableMap(m);
+    }
+
+    /* ---------------------------------------------------------------- the facts */
+
+    public static final class SetupStep { public final String id, title, state, detail, why;
+        public SetupStep(String id, String title, String state, String detail, String why) { this.id = id; this.title = title; this.state = state; this.detail = detail == null ? "" : detail; this.why = why == null ? "" : why; } }
+    public static final class Crash { public final String app, what; public final long at;
+        public Crash(String app, long at, String what) { this.app = app; this.at = at; this.what = what == null ? "" : what; } }
+    public static final class Err { public final String from, text; public final long at;
+        public Err(String from, long at, String text) { this.from = from; this.at = at; this.text = text == null ? "" : text; } }
+    public static final class AppState { public final String app, status, why; public final List<String> miss;
+        public AppState(String app, String status, String why, List<String> miss) { this.app = app; this.status = status; this.why = why; this.miss = miss == null ? List.of() : miss; } }
+    public static final class Node { public final String id, name, repair, manual, say; public final Pulse.State state;
+        public Node(String id, String name, Pulse.State state, String say, String repair, String manual) { this.id = id; this.name = name; this.state = state; this.say = say; this.repair = repair == null ? "" : repair; this.manual = manual == null ? "" : manual; } }
+    /** a model port: should it answer now (it was started, or it is kept always), did it, and what it said */
+    public static final class Port { public final int port; public final String name; public final boolean wanted, up; public final String err;
+        public Port(int port, String name, boolean wanted, boolean up, String err) { this.port = port; this.name = name; this.wanted = wanted; this.up = up; this.err = err; } }
+    /** a round trip through the Termux bridge: a job that only echoes, and whether it came back */
+    public static final class Trip { public final boolean ok; public final long ms; public final String out;
+        public Trip(boolean ok, long ms, String out) { this.ok = ok; this.ms = ms; this.out = out == null ? "" : out; } }
+
+    /** what Core knows now; every list may be empty, every object null when it was not read */
+    public static final class Facts {
+        public long now;
+        public State survival = State.ONLINE; public List<String> reasons = List.of();
+        public long deepCheckedAt;
+        public List<String> careFailed = List.of();
+        public List<SetupStep> setup = List.of();
+        public boolean termuxInstalled, termuxPermitted = true;
+        public String searchWhy = ""; public boolean searchUp;
+        public List<Crash> crashes = List.of(); public long crashSeen;
+        public List<Err> errors = List.of(); public Map<String, Long> errorRepairedAt = Map.of();
+        public List<AppState> roster = List.of();
+        public List<Node> pulse = List.of();
+        public List<Port> ports = List.of();
+        public Trip trip;
+        public List<String> folders = List.of();
+    }
+
+    /* ---------------------------------------------------------------- what is wrong now */
+
+    public static List<Finding> look(Facts f) {
+        List<Finding> out = new ArrayList<>();
+        String reasons = joined(f.reasons);
+        /* 1 Survival Mode */
+        if (f.survival == State.STORAGE_CRITICAL)
+            out.add(new Finding("storage", 2, "The phone is almost out of space.", "Core takes only small writes now, so new cards and learning wait. " + reasons,
+                FIX_TEXT.get("storage"), true, null));
+        else if (f.survival == State.RECOVERY)
+            out.add(new Finding("recovery", 2, "Core's knowledge failed its check.", "The apps' writes wait until it passes, so nothing wrong spreads. " + reasons,
+                "Check the knowledge database and the Trust Ledger again", true, null));
+        else if (f.survival == State.DEGRADED)
+            out.add(new Finding("degraded", 1, "One part of Core is isolated.", "The rest works. " + reasons,
+                "Check the knowledge database and the Trust Ledger again", true, null));
+        /* 2 the deep check, if it is old */
+        if (f.survival != State.RECOVERY && f.now - f.deepCheckedAt > DEEP_EVERY)
+            out.add(new Finding("deepcheck", 1, f.deepCheckedAt == 0 ? "The knowledge was never fully checked." : "The knowledge was last fully checked " + days(f.now, f.deepCheckedAt) + " days ago.",
+                "A full check finds damage early, before an app reads a wrong card. It usually runs while the phone charges.",
+                "Check the knowledge database and the Trust Ledger now (a few seconds)", true, null));
+        /* 3 the Caretaker's last run */
+        if (!f.careFailed.isEmpty())
+            out.add(new Finding("care", 1, "Part of the last upkeep failed.", String.join("; ", f.careFailed) + ".", "Run the Caretaker's upkeep again", true, null));
+        /* 4 setup */
+        boolean termuxReady = false;
+        for (SetupStep s : f.setup) {
+            if ("termuxsetup".equals(s.id) && "done".equals(s.state)) termuxReady = true;
+            if ("done".equals(s.state) || "running".equals(s.state) || "optional".equals(s.state)) continue;
+            out.add(setupFinding(s));
+        }
+        /* 5 search by meaning, only once Termux's part is set up, only when starting it failed */
+        if (termuxReady && !f.searchWhy.isEmpty() && !f.searchUp)
+            out.add(new Finding("search", 2, "Search by meaning could not be started.", "Core keeps it running by itself; " + (f.searchWhy.matches("(?s).*[A-Za-z0-9].*")
+                ? "this time Termux said: " + f.searchWhy.trim() : "this time Termux gave no answer: it may not be running, or Meridian may not be allowed to run commands in it (Core's helper or Termux's permission).")
+                + " Plain word search still works.", "Try to start it again in Termux and wait until it answers", true, null));
+        /* 6 Termux's run permission */
+        if (f.termuxInstalled && !f.termuxPermitted)
+            out.add(new Finding("termuxperm", 2, "Core may not start Termux jobs.", "Models, search and Parallel's sandbox all run in Termux.", null, false,
+                "Android Settings › Apps › Meridian Core › Permissions › Additional permissions › Run commands in Termux"));
+        /* 7 apps that stopped, not seen yet */
+        long newest = 0; int n = 0; String first = null;
+        for (Crash c : f.crashes) {
+            if (c.at <= f.crashSeen || f.now - c.at > CRASH_DAYS) continue;
+            n++; if (c.at > newest) { newest = c.at; first = name(c.app) + " " + c.what; }
+        }
+        if (n > 0)
+            out.add(new Finding("crash", 1, n == 1 ? "An app stopped: " + clip(first, 140) + "." : n + " times an app stopped this week. Last: " + clip(first, 120) + ".",
+                "Android's own reason is kept in that app's Flight recorder (the orb › Flight recorder). Tell me if it happens again.", "Mark as seen", false, null));
+        /* 8 the day's errors through the catalogue; the same error repeated shows once */
+        errors(f, out);
+        /* 9 the roster */
+        for (AppState a : f.roster) {
+            if ("STALE".equals(a.status))
+                out.add(new Finding("roster:" + a.app, 1, name(a.app) + " is out of step with Core.", a.why + ".", null, false,
+                    "Open " + name(a.app) + " once (update the family together if it is on another release)"));
+            if (!a.miss.isEmpty() && "DEGRADED".equals(a.status))
+                out.add(new Finding("roster-miss:" + a.app, 1, name(a.app) + ": " + (a.miss.size() == 1 ? "one part" : a.miss.size() + " parts") + " of the app did not start.",
+                    a.why + ". The rest of " + name(a.app) + " works; what those parts do is off until they start.", null, false,
+                    "Update " + name(a.app) + " to a complete build of this release (its Flight recorder has the error)"));
+        }
+        /* new: model ports that should answer and do not */
+        for (Port p : f.ports) {
+            if (!p.wanted || p.up) continue;
+            out.add(new Finding("world:" + p.port, 2, p.name + " (" + p.port + ") does not answer.",
+                "It was started and should answer its health request" + (p.err == null || p.err.isEmpty() ? "." : "; it said: " + Catalogue.gist(p.err) + ".")
+                    + " Jobs that need it go to another seat or wait.", FIX_TEXT.get("world"), true, null));
+        }
+        /* new: the Termux bridge itself, not only its permission */
+        if (f.trip != null && !f.trip.ok && f.termuxInstalled && f.termuxPermitted)
+            out.add(new Finding("termux", 2, "A test job through Termux did not come back.", "Every model, search and sandbox job goes this way. " + plainWhy(f.trip.out),
+                null, false, "Open Termux once so Android lets it run, then look again"));
+        /* new: the phone's folder */
+        if (!f.folders.isEmpty())
+            out.add(new Finding("folders", 1, f.folders.size() == 1 ? "One thing in Meridian's folder is out of place." : f.folders.size() + " things in Meridian's folder are out of place.",
+                String.join("; ", f.folders.subList(0, Math.min(5, f.folders.size()))) + (f.folders.size() > 5 ? "; ..." : "") + ". Nothing is moved or deleted without you.",
+                null, false, "Settings › Health › Folders"));
+        /* the pulse, with its real repair; a repair already listed is not said twice */
+        Set<String> said = new HashSet<>();
+        for (Finding x : out) said.add(x.id);
+        for (Node node : f.pulse) out.addAll(beatFindings(node, said));
+        return out;
+    }
+
+    static Finding setupFinding(SetupStep s) {
+        String title = s.title + ("failed".equals(s.state) ? " failed." : " is not set up yet.");
+        String id = "setup:" + s.id;
+        if ("termux".equals(s.detail)) return new Finding(id, 2, "Termux is not installed.", s.why, null, false, "Settings › Meridian setup › Get Termux (F-Droid)");
+        if ("termuxapi".equals(s.detail)) return new Finding(id, 2, "Termux:API is not installed.", s.why, null, false, "Settings › Meridian setup › Get Termux:API (F-Droid)");
+        if ("connect".equals(s.detail)) return new Finding(id, 2, "Core is not allowed to run Termux commands yet.", s.why, null, false, "Settings › Termux › Connect Termux (once)");
+        if ("mobile".equals(s.detail)) return new Finding(id, 1, s.title + " waits for Wi-Fi.", s.why + " It downloads by itself on Wi-Fi.", null, false, "Settings › Meridian setup › Download now (uses mobile data)");
+        if (s.detail.startsWith("Core's internet is off")) return new Finding(id, 1, s.title + " waits: Core's internet is off.", s.why, null, false, "Settings › Internet");
+        if ("translator".equals(s.id) && s.detail.contains("HTTP 404"))
+            return new Finding(id, 1, "The Croatian translator cannot be downloaded now.", "Its source (Mozilla's old model repository) was closed. It is optional: Meridian works in English without it.",
+                null, false, "Nothing to do now: a new source comes with an update");
+        return new Finding(id, 2, title, s.why + (s.detail.isEmpty() ? "" : " Last: " + s.detail + "."), "Continue setup where it stopped", true, null);
+    }
+
+    static void errors(Facts f, List<Finding> out) {
+        Map<String, Integer> count = new LinkedHashMap<>(); Map<String, Err> last = new HashMap<>(); Map<String, Catalogue.Rule> rule = new HashMap<>();
+        for (Err e : f.errors) {
+            Catalogue.Rule r = Catalogue.match(e.text);
+            if (r == null && e.from.endsWith("· stopped")) continue;   /* a crash with no known cause is already item 7 */
+            String key = r != null ? "err:" + r.key : "err:?" + Integer.toHexString(Catalogue.sameAs(e.text).hashCode());
+            Long repaired = f.errorRepairedAt.get(key);
+            if (!stillShown(e.at, repaired == null ? 0 : repaired)) continue;
+            count.merge(key, 1, Integer::sum);
+            if (!last.containsKey(key) || last.get(key).at < e.at) last.put(key, e);
+            if (r != null) rule.put(key, r);
+        }
+        Set<String> have = new HashSet<>(); for (Finding x : out) have.add(x.id);
+        for (Map.Entry<String, Integer> en : count.entrySet()) {
+            String key = en.getKey(); Err e = last.get(key); Catalogue.Rule r = rule.get(key); int n = en.getValue();
+            String times = n == 1 ? "" : " (" + n + " times today)";
+            if (r != null) {
+                if (r.fix != null && have.contains(r.fix)) continue;
+                out.add(new Finding(key, r.fix != null ? 2 : 1, r.plain + times, "Seen in " + e.from + ": " + Catalogue.gist(e.text),
+                    r.fix == null ? null : FIX_TEXT.get(r.fix), r.fix != null, r.where));
+            } else {
+                out.add(new Finding(key, 1, "An error Core does not know yet" + times + ".", "Seen in " + e.from + ": " + Catalogue.gist(e.text)
+                    + " Core will not guess at a repair. If it keeps coming back, copy it to the owner so a rule can be added.", null, false, "Leave it, or copy the text from the Flight recorder"));
+            }
+        }
+    }
+
+    /** the finding for one judged station of the pulse: LATE and NEVER are worth a look, FAILING needs the owner */
+    public static List<Finding> beatFindings(Node n, Set<String> said) {
+        List<Finding> out = new ArrayList<>();
+        if (n == null || n.say == null) return out;
+        if (!n.repair.isEmpty() && said.contains(n.repair)) return out;
+        String fix = n.repair.isEmpty() ? null : FIX_TEXT.get(n.repair);
+        out.add(new Finding("beat:" + n.id, n.state == Pulse.State.FAILING ? 2 : 1, n.say, n.manual, fix, false, fix == null ? "Ask Aurora about " + n.name : null));
+        return out;
+    }
+
+    /* ---------------------------------------------------------------- the rules */
+
+    /** may Core repair this by itself now? only in read-write, never suspended, only safe repairs, at most 3 a day */
+    public static boolean autoAllowed(String mode, boolean suspended, boolean safe, int triesToday) {
+        return WRITE.equals(mode) && !suspended && safe && triesToday < MAX_AUTO_PER_DAY;
+    }
+
+    /** the one line at the top */
+    public static String summary(int needYou, int worthALook) {
+        if (needYou == 0 && worthALook == 0) return "All good. Nothing needs you.";
+        if (needYou == 0) return worthALook == 1 ? "All works. One thing is worth a look." : "All works. " + worthALook + " things are worth a look.";
+        return needYou == 1 ? "One thing needs you." : needYou + " things need you.";
+    }
+
+    /** an error is shown when it came after the last repair of that same error */
+    public static boolean stillShown(long errorAt, long repairedAt) { return errorAt > repairedAt; }
+
+    /** the repairs' score from Trust Ledger rows {event, decision}; a later maint.verify PASS moves one UNRESOLVED to worked */
+    public static Map<String, Object> repairScore(List<String[]> rows) {
+        int pass = 0, fail = 0, open = 0, blocked = 0, broken = 0, later = 0;
+        for (String[] r : rows) {
+            String d = r[1] == null ? "" : r[1];
+            if ("maint.verify".equals(r[0])) { if ("PASS".equals(d)) later++; continue; }
+            if ("PASS".equals(d)) pass++; else if ("FAIL".equals(d)) fail++; else if ("UNRESOLVED".equals(d)) open++;
+            else if ("BLOCKED".equals(d)) blocked++; else broken++;
+        }
+        later = Math.min(later, open);
+        int worked = pass + later, tried = worked + fail + (open - later);
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("days", 30); o.put("worked", worked); o.put("failed", fail); o.put("open", open - later); o.put("blocked", blocked); o.put("broken", broken);
+        o.put("rate", tried == 0 ? null : (Object) Math.round(100.0 * worked / tried));
+        return o;
+    }
+
+    /* ---------------------------------------------------------------- what a Termux job's output means */
+
+    /** the starter's last STEP / WAIT / OK line (null: nothing yet) */
+    public static String stepOf(String text) {
+        String step = null;
+        for (String l : String.valueOf(text).split("\n")) {
+            l = l.trim();
+            if (l.startsWith("STEP ")) step = l.replaceFirst("^STEP \\d+/\\d+ ", "");
+            else if (l.startsWith("OK ")) step = l.substring(3);
+            else if (l.startsWith("WAIT ") && step != null && !step.contains("loading")) step = step + " (loading the model)";
+        }
+        return step;
+    }
+
+    /** null = READY (exit 0); OFF when the owner turned it off; else the reason in plain words */
+    public static String searchVerdict(String text, int code, String err) {
+        String t = String.valueOf(text);
+        if (code == 0 && Pattern.compile("(?m)^READY ").matcher(t).find()) return null;
+        if (Pattern.compile("(?m)^OFF ").matcher(t).find()) return OFF;
+        return plainWhy(t + "\n" + (err == null ? "" : err));
+    }
+
+    /** Termux's answer in plain words */
+    public static String plainWhy(String out) {
+        Matcher m = Pattern.compile("LOW_RAM available_kb=(\\d+)").matcher(out);
+        if (m.find()) return "the phone had only " + (Long.parseLong(m.group(1)) / 1024) + " MB of memory free; it needs 1 GB (close a model or a game, it starts again by itself).";
+        if (out.contains("embedding model missing")) return "the 0.6B model is not in ~/models (Meridian setup brings it).";
+        if (out.contains("search is not installed") || out.contains("llama-server not found")) return "its tools are not installed in Termux (Meridian setup installs them).";
+        if (out.contains("is occupied")) return "another program uses port 8085.";
+        m = Pattern.compile("(?m)^UNRESOLVED still loading after (\\d+) s").matcher(out);
+        if (m.find()) return STILL_LOADING + " after " + m.group(1) + " s: the model may answer a little later (Core looks again by itself).";
+        if (Pattern.compile("(?m)^KILLED ").matcher(out).find())
+            return "Android stopped the search server while it was starting (nothing in its log). Turn on Developer options › Disable child process restrictions, then tap Repair again.";
+        m = Pattern.compile("(?m)^FAILED (.+)$").matcher(out);
+        String failed = null; while (m.find()) failed = m.group(1).trim();
+        if (failed != null && !failed.isEmpty()) { String g = Catalogue.gist(failed); return (g.isEmpty() ? failed : g) + "."; }
+        String rest = out.replaceAll("(?m)^\\s*(FAILED\\s*)?$", "").replaceAll("(?m)^exit -?\\d+\\s*$", "").trim();
+        if (rest.isEmpty()) {
+            Matcher x = Pattern.compile("(?m)^exit (-?\\d+)").matcher(out);
+            return "Termux ended the job without a result" + (x.find() ? " (exit " + x.group(1) + ")" : "") + ": the server did not answer.";
+        }
+        String last = Catalogue.gist(rest.replace("FAILED", "").trim());
+        return last.isEmpty() ? "it did not answer." : last + ".";
+    }
+
+    /* ---------------------------------------------------------------- helpers */
+
+    static String joined(List<String> a) { return a == null || a.isEmpty() ? "" : String.join("; ", a) + "."; }
+    static long days(long now, long at) { return Math.max(1, (now - at) / DAY); }
+    static String clip(String s, int n) { return s == null ? "" : s.length() <= n ? s : s.substring(0, n); }
+    public static String name(String app) {
+        switch (app) { case "core": return "Core"; case "chat": return "Chat"; case "gaming": return "Gaming"; case "parallel": return "Parallel"; case "nullcloud": return "NullCloud"; default: return app; }
+    }
+}
