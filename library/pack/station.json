@@ -5,7 +5,7 @@
  "name": "Pack",
  "kind": "store",
  "state": "built",
- "purpose": "The knowledge pack (data/knowledge-pack.json, 3559 cards) and the agent layer's text for each app and model size.",
+ "purpose": "The knowledge pack (knowledge-pack.json, 3559 cards, carried as a resource) and the agent layer's text for each app and model size.",
  "after": [
   "kernel/json"
  ],

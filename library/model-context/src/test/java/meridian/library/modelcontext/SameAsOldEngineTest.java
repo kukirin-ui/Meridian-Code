@@ -1,10 +1,8 @@
 package meridian.library.modelcontext;
 
 import static org.junit.Assert.assertEquals;
-import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,8 +27,7 @@ public class SameAsOldEngineTest {
     static Search search; static ModelContext mc;
 
     @BeforeClass public static void load() throws Exception {
-        File f = new File("../pack/data/knowledge-pack.json");
-        Pack p = new Pack(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        Pack p = Pack.builtIn();
         search = new Search(new Index(p.cards));
         mc = new ModelContext(p, search);
     }
