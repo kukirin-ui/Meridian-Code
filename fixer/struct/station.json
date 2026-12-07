@@ -9,7 +9,8 @@
  "after": [
   "kernel/text",
   "kernel/jscompat",
-  "sbfl"
+  "sbfl",
+  "kernel/json"
  ],
  "found": [],
  "from": {
