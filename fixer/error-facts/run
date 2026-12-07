@@ -1,0 +1,4 @@
+#!/bin/sh
+# error-facts run
+echo "LIBRARY error-facts: used by other stations, nothing to run alone"
+exit 0

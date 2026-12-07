@@ -219,7 +219,7 @@ public final class ModelContext {
     }
 
     /* JavaScript's /i without /u never folds a non-ASCII letter into an ASCII one (no Kelvin sign for k): ASCII folding only */
-    private static final int CI = Pattern.CASE_INSENSITIVE;
+    private static final int CI = Js.I;
     private static final Pattern CARD_WORD = Js.re("\\b(card|kartic|recipe|recept)\\w*", CI),
         HELLO = Js.re("^(hi|hello|hey|thanks|thank you|bok|hvala|ok|okay|pozdrav|cao|zdravo)\\b", CI),
         TASK = Js.re("\\b(error|fail|failed|fails|not working|doesn'?t work|crash|broken|stuck|slow|fix|install|build|compile|termux|adb|llama|gguf|vulkan|opencl|gpu|root|magisk|twrp|rom|flash|bootloop|fastboot|windows|bsod|driver|ssh|server|ollama|webui|pkg|apt|pip|npm|git|python|kernel|battery|overheat|hot|wifi|dns|vpn|permission|denied|how (do|can|to)|why does|command|script|apk|signing|theme|benchmark)\\b", CI),

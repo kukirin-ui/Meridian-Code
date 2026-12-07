@@ -1,0 +1,4 @@
+#!/bin/sh
+# templates run
+echo "LIBRARY templates: used by other stations, nothing to run alone"
+exit 0

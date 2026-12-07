@@ -12,7 +12,12 @@ ladder                             built     causes, checks, kernel/proof
 audit                              proposed  ladder
 model-repair                       proposed  code-slice, ladder
 model-record                       proposed  model-repair
+program                            built     kernel/jscompat
+error-facts                        built     program, kernel/jscompat
 sbfl                               built     kernel/jscompat
+localize                           built     error-facts, program, sbfl, kernel/jscompat
 struct                             built     kernel/text, kernel/jscompat, sbfl
 system-model                       built     hitting-sets, kernel/json, kernel/jscompat
 mbd                                built     system-model, hitting-sets, kernel/json, kernel/jscompat
+templates                          built     localize, error-facts, program, sbfl, kernel/jscompat, kernel/json
+template-repair                    built     templates, error-facts, program, kernel/jscompat

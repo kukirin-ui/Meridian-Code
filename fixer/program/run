@@ -1,0 +1,4 @@
+#!/bin/sh
+# program run
+echo "LIBRARY program: used by other stations, nothing to run alone"
+exit 0

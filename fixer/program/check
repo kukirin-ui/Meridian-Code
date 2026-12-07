@@ -1,0 +1,4 @@
+#!/bin/sh
+# program check
+echo "READY program: tested in CI (gradle :fixer:program:test)"
+exit 0

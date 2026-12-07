@@ -1,0 +1,20 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "error-facts",
+ "name": "Error facts",
+ "kind": "converter",
+ "state": "built",
+ "purpose": "What an error text says, in 10 languages: the file:line places in reading order, unknown names, the compiler's suggestions, a missing module, syntax or not, the error class, the output lines that differ.",
+ "after": [
+  "program",
+  "kernel/jscompat"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/parallel/web/meridian-repair.js",
+  "where": "LOC, locations, NAME_RX, namesIn, suggestions, MOD_RX, missingModule, STD, BUILTINS, isSyntax, isDiff, errClass, differing",
+  "how": "rewritten in Java; the same answers, held by RepairSameAsOldTest (108 real generated cases in 9 languages, 81 repair loops)"
+ }
+}

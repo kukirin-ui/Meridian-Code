@@ -1,0 +1,4 @@
+#!/bin/sh
+# template-repair run
+echo "LIBRARY template-repair: used by other stations, nothing to run alone"
+exit 0
