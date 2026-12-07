@@ -1,0 +1,22 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "mbd",
+ "name": "Model-based diagnosis",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Consistency-based diagnosis from evidence: diagnoses with probabilities, the check that tells most (GDE), a repair only when confirmed, and all of it in words; Android's network measurements as evidence.",
+ "after": [
+  "system-model",
+  "hitting-sets",
+  "kernel/json",
+  "kernel/jscompat"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/parallel/web/meridian-mbd.js",
+  "where": "session, observationsFromAndroidNet",
+  "how": "rewritten in Java; the same answers, held by MbdSameAsOldTest (160 sessions, 663 states, 300 conflict collections)"
+ }
+}

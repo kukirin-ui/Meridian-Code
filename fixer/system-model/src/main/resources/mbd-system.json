@@ -1,0 +1,1262 @@
+{
+ "sd": {
+  "version": 2,
+  "defaultPrior": 0.05,
+  "components": {
+   "termux.app": {
+    "p": 0.01,
+    "deps": [],
+    "label": "the Termux app itself"
+   },
+   "termux.api": {
+    "p": 0.15,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "the Termux:API Android app"
+   },
+   "termux.storage": {
+    "p": 0.15,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "Termux shared-storage access ($HOME/storage)"
+   },
+   "pkg.nodejs": {
+    "p": 0.08,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "Node.js (package nodejs)"
+   },
+   "pkg.npm": {
+    "p": 0.05,
+    "deps": [
+     "pkg.nodejs"
+    ],
+    "label": "the npm tool (ships inside nodejs)",
+    "tool": true
+   },
+   "pkg.python": {
+    "p": 0.08,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "Python"
+   },
+   "pkg.clang": {
+    "p": 0.08,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "clang (C/C++ compiler)"
+   },
+   "pkg.git": {
+    "p": 0.05,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "git"
+   },
+   "pkg.llama-cpp": {
+    "p": 0.1,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "llama.cpp binaries (package llama-cpp)"
+   },
+   "pkg.termux-api": {
+    "p": 0.1,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "the termux-api command-line package"
+   },
+   "project.folder": {
+    "p": 0.1,
+    "deps": [
+     "termux.storage"
+    ],
+    "label": "the project folder"
+   },
+   "project.runsh": {
+    "p": 0.15,
+    "deps": [
+     "project.folder"
+    ],
+    "label": "the project's run.sh"
+   },
+   "project.deps": {
+    "p": 0.2,
+    "deps": [
+     "project.folder"
+    ],
+    "label": "the project's installed dependencies"
+   },
+   "android.net": {
+    "p": 0.05,
+    "deps": [],
+    "label": "the phone's active network (Wi-Fi, mobile data or VPN)"
+   },
+   "net.reach": {
+    "p": 0.08,
+    "deps": [
+     "android.net"
+    ],
+    "label": "internet reachability (IP traffic gets out)"
+   },
+   "net.dns": {
+    "p": 0.05,
+    "deps": [
+     {
+      "id": "net.reach",
+      "exercised": false
+     },
+     {
+      "id": "pkg.resolv-conf",
+      "exercised": false,
+      "side": "termux"
+     }
+    ],
+    "label": "DNS name resolution"
+   },
+   "pkg.resolv-conf": {
+    "p": 0.05,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "Termux's own resolver config (package resolv-conf, $PREFIX/etc/resolv.conf)"
+   },
+   "hw.cpu": {
+    "p": 0.02,
+    "deps": [],
+    "label": "the CPU instruction set (features a native build expects)"
+   },
+   "engine.llama": {
+    "p": 0.1,
+    "deps": [
+     {
+      "fromMap": "cmdpkg",
+      "key": "llama-cli",
+      "prefix": "pkg.",
+      "closure": "pkgdeps"
+     },
+     "hw.cpu",
+     "resource.memory"
+    ],
+    "label": "the local llama engine"
+   },
+   "resource.memory": {
+    "p": 0.1,
+    "deps": [],
+    "label": "free memory"
+   },
+   "resource.storage": {
+    "p": 0.05,
+    "deps": [],
+    "label": "free storage"
+   },
+   "resource.thermal": {
+    "p": 0.05,
+    "deps": [],
+    "label": "phone temperature"
+   },
+   "resource.battery": {
+    "p": 0.03,
+    "deps": [],
+    "label": "battery / power saving"
+   }
+  },
+  "aliases": {
+   "pkg.node": "pkg.nodejs",
+   "pkg.llama": "pkg.llama-cpp"
+  },
+  "aliasTemplates": [
+   {
+    "match": "code.{lang}.{cat}",
+    "map": {
+     "lang": "langalias"
+    }
+   },
+   {
+    "match": "pkg.{name}",
+    "map": {
+     "name": "cmdpkg"
+    }
+   }
+  ],
+  "templates": [
+   {
+    "match": "code.{lang}.import",
+    "p": 0.25,
+    "deps": [
+     "project.deps",
+     "@langpkg:{lang}"
+    ],
+    "label": "imports in {lang} code"
+   },
+   {
+    "match": "code.{lang}.syntax",
+    "p": 0.3,
+    "deps": [],
+    "label": "{lang} syntax"
+   },
+   {
+    "match": "code.{lang}.type",
+    "p": 0.3,
+    "deps": [],
+    "label": "{lang} types"
+   },
+   {
+    "match": "code.{lang}.memory",
+    "p": 0.15,
+    "deps": [],
+    "label": "{lang} memory safety"
+   },
+   {
+    "match": "code.{lang}.lint",
+    "p": 0.3,
+    "deps": [],
+    "label": "{lang} lint"
+   },
+   {
+    "match": "code.{lang}.security",
+    "p": 0.1,
+    "deps": [],
+    "label": "{lang} security"
+   },
+   {
+    "match": "app.{pkg}.crash",
+    "p": 0.15,
+    "deps": [
+     {
+      "id": "resource.memory",
+      "exercised": false
+     }
+    ],
+    "label": "app {pkg}"
+   },
+   {
+    "match": "proc.run.sh",
+    "p": 0.05,
+    "deps": [
+     "project.runsh",
+     {
+      "id": "resource.memory",
+      "exercised": false
+     }
+    ],
+    "label": "the project's run.sh process"
+   },
+   {
+    "match": "proc.{name}.sh",
+    "p": 0.1,
+    "deps": [
+     "project.folder",
+     "termux.app",
+     {
+      "id": "resource.memory",
+      "exercised": false
+     }
+    ],
+    "label": "script {name}.sh"
+   },
+   {
+    "match": "proc.{name}.py",
+    "p": 0.1,
+    "deps": [
+     "project.folder",
+     {
+      "fromMap": "cmdpkg",
+      "key": "python",
+      "prefix": "pkg.",
+      "closure": "pkgdeps"
+     },
+     {
+      "id": "resource.memory",
+      "exercised": false
+     }
+    ],
+    "label": "Python script {name}.py"
+   },
+   {
+    "match": "proc.{name}.js",
+    "p": 0.1,
+    "deps": [
+     "project.folder",
+     {
+      "fromMap": "cmdpkg",
+      "key": "node",
+      "prefix": "pkg.",
+      "closure": "pkgdeps"
+     },
+     {
+      "id": "resource.memory",
+      "exercised": false
+     }
+    ],
+    "label": "Node script {name}.js"
+   },
+   {
+    "match": "proc.{name}",
+    "p": 0.1,
+    "deps": [
+     {
+      "fromMap": "cmdpkg",
+      "key": "{name}",
+      "prefix": "pkg.",
+      "fallback": "pkg.{name}",
+      "closure": "pkgdeps"
+     },
+     "@cmdextra:{name}",
+     {
+      "fromMap": "cmdlibs",
+      "key": "{name}",
+      "via": "libpkg",
+      "prefix": "pkg.",
+      "closure": "pkgdeps"
+     },
+     {
+      "fromMap": "serverport",
+      "key": "{name}",
+      "prefix": "net.port."
+     },
+     "termux.app",
+     {
+      "id": "resource.memory",
+      "exercised": false
+     }
+    ],
+    "label": "process {name}"
+   },
+   {
+    "match": "net.port.{n}",
+    "p": 0.1,
+    "deps": [],
+    "label": "port {n} (held by another process)"
+   },
+   {
+    "match": "log.{name}",
+    "p": 0.1,
+    "deps": [],
+    "label": "log {name}"
+   },
+   {
+    "match": "pkg.{name}",
+    "p": 0.05,
+    "deps": [
+     "termux.app"
+    ],
+    "label": "package {name}"
+   }
+  ],
+  "maps": {
+   "langpkg": {
+    "js": "pkg.nodejs",
+    "ts": "pkg.nodejs",
+    "python": "pkg.python",
+    "c": "pkg.clang",
+    "cpp": "pkg.clang",
+    "rust": "pkg.rust",
+    "go": "pkg.golang",
+    "java": "pkg.openjdk-17"
+   },
+   "langalias": {
+    "javascript": "js",
+    "node": "js",
+    "typescript": "ts",
+    "py": "python",
+    "python3": "python",
+    "c++": "cpp",
+    "cxx": "cpp",
+    "sh": "shell",
+    "bash": "shell",
+    "zsh": "shell",
+    "golang": "go",
+    "rs": "rust"
+   },
+   "cmdpkg": {
+    "node": "nodejs",
+    "nodejs": "nodejs",
+    "npm": "npm",
+    "npx": "npm",
+    "corepack": "nodejs",
+    "python": "python",
+    "python3": "python",
+    "pip": "python",
+    "pip3": "python",
+    "clang": "clang",
+    "clang++": "clang",
+    "gcc": "clang",
+    "g++": "clang",
+    "cc": "clang",
+    "c++": "clang",
+    "ld": "binutils",
+    "make": "make",
+    "cmake": "cmake",
+    "git": "git",
+    "curl": "curl",
+    "wget": "wget",
+    "ssh": "openssh",
+    "scp": "openssh",
+    "llama-cli": "llama-cpp",
+    "llama-server": "llama-cpp",
+    "llama-bench": "llama-cpp",
+    "llama-quantize": "llama-cpp",
+    "llama": "llama-cpp",
+    "llama.cpp": "llama-cpp",
+    "rustc": "rust",
+    "cargo": "rust",
+    "go": "golang",
+    "java": "openjdk-17",
+    "javac": "openjdk-17",
+    "apt": "apt",
+    "apt-get": "apt",
+    "pkg": "termux-tools",
+    "dpkg": "dpkg",
+    "termux-info": "termux-tools",
+    "termux-setup-storage": "termux-tools",
+    "termux-open": "termux-tools",
+    "termux-open-url": "termux-tools",
+    "termux-wake-lock": "termux-tools",
+    "termux-wake-unlock": "termux-tools",
+    "termux-reload-settings": "termux-tools",
+    "termux-change-repo": "termux-tools",
+    "termux-fix-shebang": "termux-tools",
+    "termux-tools": "termux-tools",
+    "termux-api": "termux-api",
+    "termux-*": "termux-api"
+   },
+   "cmdextra": {
+    "termux-*": [
+     "termux.api"
+    ],
+    "llama-*": [
+     "hw.cpu"
+    ],
+    "termux-info": [],
+    "termux-setup-storage": [],
+    "termux-open": [],
+    "termux-open-url": [],
+    "termux-wake-lock": [],
+    "termux-wake-unlock": [],
+    "termux-reload-settings": [],
+    "termux-change-repo": [],
+    "termux-fix-shebang": [],
+    "termux-tools": [],
+    "termux-api": []
+   },
+   "cmdlibs": {
+    "node": [
+     "libicuuc.so",
+     "libssl.so",
+     "libcrypto.so",
+     "libcares.so",
+     "libz.so",
+     "libsqlite3.so",
+     "libc++_shared.so"
+    ],
+    "npm": [
+     "libicuuc.so",
+     "libssl.so",
+     "libcrypto.so",
+     "libcares.so",
+     "libz.so",
+     "libc++_shared.so"
+    ],
+    "npx": [
+     "libicuuc.so",
+     "libssl.so",
+     "libcrypto.so",
+     "libcares.so",
+     "libz.so",
+     "libc++_shared.so"
+    ],
+    "python": [
+     "libpython3.so",
+     "libssl.so",
+     "libcrypto.so",
+     "libffi.so",
+     "libz.so",
+     "libsqlite3.so",
+     "libbz2.so"
+    ],
+    "python3": [
+     "libpython3.so",
+     "libssl.so",
+     "libcrypto.so",
+     "libffi.so",
+     "libz.so",
+     "libsqlite3.so",
+     "libbz2.so"
+    ],
+    "pip": [
+     "libpython3.so",
+     "libssl.so",
+     "libcrypto.so",
+     "libffi.so",
+     "libz.so"
+    ],
+    "curl": [
+     "libcurl.so",
+     "libssl.so",
+     "libcrypto.so",
+     "libz.so",
+     "libnghttp2.so"
+    ],
+    "wget": [
+     "libssl.so",
+     "libcrypto.so",
+     "libz.so"
+    ],
+    "git": [
+     "libcurl.so",
+     "libssl.so",
+     "libcrypto.so",
+     "libz.so",
+     "libpcre2-8.so",
+     "libiconv.so"
+    ],
+    "ssh": [
+     "libcrypto.so",
+     "libz.so"
+    ],
+    "clang": [
+     "libLLVM.so",
+     "libclang-cpp.so",
+     "libc++_shared.so",
+     "libz.so"
+    ],
+    "llama-cli": [
+     "libllama.so",
+     "libggml.so",
+     "libc++_shared.so"
+    ],
+    "llama-server": [
+     "libllama.so",
+     "libggml.so",
+     "libc++_shared.so",
+     "libssl.so"
+    ],
+    "apt": [
+     "libapt-pkg.so",
+     "libcurl.so",
+     "libssl.so",
+     "libcrypto.so",
+     "libz.so"
+    ]
+   },
+   "pkgdeps": {
+    "nodejs": [
+     "openssl",
+     "libicu",
+     "c-ares",
+     "zlib",
+     "libsqlite",
+     "libc++"
+    ],
+    "python": [
+     "openssl",
+     "libffi",
+     "zlib",
+     "libsqlite",
+     "libbz2"
+    ],
+    "curl": [
+     "libcurl",
+     "openssl",
+     "libnghttp2",
+     "zlib"
+    ],
+    "libcurl": [
+     "openssl",
+     "libnghttp2",
+     "zlib"
+    ],
+    "git": [
+     "libcurl",
+     "openssl",
+     "pcre2",
+     "zlib",
+     "libiconv"
+    ],
+    "wget": [
+     "openssl",
+     "zlib"
+    ],
+    "openssh": [
+     "openssl",
+     "zlib"
+    ],
+    "llama-cpp": [
+     "libc++"
+    ],
+    "libicu": [
+     "libc++"
+    ],
+    "clang": [
+     "libllvm",
+     "libc++"
+    ],
+    "libllvm": [
+     "libc++",
+     "zlib",
+     "libxml2",
+     "ncurses"
+    ],
+    "apt": [
+     "libcurl",
+     "openssl",
+     "zlib"
+    ]
+   },
+   "sigillbuild": {
+    "llama-*": "engine.llama",
+    "llama.cpp": "engine.llama"
+   },
+   "serverport": {
+    "llama-server": "8080"
+   },
+   "extlang": {
+    "py": "python",
+    "js": "js",
+    "mjs": "js",
+    "cjs": "js",
+    "ts": "ts",
+    "c": "c",
+    "h": "c",
+    "cpp": "cpp",
+    "cc": "cpp",
+    "cxx": "cpp",
+    "hpp": "cpp",
+    "rs": "rust",
+    "go": "go",
+    "java": "java",
+    "kt": "java",
+    "sh": "shell"
+   },
+   "interplang": {
+    "python": "python",
+    "python3": "python",
+    "python3.*": "python",
+    "node": "js",
+    "nodejs": "js",
+    "bash": "shell",
+    "sh": "shell",
+    "java": "java"
+   },
+   "libpkg": {
+    "libssl": "openssl",
+    "libcrypto": "openssl",
+    "libicuuc": "libicu",
+    "libicui18n": "libicu",
+    "libicudata": "libicu",
+    "libcares": "c-ares",
+    "libz": "zlib",
+    "libsqlite3": "libsqlite",
+    "libc++_shared": "libc++",
+    "libcurl": "libcurl",
+    "libnghttp2": "libnghttp2",
+    "libffi": "libffi",
+    "libbz2": "libbz2",
+    "libpython3": "python",
+    "libpcre2": "pcre2",
+    "libpcre2-8": "pcre2",
+    "libiconv": "libiconv",
+    "libLLVM": "libllvm",
+    "libclang-cpp": "libllvm",
+    "libllama": "llama-cpp",
+    "libggml": "llama-cpp",
+    "libggml-base": "llama-cpp",
+    "libapt-pkg": "apt",
+    "libuv": "libuv",
+    "libxml2": "libxml2",
+    "libandroid_support": "libandroid-support",
+    "libreadline": "readline",
+    "libncursesw": "ncurses",
+    "liblzma": "liblzma"
+   }
+  },
+  "externalKill": {
+   "kinds": [
+    "killed"
+   ],
+   "codes": [
+    "signal:9",
+    "sig:9",
+    "sigkill",
+    "signal:sigkill",
+    "exit:137"
+   ],
+   "explainers": [
+    "resource.memory",
+    "termux.app"
+   ]
+  },
+  "illegalInstruction": {
+   "codes": [
+    "sigill",
+    "signal:4",
+    "sig:4",
+    "signal:sigill",
+    "exit:132"
+   ],
+   "buildMap": "sigillbuild"
+  },
+  "launcher": {
+   "files": [
+    "run.sh",
+    "start.sh",
+    "build.sh",
+    "launch.sh",
+    "serve.sh",
+    "dev.sh"
+   ],
+   "component": "project.runsh"
+  },
+  "projectPlace": "project.folder",
+  "androidSources": [
+   "android:net"
+  ],
+  "userCodeKinds": [
+   "crash",
+   "resource"
+  ],
+  "locationWeight": 8,
+  "runtimePaths": [
+   "/usr/lib/",
+   "/files/usr/",
+   "site-packages/",
+   "dist-packages/",
+   "node_modules/",
+   "node:",
+   "<"
+  ],
+  "probeSources": [
+   "android:net",
+   "tree:dpkg-verify",
+   "tree:ldpath"
+  ],
+  "weakSources": [
+   "old:",
+   "learned:"
+  ],
+  "weakReliability": 0.7
+ },
+ "probes": [
+  {
+   "id": "check.termux.app",
+   "label": "CHECK",
+   "tests": [
+    "termux.app"
+   ],
+   "cost": 1,
+   "title": "Termux prefix is in place",
+   "command": "test -n \"$PREFIX\" && test -d \"$PREFIX/bin\""
+  },
+  {
+   "id": "check.termux.info",
+   "label": "CHECK",
+   "tests": [
+    "termux.app"
+   ],
+   "cost": 1,
+   "title": "termux-info is present",
+   "command": "command -v termux-info >/dev/null"
+  },
+  {
+   "id": "check.termux.api",
+   "label": "CHECK",
+   "tests": [
+    "termux.api",
+    "pkg.termux-api"
+   ],
+   "cost": 2,
+   "title": "Termux:API answers",
+   "command": "command -v termux-battery-status >/dev/null && timeout 8 termux-battery-status >/dev/null"
+  },
+  {
+   "id": "check.termux.storage",
+   "label": "CHECK",
+   "tests": [
+    "termux.storage"
+   ],
+   "cost": 1,
+   "title": "shared storage is linked",
+   "command": "test -d \"$HOME/storage/shared\" && ls \"$HOME/storage/shared\" >/dev/null"
+  },
+  {
+   "id": "check.pkg.node",
+   "label": "CHECK",
+   "tests": [
+    "pkg.nodejs"
+   ],
+   "cost": 1,
+   "scope": "exercised",
+   "title": "package nodejs is installed and intact",
+   "command": "dpkg -s nodejs 2>/dev/null | grep -q '^Status: install ok installed' && test -z \"$(dpkg -V nodejs 2>/dev/null)\""
+  },
+  {
+   "id": "check.pkg.npm",
+   "label": "CHECK",
+   "tests": [
+    "pkg.npm"
+   ],
+   "cost": 1,
+   "scope": "exercised",
+   "title": "the npm tool is on PATH",
+   "command": "command -v npm >/dev/null && test -f \"$PREFIX/lib/node_modules/npm/package.json\""
+  },
+  {
+   "id": "check.pkg.llama",
+   "label": "CHECK",
+   "tests": [
+    "pkg.llama-cpp"
+   ],
+   "cost": 1,
+   "scope": "exercised",
+   "title": "llama.cpp binaries are on PATH",
+   "command": "command -v llama-cli >/dev/null || command -v llama-server >/dev/null"
+  },
+  {
+   "id": "check.project.folder",
+   "label": "CHECK",
+   "tests": [
+    "project.folder"
+   ],
+   "cost": 1,
+   "title": "project folder is readable",
+   "command": "test -d \"${MERIDIAN_PROJECT:-$PWD}\" && test -r \"${MERIDIAN_PROJECT:-$PWD}\""
+  },
+  {
+   "id": "check.project.runsh",
+   "label": "CHECK",
+   "tests": [
+    "project.runsh"
+   ],
+   "cost": 1,
+   "title": "run.sh exists and is executable",
+   "command": "cd \"${MERIDIAN_PROJECT:-$PWD}\" && test -x run.sh"
+  },
+  {
+   "id": "check.project.deps.npm",
+   "label": "CHECK",
+   "tests": [
+    "project.deps",
+    "pkg.npm"
+   ],
+   "cost": 3,
+   "title": "npm sees all declared dependencies",
+   "command": "cd \"${MERIDIAN_PROJECT:-$PWD}\" && npm ls --depth=0 >/dev/null 2>&1"
+  },
+  {
+   "id": "check.net.dns",
+   "label": "CHECK",
+   "tests": [
+    "net.dns"
+   ],
+   "cost": 2,
+   "title": "a host name resolves",
+   "command": "getent hosts github.com >/dev/null 2>&1 || { ping -c1 -W3 github.com >/dev/null 2>&1; test $? -ne 2; }"
+  },
+  {
+   "id": "check.net.host",
+   "label": "CHECK",
+   "tests": [
+    "net.dns",
+    "net.reach"
+   ],
+   "cost": 2,
+   "title": "a host name resolves and answers",
+   "command": "ping -c1 -W3 github.com >/dev/null 2>&1"
+  },
+  {
+   "id": "check.net.ip",
+   "label": "CHECK",
+   "tests": [
+    "net.reach"
+   ],
+   "cost": 1,
+   "title": "a TCP connection to a literal IP works (no DNS needed)",
+   "command": "timeout 3 bash -c '</dev/tcp/1.1.1.1/443'"
+  },
+  {
+   "id": "check.android.net",
+   "label": "CHECK",
+   "tests": [
+    "android.net"
+   ],
+   "cost": 2,
+   "title": "Android has a network with a default route (Wi-Fi, mobile data or VPN)",
+   "command": "ip route show table all 2>/dev/null | grep -q '^default '"
+  },
+  {
+   "id": "check.hw.cpu",
+   "label": "CHECK",
+   "tests": [
+    "hw.cpu"
+   ],
+   "exact": true,
+   "cost": 1,
+   "title": "the CPU reports the dot-product (ARMv8.2 asimddp) or AVX2 feature common llama.cpp builds use",
+   "command": "grep -qwE 'asimddp|avx2' /proc/cpuinfo"
+  },
+  {
+   "id": "check.resource.memory",
+   "label": "CHECK",
+   "tests": [
+    "resource.memory"
+   ],
+   "cost": 1,
+   "title": "at least 512 MB memory available",
+   "command": "awk '/MemAvailable/{exit !($2>524288)}' /proc/meminfo"
+  },
+  {
+   "id": "check.resource.storage",
+   "label": "CHECK",
+   "tests": [
+    "resource.storage"
+   ],
+   "cost": 1,
+   "title": "at least 1 GB free in $HOME",
+   "command": "test \"$(df -k \"$HOME\" | awk 'NR==2{print $4}')\" -gt 1048576"
+  },
+  {
+   "id": "check.pkg.resolv-conf",
+   "label": "CHECK",
+   "tests": [
+    "pkg.resolv-conf"
+   ],
+   "exact": true,
+   "cost": 1,
+   "title": "Termux's own resolver config has a nameserver",
+   "command": "grep -qE '^[[:space:]]*nameserver[[:space:]]+[0-9a-fA-F:.]+' \"$PREFIX/etc/resolv.conf\""
+  },
+  {
+   "id": "check.engine.llama",
+   "label": "CHECK",
+   "tests": [
+    "engine.llama"
+   ],
+   "cost": 2,
+   "title": "local llama server answers /health",
+   "command": "curl -s --max-time 3 http://127.0.0.1:8080/health >/dev/null"
+  }
+ ],
+ "probeTemplates": [
+  {
+   "match": "pkg.{name}",
+   "id": "check.pkg.{name}",
+   "label": "CHECK",
+   "tests": [
+    "pkg.{name}"
+   ],
+   "cost": 1,
+   "skipTools": true,
+   "scope": "exercised",
+   "title": "package {name} is installed and intact",
+   "command": "dpkg -s {name} 2>/dev/null | grep -q '^Status: install ok installed' && test -z \"$(dpkg -V {name} 2>/dev/null)\""
+  },
+  {
+   "match": "net.port.{n}",
+   "id": "check.net.port.{n}",
+   "label": "CHECK",
+   "tests": [
+    "net.port.{n}"
+   ],
+   "cost": 1,
+   "exact": true,
+   "title": "nothing is listening on port {n}",
+   "command": "! timeout 2 bash -c '</dev/tcp/127.0.0.1/{n}' 2>/dev/null"
+  },
+  {
+   "match": "proc.{name}",
+   "when": {
+    "map": "serverport",
+    "key": "{name}"
+   },
+   "id": "check.proc.{name}.running",
+   "label": "CHECK",
+   "tests": [
+    "proc.{name}"
+   ],
+   "cost": 1,
+   "title": "{name} is running",
+   "command": "pgrep -x {name} >/dev/null"
+  }
+ ],
+ "repairs": [
+  {
+   "component": "termux.app",
+   "label": "REPAIR",
+   "risk": "high",
+   "steps": [
+    {
+     "text": "If Termux processes are killed (signal 9) while memory is free, Android is killing them (phantom process killer, Android 12+): on Android 14+ turn on Developer options > Disable child process restrictions; on Android 12-13 raise the limit over adb (device_config put activity_manager max_phantom_processes 2147483647). Also turn off battery optimisation for Termux."
+    },
+    {
+     "text": "If Termux itself is broken, back up $HOME first, then reinstall Termux from the same source you installed it from (F-Droid or GitHub)."
+    }
+   ]
+  },
+  {
+   "component": "termux.api",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Install the Termux:API app from the same source as Termux."
+    },
+    {
+     "text": "Install the command-line side.",
+     "command": "pkg install termux-api"
+    }
+   ]
+  },
+  {
+   "component": "termux.storage",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Grant Termux storage access (Android shows a permission dialog).",
+     "command": "termux-setup-storage"
+    }
+   ]
+  },
+  {
+   "component": "pkg.nodejs",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Install Node.js.",
+     "command": "pkg install nodejs"
+    }
+   ]
+  },
+  {
+   "component": "pkg.npm",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "npm ships with the nodejs package; reinstall it.",
+     "command": "pkg reinstall nodejs"
+    }
+   ]
+  },
+  {
+   "component": "pkg.python",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Install Python.",
+     "command": "pkg install python"
+    }
+   ]
+  },
+  {
+   "component": "pkg.clang",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Install clang.",
+     "command": "pkg install clang"
+    }
+   ]
+  },
+  {
+   "component": "pkg.git",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Install git.",
+     "command": "pkg install git"
+    }
+   ]
+  },
+  {
+   "component": "pkg.llama-cpp",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Install llama.cpp.",
+     "command": "pkg install llama-cpp"
+    }
+   ]
+  },
+  {
+   "component": "pkg.resolv-conf",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Termux's own resolver config ($PREFIX/etc/resolv.conf) has no working nameserver. Put the package's original file back (your edited copy is kept as resolv.conf.dpkg-old).",
+     "command": "pkg reinstall resolv-conf -o Dpkg::Options::=--force-confnew"
+    }
+   ]
+  },
+  {
+   "match": "pkg.{name}",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Install the package if it is missing.",
+     "command": "pkg install {name}"
+    },
+    {
+     "text": "If it is installed but broken (files changed or a library at the wrong version after a partial upgrade), reinstall it.",
+     "command": "pkg reinstall {name}"
+    },
+    {
+     "text": "If a library version still does not match, bring all packages to the same version.",
+     "command": "pkg upgrade"
+    }
+   ]
+  },
+  {
+   "component": "project.folder",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Open the right project folder (cd into it) or set MERIDIAN_PROJECT to its path."
+    }
+   ]
+  },
+  {
+   "component": "project.runsh",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Make run.sh executable.",
+     "command": "chmod +x run.sh"
+    }
+   ]
+  },
+  {
+   "component": "project.deps",
+   "label": "REPAIR",
+   "risk": "medium",
+   "steps": [
+    {
+     "text": "Install the project's dependencies in the project folder (Node).",
+     "command": "npm install"
+    },
+    {
+     "text": "Or, for a Python project.",
+     "command": "pip install -r requirements.txt"
+    }
+   ]
+  },
+  {
+   "component": "net.dns",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Name resolution fails while IP traffic works. In Android Settings check Private DNS (set Automatic or Off) and any VPN or ad blocker."
+    }
+   ]
+  },
+  {
+   "component": "net.reach",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "The phone has a network but traffic does not get out. Check data saver and background-data limits for Termux, a VPN or firewall app, and a Wi-Fi login page (captive portal)."
+    }
+   ]
+  },
+  {
+   "component": "android.net",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "The phone has no active network. Turn off airplane mode and turn on Wi-Fi or mobile data."
+    }
+   ]
+  },
+  {
+   "component": "hw.cpu",
+   "label": "REPAIR",
+   "risk": "medium",
+   "steps": [
+    {
+     "text": "The llama.cpp build uses CPU instructions this phone does not have. Build llama.cpp on the phone for this CPU (cmake with -DGGML_NATIVE=ON) or use a build for a generic armv8-a target."
+    }
+   ]
+  },
+  {
+   "match": "net.port.{n}",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Another process holds port {n}. Stop the earlier instance of the server (it may still run in another Termux session), or start the server on a different port."
+    }
+   ]
+  },
+  {
+   "component": "engine.llama",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Start the llama server again, with a smaller model or context if memory is short."
+    }
+   ]
+  },
+  {
+   "component": "resource.memory",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Free memory: close other apps, or use a smaller model or smaller context (-c)."
+    }
+   ]
+  },
+  {
+   "component": "resource.storage",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Free storage. Clear the package cache.",
+     "command": "pkg clean"
+    }
+   ]
+  },
+  {
+   "component": "resource.thermal",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Let the phone cool down; lower threads (-t) for long runs."
+    }
+   ]
+  },
+  {
+   "component": "resource.battery",
+   "label": "REPAIR",
+   "risk": "low",
+   "steps": [
+    {
+     "text": "Disable battery optimisation for Termux and hold a wake lock during long runs.",
+     "command": "termux-wake-lock"
+    }
+   ]
+  }
+ ]
+}

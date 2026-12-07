@@ -11,7 +11,9 @@ import java.util.regex.Pattern;
  *   \b and \w are ASCII in JavaScript (WB); \s and trim() include the Unicode spaces (SPACE, trim);
  *   toFixed(n) rounds the double's exact value half up (toFixed);
  *   an object's keys come back integer-like keys first in numeric order, then the rest in insertion order (keyOrder);
- *   a regular expression's single-character class matches one UTF-16 unit, not one code point (units).
+ *   a regular expression's single-character class matches one UTF-16 unit, not one code point (units);
+ *   Math.log, exp and pow are fdlibm in JavaScript (V8): StrictMath in Java, never Math (an intrinsic may differ by an ulp);
+ *   . stops at \n \r \u2028 \u2029 only (DOT); a number becomes text in JavaScript's own form (string, fixed).
  */
 public final class Js {
     private Js() { }
@@ -65,4 +67,34 @@ public final class Js {
         if (tok.length() == 2 && Character.isSurrogatePair(tok.charAt(0), tok.charAt(1))) { out.add(tok.substring(0, 1)); out.add(tok.substring(1)); }
         else out.add(tok);
     }
+
+    /** JavaScript's . (any UTF-16 unit but a line terminator) */
+    public static final String DOT = "[^\\n\\r\\u2028\\u2029]";
+
+    /** x.toFixed(digits) as text: the exact value rounded half up, "-" kept on a negative that rounds to zero */
+    public static String fixed(double x, int digits) {
+        if (Double.isNaN(x)) return "NaN";
+        if (Double.isInfinite(x) || Math.abs(x) >= 1e21) return string(x);
+        String t = new BigDecimal(x).setScale(digits, RoundingMode.HALF_UP).abs().toPlainString();
+        return (x < 0 ? "-" : "") + t;
+    }
+
+    /** String(x) for a number: integers plainly, otherwise the shortest digits in JavaScript's layout */
+    public static String string(double x) {
+        if (Double.isNaN(x)) return "NaN";
+        if (Double.isInfinite(x)) return x > 0 ? "Infinity" : "-Infinity";
+        if (x == 0) return "0";
+        BigDecimal d = new BigDecimal(Double.toString(x)).stripTrailingZeros();
+        String digits = d.unscaledValue().abs().toString();
+        int k = digits.length(), n = k - d.scale();           /* value = 0.digits * 10^n */
+        String sign = x < 0 ? "-" : "";
+        if (k <= n && n <= 21) return sign + digits + "0".repeat(n - k);
+        if (0 < n && n <= 21) return sign + digits.substring(0, n) + "." + digits.substring(n);
+        if (-6 < n && n <= 0) return sign + "0." + "0".repeat(-n) + digits;
+        String e = (n - 1 >= 0 ? "+" : "-") + Math.abs(n - 1);
+        return sign + digits.charAt(0) + (k > 1 ? "." + digits.substring(1) : "") + "e" + e;
+    }
+
+    /** String(v) for a value read from JSON: a number in JavaScript's form, null as "null" */
+    public static String string(Object v) { return v instanceof Double ? string((double) (Double) v) : String.valueOf(v); }
 }

@@ -15,6 +15,9 @@ public class JsTest {
         assertEquals("x y", Js.trim(" ﻿ x y  "));
         assertTrue(Js.re("\\bcat\\b").matcher("écat").find());     /* é is not a word character in JavaScript */
         assertFalse(Js.re("\\bcat\\b").matcher("bobcat").find());
+        assertEquals("137", Js.string(137.0)); assertEquals("0.1", Js.string(0.1)); assertEquals("1e-7", Js.string(1e-7)); assertEquals("0.000001", Js.string(1e-6));
+        assertEquals("1e+21", Js.string(1e21)); assertEquals("123456789012345680000", Js.string(123456789012345678901.0)); assertEquals("-2.5", Js.string(-2.5));
+        assertEquals("0.13", Js.fixed(0.125, 2)); assertEquals("-0.00", Js.fixed(-0.001, 2)); assertEquals("3.00", Js.fixed(3, 2));
         List<String> u = new ArrayList<>(); Js.units("😀", u); assertEquals(2, u.size());
     }
 }

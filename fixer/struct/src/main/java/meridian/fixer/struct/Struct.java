@@ -55,7 +55,7 @@ public final class Struct {
         return new Stats(docs.size(), docs.isEmpty() ? 0 : (double) total / docs.size(), df);
     }
 
-    static double idf(String term, Stats s) { int df = s.df.getOrDefault(term, 0); return Math.log(1 + (s.n - df + 0.5) / (df + 0.5)); }
+    static double idf(String term, Stats s) { int df = s.df.getOrDefault(term, 0); return StrictMath.log(1 + (s.n - df + 0.5) / (df + 0.5)); }
 
     static LinkedHashMap<String, Double> vector(List<String> ts, Stats s) {
         Map<String, Integer> tf = new LinkedHashMap<>();

@@ -1,0 +1,21 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "system-model",
+ "name": "System model",
+ "kind": "store",
+ "state": "built",
+ "purpose": "The system the diagnosis reasons from: components with priors and dependencies, aliases, templates and maps (mbd-system.json), and what can explain a failure or is cleared by a success.",
+ "after": [
+  "hitting-sets",
+  "kernel/json",
+  "kernel/jscompat"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/parallel/web/meridian-mbd.js",
+  "where": "DEFAULT_SD, DEFAULT_PROBES, DEFAULT_PROBE_TEMPLATES, DEFAULT_REPAIRS (as data), Model, patternRegex, fill, mapLookup, libLookup, applyTree",
+  "how": "rewritten in Java; the same answers, held by MbdSameAsOldTest (160 sessions, 663 states, 300 conflict collections)"
+ }
+}

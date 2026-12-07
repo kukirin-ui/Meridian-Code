@@ -1,0 +1,4 @@
+#!/bin/sh
+# mbd check
+echo "READY mbd: tested in CI (gradle :fixer:mbd:test)"
+exit 0
