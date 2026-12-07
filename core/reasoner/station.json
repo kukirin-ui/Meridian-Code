@@ -16,5 +16,9 @@
    "repo": "clean-meridian",
    "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Reasoner.java"
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core's model-free reasoning over its own knowledge."
 }

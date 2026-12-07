@@ -29,5 +29,9 @@
     "meshWeak"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core routes every model job to a model server that is up. If none answers, load a model in Chat."
 }

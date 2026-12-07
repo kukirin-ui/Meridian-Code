@@ -13,5 +13,9 @@
   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Kernel.java",
   "where": "Proof (lines 382-408); the recipe rule from the owner's learning rule of 2026-12-03",
   "how": "ported whole into src, bodies unchanged"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "When an action may run (eight parts of a transaction) and when a fix that worked may become a recipe (necessity, negative, goal)."
 }

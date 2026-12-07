@@ -30,5 +30,9 @@
     "take"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "One build per preset, built once, copied into each world that uses it; never two builds at a time."
 }

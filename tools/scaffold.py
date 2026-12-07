@@ -127,7 +127,7 @@ def new(a):
     if os.path.exists(d): sys.exit(a.station + " exists")
     os.makedirs(d)
     m = {"station": 1, "area": area, "id": sid, "name": a.name, "kind": a.kind, "state": "planned", "purpose": a.purpose,
-         "after": [x for x in (a.after or "").split(",") if x], "found": []}
+         "after": [x for x in (a.after or "").split(",") if x], "found": [], "runs": "on-demand", "every_min": 0, "repair": "", "manual": a.purpose}
     with open(os.path.join(d, "station.json"), "w") as f: f.write(json.dumps(m, indent=1, ensure_ascii=False) + "\n")
     station_files(area, sid, m, d); area_files(area, ap)
     print("made " + a.station + "; run python3 tools/check.py")

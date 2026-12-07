@@ -25,6 +25,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KINDS = {"service", "script", "converter", "store", "endpoint", "rule", "ui"}
 STATES = {"found", "planned", "proposed", "merged", "built"}
+RUNS = ("always", "on-demand", "daily", "weekly", "core-open", "dormant")
 # the only names a station folder may hold (build/ is Gradle's output and is not tracked)
 ALLOWED = {"station.json", "CONTEXT.md", "RULES.md", "TASK.md", "run", "check", "conf", "data", "log", "found", "src", "build",
            "golden", "golden.js", "golden.py"}
@@ -65,6 +66,15 @@ def main():
                 errs.append(where + ": area is not " + area)
             if m.get("kind") not in KINDS:
                 errs.append(where + ": kind must be one of " + ", ".join(sorted(KINDS)))
+            if m.get("runs") not in RUNS:
+                errs.append(where + ": runs must be one of " + ", ".join(RUNS) + " (python3 tools/organism.py --apply)")
+            if not isinstance(m.get("every_min"), int) or m.get("every_min") < 0:
+                errs.append(where + ": every_min must be a whole number of minutes, 0 or more")
+            elif m.get("runs") in ("daily", "weekly") and m.get("every_min") == 0:
+                errs.append(where + ": runs " + m.get("runs") + " needs every_min")
+            for k in ("repair", "manual"):
+                if not isinstance(m.get(k), str):
+                    errs.append(where + ": " + k + " must be text (\"\" when none)")
             if m.get("state") not in STATES:
                 errs.append(where + ": state must be one of " + ", ".join(sorted(STATES)))
             extra = sorted(set(os.listdir(d)) - ALLOWED)

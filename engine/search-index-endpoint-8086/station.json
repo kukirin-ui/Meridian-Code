@@ -19,5 +19,9 @@
     "main"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The search server in front of the index: cosine first, then the reranker orders the best 30."
 }

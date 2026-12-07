@@ -9,5 +9,9 @@
  "after": [
   "verified-configuration-base"
  ],
- "found": []
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A configuration found online to a candidate entry with its source link."
 }

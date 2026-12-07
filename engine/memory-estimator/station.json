@@ -24,5 +24,9 @@
     "fitToContext"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Model metadata plus settings to the RAM a run needs: weights, chat memory (KV), compute buffers, prompt cache."
 }

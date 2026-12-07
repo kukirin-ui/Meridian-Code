@@ -27,5 +27,9 @@
     "use"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A measured run to an entry in the configuration base."
 }

@@ -87,6 +87,19 @@ public class SupervisorTest {
         assertTrue(sup.startAll().isEmpty()); assertEquals(State.RUNNING, sup.state("w"));
     }
 
+    @Test public void everyStartAndEveryEndIsABeat() {
+        List<String> beats = new ArrayList<>();
+        Supervisor sup = new Supervisor(Strategy.ONE_FOR_ONE, List.of(new Child("w", Restart.PERMANENT, 1, 60_000)), starter, recorder,
+            (id, ok, ms, note, err) -> beats.add(id + " " + ok + " " + ms + " " + note + " " + err), () -> now[0]);
+        sup.startAll();
+        now[0] += 5000;
+        sup.apply(sup.exited("w", false, "killed"));
+        now[0] += 7000;
+        sup.exited("w", false, "killed again");
+        assertEquals(List.of("w true 0 started null", "w false 5000 null died: killed", "w true 0 restarted null",
+                             "w false 7000 null died: killed again"), beats);
+    }
+
     @Test(expected = IllegalArgumentException.class) public void namesAreUnique() {
         make(Strategy.ONE_FOR_ONE, new Child("x", Restart.PERMANENT, 1, 1), new Child("x", Restart.PERMANENT, 1, 1));
     }

@@ -56,5 +56,9 @@
     "propsScript"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Short measurements of one world: speed tests, the thread sweep, drafting on and off, Auto-tweak's grid."
 }

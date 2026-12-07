@@ -1,0 +1,603 @@
+{
+ "about": "Core's Organism.java (generated from docs/ports.json) at the old repository; station: the new station that does the same job, or null",
+ "parts": [
+  {
+   "id": "app.chat",
+   "name": "Chat",
+   "kind": "app",
+   "home": "chat",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Chat is the models: open it from Core; if it does not open, reinstall it from the same release as Core.",
+   "depends": [
+    "core.data",
+    "core.modelgate"
+   ],
+   "station": null
+  },
+  {
+   "id": "app.gaming",
+   "name": "Gaming",
+   "kind": "app",
+   "home": "gaming",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Gaming reads and tunes the phone through Core; open it from Core.",
+   "depends": [
+    "core.data",
+    "core.elevation"
+   ],
+   "station": null
+  },
+  {
+   "id": "app.parallel",
+   "name": "Parallel",
+   "kind": "app",
+   "home": "parallel",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Parallel is Termux, code and the Fixer; open it from Core.",
+   "depends": [
+    "core.data",
+    "core.work"
+   ],
+   "station": null
+  },
+  {
+   "id": "app.nullcloud",
+   "name": "NullCloud",
+   "kind": "app",
+   "home": "nullcloud",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "NullCloud reads pages and files into cards Core checks; open it from Core.",
+   "depends": [
+    "core.data",
+    "core.learngate"
+   ],
+   "station": null
+  },
+  {
+   "id": "core.page",
+   "name": "Core's page",
+   "kind": "ui",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Core's own screen; without WebGL2 it shows a plain menu.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.data",
+   "name": "Family data",
+   "kind": "port",
+   "home": "core",
+   "runs": "always",
+   "every_min": 0,
+   "repair": "",
+   "manual": "The ports every app talks through. If they stop, reinstall Core.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.elevation",
+   "name": "Elevation",
+   "kind": "guard",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Core's system access through Wireless debugging. Pair again in Core's setup when it is lost.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.work",
+   "name": "Termux jobs",
+   "kind": "service",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Core runs Termux commands for the apps. If jobs never finish, open Termux once and allow external apps.",
+   "depends": [
+    "core.data"
+   ],
+   "station": null
+  },
+  {
+   "id": "core.modelgate",
+   "name": "ModelGate",
+   "kind": "service",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Core routes every model job to a model server that is up. If none answers, load a model in Chat.",
+   "depends": [
+    "core.work",
+    "model.8080",
+    "model.8081",
+    "model.8082",
+    "model.8083"
+   ],
+   "station": "engine/router"
+  },
+  {
+   "id": "model.8080",
+   "name": "Chat model (8080)",
+   "kind": "model",
+   "home": "chat",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Chat's main model server; Chat loads it.",
+   "depends": [],
+   "station": "engine/moe-world-8080"
+  },
+  {
+   "id": "model.8081",
+   "name": "Helper model (8081)",
+   "kind": "model",
+   "home": "chat",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "The helper model server; Chat loads it.",
+   "depends": [],
+   "station": "engine/gpu-world-8081"
+  },
+  {
+   "id": "model.8082",
+   "name": "Format model (8082)",
+   "kind": "model",
+   "home": "chat",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "The formatting model server; Chat loads it.",
+   "depends": [],
+   "station": "engine/cpu-world-8082"
+  },
+  {
+   "id": "model.8083",
+   "name": "NullCloud model (8083)",
+   "kind": "model",
+   "home": "nullcloud",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "NullCloud's own model server, when it has one.",
+   "depends": [],
+   "station": "engine/nullcloud-endpoint-8083"
+  },
+  {
+   "id": "model.8089",
+   "name": "Reranker (8089)",
+   "kind": "model",
+   "home": "chat",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "The reranker; 8086 wakes it on the first search and stops it after its idle minutes (Chat › Tweaks › llama.cpp › 8089).",
+   "depends": [],
+   "station": "engine/reranker-8089"
+  },
+  {
+   "id": "core.vpn",
+   "name": "Online off",
+   "kind": "guard",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Core's local VPN that keeps the family offline when Online is off.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.posture",
+   "name": "Game posture",
+   "kind": "guard",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "While a game runs, Core moves models off the fast cores.",
+   "depends": [
+    "core.elevation"
+   ],
+   "station": null
+  },
+  {
+   "id": "core.phone",
+   "name": "Phone telemetry",
+   "kind": "service",
+   "home": "core",
+   "runs": "core-open",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Core is the only reader of the phone's temperature, CPU and RAM; the apps read it from here.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.mind",
+   "name": "Mind",
+   "kind": "store",
+   "home": "core",
+   "runs": "always",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Core's memory: episodes, outcomes and the Trust Ledger in one database. If it is damaged, Health's deep check repairs it.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.trust",
+   "name": "Trust Ledger",
+   "kind": "store",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "deepcheck",
+   "manual": "Every claim and its proof. The deep check verifies its chain.",
+   "depends": [
+    "core.mind"
+   ],
+   "station": "core/ledger"
+  },
+  {
+   "id": "core.library",
+   "name": "Knowledge library",
+   "kind": "store",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Cards and fixes with full-text search. Learned cards live here.",
+   "depends": [
+    "core.mind"
+   ],
+   "station": "library/card"
+  },
+  {
+   "id": "core.learngate",
+   "name": "Learn Gate",
+   "kind": "guard",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "A card NullCloud learned needs two independent sources before Core keeps it.",
+   "depends": [
+    "core.library"
+   ],
+   "station": null
+  },
+  {
+   "id": "core.reasoner",
+   "name": "Reasoner",
+   "kind": "learning",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Core's model-free reasoning over its own knowledge.",
+   "depends": [
+    "core.library"
+   ],
+   "station": "core/reasoner"
+  },
+  {
+   "id": "core.episodes",
+   "name": "Episodes",
+   "kind": "learning",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "What the models did and how it ended; the training data comes from here.",
+   "depends": [
+    "core.mind"
+   ],
+   "station": null
+  },
+  {
+   "id": "core.arms",
+   "name": "Choice learner",
+   "kind": "learning",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Learns which way of doing a job works best (Kernel.Arm).",
+   "depends": [
+    "core.mind"
+   ],
+   "station": "kernel/bandit"
+  },
+  {
+   "id": "core.mining",
+   "name": "Rule mining",
+   "kind": "learning",
+   "home": "core",
+   "runs": "dormant",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Kernel.Unify: finds the rule behind several fixes. Written and tested, not running yet (the night's learning, step 4).",
+   "depends": [],
+   "station": "kernel/unify"
+  },
+  {
+   "id": "core.detector",
+   "name": "Change detector",
+   "kind": "learning",
+   "home": "core",
+   "runs": "dormant",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Kernel.Detector: notices a lasting change. Not running yet; it will watch only control measurements (step 4).",
+   "depends": [],
+   "station": "kernel/detector"
+  },
+  {
+   "id": "core.ranker",
+   "name": "Ranker",
+   "kind": "learning",
+   "home": "core",
+   "runs": "dormant",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Kernel.Ranker: written and tested, never used. To be removed.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.caretaker",
+   "name": "Caretaker",
+   "kind": "service",
+   "home": "core",
+   "runs": "daily",
+   "every_min": 1440,
+   "repair": "care",
+   "manual": "Core's own upkeep: once a day, and a heavier one while the phone charges and rests.",
+   "depends": [
+    "core.mind"
+   ],
+   "station": null
+  },
+  {
+   "id": "core.health",
+   "name": "Health",
+   "kind": "guard",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Core's own look at itself: what needs the owner, with a repair where one exists.",
+   "depends": [
+    "core.caretaker"
+   ],
+   "station": null
+  },
+  {
+   "id": "core.deepcheck",
+   "name": "Deep check",
+   "kind": "guard",
+   "home": "core",
+   "runs": "weekly",
+   "every_min": 10080,
+   "repair": "deepcheck",
+   "manual": "Checks the knowledge database and the Trust Ledger's chain, weekly.",
+   "depends": [
+    "core.mind"
+   ],
+   "station": null
+  },
+  {
+   "id": "core.roster",
+   "name": "Roster",
+   "kind": "guard",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Which family apps are installed, on which release, and when each last checked in.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.refresh",
+   "name": "Refresh",
+   "kind": "service",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "After the phone starts or Core updates: the manual and the Caretaker's jobs come back.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.learndaily",
+   "name": "Daily learning",
+   "kind": "learning",
+   "home": "core",
+   "runs": "daily",
+   "every_min": 1440,
+   "repair": "",
+   "manual": "Once a day Core looks at what was learned and offers the training export.",
+   "depends": [
+    "core.library"
+   ],
+   "station": null
+  },
+  {
+   "id": "core.memgov",
+   "name": "Memory guard",
+   "kind": "guard",
+   "home": "core",
+   "runs": "core-open",
+   "every_min": 5,
+   "repair": "",
+   "manual": "Watches free RAM while Core runs and tells the apps when memory is low.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "core.search",
+   "name": "Search by meaning",
+   "kind": "service",
+   "home": "core",
+   "runs": "core-open",
+   "every_min": 10,
+   "repair": "search",
+   "manual": "The embedding and search servers in Termux; Core starts them and keeps them up.",
+   "depends": [
+    "core.work"
+   ],
+   "station": "engine/search-world-8085"
+  },
+  {
+   "id": "core.auralis",
+   "name": "Auralis (ears and voice)",
+   "kind": "service",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Aurora's hearing and speech, on the phone. Off unless turned on.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "aurora",
+   "name": "Aurora",
+   "kind": "ui",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Meridian's voice in every app. She answers from the manual, Health and the cards, and asks Chat's model when one runs.",
+   "depends": [
+    "core.health",
+    "core.library"
+   ],
+   "station": null
+  },
+  {
+   "id": "knowledge",
+   "name": "Knowledge Tree",
+   "kind": "store",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "The shipped cards and their branches, plus what the phone learned.",
+   "depends": [
+    "core.library"
+   ],
+   "station": "library/pack"
+  },
+  {
+   "id": "learn",
+   "name": "Learning sync",
+   "kind": "learning",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Learned cards travel between the apps and Core here.",
+   "depends": [
+    "core.learngate"
+   ],
+   "station": null
+  },
+  {
+   "id": "models.client",
+   "name": "Model client",
+   "kind": "service",
+   "home": "chat",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "How the apps ask a model: through Core's ModelGate, with the same contract everywhere.",
+   "depends": [
+    "core.modelgate"
+   ],
+   "station": null
+  },
+  {
+   "id": "watch",
+   "name": "Watch",
+   "kind": "ui",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Every Termux command shown in a small window while it runs; what started, stopped or failed, in every app.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "doctor",
+   "name": "Doctor",
+   "kind": "guard",
+   "home": "parallel",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Diagnose: evidence first, then a fix that must pass a check.",
+   "depends": [],
+   "station": null
+  },
+  {
+   "id": "parallel.fixer",
+   "name": "Fixer",
+   "kind": "learning",
+   "home": "parallel",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Repairs failing code in the sandbox; every case is an episode.",
+   "depends": [
+    "app.parallel",
+    "core.episodes"
+   ],
+   "station": null
+  },
+  {
+   "id": "parallel.mining",
+   "name": "Mined templates",
+   "kind": "learning",
+   "home": "parallel",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "Parallel learns code templates from proven fixes.",
+   "depends": [
+    "parallel.fixer"
+   ],
+   "station": "fixer/struct"
+  },
+  {
+   "id": "ui.shell",
+   "name": "Look and motion",
+   "kind": "ui",
+   "home": "core",
+   "runs": "on-demand",
+   "every_min": 0,
+   "repair": "",
+   "manual": "The shared look of every app: theme, effects, icons, motion.",
+   "depends": [],
+   "station": null
+  }
+ ]
+}

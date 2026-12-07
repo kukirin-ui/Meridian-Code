@@ -7,5 +7,9 @@
  "state": "built",
  "purpose": "Shrinks a failing input to a 1-minimal one that still fails (Zeller's ddmin), within a test budget.",
  "after": [],
- "found": []
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Shrinks a failing input to a 1-minimal one that still fails (Zeller's ddmin), within a test budget."
 }

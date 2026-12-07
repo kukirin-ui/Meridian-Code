@@ -23,5 +23,9 @@
    "repo": "clean-meridian",
    "path": "apps/parallel/web/meridian-diag-methods.js"
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Which kind of failure this is: every family that shows signs, the primary (what the user was doing) and up to three contributing ones."
 }

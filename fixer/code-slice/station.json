@@ -40,5 +40,9 @@
     "numbered"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A long program to the part the error is about: the named lines, their whole functions and what those call."
 }

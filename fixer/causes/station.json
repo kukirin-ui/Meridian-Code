@@ -18,5 +18,9 @@
     "analyse"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "From the causes the families proposed to the ones shown: the evidence guard, strongest first, at most three."
 }

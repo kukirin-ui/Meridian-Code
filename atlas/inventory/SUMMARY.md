@@ -29,8 +29,8 @@ Meridian-Code station; found = in a station not built yet; mapped = only its fil
 | group | built | found | mapped | none |
 |---|---|---|---|---|
 | smali | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 1364 (95440 lines) |
-| code | 230 (1590 lines) | 337 (2283 lines) | 2086 (14716 lines) | 9542 (67132 lines) |
-| test | 0 (0 lines) | 0 (0 lines) | 14 (76 lines) | 7070 (15760 lines) |
+| code | 236 (1636 lines) | 337 (2283 lines) | 2080 (14670 lines) | 9542 (67132 lines) |
+| test | 6 (54 lines) | 0 (0 lines) | 14 (76 lines) | 7064 (15706 lines) |
 
 ### By language
 
@@ -38,7 +38,7 @@ Meridian-Code station; found = in a station not built yet; mapped = only its fil
 |---|---|---|---|---|
 | smali | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 1364 (95440 lines) |
 | javascript | 162 (1311 lines) | 275 (1990 lines) | 932 (5919 lines) | 11126 (44633 lines) |
-| java | 68 (279 lines) | 53 (264 lines) | 772 (6019 lines) | 1756 (11118 lines) |
+| java | 80 (379 lines) | 53 (264 lines) | 766 (5973 lines) | 1750 (11064 lines) |
 | html | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 1984 (13028 lines) |
 | python | 0 (0 lines) | 1 (12 lines) | 244 (2256 lines) | 1119 (9497 lines) |
 | kotlin | 0 (0 lines) | 0 (0 lines) | 81 (294 lines) | 549 (4253 lines) |
@@ -53,7 +53,7 @@ Meridian-Code station; found = in a station not built yet; mapped = only its fil
 | chat | 0 (0 lines) | 244 (1850 lines) | 591 (4087 lines) | 1284 (44921 lines) |
 | parallel | 162 (1311 lines) | 8 (61 lines) | 0 (0 lines) | 3286 (36084 lines) |
 | gaming | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 887 (32555 lines) |
-| core | 68 (279 lines) | 53 (264 lines) | 765 (5805 lines) | 2308 (14112 lines) |
+| core | 80 (379 lines) | 53 (264 lines) | 759 (5759 lines) | 2302 (14058 lines) |
 | shared | 0 (0 lines) | 23 (79 lines) | 419 (2245 lines) | 1953 (15294 lines) |
 | nullcloud | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 651 (13617 lines) |
 | tests | 0 (0 lines) | 0 (0 lines) | 14 (76 lines) | 6693 (12633 lines) |

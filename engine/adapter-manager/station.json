@@ -28,5 +28,9 @@
    "repo": "clean-meridian",
    "path": "shared/web/meridian-adapters.js"
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "LoRA adapters per base model: which files belong to a model, which adapter a request uses, their ids on the server."
 }

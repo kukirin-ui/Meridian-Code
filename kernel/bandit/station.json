@@ -13,5 +13,9 @@
   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Kernel.java",
   "where": "Arm, gamma (Marsaglia-Tsang), Ranker (lines 61-136)",
   "how": "ported whole into src, bodies unchanged"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Learns which way of doing a job works best (Kernel.Arm)."
 }

@@ -20,5 +20,9 @@
     "script"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Builds one llama.cpp from one preset, static, in its own CMake folder."
 }

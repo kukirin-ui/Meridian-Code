@@ -19,5 +19,9 @@
     "UNDO_CMD"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The fix rungs smallest first, walked one at a time; a failed verification goes back to diagnosis."
 }

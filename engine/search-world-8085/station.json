@@ -26,5 +26,9 @@
     "embedVerdict"
    ]
   }
- ]
+ ],
+ "runs": "core-open",
+ "every_min": 10,
+ "repair": "search",
+ "manual": "The embedding and search servers in Termux; Core starts them and keeps them up."
 }

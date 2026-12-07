@@ -33,5 +33,9 @@
     "fixCase"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Asks a model for a fix in a fixed block form (a GBNF grammar), samples several and lets the Sandbox decide (Agentless: sample, then test)."
 }

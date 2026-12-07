@@ -20,10 +20,10 @@ as copies (they come back as dependencies). Ours: about 22,000 lines.
 
 ## The pulse, as it really is
 
-- Core keeps a list of 46 parts of the whole family (Organism.java, generated from docs/ports.json): the apps, the
+- Core keeps a list of 45 parts of the whole family (Organism.java, generated from docs/ports.json): the apps, the
   ports, the model servers, guards, stores and learners, each with how often it runs, its repair and one sentence for the
   owner.
-- Only 9 of the 46 ever write a beat: core.memgov, core.caretaker, core.deepcheck, core.search, core.refresh,
+- only 9 of the 45 ever write a beat: core.memgov, core.caretaker, core.deepcheck, core.search, core.refresh,
   core.modelgate, core.learndaily (in Core) and parallel.fixer, parallel.mining (Parallel's pages). The other 37 never do.
 - A part that runs "on demand" is never late by design, so for most of the list Health cannot tell a dead part from an
   unused one.
@@ -53,9 +53,9 @@ Three pieces in three places:
 
 ## What this changes in the new system
 
-1. The 46-part list is the old system's own station list. Its fields go into station.json: how often it runs, its repair,
+1. The 45-part list is the old system's own station list. Its fields go into station.json: how often it runs, its repair,
    its one sentence for the owner, what it depends on (after).
-2. Every station beats, not 9 of 46: the supervisor writes a beat whenever it starts a station or sees it end, so no
+2. Every station beats, not 9 of 45: the supervisor writes a beat whenever it starts a station or sees it end, so no
    station can be silent, and "never" and "late" mean something again.
 3. The self-check covers what nothing checks today: each model port answers its health request, a round trip through
    the Termux bridge, each app checks in, and the folder guard.

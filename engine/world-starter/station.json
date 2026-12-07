@@ -37,5 +37,9 @@
     "stop"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Starts one world with its build, driver, environment and flags, and says how it went."
 }

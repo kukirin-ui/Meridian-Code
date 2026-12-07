@@ -13,5 +13,9 @@
   "path": "apps/parallel/web/meridian-mbd.js",
   "where": "minimiseConflicts, hittingSets, entropy",
   "how": "rewritten in Java; the same answers, held by MbdSameAsOldTest (160 sessions, 663 states, 300 conflict collections)"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Every minimal set of components that has a member in every conflict (Reiter's HS-tree with closing and reuse), and the entropy of a distribution."
 }

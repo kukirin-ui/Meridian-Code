@@ -21,5 +21,9 @@
     "coreAnswerNow"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The order a job falls back in when a world is down or busy."
 }

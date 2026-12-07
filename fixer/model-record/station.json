@@ -28,5 +28,9 @@
     "recommendModels"
    ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "How each model did on fixes: outcomes per model and task size, so the right line is asked first."
 }

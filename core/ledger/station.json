@@ -11,7 +11,25 @@
   {
    "repo": "clean-meridian",
    "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Mind.java",
-   "symbols": ["coreRecord", "ledger", "recordOk", "shortened", "canonical", "verify", "trust", "verifyNew", "resetVerified", "chainHead", "chainOk", "sha256", "clip"]
+   "symbols": [
+    "coreRecord",
+    "ledger",
+    "recordOk",
+    "shortened",
+    "canonical",
+    "verify",
+    "trust",
+    "verifyNew",
+    "resetVerified",
+    "chainHead",
+    "chainOk",
+    "sha256",
+    "clip"
+   ]
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "deepcheck",
+ "manual": "Every claim and its proof. The deep check verifies its chain."
 }

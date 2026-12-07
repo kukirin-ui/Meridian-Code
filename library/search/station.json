@@ -16,5 +16,9 @@
   "path": "shared/web/meridian-knowledge.js",
   "where": "search, boost, route, TRUST, APPS, HELPERS (lines 159-252, 289-294)",
   "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
- }
+ },
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The library's search: BM25 per field and word group, the rarest-group rule, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to."
 }

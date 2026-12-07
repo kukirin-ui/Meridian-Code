@@ -15,5 +15,9 @@
    "repo": "clean-meridian",
    "path": "apps/chat/web/speed-predict.js"
   }
- ]
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "How fast a model will write on this phone before it is loaded, from speeds this phone really showed."
 }
