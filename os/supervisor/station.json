@@ -1,0 +1,11 @@
+{
+ "station": 1,
+ "area": "os",
+ "id": "supervisor",
+ "name": "Supervisor",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why. No state of its own beyond the restart history.",
+ "after": [],
+ "found": []
+}

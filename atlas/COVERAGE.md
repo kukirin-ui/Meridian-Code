@@ -18,12 +18,7 @@ Not carried as code: data 1196 lines, reference 16750 lines, retire 13219 lines.
 
 Nothing is dropped until its rule is listed in atlas/retire-approved.json.
 
-- apk-original: 16 files
-- core-elev-adb: 20 files
-- core-sherpa: 10 files
-- smali-biometric: 2 files
-- smali-qr: 6 files
-- smali-r8: 13 files
+- none
 
 ## Failures (0)
 

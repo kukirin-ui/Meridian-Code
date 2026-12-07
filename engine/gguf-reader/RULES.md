@@ -7,7 +7,7 @@ What this station must always and never do, and what checks each rule.
 1. Uses only the stations named in `after` in station.json.  
    Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check.py (import scan, not written yet).
 2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
-   Checked by: tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (not built yet).
+   Checked by: tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
 3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
    Checked by: tools/coverage.py and this station's tests.
 4. The same input gives the same output: no clock and no randomness unless they are passed in.  

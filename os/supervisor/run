@@ -1,0 +1,4 @@
+#!/bin/sh
+# supervisor run
+echo "LIBRARY supervisor: used inside the supervisor process, nothing to run alone"
+exit 0
