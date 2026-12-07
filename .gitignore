@@ -10,3 +10,8 @@
 **/data/*
 !**/data/.keep
 __pycache__/
+
+# build output (gradle)
+.gradle/
+build/
+**/build/

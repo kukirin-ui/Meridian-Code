@@ -4,10 +4,12 @@
  "id": "code-slice",
  "name": "Code slice",
  "kind": "converter",
- "state": "proposed",
+ "state": "built",
  "purpose": "A long program to the part the error is about: the named lines, their whole functions and what those call.",
  "after": [
-  "evidence"
+  "evidence",
+  "kernel/jscompat",
+  "kernel/json"
  ],
  "found": [
   {
