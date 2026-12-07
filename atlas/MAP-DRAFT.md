@@ -50,38 +50,52 @@ in two apps). Each copy is a place where the same thing can drift apart.
 35 files could not be parsed cleanly (11 are Core's Kotlin voice files, the rest mostly test fixtures that are broken on
 purpose); their units must be read by hand. All 297 functions the stations claim were found in the inventory.
 
-## 3. What others do, and what it changes here
+## 3. What the strongest systems do, and what it changes here
 
-| Source | What they do | What it changes in our plan |
-|---|---|---|
-| NASA F´ | A component's ports are its whole public face; the wiring (topology) is a separate file, assembled after the components are tested; no link-time dependencies between components | Wiring gets its own place, `topology/`, and is the last thing written. My PC drawing had no place for it. |
-| XDG base directories | Four runtime places, not three: config, data, state (logs, history, restart state), cache | Logs go under state, not next to data. My drawing had conf/data/cache/log. |
-| Android app storage | The system may delete the cache by itself, but an app must not rely on that and must keep its own cache trimmed | `cache/` holds only what can be rebuilt; each station trims its own. |
-| AGENTS.md convention | One small root file with the shared rules; one file per package; the nearest file wins; one big file goes stale | Root AGENTS.md plus one per area, each short. Claude Code reads CLAUDE.md, so that file only points to AGENTS.md. |
-| Chromium DEPS / checkdeps | Every directory lists what it may include; a checker fails the build on anything else | Gradle already enforces this for Java. JS, shell and Python have no compiler to stop them, so check.py must read their imports and fail on undeclared ones. |
-| Android modularization guide | A data module shows a repository and hides its sources; features never depend on each other; the app module wires them | Library shows one store interface; the five apps never call each other directly. Warning from the same field: one module per screen recreates the coupling; modules too coarse recreate the monolith. |
+Thirteen systems, each one chosen because it solved a problem we have. For each: what they do, what we take, and where
+they warn us off.
+
+| # | System | What they do | What we take | Where it warns us |
+|---|---|---|---|---|
+| 1 | NASA F´ (Ingenuity) | A component's ports are its whole public face; the wiring (topology) is a separate file, assembled after the parts are tested; no link-time dependencies between parts; Ingenuity flew one of 11 wirings of the same parts | `topology/`, written last; a station is tested alone before it is wired | none for us; it is the closest model to what you asked for |
+| 2 | Fuchsia components | Every component declares in its manifest what it uses, what it offers and what it exposes; the system refuses any connection that was not routed | station.json gets `uses` and `offers`; a station may call only what it declares, and the check fails otherwise | routing every capability by hand is heavy; we route between areas, not between every pair of functions |
+| 3 | Android stable AIDL (Treble) | Interfaces between system and vendor are versioned; each released version is frozen as a file, and the build fails on an incompatible change | `contracts/` versioned: v1 frozen as a file, a change makes v2; old callers keep working | freezing too early locks mistakes in; a contract is frozen only when its first two users work |
+| 4 | Linux kernel MAINTAINERS | Every subsystem lists its files by pattern, its status (maintained, odd fixes, orphan, obsolete) and where its documentation lives | each area's AGENTS.md names its files and its status; orphan and obsolete become visible | a 20,000-line file is hard to keep current; ours is generated from station.json |
+| 5 | Chromium DEPS + checkdeps | Each directory lists what it may include; a checker fails the build; `!` marks an allowed-for-now exception | check.py reads JS, shell and Python imports (Gradle already guards Java); exceptions are listed with a removal date | exceptions pile up when they have no date |
+| 6 | Bazel visibility | A target is private by default; whoever wants to depend on it must be granted it, or the build fails | a station is private unless its `offers` say otherwise | none |
+| 7 | Erlang/OTP supervisors | A supervisor restarts a failed child by a chosen strategy (only that child, all, or the rest); after too many restarts in a period it gives up and escalates | each station declares a restart rule and a limit; a station that keeps dying is stopped and reported, not restarted forever | restarting hides bugs if nobody reads the reports; every restart goes to the ledger or the log |
+| 8 | Kubernetes | Three separate health checks: started, ready for work, still alive; each container declares the memory it needs and its hard limit, and is killed at the limit | `check` splits into start, ready and alive; station.json declares RAM needed and RAM limit, which os/ adds up before starting anything | the same check used for all three causes needless restarts |
+| 9 | Android itself | Since Android 12 the system kills background child processes beyond 32, counted for all apps together, and kills processes using too much CPU | a station is not a process: stations run inside a few processes, and os/ keeps a process budget well under 32 | this is the hardest limit on the phone; ignoring it is how Termux work dies with signal 9 |
+| 10 | Twelve-factor | Build, release (build plus settings) and run are strictly separate stages; a release is never changed, a change makes a new release | `install/` makes a release from a build plus `conf/` defaults; the phone runs releases; rollback means running the previous one | config only in environment variables is too thin for us; we keep files, but outside the code |
+| 11 | ROS 2 launch | Which nodes start, with which parameters and names, lives in launch files and YAML, not in the nodes' code | the topology files carry each station's settings; the same station can run twice with different settings (one engine world per port) | Python launch files grow into programs; ours stay data |
+| 12 | XDG base directories | Four runtime places: config, data, state (logs, history, restart state), cache | `~/.meridian/config, data, state, cache, run` | people disagree whether history is data or state; for us the ledger and cards are data, logs are state |
+| 13 | C4 model | Four zoom levels of one map: the system and who uses it, the running containers, the components inside each, the code | MAP.md has the same four levels: you and the phone; the five apps, Termux and the model worlds; the stations; the code | the C4 authors say the first two levels are enough for most teams; we draw level 3 only per area |
+
+Also kept from the first round: AGENTS.md (the nearest file wins, root file for shared rules only), and Android's own
+rule that the system may delete the cache and an app must keep its own cache trimmed.
 
 ## 4. One map (proposal)
 
 The PC is the drawing; the folder names say what each part does.
 
     Meridian-Code/
-    ├─ AGENTS.md     the rules for anyone, person or agent, working here
+    ├─ AGENTS.md     how to work here: commands, conventions, where things are
+    ├─ RULES.md      what the whole system must always and never do
     ├─ ROADMAP.md    where the whole system goes next
-    ├─ MAP.md        this drawing, once approved
-    ├─ contracts/    motherboard: the ports only, no logic          (old contracts, 36)
+    ├─ MAP.md        this drawing, at the four C4 levels, once approved
+    ├─ contracts/    motherboard: the ports only, versioned and frozen  (old contracts, 36)
     ├─ kernel/       small parts: pure helpers                      (11, built)
     ├─ core/         CPU: decides, learns, keeps the ledger         (old core 17 + 2 built)
-    ├─ library/      M.2: cards, search, the knowledge store        (10, built)
+    ├─ library/      M.2: cards, search, the knowledge store, and the knowledge itself (10 built; 1,329 files)
     ├─ engine/       GPU: llama.cpp, one world per port, each with its own build and settings (31)
     ├─ fixer/        repair bench                                   (22, 21 built)
     ├─ phone/        power supply: Termux, adb, telemetry, thermal  (old phone, 12)
-    ├─ os/           BIOS and OS: boot, POST, scheduler, guardian, RAM budget, storage pool (old bios 8, os 15, pool 2)
+    ├─ os/           BIOS and OS: boot, POST, supervisor, process and RAM budget, storage pool (old bios 8, os 15, pool 2)
     ├─ bridges/      cables: WebView, app to Core, Core to Termux, model HTTP (old bridges, 5)
     ├─ checks/       sensors: health, verifiers, regression guard, contract tests
-    ├─ install/      what setup lays down: packages, model list, first run
-    ├─ topology/     the wiring, written last
-    ├─ front/        the case: the apps' screens, last (old ui 7, and the four smali shells rewritten)
+    ├─ install/      makes a release: a build plus default settings, and the first run
+    ├─ topology/     the wiring and each station's settings, written last
+    ├─ front/        the case: the apps' screens, last (old ui 7, and the four smali shells rewritten in Java)
     ├─ decisions/    the 19 ADRs carried over, and new ones
     ├─ tools/        our scripts: harvest, check, inventory, ship
     └─ atlas/        generated maps, never edited by hand
@@ -90,14 +104,18 @@ The old `legacy/` (16 nodes) is not carried as an area: each legacy part either 
 
 Inside every station:
 
-    station.json   id, kind, state, what it plugs into (read by check.py)
+    station.json   id, kind, state; uses and offers; RAM needed and limit; restart rule; status (maintained, orphan, obsolete)
     CONTEXT.md     what it is and how it works
+    RULES.md       what this station must always and never do; each rule has the test that checks it
     TASK.md        open work, only while there is some
-    run, check     start it, test it
+    run            start it
+    check          start | ready | alive, three separate answers
     conf/          default settings
     src/, test/
 
-Every area also has AGENTS.md, ROADMAP.md and ORDER (generated).
+Every area also has AGENTS.md, RULES.md, ROADMAP.md and ORDER (generated). The difference between the files:
+CONTEXT says what it is, RULES says what it must never break, TASK says what is open now, ROADMAP says where it goes
+later, AGENTS says how to work on it.
 
 On the phone, one root for everything that lives at runtime:
 
@@ -106,27 +124,42 @@ On the phone, one root for everything that lives at runtime:
     ~/.meridian/state/<station>    logs, history, restart state; may be trimmed
     ~/.meridian/cache/<station>    can be rebuilt; may be deleted any time
     ~/.meridian/run/<station>      pids, locks, sockets; gone at reboot
+    ~/.meridian/releases/<n>       what install/ made; the previous one kept for rollback
 
 ## 5. Rules (each one checked, not just written)
 
-1. A station talks to another only through `contracts/`. Java: Gradle dependencies. JS, shell, Python: check.py reads
-   the imports.
-2. Wiring lives only in `topology/`.
-3. Every runtime file has exactly one owner station.
-4. Generated files live only in `atlas/`; CI regenerates them and fails if they differ.
-5. One copy of everything: the inventory's copy list must shrink to zero for code.
+1. A station talks to another only through `contracts/`, and only to what it declares in `uses`. Java: Gradle
+   dependencies. JS, shell, Python: check.py reads the imports. An exception carries a removal date.
+2. A contract version, once frozen, never changes; a change is a new version.
+3. Wiring and per-instance settings live only in `topology/`.
+4. Every runtime file has exactly one owner station.
+5. The sum of declared RAM and processes of everything started is checked before starting; the process budget stays
+   well under Android's 32.
+6. A station that dies is restarted by its rule; past its limit it is stopped and the stop is recorded.
+7. Generated files live only in `atlas/`.
+8. One copy of everything: the inventory's copy list must shrink to zero for code.
 
-## 6. Questions for you
+## 6. Your answers, and what still needs one
 
-1. Master map: Meridian-Code becomes the only map, the 155 old nodes come in as stations (state found or planned), and
-   Clean-Meridian's `system/` is frozen. Yes?
-2. The four smali shells (101,579 lines): rewritten as Java or Kotlin under `front/`, last. Java or Kotlin?
-3. Knowledge (1,329 files, 48 MB): into this repo under `library/`, or a separate data repo?
-4. ADR-0019 (the city, two rings around Core) is still PROPOSED. Does it stand?
-5. The phone already uses `~/.meridian/ports/<port>/start.sh`. Moving to config/data/state/cache/run needs a one-time
-   migration on the phone. Agreed?
+1. Answered below in plain words; waiting for your yes or no.
+2. Java. Kotlin later, where it is worth it. (The 11 Kotlin files Core has now stay as they are until then.)
+3. The knowledge goes into the new build, under `library/`. The 4 Q&A files that exist twice go in once.
+4. ADR-0019 is not about looks: it describes how work moves between workers (fixer, debugger, lab, verifier around
+   Core; one worker per app; one controller moving work). That is wiring, so it waits for `topology/`, at the end.
+5. Answered below in plain words; waiting for your yes or no.
 
 ## Sources
+
+- Fuchsia capability routing: https://fuchsia.googlesource.com/fuchsia/+/main/docs/development/components/connect.md
+- Stable AIDL: https://source.android.com/docs/core/architecture/aidl/stable-aidl
+- Linux MAINTAINERS: https://www.kernel.org/doc/linux/MAINTAINERS
+- Bazel visibility: https://bazel.build/concepts/visibility
+- Erlang/OTP supervisors: https://www.erlang.org/doc/system/sup_princ.md
+- Kubernetes probes: https://kubernetes.io/docs/concepts/workloads/pods/probes/
+- Android 12 phantom processes: https://github.com/agnostic-apollo/Android-Docs/blob/master/en/docs/apps/processes/phantom-cached-and-empty-processes.md
+- Twelve-factor build, release, run: https://www.12factor.net/build-release-run
+- ROS 2 launch for large projects: https://docs.ros.org/en/iron/Tutorials/Intermediate/Launch/Using-ROS2-Launch-For-Large-Projects.html
+- C4 model: https://c4model.com/diagrams
 
 - F´ elements and topology: https://fprime.jpl.nasa.gov/overview/powerful-swa ,
   https://fprime.jpl.nasa.gov/v3.6.2/docs/user-manual/overview/development-practice
