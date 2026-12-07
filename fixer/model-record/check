@@ -1,0 +1,4 @@
+#!/bin/sh
+# model-record check
+echo "NOTBUILT model-record"
+exit 3

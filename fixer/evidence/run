@@ -1,0 +1,4 @@
+#!/bin/sh
+# evidence run
+echo "LIBRARY evidence: used inside the fixer, nothing to run alone"
+exit 0

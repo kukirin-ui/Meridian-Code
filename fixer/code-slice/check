@@ -1,0 +1,4 @@
+#!/bin/sh
+# code-slice check
+echo "NOTBUILT code-slice"
+exit 3

@@ -1,0 +1,4 @@
+#!/bin/sh
+# isisnot check
+echo "READY isisnot: tested in CI (gradle :fixer:isisnot:test)"
+exit 0

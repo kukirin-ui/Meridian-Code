@@ -1,0 +1,13 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "fingerprint",
+ "name": "Fingerprint",
+ "kind": "converter",
+ "state": "built",
+ "purpose": "The same failure seen twice gets the same id, so a fix that worked once is found again.",
+ "after": [
+  "evidence"
+ ],
+ "found": []
+}

@@ -1,0 +1,42 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "code-slice",
+ "name": "Code slice",
+ "kind": "converter",
+ "state": "proposed",
+ "purpose": "A long program to the part the error is about: the named lines, their whole functions and what those call.",
+ "after": [
+  "evidence"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/parallel/web/meridian-diag-fix.js",
+   "symbols": [
+    "locations",
+    "matchFile",
+    "indentOf",
+    "blank",
+    "kind",
+    "blockFrom",
+    "enclosing",
+    "defRe",
+    "calls",
+    "addSeg",
+    "merge",
+    "count",
+    "hitsOf",
+    "makeSlice",
+    "namedLines",
+    "outputLines",
+    "mainLine",
+    "fileOf",
+    "headName",
+    "defsOf",
+    "regionsFor",
+    "numbered"
+   ]
+  }
+ ]
+}

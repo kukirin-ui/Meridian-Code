@@ -1,0 +1,13 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "isisnot",
+ "name": "IS / IS NOT",
+ "kind": "service",
+ "state": "built",
+ "purpose": "For a failure no family knows: Kepner-Tregoe Problem Analysis, failing cases against similar passing ones.",
+ "after": [
+  "evidence"
+ ],
+ "found": []
+}

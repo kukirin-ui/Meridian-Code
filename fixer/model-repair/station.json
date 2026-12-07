@@ -1,0 +1,34 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "model-repair",
+ "name": "Model repair",
+ "kind": "service",
+ "state": "proposed",
+ "purpose": "Asks a model for a fix in a fixed block form (a GBNF grammar), samples several and lets the Sandbox decide (Agentless: sample, then test).",
+ "after": [
+  "code-slice",
+  "ladder"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/parallel/web/meridian-diag-fix.js",
+   "symbols": [
+    "prompt",
+    "gbnf",
+    "grammarFor",
+    "isGarbage",
+    "stripThink",
+    "unnumber",
+    "parseReply",
+    "tidy",
+    "wholeEnd",
+    "applyEdits",
+    "unusable",
+    "fixCandidates",
+    "fixCase"
+   ]
+  }
+ ]
+}

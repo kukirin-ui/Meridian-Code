@@ -1,0 +1,4 @@
+#!/bin/sh
+# model-repair check
+echo "NOTBUILT model-repair"
+exit 3

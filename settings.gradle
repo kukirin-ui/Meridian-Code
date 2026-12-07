@@ -1,0 +1,12 @@
+// Every station with its own Java code is a project: <area>:<station>. Nothing is listed by hand; a station joins the
+// build when it has src/main/java, and what it needs comes from its station.json "after".
+rootProject.name = 'meridian-code'
+rootDir.eachDir { area ->
+    if (area.name.startsWith('.') || area.name in ['tools', 'gradle', 'build']) return
+    area.eachDir { st ->
+        if (new File(st, 'station.json').isFile() && new File(st, 'src/main/java').isDirectory()) {
+            include "${area.name}:${st.name}"
+            project(":${area.name}:${st.name}").projectDir = st
+        }
+    }
+}

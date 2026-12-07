@@ -1,0 +1,11 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "ddmin",
+ "name": "Delta debugging",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Shrinks a failing input to a 1-minimal one that still fails (Zeller's ddmin), within a test budget.",
+ "after": [],
+ "found": []
+}

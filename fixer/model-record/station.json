@@ -1,0 +1,30 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "model-record",
+ "name": "Model record",
+ "kind": "store",
+ "state": "proposed",
+ "purpose": "How each model did on fixes: outcomes per model and task size, so the right line is asked first.",
+ "after": [
+  "model-repair"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/parallel/web/meridian-diag-fix.js",
+   "symbols": [
+    "modelProfile",
+    "metricRead",
+    "metricWrite",
+    "modelName",
+    "modelKey",
+    "recordModelOutcome",
+    "calibrationRow",
+    "calibration",
+    "taskComplexity",
+    "recommendModels"
+   ]
+  }
+ ]
+}

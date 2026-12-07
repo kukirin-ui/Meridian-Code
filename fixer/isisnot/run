@@ -1,0 +1,4 @@
+#!/bin/sh
+# isisnot run
+echo "LIBRARY isisnot: used inside the fixer, nothing to run alone"
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/sh
+# audit check
+echo "NOTBUILT audit"
+exit 3

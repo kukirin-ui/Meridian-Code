@@ -1,0 +1,22 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "causes",
+ "name": "Causes",
+ "kind": "converter",
+ "state": "built",
+ "purpose": "From the causes the families proposed to the ones shown: the evidence guard, strongest first, at most three.",
+ "after": [
+  "checks"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/parallel/web/meridian-diag.js",
+   "symbols": [
+    "CONF",
+    "analyse"
+   ]
+  }
+ ]
+}

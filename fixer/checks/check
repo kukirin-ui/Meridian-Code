@@ -1,0 +1,4 @@
+#!/bin/sh
+# checks check
+echo "READY checks: tested in CI (gradle :fixer:checks:test)"
+exit 0
