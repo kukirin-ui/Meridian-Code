@@ -28,7 +28,7 @@ STATES = {"found", "planned", "proposed", "merged", "built"}
 def areas():
     for a in sorted(os.listdir(ROOT)):
         p = os.path.join(ROOT, a)
-        if os.path.isdir(p) and not a.startswith(".") and a not in ("tools", "gradle", "build"):
+        if os.path.isdir(p) and not a.startswith(".") and a not in ("tools", "gradle", "build", "atlas"):
             yield a, p
 
 
