@@ -139,14 +139,41 @@ On the phone, one root for everything that lives at runtime:
 7. Generated files live only in `atlas/`.
 8. One copy of everything: the inventory's copy list must shrink to zero for code.
 
-## 6. Your answers, and what still needs one
+## 6. Your answers
 
-1. Answered below in plain words; waiting for your yes or no.
-2. Java. Kotlin later, where it is worth it. (The 11 Kotlin files Core has now stay as they are until then.)
-3. The knowledge goes into the new build, under `library/`. The 4 Q&A files that exist twice go in once.
-4. ADR-0019 is not about looks: it describes how work moves between workers (fixer, debugger, lab, verifier around
-   Core; one worker per app; one controller moving work). That is wiring, so it waits for `topology/`, at the end.
-5. Answered below in plain words; waiting for your yes or no.
+1. Nothing is frozen and nothing is copied wholesale. Clean-Meridian stays as it is; its old map (`system/`) is only a
+   hint. Every part is slotted into its own category by scripts, one script per task (section 7).
+2. Java. Kotlin later, where it is worth it.
+3. The knowledge goes into the new build, under `library/`. The Q&A files that exist twice go in once.
+4. The city: a better one is drafted as ADR-0020 (`atlas/ADR-0020-DRAFT.md`): work moves by which model is already
+   loaded and what RAM, processes and heat allow, not by place.
+5. Still open (the phone's folder, section 8).
+
+## 7. How the parts move: one script per task
+
+Each script does one task, can be run again at any time with the same result, and never changes Clean-Meridian.
+
+| Script | Task | State |
+|---|---|---|
+| tools/inventory.py | list every file and every unit of the old system | done |
+| tools/slot.py | give every unit its area and station, from one rules file you can read (atlas/slots.json); list what has no place yet | to write |
+| tools/scaffold.py | make a station with all its files (station.json, CONTEXT, RULES, TASK, run, check, conf) | to write |
+| tools/harvest.py | copy a station's old code into its found/, untouched, with where it came from | done |
+| tools/golden.py | run the old code to record its answers, for the same-as-old tests | to write (today one golden script per station) |
+| tools/smali-map.py | for every smali method: which Java class and station will replace it (smali is rewritten, never copied) | to write |
+| tools/coverage.py | nothing lost: every old unit is built, taken, retired with a reason, or test or data; fails otherwise | to write |
+| tools/check.py | every station complete, dependencies declared, order current | done |
+
+## 8. The phone's folder
+
+Today the old apps keep about 30 different things straight in `~/.meridian/`, side by side: start scripts per port
+(`ports/`), logs (`live.log`, `logs/`), sessions, builds and the chosen build (`builds/`, `use_build`), GPU driver files
+(`vk_icd.*`, `drivers/`), sandboxes, lab files, process ids (`pid`), settings (`env`, `search.conf`), and keys
+(`keys.env`). The new build sorts them into config, data, state, cache, run and releases, and keys get a place of their
+own that only Core reads.
+
+The question: when the new build starts on your phone the first time, should it (a) move these files into the new
+places once, by a script, keeping the old folder as a backup, or (b) start empty and leave the old folder alone?
 
 ## Sources
 
