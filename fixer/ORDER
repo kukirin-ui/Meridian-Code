@@ -11,3 +11,5 @@ ladder                             built     causes, checks, kernel/proof
 audit                              proposed  ladder
 model-repair                       proposed  code-slice, ladder
 model-record                       proposed  model-repair
+sbfl                               built     kernel/jscompat
+struct                             built     kernel/text, kernel/jscompat, sbfl

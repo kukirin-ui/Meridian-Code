@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "sbfl",
+ "name": "Spectrum fault localization",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "Which line is suspicious from the runs that pass and fail through it (Ochiai), and the error's locations reweighed by it.",
+ "after": [
+  "kernel/jscompat"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/parallel/web/meridian-struct.js; apps/parallel/web/meridian-repair.js",
+  "where": "ochiai; applyOchiai",
+  "how": "rewritten in Java; ochiai held by StructSameAsOldTest"
+ }
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# sbfl run
+echo "LIBRARY sbfl: used by other stations, nothing to run alone"
+exit 0

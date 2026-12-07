@@ -1,0 +1,21 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "struct",
+ "name": "Structural retrieval",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Which proven fix looks most like this failure, model-free: code shape, TF-IDF cosine and BM25 over the cards; proven fixes of the same shape mined into templates.",
+ "after": [
+  "kernel/text",
+  "kernel/jscompat",
+  "sbfl"
+ ],
+ "found": [],
+ "from": {
+  "repo": "clean-meridian",
+  "path": "apps/parallel/web/meridian-struct.js",
+  "where": "abstract, toks, corpusStats, scorePair, similarity, mineTemplates, rankCards, topSimilar",
+  "how": "rewritten in Java; the same answers, held by StructSameAsOldTest"
+ }
+}

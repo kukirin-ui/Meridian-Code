@@ -1,0 +1,11 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "jscompat",
+ "name": "JavaScript compat",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "Where JavaScript and Java differ (\\b, \\s, trim, toFixed, object key order, UTF-16 units), written once, so a station rewritten from the old JavaScript gives the old answers.",
+ "after": [],
+ "found": []
+}

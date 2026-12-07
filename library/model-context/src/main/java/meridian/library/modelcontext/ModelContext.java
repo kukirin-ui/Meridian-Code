@@ -12,6 +12,7 @@ import meridian.library.index.Index;
 import meridian.library.pack.Pack;
 import meridian.library.query.Query;
 import meridian.library.search.Search;
+import meridian.kernel.jscompat.Js;
 import meridian.library.words.Words;
 
 /**
@@ -67,7 +68,7 @@ public final class ModelContext {
             for (int i = 0; i < parts.length; i++) if (i == 0 || METHOD_PART.matcher(parts[i]).find()) pick.add(parts[i]);
             b = String.join("\n", pick);
         }
-        b = Words.jsTrim(BLANKS.matcher(b).replaceAll("\n\n"));
+        b = Js.trim(BLANKS.matcher(b).replaceAll("\n\n"));
         Object io = c.get("icm");
         boolean hasMethod = io instanceof Map && truthy(((Map<String, Object>) io).get("method"));
         if (maxChars != 0 && b.length() > maxChars && hasMethod) b = icmText(c);
@@ -114,15 +115,15 @@ public final class ModelContext {
     }
 
     private static final Pattern PARTS = Pattern.compile(("\\n\\s*(?:\\d+[.)]|[-*•])\\s+|\\?\\s+(?=\\S)|;\\s+|[,.]?\\s+(?:and also|also|plus|i jo[šŠ]|tako[đĐ]er|isto tako)\\s+(?=\\w)")
-        .replace("\\S", "[^" + Words.JS_SPACE.substring(1)).replace("\\s", Words.JS_SPACE), Pattern.CASE_INSENSITIVE);
-    private static final Pattern LEAD = Pattern.compile("^\\s*(?:\\d+[.)]|[-*•])\\s+".replace("\\s", Words.JS_SPACE));
+        .replace("\\S", "[^" + Js.SPACE.substring(1)).replace("\\s", Js.SPACE), Pattern.CASE_INSENSITIVE);
+    private static final Pattern LEAD = Pattern.compile("^\\s*(?:\\d+[.)]|[-*•])\\s+".replace("\\s", Js.SPACE));
 
     /** the parts of a question that asks two or three things; empty for one question */
     public List<String> splitQuery(String q) {
         String t = (q == null ? "" : q).replace("\r", "");
         List<String> bits = new ArrayList<>();
         for (String x : PARTS.split(t, -1)) {
-            x = Words.jsTrim(LEAD.matcher(x).replaceFirst(""));
+            x = Js.trim(LEAD.matcher(x).replaceFirst(""));
             if (!x.isEmpty() && Query.groups(x, search.index()::df).size() >= 2) bits.add(x);
         }
         return bits.size() > 1 ? new ArrayList<>(bits.subList(0, Math.min(3, bits.size()))) : new ArrayList<String>();
@@ -171,7 +172,7 @@ public final class ModelContext {
                .append(compact(h.card, planChars)).append(qaFor(h.card, query, 1, 1000)).append("\n");
         }
         for (Search.Hit h : hits) { out.used.add(h.id()); out.statuses.add(Index.js(h.card.get("status"))); }
-        out.text = Words.jsTrim(txt.toString());
+        out.text = Js.trim(txt.toString());
         return out;
     }
 
@@ -219,16 +220,16 @@ public final class ModelContext {
 
     /* JavaScript's /i without /u never folds a non-ASCII letter into an ASCII one (no Kelvin sign for k): ASCII folding only */
     private static final int CI = Pattern.CASE_INSENSITIVE;
-    private static final Pattern CARD_WORD = Words.js("\\b(card|kartic|recipe|recept)\\w*", CI),
-        HELLO = Words.js("^(hi|hello|hey|thanks|thank you|bok|hvala|ok|okay|pozdrav|cao|zdravo)\\b", CI),
-        TASK = Words.js("\\b(error|fail|failed|fails|not working|doesn'?t work|crash|broken|stuck|slow|fix|install|build|compile|termux|adb|llama|gguf|vulkan|opencl|gpu|root|magisk|twrp|rom|flash|bootloop|fastboot|windows|bsod|driver|ssh|server|ollama|webui|pkg|apt|pip|npm|git|python|kernel|battery|overheat|hot|wifi|dns|vpn|permission|denied|how (do|can|to)|why does|command|script|apk|signing|theme|benchmark)\\b", CI),
-        TASK2 = Words.js("\\b(stops?|stopped|missing|killed|kills|dies|died|lost|losing|drops?|dropped|vanish\\w*|won'?t|can'?t|cannot|isn'?t|no result|not (receiving|attaching|loading|starting|booting|showing)|exact (command|sequence|steps)|sequence of|walk me through|verify|check whether|udp|broadcast|multicast|sideload|lineage|maskrom|loader|lsposed|hooks?|xposed|bootloader|xbl|firmware|recovery|upgrade)\\b", CI),
-        HR1 = Words.js("\\b(ne radi|ne pali|ne pokrece|ne ide|nije instaliran|kako (da|mogu|se|instal|pokren|popravi)|zasto (mi )?(ne|se|je)|popravi|instaliraj|pokreni)\\b"),
-        HR2 = Words.js("\\b(gresk|greska|pogresk|srus|zapel|zaglav|instal|pregrij|grije|baterij|dozvol|upravljack|naredb|skript|paket|potpis|rutanj)\\w*");
+    private static final Pattern CARD_WORD = Js.re("\\b(card|kartic|recipe|recept)\\w*", CI),
+        HELLO = Js.re("^(hi|hello|hey|thanks|thank you|bok|hvala|ok|okay|pozdrav|cao|zdravo)\\b", CI),
+        TASK = Js.re("\\b(error|fail|failed|fails|not working|doesn'?t work|crash|broken|stuck|slow|fix|install|build|compile|termux|adb|llama|gguf|vulkan|opencl|gpu|root|magisk|twrp|rom|flash|bootloop|fastboot|windows|bsod|driver|ssh|server|ollama|webui|pkg|apt|pip|npm|git|python|kernel|battery|overheat|hot|wifi|dns|vpn|permission|denied|how (do|can|to)|why does|command|script|apk|signing|theme|benchmark)\\b", CI),
+        TASK2 = Js.re("\\b(stops?|stopped|missing|killed|kills|dies|died|lost|losing|drops?|dropped|vanish\\w*|won'?t|can'?t|cannot|isn'?t|no result|not (receiving|attaching|loading|starting|booting|showing)|exact (command|sequence|steps)|sequence of|walk me through|verify|check whether|udp|broadcast|multicast|sideload|lineage|maskrom|loader|lsposed|hooks?|xposed|bootloader|xbl|firmware|recovery|upgrade)\\b", CI),
+        HR1 = Js.re("\\b(ne radi|ne pali|ne pokrece|ne ide|nije instaliran|kako (da|mogu|se|instal|pokren|popravi)|zasto (mi )?(ne|se|je)|popravi|instaliraj|pokreni)\\b"),
+        HR2 = Js.re("\\b(gresk|greska|pogresk|srus|zapel|zaglav|instal|pregrij|grije|baterij|dozvol|upravljack|naredb|skript|paket|potpis|rutanj)\\w*");
 
     /** a task the cards are for (a fix, a command, a build), not small talk or a word question; English and Croatian */
     public boolean isTask(String q) {
-        String t = Words.jsTrim(q == null ? "" : q);
+        String t = Js.trim(q == null ? "" : q);
         if (CARD_WORD.matcher(t).find() && search.index().idRef(t) != null) return true;
         if (t.length() < 12) return false;
         if (HELLO.matcher(t).find() && t.length() < 40) return false;

@@ -1,0 +1,4 @@
+#!/bin/sh
+# jscompat check
+echo "READY jscompat: tested in CI (gradle :kernel:jscompat:test)"
+exit 0
