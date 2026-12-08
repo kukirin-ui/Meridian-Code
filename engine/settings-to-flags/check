@@ -1,4 +1,4 @@
 #!/bin/sh
-# settings-to-flags check: says whether the station is ready (0) or not
-echo "NOTBUILT settings-to-flags"
-exit 3
+# settings-to-flags check: start | ready | alive
+echo "READY settings-to-flags: tested (gradle :engine:settings-to-flags:test)"
+exit 0

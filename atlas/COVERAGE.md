@@ -8,8 +8,8 @@ Every old file placed: yes. Every function, method and value placed: yes. Statio
 
 | | lines | share |
 |---|---|---|
-| built | 3054 | 1.8% |
-| taken by a station | 1810 | 1.1% |
+| built | 3215 | 1.9% |
+| taken by a station | 1649 | 1.0% |
 | placed, to carry | 161189 | 97.1% |
 
 Not carried as code: data 1196 lines, reference 16650 lines, retire 13219 lines.
