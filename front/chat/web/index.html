@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="oled" data-family="chat" data-motion="system" data-accent="violet">
+<head>
+<script>/* Meridian port (kit/port/port.js, verbatim) */
+/*#include port.js#*/
+</script>
+<script>
+/*#include meridian-net.js#*/
+</script>
+<script>window.MERIDIAN_APP="chat";
+/* Chat's boot, observable (3.0.15): started, each script that ran, ready or failed, with times since the page began.
+   Tests and Health read MeridianBoot instead of guessing from the browser's load event. */
+window.MeridianBoot = { state: "started", marks: [], errors: [], mark: function (n) { this.marks.push([n, Math.round(performance.now())]); if (this.marks.length > 80) this.marks.shift(); } };
+document.addEventListener("load", function (e) { var t = e.target; if (t && t.tagName === "SCRIPT" && t.src) MeridianBoot.mark("ran " + t.src.replace(/^.*\//, "")); }, true);
+addEventListener("error", function (e) { var B = window.MeridianBoot; if (B.state !== "ready") { B.errors.push(String(e.message || e.type).slice(0, 200)); if (B.errors.length > 10) B.errors.shift(); } }, true);
+</script>
+<script>
+/*#include meridian-bus.js#*/
+/*#include meridian-watch.js#*/
+</script>
+<script>
+/*#include meridian-priv.js#*/
+</script>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover" />
+<title>Meridian Chat</title>
+<style>
+:root{
+  --bg:#07080c; --fg:#F7F4EE; --muted:#D2CDC3; --plate:#101114; --field:#16181e;
+  --line:rgba(247,244,238,.42); --btnfg:#140E24; --bad:#ff8a80; --ok:#b6f3c9;
+  --accent:#C4B5FD; --accent2:#E9D5FF; --accent-border:rgba(196,181,253,.65);
+  --accent-strong:rgba(196,181,253,.85); --accent-glow:rgba(244,241,234,.16);
+  --frame-r:16px; --ease:cubic-bezier(.22,.61,.36,1); --cutout:0px; --ui:1;
+}
+html[data-theme="dark"]{ --bg:#101218; --plate:#16181e; --field:#1c1f27; }
+html[data-theme="light"]{ --bg:#f4f1ea; --fg:#16140f; --muted:#3d3830; --plate:#fffaf3; --field:#fff; --line:rgba(22,20,15,.28); --btnfg:#fff; }
+*{box-sizing:border-box}
+html{font-size:calc(16px * var(--ui, 1))}
+body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.5 system-ui,sans-serif;height:100dvh;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:
+  linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+  linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+  background-size:28px 28px}
+#app{height:100dvh;display:flex;flex-direction:column;padding:calc(8px + var(--cutout)) 10px 0;position:relative;z-index:1}
+.ghost{background:#101114;border:1px solid var(--line);color:#F7F4EE;border-radius:14px;min-height:44px;padding:0 12px;font-weight:600}
+.field{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--fg);padding:10px 12px;margin:6px 0 12px;font:inherit;overflow-wrap:anywhere}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:#fff;font-size:.8rem}
+.hidden{display:none!important}
+.seats{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.seats button{min-height:36px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg)}
+.seats button.on{border-color:#fff;color:#fff}
+.toast{position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:50;background:#101114;max-width:calc(100% - 32px)}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  #app{padding-top:4px}
+  .ghost{min-height:36px}
+  .seats{margin-bottom:4px}
+  .seats button{min-height:28px;padding:0 8px}
+  .toast{bottom:calc(52px + env(safe-area-inset-bottom))}
+}
+</style>
+<script>
+/*#include mshell.js#*/
+</script>
+<style id="meridian-shell-v14">
+/* Meridian Family shell v14. One geometry for Gaming, Parallel, NullCloud and Chat.
+   Loaded after every other style, so each rule carries `html:root` to win over the app's own rules and over
+   family-install.js (which injects `html[data-family] #main` rules at run time). Only colour and lighting differ per app. */
+html:root {
+  --fs-pad: 16px;          /* the one content edge: text, rows and dividers all start and end here */
+  --fs-edge: 8px;          /* gap between the screen edge and any frame */
+  --fs-gap: 6px;           /* gap between frames */
+  --fs-nav-h: 44px;        /* bottom bar height */
+  --fs-side-w: 76px;       /* side bar width in landscape */
+  --fs-head-h: 52px;
+  --fs-r: 14px;
+  --cell-gap: var(--fs-gap);
+  --frame-r: var(--fs-r);
+  --fs-safe-b: env(safe-area-inset-bottom, 0px);
+  --fs-safe-l: env(safe-area-inset-left, 0px);
+  --fs-safe-r: env(safe-area-inset-right, 0px);
+  --fs-dock-h: 48px;
+}
+
+/* ---------- page skeleton: header, one card, one bar ---------- */
+html:root, html:root body { overflow: hidden; max-width: 100vw; overscroll-behavior: none; }
+html:root body { padding-left: var(--fs-safe-l); padding-right: var(--fs-safe-r); }
+html:root header { min-height: calc(var(--fs-head-h) + var(--cutout, 0px)); height: calc(var(--fs-head-h) + var(--cutout, 0px)); padding: var(--cutout, 0px) var(--fs-edge) 0; gap: 6px; }
+html:root header .ghost { min-height: 40px; max-width: 40vw; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 12px; }
+html:root header .iconbtn { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 12px; }
+html:root body #main { padding: var(--fs-gap) var(--fs-edge) calc(var(--fs-nav-h) + var(--fs-edge) + var(--fs-gap) + var(--fs-safe-b)) !important; }
+html:root body #app { padding-left: var(--fs-edge) !important; padding-right: var(--fs-edge) !important; }
+html:root .win { border-radius: var(--fs-r); width: 100%; max-width: none; margin: 0; }
+html:root .wintop { height: 44px; }
+html:root .wintop > b, html:root .wintop b { font-size: 17px; }
+html:root .winbody { padding: 12px var(--fs-pad) 20px; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+
+/* bottom bar: smaller, on its own row below the card, inside the safe area */
+html:root nav {
+  position: fixed; left: calc(var(--fs-edge) + var(--fs-safe-l)); right: calc(var(--fs-edge) + var(--fs-safe-r));
+  bottom: calc(var(--fs-edge) + var(--fs-safe-b)); top: auto; width: auto; height: var(--fs-nav-h);
+  display: flex; flex-direction: row; align-items: stretch; gap: var(--fs-gap);
+  padding: 0; border: 0; background: transparent; box-shadow: none; z-index: 20;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity;
+}
+html:root nav::-webkit-scrollbar { display: none; }
+html:root nav button {
+  flex: 1 1 0; min-width: 0; width: auto; height: var(--fs-nav-h); min-height: 0; max-height: none;
+  padding: 2px 1px; gap: 1px; border-radius: 12px; font-size: clamp(8.5px, 2.7vw, 10px); line-height: 1.1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; scroll-snap-align: center;
+}
+html:root nav button svg { width: 15px; height: 15px; }
+html:root nav button span, html:root nav button em { font-size: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+html:root nav button.on::before { top: 2px; width: 14px; height: 2px; }
+html:root body.ime nav, html:root body.kbopen nav { visibility: hidden; }
+
+/* ---------- landscape: bar moves to the left side, card keeps its own column ---------- */
+@media (min-width: 720px), (orientation: landscape) and (min-width: 560px) {
+  html:root header { min-height: calc(40px + var(--cutout, 0px)); height: calc(40px + var(--cutout, 0px)); }
+  html:root header .ghost, html:root header .iconbtn { min-height: 34px; height: 34px; }
+  html:root header .iconbtn { width: 34px; }
+  html:root nav {
+    left: calc(var(--fs-edge) + var(--fs-safe-l)) !important; right: auto !important; width: var(--fs-side-w) !important;
+    top: calc(40px + var(--cutout, 0px) + var(--fs-gap)) !important; bottom: calc(var(--fs-edge) + var(--fs-safe-b)) !important; height: auto !important;
+    flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-snap-type: none;
+  }
+  html:root nav button { flex: 1 1 0; width: 100%; min-width: 0; min-height: 34px; max-height: 52px; height: auto; }
+  html:root body #main { padding: var(--fs-gap) calc(var(--fs-edge) + var(--fs-safe-r)) var(--fs-edge) calc(var(--fs-edge) * 2 + var(--fs-side-w) + var(--fs-safe-l)) !important; }
+  html:root body #app { padding-left: calc(var(--fs-edge) * 2 + var(--fs-side-w)) !important; }
+  html:root .win { max-width: none; }
+  html:root .wintop { height: 34px; }
+  html:root .winbody { padding: 8px var(--fs-pad) 14px; }
+}
+
+/* ---------- dividers: one inset for every line, so each line runs from the text start to the text end ---------- */
+html:root .kv { margin: 0; padding: 10px 0; }
+html:root .kv::before { left: 0; right: 0; }
+html:root .rowline::after, html:root .accordion::before, html:root .deskfoot::before, html:root .deskbar::after, html:root .desktools::after { left: 0; right: 0; }
+html:root .accordion { width: 100%; margin-left: 0; margin-right: 0; }
+html:root details.linkfold > summary::after { left: 0; right: 0; }
+html:root .desk > .bend, html:root .bend { width: 100%; margin: 14px 0; }
+html:root .copyrule { width: 100%; margin: 18px 0 0; }
+html:root .stack > .plate + .plate::before { left: 0; right: 0; }
+html:root .wintop::after { left: 0; right: 0; }
+html:root .desk { margin: 0; width: 100%; }
+html:root .desk .sec, html:root .sec { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
+html:root .desk .grid, html:root .grid { padding: 10px 0; }
+html:root .deskbar, html:root .desktools, html:root .deskfoot { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
+html:root .spark { width: 100%; margin-left: 0; margin-right: 0; }
+html:root a, html:root .kv span, html:root .kv b, html:root .sec, html:root summary, html:root .muted { text-decoration: none; }
+html:root .winbody * { max-width: 100%; }
+html:root .winbody pre, html:root .winbody .term, html:root .winbody textarea { max-width: 100%; }
+
+/* ---------- settings / preferences menu ---------- */
+html:root .setmenu { left: var(--fs-edge); right: var(--fs-edge); width: auto; max-width: calc(100vw - 2 * var(--fs-edge)); max-height: calc(100dvh - var(--fs-head-h) - var(--cutout, 0px) - 2 * var(--fs-edge)); overflow-y: auto; overflow-x: hidden; box-sizing: border-box; }
+html:root .setmenu * { max-width: 100%; }
+html:root .sheet, html:root #sheet { max-width: 100vw; overflow-x: hidden; }
+
+/* ---------- Parallel console: bar sits in the same frame language as the nav ---------- */
+html:root body #dock {
+  position: fixed; left: calc(var(--fs-edge) + var(--fs-safe-l)) !important; right: calc(var(--fs-edge) + var(--fs-safe-r)) !important;
+  bottom: calc(var(--fs-edge) + var(--fs-nav-h) + var(--fs-gap) + var(--fs-safe-b)); height: var(--fs-dock-h);
+  gap: var(--fs-gap); z-index: 21; align-items: stretch; padding: 0; background: transparent; border: 0;
+}
+html:root #dock input { height: 100%; min-height: 0; padding: 0 14px; border-radius: 12px; border: var(--frame-w, 1px) solid var(--frame-c, var(--accent)); background: var(--header, var(--field)); color: var(--fg); font-size: var(--term-size, 13px); min-width: 0; }
+html:root #dock .btn { height: 100%; min-height: 0; padding: 0 18px; border-radius: 12px; border: var(--frame-w, 1px) solid var(--accent); }
+html:root body.console #main { padding-bottom: calc(var(--fs-nav-h) + var(--fs-dock-h) + var(--fs-edge) + 2 * var(--fs-gap) + var(--fs-safe-b)) !important; }
+html:root body.console.kbopen #dock, html:root body.kbopen.console #dock { bottom: calc(var(--fs-gap) + var(--kb, 0px)); }
+html:root body.console.kbopen #main, html:root body.kbopen.console #main { padding-bottom: calc(var(--fs-dock-h) + 2 * var(--fs-gap) + var(--kb, 0px)) !important; }
+html:root body.console .term { max-height: none; flex: 1 1 auto; min-height: 96px; height: auto; }
+html:root body.console .winbody { padding-bottom: 12px; }
+@media (min-width: 720px), (orientation: landscape) and (min-width: 560px) {
+  html:root body #dock { left: calc(var(--fs-edge) * 2 + var(--fs-side-w) + var(--fs-safe-l)) !important; right: calc(var(--fs-edge) + var(--fs-safe-r)) !important; bottom: calc(var(--fs-edge) + var(--fs-safe-b)); height: 42px; }
+  html:root body.console #main { padding-bottom: calc(42px + var(--fs-edge) + var(--fs-gap) + var(--fs-safe-b)) !important; }
+  html:root body.console.kbopen #dock { bottom: calc(var(--fs-gap) + var(--kb, 0px)); }
+  html:root body.console .term { max-height: none; height: auto; flex: 1 1 auto; min-height: 60px; padding: 6px 10px; }
+  html:root body.console .winbody { padding: 4px 10px 6px; }
+}
+
+/* ---------- pinch zoom: content of the card scales, bars never do ---------- */
+html:root:not([data-family="parallel"]):not([data-family="gaming"]) .winbody > * { zoom: var(--fs-zoom, .8); }
+html:root[data-family="parallel"] .winbody > * { zoom: 1; }
+html:root[data-family="parallel"] .winbody > .page.zoomed { zoom: var(--page-zoom, 1); }
+
+/* ---------- in-app dialogs (replace confirm / prompt) ---------- */
+.mf-veil { position: fixed; inset: 0; z-index: 10050; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.66); }
+.mf-dlg { width: 100%; max-width: 420px; box-sizing: border-box; padding: 16px; border-radius: var(--fs-r, 14px); background: var(--win, #111); color: var(--fg, #eee); border: var(--frame-w, 1px) solid var(--frame-c, var(--accent, #888)); box-shadow: 0 0 18px var(--accent-glow, transparent); display: flex; flex-direction: column; gap: 12px; }
+.mf-msg { margin: 0; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mf-in { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--accent-strong, var(--accent, #888)); background: var(--field, #000); color: var(--fg, #eee); font: inherit; }
+.mf-row { display: flex; gap: var(--fs-gap, 6px); justify-content: flex-end; }
+.mf-btn { min-height: 44px; min-width: 88px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--accent-strong, var(--accent, #888)); background: transparent; color: var(--fg, #eee); font: inherit; font-weight: 600; }
+.mf-yes { background: var(--accent, #888); color: var(--btnfg, #111); border-color: var(--accent, #888); }
+.mf-danger { background: var(--bad, #ef4444); border-color: var(--bad, #ef4444); color: #fff; }
+
+/* ---------- compact console chips ---------- */
+html:root body.console .contools button { min-height: 34px; height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 999px; }
+html:root body.console .contools .sessions { gap: 6px; }
+html:root body.console #log, html:root body.console .page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+@media (min-width: 720px), (orientation: landscape) and (min-width: 560px) {
+  html:root body.console .contools { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
+  html:root body.console .contools::-webkit-scrollbar { display: none; }
+  html:root body.console .contools .sessions { display: flex; flex-direction: row; flex-wrap: nowrap; flex: none; width: auto; }
+  html:root body.console .contools button { min-height: 30px; height: 30px; padding: 0 10px; font-size: 12px; white-space: nowrap; flex: none; }
+}
+
+/* titles share one look; colour comes from each app's accent */
+html:root .wintop > b, html:root .wintop b { color: var(--accent); }
+html[data-family="chat"] .wintop > b { color: var(--accent2); }
+/* lighting: each app has its own (Gaming: pulsing ring, Parallel: scanning grid, NullCloud: mist, Chat: aurora) */
+html[data-family="nullcloud"] .win { animation: ncBreathe 6.4s steps(48) infinite; }
+@keyframes ncBreathe { 0%,100% { box-shadow: 0 0 3px var(--accent-glow), inset 0 0 20px rgba(34,211,166,.03); } 50% { box-shadow: 0 0 16px var(--accent-glow), inset 0 0 34px rgba(34,211,166,.09); } }
+html[data-family="parallel"] .win { position: relative; }
+html[data-family="parallel"] .win::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); transform: translateX(-100%); animation: parSweep 4.6s ease-in-out infinite; pointer-events: none; z-index: 3; }
+@keyframes parSweep { 0% { transform: translateX(-100%); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
+html[data-motion="reduce"][data-family="parallel"] .win::before, html[data-motion="reduce"][data-family="nullcloud"] .win { animation: none; }
+@media (prefers-reduced-motion: reduce) { html[data-family="parallel"] .win::before, html[data-family="nullcloud"] .win { animation: none; } }
+html:root header .ghost { flex: none; max-width: none; }
+
+/* breathing room between a field and the button under it */
+html:root .winbody textarea + button, html:root .winbody textarea + .btn, html:root .winbody input + button, html:root .winbody .field + button { margin-top: 10px; }
+html:root .winbody .stack > textarea { margin-bottom: 0; }
+
+/* intro slides: centred in the screen, one text edge */
+html:root .introslide { padding: calc(20px + env(safe-area-inset-top)) max(var(--fs-pad), calc((100vw - 560px) / 2)) calc(20px + env(safe-area-inset-bottom)); }
+html:root .introslide > :first-child { margin-top: auto; }
+html:root .introslide > :last-child { margin-bottom: auto; }
+html:root .introfoot { margin-top: 0; }
+html:root #clock { white-space: nowrap; }
+
+/* Meridian Chat on the family frame: Gaming's structure (header, one card, one bar), violet colour, aurora lighting. */
+html[data-family="chat"] {
+  --accent: #8B6CFF; --accent2: #C4B5FD; --accent-border: rgba(139,108,255,.55); --accent-strong: rgba(139,108,255,.78);
+  --accent-glow: rgba(139,108,255,.30); --btnfg: #0E0A1F;
+  --frame-w: 1px; --frame-c: var(--accent); --header: rgba(10,8,18,.96); --win: #0B0A12; --icon: #F4F1FF; --ink: #0E0A1F;
+  --line: rgba(196,181,253,.20); --plate: #0B0A12; --field: #12101C; --muted: #A9A4C0;
+}
+html[data-family="chat"][data-theme="dark"] { --bg: #0E0C18; --win: #141222; --plate: #141222; --field: #1A1730; --header: rgba(14,12,24,.96); }
+html[data-family="chat"][data-theme="light"] { --accent: #6D4AE8; --accent2: #4C2FB8; --accent-border: rgba(109,74,232,.5); --accent-strong: rgba(109,74,232,.75); --accent-glow: rgba(109,74,232,.2); --btnfg: #fff; --header: rgba(244,241,250,.97); --win: #F7F4FD; --plate: #F7F4FD; --field: #fff; --icon: #1B1530; --line: rgba(60,40,120,.18); --muted: #5A5278; }
+
+/* 3.0.38 the background is still and empty: a Termux-dark inside that is not one flat black, an edge in the theme's own
+   colour that fades softly into it (no hard window edge), and one thin glowing slit. Nothing moves, nothing is loaded. */
+html[data-family="chat"] { --in: #0c0d11; --in2: #101217; --edge: rgba(196,181,253,.16); --slit: rgba(196,181,253,.9); }
+html[data-family="chat"] { --edge: color-mix(in srgb, var(--accent) 18%, transparent); --slit: color-mix(in srgb, var(--accent) 85%, #fff); }
+html[data-family="chat"][data-theme="light"] { --in: #f3f2f6; --in2: #ecebf1; }
+html[data-family="chat"] body::before, html[data-family="chat"] body::after { content: none; animation: none; }
+/* its own layer, so the family's rules for body::before never reach it */
+#xbg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--in);
+  background-image: linear-gradient(180deg, var(--edge), transparent 26%, transparent 74%, var(--edge)), radial-gradient(farthest-corner at 50% 40%, var(--in2), var(--in)); }
+#xbg::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px var(--edge), inset 0 0 48px var(--edge); }
+#xbg::after { content: ""; position: absolute; left: 22%; right: 22%; top: 33%; height: 1px; opacity: .6;
+  background: linear-gradient(90deg, transparent, var(--slit) 35%, #fff 50%, var(--slit) 65%, transparent);
+  box-shadow: 0 0 8px 1px var(--edge), 0 0 22px 3px var(--edge); }
+
+html[data-family="chat"] body { display: flex; flex-direction: column; height: 100dvh; }
+html[data-family="chat"] body #app { padding: 0 !important; height: 100dvh; display: flex; flex-direction: column; }
+
+/* header: same parts as Gaming (logo, two-line title, round icon button, text button) */
+html[data-family="chat"] header { position: relative; z-index: 8; flex: none; display: flex; align-items: center; gap: 6px; background: var(--header); border-bottom: 1px solid var(--line); }
+html[data-family="chat"] header > div { min-width: 0; }
+html[data-family="chat"] header .brandlogo { width: 36px; height: 36px; flex: none; display: block; color: var(--icon); }
+html[data-family="chat"] header .brandmark { width: 100%; height: 100%; display: block; }
+html[data-family="chat"] header .brandmark .merline { stroke: var(--accent); }
+html[data-family="chat"] header .clockstack { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; flex: 1 1 auto; text-align: left; }
+html[data-family="chat"] header .clockstack b { color: var(--fg); font-size: 1.05rem; font-weight: 650; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-family="chat"] header .clockstack p { margin: 0; color: var(--muted); font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-family="chat"] header .ghost { flex: none; background: transparent; border: 1px solid var(--accent-border); color: var(--accent2); font-size: .75rem; font-weight: 600; }
+html[data-family="chat"] header .iconbtn { display: grid; place-items: center; padding: 0; }
+html[data-family="chat"] header .iconbtn svg { width: 18px; height: 18px; stroke: var(--accent); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the card */
+html[data-family="chat"] #main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; z-index: 1; }
+html[data-family="chat"] .win { position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; border: var(--frame-w) solid var(--frame-c); background: var(--win); animation: chatGlow 5.2s steps(39) infinite; }
+@keyframes chatGlow { 0%,100% { box-shadow: 0 0 3px var(--accent-glow), inset 0 0 18px rgba(139,108,255,.04); } 50% { box-shadow: 0 0 14px var(--accent-glow), inset 0 0 30px rgba(139,108,255,.10); } }
+html[data-motion="reduce"][data-family="chat"] .win { animation: none; }
+html[data-family="chat"] .wintop { position: relative; display: flex; align-items: center; justify-content: center; padding: 0 12px; flex: none; }
+html[data-family="chat"] .wintop > b { display: block; width: 100%; padding: 0 40px; text-align: center; color: var(--accent2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+html[data-family="chat"] .wintop::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--accent); opacity: .45; }
+html[data-family="chat"] .winbody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+html[data-family="chat"] .winbody.roombody { overflow: hidden; padding-bottom: 10px; }
+html[data-family="chat"] .winbody > .stage { flex: 1 1 auto; min-height: 0; padding: 0; overflow: visible; }
+html[data-family="chat"] .winbody > .stage.room { overflow: hidden; }
+html[data-family="chat"] .winbody > .seats { flex: none; }
+
+/* bar: the family look */
+html[data-family="chat"] nav { background: transparent; }
+html[data-family="chat"] nav button { position: relative; border: var(--frame-w) solid var(--frame-c); background: var(--header); color: var(--muted); font-weight: 500; }
+html[data-family="chat"] nav button.on { color: var(--accent2); }
+html[data-family="chat"] nav button.on::before { content: ""; position: absolute; left: 50%; background: var(--accent); border-radius: 3px; transform: translateX(-50%); }
+html[data-family="chat"] nav button svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* content in the card: no boxes inside the box, one divider style */
+html[data-family="chat"] .winbody .plate { border: 0; background: transparent; box-shadow: none; border-radius: 0; margin: 0; padding: 12px 0; }
+html[data-family="chat"] .winbody .plate + .plate, html[data-family="chat"] .winbody .plate + .sec, html[data-family="chat"] .winbody .list + .sec { border-top: 1px solid var(--accent-border); }
+html[data-family="chat"] .sec { color: var(--accent2); border-bottom: 0; box-shadow: none; padding: 0; margin: 4px 0 10px; letter-spacing: .14em; }
+html[data-family="chat"] .row { background: var(--field); border: 1px solid var(--line); }
+html[data-family="chat"] .field, html[data-family="chat"] .composer textarea { border: 1px solid var(--accent-strong); background: var(--field); }
+html[data-family="chat"] .ghost { background: transparent; border: 1px solid var(--accent-border); color: var(--accent2); }
+html[data-family="chat"] .btn { background: var(--accent); color: var(--btnfg); }
+html[data-family="chat"] .pill { border-color: var(--accent-border); color: var(--accent2); }
+html[data-family="chat"] .seg button, html[data-family="chat"] .tabs button, html[data-family="chat"] .seats button { border: 1px solid var(--accent-border); background: transparent; color: var(--fg); }
+html[data-family="chat"] .seg button.on, html[data-family="chat"] .tabs button.on, html[data-family="chat"] .seats button.on { border-color: var(--accent); color: var(--accent2); box-shadow: 0 0 10px var(--accent-glow); }
+html[data-family="chat"] .toggle { border-bottom: 1px solid var(--line); }
+html[data-family="chat"] .bubble { background: var(--field); border: 1px solid var(--line); }
+html[data-family="chat"] .bubble.user { border-color: var(--accent-border); }
+html[data-family="chat"] .composer { background: transparent; flex: none; padding-top: 8px; }
+html[data-family="chat"] .sheet .panel { background: var(--win); border: 1px solid var(--accent); border-bottom: 0; }
+html[data-family="chat"] .toast { background: var(--header); border: 1px solid var(--accent-border); bottom: calc(var(--fs-nav-h) + var(--fs-edge) + var(--fs-gap) + 8px + env(safe-area-inset-bottom)); }
+html[data-family="chat"] body.ime #main { padding-bottom: calc(8px + var(--kb, 0px)) !important; }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  html[data-family="chat"] header .clockstack p { display: none; }
+  html[data-family="chat"] header .brandlogo { width: 28px; height: 28px; }
+  html[data-family="chat"] header .clockstack b { font-size: .95rem; }
+}
+
+html[data-family="chat"] .tabs, html[data-family="chat"] .seg { flex-wrap: wrap; }
+html[data-family="chat"] .tabs button { flex: 1 1 auto; min-width: 0; padding: 0 10px; }
+
+</style>
+<link rel="stylesheet" href="chat.css">
+<script>/* Meridian clocks (kit/hubweb/mclock.js, verbatim) */
+/*#include mclock.js#*/
+</script>
+<script>/* 3.0.38 Chat's background is still: CSS only (below), no WebGL scene, no moving field */
+window.MFX_STILL = true;</script>
+<script>/* Meridian FX: motion engine + scenes */
+/*#include motion.js#*/
+
+/*#include meridian-report.js#*/
+
+/*#include meridian-fx.js#*/
+
+/*#include mfx-design.js#*/
+</script></head>
+<body>
+<div id="xbg" aria-hidden="true"></div>
+<div id="app"></div>
+<script src="meridian-jobs.js"></script>
+<script src="core-link.js"></script>
+<script src="core-telemetry.js"></script>
+<script id="meridian-shell-v14-js">window.__FAM_APP="chat";
+/* Meridian Family shell v14, runtime part. Shared by Chat, Gaming, Parallel and NullCloud.
+   1. In-app dialogs: Android WebView ignores window.confirm() (always "no") and window.prompt() (always null)
+      unless the host app answers them, and none of the five shells do. mfConfirm / mfPrompt replace them.
+   2. A tap on a button while a text field has focus must reach the button (the keyboard closing used to move
+      the layout between finger-down and finger-up, so the first tap was lost).
+   3. Pinch zoom inside the card (Gaming, NullCloud, Chat; Parallel has its own) and a persisted text scale.
+   4. Short labels for the bottom bar. */
+(function () {
+  "use strict";
+  var APP = window.__FAM_APP || "app";
+  var doc = document, root = doc.documentElement;
+  function $(s, r) { return (r || doc).querySelector(s); }
+  function el(tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  /* ---------- 1. dialogs ---------- */
+  var dlgOpen = null;
+  function dialog(opts) {
+    return new Promise(function (resolve) {
+      if (dlgOpen) { try { dlgOpen(null); } catch (e) {} }
+      var veil = el("div", "mf-veil"), box = el("div", "mf-dlg");
+      box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+      var msg = el("p", "mf-msg", opts.message); box.appendChild(msg);
+      var input = null;
+      if (opts.input) {
+        input = el("input", "mf-in"); input.type = "text"; input.value = opts.value || "";
+        input.autocapitalize = "off"; input.autocomplete = "off"; input.spellcheck = false; input.enterKeyHint = "done";
+        box.appendChild(input);
+      }
+      var row = el("div", "mf-row");
+      var no = el("button", "mf-btn", opts.cancel || "Cancel"); no.type = "button";
+      var yes = el("button", "mf-btn mf-yes" + (opts.danger ? " mf-danger" : ""), opts.ok || "OK"); yes.type = "button";
+      row.appendChild(no); row.appendChild(yes); box.appendChild(row); veil.appendChild(box);
+      var done = false;
+      function finish(v) {
+        if (done) return; done = true; dlgOpen = null;
+        try { veil.remove(); } catch (e) {}
+        try { if (window.MeridianPhone && MeridianPhone.hideKeyboard) MeridianPhone.hideKeyboard(); } catch (e) {}
+        resolve(v);
+      }
+      dlgOpen = finish;
+      no.onclick = function () { finish(opts.input ? null : false); };
+      yes.onclick = function () { finish(opts.input ? input.value : true); };
+      veil.addEventListener("click", function (ev) { if (ev.target === veil) finish(opts.input ? null : false); });
+      box.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") finish(opts.input ? null : false);
+        if (ev.key === "Enter" && input) { ev.preventDefault(); finish(input.value); }
+      });
+      doc.body.appendChild(veil);
+      setTimeout(function () { try { (input || yes).focus(); if (input) input.select(); } catch (e) {} }, 30);
+    });
+  }
+  window.mfConfirm = function (message, o) { o = o || {}; return dialog({ message: String(message), ok: o.ok || "OK", cancel: o.cancel || "Cancel", danger: !!o.danger }); };
+  window.mfPrompt = function (message, value, o) { o = o || {}; return dialog({ message: String(message), input: true, value: value == null ? "" : String(value), ok: o.ok || "OK", cancel: o.cancel || "Cancel" }); };
+
+  /* ---------- 2. taps that must not be lost ---------- */
+  function isText(n) { return !!n && /^(INPUT|TEXTAREA)$/.test(n.tagName) && !/^(checkbox|radio|button|submit)$/.test(n.type || ""); }
+  function pressable(t) { return t && t.closest ? t.closest("button, .btn, .ghost, .ico, .chip, a[href], summary, [role=button], nav button") : null; }
+  function keepFocus(ev) {
+    var a = doc.activeElement;
+    if (!isText(a)) return;
+    var b = pressable(ev.target);
+    if (!b || isText(ev.target)) return;
+    ev.preventDefault();                      /* keeps the text field focused until the click has been delivered */
+  }
+  doc.addEventListener("pointerdown", keepFocus, true);
+  doc.addEventListener("mousedown", keepFocus, true);
+  doc.addEventListener("click", function (ev) {
+    var a = doc.activeElement;
+    if (!isText(a)) return;
+    var b = pressable(ev.target);
+    if (!b || a.id === "line" || (b.closest && b.closest("#dock"))) return;   /* console prompt keeps the keyboard */
+    setTimeout(function () {
+      var cur = doc.activeElement;
+      if (isText(cur) && cur === a) { try { cur.blur(); } catch (e) {} try { MeridianPhone.hideKeyboard(); } catch (e) {} }
+    }, 80);
+  }, false);
+
+  /* ---------- 3. pinch zoom ---------- */
+  var ZMIN = 0.65, ZMAX = 2.0, ZSTART = 0.8, KEY = "m-fs-zoom-" + APP;
+  function zoomGet() { try { var v = parseFloat(localStorage.getItem(KEY)); if (v >= ZMIN && v <= ZMAX) return v; } catch (e) {} return ZSTART; }
+  function zoomSet(v, save) {
+    v = Math.max(ZMIN, Math.min(ZMAX, Math.round(v * 100) / 100));
+    root.style.setProperty("--fs-zoom", String(v));
+    if (save) { try { localStorage.setItem(KEY, String(v)); } catch (e) {} }
+    return v;
+  }
+  window.mfZoom = { get: zoomGet, set: function (v) { return zoomSet(v, true); }, reset: function () { return zoomSet(ZSTART, true); } };
+  if (APP !== "parallel" && APP !== "gaming") {   /* Gaming and Parallel zoom each page themselves */
+    zoomSet(zoomGet(), false);
+    var pin = null;
+    function dist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
+    doc.addEventListener("touchstart", function (ev) {
+      if (ev.touches.length === 2 && ev.target.closest && ev.target.closest(".win, #app")) {
+        pin = { d: dist(ev.touches), z: zoomGet() };
+      } else pin = null;
+    }, { passive: true });
+    doc.addEventListener("touchmove", function (ev) {
+      if (!pin || ev.touches.length !== 2) return;
+      ev.preventDefault();
+      zoomSet(pin.z * dist(ev.touches) / pin.d, false);
+    }, { passive: false });
+    function end() { if (pin) { var v = parseFloat(root.style.getPropertyValue("--fs-zoom")) || ZSTART; zoomSet(v, true); pin = null; } }
+    doc.addEventListener("touchend", end, { passive: true });
+    doc.addEventListener("touchcancel", end, { passive: true });
+    var lastTap = 0;                          /* double tap on the card title resets the zoom */
+    doc.addEventListener("click", function (ev) {
+      var t = ev.target.closest && ev.target.closest(".wintop");
+      if (!t) return;
+      var now = Date.now();
+      if (now - lastTap < 350) { window.mfZoom.reset(); }
+      lastTap = now;
+    }, true);
+  }
+
+  /* ---------- 4. short bar labels ---------- */
+  var SHORT = { "API Platforms": "APIs", "Dashboard": "Dash", "Preferences": "Prefs" };
+  function shorten() {
+    var btns = doc.querySelectorAll("nav button");
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i], w = b.getBoundingClientRect().width;
+      if (w && w < 62) {
+        for (var n = b.firstChild; n; n = n.nextSibling) {
+          if (n.nodeType === 3 && SHORT[n.nodeValue.trim()]) { b.setAttribute("title", n.nodeValue.trim()); n.nodeValue = SHORT[n.nodeValue.trim()]; }
+          else if (n.nodeType === 1 && n.children.length === 0 && SHORT[(n.textContent || "").trim()]) { b.setAttribute("title", n.textContent.trim()); n.textContent = SHORT[n.textContent.trim()]; }
+        }
+      }
+    }
+  }
+  var mo = new MutationObserver(function () { shorten(); });
+  function arm() { var n = $("nav"); if (n) { shorten(); mo.observe(n, { childList: true, subtree: true, characterData: true }); } }
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", arm); else arm();
+  window.addEventListener("resize", shorten);
+
+  /* ---------- 5. keyboard: bar and card make room (Chat and NullCloud; Gaming and Parallel track it themselves) ---------- */
+  if (APP === "chat" || APP === "nullcloud") {
+    var baseH = window.innerHeight, nativeKb = 0;
+    function kbSync() {
+      var f = isText(doc.activeElement);
+      if (window.innerHeight > baseH) baseH = window.innerHeight;
+      var vv = window.visualViewport;
+      var inset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      var shrink = baseH - window.innerHeight;
+      var px = Math.max(nativeKb, inset);
+      var open = f && (px > 48 || shrink > 120);
+      doc.body.classList.toggle("ime", open);
+      doc.body.classList.toggle("kbopen", open);
+      root.style.setProperty("--kb", (open ? px : 0) + "px");
+      if (open && f) {
+        var r = doc.activeElement.getBoundingClientRect();
+        var limit = (vv ? vv.offsetTop + vv.height : window.innerHeight) - 12;
+        var sc = doc.activeElement.closest(".winbody") || doc.activeElement.closest(".sheet .panel");
+        if (sc && r.bottom > limit) sc.scrollTop += r.bottom - limit + 24;
+      }
+    }
+    window.meridianKeyboard = function (px) { nativeKb = Math.max(0, Number(px) || 0); kbSync(); setTimeout(kbSync, 120); };
+    doc.addEventListener("focusin", function () { kbSync(); setTimeout(kbSync, 80); setTimeout(kbSync, 320); });
+    doc.addEventListener("focusout", function () { setTimeout(kbSync, 120); });
+    window.addEventListener("resize", kbSync);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", kbSync);
+  }
+})();
+
+</script>
+<script src="cluster-switch.js"></script>
+<script src="one-tree.js"></script>
+<script src="skill-cards.js"></script>
+<script src="meridian-knowledge.js" data-app="chat"></script>
+<script src="embedding-search.js"></script>
+<script src="meridian-secrets.js"></script>
+<script src="meridian-learn.js"></script>
+<script src="meridian-cards.js"></script>
+<script src="meridian-library.js"></script>
+<script src="meridian-router.js"></script>
+<script src="meridian-mind.js"></script>
+<script src="meridian-lang.js"></script>
+<script src="meridian-adapters.js"></script>
+<script src="meridian-schema-runtime.js"></script>
+<script src="meridian-openai-contract.js"></script>
+<script src="meridian-tools.js"></script>
+<script src="meridian-doctor.js"></script>
+<script src="meridian-family.js"></script>
+<script src="mfx-sound.js"></script>
+<script src="meridian-icons.js"></script>
+<script src="meridian-theme.js"></script>
+<script src="meridian-voice.js"></script>
+<script src="meridian-voice-studio.js"></script>
+<script src="meridian-pulse.js"></script>
+<script src="meridian-deck.js"></script>
+<script src="meridian-mem.js"></script>
+<script src="meridian-aurora.js"></script>
+<script src="cognitive.js"></script>
+<script src="model-cards.js"></script>
+<script src="speed-predict.js"></script>
+<script src="chat-agent-actions.js"></script>
+<script src="chat-agent-rescue.js"></script>
+<script src="chat-agent-turn.js"></script>
+<script src="chat-bus-link.js"></script>
+<script src="chat-cloud-platforms.js"></script>
+<script src="chat-engine-adapter-manager.js"></script>
+<script src="chat-engine-bench-runner.js"></script>
+<script src="chat-engine-build-manager.js"></script>
+<script src="chat-engine-fit.js"></script>
+<script src="chat-engine-gguf-reader.js"></script>
+<script src="chat-engine-model-catalog.js"></script>
+<script src="chat-engine-model-store.js"></script>
+<script src="chat-engine-port-preset.js"></script>
+<script src="chat-engine-residency-manager.js"></script>
+<script src="chat-engine-router.js"></script>
+<script src="chat-engine-start-port.js"></script>
+<script src="chat-engine-stop-port.js"></script>
+<script src="chat-fetch-fetch-page.js"></script>
+<script src="chat-fixer-flow.js"></script>
+<script src="chat-front-chat.js"></script>
+<script src="chat-front-shell.js"></script>
+<script src="chat-hardware-cpu-clusters.js"></script>
+<script src="chat-hardware-memory-guard.js"></script>
+<script src="chat-hardware-system.js"></script>
+<script src="chat-kernel-text.js"></script>
+<script src="chat-lang-translate.js"></script>
+<script src="chat-library-card.js"></script>
+<script src="chat-library-learn-export.js"></script>
+<script src="chat-library-learn-gate.js"></script>
+<script src="chat-library-pack.js"></script>
+<script src="chat-library-search.js"></script>
+<script src="chat-phone-apps.js"></script>
+<script src="chat-phone-files.js"></script>
+<script src="chat-phone-net-switch.js"></script>
+<script src="chat-phone-termux-jobs.js"></script>
+<script src="chat-voice-ears.js"></script>
+<script src="chat-voice-speak.js"></script>
+<script src="chat-main.js"></script>
+<script src="tweaks-pro.js"></script>
+<script src="soc-presets.js"></script>
+<script src="live-gadget.js"></script>
+<script src="autotune.js"></script>
+<script src="search-model.js"></script>
+<script src="ports-page.js"></script>
+<script src="port-windows.js"></script>
+<script src="tweaks-llama.js"></script>
+<script src="moe.js"></script>
+<script src="phone-page.js"></script>
+<script src="meridian-links.js"></script>
+<script src="storage-page.js"></script>
+<script src="adapters-page.js"></script>
+<script src="meridian-sandbox-run.js"></script>
+<script src="model-lab.js"></script>
+<script src="connectors.js"></script>
+</body>
+</html>

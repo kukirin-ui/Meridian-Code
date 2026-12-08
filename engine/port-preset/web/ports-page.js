@@ -1,0 +1,221 @@
+/* Meridian Chat 3.0.33: Tweaks › Ports (3.0.34: shown as port cards and port windows, port-windows.js; owners add ports). Every model port is its own pod in Termux, ~/.meridian/ports/<port>/:
+     bin/        that port's own llama.cpp (llama-server, llama-bench; static, so two builds never share a .so). None: the
+                 Termux package runs it, as before.
+     build.json  which build preset it is (key, preset, commit, when)
+     ensure.sh   run at every start of the port (Chat's seats and Core's search starter): the pod's build matches the
+                 port's build preset, else it is copied from ~/.meridian/builds/<key> (built once per preset, shared by
+                 the ports that use it), else that build starts in the background, one build at a time; the start goes
+                 on with what is there and the next start uses the new build. A failed build is not retried by a start,
+                 only by Build now.
+     env         that port's driver and switches (sourced after the family ones, so the port's own win): Android's driver,
+                 or RADV for Xclipse through a Khronos loader kept in ~/.meridian/drivers (nothing installed globally, so the
+                 other ports keep Android's driver)
+   Roles (the model in each is the owner's choice):
+     8080 Seat 1 · Master: the MoE or any model, real RAM; its file mapped (mmap), never locked
+     8081 Seat 2 · Worker: Doctor, Fixer, code, Labs while it waits; the backup when Seat 1 is down
+     8082 Seat 3: a helper or judge next to the search model
+     8085 Embedding: search by meaning (Core starts it with 8086; its starter reads this pod), 8089 Reranker (8086 wakes it)
+   Live, per port, read from /proc (never estimated): the process, its memory in RAM (anonymous: KV and buffers) and mapped
+   from the file (the weights), swap, and page reads from storage per second (on a MoE these are its experts coming in).
+   chat.js llamaEnv(tu, port) adds the pod to every start of that port. */
+(function (W) {
+  "use strict";
+  /* 3.0.33 role presets: where each seat runs on a 10-core Exynos with an Xclipse GPU (the S26: cores 6-9 are the big
+     ones). A preset fills only what the model's own settings leave empty; the start script's CFG line shows the result.
+     The search model (8085) has its own default in Core's starter: cores 0-5, 2 threads, CPU. */
+  var ROLE = { 8080: { cores: "6-9", threads: 4 }, 8081: { cores: "2-5", threads: 4 }, 8082: { cores: "0-1", threads: 2 } };
+  function role(port, raw, big) {
+    var r = ROLE[port]; raw = raw || {}; if (!r || !big) return {};
+    var out = {}; if (raw.cores === undefined || raw.cores === "") { out.cores = r.cores; if (raw.threads === undefined || raw.threads === "") out.threads = r.threads; }
+    return out;
+  }
+  var PORTS = [
+    { port: 8080, role: "master", t: "Seat 1 · Master", d: "The MoE or any model, in real RAM. Its file is mapped (mmap), never locked, so the experts stay in the file and come in as needed." },
+    { port: 8081, role: "worker", t: "Seat 2 · Worker and backup", d: "Doctor, Fixer, code and Labs while it waits; Seat 1's backup when Seat 1 is down." },
+    { port: 8082, role: "seat3", t: "Seat 3", d: "A helper or judge next to the search model." },
+    /* 3.0.37 search by meaning is one system on two closed ports: 8085 turns text into vectors (Core starts it with 8086,
+       the search), 8089 puts the cards the vectors found in order (8086 wakes it on the first search and lets it sleep) */
+    { port: 8085, role: "embed", t: "Embedding", d: "Turns text into vectors, so cards are found by meaning; 8086 searches with it." },
+    { port: 8089, role: "rerank", t: "Reranker", d: "Puts the cards the vectors found in order; 8086 wakes it on the first search." }
+  ];
+  /* 3.0.34 ports the owner adds (Tweaks › Ports › New port): kept in X.extraPorts, each with its own pod like the four above */
+  var ROLE_T = { chat: "Chat model", reranker: "Reranker", empty: "Empty seat" };
+  function syncExtra() {
+    var x = xs(), want = x && Array.isArray(x.extraPorts) ? x.extraPorts : [];
+    for (var i = PORTS.length - 1; i >= 0; i--) if (PORTS[i].extra && !want.some(function (w) { return Number(w.port) === PORTS[i].port; })) PORTS.splice(i, 1);
+    want.forEach(function (w) {
+      var n = Number(w.port); if (!(n >= 1024 && n <= 65535)) return;
+      var have = PORTS.find(function (p) { return p.port === n; });
+      if (!have) PORTS.push(have = { port: n, extra: true });
+      if (have.extra) { have.role = ROLE_T[w.role] ? w.role : "chat"; have.t = String(w.name || "").trim() || ROLE_T[have.role]; have.d = "Added by you: " + ROLE_T[have.role].toLowerCase() + "."; }
+    });
+    PORTS.sort(function (a, b) { return a.port - b.port; });
+    return PORTS;
+  }
+  function addPort(port, role, name, preset) {
+    var x = xs(), n = Number(port); if (!x) return "Chat's settings are not ready.";
+    if (!(n >= 1024 && n <= 65535)) return "A port is a number from 1024 to 65535.";
+    syncExtra(); if (PORTS.some(function (p) { return p.port === n; })) return "Port " + n + " is already there.";
+    if (!Array.isArray(x.extraPorts)) x.extraPorts = [];
+    x.extraPorts.push({ port: n, role: ROLE_T[role] ? role : "chat", name: String(name || "").slice(0, 40) });
+    if (preset) { if (!x.portBuild || typeof x.portBuild !== "object") x.portBuild = {}; x.portBuild[n] = preset; }
+    try { saveX(); } catch (e) {} syncExtra(); return "";
+  }
+  function removePort(port) {
+    var x = xs(), n = Number(port); if (!x || !Array.isArray(x.extraPorts)) return;
+    x.extraPorts = x.extraPorts.filter(function (w) { return Number(w.port) !== n; });
+    if (x.portBuild) delete x.portBuild[n];
+    try { saveX(); } catch (e) {} syncExtra();
+  }
+  function nextFree() { syncExtra(); for (var n = 8083; n < 8200; n++) if (!PORTS.some(function (p) { return p.port === n; })) return n; return 8200; }
+  var DRV = "$HOME/.meridian/drivers", RADV = DRV + "/radv-xclipse", KHR = DRV + "/khronos";
+  var ui = { st: {}, prev: {} };
+  function e(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function known(p) { syncExtra(); return PORTS.some(function (x) { return x.port === Number(p); }); }
+  function dir(p) { return "$HOME/.meridian/ports/" + Number(p); }
+
+  /* what every start of a port adds (chat.js llamaEnv): the pod's own binaries first on PATH, then its env */
+  function env(port) {
+    if (!known(port)) return "";
+    var D = dir(port);
+    /* 3.0.33 a pod's own build is static: nothing else's libraries may be on the path (the S26's MoE crash, 2026-12-05,
+       was a new binary loading Termux's older libllama-server-impl.so); the driver's env adds back only the driver */
+    return writeEnsure(port) + (Number(port) !== 8085 ? writeEnsure(8085) : "") + 'sh ' + D + '/ensure.sh\n'
+      + 'PD=' + D + '; if [ -x $PD/bin/llama-server ]; then export PATH="$PD/bin:$PATH"; unset LD_LIBRARY_PATH; fi; [ -f $PD/env ] && . $PD/env\n';
+  }
+
+  /* ---------------------------------------------------------------- build presets per port */
+  var PROFILES = [["gpu", "GPU build (Vulkan)"], ["cpu", "CPU build (no Vulkan)"], ["mine", "My Build settings (Tweaks › Build)"], ["package", "Termux package (no build)"]];
+  var DEF = { 8080: "gpu", 8081: "gpu", 8082: "cpu", 8085: "cpu", 8089: "cpu" };
+  function xs() { try { return typeof X !== "undefined" ? X : null; } catch (x) { return null; } }
+  function profile(port) {
+    var x = xs(), v = x && x.portBuild && x.portBuild[port];
+    return PROFILES.some(function (p) { return p[0] === v; }) ? v : DEF[port] || "package";
+  }
+  function setProfile(port, v) { var x = xs(); if (!x) return; if (!x.portBuild || typeof x.portBuild !== "object") x.portBuild = {}; x.portBuild[port] = v; try { saveX(); } catch (e) {} }
+  function label(v) { var f = PROFILES.find(function (p) { return p[0] === v; }); return f ? f[1] : v; }
+  /* the CMake settings of a preset: Tweaks › Build's defaults (or the owner's own, "mine"), always static and without the
+     comparison, so a pod needs nothing outside its folder */
+  function buildCfg(v) {
+    var TP = W.TweaksPro; if (!TP || v === "package") return null;
+    var b = {};
+    if (v === "mine") b = JSON.parse(JSON.stringify(TP.cfg()));
+    else TP.cats.forEach(function (c) { c.items.forEach(function (it) { b[it.k] = Array.isArray(it.def) ? it.def.slice() : it.def; }); });
+    if (v === "gpu") b.vulkan = true;
+    if (v === "cpu") { b.vulkan = false; b.opencl = false; }
+    b.shared = false; b.dl = false; b.allvar = false; b.keep = false; b.fresh = false;
+    /* 3.0.33 the presets never build native (SME: clang 21 crashes on the S26); the owner's own settings ("mine") decide */
+    if (v !== "mine") { b.native = false; if (!b.arch) b.arch = "armv8.6-a+fp16"; }
+    if (b.targets.indexOf("llama-server") < 0) b.targets.push("llama-server");
+    return b;
+  }
+  function key(b) {
+    var t = JSON.stringify([b.repo, b.ref, W.TweaksPro.cmakeArgs(b), b.targets.slice().sort(), b.cflags || ""]), h = 5381;
+    for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+    return ("0000000" + h.toString(16)).slice(-8);
+  }
+  function b64(t) { return btoa(unescape(encodeURIComponent(t))); }
+  /* ensure.sh of a port; FORCE=1 (Build now) retries a failed build, REBUILD=1 builds the preset again from scratch.
+     Every removal names its folder through ${P:?} or ${S:?}: an empty variable stops the script instead of removing /bin */
+  function ensure(port) {
+    var v = profile(port), P = dir(port), b = buildCfg(v), N = Number(port);
+    if (!b) return '# port ' + N + ': ' + label(v) + '\nP=' + P + '\nrm -rf "${P:?}/bin" "${P:?}/build.json"; echo "OK port ' + N + ': ' + label(v) + '"\n';
+    var K = key(b), S = "$HOME/.meridian/builds/" + K;
+    var run = W.TweaksPro.script(b, null, { out: S + "/bin.new", bdir: "build-" + K });
+    /* one build at a time (they share the source folder); bin.new becomes bin only when the build is done */
+    var go = 'S=' + S + '\ncd "${S:?}" || exit 1\necho $$ > pid\nwhile ! mkdir $HOME/.meridian/builds/.lock 2>/dev/null; do echo "RUNNING $(date +%s) waiting" > state; sleep 20; done\n'
+      + 'termux-wake-lock 2>/dev/null\necho "RUNNING $(date +%s)" > state\nrm -rf "${S:?}/bin.new"\nsh run.sh > log 2>&1; c=$?\n'
+      /* 3.0.33 the build must run and stand alone: a program that names libllama.so is not static and is not taken */
+      + 'if [ $c = 0 ] && [ -x bin.new/llama-server ] && grep -qa "libllama\\.so" bin.new/llama-server; then echo "NOTE not static: llama-server needs libllama.so; this build is not used" >> log; c=8; fi\n'
+      + 'if [ $c = 0 ] && [ -x bin.new/llama-server ] && ! bin.new/llama-server --version >/dev/null 2>&1; then echo "NOTE the new llama-server does not start (--version); this build is not used" >> log; c=7; fi\n'
+      + 'if [ $c = 0 ] && [ -x bin.new/llama-server ]; then rm -rf "${S:?}/bin"; mv bin.new bin; grep -m1 "^COMMIT" log | cut -d" " -f2 > commit; else [ $c = 0 ] && c=9; fi\n'
+      + 'echo "EXIT $c $(date +%s)" > state\nrmdir $HOME/.meridian/builds/.lock 2>/dev/null\nrm -f pid\ntermux-wake-unlock 2>/dev/null\n';
+    return '# port ' + N + ': ' + label(v) + ' (build ' + K + ')\n'
+      + 'P=' + P + '; S=' + S + '; K=' + K + '; mkdir -p "$P" $HOME/.meridian/builds\n'
+      + 'if [ "$REBUILD" = 1 ] && ! { [ -s "$S/pid" ] && kill -0 "$(cat "$S/pid")" 2>/dev/null; }; then rm -rf "${S:?}"; fi\n'
+      + 'NOW=package; [ -x "$P/bin/llama-server" ] && NOW="its last own build"\n'
+      + 'if [ -x "$P/bin/llama-server" ] && grep -q "\\"key\\":\\"$K\\"" "$P/build.json" 2>/dev/null; then echo "OK port ' + N + ': own build, ' + label(v) + '"; exit 0; fi\n'
+      + 'if [ -x "$S/bin/llama-server" ]; then rm -rf "${P:?}/bin"; mkdir -p "$P/bin"; cp -f "$S"/bin/llama-* "$P/bin/"\n'
+      + '  printf \'{"key":"%s","preset":"' + v + '","commit":"%s","at":%s}\' "$K" "$(cat "$S/commit" 2>/dev/null)" "$(date +%s)" > "$P/build.json"\n'
+      + '  echo "OK port ' + N + ': own build, ' + label(v) + ' (copied in)"; exit 0; fi\n'
+      + 'if [ -s "$S/pid" ] && kill -0 "$(cat "$S/pid")" 2>/dev/null; then echo "BUILDING port ' + N + ': ' + label(v) + ' is being built; this start uses $NOW"; exit 0; fi\n'
+      + 'if grep -q "^EXIT [1-9]" "$S/state" 2>/dev/null && [ "$FORCE" != 1 ]; then echo "NOTE port ' + N + ': the last ' + label(v) + ' failed (log: $S/log); this start uses $NOW. Tweaks › Ports › Build now tries again."; exit 0; fi\n'
+      + 'mkdir -p "$S"; echo ' + b64(run) + ' | base64 -d > "$S/run.sh"; echo ' + b64(go) + ' | base64 -d > "$S/go.sh"\n'
+      + 'setsid nohup sh "$S/go.sh" > /dev/null 2>&1 < /dev/null &\n'
+      + 'echo "BUILDING port ' + N + ': building ' + label(v) + ' now (once; ports with the same preset share it); this start uses $NOW, the next start uses the new build"\n';
+  }
+  function writeEnsure(port) { return 'mkdir -p ' + dir(port) + '; echo ' + b64(ensure(port)) + ' | base64 -d > ' + dir(port) + '/ensure.sh\n'; }
+
+  /* one read for all ports: binary, build, driver, and the running server's memory and page reads */
+  function statusScript() {
+    return syncExtra().map(function (x) {
+      var D = dir(x.port);
+      return 'D=' + D + '; V=""; [ -x $D/bin/llama-server ] && V=$($D/bin/llama-server --version 2>&1 | grep -m1 -oE "version: [0-9]+ \\([0-9a-f]+\\)")\n'
+        + 'B=$(tr -d "\\n" 2>/dev/null < $D/build.json); DR=$(sed -n "s/^# driver //p" $D/env 2>/dev/null | head -n 1)\n'
+        + 'P=""; for p in $(pgrep -x llama-server); do tr "\\0" " " < /proc/$p/cmdline | grep -q -- "--port ' + x.port + ' " && P=$p; done\n'
+        + 'R=""; [ -n "$P" ] && R=$(awk \'/^(RssAnon|RssFile|VmSwap):/ {printf "%s=%s ", $1, $2}\' /proc/$P/status; awk \'{print "majflt=" $12}\' /proc/$P/stat)\n'
+        + (function () { var bc = buildCfg(profile(x.port)); if (!bc) return 'BS=""; ST=""\n'; var S = "$HOME/.meridian/builds/" + key(bc);
+            return 'BS=$(head -n 1 ' + S + '/state 2>/dev/null); [ -x ' + S + '/bin/llama-server ] && BS="READY $BS"; ST=$(grep "^STEP" ' + S + '/log 2>/dev/null | tail -n 1)\n'; })()
+        + 'echo "PORT|' + x.port + '|${V:-package}|${DR:-system}|${P:-}|$R|$BS;$ST|$B"';
+    }).join("\n") + '\necho "TIME|$(date +%s)"';
+  }
+  function parse(out) {
+    var t = 0, st = {};
+    String(out || "").split("\n").forEach(function (l) {
+      var f = l.split("|");
+      if (f[0] === "TIME") t = Number(f[1]) || 0;
+      if (f[0] !== "PORT") return;
+      var mem = {}; String(f[5] || "").replace(/(\w+):?=(\d+)/g, function (_, k, v) { mem[k.replace(/:$/, "")] = Number(v); });
+      var b = null; try { b = f.slice(7).join("|") ? JSON.parse(f.slice(7).join("|")) : null; } catch (x) { b = null; }
+      var bs = String(f[6] || "").split(";"), w = bs[0] || "", stp = (bs[1] || "").replace(/^STEP /, "");
+      var bst = /^READY/.test(w) ? "ready" : /^RUNNING/.test(w) ? "building" : /^EXIT [1-9]/.test(w) ? "failed" : "none";
+      st[f[1]] = { bin: f[2], driver: f[3], pid: f[4] ? Number(f[4]) : 0, anon: mem.RssAnon || 0, file: mem.RssFile || 0, swap: mem.VmSwap || 0, majflt: mem.majflt || 0, build: b, bstate: bst, bstep: stp, waiting: /waiting/.test(w) };
+    });
+    Object.keys(st).forEach(function (p) {   /* page reads per second since the last read of the same process */
+      var a = st[p], o = ui.prev[p];
+      a.rate = o && o.pid === a.pid && t > o.t ? Math.max(0, Math.round((a.majflt - o.majflt) / (t - o.t))) : null;
+      ui.prev[p] = { pid: a.pid, majflt: a.majflt, t: t };
+    });
+    return st;
+  }
+
+  /* the driver, one Termux job that says what it did */
+  function useDriver(port, drv) {
+    var D = dir(port);
+    if (drv !== "radv") return 'mkdir -p ' + D + '; printf "# driver system\\n" > ' + D + '/env; echo DONE';
+    return 'mkdir -p ' + D + ' ' + KHR + ' ' + RADV + '\n'
+      /* the driver: the one Drivers › RADV unpacked, else the newest radv-xclipse*.zip in Download */
+      + '[ -s ' + RADV + '/vulkan.radeon.so ] || { Z=$(ls -t /sdcard/Download/radv-xclipse*.zip /sdcard/Download/*/radv-xclipse*.zip 2>/dev/null | head -n 1); [ -n "$Z" ] || { echo "NODRIVER put radv-xclipse*.zip in Download"; exit 3; }; command -v unzip >/dev/null || pkg install -y unzip >/dev/null 2>&1; unzip -o -q "$Z" -d ' + RADV + '/x; S=$(find ' + RADV + '/x -name vulkan.radeon.so | head -n 1); [ -n "$S" ] && cp -f "$S" ' + RADV + '/; }\n'
+      + '[ -s ' + RADV + '/vulkan.radeon.so ] || { echo "NODRIVER no vulkan.radeon.so in the zip"; exit 3; }\n'
+      + 'printf \'{"file_format_version":"1.0.0","ICD":{"library_path":"%s","api_version":"1.4.0"}}\' "' + RADV + '/vulkan.radeon.so" > ' + RADV + '/radv_icd.json\n'
+      /* the Khronos loader in its own folder (never installed over vulkan-loader-android, so the other ports keep Android's driver) */
+      + '[ -e ' + KHR + '/libvulkan.so ] || { T=$(mktemp -d); (cd $T && apt download vulkan-loader-generic >/dev/null 2>&1 && dpkg -x vulkan-loader-generic*.deb x) && cp -a $T/x/data/data/com.termux/files/usr/lib/libvulkan.so* ' + KHR + '/; rm -rf $T; }\n'
+      + '[ -e ' + KHR + '/libvulkan.so ] || { echo "NOLOADER apt download vulkan-loader-generic failed"; exit 3; }\n'
+      + 'cat > ' + D + '/env <<\'ENV\'\n# driver radv\nexport LD_LIBRARY_PATH="' + KHR + '${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\nexport VK_ICD_FILENAMES="' + RADV + '/radv_icd.json"\nENV\n'
+      + '(. ' + D + '/env; command -v vulkaninfo >/dev/null && vulkaninfo --summary 2>/dev/null | grep -m2 -E "deviceName|driverName")\necho DONE';
+  }
+
+  function mb(kb) { return kb ? (kb / 1024 >= 1024 ? (kb / 1048576).toFixed(1) + " GB" : Math.round(kb / 1024) + " MB") : "0"; }
+  /* the build line: what runs now and where the preset's build stands */
+  function bline(port, s) {
+    var v = profile(port), now = s.bin && s.bin !== "package" ? "own build " + s.bin + (s.build && s.build.commit ? " · commit " + s.build.commit : "") : "the Termux package";
+    if (v === "package") return "llama.cpp: the Termux package";
+    var want = s.bstate === "ready" ? (s.build && s.build.preset === v ? "ready" : "ready, copied in at the next start")
+      : s.bstate === "building" ? (s.waiting ? "waiting for another build" : "building" + (s.bstep ? ", step " + s.bstep : ""))
+      : s.bstate === "failed" ? "the last build failed (Build now tries again)" : "not built yet: the next start builds it";
+    return "llama.cpp now: " + now + " · " + label(v) + ": " + want;
+  }
+  /* 3.0.34 where a port's build writes (the port window shows it live): null for the Termux package */
+  function buildLog(port) { var bc = buildCfg(profile(port)); if (!bc) return null; var S = "$HOME/.meridian/builds/" + key(bc); return { dir: S, log: S + "/log", state: S + "/state", key: key(bc) }; }
+  /* the build and driver actions of a port, one Termux job each (Tweaks › Ports and the port window use the same) */
+  function act(port, a) {
+    var bld = a === "now" || a === "re";
+    var sc = bld ? writeEnsure(port) + (a === "re" ? "REBUILD=1 " : "") + "FORCE=1 sh " + dir(port) + "/ensure.sh" : useDriver(port, a);
+    return termuxRun(sc, a === "radv" ? 120 : 30).then(function (r) {
+      var o = String(r.out || "").trim();
+      return /NODRIVER|NOLOADER/.test(o) ? o.replace(/^(NODRIVER|NOLOADER) /m, "") : bld ? o.replace(/^(OK|BUILDING|NOTE) /m, "") : ("Port " + port + ": " + (o.replace(/\nDONE$/, "") || "done") + "\nIt takes effect at this port's next start.");
+    });
+  }
+  function take(out) { if (/(^|\n)PORT\|/.test(String(out || ""))) { var n = parse(out); Object.keys(n).forEach(function (k) { ui.st[k] = n[k]; }); } return ui.st; }
+  W.MeridianPorts = { syncExtra: syncExtra, addPort: addPort, removePort: removePort, nextFree: nextFree, ROLE_T: ROLE_T, dir: dir, label: label, bline: bline, buildLog: buildLog, act: act, take: take, st: function () { return ui.st; }, mb: mb, PORTS: PORTS, ROLE: ROLE, role: role, env: env, statusScript: statusScript, parse: parse, useDriver: useDriver, PROFILES: PROFILES, profile: profile, setProfile: setProfile, buildCfg: buildCfg, key: key, ensure: ensure, writeEnsure: writeEnsure, };
+})(window);

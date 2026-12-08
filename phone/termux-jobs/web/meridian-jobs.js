@@ -1,0 +1,81 @@
+/* MERIDIAN_JOBS  meridian-jobs.js (3.0.30): the one way a family app sends a request through Meridian Core's WorkService.
+
+   Before this file, Chat, Parallel, NullCloud and Aurora each kept their own copy of "start an http job, then poll
+   tlm.work.<app> until it ends". They now all use this one.
+
+   window.MeridianJobs
+     available()                      true when Core is installed, has the family key and its WorkService answers
+     app()                            this app's name as Core sees it
+     http(spec, o) -> Promise         spec: { url } for a fixed address (https, or a page on this phone),
+                                            or { job, path } for a model request: Core's ModelGate picks the model server
+                                            for the job (docs/ports.json "jobs"); the app never names a model port;
+                                      plus body (object, string or null = GET), headers (object), stream (bool)
+                                      o: { timeoutMs (default 15 min), onProgress(record), onStart(id), onEnd(id),
+                                           prefix (job id prefix) }
+                                      resolves { ok, text, code, err, ms, route } and never rejects; route is Core's
+                                      routing record for a model job ({ job, port, tried, why }) or null
+     model(job, path, body, o)        http({ job, path, body }, o)
+     cancel(id)
+
+   A job that Core refuses ("unknown job", "the online models are switched off", "no model for this job") resolves with
+   ok false and Core's reason in err, so every caller can say exactly why. */
+(function (W) {
+  "use strict";
+  if (W.MeridianJobs) return;
+  var seq = 0, live = {};
+
+  function work() { return W.MeridianWork || null; }
+  function available() {
+    var M = work(); if (!M || !M.start || !W.MeridianBus) return false;
+    try { return String(M.available ? M.available() : "1") === "1"; } catch (e) { return false; }
+  }
+  /* the app's name: its work bridge says it, else the bus (the same name: the page's own app) */
+  function app() {
+    try { var M = work(); if (M && M.app) { var a = String(M.app()); if (a) return a; } } catch (e) { }
+    try { return W.MeridianBus && MeridianBus.me ? String(MeridianBus.me() || "") : ""; } catch (e) { return ""; }
+  }
+  function record(a, id) { try { var e = MeridianBus.read("tlm.work." + a, id); return e ? e.data : null; } catch (x) { return null; } }
+
+  function http(spec, o) {
+    spec = spec || {}; o = o || {};
+    return new Promise(function (resolve) {
+      if (!available()) { resolve({ ok: false, text: "", code: 0, err: "Meridian Core is needed for this (install or open Core).", ms: 0, route: null }); return; }
+      var a = app(), id = (o.prefix || a || "job") + "-" + Date.now().toString(36) + "-" + (++seq).toString(36), t0 = Date.now();
+      var body = spec.body == null ? "" : typeof spec.body === "string" ? spec.body : JSON.stringify(spec.body);
+      var req = { body: body };
+      if (spec.job) { req.job = String(spec.job); req.path = String(spec.path || "/v1/chat/completions"); }
+      else req.url = String(spec.url || "");
+      if (spec.headers) req.headers = typeof spec.headers === "string" ? spec.headers : JSON.stringify(spec.headers);
+      if (spec.stream) req.stream = true;
+      var done = false, tick = 0, unsub = null, limit = o.timeoutMs || 900000;
+      function finish(r) {
+        if (done) return; done = true; delete live[id]; clearInterval(tick); if (unsub) { try { unsub(); } catch (e) { } }
+        if (o.onEnd) { try { o.onEnd(id); } catch (e) { } }
+        resolve(r);
+      }
+      function check() {
+        if (done) return;
+        var r = record(a, id);
+        if (r && r.state === "running") { if (o.onProgress) { try { o.onProgress(r); } catch (e) { } } }
+        else if (r) {
+          finish({ ok: r.state === "done" && !(r.code >= 400), text: String(r.text || ""), code: r.code || 0, ms: r.ms || (Date.now() - t0),
+                   err: r.state === "cancelled" ? "Stopped." : String(r.err || (r.code >= 400 ? "HTTP " + r.code : "")), route: r.route || null });
+          return;
+        }
+        if (Date.now() - t0 > limit) { try { work().cancel(id); } catch (e) { } finish({ ok: false, text: "", code: 0, err: "No answer in " + Math.round(limit / 1000) + " s.", ms: Date.now() - t0, route: null }); }
+      }
+      var started = "";
+      try { started = String(work().start("http", id, JSON.stringify(req))); } catch (e) { started = ""; }
+      if (started !== "ok") { finish({ ok: false, text: "", code: 0, err: "Meridian Core did not take the request.", ms: 0, route: null }); return; }
+      live[id] = true;
+      if (o.onStart) { try { o.onStart(id); } catch (e) { } }
+      try { unsub = MeridianBus.subscribe("tlm.work." + a, check); } catch (e) { }
+      tick = setInterval(check, 1000);   /* change notices can be missed while the WebView sleeps */
+    });
+  }
+  function model(job, path, body, o) { return http({ job: job, path: path, body: body }, o); }
+  function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { } }
+
+  W.MeridianJobs = { available: available, app: app, http: http, model: model, cancel: cancel };
+  if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianJobs;
+})(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,1 @@
+{ "name": "meridian-tools", "private": true, "dependencies": { "acorn": "^8.12.0" } }

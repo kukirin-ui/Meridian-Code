@@ -1,0 +1,111 @@
+/* Moved unchanged from the old Chat page (apps/chat/web/chat.js) by tools/split_chatjs.js; do not edit here before
+   the whole page is moved: edit the map (tools/chatjs_map.json) and run the tool. This station's functions, in their old order. */
+
+/* the folder row of a model card, shown after Move to… or Copy to… */
+/* ---------- 2.4.5: Hugging Face search. Files download into Termux (where the mesh runs), not into the app ---------- */
+/* the Hugging Face connector's token, for gated and private models (only hf_ followed by letters and digits is used) */
+function hfAuth() { const t = String((X.conn && X.conn.hf && X.conn.hf.token) || ""); return /^hf_[A-Za-z0-9]+$/.test(t) ? "-H " + sq("Authorization: Bearer " + t) + " " : ""; }
+function hfUrl(repo, path) { return "https://huggingface.co/" + repo + "/resolve/main/" + String(path).split("/").map(encodeURIComponent).join("/"); }
+function hfParts(path) {   /* a split GGUF (name-00001-of-00003.gguf) is all of its parts */
+  const m = String(path).match(/^(.*-)(\d{5})-of-(\d{5})(\.gguf)$/i); if (!m) return [path];
+  const out = []; for (let k = 1; k <= Number(m[3]); k++) out.push(m[1] + String(k).padStart(5, "0") + "-of-" + m[3] + m[4]);
+  return out;
+}
+function hfDir() { return String(X.mesh.dir || TERMUX_MODELS).replace(/\/+$/, ""); }
+function hfCmd(f) {   /* the same download, to run by hand in Termux */
+  return "mkdir -p " + sq(hfDir()) + " && cd " + sq(hfDir()) + " && " + hfParts(f.path).map(function (p) { return "curl -L --fail -C - " + hfAuth() + "-o " + sq(p.replace(/^.*\//, "")) + " " + sq(hfUrl(f.repo, p)); }).join(" && ");
+}
+function hfScript(f) {
+  const lines = hfParts(f.path).map(function (p) { const n = p.replace(/^.*\//, ""); return "curl -L --fail -C - " + hfAuth() + "-o " + sq(n + ".part") + " " + sq(hfUrl(f.repo, p)) + " && mv " + sq(n + ".part") + " " + sq(n) + " || { echo FAIL " + sq(n) + "; exit 1; }"; });
+  return "mkdir -p " + sq(hfDir()) + " ~/.meridian\ncat > ~/.meridian/hf-dl.sh <<'MFEOF'\ncd " + sq(hfDir()) + " || exit 1\n" + lines.join("\n") + "\necho DONE\nMFEOF\n"
+    + "nohup sh ~/.meridian/hf-dl.sh > ~/.meridian/hf-dl.log 2>&1 &\necho STARTED";
+}
+function hfCheck() {
+  const d = X.mesh.hfdl; if (!d) return;
+  termuxRun("tail -c 400 ~/.meridian/hf-dl.log 2>/dev/null | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n 2", 60).then(function (r) {
+    const out = String(r.out || "");
+    let done = "";
+    if (/\bDONE\b/.test(out)) { X.mesh.hfdl = null; const path = hfDir() + "/" + d.file; if (!meshModels().some(function (m) { return meshPath(m.file) === path; })) addModel(path, "", d.bytes); done = "Downloaded and added: " + d.name; }
+    else if (/\bFAIL\b/.test(out)) { d.msg = "The download stopped: " + out.split("\n").pop().slice(0, 120); }
+    else d.msg = out.trim() ? "Still downloading: " + out.trim().split("\n").pop().replace(/\s+/g, " ").slice(0, 80) : "Still downloading.";
+    saveX(); paint(); if (done) toast(done);
+  });
+}
+function hfBody() {
+  const vpnTxt = cfg.vpnOnly ? " VPN-only is on: the search needs an active VPN." : "";
+  let h = (window.MeridianLinks ? '<p class="x-sec2">Browse</p>' + MeridianLinks.row("models") : '') + '<p class="x-sec2">Get a model from Hugging Face</p>'
+    + '<p class="x-muted">Search here, pick a file, it downloads straight into ' + esc(hfDir().replace(TERMUX_HOME, "~")) + ' and joins your list. A huggingface.co link pasted in the box works too.' + esc(vpnTxt) + '</p>'
+    + '<div class="x-pathrow"><input class="field" id="hf-q" placeholder="e.g. 1b instruct, or a huggingface.co link" autocapitalize="off" value="' + esc(hfUi.q) + '"><button type="button" class="x-btn ghost" id="hf-search"' + (hfUi.busy ? " disabled" : "") + '>' + (hfUi.busy ? "Searching…" : "Search") + '</button></div>';
+  const d = X.mesh.hfdl;
+  if (d) h += '<div class="x-card"><div class="x-cardh"><b>' + esc(d.name) + '</b><span>' + (d.bytes ? (d.bytes / 1073741824).toFixed(1) + " GB" : "") + '</span></div><p class="x-muted">' + esc(d.msg || "Downloading in Termux. Keep Termux running.") + '</p>'
+    + '<div class="x-btns"><button type="button" class="x-btn ghost" id="hfcheck">Check download</button><button type="button" class="x-btn ghost" id="hfclear">Forget</button></div></div>';
+  if (hfUi.msg) h += '<p class="x-muted">' + esc(hfUi.msg) + '</p>';
+  if (hfUi.files && hfUi.repo) {
+    h += '<p class="x-sec2">' + esc(hfUi.repo) + '</p><div class="x-btns"><button type="button" class="x-btn ghost" id="hfback">Back to results</button></div>';
+    if (!hfUi.files.length) h += '<p class="x-muted">No GGUF files in this repository.</p>';
+    hfUi.files.forEach(function (f, i) {
+      h += '<div class="x-card"><div class="x-cardh"><b style="word-break:break-all">' + esc(f.name) + '</b><span>' + (f.bytes ? (f.bytes / 1073741824).toFixed(1) + " GB" : "") + '</span></div>'
+        + '<p class="x-muted">' + esc([f.quant, f.fit === "too_big" ? "too big for this phone" : f.fit === "tight" ? "tight: may be slow" : f.fit === "fits" ? "fits this phone" : "", f.split ? hfParts(f.path).length + " parts" : "", window.ModelLab ? ModelLab.badge(f.name) : ""].filter(Boolean).join(" · ")) + '</p>'
+        + '<div class="x-btns"><button type="button" class="x-btn ghost" data-hfget="' + i + '"' + (d ? " disabled" : "") + '>Download to Termux</button><button type="button" class="x-btn ghost" data-hfcopy="' + i + '">Copy command</button></div></div>';
+    });
+  } else if (hfUi.repos) {
+    if (!hfUi.repos.length) h += '<p class="x-muted">No GGUF repositories found.</p>';
+    hfUi.repos.forEach(function (r, i) {
+      h += '<div class="x-card"><div class="x-cardh"><b style="word-break:break-all">' + esc(r.id) + '</b><span>' + Number(r.downloads || 0).toLocaleString() + '</span></div>'
+        + (r.gated ? '<p class="x-muted">Gated: download it in the browser, then Look here: /sdcard/Download.</p>' : '')
+        + (window.ModelLab && ModelLab.badge(r.id) ? '<p class="x-muted">' + esc(ModelLab.badge(r.id)) + '</p>' : '')
+        + '<div class="x-btns"><button type="button" class="x-btn ghost" data-hfrepo="' + i + '">Show files</button></div></div>';
+    });
+  }
+  return h;
+}
+/* a huggingface.co link: a repository, or one file in it (blob or resolve) */
+function hfLink(q) {
+  const m = String(q).trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\/([\w.-]+\/[\w.-]+)(?:\/(?:blob|resolve)\/[^\/]+\/(.+?\.gguf))?(?:[?#].*)?\/?$/i);
+  if (!m || /^(models|datasets|spaces|docs)\//i.test(m[1])) return null;
+  return { repo: m[1], path: m[2] ? decodeURIComponent(m[2]) : "" };
+}
+function wireHf() {
+  const $ = function (id) { return document.getElementById(id); };
+  const on = function (id, fn) { const el = $(id); if (el) el.onclick = fn; };
+  const vpn = !!cfg.vpnOnly;
+  const go = function () {
+    const q = $("hf-q"); hfUi.q = (q && q.value || "").trim(); if (!hfUi.q) return;
+    const ln = hfLink(hfUi.q);
+    if (ln && ln.path) { hfUi.repo = ln.repo; hfUi.files = [{ name: ln.path.replace(/^.*\//, ""), path: ln.path, repo: ln.repo, bytes: 0, quant: "", split: hfParts(ln.path).length > 1 }]; hfUi.msg = ""; paint(); return; }
+    hfUi.busy = true; hfUi.files = null; hfUi.repo = ""; hfUi.msg = ""; paint();
+    const off = window.MeridianOffline ? MeridianOffline("https://huggingface.co/") : "";
+    if (off) { hfUi.busy = false; hfUi.msg = off; paint(); return; }
+    try { if (ln) MeridianPhone.hfFiles(ln.repo, vpn); else MeridianPhone.hfSearch(hfUi.q, vpn); } catch (e) { hfUi.busy = false; hfUi.msg = "Search is not available in this build"; paint(); }
+  };
+  on("hf-search", go);
+  const q = $("hf-q"); if (q) q.onkeydown = function (e) { if (e.key === "Enter") go(); };
+  on("hfback", function () { hfUi.files = null; hfUi.repo = ""; paint(); });
+  on("hfcheck", hfCheck);
+  on("hfclear", function () { X.mesh.hfdl = null; saveX(); paint(); });
+  document.querySelectorAll("[data-hfrepo]").forEach(function (b) { b.onclick = function () { const r = hfUi.repos[Number(b.getAttribute("data-hfrepo"))]; if (!r) return; hfUi.busy = true; hfUi.msg = "Loading files…"; paint(); try { MeridianPhone.hfFiles(r.id, vpn); } catch (e) { hfUi.busy = false; } }; });
+  document.querySelectorAll("[data-hfcopy]").forEach(function (b) { b.onclick = function () { const f = hfUi.files[Number(b.getAttribute("data-hfcopy"))]; if (!f) return; const cmd = hfCmd(f); try { MeridianPhone.clip(cmd); toast("Copied. Paste it in Termux, then tap Find models."); } catch (e) { toast(cmd); } }; });
+  document.querySelectorAll("[data-hfget]").forEach(function (b) { b.onclick = function () {
+    const f = hfUi.files[Number(b.getAttribute("data-hfget"))]; if (!f || X.mesh.hfdl) return;
+    const off = window.MeridianOffline ? MeridianOffline("https://huggingface.co/") : ""; if (off) { toast(off); return; }
+    termuxRun(hfScript(f), 60).then(function (r) {
+      if (!/STARTED/.test(String(r.out || ""))) { toast(String(r.out || "Termux did not start the download").split("\n")[0]); return; }
+      X.mesh.hfdl = { name: f.name, file: String(f.path).replace(/^.*\//, ""), bytes: f.bytes || 0, msg: "" }; saveX();
+      paint(); toast("Downloading " + f.name + " in Termux");
+    });
+  }; });
+}
+/* index.html calls this when search results arrive; Settings opens this sheet with the Local models… button */
+function hfRepaint() { if (xsheet === "phone" || xsheet === "lab") paint(); }
+function xferRow(m, i) {
+  const x = X.mesh.xfer; if (!x || x.i !== i) return "";
+  const mv = x.op === "mv", here = meshPath(m.file).replace(/\/[^\/]*$/, "");
+  if (x.busy) return '<p class="x-muted">' + esc((mv ? "Moving to " : "Copying to ") + x.dest + "… big files take a few minutes. Keep Chat open.") + '</p>';
+  const picks = [["Termux ~/models", TERMUX_MODELS], ["Download", "/sdcard/Download"], ["Documents", "/sdcard/Documents"]].filter(function (p) { return p[1] !== here; });
+  const dest = x.dest && x.dest !== here ? x.dest : picks[0][1];
+  return '<div class="x-xfer"><label class="x-muted">' + esc((mv ? "Move " : "Copy ") + m.name + (m.mmproj ? " and its image projector" : "") + " to") + '</label>'
+    + '<input class="field" id="xmxdest" value="' + esc(dest) + '" autocapitalize="off">'
+    + '<div class="x-chips">' + picks.map(function (p) { return '<button type="button" class="x-chip" data-xmxpick="' + esc(p[1]) + '">' + esc(p[0]) + '</button>'; }).join("") + '</div>'
+    + (x.msg ? '<p class="x-muted">' + esc(x.msg) + '</p>' : "")
+    + '<div class="x-btns"><button type="button" class="x-btn" id="xmxgo">' + esc(mv ? "Move here" : "Copy here") + '</button><button type="button" class="x-btn ghost" id="xmxno">' + esc("Cancel") + '</button></div></div>';
+}
