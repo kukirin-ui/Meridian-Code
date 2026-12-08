@@ -7,7 +7,7 @@
  "state": "planned",
  "purpose": "Own C++ scheduling and MoE control on top of llama.cpp's library; kernels stay llama.cpp's.",
  "after": [
-  "world-starter"
+  "start-port"
  ],
  "found": [],
  "runs": "on-demand",

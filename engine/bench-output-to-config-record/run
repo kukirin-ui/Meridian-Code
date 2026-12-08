@@ -1,4 +1,0 @@
-#!/bin/sh
-# bench-output-to-config-record run: starts the station's work
-echo "NOTBUILT bench-output-to-config-record: the station is set up, its program is not written yet"
-exit 3

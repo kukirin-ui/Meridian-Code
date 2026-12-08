@@ -1,4 +1,0 @@
-#!/bin/sh
-# world-starter run
-echo "LIBRARY world-starter: used inside the system, nothing to run alone"
-exit 0

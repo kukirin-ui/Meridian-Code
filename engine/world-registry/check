@@ -1,4 +1,0 @@
-#!/bin/sh
-# world-registry check: says whether the station is ready (0) or not
-echo "NOTBUILT world-registry"
-exit 3

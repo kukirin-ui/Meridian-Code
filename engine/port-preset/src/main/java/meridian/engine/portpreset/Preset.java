@@ -8,7 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One port's preset, the same format for every port (conf/presets/PORT.env; on the phone ~/.meridian/ports/PORT/preset.env):
+ * One port's preset, the same format for every port (ports/PORT/conf/preset.env; on the phone ~/.meridian/ports/PORT/preset.env):
  * its role (chat, embedding, rerank), port, build, model (any GGUF the owner picks for the role), context, threads, cores, GPU layers, llama-server options and how
  * long a start may take. Lines KEY='value'; # starts a comment; the first value of a key counts.
  * The checks are script/check.sh's, in the same order, so Core refuses a preset before it reaches the phone (PresetTest

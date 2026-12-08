@@ -1,0 +1,4 @@
+#!/bin/sh
+# 8086 run
+echo "NOTBUILT 8086"
+exit 3

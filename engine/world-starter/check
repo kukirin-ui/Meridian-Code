@@ -1,4 +1,0 @@
-#!/bin/sh
-# world-starter check: start | ready | alive
-echo "READY world-starter: tested (gradle :engine:world-starter:test)"
-exit 0

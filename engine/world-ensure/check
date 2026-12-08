@@ -1,4 +1,0 @@
-#!/bin/sh
-# world-ensure check: says whether the station is ready (0) or not
-echo "NOTBUILT world-ensure"
-exit 3

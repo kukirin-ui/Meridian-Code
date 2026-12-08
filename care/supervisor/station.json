@@ -4,12 +4,12 @@
  "id": "supervisor",
  "name": "Supervisor",
  "kind": "service",
- "state": "planned",
- "purpose": "the system looking after itself: supervisor.",
+ "state": "built",
+ "purpose": "Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why. No state of its own beyond the restart history.",
  "after": [],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the system looking after itself: supervisor."
+ "manual": "Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why. No state of its own beyond the restart history."
 }

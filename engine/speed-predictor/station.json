@@ -9,8 +9,6 @@
  "after": [
   "gguf-reader",
   "bench-runner",
-  "settings-to-flags",
-  "config-composer",
   "kernel/jscompat",
   "kernel/json"
  ],

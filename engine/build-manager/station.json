@@ -6,9 +6,7 @@
  "kind": "service",
  "state": "found",
  "purpose": "One build per preset, built once, copied into each world that uses it; never two builds at a time.",
- "after": [
-  "builder"
- ],
+ "after": [],
  "found": [
   {
    "repo": "clean-meridian",
@@ -28,6 +26,34 @@
     "bline",
     "act",
     "take"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/tweaks-pro.js",
+   "symbols": [
+    "all",
+    "cfg",
+    "problems",
+    "packages",
+    "cmakeArgs",
+    "script"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/ports-page.js",
+   "symbols": [
+    "dir",
+    "env",
+    "profile",
+    "setProfile",
+    "buildCfg",
+    "key",
+    "ensure",
+    "writeEnsure",
+    "statusScript",
+    "parse"
    ]
   }
  ],

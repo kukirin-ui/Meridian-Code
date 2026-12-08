@@ -1,6 +1,57 @@
 {
  "about": "The whole new system: modules, and in each the functions (one function = one station folder). Every native function the old apps exposed (by name), every old web file and every Core class is placed in exactly one function; tools/system.py checks it against Clean-Meridian and writes atlas/SYSTEM.md. 'core' holds the modules and hands out the work; 'front' is the apps: readings, commands as buttons, a dashboard.",
  "modules": {
+  "care": {
+   "what": "the system looking after itself: health, the pulse of every job, maintenance, restarts, folders",
+   "functions": {
+    "health": {
+     "methods": [
+      "health",
+      "selfTest",
+      "coreDiag",
+      "care",
+      "maint"
+     ],
+     "classes": [
+      "mind/Health",
+      "mind/Recovery",
+      "mind/Roster",
+      "mind/Beat"
+     ]
+    },
+    "pulse": {},
+    "maintenance": {
+     "classes": [
+      "mind/Maintenance",
+      "mind/MaintRules",
+      "mind/CareAction",
+      "mind/Caretaker"
+     ]
+    },
+    "supervisor": {},
+    "folder-guard": {}
+   }
+  },
+  "update": {
+   "what": "the family's own updater: installs only on a tap",
+   "functions": {
+    "release": {
+     "methods": [
+      "coreAction",
+      "setup"
+     ],
+     "classes": [
+      "update/ReleasePolicy",
+      "install/InstallStatusReceiver"
+     ]
+    },
+    "setup": {
+     "classes": [
+      "setup/MeridianSetup"
+     ]
+    }
+   }
+  },
   "kernel": {
    "what": "the framework every station uses: JSON, JavaScript's semantics, text, proofs, trust, unification, learning by bandit, rhythm",
    "functions": {
@@ -232,89 +283,6 @@
     }
    }
   },
-  "hardware": {
-   "what": "every reading of the phone, read once in Core and given to the apps (Gaming shows them)",
-   "functions": {
-    "battery": {
-     "methods": [
-      "batteryTemp",
-      "termuxBattery"
-     ]
-    },
-    "network": {
-     "methods": [
-      "signalBars",
-      "networkName"
-     ]
-    },
-    "system": {
-     "methods": [
-      "sysRead",
-      "deviceFacts",
-      "memNow",
-      "coreInfo",
-      "coreStatus",
-      "device"
-     ],
-     "classes": [
-      "work/PhoneTlm"
-     ]
-    },
-    "memory-guard": {
-     "methods": [
-      "releaseRam"
-     ],
-     "classes": [
-      "mem/MemRules",
-      "mem/MemTop",
-      "mem/MemoryGovernor"
-     ]
-    },
-    "task-killer": {
-     "methods": [
-      "killApps",
-      "killTargets",
-      "killerList"
-     ]
-    },
-    "profiles": {
-     "methods": [
-      "profilesLoad",
-      "profilesSave",
-      "profilesStatus",
-      "profilesWatch",
-      "profilesOpenPerm"
-     ],
-     "classes": [
-      "work/GamePosture"
-     ]
-    },
-    "game-bubble": {},
-    "cpu-clusters": {
-     "web": [
-      "chat/web/cluster-switch.js",
-      "parallel/web/cluster-switch.js"
-     ]
-    },
-    "bench": {
-     "methods": [
-      "benchNativeStart",
-      "benchNativeStatus",
-      "benchNativeAbort",
-      "benchSign",
-      "benchVerify",
-      "saveBenchCard"
-     ]
-    },
-    "net-speed": {
-     "methods": [
-      "startSpeed",
-      "stopSpeed",
-      "speedStatus"
-     ]
-    }
-   }
-  },
   "engine": {
    "what": "the model ports: each port has its own preset and build; start, stop, health, speed, build, sleep; which job goes to which port; the models on the phone",
    "functions": {
@@ -412,126 +380,22 @@
      ]
     },
     "gguf-reader": {},
-    "memory-estimator": {}
+    "memory-estimator": {},
+    "backup-chain": {},
+    "meridian-engine": {}
    }
   },
-  "care": {
-   "what": "the system looking after itself: health, the pulse of every job, maintenance, restarts, folders",
+  "ports": {
+   "what": "one folder per port, everything for that port in one place: its preset (role, build, model, settings), its own build, its proven settings, its log. The engine's functions work on any of them.",
    "functions": {
-    "health": {
-     "methods": [
-      "health",
-      "selfTest",
-      "coreDiag",
-      "care",
-      "maint"
-     ],
-     "classes": [
-      "mind/Health",
-      "mind/Recovery",
-      "mind/Roster",
-      "mind/Beat"
-     ]
-    },
-    "pulse": {},
-    "maintenance": {
-     "classes": [
-      "mind/Maintenance",
-      "mind/MaintRules",
-      "mind/CareAction",
-      "mind/Caretaker"
-     ]
-    },
-    "supervisor": {},
-    "folder-guard": {}
-   }
-  },
-  "voice": {
-   "what": "Aurora: listening, waking by name, speaking, one voice for the suite",
-   "functions": {
-    "ears": {
-     "methods": [
-      "startMeshListen",
-      "stopMeshListen",
-      "auralis"
-     ],
-     "classes": [
-      "auralis/AuralisEars",
-      "auralis/EarsKeep",
-      "auralis/SpeechGate",
-      "auralis/Dsp"
-     ]
-    },
-    "wake": {
-     "classes": [
-      "auralis/AuralisWake"
-     ]
-    },
-    "speak": {
-     "methods": [
-      "meshSpeak",
-      "meshVoiceList"
-     ],
-     "classes": [
-      "auralis/AuralisVoice",
-      "auralis/AuralisText",
-      "auralis/AuralisG2P",
-      "auralis/AuralisLexicon"
-     ]
-    },
-    "aurora": {
-     "classes": [
-      "auralis/Auralis",
-      "auralis/AuralisAddress",
-      "auralis/AuralisMatch",
-      "auralis/AuralisModels",
-      "auralis/AuralisService",
-      "auralis/AuralisStart",
-      "auralis/AuralisStore",
-      "auralis/AuralisKeep",
-      "auralis/Learning"
-     ]
-    }
-   }
-  },
-  "lang": {
-   "what": "the optional translator (Bergamot), on the phone",
-   "functions": {
-    "translate": {
-     "methods": [
-      "lang"
-     ],
-     "classes": [
-      "lang/Bergamot",
-      "lang/Lang",
-      "lang/LangPack",
-      "lang/LangProvider",
-      "lang/LangText"
-     ]
-    }
-   }
-  },
-  "cloud": {
-   "what": "online models, only when the owner sets them up and the internet switch allows",
-   "functions": {
-    "platforms": {
-     "methods": [
-      "loadPlatforms",
-      "savePlatforms",
-      "openRouterModels",
-      "request",
-      "setServer"
-     ],
-     "web": [
-      "chat/web/connectors.js",
-      "parallel/web/meridian-cloud.js"
-     ]
-    },
-    "complete": {
-     "methods": [
-      "chatComplete"
-     ]
-    }
+    "8080": {},
+    "8081": {},
+    "8082": {},
+    "8083": {},
+    "8084": {},
+    "8085": {},
+    "8086": {},
+    "8089": {}
    }
   },
   "agent": {
@@ -545,47 +409,6 @@
      ],
      "web": [
       "chat/web/cognitive.js"
-     ]
-    }
-   }
-  },
-  "fetch": {
-   "what": "NullCloud's work: fetch pages and files, read PDFs, and the studio that says, writes, scrapes and learns from them",
-   "functions": {
-    "fetch-page": {
-     "methods": [
-      "fetch",
-      "webGet",
-      "meshReadPage",
-      "browse",
-      "part",
-      "radar"
-     ]
-    },
-    "download": {
-     "methods": [
-      "download",
-      "dlStatus",
-      "dlCancel"
-     ]
-    },
-    "pdf": {},
-    "cache": {
-     "methods": [
-      "cache",
-      "clear",
-      "drop",
-      "getPref",
-      "setPref"
-     ]
-    },
-    "studio": {
-     "methods": [
-      "stop",
-      "cancel (part)"
-     ],
-     "web": [
-      "nullcloud/web/nullcloud-studio.js"
      ]
     }
    }
@@ -733,105 +556,6 @@
     }
    }
   },
-  "peer": {
-   "what": "phone to phone: knowledge and model tasks shared between Meridian phones",
-   "functions": {
-    "mesh": {
-     "classes": [
-      "peer/PeerMesh",
-      "peer/PeerMeshProtocol",
-      "peer/PeerModelTaskPolicy",
-      "peer/PeerModelTasks"
-     ]
-    }
-   }
-  },
-  "update": {
-   "what": "the family's own updater: installs only on a tap",
-   "functions": {
-    "release": {
-     "methods": [
-      "coreAction",
-      "setup"
-     ],
-     "classes": [
-      "update/ReleasePolicy",
-      "install/InstallStatusReceiver"
-     ]
-    },
-    "setup": {
-     "classes": [
-      "setup/MeridianSetup"
-     ]
-    }
-   }
-  },
-  "front": {
-   "what": "the apps: readings, commands as buttons, a dashboard; one shell for all of them",
-   "functions": {
-    "shell": {
-     "web": [
-      "chat/web/meridian-family.js"
-     ]
-    },
-    "core-hub": {
-     "web": [
-      "core/web/hub.js",
-      "core/web/core.js",
-      "core/web/hub-helpers.js",
-      "core/web/hub-health.js",
-      "core/web/hub-knowledge.js",
-      "core/web/hub-setup.js",
-      "core/web/hub-care.js",
-      "core/web/hub-startup.js",
-      "core/web/hub-identity.js"
-     ],
-     "classes": [
-      "ui/*",
-      "MainActivity",
-      "hub/HubActivity",
-      "hub/HubNavigation",
-      "hub/HubRecovery"
-     ]
-    },
-    "theme": {
-     "web": [
-      "core/web/theme-presets.js",
-      "core/web/hub-theme.js"
-     ]
-    },
-    "chat": {
-     "web": [
-      "chat/web/chat.js",
-      "chat/web/live-gadget.js",
-      "chat/web/phone-page.js",
-      "chat/web/port-windows.js"
-     ]
-    },
-    "gaming": {
-     "web": [
-      "gaming/web/gaming-helper.js",
-      "gaming/web/index.html"
-     ]
-    },
-    "parallel": {
-     "web": [
-      "parallel/web/index.html"
-     ]
-    },
-    "nullcloud": {
-     "web": [
-      "nullcloud/web/index.html"
-     ]
-    },
-    "core-page": {
-     "web": [
-      "core/web/index.html",
-      "chat/web/index.html"
-     ]
-    }
-   }
-  },
   "library": {
    "what": "Core's knowledge: cards, the tree, the index, search, learning, the mirror every app reads",
    "functions": {
@@ -905,6 +629,367 @@
     "vectors": {},
     "words": {}
    }
+  },
+  "hardware": {
+   "what": "every reading of the phone, read once in Core and given to the apps (Gaming shows them)",
+   "functions": {
+    "battery": {
+     "methods": [
+      "batteryTemp",
+      "termuxBattery"
+     ]
+    },
+    "network": {
+     "methods": [
+      "signalBars",
+      "networkName"
+     ]
+    },
+    "system": {
+     "methods": [
+      "sysRead",
+      "deviceFacts",
+      "memNow",
+      "coreInfo",
+      "coreStatus",
+      "device"
+     ],
+     "classes": [
+      "work/PhoneTlm"
+     ]
+    },
+    "memory-guard": {
+     "methods": [
+      "releaseRam"
+     ],
+     "classes": [
+      "mem/MemRules",
+      "mem/MemTop",
+      "mem/MemoryGovernor"
+     ]
+    },
+    "task-killer": {
+     "methods": [
+      "killApps",
+      "killTargets",
+      "killerList"
+     ]
+    },
+    "profiles": {
+     "methods": [
+      "profilesLoad",
+      "profilesSave",
+      "profilesStatus",
+      "profilesWatch",
+      "profilesOpenPerm"
+     ],
+     "classes": [
+      "work/GamePosture"
+     ]
+    },
+    "game-bubble": {},
+    "cpu-clusters": {
+     "web": [
+      "chat/web/cluster-switch.js",
+      "parallel/web/cluster-switch.js"
+     ]
+    },
+    "bench": {
+     "methods": [
+      "benchNativeStart",
+      "benchNativeStatus",
+      "benchNativeAbort",
+      "benchSign",
+      "benchVerify",
+      "saveBenchCard"
+     ]
+    },
+    "net-speed": {
+     "methods": [
+      "startSpeed",
+      "stopSpeed",
+      "speedStatus"
+     ]
+    }
+   }
+  },
+  "voice": {
+   "what": "Aurora: listening, waking by name, speaking, one voice for the suite",
+   "functions": {
+    "ears": {
+     "methods": [
+      "startMeshListen",
+      "stopMeshListen",
+      "auralis"
+     ],
+     "classes": [
+      "auralis/AuralisEars",
+      "auralis/EarsKeep",
+      "auralis/SpeechGate",
+      "auralis/Dsp"
+     ]
+    },
+    "wake": {
+     "classes": [
+      "auralis/AuralisWake"
+     ]
+    },
+    "speak": {
+     "methods": [
+      "meshSpeak",
+      "meshVoiceList"
+     ],
+     "classes": [
+      "auralis/AuralisVoice",
+      "auralis/AuralisText",
+      "auralis/AuralisG2P",
+      "auralis/AuralisLexicon"
+     ]
+    },
+    "aurora": {
+     "classes": [
+      "auralis/Auralis",
+      "auralis/AuralisAddress",
+      "auralis/AuralisMatch",
+      "auralis/AuralisModels",
+      "auralis/AuralisService",
+      "auralis/AuralisStart",
+      "auralis/AuralisStore",
+      "auralis/AuralisKeep",
+      "auralis/Learning"
+     ]
+    }
+   }
+  },
+  "lang": {
+   "what": "the optional translator (Bergamot), on the phone",
+   "functions": {
+    "translate": {
+     "methods": [
+      "lang"
+     ],
+     "classes": [
+      "lang/Bergamot",
+      "lang/Lang",
+      "lang/LangPack",
+      "lang/LangProvider",
+      "lang/LangText"
+     ]
+    }
+   }
+  },
+  "fetch": {
+   "what": "NullCloud's work: fetch pages and files, read PDFs, and the studio that says, writes, scrapes and learns from them",
+   "functions": {
+    "fetch-page": {
+     "methods": [
+      "fetch",
+      "webGet",
+      "meshReadPage",
+      "browse",
+      "part",
+      "radar"
+     ]
+    },
+    "download": {
+     "methods": [
+      "download",
+      "dlStatus",
+      "dlCancel"
+     ]
+    },
+    "pdf": {},
+    "cache": {
+     "methods": [
+      "cache",
+      "clear",
+      "drop",
+      "getPref",
+      "setPref"
+     ]
+    },
+    "studio": {
+     "methods": [
+      "stop",
+      "cancel (part)"
+     ],
+     "web": [
+      "nullcloud/web/nullcloud-studio.js"
+     ]
+    }
+   }
+  },
+  "cloud": {
+   "what": "online models, only when the owner sets them up and the internet switch allows",
+   "functions": {
+    "platforms": {
+     "methods": [
+      "loadPlatforms",
+      "savePlatforms",
+      "openRouterModels",
+      "request",
+      "setServer"
+     ],
+     "web": [
+      "chat/web/connectors.js",
+      "parallel/web/meridian-cloud.js"
+     ]
+    },
+    "complete": {
+     "methods": [
+      "chatComplete"
+     ]
+    }
+   }
+  },
+  "peer": {
+   "what": "phone to phone: knowledge and model tasks shared between Meridian phones",
+   "functions": {
+    "mesh": {
+     "classes": [
+      "peer/PeerMesh",
+      "peer/PeerMeshProtocol",
+      "peer/PeerModelTaskPolicy",
+      "peer/PeerModelTasks"
+     ]
+    }
+   }
+  },
+  "front": {
+   "what": "the apps: readings, commands as buttons, a dashboard; one shell for all of them",
+   "functions": {
+    "shell": {
+     "web": [
+      "chat/web/meridian-family.js"
+     ]
+    },
+    "core-hub": {
+     "web": [
+      "core/web/hub.js",
+      "core/web/core.js",
+      "core/web/hub-helpers.js",
+      "core/web/hub-health.js",
+      "core/web/hub-knowledge.js",
+      "core/web/hub-setup.js",
+      "core/web/hub-care.js",
+      "core/web/hub-startup.js",
+      "core/web/hub-identity.js"
+     ],
+     "classes": [
+      "ui/*",
+      "MainActivity",
+      "hub/HubActivity",
+      "hub/HubNavigation",
+      "hub/HubRecovery"
+     ]
+    },
+    "theme": {
+     "web": [
+      "core/web/theme-presets.js",
+      "core/web/hub-theme.js"
+     ]
+    },
+    "chat": {
+     "web": [
+      "chat/web/chat.js",
+      "chat/web/live-gadget.js",
+      "chat/web/phone-page.js",
+      "chat/web/port-windows.js"
+     ]
+    },
+    "gaming": {
+     "web": [
+      "gaming/web/gaming-helper.js",
+      "gaming/web/index.html"
+     ]
+    },
+    "parallel": {
+     "web": [
+      "parallel/web/index.html"
+     ]
+    },
+    "nullcloud": {
+     "web": [
+      "nullcloud/web/index.html"
+     ]
+    },
+    "core-page": {
+     "web": [
+      "core/web/index.html",
+      "chat/web/index.html"
+     ]
+    },
+    "workspace-selector": {}
+   }
+  }
+ },
+ "categories": {
+  "power": {
+   "name": "Power supply",
+   "what": "keeps everything alive and fed: health, the pulse of every job, maintenance, restarts, folders; updates and first start",
+   "modules": [
+    "care",
+    "update"
+   ]
+  },
+  "board": {
+   "name": "Motherboard",
+   "what": "what everything plugs into: the framework, and Core, the top station that holds the modules and hands out the work",
+   "modules": [
+    "kernel",
+    "core"
+   ]
+  },
+  "transmitters": {
+   "name": "Transmitters",
+   "what": "how the parts talk: the declared ports between the apps, the link, and the lines to Android and Termux",
+   "modules": [
+    "bus",
+    "phone"
+   ]
+  },
+  "processor": {
+   "name": "Processor",
+   "what": "where the work is done: the model ports and the engine that runs them, the agent, the fixer, Android Lab",
+   "modules": [
+    "engine",
+    "ports",
+    "agent",
+    "fixer",
+    "lab"
+   ]
+  },
+  "storage": {
+   "name": "Storage",
+   "what": "what is kept and known: Core's knowledge",
+   "modules": [
+    "library"
+   ]
+  },
+  "sensors": {
+   "name": "Sensors and voice",
+   "what": "what the phone reads and hears and says: hardware readings, Aurora, the translator",
+   "modules": [
+    "hardware",
+    "voice",
+    "lang"
+   ]
+  },
+  "network": {
+   "name": "Network",
+   "what": "what reaches outside the phone, only when the internet switch allows: fetching, online models, phone to phone",
+   "modules": [
+    "fetch",
+    "cloud",
+    "peer"
+   ]
+  },
+  "case": {
+   "name": "Case and screen",
+   "what": "what you see: the apps, each readings, commands as buttons and a dashboard, on one shell",
+   "modules": [
+    "front"
+   ]
   }
  }
 }

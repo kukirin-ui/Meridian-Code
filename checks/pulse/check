@@ -1,4 +1,0 @@
-#!/bin/sh
-# pulse check: start | ready | alive
-echo "READY pulse: tested in CI (gradle :checks:pulse:test)"
-exit 0

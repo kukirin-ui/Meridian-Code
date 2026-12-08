@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "ports",
+ "id": "8086",
+ "name": "Port 8086",
+ "kind": "endpoint",
+ "state": "planned",
+ "purpose": "Port 8086, the search index server (vectors, then the reranker): everything for this port in one place.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Port 8086, the search index server (vectors, then the reranker): everything for this port in one place."
+}

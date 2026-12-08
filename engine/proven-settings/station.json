@@ -7,7 +7,50 @@
  "state": "planned",
  "purpose": "the model ports: proven settings.",
  "after": [],
- "found": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/soc-presets.js"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/autotune.js",
+   "symbols": [
+    "parseDetect",
+    "clusters",
+    "mask",
+    "haystack",
+    "match",
+    "bigCpu",
+    "capOf",
+    "val",
+    "resolve"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/tweaks-pro.js",
+   "symbols": [
+    "BUILTIN"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/autotune.js",
+   "symbols": [
+    "keepUndo",
+    "write",
+    "undo",
+    "label",
+    "rank",
+    "markBest",
+    "decide",
+    "choices",
+    "pack",
+    "use"
+   ]
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

@@ -49,6 +49,7 @@ for (let k = 0; k < 2000; k++) {
   const m = pick(models), b = pick([undefined, "cpu", "gpu", "hybrid"]);
   out.push(JSON.stringify({ models: models, last: X.autotune ? last : null, fits: fits, dir: dir, mi: models.indexOf(m), backend: b === undefined ? null : b,
     bpt: models.map(function (x) { return S.bytesPerToken(x); }), current: models.map(function (x) { return S.current(x); }),
+    ngl: models.map(function (x) { return Number(vm.runInContext("meshNgl", ctx)(x, vm.runInContext("meshTuneFor", ctx)(x))); }),
     points: P.map(function (p) { return { mi: models.indexOf(p.m), tg: p.tg, backend: p.backend, at: p.at, src: p.src }; }),
     figure: ["cpu", "gpu", "hybrid"].map(function (bk) { const f = S.figure(bk, P); return f ? { bps: f.bps, from: f.from.map(function (p) { return models.indexOf(p.m); }) } : null; }),
     predict: S.predict(m, b) }));

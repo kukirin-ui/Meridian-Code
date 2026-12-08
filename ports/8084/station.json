@@ -1,0 +1,18 @@
+{
+ "station": 1,
+ "area": "ports",
+ "id": "8084",
+ "name": "Port 8084",
+ "kind": "endpoint",
+ "state": "planned",
+ "purpose": "Port 8084, a spare port (empty until the owner puts a model): everything for this port in one place: its preset, its own build, its proven settings, its log.",
+ "after": [
+  "engine/port-preset",
+  "engine/start-port"
+ ],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A spare endpoint for any model, off by default."
+}

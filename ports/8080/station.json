@@ -1,0 +1,37 @@
+{
+ "station": 1,
+ "area": "ports",
+ "id": "8080",
+ "name": "Port 8080",
+ "kind": "endpoint",
+ "state": "found",
+ "purpose": "Port 8080, Seat 1 (chat): everything for this port in one place: its preset, its own build, its proven settings, its log.",
+ "after": [
+  "engine/port-preset",
+  "engine/start-port"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/moe.js",
+   "symbols": [
+    "gb",
+    "st",
+    "info",
+    "kvMB",
+    "parse",
+    "probe",
+    "tier",
+    "fit",
+    "masterModel",
+    "active",
+    "route",
+    "failed"
+   ]
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Chat's main model server; Chat loads it."
+}

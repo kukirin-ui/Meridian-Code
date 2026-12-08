@@ -1,4 +1,0 @@
-#!/bin/sh
-# search-index-endpoint-8086 check: says whether the station is ready (0) or not
-echo "NOTBUILT search-index-endpoint-8086"
-exit 3

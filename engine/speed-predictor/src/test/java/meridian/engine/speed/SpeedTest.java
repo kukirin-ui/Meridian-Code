@@ -8,8 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
-import meridian.engine.composer.Composer;
-import meridian.engine.flags.Flags;
 import meridian.engine.gguf.Gguf;
 import meridian.kernel.jscompat.Js;
 import meridian.kernel.json.Json;
@@ -25,8 +23,6 @@ public final class SpeedTest {
         return g;
     }
     static double params(Map<String, Object> m) { return Gguf.paramsOf(m.get("params"), meta(m.get("meta")), Js.truthy(m.get("bytes")) ? Js.number(m.get("bytes")) : 0, (String) m.get("name"), (String) m.get("file")); }
-    @SuppressWarnings("unchecked")
-    static double ngl(Map<String, Object> m) { return Js.number(Flags.ngl(m, Composer.forModel((Map<String, Object>) m.get("tune"), null, false))); }
 
     @SuppressWarnings("unchecked")
     @Test public void sameAsOld() throws Exception {
@@ -43,7 +39,7 @@ public final class SpeedTest {
             for (int i = 0; i < ph.models.size(); i++) {
                 Map<String, Object> m = ph.models.get(i);
                 assertEquals(at + " bpt " + i, (Double) ((List<Object>) c.get("bpt")).get(i), Speed.bytesPerToken(m, params(m)), 0);
-                assertEquals(at + " current " + i, ((List<Object>) c.get("current")).get(i), Speed.current(m, ngl(m)));
+                assertEquals(at + " current " + i, ((List<Object>) c.get("current")).get(i), Speed.current(m, (Double) ((List<Object>) c.get("ngl")).get(i)));
             }
             List<Speed.Point> pts = Speed.points(ph); List<Object> want = (List<Object>) c.get("points");
             assertEquals(at, want.size(), pts.size());
@@ -60,7 +56,7 @@ public final class SpeedTest {
                 assertEquals(at, w.get("from"), from);
             }
             Map<String, Object> m = ph.models.get(((Double) c.get("mi")).intValue());
-            Speed.Prediction p = Speed.predict(m, (String) c.get("backend"), ngl(m), ph); Map<String, Object> w = (Map<String, Object>) c.get("predict");
+            Speed.Prediction p = Speed.predict(m, (String) c.get("backend"), (Double) ((List<Object>) c.get("ngl")).get(((Double) c.get("mi")).intValue()), ph); Map<String, Object> w = (Map<String, Object>) c.get("predict");
             if (w == null) assertNull(at, p);
             else { said++; assertEquals(at, (Double) w.get("tg"), p.tg, 0); assertEquals(at, w.get("measured"), p.measured); assertEquals(at, w.get("basis"), p.basis); assertEquals(at, w.get("backend"), p.backend); }
             n++;

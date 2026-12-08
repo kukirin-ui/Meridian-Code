@@ -1,4 +1,0 @@
-#!/bin/sh
-# pulse run
-echo "LIBRARY pulse: used inside Core, nothing to run alone"
-exit 0

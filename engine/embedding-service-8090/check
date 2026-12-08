@@ -1,4 +1,0 @@
-#!/bin/sh
-# embedding-service-8090 check: says whether the station is ready (0) or not
-echo "NOTBUILT embedding-service-8090"
-exit 3

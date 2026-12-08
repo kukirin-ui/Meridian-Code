@@ -1,4 +1,0 @@
-#!/bin/sh
-# folder-guard check: start | ready | alive
-echo "READY folder-guard: tested in CI (gradle :os:folder-guard:test)"
-exit 0

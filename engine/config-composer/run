@@ -1,4 +1,0 @@
-#!/bin/sh
-# config-composer run
-echo "LIBRARY config-composer: used inside the system, nothing to run alone"
-exit 0

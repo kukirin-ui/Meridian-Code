@@ -1,4 +1,4 @@
-# Health: rules
+# Self-check: rules
 
 What this station must always and never do, and what checks each rule.
 
@@ -15,4 +15,14 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Answers as the old code did for the catalogue, recovery, roster, the repair rules and Termux's output.  
+   Checked by: HealthSameAsOldTest (old code unchanged, about 11,000 recorded answers), CarriedTest (the old tests).
+2. An error no rule knows is shown with its text, never guessed at; the same error repeated is one finding; an error
+   already repaired is shown again only when it comes back after the repair.  
+   Checked by: SelfCheckTest.everythingWrongInTheOldOrderThenTheNewChecks, anErrorRepairedIsNotShownAgainButANewOneIs.
+3. A problem is said once: a pulse or an error whose repair already has its own finding is not listed again.  
+   Checked by: SelfCheckTest.everythingWrongInTheOldOrderThenTheNewChecks.
+4. Core repairs by itself only in read-write mode, never while autonomy is suspended, only safe repairs, at most 3 a day.  
+   Checked by: CarriedTest.coreRepairsByItselfOnlyWhenAllowed, HealthSameAsOldTest.rulesSummaryShownAndFixes.
+5. A model port that was not started is not a problem; the Termux bridge is judged only when Termux may run.  
+   Checked by: SelfCheckTest.portsNotStartedAreNotProblems, theBridgeIsCheckedOnlyWhenTermuxMayRun.
