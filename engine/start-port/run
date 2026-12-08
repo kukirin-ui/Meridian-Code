@@ -1,0 +1,3 @@
+#!/bin/sh
+# start-port run: sh run <preset.env>
+exec sh "$(dirname "$0")/script/start.sh" "$@"

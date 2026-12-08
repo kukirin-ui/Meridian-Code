@@ -11,6 +11,7 @@ router                             built     backup-chain, kernel/json
 residency-manager                  built     router, kernel/json
 search-index                       found     -
 settings-to-flags                  built     kernel/jscompat, kernel/json
+start-port                         built     -
 verified-configuration-base        found     -
 config-composer                    built     verified-configuration-base, gguf-reader, memory-estimator, settings-to-flags, kernel/jscompat, kernel/json
 web-config-importer                planned   verified-configuration-base

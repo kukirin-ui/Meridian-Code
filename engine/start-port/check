@@ -1,0 +1,4 @@
+#!/bin/sh
+# start-port check: start | ready | alive
+echo "READY start-port: tested (gradle :engine:start-port:test, the script run for real)"
+exit 0

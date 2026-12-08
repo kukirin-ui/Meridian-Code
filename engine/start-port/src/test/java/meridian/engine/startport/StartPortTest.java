@@ -1,0 +1,108 @@
+package meridian.engine.startport;
+
+import static org.junit.Assert.*;
+import static org.junit.Assume.assumeTrue;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+/** script/start.sh run for real in sh, against a stand-in llama-server (src/test/resources), and the presets it reads. */
+public final class StartPortTest {
+    Path home, ports, fake; int port;
+
+    @Before public void setUp() throws Exception {
+        assumeTrue("needs python3, curl, pgrep, setsid", new File("/usr/bin/python3").canExecute() && new File("/usr/bin/curl").canExecute() && new File("/usr/bin/pgrep").canExecute() && new File("/usr/bin/setsid").canExecute());
+        home = Files.createTempDirectory("porthome"); ports = Files.createDirectories(home.resolve(".meridian/ports")); fake = Files.createDirectories(home.resolve("fake"));
+        port = 20000 + (int) (Math.random() * 20000);
+        model("model.gguf"); build(port);
+    }
+    @After public void tearDown() throws Exception {
+        Path pids = fake.resolve("pids");
+        if (Files.exists(pids)) for (String l : Files.readAllLines(pids)) if (!l.isBlank()) ProcessHandle.of(Long.parseLong(l.trim())).ifPresent(ProcessHandle::destroyForcibly);
+    }
+    void model(String name) throws Exception { Files.writeString(home.resolve(name), "GGUF general.architecture llama"); }
+    /** the port's own build: the stand-in in ~/.meridian/ports/PORT/bin */
+    void build(int p) throws Exception {
+        Path b = Files.createDirectories(ports.resolve(p + "/bin")).resolve("llama-server");
+        try (var in = getClass().getResourceAsStream("/fake-llama-server")) { Files.write(b, in.readAllBytes()); }
+        b.toFile().setExecutable(true);
+    }
+    String preset(int p, String model, String args, String build) {
+        return "PORT='" + p + "'\nBUILD='" + build + "'\nMODEL='" + home.resolve(model) + "'\nCTX='4096'\nTHREADS='2'\nCORES=''\nNGL='99'\nARGS='" + args + "'\nWAIT='20'\n";
+    }
+    static final class Run { String out; int code; String last() { String[] l = out.trim().split("\n"); return l[l.length - 1]; } }
+    Run start(String preset) throws Exception {
+        Path f = home.resolve("preset.env"); Files.writeString(f, preset);
+        ProcessBuilder b = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), f.toString()).redirectErrorStream(true);
+        b.environment().put("HOME", home.toString());
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(p.waitFor(60, TimeUnit.SECONDS));
+        Run r = new Run(); r.out = out; r.code = p.exitValue(); return r;
+    }
+    void set(String file, String text) throws Exception { Files.writeString(fake.resolve(file), text); }
+    String lastArgs() throws Exception { List<String> a = Files.readAllLines(fake.resolve("args")); return a.get(a.size() - 1); }
+
+    @Test public void aPortStartsFromItsPreset() throws Exception {
+        Run r = start(preset(port, "model.gguf", "-np 1 --jinja -lm mmap --cpu-moe", "gpu"));
+        assertEquals(r.out, 0, r.code); assertEquals("READY " + port + " 4096", r.last());
+        assertEquals("-m " + home.resolve("model.gguf") + " -c 4096 -t 2 -ngl 99 -np 1 --jinja -lm mmap --cpu-moe --host 127.0.0.1 --port " + port, lastArgs());
+        assertTrue(Files.exists(ports.resolve(port + "/server.log")));
+    }
+
+    @Test public void theSameModelAlreadyAnsweringIsUpAnotherIsReplaced() throws Exception {
+        assertEquals(0, start(preset(port, "model.gguf", "-np 1", "gpu")).code);
+        Run r = start(preset(port, "model.gguf", "-np 1", "gpu"));
+        assertEquals(r.out, "UP " + port, r.last());
+        model("other.gguf");
+        r = start(preset(port, "other.gguf", "-np 1", "gpu"));
+        assertEquals(r.out, "READY " + port + " 4096", r.last());
+        assertTrue(lastArgs().contains("other.gguf"));
+    }
+
+    @Test public void aPortNeverUsesAnotherBuild() throws Exception {
+        Run r = start(preset(port, "model.gguf", "-np 1", "cpu").replace("PORT='" + port + "'", "PORT='" + (port + 1) + "'"));
+        assertEquals(r.out, 5, r.code); assertEquals("NOBUILD " + (port + 1), r.last());   // no build in its folder: Termux's or 8080's is not taken
+    }
+
+    @Test public void aRefusedFlagIsAWrongPresetNotSomethingToDrop() throws Exception {
+        set("refuse", "--cpu-moe\n");
+        Run r = start(preset(port, "model.gguf", "-np 1 --cpu-moe", "gpu"));
+        assertEquals(r.out, 4, r.code); assertEquals("BADFLAG --cpu-moe", r.last());
+        assertEquals("one start, no second try without the flag", 1, Files.readAllLines(fake.resolve("args")).size());
+    }
+
+    @Test public void howItEndsWhenItCannotStart() throws Exception {
+        Run r = start(preset(port, "nothing.gguf", "-np 1", "gpu"));
+        assertEquals(3, r.code); assertEquals("MISSING " + home.resolve("nothing.gguf"), r.last());
+        set("die", "");
+        r = start(preset(port, "model.gguf", "-np 1", "gpu"));
+        assertEquals(r.out, 1, r.code); assertEquals("FAIL " + port, r.last()); assertTrue(r.out.contains("something went wrong"));
+    }
+
+    @Test public void aPresetIsReadNeverRun() throws Exception {
+        for (String[] bad : new String[][] { { "ARGS='-np 1'", "ARGS='-np 1; touch " + home + "/owned'" }, { "ARGS='-np 1'", "ARGS='$(touch " + home + "/owned)'" },
+                { "CTX='4096'", "CTX='4k'" }, { "BUILD='gpu'", "BUILD='vulkan'" }, { "MODEL='", "MODEL='models/" } }) {
+            String p = preset(port, "model.gguf", "-np 1", "gpu").replace(bad[0], bad[1]);
+            Run r = start(p);
+            assertEquals(bad[1], 4, r.code); assertTrue(r.last(), r.last().startsWith("BADPRESET "));
+            assertEquals(bad[1], r.last().substring(10), Preset.read(p).problems().get(0));
+        }
+        assertFalse("nothing in a preset was run", Files.exists(home.resolve("owned")));
+    }
+
+    @Test public void theShippedPresetsAreValid() throws Exception {
+        for (int p : new int[] { 8080, 8081, 8082 }) {
+            Preset x = Preset.read(Files.readString(Paths.get("conf/presets/" + p + ".env")));
+            assertEquals(p + "", List.of(), x.problems()); assertEquals(p, x.port());
+            assertEquals(Preset.read(x.text()).values, x.values);
+        }
+    }
+}
