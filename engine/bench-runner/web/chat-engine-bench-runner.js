@@ -5,7 +5,7 @@ function benchScript(m, tu) {   /* tu: the settings to test with (the reader pas
   tu = tu || meshTuneFor(m); const ngl = meshNgl(m, tu);
   return 'F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n'
     + llamaEnv(tu)
-    + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\npkill -x llama-server; sleep 1\n'
+    + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\n' + killPort("all") + 'sleep 1\n'
     + meshTs(tu)
     + 'echo "CFG ngl=' + ngl + ' t=' + tu.threads + ' cores=' + (tu.cores || "all") + '"\n'
     /* 3.0.32 each row as it finishes (the live window reads them); llama.cpp's errors after the table */
@@ -133,7 +133,7 @@ function sweepRun(m) {
   const tu = meshTuneFor(m), ngl = meshNgl(m, tu), ts = sweepThreads((readPhone().cores || []).length);
   sweepBusy = true; X.mesh.loaded = ""; rolesDown(); saveX(); paint();
   const sc = 'F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n' + llamaEnv(tu)
-    + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\npkill -x llama-server; sleep 1\n'
+    + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\n' + killPort("all") + 'sleep 1\n'
     + 'timeout 900 llama-bench -m "$F" -ngl ' + ngl + ' -t ' + ts + ' -p 64 -n 32 -r 1' + (tu.fa === "on" ? " -fa 1" : "") + ' 2>&1 | grep "|"; true';
   return termuxRun(wakeWrite() + sc, 2000).then(function (r) {
     sweepBusy = false;

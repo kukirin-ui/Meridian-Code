@@ -21,4 +21,6 @@
     return done;
   }
   W.MeridianEngineSetup = { install: install, files: FILES.slice() };
+  /* a few seconds after the page opens, once Termux answers: every stop and bench line the page sends needs them there */
+  setTimeout(function () { try { if (typeof termuxFree === "function" && termuxFree() && (typeof tcLinked !== "function" || tcLinked())) install().catch(function () { }); } catch (e) { } }, 4000);
 })(window);
