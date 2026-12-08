@@ -1,4 +1,4 @@
 #!/bin/sh
-# router run: starts the station's work
-echo "NOTBUILT router: the station is set up, its program is not written yet"
-exit 3
+# router run
+echo "LIBRARY router: used inside the system, nothing to run alone"
+exit 0

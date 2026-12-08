@@ -2,28 +2,19 @@
 
 Picks the world for each job by the table, health and load; apps never pick a port.
 
-- Kind: service · state: found · after: residency-manager, backup-chain
+- Kind: service · state: built · after: backup-chain, kernel/json
 
-## Where it is today
+src/main/java/meridian/engine/router/:
+- Table.java: reads conf/models.json (docs/ports.json "models") and refuses a wrong table with the old generator's rules.
+- Router.java: the old Core ModelGate. resolve(job, app, verified, probe, breaker, now) -> port, hold, why, tried;
+  after() for the next server of a chain; heldPort/chatPorts for sharing Chat's servers; busy/health from llama-server's
+  /health and /slots; next() for a held job.
+- Breaker.java: per-server circuit breaker (60 s cool-down, one test request).
 
-- apps/core/android/core/src/main/java/com/meridian/core/work/ModelGate.java
-- apps/chat/web/chat.js (meshNeed, meshLevel, bySize, meshUsable, meshRoute, line2For, meshNext, meshWeak)
+What the servers say comes in through Router.Probe; the phone side (HTTP to 127.0.0.1) is wired at the end.
+Chat's own routing in chat.js (meshRoute and the rest, listed in found/) is front-end and is redone last, on this table.
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
+One change from the old code: it removed trailing slashes from a URL before reading its port. Java's URI reads the same
+port with or without them, so that step did nothing and is gone (the golden check passes without it).
 
-## What the code really does
-
-- ModelGate.resolve() takes a seat's port, or the first chain port that is up; after() takes the next on failure; a breaker skips a failed port 60 s.
-- Chat also routes inside itself: meshRoute() picks a model by how hard a message looks (levels, smallest that can), line2For() the stronger second line.
-
-## Inputs
-
-a job, health of the worlds
-
-## Outputs
-
-one port, or none and why
-
-## Correction to the map
-
-The map pointed at shared/web/meridian-router.js: that file routes knowledge cards (ICM policy and skills), not model requests; it belongs to core/knowledge.
+golden/run.sh records the old ModelGate's answers (with ModelRoles, WorkUrls, PortRules, Ports, all unchanged).

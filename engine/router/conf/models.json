@@ -1,0 +1,209 @@
+{
+ "_doc": "3.0.30 model routing: the only place a model server and a model job are declared. tools/genports.py writes Core's ModelRoles.java and the apps' copy (MeridianBus.ports().models). An app sends a job, never a port: Core's ModelGate picks the server. seat = one fixed server; when it is down the job gets no model (the caller goes on without one), when it is busy another app's job waits for it as before (Chat's own never waits). chain = the servers in order, the first that is up and free; a busy, loading or failed one is skipped (a failed one for 60 s, then one test request decides); when none is left the job gets no model and the caller goes on model-free (NullCloud sends its card to Core to check). 3.0.37 the Framework: every server has keep (always: never sleeps; demand: Core starts it from ~/.meridian/ports/<port>/start.sh, written by Chat, when a job needs it, and it sleeps after idle minutes, 0 = never; manual: only the owner starts and stops it) and processes are chains of jobs and tools (debugger, search, sandbox); Chat › Tweaks › Framework shows and changes them (the owner's choice reaches Core in prm.engine framework).",
+ "servers": {
+  "8080": {
+   "owner": "chat",
+   "name": "main",
+   "what": "Seat 1, the Master: the MoE or any model, in real RAM; Chat's answers first",
+   "keep": "demand",
+   "idle": 0
+  },
+  "8081": {
+   "owner": "chat",
+   "name": "helper",
+   "what": "Seat 2, the worker and backup (any model, with its adapters): the Fixer, code, Doctor and Labs; answers Chat when Seat 1 is down or busy",
+   "keep": "demand",
+   "idle": 10
+  },
+  "8082": {
+   "owner": "chat",
+   "name": "judge",
+   "what": "Chat's third server: format and judge; any size",
+   "keep": "demand",
+   "idle": 3
+  },
+  "8083": {
+   "owner": "nullcloud",
+   "name": "nullcloud",
+   "what": "NullCloud's own model, last in NullCloud's order; normally empty",
+   "keep": "manual",
+   "idle": 0
+  },
+  "8089": {
+   "owner": "chat",
+   "name": "reranker",
+   "what": "The reranker: puts the cards search by meaning found (8085 embedding, 8086 search) in order; 8086 wakes it and lets it sleep; a closed port, its own build and settings",
+   "keep": "demand",
+   "idle": 10
+  }
+ },
+ "jobs": {
+  "chat": {
+   "kind": "chain",
+   "ports": [
+    8080,
+    8081
+   ],
+   "what": "Chat's answers, Model Lab: Seat 1, else Seat 2 (the backup)"
+  },
+  "fix": {
+   "kind": "chain",
+   "ports": [
+    8081,
+    8080
+   ],
+   "what": "the Fixer's line 1, Code on request, the Forge's build: Seat 2 (the worker, with its adapters), else Seat 1"
+  },
+  "helper": {
+   "kind": "seat",
+   "ports": [
+    8081
+   ],
+   "what": "the Fixer's line 2, Recipes' undo"
+  },
+  "judge": {
+   "kind": "seat",
+   "ports": [
+    8082
+   ],
+   "what": "the Fixer's line 3, the Forge's plan review, Recipes' review"
+  },
+  "classify": {
+   "kind": "seat",
+   "ports": [
+    8081
+   ],
+   "what": "Chat's classifier (advisory, 2.5 s)"
+  },
+  "format": {
+   "kind": "seat",
+   "ports": [
+    8082
+   ],
+   "what": "Chat's formatter (only when a format is asked for)"
+  },
+  "write": {
+   "kind": "chain",
+   "ports": [
+    8080,
+    8081,
+    8082,
+    8083
+   ],
+   "what": "NullCloud: blog, book and other long writing"
+  },
+  "read": {
+   "kind": "chain",
+   "ports": [
+    8080,
+    8081,
+    8082,
+    8083
+   ],
+   "what": "NullCloud: answers, summaries and card drafts from pages"
+  },
+  "aurora": {
+   "kind": "chain",
+   "ports": [
+    8080,
+    8081,
+    8082,
+    8083
+   ],
+   "what": "Aurora's open questions"
+  }
+ },
+ "processes": {
+  "chat": {
+   "what": "Chat's answers: Seat 1, Seat 2 when Seat 1 is down",
+   "steps": [
+    {
+     "name": "Answer",
+     "job": "chat"
+    }
+   ]
+  },
+  "diagnose": {
+   "what": "Parallel's Diagnose: the debugger's view and the cards found, then the fix ladder; each line runs only when the Sandbox failed the one before",
+   "steps": [
+    {
+     "name": "Debugger",
+     "tool": "debugger"
+    },
+    {
+     "name": "Search",
+     "tool": "search"
+    },
+    {
+     "name": "Line 1",
+     "job": "fix"
+    },
+    {
+     "name": "Sandbox",
+     "tool": "sandbox"
+    },
+    {
+     "name": "Line 2",
+     "job": "helper"
+    },
+    {
+     "name": "Line 3",
+     "job": "judge"
+    }
+   ]
+  },
+  "coder": {
+   "what": "Code on request and the Forge: a plan, the code, a review",
+   "steps": [
+    {
+     "name": "Plan",
+     "job": "chat"
+    },
+    {
+     "name": "Code",
+     "job": "fix"
+    },
+    {
+     "name": "Sandbox",
+     "tool": "sandbox"
+    },
+    {
+     "name": "Review",
+     "job": "judge"
+    }
+   ]
+  },
+  "lab": {
+   "what": "Model Lab: one model measured alone; the other on-demand ports sleep while it runs",
+   "exclusive": true,
+   "steps": [
+    {
+     "name": "Measure",
+     "job": "chat"
+    }
+   ]
+  },
+  "nullcloud": {
+   "what": "NullCloud: reading pages and long writing, the first free model in order",
+   "steps": [
+    {
+     "name": "Read",
+     "job": "read"
+    },
+    {
+     "name": "Write",
+     "job": "write"
+    }
+   ]
+  },
+  "aurora": {
+   "what": "Aurora's open questions",
+   "steps": [
+    {
+     "name": "Ask",
+     "job": "aurora"
+    }
+   ]
+  }
+ }
+}

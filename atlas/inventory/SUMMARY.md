@@ -29,7 +29,7 @@ Meridian-Code station; found = in a station not built yet; mapped = only its fil
 | group | built | found | mapped | none |
 |---|---|---|---|---|
 | smali | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 1364 (95440 lines) |
-| code | 350 (2428 lines) | 337 (2283 lines) | 2037 (14211 lines) | 9484 (66867 lines) |
+| code | 421 (2782 lines) | 266 (1929 lines) | 2037 (14211 lines) | 9484 (66867 lines) |
 | test | 16 (153 lines) | 0 (0 lines) | 14 (76 lines) | 7085 (15660 lines) |
 
 ### By language
@@ -37,8 +37,8 @@ Meridian-Code station; found = in a station not built yet; mapped = only its fil
 | language | built | found | mapped | none |
 |---|---|---|---|---|
 | smali | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 1364 (95440 lines) |
-| javascript | 170 (1391 lines) | 275 (1990 lines) | 937 (5906 lines) | 11157 (44687 lines) |
-| java | 196 (1190 lines) | 53 (264 lines) | 718 (5527 lines) | 1682 (10699 lines) |
+| javascript | 188 (1481 lines) | 257 (1900 lines) | 937 (5906 lines) | 11157 (44687 lines) |
+| java | 249 (1454 lines) | 0 (0 lines) | 718 (5527 lines) | 1682 (10699 lines) |
 | html | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 1984 (13028 lines) |
 | python | 0 (0 lines) | 1 (12 lines) | 244 (2256 lines) | 1119 (9497 lines) |
 | kotlin | 0 (0 lines) | 0 (0 lines) | 81 (294 lines) | 549 (4253 lines) |
@@ -50,10 +50,10 @@ Meridian-Code station; found = in a station not built yet; mapped = only its fil
 
 | app | built | found | mapped | none |
 |---|---|---|---|---|
-| chat | 8 (80 lines) | 244 (1850 lines) | 596 (4074 lines) | 1284 (44922 lines) |
+| chat | 26 (170 lines) | 226 (1760 lines) | 596 (4074 lines) | 1284 (44922 lines) |
 | parallel | 162 (1311 lines) | 8 (61 lines) | 0 (0 lines) | 3286 (36084 lines) |
 | gaming | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 887 (32555 lines) |
-| core | 196 (1190 lines) | 53 (264 lines) | 711 (5313 lines) | 2234 (13693 lines) |
+| core | 249 (1454 lines) | 0 (0 lines) | 711 (5313 lines) | 2234 (13693 lines) |
 | shared | 0 (0 lines) | 23 (79 lines) | 419 (2245 lines) | 1953 (15294 lines) |
 | nullcloud | 0 (0 lines) | 0 (0 lines) | 0 (0 lines) | 651 (13617 lines) |
 | tests | 0 (0 lines) | 0 (0 lines) | 14 (76 lines) | 6724 (12686 lines) |

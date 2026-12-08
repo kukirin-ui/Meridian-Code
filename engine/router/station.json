@@ -4,11 +4,11 @@
  "id": "router",
  "name": "Router",
  "kind": "service",
- "state": "found",
+ "state": "built",
  "purpose": "Picks the world for each job by the table, health and load; apps never pick a port.",
  "after": [
-  "residency-manager",
-  "backup-chain"
+  "backup-chain",
+  "kernel/json"
  ],
  "found": [
   {

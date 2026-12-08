@@ -1,4 +1,4 @@
 #!/bin/sh
-# residency-manager run: starts the station's work
-echo "NOTBUILT residency-manager: the station is set up, its program is not written yet"
-exit 3
+# residency-manager run
+echo "LIBRARY residency-manager: used inside the system, nothing to run alone"
+exit 0

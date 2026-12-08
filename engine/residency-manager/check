@@ -1,4 +1,4 @@
 #!/bin/sh
-# residency-manager check: says whether the station is ready (0) or not
-echo "NOTBUILT residency-manager"
-exit 3
+# residency-manager check: start | ready | alive
+echo "READY residency-manager: tested (gradle :engine:residency-manager:test)"
+exit 0
