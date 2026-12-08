@@ -5,7 +5,7 @@ gguf-reader                        built     kernel/json, kernel/jscompat
 adapter-manager                    found     gguf-reader
 fit                                built     gguf-reader, kernel/jscompat
 model-catalog                      proposed  gguf-reader
-model-store                        planned   -
+model-store                        built     kernel/json
 port-preset                        built     -
 router                             built     backup-chain, kernel/json
 port-health                        built     router, kernel/json

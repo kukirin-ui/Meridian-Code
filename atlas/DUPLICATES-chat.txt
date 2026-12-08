@@ -98,3 +98,5 @@ reranker: 4 files, 16 functions
    chat-engine-residency-manager.js: fwOf
    port-windows.js: isSem, semCfg, semFound, semPreset, semRows, extraStart, testPage, test …
    phone-page.js: fwPage
+
+memory rule: engine/model-store HfClient.fit (old shell's hf size label) beside engine/fit Fit.evaluate: to merge

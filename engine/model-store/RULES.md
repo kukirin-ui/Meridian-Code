@@ -15,4 +15,10 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Search and file lists answer as the old shell did: GGUF only, private repositories and mmproj files left out, split
+   files grouped in order, the old size label and the recommended file.  
+   Checked by: HfClientTest.searchAndFilesAsTheOldShell, theSmallRules.
+2. https only, also after redirects; the Hugging Face token is sent only to huggingface.co.  
+   Checked by: HfClientTest.searchAndFilesAsTheOldShell (no token to the stand-in host).
+3. With VPN-only on and no VPN, nothing is sent.  
+   Checked by: HfBridge (src/android; no JVM test).

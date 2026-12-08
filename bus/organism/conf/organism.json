@@ -344,13 +344,15 @@
    "id": "engine/model-store",
    "name": "Model store",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
    "purpose": "the model ports: model store.",
-   "depends": []
+   "depends": [
+    "kernel/json"
+   ]
   },
   {
    "id": "engine/port-health",
@@ -1967,6 +1969,10 @@
   [
    "engine/model-catalog",
    "engine/gguf-reader"
+  ],
+  [
+   "engine/model-store",
+   "kernel/json"
   ],
   [
    "engine/port-health",
