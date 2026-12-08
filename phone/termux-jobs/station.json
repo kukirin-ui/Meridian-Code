@@ -38,6 +38,49 @@
     "jobLabel",
     "jobShow"
    ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity.smali",
+   "symbols": [
+    "c",
+    "h",
+    "q",
+    "G",
+    "H",
+    "N",
+    "Q",
+    "K",
+    "P",
+    "R",
+    "p",
+    "w",
+    "x",
+    "L",
+    "M",
+    "B",
+    "E"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
+   "symbols": [
+    "startJob",
+    "jobStatus",
+    "cancelJob",
+    "termuxCheck",
+    "termuxLinked",
+    "askTermuxPermission",
+    "openTermux",
+    "openInTermux",
+    "markLinked",
+    "termuxBattery"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/TermuxResult.smali"
   }
  ],
  "runs": "on-demand",

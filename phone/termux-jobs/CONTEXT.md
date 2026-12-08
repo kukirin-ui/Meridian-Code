@@ -14,5 +14,17 @@ The old apps had one slot without numbers: a caller read whatever job was in the
 at its own limit stopped it (Chat 3.0.39: "exit 143" on loads and the search model; fixed there on 8 Dec with numbers in
 JavaScript). Here that cannot happen by construction, and the tests prove it with a fake and with real processes.
 
-Not here: the Android adapter (startService with the extras, a PendingIntent carrying the job's number, a receiver that
-calls deliver); it is a few lines in the app and comes with the wiring.
+    PageJob      the old Chat shell's one job, written in Java from its smali (MainActivity c/h/q/G/H/N, s, t, TermuxResult):
+                 the wrap script (cmd.sh, run.sh with pid and code, the apt and dpkg lock handling, the live output over a
+                 local socket after the job's token), the trims (24,000 / 40,000), the life of the job (begin, live,
+                 timeout after 20 s without a line, stop 130, Termux's result or refusal), the link check (ping) and the
+                 page notices; every string word for word (they say "Parallel": the old Chat carried Parallel's text)
+
+src/android: TermuxBridge, the page's MeridianPhone calls from the old Deck (startJob, jobStatus, cancelJob, termuxCheck,
+termuxLinked, askTermuxPermission, openTermux, openInTermux, markLinked, termuxBattery) and its Result receiver. It is
+compiled with the app shell (no Android SDK here); what it decides is PageJob, tested on the JVM.
+
+The page (web/chat-phone-termux-jobs.js): jobStart sends a job to Core (MeridianJobs.run "termux") whenever Core is
+there; the bridge's one slot is used only without Core. A Core job keeps the page's shape: its answer is kept by its own
+number as {done, out + "\nexit CODE", code}, and Stop stops it by its Core number. What Core must give back for a termux
+job: text = the output, code = the exit code (the old WorkService record).
