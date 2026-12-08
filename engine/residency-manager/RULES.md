@@ -15,4 +15,15 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. keep, idle, which server a job may start and the start script are the old Core Residency's, answer for answer  
+   Checked by: ResidencyTest.sameAsOld (the old code compiled unchanged, 2,500 owner choices and server states)
+2. always never sleeps, manual is never touched, a port the table does not declare is manual  
+   Checked by: ResidencyTest.theTableDecidesUnlessTheOwnerChose, aWakeNamesAPortOrAJob
+3. To make room only other demand servers are stopped, never an always or manual one  
+   Checked by: ResidencyTest.theScriptStartsOnlyItsPortAndStopsOnlyDemandServersForRoom
+4. A port is started once; a second job waits for the same start  
+   Checked by: ResidencyTest.aPortIsStartedOnceAndTheSecondJobWaitsForIt
+5. A server never seen after 45 s did not start; one loading is waited for up to 240 s  
+   Checked by: ResidencyTest.waitingForAStartedServer
+6. An idle server sleeps after its minutes without a request or a busy slot; 0 never sleeps; one watcher per port  
+   Checked by: SleepTest (the real script in sh against a stand-in llama-server)

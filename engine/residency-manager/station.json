@@ -4,10 +4,12 @@
  "id": "residency-manager",
  "name": "Residency manager",
  "kind": "service",
- "state": "found",
+ "state": "built",
  "purpose": "Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.",
  "after": [
-  "world-starter"
+  "world-starter",
+  "router",
+  "kernel/json"
  ],
  "found": [
   {

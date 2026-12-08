@@ -2,26 +2,20 @@
 
 Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.
 
-- Kind: service · state: found · after: world-starter
+- Kind: service · state: built · after: world-starter, router, kernel/json
 
-## Where it is today
+src/main/java/meridian/engine/residency/:
+- Residency.java: the old Core Residency. keep, idle, wakeable, target(job) (the server to start), portOf, wakeScript(port)
+  (the Termux script: start.sh when there is RAM for the model, else stop other demand servers first).
+- Wake.java: the old WorkService.wakeWait as plain steps: claim(port) starts a port once; step() is one look while
+  waiting (STARTED, NEVER after 45 s unseen, TOO_LONG after 240 s, CANCELLED).
+- Sleep.java and src/main/resources/.../idle-watch.sh: the old Chat idle watcher, word for word but its header line;
+  writeAll() writes it and every server's idle minutes, launch() is the line a start ends with.
 
-- apps/core/android/core/src/main/java/com/meridian/core/work/Residency.java
-- apps/core/android/core/src/main/java/com/meridian/core/work/WorkService.java (WAKING, wake, wakeWait)
-- apps/chat/web/chat.js (fwTable, fwPorts, fwOf, fwState, fwSet, fwIdleScript, IDLE_WATCH, fwWatch, fwAlone, wakeWrite)
+Changes from the old code, each on purpose:
+1. Chat had its own copy of the idle rule (an idle of 999 became 720 there, while Core fell back to the table). Now one
+   rule, Core's: an idle outside 0-720 means the table's minutes.
+2. A cancelled job stops waiting at once (the old loop could still report "started" after a cancel).
+3. The reranker's (8089) idle minutes came from 8086's settings in Chat; that belongs to search-index and is not here.
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
-
-## What the code really does
-
-- Core wakes a world a job needs (Residency.target, wakeScript: real-RAM check, other demand worlds stop first).
-- Chat writes each world's start.sh and its idle minutes; ~/.meridian/ports/idle-watch.sh stops a world after its minutes without a request.
-- The owner's keep/idle reaches Core inside prm.engine (framework).
-
-## Inputs
-
-jobs, the owner's keep and idle per world
-
-## Outputs
-
-worlds started and stopped
+golden/run.sh records the old Residency's answers (with ModelGate, ModelRoles, WorkUrls, PortRules, Ports, unchanged).

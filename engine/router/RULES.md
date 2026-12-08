@@ -15,4 +15,13 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Routes as the old ModelGate did: the same server, hold, reason and list of servers tried, call by call on one breaker  
+   Checked by: RouterTest.sameAsOld (the old ModelGate compiled unchanged; 300 runs, over 3,000 calls)
+2. Apps name a job, never a port; a job the table does not declare gets no model  
+   Checked by: RouterTest.anUnknownJobGetsNoModel
+3. A seat uses only its server and is looked at every time; a chain takes the first free server in order and skips a failed one for 60 s  
+   Checked by: RouterTest.aSeatUsesOnlyItsServer, aChainTakesTheFirstFreeServerInOrder, aFailedServerIsSkippedThenTestedOnce
+4. Chat's own jobs are never held; an app that could not be confirmed is never treated as Chat  
+   Checked by: RouterTest.aBusySeatHoldsAnotherAppButNotChat
+5. A wrong model table is refused when it is read, not when a job meets it  
+   Checked by: RouterTest.aWrongTableIsRefusedWhenRead

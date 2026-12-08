@@ -1,0 +1,326 @@
+package meridian.engine.router;
+
+import static org.junit.Assert.*;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.zip.GZIPInputStream;
+import meridian.kernel.json.Json;
+import org.junit.Test;
+
+/** The old ModelGateTest and ModelGateRouteTest (Core 3.0.30), on the table in conf/models.json; and the old code's answers. */
+public final class RouterTest {
+    static final Set<String> APPS = Set.of("core", "chat", "gaming", "parallel", "nullcloud");
+    static final Table T = table();
+    static final Router R = new Router(T);
+    static final String V1 = "/v1/chat/completions";
+    static Table table() { try { return Table.read(Files.readString(Paths.get("conf/models.json")), APPS); } catch (Exception e) { throw new IllegalStateException(e); } }
+
+    
+
+    @Test
+    public void otherAppsAreHeldOnChatPortsOnly() {
+        assertEquals(8080, R.heldPort("nullcloud", "http://127.0.0.1:8080" + V1, null));
+        assertEquals(8081, R.heldPort("parallel", "http://localhost:8081" + V1, null));
+        assertEquals(8082, R.heldPort("gaming", "http://127.0.0.1:8082" + V1, null));
+        assertEquals(0, R.heldPort("nullcloud", "http://127.0.0.1:8087" + V1, null));   // NullCloud's own server
+        assertEquals(0, R.heldPort("nullcloud", "https://api.example.com" + V1, null));
+        assertEquals(0, R.heldPort("nullcloud", "http://127.0.0.1:8080@evil.example" + V1, null));
+    }
+
+    @Test
+    public void chatsOwnJobsAreNeverHeld() {
+        assertEquals(0, R.heldPort("chat", "http://127.0.0.1:8080" + V1, null));
+        assertEquals(0, R.heldPort("chat", "http://127.0.0.1:8082" + V1, null));
+    }
+
+    @Test
+    public void chatPortsComeFromTheEngineRecordToo() {
+        String env = "{\"seq\":4,\"at\":1,\"from\":\"chat\",\"data\":{\"url\":\"http://127.0.0.1:8090/v1\",\"name\":\"x\",\"helper\":{\"url\":\"http://127.0.0.1:8081/v1\"},\"judge\":{\"url\":\"http://127.0.0.1:8095/v1\"}}}";
+        assertArrayEquals(new int[] { 8080, 8081, 8082, 8089, 8090, 8095 }, R.chatPorts(env));
+        assertArrayEquals(new int[] { 8080, 8081, 8082, 8089 }, R.chatPorts(null));
+        assertArrayEquals(new int[] { 8080, 8081, 8082, 8089 }, R.chatPorts("not json"));
+        assertArrayEquals(new int[] { 8080, 8081, 8082, 8089 }, R.chatPorts("{\"url\":\"http://127.0.0.1:8087/v1\",\"name\":\"n\"}"));   // never NullCloud's port
+        assertEquals(8090, R.heldPort("nullcloud", "http://127.0.0.1:8090" + V1, R.chatPorts(env)));
+    }
+
+    @Test
+    public void busyFromSlotsOrHealth() {
+        assertTrue(Router.busy(200, "[{\"id\":0,\"is_processing\":true}]", 0));
+        assertFalse(Router.busy(200, "[{\"id\":0,\"is_processing\":false},{\"id\":1,\"is_processing\":false}]", 0));
+        assertTrue(Router.busy(200, "[{\"id\":0,\"is_processing\":false},{\"id\":1,\"is_processing\":true}]", 0));
+        assertTrue(Router.busy(501, "{\"error\":\"slots disabled\"}", 503));
+        assertFalse(Router.busy(501, "", 200));
+        assertFalse(Router.busy(0, "", 0));   // no server: not busy, the job fails on its own as before
+        assertTrue(Router.busy(200, "[{\"id\":0,\"is_processing\": true,\"params\":{\"n_predict\":-1,\"samp", 0));   // cut at the read limit
+    }
+
+    @Test
+    public void heldJobSteps() {
+        assertEquals(Router.Step.GO, Router.next(false, false, false, false, 0));
+        assertEquals(Router.Step.WAIT, Router.next(true, false, false, false, 1000));
+        assertEquals(Router.Step.GO, Router.next(true, true, false, false, 1000));   // Allow now
+        assertEquals(Router.Step.DENIED, Router.next(true, false, true, false, 1000));
+        assertEquals(Router.Step.CANCELLED, Router.next(true, true, false, true, 1000));
+        assertEquals(Router.Step.TIMEOUT, Router.next(true, false, false, false, Router.MAX_WAIT_MS));
+    }
+
+    /** a phone whose servers answer as the map says; a port not in the map is down */
+    private static Router.Probe phone(final Map<Integer, Router.Health> m) {
+        return new Router.Probe() { public Router.Health look(int port) { Router.Health h = m.get(port); return h == null ? Router.Health.DOWN : h; } };
+    }
+    private static Map<Integer, Router.Health> up(int... ports) {
+        Map<Integer, Router.Health> m = new HashMap<>();
+        for (int p : ports) m.put(p, Router.Health.UP);
+        return m;
+    }
+
+    @Test
+    public void theTableComesFromPortsJson() {
+        assertNotNull(T.job("fix"));
+        assertEquals(8081, T.job("fix").ports[0]);   // 3.0.33 Seat 2, the worker, first; then Seat 1
+        assertTrue(T.job("chat").chain());            // Seat 1, else Seat 2 (the backup)
+        assertEquals(8081, T.job("chat").ports[1]);
+        assertEquals(8081, T.job("helper").ports[0]);
+        assertEquals(8082, T.job("judge").ports[0]);
+        assertTrue(T.job("read").chain());
+        assertEquals(4, T.job("write").ports.length);
+        assertEquals(8083, T.job("write").ports[3]);   // NullCloud's own model is last
+        assertNull(T.job("anything"));
+        assertEquals(4, R.chatPorts.length);           // 8080, 8081, 8082 and the reranker 8089 (3.0.37) belong to Chat
+    }
+
+    @Test
+    public void anUnknownJobGetsNoModel() {
+        Router.Route r = R.resolve("guess", "parallel", true, phone(up(8080)), new Breaker(), 0);
+        assertTrue(r.none());
+        assertTrue(r.why.contains("unknown job"));
+    }
+
+    @Test
+    public void aSeatUsesOnlyItsServer() {
+        Router.Route r = R.resolve("judge", "parallel", true, phone(up(8080, 8082)), new Breaker(), 0);
+        assertEquals(8082, r.port);
+        assertFalse(r.hold);
+        /* the judge's server is down: no model, never another server (the Fixer's ladder keeps its seats) */
+        r = R.resolve("judge", "parallel", true, phone(up(8080, 8081)), new Breaker(), 0);
+        assertTrue(r.none());
+        assertTrue(r.why.contains("8082"));
+    }
+
+    @Test
+    public void aBusySeatHoldsAnotherAppButNotChat() {
+        Map<Integer, Router.Health> m = up(8080);
+        m.put(8081, Router.Health.BUSY);
+        Router.Route r = R.resolve("classify", "parallel", true, phone(m), new Breaker(), 0);
+        assertEquals(8081, r.port);
+        assertTrue(r.hold);
+        r = R.resolve("classify", "chat", true, phone(m), new Breaker(), 0);
+        assertEquals(8081, r.port);
+        assertFalse(r.hold);
+        /* an app Core could not confirm is never treated as Chat */
+        r = R.resolve("classify", "chat", false, phone(m), new Breaker(), 0);
+        assertTrue(r.hold);
+    }
+
+    @Test
+    public void seatTwoIsSeatOnesBackup() {
+        /* 3.0.33 Chat's answers: Seat 1 busy or down, Seat 2 answers; the Fixer's line 1: Seat 2 first, Seat 1 when it is busy */
+        Map<Integer, Router.Health> m = up(8081);
+        m.put(8080, Router.Health.BUSY);
+        assertEquals(8081, R.resolve("chat", "chat", true, phone(m), new Breaker(), 0).port);
+        assertEquals(8081, R.resolve("chat", "chat", true, phone(up(8081)), new Breaker(), 0).port);
+        assertEquals(8080, R.resolve("chat", "chat", true, phone(up(8080, 8081)), new Breaker(), 0).port);
+        Map<Integer, Router.Health> w = up(8080);
+        w.put(8081, Router.Health.BUSY);
+        assertEquals(8080, R.resolve("fix", "parallel", true, phone(w), new Breaker(), 0).port);
+        assertEquals(8081, R.resolve("fix", "parallel", true, phone(up(8080, 8081)), new Breaker(), 0).port);
+    }
+
+    @Test
+    public void aChainTakesTheFirstFreeServerInOrder() {
+        Map<Integer, Router.Health> m = up(8081, 8082, 8083);
+        m.put(8080, Router.Health.BUSY);
+        Router.Route r = R.resolve("write", "nullcloud", true, phone(m), new Breaker(), 0);
+        assertEquals(8081, r.port);
+        assertEquals("8080 busy", r.tried.get(0));
+        m.put(8081, Router.Health.LOADING);
+        m.remove(8082);
+        r = R.resolve("read", "nullcloud", true, phone(m), new Breaker(), 0);
+        assertEquals(8083, r.port);
+        r = R.resolve("read", "nullcloud", true, phone(new HashMap<>()), new Breaker(), 0);
+        assertTrue(r.none());
+        assertTrue(r.why.contains("without one"));
+        assertEquals(4, r.tried.size());
+    }
+
+    @Test
+    public void aFailedServerIsSkippedThenTestedOnce() {
+        Breaker b = new Breaker();
+        b.fail(8080, 1000);
+        Router.Route r = R.resolve("aurora", "core", true, phone(up(8080, 8081)), b, 2000);
+        assertEquals(8081, r.port);
+        assertTrue(r.tried.get(0).startsWith("8080 failed"));
+        /* after the cool-down one request may test it; a second one meanwhile is told it is being tested */
+        long later = 1000 + Breaker.COOL_MS + 1;
+        assertNull(b.blocked(8080, later));
+        assertEquals("being tested", b.blocked(8080, later));
+        b.ok(8080);
+        assertNull(b.blocked(8080, later));
+    }
+
+    @Test
+    public void aSkippedServerIsNotLeftInTheTest() {
+        Breaker b = new Breaker();
+        b.fail(8080, 0);
+        Map<Integer, Router.Health> m = up(8081);
+        m.put(8080, Router.Health.BUSY);
+        long later = Breaker.COOL_MS + 1;
+        Router.Route r = R.resolve("read", "nullcloud", true, phone(m), b, later);
+        assertEquals(8081, r.port);
+        assertNull(b.blocked(8080, later));   // busy, not failed: free to be tested by the next request
+    }
+
+    @Test
+    public void aSeatIsLookedAtEveryTime() {
+        Breaker b = new Breaker();
+        assertTrue(R.resolve("helper", "parallel", true, phone(up(8080)), b, 0).none());
+        /* the Fixer loaded line 2 right after: the next request gets it, no cool-down for a seat */
+        assertEquals(8081, R.resolve("helper", "parallel", true, phone(up(8080, 8081)), b, 10).port);
+        assertNull(b.blocked(8081, 10));
+    }
+
+    @Test
+    public void downServersOpenTheBreaker() {
+        Breaker b = new Breaker();
+        R.resolve("read", "nullcloud", true, phone(up(8083)), b, 0);
+        assertNotNull(b.blocked(8080, 10));
+        assertNotNull(b.blocked(8081, 10));
+        assertNull(b.blocked(8083, 10));
+    }
+
+    @Test
+    public void afterAFailureTheChainMovesOn() {
+        List<String> tried = new ArrayList<>();
+        assertEquals(8082, R.after("write", 8081, phone(up(8080, 8082)), new Breaker(), 0, tried));
+        assertEquals(0, R.after("fix", 8080, phone(up(8081)), new Breaker(), 0, tried));   // a seat never moves
+        assertEquals(0, R.after("write", 8083, phone(up(8080)), new Breaker(), 0, tried));
+    }
+
+    @Test
+    public void whatCountsAsAFailure() {
+        assertTrue(Router.failover(0, "ConnectException: refused", ""));
+        assertFalse(Router.failover(0, "", ""));
+        assertTrue(Router.failover(503, "", ""));
+        assertTrue(Router.failover(400, "", "{\"error\":{\"message\":\"the request exceeds the available context size\"}}"));
+        assertFalse(Router.failover(400, "", "{\"error\":\"bad json\"}"));
+        assertFalse(Router.failover(200, "", "{}"));
+    }
+
+    @Test
+    public void healthFromLlamaServer() {
+        assertEquals(Router.Health.DOWN, Router.health(0, "", 0, ""));
+        assertEquals(Router.Health.LOADING, Router.health(503, "{\"error\":{\"message\":\"Loading model\"}}", 0, ""));
+        assertEquals(Router.Health.BUSY, Router.health(503, "{\"status\":\"no slot available\"}", 0, ""));
+        assertEquals(Router.Health.BUSY, Router.health(200, "{\"status\":\"ok\"}", 200, "[{\"id\":0,\"is_processing\":true}]"));
+        assertEquals(Router.Health.UP, Router.health(200, "{\"status\":\"ok\"}", 200, "[{\"id\":0,\"is_processing\":false}]"));
+        assertEquals(Router.Health.UP, Router.health(200, "{\"status\":\"ok\"}", 501, ""));
+        assertEquals(Router.Health.DOWN, Router.health(500, "{\"status\":\"error\"}", 0, ""));
+        assertEquals(Router.Health.BUSY, Router.health(200, "{\"status\":\"ok\"}", 0, ""));   // /slots too slow: working, not down
+    }
+
+    @Test
+    public void onlyAPathCanBeGiven() {
+        assertTrue(Router.safePath("/v1/chat/completions"));
+        assertTrue(Router.safePath("/lora-adapters"));
+        assertFalse(Router.safePath("v1/chat"));
+        assertFalse(Router.safePath("//evil.example/x"));
+        assertFalse(Router.safePath("/x@evil.example"));
+        assertFalse(Router.safePath("/a b"));
+        assertFalse(Router.safePath("/x\\y"));
+        assertFalse(Router.safePath(null));
+    }
+
+    /* ---------------------------------------------------------------- new */
+
+    @Test
+    public void aWrongTableIsRefusedWhenRead() {
+        String ok = "{\"servers\":{\"8080\":{\"owner\":\"chat\",\"keep\":\"demand\",\"idle\":0}},\"jobs\":{\"chat\":{\"kind\":\"seat\",\"ports\":[8080]}}}";
+        assertEquals(1, Table.read(ok, APPS).jobs.size());
+        for (String[] bad : new String[][] {
+                { "\"8080\":{\"owner\":\"chat\"", "\"80\":{\"owner\":\"chat\"" },          // a port below 1025
+                { "\"owner\":\"chat\"", "\"owner\":\"nobody\"" },                             // the owner is no app
+                { "\"keep\":\"demand\"", "\"keep\":\"sometimes\"" },
+                { "\"idle\":0", "\"idle\":721" }, { "\"idle\":0", "\"idle\":1.5" },
+                { "\"kind\":\"seat\"", "\"kind\":\"pool\"" },
+                { "[8080]", "[8080,8080]" },                                                      // a seat has one port
+                { "[8080]", "[8081]" },                                                           // not a declared server
+                { "[8080]", "[]" }, { "\"chat\":{\"kind\"", "\"Chat\":{\"kind\"" } }) {
+            try { Table.read(ok.replace(bad[0], bad[1]), APPS); fail(bad[1]); } catch (IllegalArgumentException expected) { assertTrue(expected.getMessage().startsWith("models: ")); }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    public void sameAsOld() throws Exception {
+        Map<String, Object> g;
+        try (InputStream in = new GZIPInputStream(getClass().getResourceAsStream("/golden-router.json.gz"))) { g = (Map<String, Object>) Json.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8)); }
+        assertEquals(ints((List<Object>) g.get("chatPorts")), list(R.chatPorts));
+        for (Object o : (List<Object>) g.get("urls")) {
+            Map<String, Object> u = (Map<String, Object>) o; String url = (String) u.get("url");
+            assertEquals(url, num(u.get("port")), Router.loopbackPort(url));
+            assertEquals((String) u.get("path"), u.get("safe"), Router.safePath((String) u.get("path")));
+            assertEquals(url, num(u.get("held")), R.heldPort((String) u.get("app"), url, null));
+        }
+        for (Object o : (List<Object>) g.get("engines")) {
+            Map<String, Object> e = (Map<String, Object>) o;
+            assertEquals(String.valueOf(e.get("in")), ints((List<Object>) e.get("ports")), list(R.chatPorts((String) e.get("in"))));
+        }
+        for (Object o : (List<Object>) g.get("reads")) {
+            Map<String, Object> x = (Map<String, Object>) o; int hc = num(x.get("hc")), sc = num(x.get("sc")); String hb = (String) x.get("hb"), sb = (String) x.get("sb");
+            assertEquals(x.get("busy"), Router.busy(sc, sb, hc));
+            assertEquals(x.get("health"), Router.health(hc, hb, sc, sb).name());
+            assertEquals(x.get("failover"), Router.failover(hc, (String) x.get("err"), (String) x.get("fb")));
+        }
+        for (Object o : (List<Object>) g.get("steps")) {
+            Map<String, Object> x = (Map<String, Object>) o; List<Object> b = (List<Object>) x.get("b"); long w = ((Double) x.get("w")).longValue();
+            assertEquals(x.get("five"), Router.next((Boolean) b.get(0), (Boolean) b.get(2), (Boolean) b.get(3), (Boolean) b.get(4), w).name());
+            assertEquals(x.get("six"), Router.next((Boolean) b.get(0), (Boolean) b.get(1), (Boolean) b.get(2), (Boolean) b.get(3), (Boolean) b.get(4), w).name());
+        }
+        int calls = 0;
+        for (Object run : (List<Object>) g.get("runs")) {
+            Breaker br = new Breaker();
+            for (Object o : (List<Object>) run) {
+                Map<String, Object> c = (Map<String, Object>) o; long now = ((Double) c.get("now")).longValue(); String op = (String) c.get("op"), job = (String) c.get("job");
+                Map<String, Object> hs = (Map<String, Object>) c.get("health");
+                Router.Probe probe = hs == null ? null : port -> hs.containsKey(String.valueOf(port)) ? Router.Health.valueOf((String) hs.get(String.valueOf(port))) : Router.Health.DOWN;
+                String at = "call " + calls;
+                if (op.equals("resolve")) {
+                    Router.Route rt = R.resolve(job, (String) c.get("app"), (Boolean) c.get("verified"), probe, (Boolean) c.get("nobreaker") ? null : br, now);
+                    assertEquals(at, num(c.get("port")), rt.port); assertEquals(at, c.get("hold"), rt.hold); assertEquals(at, c.get("why"), rt.why);
+                    assertEquals(at, c.get("tried"), new ArrayList<Object>(rt.tried)); assertEquals(at, c.get("rjob"), rt.job);
+                } else if (op.equals("after")) {
+                    List<String> tried = new ArrayList<>();
+                    assertEquals(at, num(c.get("port")), R.after(job, num(c.get("from")), probe, br, now, tried));
+                    assertEquals(at, c.get("tried"), new ArrayList<Object>(tried));
+                } else if (op.equals("ok")) br.ok(num(c.get("from")));
+                else br.fail(num(c.get("from")), now);
+                calls++;
+            }
+        }
+        assertTrue(calls > 3000);
+        int[] ports = { 8080, 8081, 8082, 8083, 8087, 8089, 8090, 8095, 0, 65536, 99999, 1 };
+        List<Object> roles = (List<Object>) g.get("roles");
+        for (int i = 0; i < ports.length; i++) assertEquals(roles.get(i), R.role(ports[i]));
+    }
+    static int num(Object o) { return ((Double) o).intValue(); }
+    static List<Integer> ints(List<Object> l) { List<Integer> o = new ArrayList<>(); for (Object x : l) o.add(num(x)); return o; }
+    static List<Integer> list(int[] a) { List<Integer> o = new ArrayList<>(); for (int x : a) o.add(x); return o; }
+}
