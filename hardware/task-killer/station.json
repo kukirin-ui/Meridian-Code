@@ -3,13 +3,45 @@
  "area": "hardware",
  "id": "task-killer",
  "name": "Task killer",
- "kind": "service",
- "state": "planned",
- "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): task killer.",
- "after": [],
- "found": [],
+ "kind": "converter",
+ "state": "built",
+ "purpose": "Gaming's task killer: which apps may be stopped (never Termux, Core, the home screen, keyboards, system UI ...) and stopping them on the owner's tap.",
+ "after": [
+  "kernel/json"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/gaming/android/smali/com/meridian/shell/Y.smali",
+   "symbols": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "g",
+    "h"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/gaming/android/smali/com/meridian/shell/MainActivity$Deck.smali",
+   "symbols": [
+    "killApps",
+    "killTargets",
+    "killerList"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/gaming/android/smali/com/meridian/shell/X.smali",
+   "symbols": [
+    "compare"
+   ]
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): task killer."
+ "manual": "Lists the apps that may be stopped, most recently used first, and stops the ones the owner picks. From Android 14 on, Android no longer lets an app stop others: the old killer stopped nothing there; stopping goes through phone/elevation next."
 }

@@ -15,4 +15,11 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Never stops what must keep running: Termux, Core, the home screen, keyboards, accessibility, dialer, SMS, live wallpaper, device admins, system UI and the protected list, or a system app that was never updated  
+   Checked by: KillerTest.targetsKeepWhatMustNeverStop
+2. Looks at no more than 80 apps  
+   Checked by: KillerTest.atMostEightyAreLookedAt
+3. Says honestly what it did: from Android 14 on nothing is stopped by Android's call, and the answer says asked 0  
+   Checked by: KillerTest.fromAndroid14OnNothingIsStoppedAndTheAnswerSaysSo
+4. Lists the most recently used first, then by name  
+   Checked by: KillerTest.theListIsMostRecentFirstThenByName

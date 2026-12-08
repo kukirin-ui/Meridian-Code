@@ -1142,14 +1142,16 @@
   {
    "id": "hardware/task-killer",
    "name": "Task killer",
-   "kind": "service",
-   "state": "planned",
+   "kind": "converter",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): task killer.",
-   "depends": []
+   "purpose": "Gaming's task killer: which apps may be stopped (never Termux, Core, the home screen, keyboards, system UI ...) and stopping them on the owner's tap.",
+   "depends": [
+    "kernel/json"
+   ]
   },
   {
    "id": "kernel/bandit",
@@ -2200,6 +2202,10 @@
   [
    "hardware/profiles",
    "engine/router"
+  ],
+  [
+   "hardware/task-killer",
+   "kernel/json"
   ],
   [
    "kernel/care",

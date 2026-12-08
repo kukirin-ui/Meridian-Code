@@ -39,12 +39,16 @@ nothing here comes from your phone.
   set them). **Done today:** GamePosture moved unchanged into `hardware/profiles` with its old test.
 
 ## hardware/game-bubble
-- **repo:** no overlay code found in the Java/Kotlin or web sources.
-- **Decision:** new (Upgrade), needs your notes: which stats, which actions.
+- **repo:** it exists in Gaming's smali: `apps/gaming/android/smali/com/meridian/shell/GameBubbleService.smali` (an
+  earlier search of Java/Kotlin/web only missed it), with `ProfileWatchService.smali` watching for games.
+- **Decision:** Move: written in Java from that smali, like the task killer.
 
 ## hardware/task-killer
-- **repo:** `killApps`, `killTargets`, `killerList` live only in **Gaming's smali** (`apps/gaming/android/smali/com/meridian/shell/MainActivity$Deck.smali`), listed in `docs/architecture/bridge-contract.md`.
-- **Decision:** Move: re-expressed in Java from that smali (from the code, not from memory), through `phone/elevation`.
+- **repo:** `killApps`, `killTargets`, `killerList` live only in **Gaming's smali** (`MainActivity$Deck.smali`, `Y.smali`, `X.smali`).
+- **Done:** written in Java from that smali, behaviour kept (`hardware/task-killer`: rules in Killer.java with tests,
+  Android calls in KillerAndroid.java for the app shell).
+- **Found in the smali:** it used Android's killBackgroundProcesses only below Android 14, so on your S26 (Android 16) it
+  stopped nothing. Next: stop through `phone/elevation` (am force-stop), same rules.
 
 ## hardware/memory-guard (not in your notes; exists)
 - **repo:** Core's Memory Governor `mem/MemoryGovernor.kt` + `mem/MemRules.kt` (with `MemRulesTest`): NORMAL/LOW/CRITICAL with
