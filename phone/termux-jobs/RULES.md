@@ -25,3 +25,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: TermuxJobsTest.aFullSlotIsALineNotAnError, slotsLimitsAndRefusals.
 5. The extras sent to Termux and the reading of its answer are the old Core's.  
    Checked by: RunCommandTest.
+6. The old Chat shell's job keeps its behaviour and its words: the wrap script, the trims, the 20 s start limit, stop
+   with 130, Termux's refusal and the live output only after the job's token.  
+   Checked by: PageJobTest (the script run in bash, the live socket, the kill script on real processes).
+7. With Core installed every page job goes to Core; the bridge's one slot only without Core.  
+   Checked by: web/chat-phone-termux-jobs.js jobStart (tools/check_chatjs_load.js loads it; no page test yet).

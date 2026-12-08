@@ -95,12 +95,33 @@ function termuxWhy(r) {
 function jobReading() { return startReads > 0 || !!((window.MeridianLive && MeridianLive.polling()) || (window.MeridianPortWin && MeridianPortWin.polling())); }
 function jobKeep(id, st) { if (!id || JOBS.done[id]) return; JOBS.done[id] = st; const ks = Object.keys(JOBS.done); if (ks.length > 40) delete JOBS.done[ks[0]]; jobShow(); }
 function jobPeek() {
+  if (JOBS.live && JOBS.live[JOBS.cur]) return null;   /* the slot's answer is not a Core job's */
   let st = null; try { st = JSON.parse(MeridianPhone.jobStatus() || "{}"); } catch (e) { }
   if (st && st.done && JOBS.cur && !JOBS.done[JOBS.cur]) jobKeep(JOBS.cur, st);
   return st;
 }
+/* Core runs the job when it is there (its TermuxJobs: every job by number, a full slot is a line, only its owner stops
+   it); the phone bridge's one slot is the way only when Core is not installed. */
+function jobByCore() { return !!(window.MeridianJobs && MeridianJobs.available()); }
 /* start a job; {r, id}: id 0 when Termux did not take it */
 function jobStart(script, quiet) {
+  if (jobByCore()) {
+    const id = ++JOBS.seq; JOBS.cur = id; JOBS.t0[id] = Date.now(); JOBS.label[id] = jobLabel(script); JOBS.live = JOBS.live || {}; JOBS.core = JOBS.core || {};
+    if (quiet) JOBS.quiet[id] = true;
+    JOBS.live[id] = { done: false, out: "", code: -1 };
+    MeridianJobs.run("termux", { script: String(script) }, {
+      prefix: "chat-termux", timeoutMs: 6 * 3600 * 1000,
+      onStart: function (cid) { JOBS.core[id] = cid; },
+      onProgress: function (r) { if (r && r.text != null) JOBS.live[id].out = String(r.text); }
+    }).then(function (r) {
+      const code = r.ok ? r.code : (JOBS.done[id] && JOBS.done[id].stopped ? 143 : (r.code || 1));
+      const out = r.ok ? r.text : (r.text || r.err || "");
+      delete JOBS.live[id]; delete JOBS.core[id];
+      jobKeep(id, { done: true, out: String(out) + "\nexit " + code, code: code });   /* the same shape as the bridge's jobStatus */
+    });
+    jobShow();
+    return { r: "ok", id: id };
+  }
   let r = ""; try { r = String(MeridianPhone.startJob(script)); } catch (e) { r = "error"; }
   const ok = r === "ok" || r === "open";
   if (ok && quiet) { JOBS.quiet[JOBS.cur] = true; jobShow(); }
@@ -109,18 +130,27 @@ function jobStart(script, quiet) {
 /* this job's status: its kept answer once it ended; a job replaced before its answer was kept is reported as lost */
 function jobStatusOf(id) {
   if (JOBS.done[id]) return JOBS.done[id];
+  if (JOBS.live && JOBS.live[id]) return JOBS.live[id];
   if (id !== JOBS.cur) return { done: true, out: "", code: "?", lost: true };
   const st = jobPeek();
   return JOBS.done[id] || st;
 }
-/* stop this job, only if it is still the one in the slot */
+/* stop this job: a Core job by its own number; a bridge job only if it is still the one in the slot */
 function jobCancel(id) {
-  if (!id || id !== JOBS.cur || JOBS.done[id]) return;
+  if (!id || JOBS.done[id]) return;
+  if (JOBS.live && JOBS.live[id]) {
+    const cid = JOBS.core && JOBS.core[id]; if (cid) MeridianJobs.cancel(cid);
+    jobKeep(id, { done: true, out: "", code: 143, stopped: true }); return;
+  }
+  if (id !== JOBS.cur) return;
   try { MeridianPhone.cancelJob(); } catch (e) { }
   jobKeep(id, { done: true, out: "", code: 143, stopped: true });
 }
 /* the owner pressed Stop: whatever runs now */
-function jobGiveUp() { if (JOBS.cur && !JOBS.done[JOBS.cur]) jobCancel(JOBS.cur); else { try { MeridianPhone.cancelJob(); } catch (e) { } } }
+function jobGiveUp() {
+  if (JOBS.live) { const ids = Object.keys(JOBS.live); if (ids.length) { ids.forEach(function (i) { jobCancel(+i); }); return; } }
+  if (JOBS.cur && !JOBS.done[JOBS.cur]) jobCancel(JOBS.cur); else { try { MeridianPhone.cancelJob(); } catch (e) { } }
+}
 /* what a job is, in a few words, from its script (the pill at the bottom says it while it runs) */
 function jobLabel(sc) {
   sc = String(sc || "");
