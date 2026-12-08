@@ -24,16 +24,18 @@ jobs:
           echo "ZIPALIGN=$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" >> "$GITHUB_ENV"
       - name: Build Meridian Chat
         run: sh tools/build-chat.sh out
-      - name: Sign a test copy with a throwaway key
+      - name: Sign a test copy with a throwaway key, the way the phone signs (tools/sign-chat.sh)
         run: |
           set -eu
+          pip install -q cryptography
           K=$(mktemp -d)
           keytool -genkeypair -keystore "$K/t.p12" -storetype PKCS12 -storepass testtest -keypass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Meridian test build (throwaway)"
-          for f in out/*-unsigned.apk; do
-            n=$(basename "$f" -unsigned.apk)
-            "$ZIPALIGN" -f -p 4 "$f" "$K/$n.apk"
-            "$APKSIGNER" sign --ks "$K/t.p12" --ks-pass pass:testtest --out "out/$n-test.apk" "$K/$n.apk"
-            "$APKSIGNER" verify --verbose "out/$n-test.apk" | grep -E "^Verified using v[123]"
+          MF_KEY="$K/t.p12" MF_KEY_PASS=testtest MF_DEST="$K/signed" sh tools/sign-chat.sh out/meridian-chat-*-unsigned.apk
+          for f in "$K"/signed/*.apk; do
+            n=$(basename "$f" .apk)
+            "$APKSIGNER" verify --verbose "$f" | grep -E "^Verified using v[123]"
+            "$AAPT2" dump badging "$f" | head -n 1
+            cp "$f" "out/$n-test.apk"
           done
           rm -rf "$K"; ls -l out
       - uses: actions/upload-artifact@v6
