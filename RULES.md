@@ -23,7 +23,8 @@ Decided 2026-12-08, from how large systems are put together:
 3. The kernel is the framework: JSON, files, running a command, text the way JavaScript read it. Basics only, no app logic.
 4. Stations make modules (engine, storage, fetch, fixer, hardware ...); Core is the top station: it holds the modules and
    hands each job to the one that does it. The apps are readings, commands as buttons, and a dashboard on top of Core.
-5. Each port is its own: its own build and preset (model, flags, environment), checked once against that build. No port
-   stands in for another; a job goes to its port.
+5. Each port is its own: its own build and preset (model, flags, environment), checked once against that build; no port
+   uses another's build or settings. Which port a job goes to, and which one takes it when that port is down or busy
+   (a backup), is the router's job (engine/router, engine/backup-chain), not the port's.
 6. No fixes. A wrong answer changes the station's spec, its rules and its test, then its code. Nothing is patched around.
 7. The old code (Clean-Meridian) is a source of facts (measured numbers, llama.cpp's flag names), never of behaviour to copy.
