@@ -30,7 +30,8 @@ ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext("var X, XCL, ENV;\n" + code, ctx);
 
-let seed = 20261208; function rnd(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 2147483648 * n); }
+/* mulberry32: the plain LCG before it tied picks together (every role case had the same threads and port) */
+let seed = 20261208; function rnd(n) { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return Math.floor(((t ^ (t >>> 14)) >>> 0) / 4294967296 * n); }
 function pick(a) { return a[rnd(a.length)]; }
 const FILES = ["Qwen3-30B-A3B-Q4_K_M.gguf", "/sdcard/models/Qwen3-4B-Q8_0.gguf", "~/models/qwen3-0.6b-q4_0.gguf", "unsloth_Qwen3-1.7B-Q4_K_M.gguf", "Qwen3-4B-MTP-Q4_0.gguf",
   "gemma-3-12b-it.gguf", "gemma-3-1b-it-q4_0.gguf", "llama.3.1-8b.f16.gguf", "x.gguf", "", "qwen3-0.6b.lora.gguf", "qwen3-0.6b-mmproj.gguf", "~", "Qwen3.5-35B-A3B-UD-IQ2_XXS.gguf"];

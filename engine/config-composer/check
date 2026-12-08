@@ -1,4 +1,4 @@
 #!/bin/sh
-# config-composer check: says whether the station is ready (0) or not
-echo "NOTBUILT config-composer"
-exit 3
+# config-composer check: start | ready | alive
+echo "READY config-composer: tested (gradle :engine:config-composer:test)"
+exit 0

@@ -15,4 +15,13 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A model's settings are composed as the old Chat composed them: its own, else the owner's defaults; saved settings move once; flash attention off by default on an Xclipse GPU  
+   Checked by: ComposerTest.sameAsOld (meshTune, meshTuneFor, portTune cut from the old code unchanged and run in node; 2,500 cases)
+2. A seat's role preset fills only cores and threads the model leaves empty, only on a 10-core Xclipse phone  
+   Checked by: ComposerTest.sameAsOld
+3. Sampling per request is the makers' (conf/model-cards.json) except what the owner typed  
+   Checked by: ComposerTest.sameAsOld
+4. Presets carry only run options that still exist; imported text is cut to 120 units  
+   Checked by: ComposerTest.sameAsOld
+5. Auto-tune's context step fits 85% of the RAM available and the trained context  
+   Checked by: ComposerTest.sameAsOld (with memory-estimator's estimate)

@@ -8,7 +8,8 @@ const code = cut("function ggufMeta(b64)", "/* parameters in billions") + cut("v
 const ctx = { atob: atob, TextDecoder: TextDecoder, Uint8Array: Uint8Array, DataView: DataView, Number: Number, String: String, Math: Math };
 vm.createContext(ctx); vm.runInContext(code + "\nthis.ggufMeta = ggufMeta; this.bpwOf = bpwOf; this.paramsFromMeta = paramsFromMeta;", ctx);
 
-let seed = 20261208; function rnd(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 2147483648 * n); }
+/* mulberry32: the plain LCG before it tied picks together (every role case had the same threads and port) */
+let seed = 20261208; function rnd(n) { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return Math.floor(((t ^ (t >>> 14)) >>> 0) / 4294967296 * n); }
 const ARCHS = ["llama", "qwen3", "qwen3moe", "qwen35", "gemma3", "phi3", "", "x"];
 const NUMKEYS = ["block_count", "embedding_length", "attention.head_count", "attention.head_count_kv", "attention.key_length", "attention.value_length", "context_length",
   "feed_forward_length", "expert_count", "expert_used_count", "expert_feed_forward_length", "full_attention_interval", "nextn_predict_layers",
