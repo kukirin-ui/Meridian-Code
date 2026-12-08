@@ -103,26 +103,40 @@ public final class StartPortTest {
     }
 
     @Test public void anEmbeddingPortIsReadyOnlyWhenItGivesAVector() throws Exception {
-        Run r = start(preset(port, "model.gguf", "-np 1 --embedding --pooling last -b 2048 -ub 2048", "cpu", "embedding"));
+        Run r = start(preset(port, "model.gguf", "-np 1 -b 2048 -ub 2048", "cpu", "embedding"));
         assertEquals(r.out, 0, r.code); assertEquals("READY " + port + " 4096", r.last());
+        assertTrue("the role adds its own flag", lastArgs().contains(" -ngl 99 --embedding -np 1 "));
         set("noembed", "");
-        r = start(preset(port, "model.gguf", "-np 1 --embedding --pooling mean", "cpu", "embedding"));
+        r = start(preset(port, "model.gguf", "-np 1 --pooling mean", "cpu", "embedding"));
         assertEquals(r.out, 6, r.code); assertEquals("BADMODEL " + port + " no vector from /v1/embeddings", r.last());
     }
 
     @Test public void aRerankPortIsReadyOnlyWhenItOrdersATestPairRight() throws Exception {
-        Run r = start(preset(port, "model.gguf", "-np 1 --reranking --pooling rank", "cpu", "rerank"));
+        Run r = start(preset(port, "model.gguf", "-np 1", "cpu", "rerank"));
         assertEquals(r.out, 0, r.code); assertEquals("READY " + port + " 4096", r.last());
         set("badrank", "");
-        r = start(preset(port, "model.gguf", "-np 1 --reranking --pooling rank -c 4096", "cpu", "rerank"));
+        r = start(preset(port, "model.gguf", "-np 1 -b 4096", "cpu", "rerank"));
         assertEquals(r.out, 6, r.code); assertEquals("BADMODEL " + port + " the test pair was not ordered (scores 0.0002 0.0001)", r.last());
         Thread.sleep(500);
         assertFalse("a server that cannot do its job is stopped", new ProcessBuilder("curl", "-s", "-m", "1", "http://127.0.0.1:" + port + "/health").start().getInputStream().readAllBytes().length > 0);
     }
 
-    @Test public void aPresetWithoutWhatItsRoleNeedsNeverStarts() throws Exception {
+    @Test public void aRolesFlagIsTheRolesNotThePresets() throws Exception {
         Run r = start(preset(port, "model.gguf", "-np 1 --embedding", "cpu", "rerank"));
         assertEquals(4, r.code); assertEquals("BADPRESET ARGS", r.last());
         assertFalse("nothing was started", Files.exists(fake.resolve("args")));
+    }
+
+    @Test public void aMoeIsSeenInItsFileAndMapped() throws Exception {
+        Files.writeString(home.resolve("moe.gguf"), "GGUF general.architecture whatever blk.0.ffn_up_exps.weight blk.0.ffn_gate_exps.weight");
+        Run r = start(preset(port, "moe.gguf", "-np 1 --jinja", "gpu"));
+        assertEquals(r.out, 0, r.code); assertTrue(r.out, r.out.contains("NOTE a MoE: mapped from its file"));
+        assertTrue(lastArgs(), lastArgs().contains(" -ngl 99 -lm mmap --cpu-moe -np 1 --jinja "));
+        r = start(preset(port, "moe.gguf", "-np 1 --n-cpu-moe 20", "gpu"));   // the owner placed the experts himself
+        assertEquals(r.out, 0, r.code); assertFalse(lastArgs(), lastArgs().contains("--cpu-moe"));
+        r = start(preset(port, "moe.gguf", "-np 1", "gpu").replace("NGL='99'", "NGL='0'"));   // on the CPU it is mapped anyway
+        assertEquals(r.out, 0, r.code); assertFalse(lastArgs(), lastArgs().contains("--cpu-moe"));
+        r = start(preset(port, "model.gguf", "-np 1", "gpu"));   // a dense model: nothing added
+        assertFalse(lastArgs(), lastArgs().contains("-lm"));
     }
 }

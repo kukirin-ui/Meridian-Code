@@ -19,8 +19,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: PresetTest.theShippedPresetsAreValidOnePerPort
 2. A preset is read, never run; a value outside its form is refused  
    Checked by: PresetTest.theScriptAndTheJavaAgree
-3. A role's preset holds what the role cannot run without: embedding --embedding and --pooling; rerank --reranking and --pooling rank; chat neither  
-   Checked by: PresetTest.theScriptAndTheJavaAgree, setChangesOneKeyAndRefusesWhatWouldBreakThePreset
+3. Any model the owner picks works in any role: a preset names no model-specific flag; the role's own flag (--embedding, --reranking) comes from ROLE and is never set in ARGS  
+   Checked by: PresetTest.anyModelForAnyRole, theScriptAndTheJavaAgree
 4. Core (Preset.java) and the phone (check.sh) judge a preset the same way  
    Checked by: PresetTest.theScriptAndTheJavaAgree (1,000 changed presets)
 5. Every port is changed the same way, one key at a time; a change that would break the preset leaves it as it was  

@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * One port's preset, the same format for every port (conf/presets/PORT.env; on the phone ~/.meridian/ports/PORT/preset.env):
- * its role (chat, embedding, rerank), port, build, model, context, threads, cores, GPU layers, llama-server options and how
+ * its role (chat, embedding, rerank), port, build, model (any GGUF the owner picks for the role), context, threads, cores, GPU layers, llama-server options and how
  * long a start may take. Lines KEY='value'; # starts a comment; the first value of a key counts.
  * The checks are script/check.sh's, in the same order, so Core refuses a preset before it reaches the phone (PresetTest
  * runs both on the same presets).
@@ -42,12 +42,8 @@ public final class Preset {
         if (!get("MODEL").startsWith("/")) return "MODEL";
         if (!CORES.matcher(get("CORES")).matches()) return "CORES";
         if (!ARGS.matcher(get("ARGS")).matches()) return "ARGS";
-        String a = " " + get("ARGS") + " ";
-        switch (role()) {
-            case "embedding": if (!a.contains(" --embedding ") || !a.contains(" --pooling ")) return "ARGS"; break;
-            case "rerank": if (!a.contains(" --reranking ") || !a.contains(" --pooling rank ")) return "ARGS"; break;
-            default: if (a.contains(" --embedding ") || a.contains(" --reranking ")) return "ARGS";
-        }
+        String a = " " + get("ARGS") + " ";   // the role's own flag comes from ROLE, never from ARGS
+        for (String f : List.of(" --embedding ", " --embeddings ", " --reranking ", " --rerank ")) if (a.contains(f)) return "ARGS";
         return null;
     }
 
