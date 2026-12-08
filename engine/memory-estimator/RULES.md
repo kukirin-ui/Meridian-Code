@@ -15,4 +15,11 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The RAM a run needs, part for part (weights, KV, recurrent state, work buffers, speculative, streaming MoE), as the old Chat estimate  
+   Checked by: MemoryTest.sameAsOld (fitEstimate, paramsOf, bytesPerToken and advOk cut from the old code unchanged, run in node; 3,000 models and settings)
+2. A hybrid model keeps KV only on its attention layers and a fixed state on the rest  
+   Checked by: MemoryTest.aHybridModelKeepsKvOnlyOnItsAttentionLayers
+3. A conversation is fitted to the context as before: the oldest history first, then the last message's material, never below 160 characters  
+   Checked by: MemoryTest.contextFitSameAsOld (1,500 conversations)
+4. A model's size comes from the owner, the header, the name, the file, else 4 B  
+   Checked by: MemoryTest.sizeFromTheNameThenTheFile

@@ -113,6 +113,22 @@ public final class Gguf {
         return null;
     }
 
+    private static final Pattern NAME_SIZE = Pattern.compile("(?:^|[^a-z0-9])e?(\\d+(?:[._]\\d+)?)" + Js.SPACE + "*b(?![a-z0-9])", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A model's size in billions of parameters (the old Chat paramsOf): the number the owner set, else the header's (see
+     * params), else from the name ("1.7B", "1_7b", "E4B", "70B"), else from the file size (Q4 is about 0.62 GB per 1B), else 4.
+     * given: what the owner set (a number or text, null for none); name and file as the catalogue keeps them.
+     */
+    public static double paramsOf(Object given, Meta meta, double bytes, String name, String file) {
+        if (Js.truthy(given)) return Js.number(given);
+        if (meta != null) { Params e = params(meta, bytes, file); if (e != null) return e.p; }
+        Matcher g = NAME_SIZE.matcher((name == null ? "" : name) + " " + (file == null ? "" : file).replaceAll("^.*/", ""));
+        if (g.find()) return Double.parseDouble(g.group(1).replaceFirst("_", "."));
+        if (bytes != 0 && !Double.isNaN(bytes)) return Math.max(0.1, Js.round(bytes / 0.62e9 * 10) / 10);
+        return 4;
+    }
+
     /* ---------------------------------------------------------------- reading */
 
     static final class RangeError extends RuntimeException { private static final long serialVersionUID = 1L; RangeError() { super(null, null, false, false); } }
