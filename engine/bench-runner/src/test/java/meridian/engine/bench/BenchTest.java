@@ -64,7 +64,7 @@ public final class BenchTest {
 
     @Test public void oneMeasurementOnThePhoneBecomesAnObservedCardInMind() throws Exception {
         String out = bench(preset("chat"));
-        assertTrue(out, out.trim().matches("(?s).*RESULT " + port + " pp=409.6 tg=31.22 anon=\\d+ file=\\d+ temp=([0-9]+|-)$"));
+        assertTrue(out, out.trim().matches("(?s).*RESULT " + port + " pp=409.6 tg=31.22 anon=\\d+ file=\\d+ temp=([0-9]+|-) pn=512 peak=\\d+ draft=40 acc=29$"));
         assertTrue("the server it started is stopped", new ProcessBuilder("curl", "-s", "-m", "1", "http://127.0.0.1:" + port + "/health").start().getInputStream().readAllBytes().length == 0);
         Bench.Measured r = Bench.parse(out);
         assertTrue(r.ok); assertEquals(31.22, r.tg, 0); assertTrue(r.anonMb > 0);

@@ -14,7 +14,9 @@
         var sc = 'E="$HOME/.meridian/engine"\n' + all.map(function (x) {
           return 'mkdir -p "$E/' + x[0].replace(/\/[^/]+$/, "") + '" && printf %s ' + "'" + b64(x[1]) + "'" + ' | base64 -d > "$E/' + x[0] + '"';
         }).join("\n") + '\necho INSTALLED';
-        return W.termuxRun(sc, 60).then(function (r) { if (!/INSTALLED/.test(String(r.out || ""))) { done = null; throw new Error("Termux did not take the engine scripts: " + String(r.out || "no answer").slice(-300)); } return true; });
+        /* through Core when it is there (it runs the family's Termux work), else the page's own Termux link */
+        var J = W.MeridianJobs, go = J && J.available() ? J.run("termux", { script: sc }, { timeoutMs: 60000 }).then(function (r) { return { out: r.text || r.err }; }) : W.termuxRun(sc, 60);
+        return go.then(function (r) { if (!/INSTALLED/.test(String(r.out || ""))) { done = null; throw new Error("Termux did not take the engine scripts: " + String(r.out || "no answer").slice(-300)); } return true; });
       }).catch(function (e) { done = null; throw e; });
     return done;
   }

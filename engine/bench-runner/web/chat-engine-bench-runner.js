@@ -97,17 +97,15 @@ function specVerdict(t) {
 function specTest(m) {
   if (busy || specBusy || fitUi.busy || benchBusy) { toast("Wait for the current job"); return Promise.resolve(false); }
   specBusy = true; paint();
-  const tu = meshTuneFor(m), on = Object.assign({}, m.tune || {}, { spec: advOk(tu, "spec") && tu.adv.spec !== "off" ? tu.adv.spec : "auto", n: "" }), off = Object.assign({}, m.tune || {}, { spec: "off", n: "" });
-  const req = 'P="Write a Python function that reads a CSV file of orders with the columns id, customer, amount and date, groups the orders by customer, and returns a list of customers sorted by their total amount. Then explain each step of the function."\n'
-    + 'printf \'{"prompt":"%s","n_predict":160,"cache_prompt":false,"temperature":0}\' "$P" > ~/.meridian/spec-req.json\n'
-    + 'R=$(curl -s -m 400 http://127.0.0.1:8080/completion -H "Content-Type: application/json" -d @$HOME/.meridian/spec-req.json)\n';
-  const line = function (tag) { return 'echo "SPT|' + tag + '|$(echo "$R" | grep -o \'"predicted_per_second":[0-9.]*\' | head -1 | cut -d: -f2)|$(echo "$R" | grep -o \'"draft_n":[0-9]*\' | head -1 | tr -dc 0-9)|$(echo "$R" | grep -o \'"draft_n_accepted":[0-9]*\' | head -1 | tr -dc 0-9)|${SPECT:-off}"\n'; };
-  const run = function (t, tag) { return '(\n' + srvThen(meshScript(Object.assign({}, m, { tune: t }), { kill: 'pkill -x llama-server; ' })) + '\n' + req + line(tag) + ')\n'; };
+  const tu = meshTuneFor(m), mode = advOk(tu, "spec") && tu.adv.spec !== "off" ? tu.adv.spec : "auto";
+  const base = MeridianPreset.forModel(MAIN_PORT, m), on = base.replace(/^SPEC='[^']*'$/m, "SPEC='" + (mode === "draft" ? "auto" : mode) + "'"), off = base.replace(/^SPEC='[^']*'$/m, "SPEC='off'");
   X.mesh.loaded = ""; rolesDown(); saveX();
-  return termuxRun(wakeWrite() + run(on, "on") + run(off, "off") + 'pkill -x llama-server; true', 1800).then(function (r) {
+  /* engine/bench-runner measures each exactly as the port would run it; the answer keeps specParse's shape */
+  return MeridianEngine.bench(MAIN_PORT, on).then(function (a) { return MeridianEngine.bench(MAIN_PORT, off).then(function (b) { return [a, b]; }); }).then(function (ab) {
     specBusy = false;
-    const t = specParse(r.out);
-    m.specTest = t ? Object.assign(t, { at: Date.now() }) : { err: "The test did not finish: " + String(r.out || "").split("\n").filter(Boolean).slice(-2).join(" ").slice(0, 160) };
+    const a = ab[0], b = ab[1], spt = (a.out.match(/^SPEC (\S+)$/m) || [])[1] || "off";
+    const t = a.ok && b.ok ? specParse("SPT|on|" + a.tg + "|" + a.draft + "|" + a.accepted + "|" + spt + "\nSPT|off|" + b.tg + "|0|0|off\n") : null;
+    m.specTest = t ? Object.assign(t, { at: Date.now() }) : { err: "The test did not finish: " + String((a.ok ? b : a).why || "").slice(0, 160) };
     saveX(); paint(); return !!t;
   });
 }
@@ -155,27 +153,17 @@ function fitTest(m, ctx, ctk) {
   if (busy || fitUi.busy) { toast("Wait for the current job"); return; }
   const i = X.mesh.models.indexOf(m);
   fitUi.busy = i + "|" + ctx; fitUi.msg = "Testing " + m.name + " at " + (ctx / 1024) + "k (" + ctk + ")…"; paint();
-  const tune = Object.assign({}, m.tune || {}, { ctx: ctx, ctk: ctk, n: "" });
-  const mm = Object.assign({}, m, { tune: tune });
+  const tune = Object.assign({}, m.tune || {}, { ctx: ctx, ctk: ctk, n: "" }), mm = Object.assign({}, m, { tune: tune });
   const lines = Math.max(16, Math.floor((ctx - 160) / 10.2));
-  const script = srvThen(meshScript(mm, { kill: 'pkill -x llama-server; ' }))
-    + '\n' + 'curl -s -m 2 http://127.0.0.1:8080/health | grep -q ok || { echo "TESTFAIL server did not start"; tail -8 $L; exit 1; }\n'
-    + 'P=$(yes "The quick brown fox jumps over the lazy dog near the river bank" | head -n ' + lines + ' | tr "\\n" " ")\n'
-    + 'printf \'{"prompt":"%s","n_predict":16,"cache_prompt":false}\' "$P" > ~/.meridian/fit-req.json\n'
-    + 'R=$(curl -s -m 600 http://127.0.0.1:8080/completion -H "Content-Type: application/json" -d @$HOME/.meridian/fit-req.json)\n'
-    + 'PID=$(pgrep -x llama-server | head -n 1); HWM=$(grep VmHWM /proc/$PID/status 2>/dev/null | tr -dc 0-9)\n'
-    + 'BK=CPU; grep -qiE "offloaded [1-9][0-9]*/" $L && { grep -qi opencl $L && BK=OpenCL || BK=Vulkan; }\n'
-    + 'echo "TEST|$(echo "$R" | grep -o \'"prompt_n":[0-9]*\' | head -1 | tr -dc 0-9)|$(echo "$R" | grep -o \'"predicted_per_second":[0-9.]*\' | head -1 | cut -d: -f2)|$(echo "$R" | grep -o \'"prompt_per_second":[0-9.]*\' | head -1 | cut -d: -f2)|${HWM:-0}|$BK|$(getprop ro.product.model)"\n'
-    + 'echo "$R" | grep -o \'"error"[^}]*\' | head -1\n';
   X.mesh.loaded = ""; rolesDown(); saveX();   /* the test stops every llama-server, the helper and judge too */
-  termuxRun(script, 1600).then(function (r) {
+  /* engine/bench-runner: the port's start with this context, a prompt that fills it, the process's peak memory */
+  MeridianEngine.bench(MAIN_PORT, MeridianPreset.forModel(MAIN_PORT, mm), lines, 1600).then(function (r) {
     fitUi.busy = "";
-    const o = String(r.out || ""), t = (o.match(/TEST\|([^\n]*)/) || [])[1];
-    if (/MISSING/.test(o)) { fitUi.msg = m.name + ": file not found."; paint(); return; }
+    if (/MISSING/.test(r.out || "")) { fitUi.msg = m.name + ": file not found."; paint(); return; }
     const rec = { file: meshPath(m.file), name: m.name, params: paramsOf(m), ctx: ctx, ctk: ctk, date: new Date().toISOString().slice(0, 10) };
-    if (!t) { rec.ok = false; rec.why = (o.match(/TESTFAIL ([^\n]*)/) || [])[1] || o.split("\n").filter(Boolean).slice(-2).join(" ").slice(0, 140) || "no answer"; rec.backend = fitBackendName(m); fitSave(rec); fitUi.msg = m.name + " " + (ctx / 1024) + "k: did not run (" + rec.why + ")."; paint(); return; }
-    const f = t.split("|");
-    rec.promptN = Number(f[0]) || 0; rec.tg = Math.round((Number(f[1]) || 0) * 10) / 10; rec.pp = Math.round(Number(f[2]) || 0); rec.peakMB = Math.round((Number(f[3]) || 0) / 1024); rec.backend = f[4] || "?"; rec.device = f[5] || "";
+    if (!r.ok) { rec.ok = false; rec.why = String(r.why || "no answer").slice(0, 140); rec.backend = fitBackendName(m); fitSave(rec); fitUi.msg = m.name + " " + (ctx / 1024) + "k: did not run (" + rec.why + ")."; paint(); return; }
+    rec.promptN = r.promptN; rec.tg = Math.round(r.tg * 10) / 10; rec.pp = Math.round(r.pp); rec.peakMb = r.peakMb; rec.peakMB = r.peakMb;
+    rec.backend = /BACKEND cpu/.test(r.out) ? "CPU" : fitBackendName(m); rec.device = (readPhone().model || "");
     rec.ok = rec.promptN >= ctx * 0.9;
     if (!rec.ok) rec.why = "processed " + rec.promptN + " of " + ctx + " tokens";
     fitSave(rec);

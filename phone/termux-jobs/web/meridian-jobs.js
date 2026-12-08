@@ -15,6 +15,7 @@
                                       resolves { ok, text, code, err, ms, route } and never rejects; route is Core's
                                       routing record for a model job ({ job, port, tried, why }) or null
      model(job, path, body, o)        http({ job, path, body }, o)
+     run(kind, req, o)                any of Core's work kinds (termux { script }, wake { job }), same answer as http
      cancel(id)
 
    A job that Core refuses ("unknown job", "the online models are switched off", "no model for this job") resolves with
@@ -37,16 +38,22 @@
   function record(a, id) { try { var e = MeridianBus.read("tlm.work." + a, id); return e ? e.data : null; } catch (x) { return null; } }
 
   function http(spec, o) {
-    spec = spec || {}; o = o || {};
+    spec = spec || {};
+    var body = spec.body == null ? "" : typeof spec.body === "string" ? spec.body : JSON.stringify(spec.body);
+    var req = { body: body };
+    if (spec.job) { req.job = String(spec.job); req.path = String(spec.path || "/v1/chat/completions"); }
+    else req.url = String(spec.url || "");
+    if (spec.headers) req.headers = typeof spec.headers === "string" ? spec.headers : JSON.stringify(spec.headers);
+    if (spec.stream) req.stream = true;
+    return run("http", req, o);
+  }
+  /* any of Core's work kinds: "http", "termux" ({ script }), "wake" ({ job: a job name or a port }); the same record and
+     the same answer as http (text is the script's output for termux and wake) */
+  function run(kind, req, o) {
+    o = o || {};
     return new Promise(function (resolve) {
       if (!available()) { resolve({ ok: false, text: "", code: 0, err: "Meridian Core is needed for this (install or open Core).", ms: 0, route: null }); return; }
       var a = app(), id = (o.prefix || a || "job") + "-" + Date.now().toString(36) + "-" + (++seq).toString(36), t0 = Date.now();
-      var body = spec.body == null ? "" : typeof spec.body === "string" ? spec.body : JSON.stringify(spec.body);
-      var req = { body: body };
-      if (spec.job) { req.job = String(spec.job); req.path = String(spec.path || "/v1/chat/completions"); }
-      else req.url = String(spec.url || "");
-      if (spec.headers) req.headers = typeof spec.headers === "string" ? spec.headers : JSON.stringify(spec.headers);
-      if (spec.stream) req.stream = true;
       var done = false, tick = 0, unsub = null, limit = o.timeoutMs || 900000;
       function finish(r) {
         if (done) return; done = true; delete live[id]; clearInterval(tick); if (unsub) { try { unsub(); } catch (e) { } }
@@ -65,7 +72,7 @@
         if (Date.now() - t0 > limit) { try { work().cancel(id); } catch (e) { } finish({ ok: false, text: "", code: 0, err: "No answer in " + Math.round(limit / 1000) + " s.", ms: Date.now() - t0, route: null }); }
       }
       var started = "";
-      try { started = String(work().start("http", id, JSON.stringify(req))); } catch (e) { started = ""; }
+      try { started = String(work().start(kind, id, JSON.stringify(req))); } catch (e) { started = ""; }
       if (started !== "ok") { finish({ ok: false, text: "", code: 0, err: "Meridian Core did not take the request.", ms: 0, route: null }); return; }
       live[id] = true;
       if (o.onStart) { try { o.onStart(id); } catch (e) { } }
@@ -76,6 +83,6 @@
   function model(job, path, body, o) { return http({ job: job, path: path, body: body }, o); }
   function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { } }
 
-  W.MeridianJobs = { available: available, app: app, http: http, model: model, cancel: cancel };
+  W.MeridianJobs = { available: available, app: app, http: http, run: run, model: model, cancel: cancel };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianJobs;
 })(typeof window !== "undefined" ? window : globalThis);

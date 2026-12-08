@@ -9,77 +9,6 @@ function portTune(tu, m, port) {
   const r = window.MeridianPorts && MeridianPorts.role ? MeridianPorts.role(port, (m && m.tune) || {}, big) : {};
   return Object.keys(r).length ? Object.assign({}, tu, r) : tu;
 }
-function meshScript(m, o) {
-  o = o || {};
-  const port = o.port || MAIN_PORT, tu = o.tu || portTune(meshTuneFor(m), m, port);
-  const ngl = meshNgl(m, tu);
-  const kill = o.kill || killMain();
-  return 'F=' + sq(meshPath(m.file)) + '\n'
-    + '[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n'
-    /* 3.0.00 the file itself says what it can do: an MTP head (nextn tensors) and MoE experts (*_exps tensors) */
-    + 'HD=$(head -c 64000000 "$F" 2>/dev/null | grep -a -o -E "nextn\\.eh_proj|ffn_(gate|up)_exps" | sort -u | tr "\\n" " "); case "$HD" in *nextn*) MTPN=1;; *) MTPN=0;; esac; case "$HD" in *_exps*) MOEN=1;; *) MOEN=0;; esac\n'
-    + (port === MAIN_PORT && !o.kill ? slotSaveBeforeKill() : '')
-    + meshTs(tu)
-    /* 3.0.30 no image projector: a local turn never carries images (startTurn says so to the model), so a --mmproj only
-       took memory; a projector set on a model before is kept in its settings and not loaded */
-    + 'MMF=""\n'
-    + 'termux-wake-lock 2>/dev/null; ' + kill + 'sleep 1; mkdir -p ~/.meridian; L=' + (o.log || '~/.meridian/llama-server.log') + '\n'
-    + llamaEnv(tu, port)
-    /* 3.0.33 before the start: the llama-server that will run must know the file's architecture (general.architecture in the
-       GGUF header); one that does not exits at once with "unknown model architecture", so say which build to use instead */
-    + 'ARCH=$(head -c 1048576 "$F" 2>/dev/null | tr -c "a-z0-9_." "\\n" | awk \'f&&NF{print;exit} $0=="general.architecture"{f=1}\'); LB=$(command -v llama-server); AK=1\n'
-    + 'if [ -n "$ARCH" ] && [ -n "$LB" ]; then AK=0; for f in "$LB" "$(dirname "$LB")/libllama.so" "$(dirname "$LB")/../lib/libllama.so"; do [ -f "$f" ] && grep -qaF "$ARCH" "$f" && AK=1; done; fi\n'
-    + '[ "$AK" = 1 ] || { echo "ARCH_UNKNOWN $ARCH $LB"; exit 4; }\n'
-    + (function () { const ad = o.noLora ? [] : meshAdapterSet(m); return ad.length
-      ? 'LORA=""; for A in ' + ad.map(function (a) { return sq(a.file); }).join(" ") + '; do [ -f "$A" ] && LORA="${LORA:+$LORA,}$A" || echo "LORA_ABSENT $A"; done; LF=""; [ -n "$LORA" ] && LF="--lora-init-without-apply --lora $LORA"\n'
-      : 'LF=""\n'; })()
-    + 'NGL=' + ngl + '; BK=' + (ngl === 0 ? "cpu" : tu.backend === "hybrid" ? "cpu+gpu" : tu.backend === "gpu-ffn" ? "gpu+cpu(ffn)" : tu.backend === "gpu-attn" ? "gpu+cpu(attn)" : "gpu") + '; AUTO=' + (tu.backend === "auto" ? 1 : 0) + '; ' + (function () { const tf = thinkFlags(tu); return 'THINK=' + sq(tf[0]) + '; THINK2=' + sq(tf[1] || "") + '; THINK3=' + sq(tf[2] || ""); })() + '; LMOLD=' + sq(loadMode(tu, m).old) + '; OPT="' + meshOpts(tu, m).replace(/"/g, "") + '"\n'
-    + specOpts(m, tu).sh + memOpts(m, tu)
-    + 'start() { setsid nohup $TS llama-server -m "$F" $MMF $LF -ngl $NGL -t ' + tu.threads + ' -c ' + tu.ctx + ' --jinja $THINK $OPT $SPEC $MEM --host 127.0.0.1 --port ' + port + ' > $L 2>&1 < /dev/null & P=$!; }\n'
-    /* every loaded adapter at global scale 0 right after the start (ids are the load order 0..n-1): some llama-server
-       builds ignore --lora-init-without-apply, and a request without "lora" (Chat restarted while the server ran, so it
-       has no ids) would run them all at 1. A request's own "lora" still overrides this. */
-    + 'zl() { N=$(echo "$LORA" | tr "," "\\n" | grep -c .); J=""; k=0; while [ $k -lt $N ]; do J="${J:+$J,}{\\"id\\":$k,\\"scale\\":0}"; k=$((k+1)); done; curl -s -m 3 -X POST -H "Content-Type: application/json" -d "[$J]" http://127.0.0.1:' + port + '/lora-adapters >/dev/null 2>&1; }\n'
-    + 'while :; do\n'
-    + '  start; i=0\n'
-    + '  while [ $i -lt 170 ]; do\n'
-    + '    curl -s -m 2 http://127.0.0.1:' + port + '/health 2>/dev/null | grep -q ok && { echo READY; [ -n "$LF" ] && zl; [ -n "$LF" ] && echo "LORA_IDS $(curl -s -m 3 http://127.0.0.1:' + port + '/lora-adapters 2>/dev/null | tr -d "\\n")"; echo "BACKEND $BK"; echo "SPEC ${SPECT:-off}"; echo "MTP $MTPN"; V=$(grep -m1 -i "matrix cores" $L | sed "s/.*matrix cores/matrix cores/"); [ -n "$V" ] && echo "VKINFO $V"; N=$(curl -s -m 3 http://127.0.0.1:' + port + '/props 2>/dev/null | grep -o "n_ctx.:[0-9]*" | head -1 | grep -o "[0-9]*$"); [ -n "$N" ] && echo "NCTX $N"; ' + fwWatch(port) + 'exit 0; }\n'
-    + '    kill -0 $P 2>/dev/null || break\n'
-    + '    sleep 1; i=$((i+1))\n'
-    + '  done\n'
-    + '  [ $i -ge 170 ] && break\n'
-    /* 3.0.00 optional groups go first, one at a time, before the adapters are blamed: speculative decoding (a build from
-       before the rename gets its old draft flags), then the cache and disk options; the rest of the options stay */
-    /* the flag llama-server refused, by name (see below); a group is blamed only when the flag is its own or none is named */
-    + '  BAD=$(grep -m1 -oE "invalid argument: [^ ]+|handling argument .[^ ]+" $L | grep -oE -- "-[-A-Za-z0-9]+" | tail -1); OWN=0; case " $THINK $OPT " in *" $BAD "*) [ -n "$BAD" ] && OWN=1;; esac; case "$BAD" in -lm|--load-mode) OWN=1;; esac\n'
-    + '  if [ -n "$SPEC" ] && [ "$OWN" = 0 ] && grep -qiE "unknown argument|invalid argument|unrecognized|invalid value|error while handling argument|has been removed|speculative|draft|mtp|ngram" $L; then\n'
-    + '    if [ -n "$SPECMIN" ] && [ "$SPEC" != "$SPECMIN" ] && [ "$SPEC" != "$SPECOLD" ]; then SPEC="$SPECMIN"; echo "NOTE this llama-server refused the draft model settings (-ngld, -td, -Cd, -ctkd, --spec-draft-p-min); started with the draft model on its defaults"\n'
-    + '    elif [ -n "$SPECOLD" ] && [ "$SPEC" != "$SPECOLD" ]; then SPEC="$SPECOLD"; echo "NOTE this llama-server is older than the speculative options; used its draft-model flags"; else SPEC=""; SPECT=off; echo "NOTE speculative decoding did not start with this llama-server or model; started without it (newer llama.cpp: Tweaks, Build)"; fi\n'
-    + '    continue\n'
-    + '  fi\n'
-    + '  if [ -n "$MEM" ] && [ "$OWN" = 0 ] && grep -qiE "unknown argument|invalid argument|unrecognized|error while handling argument|cache-ram|slot-save|cpu-moe" $L; then MEM=""; echo "NOTE this llama-server does not know the cache or disk options; started without them"; continue; fi\n'
-    /* 3.0.00 llama.cpp names the flag it refuses ("error: invalid argument: --x", "error while handling argument \"--x\"",
-       common/arg.cpp): only that flag goes (or steps down to its older name), never the whole set, and before the adapters
-       are blamed. Thinking steps down -rea off -> --reasoning-budget 0 -> the template switch, each with a NOTE. */
-    + '  if [ -n "$BAD" ]; then\n'
-    + '    case " $THINK " in *" $BAD "*) if [ -n "$THINK2" ]; then echo "NOTE this llama-server does not know $BAD; thinking set with $THINK2"; THINK="$THINK2"; THINK2="$THINK3"; THINK3=""; else THINK=""; echo "NOTE this llama-server does not know $BAD; started without a thinking flag (each answer still has a token cap)"; fi; continue;; esac\n'
-    + '    case "$BAD" in -lm|--load-mode) OPT=$(echo " $OPT " | sed -E "s/ -lm [a-z+]+ / $LMOLD /"); echo "NOTE this llama-server is older than --load-mode; used $LMOLD"; continue;; esac\n'
-    + '    case " $OPT " in *" $BAD "*) OPT=$(echo " $OPT " | sed -E "s/ $BAD( [^- ][^ ]*)? / /; s/^ +| +$//g"); echo "NOTE this llama-server does not know $BAD; started without it (the other options stay)"; continue;; esac\n'
-    + '  fi\n'
-    + '  if [ -n "$LF" ]; then LF=""; echo "NOTE the adapters did not load (another base or a bad file); started without them"; continue; fi\n'
-    + '  if grep -q "requires flash_attn" $L; then\n'
-    + '    case "$OPT" in *"-fa on"*) OPT=$(echo "$OPT" | sed -E "s/-ct[kv] [a-z0-9_]+//g"); echo "NOTE flash attention did not help; started with the f16 KV cache";; *) OPT="$(echo "$OPT" | sed -E "s/-fa [a-z]+//") -fa on"; echo "NOTE the quantized KV cache needs flash attention; turned it on";; esac\n'
-    + '    continue\n'
-    + '  fi\n'
-    + '  if grep -qiE "unknown argument|invalid argument|unrecognized|invalid value|error while handling argument|has been removed" $L; then\n'
-
-    + '    if [ -n "$OPT" ]; then OPT=""; echo "NOTE this llama-server does not know some options; started without them"; continue; fi\n'
-    + '  fi\n'
-    + '  if [ "$AUTO" = 1 ] && [ "$NGL" != 0 ]; then NGL=0; BK=cpu; echo "NOTE GPU did not start this model; using CPU"; continue; fi\n'
-    + '  break\n'
-    + 'done\n'
-    + 'echo FAIL; tail -12 $L; exit 1';
-}
 function meshLoad(m) { return quietFirst().then(function () { return meshLoadNow(m); }); }
 function meshLoadNow(m) {
   return new Promise(function (resolve) {
@@ -104,14 +33,11 @@ function meshLoadNow(m) {
     });
   });
 }
-/* one port's start script, the file Core runs to wake that port */
-function startFile(port, sc) {
-  const text = "#!/data/data/com.termux/files/usr/bin/sh\n# written by Meridian Chat: how port " + port + " starts; Chat runs it detached and Core runs it when a job needs this port (Tweaks › Framework)\n" + sc + "\n";
-  return 'mkdir -p "$HOME/.meridian/ports/' + port + '"; printf %s ' + sq(btoa(unescape(encodeURIComponent(text)))) + ' | base64 -d > "$HOME/.meridian/ports/' + port + '/start.sh"\n';
-}
 function startDetached(port, sc, maxSec) {
   const D = '"$HOME/.meridian/ports/' + port + '"';
-  const launch = wakeWrite() + startFile(port, sc) + 'cd ' + D + ' && rm -f start.out start.end && (setsid nohup sh -c \'sh start.sh > start.out 2>&1; echo "EXIT $?" > start.end\' > /dev/null 2>&1 < /dev/null &) && echo STARTED';
+  /* the start runs detached in Termux (run.sh: this start's own lines), so the page reads its output while it loads */
+  const launch = wakeWrite() + 'mkdir -p ' + D + '; printf %s ' + sq(btoa(unescape(encodeURIComponent(sc + "\n")))) + ' | base64 -d > ' + D + '/run.sh\n'
+    + 'cd ' + D + ' && rm -f start.out start.end && (setsid nohup sh -c \'sh run.sh > start.out 2>&1; echo "EXIT $?" > start.end\' > /dev/null 2>&1 < /dev/null &) && echo STARTED';
   return termuxRun(launch, 60).then(function (r) {
     if (!/STARTED/.test(String(r.out || ""))) { const why = String(r.out || "").trim() || "Termux did not take the start"; return { ok: false, out: why, why: why }; }
     startReads++;
@@ -159,7 +85,3 @@ function roleStart(r) {
     return { ok: false, msg: p.note };
   });
 }
-/* a start script that goes on after the server is up (tests): the ready line, whatever it prints (adapters, speculative,
-   context), becomes "carry on". 3.0.00: 2.x matched only the old ready line, so after the adapters came the tests stopped
-   at READY and never ran their request. */
-function srvThen(sc) { return sc.replace(/echo READY;.*?exit 0;/, "OKSRV=1; break 2;").replace(/echo FAIL; tail -12 \$L; exit 1$/, '[ "$OKSRV" = 1 ] || { echo FAIL; tail -12 $L; exit 1; }'); }

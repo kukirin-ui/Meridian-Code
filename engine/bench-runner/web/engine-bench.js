@@ -1,0 +1,26 @@
+/* engine/bench-runner: the page's one way to measure a preset. Core runs it (a Termux job through Core's WorkService)
+   when Core is there, else the page's own Termux link: bench.sh starts the preset exactly as the port would (start-port),
+   sends one prompt, reads llama-server's own timings and the process's memory, and stops what it started.
+   Answer: { ok, pp, tg, anonMb, fileMb, temp, promptN, peakMb, draft, accepted, why, out } */
+(function (W) {
+  "use strict";
+  function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
+  var RES = /^RESULT (\d+) pp=([0-9.]+) tg=([0-9.]+) anon=(\d+) file=(\d+) temp=([0-9.]+|-)(?: pn=(\d+) peak=(\d+) draft=(\d+) acc=(\d+))?$/m;
+  function read(out, err) {
+    out = String(out || ""); var m = out.match(RES);
+    if (!m) { var last = out.trim().split("\n").pop() || err || "no answer from Termux"; return { ok: false, why: last, out: out }; }
+    return { ok: true, pp: +m[2], tg: +m[3], anonMb: +m[4], fileMb: +m[5], temp: m[6] === "-" ? null : +m[6], promptN: +(m[7] || 0), peakMb: +(m[8] || 0), draft: +(m[9] || 0), accepted: +(m[10] || 0), out: out };
+  }
+  function bench(port, preset, promptLines, maxSec) {
+    port = Number(port);
+    var F = '"$HOME/.meridian/ports/' + port + '/bench.env"';
+    var sc = 'mkdir -p "$HOME/.meridian/ports/' + port + '" && printf %s ' + "'" + b64(preset) + "'" + ' | base64 -d > ' + F + '\n'
+      + 'sh "$HOME/.meridian/engine/bench-runner/script/bench.sh" ' + F + (promptLines ? " " + Number(promptLines) : "");
+    var J = W.MeridianJobs;
+    return W.MeridianEngineSetup.install().then(function () {
+      if (J && J.available()) return J.run("termux", { script: sc }, { timeoutMs: (maxSec || 1200) * 1000 }).then(function (r) { return read(r.text, r.err); });
+      return W.termuxRun(sc, maxSec || 1200).then(function (r) { return read(r.out, ""); });
+    }, function (e) { return { ok: false, why: String(e.message || e), out: "" }; });
+  }
+  W.MeridianEngine = Object.assign(W.MeridianEngine || {}, { bench: bench });
+})(window);

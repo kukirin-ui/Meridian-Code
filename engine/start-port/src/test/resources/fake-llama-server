@@ -52,6 +52,6 @@ class H(http.server.BaseHTTPRequestHandler):
             r = [{"index": 0, "relevance_score": 0.0002}, {"index": 1, "relevance_score": 0.0001}] if has("badrank") else [{"index": 1, "relevance_score": 0.97}, {"index": 0, "relevance_score": 0.01}]
             self.send({"results": r})
         elif self.path == "/completion":
-            self.send({"content": "ok", "timings": {"prompt_n": 512, "prompt_ms": 1250.0, "prompt_per_second": 409.6, "predicted_n": 128, "predicted_ms": 4100.0, "predicted_per_second": 31.22}})
+            self.send({"content": "ok", "timings": {"prompt_n": 512, "prompt_ms": 1250.0, "prompt_per_second": 409.6, "predicted_n": 128, "predicted_ms": 4100.0, "predicted_per_second": 31.22, "draft_n": 40, "draft_n_accepted": 29}})
         else: self.send({"ok": True})
 http.server.ThreadingHTTPServer(("127.0.0.1", int(arg("--port"))), H).serve_forever()

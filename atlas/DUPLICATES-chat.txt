@@ -6,24 +6,20 @@ free RAM reader (/proc/meminfo MemAvailable): 2 files, 2 functions
    chat-hardware-system.js: readPhone
    phone-page.js: focusScript
 
-stops llama-server (kill by --port / pkill): 3 files, 7 functions
-   chat-engine-bench-runner.js: benchScript, specTest, sweepRun, fitTest
-   chat-engine-stop-port.js: killMain
+stops llama-server (kill by --port / pkill): 2 files, 4 functions
+   chat-engine-bench-runner.js: benchScript, sweepRun
    autotune.js: script, stop
 
-starts llama-server (writes its command line): 5 files, 6 functions
+starts llama-server (writes its command line): 5 files, 5 functions
    chat-engine-residency-manager.js: fwWatch
-   chat-engine-start-port.js: meshScript, startDetached
+   chat-engine-start-port.js: startDetached
    tweaks-pro.js: launch
    live-gadget.js: run
    ports-page.js: ensure
 
-server health (/health, /slots): 7 files, 10 functions
+server health (/health, /slots): 4 files, 6 functions
    embedding-search.js: refresh
-   chat-engine-bench-runner.js: fitTest
-   chat-engine-port-preset.js: memOpts
-   chat-engine-start-port.js: meshScript
-   chat-engine-stop-port.js: slotSaveBeforeKill, slotCall
+   chat-engine-stop-port.js: slotCall
    search-model.js: check
    port-windows.js: testPage, test, propsScript
 
@@ -33,11 +29,10 @@ model memory estimate (KV, weights): 4 files, 10 functions
    autotune.js: fitCtx
    moe.js: kvMB, fit
 
-GGUF header reader: 5 files, 8 functions
+GGUF header reader: 4 files, 7 functions
    chat-engine-gguf-reader.js: ggufMeta
    chat-engine-model-catalog.js: scanModels
    chat-engine-model-store.js: hfParts, hfBody
-   chat-engine-start-port.js: meshScript
    port-windows.js: semRows, testPage, rerankVerdict
 
 picks a model server for a job (routing): 15 files, 71 functions
@@ -57,10 +52,9 @@ picks a model server for a job (routing): 15 files, 71 functions
    phone-page.js: setSlot, fwPage
    model-lab.js: seats, ladder, indexCat, report, indexCard
 
-llama.cpp flags from settings: 8 files, 10 functions
+llama.cpp flags from settings: 7 files, 9 functions
    chat-engine-bench-runner.js: benchScript, sweepRun
    chat-engine-port-preset.js: draftFlags, meshOpts
-   chat-engine-start-port.js: meshScript
    tweaks-pro.js: compare
    autotune.js: args
    search-model.js: bench
@@ -82,8 +76,8 @@ CPU cores / taskset: 6 files, 6 functions
    autotune.js: script
    search-model.js: check
 
-benchmark (llama-bench / timings): 9 files, 23 functions
-   chat-engine-bench-runner.js: benchScript, benchRun, specTest, sweepRun, fitTest
+benchmark (llama-bench / timings): 9 files, 21 functions
+   chat-engine-bench-runner.js: benchScript, benchRun, sweepRun
    chat-phone-termux-jobs.js: jobLabel
    tweaks-pro.js: compare, script
    live-gadget.js: outLines
