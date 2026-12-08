@@ -7,7 +7,7 @@ heal                               planned   -
 learn-dups                         built     kernel/json
 learn-export                       planned   -
 learn-gate                         built     kernel/json
-mind                               planned   -
+mind                               built     kernel/trust, kernel/text, kernel/bandit, kernel/json
 mirror                             planned   -
 pack                               built     kernel/json
 refresh                            planned   -

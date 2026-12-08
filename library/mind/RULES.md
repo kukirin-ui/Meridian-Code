@@ -16,3 +16,17 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 Written when the station is built: each rule with the test that checks it.
+
+## Its own
+
+1. A writer claims SOURCE at most; only Core's own evidence raises a trust further  
+   Checked by: MindTest.aWriterClaimsSourceAtMostOnlyCoreMore
+2. The same text is one record; an app's own id changes in place, another app's id is refused  
+   Checked by: MindTest.theSameTextIsOneRecord, anAppsOwnIdChangesInPlaceAnotherAppsIsRefused
+3. Nothing is deleted: retire keeps the record whole  
+   Checked by: MindTest.retireKeepsTheRecordWholeAndNothingIsDeleted
+4. A learner reports only its own outcomes, reward 0 to 1; a record that proves useful ranks higher  
+   Checked by: MindTest.aLearnerReportsOnlyItsOwn, queryFindsByWordsAndUseRaisesARecord
+5. A bench result is a card whose id is its configuration; one bench makes it OBSERVED at most, real use VERIFIED, a failed run UNVERIFIED  
+   Checked by: MindTest.aBenchResultBecomesACardThatOnlyEvidenceRaises, theSameConfigurationIsTheSameCardAChangedOneAnother, aBuildCardCarriesWhatItNeeds
+

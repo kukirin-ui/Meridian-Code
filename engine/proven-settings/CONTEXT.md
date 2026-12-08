@@ -8,8 +8,8 @@ How it is built (decided 2026-12-08, from the owner's AutoTune example, its Mind
 - Core's Mind (library/mind) is the only place knowledge is kept ("no app keeps a second database of record"). A result
   goes there as mind.put {kind card, title, body: the model, the preset's values, the numbers, the exact arguments; tags:
   port, role, build, moe} and mind.outcome {learner proven-settings, action bench, reward, evidence measured, card}.
-- The trust is never set here. Mind applies kernel/trust's rule to the evidence: measured on this phone gives OBSERVED,
-  a web source SOURCE; only Core raises it.
+- It sends library/mind's BuildCard (put + outcome), the contract for a build result. The trust is never set here: one
+  bench on the phone makes the card OBSERVED, real use VERIFIED, a failed run UNVERIFIED (library/mind's rules).
 - What it needs while it runs (the candidates, the partial results) is scratch under ~/.meridian/engine/proven-settings/
   and may be thrown away.
 - The owner applies a result to a port (port-preset's set.sh); nothing changes a preset by itself.
