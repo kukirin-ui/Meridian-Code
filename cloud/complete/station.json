@@ -6,7 +6,10 @@
  "kind": "service",
  "state": "planned",
  "purpose": "online models, only when the owner sets them up and the internet switch allows: complete.",
- "after": [],
+ "after": [
+  "cloud/platforms",
+  "core/secrets"
+ ],
  "found": [
   {
    "repo": "clean-meridian",
@@ -15,10 +18,17 @@
   {
    "repo": "clean-meridian",
    "path": "apps/chat/build-java/com/meridian/chat/CloudGate.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/ChatClient.smali"
   }
  ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "online models, only when the owner sets them up and the internet switch allows: complete."
+ "manual": "online models, only when the owner sets them up and the internet switch allows: complete.",
+ "jvm_only": [
+  "kernel/android-json"
+ ]
 }

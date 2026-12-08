@@ -151,7 +151,10 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "online models, only when the owner sets them up and the internet switch allows: complete.",
-   "depends": []
+   "depends": [
+    "cloud/platforms",
+    "core/secrets"
+   ]
   },
   {
    "id": "cloud/platforms",
@@ -229,7 +232,9 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "the top station: secrets.",
-   "depends": []
+   "depends": [
+    "cloud/platforms"
+   ]
   },
   {
    "id": "core/settings",
@@ -1933,6 +1938,14 @@
    "kernel/json"
   ],
   [
+   "cloud/complete",
+   "cloud/platforms"
+  ],
+  [
+   "cloud/complete",
+   "core/secrets"
+  ],
+  [
    "cloud/platforms",
    "kernel/json"
   ],
@@ -1947,6 +1960,10 @@
   [
    "core/reasoner",
    "kernel/json"
+  ],
+  [
+   "core/secrets",
+   "cloud/platforms"
   ],
   [
    "engine/adapter-manager",

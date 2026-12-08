@@ -18,8 +18,6 @@ public final class Secrets {
     public static final String ALIAS = "meridian_chat_secret_v1", PREFS = "meridian_chat_secrets";
     public static final String KEY_API = "api_key_blob", KEY_HF = "hf_token_blob";
 
-    /** the old shell's providers (d0.a): only these and "custom" have a key slot */
-    public static final String[] PROVIDERS = { "groq", "openrouter", "mistral", "cerebras", "nvidia", "openai", "xai" };
 
     /** where the slots are kept: the old preferences on the phone, a map in the tests */
     public interface Slots { String get(String slot); void put(String slot, String value); void remove(String slot); }
@@ -29,11 +27,7 @@ public final class Secrets {
     public Secrets(Slots slots, SecretKey key) { this.slots = slots; this.key = key; }
 
     /** d0.b: a provider name that has a key slot */
-    public static boolean provider(String p) {
-        if ("custom".equals(p)) return true;
-        for (String x : PROVIDERS) if (x.equals(p)) return true;
-        return false;
-    }
+    public static boolean provider(String p) { return meridian.cloud.platforms.Providers.known(p); }
 
     /** slotFor: OpenRouter and an empty name keep the first slot (api_key_blob); every other provider its own */
     public static String slotFor(String p) {
