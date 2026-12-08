@@ -7,9 +7,21 @@
  "state": "planned",
  "purpose": "a model's turn with tools (Chat's agent): turn.",
  "after": [],
- "found": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/ToolCallXml.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/ToolCallXml$ParsedToolCall.smali"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "a model's turn with tools (Chat's agent): turn."
+ "manual": "a model's turn with tools (Chat's agent): turn.",
+ "jvm_only": [
+  "kernel/android-json"
+ ]
 }
