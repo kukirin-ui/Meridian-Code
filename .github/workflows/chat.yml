@@ -28,11 +28,11 @@ jobs:
         run: |
           set -eu
           K=$(mktemp -d)
-          keytool -genkeypair -keystore "$K/t.p12" -storetype PKCS12 -storepass test -keypass test -alias t -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Meridian test build (throwaway)"
+          keytool -genkeypair -keystore "$K/t.p12" -storetype PKCS12 -storepass testtest -keypass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Meridian test build (throwaway)"
           for f in out/*-unsigned.apk; do
             n=$(basename "$f" -unsigned.apk)
             "$ZIPALIGN" -f -p 4 "$f" "$K/$n.apk"
-            "$APKSIGNER" sign --ks "$K/t.p12" --ks-pass pass:test --out "out/$n-test.apk" "$K/$n.apk"
+            "$APKSIGNER" sign --ks "$K/t.p12" --ks-pass pass:testtest --out "out/$n-test.apk" "$K/$n.apk"
             "$APKSIGNER" verify --verbose "out/$n-test.apk" | grep -E "^Verified using v[123]"
           done
           rm -rf "$K"; ls -l out
