@@ -4,12 +4,44 @@
  "id": "mind",
  "name": "Mind",
  "kind": "service",
- "state": "planned",
- "purpose": "Core's knowledge: mind.",
- "after": [],
- "found": [],
+ "state": "built",
+ "purpose": "Core's knowledge, the one store of the suite: records (doc, card, skill, ctx) searched by their words with their trust, and every learner's outcomes. No app keeps a second database of record.",
+ "after": [
+  "kernel/trust",
+  "kernel/text",
+  "kernel/bandit",
+  "kernel/json"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Mind.java",
+   "symbols": [
+    "db",
+    "put",
+    "query",
+    "outcome",
+    "stats",
+    "nearCopy",
+    "retire",
+    "split",
+    "ftsQuery",
+    "updateArm",
+    "armMean"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/CardRules.java",
+   "symbols": [
+    "validId",
+    "decide",
+    "afterOutcome"
+   ]
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Core's knowledge: mind."
+ "manual": "mind.put, mind.query, mind.outcome, mind.stats: Core's knowledge store."
 }

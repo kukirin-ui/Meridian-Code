@@ -1,5 +1,25 @@
 # Mind
 
-Core's knowledge: mind.
+Core's knowledge, the one store of the suite: records (doc, card, skill, ctx) searched by their words with their trust,
+and every learner's outcomes. No app keeps a second database of record.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: kernel/trust, kernel/text, kernel/bandit, kernel/json
+- Offers: mind.put, mind.query, mind.outcome, mind.stats (Mind.java); the build-result contract (BuildCard.java).
+
+src/main/java/meridian/library/mind/:
+- Db.java: the SQLite it runs on (FTS5). On the phone androidx's bundled SQLite (the old Core's), in the tests Python's.
+- Mind.java: the old Core Mind's store (apps/core/.../mind/Mind.java, about 94 KB, of which this is the knowledge part):
+  doc, text_fts, outcome, arm, retired. put: a writer claims SOURCE at most; a record under its writer's own id changes
+  in place (an app's id; Core's when it has that form); the same words are one record, near words (SimHash 3 bits) too;
+  a document is kept in passages of 1,200 characters; retire moves a record out whole. query: BM25 (title 3x) x trust x
+  use. outcome: the learner's Beta belief (forgets at 0.98) and, for a card, its use and trust.
+- BuildCard.java: what bench-runner measured, as a card and its outcome. Its id is the configuration (port, model file
+  and size, llama.cpp build, device, every setting): the same configuration measured again updates the same card, a
+  changed one is another. Trust: put as SOURCE; one successful bench on the phone (scope "measured") makes it OBSERVED,
+  never VERIFIED; VERIFIED comes from real use (an outcome with evidence from the port at work); a run that failed is
+  UNVERIFIED (kernel/trust's verify-fail).
+
+Not here, each in its own station: the fix library's cards (library/card), episodes (library/episodes), the trust ledger
+(core/ledger), the mirror (library/mirror), the proof engine (kernel/proof), suite state and the internet switch (core).
+Their calls from the old Mind.handle (mind.episode, mind.trust, mind.proof, mind.verify, mind.suite, mind.reason) are
+answered there; the bus (bus/ports) carries them all.
