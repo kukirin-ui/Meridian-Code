@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "ports",
+ "id": "8089",
+ "name": "8089",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "one folder per port, everything for that port in one place: 8089.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "one folder per port, everything for that port in one place: 8089."
+}

@@ -3,6 +3,7 @@ card                               built     kernel/json
 card-outcomes                      planned   -
 card-search                        built     card
 episodes                           built     kernel/trust, kernel/json
+heal                               planned   -
 learn-dups                         built     kernel/json
 learn-export                       planned   -
 learn-gate                         built     kernel/json

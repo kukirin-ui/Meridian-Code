@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "heal",
+ "name": "ICM heal",
+ "kind": "script",
+ "state": "planned",
+ "purpose": "Repairs cards before the library pass: ICM lines put back in order, broken fields mended or the card set aside with the reason, never a card dropped silently.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Repairs cards before the library pass: ICM lines put back in order, broken fields mended or the card set aside with the reason, never a card dropped silently."
+}

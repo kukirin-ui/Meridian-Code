@@ -385,8 +385,7 @@
       "chat/web/moe.js (part)"
      ]
     },
-    "backup-chain": {},
-    "meridian-engine": {}
+    "backup-chain": {}
    }
   },
   "ports": {
@@ -631,7 +630,8 @@
     "search": {},
     "tree-link": {},
     "vectors": {},
-    "words": {}
+    "words": {},
+    "heal": {}
    }
   },
   "hardware": {
