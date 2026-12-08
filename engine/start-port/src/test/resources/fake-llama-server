@@ -7,6 +7,8 @@
 #   nogpu    exits when -ngl is not 0 (a GPU that cannot start this model)
 #   badlora  exits when --lora is given
 #   needfa   exits with "requires flash_attn" when -ctk is given without -fa on
+#   noembed  answers /v1/embeddings with an error (a model that gives no vectors)
+#   badrank  answers /v1/rerank with near-zero scores in the wrong order (a reranker GGUF without its rank head)
 # Otherwise it serves /health, /props, /lora-adapters and /slots on --port until it is stopped.
 import ctypes, http.server, json, os, sys
 # the process name the start script's pgrep -x looks for (run through env, the name would be python3's)
@@ -38,5 +40,12 @@ class H(http.server.BaseHTTPRequestHandler):
         elif self.path == "/slots": self.send([{"id": 0, "is_processing": False}])
         else: self.send_response(404); self.end_headers()
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", "0")); self.rfile.read(n); print("POST " + self.path); sys.stdout.flush(); self.send({"ok": True})
+        n = int(self.headers.get("Content-Length", "0")); self.rfile.read(n); print("POST " + self.path); sys.stdout.flush()
+        if self.path == "/v1/embeddings":
+            if has("noembed"): self.send_response(501); self.end_headers(); return
+            self.send({"data": [{"embedding": [0.1, 0.2, 0.3], "index": 0}]})
+        elif self.path == "/v1/rerank":
+            r = [{"index": 0, "relevance_score": 0.0002}, {"index": 1, "relevance_score": 0.0001}] if has("badrank") else [{"index": 1, "relevance_score": 0.97}, {"index": 0, "relevance_score": 0.01}]
+            self.send({"results": r})
+        else: self.send({"ok": True})
 http.server.ThreadingHTTPServer(("127.0.0.1", int(arg("--port"))), H).serve_forever()

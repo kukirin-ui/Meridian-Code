@@ -1,0 +1,56 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "port-preset",
+ "name": "Port presets",
+ "kind": "store",
+ "state": "built",
+ "purpose": "Every port's preset (role, build, model, flags) in one format: kept, checked and changed here, the same way for every port.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Every port's preset (role, build, model, flags) in one format: kept, checked and changed here, the same way for every port.",
+ "commands": [
+  {
+   "name": "set",
+   "args": [
+    "port",
+    "key",
+    "value"
+   ],
+   "does": "sh script/set.sh ~/.meridian/ports/PORT/preset.env KEY value"
+  },
+  {
+   "name": "check",
+   "args": [
+    "port"
+   ],
+   "does": "sh script/check.sh ~/.meridian/ports/PORT/preset.env"
+  }
+ ],
+ "readings": [
+  {
+   "name": "preset",
+   "what": "every key of a port's preset: ROLE PORT BUILD MODEL CTX THREADS CORES NGL ARGS WAIT"
+  }
+ ],
+ "events": [
+  "SET",
+  "BADKEY",
+  "BADPRESET",
+  "OK"
+ ],
+ "parameters": [
+  {
+   "name": "presets",
+   "where": "conf/presets/PORT.env (8080 8081 8082 chat, 8085 embedding, 8089 rerank); on the phone ~/.meridian/ports/PORT/preset.env"
+  }
+ ],
+ "offers": [
+  "check(preset)",
+  "set(preset, key, value)",
+  "Preset.java for Core"
+ ]
+}

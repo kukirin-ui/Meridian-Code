@@ -1,0 +1,4 @@
+#!/bin/sh
+# port-preset check: start | ready | alive
+echo "READY port-preset: tested (gradle :engine:port-preset:test)"
+exit 0

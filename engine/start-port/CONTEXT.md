@@ -9,10 +9,11 @@ What is here:
   (~/.meridian/ports/PORT/bin/llama-server, or Termux's for BUILD package), says UP when this preset's model already answers,
   stops whatever else is on the port, starts detached, waits for /health, and ends with one line (READY, UP, FAIL, SLOW,
   MISSING, BADPRESET, BADFLAG, NOBUILD) and its exit code.
-- conf/presets/8080.env, 8081.env, 8082.env: one per port. Models from the phone (2026-12-08): 8080 MiniCPM5-15B-A2.5B
-  (MoE, mapped, --cpu-moe), 8081 Qwen3.5-4B, 8082 Qwen3.5-0.8B (CPU build). CTX, THREADS, CORES, NGL are starting values
-  until checked on the phone.
-- src/: Preset.java, the same checks in Java, so Core refuses a preset before it reaches the phone.
+- The presets and their check are engine/port-preset's (it is installed next to this one: $MERIDIAN_ENGINE).
+- READY means the port does its job: a chat port answers /health; an embedding port returns a vector from
+  /v1/embeddings; a rerank port scores "Paris is the capital of France." above "Bananas are yellow." for the capital
+  of France (at least 0.5). A server that runs but cannot do its job is stopped: BADMODEL.
+- UP only when exactly this preset (model and every setting) already runs on the port; otherwise it starts again.
 - src/test: StartPortTest runs start.sh in sh against a stand-in llama-server (src/test/resources/fake-llama-server).
 
 Decisions:
