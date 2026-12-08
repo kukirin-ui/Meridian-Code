@@ -1,5 +1,17 @@
-# System
+# System (the phone's readings)
 
-every reading of the phone, read once in Core and given to the apps (Gaming shows them): system.
+Core's reading of the phone for the tlm.phone port: temperatures, memory, network. The one reader of these; Gaming, Chat
+and the bench read it from Core (the owner's rule: telemetry comes from Core, no app keeps its own reader).
 
-- Kind: service · state: planned · after: -
+- Kind: converter · state: built (moved) · after: -
+- PhoneTlm.java: moved unchanged from Clean-Meridian (apps/core/.../work/PhoneTlm.java, 2.6.58) with its JVM test.
+  json(helper output, at): the tlm.phone value from one helper run: Android's thermal service (dumpsys thermalservice,
+  "Current temperatures from HAL": cpu, gpu, battery; cached values lose to live ones), /proc/meminfo, /proc/net/dev.
+
+Decision (Master principle): Keep, Merge. The old code reads temperature in five places; this is the one that stays:
+- here (Core, PhoneTlm): Android's thermal service, which works where /sys/class/thermal is closed;
+- apps/chat/web/phone-page.js, live-gadget.js, autotune.js: each its own /sys/class/thermal loop with its own filter;
+- apps/core/.../work/GamePosture.java's watcher: its own zone filter, kept there for now (it runs while a game is in
+  front and logs its own file); to read from here when Core's helper loop is joined.
+- engine/bench-runner/script/bench.sh (new, this rewrite): its own max over all zones. To read from here.
+Not moved yet: the old test's port-rules check (PortRules, bus/ports): it comes back when bus/ports is moved.

@@ -691,12 +691,7 @@
      ]
     },
     "game-bubble": {},
-    "cpu-clusters": {
-     "web": [
-      "chat/web/cluster-switch.js",
-      "parallel/web/cluster-switch.js"
-     ]
-    },
+    "cpu-clusters": {},
     "bench": {
      "methods": [
       "benchNativeStart",
@@ -854,6 +849,10 @@
       "peer/PeerMeshProtocol",
       "peer/PeerModelTaskPolicy",
       "peer/PeerModelTasks"
+     ],
+     "web": [
+      "chat/web/cluster-switch.js",
+      "parallel/web/cluster-switch.js"
      ]
     }
    }
