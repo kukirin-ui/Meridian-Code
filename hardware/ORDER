@@ -8,4 +8,4 @@ net-speed                          planned   -
 network                            planned   -
 profiles                           built     engine/router
 system                             built     -
-task-killer                        planned   -
+task-killer                        built     kernel/json
