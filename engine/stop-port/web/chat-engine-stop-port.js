@@ -21,7 +21,8 @@ function slotCall(lm, action, chatId) {
     }, 250);
   });
 }
-function killPort(port, sig) { return 'for p in $(pgrep -x llama-server); do tr "\\0" " " < /proc/$p/cmdline | grep -q -- "--port ' + port + ' " && kill ' + (sig ? sig + " " : "") + '$p; done\n'; }
+/* engine/stop-port is the one stop: the Termux line that runs its stop.sh (a port, or "all" before a llama-bench run) */
+function killPort(port) { return 'sh "$HOME/.meridian/engine/stop-port/script/stop.sh" ' + (port === "all" ? "all" : Number(port)) + '\n'; }
 function roleStop(r) {
   const p = pipeState(); if (!p.up[r]) return Promise.resolve(true);
   p.up[r] = ""; p.nctx[r] = 0; saveX(); brainSync();

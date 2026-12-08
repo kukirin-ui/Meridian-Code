@@ -141,7 +141,7 @@
   /* one test = one job: cool down, run, report time, cap and errors */
   function script(m, d, t, reps, coolTo) {
     var L = 'F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n' + llamaEnv(meshTuneFor(m))
-      + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\npkill -x llama-server; pkill -x llama-bench\n';
+      + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\n' + killPort("all") + 'pkill -x llama-bench\n';
     Object.keys(t.env || {}).forEach(function (k) { if (/^[A-Z0-9_]+$/.test(k) && /^[\w.-]*$/.test(String(t.env[k]))) L += "export " + k + "=" + t.env[k] + "\n"; });
     L += smeLine(t.s);
     if (coolTo) L += 'set +f; i=0; while [ $i -lt ' + (COOL_MAX / 5) + ' ]; do ' + TEMP + '; [ "$T" -le ' + Math.round(coolTo) + ' ] && break; echo "COOLING|$T|' + Math.round(coolTo) + '"; i=$((i+1)); sleep 5; done; echo "COOL|$T|$((i*5))"\n';
@@ -272,7 +272,7 @@
   function stop(repaint) {
     if (!ST.run) return;
     ST.stop = true; try { if (typeof jobGiveUp === "function") jobGiveUp(); } catch (x) { }
-    setTimeout(function () { termuxRun("pkill -x llama-bench; pkill -x llama-server; echo OK", 20); }, 600);
+    setTimeout(function () { termuxRun("pkill -x llama-bench; " + killPort("all") + "echo OK", 20); }, 600);
     say("Stopping…", repaint);
   }
   function label(s) { return (s.backend === "cpu" ? "CPU" : s.backend === "hybrid" ? "CPU+GPU" + (s.ngl ? " · " + s.ngl + " layers on the GPU" : "") : s.backend === "gpu-ffn" ? "GPU + CPU (feed-forward on the CPU)" : s.backend === "gpu-attn" ? "GPU + CPU (attention on the CPU)" : "GPU all layers")

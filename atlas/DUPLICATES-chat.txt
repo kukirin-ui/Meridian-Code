@@ -6,9 +6,7 @@ free RAM reader (/proc/meminfo MemAvailable): 2 files, 2 functions
    chat-hardware-system.js: readPhone
    phone-page.js: focusScript
 
-stops llama-server (kill by --port / pkill): 2 files, 4 functions
-   chat-engine-bench-runner.js: benchScript, sweepRun
-   autotune.js: script, stop
+stops llama-server (kill by --port / pkill): 0 files, 0 functions
 
 starts llama-server (writes its command line): 5 files, 5 functions
    chat-engine-residency-manager.js: fwWatch

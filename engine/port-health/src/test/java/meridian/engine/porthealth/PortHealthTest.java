@@ -57,6 +57,9 @@ public final class PortHealthTest {
         assertEquals(Router.Health.DOWN, state(a).health);
         assertEquals("the other port still runs", Router.Health.UP, state(b).health);
         assertEquals("NONE " + a, run(stop + a).trim());
+        assertEquals("STOPPED all", run(stop + "all").trim());
+        assertEquals("all gone", Router.Health.DOWN, state(b).health);
+        assertEquals("NONE all", run(stop + "all").trim());
         assertEquals("BADPORT", run(stop + "80").trim()); assertEquals("BADPORT", run(stop + "'8080; rm -rf /'").trim());
     }
 
