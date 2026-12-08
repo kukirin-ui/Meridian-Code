@@ -1,0 +1,27 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "episodes",
+ "name": "Episodes",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "A piece of work and its result as one episode: what may be stored, the trust its result earns (only evidence verifies), when two are the same, and when the Caretaker retires one (verified and judged work never).",
+ "after": [
+  "kernel/trust",
+  "kernel/json"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Episodes.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/test/java/com/meridian/core/mind/EpisodesTest.java"
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A piece of work and its result as one episode: what may be stored, the trust its result earns (only evidence verifies), when two are the same, and when the Caretaker retires one (verified and judged work never)."
+}

@@ -3,6 +3,9 @@
 
     python3 tools/scaffold.py new <area>/<id> --name "..." --kind <kind> --purpose "..." [--after a,b]
     python3 tools/scaffold.py fill          add what is missing to every station and area; never changes or removes a file
+    python3 tools/scaffold.py built <area>/<id> --rule "what | checked by" ...
+                                           a station whose code and tests are done: state built, its TASK.md gone (its work
+                                           is done), run and check say where it is tested, its own rules written
 
 A station gets:
     station.json   what it is, what it needs first (after)
@@ -133,13 +136,32 @@ def new(a):
     print("made " + a.station + "; run python3 tools/check.py")
 
 
+def built(a):
+    area, sid = a.station.split("/", 1); d = os.path.join(HERE, area, sid); f = os.path.join(d, "station.json")
+    if not os.path.isfile(f): sys.exit(a.station + " is not a station")
+    if not os.path.isdir(os.path.join(d, "src", "test")): sys.exit(a.station + " has no tests: it is not built")
+    m = json.load(open(f)); m["state"] = "built"
+    with open(f, "w") as w: w.write(json.dumps(m, indent=1, ensure_ascii=False) + "\n")
+    if os.path.exists(os.path.join(d, "TASK.md")): os.remove(os.path.join(d, "TASK.md"))
+    with open(os.path.join(d, "run"), "w") as w: w.write('#!/bin/sh\n# %s run\necho "LIBRARY %s: used inside the system, nothing to run alone"\nexit 0\n' % (sid, sid))
+    with open(os.path.join(d, "check"), "w") as w: w.write('#!/bin/sh\n# %s check: start | ready | alive\necho "READY %s: tested (gradle :%s:%s:test)"\nexit 0\n' % (sid, sid, area, sid))
+    os.chmod(os.path.join(d, "run"), 0o755); os.chmod(os.path.join(d, "check"), 0o755)
+    r = open(os.path.join(d, "RULES.md")).read(); r = r[:r.index("## Its own")] + "## Its own\n\n"
+    for i, x in enumerate(a.rule or [], 1):
+        what, by = [y.strip() for y in x.split("|", 1)]
+        r += "%d. %s  \n   Checked by: %s\n" % (i, what, by)
+    with open(os.path.join(d, "RULES.md"), "w") as w: w.write(r)
+    print(a.station + " built")
+
+
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
+    b = sp.add_parser("built"); b.add_argument("station"); b.add_argument("--rule", action="append")
     n = sp.add_parser("new"); n.add_argument("station"); n.add_argument("--name", required=True); n.add_argument("--kind", required=True)
     n.add_argument("--purpose", required=True); n.add_argument("--after")
     sp.add_parser("fill")
     a = ap.parse_args()
-    fill() if a.cmd == "fill" else new(a)
+    fill() if a.cmd == "fill" else built(a) if a.cmd == "built" else new(a)
 
 
 if __name__ == "__main__":

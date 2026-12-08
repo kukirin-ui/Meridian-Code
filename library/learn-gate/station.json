@@ -1,0 +1,26 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "learn-gate",
+ "name": "Learn gate",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "Core's last word on a card NullCloud learned or read: complete fields, no secrets, every answer word for word in its source excerpt, two independent sites for a learned card. Agreement of sources is evidence, never proof.",
+ "after": [
+  "kernel/json"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/CoreLearnGate.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/test/java/com/meridian/core/mind/CoreLearnGateTest.java"
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core's last word on a card NullCloud learned or read: complete fields, no secrets, every answer word for word in its source excerpt, two independent sites for a learned card. Agreement of sources is evidence, never proof."
+}

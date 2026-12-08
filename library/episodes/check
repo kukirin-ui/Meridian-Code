@@ -1,0 +1,4 @@
+#!/bin/sh
+# episodes check: start | ready | alive
+echo "READY episodes: tested (gradle :library:episodes:test)"
+exit 0

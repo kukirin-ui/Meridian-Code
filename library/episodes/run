@@ -1,0 +1,4 @@
+#!/bin/sh
+# episodes run
+echo "LIBRARY episodes: used inside the system, nothing to run alone"
+exit 0
