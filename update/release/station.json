@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "update",
+ "id": "release",
+ "name": "Release",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "the family's own updater: release.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "the family's own updater: release."
+}

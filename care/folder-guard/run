@@ -1,0 +1,4 @@
+#!/bin/sh
+# folder-guard run
+echo "NOTBUILT folder-guard"
+exit 3

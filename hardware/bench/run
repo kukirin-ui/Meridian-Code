@@ -1,0 +1,4 @@
+#!/bin/sh
+# bench run
+echo "NOTBUILT bench"
+exit 3

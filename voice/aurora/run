@@ -1,0 +1,4 @@
+#!/bin/sh
+# aurora run
+echo "NOTBUILT aurora"
+exit 3

@@ -1,0 +1,4 @@
+#!/bin/sh
+# speak run
+echo "NOTBUILT speak"
+exit 3

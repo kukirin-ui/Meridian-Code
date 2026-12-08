@@ -1,0 +1,4 @@
+#!/bin/sh
+# shell run
+echo "NOTBUILT shell"
+exit 3

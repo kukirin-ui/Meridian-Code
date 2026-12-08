@@ -1,0 +1,4 @@
+#!/bin/sh
+# mind run
+echo "NOTBUILT mind"
+exit 3

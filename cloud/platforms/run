@@ -1,0 +1,4 @@
+#!/bin/sh
+# platforms run
+echo "NOTBUILT platforms"
+exit 3

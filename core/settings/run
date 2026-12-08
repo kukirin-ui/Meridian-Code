@@ -1,0 +1,4 @@
+#!/bin/sh
+# settings run
+echo "NOTBUILT settings"
+exit 3

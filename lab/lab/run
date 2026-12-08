@@ -1,0 +1,4 @@
+#!/bin/sh
+# lab run
+echo "NOTBUILT lab"
+exit 3

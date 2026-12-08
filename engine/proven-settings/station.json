@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "proven-settings",
+ "name": "Proven settings",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "the model ports: proven settings.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "the model ports: proven settings."
+}

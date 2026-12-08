@@ -1,0 +1,4 @@
+#!/bin/sh
+# battery run
+echo "NOTBUILT battery"
+exit 3

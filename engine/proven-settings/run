@@ -1,0 +1,4 @@
+#!/bin/sh
+# proven-settings run
+echo "NOTBUILT proven-settings"
+exit 3

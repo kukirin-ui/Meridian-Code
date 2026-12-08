@@ -1,0 +1,4 @@
+#!/bin/sh
+# fetch-page run
+echo "NOTBUILT fetch-page"
+exit 3

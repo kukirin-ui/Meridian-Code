@@ -1,0 +1,4 @@
+#!/bin/sh
+# files run
+echo "NOTBUILT files"
+exit 3

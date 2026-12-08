@@ -1,0 +1,4 @@
+#!/bin/sh
+# chat run
+echo "NOTBUILT chat"
+exit 3

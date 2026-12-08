@@ -1,0 +1,4 @@
+#!/bin/sh
+# release run
+echo "NOTBUILT release"
+exit 3

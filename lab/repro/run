@@ -1,0 +1,4 @@
+#!/bin/sh
+# repro run
+echo "NOTBUILT repro"
+exit 3

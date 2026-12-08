@@ -1,0 +1,4 @@
+#!/bin/sh
+# sandbox run
+echo "NOTBUILT sandbox"
+exit 3

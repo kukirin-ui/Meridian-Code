@@ -1,0 +1,4 @@
+#!/bin/sh
+# setup run
+echo "NOTBUILT setup"
+exit 3

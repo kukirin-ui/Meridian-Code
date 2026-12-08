@@ -1,0 +1,4 @@
+#!/bin/sh
+# maintenance run
+echo "NOTBUILT maintenance"
+exit 3

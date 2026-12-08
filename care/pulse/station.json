@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "care",
+ "id": "pulse",
+ "name": "Pulse",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "the system looking after itself: pulse.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "the system looking after itself: pulse."
+}

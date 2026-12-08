@@ -1,0 +1,4 @@
+#!/bin/sh
+# pulse run
+echo "NOTBUILT pulse"
+exit 3

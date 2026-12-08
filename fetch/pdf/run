@@ -1,0 +1,4 @@
+#!/bin/sh
+# pdf run
+echo "NOTBUILT pdf"
+exit 3

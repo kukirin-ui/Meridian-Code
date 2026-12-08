@@ -1,0 +1,4 @@
+#!/bin/sh
+# system run
+echo "NOTBUILT system"
+exit 3

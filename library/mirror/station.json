@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "mirror",
+ "name": "Mirror",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "Core's knowledge: mirror.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core's knowledge: mirror."
+}

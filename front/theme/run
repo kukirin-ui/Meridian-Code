@@ -1,0 +1,4 @@
+#!/bin/sh
+# theme run
+echo "NOTBUILT theme"
+exit 3

@@ -1,0 +1,4 @@
+#!/bin/sh
+# memory-guard run
+echo "NOTBUILT memory-guard"
+exit 3

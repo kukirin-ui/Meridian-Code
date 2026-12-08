@@ -1,0 +1,4 @@
+#!/bin/sh
+# hub run
+echo "NOTBUILT hub"
+exit 3

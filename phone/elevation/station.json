@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "phone",
+ "id": "elevation",
+ "name": "Elevation",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "what Android and Termux give: elevation.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "what Android and Termux give: elevation."
+}

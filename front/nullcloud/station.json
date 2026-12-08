@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "front",
+ "id": "nullcloud",
+ "name": "Nullcloud",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "the apps: nullcloud.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "the apps: nullcloud."
+}

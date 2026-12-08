@@ -1,0 +1,5 @@
+#!/bin/sh
+# memory-guard check: start | ready | alive
+case "${1:-ready}" in start|ready|alive) ;; *) echo "usage: check start|ready|alive"; exit 2;; esac
+echo "NOTBUILT memory-guard ($1)"
+exit 3

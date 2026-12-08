@@ -1,0 +1,4 @@
+#!/bin/sh
+# ears run
+echo "NOTBUILT ears"
+exit 3
