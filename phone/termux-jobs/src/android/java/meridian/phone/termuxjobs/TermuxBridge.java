@@ -121,6 +121,16 @@ public final class TermuxBridge {
         });
     }
 
+    /** Deck.run: one command, its answer when it ends (up to 25 s), on the caller's thread; the files calls use it */
+    public String runNow(String cmd) {
+        if (!installed()) return PageJob.RUN_MISSING;
+        String no = PageJob.refuse(cmd);
+        if (no != null) return no.concat("\nexit 1");
+        if (JOB.busy) return PageJob.RUN_BUSY;
+        JOB.busy = true;
+        try { run(cmd); return JOB.waitOut(25000); } finally { JOB.busy = false; }
+    }
+
     /** the activity's onRequestPermissionsResult for request 7 */
     public void permissionResult() {
         prompting = false;

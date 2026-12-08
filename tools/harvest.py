@@ -230,7 +230,7 @@ def harvest_entry(old, sha, e):
     path = os.path.join(old, e["path"])
     s = open(path, encoding="utf-8").read()
     ext = os.path.splitext(path)[1]
-    note = "#" if ext in (".py", ".sh", "") else "//"
+    note = "#" if ext in (".py", ".sh", ".smali", "") else "//"
     out = []
     origin = "%s@%s %s" % (e.get("repo", "clean-meridian"), sha, e["path"])
     if "json" in e:
@@ -246,6 +246,14 @@ def harvest_entry(old, sha, e):
             return first + "\n" + head + rest, ext
         return head + s, ext
     for name in e["symbols"]:
+        if ext == ".smali":
+            ms = list(re.finditer(r"^\.method [^\n]*?\b" + re.escape(name) + r"\(.*?^\.end method$", s, re.S | re.M))
+            if not ms:
+                raise SystemExit("harvest: %s not found in %s" % (name, e["path"]))
+            for m in ms:
+                la, lb = lines_of(s, m.start(), m.end())
+                out.append("%s found: %s lines %d-%d (%s)\n%s\n" % (note, origin, la, lb, name, m.group(0)))
+            continue
         if ext == ".py":
             r = find_python(s, name)
         else:

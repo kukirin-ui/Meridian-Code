@@ -131,7 +131,7 @@ public final class Organism {
         { "phone/apps", "Apps", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: apps." },
         { "phone/device-actions", "Device actions", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: device actions." },
         { "phone/elevation", "Elevation", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: elevation." },
-        { "phone/files", "Files", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: files." },
+        { "phone/files", "Files", "service", "built", "core", "on-demand", "0", "", "phone/termux-jobs", "what Android and Termux give: files." },
         { "phone/net-switch", "Net switch", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: net switch." },
         { "phone/termux-jobs", "Termux jobs", "service", "built", "core", "on-demand", "0", "", "", "Every Termux job by number: queued by priority, started when a slot is free, its answer routed back to that job only, stopped only by its owner or its own time limit. No caller ever waits on, reads or stops another caller's job." },
         { "ports/8080", "Port 8080, main", "endpoint", "built", "chat", "on-demand", "0", "", "engine/port-preset,engine/start-port", "Main model, seat 1: Chat's answers first; with 8081 it carries the Fixer, Android Lab and research. Everything for this port in one place: what it is for (conf/port.json), how it runs (conf/preset.env), its own build, its proven settings, its log." },

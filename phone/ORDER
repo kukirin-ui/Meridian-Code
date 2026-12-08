@@ -2,6 +2,6 @@
 apps                               planned   -
 device-actions                     planned   -
 elevation                          planned   -
-files                              planned   -
+files                              built     phone/termux-jobs
 net-switch                         planned   -
 termux-jobs                        built     -

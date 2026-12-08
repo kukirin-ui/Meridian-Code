@@ -124,6 +124,21 @@ public final class PageJob {
     /** what a Termux refusal says: "external" when allow-external-apps is off, else "refused" */
     public static String refusalKind(String errmsg) { return errmsg != null && errmsg.contains("allow-external-apps") ? "external" : "refused"; }
 
+    /** Deck.run's answers before a job starts */
+    public static final String RUN_MISSING = "Termux is not installed\nexit 1", RUN_BUSY = "A command is already running\nexit 1";
+
+    /** l: wait up to ms for the job to end; its output and "\nexit CODE", or "still running" */
+    public String waitOut(long ms) {
+        synchronized (lock) {
+            long until = System.currentTimeMillis() + ms;
+            try {
+                while (!done && System.currentTimeMillis() < until) lock.wait(Math.min(500, until - System.currentTimeMillis()));
+            } catch (InterruptedException e) { }
+            if (!done) return "still running";
+            return trim(out) + "\nexit " + code;
+        }
+    }
+
     /* ---------------------------------------------------------------- the words the page sees, kept from the old app */
 
     public static final String PERMISSION_OFF = "Termux blocked Parallel: the Termux command permission is off. Tap Allow on the prompt, then run this again.";
