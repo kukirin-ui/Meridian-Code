@@ -36,3 +36,11 @@ same way, and only the named functions are gone.
   Core's work kinds (termux, wake). The speculative and context-fit tests go through engine/bench-runner (engine-bench.js,
   bench.sh now also reports prompt tokens, peak memory and drafted tokens). Gone: meshScript, srvThen, startFile,
   slotSaveBeforeKill, specOpts, memOpts, killMain. No page code starts a llama-server any other way now.
+
+The page is assembled by tools/assemble_chat.py from web/assets.json ("www": every shipped file and where it lives;
+"include": the files index.html takes in with /*#include x#*/). The old tools/assemble.py steps are kept for Chat: the
+includes, meridian-start.js (front/shell) before every other script file, every script file accounted for (LAZY:
+skill-trees.js by meridian-router.js, meridian-licenses.js by index.html), and the Content-Security-Policy with the
+SHA-256 of each inline script. Compared with the old assembly: the same files except chat.js (its pieces), the three
+merged files (port-windows.js, meridian-jobs.js, autotune.js), and config.json and sandbox-sets/, which nothing in Chat
+reads (only the old meshConfig, which no page calls, and Parallel).

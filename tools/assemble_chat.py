@@ -4,13 +4,64 @@
    python3 tools/assemble_chat.py <out dir> --compare <clean-meridian>  then compare with the old sources: every file the
        old page (apps/chat/web/index.html) loads, from apps/chat/web or shared/web, must be the same, except chat.js
        (moved as pieces, proven by tools/split_chatjs.js --check and tools/check_chatjs_load.js)"""
-import json, os, re, shutil, sys
+import base64, hashlib, json, os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-out = sys.argv[1]; www = json.load(open(os.path.join(ROOT, "front/chat/web/assets.json")))["www"]
+out = sys.argv[1]; assets = json.load(open(os.path.join(ROOT, "front/chat/web/assets.json"))); www = assets["www"]; included = assets.get("include", {})
 os.makedirs(out, exist_ok=True)
 for name, src in www.items():
     os.makedirs(os.path.dirname(os.path.join(out, name)), exist_ok=True); shutil.copyfile(os.path.join(ROOT, src), os.path.join(out, name))
-print("assembled %d files into %s" % (len(www), out))
+
+# The page steps of the old tools/assemble.py, for Chat: /*#include x#*/ replaced by the file, meridian-start.js loaded
+# before every other script file, every script file accounted for, and the Content-Security-Policy with the SHA-256 of
+# each inline script (a page that carries bridges to Termux runs only its own scripts).
+INCLUDE = re.compile(r"/\*#include ([\w./-]+)#\*/")
+INLINE = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>")
+CSP_META = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)"\s*/?>')
+SCRIPT_SRC = re.compile(r'<script[^>]*\bsrc="([^"]+)"')
+LAZY = {"skill-trees.js": "meridian-router.js", "meridian-licenses.js": "index.html"}
+START_WATCH = open(os.path.join(ROOT, "front/shell/web/meridian-start.js"), encoding="utf-8").read()
+
+def include(m):
+    src = included.get(m.group(1)) or www.get(m.group(1))
+    if not src: sys.exit("assemble: index.html includes %s, which is not in assets.json" % m.group(1))
+    return open(os.path.join(ROOT, src), encoding="utf-8").read().strip()
+
+def watch(html):
+    open(os.path.join(out, "meridian-start.js"), "w", encoding="utf-8").write(START_WATCH)
+    tag = '<script src="meridian-start.js"></script>'
+    if tag in html: return html
+    m = re.search(r"<script[^>]*\bsrc=", html)
+    return html[:m.start()] + tag + "\n" + html[m.start():] if m else html.replace("</head>", tag + "\n</head>", 1)
+
+def check_scripts(html):
+    loaded = [s for s in SCRIPT_SRC.findall(html) if not re.match(r"^[a-z]+:", s)]
+    bad = ["index.html loads %s, which is not in the app" % s for s in loaded if not os.path.isfile(os.path.join(out, s))]
+    for name in sorted(f for f in os.listdir(out) if f.endswith(".js")):
+        if name in loaded: continue
+        loader = LAZY.get(name)
+        if loader:
+            text = html if loader == "index.html" else open(os.path.join(out, loader), encoding="utf-8", errors="replace").read() if os.path.isfile(os.path.join(out, loader)) else ""
+            if name in text: continue
+            bad.append("%s is declared as loaded by %s, which does not name it" % (name, loader)); continue
+        bad.append("%s ships but nothing loads it" % name)
+    return bad
+
+def csp(html):
+    hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(b.encode("utf-8")).digest()).decode() for b in dict.fromkeys(INLINE.findall(html)))
+    m = CSP_META.search(html)
+    if m:
+        if "'unsafe-inline'" not in re.search(r"script-src([^;]*)", m.group(1)).group(1): return html
+        rules = re.sub(r"(script-src[^;]*?)\s*'unsafe-inline'", lambda x: x.group(1) + (" " + hashes if hashes else ""), m.group(1))
+        return html[:m.start()] + '<meta http-equiv="Content-Security-Policy" content="%s" />' % rules + html[m.end():]
+    rules = "script-src 'self'%s; object-src 'none'; base-uri 'none'; frame-src 'none'" % (" " + hashes if hashes else "")
+    return re.sub(r"<head>", '<head>\n<meta http-equiv="Content-Security-Policy" content="%s" />' % rules, html, count=1)
+
+page = os.path.join(out, "index.html")
+html = watch(INCLUDE.sub(include, open(page, encoding="utf-8").read()))
+bad = check_scripts(html)
+if bad: sys.exit("assemble: chat:\n  " + "\n  ".join(bad))
+open(page, "w", encoding="utf-8").write(csp(html))
+print("assembled %d files into %s" % (len(www) + 1, out))
 if "--compare" in sys.argv:
     repo = sys.argv[sys.argv.index("--compare") + 1]
     page = open(os.path.join(repo, "apps/chat/web/index.html"), encoding="utf-8").read()
