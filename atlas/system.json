@@ -17,9 +17,16 @@
       "mind/Recovery",
       "mind/Roster",
       "mind/Beat"
+     ],
+     "web": [
+      "shared/meridian-report.js"
      ]
     },
-    "pulse": {},
+    "pulse": {
+     "web": [
+      "shared/meridian-pulse.js"
+     ]
+    },
     "maintenance": {
      "classes": [
       "mind/Maintenance",
@@ -116,6 +123,9 @@
      ],
      "classes": [
       "mind/Secrets"
+     ],
+     "web": [
+      "shared/meridian-secrets.js"
      ]
     },
     "reasoner": {
@@ -149,6 +159,10 @@
       "data/PortRules",
       "data/Ports",
       "hub/HubData"
+     ],
+     "web": [
+      "shared/meridian-bus.js",
+      "shared/port.js"
      ]
     },
     "link": {
@@ -171,6 +185,9 @@
       "hub/PairNotify",
       "work/Wake",
       "work/WakeCmd"
+     ],
+     "web": [
+      "shared/core-link.js"
      ]
     },
     "organism": {
@@ -200,6 +217,9 @@
       "termuxSettings",
       "done",
       "server"
+     ],
+     "web": [
+      "shared/meridian-jobs.js"
      ]
     },
     "elevation": {
@@ -217,6 +237,9 @@
      "classes": [
       "work/Elev",
       "elevation/*"
+     ],
+     "web": [
+      "shared/meridian-priv.js"
      ]
     },
     "apps": {
@@ -279,6 +302,9 @@
      ],
      "classes": [
       "work/CoreVpn"
+     ],
+     "web": [
+      "shared/meridian-net.js"
      ]
     }
    }
@@ -308,6 +334,9 @@
       "brain",
       "llm",
       "localUseCore"
+     ],
+     "web": [
+      "shared/meridian-router.js"
      ]
     },
     "model-store": {
@@ -366,7 +395,8 @@
     },
     "adapter-manager": {
      "web": [
-      "chat/web/adapters-page.js"
+      "chat/web/adapters-page.js",
+      "shared/meridian-adapters.js"
      ]
     },
     "speed-predictor": {
@@ -410,7 +440,14 @@
       "agentCancel"
      ],
      "web": [
-      "chat/web/cognitive.js"
+      "chat/web/cognitive.js",
+      "shared/meridian-schema-runtime.js"
+     ]
+    },
+    "rescue": {},
+    "actions": {
+     "web": [
+      "shared/meridian-tools.js"
      ]
     }
    }
@@ -493,7 +530,8 @@
       "parallel/web/meridian-diag-methods.js (part)",
       "parallel/web/meridian-diag-code.js",
       "parallel/web/meridian-diag-fix.js (part)",
-      "parallel/web/meridian-repair.js"
+      "parallel/web/meridian-repair.js",
+      "shared/meridian-doctor.js"
      ]
     },
     "trace-debug": {
@@ -511,7 +549,8 @@
     },
     "sandbox": {
      "web": [
-      "parallel/web/meridian-sandbox.js"
+      "parallel/web/meridian-sandbox.js",
+      "shared/meridian-sandbox-run.js"
      ]
     },
     "autofeed": {
@@ -593,17 +632,26 @@
       "mind/Library",
       "mind/CardRules",
       "hub/LearnDaily"
+     ],
+     "web": [
+      "shared/meridian-mind.js"
      ]
     },
     "card": {
      "classes": [
       "data/LibCards",
       "data/LibStore"
+     ],
+     "web": [
+      "shared/skill-cards.js"
      ]
     },
     "learn-gate": {
      "classes": [
       "mind/CoreLearnGate"
+     ],
+     "web": [
+      "shared/meridian-learn.js"
      ]
     },
     "episodes": {
@@ -621,13 +669,30 @@
       "mind/LearnExport"
      ]
     },
-    "card-search": {},
+    "card-search": {
+     "web": [
+      "shared/meridian-cards.js"
+     ]
+    },
     "index": {},
     "model-context": {},
-    "pack": {},
+    "pack": {
+     "web": [
+      "shared/meridian-knowledge.js"
+     ]
+    },
     "query": {},
-    "search": {},
-    "tree-link": {},
+    "search": {
+     "web": [
+      "shared/meridian-library.js"
+     ]
+    },
+    "tree-link": {
+     "web": [
+      "shared/one-tree.js",
+      "shared/skill-trees.js"
+     ]
+    },
     "vectors": {},
     "words": {},
     "heal": {}
@@ -659,6 +724,9 @@
      ],
      "classes": [
       "work/PhoneTlm"
+     ],
+     "web": [
+      "shared/core-telemetry.js"
      ]
     },
     "memory-guard": {
@@ -669,6 +737,9 @@
       "mem/MemRules",
       "mem/MemTop",
       "mem/MemoryGovernor"
+     ],
+     "web": [
+      "shared/meridian-mem.js"
      ]
     },
     "task-killer": {
@@ -742,6 +813,10 @@
       "auralis/AuralisText",
       "auralis/AuralisG2P",
       "auralis/AuralisLexicon"
+     ],
+     "web": [
+      "shared/meridian-voice.js",
+      "shared/meridian-voice-studio.js"
      ]
     },
     "aurora": {
@@ -755,6 +830,9 @@
       "auralis/AuralisStore",
       "auralis/AuralisKeep",
       "auralis/Learning"
+     ],
+     "web": [
+      "shared/meridian-aurora.js"
      ]
     }
    }
@@ -772,6 +850,9 @@
       "lang/LangPack",
       "lang/LangProvider",
       "lang/LangText"
+     ],
+     "web": [
+      "shared/meridian-lang.js"
      ]
     }
    }
@@ -836,6 +917,9 @@
     "complete": {
      "methods": [
       "chatComplete"
+     ],
+     "web": [
+      "shared/meridian-openai-contract.js"
      ]
     }
    }
@@ -852,7 +936,8 @@
      ],
      "web": [
       "chat/web/cluster-switch.js",
-      "parallel/web/cluster-switch.js"
+      "parallel/web/cluster-switch.js",
+      "shared/meridian-peer-mesh-state.js"
      ]
     }
    }
@@ -862,7 +947,11 @@
    "functions": {
     "shell": {
      "web": [
-      "chat/web/meridian-family.js"
+      "chat/web/meridian-family.js",
+      "shared/meridian-deck.js",
+      "shared/meridian-links.js",
+      "shared/meridian-watch.js",
+      "shared/mshell.js"
      ]
     },
     "core-hub": {
@@ -888,7 +977,15 @@
     "theme": {
      "web": [
       "core/web/theme-presets.js",
-      "core/web/hub-theme.js"
+      "core/web/hub-theme.js",
+      "shared/mfx-sound.js",
+      "shared/meridian-icons.js",
+      "shared/meridian-theme.js",
+      "shared/mclock.js",
+      "shared/meridian-fx.js",
+      "shared/mfx-design.js",
+      "shared/mfx-gl.js",
+      "shared/motion.js"
      ]
     },
     "chat": {

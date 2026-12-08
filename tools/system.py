@@ -33,6 +33,10 @@ def old_items(old):
                         if c.startswith("com/meridian/hub/") or "/meridian/hub/" in p: c = "hub/" + os.path.basename(p)
                         classes.add(c.rsplit(".", 1)[0])
                 if rel.split("/")[1:2] == ["web"] and (f.endswith(".js") or f == "index.html") and not f.endswith(".min.js"): web.add(rel)
+    sw = os.path.join(old, "shared", "web")   # the web code every app loads: one place each, like the apps' own
+    if os.path.isdir(sw):
+        for f in sorted(os.listdir(sw)):
+            if f.endswith(".js") and not f.endswith(".min.js"): web.add("shared/" + f)
     return methods, web, classes
 
 

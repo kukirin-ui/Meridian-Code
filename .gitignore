@@ -15,3 +15,4 @@ __pycache__/
 .gradle/
 build/
 **/build/
+tools/node_modules/

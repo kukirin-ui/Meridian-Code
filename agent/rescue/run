@@ -1,0 +1,4 @@
+#!/bin/sh
+# rescue run
+echo "NOTBUILT rescue"
+exit 3
