@@ -47,7 +47,9 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "how the apps talk through Core: link.",
-   "depends": []
+   "depends": [
+    "kernel/json"
+   ]
   },
   {
    "id": "bus/organism",
@@ -1898,6 +1900,10 @@
   }
  ],
  "edges": [
+  [
+   "bus/link",
+   "kernel/json"
+  ],
   [
    "care/health",
    "care/pulse"

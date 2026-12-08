@@ -6,8 +6,63 @@
  "kind": "service",
  "state": "planned",
  "purpose": "how the apps talk through Core: link.",
- "after": [],
- "found": [],
+ "after": [
+  "kernel/json"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/FamilyPrefs.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/FamilyPrefs$Link.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/e.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/c.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/b.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Port.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Work.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Data.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Lease.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/coreasync/com/meridian/shell/CoreAsync.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/added-java/BrainLink.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/added-java/BrainProvider.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/added-java/CoreElevate.java"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

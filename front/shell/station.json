@@ -22,6 +22,14 @@
    "symbols": [
     "open"
    ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Web.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/PickActivity.java"
   }
  ],
  "runs": "on-demand",

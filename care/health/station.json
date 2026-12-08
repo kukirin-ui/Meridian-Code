@@ -50,6 +50,10 @@
   {
    "repo": "clean-meridian",
    "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Health.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Crash.java"
   }
  ],
  "runs": "on-demand",

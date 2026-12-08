@@ -1,4 +1,4 @@
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 39-49 (Finding)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 39-49 (Finding)
     /** One problem. fix: what Repair does (null: only you can fix it, see where). auto: Core may do it by itself in read-write. */
     static final class Finding {
         final String id, title, why, fix, where; final boolean auto; final int level;   /* level 2 needs you, 1 worth a look */
@@ -11,13 +11,13 @@
         }
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 53-56 (autoAllowed)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 53-56 (autoAllowed)
     /** May Core repair this by itself now? Only in read-write, never suspended, only safe repairs, at most 3 tries a day. */
     public static boolean autoAllowed(String mode, boolean suspended, boolean safe, int triesToday) {
         return WRITE.equals(mode) && !suspended && safe && triesToday < MAX_AUTO_PER_DAY;
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 58-63 (summary)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 58-63 (summary)
     /** The one line at the top. */
     public static String summary(int needYou, int worthALook) {
         if (needYou == 0 && worthALook == 0) return "All good. Nothing needs you.";
@@ -25,7 +25,7 @@
         return needYou == 1 ? "One thing needs you." : needYou + " things need you.";
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 80-196 (look)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 80-196 (look)
     static List<Finding> look(Context c) {
         List<Finding> out = new ArrayList<>();
         SharedPreferences hp = c.getSharedPreferences(Health.STORE, Context.MODE_PRIVATE);
@@ -144,7 +144,7 @@
         return out;
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 198-215 (repairScore)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 198-215 (repairScore)
     /**
      * 3.0.32 the repairs' score from Trust Ledger rows (event, decision): how many worked (PASS), did not (FAIL), are not
      * known yet (UNRESOLVED), were not allowed (BLOCKED) or met a broken tool (INFRASTRUCTURE_ERROR). A later confirmation
@@ -164,7 +164,7 @@
             .put("rate", tried == 0 ? JSONObject.NULL : (Object) Math.round(100.0 * worked / tried));
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 217-227 (beatFindings)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 217-227 (beatFindings)
     /** the finding for one judged node (Beat.all): LATE and NEVER are worth a look, FAILING needs the owner (pure, tested) */
     static List<Finding> beatFindings(JSONObject n, java.util.Set<String> said) {
         List<Finding> out = new ArrayList<>();
@@ -177,7 +177,7 @@
         return out;
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 301-330 (recentErrors)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 301-330 (recentErrors)
     static List<Err> recentErrors(Context c) {
         List<Err> all = new ArrayList<>();
         /* "errSeen" (one time for every error) was written by repairs before 3.0.32; it is only read now, for what was seen then */
@@ -209,7 +209,7 @@
         return all;
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 332-358 (errors)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 332-358 (errors)
     private static void errors(Context c, List<Finding> out) {
         java.util.Map<String, Integer> count = new java.util.LinkedHashMap<>();
         java.util.Map<String, Err> last = new java.util.HashMap<>();
@@ -238,18 +238,18 @@
         }
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 360-361 (seenKey)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 360-361 (seenKey)
     /** the time an error's repair ran (per error key; 3.0.32) */
     static String seenKey(String key) { return "errSeen:" + key; }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 362-363 (stillShown)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 362-363 (stillShown)
     /** an error is shown when it came after the last repair of that same error */
     static boolean stillShown(long errorAt, long repairedAt) { return errorAt > repairedAt; }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 365-365 (FIX_TEXT)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 365-365 (FIX_TEXT)
     static final java.util.Map<String, String> FIX_TEXT = new java.util.HashMap<>();
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 661-671 (stepOf)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 661-671 (stepOf)
     /** the starter's last STEP / WAIT / OK line, for the page (null: nothing yet) */
     static String stepOf(String text) {
         String step = null;
@@ -262,7 +262,7 @@
         return step;
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 673-679 (searchVerdict)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 673-679 (searchVerdict)
     /** what the starter's output means: null = READY (exit 0); else the reason in plain words */
     static String searchVerdict(String text, int code, String err) {
         String t = String.valueOf(text);
@@ -271,7 +271,7 @@
         return plainWhy(t + "\n" + (err == null ? "" : err));
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 681-703 (plainWhy)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 681-703 (plainWhy)
     /** Termux's answer in plain words */
     static String plainWhy(String out) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("LOW_RAM available_kb=(\\d+)").matcher(out);
@@ -296,12 +296,12 @@
         return last.isEmpty() ? "it did not answer." : last + ".";
     }
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 622-622 (STILL_LOADING)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 622-622 (STILL_LOADING)
     static final String STILL_LOADING = "still loading";
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 623-624 (OFF)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 623-624 (OFF)
     /** 3.0.32 the starter's answer when the owner turned the search model off */
     static final String OFF = "off by you";
 
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 36-36 (MAX_AUTO_PER_DAY)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java lines 36-36 (MAX_AUTO_PER_DAY)
     static final int MAX_AUTO_PER_DAY = 3;
