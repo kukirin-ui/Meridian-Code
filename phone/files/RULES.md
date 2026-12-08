@@ -15,4 +15,11 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Nothing outside the Termux home is touched: a path with "..", a line break, NUL, or outside $HOME is refused with
+   the old words.  
+   Checked by: HomeFilesTest.onlyPathsInsideTheHome.
+2. The commands are the old shell's, word for word: a list with folders marked, text only (exit 2 for binary), the first
+   200 KB of a larger file (exit 3), any text written exactly as given.  
+   Checked by: HomeFilesTest.writeListReadAndMakeInBash.
+3. An attachment is read up to 10 MB and given to the page as an attach-picked event.  
+   Checked by: FilesBridge (src/android, compiled with the app shell; no JVM test).

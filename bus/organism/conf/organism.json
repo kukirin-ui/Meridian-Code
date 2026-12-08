@@ -1682,13 +1682,15 @@
    "id": "phone/files",
    "name": "Files",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
    "purpose": "what Android and Termux give: files.",
-   "depends": []
+   "depends": [
+    "phone/termux-jobs"
+   ]
   },
   {
    "id": "phone/net-switch",
@@ -2345,6 +2347,10 @@
   [
    "library/words",
    "kernel/jscompat"
+  ],
+  [
+   "phone/files",
+   "phone/termux-jobs"
   ],
   [
    "ports/8080",
