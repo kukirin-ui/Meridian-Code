@@ -1,6 +1,6 @@
 /* Meridian Chat: the Phone page. One page for this phone and the local model:
-   - names and sensors come from Meridian Core (its helper reads getprop and /sys/class/thermal); nothing is guessed
-     before Core answers;
+   - names and sensors come only from Meridian Core (tlm.phone through MeridianTelemetry); nothing is read here and nothing
+     is guessed before Core answers;
    - Heat Guard pauses the local model at a limit and Safeguard resumes it (Termux owns llama-server, so Termux sends the
      STOP and CONT signals); with Safeguard off the answer stops instead;
    - CPU clusters as the kernel lists them (one per cpufreq policy): ticked clusters are where llama-server runs
@@ -12,15 +12,7 @@
 (function () {
   "use strict";
   var pg = { core: null, busy: false, at: 0, timer: 0, open: {} };
-  var PROPS = ["ro.product.marketname", "ro.product.vendor.marketname", "ro.config.marketing_name", "ro.product.manufacturer", "ro.product.model",
-    "ro.soc.manufacturer", "ro.soc.model", "ro.hardware.chipname", "ro.board.platform", "ro.build.version.release"];
-  /* 2.6.58: with core-telemetry.js Chat reads only the phone's name (once); every temperature comes from Core's tlm.phone.
-     The thermal read below is only for an older Core that does not publish tlm.phone. */
-  var NAME_ONLY = 'echo "PROP|' + PROPS.map(function (p) { return "$(getprop " + p + ")"; }).join("|") + '"\n';
-  var READ = 'echo "PROP|' + PROPS.map(function (p) { return "$(getprop " + p + ")"; }).join("|") + '"\n'
-    + 'dumpsys thermalservice 2>/dev/null | grep -o "Temperature{mValue=[^}]*}"\n'
-    + 'for z in /sys/class/thermal/thermal_zone*; do t=$(cat $z/temp 2>/dev/null) || continue; echo "Z|$(cat $z/type 2>/dev/null)|$t"; done';
-  /* Android's thermal service (adb shell may read it on every phone; /sys/class/thermal is closed on many): its types */
+  /* Android's thermal service sensor types (Core reads the service) */
   var HAL_TYPE = { 0: "cpu", 1: "gpu", 2: "batt", 3: "skin", 9: "npu", 13: "soc" };
   var KEYS = [["batt", "Battery", "bat"], ["cpu", "CPU", "chip"], ["gpu", "GPU", "gpu"], ["ap", "AP", "layers"]];
   var RANGE = { heat: { batt: [30, 65], cpu: [50, 100], gpu: [50, 100], ap: [45, 95] }, safe: { batt: [25, 60], cpu: [40, 95], gpu: [40, 95], ap: [35, 90] } };
@@ -28,68 +20,18 @@
   function hasCore() { try { return MeridianCap.has("shell"); } catch (e) { return false; } }
 
   /* ---------- readings from Core ---------- */
-  function cel(raw) { var v = Number(String(raw).trim()); if (!isFinite(v)) return null; if (Math.abs(v) >= 1000) v = v / 1000; else if (Math.abs(v) >= 150) v = v / 10; return v > -30 && v < 150 ? Math.round(v * 10) / 10 : null; }
-  /* 2.6.58: Core is the suite's one telemetry reader (tlm.phone, core-telemetry.js); this page reads the sensors itself only
-     when Core does not publish (an older Core, or its helper is off). The phone's name is read once. */
+  /* Core is the suite's one reader (tlm.phone, hardware/system PhoneTlm); this page asks it to read while it shows readings */
   function tlm() { return window.MeridianTelemetry ? MeridianTelemetry.fresh() : null; }
-  function zonesNow() {
-    var d = tlm(); if (d && d.zones) return d.zones.map(function (z) { return [z.n, z.t, z.type]; });
-    if (pg.core && pg.core.zones && pg.core.zones.length) return pg.core.zones;
-    return pg.local && Date.now() - pg.local.at < 30000 ? pg.local.zones : [];
-  }
+  function zonesNow() { var d = tlm(); return d && d.zones ? d.zones.map(function (z) { return [z.n, z.t, z.type]; }) : []; }
+  function props() { return window.MeridianTelemetry ? MeridianTelemetry.props() : {}; }
   /* 3.0.00: live readings follow the model. Off by default; while a model runs (or always, or only on this page, as the owner
-     picks in Tweaks) Chat asks Core to read every 10 s. Without Core it reads /sys/class/thermal itself (the same files and the
-     same app permission Termux would have, without taking Termux's job slot); phones that close those files show nothing then. */
+     picks in Tweaks) Chat asks Core to read. */
   var LIVE = [["model", "While a model runs"], ["always", "Always"], ["page", "Only on this page"]];
   function liveMode() { var m = X.liveRead; return m === "always" || m === "page" ? m : "model"; }
   function modelUp() { try { return !!(X.mesh && X.mesh.loaded) || (typeof anyRoleUp === "function" && anyRoleUp()); } catch (e) { return false; } }
   function liveWanted() { var m = liveMode(); return xsheet === "phone" || m === "always" || (m === "model" && modelUp()); }
-  function readLocal() {
-    if (typeof sys !== "function") return;
-    var zs = [], miss = 0;
-    for (var i = 0; i < 96 && miss < 4; i++) {
-      var dir = "/sys/class/thermal/thermal_zone" + i + "/", ty = sys(dir + "type").trim();
-      if (!ty) { miss++; continue; }
-      miss = 0; var t = cel(sys(dir + "temp")); if (t != null) zs.push([ty, t]);
-    }
-    pg.local = { at: Date.now(), zones: zs };
-  }
-  /* Chat reads the files itself only when Core gives nothing: no Core, or Core silent for 8 s (helper off, older Core) */
-  function needLocal() {
-    if (tlm() || (pg.core && pg.core.zones && pg.core.zones.length)) return false;
-    return !hasCore() || Date.now() - (pg.liveSince || Date.now()) > 8000;
-  }
-  function liveTick() {
-    var on = liveWanted();
-    if (window.MeridianTelemetry) MeridianTelemetry.want(on);
-    if (!on || document.hidden) { pg.liveSince = 0; return; }
-    if (!pg.liveSince) pg.liveSince = Date.now();
-    /* Core gets 8 s to publish; without Core (or with Core silent) Chat reads the files itself */
-    if (needLocal()) readLocal();
-  }
+  function liveTick() { if (window.MeridianTelemetry) MeridianTelemetry.want(liveWanted() && !document.hidden); }
   setInterval(liveTick, 10000);
-  function readCore(cb) {
-    if (!hasCore() || pg.busy) { if (cb) cb(); return; }
-    var viaCore = !!(window.MeridianTelemetry && (tlm() || Date.now() - (pg.t0 || (pg.t0 = Date.now())) < 8000));   /* Core gets 8 s to answer */
-    if (viaCore && pg.core && pg.core.props && pg.core.props["ro.product.model"]) { if (cb) cb(); return; }   /* no second reader */
-    pg.busy = true;
-    MeridianExec.run(viaCore ? NAME_ONLY : READ, "shell", function (r) {
-      pg.busy = false; pg.at = Date.now();
-      var out = String((r && r.out) || ""), c = { props: {}, zones: [], hal: [] }, seen = {};
-      out.split("\n").forEach(function (l) {
-        var h = l.match(/mValue=(-?[\d.]+), mType=(-?\d+), mName=([^,}]+)/);
-        /* 2.6.58: dumpsys thermalservice lists "Cached temperatures" (old) before "Current temperatures from HAL": the last
-           reading of a sensor is the live one (the first one kept the numbers frozen) */
-        if (h) { var nm = h[3].trim(), tv = Number(h[1]); if (tv > -30 && tv < 150) { if (seen[nm] != null) c.hal[seen[nm]] = [nm, Math.round(tv * 10) / 10, Number(h[2])]; else { seen[nm] = c.hal.length; c.hal.push([nm, Math.round(tv * 10) / 10, Number(h[2])]); } } return; }
-        var f = l.split("|");
-        if (f[0] === "PROP") PROPS.forEach(function (p, i) { c.props[p] = String(f[i + 1] || "").trim(); });
-        else if (f[0] === "Z" && f[1]) { var t = cel(f[2]); if (t != null) c.zones.push([f[1].trim(), t]); }
-      });
-      if (c.hal.length) c.zones = c.hal.map(function (z) { return [z[0], z[1], z[2]]; }).concat(c.zones);
-      if (c.props["ro.product.model"] || c.zones.length) pg.core = c;
-      if (cb) cb();
-    });
-  }
   /* the highest reading of one kind: Android's own type when the thermal service gave one, else the zone's name */
   function maxOf(rx, not, kind) {
     var zs = zonesNow(), typed = zs.filter(function (z) { return z[2] != null && HAL_TYPE[z[2]] === kind; }), best = null;
@@ -106,19 +48,18 @@
     /* 2.6.58: Android's thermal service (type battery) first; the app's own battery reading only when it is missing, and only
        when it makes sense once scaled (some phones report tenths, some hundredths: 140 °C was a hundredths value read as tenths) */
     var b = tlm() && tlm().battery != null ? tlm().battery : maxOf(/^bat|battery/i, /sub/i, "batt");
-    if (b == null) try { var v = Number(MeridianPhone.batteryTemp()); [v, v / 10, v / 100].some(function (x) { if (x >= 5 && x <= 80) { b = Math.round(x * 10) / 10; return true; } return false; }); } catch (e) { }
     var ap = apZone();
     return { batt: b, cpu: maxOf(/cpu|big|mid|little|prime|cluster|silver|gold|tsens/i, /gpu|ddr|batt|g3d/i, "cpu"), gpu: maxOf(/gpu|g3d|mali|adreno|kgsl/i, null, "gpu"), ap: ap ? ap[1] : null, apName: ap ? (/^ap/i.test(ap[0]) ? "AP" : (ap[2] === 3 || /skin/i.test(ap[0])) ? "Skin" : "SoC") : "AP" };
   }
   function deviceName() {
-    var p = (pg.core && pg.core.props) || {}; if (!p["ro.product.model"]) return "";
+    var p = props(); if (!p["ro.product.model"]) return "";
     var mk = p["ro.product.marketname"] || p["ro.product.vendor.marketname"] || p["ro.config.marketing_name"];
     var man = p["ro.product.manufacturer"] || ""; man = man.charAt(0).toUpperCase() + man.slice(1);
     return mk ? (mk.toLowerCase().indexOf(man.toLowerCase()) === 0 ? mk : man + " " + mk) : (man + " " + p["ro.product.model"]).trim();
   }
   /* the family from the code Android reports, the code itself in brackets: "Exynos (s5e9955)", "Snapdragon (SM8750)" */
   function socName() {
-    var p = (pg.core && pg.core.props) || {}, man = p["ro.soc.manufacturer"] || "";
+    var p = props(), man = p["ro.soc.manufacturer"] || "";
     var s = p["ro.soc.model"] || p["ro.hardware.chipname"] || p["ro.board.platform"] || "";
     if (/exynos/i.test(s)) return s.replace(/exynos\s*/i, "Exynos ");
     var fam = /^s5e\d/i.test(s) ? "Exynos" : /^(sm|sdm|msm)\d/i.test(s) ? "Snapdragon" : /^mt\d/i.test(s) ? "MediaTek" : /qualcomm|qti/i.test(man) ? "Snapdragon" : /samsung/i.test(man) ? "Exynos" : /mediatek/i.test(man) ? "MediaTek" : "";
@@ -126,35 +67,26 @@
   }
 
   /* ---------- Heat Guard and Safeguard settings ----------
-     3.0.00: the limits are the owner's, for the whole family: they live in Core (prm.suite) and every app follows the same
-     ones. Chat keeps its own copy (X.guard) so it still guards without Core; with Core, Core's values win, a change here goes
-     to Core (Core keeps Safeguard 2 °C under Heat Guard), and a change made in Core or another app arrives here. The first
-     time Core is there and has no limits yet, Chat hands it the ones the owner already set here. */
-  var guardPushed = false;
+     The limits are the owner's, for the whole family, and live only in Core (prm.suite, MeridianMind.suite): every app
+     follows the same ones, a change here goes to Core (Core keeps Safeguard 2 °C under Heat Guard). Until Core has limits,
+     the defaults below are shown; an older copy kept in this app (X.guard, before 3.0.00) is handed to Core once and dropped. */
+  var GUARD_DEFAULT = { heat: { on: false, batt: 45, cpu: 85, gpu: 80, ap: 75 }, safe: { on: true, batt: 38, cpu: 70, gpu: 65, ap: 60 } };
   function mindApi() { return window.MeridianMind && typeof MeridianMind.suite === "function" ? MeridianMind : null; }
-  function adoptGuard(s) { ["heat", "safe"].forEach(function (side) { if (s && s[side]) X.guard[side] = Object.assign({}, X.guard[side], s[side]); }); }
-  function guardToCore(side) {
-    var m = mindApi(); if (!m) return;
-    var o = {}; o[side] = X.guard[side];
-    var r = m.setSuite(o); if (r && r.ok) adoptGuard(r);
-  }
   function guard() {
-    if (!X.guard) {
-      var old = meshTune().heatC;
-      X.guard = { heat: { on: !!old, batt: old || 45, cpu: 85, gpu: 80, ap: 75 }, safe: { on: true, batt: 38, cpu: 70, gpu: 65, ap: 60 } };
-    }
     var m = mindApi(), s = m ? m.suite() : null;
-    if (s && s.heat && s.safe) adoptGuard(s);
-    else if (m && !guardPushed) { guardPushed = true; var r = m.setSuite({ heat: X.guard.heat, safe: X.guard.safe }); if (r && r.ok) adoptGuard(r); }
-    return X.guard;
+    if (m && X.guard && !(s && s.heat && s.safe)) { var r = m.setSuite({ heat: X.guard.heat, safe: X.guard.safe }); if (r && r.ok) { delete X.guard; saveX(); s = r; } }
+    var g = JSON.parse(JSON.stringify(GUARD_DEFAULT));
+    ["heat", "safe"].forEach(function (side) { if (s && s[side]) Object.assign(g[side], s[side]); });
+    return g;
   }
+  /* -> true when Core took the change */
+  function guardPut(change) { var m = mindApi(); if (!m) return false; var r = m.setSuite(change); return !!(r && r.ok); }
   function guardSet(side, k, v) {
     var g = guard(), r = RANGE[side][k]; v = Math.max(r[0], Math.min(r[1], Math.round(Number(v))));
     g[side][k] = v;
     if (side === "heat" && g.safe[k] > v - 2) g.safe[k] = Math.max(RANGE.safe[k][0], v - 2);
     if (side === "safe" && v > g.heat[k] - 2) g.safe[k] = g.heat[k] - 2;
-    saveX();
-    guardToCore(side);
+    if (!guardPut({ heat: g.heat, safe: g.safe })) toast("Heat Guard limits live in Meridian Core; open Core to change them.");
   }
 
   /* ---------- the model in focus: the one chosen, else the loaded one, else the smallest ---------- */
@@ -284,42 +216,13 @@
      except Termux (the models run there), the Meridian apps, what Android needs (System UI, phone, keyboard, launcher,
      WebView, Bluetooth, media) and, unless turned off, Play services. Only apps the user installed are stopped,
      plus the Samsung and system extras when ticked. The RAM it gave back is measured. ---------- */
-  var FOCUS_KEEP = ["com.termux", "com.termux.api", "com.termux.x11", "com.termux.boot", "com.android.systemui", "com.android.phone", "com.android.server.telecom",
-    "com.android.webview", "com.google.android.webview", "com.google.android.trichromelibrary", "com.samsung.android.honeyboard", "com.sec.android.app.launcher",
-    "com.android.providers.media", "com.android.bluetooth", "com.samsung.android.networkstack", "com.android.networkstack"];
-  var FOCUS_GMS = ["com.google.android.gms", "com.google.android.gsf", "com.android.vending"];
-  var FOCUS_EXTRAS = ["com.samsung.android.bixby.agent", "com.samsung.android.app.spage", "com.samsung.android.app.tips", "com.sec.android.app.shealth", "com.samsung.android.voc",
-    "com.sec.android.app.samsungapps", "com.sec.android.app.sbrowser", "com.google.android.youtube", "com.google.android.gm", "com.google.android.googlequicksearchbox",
-    "com.android.chrome", "com.google.android.apps.photos", "com.samsung.android.app.sharelive", "com.samsung.android.visionintelligence", "com.facebook.services", "com.facebook.appmanager"];
   function focusOpt() { if (!X.focus || typeof X.focus !== "object") X.focus = { gms: true, extras: true, auto: false }; return X.focus; }
-  function focusScript(o) {
-    var keep = FOCUS_KEEP.concat(o.gms ? FOCUS_GMS : []).join(" "), extra = (o.extras ? FOCUS_EXTRAS.join(" ") : "") + (o.gms ? "" : " " + FOCUS_GMS.join(" "));
-    return [
-      "KEEP=' " + keep + " '",
-      'IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); HP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1)',
-      'KEEP="$KEEP $IME $HP "',
-      'STOPOK=" $(pm list packages -3 2>/dev/null | cut -d: -f2 | tr "\\n" " ") ' + extra + ' "',
-      'B=$(grep MemAvailable /proc/meminfo | awk \'{print $2}\'); N=0',
-      'for p in $(ps -A -o NAME 2>/dev/null | grep -E "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+" | sed "s/:.*//" | sort -u); do',
-      '  case "$p" in com.meridian.*) continue;; esac',
-      '  case "$KEEP" in *" $p "*) continue;; esac',
-      '  case "$STOPOK" in *" $p "*) am force-stop "$p" 2>/dev/null && N=$((N+1));; esac',
-      'done',
-      'sleep 2; A=$(grep MemAvailable /proc/meminfo | awk \'{print $2}\'); echo "FOCUS $N $B $A"'
-    ].join("\n");
-  }
   /* -> Promise<{ ok, msg }>; also run before any model loads when "Quiet the phone" is on (chat.js quietFirst) */
   function focusRun() {
-    return new Promise(function (resolve) {
-      if (!hasCore()) { resolve({ ok: false, msg: "Focus needs Meridian Core running (open Core, start the helper)." }); return; }
-      pg.focusBusy = true;
-      MeridianExec.run(focusScript(focusOpt()), "shell", function (r) {
-        pg.focusBusy = false;
-        var m = String((r && r.out) || "").match(/FOCUS (\d+) (\d+) (\d+)/);
-        var msg = m ? "Stopped " + m[1] + " app" + (m[1] === "1" ? "" : "s") + " · " + (Math.max(0, m[3] - m[2]) / 1048576).toFixed(2) + " GB back · " + (m[3] / 1048576).toFixed(1) + " GB free"
-          : "Core did not run Focus" + (r && r.why ? ": " + r.why : ".");
-        pg.focusMsg = msg; resolve({ ok: !!m, msg: msg });
-      });
+    if (!window.MeridianStopApps) return Promise.resolve({ ok: false, msg: "Focus is not part of this page." });
+    var o = focusOpt(); pg.focusBusy = true;
+    return MeridianStopApps.run({ how: "force-stop", running: true, gms: o.gms, extras: o.extras, what: "Focus" }).then(function (r) {
+      pg.focusBusy = false; pg.focusMsg = r.msg; return { ok: r.ok, msg: r.msg };
     });
   }
   window.PhoneFocus = { run: focusRun, auto: function () { return !!focusOpt().auto; } };
@@ -454,7 +357,6 @@
   }
   function page() {
     var r = readPhone(), s = sec();
-    if (hasCore() && !pg.core && !pg.busy) readCore(function () { if (xsheet === "phone") paint(); });
     var head = '<div class="pg-h tw-hd"><button type="button" class="x-ib sm" id="xsclose" aria-label="Close">' + svg("back") + '</button><b class="tw-title">Tweaks</b><div class="pg-strip" id="pghtemps">' + tempsHtml(temps()) + '</div></div>';
     if (pickSend) return '<div class="x-sheet pg tw3">' + head + '<p class="tw-note">Choose the model that answers; your message goes out then.</p>' + modelCard() + '</div>';
     return '<div class="x-sheet pg tw3">' + head
@@ -468,12 +370,7 @@
   /* ---------- live numbers while the page is open (the inputs are not repainted) ---------- */
   function tick() {
     if (xsheet !== "phone" || document.hidden) return;
-    if (!pg.liveSince) pg.liveSince = Date.now();
-    if (needLocal() && Date.now() - ((pg.local && pg.local.at) || 0) > 4000) readLocal();
-    readCore(function () {
-      var t = temps(), el;
-      if ((el = document.getElementById("pghtemps"))) el.innerHTML = tempsHtml(t);
-    });
+    var el = document.getElementById("pghtemps"); if (el) el.innerHTML = tempsHtml(temps());
   }
 
   function wire() {
@@ -491,7 +388,7 @@
     q("[data-pgpipe]").forEach(function (b) { b.onclick = function () { X.pipeSeg = b.getAttribute("data-pgpipe"); saveX(); paint(); }; });
     q("[data-pgfp]").forEach(function (b) { b.onclick = function () { pg.fp = b.getAttribute("data-pgfp"); paint(); }; });
     q("[data-pgfpx]").forEach(function (b) { b.onclick = function () { pg.fp = ""; paint(); }; });
-    q("[data-pgon]").forEach(function (c) { c.onchange = function () { var side = c.getAttribute("data-pgon"); guard()[side].on = c.checked; saveX(); guardToCore(side); paint(); }; });
+    q("[data-pgon]").forEach(function (c) { c.onchange = function () { var side = c.getAttribute("data-pgon"), g = guard(); g[side].on = c.checked; var o = {}; o[side] = g[side]; if (!guardPut(o)) toast("Heat Guard limits live in Meridian Core; open Core to change them."); paint(); }; });
     var showG = function (side, key) { var v = guard()[side][key], el = document.getElementById("pgv-" + side + key); if (el) el.textContent = "≤ " + v + "°C"; };
     var bothG = function (key) { showG("heat", key); showG("safe", key); };
     q("[data-pgpm]").forEach(function (b) { b.onclick = function () { var a = b.getAttribute("data-pgpm").split("|"), g = guard(); if (!g[a[0]].on) return; guardSet(a[0], a[1], g[a[0]][a[1]] + Number(a[2])); bothG(a[1]); }; });
@@ -541,7 +438,7 @@
     /* 3.0.37 Framework: how each port is kept, and its minutes before it sleeps */
     q("[data-fwkeep]").forEach(function (el) { el.onchange = function () { fwSet(el.getAttribute("data-fwkeep"), "keep", el.value); paint(); }; });
     q("[data-fwidle]").forEach(function (el) { el.onchange = function () { var v = String(el.value || "").trim() || "0"; if (!/^\d{1,3}$/.test(v)) { toast("Minutes, 0 to 720"); return; } fwSet(el.getAttribute("data-fwidle"), "idle", v); paint(); }; });
-    var ref = document.getElementById("pgref"); if (ref) ref.onclick = function () { pg.core = null; readCore(function () { paint(); }); };
+    var ref = document.getElementById("pgref"); if (ref && window.MeridianTelemetry) ref.onclick = function () { MeridianTelemetry.next(function () { paint(); }); };
     var r1 = document.getElementById("pgrestart1");
     if (r1) r1.onclick = function () { var m = focus(); if (!m || !termuxFree()) { toast("Termux is busy. Try again when it is free."); return; } r1.disabled = true; r1.textContent = "Restarting…"; X.mesh.loaded = ""; meshLoad(m).then(function (r) { if (!r.ok) toast(String(r.msg || "").split("\n")[0]); paint(); }); };
     var rm = document.getElementById("pgrmmiss");
@@ -561,9 +458,13 @@
   function signal(sig) { return termuxRun("pkill -" + sig + " -x llama-server && echo OK", 40).then(function (r) { return /OK/.test(String((r && r.out) || "")); }); }
   function guardStart(onStop, onStatus) {
     guardStop(); var g = guard(); if (!g.heat.on) return;
+    /* Core reads the phone while the guard watches (MeridianTelemetry); without its readings the guard says so once */
+    if (window.MeridianTelemetry) MeridianTelemetry.want(true, "guard");
+    run.blind = 0;
     var step = function () {
-      readCore(function () {
         var t = temps(), names = { batt: "battery", cpu: "CPU", gpu: "GPU", ap: t.apName };
+        if (!tlm()) { if (++run.blind === 4) onStatus("Heat Guard has no readings: Meridian Core is not answering, so the temperature is not watched."); }
+        else run.blind = 0;
         if (!run.paused) {
           var over = KEYS.map(function (k) { return k[0]; }).find(function (k) { return t[k] != null && t[k] >= g.heat[k]; });
           if (over) {
@@ -583,16 +484,15 @@
           else if (Date.now() - run.since > 15 * 60000) { signal("CONT"); run.paused = false; onStop({ what: "the phone", t: Math.max(t.cpu || 0, t.batt || 0), lim: g.safe.cpu }); return; }
         }
         run.t = setTimeout(step, 5000);
-      });
     };
     run.t = setTimeout(step, 5000);
   }
-  function guardStop() { clearTimeout(run.t); run.t = 0; if (run.paused) { run.paused = false; signal("CONT"); } }
+  function guardStop() { clearTimeout(run.t); run.t = 0; if (window.MeridianTelemetry) MeridianTelemetry.want(false, "guard"); if (run.paused) { run.paused = false; signal("CONT"); } }
 
   /* "Ask about this phone": the readings and what was measured here, never a model's guess */
   function report() {
     var r = readPhone(), t = temps(), name = deviceName(), L = [];
-    L.push("**This phone**" + (name ? ": " + name + " · " + socName() : "") + (pg.core && pg.core.props["ro.build.version.release"] ? " · Android " + pg.core.props["ro.build.version.release"] : ""));
+    L.push("**This phone**" + (name ? ": " + name + " · " + socName() : "") + (props()["ro.build.version.release"] ? " · Android " + props()["ro.build.version.release"] : ""));
     if (r.memTotal) L.push("- RAM: " + gb(r.memTotal) + ", " + gb(r.memAvail) + " free now" + (r.swapTotal ? " · swap " + gb(r.swapTotal - r.swapFree) + " of " + gb(r.swapTotal) + " used" : ""));
     var cl = r.clusters || [];
     if (cl.length) L.push("- CPU: " + (r.cores || []).length + " cores in " + cl.length + " clusters: " + cl.map(function (c) { return MClock.label(c) + " up to " + c.hw + " MHz"; }).join(", "));
@@ -624,6 +524,6 @@
   }
   /* Heat Guard sends STOP and CONT to every llama-server by name (pkill -x), so the helper and judge pause and resume
      with the model on 8080 */
-  window.PhonePage = { setSlot: setSlot, slotOf: slotOf, llamaFor: function (id) { pg.llamaFor = id; pg.open.llama = true; }, page: page, fitPage: fitPage, wire: wire, guardStart: guardStart, guardStop: guardStop, guardPaused: function () { return !!run.paused; }, temps: temps, report: report, open: open,
+  window.PhonePage = { setSlot: setSlot, slotOf: slotOf, llamaFor: function (id) { pg.llamaFor = id; pg.open.llama = true; }, page: page, fitPage: fitPage, wire: wire, guardStart: guardStart, guardStop: guardStop, guard: guard, guardPut: guardPut, guardPaused: function () { return !!run.paused; }, temps: temps, report: report, open: open,
     section: function (s) { if (s && (SECS.some(function (x) { return x[0] === s; }) || OLD[s])) X.tweaksSec = s; return sec(); }, sections: function () { return SECS.map(function (x) { return x[0]; }); } };
 })();

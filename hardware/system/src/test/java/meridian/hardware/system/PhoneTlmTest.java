@@ -23,5 +23,27 @@ public final class PhoneTlmTest {
             && j.contains("\"net\":{\"rxBytes\":3000,\"txBytes\":1000,\"rxPackets\":30,\"txPackets\":10}"));
         // the old test also checked the value against Core's port rules (PortRules, "pub tlm.phone"): back when bus/ports is moved
     }
+    @Test public void everyReadingTheAppsUsedToTakeThemselves() {
+        String out = OUT.replace("MemAvailable:    4200000 kB\n", "MemAvailable:    4200000 kB\nSwapTotal:   8000000 kB\nSwapFree:   7000000 kB\n")
+            + "TS|2\nBATT\n  level: 81\n  status: 2\n  health: 2\n  temperature: 351\n"
+            + "GN|/sys/kernel/gpu/gpu_clock|848000\nC|/sys/devices/system/cpu/cpufreq/policy0|0 1 2 3|1300000|2000000|2000000|300000|400\n"
+            + "DF|/data|240000000|61000000\nDF|/storage/emulated|240000000|60500000\n"
+            + "GB|37 %\nPROP|ro.product.model|SM-S938B\nPROP|ro.soc.model|\nFEAT|fp asimd \"dotprod\" i8mm\n";
+        String j = PhoneTlm.json(out, 5);
+        assertTrue(j, j.contains("\"status\":2") && j.contains("\"swapTotal\":8000000") && j.contains("\"swapFree\":7000000")
+            && j.contains("\"batt\":{\"level\":81,\"status\":2,\"health\":2}") && j.contains("\"battery\":34.0")
+            && j.contains("\"clk\":\"GN|/sys/kernel/gpu/gpu_clock|848000\\nC|/sys/devices/system/cpu/cpufreq/policy0|0 1 2 3|1300000|2000000|2000000|300000|400\\n\"")
+            && j.contains("\"disk\":{\"dataTotal\":240000000,\"dataFree\":61000000,\"sharedTotal\":240000000,\"sharedFree\":60500000}")
+            && j.contains("\"gpuBusy\":37.0") && j.contains("\"props\":{\"ro.product.model\":\"SM-S938B\"}")
+            && j.contains("\"features\":\"fp asimd \\\"dotprod\\\" i8mm\""));
+    }
+    @Test public void batteryServiceOnlyWhenTheThermalServiceHasNone() {
+        String j = PhoneTlm.json("BATT\n  level: 50\n  temperature: 287\n", 1);
+        assertTrue(j, j.contains("\"battery\":28.7") && j.contains("\"zones\":[]"));
+    }
+    @Test public void readsOnceOnlyWhenAsked() {
+        assertTrue(PhoneTlm.cmd(true).contains("getprop ro.product.model") && PhoneTlm.cmd(true).contains("FEAT|"));
+        assertTrue(!PhoneTlm.cmd(false).contains("getprop") && PhoneTlm.cmd(false).contains("policy*") && PhoneTlm.cmd(false).contains("Thermal Status"));
+    }
     @Test public void nothingReadIsNothingPublished() { assertNull(PhoneTlm.json("no thermal service", 1)); }
 }

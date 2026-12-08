@@ -64,11 +64,11 @@ public final class BenchTest {
 
     @Test public void oneMeasurementOnThePhoneBecomesAnObservedCardInMind() throws Exception {
         String out = bench(preset("chat"));
-        assertTrue(out, out.trim().matches("(?s).*RESULT " + port + " pp=409.6 tg=31.22 anon=\\d+ file=\\d+ temp=([0-9]+|-) pn=512 peak=\\d+ draft=40 acc=29$"));
+        assertTrue(out, out.trim().matches("(?s).*RESULT " + port + " pp=409.6 tg=31.22 anon=\\d+ file=\\d+ pn=512 peak=\\d+ draft=40 acc=29$"));
         assertTrue("the server it started is stopped", new ProcessBuilder("curl", "-s", "-m", "1", "http://127.0.0.1:" + port + "/health").start().getInputStream().readAllBytes().length == 0);
         Bench.Measured r = Bench.parse(out);
         assertTrue(r.ok); assertEquals(31.22, r.tg, 0); assertTrue(r.anonMb > 0);
-        BuildCard c = Bench.card(preset("chat"), r, 1_300_000_000L, "b7400", "SM-S946B Exynos 2600 Android 16", fit(9000));
+        BuildCard c = Bench.card(preset("chat"), r, 1_300_000_000L, "b7400", "SM-S946B Exynos 2600 Android 16", fit(9000), 41.5);
         try (PyDb db = new PyDb()) {
             AtomicLong t = new AtomicLong(), n = new AtomicLong();
             Mind mind = new Mind(db, t::incrementAndGet, () -> String.valueOf(n.incrementAndGet()));
@@ -84,14 +84,14 @@ public final class BenchTest {
         String out = bench(preset("chat"));
         Bench.Measured r = Bench.parse(out);
         assertFalse(r.ok); assertTrue(r.why, r.why.startsWith("FAIL "));
-        BuildCard c = Bench.card(preset("chat"), r, 1_300_000_000L, "b7400", "phone", fit(9000));
+        BuildCard c = Bench.card(preset("chat"), r, 1_300_000_000L, "b7400", "phone", fit(9000), Double.NaN);
         assertFalse(c.ok); assertEquals(0.0, c.outcome().get("reward")); assertEquals("", Bench.fitError(c));
         assertEquals("SKIP " + port + " embedding", bench(preset("embedding")).trim());
     }
 
     @Test public void readsOnlyWhatTheScriptPrints() {
         assertFalse(Bench.parse("").ok); assertFalse(Bench.parse("RESULT 8080 pp=0 tg=0 anon=1 file=1 temp=-").ok);
-        assertEquals(Double.NaN, Bench.parse("RESULT 8080 pp=1.5 tg=2 anon=3 file=4 temp=-").temp, 0);
-        assertEquals(44, Bench.parse("NOTE x\nRESULT 8080 pp=1.5 tg=2 anon=3 file=4 temp=44").temp, 0);
+        assertTrue(Bench.parse("NOTE x\nRESULT 8080 pp=1.5 tg=2 anon=3 file=4").ok);
+        assertTrue("an older script's temp= is read past", Bench.parse("RESULT 8080 pp=1.5 tg=2 anon=3 file=4 temp=44").ok);
     }
 }

@@ -1,5 +1,4 @@
-/* Moved unchanged from the old Chat page (apps/chat/web/chat.js) by tools/split_chatjs.js; do not edit here before
-   the whole page is moved: edit the map (tools/chatjs_map.json) and run the tool. The page's state, data and start-up, in their old order; loaded last. */
+/* The page's state, data and start-up; loaded last (moved from the old apps/chat/web/chat.js; edited here from now on). */
 /* Meridian Chat: the whole app in one script (index.html holds the kit, the family shell and the markup root).
    State: prefs (m-prefs), cfg (m-chat-cfg: online provider and seats), chats (m-chat-threads),
    X (mchat-v17: projects, instructions, memory, files, prompts, skills, the local mesh).
@@ -237,7 +236,6 @@ window.mshellSettings = function () { drawerOpen = false; xsheet = "settings"; p
 const __ca = {}; let __caN = 0;
 window.__coreAsync = function (id, r) { const f = __ca[id]; delete __ca[id]; if (f) try { f(r || { ok: 0 }); } catch (e) { } };
 try { if (window.MeridianAsync) MeridianAsync.state(); } catch (e) { }
-const gpuCache = { at: 0, busy: false, g: null };
 /* ---------- Termux connect, same flow as Gaming and Parallel ---------- */
 const BOND = "mkdir -p ~/.termux && grep -q '^allow-external-apps' ~/.termux/termux.properties 2>/dev/null && sed -i 's/^allow-external-apps.*/allow-external-apps=true/' ~/.termux/termux.properties || echo 'allow-external-apps=true' >> ~/.termux/termux.properties; termux-reload-settings";
 let tc = { line: "", step: "", poll: 0 };
@@ -584,7 +582,6 @@ let jobPillT = 0;
 let autoSizing = false;
 /* 3.0.32 Free RAM: background apps are stopped one by one, but never the Meridian family (its pages and Core's work keep
    running), Termux (the models) or the keyboard. "am kill-all" also ended the family's own pages in the background. */
-const FREE_RAM_CMD = "K=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); for p in $(pm list packages -3 2>/dev/null | cut -d: -f2); do case \"$p\" in com.meridian.*|com.termux*|\"$K\") ;; *) am kill \"$p\" 2>/dev/null;; esac; done; echo ok";
 const ROLES = { helper: { port: rolePort("helper", 8081), log: "~/.meridian/llama-helper.log", title: "Helper · classify and help · any size", n: 2 }, judge: { port: rolePort("judge", 8082), log: "~/.meridian/llama-judge.log", title: "Judge · format and judge · any size", n: 3 } };
 const ROLE_KEYS = ["helper", "judge"];
 const IDLE_WATCH = '#!/data/data/com.termux/files/usr/bin/sh\n'

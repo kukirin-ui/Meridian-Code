@@ -12,6 +12,7 @@
    Runs only through the app's own runners:
      core    Meridian Core's helper (ADB shell rights, no root): svc, cmd, settings, dumpsys, device_config, pm
      termux  Termux (the user's own shell)
+     tlm     Core's reading of the phone (MeridianTelemetry: memory, temperatures, battery, storage); nothing is read twice
    Nothing here needs root.
 
    Chat and NullCloud: skill() is the model's instruction. The model answers with a JSON array of recipe ids; parsePlan() keeps
@@ -27,10 +28,10 @@
   /* ------------------------------------------------------------------ areas and their read-only checks */
   var AREAS = [
     { id: "net", title: "Network", hint: "No internet, slow, DNS, Wi-Fi or mobile data", checks: ["net-state", "net-reach"] },
-    { id: "storage", title: "Storage", hint: "No space left, downloads or installs fail", checks: ["storage-state"] },
+    { id: "storage", title: "Storage", hint: "No space left, downloads or installs fail", checks: ["storage-read", "storage-state"] },
     { id: "memory", title: "Memory", hint: "Killed, out of memory, the phone is slow", checks: ["memory-state", "termux-keep-state"] },
-    { id: "heat", title: "Heat", hint: "The phone is hot or slows down under load", checks: ["heat-state"] },
-    { id: "battery", title: "Battery", hint: "Low, draining fast, battery health", checks: ["battery-state"] },
+    { id: "heat", title: "Heat", hint: "The phone is hot or slows down under load", checks: ["heat-read", "heat-state"] },
+    { id: "battery", title: "Battery", hint: "Low, draining fast, battery health", checks: ["battery-read", "battery-state"] },
     { id: "termux", title: "Termux", hint: "Termux stops, is killed or refuses commands", checks: ["termux-keep-state", "termux-state"] },
     { id: "packages", title: "Packages", hint: "pkg or apt fails, broken or half-installed packages", checks: ["packages-state"] },
     { id: "model", title: "Local model", hint: "llama-server does not answer or a model will not load", checks: ["model-state", "memory-state"] },
@@ -56,15 +57,12 @@
       'o=$(ping -c 1 -W 2 example.com 2>&1); case "$o" in PING*) echo "DNS=ok";; *) echo "DNS=fail";; esac',
       'if command -v curl >/dev/null 2>&1; then echo "WEB=$(curl -s -m 8 -o /dev/null -w "%{http_code}" http://connectivitycheck.gstatic.com/generate_204 2>/dev/null)"; else echo "WEB=nocurl"; fi'
     ].join("\n") },
+    "storage-read": { via: "tlm", read: function (d) { var k = d.disk || {}; return (k.dataFree != null ? "HOME_FREE_MB=" + Math.floor(k.dataFree / 1024) + "\n" : "") + (k.sharedFree != null ? "SHARED_FREE_MB=" + Math.floor(k.sharedFree / 1024) : ""); } },
     "storage-state": { via: "termux", script: [
-      'df -k "$HOME" 2>/dev/null | awk \'NR==2 { print "HOME_FREE_MB=" int($4/1024) }\'',
-      'df -k /storage/emulated/0 2>/dev/null | awk \'NR==2 { print "SHARED_FREE_MB=" int($4/1024) }\'',
       'echo "APT_CACHE_MB=$(du -sm "$PREFIX/var/cache/apt" 2>/dev/null | cut -f1)"',
       'echo "USER_CACHE_MB=$(du -sm "$HOME/.cache" "$HOME/.npm/_cacache" 2>/dev/null | awk \'{ s += $1 } END { print s + 0 }\')"'
     ].join("\n") },
-    "memory-state": { via: "termux", script: [
-      'awk \'/^MemTotal:/ { print "MEM_TOTAL_MB=" int($2/1024) } /^MemAvailable:/ { print "MEM_AVAIL_MB=" int($2/1024) } /^SwapFree:/ { print "SWAP_FREE_MB=" int($2/1024) }\' /proc/meminfo'
-    ].join("\n") },
+    "memory-state": { via: "tlm", read: function (d) { return "MEM_TOTAL_MB=" + Math.floor((d.memTotal || 0) / 1024) + "\nMEM_AVAIL_MB=" + Math.floor((d.memAvail || 0) / 1024) + (d.swapFree != null ? "\nSWAP_FREE_MB=" + Math.floor(d.swapFree / 1024) : ""); } },
     "termux-keep-state": { via: "core", script: [
       'echo "PHANTOM=$(device_config get activity_manager max_phantom_processes 2>/dev/null)"',
       'echo "BUCKET=$(am get-standby-bucket com.termux 2>/dev/null)"',
@@ -75,15 +73,10 @@
       'grep -qE "^[[:space:]]*allow-external-apps[[:space:]]*=[[:space:]]*true" "$HOME/.termux/termux.properties" 2>/dev/null && echo "EXT_APPS=yes" || echo "EXT_APPS=no"',
       'echo "DPKG_BROKEN=$(dpkg --audit 2>/dev/null | grep -c .)"'
     ].join("\n") },
-    "heat-state": { via: "core", script: [
-      't=$(dumpsys battery 2>/dev/null | grep -m 1 "temperature" | grep -o "[0-9]*"); echo "BATT_TEMP_C=$(( ${t:-0} / 10 ))"',
-      'echo "THERMAL=$(dumpsys thermalservice 2>/dev/null | grep -m 1 "Thermal Status" | grep -o "[0-9]" | head -n 1)"',
-      'echo "PROFILE=$(cat ' + MD + '/profile 2>/dev/null || echo normal)"'
-    ].join("\n") },
-    "battery-state": { via: "core", script: [
-      'dumpsys battery 2>/dev/null | awk -F": " \'/^  level/ { print "LEVEL=" $2 } /^  status/ { print "STATUS=" $2 } /^  health/ { print "HEALTH=" $2 } /^  temperature/ { print "BATT_TEMP_C=" int($2/10) }\'',
-      'echo "SAVER=$(settings get global low_power)"'
-    ].join("\n") },
+    "heat-read": { via: "tlm", read: function (d) { return (d.battery != null ? "BATT_TEMP_C=" + Math.floor(d.battery) + "\n" : "") + (d.status != null ? "THERMAL=" + d.status : ""); } },
+    "heat-state": { via: "core", script: 'echo "PROFILE=$(cat ' + MD + '/profile 2>/dev/null || echo normal)"' },
+    "battery-read": { via: "tlm", read: function (d) { var b = d.batt || {}; return ["level", "status", "health"].filter(function (k) { return b[k] != null; }).map(function (k) { return k.toUpperCase() + "=" + b[k]; }).join("\n") + (d.battery != null ? "\nBATT_TEMP_C=" + Math.floor(d.battery) : ""); } },
+    "battery-state": { via: "core", script: 'echo "SAVER=$(settings get global low_power)"' },
     "packages-state": { via: "termux", script: [
       'echo "DPKG_BROKEN=$(dpkg --audit 2>/dev/null | grep -c .)"',
       'apt-get check >/dev/null 2>&1 && echo "APT=ok" || echo "APT=broken"',
@@ -163,8 +156,8 @@
     /* memory */
     { id: "mem-free", area: "memory", kind: "fix", via: "core", risk: "low", title: "Release RAM",
       intent: "Stop background apps, never the Meridian apps, Termux or the keyboard (the same as Release RAM in Gaming and Chat).",
-      script: 'mem(){ awk \'/^MemAvailable:/ { a = $2 } /^SwapFree:/ { s = $2 } END { print int(a/1024) " MB available, swap free " int(s/1024) " MB" }\' /proc/meminfo; }\n'
-        + 'echo "Before: $(mem)"\nK=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); for p in $(pm list packages -3 2>/dev/null | cut -d: -f2); do case "$p" in com.meridian.*|com.termux*|"$K") ;; *) am kill "$p" 2>/dev/null;; esac; done >/dev/null 2>&1; sleep 1\necho "After: $(mem)"' },
+      /* the family's one way to stop apps (hardware/task-killer, meridian-stop-apps.js); the checks after it read Core's memory */
+      script: window.MeridianStopApps ? MeridianStopApps.script({ how: "kill", running: false }) : 'echo "Release RAM is not part of this page"; exit 1' },
     /* Termux kept alive */
     { id: "termux-phantom-off", area: "termux", kind: "fix", via: "core", risk: "medium", title: "Stop Android killing Termux's processes",
       intent: "Android 12+ kills child processes over 32 (the phantom process killer); long builds and servers die with signal 9.",
@@ -355,6 +348,11 @@
   function body(out) { return String(out || "").replace(/\n?exit -?\d+\s*$/, "").trim(); }
   /* run: { core(script, cb(out|null)), termux(script, cb(out|null)), open(pkg) } */
   function runStep(run, via, script, cb) {
+    if (via === "tlm") {
+      var T = window.MeridianTelemetry; if (!T || typeof script !== "function") { cb(null); return; }
+      var d = T.fresh(); if (d) { cb(String(script(d) || "")); return; }
+      T.next(function (n) { cb(n ? String(script(n) || "") : null); }); return;
+    }
     var r = run && run[via];
     if (typeof r !== "function") { cb(null); return; }
     try { r(script, function (o) { cb(o == null ? null : String(o)); }); } catch (e) { cb(null); }
@@ -373,8 +371,8 @@
         done(res); return;
       }
       var c = CHECKS[id];
-      runStep(run, c.via, c.script, function (o) {
-        if (o == null) { if (c.via === "core") all.CORE = "off"; else all.TERMUX = "off"; raw.push("[" + id + "] not available through " + c.via); }
+      runStep(run, c.via, c.via === "tlm" ? c.read : c.script, function (o) {
+        if (o == null) { if (c.via === "core" || c.via === "tlm") all.CORE = "off"; else all.TERMUX = "off"; raw.push("[" + id + "] not available through " + c.via); }
         else { var f = facts(o); Object.keys(f).forEach(function (k) { all[k] = f[k]; }); raw.push("[" + id + "]\n" + body(o)); if (id === "core-state") all.CORE = f.CORE || "off"; }
         next();
       });

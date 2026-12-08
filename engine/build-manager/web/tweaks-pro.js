@@ -256,7 +256,7 @@
     if (parts.run && m) { p.run = {}; RUN_KEYS.forEach(function (k) { var v = (m.tune || {})[k]; if (v !== undefined && v !== "") p.run[k] = v; }); }
     if (parts.build) { var b = cfg(); p.build = JSON.parse(JSON.stringify(b)); delete p.build.env; delete p.build.driver; }
     if (parts.drivers) { p.env = JSON.parse(JSON.stringify(cfg().env)); p.driver = cfg().driver; }
-    if (parts.guard && X.guard) p.guard = JSON.parse(JSON.stringify(X.guard));
+    if (parts.guard && window.PhonePage) p.guard = PhonePage.guard();
     if (parts.focus && X.focus) p.focus = JSON.parse(JSON.stringify(X.focus));
     return p;
   }
@@ -266,7 +266,7 @@
     if (p.run && m) { var r = {}; RUN_KEYS.forEach(function (k) { if (p.run[k] !== undefined) r[k] = p.run[k]; }); m.tune = Object.assign({}, m.tune || {}, r);   /* 3.0.37 only the options that still exist */ if (X.mesh.loaded === m.id) m.dirty = true; did.push("the settings of " + m.name); }
     if (p.build) { Object.assign(cfg(), p.build); did.push("the build"); }
     if (p.env || p.driver) { var b = cfg(); if (p.env) b.env = Object.assign({}, b.env, p.env); if (p.driver) b.driver = p.driver; b.envDirty = true; did.push("the drivers"); }
-    if (p.guard) { X.guard = JSON.parse(JSON.stringify(p.guard)); did.push("Heat Guard"); }
+    if (p.guard) { if (window.PhonePage && PhonePage.guardPut({ heat: p.guard.heat, safe: p.guard.safe })) did.push("Heat Guard"); else did.push("not Heat Guard (its limits live in Meridian Core, which did not answer)"); }
     if (p.focus) { X.focus = JSON.parse(JSON.stringify(p.focus)); did.push("Focus"); }
     saveX();
     return did;

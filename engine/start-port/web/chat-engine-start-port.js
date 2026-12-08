@@ -1,5 +1,4 @@
-/* Moved unchanged from the old Chat page (apps/chat/web/chat.js) by tools/split_chatjs.js; do not edit here before
-   the whole page is moved: edit the map (tools/chatjs_map.json) and run the tool. This station's functions, in their old order. */
+/* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
 
 /* 3.0.33 a seat's role preset (ports-page.js ROLE) on a 10-core Xclipse phone: cores and threads only where the model's own

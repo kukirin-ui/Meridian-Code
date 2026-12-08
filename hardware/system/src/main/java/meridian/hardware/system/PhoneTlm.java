@@ -5,11 +5,62 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** 2.6.58: Core's reading of the phone for the tlm.phone port (docs/ports.json). Plain Java: the JVM tests run it. */
+/**
+ * Core's reading of the phone for the tlm.phone port: the suite's one reader of the phone's sensors and facts. Core runs
+ * {@link #cmd(boolean)} through its helper every 2 s while an app wants readings and publishes {@link #json(String, long)};
+ * every page (Chat, Gaming, the bench, the Deck) reads tlm.phone through core-telemetry.js and reads nothing itself.
+ *
+ * tlm.phone: { at, zones:[{n,t,type}], cpu, gpu, battery, status, memTotal, memAvail, swapTotal, swapFree (kB),
+ *              batt:{level,status,health}, net:{rxBytes,txBytes,rxPackets,txPackets}, clk (MClock rows), gpuBusy,
+ *              disk:{dataTotal,dataFree,sharedTotal,sharedFree} (kB: /data holds the apps and Termux's home, the other is shared storage),
+ *              props:{ro.*}, features }   (props and features only on the first reading: cmd(true))
+ * Plain Java: the JVM tests run it.
+ */
 public final class PhoneTlm {
     private PhoneTlm() { }
+
+    /** the device's names and chip: read once (cmd(true)), kept by Core and sent with every reading after */
+    public static final String[] PROPS = { "ro.product.marketname", "ro.product.vendor.marketname", "ro.config.marketing_name",
+        "ro.product.manufacturer", "ro.product.model", "ro.soc.manufacturer", "ro.soc.model", "ro.hardware", "ro.hardware.chipname",
+        "ro.board.platform", "ro.build.version.release" };
+
+    /** GPU and CPU clocks (rows GN|GL|GT|C|P, parsed on the page by MClock.parse), and the GPU's busy share (GB|) */
+    static final String CLOCKS = String.join("\n",
+        "gn=; gl=; gt=",
+        "if [ -r /sys/kernel/gpu/gpu_clock ]; then d=/sys/kernel/gpu; gn=$d/gpu_clock; gl=$d/gpu_max_clock; gt=$d/gpu_freq_table; [ -r $gt ] || gt=$d/gpu_available_frequencies",
+        "elif [ -r /sys/class/kgsl/kgsl-3d0/gpuclk ]; then d=/sys/class/kgsl/kgsl-3d0; gn=$d/gpuclk; gl=$d/devfreq/max_freq; [ -r $gl ] || gl=$d/max_gpuclk; gt=$d/gpu_available_frequencies; [ -r $gt ] || gt=$d/devfreq/available_frequencies",
+        "else d=$(ls -d /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali* /sys/class/devfreq/*g3d* 2>/dev/null | head -n 1)",
+        "  if [ -n \"$d\" ]; then gn=$d/cur_freq; gl=$d/max_freq; gt=$d/available_frequencies",
+        "  else for f in /sys/class/misc/mali0/device/clock /sys/devices/platform/gpu/clock; do [ -r $f ] && { gn=$f; break; }; done; fi",
+        "fi",
+        "[ -n \"$gn\" ] && echo \"GN|$gn|$(head -c 40 $gn 2>/dev/null)\"",
+        "[ -n \"$gl\" ] && echo \"GL|$gl|$(head -c 40 $gl 2>/dev/null)\"",
+        "[ -n \"$gt\" ] && echo \"GT|$gt|$(cat $gt 2>/dev/null | tr '\\n' ' ' | head -c 600)\"",
+        "for p in /sys/devices/system/cpu/cpufreq/policy*; do [ -d $p ] || continue; r=$(cat $p/related_cpus 2>/dev/null); f=${r%% *}; echo \"C|$p|$r|$(cat $p/scaling_cur_freq 2>/dev/null)|$(cat $p/scaling_max_freq 2>/dev/null)|$(cat $p/cpuinfo_max_freq 2>/dev/null)|$(cat $p/scaling_min_freq 2>/dev/null)|$(cat /sys/devices/system/cpu/cpu$f/cpu_capacity 2>/dev/null)\"; done",
+        "echo \"P|$(grep -E \"^(processor|CPU part)\" /proc/cpuinfo 2>/dev/null | tr -d \" \\t\" | tr \"\\n\" \" \")\"",
+        "for f in gpu_busy gpu_utilization; do [ -r /sys/kernel/gpu/$f ] && echo \"GB|$(head -c 40 /sys/kernel/gpu/$f 2>/dev/null)\" && break; done");
+
+    /** the helper's command: Android's thermal service (live HAL readings and the throttling status), memory and swap,
+     *  the battery service, network bytes, the clocks; with once, the device's names and the CPU's features too */
+    public static String cmd(boolean once) {
+        StringBuilder b = new StringBuilder();
+        b.append("dumpsys thermalservice 2>/dev/null | sed -n '/Current temperatures from HAL/,/Current cooling devices/p'\n");
+        b.append("echo \"TS|$(dumpsys thermalservice 2>/dev/null | grep -m1 -i 'Thermal Status' | grep -oE '[0-9]+' | head -n 1)\"\n");
+        b.append("echo MEM; grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo\n");
+        b.append("echo BATT; dumpsys battery 2>/dev/null | grep -E '^  (level|status|health|temperature):'\n");
+        b.append(CLOCKS).append('\n');
+        b.append("df -k /data /storage/emulated/0 2>/dev/null | awk 'NR>1{print \"DF|\" $NF \"|\" $2 \"|\" $4}'\n");
+        if (once) {
+            for (String p : PROPS) b.append("echo \"PROP|").append(p).append("|$(getprop ").append(p).append(")\"\n");
+            b.append("echo \"FEAT|$(grep -m1 -E '^Features' /proc/cpuinfo 2>/dev/null | sed 's/^[^:]*: *//')\"\n");
+        }
+        b.append("echo NETDEV; cat /proc/net/dev");
+        return b.toString();
+    }
+
     private static final Pattern T = Pattern.compile("mValue=(-?[\\d.]+), mType=(-?\\d+), mName=([^,}]+)");
-    private static final Pattern M = Pattern.compile("^(MemTotal|MemAvailable):\\s+(\\d+)", Pattern.MULTILINE);
+    private static final Pattern M = Pattern.compile("^(MemTotal|MemAvailable|SwapTotal|SwapFree):\\s+(\\d+)", Pattern.MULTILINE);
+    private static final Pattern B = Pattern.compile("^  (level|status|health|temperature):\\s*(-?\\d+)", Pattern.MULTILINE);
 
     /** the tlm.phone value from the helper's output, or null when nothing was read. The last reading of a sensor wins. */
     public static String json(String out, long at) {
@@ -21,7 +72,18 @@ public final class PhoneTlm {
             if (v <= -30 || v >= 150) continue;
             z.put(m.group(3).trim(), new double[] { Math.round(v * 10) / 10.0, type });
         }
-        if (z.isEmpty()) return null;
+        Map<String, Long> mem = new LinkedHashMap<String, Long>();
+        Matcher mm = M.matcher(out);
+        while (mm.find()) mem.put(mm.group(1), Long.parseLong(mm.group(2)));
+        Map<String, Integer> batt = new LinkedHashMap<String, Integer>();
+        int bi = out.indexOf("\nBATT\n");
+        if (bi < 0 && out.startsWith("BATT\n")) bi = 0;
+        if (bi >= 0) {
+            Matcher bm = B.matcher(out.substring(bi));
+            while (bm.find()) { try { batt.put(bm.group(1), Integer.parseInt(bm.group(2))); } catch (NumberFormatException e) { } }
+        }
+        if (z.isEmpty() && mem.isEmpty() && batt.isEmpty()) return null;
+
         double cpu = -999, gpu = -999, bat = -999;
         StringBuilder sb = new StringBuilder("{\"at\":").append(at).append(",\"zones\":[");
         boolean first = true;
@@ -29,16 +91,25 @@ public final class PhoneTlm {
             double t = e.getValue()[0]; int type = (int) e.getValue()[1];
             if (type == 0) cpu = Math.max(cpu, t); else if (type == 1) gpu = Math.max(gpu, t);
             else if (type == 2 && !e.getKey().toLowerCase().contains("sub")) bat = Math.max(bat, t);
+            String n = e.getKey().replaceAll("[^A-Za-z0-9_ .-]", "");
             if (!first) sb.append(','); first = false;
-            sb.append("{\"n\":\"").append(e.getKey().replaceAll("[^A-Za-z0-9_ .-]", "").substring(0, Math.min(64, e.getKey().replaceAll("[^A-Za-z0-9_ .-]", "").length())))
-              .append("\",\"t\":").append(t).append(",\"type\":").append(type).append('}');
+            sb.append("{\"n\":\"").append(n.substring(0, Math.min(64, n.length()))).append("\",\"t\":").append(t).append(",\"type\":").append(type).append('}');
         }
         sb.append(']');
+        /* the battery service's own temperature (tenths of a degree) only when the thermal service gave no battery */
+        if (bat <= -999 && batt.containsKey("temperature")) { double t = batt.get("temperature") / 10.0; if (t > -30 && t < 150) bat = t; }
         if (cpu > -999) sb.append(",\"cpu\":").append(cpu);
         if (gpu > -999) sb.append(",\"gpu\":").append(gpu);
         if (bat > -999) sb.append(",\"battery\":").append(bat);
-        Matcher mm = M.matcher(out);
-        while (mm.find()) sb.append(",\"").append("MemTotal".equals(mm.group(1)) ? "memTotal" : "memAvail").append("\":").append(mm.group(2));
+        String ts = row(out, "TS|");
+        if (ts != null && ts.matches("\\d+")) sb.append(",\"status\":").append(ts);
+        String[][] names = { { "MemTotal", "memTotal" }, { "MemAvailable", "memAvail" }, { "SwapTotal", "swapTotal" }, { "SwapFree", "swapFree" } };
+        for (String[] n : names) if (mem.containsKey(n[0])) sb.append(",\"").append(n[1]).append("\":").append(mem.get(n[0]));
+        if (batt.containsKey("level") || batt.containsKey("status") || batt.containsKey("health")) {
+            sb.append(",\"batt\":{"); boolean f = true;
+            for (String k : new String[] { "level", "status", "health" }) if (batt.containsKey(k)) { if (!f) sb.append(','); f = false; sb.append('"').append(k).append("\":").append(batt.get(k)); }
+            sb.append('}');
+        }
         /* /proc/net/dev: "iface: rxBytes rxPackets errs drop fifo frame compressed multicast txBytes txPackets ..." */
         int at0 = out.indexOf("NETDEV");
         if (at0 >= 0) {
@@ -51,6 +122,54 @@ public final class PhoneTlm {
             }
             if (any) sb.append(",\"net\":{\"rxBytes\":").append(rb).append(",\"txBytes\":").append(tb).append(",\"rxPackets\":").append(rp).append(",\"txPackets\":").append(tp).append('}');
         }
+        StringBuilder clk = new StringBuilder();
+        String gb = null;
+        Map<String, String> props = new LinkedHashMap<String, String>();
+        String feat = null;
+        for (String l : out.split("\n")) {
+            if (l.startsWith("GN|") || l.startsWith("GL|") || l.startsWith("GT|") || l.startsWith("C|") || l.startsWith("P|")) clk.append(l).append('\n');
+            else if (l.startsWith("GB|")) gb = l.substring(3).trim();
+            else if (l.startsWith("PROP|")) { String[] f = l.split("\\|", 3); if (f.length == 3 && f[2].trim().length() > 0) props.put(f[1], f[2].trim()); }
+            else if (l.startsWith("FEAT|")) feat = l.substring(5).trim();
+        }
+        if (clk.length() > 0) sb.append(",\"clk\":\"").append(esc(clk.toString())).append('"');
+        if (gb != null) { Matcher g = Pattern.compile("(\\d+(?:\\.\\d+)?)").matcher(gb); if (g.find()) sb.append(",\"gpuBusy\":").append(Double.parseDouble(g.group(1))); }
+        long[] disk = { -1, -1, -1, -1 };
+        for (String l : out.split("\n")) {
+            if (!l.startsWith("DF|")) continue;
+            String[] f = l.split("\\|"); if (f.length < 4) continue;
+            int at1 = f[1].equals("/data") ? 0 : f[1].startsWith("/storage/emulated") ? 2 : -1; if (at1 < 0) continue;
+            try { disk[at1] = Long.parseLong(f[2].trim()); disk[at1 + 1] = Long.parseLong(f[3].trim()); } catch (NumberFormatException e) { }
+        }
+        if (disk[0] >= 0 || disk[2] >= 0) {
+            sb.append(",\"disk\":{"); boolean f = true; String[] dn = { "dataTotal", "dataFree", "sharedTotal", "sharedFree" };
+            for (int i = 0; i < 4; i++) if (disk[i] >= 0) { if (!f) sb.append(','); f = false; sb.append('"').append(dn[i]).append("\":").append(disk[i]); }
+            sb.append('}');
+        }
+        if (!props.isEmpty()) {
+            sb.append(",\"props\":{"); boolean f = true;
+            for (Map.Entry<String, String> e : props.entrySet()) { if (!f) sb.append(','); f = false; sb.append('"').append(esc(e.getKey())).append("\":\"").append(esc(e.getValue())).append('"'); }
+            sb.append('}');
+        }
+        if (feat != null && feat.length() > 0) sb.append(",\"features\":\"").append(esc(feat)).append('"');
         return sb.append('}').toString();
+    }
+
+    private static String row(String out, String tag) {
+        for (String l : out.split("\n")) if (l.startsWith(tag)) return l.substring(tag.length()).trim();
+        return null;
+    }
+
+    static String esc(String s) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '"' || c == '\\') b.append('\\').append(c);
+            else if (c == '\n') b.append("\\n");
+            else if (c == '\t') b.append("\\t");
+            else if (c < 0x20) b.append(String.format("\\u%04x", (int) c));
+            else b.append(c);
+        }
+        return b.toString();
     }
 }

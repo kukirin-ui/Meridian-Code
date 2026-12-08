@@ -1,5 +1,4 @@
-/* Moved unchanged from the old Chat page (apps/chat/web/chat.js) by tools/split_chatjs.js; do not edit here before
-   the whole page is moved: edit the map (tools/chatjs_map.json) and run the tool. This station's functions, in their old order. */
+/* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
 /* 3.0.00 chats kept on disk (--slot-save-path): the chat in the server's slot is saved to a file before the server stops
    (the start script, slotSaveBeforeKill), and the first answer after a restart restores it, so a long chat is not read again

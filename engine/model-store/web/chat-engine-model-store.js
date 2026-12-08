@@ -1,5 +1,4 @@
-/* Moved unchanged from the old Chat page (apps/chat/web/chat.js) by tools/split_chatjs.js; do not edit here before
-   the whole page is moved: edit the map (tools/chatjs_map.json) and run the tool. This station's functions, in their old order. */
+/* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
 /* the folder row of a model card, shown after Move to… or Copy to… */
 /* ---------- 2.4.5: Hugging Face search. Files download into Termux (where the mesh runs), not into the app ---------- */

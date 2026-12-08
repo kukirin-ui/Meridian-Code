@@ -4,7 +4,7 @@
 # port and reads llama-server's own timings, reads the server's real RAM from /proc (RssAnon: what Android counts; RssFile:
 # the model mapped from its file) and the hottest readable thermal zone, then stops the server it started. One at a time.
 # The last line says how it went:
-#   RESULT <port> pp=<t/s> tg=<t/s> anon=<MB> file=<MB> temp=<°C or -> pn=<prompt tokens read> peak=<MB> draft=<n> acc=<n>  (0)
+#   RESULT <port> pp=<t/s> tg=<t/s> anon=<MB> file=<MB> pn=<prompt tokens read> peak=<MB> draft=<n> acc=<n>  (0)
 # prompt lines: the prompt as that many lines of plain text (about 10 tokens each), to see whether a context really fits
 # (the old Chat's fitTest); without it about 512 tokens. peak is the process's VmHWM; draft and acc the speculative tokens.
 #   FAIL <start-port's last line>  (1)     NOREPLY <port> (2: it started but did not answer the prompt)
@@ -27,7 +27,6 @@ R=$(curl -s -m 600 -H 'Content-Type: application/json' -d "{\"prompt\":\"$Q\",\"
 PP=$(printf '%s' "$R" | sed -n 's/.*"prompt_per_second":\([0-9.]*\).*/\1/p'); TG=$(printf '%s' "$R" | sed -n 's/.*"predicted_per_second":\([0-9.]*\).*/\1/p')
 PN=$(printf '%s' "$R" | sed -n 's/.*"prompt_n":\([0-9]*\).*/\1/p'); DN=$(printf '%s' "$R" | sed -n 's/.*"draft_n":\([0-9]*\).*/\1/p'); DA=$(printf '%s' "$R" | sed -n 's/.*"draft_n_accepted":\([0-9]*\).*/\1/p')
 ANON=""; FILE=""; HWM=""; [ -n "$PID" ] && { ANON=$(awk '/^RssAnon:/{print int($2/1024)}' /proc/$PID/status 2>/dev/null); FILE=$(awk '/^RssFile:/{print int($2/1024)}' /proc/$PID/status 2>/dev/null); HWM=$(awk '/^VmHWM:/{print int($2/1024)}' /proc/$PID/status 2>/dev/null); }
-TEMP=$(for z in /sys/class/thermal/thermal_zone*/temp; do cat "$z" 2>/dev/null; done | awk 'BEGIN{m=-1} $1>m{m=$1} END{if (m>1000) printf "%.0f", m/1000; else if (m>0) print m; else print "-"}')
 stop
 [ -n "$PP" ] && [ -n "$TG" ] || { echo "NOREPLY $PORT"; exit 2; }
-echo "RESULT $PORT pp=$PP tg=$TG anon=${ANON:-0} file=${FILE:-0} temp=${TEMP:--} pn=${PN:-0} peak=${HWM:-0} draft=${DN:-0} acc=${DA:-0}"
+echo "RESULT $PORT pp=$PP tg=$TG anon=${ANON:-0} file=${FILE:-0} pn=${PN:-0} peak=${HWM:-0} draft=${DN:-0} acc=${DA:-0}"
