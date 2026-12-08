@@ -21,3 +21,7 @@ cards and their vectors
 ## Outputs
 
 top cards for a query
+
+## Taken in (2026-12-08, with the owner's yes)
+
+- search-index-endpoint-8086 (found): The search server in front of the index: cosine first, then the reranker orders the best 30. The function; the port itself is ports/8086.

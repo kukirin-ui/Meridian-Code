@@ -15,4 +15,14 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A station is restarted at most `intensity` times within `periodMs`; one more death and it stays stopped (GIVEN_UP),
+   while the other stations go on.  
+   Checked by: SupervisorTest.restartsUpToTheLimitThenGivesUp, oldRestartsFallOutOfThePeriod.
+2. Every start, restart, give-up and reset is recorded.  
+   Checked by: SupervisorTest.restartsUpToTheLimitThenGivesUp (the give-up record).
+3. A start that fails counts as a death.  
+   Checked by: SupervisorTest.aStartThatFailsIsADeath.
+4. REST_FOR_ONE stops the stations after the dead one, last-started first, and starts them again in order.  
+   Checked by: SupervisorTest.restForOneTakesTheOnesAfterIt.
+5. Every start and every end of a station is a beat on its pulse, with how long it ran; no station it runs is silent.  
+   Checked by: SupervisorTest.everyStartAndEveryEndIsABeat.

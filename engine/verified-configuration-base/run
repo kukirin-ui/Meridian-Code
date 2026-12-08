@@ -1,4 +1,0 @@
-#!/bin/sh
-# verified-configuration-base run: starts the station's work
-echo "NOTBUILT verified-configuration-base: the station is set up, its program is not written yet"
-exit 3

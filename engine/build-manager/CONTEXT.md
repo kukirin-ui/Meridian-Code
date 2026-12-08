@@ -28,3 +28,8 @@ a finished build, its status, the comparison result
 ## Correction to the map
 
 The map pointed at shared/java/port/Port.java: that file is the apps' bridge to the family (MeridianData, MeridianWork, import), not a build manager.
+
+## Taken in (2026-12-08, with the owner's yes)
+
+- builder (found): Builds one llama.cpp from one preset, static, in its own CMake folder. The same job: building a port's llama.cpp.
+- world-ensure (found): Makes a world's build match its preset: copy an existing build, or build once in the background. The same job: a port's build matching its preset.

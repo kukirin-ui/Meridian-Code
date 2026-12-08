@@ -23,3 +23,8 @@ Decisions:
 
 Not here (their own stations): stopping a port, its health readings, building a port's llama.cpp, checking a preset's
 flags against its build's --help before it is saved, sleeping when idle.
+
+## Taken in (2026-12-08, with the owner's yes)
+
+- settings-to-flags (built): The composed configuration to llama-server flags, for one world and one build. Its code and tests copied the old flag ladder; start-port does the job from a preset.
+- world-starter (built): Starts one world with its build, driver, environment and flags, and says how it went. Its code built the old start script; start-port/script/start.sh is the start now.

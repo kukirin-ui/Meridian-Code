@@ -3,13 +3,32 @@
  "area": "care",
  "id": "pulse",
  "name": "Pulse",
- "kind": "service",
- "state": "planned",
- "purpose": "the system looking after itself: pulse.",
- "after": [],
- "found": [],
+ "kind": "store",
+ "state": "built",
+ "purpose": "Every station's last beat (when it ran, whether it ended well, how long, a note, its last error) and what that beat means for how often the station should run: OK, LATE, FAILING, OFF, NEVER, IDLE or DORMANT.",
+ "after": [
+  "kernel/json"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Beat.java",
+   "symbols": [
+    "MIN_GAP",
+    "mark",
+    "off",
+    "judge",
+    "span",
+    "sentence"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/test/java/com/meridian/core/mind/BeatTest.java"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the system looking after itself: pulse."
+ "manual": "Every part's pulse: when it last ran and how it ended. A part that should run daily and has not is shown as late."
 }

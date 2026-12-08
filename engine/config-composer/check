@@ -1,4 +1,0 @@
-#!/bin/sh
-# config-composer check: start | ready | alive
-echo "READY config-composer: tested (gradle :engine:config-composer:test)"
-exit 0

@@ -1,0 +1,18 @@
+{
+ "station": 1,
+ "area": "ports",
+ "id": "8082",
+ "name": "Port 8082",
+ "kind": "endpoint",
+ "state": "found",
+ "purpose": "Port 8082, Seat 3 (chat): everything for this port in one place: its preset, its own build, its proven settings, its log.",
+ "after": [
+  "engine/port-preset",
+  "engine/start-port"
+ ],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The formatting model server; Chat loads it."
+}

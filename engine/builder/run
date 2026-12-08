@@ -1,4 +1,0 @@
-#!/bin/sh
-# builder run: starts the station's work
-echo "NOTBUILT builder: the station is set up, its program is not written yet"
-exit 3

@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import meridian.engine.flags.Spec;
 import meridian.kernel.jscompat.Js;
 
 /**
@@ -79,7 +78,7 @@ public final class Speed {
     public static List<Point> points(Phone ph) {
         List<Point> p = new ArrayList<>();
         for (Map<String, Object> m : ph.models) {
-            if (Spec.embedding(m) || ph.bpt(m) == 0) continue;
+            if (embedding(m) || ph.bpt(m) == 0) continue;
             Object runs = m.get("benchRuns");
             if (runs instanceof List) for (Object o : (List<Object>) runs) {
                 if (!(o instanceof Map)) continue; Map<String, Object> r = (Map<String, Object>) o;
@@ -89,7 +88,7 @@ public final class Speed {
             Object a0 = ph.autotune.get(Js.string(m.get("id")));
             if (a0 instanceof Map) { Map<String, Object> a = (Map<String, Object>) a0; if (Js.number(a.get("tg")) > 0) p.add(new Point(m, Js.number(a.get("tg")), cls(a.get("label")), or0(a.get("at")), "Auto-tweak")); }
             for (Map<String, Object> r : ph.fits)
-                if (Js.truthy(r.get("ok")) && Js.number(r.get("tg")) > 0 && Spec.path(m.get("file"), ph.dir).equals(r.get("file")))
+                if (Js.truthy(r.get("ok")) && Js.number(r.get("tg")) > 0 && path(m.get("file"), ph.dir).equals(r.get("file")))
                     p.add(new Point(m, Js.number(r.get("tg")), cls(r.get("backend")), date(r.get("date")), "fit test"));
         }
         p.removeIf(x -> x.backend.isEmpty());
@@ -135,5 +134,17 @@ public final class Speed {
         Figure f = figure(be, p, ph); if (f == null || f.bps == 0 || Double.isNaN(f.bps)) return null;
         List<String> others = new ArrayList<>(); for (Point x : f.from) others.add(Js.string(x.m.get("name")));
         return new Prediction(f.bps / ph.bpt(m), false, "predicted from " + String.join(" and ", others.subList(0, Math.min(2, others.size()))) + (others.size() > 2 ? " and " + (others.size() - 2) + " more" : "") + " measured on " + NAME.get(be), NAME.get(be));
+    }
+
+    /* its own helpers */
+
+    /** embedding models and rerankers never chat, so their speeds are not a chat model's */
+    static boolean embedding(Map<String, Object> m) {
+        return Pattern.compile("(?i)embedding|rerank").matcher((tr(m.get("file")) ? Js.string(m.get("file")) : "") + " " + (tr(m.get("name")) ? Js.string(m.get("name")) : "")).find();
+    }
+    /** a model file's full path as a fit test keeps it: ~ is Termux's home, a bare name is in the models folder */
+    static String path(Object f, Object dir) {
+        String s = Js.trim(tr(f) ? Js.string(f) : "").replaceFirst("^~(?=/|\\z)", "/data/data/com.termux/files/home");
+        return s.startsWith("/") ? s : (tr(dir) ? Js.string(dir) : "").replaceFirst("/+\\z", "") + "/" + s;
     }
 }

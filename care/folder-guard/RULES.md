@@ -15,4 +15,10 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Reports what is missing and what does not belong; never moves or deletes a file.  
+   Checked by: FolderGuardTest.onDiskToo (the stray file is still there after the check).
+2. The phone's ~/.meridian holds only config, data, state, cache, run, keys and releases; the first five only one folder
+   per known station.  
+   Checked by: FolderGuardTest.aTidyPhoneHasNothingToReport, theOldLooseFilesAreFound, whatIsMissingIsFound.
+3. A station's own folder is its own business: the guard does not look inside.  
+   Checked by: FolderGuardTest.aStationsOwnFolderIsItsOwnBusiness.

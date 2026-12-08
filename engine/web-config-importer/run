@@ -1,4 +1,0 @@
-#!/bin/sh
-# web-config-importer run: starts the station's work
-echo "NOTBUILT web-config-importer: the station is set up, its program is not written yet"
-exit 3

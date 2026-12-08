@@ -1,4 +1,4 @@
 #!/bin/sh
 # pulse run
-echo "NOTBUILT pulse"
-exit 3
+echo "LIBRARY pulse: used inside Core, nothing to run alone"
+exit 0

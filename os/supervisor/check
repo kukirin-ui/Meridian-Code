@@ -1,4 +1,0 @@
-#!/bin/sh
-# supervisor check: start | ready | alive
-echo "READY supervisor: tested in CI (gradle :os:supervisor:test)"
-exit 0

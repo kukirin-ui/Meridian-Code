@@ -14,6 +14,14 @@
    "symbols": [
     "Index"
    ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "knowledge/pack/vector-search-server.py",
+   "symbols": [
+    "Handler",
+    "main"
+   ]
   }
  ],
  "runs": "on-demand",

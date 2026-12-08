@@ -1,4 +1,4 @@
 #!/bin/sh
 # supervisor run
-echo "NOTBUILT supervisor"
-exit 3
+echo "LIBRARY supervisor: used inside the supervisor process, nothing to run alone"
+exit 0

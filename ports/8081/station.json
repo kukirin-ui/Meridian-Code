@@ -1,0 +1,27 @@
+{
+ "station": 1,
+ "area": "ports",
+ "id": "8081",
+ "name": "Port 8081",
+ "kind": "endpoint",
+ "state": "found",
+ "purpose": "Port 8081, Seat 2 (chat; Seat 1's backup): everything for this port in one place: its preset, its own build, its proven settings, its log.",
+ "after": [
+  "engine/port-preset",
+  "engine/start-port"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/ports-page.js",
+   "symbols": [
+    "role",
+    "label"
+   ]
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The helper model server; Chat loads it."
+}
