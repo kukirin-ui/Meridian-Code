@@ -15,10 +15,10 @@ import java.util.regex.Pattern;
  * runs both on the same presets).
  */
 public final class Preset {
-    public static final List<String> KEYS = List.of("ROLE", "PORT", "BUILD", "MODEL", "CTX", "THREADS", "CORES", "NGL", "ARGS", "WAIT");
+    public static final List<String> KEYS = List.of("ROLE", "PORT", "BUILD", "MODEL", "CTX", "THREADS", "CORES", "NGL", "ARGS", "WAIT", "LORA");
     public static final List<String> ROLES = List.of("chat", "embedding", "rerank");
     private static final Pattern LINE = Pattern.compile("^([A-Z]+)='([^']*)'.*$");
-    private static final Pattern DIGITS = Pattern.compile("\\d+"), CORES = Pattern.compile("[0-9,-]*"), ARGS = Pattern.compile("[A-Za-z0-9_.,:=+/ -]*");
+    private static final Pattern DIGITS = Pattern.compile("\\d+"), CORES = Pattern.compile("[0-9,-]*"), ARGS = Pattern.compile("[A-Za-z0-9_.,:=+/ -]*"), LORA = Pattern.compile("[A-Za-z0-9_.,/+-]*");
 
     public final Map<String, String> values;
     private Preset(Map<String, String> v) { values = v; }
@@ -42,6 +42,11 @@ public final class Preset {
         if (!get("MODEL").startsWith("/")) return "MODEL";
         if (!CORES.matcher(get("CORES")).matches()) return "CORES";
         if (!ARGS.matcher(get("ARGS")).matches()) return "ARGS";
+        String lora = get("LORA");   // the adapters: absolute .gguf paths, comma separated, chat only
+        if (!lora.isEmpty()) {
+            if (!LORA.matcher(lora).matches() || lora.contains(",,") || lora.startsWith(",") || lora.endsWith(",") || !"chat".equals(role())) return "LORA";
+            for (String x : lora.split(",")) if (!x.startsWith("/") || !x.endsWith(".gguf")) return "LORA";
+        }
         String a = " " + get("ARGS") + " ";   // the role's own flag comes from ROLE, never from ARGS
         for (String f : List.of(" --embedding ", " --embeddings ", " --reranking ", " --rerank ")) if (a.contains(f)) return "ARGS";
         return null;
