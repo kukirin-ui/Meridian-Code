@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Every function appears once, every need is a function, no loop  
+   Checked by: RegistryTest.everyFunctionOnceAndEveryNeedExists; tools/check.py (organism --check)
+2. It answers where a function runs, what it needs, who needs it and what blocks it  
+   Checked by: RegistryTest.coreKnowsWhereEachRunsWhatItNeedsAndWhoNeedsIt

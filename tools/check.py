@@ -42,6 +42,10 @@ def areas():
 def main():
     only_check = "--check" in sys.argv
     errs = []
+    # the one registry (bus/organism) must say what the stations say
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "registry.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     everywhere = {a + "/" + n for a, ap in areas() for n in os.listdir(ap) if os.path.isfile(os.path.join(ap, n, "station.json"))}
     for area, ap in areas():
         st = {}
