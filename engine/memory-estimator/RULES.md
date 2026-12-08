@@ -23,3 +23,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: MemoryTest.contextFitSameAsOld (1,500 conversations)
 4. A model's size comes from the owner, the header, the name, the file, else 4 B  
    Checked by: MemoryTest.sizeFromTheNameThenTheFile
+9. What must be in real RAM to start: weights the GPU copies (a MoE with --cpu-moe: its shared weights only), KV, state, buffers, speculative; mapped weights do not count; locked or unmapped, the whole file  
+   Checked by: MemoryTest.aMappedMoeNeedsItsSharedWeightsInRamNotItsExperts, aDenseModelOnTheGpuNeedsItsWeightsInRam
