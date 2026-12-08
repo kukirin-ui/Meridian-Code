@@ -39,9 +39,13 @@
   }
   function run(sh, polls) { return W.termuxRun(sh, polls || 120); }
 
+  /* free space is Core's reading (tlm.phone disk: /data holds Termux's home, and shared storage) */
   function spaceLoad() {
-    run('df -k ' + q(HOME) + ' /storage/emulated/0 2>/dev/null | awk \'NR>1{print $2"|"$3"|"$4"|"$6}\'', 40).then(function (r) {
-      var l = String(r.out || "").trim().split("\n").map(function (x) { var p = x.split("|"); return p.length === 4 ? { total: p[0] * 1024, used: p[1] * 1024, free: p[2] * 1024, at: p[3] } : null; }).filter(Boolean);
+    var T = W.MeridianTelemetry; if (!T) { S.space = null; return; }
+    T.next(function (d) {
+      var k = (d && d.disk) || {}, l = [];
+      if (k.dataTotal != null) l.push({ total: k.dataTotal * 1024, used: (k.dataTotal - k.dataFree) * 1024, free: k.dataFree * 1024, at: "/data" });
+      if (k.sharedTotal != null) l.push({ total: k.sharedTotal * 1024, used: (k.sharedTotal - k.sharedFree) * 1024, free: k.sharedFree * 1024, at: "/storage/emulated" });
       S.space = l.length ? l : null; W.paint();
     });
   }

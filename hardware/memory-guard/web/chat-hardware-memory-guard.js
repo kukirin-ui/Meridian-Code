@@ -1,22 +1,14 @@
-/* Moved unchanged from the old Chat page (apps/chat/web/chat.js) by tools/split_chatjs.js; do not edit here before
-   the whole page is moved: edit the map (tools/chatjs_map.json) and run the tool. This station's functions, in their old order. */
+/* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-/* Free RAM before a model loads: Core's shell helper asks Android to stop cached background apps. */
+/* Free RAM before a model loads: Core's helper asks Android to drop background apps (hardware/task-killer, MeridianStopApps). */
 function meshFreeRam() {
-  if (!meshTune().freeRam || !MeridianCap.has("shell")) return false;
-  MeridianExec.run(FREE_RAM_CMD, "shell", function () { });
+  if (!meshTune().freeRam || !window.MeridianStopApps || !MeridianCap.has("shell")) return false;
+  MeridianStopApps.run({ how: "kill", running: false, what: "Free RAM" });
   return true;
 }
-/* Release RAM: Core's shell helper stops cached background apps; the card shows how much came back. */
+/* Release RAM: the same, on the owner's tap; the toast shows how much came back (Core's readings before and after). */
 function releaseRam() {
-  const before = readPhone().memAvail;
-  if (!MeridianCap.has("shell")) { toast("Release RAM needs Meridian Core running (open Core, start the helper)."); return; }
+  if (!window.MeridianStopApps || !MeridianCap.has("shell")) { toast("Release RAM needs Meridian Core running (open Core, start the helper)."); return; }
   toast("Releasing RAM…"); haptic();
-  MeridianExec.run(FREE_RAM_CMD, "shell", function (r) {
-    setTimeout(function () {
-      const after = readPhone().memAvail, gain = Math.max(0, after - before);
-      toast(r.ok ? "Released " + (gain / 1048576).toFixed(2) + " GB · " + (after / 1048576).toFixed(1) + " GB free" : "Core did not run the command" + (r.why ? ": " + r.why : "."));
-      if (xsheet === "phone") paint();
-    }, 1200);
-  });
+  MeridianStopApps.run({ how: "kill", running: false, what: "Release RAM" }).then(function (r) { toast(r.msg); if (xsheet === "phone") paint(); });
 }

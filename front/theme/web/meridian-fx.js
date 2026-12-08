@@ -311,11 +311,11 @@
       cx.fillStyle = cg; cx.fillRect(VX - S * .2, VY - S * .2, S * .4, S * .4);
       cx.globalCompositeOperation = 'source-over';
     }
-    function readLoad() {   /* CPU speed share from the phone (Gaming reads these already) */
+    function readLoad() {   /* CPU speed share: Core's clock reading (MeridianTelemetry), whatever Core reads already; nothing is read here */
       try {
-        var P2 = W.MeridianPhone; if (!P2 || !P2.sysRead) return;
+        var T = W.MeridianTelemetry; if (!T || !T.fresh()) return;
         var cur = 0, max = 0;
-        for (var c = 0; c < 10; c += 3) { cur += Number(P2.sysRead('/sys/devices/system/cpu/cpu' + c + '/cpufreq/scaling_cur_freq')) || 0; max += Number(P2.sysRead('/sys/devices/system/cpu/cpu' + c + '/cpufreq/cpuinfo_max_freq')) || 0; }
+        T.clocks().cpu.forEach(function (c) { var n = (c.ids || []).length || 1; cur += (c.now || 0) * n; max += (c.hw || 0) * n; });
         if (max > 0) load += (Math.min(1, cur / max) - load) * .5;
       } catch (e) { }
     }

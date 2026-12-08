@@ -30,37 +30,35 @@
   function e(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   /* ---------------------------------------------------------------- 1. detect */
-  var TEMP = 'T=0; for z in ${MSYS:-/sys}/class/thermal/thermal_zone*; do case "$(cat $z/type 2>/dev/null)" in *cpu*|*CPU*|*soc*|*SOC*|*big*|*mid*|*little*|*cluster*|*tsens*) v=$(cat $z/temp 2>/dev/null); [ -n "$v" ] && [ "$v" -gt "$T" ] 2>/dev/null && T=$v;; esac; done; [ "$T" -gt 1000 ] && T=$((T/1000))';
   var DETECT = [
     "set +f",
-    'echo "SOC|$(getprop ro.soc.manufacturer)|$(getprop ro.soc.model)|$(getprop ro.hardware)|$(getprop ro.board.platform)|$(getprop ro.product.model)"',
-    'for c in ${MSYS:-/sys}/devices/system/cpu/cpu[0-9]*; do n=${c##*cpu}; echo "CPU|$n|$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null)|$(cat $c/cpufreq/scaling_max_freq 2>/dev/null)"; done',
-    "awk -F: '/^processor/{p=$2+0} /^CPU part/{gsub(/ /,\"\",$2); print \"PART|\" p \"|\" $2}' ${MPROC:-/proc}/cpuinfo 2>/dev/null",
-    'grep -m1 -E "^Features" ${MPROC:-/proc}/cpuinfo | sed "s/^[^:]*: */FEAT|/"',
-    'echo "MEM|$(grep MemTotal ${MPROC:-/proc}/meminfo | tr -dc 0-9)|$(grep MemAvailable ${MPROC:-/proc}/meminfo | tr -dc 0-9)"',
     'command -v llama-bench >/dev/null 2>&1 && echo "BENCH yes"',
     /* 3.0.32 the two llama.cpps a model can run on: Termux's package and the owner's own build (Tweaks › Build) */
     '[ -x "${PREFIX:-/usr}/bin/llama-bench" ] && echo "BIN|package"; [ -x $HOME/.meridian/bin/llama-bench ] && echo "BIN|build"',
     'echo "BUILD|$(llama-server --version 2>&1 | grep -m1 -oE "version: [0-9]+" | tr -dc 0-9)"',
     'timeout 20 llama-server --list-devices 2>&1 | grep -E "^ +[A-Za-z]+[0-9]*: " | sed "s/^ */DEV|/"',
-    'command -v vulkaninfo >/dev/null 2>&1 && vulkaninfo --summary 2>/dev/null | grep -m1 deviceName | sed "s/.*= */GPU|/"',
-    TEMP + '; echo "TEMP|$T"'
+    'command -v vulkaninfo >/dev/null 2>&1 && vulkaninfo --summary 2>/dev/null | grep -m1 deviceName | sed "s/.*= */GPU|/"'
   ].join("\n");
+  /* The phone (chip, cores and their clocks, CPU features, memory, temperature) is Core's reading (MeridianTelemetry);
+     DETECT asks Termux only about llama.cpp: llama-bench, the two builds, the backends it lists, the Vulkan GPU name. */
+  function phoneFacts(d) {
+    var T = W.MeridianTelemetry, now = T ? T.now() : null, p = T ? T.props() : {}, ck = T ? T.clocks() : { cpu: [] };
+    d.maker = p["ro.soc.manufacturer"] || ""; d.soc = p["ro.soc.model"] || ""; d.hw = p["ro.hardware"] || ""; d.plat = p["ro.board.platform"] || ""; d.model = p["ro.product.model"] || "";
+    ck.cpu.forEach(function (c) { (c.ids || []).forEach(function (id) { d.cpus.push({ id: id, max: (c.hw || 0) * 1000, cap: (c.limit || 0) * 1000 }); if (c.part) d.parts[id] = c.part; }); });
+    d.feat = T ? T.features() : "";
+    if (now) { d.memTotal = now.memTotal || 0; d.memAvail = now.memAvail || 0; d.tempC = now.cpu || 0; }
+    d.fromCore = !!now;
+    return d;
+  }
   function parseDetect(out) {
-    var d = { soc: "", hw: "", plat: "", maker: "", model: "", cpus: [], parts: {}, feat: "", memTotal: 0, memAvail: 0, bench: false, build: 0, bins: [], devs: [], gpu: "", tempC: 0 };
+    var d = phoneFacts({ soc: "", hw: "", plat: "", maker: "", model: "", cpus: [], parts: {}, feat: "", memTotal: 0, memAvail: 0, bench: false, build: 0, bins: [], devs: [], gpu: "", tempC: 0 });
     String(out || "").split("\n").forEach(function (l) {
       var f = l.split("|");
-      if (f[0] === "SOC") { d.maker = f[1] || ""; d.soc = f[2] || ""; d.hw = f[3] || ""; d.plat = f[4] || ""; d.model = f.slice(5).join("|"); }
-      else if (f[0] === "CPU" && /^\d+$/.test(f[1])) d.cpus.push({ id: Number(f[1]), max: Number(f[2]) || 0, cap: Number(f[3]) || 0 });
-      else if (f[0] === "PART") d.parts[f[1]] = f[2];
-      else if (f[0] === "FEAT") d.feat = f.slice(1).join("|").trim();
-      else if (f[0] === "MEM") { d.memTotal = Number(f[1]) || 0; d.memAvail = Number(f[2]) || 0; }
-      else if (/^BENCH yes/.test(l)) d.bench = true;
+      if (/^BENCH yes/.test(l)) d.bench = true;
       else if (f[0] === "BUILD") d.build = Number(f[1]) || 0;
       else if (f[0] === "BIN") d.bins.push(f[1]);
       else if (f[0] === "DEV") d.devs.push(f.slice(1).join("|").trim());
       else if (f[0] === "GPU") { d.gpu = f.slice(1).join("|").trim(); try { if (d.gpu) localStorage.setItem("m-gpu", d.gpu); } catch (er) { } }   /* 3.0.32 Chat's S26 set reads it (chat.js gpuName) */
-      else if (f[0] === "TEMP") { var t = Number(f[1]) || 0; d.tempC = t > 1000 ? t / 1000 : t; }
     });
     d.cpus.sort(function (a, b) { return a.id - b.id; });
     d.hasVk = d.devs.some(function (x) { return /vulkan/i.test(x); });
@@ -138,19 +136,37 @@
     return a.join(" ");
   }
   function smeLine(s) { return s.sme === "off" ? "export GGML_KLEIDIAI_SME=0\n" : s.sme === "auto" ? "unset GGML_KLEIDIAI_SME\n" : /^[1-8]$/.test(String(s.sme || "")) ? "export GGML_KLEIDIAI_SME=" + s.sme + "\n" : ""; }
-  /* one test = one job: cool down, run, report time, cap and errors */
-  function script(m, d, t, reps, coolTo) {
+  /* before a test: wait until Core reads the CPU at or under coolTo (at most COOL_MAX s) -> Promise<{ t, waited }> */
+  function coolDown(coolTo, repaint) {
+    var T = W.MeridianTelemetry, t0 = Date.now();
+    if (!T || !coolTo) return Promise.resolve(null);
+    T.want(true, "autotune");
+    return new Promise(function (done) {
+      var look = function () {
+        var d = T.fresh(), c = d && d.cpu != null ? d.cpu : null, waited = Math.round((Date.now() - t0) / 1000);
+        if (ST.stop || c == null || c <= coolTo || waited >= COOL_MAX) { if (W.MeridianLive) MeridianLive.cooling(null); T.want(false, "autotune"); done(c == null ? null : { t: c, waited: waited }); return; }
+        if (W.MeridianLive) MeridianLive.cooling(c, Math.round(coolTo));
+        setTimeout(look, 5000);
+      };
+      look();
+    });
+  }
+  /* the big cores' cap now (kHz), from Core's reading just after a test */
+  function capNow(d) {
+    var T = W.MeridianTelemetry; if (!T) return Promise.resolve(0);
+    return new Promise(function (done) { T.next(function () { var id = bigCpu(d), c = T.clocks().cpu.filter(function (x) { return (x.ids || []).indexOf(id) >= 0; })[0]; done(c ? (c.limit || 0) * 1000 : 0); }); });
+  }
+  /* one test = one job: run, report time and errors (cooling before and the cap after are Core's readings) */
+  function script(m, d, t, reps) {
     var L = 'F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n' + llamaEnv(meshTuneFor(m))
       + 'command -v llama-bench >/dev/null 2>&1 || { echo "NOBENCH"; exit 4; }\n' + killPort("all") + 'pkill -x llama-bench\n';
     Object.keys(t.env || {}).forEach(function (k) { if (/^[A-Z0-9_]+$/.test(k) && /^[\w.-]*$/.test(String(t.env[k]))) L += "export " + k + "=" + t.env[k] + "\n"; });
     L += smeLine(t.s);
-    if (coolTo) L += 'set +f; i=0; while [ $i -lt ' + (COOL_MAX / 5) + ' ]; do ' + TEMP + '; [ "$T" -le ' + Math.round(coolTo) + ' ] && break; echo "COOLING|$T|' + Math.round(coolTo) + '"; i=$((i+1)); sleep 5; done; echo "COOL|$T|$((i*5))"\n';
     L += 'E=$HOME/.meridian/autotune.err; mkdir -p $HOME/.meridian; S=$(date +%s)\n'
       + binLine(t.s)
       /* line by line (a pipe into grep would hold the lines back until the end): the live window shows each test as it finishes */
       + 'timeout 300 "$LB" -m "$F" ' + args(m, t.s) + " " + BENCH + " -r " + (reps || 1) + ' -o jsonl 2>"$E" | while IFS= read -r l; do case "$l" in "{"*) echo "$l";; esac; done\n'
       + 'echo "TIME|$(( $(date +%s) - S ))"\n'
-      + 'echo "CAP|$(cat ${MSYS:-/sys}/devices/system/cpu/cpu' + bigCpu(d) + '/cpufreq/scaling_max_freq 2>/dev/null)"\n'
       + 'grep -iE "error|fail|abort|unable|not supported|out of memory" "$E" | tail -n 2 | sed "s/^/ERR|/"\necho AT_END\n';
     return L;
   }
@@ -160,8 +176,6 @@
       if (l.charAt(0) === "{") { var o; try { o = JSON.parse(l); } catch (x) { return; } var deep = Number(o.n_depth) > 0, v = Number(o.avg_ts) || 0; if (o.n_prompt > 0 && !o.n_gen) { if (deep) r.pp2 = v; else r.pp = v; } else if (o.n_gen > 0) { if (deep) r.tg2 = v; else r.tg = v; } return; }
       var f = l.split("|");
       if (f[0] === "TIME") r.secs = Number(f[1]) || 0;
-      else if (f[0] === "CAP") r.cap = Number(f[1]) || 0;
-      else if (f[0] === "COOL") r.cool = { t: Number(f[1]) || 0, waited: Number(f[2]) || 0 };
       else if (f[0] === "ERR") r.err = (r.err ? r.err + " " : "") + f.slice(1).join("|").trim();
       else if (/^MISSING/.test(l)) r.err = "the model file was not found";
       else if (/^NOBENCH/.test(l)) r.err = "llama-bench is not installed";
@@ -291,11 +305,14 @@
       var t = list[i++]; ST.cur = ST.tests.indexOf(t); t.state = "run"; t.at = Date.now(); if (repaint) repaint();
       var stg = { A: "Step 1 of 3 · where to run", B: "Step 2 of 3 · fine tuning", C: "Step 3 of 3 · confirming" }[t.stage] || "";
       if (W.MeridianLive) MeridianLive.test({ label: t.label.replace(/^Confirm: /, ""), side: sideOf(t.s), bin: binName(t.s.bin), n: ST.tests.filter(function (x) { return x.r; }).length + 1, tot: ST.tests.length, eta: eta(), stage: stg });
-      return job(script(m, d, t, reps, ST.coolTo), 1200, true, (t.s.bin ? binName(t.s.bin) + ": " : "") + "llama-bench -m " + String(m.file || "").split("/").pop() + " " + args(m, t.s) + " " + BENCH + " -r " + (reps || 1)).then(function (res) {
+      var cooled = null;
+      return coolDown(ST.coolTo, repaint).then(function (c) { cooled = c; return job(script(m, d, t, reps), 1200, true, (t.s.bin ? binName(t.s.bin) + ": " : "") + "llama-bench -m " + String(m.file || "").split("/").pop() + " " + args(m, t.s) + " " + BENCH + " -r " + (reps || 1)); }).then(function (res) {
+        return capNow(d).then(function (cap) { res.cap = cap; return res; });
+      }).then(function (res) {
         if (ST.stop) return next();
         /* 3.0.33 Stop in the live window ends the whole run, not just this test */
         if (res.stopped && !res.crashed) { ST.stop = true; t.state = "skip"; return next(); }
-        var r = parseOne(res.out); if (res.crashed) r.err = "Crashed: " + String(res.crashed).slice(0, 140); if (!res.ok && !r.err) r.err = String(res.out || "Termux did not answer").slice(0, 160);
+        var r = parseOne(res.out); r.cap = res.cap || 0; r.cool = cooled; if (res.crashed) r.err = "Crashed: " + String(res.crashed).slice(0, 140); if (!res.ok && !r.err) r.err = String(res.out || "Termux did not answer").slice(0, 160);
         r.hot = !!(ST.cap0 && r.cap && r.cap < ST.cap0 * 0.97); r.reps = reps;
         t.r = r; t.state = r.err && !(r.pp > 0) ? "fail" : "done"; ST.cur = -1;
         if (!r.err || r.pp > 0) { ST.done.push(r.secs || 0); }

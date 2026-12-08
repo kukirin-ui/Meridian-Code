@@ -413,14 +413,11 @@
     D.documentElement.classList.add('mfx-gl');
     if (NAME === 'gaming') { readLoad(); setInterval(function () { if (!D.hidden) readLoad(); }, 2000); }
   }
-  function readLoad() {   /* how hard the CPU works now: current clock / max clock, averaged over every core */
+  function readLoad() {   /* how hard the CPU works now: Core's clock reading (MeridianTelemetry), now / max over every core */
     try {
-      var P = W.MeridianPhone; if (!P || !P.sysRead) return;
+      var T = W.MeridianTelemetry; if (!T || !T.fresh()) return;
       var cur = 0, max = 0;
-      for (var c = 0; c < 12; c++) {
-        var m = Number(P.sysRead('/sys/devices/system/cpu/cpu' + c + '/cpufreq/cpuinfo_max_freq')) || 0; if (!m) continue;
-        cur += Number(P.sysRead('/sys/devices/system/cpu/cpu' + c + '/cpufreq/scaling_cur_freq')) || 0; max += m;
-      }
+      T.clocks().cpu.forEach(function (c) { var n = (c.ids || []).length || 1; cur += (c.now || 0) * n; max += (c.hw || 0) * n; });
       if (max > 0) api.load += (Math.min(1, cur / max) - api.load) * .5;
     } catch (e) { }
   }

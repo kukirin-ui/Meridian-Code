@@ -1,5 +1,4 @@
-/* Moved unchanged from the old Chat page (apps/chat/web/chat.js) by tools/split_chatjs.js; do not edit here before
-   the whole page is moved: edit the map (tools/chatjs_map.json) and run the tool. This station's functions, in their old order. */
+/* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
 function webMayLeave(local, text) { return !local || X.web === "on" || !!X.online || webOnce || WEB_ASKED.test(String(text || "")); }
 function webWanted(text) { if (webOnce || X.web === "on") return true; if (X.web === "off") return false; return WEB_RX.test(String(text || "")); }

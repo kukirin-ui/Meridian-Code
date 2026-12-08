@@ -2,16 +2,18 @@
    Laid out after the owner's "Phone Performance" dashboard: CPU clusters with their clocks, the GPU clock, temperature with
    the heat guard, memory, and the numbers of the test that is running, as they come. Every number is read, none is made up:
    a reading the phone does not give (the GPU clock without root on many phones) says so.
-   How the readings arrive: a Termux job only answers when it ends, so a benchmark runs detached (like Tweaks › Build) and a
-   short job reads its files every POLL ms: the sampler's lines (S|...) and the test's own output (llama-bench's jsonl, one
-   line per finished test). MeridianLive.run(script, opt) does that and resolves like termuxRun: { ok, out }.
+   How the readings arrive: the phone's readings (clocks, GPU, temperature, memory) are Core's (MeridianTelemetry: Core reads
+   while the window is open). A Termux job only answers when it ends, so a benchmark runs detached (like Tweaks › Build) and a
+   short job reads its output every POLL ms (llama-bench's jsonl, one line per finished test). MeridianLive.run(script, opt)
+   does that and resolves like termuxRun: { ok, out }.
      MeridianLive.open({ title, model, mode: "bench"|"tokens" })   show the window
      MeridianLive.test({ label, side, bin, n, tot, eta, stage })     the test that runs now
      MeridianLive.result({ label, side, bin, pp, tg, pp2, tg2, err }) a finished test
      MeridianLive.tokens({ phase, k, n, cat, tokens, tps, ttft, pass }) Model Lab / Index while they answer
      MeridianLive.done(msg)                                           the run ended (the window stays until closed)
      MeridianLive.run(script, { onOut(lines), max })                  a detached job with live readings
-     MeridianLive.sensors(on)                                         the sampler alone (Model Lab, Index)
+     MeridianLive.sensors(on)                                         Core's readings in the window (on by itself while it is open)
+     MeridianLive.cooling(now, to)                                    waiting for a cool phone (now °C, starts at to °C); cooling(null) ends it
      MeridianLive.polling()                                           a read job is in flight (termuxRun waits for it) */
 (function (W) {
   "use strict";
@@ -23,10 +25,7 @@
   function termLine(l) {
     if (l.charAt(0) === "{") { try { var j = JSON.parse(l), d = Number(j.n_depth) || 0, pp = Number(j.n_prompt) > 0; return (pp ? "pp" + j.n_prompt : "tg" + j.n_gen) + (d ? " @d" + d : "") + "  " + (Number(j.avg_ts) || 0).toFixed(pp ? 0 : 1) + " t/s" + (j.stddev_ts ? " ± " + Number(j.stddev_ts).toFixed(1) : ""); } catch (x) { return l; } }
     var f = l.split("|");
-    if (f[0] === "COOLING") { var t = Number(f[1]) || 0; return "cooling: " + Math.round(t > 1000 ? t / 1000 : t) + " °C, starts at " + f[2] + " °C"; }
-    if (f[0] === "COOL") return "cool enough, start";
     if (f[0] === "TIME") return "took " + f[1] + " s";
-    if (f[0] === "CAP") return "big cores capped at " + (Number(f[1]) / 1e6).toFixed(2) + " GHz";
     if (f[0] === "ERR") return "error: " + f.slice(1).join("|");
     if (l === "AT_END") return "";
     return l;
@@ -36,35 +35,24 @@
   function push(a, v, n) { a.push(v); if (a.length > (n || 60)) a.shift(); }
   function mmss(ms) { var s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
 
-  /* ---------------------------------------------------------------- the sampler (Termux, every 2 s, one cat per reading) */
-  var SAMPLER = [
-    'Y=${MSYS:-/sys}; P=${MPROC:-/proc}',
-    'echo "M|$(cat $Y/devices/system/cpu/cpu[0-9]*/cpufreq/cpuinfo_max_freq 2>/dev/null | tr "\\n" ,)"',
-    'while [ ! -f end ]; do',
-    '  C=$(cat $Y/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq 2>/dev/null | tr "\\n" ,)',
-    /* the GPU clock: Exynos/Mali (MHz), Adreno (Hz), devfreq (Hz); empty when Android closes them */
-    '  G=$(cat $Y/kernel/gpu/gpu_clock 2>/dev/null || { cat $Y/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null || cat $Y/class/devfreq/*gpu*/cur_freq $Y/class/devfreq/*mali*/cur_freq 2>/dev/null; } | head -n 1)',
-    '  B=$(cat $Y/kernel/gpu/gpu_busy 2>/dev/null || cat $Y/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null)',
-    '  T=0; for z in $Y/class/thermal/thermal_zone*; do case "$(cat $z/type 2>/dev/null)" in *cpu*|*CPU*|*soc*|*SOC*|*big*|*mid*|*little*|*tsens*) v=$(cat $z/temp 2>/dev/null); [ -n "$v" ] && [ "$v" -gt "$T" ] 2>/dev/null && T=$v;; esac; done',
-    '  echo "S|$(date +%s)|$C|$(echo $G | tr -dc 0-9)|$(echo $B | tr -dc 0-9)|$T|$(grep -m1 MemAvailable $P/meminfo | tr -dc 0-9)|$(grep -m1 MemTotal $P/meminfo | tr -dc 0-9)"',
-    '  sleep 2',
-    'done'
-  ].join("\n");
-  function feed(lines) {
-    var any = false;
-    lines.forEach(function (l) {
-      var f = l.split("|");
-      if (f[0] === "M") { S.max = f[1].split(",").filter(Boolean).map(Number); any = true; }
-      else if (f[0] === "S" && f.length >= 8) {
-        var c = f[2].split(",").filter(Boolean).map(Number); if (c.length) push(S.cpu, c, 40);
-        var g = Number(f[3]) || 0; if (g) push(S.gpu, g > 1e5 ? g / 1e6 : g, 40);   /* Hz or MHz */
-        S.gpuBusy = f[4] !== "" ? Number(f[4]) : null;
-        var t = Number(f[5]) || 0; if (t) push(S.temp, t > 1000 ? t / 1000 : t, 40);
-        if (Number(f[7])) S.mem = { avail: Number(f[6]) || 0, total: Number(f[7]) };
-        any = true;
-      }
-    });
-    if (any) paint();
+  /* ---------------------------------------------------------------- the phone's readings, from Core */
+  /* one Core reading: per-core clocks (kHz) from each cluster, the GPU clock (MHz) and busy share, the CPU temperature, memory */
+  function feed(d) {
+    var T = W.MeridianTelemetry; if (!d || !T) return;
+    var ck = T.clocks(), cur = [], max = [];
+    ck.cpu.forEach(function (c) { (c.ids || []).forEach(function (i) { cur[i] = (c.now || 0) * 1000; max[i] = (c.hw || 0) * 1000; }); });
+    if (max.length) { S.max = Array.prototype.map.call(max, function (v) { return v || 0; }); push(S.cpu, Array.prototype.map.call(cur, function (v) { return v || 0; }), 40); }
+    if (ck.gpu && ck.gpu.now) push(S.gpu, ck.gpu.now, 40);
+    S.gpuBusy = d.gpuBusy != null ? d.gpuBusy : null;
+    if (d.cpu != null) push(S.temp, d.cpu, 40);
+    if (d.memTotal) S.mem = { avail: d.memAvail || 0, total: d.memTotal };
+    paint();
+  }
+  var hooked = false;
+  function sensors(on) {
+    var T = W.MeridianTelemetry; if (!T) return;
+    if (on && !hooked) { hooked = true; T.on(function (d) { if (S.open && sens) feed(d); }); }
+    sens = on ? true : null; T.want(!!on, "live");
   }
   /* the test's own output while it runs: a finished llama-bench test (jsonl) or the wait for a cool phone */
   function outLines(lines) {
@@ -77,8 +65,6 @@
         c.forEach(function (x, i) { if (/^(pp|tg)\d+( @ d\d+)?$/.test(x)) k = i; });
         if (k > 0 && /^[\d.]+/.test(c[k + 1] || "")) { var v2 = parseFloat(c[k + 1]), dd = / @ d/.test(c[k]); S.cur = S.cur || {}; S.cur[(c[k].charAt(0) === "p" ? "pp" : "tg") + (dd ? "2" : "")] = v2; }
       }
-      else if (/^COOLING\|/.test(l)) { var f = l.split("|"), t = Number(f[1]) || 0; S.cool = { now: t > 1000 ? t / 1000 : t, to: Number(f[2]) || 0 }; }
-      else if (/^COOL\|/.test(l)) S.cool = null;
     });
     paint();
   }
@@ -86,35 +72,35 @@
   /* ---------------------------------------------------------------- the detached job */
   function quick(sc) { inflight = true; if (W.MeridianWatch) MeridianWatch.quiet(); return W.termuxRun(sc, 40).then(function (r) { inflight = false; return r; }, function () { inflight = false; return { ok: false, out: "" }; }); }
   /* 3.0.33 a test can always be stopped, and a crash ends it at once: Stop (in the window while it runs) ends go.sh, its
-     children, llama-bench and the sampler; a crash line in the output (segfault, abort, Vulkan device lost, out of memory,
+     children and llama-bench; a crash line in the output (segfault, abort, Vulkan device lost, out of memory,
      a model that did not load) does the same and says the line. Before, a hung llama-bench held the window and Termux's
      job slot until the 7.5-minute limit. */
-  var KILL = 'cd ' + LIVE + ' 2>/dev/null; P=$(cat pid 2>/dev/null); [ -n "$P" ] && { pkill -P "$P" 2>/dev/null; kill "$P" 2>/dev/null; }; pkill -x llama-bench 2>/dev/null; pkill -f "sh samp.sh" 2>/dev/null; touch end; echo "EXIT stopped" > state; rm -f pid; echo OK';
+  var KILL = 'cd ' + LIVE + ' 2>/dev/null; P=$(cat pid 2>/dev/null); [ -n "$P" ] && { pkill -P "$P" 2>/dev/null; kill "$P" 2>/dev/null; }; pkill -x llama-bench 2>/dev/null; touch end; echo "EXIT stopped" > state; rm -f pid; echo OK';
   var CRASH = /(Segmentation fault|Aborted|device lost|VK_ERROR_DEVICE_LOST|failed to load model|error loading model|unknown model architecture|out of memory|std::bad_alloc|terminate called|Killed)/i;
   var RUN = null, lastStopped = false;
   function stop(why) { if (!RUN) return Promise.resolve(); RUN.stop = why || "Stopped by you"; return quick(KILL); }
   function run(script, opt) {
     opt = opt || {}; lastStopped = false;
-    var go = 'cd ' + LIVE + '\necho $$ > pid\necho RUNNING > state\nsh samp.sh > live 2>/dev/null &\nsh run.sh > out 2>&1; c=$?\ntouch end\necho "EXIT $c" > state\nrm -f pid\n';
-    var start = 'mkdir -p ' + LIVE + ' && cd ' + LIVE + '\nif [ -s pid ] && kill -0 "$(cat pid)" 2>/dev/null; then echo BUSY; exit 0; fi\nrm -f end out live state\n'
-      + 'echo ' + b64(script) + ' | base64 -d > run.sh\necho ' + b64(SAMPLER) + ' | base64 -d > samp.sh\necho ' + b64(go) + ' | base64 -d > go.sh\n'
+    var go = 'cd ' + LIVE + '\necho $$ > pid\necho RUNNING > state\nsh run.sh > out 2>&1; c=$?\ntouch end\necho "EXIT $c" > state\nrm -f pid\n';
+    var start = 'mkdir -p ' + LIVE + ' && cd ' + LIVE + '\nif [ -s pid ] && kill -0 "$(cat pid)" 2>/dev/null; then echo BUSY; exit 0; fi\nrm -f end out state\n'
+      + 'echo ' + b64(script) + ' | base64 -d > run.sh\necho ' + b64(go) + ' | base64 -d > go.sh\n'
       + 'setsid nohup sh go.sh > /dev/null 2>&1 < /dev/null &\necho STARTED';
     if (opt.cmd) termPush("$ " + opt.cmd);
     return W.termuxRun(start, 40).then(function (r) {
       if (!/STARTED/.test(r.out || "")) return { ok: false, out: /BUSY/.test(r.out || "") ? "Another benchmark is still running in Termux." : String(r.out || "Termux did not start the test") };
-      var nl = 0, no = 0, out = [], t0 = Date.now(), max = (opt.max || 330) * 1000, me = RUN = { stop: "" };
+      var no = 0, out = [], t0 = Date.now(), max = (opt.max || 330) * 1000, me = RUN = { stop: "" };
       return new Promise(function (resolve) {
         var finish = function (r) { if (RUN === me) RUN = null; paint(); resolve(r); };
         var step = function () {
           if (me.stop) { lastStopped = true; quick(KILL).then(function () { finish({ ok: false, stopped: true, out: out.join("\n") + "\n" + me.stop }); }); return; }
           if (Date.now() - t0 > max) { quick(KILL).then(function () { finish({ ok: false, out: out.join("\n") + "\nTimed out" }); }); return; }
-          quick("cd " + LIVE + " 2>/dev/null || { echo NONE; exit 0; }\ncat state 2>/dev/null || echo NONE\necho ---LIVE\nsed -n '" + (nl + 1) + ",$p' live 2>/dev/null\necho ---OUT\nsed -n '" + (no + 1) + ",$p' out 2>/dev/null\necho ---END").then(function (r) {
-            var t = String(r.out || ""), a = t.indexOf("---LIVE\n"), b = t.indexOf("---OUT\n"), c = t.lastIndexOf("---END");
-            if (a < 0 || b < 0 || c < 0) { setTimeout(step, POLL); return; }
-            var st = t.slice(0, a).trim(), lv = t.slice(a + 8, b).split("\n"), ot = t.slice(b + 7, c).split("\n");
-            if (lv[lv.length - 1] === "") lv.pop(); if (ot[ot.length - 1] === "") ot.pop();
-            nl += lv.length; no += ot.length; out = out.concat(ot);
-            if (lv.length) feed(lv); if (ot.length) { outLines(ot); if (opt.onOut) opt.onOut(ot); }
+          quick("cd " + LIVE + " 2>/dev/null || { echo NONE; exit 0; }\ncat state 2>/dev/null || echo NONE\necho ---OUT\nsed -n '" + (no + 1) + ",$p' out 2>/dev/null\necho ---END").then(function (r) {
+            var t = String(r.out || ""), b = t.indexOf("---OUT\n"), c = t.lastIndexOf("---END");
+            if (b < 0 || c < 0) { setTimeout(step, POLL); return; }
+            var st = t.slice(0, b).trim(), ot = t.slice(b + 7, c).split("\n");
+            if (ot[ot.length - 1] === "") ot.pop();
+            no += ot.length; out = out.concat(ot);
+            if (ot.length) { outLines(ot); if (opt.onOut) opt.onOut(ot); }
             var bad = ot.filter(function (l) { return CRASH.test(l); })[0];
             if (bad) { lastStopped = true; termPush("error: " + bad); quick(KILL).then(function () { finish({ ok: false, crashed: bad, out: out.join("\n") + "\nCrashed: " + bad }); }); return; }
             if (/^EXIT stopped/.test(st)) { lastStopped = true; finish({ ok: false, stopped: true, out: out.join("\n") + "\nStopped" }); return; }
@@ -127,15 +113,6 @@
       });
     });
   }
-  /* the sampler alone, while Model Lab or the Index talk to llama-server */
-  function sensors(on) {
-    if (!on) { if (sens) { sens.on = false; quick("touch " + LIVE + "/end; echo OK"); } sens = null; return; }
-    if (sens || typeof W.termuxRun !== "function") return;
-    var me = sens = { on: true };
-    run("while [ ! -f " + LIVE + "/end ]; do sleep 2; done", { max: 3600 });
-    var guard = function () { if (!me.on) return; if (!S.open) { sensors(false); return; } setTimeout(guard, 4000); }; guard();
-  }
-
   /* ---------------------------------------------------------------- drawing */
   function spark(a, w, h, top, cls) {
     if (!a || a.length < 2) return '<svg class="lg-sp" viewBox="0 0 ' + w + ' ' + h + '"></svg>';
@@ -291,6 +268,7 @@
     o = o || {}; var keepPos = S.min && S.open;
     S = blank(); S.open = true; S.min = !!keepPos; S.title = o.title || "Benchmark"; S.model = o.model || ""; S.mode = o.mode || "bench"; S.t0 = Date.now();
     clearInterval(tick); tick = setInterval(function () { if (!S.open || S.end) { clearInterval(tick); return; } if (!S.min) paint(); }, 1000);
+    sensors(true); feed(W.MeridianTelemetry && W.MeridianTelemetry.fresh());
     paint();
   }
   function close() { sensors(false); S.open = false; clearInterval(tick); paint(); }
@@ -300,7 +278,8 @@
     result: function (r) { S.res.push(Object.assign({}, r)); if (S.cur && !(r.tg > 0)) S.cur = null; else S.cur = { pp: r.pp, tg: r.tg, pp2: r.pp2, tg2: r.tg2 }; paint(); },
     tokens: function (k) { S.tok = Object.assign(S.tok || {}, k); paint(); },
     done: function (msg) { S.end = Date.now(); S.msg = msg || ""; S.cool = null; sensors(false); paint(); },
-    run: run, sensors: sensors, feed: feed,
+    run: run, sensors: sensors,
+    cooling: function (now, to) { S.cool = now == null ? null : { now: now, to: to }; paint(); },
     polling: function () { return inflight; },
     state: function () { return S; },
     html: html,

@@ -4,7 +4,7 @@
    file and are read as needed (llama.cpp --cpu-moe; mapped memory). What decides if it fits is the part that must stay in
    RAM, not the file size.
      info(m)   from the GGUF: experts, experts used per token, total and active parameters, the experts' share of the file
-     probe()   one Termux read: real RAM, RAM Plus (swap: its own category, never counted as RAM), free storage
+     probe()   Core's reading: real RAM, RAM Plus (swap: its own category, never counted as RAM), free storage
      tier(p)   50 GB of MoE files when the phone has the memory and storage for it, else the smaller 20 GB tier
      fit(m, p) the file within the tier, and the part that must stay in RAM within the real-RAM budget (6 GB: the rest of the
                phone keeps running); RAM Plus is never counted for it. Experts read from storage, or held in memory where
@@ -41,16 +41,15 @@
   }
 
   /* ---------------------------------------------------------------- the phone */
-  var PROBE = 'awk \'/^MemTotal:/{t=$2}/^MemAvailable:/{a=$2}/^SwapTotal:/{s=$2}/^SwapFree:/{f=$2}END{print "MEM|" t "|" a "|" s "|" f}\' /proc/meminfo\n'
-    + 'echo "DISK|$(df -k "$HOME/models" 2>/dev/null | awk \'NR==2{print $4}\')"';
-  function parse(out) {
-    var t = String(out || ""), m = /MEM\|(\d+)\|(\d+)\|(\d*)\|(\d*)/.exec(t), d = /DISK\|(\d+)/.exec(t);
-    if (!m) return null;
-    return { ramMB: Math.round(m[1] / 1024), availMB: Math.round(m[2] / 1024), plusMB: Math.round((Number(m[3]) || 0) / 1024), plusFreeMB: Math.round((Number(m[4]) || 0) / 1024), diskGB: d ? Math.round(d[1] / 1048576) : 0, at: Date.now() };
+  /* real RAM, RAM Plus (swap) and free storage are Core's reading (MeridianTelemetry, tlm.phone); nothing is read here */
+  function fromCore(d) {
+    if (!d || !d.memTotal) return null;
+    var k = d.disk || {};
+    return { ramMB: Math.round(d.memTotal / 1024), availMB: Math.round((d.memAvail || 0) / 1024), plusMB: Math.round((d.swapTotal || 0) / 1024), plusFreeMB: Math.round((d.swapFree || 0) / 1024), diskGB: k.dataFree != null ? Math.round(k.dataFree / 1048576) : 0, at: Date.now() };
   }
   function probe() {
-    if (typeof W.termuxRun !== "function") return Promise.resolve(null);
-    return W.termuxRun(PROBE, 30).then(function (r) { var p = parse(r.out); if (p) { st().probe = p; saveX(); } return p; });
+    var T = W.MeridianTelemetry; if (!T) return Promise.resolve(null);
+    return new Promise(function (done) { T.next(function (d) { var p = fromCore(d); if (p) { st().probe = p; saveX(); } done(p); }); });
   }
   function tier(p) { p = p || st().probe; if (!p) return TIER_SMALL; return p.ramMB >= 11000 && p.diskGB >= TIER_BIG + 10 ? TIER_BIG : TIER_SMALL; }
   function fit(m, p) {
@@ -122,5 +121,5 @@
       + ".moe-fit,.moe-state{margin:6px 0 0;font-size:12.5px}.moe-fit.ok,.moe-state.ok{color:#5ee08f}.moe-fit.tight{color:#ffb020}.moe-fit.no,.moe-state.no{color:#ff8a8a}";
     (document.head || document.documentElement).appendChild(s);
   }
-  W.MeridianMoE = { info: info, parse: parse, probe: probe, tier: tier, fit: fit, route: route, active: active, failed: failed, card: card, wire: wire, BUDGET: REAL_BUDGET_MB };
+  W.MeridianMoE = { info: info, fromCore: fromCore, probe: probe, tier: tier, fit: fit, route: route, active: active, failed: failed, card: card, wire: wire, BUDGET: REAL_BUDGET_MB };
 })(window);
