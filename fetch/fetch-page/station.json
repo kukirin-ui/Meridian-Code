@@ -4,10 +4,31 @@
  "id": "fetch-page",
  "name": "Fetch page",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "NullCloud's work: fetch page.",
  "after": [],
- "found": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/WebGet.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
+   "symbols": [
+    "meshReadPage",
+    "webGet"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity.smali",
+   "symbols": [
+    "n",
+    "o"
+   ]
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

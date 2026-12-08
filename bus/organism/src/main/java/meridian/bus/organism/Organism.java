@@ -43,7 +43,7 @@ public final class Organism {
         { "engine/stop-port", "Stop port", "script", "built", "core", "on-demand", "0", "", "", "Stops what runs on one port and nothing else (TERM, 10 s, KILL)." },
         { "fetch/cache", "Cache", "service", "planned", "nullcloud", "on-demand", "0", "", "", "NullCloud's work: cache." },
         { "fetch/download", "Download", "service", "planned", "nullcloud", "on-demand", "0", "", "", "NullCloud's work: download." },
-        { "fetch/fetch-page", "Fetch page", "service", "planned", "nullcloud", "on-demand", "0", "", "", "NullCloud's work: fetch page." },
+        { "fetch/fetch-page", "Fetch page", "service", "built", "nullcloud", "on-demand", "0", "", "", "NullCloud's work: fetch page." },
         { "fetch/pdf", "Pdf", "service", "planned", "nullcloud", "on-demand", "0", "", "", "NullCloud's work: pdf." },
         { "fetch/studio", "Studio", "service", "planned", "nullcloud", "on-demand", "0", "", "", "NullCloud's work: studio." },
         { "fixer/audit", "Fix audit", "store", "proposed", "parallel", "on-demand", "0", "", "fixer/ladder", "Every fix attempt kept with its evidence, so a replay shows what was tried and why." },
