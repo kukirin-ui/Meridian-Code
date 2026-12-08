@@ -84,23 +84,36 @@ public final class Residency {
         return 0;
     }
 
+    /** wakeScript when the model on the port is not known to Core: the script judges the memory from the file itself */
+    public String wakeScript(int port, String engineJson) { return wakeScript(port, engineJson, -1); }
+
     /**
-     * The Termux script that starts one server: nothing when it already answers; its start.sh when the phone has the real
-     * RAM its model needs (1.2 x the file + 400 MB), counting what background apps can move to RAM Plus; when it does not,
-     * the other demand servers stop first (never an always or manual one). Prints READY, UP, STOPPED p, RAMPLUS,
-     * NOMEM need free move, NOWAKE (no start.sh: this port was never started).
+     * The Termux script that starts one server: nothing when it already answers (UP); its start.sh when the phone has the
+     * real RAM the start needs, counting what background apps can move to RAM Plus; when it does not, the other demand
+     * servers stop first (never an always or manual one). Prints READY, UP, STOPPED p, RAMPLUS, NOMEM need free move,
+     * NOWAKE (no start.sh: this port was never started).
+     *
+     * needMb: what must be in real RAM (memory-estimator's resident(): the weights the GPU copies, KV, buffers; weights
+     * mapped from the file do not count). When Core does not know the model (-1) the script judges from the file: 1.2 x
+     * its size + 400 MB, except a MoE whose start maps it (no --no-mmap, --mlock or -lm none/mlock): at most 3,072 MB.
+     * The old rule was 1.2 x the file for every model, which refused a mapped MoE that runs (the owner's 8080 on
+     * 2026-12-07; 3,072 MB is his fix, kept for this case only: a dense model is still counted whole).
+     * MERIDIAN_MEMINFO (tests) reads another meminfo.
      */
-    public String wakeScript(int port, String engineJson) {
+    public String wakeScript(int port, String engineJson, long needMb) {
         StringBuilder stop = new StringBuilder();
         for (Table.Server s : table.servers) if (s.port != port && "demand".equals(keep(s.port, engineJson))) stop.append(stop.length() > 0 ? " " : "").append(s.port);
         String d = "$HOME/.meridian/ports/" + port;
         return "S=\"" + d + "/start.sh\"\n"
             + "curl -s -m 2 http://127.0.0.1:" + port + "/health 2>/dev/null | grep -q ok && { echo READY; echo UP; exit 0; }\n"
             + "[ -f \"$S\" ] || { echo NOWAKE; exit 0; }\n"
-            + "F=$(sed -n \"s/^F='\\(.*\\)'$/\\1/p\" \"$S\" | head -n 1); NEED=0\n"
-            + "[ -n \"$F\" ] && [ -f \"$F\" ] && NEED=$(( $(stat -c %s \"$F\") / 1048576 * 12 / 10 + 400 ))\n"
-            + "free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }\n"
-            + "move_mb() { awk '/^SwapFree:/ {s=$2} /^Inactive\\(anon\\):/ {i=$2} END {print int((s<i?s:i) / 1024)}' /proc/meminfo; }\n"
+            + "F=$(sed -n \"s/^F='\\(.*\\)'$/\\1/p\" \"$S\" | head -n 1); NEED=0; MI=${MERIDIAN_MEMINFO:-/proc/meminfo}\n"
+            + (needMb >= 0 ? "NEED=" + needMb + "\n"
+               : "if [ -n \"$F\" ] && [ -f \"$F\" ]; then NEED=$(( $(stat -c %s \"$F\") / 1048576 * 12 / 10 + 400 ))\n"
+               + "  head -c 64000000 \"$F\" 2>/dev/null | grep -a -q -E \"ffn_(gate|up)_exps\" && ! grep -q -E -- \"--no-mmap|--mlock|-lm (none|mlock|mmap[+]mlock)\" \"$S\" && [ \"$NEED\" -gt 3072 ] && NEED=3072\n"
+               + "fi\n")
+            + "free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' \"$MI\"; }\n"
+            + "move_mb() { awk '/^SwapFree:/ {s=$2} /^Inactive\\(anon\\):/ {i=$2} END {print int((s<i?s:i) / 1024)}' \"$MI\"; }\n"
             + "FREE=$(free_mb); MOVE=$(move_mb); [ -n \"$MOVE\" ] || MOVE=0\n"
             + "if [ -n \"$FREE\" ] && [ \"$FREE\" -lt \"$NEED\" ]; then\n"
             + "  for P in " + (stop.length() > 0 ? stop : "none") + "; do [ \"$P\" = none ] && continue; for p in $(pgrep -x llama-server); do tr \"\\0\" \" \" < /proc/$p/cmdline | grep -q -- \"--port $P \" && { kill $p; echo \"STOPPED $P\"; }; done; done\n"

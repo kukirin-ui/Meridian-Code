@@ -27,3 +27,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: ResidencyTest.waitingForAStartedServer
 6. An idle server sleeps after its minutes without a request or a busy slot; 0 never sleeps; one watcher per port  
    Checked by: SleepTest (the real script in sh against a stand-in llama-server)
+11. The memory check counts what must be in real RAM: Core's figure when it knows the model; else the file, where a MoE the start maps counts at most 3,072 MB and a dense or locked model counts whole  
+   Checked by: WakeShellTest (sh on sparse files of real sizes; the 2026-12-07 MoE on 8080 now starts, an 8 GB dense model is still refused at 5 GB free)

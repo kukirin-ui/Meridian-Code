@@ -136,9 +136,20 @@ public final class ResidencyTest {
                 assertEquals(at, ((Double) ((List<Object>) c.get("target")).get(i)).intValue(), RES.target(names[i], probe, eng));
                 assertEquals(at, ((Double) ((List<Object>) c.get("portOf")).get(i)).intValue(), RES.portOf(names[i], eng));
             }
-            assertEquals(at, c.get("script"), RES.wakeScript(((Double) c.get("scriptPort")).intValue(), eng));
+            assertEquals(at, memoryRule((String) c.get("script")), RES.wakeScript(((Double) c.get("scriptPort")).intValue(), eng));
             n++;
         }
         assertEquals(2500, n);
+    }
+
+    /** the old script with the one deliberate change: the memory rule (a mapped MoE counts at most 3,072 MB; meminfo can be another file) */
+    static String memoryRule(String old) {
+        String a = "F=$(sed -n \"s/^F='\\(.*\\)'$/\\1/p\" \"$S\" | head -n 1); NEED=0\n[ -n \"$F\" ] && [ -f \"$F\" ] && NEED=$(( $(stat -c %s \"$F\") / 1048576 * 12 / 10 + 400 ))\n";
+        String b = "F=$(sed -n \"s/^F='\\(.*\\)'$/\\1/p\" \"$S\" | head -n 1); NEED=0; MI=${MERIDIAN_MEMINFO:-/proc/meminfo}\n"
+            + "if [ -n \"$F\" ] && [ -f \"$F\" ]; then NEED=$(( $(stat -c %s \"$F\") / 1048576 * 12 / 10 + 400 ))\n"
+            + "  head -c 64000000 \"$F\" 2>/dev/null | grep -a -q -E \"ffn_(gate|up)_exps\" && ! grep -q -E -- \"--no-mmap|--mlock|-lm (none|mlock|mmap[+]mlock)\" \"$S\" && [ \"$NEED\" -gt 3072 ] && NEED=3072\n"
+            + "fi\n";
+        assertTrue(old.contains(a));
+        return old.replace(a, b).replace("' /proc/meminfo; }", "' \"$MI\"; }");
     }
 }
