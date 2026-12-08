@@ -1,4 +1,4 @@
-# GPU world 8081: rules
+# Port 8081, main: rules
 
 What this station must always and never do, and what checks each rule.
 

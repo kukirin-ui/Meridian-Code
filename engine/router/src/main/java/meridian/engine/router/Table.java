@@ -9,19 +9,22 @@ import java.util.TreeMap;
 import meridian.kernel.json.Json;
 
 /**
- * The one table of model servers and jobs (docs/ports.json "models"; this station's conf/models.json). Read and checked
- * here with the old generator's rules (tools/genports.py), so a wrong table is refused when it is loaded, not when a job
- * meets it: a server's port, owner, keep (always, demand, manual) and idle minutes; a job is a seat (one port) or a chain
- * (ports in order), every port a declared server; a process is steps, each a job or a tool.
+ * The one table of model servers and jobs. Not kept anywhere as a list: assemble() builds it from each port's own folder
+ * (ports/PORT/conf/port.json: role, owner, keep, idle; ports/PORT/conf/preset.env: the role it runs) and the router's
+ * conf/jobs.json (which job goes to which ports). Checked with the old generator's rules (tools/genports.py), so a wrong
+ * table is refused when it is loaded, not when a job meets it: a server's port, owner, keep (always, demand, manual) and
+ * idle minutes; a job is a seat (one port) or a chain (ports in order), every port a declared server of the job's role
+ * (chat unless the job says embedding or rerank); a process is steps, each a job or a tool.
+ * read(json) takes the same table as one JSON object (the old docs/ports.json "models" form).
  */
 public final class Table {
     public static final class Server {
-        public final int port; public final String owner, name, what, keep; public final int idle;
-        Server(int port, String owner, String name, String what, String keep, int idle) { this.port = port; this.owner = owner; this.name = name; this.what = what; this.keep = keep; this.idle = idle; }
+        public final int port; public final String owner, name, what, keep, role; public final int idle;
+        Server(int port, String owner, String name, String what, String keep, int idle, String role) { this.port = port; this.owner = owner; this.name = name; this.what = what; this.keep = keep; this.idle = idle; this.role = role; }
     }
     public static final class Job {
-        public final String name, kind, what; public final int[] ports;
-        Job(String name, String kind, int[] ports, String what) { this.name = name; this.kind = kind; this.ports = ports; this.what = what; }
+        public final String name, kind, what, role; public final int[] ports;
+        Job(String name, String kind, int[] ports, String what, String role) { this.name = name; this.kind = kind; this.ports = ports; this.what = what; this.role = role; }
         public boolean chain() { return "chain".equals(kind); }
     }
 
@@ -45,7 +48,9 @@ public final class Table {
             Object idle = v.containsKey("idle") ? v.get("idle") : 0.0;
             if (!(keep.equals("always") || keep.equals("demand") || keep.equals("manual")) || !(idle instanceof Double) || (Double) idle != Math.rint((Double) idle) || (Double) idle < 0 || (Double) idle > 720)
                 throw new IllegalArgumentException("models: server " + port + ": keep must be always, demand or manual and idle 0-720 minutes");
-            servers.add(new Server(Integer.parseInt(port), owner, str(v.get("name")), str(v.get("what")), keep, ((Double) idle).intValue()));
+            String role = v.containsKey("role") ? str(v.get("role")) : "chat";
+            if (!ROLES.contains(role)) throw new IllegalArgumentException("models: server " + port + ": role must be chat, embedding or rerank");
+            servers.add(new Server(Integer.parseInt(port), owner, str(v.get("name")), str(v.get("what")), keep, ((Double) idle).intValue(), role));
         }
         List<Job> jobs = new ArrayList<>();
         for (Map.Entry<String, Object> e : jv.entrySet()) {
@@ -55,14 +60,55 @@ public final class Table {
             if (!kind.equals("seat") && !kind.equals("chain")) throw new IllegalArgumentException("models: job " + name + ": kind must be seat or chain");
             List<Object> ps = v.get("ports") instanceof List ? (List<Object>) v.get("ports") : List.of();
             if (ps.isEmpty() || (kind.equals("seat") && ps.size() != 1)) throw new IllegalArgumentException("models: job " + name + ": a seat has one port, a chain at least one");
+            String role = v.containsKey("role") ? str(v.get("role")) : "chat";
+            if (!ROLES.contains(role)) throw new IllegalArgumentException("models: job " + name + ": role must be chat, embedding or rerank");
             int[] ports = new int[ps.size()];
             for (int i = 0; i < ports.length; i++) {
                 ports[i] = ((Number) ps.get(i)).intValue();
                 if (!sv.containsKey(String.valueOf(ports[i]))) throw new IllegalArgumentException("models: job " + name + ": port " + ports[i] + " is not a declared server");
+                String has = "chat"; for (Server x : servers) if (x.port == ports[i]) has = x.role;
+                if (!has.equals(role)) throw new IllegalArgumentException("models: job " + name + " (" + role + ") sent to port " + ports[i] + ", a " + has + " port");
             }
-            jobs.add(new Job(name, kind, ports, str(v.get("what"))));
+            jobs.add(new Job(name, kind, ports, str(v.get("what")), role));
         }
         return new Table(servers, jobs);
+    }
+
+    static final Set<String> ROLES = Set.of("chat", "embedding", "rerank");
+
+    /**
+     * The table from where it lives. ports: each port's conf/port.json text; roles: the ROLE each port's preset.env runs
+     * (a port without a preset is left out); jobs: the router's conf/jobs.json. A port.json whose port is not its folder's,
+     * or whose role is not its preset's, is refused.
+     */
+    @SuppressWarnings("unchecked")
+    public static Table assemble(Map<Integer, String> ports, Map<Integer, String> roles, String jobs, Set<String> apps) {
+        Map<String, Object> sv = new TreeMap<>();
+        for (Map.Entry<Integer, String> e : new TreeMap<>(ports).entrySet()) {
+            int port = e.getKey(); Map<String, Object> v = map(Json.parse(e.getValue()), "port " + port + "'s port.json");
+            if (!(v.get("port") instanceof Double) || ((Double) v.get("port")).intValue() != port) throw new IllegalArgumentException("models: ports/" + port + "/conf/port.json names port " + v.get("port"));
+            String preset = roles.get(port);
+            if (preset == null) continue;
+            if (!preset.equals(str(v.get("role")))) throw new IllegalArgumentException("models: port " + port + ": port.json says " + v.get("role") + ", its preset runs " + preset);
+            sv.put(String.valueOf(port), v);
+        }
+        Map<String, Object> j = map(Json.parse(jobs), "jobs.json");
+        return read(Json.json(Map.of("servers", sv, "jobs", map(j.get("jobs"), "jobs"))), apps);
+    }
+
+    /** assemble() from a checkout: ports/PORT/conf/{port.json,preset.env} under portsDir, and jobs.json */
+    public static Table fromDir(java.nio.file.Path portsDir, java.nio.file.Path jobs, Set<String> apps) throws java.io.IOException {
+        Map<Integer, String> p = new TreeMap<>(), r = new TreeMap<>();
+        try (java.util.stream.Stream<java.nio.file.Path> s = java.nio.file.Files.list(portsDir)) {
+            for (java.nio.file.Path d : (Iterable<java.nio.file.Path>) s::iterator) {
+                java.nio.file.Path pj = d.resolve("conf/port.json"), pr = d.resolve("conf/preset.env");
+                if (!d.getFileName().toString().matches("\\d+") || !java.nio.file.Files.exists(pj)) continue;
+                int port = Integer.parseInt(d.getFileName().toString());
+                p.put(port, java.nio.file.Files.readString(pj));
+                if (java.nio.file.Files.exists(pr)) for (String l : java.nio.file.Files.readAllLines(pr)) if (l.startsWith("ROLE='") && l.endsWith("'")) r.put(port, l.substring(6, l.length() - 1));
+            }
+        }
+        return assemble(p, r, java.nio.file.Files.readString(jobs), apps);
     }
 
     public Job job(String name) { if (name == null) return null; for (Job j : jobs) if (j.name.equals(name)) return j; return null; }

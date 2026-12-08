@@ -2,10 +2,10 @@
  "station": 1,
  "area": "ports",
  "id": "8083",
- "name": "Port 8083",
+ "name": "Port 8083, the GPU build",
  "kind": "endpoint",
  "state": "found",
- "purpose": "Port 8083, NullCloud's own model (empty until the owner puts one): everything for this port in one place: its preset, its own build, its proven settings, its log.",
+ "purpose": "The GPU build's port: a small model on the GPU. Everything for this port in one place: what it is for (conf/port.json), how it runs (conf/preset.env), its own build, its proven settings, its log.",
  "after": [
   "engine/port-preset",
   "engine/start-port"
@@ -20,5 +20,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "NullCloud's own model server, when it has one."
+ "manual": "The GPU build's port: a small model on the GPU."
 }

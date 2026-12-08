@@ -1,4 +1,4 @@
-# NullCloud endpoint 8083: rules
+# Port 8083, the GPU build: rules
 
 What this station must always and never do, and what checks each rule.
 

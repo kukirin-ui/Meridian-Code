@@ -1,4 +1,4 @@
-# Search world 8085: rules
+# Port 8085, the reranker: rules
 
 What this station must always and never do, and what checks each rule.
 

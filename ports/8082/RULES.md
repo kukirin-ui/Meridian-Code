@@ -1,4 +1,4 @@
-# CPU world 8082: rules
+# Port 8082, the CPU build: rules
 
 What this station must always and never do, and what checks each rule.
 

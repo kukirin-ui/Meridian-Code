@@ -1,8 +1,11 @@
-# MoE world 8080
+# Port 8080, main
 
-The MoE port: dense part in real RAM and on the GPU, experts mapped from storage.
+Main model, seat 1: Chat's answers first; with 8081 it carries the Fixer, Android Lab and research.
 
-- Kind: endpoint · state: found · after: world-starter
+- Kind: endpoint · role: chat · owner: chat · keep: demand, idle 0 min · after: engine/port-preset, engine/start-port
+- conf/port.json: what the port is for (role, owner, keep, idle). The router reads it from here; there is no other list.
+- conf/preset.env: how it runs (build, model, context, threads, cores, GPU layers, arguments). The owner picks the model;
+  any model of the port's role works.
 
 ## Where it is today
 

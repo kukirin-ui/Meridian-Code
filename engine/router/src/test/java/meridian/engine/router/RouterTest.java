@@ -15,13 +15,13 @@ import java.util.zip.GZIPInputStream;
 import meridian.kernel.json.Json;
 import org.junit.Test;
 
-/** The old ModelGateTest and ModelGateRouteTest (Core 3.0.30), on the table in conf/models.json; and the old code's answers. */
+/** The old ModelGateTest and ModelGateRouteTest (Core 3.0.30), on the old table (src/test/resources/old-models.json, the facts they were written for); and the old code's answers. */
 public final class RouterTest {
     static final Set<String> APPS = Set.of("core", "chat", "gaming", "parallel", "nullcloud");
     static final Table T = table();
     static final Router R = new Router(T);
     static final String V1 = "/v1/chat/completions";
-    static Table table() { try { return Table.read(Files.readString(Paths.get("conf/models.json")), APPS); } catch (Exception e) { throw new IllegalStateException(e); } }
+    static Table table() { try { return Table.read(Files.readString(Paths.get("src/test/resources/old-models.json")), APPS); } catch (Exception e) { throw new IllegalStateException(e); } }
 
     
 
@@ -249,6 +249,39 @@ public final class RouterTest {
     }
 
     /* ---------------------------------------------------------------- new */
+
+    /** the table as it is: assembled from ports/PORT/conf and conf/jobs.json, the owner's roster of 2026-12-08 */
+    static Table now() { try { return Table.fromDir(Paths.get("../../ports"), Paths.get("conf/jobs.json"), APPS); } catch (Exception e) { throw new IllegalStateException(e); } }
+
+    @Test
+    public void theTableIsThePortsFoldersAndTheJobs() {
+        Table t = now();
+        StringBuilder b = new StringBuilder();
+        for (Table.Server s : t.servers) b.append(s.port).append(' ').append(s.role).append(' ').append(s.owner).append(' ').append(s.keep).append('\n');
+        assertEquals("8080 chat chat demand\n8081 chat chat demand\n8082 chat chat demand\n8083 chat chat demand\n8084 embedding core always\n8085 rerank core demand\n", b.toString());
+        assertArrayEquals(new int[] { 8080, 8081 }, t.job("chat").ports);
+        assertArrayEquals(new int[] { 8081, 8080 }, t.job("fix").ports);
+        assertArrayEquals(new int[] { 8080, 8081 }, t.job("research").ports);
+        assertArrayEquals(new int[] { 8084 }, t.job("embed").ports);
+        assertArrayEquals(new int[] { 8085 }, t.job("rerank").ports);
+        assertNull(t.server(8089)); assertNull(t.server(8086));                     // 8089 is gone; 8086 runs no model
+    }
+
+    @Test
+    public void aJobGoesOnlyToPortsOfItsRole() {
+        String port = "{\"port\":8084,\"role\":\"embedding\",\"owner\":\"core\",\"keep\":\"always\",\"idle\":0}";
+        String chat = "{\"port\":8080,\"role\":\"chat\",\"owner\":\"chat\",\"keep\":\"demand\",\"idle\":0}";
+        Map<Integer, String> ports = Map.of(8084, port, 8080, chat); Map<Integer, String> roles = Map.of(8084, "embedding", 8080, "chat");
+        assertEquals(1, Table.assemble(ports, roles, "{\"jobs\":{\"embed\":{\"kind\":\"seat\",\"ports\":[8084],\"role\":\"embedding\"}}}", APPS).jobs.size());
+        for (String jobs : new String[] {
+                "{\"jobs\":{\"chat\":{\"kind\":\"chain\",\"ports\":[8080,8084]}}}",                       // a chat job on the embedding port
+                "{\"jobs\":{\"embed\":{\"kind\":\"seat\",\"ports\":[8080],\"role\":\"embedding\"}}}",  // an embedding job on a chat port
+                "{\"jobs\":{\"x\":{\"kind\":\"seat\",\"ports\":[8084],\"role\":\"vision\"}}}" })
+            try { Table.assemble(ports, roles, jobs, APPS); fail(jobs); } catch (IllegalArgumentException expected) { assertTrue(expected.getMessage().startsWith("models: ")); }
+        try { Table.assemble(ports, Map.of(8084, "rerank", 8080, "chat"), "{\"jobs\":{}}", APPS); fail("port.json and preset disagree"); } catch (IllegalArgumentException expected) { assertTrue(expected.getMessage().contains("its preset runs rerank")); }
+        try { Table.assemble(Map.of(8085, port), Map.of(8085, "embedding"), "{\"jobs\":{}}", APPS); fail("a port.json in another port's folder"); } catch (IllegalArgumentException expected) { assertTrue(expected.getMessage().contains("names port 8084")); }
+        assertEquals("a port without a preset runs nothing and is no server", 1, Table.assemble(ports, Map.of(8080, "chat"), "{\"jobs\":{}}", APPS).servers.size());
+    }
 
     @Test
     public void aWrongTableIsRefusedWhenRead() {

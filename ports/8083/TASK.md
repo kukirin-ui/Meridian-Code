@@ -1,4 +1,4 @@
-# NullCloud endpoint 8083: open work
+# Port 8083, the GPU build: open work
 
 State: found.
 

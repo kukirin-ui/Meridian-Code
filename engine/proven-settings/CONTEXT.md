@@ -1,11 +1,18 @@
 # Proven settings
 
-the model ports: proven settings.
+Ranks what bench-runner measured for a port and hands the best three to Core's knowledge. Keeps no database of its own.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: planned · after: bench-runner, port-preset
 
-## Taken in (2026-12-08, with the owner's yes)
+How it is built (decided 2026-12-08, from the owner's AutoTune example, its Mind adapter):
+- Core's Mind (library/mind) is the only place knowledge is kept ("no app keeps a second database of record"). A result
+  goes there as mind.put {kind card, title, body: the model, the preset's values, the numbers, the exact arguments; tags:
+  port, role, build, moe} and mind.outcome {learner proven-settings, action bench, reward, evidence measured, card}.
+- The trust is never set here. Mind applies kernel/trust's rule to the evidence: measured on this phone gives OBSERVED,
+  a web source SOURCE; only Core raises it.
+- What it needs while it runs (the candidates, the partial results) is scratch under ~/.meridian/engine/proven-settings/
+  and may be thrown away.
+- The owner applies a result to a port (port-preset's set.sh); nothing changes a preset by itself.
 
-- verified-configuration-base (found): Settings that ran on a phone with measured speed and RAM; web values stay candidates until they run here once. The same job.
-- bench-output-to-config-record (found): A measured run to an entry in the configuration base. A measured run becomes a proven setting here.
-- web-config-importer (planned): A configuration found online to a candidate entry with its source link. A setting found online is a candidate here until it runs on the phone.
+Taken from the AutoTune example: candidates with their source, top three, the Mind payloads, real RAM only.
+Not taken: its own SQLite of record (Mind is the store); 4 to 8 servers measured at once (see bench-runner).

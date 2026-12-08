@@ -21,7 +21,7 @@ import org.junit.Test;
 public final class ResidencyTest {
     static final Table T = table();
     static final Residency RES = new Residency(T);
-    static Table table() { try { return Table.read(Files.readString(Paths.get("../router/conf/models.json")), Set.of("core", "chat", "gaming", "parallel", "nullcloud")); } catch (Exception e) { throw new IllegalStateException(e); } }
+    static Table table() { try { return Table.read(Files.readString(Paths.get("../router/src/test/resources/old-models.json")), Set.of("core", "chat", "gaming", "parallel", "nullcloud")); } catch (Exception e) { throw new IllegalStateException(e); } }
     private static Router.Probe probe(final Map<Integer, Router.Health> m) { return port -> { Router.Health h = m.get(port); return h == null ? Router.Health.DOWN : h; }; }
 
 @Test

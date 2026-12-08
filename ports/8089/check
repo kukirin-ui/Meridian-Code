@@ -1,4 +1,0 @@
-#!/bin/sh
-# reranker-8089 check: says whether the station is ready (0) or not
-echo "NOTBUILT reranker-8089"
-exit 3

@@ -1,4 +1,4 @@
 #!/bin/sh
-# model-endpoint-8084 check: says whether the station is ready (0) or not
-echo "NOTBUILT model-endpoint-8084"
+# search-world-8085 check: says whether the station is ready (0) or not
+echo "NOTBUILT search-world-8085"
 exit 3

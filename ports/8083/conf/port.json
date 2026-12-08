@@ -1,0 +1,9 @@
+{
+ "port": 8083,
+ "role": "chat",
+ "owner": "chat",
+ "name": "gpu",
+ "keep": "demand",
+ "idle": 3,
+ "what": "The GPU build's port: a small model on the GPU"
+}

@@ -1,8 +1,18 @@
 # Bench runner
 
-Short measurements of one world: speed tests, the thread sweep, drafting on and off, Auto-tweak's grid.
+Measures one port's preset on the phone: reading and writing speed (llama-bench), real RAM after load (the process's
+RSS/PSS against the Fit's answer), the heat. Nothing is applied and nothing is stored here: the numbers go to
+proven-settings, which ranks them and hands the best to Core's knowledge.
 
-- Kind: script · state: found · after: world-starter
+- Kind: script · state: found · after: start-port, fit
+
+How it is built (decided 2026-12-08, from the owner's AutoTune example and his rule that the parts are mutually exclusive
+in RAM):
+- One measurement at a time, never several servers at once: on a phone 4 to 8 llama-servers side by side end in Android
+  ending Termux, and two runs on the same cores slow each other, so the numbers would be wrong too.
+- Each candidate is asked to the Fit first; NO_FIT and UNKNOWN are not run.
+- Each candidate carries where it came from (the port's preset, a measured source such as the S26 SoC preset, a rule, the
+  sweep), so a result can say why it was tried.
 
 ## Where it is today
 

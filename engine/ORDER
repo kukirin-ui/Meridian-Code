@@ -8,12 +8,12 @@ model-catalog                      proposed  gguf-reader
 model-store                        planned   -
 port-health                        planned   -
 port-preset                        built     -
-proven-settings                    planned   -
 router                             built     backup-chain, kernel/json
 search-index                       found     -
 start-port                         built     port-preset
-bench-runner                       found     start-port
+bench-runner                       found     start-port, fit
 meridian-engine                    planned   start-port
+proven-settings                    planned   bench-runner, port-preset
 residency-manager                  built     router, kernel/json, fit, start-port
 speed-predictor                    built     gguf-reader, bench-runner, kernel/jscompat, kernel/json
 stop-port                          planned   -

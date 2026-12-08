@@ -5,9 +5,10 @@
  "name": "Bench runner",
  "kind": "script",
  "state": "found",
- "purpose": "Short measurements of one world: speed tests, the thread sweep, drafting on and off, Auto-tweak's grid.",
+ "purpose": "Measures one port's preset on the phone, one at a time: reading and writing speed, real RAM after load, heat. Nothing is applied and nothing is stored here: the numbers go to proven-settings.",
  "after": [
-  "start-port"
+  "start-port",
+  "fit"
  ],
  "found": [
   {

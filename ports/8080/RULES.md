@@ -1,4 +1,4 @@
-# MoE world 8080: rules
+# Port 8080, main: rules
 
 What this station must always and never do, and what checks each rule.
 
