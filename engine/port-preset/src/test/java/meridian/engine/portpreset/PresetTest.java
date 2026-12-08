@@ -1,0 +1,65 @@
+package meridian.engine.portpreset;
+
+import static org.junit.Assert.*;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.List;
+import java.util.Random;
+import org.junit.Test;
+
+/** The preset format: the shipped presets, check.sh and Preset.java agreeing, and set.sh changing one key safely. */
+public final class PresetTest {
+    static String[] sh(String... a) throws Exception {
+        Process p = new ProcessBuilder(a).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        p.waitFor(); String[] l = out.split("\n"); return new String[] { l[l.length - 1], String.valueOf(p.exitValue()) };
+    }
+    static String script(String n) { return Paths.get("script/" + n).toAbsolutePath().toString(); }
+
+    @Test public void theShippedPresetsAreValidOnePerPort() throws Exception {
+        for (int p : new int[] { 8080, 8081, 8082, 8085, 8089 }) {
+            Path f = Paths.get("conf/presets/" + p + ".env"); Preset x = Preset.read(Files.readString(f));
+            assertNull(p + "", x.problem()); assertEquals(p, x.port());
+            assertEquals("OK " + p + " " + x.role(), sh("sh", script("check.sh"), f.toString())[0]);
+            assertEquals(Preset.read(x.text()).values, x.values);
+        }
+        assertEquals("embedding", Preset.read(Files.readString(Paths.get("conf/presets/8085.env"))).role());
+        assertEquals("rerank", Preset.read(Files.readString(Paths.get("conf/presets/8089.env"))).role());
+    }
+
+    /** 1,000 presets with one or two values changed: the script and the Java name the same problem, or none */
+    @Test public void theScriptAndTheJavaAgree() throws Exception {
+        String base = Files.readString(Paths.get("conf/presets/8085.env"));
+        String[][] vals = { { "ROLE", "chat", "embedding", "rerank", "vision", "" }, { "PORT", "8085", "80", "1024", "1025", "65535", "65536", "008085", "x", "" },
+            { "BUILD", "cpu", "gpu", "package", "vulkan" }, { "MODEL", "/m.gguf", "m.gguf", "" }, { "CTX", "2048", "2k", "" }, { "THREADS", "2", "-1" },
+            { "CORES", "0-5", "", "0,1", "a" }, { "NGL", "0", "99", "x" }, { "WAIT", "60", "" },
+            { "ARGS", "-np 1 --embedding --pooling last", "--embedding", "--pooling last", "--reranking --pooling rank", "--reranking --pooling mean", "-np 1; ls", "-np 1 $(x)", "" } };
+        Random r = new Random(7); Path f = Files.createTempFile("preset", ".env");
+        for (int i = 0; i < 1000; i++) {
+            Preset p = Preset.read(base);
+            for (int n = 0; n < 1 + r.nextInt(2); n++) { String[] v = vals[r.nextInt(vals.length)]; p = p.with(v[0], v[1 + r.nextInt(v.length - 1)]); }
+            Files.writeString(f, p.text());
+            String got = sh("sh", script("check.sh"), f.toString())[0], want = p.problem() == null ? "OK " + p.get("PORT") + " " + p.role() : "BADPRESET " + p.problem();
+            assertEquals(p.text(), want, got);
+        }
+    }
+
+    @Test public void setChangesOneKeyAndRefusesWhatWouldBreakThePreset() throws Exception {
+        Path f = Files.createTempFile("preset", ".env"); Files.copy(Paths.get("conf/presets/8089.env"), f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        String before = Files.readString(f);
+        assertEquals("SET THREADS", sh("sh", script("set.sh"), f.toString(), "THREADS", "4")[0]);
+        assertEquals("4", Preset.read(Files.readString(f)).get("THREADS"));
+        assertEquals(before.replace("THREADS='2'", "THREADS='4'"), Files.readString(f));          // comments and order kept
+        String now = Files.readString(f);
+        for (String[] bad : new String[][] { { "ARGS", "-np 1 --reranking", "BADPRESET ARGS" }, { "ARGS", "x'; rm -rf ~; '", "BADPRESET ARGS" },
+                { "CTX", "big", "BADPRESET CTX" }, { "COLOR", "red", "BADKEY COLOR" }, { "ROLE", "chat", "BADPRESET ARGS" } }) {
+            String[] r = sh("sh", script("set.sh"), f.toString(), bad[0], bad[1]);
+            assertEquals(bad[1], bad[2], r[0]); assertEquals("4", r[1]);
+            assertEquals("left as it was", now, Files.readString(f));
+        }
+        assertEquals(List.of(), List.of(f.getParent().toFile().list((d, n) -> n.startsWith(f.getFileName() + ".new"))));   // no copy left behind
+    }
+}

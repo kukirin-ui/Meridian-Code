@@ -1,0 +1,27 @@
+# Port presets: rules
+
+What this station must always and never do, and what checks each rule.
+
+## For every station
+
+1. Uses only the stations named in `after` in station.json.  
+   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check.py (import scan, not written yet).
+2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
+   Checked by: tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
+3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
+   Checked by: tools/coverage.py and this station's tests.
+4. Every read and write of its data goes through this station; nobody else opens its files or tables.  
+   Checked by: not checked yet.
+
+## Its own
+
+1. Every port has one preset in one format: ROLE, PORT, BUILD, MODEL, CTX, THREADS, CORES, NGL, ARGS, WAIT; 8080 8081 8082 chat, 8085 embedding, 8089 rerank  
+   Checked by: PresetTest.theShippedPresetsAreValidOnePerPort
+2. A preset is read, never run; a value outside its form is refused  
+   Checked by: PresetTest.theScriptAndTheJavaAgree
+3. A role's preset holds what the role cannot run without: embedding --embedding and --pooling; rerank --reranking and --pooling rank; chat neither  
+   Checked by: PresetTest.theScriptAndTheJavaAgree, setChangesOneKeyAndRefusesWhatWouldBreakThePreset
+4. Core (Preset.java) and the phone (check.sh) judge a preset the same way  
+   Checked by: PresetTest.theScriptAndTheJavaAgree (1,000 changed presets)
+5. Every port is changed the same way, one key at a time; a change that would break the preset leaves it as it was  
+   Checked by: PresetTest.setChangesOneKeyAndRefusesWhatWouldBreakThePreset

@@ -15,15 +15,13 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. A port starts only from its own preset and its own build; another port's build or Termux's is never taken instead (NOBUILD)  
-   Checked by: StartPortTest.aPortNeverUsesAnotherBuild
-2. A flag the build refuses is a wrong preset (BADFLAG): one start, nothing dropped, no second try  
+1. A port starts only from its own preset, checked by engine/port-preset, and its own build; another port's or Termux's build is never taken (NOBUILD)  
+   Checked by: StartPortTest.aPortNeverUsesAnotherBuild, aPresetWithoutWhatItsRoleNeedsNeverStarts
+2. READY means the port does its job: chat answers /health, embedding returns a vector, rerank orders a test pair right; a server that cannot is stopped (BADMODEL)  
+   Checked by: StartPortTest.anEmbeddingPortIsReadyOnlyWhenItGivesAVector, aRerankPortIsReadyOnlyWhenItOrdersATestPairRight
+3. A flag the build refuses is a wrong preset (BADFLAG): one start, nothing dropped, no second try  
    Checked by: StartPortTest.aRefusedFlagIsAWrongPresetNotSomethingToDrop
-3. A preset is read, never run: a value with ; $( or anything outside its form is refused before a start (BADPRESET); Core checks the same rules  
-   Checked by: StartPortTest.aPresetIsReadNeverRun
-4. This preset's model already answering is UP; anything else on the port is stopped first; no other port is touched  
+4. UP only when exactly this preset runs on the port; another model, or the same with other settings, is stopped and started again; no other port is touched  
    Checked by: StartPortTest.theSameModelAlreadyAnsweringIsUpAnotherIsReplaced
-5. Every way out has its own last line and exit code (READY, UP, FAIL, SLOW, MISSING, BADPRESET, BADFLAG, NOBUILD)  
+5. Every way out has its own last line and exit code  
    Checked by: StartPortTest.aPortStartsFromItsPreset, howItEndsWhenItCannotStart
-6. The shipped presets are valid and read back the same  
-   Checked by: StartPortTest.theShippedPresetsAreValid

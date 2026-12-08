@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import meridian.engine.portpreset.Preset;
 import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
@@ -35,14 +36,15 @@ public final class StartPortTest {
         try (var in = getClass().getResourceAsStream("/fake-llama-server")) { Files.write(b, in.readAllBytes()); }
         b.toFile().setExecutable(true);
     }
-    String preset(int p, String model, String args, String build) {
-        return "PORT='" + p + "'\nBUILD='" + build + "'\nMODEL='" + home.resolve(model) + "'\nCTX='4096'\nTHREADS='2'\nCORES=''\nNGL='99'\nARGS='" + args + "'\nWAIT='20'\n";
+    String preset(int p, String model, String args, String build) { return preset(p, model, args, build, "chat"); }
+    String preset(int p, String model, String args, String build, String role) {
+        return "ROLE='" + role + "'\nPORT='" + p + "'\nBUILD='" + build + "'\nMODEL='" + home.resolve(model) + "'\nCTX='4096'\nTHREADS='2'\nCORES=''\nNGL='99'\nARGS='" + args + "'\nWAIT='20'\n";
     }
     static final class Run { String out; int code; String last() { String[] l = out.trim().split("\n"); return l[l.length - 1]; } }
     Run start(String preset) throws Exception {
         Path f = home.resolve("preset.env"); Files.writeString(f, preset);
         ProcessBuilder b = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), f.toString()).redirectErrorStream(true);
-        b.environment().put("HOME", home.toString());
+        b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(60, TimeUnit.SECONDS));
         Run r = new Run(); r.out = out; r.code = p.exitValue(); return r;
@@ -65,6 +67,8 @@ public final class StartPortTest {
         r = start(preset(port, "other.gguf", "-np 1", "gpu"));
         assertEquals(r.out, "READY " + port + " 4096", r.last());
         assertTrue(lastArgs().contains("other.gguf"));
+        r = start(preset(port, "other.gguf", "-np 1 --jinja", "gpu"));
+        assertEquals("the same model with other settings is started again", "READY " + port + " 4096", r.last());
     }
 
     @Test public void aPortNeverUsesAnotherBuild() throws Exception {
@@ -93,16 +97,32 @@ public final class StartPortTest {
             String p = preset(port, "model.gguf", "-np 1", "gpu").replace(bad[0], bad[1]);
             Run r = start(p);
             assertEquals(bad[1], 4, r.code); assertTrue(r.last(), r.last().startsWith("BADPRESET "));
-            assertEquals(bad[1], r.last().substring(10), Preset.read(p).problems().get(0));
+            assertEquals(bad[1], r.last().substring(10), Preset.read(p).problem());
         }
         assertFalse("nothing in a preset was run", Files.exists(home.resolve("owned")));
     }
 
-    @Test public void theShippedPresetsAreValid() throws Exception {
-        for (int p : new int[] { 8080, 8081, 8082 }) {
-            Preset x = Preset.read(Files.readString(Paths.get("conf/presets/" + p + ".env")));
-            assertEquals(p + "", List.of(), x.problems()); assertEquals(p, x.port());
-            assertEquals(Preset.read(x.text()).values, x.values);
-        }
+    @Test public void anEmbeddingPortIsReadyOnlyWhenItGivesAVector() throws Exception {
+        Run r = start(preset(port, "model.gguf", "-np 1 --embedding --pooling last -b 2048 -ub 2048", "cpu", "embedding"));
+        assertEquals(r.out, 0, r.code); assertEquals("READY " + port + " 4096", r.last());
+        set("noembed", "");
+        r = start(preset(port, "model.gguf", "-np 1 --embedding --pooling mean", "cpu", "embedding"));
+        assertEquals(r.out, 6, r.code); assertEquals("BADMODEL " + port + " no vector from /v1/embeddings", r.last());
+    }
+
+    @Test public void aRerankPortIsReadyOnlyWhenItOrdersATestPairRight() throws Exception {
+        Run r = start(preset(port, "model.gguf", "-np 1 --reranking --pooling rank", "cpu", "rerank"));
+        assertEquals(r.out, 0, r.code); assertEquals("READY " + port + " 4096", r.last());
+        set("badrank", "");
+        r = start(preset(port, "model.gguf", "-np 1 --reranking --pooling rank -c 4096", "cpu", "rerank"));
+        assertEquals(r.out, 6, r.code); assertEquals("BADMODEL " + port + " the test pair was not ordered (scores 0.0002 0.0001)", r.last());
+        Thread.sleep(500);
+        assertFalse("a server that cannot do its job is stopped", new ProcessBuilder("curl", "-s", "-m", "1", "http://127.0.0.1:" + port + "/health").start().getInputStream().readAllBytes().length > 0);
+    }
+
+    @Test public void aPresetWithoutWhatItsRoleNeedsNeverStarts() throws Exception {
+        Run r = start(preset(port, "model.gguf", "-np 1 --embedding", "cpu", "rerank"));
+        assertEquals(4, r.code); assertEquals("BADPRESET ARGS", r.last());
+        assertFalse("nothing was started", Files.exists(fake.resolve("args")));
     }
 }

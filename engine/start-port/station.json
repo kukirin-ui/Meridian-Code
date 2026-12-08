@@ -6,7 +6,9 @@
  "kind": "script",
  "state": "built",
  "purpose": "Starts one port's llama-server from that port's own preset (its build, model, flags, environment) and says how it went.",
- "after": [],
+ "after": [
+  "port-preset"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
@@ -39,7 +41,8 @@
   "MISSING",
   "BADPRESET",
   "BADFLAG",
-  "NOBUILD"
+  "NOBUILD",
+  "BADMODEL"
  ],
  "parameters": [
   {
@@ -48,6 +51,7 @@
   }
  ],
  "uses": [
+  "engine/port-preset: the port's preset and its check (script/check.sh)",
   "the port's own build: ~/.meridian/ports/PORT/bin/llama-server (BUILD gpu or cpu) or Termux's (package)",
   "the port's own env: ~/.meridian/ports/PORT/env"
  ],

@@ -1,0 +1,3 @@
+#!/bin/sh
+# port-preset run: sh run check <preset.env> | sh run set <preset.env> KEY value
+H=$(dirname "$0"); c=$1; shift; exec sh "$H/script/$c.sh" "$@"
