@@ -4,9 +4,11 @@
  "id": "gguf-reader",
  "name": "GGUF reader",
  "kind": "converter",
- "state": "found",
+ "state": "built",
  "purpose": "Reads a model file's header: architecture, layers, experts, context length, vocabulary, size.",
- "after": [],
+ "after": [
+  "kernel/json"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

@@ -3,7 +3,7 @@ backup-chain                       found     -
 builder                            found     -
 build-manager                      found     builder
 embedding-service-8090             merged    -
-gguf-reader                        found     -
+gguf-reader                        built     kernel/json
 adapter-manager                    found     gguf-reader
 memory-estimator                   found     gguf-reader
 model-catalog                      proposed  gguf-reader

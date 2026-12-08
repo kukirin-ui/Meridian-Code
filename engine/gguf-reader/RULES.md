@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Reads a header as the old Chat reader did, field for field, including headers cut short, one bit wrong or not a model  
+   Checked by: GgufTest.sameAsOld (the old functions cut from chat.js unchanged and run in node; 4,000 random headers)
+2. Text in a header is decoded as the browser did (a broken sequence is one U+FFFD, a leading BOM dropped)  
+   Checked by: GgufTest.textAsTheBrowserDecodedIt (3,000 byte strings decoded by node's TextDecoder)
+3. Parameters come from the size label, else the shapes, else the file size and its quant; the first quant named in the file name wins  
+   Checked by: GgufTest.sameAsOld, aRealHeaderIsReadAndAWrongFileIsNot

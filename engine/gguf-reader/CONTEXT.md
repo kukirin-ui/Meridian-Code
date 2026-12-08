@@ -2,25 +2,15 @@
 
 Reads a model file's header: architecture, layers, experts, context length, vocabulary, size.
 
-- Kind: converter · state: found · after: none
+- Kind: converter · state: built · after: kernel/json (only to read its golden in the tests)
 
-## Where it is today
+src/main/java/meridian/engine/gguf/:
+- Gguf.java: read(first bytes) or readBase64(the Termux answer) -> Meta (arch, layers, heads, KV heads, key/value
+  sizes, context, experts, vocabulary, the hybrid and MTP fields); bpwOf(file name); params(meta, bytes, file).
+  The phone reads the first HEAD_BYTES (48 KB) of the file: the numbers come before the tokenizer.
+- Js.java, Utf8.java, Base64Forgiving.java: how the old JavaScript turned header values into numbers and text (Number(),
+  String(), Math.round, TextDecoder, atob), so the answers stay the same.
 
-- apps/chat/web/chat.js (ggufMeta, bpwOf, paramsFromMeta, fitReadMeta)
+Counts stay doubles, as they were: the KV and memory sums built on them (memory-estimator) give the same results.
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
-
-## What the code really does
-
-- ggufMeta() parses the GGUF key/value header in the page (JavaScript, from bytes Termux reads with head -c), not with a llama.cpp tool.
-- fitReadMeta() runs the Termux read and stores the result on the model record (m.meta).
-- paramsFromMeta() turns tensor counts into a parameter count; bpwOf() guesses bits per weight from the quant name.
-- Its output is used by the memory estimator, the MoE world, the draft-model picker and the speed predictor: one reader, several readers of its result.
-
-## Inputs
-
-a model file path
-
-## Outputs
-
-metadata record: arch, layers, experts, experts used, context, vocab, bytes, parameters
+golden/: golden.js cuts ggufMeta, BPW, bpwOf and paramsFromMeta out of chat.js unchanged and runs them in node.

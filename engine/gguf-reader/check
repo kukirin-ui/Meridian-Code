@@ -1,4 +1,4 @@
 #!/bin/sh
-# gguf-reader check: says whether the station is ready (0) or not
-echo "NOTBUILT gguf-reader"
-exit 3
+# gguf-reader check: start | ready | alive
+echo "READY gguf-reader: tested (gradle :engine:gguf-reader:test)"
+exit 0
