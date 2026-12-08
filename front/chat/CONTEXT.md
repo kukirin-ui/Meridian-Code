@@ -31,3 +31,8 @@ same way, and only the named functions are gone.
   preset-from-page.js from the page's settings, written to ~/.meridian/ports/PORT/preset.env, started by start.sh).
   Gone: roleScript, semScript; the wake's files are presets now. update/setup's engine-install.js puts the engine's
   scripts into Termux (they ship in the app as engine/...). meshScript stays only for the benches, until their merge.
+- 2026-12-08, Core manages the starts: with Core, the page hands it the preset and asks for "wake" (Core's WorkService:
+  the Fit, then start.sh); without Core it runs the same start in Termux. meridian-jobs.js gained run(kind, req) for
+  Core's work kinds (termux, wake). The speculative and context-fit tests go through engine/bench-runner (engine-bench.js,
+  bench.sh now also reports prompt tokens, peak memory and drafted tokens). Gone: meshScript, srvThen, startFile,
+  slotSaveBeforeKill, specOpts, memOpts, killMain. No page code starts a llama-server any other way now.

@@ -84,44 +84,10 @@ function draftFlags(tu) {
   f.push("--spec-draft-p-min " + DRAFT_PMIN);
   return f.join(" ");
 }
-/* the speculative part of the start script: SPEC (current llama.cpp names, with the draft model's own settings), SPECMIN
-   (the same without those settings), SPECOLD (builds before the rename: a draft model and --draft-max only); each one that
-   llama-server refuses steps down to the next, then off. Auto (the default): the MTP head when the model file carries one
-   (found in the script), plus n-gram drafting on top; nothing for this is left on when the owner picks Off.
-   A second draft model is used ONLY when the owner picks "Draft model only": on a phone it runs on the same Vulkan GPU in
-   shared memory, where llama.cpp serialises it behind the main model (issue #23126: the draft step ~100,000x slower,
-   no gain), and a 0.8B same-family draft gave only regressions in public tests (discussion #22473); it also takes the RAM the
-   pipeline's second model needs. */
-function specOpts(m, tu) {
-  tu = tu || meshTuneFor(m);
-  const mode = advOk(tu, "spec") ? tu.adv.spec : "auto";
-  if (mode === "off") return { mode: mode, sh: 'SPEC=""; SPECMIN=""; SPECOLD=""; SPECT=off\n' };
-  const useDraft = mode === "draft", d = useDraft ? draftFor(m, tu) : null;
-  const nmax = advOk(tu, "dmax") ? tu.adv.dmax : "3";
-  return { mode: mode, draft: d, sh: 'SPEC=""; SPECMIN=""; SPECOLD=""; SPECT=""; MD=""; DX=""; DR=' + sq(d ? d.file : "") + '\n'
-    + (mode === "auto" || mode === "mtp" ? '[ "$MTPN" -gt 0 ] 2>/dev/null && SPECT=draft-mtp\n' : '')
-    + (mode === "mtp" ? '[ -z "$SPECT" ] && echo "NOTE this model file has no MTP head; speculative decoding is off for it"\n' : '')
-    + (useDraft && draftFind(m) ? '[ -z "$SPECT" ] && { ' + draftFind(m).replace(/\n$/, "") + '; }\n' : '')
-    + (useDraft ? '[ -z "$SPECT" ] && [ -n "$DR" ] && [ -f "$DR" ] && { SPECT=draft-simple; MD="-md $DR"; DX=' + sq(" " + draftFlags(tu)) + '; SPECOLD="-md $DR --draft-max ' + nmax + '"; }\n' : '')
-    + (mode === "auto" || mode === "ngram" ? 'SPECT="${SPECT:+$SPECT,}ngram-simple"\n' : '')
-    + '[ -n "$SPECT" ] && SPEC="--spec-type $SPECT $MD"; case "$SPECT" in *draft-*) SPEC="$SPEC --spec-draft-n-max ' + nmax + '";; esac\n'
-    + 'SPECMIN="$SPEC"; [ -n "$DX" ] && SPEC="$SPEC$DX"\n' };
-}
 /* memory: the prompt cache in RAM (--cache-ram, a phone-sized 2048 MiB unless the owner sets it), chats kept on disk
    (--slot-save-path, oldest dropped past the disk cap), and MoE experts left in mapped memory that can stream from storage
    (--cpu-moe) when a MoE model runs on the GPU and no expert placement was set by hand */
 function slotsOn(tu) { return !(tu && tu.adv && tu.adv.slots === "off"); }
-function memOpts(m, tu) {
-  tu = tu || meshTuneFor(m);
-  /* 3.0.33 a MoE keeps 256 MB of prompt cache in RAM unless the owner set one: the 2 GB default sits next to its mapped
-     experts and the KV on a 12 GB phone, and Android ends Termux first */
-  const moe = !!(m && m.meta && Number(m.meta.experts) > 1);
-  const cram = advOk(tu, "cram") ? tu.adv.cram : moe ? "256" : "2048", cap = advOk(tu, "slotcap") ? Number(tu.adv.slotcap) : 2048;
-  const moeAuto = !(tu.adv && tu.adv.moe === "off") && !advOk(tu, "ncmoe");
-  return 'MEM="--cache-ram ' + cram + '"\n'
-    + (slotsOn(tu) ? 'S="$HOME/.meridian/slots"; mkdir -p "$S"; MEM="$MEM --slot-save-path $S"; ls -1t "$S" 2>/dev/null | { T=0; while IFS= read -r f; do z=$(stat -c %s "$S/$f" 2>/dev/null || echo 0); T=$((T+z)); [ $T -gt ' + (cap * 1048576) + ' ] && rm -f "$S/$f"; done; }\n' : '')
-    + (moeAuto ? '[ "$MOEN" -gt 0 ] 2>/dev/null && [ "$NGL" != 0 ] && { MEM="$MEM --cpu-moe"; echo "MOE experts in mapped memory (--cpu-moe)"; }\n' : '');
-}
 /* 3.0.00 llama.cpp replaced --mlock and --no-mmap with -lm/--load-mode (auto, none, mmap, mlock, mmap+mlock; common/arg.cpp,
    MIT). now: the new flag; old: the same choice for a build from before the rename (the start script swaps it in). */
 function loadMode(tu, m) {

@@ -48,6 +48,7 @@
   "core-link.js": "bus/link/web/core-link.js",
   "core-telemetry.js": "hardware/system/web/core-telemetry.js",
   "embedding-search.js": "engine/search-index/web/embedding-search.js",
+  "engine-bench.js": "engine/bench-runner/web/engine-bench.js",
   "engine-install.js": "update/setup/web/engine-install.js",
   "engine-start.js": "engine/start-port/web/engine-start.js",
   "engine/bench-runner/script/bench.sh": "engine/bench-runner/script/bench.sh",

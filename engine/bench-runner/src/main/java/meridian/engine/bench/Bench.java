@@ -37,7 +37,7 @@ public final class Bench {
         public final boolean ok; public final String why; public final double pp, tg, temp; public final long anonMb, fileMb;
         Measured(boolean ok, String why, double pp, double tg, long anon, long file, double temp) { this.ok = ok; this.why = why; this.pp = pp; this.tg = tg; this.anonMb = anon; this.fileMb = file; this.temp = temp; }
     }
-    static final Pattern RESULT = Pattern.compile("^RESULT (\\d+) pp=([0-9.]+) tg=([0-9.]+) anon=(\\d+) file=(\\d+) temp=([0-9.]+|-)$");
+    static final Pattern RESULT = Pattern.compile("^RESULT (\\d+) pp=([0-9.]+) tg=([0-9.]+) anon=(\\d+) file=(\\d+) temp=([0-9.]+|-)(?: pn=\\d+ peak=\\d+ draft=\\d+ acc=\\d+)?$");
 
     public static Measured parse(String out) {
         String[] lines = (out == null ? "" : out.trim()).split("\n"); String last = lines[lines.length - 1].trim();
