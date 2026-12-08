@@ -137,7 +137,6 @@ the model ports: each port has its own preset and build; start, stop, health, sp
 - **fit** (built)  
   web: moe.js (part)
 - **backup-chain** (found)
-- **meridian-engine** (planned)
 
 ## ports
 
@@ -147,10 +146,10 @@ one folder per port, everything for that port in one place: its preset (role, bu
 - **8081** (found)
 - **8082** (found)
 - **8083** (found)
-- **8084** (planned)
+- **8084** (found)
 - **8085** (found)
 - **8086** (planned)
-- **8089** (found)
+- **8089** (planned)
 
 ## agent
 
@@ -255,6 +254,7 @@ Core's knowledge: cards, the tree, the index, search, learning, the mirror every
 - **tree-link** (built)
 - **vectors** (built)
 - **words** (built)
+- **heal** (planned)
 
 # Sensors and voice (sensors)
 

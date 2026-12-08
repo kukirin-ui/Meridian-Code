@@ -1,4 +1,0 @@
-#!/bin/sh
-# meridian-engine run: starts the station's work
-echo "NOTBUILT meridian-engine: the station is set up, its program is not written yet"
-exit 3
