@@ -4,14 +4,18 @@
  "id": "world-starter",
  "name": "World starter",
  "kind": "script",
- "state": "found",
+ "state": "built",
  "purpose": "Starts one world with its build, driver, environment and flags, and says how it went.",
  "after": [
   "world-registry",
   "model-catalog",
   "world-ensure",
   "settings-to-flags",
-  "adapter-manager"
+  "adapter-manager",
+  "residency-manager",
+  "config-composer",
+  "kernel/jscompat",
+  "kernel/json"
  ],
  "found": [
   {

@@ -1,4 +1,4 @@
 #!/bin/sh
-# world-starter check: says whether the station is ready (0) or not
-echo "NOTBUILT world-starter"
-exit 3
+# world-starter check: start | ready | alive
+echo "READY world-starter: tested (gradle :engine:world-starter:test)"
+exit 0

@@ -29,12 +29,13 @@ public final class SleepTest {
         Files.writeString(home.resolve("server.log"), "");
         Thread.sleep(200);
     }
-    @After public void tearDown() throws Exception { if (server != null) server.destroyForcibly(); }
+    final java.util.List<Process> watchers = new java.util.ArrayList<>();
+    @After public void tearDown() throws Exception { if (server != null) server.destroyForcibly(); for (Process w : watchers) w.destroyForcibly(); }
 
     Process watch() throws Exception {
         ProcessBuilder b = new ProcessBuilder("sh", home.resolve(".meridian/ports/idle-watch.sh").toString(), String.valueOf(port), home.resolve("server.log").toString());
         b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_WATCH_S", "0.2");
-        return b.redirectErrorStream(true).start();
+        Process w = b.redirectErrorStream(true).start(); watchers.add(w); return w;
     }
     void idle(int m) throws Exception { Files.writeString(home.resolve(".meridian/ports/" + port + "/idle"), m + "\n"); }
     String sleepLog() throws Exception { Path p = home.resolve(".meridian/ports/" + port + "/sleep.log"); return Files.exists(p) ? Files.readString(p) : ""; }

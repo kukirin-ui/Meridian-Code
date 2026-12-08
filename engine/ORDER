@@ -8,6 +8,7 @@ adapter-manager                    found     gguf-reader
 memory-estimator                   built     gguf-reader, kernel/jscompat
 model-catalog                      proposed  gguf-reader
 router                             built     backup-chain, kernel/json
+residency-manager                  built     router, kernel/json
 search-index                       found     -
 settings-to-flags                  built     kernel/jscompat, kernel/json
 verified-configuration-base        found     -
@@ -16,7 +17,7 @@ web-config-importer                planned   verified-configuration-base
 workspace-selector                 found     -
 world-ensure                       found     build-manager
 world-registry                     proposed  -
-world-starter                      found     world-registry, model-catalog, world-ensure, settings-to-flags, adapter-manager
+world-starter                      built     world-registry, model-catalog, world-ensure, settings-to-flags, adapter-manager, residency-manager, config-composer, kernel/jscompat, kernel/json
 bench-runner                       found     world-starter
 bench-output-to-config-record      found     bench-runner, verified-configuration-base
 cpu-world-8082                     found     world-starter
@@ -26,7 +27,6 @@ model-endpoint-8084                planned   world-starter
 moe-world-8080                     found     world-starter
 nullcloud-endpoint-8083            found     world-starter
 reranker-8089                      found     world-starter
-residency-manager                  built     world-starter, router, kernel/json
 search-world-8085                  found     world-starter
 search-index-endpoint-8086         found     search-world-8085, search-index
 speed-predictor                    proposed  gguf-reader, bench-runner

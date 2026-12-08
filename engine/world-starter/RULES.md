@@ -15,4 +15,13 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The start script is the old Chat meshScript, character for character  
+   Checked by: StartTest.sameAsOld (meshScript and all it calls cut from chat.js unchanged, run in node; 1,500 models, settings and seats)
+2. Run for real: a model starts and says what runs (READY, BACKEND, SPEC, MTP, VKINFO, NCTX); a missing file and an unknown architecture stop it first  
+   Checked by: StartShellTest (sh against a stand-in llama-server)
+3. Each refused thing steps down alone, with a NOTE: speculative, a thinking flag, -lm, the cache options, one named flag (the others stay), the adapters, the GPU on Auto  
+   Checked by: StartShellTest.eachRefusedThingStepsDownAlone, adaptersGoBeforeTheModelIsGivenUp, flashAttentionAndAutoGpu
+4. A server that dies ends in FAIL with the log's end, at once, not after 170 s  
+   Checked by: StartShellTest.aServerThatDiesEndsInFail
+5. Loading the main port keeps the owner's other ports running  
+   Checked by: StartShellTest.loadingTheMainPortKeepsTheOwnersOtherPorts
