@@ -1,0 +1,43 @@
+name: chat
+# Meridian Chat from Meridian-Code: the APK (tools/build-chat.sh), unsigned, and a copy signed with a throwaway key made for
+# this run, to install and test. Not the family key (that stays on the owner's phone): Android refuses the test copy over
+# the owner's Chat, so it is for a phone without it, or the owner signs the unsigned one with the family key.
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    env:
+      BUILD_TOOLS: "35.0.0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - name: Android SDK parts
+        run: |
+          for i in 1 2 3; do ( yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;$BUILD_TOOLS" > /dev/null ) && break; [ "$i" = 3 ] && exit 1; sleep 30; done
+          echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-35/android.jar" >> "$GITHUB_ENV"
+          echo "D8=$ANDROID_HOME/build-tools/$BUILD_TOOLS/d8" >> "$GITHUB_ENV"
+          echo "AAPT2=$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt2" >> "$GITHUB_ENV"
+          echo "APKSIGNER=$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" >> "$GITHUB_ENV"
+          echo "ZIPALIGN=$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" >> "$GITHUB_ENV"
+      - name: Build Meridian Chat
+        run: sh tools/build-chat.sh out
+      - name: Sign a test copy with a throwaway key
+        run: |
+          set -eu
+          K=$(mktemp -d)
+          keytool -genkeypair -keystore "$K/t.p12" -storetype PKCS12 -storepass test -keypass test -alias t -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Meridian test build (throwaway)"
+          for f in out/*-unsigned.apk; do
+            n=$(basename "$f" -unsigned.apk)
+            "$ZIPALIGN" -f -p 4 "$f" "$K/$n.apk"
+            "$APKSIGNER" sign --ks "$K/t.p12" --ks-pass pass:test --out "out/$n-test.apk" "$K/$n.apk"
+            "$APKSIGNER" verify --verbose "out/$n-test.apk" | grep -E "^Verified using v[123]"
+          done
+          rm -rf "$K"; ls -l out
+      - uses: actions/upload-artifact@v6
+        with:
+          name: meridian-chat
+          path: out/*.apk
+          if-no-files-found: error

@@ -44,3 +44,10 @@ skill-trees.js by meridian-router.js, meridian-licenses.js by index.html), and t
 SHA-256 of each inline script. Compared with the old assembly: the same files except chat.js (its pieces), the three
 merged files (port-windows.js, meridian-jobs.js, autotune.js), and config.json and sandbox-sets/, which nothing in Chat
 reads (only the old meshConfig, which no page calls, and Parallel).
+
+The app (src/android): MainActivity (the old one's screen, window, keyboard, lifecycle and bridges, from its smali),
+Deck (window.MeridianPhone: every call a page makes, each to its station), TermuxResult (the manifest's receiver),
+AndroidManifest.xml (the old package, permissions, queries and component names, so it installs over the old app) and
+res (the old icon and xml). conf/version.properties: versionCode 164 (the old app is 163), versionName 4.0.0.
+Built by tools/build-chat.sh (javac, d8, aapt2) from the stations tools/chat_sources.py lists; .github/workflows/chat.yml
+builds it on every push and signs a test copy with a throwaway key.

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Meridian Chat, built from Meridian-Code (tools/build-chat.sh). The package, permissions, queries and component names
+     are the old app's (clean-meridian apps/chat/android/AndroidManifest.xml), so it installs over it and the family finds it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.meridian.chat">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND"/>
+    <permission android:name="com.meridian.permission.FAMILY_PREFS" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.meridian.permission.FAMILY_PREFS"/>
+    <permission android:name="com.meridian.permission.CORE" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.meridian.permission.CORE"/>
+    <permission android:name="com.meridian.permission.FAMILY_RUN" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.meridian.permission.FAMILY_RUN"/>
+    <permission android:name="com.meridian.permission.ELEVATION" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.meridian.permission.ELEVATION"/>
+    <queries>
+        <package android:name="com.meridian.parallel.private"/>
+        <package android:name="com.meridian.core"/>
+        <package android:name="com.termux"/>
+        <package android:name="com.termux.api"/>
+        <package android:name="com.meridian.shell.gaming"/>
+        <package android:name="com.meridian.parallel"/>
+        <package android:name="com.meridian.chat"/>
+        <package android:name="com.meridian.chat.private"/>
+        <package android:name="com.meridian.nullcloud"/>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="mailto"/>
+        </intent>
+    </queries>
+    <application android:allowBackup="true" android:dataExtractionRules="@xml/data_extraction_rules" android:enableOnBackInvokedCallback="false" android:extractNativeLibs="true" android:fullBackupContent="@xml/backup_rules" android:hardwareAccelerated="true" android:icon="@drawable/ic_launcher" android:label="Meridian Chat" android:networkSecurityConfig="@xml/network_security_config" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="true" android:hardwareAccelerated="true" android:launchMode="singleTop" android:name="com.meridian.shell.MainActivity" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <receiver android:exported="false" android:name="com.meridian.shell.TermuxResult"/>
+        <receiver android:exported="false" android:name="com.meridian.shell.agent.ParallelReply"/>
+        <provider android:authorities="com.meridian.chat.cloud" android:exported="true" android:name="com.meridian.chat.CloudGate" android:readPermission="com.meridian.permission.FAMILY_RUN" android:writePermission="com.meridian.permission.FAMILY_RUN"/>
+        <provider android:authorities="com.meridian.chat.brain" android:exported="true" android:name="com.meridian.shell.BrainProvider" android:readPermission="com.meridian.permission.FAMILY_RUN" android:writePermission="com.meridian.permission.FAMILY_RUN"/>
+        <provider android:authorities="com.meridian.chat.familyprefs" android:exported="true" android:name="com.meridian.shell.FamilyPrefs" android:readPermission="com.meridian.permission.FAMILY_PREFS" android:writePermission="com.meridian.permission.FAMILY_PREFS"/>
+        <activity android:exported="false" android:name="com.meridian.port.PickActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <service android:name="com.meridian.port.Lease" android:exported="true" android:permission="com.meridian.permission.CORE"/>
+    </application>
+</manifest>

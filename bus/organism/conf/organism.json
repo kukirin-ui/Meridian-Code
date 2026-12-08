@@ -972,7 +972,27 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "the apps: chat.",
-   "depends": []
+   "depends": [
+    "agent/turn",
+    "bus/link",
+    "care/health",
+    "cloud/complete",
+    "cloud/platforms",
+    "core/secrets",
+    "engine/model-store",
+    "fetch/fetch-page",
+    "front/shell",
+    "front/theme",
+    "hardware/battery",
+    "hardware/system",
+    "phone/apps",
+    "phone/device-actions",
+    "phone/files",
+    "phone/net-switch",
+    "phone/termux-jobs",
+    "update/setup",
+    "voice/ears"
+   ]
   },
   {
    "id": "front/core-hub",
@@ -2295,6 +2315,82 @@
   [
    "fixer/templates",
    "kernel/json"
+  ],
+  [
+   "front/chat",
+   "agent/turn"
+  ],
+  [
+   "front/chat",
+   "bus/link"
+  ],
+  [
+   "front/chat",
+   "care/health"
+  ],
+  [
+   "front/chat",
+   "cloud/complete"
+  ],
+  [
+   "front/chat",
+   "cloud/platforms"
+  ],
+  [
+   "front/chat",
+   "core/secrets"
+  ],
+  [
+   "front/chat",
+   "engine/model-store"
+  ],
+  [
+   "front/chat",
+   "fetch/fetch-page"
+  ],
+  [
+   "front/chat",
+   "front/shell"
+  ],
+  [
+   "front/chat",
+   "front/theme"
+  ],
+  [
+   "front/chat",
+   "hardware/battery"
+  ],
+  [
+   "front/chat",
+   "hardware/system"
+  ],
+  [
+   "front/chat",
+   "phone/apps"
+  ],
+  [
+   "front/chat",
+   "phone/device-actions"
+  ],
+  [
+   "front/chat",
+   "phone/files"
+  ],
+  [
+   "front/chat",
+   "phone/net-switch"
+  ],
+  [
+   "front/chat",
+   "phone/termux-jobs"
+  ],
+  [
+   "front/chat",
+   "update/setup"
+  ],
+  [
+   "front/chat",
+   "voice/ears"
   ],
   [
    "hardware/profiles",

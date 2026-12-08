@@ -1,0 +1,93 @@
+package com.meridian.shell;
+
+import android.app.Activity;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import meridian.agent.turn.AgentBridge;
+import meridian.cloud.platforms.OpenRouterModels;
+import meridian.core.secrets.Secrets;
+import meridian.engine.modelstore.HfBridge;
+import meridian.fetch.page.PageReader;
+import meridian.fetch.page.WebGet;
+import meridian.hardware.battery.BatteryTemp;
+import meridian.hardware.system.SysFiles;
+import meridian.phone.apps.AppsBridge;
+import meridian.phone.deviceactions.DeviceBridge;
+import meridian.phone.files.FilesBridge;
+import meridian.phone.netswitch.Vpn;
+import meridian.phone.termuxjobs.TermuxBridge;
+import meridian.voice.ears.Ears;
+
+/**
+ * window.MeridianPhone: the old shell's Deck, now only the connections. Every call the pages make is here and goes to
+ * the one station that does it; calls no page makes are not carried over (atlas/CHAT.md lists them).
+ */
+public final class Deck {
+    final Activity act; final TermuxBridge termux; final FilesBridge files; final AppsBridge apps; final DeviceBridge device;
+    final Secrets keys; final HfBridge hf; final Ears ears; final AgentBridge agent;
+
+    Deck(Activity act, WebView web, TermuxBridge termux, FilesBridge files, AppsBridge apps, DeviceBridge device, Secrets keys, HfBridge hf, Ears ears, AgentBridge agent) {
+        this.act = act; this.termux = termux; this.files = files; this.apps = apps; this.device = device; this.keys = keys; this.hf = hf; this.ears = ears; this.agent = agent;
+    }
+
+    /* phone/termux-jobs */
+    @JavascriptInterface public String startJob(String cmd) { return termux.startJob(cmd); }
+    @JavascriptInterface public String jobStatus() { return termux.jobStatus(); }
+    @JavascriptInterface public String cancelJob() { return termux.cancelJob(); }
+    @JavascriptInterface public String termuxCheck() { return termux.termuxCheck(); }
+    @JavascriptInterface public String termuxLinked() { return termux.termuxLinked(); }
+    @JavascriptInterface public String askTermuxPermission() { return termux.askTermuxPermission(); }
+    @JavascriptInterface public void openTermux() { termux.openTermux(); }
+    @JavascriptInterface public String openInTermux(String cmd) { return termux.openInTermux(cmd); }
+    @JavascriptInterface public void markLinked() { termux.markLinked(); }
+    @JavascriptInterface public String firstConnect(String setup, String note) { return termux.firstConnect(setup, note); }
+    @JavascriptInterface public void termuxBattery() { termux.termuxBattery(); }
+
+    /* phone/files */
+    @JavascriptInterface public String entries(String p) { return files.entries(p); }
+    @JavascriptInterface public String makeDir(String p) { return files.makeDir(p); }
+    @JavascriptInterface public String readFile(String p) { return files.readFile(p); }
+    @JavascriptInterface public String writeFile(String p, String text) { return files.writeFile(p, text); }
+    @JavascriptInterface public void pickAttach(String kind) { files.pickAttach(kind); }
+
+    /* phone/apps */
+    @JavascriptInterface public boolean appInstalled(String pkg) { return apps.appInstalled(pkg); }
+    @JavascriptInterface public void open(String url) { apps.open(url); }
+    @JavascriptInterface public void openApp(String pkg) { apps.openApp(pkg); }
+    @JavascriptInterface public void openDeviceSettings(String which) { apps.openDeviceSettings(which); }
+
+    /* phone/device-actions, phone/net-switch, hardware */
+    @JavascriptInterface public void clip(String text) { device.clip(text); }
+    @JavascriptInterface public void haptic() { device.haptic(); }
+    @JavascriptInterface public void hideKeyboard() { device.hideKeyboard(); }
+    @JavascriptInterface public boolean vpnActive() { return Vpn.active(act); }
+    @JavascriptInterface public int batteryTemp() { return BatteryTemp.read(act); }
+    @JavascriptInterface public String sysRead(String path) { return SysFiles.read(path); }
+
+    /* core/secrets, cloud/platforms */
+    @JavascriptInterface public boolean hasApiKey() { return keys != null && keys.hasApiKey(); }
+    @JavascriptInterface public boolean hasProviderKey(String p) { return keys != null && keys.hasProviderKeyFor(p); }
+    @JavascriptInterface public String saveApiKey(String k) { return keys == null ? "fail" : keys.saveApiKey(k); }
+    @JavascriptInterface public String saveProviderKey(String p, String k) { return keys == null ? "fail" : keys.saveProviderKey(p, k); }
+    @JavascriptInterface public String openRouterModels() { return keys == null || !keys.hasApiKey() ? "{\"ok\":false,\"error\":\"no-key\"}" : OpenRouterModels.fetch(keys.apiKey()); }
+
+    /* fetch/fetch-page */
+    @JavascriptInterface public String webGet(String url, String header, String value) { return WebGet.get(url, header, value); }
+    @JavascriptInterface public String meshReadPage(String url) { return PageReader.read(url); }
+
+    /* engine/model-store */
+    @JavascriptInterface public void hfSearch(String q, boolean vpnOnly) { hf.search(q, vpnOnly); }
+    @JavascriptInterface public void hfFiles(String repo, boolean vpnOnly) { hf.files(repo, vpnOnly); }
+
+    /* voice/ears */
+    @JavascriptInterface public void startMeshListen() { ears.start(); }
+    @JavascriptInterface public void stopMeshListen() { ears.stop(); }
+
+    /* agent/turn */
+    @JavascriptInterface public String agentStart(String json) { return agent.start(json); }
+    @JavascriptInterface public void agentCancel(String id) { agent.cancel(id); }
+
+    /* the app */
+    @JavascriptInterface public String version() { try { return act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
+    @JavascriptInterface public String appId() { return act.getPackageName(); }
+}
