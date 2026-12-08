@@ -51,7 +51,7 @@ What does not hold:
 
 - Easier: fewer model loads, which is where the phone loses most time and RAM; nothing starts that the budget cannot
   hold; counts follow measurements; a new kind of work is one new queue, not a new tower.
-- Harder: the dispatcher needs each model's RAM and load time. engine/memory-estimator and engine/speed-predictor
+- Harder: the dispatcher needs each model's RAM and load time. engine/fit and engine/speed-predictor
   exist as stations for this; the load times must be measured on the phone first.
 - Lost from the city: the picture of the city itself. If the owner wants it, the live view can still draw the work as
   a city; the drawing is front-end, not the way work moves.

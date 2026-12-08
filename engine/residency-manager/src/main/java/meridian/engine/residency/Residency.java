@@ -1,6 +1,7 @@
 package meridian.engine.residency;
 
 import java.util.Map;
+import meridian.engine.memory.Fit;
 import meridian.engine.router.Router;
 import meridian.engine.router.Table;
 import meridian.kernel.json.Json;
@@ -12,7 +13,8 @@ import meridian.kernel.json.Json;
  *   always: never sleeps; when a job finds it down, it is started again
  *   demand: started when a job needs it and it is down; sleeps after its idle minutes (0 = never)
  *   manual: only the owner starts and stops it; never touched
- * A server starts with the script Chat wrote the last time it started it: ~/.meridian/ports/PORT/start.sh.
+ * A server starts from its own preset (~/.meridian/ports/PORT/preset.env) with engine/start-port, and only when the Fit
+ * (engine/fit) says it fits: the same answer the screen shows.
  */
 public final class Residency {
     /** how long a job waits for a server that was started (a large model on the phone loads in up to about four minutes) */
@@ -84,42 +86,31 @@ public final class Residency {
         return 0;
     }
 
-    /** wakeScript when the model on the port is not known to Core: the script judges the memory from the file itself */
-    public String wakeScript(int port, String engineJson) { return wakeScript(port, engineJson, -1); }
-
     /**
-     * The Termux script that starts one server: nothing when it already answers (UP); its start.sh when the phone has the
-     * real RAM the start needs, counting what background apps can move to RAM Plus; when it does not, the other demand
-     * servers stop first (never an always or manual one). Prints READY, UP, STOPPED p, RAMPLUS, NOMEM need free move,
-     * NOWAKE (no start.sh: this port was never started).
-     *
-     * needMb: what must be in real RAM (memory-estimator's resident(): the weights the GPU copies, KV, buffers; weights
-     * mapped from the file do not count). When Core does not know the model (-1) the script judges from the file: 1.2 x
-     * its size + 400 MB, except a MoE whose start maps it (no --no-mmap, --mlock or -lm none/mlock): at most 3,072 MB.
-     * The old rule was 1.2 x the file for every model, which refused a mapped MoE that runs (the owner's 8080 on
-     * 2026-12-07; 3,072 MB is his fix, kept for this case only: a dense model is still counted whole).
-     * MERIDIAN_MEMINFO (tests) reads another meminfo.
+     * The Termux script that starts one server, when the Fit allows it. Nothing when it already answers (READY, UP); NOWAKE
+     * when the port has no preset; UNKNOWN reason when the Fit could not tell what the model needs (never started on a
+     * guess). Else the decision is made again on the phone at that moment (engine/fit/script/decide.sh, Fit.status's rule)
+     * with what is free then; when it is not FIT, the other demand servers stop first (never an always or manual one) and it
+     * is decided once more. FIT starts; TIGHT starts only when the owner allows it (else TIGHT need free); NOFIT need free.
+     * RAM Plus is not counted. The start itself is engine/start-port's, whose last line follows.
+     * MERIDIAN_MEMINFO (tests) reads another meminfo; MERIDIAN_ENGINE where the engine stations are installed.
      */
-    public String wakeScript(int port, String engineJson, long needMb) {
+    public String wakeScript(int port, String engineJson, Fit.Result fit) {
         StringBuilder stop = new StringBuilder();
         for (Table.Server s : table.servers) if (s.port != port && "demand".equals(keep(s.port, engineJson))) stop.append(stop.length() > 0 ? " " : "").append(s.port);
-        String d = "$HOME/.meridian/ports/" + port;
-        return "S=\"" + d + "/start.sh\"\n"
+        String head = "P=\"$HOME/.meridian/ports/" + port + "/preset.env\"; E=\"${MERIDIAN_ENGINE:-$HOME/.meridian/engine}\"; MI=${MERIDIAN_MEMINFO:-/proc/meminfo}\n"
             + "curl -s -m 2 http://127.0.0.1:" + port + "/health 2>/dev/null | grep -q ok && { echo READY; echo UP; exit 0; }\n"
-            + "[ -f \"$S\" ] || { echo NOWAKE; exit 0; }\n"
-            + "F=$(sed -n \"s/^F='\\(.*\\)'$/\\1/p\" \"$S\" | head -n 1); NEED=0; MI=${MERIDIAN_MEMINFO:-/proc/meminfo}\n"
-            + (needMb >= 0 ? "NEED=" + needMb + "\n"
-               : "if [ -n \"$F\" ] && [ -f \"$F\" ]; then NEED=$(( $(stat -c %s \"$F\") / 1048576 * 12 / 10 + 400 ))\n"
-               + "  head -c 64000000 \"$F\" 2>/dev/null | grep -a -q -E \"ffn_(gate|up)_exps\" && ! grep -q -E -- \"--no-mmap|--mlock|-lm (none|mlock|mmap[+]mlock)\" \"$S\" && [ \"$NEED\" -gt 3072 ] && NEED=3072\n"
-               + "fi\n")
+            + "[ -f \"$P\" ] || { echo NOWAKE; exit 0; }\n";
+        if (fit == null || fit.needMb < 0) return head + "echo \"UNKNOWN " + (fit == null ? "NO_FIT_ASKED" : fit.reason) + "\"\n";
+        return head
+            + "NEED=" + fit.needMb + "; MARGIN=" + fit.marginMb + "; CAP=" + fit.capMb + "; TIGHT=" + (fit.allowTight ? 1 : 0) + "\n"
             + "free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' \"$MI\"; }\n"
-            + "move_mb() { awk '/^SwapFree:/ {s=$2} /^Inactive\\(anon\\):/ {i=$2} END {print int((s<i?s:i) / 1024)}' \"$MI\"; }\n"
-            + "FREE=$(free_mb); MOVE=$(move_mb); [ -n \"$MOVE\" ] || MOVE=0\n"
-            + "if [ -n \"$FREE\" ] && [ \"$FREE\" -lt \"$NEED\" ]; then\n"
-            + "  for P in " + (stop.length() > 0 ? stop : "none") + "; do [ \"$P\" = none ] && continue; for p in $(pgrep -x llama-server); do tr \"\\0\" \" \" < /proc/$p/cmdline | grep -q -- \"--port $P \" && { kill $p; echo \"STOPPED $P\"; }; done; done\n"
-            + "  sleep 3; FREE=$(free_mb); MOVE=$(move_mb); [ -n \"$MOVE\" ] || MOVE=0\n"
-            + "  if [ \"$FREE\" -lt \"$NEED\" ]; then [ $((FREE + MOVE)) -ge \"$NEED\" ] && echo \"RAMPLUS $NEED $FREE $MOVE\" || { echo \"NOMEM $NEED $FREE $MOVE\"; exit 0; }; fi\n"
+            + "FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\")\n"
+            + "if [ \"$D\" != FIT ]; then\n"
+            + "  for P2 in " + (stop.length() > 0 ? stop : "none") + "; do [ \"$P2\" = none ] && continue; for p in $(pgrep -x llama-server); do tr \"\\0\" \" \" < /proc/$p/cmdline | grep -q -- \"--port $P2 \" && { kill $p; echo \"STOPPED $P2\"; }; done; done\n"
+            + "  sleep 3; FREE=$(free_mb); D=$(sh \"$E/fit/script/decide.sh\" \"$NEED\" \"$MARGIN\" \"$CAP\" \"${FREE:--1}\")\n"
             + "fi\n"
-            + "sh \"$S\"";
+            + "case \"$D\" in FIT) ;; TIGHT) [ \"$TIGHT\" = 1 ] || { echo \"TIGHT $NEED $FREE\"; exit 0; };; NOFIT) echo \"NOFIT $NEED $FREE\"; exit 0;; *) echo \"UNKNOWN NO_MEMORY_READING\"; exit 0;; esac\n"
+            + "sh \"$E/start-port/script/start.sh\" \"$P\"";
     }
 }

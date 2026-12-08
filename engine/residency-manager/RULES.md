@@ -27,5 +27,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: ResidencyTest.waitingForAStartedServer
 6. An idle server sleeps after its minutes without a request or a busy slot; 0 never sleeps; one watcher per port  
    Checked by: SleepTest (the real script in sh against a stand-in llama-server)
-11. The memory check counts what must be in real RAM: Core's figure when it knows the model; else the file, where a MoE the start maps counts at most 3,072 MB and a dense or locked model counts whole  
-   Checked by: WakeShellTest (sh on sparse files of real sizes; the 2026-12-07 MoE on 8080 now starts, an 8 GB dense model is still refused at 5 GB free)
+11. A server starts only when engine/fit says FIT (TIGHT only when the owner allows it), decided again on the phone at that moment; never on UNKNOWN; RAM Plus is never counted; only demand servers are stopped for room  
+   Checked by: WakeShellTest (sh with the real decide.sh: the 2026-12-07 MoE starts at 6,087 MB free; TIGHT waits; NOFIT, RAM Plus, UNKNOWN and no preset never start), ResidencyTest.theScriptStartsOnlyItsPortAndStopsOnlyDemandServersForRoom

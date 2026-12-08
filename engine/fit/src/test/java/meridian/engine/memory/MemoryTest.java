@@ -82,7 +82,7 @@ public final class MemoryTest {
     }
 
     /** Qwen3-30B-A3B Q4_K_M as its header says (48 layers, 4 KV heads of 128, 128 experts, 8 used) at 8K, f16 KV */
-    static Memory.Model qwen30() {
+    public static Memory.Model qwen30() {
         Gguf.Meta g = new Gguf.Meta(); g.layers = 48; g.nEmb = 2048; g.nHead = 32; g.nKv = 4; g.kDim = 128; g.vDim = 128; g.experts = 128; g.expertsUsed = 8; g.expFfn = 768; g.vocab = 151936;
         Memory.Model m = new Memory.Model(); m.bytes = 18.6e9; m.meta = g; m.params = 30.5; return m;
     }
@@ -90,13 +90,18 @@ public final class MemoryTest {
     @Test public void aMappedMoeNeedsItsSharedWeightsInRamNotItsExperts() {
         Memory.Model m = qwen30(); Memory.Run r = new Memory.Run(); r.ctx = 8192; r.spec = "off"; r.bytesPerToken = 2.9e9;
         double gpu = Memory.resident(m, r, 1, true);
-        assertTrue("about 3.1 GB, was " + gpu / 1e9, gpu > 2.6e9 && gpu < 3.6e9);
+        assertTrue("about 2 GB, was " + gpu / 1e9, gpu > 1.5e9 && gpu < 3.6e9);
         assertTrue("the old rule said 1.2 x the file", 1.2 * 18.6e9 > 6 * gpu);
         assertEquals("on the CPU, mapped: only KV and buffers", Memory.estimate(m, r).kv + Memory.estimate(m, r).work, Memory.resident(m, r, 0, false), 1);
         r.mlockOn = true; assertEquals("locked: the whole file", Memory.estimate(m, r).need, Memory.resident(m, r, 1, true), 0);
         r.mlockOn = false; r.mmapOff = true; assertEquals("not mapped: the whole file", Memory.estimate(m, r).need, Memory.resident(m, r, 1, true), 0);
         r.mmapOff = false; r.bytesPerToken = null;
-        assertEquals("shared unknown: a tenth of the file", 0.1 * 18.6e9 + Memory.estimate(m, r).kv + Memory.estimate(m, r).work, Memory.resident(m, r, 1, true), 1);
+        assertEquals("the shape alone is enough", gpu, Memory.resident(m, r, 1, true), 1);
+        m.meta.expFfn = 0; r.bytesPerToken = 2.9e9;
+        assertTrue("no shape: from the bytes a token reads", Memory.resident(m, r, 1, true) > 2.6e9);
+        r.bytesPerToken = null;
+        assertTrue("neither: not known, never a guess", Double.isNaN(Memory.resident(m, r, 1, true)));
+        assertEquals("on the CPU it does not matter", Memory.estimate(m, r).kv + Memory.estimate(m, r).work, Memory.resident(m, r, 0, true), 1);
     }
 
     @Test public void aDenseModelOnTheGpuNeedsItsWeightsInRam() {

@@ -8,7 +8,9 @@
  "purpose": "Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.",
  "after": [
   "router",
-  "kernel/json"
+  "kernel/json",
+  "fit",
+  "start-port"
  ],
  "found": [
   {

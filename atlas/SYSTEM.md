@@ -118,7 +118,7 @@ the model ports: each port has its own preset and build; start, stop, health, sp
 - **model-store** (planned)  
   native: hfSearch, hfInfo, hfFiles, hfDownload, hfCancel, hfDelete, hfDownloaded, hfOpen, hfUse, hfSetToken, localDownloadModel, localDownloadCancel
 - **model-catalog** (proposed)  
-  native: localPickModel, localProbeModel, localDeleteDownloaded, localUseDownloaded, localSetConfig, meshConfig; web: storage-page.js, model-cards.js, moe.js
+  native: localPickModel, localProbeModel, localDeleteDownloaded, localUseDownloaded, localSetConfig, meshConfig; web: storage-page.js, model-cards.js, moe.js (part)
 - **search-index** (found)  
   web: embedding-search.js, search-model.js
 - **bench-runner** (found)  
@@ -134,7 +134,8 @@ the model ports: each port has its own preset and build; start, stop, health, sp
 - **proven-settings** (planned)  
   web: soc-presets.js
 - **gguf-reader** (built)
-- **memory-estimator** (built)
+- **fit** (built)  
+  web: moe.js (part)
 - **backup-chain** (found)
 - **meridian-engine** (planned)
 

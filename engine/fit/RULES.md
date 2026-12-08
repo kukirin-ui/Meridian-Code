@@ -1,4 +1,4 @@
-# Memory estimator: rules
+# Fit: rules
 
 What this station must always and never do, and what checks each rule.
 
@@ -25,3 +25,14 @@ What this station must always and never do, and what checks each rule.
    Checked by: MemoryTest.sizeFromTheNameThenTheFile
 9. What must be in real RAM to start: weights the GPU copies (a MoE with --cpu-moe: its shared weights only), KV, state, buffers, speculative; mapped weights do not count; locked or unmapped, the whole file  
    Checked by: MemoryTest.aMappedMoeNeedsItsSharedWeightsInRamNotItsExperts, aDenseModelOnTheGpuNeedsItsWeightsInRam
+10. One answer for the screen and the wake: FIT, TIGHT, NO_FIT or UNKNOWN; canStart follows from it and the owner's policy, never from the caller  
+   Checked by: FitTest.tightStartsOnlyWhenTheOwnerAllowsIt, theOwnersCapIsTheBudgetWhenLower
+11. Real RAM only: mapped weights are reported, not counted; RAM Plus never counts; the 2026-12-07 MoE on 8080 fits at 6,087 MB free  
+   Checked by: FitTest.theMoeThatTheOldWakeRefusedFits, lockedOrUnmappedTheWholeFileCounts, aDenseModelOnTheGpuCountsItsWeights
+12. What is not known is said, never guessed: no header, no size, a GPU MoE's unknown shared part, no memory reading give UNKNOWN  
+   Checked by: FitTest.whatIsNotKnownIsSaidNeverGuessed, MemoryTest.aMappedMoeNeedsItsSharedWeightsInRamNotItsExperts
+13. The phone's decide.sh decides as Fit.status  
+   Checked by: FitTest.thePhonesScriptDecidesAsFitStatus (4,000 random cases and the edges)
+14. A MoE's expert part is the old MoE card's wherever the card had a real basis  
+   Checked by: FitTest.theExpertsPartIsTheMoeCardsWhereTheCardHadABasis (moe.js cut unchanged, run in node)
+

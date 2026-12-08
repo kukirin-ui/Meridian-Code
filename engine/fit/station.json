@@ -1,0 +1,44 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "fit",
+ "name": "Fit",
+ "kind": "converter",
+ "state": "built",
+ "purpose": "The one Fit: does a model, with these settings, fit this phone now? One answer (FIT, TIGHT, NO_FIT, UNKNOWN) for the screen and for the wake alike.",
+ "after": [
+  "gguf-reader",
+  "kernel/jscompat"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "KVB",
+    "kvLayers",
+    "recurrentBytes",
+    "fitEstimate",
+    "fitBackendName",
+    "realCtx",
+    "estTok",
+    "fitToContext"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/moe.js",
+   "symbols": [
+    "info",
+    "kvMB",
+    "fit",
+    "REAL_BUDGET_MB"
+   ]
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Does a model, with these settings, fit this phone now: FIT, TIGHT, NO_FIT or UNKNOWN, with the real RAM it needs part by part. The screen and the wake read the same answer.",
+ "offers": {}
+}
