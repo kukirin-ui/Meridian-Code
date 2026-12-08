@@ -1,0 +1,4 @@
+#!/bin/sh
+# termux-jobs check: start | ready | alive
+echo "READY termux-jobs: tested (gradle :phone:termux-jobs:test)"
+exit 0

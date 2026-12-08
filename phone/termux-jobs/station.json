@@ -1,0 +1,47 @@
+{
+ "station": 1,
+ "area": "phone",
+ "id": "termux-jobs",
+ "name": "Termux jobs",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Every Termux job by number: queued by priority, started when a slot is free, its answer routed back to that job only, stopped only by its owner or its own time limit. No caller ever waits on, reads or stops another caller's job.",
+ "after": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/WorkService.java",
+   "symbols": [
+    "termux",
+    "termuxStart",
+    "termuxStream",
+    "WRAP",
+    "CAP",
+    "cancel",
+    "termuxEnded"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/TermuxDone.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/chat.js",
+   "symbols": [
+    "termuxRun",
+    "jobRun",
+    "jobStart",
+    "jobStatusOf",
+    "jobCancel",
+    "jobGiveUp",
+    "jobLabel",
+    "jobShow"
+   ]
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Runs every Termux job by number; a slow or stuck job never blocks or stops another one."
+}
