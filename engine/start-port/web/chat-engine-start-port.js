@@ -85,7 +85,7 @@ function meshLoadNow(m) {
   return new Promise(function (resolve) {
     if (live) { live.status = "Freeing RAM, then loading " + m.name + "…"; paint(); }
     meshFreeRam();
-    startDetached(MAIN_PORT, meshScript(m), 900).then(function (res) {
+    MeridianEngine.start(MAIN_PORT, MeridianPreset.forModel(MAIN_PORT, m), 900).then(function (res) {
       if (res.why) { resolve({ ok: false, msg: termuxWhy(res.why) || res.why }); return; }
       const out = String(res.out || "");
       if (/READY/.test(out)) { m.loraIds = null; const li = out.match(/LORA_IDS (\[.*\])/); if (li) { try { const ids = {}; JSON.parse(li[1]).forEach(function (a) { if (a && a.path != null) ids[a.path] = a.id; }); m.loraIds = Object.keys(ids).length ? ids : null; } catch (e) { } }
@@ -104,7 +104,6 @@ function meshLoadNow(m) {
     });
   });
 }
-function roleScript(r, m) { return meshScript(m, { port: ROLES[r].port, log: ROLES[r].log, kill: killPort(ROLES[r].port), noMm: true }); }
 /* one port's start script, the file Core runs to wake that port */
 function startFile(port, sc) {
   const text = "#!/data/data/com.termux/files/usr/bin/sh\n# written by Meridian Chat: how port " + port + " starts; Chat runs it detached and Core runs it when a job needs this port (Tweaks › Framework)\n" + sc + "\n";
@@ -142,7 +141,7 @@ function roleStart(r) {
   if (!m) return Promise.resolve({ ok: true });
   if (roleBusy) return Promise.resolve({ ok: false, msg: "Another model is starting." });
   roleBusy = r; meshFreeRam();
-  return quietFirst().then(function () { return startDetached(ROLES[r].port, roleScript(r, m)); }).then(function (res) {
+  return quietFirst().then(function () { return MeridianEngine.start(ROLES[r].port, MeridianPreset.forModel(ROLES[r].port, m)); }).then(function (res) {
     roleBusy = "";
     const out = String(res.out || ""), p = pipeState();
     if (/READY/.test(out)) {

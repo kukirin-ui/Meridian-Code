@@ -156,4 +156,13 @@ public final class StartPortTest {
         assertTrue(lastArgs(), lastArgs().contains("--lora-init-without-apply --lora " + home.resolve("a.gguf")));
         assertTrue(r.out, r.out.contains("BACKEND gpu") && r.out.contains("MTP 0"));
     }
+
+    @Test public void speculativeDecodingFollowsTheFile() throws Exception {
+        Files.writeString(home.resolve("mtp.gguf"), "GGUF general.architecture qwen3 blk.40.nextn.eh_proj.weight");
+        Run r = start(preset(port, "mtp.gguf", "-np 1", "gpu") + "SPEC='auto'\n");
+        assertTrue(r.out, r.out.contains("SPEC draft-mtp,ngram-simple") && r.out.contains("MTP 1"));
+        assertTrue(lastArgs(), lastArgs().contains("--spec-type draft-mtp,ngram-simple --spec-draft-n-max 3"));
+        Run n = start(preset(port, "model.gguf", "-np 1", "gpu") + "SPEC='mtp'\n");
+        assertTrue(n.out, n.out.contains("NOTE this model file has no MTP head") && n.out.contains("SPEC off"));
+    }
 }

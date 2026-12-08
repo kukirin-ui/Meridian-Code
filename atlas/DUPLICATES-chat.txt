@@ -11,22 +11,21 @@ stops llama-server (kill by --port / pkill): 3 files, 7 functions
    chat-engine-stop-port.js: killMain
    autotune.js: script, stop
 
-starts llama-server (writes its command line): 6 files, 7 functions
+starts llama-server (writes its command line): 5 files, 6 functions
    chat-engine-residency-manager.js: fwWatch
    chat-engine-start-port.js: meshScript, startDetached
    tweaks-pro.js: launch
    live-gadget.js: run
    ports-page.js: ensure
-   port-windows.js: semScript
 
-server health (/health, /slots): 7 files, 11 functions
+server health (/health, /slots): 7 files, 10 functions
    embedding-search.js: refresh
    chat-engine-bench-runner.js: fitTest
    chat-engine-port-preset.js: memOpts
    chat-engine-start-port.js: meshScript
    chat-engine-stop-port.js: slotSaveBeforeKill, slotCall
    search-model.js: check
-   port-windows.js: semScript, testPage, test, propsScript
+   port-windows.js: testPage, test, propsScript
 
 model memory estimate (KV, weights): 4 files, 10 functions
    chat-engine-fit.js: kvLayers, recurrentBytes, fitEstimate, fitBody
@@ -58,14 +57,14 @@ picks a model server for a job (routing): 15 files, 71 functions
    phone-page.js: setSlot, fwPage
    model-lab.js: seats, ladder, indexCat, report, indexCard
 
-llama.cpp flags from settings: 8 files, 11 functions
+llama.cpp flags from settings: 8 files, 10 functions
    chat-engine-bench-runner.js: benchScript, sweepRun
    chat-engine-port-preset.js: draftFlags, meshOpts
    chat-engine-start-port.js: meshScript
    tweaks-pro.js: compare
    autotune.js: args
    search-model.js: bench
-   port-windows.js: semScript, modelPage
+   port-windows.js: modelPage
    model-lab.js: report
 
 Termux job runner (start/status/cancel): 5 files, 10 functions
@@ -105,10 +104,5 @@ embedding / vector search: 2 files, 3 functions
 reranker: 4 files, 16 functions
    chat-engine-model-catalog.js: isEmbeddingModel, scanModels, addModel
    chat-engine-residency-manager.js: fwOf
-   port-windows.js: isSem, semCfg, semFound, semScript, semRows, extraStart, testPage, test …
+   port-windows.js: isSem, semCfg, semFound, semPreset, semRows, extraStart, testPage, test …
    phone-page.js: fwPage
-same function body (80+ chars) in more than one file: 4
-  esc@core-link.js = esc@cluster-switch.js = esc@meridian-knowledge.js = esc@meridian-deck.js = esc@meridian-aurora.js = esc@cognitive.js = esc@model-lab.js = E@meridian-doctor.js
-  e@tweaks-pro.js = e@live-gadget.js = e@autotune.js = e@search-model.js = e@ports-page.js = e@port-windows.js = e@tweaks-llama.js = e@moe.js
-  qOf@port-windows.js = qOf@phone-page.js
-  tg@tweaks-llama.js = tog@phone-page.js

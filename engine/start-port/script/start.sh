@@ -16,7 +16,7 @@ P="$1"
 E="${MERIDIAN_ENGINE:-$HOME/.meridian/engine}"
 R=$(sh "$E/port-preset/script/check.sh" "$P" 2>&1 | tail -n 1); case "$R" in OK*) ;; *) echo "${R:-BADPRESET check}"; exit 4;; esac
 get() { sed -n "s/^$1='\([^']*\)'.*$/\1/p" "$P" | head -n 1; }
-ROLE=$(get ROLE); PORT=$(get PORT); BUILD=$(get BUILD); MODEL=$(get MODEL); CTX=$(get CTX); THREADS=$(get THREADS); CORES=$(get CORES); NGL=$(get NGL); ARGS=$(get ARGS); WAIT=$(get WAIT); LORA=$(get LORA)
+ROLE=$(get ROLE); PORT=$(get PORT); BUILD=$(get BUILD); MODEL=$(get MODEL); CTX=$(get CTX); THREADS=$(get THREADS); CORES=$(get CORES); NGL=$(get NGL); ARGS=$(get ARGS); WAIT=$(get WAIT); LORA=$(get LORA); SPEC=$(get SPEC)
 D="${MERIDIAN_PORTS:-$HOME/.meridian/ports}/$PORT"; mkdir -p "$D"; L="$D/server.log"
 [ -f "$MODEL" ] || { echo "MISSING $MODEL"; exit 3; }
 if [ "$BUILD" = package ]; then BIN=$(command -v llama-server); else BIN="$D/bin/llama-server"; [ -x "$BIN" ] || BIN=""; unset LD_LIBRARY_PATH; fi
@@ -29,6 +29,9 @@ if [ -n "$ARCH" ]; then AK=0; for f in "$BIN" "$(dirname "$BIN")/libllama.so" "$
 # the adapters: each one on the phone is loaded unapplied (every request names its own); one that is not there is said
 LF=""; if [ -n "$LORA" ]; then LL=""; for A in $(echo "$LORA" | tr ',' ' '); do [ -f "$A" ] && LL="${LL:+$LL,}$A" || echo "LORA_ABSENT $A"; done; [ -n "$LL" ] && LF="--lora-init-without-apply --lora $LL"; fi
 MTPN=0; head -c 64000000 "$MODEL" 2>/dev/null | grep -a -q -F "nextn.eh_proj" && MTPN=1
+# speculative decoding (the old Chat's specOpts, without the draft model): the file's MTP head and/or n-gram
+SPECT=""; case "$SPEC" in auto) [ "$MTPN" = 1 ] && SPECT=draft-mtp; SPECT="${SPECT:+$SPECT,}ngram-simple";; mtp) [ "$MTPN" = 1 ] && SPECT=draft-mtp || echo "NOTE this model file has no MTP head; speculative decoding is off for it";; ngram) SPECT=ngram-simple;; esac
+SF=""; [ -n "$SPECT" ] && SF="--spec-type $SPECT"; case "$SPECT" in *draft-*) SF="$SF --spec-draft-n-max 3";; esac
 # what runs on this port now: exactly this preset answering is UP; anything else on the port (another model, or this one
 # with other settings) is stopped first, so a changed preset always takes effect
 # what the role needs, for whatever model the owner picked: the role's own flag, and a MoE (seen in the file itself, its
@@ -37,14 +40,14 @@ RF=""; [ "$ROLE" = embedding ] && RF="--embedding"; [ "$ROLE" = rerank ] && RF="
 MOE=""; if [ "$ROLE" = chat ] && [ "$NGL" != 0 ] && head -c 64000000 "$MODEL" 2>/dev/null | grep -a -q -E "ffn_(gate|up)_exps"; then
   case " $ARGS " in *" -lm "*|*" --load-mode "*|*" --cpu-moe "*|*" --n-cpu-moe "*|*" -cmoe "*|*" -ncmoe "*|*" --no-mmap "*|*" --mlock "*) ;; *) MOE="-lm mmap --cpu-moe"; echo "NOTE a MoE: mapped from its file, experts on the CPU (-lm mmap --cpu-moe)";; esac
 fi
-X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $ARGS --host 127.0.0.1 --port "$PORT")
+X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $ARGS --host 127.0.0.1 --port "$PORT")
 OLD=""; for p in $(pgrep -x llama-server); do C=$(tr "\0" " " < /proc/$p/cmdline 2>/dev/null); case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X ") curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac; done
 for p in $OLD; do kill "$p" 2>/dev/null; done
 for p in $OLD; do i=0; while kill -0 "$p" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done; kill -9 "$p" 2>/dev/null; done
 TS=""; [ -n "$CORES" ] && command -v taskset >/dev/null 2>&1 && TS="taskset -c $CORES"
 termux-wake-lock 2>/dev/null
 set -f
-setsid nohup $TS "$BIN" -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $ARGS --host 127.0.0.1 --port "$PORT" > "$L" 2>&1 < /dev/null &
+setsid nohup $TS "$BIN" -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $ARGS --host 127.0.0.1 --port "$PORT" > "$L" 2>&1 < /dev/null &
 S=$!
 i=0
 while [ $i -lt "$WAIT" ]; do
@@ -64,7 +67,7 @@ while [ $i -lt "$WAIT" ]; do
       if [ -n "$LF" ]; then n=$(echo "$LL" | tr ',' '\n' | grep -c .); J=""; k=0; while [ $k -lt $n ]; do J="${J:+$J,}{\"id\":$k,\"scale\":0}"; k=$((k+1)); done
         curl -s -m 3 -X POST -H "Content-Type: application/json" -d "[$J]" "http://127.0.0.1:$PORT/lora-adapters" >/dev/null 2>&1
         echo "LORA_IDS $(curl -s -m 3 "http://127.0.0.1:$PORT/lora-adapters" 2>/dev/null | tr -d '\n')"; fi
-      [ "$NGL" = 0 ] && echo "BACKEND cpu" || echo "BACKEND gpu"; echo "MTP $MTPN"
+      [ "$NGL" = 0 ] && echo "BACKEND cpu" || echo "BACKEND gpu"; echo "MTP $MTPN"; echo "SPEC ${SPECT:-off}"
     fi
     echo "READY $PORT ${N:-?}"; exit 0
   fi

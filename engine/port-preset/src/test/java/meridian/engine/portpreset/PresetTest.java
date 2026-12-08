@@ -46,7 +46,8 @@ public final class PresetTest {
         String[][] vals = { { "ROLE", "chat", "embedding", "rerank", "vision", "" }, { "PORT", "8085", "80", "1024", "1025", "65535", "65536", "008085", "x", "" },
             { "BUILD", "cpu", "gpu", "package", "vulkan" }, { "MODEL", "/m.gguf", "m.gguf", "" }, { "CTX", "2048", "2k", "" }, { "THREADS", "2", "-1" },
             { "CORES", "0-5", "", "0,1", "a" }, { "NGL", "0", "99", "x" }, { "WAIT", "60", "" },
-            { "ARGS", "-np 1 -b 2048", "--embedding", "--pooling last", "--reranking", "-np 1 --rerank", "--embeddings -np 1", "-np 1; ls", "-np 1 $(x)", "" },
+            { "ARGS", "-np 1 -b 2048", "--embedding", "--pooling last", "--reranking", "-np 1 --rerank", "--embeddings -np 1", "-np 1; ls", "-np 1 $(x)", "", "-ot blk\\.(1[0-9])\\.ffn_.*_exps=CPU", "-ot blk.(1[0-9]).ffn_.*_exps=CPU", "--chat-template-kwargs {\"enable_thinking\":false}", "-np 1 | ls", "-np 1 `id`", "a&b", "x>y" },
+            { "SPEC", "", "off", "auto", "mtp", "ngram", "draft", "on" },
             { "LORA", "", "/a.gguf", "/a.gguf,/b.gguf", "a.gguf", "/a.bin", "/a.gguf,", ",/a.gguf", "/a.gguf,,/b.gguf", "/a.gguf;rm", "/x y.gguf" } };
         Random r = new Random(7); Path f = Files.createTempFile("preset", ".env");
         for (int i = 0; i < 1000; i++) {

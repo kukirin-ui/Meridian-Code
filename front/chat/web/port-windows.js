@@ -42,29 +42,22 @@
   function semFound(port) { return ((X.mesh && X.mesh.semantic) || []).filter(function (f) { return /rerank/i.test(f.path); }); }
   /* a closed port: it runs only what its build preset says. A build preset runs the port's own build and nothing else (not
      ready yet: it says so and does not start); "Termux package" runs Termux's. The same script is the one 8086 wakes. */
-  function semScript(port) {
-    var c = semCfg(port), P = pdir(port), n = function (v, d) { v = parseInt(v, 10); return v > 0 || v === 0 ? v : d; };
-    var tu = { backend: n(c.ngl, 0) > 0 ? "gpu" : "cpu", cores: c.cores, threads: n(c.threads, 2) }, pkg = MP() && MP().profile(port) === "package";
-    return 'F=' + sh(c.file) + '\n[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n'
-      + 'termux-wake-lock 2>/dev/null; ' + killPort(port) + 'sleep 1; mkdir -p ' + P + '; L=' + P + '/server.log\n'
-      + llamaEnv(tu, port) + meshTs(tu)
-      + (pkg ? 'S=$PREFIX/bin/llama-server\n' : 'S=' + P + '/bin/llama-server; [ -x "$S" ] || { echo "NOBUILD port ' + port + ' runs only its own build and it is not ready yet (Build)"; exit 5; }\n')
-      + 'setsid nohup $TS "$S" -m "$F" --reranking -c ' + n(c.ctx, 4096) + ' -b ' + n(c.b, 4096) + ' -ub ' + n(c.ub, 4096) + ' -t ' + n(c.threads, 2) + ' -ngl ' + n(c.ngl, 0)
-      + ' --host 127.0.0.1 --port ' + port + ' > $L 2>&1 < /dev/null & PID=$!\n'
-      + 'i=0; while [ $i -lt 120 ]; do curl -s -m 2 http://127.0.0.1:' + port + '/health 2>/dev/null | grep -q ok && { echo READY; exit 0; }; kill -0 $PID 2>/dev/null || break; sleep 1; i=$((i+1)); done\n'
-      + 'echo FAIL; tail -12 $L; exit 1\n';
+  /* the reranker's preset from its settings (Tweaks › llama.cpp › its port); engine/start-port starts it */
+  function semPreset(port) {
+    var c = semCfg(port), n = function (v, d) { v = parseInt(v, 10); return v > 0 || v === 0 ? v : d; };
+    return MeridianPreset.forModel(port, { file: c.file }, { ctx: n(c.ctx, 4096), b: n(c.b, 4096), ub: n(c.ub, 4096), threads: n(c.threads, 2), ngl: n(c.ngl, 0), cores: c.cores }, "rerank");
   }
   /* what 8086 needs to wake and sleep it: the start script and the idle minutes, written a moment after the last change */
   function semWriteSoon(port) {
     clearTimeout(S.semT); S.semT = setTimeout(function () {
       var c = semCfg(port), P = pdir(port);
       if (!c.file || typeof termuxFree === "function" && !termuxFree()) { if (c.file) semWriteSoon(port); return; }
-      quiet(); termuxRun('mkdir -p ' + P + '; echo ' + btoa(unescape(encodeURIComponent(semScript(port)))) + ' | base64 -d > ' + P + '/start.sh; echo ' + (parseInt(c.idle, 10) >= 0 ? parseInt(c.idle, 10) : 10) + ' > ' + P + '/idle; echo OK', 20);
+      quiet(); termuxRun('mkdir -p ' + P + '; ' + MeridianEngine.writePreset(port, semPreset(port)) + 'echo ' + (parseInt(c.idle, 10) >= 0 ? parseInt(c.idle, 10) : 10) + ' > ' + P + '/idle; echo OK', 20);
     }, 1500);
   }
   function semStart(port) {
     var c = semCfg(port), m = semModel(port);
-    return termuxRun(semScript(port), 300).then(function (r) {
+    return MeridianEngine.start(port, semPreset(port), 300).then(function (r) {
       var out = String(r.out || ""), up = pmap("portUp");
       if (/READY/.test(out)) { up[port] = m.id; c.missing = false; saveX(); return { ok: true }; }
       delete up[port];
@@ -147,9 +140,7 @@
   /* a port Chat has no seat for: the same start as 8080 (meshScript), on that port, its own log, stopping only that port */
   function extraStart(port, m) {
     var I = info(port), tu = portTune(meshTuneFor(m), m, port);
-    if (I.role === "reranker") tu = Object.assign({}, tu, { extra: (String(tu.extra || "") + " --reranking --pooling rank").trim() });
-    var sc = meshScript(m, { port: port, tu: tu, log: "~/.meridian/ports/" + port + "/server.log", kill: killPort(port), noLora: I.role !== "chat" });
-    return startDetached(port, sc).then(function (r) {   /* 3.0.39 detached: the window reads the log live while it loads */
+    return MeridianEngine.start(port, MeridianPreset.forModel(port, m, tu, I.role === "reranker" ? "rerank" : I.role === "embed" ? "embedding" : "chat")).then(function (r) {   /* 3.0.39 detached: the window reads the log live while it loads */
       var out = String(r.out || ""), up = pmap("portUp");
       if (/READY/.test(out)) { up[port] = m.id; saveX(); return { ok: true, note: (out.match(/NOTE ([^\n]*)/) || [])[1] || "" }; }
       delete up[port]; saveX();
@@ -690,7 +681,7 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
   D.addEventListener("pointerup", endDrag, true); D.addEventListener("pointercancel", endDrag, true);
   W.addEventListener("resize", function () { S.wins.forEach(clampWin); redrawAll(true); });
 
-  W.MeridianPortWin = { say: say, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semScript: semScript, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, state: state, seatOf: seatOf,
+  W.MeridianPortWin = { say: say, cards: cards, tile: tile, isSem: isSem, semRows: semRows, semPreset: semPreset, semCfg: semCfg, rerankScript: rerankScript, rerankVerdict: rerankVerdict, embedScript: embedScript, embedVerdict: embedVerdict, numButtons: numButtons, extraModels: extraModels, open: open, close: closeWin, load: load, stop: stop, modelOf: modelOf, state: state, seatOf: seatOf,
     polling: function () { return S.inflight; }, wins: function () { return S.wins.map(function (w) { return { port: w.port, page: w.page, min: w.min, x: w.x, y: w.y, w: w.w, h: w.h }; }); },
     shellScript: shellScript, pollScript: pollScript, take: take, askScript: askScript, propsScript: propsScript, logPath: logPath, newPort: newSheet };
 })(window);
