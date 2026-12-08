@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The keys a phone already holds open after the update: the old preferences, Keystore alias, slots and blob format.  
+   Checked by: SecretsTest.slotsAreTheOldOnes, theBlobFormatIsLengthIvCiphertext.
+2. Only the old providers and "custom" have a key slot; the page's answers (saved, cleared, fail) are the old ones.  
+   Checked by: SecretsTest.thePagesAnswers.
+3. A key never leaves the station except to the request that uses it; no key is written in a log or sent to the page.  
+   Checked by: Secrets has no call that returns a key to the page (the bridge exposes has/save only).
