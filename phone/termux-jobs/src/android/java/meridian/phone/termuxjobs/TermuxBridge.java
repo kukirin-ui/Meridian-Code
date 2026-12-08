@@ -44,6 +44,8 @@ public final class TermuxBridge {
     static volatile int pingGen = 0;
     static volatile String lastKind = "unknown", lastText = "";
     static volatile WeakReference<TermuxBridge> current = new WeakReference<>(null);
+    /** the receiver the manifest declares (the app names it; Result or a subclass of it) */
+    public static volatile Class<? extends BroadcastReceiver> receiver = Result.class;
 
     final Activity act; final WebView web; final Handler ui = new Handler(Looper.getMainLooper());
     final SecureRandom random = new SecureRandom();
@@ -87,7 +89,7 @@ public final class TermuxBridge {
         if (!allowed()) { notice("permission", ""); return "permission"; }
         final int ping = ++pingGen; lastKind = "checking";
         Intent i = intent(PageJob.PING, true);
-        Intent back = new Intent(act, Result.class).setAction(PING_ACTION).putExtra("ping", ping);
+        Intent back = new Intent(act, receiver).setAction(PING_ACTION).putExtra("ping", ping);
         i.putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", PendingIntent.getBroadcast(act, 990, back, flags()));
         if (!send(i)) { notice("asleep", ""); return "asleep"; }
         ui.postDelayed(() -> { if (ping == pingGen && "checking".equals(lastKind)) notice("timeout", ""); }, 8000);
@@ -176,7 +178,7 @@ public final class TermuxBridge {
         } catch (Exception e) { }
         String script = PageJob.script(cmd, port, JOB.token, "MERIDIAN_RUN_" + PageJob.token(random));
         Intent i = intent(script, true);
-        Intent back = new Intent(act, Result.class).setAction(RESULT_ACTION).putExtra("gen", g);
+        Intent back = new Intent(act, receiver).setAction(RESULT_ACTION).putExtra("gen", g);
         i.putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", PendingIntent.getBroadcast(act, 1000 + g % 50, back, flags()));
         final int p = port;
         if (send(i)) { if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) notify("timeout", ""); }, 20000); return; }
@@ -298,7 +300,7 @@ public final class TermuxBridge {
     }
 
     /** TermuxResult: Termux's answer to a job or a ping */
-    public static final class Result extends BroadcastReceiver {
+    public static class Result extends BroadcastReceiver {
         @Override public void onReceive(Context ctx, Intent in) {
             Bundle b = in.getBundleExtra("result");
             if (b == null) b = in.getBundleExtra("com.termux.RUN_COMMAND_RESULT_BUNDLE");

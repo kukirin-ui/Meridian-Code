@@ -15,5 +15,10 @@ subprojects { p ->
         def path = dep.contains('/') ? dep : "${area}/${dep}"
         if (new File(rootDir, "${path}/src/main/java").isDirectory()) p.dependencies.add('api', p.project(':' + path.replace('/', ':')))
     }
+    // stations the phone already has (Android's org.json): there to compile and test on the JVM, never packed in an app
+    (meta.jvm_only ?: []).each { dep ->
+        def dp = p.project(':' + dep.replace('/', ':'))
+        p.dependencies.add('compileOnly', dp); p.dependencies.add('testImplementation', dp)
+    }
     test { testLogging { events 'failed'; exceptionFormat 'full' } }
 }
