@@ -1187,6 +1187,18 @@
    ]
   },
   {
+   "id": "kernel/android-json",
+   "name": "Android JSON for the JVM",
+   "kind": "converter",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Android's org.json (JSONObject, JSONArray, JSONException, JSONTokener) for tests on the JVM only: code written for the phone compiles and runs in tests with the JSON behaviour Android gives; never packed into an app (the phone has its own).",
+   "depends": []
+  },
+  {
    "id": "kernel/bandit",
    "name": "Bandit",
    "kind": "service",

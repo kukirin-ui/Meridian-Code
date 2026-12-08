@@ -1,0 +1,4 @@
+#!/bin/sh
+# android-json run
+echo "NOTBUILT android-json"
+exit 3
