@@ -8,17 +8,27 @@
 #   MISSING <model> (3)   BADPRESET <key> (4)   BADFLAG <flag> (4: the build refused it; the preset is wrong, nothing is dropped)
 #   NOBUILD <port> (5: the port's own build is not there; another port's or Termux's is never used instead)
 #   BADMODEL <port> <why> (6: the server runs but cannot do the port's job, e.g. a reranker GGUF without its rank head; it is stopped)
+#   ARCH_UNKNOWN <arch> (7: this port's build does not know the file's architecture; the old Chat's check, 3.0.33)
+# Before READY (chat): BACKEND gpu|cpu, MTP 0|1 (the file has an MTP head), LORA_IDS <the server's adapter list>, and
+# LORA_ABSENT <file> for an adapter of LORA that is not on the phone (it is left out, the rest load).
 P="$1"
 # the preset is checked by its own station (engine/port-preset), installed next to this one
 E="${MERIDIAN_ENGINE:-$HOME/.meridian/engine}"
 R=$(sh "$E/port-preset/script/check.sh" "$P" 2>&1 | tail -n 1); case "$R" in OK*) ;; *) echo "${R:-BADPRESET check}"; exit 4;; esac
 get() { sed -n "s/^$1='\([^']*\)'.*$/\1/p" "$P" | head -n 1; }
-ROLE=$(get ROLE); PORT=$(get PORT); BUILD=$(get BUILD); MODEL=$(get MODEL); CTX=$(get CTX); THREADS=$(get THREADS); CORES=$(get CORES); NGL=$(get NGL); ARGS=$(get ARGS); WAIT=$(get WAIT)
+ROLE=$(get ROLE); PORT=$(get PORT); BUILD=$(get BUILD); MODEL=$(get MODEL); CTX=$(get CTX); THREADS=$(get THREADS); CORES=$(get CORES); NGL=$(get NGL); ARGS=$(get ARGS); WAIT=$(get WAIT); LORA=$(get LORA)
 D="${MERIDIAN_PORTS:-$HOME/.meridian/ports}/$PORT"; mkdir -p "$D"; L="$D/server.log"
 [ -f "$MODEL" ] || { echo "MISSING $MODEL"; exit 3; }
 if [ "$BUILD" = package ]; then BIN=$(command -v llama-server); else BIN="$D/bin/llama-server"; [ -x "$BIN" ] || BIN=""; unset LD_LIBRARY_PATH; fi
 [ -n "$BIN" ] || { echo "NOBUILD $PORT"; exit 5; }
 [ -f "$D/env" ] && . "$D/env"
+# the build must know the file's architecture (general.architecture in its header): one that does not ends at once with
+# "unknown model architecture" (the old Chat's check, 3.0.33: the name is looked for in the binary and its libllama)
+ARCH=$(head -c 1048576 "$MODEL" 2>/dev/null | tr -c "a-z0-9_." "\n" | awk 'f&&NF{print;exit} $0=="general.architecture"{f=1}')
+if [ -n "$ARCH" ]; then AK=0; for f in "$BIN" "$(dirname "$BIN")/libllama.so" "$(dirname "$BIN")/../lib/libllama.so"; do [ -f "$f" ] && grep -qaF "$ARCH" "$f" && AK=1; done; [ "$AK" = 1 ] || { echo "ARCH_UNKNOWN $ARCH"; exit 7; }; fi
+# the adapters: each one on the phone is loaded unapplied (every request names its own); one that is not there is said
+LF=""; if [ -n "$LORA" ]; then LL=""; for A in $(echo "$LORA" | tr ',' ' '); do [ -f "$A" ] && LL="${LL:+$LL,}$A" || echo "LORA_ABSENT $A"; done; [ -n "$LL" ] && LF="--lora-init-without-apply --lora $LL"; fi
+MTPN=0; head -c 64000000 "$MODEL" 2>/dev/null | grep -a -q -F "nextn.eh_proj" && MTPN=1
 # what runs on this port now: exactly this preset answering is UP; anything else on the port (another model, or this one
 # with other settings) is stopped first, so a changed preset always takes effect
 # what the role needs, for whatever model the owner picked: the role's own flag, and a MoE (seen in the file itself, its
@@ -27,14 +37,14 @@ RF=""; [ "$ROLE" = embedding ] && RF="--embedding"; [ "$ROLE" = rerank ] && RF="
 MOE=""; if [ "$ROLE" = chat ] && [ "$NGL" != 0 ] && head -c 64000000 "$MODEL" 2>/dev/null | grep -a -q -E "ffn_(gate|up)_exps"; then
   case " $ARGS " in *" -lm "*|*" --load-mode "*|*" --cpu-moe "*|*" --n-cpu-moe "*|*" -cmoe "*|*" -ncmoe "*|*" --no-mmap "*|*" --mlock "*) ;; *) MOE="-lm mmap --cpu-moe"; echo "NOTE a MoE: mapped from its file, experts on the CPU (-lm mmap --cpu-moe)";; esac
 fi
-X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $ARGS --host 127.0.0.1 --port "$PORT")
+X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $ARGS --host 127.0.0.1 --port "$PORT")
 OLD=""; for p in $(pgrep -x llama-server); do C=$(tr "\0" " " < /proc/$p/cmdline 2>/dev/null); case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X ") curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac; done
 for p in $OLD; do kill "$p" 2>/dev/null; done
 for p in $OLD; do i=0; while kill -0 "$p" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done; kill -9 "$p" 2>/dev/null; done
 TS=""; [ -n "$CORES" ] && command -v taskset >/dev/null 2>&1 && TS="taskset -c $CORES"
 termux-wake-lock 2>/dev/null
 set -f
-setsid nohup $TS "$BIN" -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $ARGS --host 127.0.0.1 --port "$PORT" > "$L" 2>&1 < /dev/null &
+setsid nohup $TS "$BIN" -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $ARGS --host 127.0.0.1 --port "$PORT" > "$L" 2>&1 < /dev/null &
 S=$!
 i=0
 while [ $i -lt "$WAIT" ]; do
@@ -48,6 +58,13 @@ while [ $i -lt "$WAIT" ]; do
       O=$(curl -s -m 30 -H "Content-Type: application/json" -d '{"query":"What is the capital of France?","documents":["Bananas are yellow.","Paris is the capital of France."]}' "http://127.0.0.1:$PORT/v1/rerank" 2>/dev/null \
         | tr '{' '\n' | awk '{ if (!match($0, /"index": *[0-9]+/)) next; i = substr($0, RSTART, RLENGTH); sub(/.*: */, "", i); if (!match($0, /"relevance_score": *[-0-9.eE+]+/)) next; v = substr($0, RSTART, RLENGTH); sub(/.*: */, "", v); s[i] = v + 0; n++ } END { if (n >= 2 && s[1] > s[0] && s[1] >= 0.5) print "ok"; else printf "scores %s %s\n", s[0], s[1] }')
       [ "$O" = ok ] || { kill "$S" 2>/dev/null; echo "BADMODEL $PORT the test pair was not ordered (${O:-no answer from /v1/rerank})"; exit 6; }
+    fi
+    if [ "$ROLE" = chat ]; then
+      # every adapter at scale 0 right after the start: some builds ignore --lora-init-without-apply (the old Chat's zl)
+      if [ -n "$LF" ]; then n=$(echo "$LL" | tr ',' '\n' | grep -c .); J=""; k=0; while [ $k -lt $n ]; do J="${J:+$J,}{\"id\":$k,\"scale\":0}"; k=$((k+1)); done
+        curl -s -m 3 -X POST -H "Content-Type: application/json" -d "[$J]" "http://127.0.0.1:$PORT/lora-adapters" >/dev/null 2>&1
+        echo "LORA_IDS $(curl -s -m 3 "http://127.0.0.1:$PORT/lora-adapters" 2>/dev/null | tr -d '\n')"; fi
+      [ "$NGL" = 0 ] && echo "BACKEND cpu" || echo "BACKEND gpu"; echo "MTP $MTPN"
     fi
     echo "READY $PORT ${N:-?}"; exit 0
   fi

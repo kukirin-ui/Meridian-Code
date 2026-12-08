@@ -20,14 +20,14 @@ public final class PresetTest {
     static String script(String n) { return Paths.get("script/" + n).toAbsolutePath().toString(); }
 
     @Test public void theShippedPresetsAreValidOnePerPort() throws Exception {
-        for (int p : new int[] { 8080, 8081, 8082, 8085, 8089 }) {
+        for (int p : new int[] { 8080, 8081, 8082, 8083, 8084, 8085 }) {
             Path f = Paths.get("../../ports/" + p + "/conf/preset.env"); Preset x = Preset.read(Files.readString(f));
             assertNull(p + "", x.problem()); assertEquals(p, x.port());
             assertEquals("OK " + p + " " + x.role(), sh("sh", script("check.sh"), f.toString())[0]);
             assertEquals(Preset.read(x.text()).values, x.values);
         }
-        assertEquals("embedding", Preset.read(Files.readString(Paths.get("../../ports/8085/conf/preset.env"))).role());
-        assertEquals("rerank", Preset.read(Files.readString(Paths.get("../../ports/8089/conf/preset.env"))).role());
+        assertEquals("embedding", Preset.read(Files.readString(Paths.get("../../ports/8084/conf/preset.env"))).role());
+        assertEquals("rerank", Preset.read(Files.readString(Paths.get("../../ports/8085/conf/preset.env"))).role());
     }
 
     /** any model for any role: a preset names no model-specific flag, and a role's own flag is not the owner's to set */
@@ -46,7 +46,8 @@ public final class PresetTest {
         String[][] vals = { { "ROLE", "chat", "embedding", "rerank", "vision", "" }, { "PORT", "8085", "80", "1024", "1025", "65535", "65536", "008085", "x", "" },
             { "BUILD", "cpu", "gpu", "package", "vulkan" }, { "MODEL", "/m.gguf", "m.gguf", "" }, { "CTX", "2048", "2k", "" }, { "THREADS", "2", "-1" },
             { "CORES", "0-5", "", "0,1", "a" }, { "NGL", "0", "99", "x" }, { "WAIT", "60", "" },
-            { "ARGS", "-np 1 -b 2048", "--embedding", "--pooling last", "--reranking", "-np 1 --rerank", "--embeddings -np 1", "-np 1; ls", "-np 1 $(x)", "" } };
+            { "ARGS", "-np 1 -b 2048", "--embedding", "--pooling last", "--reranking", "-np 1 --rerank", "--embeddings -np 1", "-np 1; ls", "-np 1 $(x)", "" },
+            { "LORA", "", "/a.gguf", "/a.gguf,/b.gguf", "a.gguf", "/a.bin", "/a.gguf,", ",/a.gguf", "/a.gguf,,/b.gguf", "/a.gguf;rm", "/x y.gguf" } };
         Random r = new Random(7); Path f = Files.createTempFile("preset", ".env");
         for (int i = 0; i < 1000; i++) {
             Preset p = Preset.read(base);
@@ -58,7 +59,7 @@ public final class PresetTest {
     }
 
     @Test public void setChangesOneKeyAndRefusesWhatWouldBreakThePreset() throws Exception {
-        Path f = Files.createTempFile("preset", ".env"); Files.copy(Paths.get("../../ports/8089/conf/preset.env"), f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Path f = Files.createTempFile("preset", ".env"); Files.copy(Paths.get("../../ports/8085/conf/preset.env"), f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         String before = Files.readString(f);
         assertEquals("SET THREADS", sh("sh", script("set.sh"), f.toString(), "THREADS", "4")[0]);
         assertEquals("4", Preset.read(Files.readString(f)).get("THREADS"));

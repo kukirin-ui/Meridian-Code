@@ -128,7 +128,7 @@ public final class StartPortTest {
     }
 
     @Test public void aMoeIsSeenInItsFileAndMapped() throws Exception {
-        Files.writeString(home.resolve("moe.gguf"), "GGUF general.architecture whatever blk.0.ffn_up_exps.weight blk.0.ffn_gate_exps.weight");
+        Files.writeString(home.resolve("moe.gguf"), "GGUF general.architecture qwen3 blk.0.ffn_up_exps.weight blk.0.ffn_gate_exps.weight");
         Run r = start(preset(port, "moe.gguf", "-np 1 --jinja", "gpu"));
         assertEquals(r.out, 0, r.code); assertTrue(r.out, r.out.contains("NOTE a MoE: mapped from its file"));
         assertTrue(lastArgs(), lastArgs().contains(" -ngl 99 -lm mmap --cpu-moe -np 1 --jinja "));
@@ -138,5 +138,22 @@ public final class StartPortTest {
         assertEquals(r.out, 0, r.code); assertFalse(lastArgs(), lastArgs().contains("--cpu-moe"));
         r = start(preset(port, "model.gguf", "-np 1", "gpu"));   // a dense model: nothing added
         assertFalse(lastArgs(), lastArgs().contains("-lm"));
+    }
+
+    @Test public void aBuildThatDoesNotKnowTheArchitectureIsSaidBeforeAnythingStarts() throws Exception {
+        Files.writeString(home.resolve("odd.gguf"), "GGUF general.architecture deepseek4");
+        Run r = start(preset(port, "odd.gguf", "-np 1", "gpu"));
+        assertEquals("ARCH_UNKNOWN deepseek4", r.last()); assertEquals(7, r.code); assertFalse(Files.exists(fake.resolve("args")));
+    }
+
+    @Test public void adaptersLoadUnappliedAndOneMissingIsSaid() throws Exception {
+        Files.writeString(home.resolve("a.gguf"), "GGUF lora");
+        String p = preset(port, "model.gguf", "-np 1", "gpu") + "LORA='" + home.resolve("a.gguf") + "," + home.resolve("gone.gguf") + "'\n";
+        Run r = start(p);
+        assertTrue(r.out, r.last().startsWith("READY " + port));
+        assertTrue(r.out, r.out.contains("LORA_ABSENT " + home.resolve("gone.gguf")));
+        assertTrue(r.out, r.out.contains("LORA_IDS [{\"id\":0,\"path\":\"" + home.resolve("a.gguf") + "\""));
+        assertTrue(lastArgs(), lastArgs().contains("--lora-init-without-apply --lora " + home.resolve("a.gguf")));
+        assertTrue(r.out, r.out.contains("BACKEND gpu") && r.out.contains("MTP 0"));
     }
 }
