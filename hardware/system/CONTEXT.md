@@ -15,3 +15,6 @@ Decision (Master principle): Keep, Merge. The old code reads temperature in five
   front and logs its own file); to read from here when Core's helper loop is joined.
 - engine/bench-runner/script/bench.sh (new, this rewrite): its own max over all zones. To read from here.
 Not moved yet: the old test's port-rules check (PortRules, bus/ports): it comes back when bus/ports is moved.
+
+SysFiles     the page's sysRead: /proc/meminfo and /sys/ only, no "..", 8 KB, links checked on the real path; moved
+                 unchanged from the old shared Sys.read, its old test passes as SysFilesOld

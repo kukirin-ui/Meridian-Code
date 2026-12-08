@@ -7,7 +7,22 @@
  "state": "planned",
  "purpose": "what Android and Termux give: net switch.",
  "after": [],
- "found": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
+   "symbols": [
+    "vpnActive"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/ChatNet.smali",
+   "symbols": [
+    "vpnActive"
+   ]
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

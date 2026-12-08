@@ -1,0 +1,46 @@
+package meridian.phone.apps;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import meridian.front.shell.Links;
+
+/**
+ * The page's app calls, written in Java from the old Chat shell's smali (Deck.appInstalled, open, openApp,
+ * openDeviceSettings; the runnables U, O, T).
+ */
+public final class AppsBridge {
+    final Activity act;
+
+    public AppsBridge(Activity act) { this.act = act; }
+
+    public boolean appInstalled(String pkg) {
+        if (pkg == null || pkg.length() == 0) return false;
+        try { act.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+    }
+
+    /** a link from Chat's list (Links.chatOpens) in the browser or mail app; anything else is dropped */
+    public void open(String url) {
+        if (!Links.chatOpens(url)) return;
+        final String u = url.trim();
+        act.runOnUiThread(() -> {
+            try { act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { }
+        });
+    }
+
+    public void openApp(final String pkg) {
+        if (pkg == null) return;
+        act.runOnUiThread(() -> {
+            try { Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg); if (i != null) act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { }
+        });
+    }
+
+    /** "developer": the developer options; anything else: Android's settings (also when the first cannot open) */
+    public void openDeviceSettings(String which) {
+        final String a = "developer".equals(which) ? "android.settings.APPLICATION_DEVELOPMENT_SETTINGS" : "android.settings.SETTINGS";
+        act.runOnUiThread(() -> {
+            try { act.startActivity(new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Exception e) { try { act.startActivity(new Intent("android.settings.SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception x) { } }
+        });
+    }
+}

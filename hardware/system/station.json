@@ -21,6 +21,21 @@
    "symbols": [
     "PhoneTlmTest"
    ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Sys.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "tests/sysread/com/meridian/port/SysReadTest.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
+   "symbols": [
+    "sysRead"
+   ]
   }
  ],
  "runs": "on-demand",

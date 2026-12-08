@@ -1652,7 +1652,9 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "what Android and Termux give: apps.",
-   "depends": []
+   "depends": [
+    "front/shell"
+   ]
   },
   {
    "id": "phone/device-actions",
@@ -2347,6 +2349,10 @@
   [
    "library/words",
    "kernel/jscompat"
+  ],
+  [
+   "phone/apps",
+   "front/shell"
   ],
   [
    "phone/files",
