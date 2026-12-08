@@ -1,0 +1,4 @@
+#!/bin/sh
+# termux-jobs run
+echo "LIBRARY termux-jobs: used inside Core, nothing to run alone"
+exit 0

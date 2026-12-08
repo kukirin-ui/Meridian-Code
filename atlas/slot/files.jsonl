@@ -148,7 +148,7 @@
 {"group": "code", "how": "rewrite", "lines": 154, "path": "apps/chat/web/adapters-page.js", "rule": "chat-web", "to": "front/chat"}
 {"group": "code", "how": "port", "lines": 498, "path": "apps/chat/web/autotune.js", "rule": "chat-engine", "to": "engine/*"}
 {"group": "code", "how": "rewrite", "lines": 793, "path": "apps/chat/web/chat.css", "rule": "chat-web", "to": "front/chat"}
-{"group": "code", "how": "rewrite", "lines": 4932, "path": "apps/chat/web/chat.js", "rule": "chat-web", "to": "front/chat"}
+{"group": "code", "how": "rewrite", "lines": 5015, "path": "apps/chat/web/chat.js", "rule": "chat-web", "to": "front/chat"}
 {"group": "code", "how": "port", "lines": 582, "path": "apps/chat/web/cluster-switch.js", "rule": "chat-engine", "to": "engine/*"}
 {"group": "code", "how": "rewrite", "lines": 255, "path": "apps/chat/web/cognitive.js", "rule": "chat-web", "to": "front/chat"}
 {"group": "code", "how": "rewrite", "lines": 131, "path": "apps/chat/web/connectors.js", "rule": "chat-web", "to": "front/chat"}
@@ -161,7 +161,7 @@
 {"group": "code", "how": "port", "lines": 781, "path": "apps/chat/web/model-lab.js", "rule": "chat-engine", "to": "engine/*"}
 {"group": "code", "how": "rewrite", "lines": 126, "path": "apps/chat/web/moe.js", "rule": "chat-web", "to": "front/chat"}
 {"group": "code", "how": "port", "lines": 629, "path": "apps/chat/web/phone-page.js", "rule": "chat-phone", "to": "phone/*"}
-{"group": "code", "how": "port", "lines": 695, "path": "apps/chat/web/port-windows.js", "rule": "chat-engine", "to": "engine/*"}
+{"group": "code", "how": "port", "lines": 696, "path": "apps/chat/web/port-windows.js", "rule": "chat-engine", "to": "engine/*"}
 {"group": "code", "how": "port", "lines": 221, "path": "apps/chat/web/ports-page.js", "rule": "chat-engine", "to": "engine/*"}
 {"group": "doc", "how": "rewrite", "lines": 10, "path": "apps/chat/web/sandbox-sets/INDEX.md", "rule": "chat-web", "to": "front/chat"}
 {"group": "data", "how": "rewrite", "lines": 29, "path": "apps/chat/web/sandbox-sets/set-a/mesh.json", "rule": "chat-web", "to": "front/chat"}
@@ -3510,6 +3510,7 @@
 {"group": "test", "how": "reference", "lines": 21, "path": "tests/impacttest.py", "rule": "old-tests", "to": "checks/old-cases"}
 {"group": "test", "how": "reference", "lines": 39, "path": "tests/installcheck.js", "rule": "old-tests", "to": "checks/old-cases"}
 {"group": "test", "how": "reference", "lines": 16, "path": "tests/java/PortParity.java", "rule": "old-tests", "to": "checks/old-cases"}
+{"group": "test", "how": "reference", "lines": 69, "path": "tests/jobslottest.js", "rule": "old-tests", "to": "checks/old-cases"}
 {"group": "test", "how": "reference", "lines": 152, "path": "tests/knowledgeapps.js", "rule": "old-tests", "to": "checks/old-cases"}
 {"group": "test", "how": "reference", "lines": 198, "path": "tests/knowledgetest.js", "rule": "old-tests", "to": "checks/old-cases"}
 {"group": "test", "how": "reference", "lines": 126, "path": "tests/labsbuildtest.js", "rule": "old-tests", "to": "checks/old-cases"}
