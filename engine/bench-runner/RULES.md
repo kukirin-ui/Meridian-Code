@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A candidate runs only when its preset is right and the Fit says FIT; only chat ports so far  
+   Checked by: BenchTest.aCandidateRunsOnlyWhenTheFitSaysFit
+2. It measures exactly what the port runs (start-port's start.sh), with llama-server's own timings and the real RAM, and stops the server it started  
+   Checked by: BenchTest.oneMeasurementOnThePhoneBecomesAnObservedCardInMind (sh, the real start.sh, a stand-in server)
+3. The result goes to Core's Mind as a BuildCard; a run that failed is kept with why  
+   Checked by: BenchTest.oneMeasurementOnThePhoneBecomesAnObservedCardInMind, aRunThatFailsIsSaidAndKeptAsSuch

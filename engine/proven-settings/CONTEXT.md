@@ -2,7 +2,8 @@
 
 Ranks what bench-runner measured for a port and hands the best three to Core's knowledge. Keeps no database of its own.
 
-- Kind: service · state: planned · after: bench-runner, port-preset
+- Kind: service · state: built · after: bench-runner, port-preset, library/mind, kernel/trust
+- Proven.java: candidates(preset, measured values, their source), best(mind, port, n), apply(preset, card).
 
 How it is built (decided 2026-12-08, from the owner's AutoTune example, its Mind adapter):
 - Core's Mind (library/mind) is the only place knowledge is kept ("no app keeps a second database of record"). A result

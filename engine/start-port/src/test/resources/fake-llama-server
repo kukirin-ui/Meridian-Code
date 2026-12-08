@@ -8,6 +8,7 @@
 #   badlora  exits when --lora is given
 #   needfa   exits with "requires flash_attn" when -ctk is given without -fa on
 #   noembed  answers /v1/embeddings with an error (a model that gives no vectors)
+#   (POST /completion answers with llama-server's timings: 409.6 t/s reading, 31.22 writing)
 #   badrank  answers /v1/rerank with near-zero scores in the wrong order (a reranker GGUF without its rank head)
 # Otherwise it serves /health, /props, /lora-adapters and /slots on --port until it is stopped.
 import ctypes, http.server, json, os, sys
@@ -47,5 +48,7 @@ class H(http.server.BaseHTTPRequestHandler):
         elif self.path == "/v1/rerank":
             r = [{"index": 0, "relevance_score": 0.0002}, {"index": 1, "relevance_score": 0.0001}] if has("badrank") else [{"index": 1, "relevance_score": 0.97}, {"index": 0, "relevance_score": 0.01}]
             self.send({"results": r})
+        elif self.path == "/completion":
+            self.send({"content": "ok", "timings": {"prompt_n": 512, "prompt_ms": 1250.0, "prompt_per_second": 409.6, "predicted_n": 128, "predicted_ms": 4100.0, "predicted_per_second": 31.22}})
         else: self.send({"ok": True})
 http.server.ThreadingHTTPServer(("127.0.0.1", int(arg("--port"))), H).serve_forever()

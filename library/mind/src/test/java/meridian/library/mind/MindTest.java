@@ -92,6 +92,14 @@ public final class MindTest {
         assertEquals("a configuration that failed on the phone is not trusted", "UNVERIFIED", failed.write(mind, "core").get(1).get("trust"));
     }
 
+    @Test public void aBuildCardReadsBackAsItWasWrittenAndItsFamilyIsListed() {
+        BuildCard c = run("99"); c.write(mind, "core"); run("20").write(mind, "core");
+        BuildCard back = BuildCard.of((String) mind.put(c.put(), "core").get("id") == null ? null : (String) mind.cards("build-8083-").stream().filter(r -> c.id().equals(r.get("id"))).findFirst().get().get("body"));
+        assertEquals(c.id(), back.id()); assertEquals(31.2, back.tgTps, 0); assertEquals(1900, back.rssMb); assertEquals(41, back.tempC, 0);
+        assertEquals(2, mind.cards("build-8083-").size()); assertTrue(mind.cards("build-8080-").isEmpty());
+        try { mind.cards("x'; --"); fail(); } catch (IllegalArgumentException expected) { }
+    }
+
     @Test public void aBuildCardCarriesWhatItNeeds() {
         BuildCard c = run("99"); c.rssMb = 0;
         try { c.put(); fail("a success without its numbers"); } catch (IllegalArgumentException expected) { }
