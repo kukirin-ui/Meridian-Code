@@ -112,6 +112,21 @@ public final class TermuxBridge {
         return sent ? "ok" : "asleep";
     }
 
+    /** firstConnect (and the runnable V): the setup command goes to the clipboard, a short note is shown, and Termux
+     *  opens; without the permission it is asked first and Termux opens once it is answered */
+    @JavascriptInterface public String firstConnect(final String setup, final String note) {
+        if (!installed()) return "missing";
+        if (setup == null || setup.length() == 0 || setup.length() > 2000) return "refused";
+        act.runOnUiThread(() -> {
+            try { android.content.ClipboardManager c = (android.content.ClipboardManager) act.getSystemService("clipboard"); if (c != null) c.setPrimaryClip(android.content.ClipData.newPlainText("meridian", setup)); } catch (Exception e) { }
+            if (note != null && note.length() > 0 && note.length() < 400) android.widget.Toast.makeText(act, note, android.widget.Toast.LENGTH_LONG).show();
+            if (allowed()) { openTermuxApp(); return; }
+            openAfterPermission = true;
+            if (ask(true)) { openAfterPermission = false; openTermuxApp(); }
+        });
+        return allowed() ? "open" : "asked";
+    }
+
     @JavascriptInterface public void markLinked() { setLinked(true); }
 
     /** the battery page of Termux, so the owner can let it run unrestricted */

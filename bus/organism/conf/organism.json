@@ -513,7 +513,7 @@
    "id": "fetch/fetch-page",
    "name": "Fetch page",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "nullcloud",
    "runs": "on-demand",
    "everyMin": 0,

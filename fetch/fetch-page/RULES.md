@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. webGet reaches only Brave's search API and DuckDuckGo Lite, with the old answers ("ERR host not allowed", "ERR HTTP n").  
+   Checked by: PageReaderTest.readsTextAsTheOldShell.
+2. A page is read only from a public host, also after its redirects; never localhost, *.local or a private address.  
+   Checked by: PageReaderTest.onlyPublicHosts, readsTextAsTheOldShell.
+3. What the page gets is text: tags, scripts and styles out, at most 4,000 characters; the old words for every refusal.  
+   Checked by: PageReaderTest.readsTextAsTheOldShell, textKeepsAtMost4000.
