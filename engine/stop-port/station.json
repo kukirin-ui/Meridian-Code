@@ -3,13 +3,13 @@
  "area": "engine",
  "id": "stop-port",
  "name": "Stop port",
- "kind": "service",
- "state": "planned",
- "purpose": "the model ports: stop port.",
+ "kind": "script",
+ "state": "built",
+ "purpose": "Stops what runs on one port and nothing else (TERM, 10 s, KILL).",
  "after": [],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the model ports: stop port."
+ "manual": "sh stop.sh PORT: STOPPED or NONE; another port's server is never touched."
 }

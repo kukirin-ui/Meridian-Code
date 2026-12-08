@@ -330,13 +330,16 @@
    "id": "engine/port-health",
    "name": "Port health",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the model ports: port health.",
-   "depends": []
+   "purpose": "What each port is doing now: UP, BUSY, LOADING or DOWN (engine/router's rule), its process, context, real RAM and model.",
+   "depends": [
+    "engine/router",
+    "kernel/json"
+   ]
   },
   {
    "id": "engine/port-preset",
@@ -447,13 +450,13 @@
   {
    "id": "engine/stop-port",
    "name": "Stop port",
-   "kind": "service",
-   "state": "planned",
+   "kind": "script",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the model ports: stop port.",
+   "purpose": "Stops what runs on one port and nothing else (TERM, 10 s, KILL).",
    "depends": []
   },
   {
@@ -1930,6 +1933,14 @@
   [
    "engine/model-catalog",
    "engine/gguf-reader"
+  ],
+  [
+   "engine/port-health",
+   "engine/router"
+  ],
+  [
+   "engine/port-health",
+   "kernel/json"
   ],
   [
    "engine/proven-settings",
