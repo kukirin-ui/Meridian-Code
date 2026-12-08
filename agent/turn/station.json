@@ -71,6 +71,26 @@
   {
    "repo": "clean-meridian",
    "path": "apps/chat/android/smali/com/meridian/shell/agent/FetchAllowlist.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentTools.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentTools$1.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/ParallelReply.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/ParallelReply$Result.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/ParallelReply$Slot.smali"
   }
  ],
  "runs": "on-demand",
