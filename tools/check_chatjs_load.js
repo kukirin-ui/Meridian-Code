@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* Runs the old chat.js and the moved pieces (in chat.load.json's order) the same way, each in its own sandbox where
-   every browser object is a stand-in that accepts anything, and compares what they leave: the same global names, and
-   the same start-up error if the start-up throws. Usage: node tools/check_chatjs_load.js <clean-meridian> */
+/* Runs the old Chat page and the page now (every script each loads, in order) the same way, each in a sandbox where every
+   browser object is a stand-in that accepts anything, and compares what they leave: the global functions (gone, added)
+   and how the start-up ends. Usage: node tools/check_chatjs_load.js <clean-meridian> [functions expected to be gone, comma separated] */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.dirname(__dirname);
@@ -21,9 +21,19 @@ function run(scripts) {
   const names = vm.runInContext("Object.keys(this).filter(k => typeof this[k] === 'function').sort().join(',')", ctx);
   return { err, names };
 }
-const a = run([path.join(process.argv[2], "apps/chat/web/chat.js")]);
-const order = JSON.parse(fs.readFileSync(path.join(ROOT, "front/chat/web/chat.load.json"), "utf8")).order.map(f => path.join(ROOT, f));
-const b = run(order);
-const same = a.err === b.err && a.names === b.names;
-console.log((same ? "same" : "DIFFERENT") + ": " + a.names.split(",").length + " global functions; start-up " + (a.err ? "stops at: " + a.err : "runs through") + (same ? "" : "\n  pieces: " + b.names.split(",").length + " functions; " + (b.err || "runs through")));
-process.exit(same ? 0 : 1);
+/* the whole page, old and now: every script the page loads, in its order */
+const oldDir = path.join(process.argv[2], "apps/chat/web"), sharedDir = path.join(process.argv[2], "shared/web");
+const scripts = html => [...html.matchAll(/<script[^>]*\bsrc="([^":\/]+\.js)"/g)].map(m => m[1]);
+const oldPage = scripts(fs.readFileSync(path.join(oldDir, "index.html"), "utf8")).map(n => fs.existsSync(path.join(oldDir, n)) ? path.join(oldDir, n) : path.join(sharedDir, n));
+const www = JSON.parse(fs.readFileSync(path.join(ROOT, "front/chat/web/assets.json"), "utf8")).www;
+const newPage = scripts(fs.readFileSync(path.join(ROOT, "front/chat/web/index.html"), "utf8")).map(n => path.join(ROOT, www[n]));
+const a = run(oldPage), b = run(newPage);
+const A = new Set(a.names.split(",")), B = new Set(b.names.split(","));
+const gone = [...A].filter(x => !B.has(x)), added = [...B].filter(x => !A.has(x));
+console.log("old page: " + A.size + " global functions, start-up " + (a.err ? "stops at: " + a.err : "runs through"));
+console.log("now:      " + B.size + " global functions, start-up " + (b.err ? "stops at: " + b.err : "runs through"));
+console.log("gone: " + (gone.join(", ") || "none") + "\nadded: " + (added.join(", ") || "none"));
+const expected = (process.argv[3] || "").split(",").filter(Boolean);
+const ok = a.err === b.err && added.length === 0 && gone.every(x => expected.includes(x)) && expected.every(x => gone.includes(x));
+console.log(ok ? "as expected" : "NOT as expected (expected gone: " + (expected.join(", ") || "none") + ")");
+process.exit(ok ? 0 : 1);

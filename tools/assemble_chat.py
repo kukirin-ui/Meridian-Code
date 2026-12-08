@@ -8,7 +8,8 @@ import json, os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = sys.argv[1]; www = json.load(open(os.path.join(ROOT, "front/chat/web/assets.json")))["www"]
 os.makedirs(out, exist_ok=True)
-for name, src in www.items(): shutil.copyfile(os.path.join(ROOT, src), os.path.join(out, name))
+for name, src in www.items():
+    os.makedirs(os.path.dirname(os.path.join(out, name)), exist_ok=True); shutil.copyfile(os.path.join(ROOT, src), os.path.join(out, name))
 print("assembled %d files into %s" % (len(www), out))
 if "--compare" in sys.argv:
     repo = sys.argv[sys.argv.index("--compare") + 1]

@@ -36,7 +36,7 @@ function fwAlone() { let c = Promise.resolve(); ROLE_KEYS.forEach(function (r) {
    longer than the 100,000 characters Termux takes (3.0.38: "That command is too long to run from here"). */
 function wakeWrite() {
   const D = "$HOME/.meridian/ports";
-  return 'rm -rf "$HOME/.meridian/engine"; mkdir -p "' + D + '"; printf %s ' + sq(btoa(unescape(encodeURIComponent(IDLE_WATCH)))) + ' | base64 -d > "' + D + '/idle-watch.sh"\n' + fwIdleScript();
+  return 'mkdir -p "' + D + '"; printf %s ' + sq(btoa(unescape(encodeURIComponent(IDLE_WATCH)))) + ' | base64 -d > "' + D + '/idle-watch.sh"\n' + fwIdleScript();
 }
 function fwSyncSoon() {
   clearTimeout(fwSyncT);
@@ -44,8 +44,8 @@ function fwSyncSoon() {
     if (!termuxFree()) { fwSyncSoon(); return; }
     const f = fixerModel(), jobs = [];
     try {
-      jobs.push(f && !f.missing ? startFile(MAIN_PORT, meshScript(f, { kill: killPort(MAIN_PORT) })) : 'rm -f "$HOME/.meridian/ports/' + MAIN_PORT + '/start.sh"\n');
-      ROLE_KEYS.forEach(function (r) { const m = roleModel(r); jobs.push(m ? startFile(ROLES[r].port, roleScript(r, m)) : 'rm -f "$HOME/.meridian/ports/' + ROLES[r].port + '/start.sh"\n'); });
+      jobs.push(f && !f.missing ? MeridianEngine.writePreset(MAIN_PORT, MeridianPreset.forModel(MAIN_PORT, f)) : 'rm -f "$HOME/.meridian/ports/' + MAIN_PORT + '/preset.env"\n');
+      ROLE_KEYS.forEach(function (r) { const m = roleModel(r); jobs.push(m ? MeridianEngine.writePreset(ROLES[r].port, MeridianPreset.forModel(ROLES[r].port, m)) : 'rm -f "$HOME/.meridian/ports/' + ROLES[r].port + '/preset.env"\n'); });
     } catch (e) { return; }
     jobs.reduce(function (c, j) { return c.then(function () { return termuxRun(j + "echo OK", 40); }); }, termuxRun(wakeWrite() + "echo OK", 40));
   }, 2000);

@@ -14,7 +14,7 @@ byte, into the station tools/chatjs_map.json names (<station>/web/chat-<area>-<s
 into chat-main.js. The other 50 scripts the page loads (apps/chat/web and shared/web) were placed whole, unchanged, by
 tools/place_web.py (tools/web_map.json): each lives in one station, for every app that loads it.
 
-Proofs (run them after any change):
+Proofs of the move (true at commit 763ffad, when the page was moved and nothing changed yet):
 - node tools/split_chatjs.js <clean-meridian> --check: the pieces hold every statement of chat.js exactly once, unchanged.
 - node tools/check_chatjs_load.js <clean-meridian>: the old file and the pieces, loaded the same way, leave the same 447
   global functions and the start-up runs through in both.
@@ -23,3 +23,11 @@ Proofs (run them after any change):
 
 Not moved yet: the old build's assembler (tools/assemble.py: the page's script allow-list by SHA-256, meridian-start.js,
 images), Chat's Android shell (smali) and its build workflow.
+
+Since the move the page is changed one duplicate at a time (atlas/DUPLICATES-chat.txt). After each change:
+node tools/check_chatjs_load.js <clean-meridian> <functions meant to be gone>: the old page and the page now load the
+same way, and only the named functions are gone.
+- 2026-12-08, starting a server: every start goes through engine/start-port (engine-start.js: the port's preset, made by
+  preset-from-page.js from the page's settings, written to ~/.meridian/ports/PORT/preset.env, started by start.sh).
+  Gone: roleScript, semScript; the wake's files are presets now. update/setup's engine-install.js puts the engine's
+  scripts into Termux (they ship in the app as engine/...). meshScript stays only for the benches, until their merge.

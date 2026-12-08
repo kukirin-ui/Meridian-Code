@@ -3,7 +3,7 @@
 # The change is checked on a copy first; a preset that would be wrong is left as it was.
 # Last line: SET <KEY> (exit 0), BADKEY <KEY> (exit 4), or check.sh's BADPRESET <key> (exit 4).
 P="$1"; K="$2"; V="$3"; H=$(dirname "$0")
-case " ROLE PORT BUILD MODEL CTX THREADS CORES NGL ARGS WAIT LORA " in *" $K "*) ;; *) echo "BADKEY $K"; exit 4;; esac
+case " ROLE PORT BUILD MODEL CTX THREADS CORES NGL ARGS WAIT LORA SPEC " in *" $K "*) ;; *) echo "BADKEY $K"; exit 4;; esac
 case "$V" in *"'"*|*"
 "*) echo "BADPRESET $K"; exit 4;; esac
 [ -f "$P" ] || { echo "BADPRESET file"; exit 4; }
