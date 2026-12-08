@@ -1,30 +1,18 @@
 # Memory estimator
 
-Model metadata plus settings to the RAM a run needs: weights, chat memory (KV), compute buffers, prompt cache.
+Model metadata plus settings to the RAM a run needs: weights, chat memory (KV), compute buffers.
 
-- Kind: converter · state: found · after: gguf-reader
+- Kind: converter · state: built · after: gguf-reader
 
-## Where it is today
+src/main/java/meridian/engine/memory/:
+- Memory.java: estimate(model, run) -> need, stream (what stays resident when a MoE model is mapped from storage), kv,
+  rec (a hybrid model's recurrent state), spec (MTP head or draft model), exact (from the header or a rough guess).
+  kvBytes(cache type), kvLayers, recurrentBytes.
+- Context.java: fit(messages, ctx, reply length, overhead): the old fitToContext; tokens are 3.2 characters each.
 
-- apps/chat/web/chat.js (KVB, kvLayers, recurrentBytes, fitEstimate, fitBackendName, realCtx, estTok, fitToContext)
+What it takes, not what it looks up: the run's settings come in already checked (spec, mmap off, mlock on: the checks
+move to settings-to-flags), and bytes per written token comes from the speed predictor (null: no streaming estimate).
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
-
-## What the code really does
-
-- fitEstimate() is the Fit check's maths: weights + KV for the context and KV type + compute buffer, per backend.
-- kvLayers()/recurrentBytes() handle hybrid models (Qwen3.5: KV only on the full-attention layers, plus a recurrent state).
-- fitToContext()/estTok() trim a chat to the real context the server reported (a second, request-side use of the same numbers).
-- The MoE world has its own fit maths (moe.js fit(): the part that must stay in real RAM); two estimators exist today.
-
-## Inputs
-
-metadata (gguf-reader), context, KV type, backend
-
-## Outputs
-
-bytes needed, fits or not, largest context that fits
-
-## Open question
-
-Merge moe.js fit() into this station so there is one estimator?
+golden/golden.js cuts fitEstimate, kvLayers, recurrentBytes, KVB, paramsOf, paramsFromMeta, BPW, bpwOf, ADV_FLAGS,
+advOk, estTok, msgChars, fitToContext and realCtx out of chat.js, and bytesPerToken out of speed-predict.js, unchanged;
+only meshTuneFor and draftFor are stand-ins that hand over what the case says.
