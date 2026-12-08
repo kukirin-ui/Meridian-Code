@@ -3,5 +3,5 @@ constitution                       planned   -
 hub                                planned   -
 ledger                             built     -
 reasoner                           built     kernel/bandit, fixer/hitting-sets, kernel/json
-secrets                            built     -
+secrets                            built     cloud/platforms
 settings                           planned   -

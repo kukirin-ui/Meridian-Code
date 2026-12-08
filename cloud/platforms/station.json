@@ -16,6 +16,14 @@
    "symbols": [
     "openRouterModels"
    ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/d0.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/c0.smali"
   }
  ],
  "runs": "on-demand",
