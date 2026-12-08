@@ -7,7 +7,8 @@
  "state": "built",
  "purpose": "Reads a model file's header: architecture, layers, experts, context length, vocabulary, size.",
  "after": [
-  "kernel/json"
+  "kernel/json",
+  "kernel/jscompat"
  ],
  "found": [
   {

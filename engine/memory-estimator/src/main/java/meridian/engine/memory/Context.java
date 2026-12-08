@@ -2,7 +2,7 @@ package meridian.engine.memory;
 
 import java.util.List;
 import java.util.Map;
-import meridian.engine.gguf.Js;
+import meridian.kernel.jscompat.Js;
 
 /**
  * Fitting a conversation into a model's context (the old Chat fitToContext): room for the reply and the agent's own

@@ -7,7 +7,8 @@
  "state": "built",
  "purpose": "Model metadata plus settings to the RAM a run needs: weights, chat memory (KV), compute buffers, prompt cache.",
  "after": [
-  "gguf-reader"
+  "gguf-reader",
+  "kernel/jscompat"
  ],
  "found": [
   {

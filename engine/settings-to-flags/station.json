@@ -4,10 +4,12 @@
  "id": "settings-to-flags",
  "name": "Settings to flags",
  "kind": "converter",
- "state": "found",
+ "state": "built",
  "purpose": "The composed configuration to llama-server flags, for one world and one build.",
  "after": [
-  "config-composer"
+  "config-composer",
+  "kernel/jscompat",
+  "kernel/json"
  ],
  "found": [
   {

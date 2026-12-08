@@ -3,15 +3,15 @@ backup-chain                       found     -
 builder                            found     -
 build-manager                      found     builder
 embedding-service-8090             merged    -
-gguf-reader                        built     kernel/json
+gguf-reader                        built     kernel/json, kernel/jscompat
 adapter-manager                    found     gguf-reader
-memory-estimator                   built     gguf-reader
+memory-estimator                   built     gguf-reader, kernel/jscompat
 model-catalog                      proposed  gguf-reader
 router                             built     backup-chain, kernel/json
 search-index                       found     -
 verified-configuration-base        found     -
 config-composer                    found     verified-configuration-base, gguf-reader, memory-estimator
-settings-to-flags                  found     config-composer
+settings-to-flags                  built     config-composer, kernel/jscompat, kernel/json
 web-config-importer                planned   verified-configuration-base
 workspace-selector                 found     -
 world-ensure                       found     build-manager

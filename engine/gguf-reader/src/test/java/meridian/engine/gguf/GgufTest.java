@@ -1,5 +1,6 @@
 package meridian.engine.gguf;
 
+import meridian.kernel.jscompat.Js;
 import static org.junit.Assert.*;
 
 import java.io.InputStream;
@@ -47,12 +48,7 @@ public final class GgufTest {
         assertEquals(3000, n);
     }
 
-    @Test public void numbersAndTextAsJavaScriptMadeThem() {
-        assertEquals(16, Js.number(" 0x10 "), 0); assertEquals(1000, Js.number("1e3"), 0); assertEquals(0, Js.number(""), 0);
-        assertTrue(Double.isNaN(Js.number("1d"))); assertTrue(Double.isNaN(Js.number("abc"))); assertEquals(7, Js.number(" 7\n"), 0);
-        assertEquals("5", Js.string(5.0)); assertEquals("0.5", Js.string(0.5)); assertEquals("1e+21", Js.numberText(1e21));
-        assertEquals("123456789012345680000", Js.numberText(123456789012345680000.0)); assertEquals("0.000001", Js.numberText(1e-6)); assertEquals("1e-7", Js.numberText(1e-7));
-        assertEquals("1.5e-7", Js.numberText(1.5e-7)); assertEquals("true", Js.string(true));
+    @Test public void base64AsAtobReadIt() {
         assertNull(Base64Forgiving.decode("a")); assertNull(Base64Forgiving.decode("a=bc")); assertNull(Base64Forgiving.decode("abc=="));
         assertArrayEquals(new byte[] { 'a' }, Base64Forgiving.decode("YQ")); assertArrayEquals(new byte[] { 'a' }, Base64Forgiving.decode("YQ=="));
     }

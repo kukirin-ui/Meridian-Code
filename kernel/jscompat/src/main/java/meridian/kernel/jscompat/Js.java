@@ -199,4 +199,64 @@ public final class Js {
 
     /** String(v) for a value read from JSON: a number in JavaScript's form, null as "null" */
     public static String string(Object v) { return v instanceof Double ? string((double) (Double) v) : String.valueOf(v); }
+
+    /* ---------------------------------------------------------------- values as JavaScript read them (engine stations) */
+
+    /** truthiness: undefined (Java null), false, 0, NaN and "" are false */
+    public static boolean truthy(Object v) {
+        if (v == null) return false;
+        if (v instanceof Boolean) return (Boolean) v;
+        if (v instanceof Double) { double d = (Double) v; return d != 0 && !Double.isNaN(d); }
+        if (v instanceof String) return !((String) v).isEmpty();
+        return true;
+    }
+
+    /** Number(v); Java null is undefined (NaN) */
+    public static double number(Object v) {
+        if (v == null) return Double.NaN;
+        if (v instanceof Double) return (Double) v;
+        if (v instanceof Boolean) return (Boolean) v ? 1 : 0;
+        String s = trim((String) v);
+        if (s.isEmpty()) return 0;
+        if (s.matches("0[xX][0-9a-fA-F]+")) return new java.math.BigInteger(s.substring(2), 16).doubleValue();
+        if (s.matches("0[oO][0-7]+")) return new java.math.BigInteger(s.substring(2), 8).doubleValue();
+        if (s.matches("0[bB][01]+")) return new java.math.BigInteger(s.substring(2), 2).doubleValue();
+        if (s.matches("[+-]?Infinity")) return s.startsWith("-") ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
+        if (!s.matches("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?")) return Double.NaN;
+        return Double.parseDouble(s);
+    }
+
+    /** isFinite(v), the global one: v as a number first */
+    public static boolean finite(Object v) { double d = number(v); return !Double.isNaN(d) && !Double.isInfinite(d); }
+
+    /** Math.round: halves go up */
+    public static double round(double x) { return Math.floor(x + 0.5); }
+
+    /** JSON.stringify for what a page keeps (Map, List, String, Double, Boolean, null): no spaces, non-ASCII as it is */
+    public static String json(Object v) { StringBuilder b = new StringBuilder(); json(v, b); return b.toString(); }
+    @SuppressWarnings("unchecked")
+    private static void json(Object v, StringBuilder b) {
+        if (v == null) { b.append("null"); return; }
+        if (v instanceof Boolean) { b.append(v); return; }
+        if (v instanceof Double) { double d = (Double) v; b.append(Double.isNaN(d) || Double.isInfinite(d) ? "null" : string(d)); return; }
+        if (v instanceof String) {
+            String s = (String) v; b.append('"');
+            for (int i = 0; i < s.length(); i++) {
+                char c = s.charAt(i);
+                switch (c) {
+                    case '"': b.append("\\\""); break; case '\\': b.append("\\\\"); break;
+                    case '\b': b.append("\\b"); break; case '\f': b.append("\\f"); break; case '\n': b.append("\\n"); break; case '\r': b.append("\\r"); break; case '\t': b.append("\\t"); break;
+                    default:
+                        boolean lone = Character.isSurrogate(c) && !(Character.isHighSurrogate(c) && i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1)))
+                            && !(Character.isLowSurrogate(c) && i > 0 && Character.isHighSurrogate(s.charAt(i - 1)));
+                        if (c < 0x20 || lone) b.append(String.format("\\u%04x", (int) c)); else b.append(c);
+                }
+            }
+            b.append('"'); return;
+        }
+        if (v instanceof java.util.List) { b.append('['); boolean f = true; for (Object x : (java.util.List<Object>) v) { if (!f) b.append(','); f = false; json(x, b); } b.append(']'); return; }
+        java.util.Map<String, Object> m = (java.util.Map<String, Object>) v; b.append('{'); boolean f = true;
+        for (java.util.Map.Entry<String, Object> e : m.entrySet()) { if (!f) b.append(','); f = false; json(e.getKey(), b); b.append(':'); json(e.getValue(), b); }
+        b.append('}');
+    }
 }

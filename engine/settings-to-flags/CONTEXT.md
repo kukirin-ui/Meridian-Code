@@ -2,25 +2,19 @@
 
 The composed configuration to llama-server flags, for one world and one build.
 
-- Kind: converter · state: found · after: config-composer
+- Kind: converter · state: built · after: config-composer, kernel/jscompat, kernel/json (tests)
 
-## Where it is today
+src/main/java/meridian/engine/flags/:
+- Flags.java: opts(tu, m) the options line; advOk and the advanced options' forms; loadMode (-lm and the old
+  --mlock/--no-mmap); memOpts (--cache-ram, saved chats, --cpu-moe); thinkFlags; ngl/split/ts (where the model runs,
+  in words too); llamaEnv/smeEnv (build, driver, switches, SME2); maskCores/tuneMigrate (settings before 3.0.37); sq.
+- Spec.java: speculative decoding (opts: SPEC, SPECMIN, SPECOLD lines), draftFor/draftFind/draftFlags, baseKey
+  (the model's base whatever its quant: adapters are matched by it too), familyOf, path (a model file's full path).
 
-- apps/chat/web/chat.js (sq, ADV_KEYS, SPEC_KEYS, ADV_FLAGS, maskCores, ADV_GONE, tuneMigrate, advOk, meshNgl, meshSplit, meshTs, smeMode, smeEnv, llamaEnv, familyOf, draftFor, draftFind, DRAFT_PMIN, draftFlags, specOpts, slotsOn, memOpts, loadMode, THINK_BUDGET, thinkFlags, meshOpts)
+tu and m are maps, as the old code kept them: values the owner typed may be text or numbers, and are read as JavaScript
+read them (meridian.kernel.jscompat.Js). The model list, last scan and models folder come in as Spec.Known.
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
+One change: a negative CPU mask ("-1") made the old loop run forever; it is no mask now.
 
-## What the code really does
-
-- Each option is checked against a pattern and becomes exactly its flag(s) (ADV_FLAGS); anything else is dropped.
-- Flags are grouped (SPEC, MEM, THINK, OPT) so a llama-server that refuses one drops only its group; the step-down logic lives in the start script.
-- Old and new llama.cpp names are both produced (-lm vs --mlock/--no-mmap, --spec-draft-n-max vs --draft-max).
-- llamaEnv() writes the environment (own build on PATH, Vulkan driver, ~/.meridian/env, SME2 threads) before the flags.
-
-## Inputs
-
-composed configuration, model metadata, port
-
-## Outputs
-
-flag groups and environment lines
+golden/golden.js cuts the functions out of chat.js and ports-page.js unchanged; stand-ins only for the GPU's name, the
+core count and the port's environment, which the case gives.

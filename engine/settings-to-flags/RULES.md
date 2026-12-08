@@ -15,4 +15,11 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The options line, load mode, thinking flags, memory lines, speculative lines, environment and core pinning are the old Chat code's, character for character  
+   Checked by: FlagsTest.sameAsOld (the old functions cut from chat.js and ports-page.js unchanged, run in node on 2,500 composed settings)
+2. The draft model is the smallest same-family model of 1.5B or less with a vocabulary within 128 tokens; never an adapter, a projector or a search model  
+   Checked by: FlagsTest.theDraftModelSameAsOld (600 scenarios)
+3. The owner's extra options never reach the shell: ; &  
+   Checked by: backquote $ < > backslash and line breaks become spaces | FlagsTest.theOwnersExtraOptionsCannotReachTheShell
+4. Settings saved before 3.0.37 move once; a negative CPU mask is none (the old loop never ended on it)  
+   Checked by: FlagsTest.theOldSettingsMoveOnceAndANegativeMaskIsNone
