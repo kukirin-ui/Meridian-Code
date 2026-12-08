@@ -7,7 +7,12 @@
  "state": "planned",
  "purpose": "the family's own updater: setup.",
  "after": [],
- "found": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Update.java"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

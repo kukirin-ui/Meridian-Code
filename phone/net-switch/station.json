@@ -21,6 +21,10 @@
    "symbols": [
     "vpnActive"
    ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Net.java"
   }
  ],
  "runs": "on-demand",

@@ -1,0 +1,89 @@
+package com.meridian.shell;
+
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.MatrixCursor;
+import android.net.Uri;
+import android.os.Build;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import meridian.bus.link.FamilyPrefsRules;
+import meridian.kernel.json.Json;
+
+/**
+ * The family's shared settings, written in Java from the old Chat shell's smali (FamilyPrefs, FamilyPrefs$Link, e, b(2)).
+ * The class keeps its old name: the manifest declares it as the provider content://com.meridian.chat.familyprefs and
+ * the other family apps read it. The page reaches the Link as window.MeridianFamily.
+ */
+public final class FamilyPrefs extends ContentProvider {
+    @Override public boolean onCreate() { return true; }
+
+    /** the kept copy: one row {json, ts} */
+    @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) {
+        SharedPreferences sp = getContext().getSharedPreferences("familyprefs", 0);
+        MatrixCursor c = new MatrixCursor(new String[] { "json", "ts" }, 1);
+        c.addRow(new Object[] { sp.getString("json", "{}"), sp.getLong("ts", 0L) });
+        return c;
+    }
+    @Override public String getType(Uri u) { return null; }
+    @Override public Uri insert(Uri u, ContentValues v) { throw new UnsupportedOperationException("read-only"); }
+    @Override public int delete(Uri u, String s, String[] a) { throw new UnsupportedOperationException("read-only"); }
+    @Override public int update(Uri u, ContentValues v, String s, String[] a) { throw new UnsupportedOperationException("read-only"); }
+
+    /** b: one row {json, ts} of another copy, or null */
+    static Object[] row(Context c, Uri u) {
+        try (Cursor k = c.getContentResolver().query(u, null, null, null, null)) {
+            if (k != null && k.moveToFirst()) return new Object[] { k.getString(0), k.getLong(1) };
+        } catch (Exception e) { }
+        return null;
+    }
+
+    /** window.MeridianFamily */
+    public static final class Link {
+        final Activity activity; final WebView web; final BroadcastReceiver receiver;
+
+        public Link(Activity a, WebView w) {
+            activity = a; web = w;
+            receiver = new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) { if (!a.getPackageName().equals(i.getStringExtra("from"))) pull(); }
+            };
+            try {
+                IntentFilter f = new IntentFilter(FamilyPrefsRules.CHANGED);
+                if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(receiver, f, FamilyPrefsRules.PERMISSION, null, 2);
+                else a.registerReceiver(receiver, f, FamilyPrefsRules.PERMISSION, null);
+            } catch (Exception e) { }
+        }
+
+        public void close() { try { activity.unregisterReceiver(receiver); } catch (Exception e) { } }
+
+        @JavascriptInterface public String get() {
+            Object[] core = row(activity, Uri.parse(FamilyPrefsRules.CORE_PREFS));
+            List<Object[]> apps = new ArrayList<>();
+            if (core == null) for (String p : FamilyPrefsRules.APPS) apps.add(row(activity, Uri.parse("content://" + p + ".familyprefs/prefs")));
+            return FamilyPrefsRules.pick(core, apps);
+        }
+
+        @JavascriptInterface public void pull() { activity.runOnUiThread(() -> web.evaluateJavascript("window.mFamilyPrefsPull && mFamilyPrefsPull()", null)); }
+
+        @JavascriptInterface public void put(String json) {
+            Map<String, Object> in = FamilyPrefsRules.filter(json);
+            if (in.isEmpty()) return;
+            SharedPreferences sp = activity.getSharedPreferences("familyprefs", 0);
+            if (FamilyPrefsRules.same(in, FamilyPrefsRules.filter(sp.getString("json", "{}")))) return;
+            long now = System.currentTimeMillis(); String text = Json.json(in);
+            sp.edit().putString("json", text).putLong("ts", now).apply();
+            try { ContentValues v = new ContentValues(); v.put("json", text); v.put("ts", now); activity.getContentResolver().update(Uri.parse(FamilyPrefsRules.CORE_PREFS), v, null, null); } catch (Exception e) { }
+            activity.sendBroadcast(new Intent(FamilyPrefsRules.CHANGED).putExtra("from", activity.getPackageName()), FamilyPrefsRules.PERMISSION);
+        }
+    }
+}

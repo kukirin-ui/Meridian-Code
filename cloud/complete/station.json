@@ -7,7 +7,16 @@
  "state": "planned",
  "purpose": "online models, only when the owner sets them up and the internet switch allows: complete.",
  "after": [],
- "found": [],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "shared/java/port/com/meridian/port/Cloud.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/build-java/com/meridian/chat/CloudGate.java"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

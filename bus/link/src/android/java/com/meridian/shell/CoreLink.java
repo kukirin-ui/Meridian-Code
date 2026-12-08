@@ -1,0 +1,44 @@
+package com.meridian.shell;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.webkit.JavascriptInterface;
+
+/** window.MeridianCoreLink, written in Java from the old Chat shell's smali (c, b(0, 1), d): is Core there, paired, running. */
+public final class CoreLink {
+    static final Uri STATE = Uri.parse("content://com.meridian.core.familyprefs/state");
+    final Activity act;
+
+    public CoreLink(Activity act) { this.act = act; }
+
+    boolean core() { try { act.getPackageManager().getPackageInfo("com.meridian.core", 0); return true; } catch (Exception e) { return false; } }
+
+    /** Core's pairing screen (or Core itself); whether Core is installed */
+    @JavascriptInterface public boolean open() {
+        act.runOnUiThread(() -> {
+            try { act.startActivity(new Intent("com.meridian.core.ACTION_OPEN_PAIRING").setPackage("com.meridian.core").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Exception e) { try { Intent i = act.getPackageManager().getLaunchIntentForPackage("com.meridian.core"); if (i != null) act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception x) { } }
+        });
+        return core();
+    }
+
+    @JavascriptInterface public boolean downloads() {
+        act.runOnUiThread(() -> { try { act.startActivity(new Intent("android.intent.action.VIEW_DOWNLOADS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { } });
+        return true;
+    }
+
+    /** "missing", "installed", "paired" or "running" (asked of Core only when ask is true) */
+    @JavascriptInterface public String state(boolean ask) {
+        if (!core()) return "missing";
+        if (!ask) return "installed";
+        try (Cursor c = act.getContentResolver().query(STATE, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                if (c.getInt(1) == 1) return "running";
+                if (c.getInt(0) == 1) return "paired";
+            }
+        } catch (Exception e) { }
+        return "installed";
+    }
+}

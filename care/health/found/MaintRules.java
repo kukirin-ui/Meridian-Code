@@ -1,4 +1,4 @@
-// found: clean-meridian@499baaa apps/core/android/core/src/main/java/com/meridian/core/mind/MaintRules.java, whole file (lines 1-68)
+// found: clean-meridian@5cc46d7 apps/core/android/core/src/main/java/com/meridian/core/mind/MaintRules.java, whole file (lines 1-68)
 package com.meridian.core.mind;
 
 import java.util.Locale;
