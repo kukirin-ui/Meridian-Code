@@ -1255,10 +1255,10 @@
 {"a": 3727, "b": 3727, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "fitStore", "rule": "chat-web", "to": "front/chat"}
 {"a": 3728, "b": 3728, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "fitSave", "rule": "chat-web", "to": "front/chat"}
 {"a": 3729, "b": 3729, "file": "apps/chat/web/chat.js", "how": "port", "lines": 1, "name": "KVB", "rule": "station", "to": "engine/memory-estimator"}
-{"a": 3731, "b": 3767, "file": "apps/chat/web/chat.js", "how": "port", "lines": 37, "name": "ggufMeta", "rule": "station", "to": "engine/gguf-reader"}
+{"a": 3731, "b": 3767, "file": "apps/chat/web/chat.js", "how": "built", "lines": 37, "name": "ggufMeta", "rule": "station", "to": "engine/gguf-reader"}
 {"a": 3769, "b": 3769, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "BPW", "rule": "chat-web", "to": "front/chat"}
-{"a": 3770, "b": 3770, "file": "apps/chat/web/chat.js", "how": "port", "lines": 1, "name": "bpwOf", "rule": "station", "to": "engine/gguf-reader"}
-{"a": 3771, "b": 3784, "file": "apps/chat/web/chat.js", "how": "port", "lines": 14, "name": "paramsFromMeta", "rule": "station", "to": "engine/gguf-reader"}
+{"a": 3770, "b": 3770, "file": "apps/chat/web/chat.js", "how": "built", "lines": 1, "name": "bpwOf", "rule": "station", "to": "engine/gguf-reader"}
+{"a": 3771, "b": 3784, "file": "apps/chat/web/chat.js", "how": "built", "lines": 14, "name": "paramsFromMeta", "rule": "station", "to": "engine/gguf-reader"}
 {"a": 3787, "b": 3787, "file": "apps/chat/web/chat.js", "how": "port", "lines": 1, "name": "kvLayers", "rule": "station", "to": "engine/memory-estimator"}
 {"a": 3789, "b": 3793, "file": "apps/chat/web/chat.js", "how": "port", "lines": 5, "name": "recurrentBytes", "rule": "station", "to": "engine/memory-estimator"}
 {"a": 3794, "b": 3820, "file": "apps/chat/web/chat.js", "how": "port", "lines": 27, "name": "fitEstimate", "rule": "station", "to": "engine/memory-estimator"}
@@ -1280,7 +1280,7 @@
 {"a": 3939, "b": 3939, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "v", "rule": "chat-web", "to": "front/chat"}
 {"a": 3941, "b": 3941, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "fitUi", "rule": "chat-web", "to": "front/chat"}
 {"a": 3942, "b": 3968, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 27, "name": "fitBody", "rule": "chat-web", "to": "front/chat"}
-{"a": 3969, "b": 3981, "file": "apps/chat/web/chat.js", "how": "port", "lines": 13, "name": "fitReadMeta", "rule": "station", "to": "engine/gguf-reader"}
+{"a": 3969, "b": 3981, "file": "apps/chat/web/chat.js", "how": "built", "lines": 13, "name": "fitReadMeta", "rule": "station", "to": "engine/gguf-reader"}
 {"a": 3985, "b": 3985, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "srvThen", "rule": "chat-web", "to": "front/chat"}
 {"a": 3988, "b": 3995, "file": "apps/chat/web/chat.js", "how": "port", "lines": 8, "name": "specParse", "rule": "station", "to": "engine/bench-runner"}
 {"a": 3996, "b": 4001, "file": "apps/chat/web/chat.js", "how": "port", "lines": 6, "name": "specVerdict", "rule": "station", "to": "engine/bench-runner"}

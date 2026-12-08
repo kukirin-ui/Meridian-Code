@@ -1455,14 +1455,14 @@
 {"file": "apps/chat/web/chat.js", "name": "fitStore", "kind": "function", "a": 3727, "b": 3727, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "fitSave", "kind": "function", "a": 3728, "b": 3728, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "KVB", "kind": "value", "a": 3729, "b": 3729, "lines": 1, "parent": null, "top": true, "standing": "found", "stations": ["engine/memory-estimator"]}
-{"file": "apps/chat/web/chat.js", "name": "ggufMeta", "kind": "function", "a": 3731, "b": 3767, "lines": 37, "parent": null, "top": true, "standing": "found", "stations": ["engine/gguf-reader"]}
+{"file": "apps/chat/web/chat.js", "name": "ggufMeta", "kind": "function", "a": 3731, "b": 3767, "lines": 37, "parent": null, "top": true, "standing": "built", "stations": ["engine/gguf-reader"]}
 {"file": "apps/chat/web/chat.js", "name": "r64", "kind": "function", "a": 3735, "b": 3735, "lines": 1, "parent": "ggufMeta", "top": false, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "rstr", "kind": "function", "a": 3736, "b": 3736, "lines": 1, "parent": "ggufMeta", "top": false, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "rval", "kind": "function", "a": 3738, "b": 3749, "lines": 12, "parent": "ggufMeta", "top": false, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "g", "kind": "function", "a": 3756, "b": 3756, "lines": 1, "parent": "ggufMeta", "top": false, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "BPW", "kind": "value", "a": 3769, "b": 3769, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
-{"file": "apps/chat/web/chat.js", "name": "bpwOf", "kind": "function", "a": 3770, "b": 3770, "lines": 1, "parent": null, "top": true, "standing": "found", "stations": ["engine/gguf-reader"]}
-{"file": "apps/chat/web/chat.js", "name": "paramsFromMeta", "kind": "function", "a": 3771, "b": 3784, "lines": 14, "parent": null, "top": true, "standing": "found", "stations": ["engine/gguf-reader"]}
+{"file": "apps/chat/web/chat.js", "name": "bpwOf", "kind": "function", "a": 3770, "b": 3770, "lines": 1, "parent": null, "top": true, "standing": "built", "stations": ["engine/gguf-reader"]}
+{"file": "apps/chat/web/chat.js", "name": "paramsFromMeta", "kind": "function", "a": 3771, "b": 3784, "lines": 14, "parent": null, "top": true, "standing": "built", "stations": ["engine/gguf-reader"]}
 {"file": "apps/chat/web/chat.js", "name": "kvLayers", "kind": "function", "a": 3787, "b": 3787, "lines": 1, "parent": null, "top": true, "standing": "found", "stations": ["engine/memory-estimator"]}
 {"file": "apps/chat/web/chat.js", "name": "recurrentBytes", "kind": "function", "a": 3789, "b": 3793, "lines": 5, "parent": null, "top": true, "standing": "found", "stations": ["engine/memory-estimator"]}
 {"file": "apps/chat/web/chat.js", "name": "fitEstimate", "kind": "function", "a": 3794, "b": 3820, "lines": 27, "parent": null, "top": true, "standing": "found", "stations": ["engine/memory-estimator"]}
@@ -1486,7 +1486,7 @@
 {"file": "apps/chat/web/chat.js", "name": "v", "kind": "value", "a": 3939, "b": 3939, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "fitUi", "kind": "value", "a": 3941, "b": 3941, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "fitBody", "kind": "function", "a": 3942, "b": 3968, "lines": 27, "parent": null, "top": true, "standing": "mapped", "stations": []}
-{"file": "apps/chat/web/chat.js", "name": "fitReadMeta", "kind": "function", "a": 3969, "b": 3981, "lines": 13, "parent": null, "top": true, "standing": "found", "stations": ["engine/gguf-reader"]}
+{"file": "apps/chat/web/chat.js", "name": "fitReadMeta", "kind": "function", "a": 3969, "b": 3981, "lines": 13, "parent": null, "top": true, "standing": "built", "stations": ["engine/gguf-reader"]}
 {"file": "apps/chat/web/chat.js", "name": "srvThen", "kind": "function", "a": 3985, "b": 3985, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "specParse", "kind": "function", "a": 3988, "b": 3995, "lines": 8, "parent": null, "top": true, "standing": "found", "stations": ["engine/bench-runner"]}
 {"file": "apps/chat/web/chat.js", "name": "specVerdict", "kind": "function", "a": 3996, "b": 4001, "lines": 6, "parent": null, "top": true, "standing": "found", "stations": ["engine/bench-runner"]}

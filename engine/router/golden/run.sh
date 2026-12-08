@@ -4,5 +4,6 @@ set -e
 OLD=$1; ORGJSON=$2; HERE=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); C=$OLD/apps/core/android/core/src/main/java/com/meridian/core
 javac -nowarn -encoding UTF-8 -d "$T" $(find "$ORGJSON/src/main/java/org/json" -name '*.java') "$C/work/ModelGate.java" "$C/work/ModelRoles.java" "$C/work/WorkUrls.java" "$C/data/PortRules.java" "$C/data/Ports.java" "$HERE/Golden.java"
 mkdir -p "$HERE/../src/test/resources"
-java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$T" com.meridian.core.work.Golden | gzip -9n > "$HERE/../src/test/resources/golden-router.json.gz"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$T" com.meridian.core.work.Golden > "$T/out.json"
+gzip -9n < "$T/out.json" > "$HERE/../src/test/resources/golden-router.json.gz"
 rm -rf "$T"; echo "golden-router.json.gz written"
