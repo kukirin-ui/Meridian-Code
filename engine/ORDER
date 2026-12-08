@@ -9,9 +9,9 @@ memory-estimator                   built     gguf-reader, kernel/jscompat
 model-catalog                      proposed  gguf-reader
 router                             built     backup-chain, kernel/json
 search-index                       found     -
+settings-to-flags                  built     kernel/jscompat, kernel/json
 verified-configuration-base        found     -
-config-composer                    found     verified-configuration-base, gguf-reader, memory-estimator
-settings-to-flags                  built     config-composer, kernel/jscompat, kernel/json
+config-composer                    built     verified-configuration-base, gguf-reader, memory-estimator, settings-to-flags, kernel/jscompat, kernel/json
 web-config-importer                planned   verified-configuration-base
 workspace-selector                 found     -
 world-ensure                       found     build-manager

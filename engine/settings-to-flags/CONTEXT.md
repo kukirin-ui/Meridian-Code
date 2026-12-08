@@ -2,7 +2,7 @@
 
 The composed configuration to llama-server flags, for one world and one build.
 
-- Kind: converter · state: built · after: config-composer, kernel/jscompat, kernel/json (tests)
+- Kind: converter · state: built · after: kernel/jscompat, kernel/json (tests). config-composer comes after it: it uses the settings vocabulary (ADV_KEYS, advOk, tuneMigrate)
 
 src/main/java/meridian/engine/flags/:
 - Flags.java: opts(tu, m) the options line; advOk and the advanced options' forms; loadMode (-lm and the old

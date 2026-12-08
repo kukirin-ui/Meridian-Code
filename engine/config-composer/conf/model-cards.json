@@ -1,0 +1,8 @@
+{
+ "_doc": "What each model family's makers recommend (the old Chat model-cards.js), matched on the model's file or name with a JavaScript regular expression. A family not listed gets nothing and llama-server's defaults run. Qwen3 / Qwen3.5 model cards, Best Practices: non-thinking general tasks temperature 0.7, top_p 0.8, top_k 20, min_p 0, presence_penalty 1.5 (small Qwens repeat themselves without it); thinking temperature 0.6, top_p 0.95, top_k 20, min_p 0, presence_penalty 0.",
+ "cards": [
+  { "match": "qwen[\\s_.-]*3", "flags": "i",
+    "plain": { "temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0, "presence_penalty": 1.5 },
+    "think": { "temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0, "presence_penalty": 0 } }
+ ]
+}

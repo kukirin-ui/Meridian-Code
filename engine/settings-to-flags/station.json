@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "The composed configuration to llama-server flags, for one world and one build.",
  "after": [
-  "config-composer",
   "kernel/jscompat",
   "kernel/json"
  ],

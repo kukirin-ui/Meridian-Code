@@ -4,12 +4,15 @@
  "id": "config-composer",
  "name": "Configuration composer",
  "kind": "service",
- "state": "found",
+ "state": "built",
  "purpose": "Owner's basics plus a chosen configuration plus his changes: the one set of values a world starts with.",
  "after": [
   "verified-configuration-base",
   "gguf-reader",
-  "memory-estimator"
+  "memory-estimator",
+  "settings-to-flags",
+  "kernel/jscompat",
+  "kernel/json"
  ],
  "found": [
   {

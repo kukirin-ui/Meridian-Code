@@ -22,7 +22,8 @@ const ctx = { Number: Number, String: String, Math: Math, JSON: JSON };
 ctx.window = ctx;   // in the page, window is the global object
 vm.createContext(ctx); vm.runInContext(code, ctx);
 
-let seed = 20261208; function rnd(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 2147483648 * n); }
+/* mulberry32: the plain LCG before it tied picks together (every role case had the same threads and port) */
+let seed = 20261208; function rnd(n) { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return Math.floor(((t ^ (t >>> 14)) >>> 0) / 4294967296 * n); }
 function pick(a) { return a[rnd(a.length)]; }
 function meta() {
   if (rnd(5) === 0) return null;
