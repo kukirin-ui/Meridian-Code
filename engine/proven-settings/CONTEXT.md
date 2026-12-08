@@ -1,19 +1,21 @@
 # Proven settings
 
-Ranks what bench-runner measured for a port and hands the best three to Core's knowledge. Keeps no database of its own.
+Auto-tweak for one port, the simple way: recognize the model, start from what is known, measure a small ring around it,
+keep the results in Core's Mind, show the best three, apply one only when the owner says so.
 
-- Kind: service · state: built · after: bench-runner, port-preset, library/mind, kernel/trust
-- Proven.java: candidates(preset, measured values, their source), best(mind, port, n), apply(preset, card).
+- Kind: service · state: built · after: bench-runner, port-preset, library/mind, kernel/trust, gguf-reader, kernel/json
+- Tune.java: recognize(file, header, bytes) -> family-size-quant(-moe); start(mind, port preset, model, device, table):
+  Mind's best card for this model on this phone, else conf/baselines.json's first matching row, else the port's preset;
+  ring(start, cores): the start plus at most 6 small changes (threads -1/+1, GPU layers -8/+8 or none, KV q4_0, half
+  the context).
+- Proven.java: best(mind, port, n): the cards that ran here, fastest writing first; apply(port preset, card): the
+  KEY=value changes for port-preset's set.sh on that port.
+- conf/baselines.json: the known starting points, one table (the owner's Simple Auto-Tweak rows and the S26 measurement).
 
-How it is built (decided 2026-12-08, from the owner's AutoTune example, its Mind adapter):
-- Core's Mind (library/mind) is the only place knowledge is kept ("no app keeps a second database of record"). A result
-  goes there as mind.put {kind card, title, body: the model, the preset's values, the numbers, the exact arguments; tags:
-  port, role, build, moe} and mind.outcome {learner proven-settings, action bench, reward, evidence measured, card}.
-- It sends library/mind's BuildCard (put + outcome), the contract for a build result. The trust is never set here: one
-  bench on the phone makes the card OBSERVED, real use VERIFIED, a failed run UNVERIFIED (library/mind's rules).
-- What it needs while it runs (the candidates, the partial results) is scratch under ~/.meridian/engine/proven-settings/
-  and may be thrown away.
-- The owner applies a result to a port (port-preset's set.sh); nothing changes a preset by itself.
+The flow for "tune PORT": recognize -> start -> for each of the ring, one at a time: the Fit (a guard: only FIT runs) ->
+bench-runner -> library/mind's BuildCard -> best three -> the owner applies one. The Fit does not choose the start.
+Each port tunes and keeps its own: its preset, its cards and its applied changes never touch another port's.
 
-Taken from the AutoTune example: candidates with their source, top three, the Mind payloads, real RAM only.
-Not taken: its own SQLite of record (Mind is the store); 4 to 8 servers measured at once (see bench-runner).
+Not taken from the owner's example: its "safe default" (threads half the big cores, 16 GPU layers): the port's own preset
+is the owner's default already. Its MoE row (8 GPU layers, 2048 context, q4_0): start-port puts a MoE's experts on the
+CPU, so all layers on the GPU holds only the shared weights; the ring still tries KV q4_0 and half the context.

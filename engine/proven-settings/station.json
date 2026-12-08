@@ -10,7 +10,9 @@
   "bench-runner",
   "port-preset",
   "library/mind",
-  "kernel/trust"
+  "kernel/trust",
+  "gguf-reader",
+  "kernel/json"
  ],
  "found": [
   {
