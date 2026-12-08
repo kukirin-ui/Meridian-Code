@@ -4,12 +4,15 @@
  "id": "port-health",
  "name": "Port health",
  "kind": "service",
- "state": "planned",
- "purpose": "the model ports: port health.",
- "after": [],
+ "state": "built",
+ "purpose": "What each port is doing now: UP, BUSY, LOADING or DOWN (engine/router's rule), its process, context, real RAM and model.",
+ "after": [
+  "router",
+  "kernel/json"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the model ports: port health."
+ "manual": "sh health.sh PORT...: one raw line per port; PortHealth.read judges them with Router.health."
 }

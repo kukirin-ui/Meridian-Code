@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Stops only the given port's server; another port is never touched; a bad port is refused  
+   Checked by: PortHealthTest.stopEndsOnlyItsOwnPort (port-health's tests, sh against stand-in servers)

@@ -8,6 +8,7 @@
 #   badlora  exits when --lora is given
 #   needfa   exits with "requires flash_attn" when -ctk is given without -fa on
 #   noembed  answers /v1/embeddings with an error (a model that gives no vectors)
+#   loading  /health answers 503 "Loading model"; busy: /slots says is_processing true
 #   (POST /completion answers with llama-server's timings: 409.6 t/s reading, 31.22 writing)
 #   badrank  answers /v1/rerank with near-zero scores in the wrong order (a reranker GGUF without its rank head)
 # Otherwise it serves /health, /props, /lora-adapters and /slots on --port until it is stopped.
@@ -35,10 +36,12 @@ class H(http.server.BaseHTTPRequestHandler):
     def send(self, o):   # compact JSON, as llama-server answers
         b = json.dumps(o, separators=(",", ":")).encode(); self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
-        if self.path == "/health": self.send({"status": "ok"})
+        if self.path == "/health":
+            if has("loading"): b = b'{"error":{"code":503,"message":"Loading model","type":"unavailable_error"}}'; self.send_response(503); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+            self.send({"status": "ok"})
         elif self.path == "/props": self.send({"default_generation_settings": {"n_ctx": ctx}})
         elif self.path == "/lora-adapters": self.send([{"id": i, "path": p, "scale": 0} for i, p in enumerate(loras)])
-        elif self.path == "/slots": self.send([{"id": 0, "is_processing": False}])
+        elif self.path == "/slots": self.send([{"id": 0, "is_processing": has("busy")}])
         else: self.send_response(404); self.end_headers()
     def do_POST(self):
         n = int(self.headers.get("Content-Length", "0")); self.rfile.read(n); print("POST " + self.path); sys.stdout.flush()
