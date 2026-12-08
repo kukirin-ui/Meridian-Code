@@ -128,7 +128,7 @@ public final class Organism {
         { "library/vectors", "Vectors", "store", "built", "core", "on-demand", "0", "", "kernel/json", "The vector store of the fix cards (int8 with a scale per card) and the cards closest to a question's vector." },
         { "library/words", "Words", "converter", "built", "core", "on-demand", "0", "", "kernel/jscompat", "The library's words, English and Croatian: fold, stem, words, tokens without stop words." },
         { "peer/mesh", "Mesh", "service", "planned", "core", "on-demand", "0", "", "", "phone to phone: mesh." },
-        { "phone/apps", "Apps", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: apps." },
+        { "phone/apps", "Apps", "service", "planned", "core", "on-demand", "0", "", "front/shell", "what Android and Termux give: apps." },
         { "phone/device-actions", "Device actions", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: device actions." },
         { "phone/elevation", "Elevation", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: elevation." },
         { "phone/files", "Files", "service", "built", "core", "on-demand", "0", "", "phone/termux-jobs", "what Android and Termux give: files." },
