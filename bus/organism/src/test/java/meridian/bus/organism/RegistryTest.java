@@ -1,0 +1,29 @@
+package meridian.bus.organism;
+
+import static org.junit.Assert.*;
+
+import java.util.List;
+import org.junit.Test;
+
+public final class RegistryTest {
+    static final Registry R = new Registry();
+
+    @Test public void everyFunctionOnceAndEveryNeedExists() {
+        assertTrue(R.all().size() > 100);
+        for (Registry.Node n : R.all()) { assertFalse(n.id, n.name.isEmpty()); R.needs(n.id); }   // no loops anywhere
+        try { new Registry(new String[][] { row("a/x", ""), row("a/x", "") }); fail(); } catch (IllegalStateException expected) { }
+        try { new Registry(new String[][] { row("a/x", "a/y") }); fail(); } catch (IllegalStateException expected) { }
+        try { new Registry(new String[][] { row("a/x", "a/y"), row("a/y", "a/x") }).needs("a/x"); fail(); } catch (IllegalStateException expected) { }
+    }
+    static String[] row(String id, String deps) { return new String[] { id, id, "service", "built", "core", "on-demand", "0", "", deps, "" }; }
+
+    @Test public void coreKnowsWhereEachRunsWhatItNeedsAndWhoNeedsIt() {
+        assertEquals("core", R.node("engine/fit").home); assertEquals("parallel", R.node("fixer/sbfl").home);
+        assertEquals("core", R.node("ports/8084").home); assertEquals("chat", R.node("ports/8080").home);
+        List<Registry.Node> need = R.needs("engine/proven-settings");
+        assertTrue(need.stream().anyMatch(n -> n.id.equals("library/mind")) && need.stream().anyMatch(n -> n.id.equals("engine/fit")));
+        assertTrue(R.usedBy("library/mind").stream().anyMatch(n -> n.id.equals("engine/bench-runner")));
+        assertNull("the tune path is built end to end", R.blockedBy("engine/proven-settings"));
+        assertEquals("library/heal", R.blockedBy("library/heal"));
+    }
+}
