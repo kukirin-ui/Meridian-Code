@@ -10,13 +10,16 @@ import org.junit.Test;
 
 /** The old shell's tools with a stand-in phone. */
 public final class AgentToolsTest {
-    static final class FakePhone implements AgentTools.Phone {
+    public static final class FakePhone implements AgentTools.Phone {
         String facts = "[]"; String target = "com.meridian.parallel"; String asked; boolean refuse; int exit = 0; String ran = "";
         public String facts() { return facts; }
         public void facts(String j) { facts = j; }
         public File artifact(String kind, String title, String content) throws Exception { File f = File.createTempFile("art", "." + kind); Files.writeString(f.toPath(), content); return f; }
         public String nullcloud(JSONObject a) { return "nullcloud:" + a.optString("q"); }
         public String parallelTarget() { return target; }
+        public String packageName() { return "com.meridian.chat"; }
+        public boolean installed(String p) { return false; }
+        public boolean vpnActive() { return false; }
         public void askParallel(String t, String id, String cmd) throws Exception {
             if (refuse) throw new Exception("no");
             asked = t + " " + cmd;

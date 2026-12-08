@@ -7,7 +7,7 @@ public final class Organism {
     public static final String[][] NODES = {
         { "agent/actions", "Actions", "service", "planned", "parallel", "on-demand", "0", "", "", "What Chat does on the owner's word: Termux commands, file jobs, builds and NullCloud commands, each held for a yes and logged." },
         { "agent/rescue", "Rescue", "service", "planned", "parallel", "on-demand", "0", "", "", "When the answering model fails a job, a stronger teacher model is asked to rescue it; the rescue is logged as a lesson." },
-        { "agent/turn", "Turn", "service", "planned", "parallel", "on-demand", "0", "", "", "a model's turn with tools (Chat's agent): turn." },
+        { "agent/turn", "Turn", "service", "planned", "parallel", "on-demand", "0", "", "front/shell,phone/net-switch", "a model's turn with tools (Chat's agent): turn." },
         { "bus/link", "Link", "service", "planned", "core", "on-demand", "0", "", "kernel/json", "how the apps talk through Core: link." },
         { "bus/organism", "Organism", "store", "built", "core", "on-demand", "0", "", "", "Core's knowledge of the whole system: every function once (its station), where it runs, what it needs and who needs it, generated from the stations themselves." },
         { "bus/ports", "Ports", "service", "planned", "core", "on-demand", "0", "", "", "how the apps talk through Core: ports." },

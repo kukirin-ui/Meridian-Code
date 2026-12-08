@@ -63,7 +63,10 @@ public final class AgentPhone implements AgentTools.Phone, ArtifactBuilder.Pdf {
         return installed("com.meridian.parallel") ? "com.meridian.parallel" : null;
     }
 
-    boolean installed(String p) { try { ctx.getPackageManager().getPackageInfo(p, 0); return true; } catch (Exception e) { return false; } }
+    public String packageName() { return ctx.getPackageName(); }
+    public boolean vpnActive() { return meridian.phone.netswitch.Vpn.active(ctx); }
+
+    public boolean installed(String p) { try { ctx.getPackageManager().getPackageInfo(p, 0); return true; } catch (Exception e) { return false; } }
 
     public void askParallel(String target, String id, String command) throws Exception {
         Intent back = new Intent(ctx, com.meridian.shell.agent.ParallelReply.class).putExtra(com.meridian.shell.agent.ParallelReply.EXTRA_REQUEST, id);
