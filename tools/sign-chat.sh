@@ -3,11 +3,11 @@
 #   sh tools/sign-chat.sh              downloads the newest build's artifact with the GitHub CLI
 #   sh tools/sign-chat.sh RUN          that build's artifact
 #   sh tools/sign-chat.sh FILE.apk     an unsigned APK already on the phone
-# Key: ~/meridian-keys/meridian-family-243.p12, or MF_KEY=…  Password: asked, or MF_KEY_PASS=…  (stays on the phone)
-# Once: pkg install gh python python-cryptography   then gh auth login
+# Key: ~/meridian-keys/meridian-family.p12, or MF_KEY=…  Password: asked, or MF_KEY_PASS=…  (stays on the phone)
+# Once: pkg install gh python python-cryptography, gh auth login, python3 tools/new-family-key.py (creates the key)
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-KEY="${MF_KEY:-$HOME/meridian-keys/meridian-family-243.p12}"
+KEY="${MF_KEY:-$HOME/meridian-keys/meridian-family.p12}"
 VCODE=$(sed -n 's/^versionCode=//p' "$ROOT/front/chat/conf/version.properties")
 VNAME=$(sed -n 's/^versionName=//p' "$ROOT/front/chat/conf/version.properties")
 DEST="${MF_DEST:-$HOME/storage/downloads}"
