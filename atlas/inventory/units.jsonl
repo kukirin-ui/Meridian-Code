@@ -1326,9 +1326,9 @@
 {"file": "apps/chat/web/chat.js", "name": "thinkFlags", "kind": "function", "a": 2769, "b": 2771, "lines": 3, "parent": null, "top": true, "standing": "built", "stations": ["engine/settings-to-flags"]}
 {"file": "apps/chat/web/chat.js", "name": "meshOpts", "kind": "function", "a": 2772, "b": 2787, "lines": 16, "parent": null, "top": true, "standing": "built", "stations": ["engine/settings-to-flags"]}
 {"file": "apps/chat/web/chat.js", "name": "okAdv", "kind": "function", "a": 2774, "b": 2774, "lines": 1, "parent": "meshOpts", "top": false, "standing": "mapped", "stations": []}
-{"file": "apps/chat/web/chat.js", "name": "MAIN_PORT", "kind": "value", "a": 2789, "b": 2789, "lines": 1, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
-{"file": "apps/chat/web/chat.js", "name": "killMain", "kind": "function", "a": 2794, "b": 2797, "lines": 4, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
-{"file": "apps/chat/web/chat.js", "name": "killPort", "kind": "function", "a": 2798, "b": 2798, "lines": 1, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/chat.js", "name": "MAIN_PORT", "kind": "value", "a": 2789, "b": 2789, "lines": 1, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/chat.js", "name": "killMain", "kind": "function", "a": 2794, "b": 2797, "lines": 4, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/chat.js", "name": "killPort", "kind": "function", "a": 2798, "b": 2798, "lines": 1, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
 {"file": "apps/chat/web/chat.js", "name": "ADAPTER_SLOTS", "kind": "value", "a": 2807, "b": 2807, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "adapterBaseKey", "kind": "function", "a": 2811, "b": 2811, "lines": 1, "parent": null, "top": true, "standing": "found", "stations": ["engine/adapter-manager"]}
 {"file": "apps/chat/web/chat.js", "name": "adapterOwner", "kind": "function", "a": 2813, "b": 2813, "lines": 1, "parent": null, "top": true, "standing": "found", "stations": ["engine/adapter-manager"]}
@@ -1353,7 +1353,7 @@
 {"file": "apps/chat/web/chat.js", "name": "trainExport", "kind": "function", "a": 2931, "b": 2966, "lines": 36, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "line", "kind": "function", "a": 2934, "b": 2934, "lines": 1, "parent": "trainExport", "top": false, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "portTune", "kind": "function", "a": 2970, "b": 2974, "lines": 5, "parent": null, "top": true, "standing": "built", "stations": ["engine/config-composer"]}
-{"file": "apps/chat/web/chat.js", "name": "meshScript", "kind": "function", "a": 2975, "b": 3045, "lines": 71, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/chat.js", "name": "meshScript", "kind": "function", "a": 2975, "b": 3045, "lines": 71, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
 {"file": "apps/chat/web/chat.js", "name": "benchScript", "kind": "function", "a": 3046, "b": 3057, "lines": 12, "parent": null, "top": true, "standing": "found", "stations": ["engine/bench-runner"]}
 {"file": "apps/chat/web/chat.js", "name": "termuxWhy", "kind": "function", "a": 3059, "b": 3066, "lines": 8, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "jobReading", "kind": "function", "a": 3068, "b": 3068, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
@@ -1385,7 +1385,7 @@
 {"file": "apps/chat/web/chat.js", "name": "watchSay", "kind": "function", "a": 3294, "b": 3294, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "quietFirst", "kind": "function", "a": 3296, "b": 3296, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "meshLoad", "kind": "function", "a": 3297, "b": 3297, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
-{"file": "apps/chat/web/chat.js", "name": "meshLoadNow", "kind": "function", "a": 3298, "b": 3320, "lines": 23, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/chat.js", "name": "meshLoadNow", "kind": "function", "a": 3298, "b": 3320, "lines": 23, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
 {"file": "apps/chat/web/chat.js", "name": "rolePort", "kind": "function", "a": 3331, "b": 3331, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "ROLES", "kind": "value", "a": 3332, "b": 3332, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "ROLE_KEYS", "kind": "value", "a": 3333, "b": 3333, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
@@ -1396,7 +1396,7 @@
 {"file": "apps/chat/web/chat.js", "name": "anyRoleUp", "kind": "function", "a": 3347, "b": 3347, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "tuneSig", "kind": "function", "a": 3349, "b": 3349, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "fixerStale", "kind": "function", "a": 3351, "b": 3351, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
-{"file": "apps/chat/web/chat.js", "name": "roleScript", "kind": "function", "a": 3352, "b": 3352, "lines": 1, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/chat.js", "name": "roleScript", "kind": "function", "a": 3352, "b": 3352, "lines": 1, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
 {"file": "apps/chat/web/chat.js", "name": "rolesDown", "kind": "function", "a": 3354, "b": 3354, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "fwTable", "kind": "function", "a": 3361, "b": 3361, "lines": 1, "parent": null, "top": true, "standing": "built", "stations": ["engine/residency-manager"]}
 {"file": "apps/chat/web/chat.js", "name": "fwPorts", "kind": "function", "a": 3362, "b": 3362, "lines": 1, "parent": null, "top": true, "standing": "built", "stations": ["engine/residency-manager"]}
@@ -1417,8 +1417,8 @@
 {"file": "apps/chat/web/chat.js", "name": "fwSyncSoon", "kind": "function", "a": 3447, "b": 3458, "lines": 12, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "roleBusy", "kind": "value", "a": 3459, "b": 3459, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "termuxFree", "kind": "function", "a": 3460, "b": 3460, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
-{"file": "apps/chat/web/chat.js", "name": "roleStart", "kind": "function", "a": 3462, "b": 3484, "lines": 23, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
-{"file": "apps/chat/web/chat.js", "name": "roleStop", "kind": "function", "a": 3485, "b": 3489, "lines": 5, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/chat.js", "name": "roleStart", "kind": "function", "a": 3462, "b": 3484, "lines": 23, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/chat.js", "name": "roleStop", "kind": "function", "a": 3485, "b": 3489, "lines": 5, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
 {"file": "apps/chat/web/chat.js", "name": "pipeSync", "kind": "function", "a": 3492, "b": 3500, "lines": 9, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "OLD_BUILTIN", "kind": "value", "a": 3503, "b": 3503, "lines": 1, "parent": null, "top": true, "standing": "mapped", "stations": []}
 {"file": "apps/chat/web/chat.js", "name": "dropOldBuiltins", "kind": "function", "a": 3504, "b": 3518, "lines": 15, "parent": null, "top": true, "standing": "mapped", "stations": []}
@@ -2187,9 +2187,9 @@
 {"file": "apps/chat/web/port-windows.js", "name": "waitPoll", "kind": "function", "a": 134, "b": 134, "lines": 1, "parent": null, "top": true, "standing": "none", "stations": []}
 {"file": "apps/chat/web/port-windows.js", "name": "assign", "kind": "function", "a": 135, "b": 141, "lines": 7, "parent": null, "top": true, "standing": "none", "stations": []}
 {"file": "apps/chat/web/port-windows.js", "name": "clear", "kind": "function", "a": 142, "b": 146, "lines": 5, "parent": null, "top": true, "standing": "none", "stations": []}
-{"file": "apps/chat/web/port-windows.js", "name": "extraStart", "kind": "function", "a": 148, "b": 160, "lines": 13, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
-{"file": "apps/chat/web/port-windows.js", "name": "load", "kind": "function", "a": 161, "b": 180, "lines": 20, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
-{"file": "apps/chat/web/port-windows.js", "name": "stop", "kind": "function", "a": 181, "b": 195, "lines": 15, "parent": null, "top": true, "standing": "found", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/port-windows.js", "name": "extraStart", "kind": "function", "a": 148, "b": 160, "lines": 13, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/port-windows.js", "name": "load", "kind": "function", "a": 161, "b": 180, "lines": 20, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
+{"file": "apps/chat/web/port-windows.js", "name": "stop", "kind": "function", "a": 181, "b": 195, "lines": 15, "parent": null, "top": true, "standing": "built", "stations": ["engine/world-starter"]}
 {"file": "apps/chat/web/port-windows.js", "name": "refreshStatus", "kind": "function", "a": 196, "b": 199, "lines": 4, "parent": null, "top": true, "standing": "none", "stations": []}
 {"file": "apps/chat/web/port-windows.js", "name": "ICON", "kind": "value", "a": 202, "b": 211, "lines": 10, "parent": null, "top": true, "standing": "none", "stations": []}
 {"file": "apps/chat/web/port-windows.js", "name": "card", "kind": "function", "a": 212, "b": 223, "lines": 12, "parent": null, "top": true, "standing": "none", "stations": []}

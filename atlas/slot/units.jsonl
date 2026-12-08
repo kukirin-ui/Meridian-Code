@@ -1140,9 +1140,9 @@
 {"a": 2768, "b": 2768, "file": "apps/chat/web/chat.js", "how": "built", "lines": 1, "name": "THINK_BUDGET", "rule": "station", "to": "engine/settings-to-flags"}
 {"a": 2769, "b": 2771, "file": "apps/chat/web/chat.js", "how": "built", "lines": 3, "name": "thinkFlags", "rule": "station", "to": "engine/settings-to-flags"}
 {"a": 2772, "b": 2787, "file": "apps/chat/web/chat.js", "how": "built", "lines": 16, "name": "meshOpts", "rule": "station", "to": "engine/settings-to-flags"}
-{"a": 2789, "b": 2789, "file": "apps/chat/web/chat.js", "how": "port", "lines": 1, "name": "MAIN_PORT", "rule": "station", "to": "engine/world-starter"}
-{"a": 2794, "b": 2797, "file": "apps/chat/web/chat.js", "how": "port", "lines": 4, "name": "killMain", "rule": "station", "to": "engine/world-starter"}
-{"a": 2798, "b": 2798, "file": "apps/chat/web/chat.js", "how": "port", "lines": 1, "name": "killPort", "rule": "station", "to": "engine/world-starter"}
+{"a": 2789, "b": 2789, "file": "apps/chat/web/chat.js", "how": "built", "lines": 1, "name": "MAIN_PORT", "rule": "station", "to": "engine/world-starter"}
+{"a": 2794, "b": 2797, "file": "apps/chat/web/chat.js", "how": "built", "lines": 4, "name": "killMain", "rule": "station", "to": "engine/world-starter"}
+{"a": 2798, "b": 2798, "file": "apps/chat/web/chat.js", "how": "built", "lines": 1, "name": "killPort", "rule": "station", "to": "engine/world-starter"}
 {"a": 2807, "b": 2807, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "ADAPTER_SLOTS", "rule": "chat-web", "to": "front/chat"}
 {"a": 2811, "b": 2811, "file": "apps/chat/web/chat.js", "how": "port", "lines": 1, "name": "adapterBaseKey", "rule": "station", "to": "engine/adapter-manager"}
 {"a": 2813, "b": 2813, "file": "apps/chat/web/chat.js", "how": "port", "lines": 1, "name": "adapterOwner", "rule": "station", "to": "engine/adapter-manager"}
@@ -1163,7 +1163,7 @@
 {"a": 2902, "b": 2927, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 26, "name": "trainSync", "rule": "chat-web", "to": "front/chat"}
 {"a": 2931, "b": 2966, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 36, "name": "trainExport", "rule": "chat-web", "to": "front/chat"}
 {"a": 2970, "b": 2974, "file": "apps/chat/web/chat.js", "how": "built", "lines": 5, "name": "portTune", "rule": "station", "to": "engine/config-composer"}
-{"a": 2975, "b": 3045, "file": "apps/chat/web/chat.js", "how": "port", "lines": 71, "name": "meshScript", "rule": "station", "to": "engine/world-starter"}
+{"a": 2975, "b": 3045, "file": "apps/chat/web/chat.js", "how": "built", "lines": 71, "name": "meshScript", "rule": "station", "to": "engine/world-starter"}
 {"a": 3046, "b": 3057, "file": "apps/chat/web/chat.js", "how": "port", "lines": 12, "name": "benchScript", "rule": "station", "to": "engine/bench-runner"}
 {"a": 3059, "b": 3066, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 8, "name": "termuxWhy", "rule": "chat-web", "to": "front/chat"}
 {"a": 3068, "b": 3068, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "jobReading", "rule": "chat-web", "to": "front/chat"}
@@ -1193,7 +1193,7 @@
 {"a": 3294, "b": 3294, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "watchSay", "rule": "chat-web", "to": "front/chat"}
 {"a": 3296, "b": 3296, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "quietFirst", "rule": "chat-web", "to": "front/chat"}
 {"a": 3297, "b": 3297, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "meshLoad", "rule": "chat-web", "to": "front/chat"}
-{"a": 3298, "b": 3320, "file": "apps/chat/web/chat.js", "how": "port", "lines": 23, "name": "meshLoadNow", "rule": "station", "to": "engine/world-starter"}
+{"a": 3298, "b": 3320, "file": "apps/chat/web/chat.js", "how": "built", "lines": 23, "name": "meshLoadNow", "rule": "station", "to": "engine/world-starter"}
 {"a": 3331, "b": 3331, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "rolePort", "rule": "chat-web", "to": "front/chat"}
 {"a": 3332, "b": 3332, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "ROLES", "rule": "chat-web", "to": "front/chat"}
 {"a": 3333, "b": 3333, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "ROLE_KEYS", "rule": "chat-web", "to": "front/chat"}
@@ -1204,7 +1204,7 @@
 {"a": 3347, "b": 3347, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "anyRoleUp", "rule": "chat-web", "to": "front/chat"}
 {"a": 3349, "b": 3349, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "tuneSig", "rule": "chat-web", "to": "front/chat"}
 {"a": 3351, "b": 3351, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "fixerStale", "rule": "chat-web", "to": "front/chat"}
-{"a": 3352, "b": 3352, "file": "apps/chat/web/chat.js", "how": "port", "lines": 1, "name": "roleScript", "rule": "station", "to": "engine/world-starter"}
+{"a": 3352, "b": 3352, "file": "apps/chat/web/chat.js", "how": "built", "lines": 1, "name": "roleScript", "rule": "station", "to": "engine/world-starter"}
 {"a": 3354, "b": 3354, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "rolesDown", "rule": "chat-web", "to": "front/chat"}
 {"a": 3361, "b": 3361, "file": "apps/chat/web/chat.js", "how": "built", "lines": 1, "name": "fwTable", "rule": "station", "to": "engine/residency-manager"}
 {"a": 3362, "b": 3362, "file": "apps/chat/web/chat.js", "how": "built", "lines": 1, "name": "fwPorts", "rule": "station", "to": "engine/residency-manager"}
@@ -1223,8 +1223,8 @@
 {"a": 3447, "b": 3458, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 12, "name": "fwSyncSoon", "rule": "chat-web", "to": "front/chat"}
 {"a": 3459, "b": 3459, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "roleBusy", "rule": "chat-web", "to": "front/chat"}
 {"a": 3460, "b": 3460, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "termuxFree", "rule": "chat-web", "to": "front/chat"}
-{"a": 3462, "b": 3484, "file": "apps/chat/web/chat.js", "how": "port", "lines": 23, "name": "roleStart", "rule": "station", "to": "engine/world-starter"}
-{"a": 3485, "b": 3489, "file": "apps/chat/web/chat.js", "how": "port", "lines": 5, "name": "roleStop", "rule": "station", "to": "engine/world-starter"}
+{"a": 3462, "b": 3484, "file": "apps/chat/web/chat.js", "how": "built", "lines": 23, "name": "roleStart", "rule": "station", "to": "engine/world-starter"}
+{"a": 3485, "b": 3489, "file": "apps/chat/web/chat.js", "how": "built", "lines": 5, "name": "roleStop", "rule": "station", "to": "engine/world-starter"}
 {"a": 3492, "b": 3500, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 9, "name": "pipeSync", "rule": "chat-web", "to": "front/chat"}
 {"a": 3503, "b": 3503, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 1, "name": "OLD_BUILTIN", "rule": "chat-web", "to": "front/chat"}
 {"a": 3504, "b": 3518, "file": "apps/chat/web/chat.js", "how": "rewrite", "lines": 15, "name": "dropOldBuiltins", "rule": "chat-web", "to": "front/chat"}
@@ -1804,9 +1804,9 @@
 {"a": 134, "b": 134, "file": "apps/chat/web/port-windows.js", "how": "port", "lines": 1, "name": "waitPoll", "rule": "chat-engine", "to": "engine/*"}
 {"a": 135, "b": 141, "file": "apps/chat/web/port-windows.js", "how": "port", "lines": 7, "name": "assign", "rule": "chat-engine", "to": "engine/*"}
 {"a": 142, "b": 146, "file": "apps/chat/web/port-windows.js", "how": "port", "lines": 5, "name": "clear", "rule": "chat-engine", "to": "engine/*"}
-{"a": 148, "b": 160, "file": "apps/chat/web/port-windows.js", "how": "port", "lines": 13, "name": "extraStart", "rule": "station", "to": "engine/world-starter"}
-{"a": 161, "b": 180, "file": "apps/chat/web/port-windows.js", "how": "port", "lines": 20, "name": "load", "rule": "station", "to": "engine/world-starter"}
-{"a": 181, "b": 195, "file": "apps/chat/web/port-windows.js", "how": "port", "lines": 15, "name": "stop", "rule": "station", "to": "engine/world-starter"}
+{"a": 148, "b": 160, "file": "apps/chat/web/port-windows.js", "how": "built", "lines": 13, "name": "extraStart", "rule": "station", "to": "engine/world-starter"}
+{"a": 161, "b": 180, "file": "apps/chat/web/port-windows.js", "how": "built", "lines": 20, "name": "load", "rule": "station", "to": "engine/world-starter"}
+{"a": 181, "b": 195, "file": "apps/chat/web/port-windows.js", "how": "built", "lines": 15, "name": "stop", "rule": "station", "to": "engine/world-starter"}
 {"a": 196, "b": 199, "file": "apps/chat/web/port-windows.js", "how": "port", "lines": 4, "name": "refreshStatus", "rule": "chat-engine", "to": "engine/*"}
 {"a": 202, "b": 211, "file": "apps/chat/web/port-windows.js", "how": "port", "lines": 10, "name": "ICON", "rule": "chat-engine", "to": "engine/*"}
 {"a": 212, "b": 223, "file": "apps/chat/web/port-windows.js", "how": "port", "lines": 12, "name": "card", "rule": "chat-engine", "to": "engine/*"}

@@ -2,7 +2,7 @@
 
 Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.
 
-- Kind: service · state: built · after: world-starter, router, kernel/json
+- Kind: service · state: built · after: router, kernel/json (it wakes a world with the start.sh world-starter wrote: a file, not code, so world-starter comes after it)
 
 src/main/java/meridian/engine/residency/:
 - Residency.java: the old Core Residency. keep, idle, wakeable, target(job) (the server to start), portOf, wakeScript(port)
