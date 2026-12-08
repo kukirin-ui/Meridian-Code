@@ -109,7 +109,7 @@ public final class TermuxBridge {
         if (!installed()) return "missing";
         if (PageJob.refuse(cmd) != null) return "refused";
         boolean sent = false;
-        if (!allowed()) { ask(false); notify("permission", ""); }
+        if (!allowed()) { ask(false); tell("permission", ""); }
         else { sent = send(intent(PageJob.visible(cmd), false)); openTermuxApp(); }
         return sent ? "ok" : "asleep";
     }
@@ -148,6 +148,9 @@ public final class TermuxBridge {
         try { run(cmd); return JOB.waitOut(25000); } finally { JOB.busy = false; }
     }
 
+    /** onCreate: a linked Termux whose command permission is off gets the prompt at start */
+    public void askAtStart() { if (installed() && linked()) ask(false); }
+
     /** the activity's onRequestPermissionsResult for request 7 */
     public void permissionResult() {
         prompting = false;
@@ -163,7 +166,7 @@ public final class TermuxBridge {
     void run(String cmd) {
         int g = JOB.begin();
         if (!allowed()) {
-            ask(false); notify("permission", "");
+            ask(false); tell("permission", "");
             synchronized (JOB.lock) { JOB.end(PageJob.PERMISSION_OFF, 1); }
             return;
         }
@@ -181,12 +184,12 @@ public final class TermuxBridge {
         Intent back = new Intent(act, receiver).setAction(RESULT_ACTION).putExtra("gen", g);
         i.putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", PendingIntent.getBroadcast(act, 1000 + g % 50, back, flags()));
         final int p = port;
-        if (send(i)) { if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) notify("timeout", ""); }, 20000); return; }
+        if (send(i)) { if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) tell("timeout", ""); }, 20000); return; }
         openTermuxApp();
         try { Thread.sleep(1200); } catch (InterruptedException e) { }
         if (send(i)) {
             act.runOnUiThread(this::backToFront);
-            if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) notify("timeout", ""); }, 20000);
+            if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) tell("timeout", ""); }, 20000);
             return;
         }
         act.runOnUiThread(this::backToFront);
@@ -284,7 +287,7 @@ public final class TermuxBridge {
     }
 
     /** B: a notice from anywhere; kept for the page when none is up */
-    static void notify(String kind, String text) {
+    static void tell(String kind, String text) {
         TermuxBridge b = current.get();
         if (b != null) b.notice(kind, text); else { lastKind = kind; lastText = text; }
     }
@@ -317,7 +320,7 @@ public final class TermuxBridge {
             }
             int gen = in.getIntExtra("gen", -1);
             if (gen != JOB.gen) return;
-            if (err != -1) notify(kind, errmsg);
+            if (err != -1) tell(kind, errmsg);
             String stdout = b == null ? null : b.getString("stdout", ""), stderr = b == null ? null : b.getString("stderr", "");
             int code = b == null ? -1 : b.containsKey("exitCode") ? b.getInt("exitCode", -1) : b.getInt("exit_code", -1);
             String orig = b == null ? "0" : b.getString("stdout_original_length", "0");
