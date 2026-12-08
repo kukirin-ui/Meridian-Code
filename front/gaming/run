@@ -1,0 +1,4 @@
+#!/bin/sh
+# gaming run
+echo "NOTBUILT gaming"
+exit 3

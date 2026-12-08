@@ -1,0 +1,4 @@
+#!/bin/sh
+# mirror run
+echo "NOTBUILT mirror"
+exit 3

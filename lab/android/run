@@ -1,0 +1,4 @@
+#!/bin/sh
+# android run
+echo "NOTBUILT android"
+exit 3

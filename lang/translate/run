@@ -1,0 +1,4 @@
+#!/bin/sh
+# translate run
+echo "NOTBUILT translate"
+exit 3

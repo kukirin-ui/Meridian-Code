@@ -1,0 +1,4 @@
+#!/bin/sh
+# apps run
+echo "NOTBUILT apps"
+exit 3

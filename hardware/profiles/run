@@ -1,0 +1,4 @@
+#!/bin/sh
+# profiles run
+echo "NOTBUILT profiles"
+exit 3

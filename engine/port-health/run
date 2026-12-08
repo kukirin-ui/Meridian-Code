@@ -1,0 +1,4 @@
+#!/bin/sh
+# port-health run
+echo "NOTBUILT port-health"
+exit 3

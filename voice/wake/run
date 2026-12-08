@@ -1,0 +1,4 @@
+#!/bin/sh
+# wake run
+echo "NOTBUILT wake"
+exit 3

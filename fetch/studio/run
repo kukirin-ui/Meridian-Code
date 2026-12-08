@@ -1,0 +1,4 @@
+#!/bin/sh
+# studio run
+echo "NOTBUILT studio"
+exit 3

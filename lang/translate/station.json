@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "lang",
+ "id": "translate",
+ "name": "Translate",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "the optional translator (Bergamot), on the phone: translate.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "the optional translator (Bergamot), on the phone: translate."
+}

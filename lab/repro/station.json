@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "lab",
+ "id": "repro",
+ "name": "Repro",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "Android Lab: repro.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Android Lab: repro."
+}

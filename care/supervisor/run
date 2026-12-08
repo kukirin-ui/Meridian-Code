@@ -1,0 +1,4 @@
+#!/bin/sh
+# supervisor run
+echo "NOTBUILT supervisor"
+exit 3

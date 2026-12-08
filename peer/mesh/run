@@ -1,0 +1,4 @@
+#!/bin/sh
+# mesh run
+echo "NOTBUILT mesh"
+exit 3

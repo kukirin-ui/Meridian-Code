@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "bus",
+ "id": "organism",
+ "name": "Organism",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "how the apps talk through Core: organism.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "how the apps talk through Core: organism."
+}

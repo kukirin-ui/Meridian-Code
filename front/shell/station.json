@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "front",
+ "id": "shell",
+ "name": "Shell",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "the apps: shell.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "the apps: shell."
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# net-speed run
+echo "NOTBUILT net-speed"
+exit 3

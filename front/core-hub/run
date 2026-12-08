@@ -1,0 +1,4 @@
+#!/bin/sh
+# core-hub run
+echo "NOTBUILT core-hub"
+exit 3

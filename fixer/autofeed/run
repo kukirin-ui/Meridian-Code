@@ -1,0 +1,4 @@
+#!/bin/sh
+# autofeed run
+echo "NOTBUILT autofeed"
+exit 3

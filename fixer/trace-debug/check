@@ -1,0 +1,5 @@
+#!/bin/sh
+# trace-debug check: start | ready | alive
+case "${1:-ready}" in start|ready|alive) ;; *) echo "usage: check start|ready|alive"; exit 2;; esac
+echo "NOTBUILT trace-debug ($1)"
+exit 3

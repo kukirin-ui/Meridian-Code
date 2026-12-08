@@ -1,0 +1,4 @@
+#!/bin/sh
+# elevation run
+echo "NOTBUILT elevation"
+exit 3

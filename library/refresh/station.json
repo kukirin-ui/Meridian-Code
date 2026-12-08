@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "refresh",
+ "name": "Refresh",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "Core's knowledge: refresh.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core's knowledge: refresh."
+}

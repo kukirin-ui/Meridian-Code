@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "cloud",
+ "id": "platforms",
+ "name": "Platforms",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "online models, only when the owner sets them up and the internet switch allows: platforms.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "online models, only when the owner sets them up and the internet switch allows: platforms."
+}

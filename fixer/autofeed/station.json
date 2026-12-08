@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "autofeed",
+ "name": "Autofeed",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "Parallel's fixer workflow: autofeed.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Parallel's fixer workflow: autofeed."
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# task-killer run
+echo "NOTBUILT task-killer"
+exit 3

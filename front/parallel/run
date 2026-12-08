@@ -1,0 +1,4 @@
+#!/bin/sh
+# parallel run
+echo "NOTBUILT parallel"
+exit 3

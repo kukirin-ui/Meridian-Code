@@ -1,0 +1,4 @@
+#!/bin/sh
+# ports run
+echo "NOTBUILT ports"
+exit 3

@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "phone",
+ "id": "files",
+ "name": "Files",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "what Android and Termux give: files.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "what Android and Termux give: files."
+}

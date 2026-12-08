@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "fetch",
+ "id": "download",
+ "name": "Download",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "NullCloud's work: download.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "NullCloud's work: download."
+}

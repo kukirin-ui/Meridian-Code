@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "voice",
+ "id": "aurora",
+ "name": "Aurora",
+ "kind": "service",
+ "state": "planned",
+ "purpose": "Aurora: aurora.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Aurora: aurora."
+}

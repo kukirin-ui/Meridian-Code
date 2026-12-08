@@ -1,0 +1,4 @@
+#!/bin/sh
+# device-actions run
+echo "NOTBUILT device-actions"
+exit 3

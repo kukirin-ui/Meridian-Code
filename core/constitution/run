@@ -1,0 +1,4 @@
+#!/bin/sh
+# constitution run
+echo "NOTBUILT constitution"
+exit 3
