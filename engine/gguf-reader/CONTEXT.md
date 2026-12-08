@@ -13,6 +13,6 @@ src/main/java/meridian/engine/gguf/:
   JSON.stringify); other stations carried over from JavaScript use it too.
 - Utf8.java, Base64Forgiving.java: TextDecoder and atob, so the answers stay the same.
 
-Counts stay doubles, as they were: the KV and memory sums built on them (memory-estimator) give the same results.
+Counts stay doubles, as they were: the KV and memory sums built on them (engine/fit) give the same results.
 
 golden/: golden.js cuts ggufMeta, BPW, bpwOf and paramsFromMeta out of chat.js unchanged and runs them in node.

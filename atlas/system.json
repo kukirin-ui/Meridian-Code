@@ -338,7 +338,7 @@
      "web": [
       "chat/web/storage-page.js",
       "chat/web/model-cards.js",
-      "chat/web/moe.js"
+      "chat/web/moe.js (part)"
      ]
     },
     "search-index": {
@@ -380,7 +380,11 @@
      ]
     },
     "gguf-reader": {},
-    "memory-estimator": {},
+    "fit": {
+     "web": [
+      "chat/web/moe.js (part)"
+     ]
+    },
     "backup-chain": {},
     "meridian-engine": {}
    }

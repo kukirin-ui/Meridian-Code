@@ -68,13 +68,13 @@ public final class ResidencyTest {
 
     @Test
     public void theScriptStartsOnlyItsPortAndStopsOnlyDemandServersForRoom() {
-        String s = RES.wakeScript(8082, "{\"framework\":{\"8080\":{\"keep\":\"always\"}}}");
-        assertTrue(s.contains("$HOME/.meridian/ports/8082/start.sh"));
+        String s = RES.wakeScript(8082, "{\"framework\":{\"8080\":{\"keep\":\"always\"}}}", WakeShellTest.fit(3000));
+        assertTrue(s.contains("$HOME/.meridian/ports/8082/preset.env"));
         assertTrue(s.contains("http://127.0.0.1:8082/health"));
-        assertTrue(s.contains("echo NOWAKE") && s.contains("NOMEM") && s.contains("RAMPLUS"));
-        assertTrue(s.contains("for P in 8081 8089;"));                 // 8080 is always, 8083 manual: never stopped
-        assertFalse(s.contains("for P in 8080") || s.contains(" 8083;"));
-        assertTrue(s.endsWith("sh \"$S\""));
+        assertTrue(s.contains("echo NOWAKE") && s.contains("NOFIT") && !s.contains("RAMPLUS") && !s.contains("SwapFree"));
+        assertTrue(s.contains("for P2 in 8081 8089;"));                 // 8080 is always, 8083 manual: never stopped
+        assertFalse(s.contains("for P2 in 8080") || s.contains(" 8083;"));
+        assertTrue(s.endsWith("sh \"$E/start-port/script/start.sh\" \"$P\""));
     }
 
     @Test
@@ -136,20 +136,18 @@ public final class ResidencyTest {
                 assertEquals(at, ((Double) ((List<Object>) c.get("target")).get(i)).intValue(), RES.target(names[i], probe, eng));
                 assertEquals(at, ((Double) ((List<Object>) c.get("portOf")).get(i)).intValue(), RES.portOf(names[i], eng));
             }
-            assertEquals(at, memoryRule((String) c.get("script")), RES.wakeScript(((Double) c.get("scriptPort")).intValue(), eng));
+            assertEquals(at, stopsOf((String) c.get("script")), stopsOf(RES.wakeScript(((Double) c.get("scriptPort")).intValue(), eng, WakeShellTest.fit(1000))));
             n++;
         }
         assertEquals(2500, n);
     }
 
-    /** the old script with the one deliberate change: the memory rule (a mapped MoE counts at most 3,072 MB; meminfo can be another file) */
-    static String memoryRule(String old) {
-        String a = "F=$(sed -n \"s/^F='\\(.*\\)'$/\\1/p\" \"$S\" | head -n 1); NEED=0\n[ -n \"$F\" ] && [ -f \"$F\" ] && NEED=$(( $(stat -c %s \"$F\") / 1048576 * 12 / 10 + 400 ))\n";
-        String b = "F=$(sed -n \"s/^F='\\(.*\\)'$/\\1/p\" \"$S\" | head -n 1); NEED=0; MI=${MERIDIAN_MEMINFO:-/proc/meminfo}\n"
-            + "if [ -n \"$F\" ] && [ -f \"$F\" ]; then NEED=$(( $(stat -c %s \"$F\") / 1048576 * 12 / 10 + 400 ))\n"
-            + "  head -c 64000000 \"$F\" 2>/dev/null | grep -a -q -E \"ffn_(gate|up)_exps\" && ! grep -q -E -- \"--no-mmap|--mlock|-lm (none|mlock|mmap[+]mlock)\" \"$S\" && [ \"$NEED\" -gt 3072 ] && NEED=3072\n"
-            + "fi\n";
-        assertTrue(old.contains(a));
-        return old.replace(a, b).replace("' /proc/meminfo; }", "' \"$MI\"; }");
+    /**
+     * Which servers the wake may stop for room: the same as the old script's (only demand ones, never always or manual).
+     * The rest of the old script (1.2 x the file, RAM Plus counted, Chat's start.sh) is not kept: engine/fit decides now.
+     */
+    static String stopsOf(String script) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("for P2? in ([^;]*);").matcher(script);
+        assertTrue(script, m.find()); return m.group(1);
     }
 }

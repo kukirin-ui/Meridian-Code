@@ -91,15 +91,33 @@ public final class Memory {
         double w = m.bytes != 0 && !Double.isNaN(m.bytes) ? m.bytes : m.params * 0.62e9;
         if (r.mmapOff || r.mlockOn) return e.need;
         double g = Math.max(0, Math.min(1, gpuShare)), weights;
-        if (cpuMoe && meta != null && meta.experts > 1 && meta.expertsUsed > 0) weights = shared(w, meta, r.bytesPerToken) * g;
+        if (g == 0) weights = 0;
+        else if (cpuMoe && meta != null && meta.experts > 1 && meta.expertsUsed > 0) weights = shared(w, meta, m.params, r.bytesPerToken) * g;
         else weights = w * g;
         return weights + e.kv + e.rec + e.work + e.spec;
     }
 
-    /** a MoE's weights outside its experts: from the bytes a token reads (shared + the k active experts) when known, else a tenth */
-    static double shared(double w, Gguf.Meta meta, Double bytesPerToken) {
-        if (bytesPerToken == null) return 0.1 * w;
+    /**
+     * A MoE's weights outside its experts (attention, embeddings, norms, shared experts), in bytes. From the header's shape
+     * first, as Chat's MoE card counted it (moe.js info): the experts are layers x experts x 3 matrices x width x expert
+     * width parameters, their part of all parameters is their part of the file (at most 0.97). Else from the bytes a token
+     * reads (shared + the k active experts). Else NaN: not known, and the Fit says so rather than guess.
+     * The file's part is a part of parameters, not of bytes: a file that stores its attention in more bits than its
+     * experts (Q4_K_M) has somewhat more shared bytes than this. Measured on the phone, the error gets its number.
+     */
+    public static double shared(double w, Gguf.Meta meta, double params, Double bytesPerToken) {
+        double s = expertShare(meta, params);
+        if (!Double.isNaN(s)) return w * (1 - s);
+        if (bytesPerToken == null) return Double.NaN;
         double sh = 1 - meta.expertsUsed / meta.experts, experts = sh > 0 ? (w - bytesPerToken) / sh : 0;
         return Math.max(0, w - experts);
+    }
+
+    /** the experts' part of a MoE's parameters from the header's shape; NaN when the shape or the size is not known */
+    public static double expertShare(Gguf.Meta meta, double params) {
+        if (meta == null || !(meta.experts > 1)) return Double.NaN;
+        double ef = meta.expFfn != 0 ? meta.expFfn : meta.ffn, all = meta.layers * meta.experts * 3 * meta.nEmb * ef / 1e9;
+        if (!(all > 0) || !(params > 0) || all > params) return Double.NaN;
+        return Math.min(0.97, all / params);
     }
 }

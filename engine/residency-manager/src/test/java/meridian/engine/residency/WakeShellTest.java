@@ -4,87 +4,97 @@ import static org.junit.Assert.*;
 import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
-import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import meridian.engine.gguf.Gguf;
+import meridian.engine.memory.Fit;
+import meridian.engine.memory.Memory;
 import meridian.engine.router.Table;
 import org.junit.Before;
 import org.junit.Test;
 
 /**
- * The wake script's memory check run for real in sh, on model files of the real sizes (sparse: they take no disk) and a
- * meminfo of the phone's numbers. The case that broke on 2026-12-07: an 18.6 GB MoE on 8080 refused with 5 GB free, though
- * mapped it needs about 3 GB.
+ * The wake run for real in sh, with the real engine/fit/script/decide.sh and a meminfo of the phone's numbers; the start
+ * itself is a stand-in for engine/start-port that says what it was given. The case that broke on 2026-12-07: an 18.6 GB
+ * MoE on 8080 refused with about 6 GB free, though mapped with its experts on the CPU it needs about 2 to 3 GB.
  */
 public final class WakeShellTest {
-    Path home; Residency res; final int port = 8082;
+    Path home, engine; Residency res; final int port = 8082;
 
     @Before public void setUp() throws Exception {
         assumeTrue(new File("/bin/sh").canExecute());
-        home = Files.createTempDirectory("wakehome");
+        home = Files.createTempDirectory("wakehome"); engine = home.resolve("engine");
         Files.createDirectories(home.resolve(".meridian/ports/" + port));
+        Files.createDirectories(engine.resolve("fit/script")); Files.createDirectories(engine.resolve("start-port/script"));
+        Files.copy(Paths.get("../fit/script/decide.sh"), engine.resolve("fit/script/decide.sh"));
+        Files.writeString(engine.resolve("start-port/script/start.sh"), "echo \"STARTED $1\"\n");
+        Files.writeString(home.resolve(".meridian/ports/" + port + "/preset.env"), "ROLE='chat'\nPORT='" + port + "'\n");
         res = new Residency(Table.read(Files.readString(Paths.get("../router/conf/models.json")), Set.of("core", "chat", "gaming", "parallel", "nullcloud")));
     }
 
-    void model(String name, long bytes, boolean moe) throws Exception {
-        try (RandomAccessFile f = new RandomAccessFile(home.resolve(name).toFile(), "rw")) {
-            f.write(("GGUF general.architecture qwen3moe " + (moe ? "blk.0.ffn_up_exps.weight blk.0.ffn_gate_exps.weight" : "blk.0.ffn_up.weight")).getBytes(StandardCharsets.US_ASCII));
-            f.setLength(bytes);
-        }
+    /** a Fit whose need is needMb (a dense model sized for it, all on the GPU), margin 1,024 MiB */
+    static Fit.Result fit(long needMb) { return fit(needMb, false); }
+    static Fit.Result fit(long needMb, boolean allowTight) {
+        Fit.Request q = new Fit.Request(); q.policy.allowTight = allowTight; q.model = new Memory.Model(); q.model.meta = new Gguf.Meta(); q.model.meta.layers = 1; q.model.params = 1;
+        q.run = new Memory.Run(); q.run.ctx = 0; q.run.spec = "off"; q.gpuShare = 1; q.availMb = 100000;
+        q.model.bytes = 1;
+        double rest = Fit.evaluate(q).need - 1;
+        q.model.bytes = Math.max(1, needMb * 1048576.0 - rest - 1);
+        Fit.Result r = Fit.evaluate(q); assertEquals(needMb, r.needMb); return r;
     }
-    void start(String name, String opts) throws Exception {
-        Files.writeString(home.resolve(".meridian/ports/" + port + "/start.sh"), "F='" + home.resolve(name) + "'\nOPT=\"" + opts + "\"\necho STARTED\n");
+    /** Qwen3-30B-A3B Q4_K_M as its header says */
+    static Memory.Model qwen30() {
+        Gguf.Meta g = new Gguf.Meta(); g.layers = 48; g.nEmb = 2048; g.nHead = 32; g.nKv = 4; g.kDim = 128; g.vDim = 128; g.experts = 128; g.expertsUsed = 8; g.expFfn = 768; g.vocab = 151936;
+        Memory.Model m = new Memory.Model(); m.bytes = 18.6e9; m.meta = g; m.params = 30.5; return m;
     }
-    void meminfo(long availMb, long swapFreeMb, long inactiveMb) throws Exception {
-        Files.writeString(home.resolve("meminfo"), "MemTotal:       11800000 kB\nMemAvailable:   " + availMb * 1024 + " kB\nSwapFree:       " + swapFreeMb * 1024 + " kB\nInactive(anon): " + inactiveMb * 1024 + " kB\n");
+    void meminfo(long availMb, long swapFreeMb) throws Exception {
+        Files.writeString(home.resolve("meminfo"), "MemTotal:       11800000 kB\nMemAvailable:   " + availMb * 1024 + " kB\nSwapFree:       " + swapFreeMb * 1024 + " kB\nInactive(anon): " + swapFreeMb * 1024 + " kB\n");
     }
-    String wake(long needMb) throws Exception {
-        ProcessBuilder b = new ProcessBuilder("sh", "-c", res.wakeScript(port, null, needMb)).redirectErrorStream(true);
+    String wake(Fit.Result f) throws Exception {
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", res.wakeScript(port, null, f)).redirectErrorStream(true);
         b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_MEMINFO", home.resolve("meminfo").toString());
+        b.environment().put("MERIDIAN_ENGINE", engine.toString());
         Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(30, TimeUnit.SECONDS)); return out;
     }
-    static final long GB = 1L << 30;
+    String started() { return "STARTED " + home + "/.meridian/ports/" + port + "/preset.env\n"; }
 
-    @Test public void aMappedMoeStartsWhereTheOldRuleRefusedIt() throws Exception {
-        model("moe.gguf", 18_600_000_000L, true); start("moe.gguf", "-np 1 -lm mmap"); meminfo(5000, 0, 0);
-        assertEquals("STARTED\n", wake(-1));
+    @Test public void theMoeTheOldRuleRefusedStarts() throws Exception {
+        Fit.Request q = new Fit.Request(); q.model = qwen30(); q.run = new Memory.Run(); q.run.ctx = 8192; q.run.spec = "off";
+        q.gpuShare = 1; q.cpuMoe = true; q.availMb = 6087;
+        meminfo(6087, 0);
+        assertEquals(started(), wake(Fit.evaluate(q)));
     }
 
-    @Test public void aDenseModelIsStillCountedWhole() throws Exception {
-        model("dense.gguf", 8 * GB, false); start("dense.gguf", "-np 1"); meminfo(5000, 0, 0);
-        String out = wake(-1);
-        assertTrue(out, out.endsWith("NOMEM " + (8192 * 12 / 10 + 400) + " 5000 0\n"));
+    @Test public void fitStartsTightWaitsForTheOwnerNoFitSaysWhy() throws Exception {
+        meminfo(5000, 0);
+        assertEquals(started(), wake(fit(3000)));                          // 3,000 + 1,024 within 5,000
+        assertTrue(wake(fit(4500)).endsWith("TIGHT 4500 5000\n"));         // inside, but not with the margin
+        assertEquals(started(), wake(fit(4500, true)));                     // the owner allows tight
+        assertTrue(wake(fit(9000)).endsWith("NOFIT 9000 5000\n"));
     }
 
-    @Test public void aMoeTheOwnerLockedOrUnmappedIsCountedWhole() throws Exception {
-        model("moe.gguf", 18_600_000_000L, true); meminfo(5000, 0, 0);
-        for (String o : new String[] { "-np 1 -lm mmap+mlock", "-np 1 -lm none", "-np 1 -lm mlock", "-np 1 --no-mmap" }) {
-            start("moe.gguf", o);
-            assertTrue(o, wake(-1).contains("NOMEM "));
-        }
+    @Test public void ramPlusIsNeverCounted() throws Exception {
+        meminfo(2500, 8000);
+        assertTrue(wake(fit(3000)).endsWith("NOFIT 3000 2500\n"));
     }
 
-    @Test public void coresFigureWinsWhenItKnowsTheModel() throws Exception {
-        model("dense.gguf", 8 * GB, false); start("dense.gguf", "-np 1"); meminfo(5000, 0, 0);
-        assertEquals("STARTED\n", wake(3100));                       // e.g. a MoE Core knows, whatever the file looks like
-        assertTrue(wake(9000).contains("NOMEM 9000 5000 0"));
+    @Test public void notKnownIsNeverStarted() throws Exception {
+        meminfo(9000, 0);
+        assertEquals("UNKNOWN NO_FIT_ASKED\n", wake(null));
+        Fit.Request q = new Fit.Request(); q.model = qwen30(); q.model.meta.expFfn = 0; q.run = new Memory.Run(); q.run.ctx = 8192;
+        q.gpuShare = 1; q.cpuMoe = true; q.availMb = 9000;
+        assertEquals("UNKNOWN MOE_SHARED_UNKNOWN\n", wake(Fit.evaluate(q)));
+        Files.writeString(home.resolve("meminfo"), "MemTotal: 1 kB\n");
+        assertEquals("UNKNOWN NO_MEMORY_READING\n", wake(fit(1000)));
     }
 
-    @Test public void ramPlusCountsWhatBackgroundAppsCanMove() throws Exception {
-        model("moe.gguf", 18_600_000_000L, true); start("moe.gguf", "-np 1"); meminfo(2500, 1200, 900);
-        String out = wake(-1);
-        assertTrue(out, out.contains("RAMPLUS 3072 2500 900") && out.endsWith("STARTED\n"));
-    }
-
-    @Test public void aStartWithoutAFileNeedsNothing() throws Exception {
-        Files.writeString(home.resolve(".meridian/ports/" + port + "/start.sh"), "echo STARTED\n"); meminfo(100, 0, 0);
-        assertEquals("STARTED\n", wake(-1));
-        Files.delete(home.resolve(".meridian/ports/" + port + "/start.sh"));
-        assertEquals("NOWAKE\n", wake(-1));
+    @Test public void noPresetNoWake() throws Exception {
+        meminfo(9000, 0); Files.delete(home.resolve(".meridian/ports/" + port + "/preset.env"));
+        assertEquals("NOWAKE\n", wake(fit(1000)));
     }
 }

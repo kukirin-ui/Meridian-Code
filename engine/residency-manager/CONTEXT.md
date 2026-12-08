@@ -2,11 +2,13 @@
 
 Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.
 
-- Kind: service · state: built · after: router, kernel/json (it wakes a world with the start.sh world-starter wrote: a file, not code, so world-starter comes after it)
+- Kind: service · state: built · after: router, kernel/json, fit, start-port (the wake asks engine/fit and starts with
+  engine/start-port's script from the port's own preset)
 
 src/main/java/meridian/engine/residency/:
-- Residency.java: the old Core Residency. keep, idle, wakeable, target(job) (the server to start), portOf, wakeScript(port)
-  (the Termux script: start.sh when there is RAM for the model, else stop other demand servers first).
+- Residency.java: the old Core Residency. keep, idle, wakeable, target(job) (the server to start), portOf, wakeScript(port, engine, fit)
+  (the Termux script: decides again with engine/fit's decide.sh at that moment, stops other demand servers when it is not
+  FIT, then starts with start-port from ~/.meridian/ports/PORT/preset.env; READY, UP, NOWAKE, UNKNOWN, TIGHT, NOFIT, STOPPED).
 - Wake.java: the old WorkService.wakeWait as plain steps: claim(port) starts a port once; step() is one look while
   waiting (STARTED, NEVER after 45 s unseen, TOO_LONG after 240 s, CANCELLED).
 - Sleep.java and src/main/resources/.../idle-watch.sh: the old Chat idle watcher, word for word but its header line;
@@ -16,11 +18,10 @@ Changes from the old code, each on purpose:
 1. Chat had its own copy of the idle rule (an idle of 999 became 720 there, while Core fell back to the table). Now one
    rule, Core's: an idle outside 0-720 means the table's minutes.
 2. A cancelled job stops waiting at once (the old loop could still report "started" after a cancel).
-3. The wake script's memory check (2026-12-08): the old rule, 1.2 x the file + 400 MB for every model, refused a mapped
-   MoE that runs (the owner's 8080 on 2026-12-07). wakeScript(port, engine, needMb) now takes Core's figure
-   (memory-estimator's resident()); without it the script judges the file: a MoE its start maps counts at most 3,072 MB
-   (the owner's fix), a dense model or one with --no-mmap/--mlock/-lm none counts whole as before (the fix as sent
-   capped every file over 4 GB, which would let an 8 GB dense model start on the GPU with 5 GB free).
+3. The wake no longer judges memory itself (2026-12-08). The old rule, 1.2 x the file + 400 MB for every model, refused
+   a mapped MoE that runs (the owner's 8080 on 2026-12-07), and it counted RAM Plus as room. Now the wake takes the one
+   Fit (engine/fit): the same answer the screen shows; it starts only on FIT (TIGHT when the owner allows it), never on
+   UNKNOWN, and RAM Plus is not counted. The interim 3,072 MB cap for a mapped MoE is gone with the old rule.
 4. The reranker's (8089) idle minutes came from 8086's settings in Chat; that belongs to search-index and is not here.
 
 golden/run.sh records the old Residency's answers (with ModelGate, ModelRoles, WorkUrls, PortRules, Ports, unchanged).

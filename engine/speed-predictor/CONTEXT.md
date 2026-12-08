@@ -10,6 +10,6 @@ bytesPerToken(m, params), cls (a source's words to cpu/gpu/hybrid), current(m, n
 Auto-tweak, fit tests), figure(backend) (bytes/s, median of each model's newest), predict(m, backend, ngl, phone).
 
 Phone carries what it reads: the chat models (with their speed-test runs), Auto-tweak's last speeds, the fit tests kept,
-the models folder, and how a model's size is read (Gguf.paramsOf). memory-estimator takes bytesPerToken from here.
+the models folder, and how a model's size is read (Gguf.paramsOf). engine/fit takes bytesPerToken from here.
 
 golden/golden.js runs speed-predict.js whole and unchanged, with the chat.js functions it calls cut unchanged.

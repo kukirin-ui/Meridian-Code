@@ -3,17 +3,17 @@ backup-chain                       found     -
 build-manager                      found     -
 gguf-reader                        built     kernel/json, kernel/jscompat
 adapter-manager                    found     gguf-reader
-memory-estimator                   built     gguf-reader, kernel/jscompat
+fit                                built     gguf-reader, kernel/jscompat
 model-catalog                      proposed  gguf-reader
 model-store                        planned   -
 port-health                        planned   -
 port-preset                        built     -
 proven-settings                    planned   -
 router                             built     backup-chain, kernel/json
-residency-manager                  built     router, kernel/json
 search-index                       found     -
 start-port                         built     port-preset
 bench-runner                       found     start-port
 meridian-engine                    planned   start-port
+residency-manager                  built     router, kernel/json, fit, start-port
 speed-predictor                    built     gguf-reader, bench-runner, kernel/jscompat, kernel/json
 stop-port                          planned   -
