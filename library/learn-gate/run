@@ -1,0 +1,4 @@
+#!/bin/sh
+# learn-gate run
+echo "LIBRARY learn-gate: used inside the system, nothing to run alone"
+exit 0

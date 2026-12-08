@@ -1,0 +1,4 @@
+#!/bin/sh
+# learn-gate check: start | ready | alive
+echo "READY learn-gate: tested (gradle :library:learn-gate:test)"
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/sh
+# learn-dups run
+echo "LIBRARY learn-dups: used inside the system, nothing to run alone"
+exit 0

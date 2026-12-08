@@ -20,12 +20,12 @@ station named: the station is known; area only: the area is known, the station g
 |---|---|---|---|---|
 | front | 5307 | 100622 | 0 | 0 |
 | fixer | 2637 | 1372 | 22612 | 0 |
-| core | 1233 | 13818 | 3950 | 0 |
+| core | 1208 | 13818 | 3813 | 0 |
 | checks | 6975 | 13286 | 1142 | 0 |
 | retire | 614 | 0 | 0 | 13219 |
-| tools | 781 | 1907 | 4493 | 0 |
+| tools | 771 | 1808 | 4493 | 0 |
 | engine | 857 | 2222 | 3868 | 0 |
-| library | 769 | 1196 | 4191 | 0 |
+| library | 804 | 1481 | 4142 | 0 |
 | phone | 547 | 1993 | 1613 | 0 |
 | bridges | 478 | 2262 | 357 | 0 |
 | atlas | 247 | 2014 | 0 | 0 |
