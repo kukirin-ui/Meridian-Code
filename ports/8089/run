@@ -1,4 +1,0 @@
-#!/bin/sh
-# 8089 run
-echo "NOTBUILT 8089"
-exit 3

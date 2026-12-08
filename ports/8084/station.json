@@ -4,7 +4,7 @@
  "id": "8084",
  "name": "Port 8084, the embedded model",
  "kind": "endpoint",
- "state": "found",
+ "state": "built",
  "purpose": "The embedded model (text to vectors) that works in Core: search by meaning for Core's knowledge, the Fixer and Android Lab. Everything for this port in one place: what it is for (conf/port.json), how it runs (conf/preset.env), its own build, its proven settings, its log.",
  "after": [
   "engine/port-preset",

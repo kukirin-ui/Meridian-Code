@@ -4,7 +4,7 @@
  "id": "8081",
  "name": "Port 8081, main",
  "kind": "endpoint",
- "state": "found",
+ "state": "built",
  "purpose": "Main model, seat 2: the Fixer's first line and its adapters; with 8080 it carries Android Lab and research, and answers Chat when 8080 is down or busy. Everything for this port in one place: what it is for (conf/port.json), how it runs (conf/preset.env), its own build, its proven settings, its log.",
  "after": [
   "engine/port-preset",
