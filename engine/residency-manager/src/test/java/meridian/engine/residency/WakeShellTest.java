@@ -33,7 +33,7 @@ public final class WakeShellTest {
         Files.copy(Paths.get("../fit/script/decide.sh"), engine.resolve("fit/script/decide.sh"));
         Files.writeString(engine.resolve("start-port/script/start.sh"), "echo \"STARTED $1\"\n");
         Files.writeString(home.resolve(".meridian/ports/" + port + "/preset.env"), "ROLE='chat'\nPORT='" + port + "'\n");
-        res = new Residency(Table.read(Files.readString(Paths.get("../router/conf/models.json")), Set.of("core", "chat", "gaming", "parallel", "nullcloud")));
+        res = new Residency(Table.fromDir(Paths.get("../../ports"), Paths.get("../router/conf/jobs.json"), Set.of("core", "chat", "gaming", "parallel", "nullcloud")));
     }
 
     /** a Fit whose need is needMb (a dense model sized for it, all on the GPU), margin 1,024 MiB */

@@ -1,0 +1,9 @@
+{
+ "port": 8082,
+ "role": "chat",
+ "owner": "chat",
+ "name": "cpu",
+ "keep": "demand",
+ "idle": 3,
+ "what": "The CPU build's port: a small model on the CPU (format, judge)"
+}

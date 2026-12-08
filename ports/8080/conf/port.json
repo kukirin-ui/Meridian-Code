@@ -1,0 +1,9 @@
+{
+ "port": 8080,
+ "role": "chat",
+ "owner": "chat",
+ "name": "main",
+ "keep": "demand",
+ "idle": 0,
+ "what": "Main model, seat 1: Chat's answers first; with 8081 it carries the Fixer, Android Lab and research"
+}

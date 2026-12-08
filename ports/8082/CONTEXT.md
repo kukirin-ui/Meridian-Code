@@ -1,8 +1,11 @@
-# CPU world 8082
+# Port 8082, the CPU build
 
-The CPU port: the owner's CPU build and CPU settings.
+The CPU build's port: a small model on the CPU (format, judge).
 
-- Kind: endpoint · state: found · after: world-starter
+- Kind: endpoint · role: chat · owner: chat · keep: demand, idle 3 min · after: engine/port-preset, engine/start-port
+- conf/port.json: what the port is for (role, owner, keep, idle). The router reads it from here; there is no other list.
+- conf/preset.env: how it runs (build, model, context, threads, cores, GPU layers, arguments). The owner picks the model;
+  any model of the port's role works.
 
 ## Where it is today
 

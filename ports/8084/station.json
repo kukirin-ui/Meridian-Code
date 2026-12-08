@@ -2,17 +2,34 @@
  "station": 1,
  "area": "ports",
  "id": "8084",
- "name": "Port 8084",
+ "name": "Port 8084, the embedded model",
  "kind": "endpoint",
- "state": "planned",
- "purpose": "Port 8084, a spare port (empty until the owner puts a model): everything for this port in one place: its preset, its own build, its proven settings, its log.",
+ "state": "found",
+ "purpose": "The embedded model (text to vectors) that works in Core: search by meaning for Core's knowledge, the Fixer and Android Lab. Everything for this port in one place: what it is for (conf/port.json), how it runs (conf/preset.env), its own build, its proven settings, its log.",
  "after": [
   "engine/port-preset",
   "engine/start-port"
  ],
- "found": [],
- "runs": "on-demand",
- "every_min": 0,
- "repair": "",
- "manual": "A spare endpoint for any model, off by default."
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "knowledge/pack/scripts/search-up.sh"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/search-model.js"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/web/port-windows.js",
+   "symbols": [
+    "embedScript",
+    "embedVerdict"
+   ]
+  }
+ ],
+ "runs": "core-open",
+ "every_min": 10,
+ "repair": "search",
+ "manual": "The embedded model (text to vectors) that works in Core: search by meaning for Core's knowledge, the Fixer and Android Lab."
 }

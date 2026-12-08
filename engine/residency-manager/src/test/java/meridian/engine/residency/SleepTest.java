@@ -67,7 +67,7 @@ public final class SleepTest {
     }
 
     @Test public void theScriptsWrittenToThePhone() throws Exception {
-        Table t = Table.read(Files.readString(Paths.get("../router/conf/models.json")), Set.of("core", "chat", "gaming", "parallel", "nullcloud"));
+        Table t = Table.read(Files.readString(Paths.get("../router/src/test/resources/old-models.json")), Set.of("core", "chat", "gaming", "parallel", "nullcloud"));
         String all = Sleep.writeAll(new Residency(t), t, "{\"framework\":{\"8082\":{\"idle\":30}}}");
         assertTrue(all.contains("echo 10 > \"$HOME/.meridian/ports/8081/idle\""));
         assertTrue(all.contains("echo 30 > \"$HOME/.meridian/ports/8082/idle\""));

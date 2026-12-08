@@ -1,0 +1,9 @@
+{
+ "port": 8081,
+ "role": "chat",
+ "owner": "chat",
+ "name": "helper",
+ "keep": "demand",
+ "idle": 10,
+ "what": "Main model, seat 2: the Fixer's first line and its adapters; with 8080 it carries Android Lab and research, and answers Chat when 8080 is down or busy"
+}

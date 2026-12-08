@@ -1,0 +1,9 @@
+{
+ "port": 8085,
+ "role": "rerank",
+ "owner": "core",
+ "name": "reranker",
+ "keep": "demand",
+ "idle": 10,
+ "what": "The reranker: orders the cards the embedded model found; woken by the first search, sleeps after its idle minutes"
+}

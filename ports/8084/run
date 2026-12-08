@@ -1,4 +1,4 @@
 #!/bin/sh
-# model-endpoint-8084 run: starts the station's work
-echo "NOTBUILT model-endpoint-8084: the station is set up, its program is not written yet"
+# search-world-8085 run: starts the station's work
+echo "NOTBUILT search-world-8085: the station is set up, its program is not written yet"
 exit 3

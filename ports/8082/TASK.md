@@ -1,4 +1,4 @@
-# CPU world 8082: open work
+# Port 8082, the CPU build: open work
 
 State: found.
 

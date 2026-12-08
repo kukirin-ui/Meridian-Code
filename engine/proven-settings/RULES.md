@@ -16,3 +16,12 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 Written when the station is built: each rule with the test that checks it.
+
+## Its own
+
+1. Keeps no database of record: results go to library/mind as cards with outcomes; local files are scratch  
+   Checked by: not checked yet (written when the station is built)
+2. Never sets a card's trust: Mind applies kernel/trust to the evidence  
+   Checked by: not checked yet
+3. Never changes a preset by itself  
+   Checked by: not checked yet

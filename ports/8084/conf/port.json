@@ -1,0 +1,9 @@
+{
+ "port": 8084,
+ "role": "embedding",
+ "owner": "core",
+ "name": "embedding",
+ "keep": "always",
+ "idle": 0,
+ "what": "The embedded model (text to vectors) that works in Core: search by meaning for Core's knowledge, the Fixer and Android Lab"
+}

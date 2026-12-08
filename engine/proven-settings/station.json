@@ -5,8 +5,11 @@
  "name": "Proven settings",
  "kind": "service",
  "state": "planned",
- "purpose": "the model ports: proven settings.",
- "after": [],
+ "purpose": "Ranks what bench-runner measured for a port and hands the best three to Core's knowledge (library/mind) as cards with their outcomes. Keeps no database of its own.",
+ "after": [
+  "bench-runner",
+  "port-preset"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

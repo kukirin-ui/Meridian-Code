@@ -1,4 +1,4 @@
-# Model endpoint 8084: rules
+# Port 8084, the embedded model: rules
 
 What this station must always and never do, and what checks each rule.
 

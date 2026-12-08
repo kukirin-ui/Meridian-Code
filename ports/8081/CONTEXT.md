@@ -1,8 +1,11 @@
-# GPU world 8081
+# Port 8081, main
 
-The GPU port: Vulkan build and GPU settings.
+Main model, seat 2: the Fixer's first line and its adapters; with 8080 it carries Android Lab and research, and answers Chat when 8080 is down or busy.
 
-- Kind: endpoint · state: found · after: world-starter
+- Kind: endpoint · role: chat · owner: chat · keep: demand, idle 10 min · after: engine/port-preset, engine/start-port
+- conf/port.json: what the port is for (role, owner, keep, idle). The router reads it from here; there is no other list.
+- conf/preset.env: how it runs (build, model, context, threads, cores, GPU layers, arguments). The owner picks the model;
+  any model of the port's role works.
 
 ## Where it is today
 
