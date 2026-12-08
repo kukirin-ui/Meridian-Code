@@ -1,0 +1,57 @@
+{
+ "station": 1,
+ "area": "engine",
+ "id": "start-port",
+ "name": "Start a port",
+ "kind": "script",
+ "state": "built",
+ "purpose": "Starts one port's llama-server from that port's own preset (its build, model, flags, environment) and says how it went.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Starts one port's llama-server from that port's own preset (its build, model, flags, environment) and says how it went.",
+ "commands": [
+  {
+   "name": "start",
+   "args": [
+    "port"
+   ],
+   "does": "sh script/start.sh ~/.meridian/ports/PORT/preset.env"
+  }
+ ],
+ "readings": [
+  {
+   "name": "result",
+   "what": "the last line: READY port n_ctx | UP | FAIL | SLOW | MISSING | BADPRESET key | BADFLAG flag | NOBUILD"
+  },
+  {
+   "name": "log",
+   "what": "~/.meridian/ports/PORT/server.log"
+  }
+ ],
+ "events": [
+  "READY",
+  "UP",
+  "FAIL",
+  "SLOW",
+  "MISSING",
+  "BADPRESET",
+  "BADFLAG",
+  "NOBUILD"
+ ],
+ "parameters": [
+  {
+   "name": "preset",
+   "where": "conf/presets/PORT.env; on the phone ~/.meridian/ports/PORT/preset.env"
+  }
+ ],
+ "uses": [
+  "the port's own build: ~/.meridian/ports/PORT/bin/llama-server (BUILD gpu or cpu) or Termux's (package)",
+  "the port's own env: ~/.meridian/ports/PORT/env"
+ ],
+ "offers": [
+  "start(port)"
+ ]
+}
