@@ -15,6 +15,62 @@
   {
    "repo": "clean-meridian",
    "path": "apps/chat/android/smali/com/meridian/shell/agent/ToolCallXml$ParsedToolCall.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentQuality.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentQuality$Mode.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentQuality$Resolved.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentTurnPolicy.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentTurnPolicy$After.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentTurnPolicy$RoundPlan.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentTurnPolicy$TurnProgress.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentPlan.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentPlan$Step.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/WorkLog.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/WorkLog$Step.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/ContextCompactor.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/LocalPrompt.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/FetchAllowlist.smali"
   }
  ],
  "runs": "on-demand",
