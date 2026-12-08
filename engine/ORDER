@@ -29,4 +29,4 @@ nullcloud-endpoint-8083            found     world-starter
 reranker-8089                      found     world-starter
 search-world-8085                  found     world-starter
 search-index-endpoint-8086         found     search-world-8085, search-index
-speed-predictor                    proposed  gguf-reader, bench-runner
+speed-predictor                    built     gguf-reader, bench-runner, settings-to-flags, config-composer, kernel/jscompat, kernel/json

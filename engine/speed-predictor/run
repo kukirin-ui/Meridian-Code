@@ -1,4 +1,4 @@
 #!/bin/sh
-# speed-predictor run: starts the station's work
-echo "NOTBUILT speed-predictor: the station is set up, its program is not written yet"
-exit 3
+# speed-predictor run
+echo "LIBRARY speed-predictor: used inside the system, nothing to run alone"
+exit 0

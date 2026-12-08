@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Bytes per token, the phone's measured points, the per-backend figure and each prediction are the old speed-predict.js's  
+   Checked by: SpeedTest.sameAsOld (speed-predict.js run whole and unchanged in node; 2,000 random phones)
+2. A MoE model reads its shared weights and only the k of E experts; a name like 35B-A3B is the fallback  
+   Checked by: SpeedTest.sameAsOld
+3. A model's own newest measurement wins; else the median of the others' newest, never a search model's  
+   Checked by: SpeedTest.sameAsOld
