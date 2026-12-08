@@ -29,8 +29,20 @@ public final class Table {
     }
 
     public final List<Server> servers; public final List<Job> jobs;
+    /** 12 hex of everything a route depends on: a decision made on another version is stale */
+    public final String version;
 
-    private Table(List<Server> s, List<Job> j) { servers = Collections.unmodifiableList(s); jobs = Collections.unmodifiableList(j); }
+    private Table(List<Server> s, List<Job> j) {
+        servers = Collections.unmodifiableList(s); jobs = Collections.unmodifiableList(j);
+        StringBuilder b = new StringBuilder();
+        for (Server x : s) b.append(x.port).append('|').append(x.role).append('|').append(x.owner).append('|').append(x.keep).append('|').append(x.idle).append('\n');
+        for (Job x : j) b.append(x.name).append('|').append(x.kind).append('|').append(x.role).append('|').append(java.util.Arrays.toString(x.ports)).append('\n');
+        version = sha(b.toString()).substring(0, 12);
+    }
+    static String sha(String t) {
+        try { StringBuilder h = new StringBuilder(); for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(t.getBytes(java.nio.charset.StandardCharsets.UTF_8))) h.append(String.format("%02x", x)); return h.toString(); }
+        catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
 
     /** apps: the family's app names (a server's owner must be one) */
     @SuppressWarnings("unchecked")

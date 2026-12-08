@@ -4,7 +4,9 @@ Measures one port's preset on the phone: reading and writing speed (llama-bench)
 RSS/PSS against the Fit's answer), the heat. Nothing is applied and nothing is stored here: the numbers go to
 proven-settings, which ranks them and hands the best to Core's knowledge.
 
-- Kind: script · state: found · after: start-port, fit
+- Kind: script · state: built · after: start-port, fit, port-preset, library/mind
+- script/bench.sh <preset.env>: RESULT port pp tg anon file temp, or FAIL, NOREPLY, SKIP.
+- Bench.java: admit(preset, fit), command(path), parse(output), card(...) -> library/mind's BuildCard, fitError(card): the Fit's calibration.
 
 How it is built (decided 2026-12-08, from the owner's AutoTune example and his rule that the parts are mutually exclusive
 in RAM):

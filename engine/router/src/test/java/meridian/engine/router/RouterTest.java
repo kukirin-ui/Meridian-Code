@@ -268,6 +268,37 @@ public final class RouterTest {
     }
 
     @Test
+    public void oneDecisionForEveryJobAndOnlyAGrantCarriesAPort() {
+        Router r = new Router(now()); Breaker br = new Breaker();
+        Decision d = Decision.of(r, "q1", "chat", "chat", true, p -> Router.Health.UP, br, 0);
+        assertEquals(Decision.Status.GRANTED, d.status); assertEquals(8080, d.port); assertFalse(d.fallback); assertEquals("PRIMARY", d.reason);
+        assertTrue(d.usable(r.table));
+        d = Decision.of(r, "q2", "chat", "chat", true, p -> p == 8080 ? Router.Health.DOWN : Router.Health.UP, new Breaker(), 0);
+        assertEquals(8081, d.port); assertTrue(d.fallback); assertEquals("FALLBACK", d.reason); assertTrue(d.why, d.why.contains("8080 down"));
+        d = Decision.of(r, "q3", "judge", "parallel", true, p -> Router.Health.BUSY, new Breaker(), 0);
+        assertEquals(Decision.Status.WAIT, d.status); assertFalse(d.usable(r.table));
+        d = Decision.of(r, "q4", "embed", "core", true, p -> Router.Health.DOWN, new Breaker(), 0);
+        assertEquals(Decision.Status.UNAVAILABLE, d.status); assertEquals(0, d.port); assertFalse(d.json().contains("\"port\""));
+        d = Decision.of(r, "q5", "draw", "chat", true, p -> Router.Health.UP, new Breaker(), 0);
+        assertEquals(Decision.Status.DENIED, d.status); assertEquals("UNKNOWN_JOB", d.reason);
+        assertEquals("the same request, table and state: the same decision",
+            Decision.of(r, "q6", "fix", "chat", true, p -> Router.Health.UP, new Breaker(), 0).json(), Decision.of(r, "q6", "fix", "chat", true, p -> Router.Health.UP, new Breaker(), 0).json());
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    public void aDecisionOnAnotherTableIsStale() throws Exception {
+        Router r = new Router(now());
+        Decision d = Decision.of(r, "q1", "chat", "chat", true, p -> Router.Health.UP, new Breaker(), 0);
+        Map<String, Object> j = (Map<String, Object>) Json.parse(Files.readString(Paths.get("conf/jobs.json")));
+        ((Map<String, Object>) ((Map<String, Object>) j.get("jobs")).get("chat")).put("ports", List.of(8081.0, 8080.0));
+        String jobs = Json.json(j);
+        java.nio.file.Path t = Files.createTempFile("jobs", ".json"); Files.writeString(t, jobs);
+        Table changed = Table.fromDir(Paths.get("../../ports"), t, APPS);
+        assertNotEquals(r.table.version, changed.version); assertFalse(d.usable(changed));
+    }
+
+    @Test
     public void aJobGoesOnlyToPortsOfItsRole() {
         String port = "{\"port\":8084,\"role\":\"embedding\",\"owner\":\"core\",\"keep\":\"always\",\"idle\":0}";
         String chat = "{\"port\":8080,\"role\":\"chat\",\"owner\":\"chat\",\"keep\":\"demand\",\"idle\":0}";

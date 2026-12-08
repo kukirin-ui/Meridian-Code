@@ -4,11 +4,13 @@
  "id": "bench-runner",
  "name": "Bench runner",
  "kind": "script",
- "state": "found",
- "purpose": "Measures one port's preset on the phone, one at a time: reading and writing speed, real RAM after load, heat. Nothing is applied and nothing is stored here: the numbers go to proven-settings.",
+ "state": "built",
+ "purpose": "Measures one port's preset on the phone exactly as the port runs it, one at a time, only when the Fit says FIT; the result becomes library/mind's BuildCard.",
  "after": [
   "start-port",
-  "fit"
+  "fit",
+  "port-preset",
+  "library/mind"
  ],
  "found": [
   {
@@ -61,5 +63,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Short measurements of one world: speed tests, the thread sweep, drafting on and off, Auto-tweak's grid."
+ "manual": "One measurement: start the preset as the port does, one fixed prompt, llama-server's own timings, the real RAM, the heat; the server it started is stopped."
 }

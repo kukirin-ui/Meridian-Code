@@ -203,6 +203,12 @@ public final class Mind {
         return al / (al + be);
     }
 
+    /** the cards whose id starts with prefix (a station's own family of cards, e.g. build-8083-), newest first */
+    public List<Map<String, Object>> cards(String prefix) {
+        if (prefix == null || !ID.matcher(prefix + "aa").matches()) throw new IllegalArgumentException("a card family is named by its id's start");
+        return db.rows("SELECT id, title, body, trust, hits, at FROM doc WHERE kind='card' AND substr(id, 1, ?)=? ORDER BY at DESC", (long) prefix.length(), prefix);
+    }
+
     /* ---------------------------------------------------------------- stats */
 
     public Map<String, Object> stats() {
