@@ -35,7 +35,10 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "a model's turn with tools (Chat's agent): turn.",
-   "depends": []
+   "depends": [
+    "front/shell",
+    "phone/net-switch"
+   ]
   },
   {
    "id": "bus/link",
@@ -1917,6 +1920,14 @@
   }
  ],
  "edges": [
+  [
+   "agent/turn",
+   "front/shell"
+  ],
+  [
+   "agent/turn",
+   "phone/net-switch"
+  ],
   [
    "bus/link",
    "kernel/json"

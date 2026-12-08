@@ -32,6 +32,10 @@ public final class AgentTools {
         String parallelTarget();
         /** asks Parallel to run the command (it confirms with the owner) and to answer to request id */
         void askParallel(String target, String id, String command) throws Exception;
+        /** the app's package name, whether another package is installed, and whether the network is a VPN */
+        String packageName();
+        boolean installed(String pkg);
+        boolean vpnActive();
     }
 
     static final long PARALLEL_WAIT_MS = 300000L;

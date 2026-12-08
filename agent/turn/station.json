@@ -6,7 +6,10 @@
  "kind": "service",
  "state": "planned",
  "purpose": "a model's turn with tools (Chat's agent): turn.",
- "after": [],
+ "after": [
+  "front/shell",
+  "phone/net-switch"
+ ],
  "found": [
   {
    "repo": "clean-meridian",
@@ -91,6 +94,58 @@
   {
    "repo": "clean-meridian",
    "path": "apps/chat/android/smali/com/meridian/shell/agent/ParallelReply$Slot.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentExecutor.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentExecutor$RoundReply.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentEvents.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/AgentEvents$1.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/LocalModelPort.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/ArtifactBuilder.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/agent/FamilyTools.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/E.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/D.smali"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
+   "symbols": [
+    "agentStart",
+    "agentCancel"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity.smali",
+   "symbols": [
+    "m",
+    "a"
+   ]
   }
  ],
  "runs": "on-demand",
