@@ -13,8 +13,6 @@ What is here:
   checked on a copy first.
 - src/: Preset.java, the same checks for Core; PresetTest runs the script and the Java on the same 1,000 presets.
 
-What each role needs (llama.cpp and the models' own cards):
-- embedding: --embedding and a --pooling (Qwen3-Embedding: last). The batch holds the longest text sent (-b, -ub = CTX).
-- rerank: --reranking --pooling rank. Many GGUFs of Qwen3-Reranker lack the rank head and give near-zero scores without
-  an error; start-port proves a rerank port with a test pair before it says READY.
-- chat: neither flag.
+Any model in any role: MODEL is the owner's choice. The role decides its own flag (the start adds --embedding or
+--reranking), llama.cpp takes the pooling the model's own file names, and a MoE is seen in the file itself. ARGS holds
+only the owner's tuning. READY (start-port) proves the model does the role's job, whatever model it is.

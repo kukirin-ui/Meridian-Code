@@ -12,11 +12,7 @@ case "$BUILD" in gpu|cpu|package) ;; *) echo "BADPRESET BUILD"; exit 4;; esac
 case "$MODEL" in /*) ;; *) echo "BADPRESET MODEL"; exit 4;; esac
 case "$CORES" in *[!0-9,-]*) echo "BADPRESET CORES"; exit 4;; esac
 case "$ARGS" in *[!A-Za-z0-9_.,:=+/\ -]*) echo "BADPRESET ARGS"; exit 4;; esac
-# what each role cannot run without (llama.cpp: --embedding for vectors; --reranking with --pooling rank for a reranker)
-A=" $ARGS "
-case "$ROLE" in
-  embedding) case "$A" in *" --embedding "*) ;; *) echo "BADPRESET ARGS"; exit 4;; esac; case "$A" in *" --pooling "*) ;; *) echo "BADPRESET ARGS"; exit 4;; esac;;
-  rerank) case "$A" in *" --reranking "*) ;; *) echo "BADPRESET ARGS"; exit 4;; esac; case "$A" in *" --pooling rank "*) ;; *) echo "BADPRESET ARGS"; exit 4;; esac;;
-  chat) case "$A" in *" --embedding "*|*" --reranking "*) echo "BADPRESET ARGS"; exit 4;; esac;;
-esac
+# the role's own flag (--embedding, --reranking) is added by the start from ROLE, for whatever model the owner picks;
+# ARGS holds only the owner's tuning, so it may not set or contradict the role
+case " $ARGS " in *" --embedding "*|*" --embeddings "*|*" --reranking "*|*" --rerank "*) echo "BADPRESET ARGS"; exit 4;; esac
 echo "OK $PORT $ROLE"

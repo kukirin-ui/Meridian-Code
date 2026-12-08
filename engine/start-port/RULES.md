@@ -25,3 +25,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: StartPortTest.theSameModelAlreadyAnsweringIsUpAnotherIsReplaced
 5. Every way out has its own last line and exit code  
    Checked by: StartPortTest.aPortStartsFromItsPreset, howItEndsWhenItCannotStart
+10. Any model works: the role adds its own flag, and a MoE on the GPU (its *_exps tensors in the file) is mapped with its experts on the CPU unless the owner placed them himself  
+   Checked by: StartPortTest.aMoeIsSeenInItsFileAndMapped, aRolesFlagIsTheRolesNotThePresets, anEmbeddingPortIsReadyOnlyWhenItGivesAVector

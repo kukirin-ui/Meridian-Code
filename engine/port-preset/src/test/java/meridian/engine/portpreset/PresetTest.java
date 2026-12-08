@@ -30,13 +30,23 @@ public final class PresetTest {
         assertEquals("rerank", Preset.read(Files.readString(Paths.get("conf/presets/8089.env"))).role());
     }
 
+    /** any model for any role: a preset names no model-specific flag, and a role's own flag is not the owner's to set */
+    @Test public void anyModelForAnyRole() throws Exception {
+        for (String role : new String[] { "chat", "embedding", "rerank" })
+            for (String model : new String[] { "/m/bge-m3.gguf", "/m/nomic-embed-text-v1.5.Q8_0.gguf", "/m/jina-reranker-v2.gguf", "/m/whatever-I-like.gguf" }) {
+                Preset p = Preset.read(Files.readString(Paths.get("conf/presets/8085.env"))).with("ROLE", role).with("MODEL", model);
+                assertNull(role + " " + model, p.problem());
+                assertEquals("ARGS", p.with("ARGS", "-np 1 --reranking").problem());
+            }
+    }
+
     /** 1,000 presets with one or two values changed: the script and the Java name the same problem, or none */
     @Test public void theScriptAndTheJavaAgree() throws Exception {
         String base = Files.readString(Paths.get("conf/presets/8085.env"));
         String[][] vals = { { "ROLE", "chat", "embedding", "rerank", "vision", "" }, { "PORT", "8085", "80", "1024", "1025", "65535", "65536", "008085", "x", "" },
             { "BUILD", "cpu", "gpu", "package", "vulkan" }, { "MODEL", "/m.gguf", "m.gguf", "" }, { "CTX", "2048", "2k", "" }, { "THREADS", "2", "-1" },
             { "CORES", "0-5", "", "0,1", "a" }, { "NGL", "0", "99", "x" }, { "WAIT", "60", "" },
-            { "ARGS", "-np 1 --embedding --pooling last", "--embedding", "--pooling last", "--reranking --pooling rank", "--reranking --pooling mean", "-np 1; ls", "-np 1 $(x)", "" } };
+            { "ARGS", "-np 1 -b 2048", "--embedding", "--pooling last", "--reranking", "-np 1 --rerank", "--embeddings -np 1", "-np 1; ls", "-np 1 $(x)", "" } };
         Random r = new Random(7); Path f = Files.createTempFile("preset", ".env");
         for (int i = 0; i < 1000; i++) {
             Preset p = Preset.read(base);
@@ -55,7 +65,7 @@ public final class PresetTest {
         assertEquals(before.replace("THREADS='2'", "THREADS='4'"), Files.readString(f));          // comments and order kept
         String now = Files.readString(f);
         for (String[] bad : new String[][] { { "ARGS", "-np 1 --reranking", "BADPRESET ARGS" }, { "ARGS", "x'; rm -rf ~; '", "BADPRESET ARGS" },
-                { "CTX", "big", "BADPRESET CTX" }, { "COLOR", "red", "BADKEY COLOR" }, { "ROLE", "chat", "BADPRESET ARGS" } }) {
+                { "CTX", "big", "BADPRESET CTX" }, { "COLOR", "red", "BADKEY COLOR" }, { "ROLE", "vision", "BADPRESET ROLE" } }) {
             String[] r = sh("sh", script("set.sh"), f.toString(), bad[0], bad[1]);
             assertEquals(bad[1], bad[2], r[0]); assertEquals("4", r[1]);
             assertEquals("left as it was", now, Files.readString(f));

@@ -21,14 +21,20 @@ if [ "$BUILD" = package ]; then BIN=$(command -v llama-server); else BIN="$D/bin
 [ -f "$D/env" ] && . "$D/env"
 # what runs on this port now: exactly this preset answering is UP; anything else on the port (another model, or this one
 # with other settings) is stopped first, so a changed preset always takes effect
-X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $ARGS --host 127.0.0.1 --port "$PORT")
+# what the role needs, for whatever model the owner picked: the role's own flag, and a MoE (seen in the file itself, its
+# *_exps tensors) on the GPU is mapped with its experts on the CPU, unless the owner's ARGS already places it
+RF=""; [ "$ROLE" = embedding ] && RF="--embedding"; [ "$ROLE" = rerank ] && RF="--reranking"
+MOE=""; if [ "$ROLE" = chat ] && [ "$NGL" != 0 ] && head -c 64000000 "$MODEL" 2>/dev/null | grep -a -q -E "ffn_(gate|up)_exps"; then
+  case " $ARGS " in *" -lm "*|*" --load-mode "*|*" --cpu-moe "*|*" --n-cpu-moe "*|*" -cmoe "*|*" -ncmoe "*|*" --no-mmap "*|*" --mlock "*) ;; *) MOE="-lm mmap --cpu-moe"; echo "NOTE a MoE: mapped from its file, experts on the CPU (-lm mmap --cpu-moe)";; esac
+fi
+X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $ARGS --host 127.0.0.1 --port "$PORT")
 OLD=""; for p in $(pgrep -x llama-server); do C=$(tr "\0" " " < /proc/$p/cmdline 2>/dev/null); case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X ") curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac; done
 for p in $OLD; do kill "$p" 2>/dev/null; done
 for p in $OLD; do i=0; while kill -0 "$p" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done; kill -9 "$p" 2>/dev/null; done
 TS=""; [ -n "$CORES" ] && command -v taskset >/dev/null 2>&1 && TS="taskset -c $CORES"
 termux-wake-lock 2>/dev/null
 set -f
-setsid nohup $TS "$BIN" -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $ARGS --host 127.0.0.1 --port "$PORT" > "$L" 2>&1 < /dev/null &
+setsid nohup $TS "$BIN" -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $ARGS --host 127.0.0.1 --port "$PORT" > "$L" 2>&1 < /dev/null &
 S=$!
 i=0
 while [ $i -lt "$WAIT" ]; do
