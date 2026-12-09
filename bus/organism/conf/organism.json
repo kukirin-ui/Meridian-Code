@@ -144,8 +144,7 @@
    "repair": "",
    "purpose": "Every station's last beat (when it ran, whether it ended well, how long, a note, its last error) and what that beat means for how often the station should run: OK, LATE, FAILING, OFF, NEVER, IDLE or DORMANT.",
    "depends": [
-    "kernel/json",
-    "bus/ports"
+    "kernel/json"
    ]
   },
   {
@@ -1216,13 +1215,18 @@
    "id": "hardware/memory-guard",
    "name": "Memory guard",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): memory guard.",
-   "depends": []
+   "purpose": "Core's Memory Governor: the phone's and Core's own memory, NORMAL, LOW or CRITICAL with hysteresis and Android's trim signals, published on tlm.mem; who held the memory when it was short.",
+   "depends": [
+    "kernel/json",
+    "bus/ports",
+    "core/work",
+    "care/survival"
+   ]
   },
   {
    "id": "hardware/net-speed",
@@ -1900,7 +1904,9 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "what Android and Termux give: net switch.",
-   "depends": []
+   "depends": [
+    "bus/ports"
+   ]
   },
   {
    "id": "phone/termux-jobs",
@@ -2020,12 +2026,12 @@
    "id": "update/release",
    "name": "Release",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the family's own updater: release.",
+   "purpose": "Version and hash rules every family install checks: only a newer version, only the bytes that were announced.",
    "depends": []
   },
   {
@@ -2169,10 +2175,6 @@
   [
    "care/pulse",
    "kernel/json"
-  ],
-  [
-   "care/pulse",
-   "bus/ports"
   ],
   [
    "care/survival",
@@ -2715,6 +2717,22 @@
    "voice/ears"
   ],
   [
+   "hardware/memory-guard",
+   "kernel/json"
+  ],
+  [
+   "hardware/memory-guard",
+   "bus/ports"
+  ],
+  [
+   "hardware/memory-guard",
+   "core/work"
+  ],
+  [
+   "hardware/memory-guard",
+   "care/survival"
+  ],
+  [
    "hardware/profiles",
    "engine/router"
   ],
@@ -2929,6 +2947,10 @@
   [
    "phone/files",
    "phone/termux-jobs"
+  ],
+  [
+   "phone/net-switch",
+   "bus/ports"
   ],
   [
    "ports/8080",

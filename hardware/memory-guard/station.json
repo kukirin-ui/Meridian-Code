@@ -4,12 +4,30 @@
  "id": "memory-guard",
  "name": "Memory guard",
  "kind": "service",
- "state": "planned",
- "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): memory guard.",
- "after": [],
- "found": [],
+ "state": "built",
+ "purpose": "Core's Memory Governor: the phone's and Core's own memory, NORMAL, LOW or CRITICAL with hysteresis and Android's trim signals, published on tlm.mem; who held the memory when it was short.",
+ "after": [
+  "kernel/json",
+  "bus/ports",
+  "core/work",
+  "care/survival"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mem/MemRules.kt"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mem/MemTop.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mem/MemoryGovernor.kt"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): memory guard."
+ "manual": "Memory Governor: NORMAL, LOW or CRITICAL on tlm.mem."
 }

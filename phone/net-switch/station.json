@@ -6,7 +6,9 @@
  "kind": "service",
  "state": "planned",
  "purpose": "what Android and Termux give: net switch.",
- "after": [],
+ "after": [
+  "bus/ports"
+ ],
  "found": [
   {
    "repo": "clean-meridian",
@@ -25,6 +27,10 @@
   {
    "repo": "clean-meridian",
    "path": "shared/java/port/com/meridian/port/Net.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/CoreVpn.java"
   }
  ],
  "runs": "on-demand",
