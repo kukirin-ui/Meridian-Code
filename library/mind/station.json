@@ -43,5 +43,8 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "mind.put, mind.query, mind.outcome, mind.stats: Core's knowledge store."
+ "manual": "mind.put, mind.query, mind.outcome, mind.stats: Core's knowledge store.",
+ "test_with": [
+  "library/test-db"
+ ]
 }

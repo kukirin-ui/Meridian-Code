@@ -11,6 +11,7 @@ mind                               built     kernel/trust, kernel/text, kernel/b
 mirror                             planned   -
 pack                               built     kernel/json
 refresh                            planned   -
+test-db                            built     library/mind, kernel/json
 tree-link                          built     card, kernel/trust
 vectors                            built     kernel/json
 words                              built     kernel/jscompat

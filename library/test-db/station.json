@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "test-db",
+ "name": "Test database",
+ "kind": "store",
+ "state": "built",
+ "purpose": "A real SQLite with FTS5 for the JVM tests of every station that keeps data in Core's Mind database: Python's sqlite3 in a child process behind the Mind's Db. Never packed in an app.",
+ "after": [
+  "library/mind",
+  "kernel/json"
+ ],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "A station lists it under test_with and its tests use new PyDb().",
+ "apk": false
+}
