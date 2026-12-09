@@ -244,14 +244,16 @@
   {
    "id": "core/settings",
    "name": "Settings",
-   "kind": "service",
-   "state": "planned",
+   "kind": "rule",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the top station: settings.",
-   "depends": []
+   "purpose": "The owner's family settings, one record for all five apps (prm.suite): each helper's switch, Heat Guard and Safeguard limits, the internet switches; their rules and their stored form.",
+   "depends": [
+    "kernel/json"
+   ]
   },
   {
    "id": "engine/adapter-manager",
@@ -2000,6 +2002,10 @@
   [
    "core/secrets",
    "cloud/platforms"
+  ],
+  [
+   "core/settings",
+   "kernel/json"
   ],
   [
    "engine/adapter-manager",

@@ -1,5 +1,15 @@
 # Settings
 
-the top station: settings.
+The owner's family settings: one record for all five apps, published by Core on prm.suite.
 
-- Kind: service · state: planned · after: -
+- Kind: rule · state: built · after: kernel/json
+- Suite.java: helpers (one switch per app's model-free helper, and Core's Translator, off until turned on), heat (Heat
+  Guard: the owner's limits for battery, CPU, GPU and AP in °C; a model pauses at a limit), safe (Safeguard: the readings
+  a paused model waits for; always at least 2 °C under Heat Guard), net (master for the whole family, core for Core's own
+  requests, hard for Android's VPN that routes everything to nowhere). The limits are safety guards, not a helper:
+  switching a helper off never switches them off.
+- json(state) and read(stored): the stored and published form; anything missing or out of range keeps its default.
+- netAllowed(state, url): loopback always; the internet only while master and Core's switch are on.
+
+The defaults live here only; an app shows what Core publishes. From Clean-Meridian's Core: mind/Suite.java with
+SuiteTest and SuiteTranslatorTest, and the parts of Mind.java that read, wrote and applied it.

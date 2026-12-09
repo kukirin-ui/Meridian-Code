@@ -3,13 +3,29 @@
  "area": "core",
  "id": "settings",
  "name": "Settings",
- "kind": "service",
- "state": "planned",
- "purpose": "the top station: settings.",
- "after": [],
- "found": [],
+ "kind": "rule",
+ "state": "built",
+ "purpose": "The owner's family settings, one record for all five apps (prm.suite): each helper's switch, Heat Guard and Safeguard limits, the internet switches; their rules and their stored form.",
+ "after": [
+  "kernel/json"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Suite.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Mind.java",
+   "symbols": [
+    "suiteState",
+    "netAllowed",
+    "suiteJson"
+   ]
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the top station: settings."
+ "manual": "Changed in any app (Chat › Tweaks › Heat Guard, Core's settings); Core stores it and publishes prm.suite."
 }
