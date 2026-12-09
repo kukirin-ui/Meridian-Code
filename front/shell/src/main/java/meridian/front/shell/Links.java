@@ -112,7 +112,10 @@ public final class Links {
     };
 
     /** Deck.open: a link Chat opens outside: allowOpen, and then the support mail or https to one of CHAT_SITES */
-    public static boolean chatOpens(String url) {
+    public static boolean chatOpens(String url) { return hostListed(url, CHAT_SITES); }
+
+    /** the same check Chat and Gaming both use: allowOpen, the support mail, or https whose host is one of the list (or a subdomain) */
+    public static boolean hostListed(String url, String[] sites) {
         if (!allowOpen(url) || url == null) return false;
         String s = url.trim();
         if (s.startsWith("mailto:kalyx.solutions@proton.me")) return true;
@@ -121,7 +124,7 @@ public final class Links {
         try { host = java.net.URI.create(s).getHost(); } catch (Exception e) { return false; }
         if (host == null) return false;
         host = host.toLowerCase();
-        for (String h : CHAT_SITES) if (host.equals(h) || host.endsWith("." + h)) return true;
+        for (String h : sites) if (host.equals(h) || host.endsWith("." + h)) return true;
         return false;
     }
 }

@@ -1,0 +1,383 @@
+package com.meridian.shell;
+
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.PixelFormat;
+import android.hardware.display.DisplayManager;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.view.Display;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Gaming's overlay bubble, from GameBubbleService.smali plus the touch (n), click (o), tick (m case 0)
+ * and fps probe (l cases 1 and 0). Shell text is b.d: Core's elevation binder first (g.c code 2), then rish, then su.
+ * Run kill list does not pick packages; it only starts MainActivity.
+ */
+public final class GameBubbleService extends Service {
+    private static final Pattern PKG = Pattern.compile("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$");
+
+    private WindowManager window;
+    private Button bubble;
+    private LinearLayout panel;
+    private String pkg = "";
+    private String fpsText = "";
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (bubble == null) return;
+            final String target = pkg;
+            new Thread(() -> probe(target), "fps-probe").start();
+            handler.postDelayed(this, 4000L);
+        }
+    };
+
+    /** a: drop the tick, the panel and the bubble. */
+    private void hideBubble() {
+        handler.removeCallbacks(tick);
+        removePanel();
+        if (bubble != null && window != null) {
+            try { window.removeView(bubble); } catch (Exception ignored) { }
+        }
+        bubble = null;
+        fpsText = "";
+    }
+
+    /** b: drop the open panel only. */
+    private void removePanel() {
+        if (panel != null && window != null) {
+            try { window.removeView(panel); } catch (Exception ignored) { }
+        }
+        panel = null;
+    }
+
+    /** c: fps line (id 0x50) and "Kill list: N apps · DND on/off" (id 0x51). */
+    private void refreshPanel() {
+        LinearLayout box = panel;
+        if (box == null) return;
+        TextView fpsView = (TextView) box.findViewById(0x50);
+        if (fpsView != null) {
+            String text;
+            if (fpsText.length() == 0) text = GamingShellRun.ready() ? "FPS \u2026" : "FPS needs Core or Shizuku";
+            else text = fpsText;
+            fpsView.setText(text);
+        }
+        box = panel;
+        TextView killView = (TextView) box.findViewById(0x51);
+        if (killView == null) return;
+        try {
+            JSONObject profile = profile(pkg);
+            if (profile != null) {
+                JSONArray kill = profile.optJSONArray("kill");
+                int n = kill == null ? 0 : kill.length();
+                StringBuilder sb = new StringBuilder("Kill list: ");
+                sb.append(n);
+                sb.append(" apps \u00b7 DND ");
+                sb.append(profile.optBoolean("dnd") ? "on" : "off");
+                killView.setText(sb.toString());
+            } else {
+                killView.setText("\u2014");
+            }
+        } catch (Exception e) {
+            killView.setText("\u2014");
+        }
+    }
+
+    /** p.a: the profiles_json object whose pkg matches, or null. */
+    private JSONObject profile(String packageName) {
+        try {
+            Context c = this;
+            try {
+                Context app = getApplicationContext();
+                if (app != null) c = app;
+            } catch (Throwable ignored) { }
+            String raw = c.getSharedPreferences("game_profiles", 0).getString("profiles_json", "[]");
+            if (raw == null || raw.length() == 0) raw = "[]";
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null && packageName.equals(o.optString("pkg"))) return o;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public void onDestroy() {
+        hideBubble();
+        super.onDestroy();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        GamingShellRun.attach(getApplicationContext());
+        if (intent == null) return START_NOT_STICKY;
+        if ("com.meridian.shell.gaming.BUBBLE_HIDE".equals(intent.getAction())) {
+            hideBubble();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        String extra = intent.getStringExtra("pkg");
+        pkg = extra;
+        if (extra == null) pkg = "";
+        if (window == null) window = (WindowManager) getSystemService("window");
+        if (bubble == null) {
+            Button btn = new Button(this);
+            btn.setText("M");
+            btn.setTextSize(12f);
+            btn.setPadding(0x1c, 0x14, 0x1c, 0x14);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                0x7f6,
+                0x108,
+                PixelFormat.TRANSLUCENT);
+            lp.gravity = 0x800033;
+            lp.x = 0x28;
+            lp.y = 0xf0;
+            btn.setOnTouchListener(new BubbleTouch(lp));
+            bubble = btn;
+            window.addView(btn, lp);
+        }
+        handler.removeCallbacks(tick);
+        handler.post(tick);
+        return START_STICKY;
+    }
+
+    private void openPanel() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(0x1c, 0x18, 0x1c, 0x18);
+        box.setBackgroundColor(-0x11efede8);
+        TextView title = new TextView(this);
+        title.setText("Game \u00b7 " + pkg);
+        title.setTextColor(-0xd0c0b);
+        title.setPadding(0, 0, 0, 0xc);
+        box.addView(title);
+        TextView fps = new TextView(this);
+        fps.setId(0x50);
+        fps.setTextColor(-0x1ee271);
+        fps.setTextSize(14f);
+        fps.setPadding(0, 0, 0, 8);
+        box.addView(fps);
+        TextView kill = new TextView(this);
+        kill.setId(0x51);
+        kill.setTextColor(-0x4f4b40);
+        kill.setTextSize(12f);
+        box.addView(kill);
+        Button dnd = new Button(this);
+        dnd.setText("DND toggle");
+        dnd.setOnClickListener(v -> toggleDnd());
+        box.addView(dnd);
+        Button rate = new Button(this);
+        rate.setText("Refresh-rate guide");
+        rate.setOnClickListener(v -> openRefreshGuide());
+        box.addView(rate);
+        TextView note = new TextView(this);
+        note.setTextColor(-0x74685a);
+        note.setTextSize(11f);
+        note.setPadding(0, 0, 0, 8);
+        note.setText("Without Meridian Core or Shizuku: shows Display Hz only. Dev options \u2192 Show refresh rate is the system overlay (not game FPS).");
+        box.addView(note);
+        Button run = new Button(this);
+        run.setText("Run kill list");
+        run.setOnClickListener(v -> runKillList());
+        box.addView(run);
+        Button close = new Button(this);
+        close.setText("Close");
+        close.setOnClickListener(v -> removePanel());
+        box.addView(close);
+        panel = box;
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            0x7f6,
+            0x108,
+            PixelFormat.TRANSLUCENT);
+        lp.gravity = 0x800033;
+        lp.x = 0x28;
+        lp.y = 0x140;
+        window.addView(panel, lp);
+        refreshPanel();
+    }
+
+    /** o case 0: interruption filter 1 (all) toggles to 2 (priority); anything else goes back to 1. */
+    private void toggleDnd() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService("notification");
+            if (nm == null || !nm.isNotificationPolicyAccessGranted()) return;
+            int next = 1;
+            if (nm.getCurrentInterruptionFilter() == 1) next = 2;
+            nm.setInterruptionFilter(next);
+        } catch (Exception ignored) { }
+    }
+
+    /** o case 1. */
+    private void openRefreshGuide() {
+        try {
+            Intent i = new Intent("android.settings.APPLICATION_DEVELOPMENT_SETTINGS");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent("android.settings.DEVICE_INFO_SETTINGS");
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception ignored) { }
+        }
+    }
+
+    /** o case 2. The extra is not read anywhere in the old tree; this does not call KillerAndroid. */
+    private void runKillList() {
+        Intent i = new Intent(this, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        i.putExtra("run_kill_list", pkg);
+        startActivity(i);
+    }
+
+    /** l case 1, then post l case 0. */
+    private void probe(String target) {
+        String text;
+        if (GamingShellRun.ready()) {
+            Double fps = null;
+            if (target != null && PKG.matcher(target).matches() && GamingShellRun.ready()) {
+                fps = frameStats(target);
+                if (fps == null) fps = gfxInfo(target);
+                if (fps == null) fps = surfaceFlinger(target);
+            }
+            if (fps != null && !fps.isNaN() && fps.doubleValue() > 0d) text = String.format(Locale.US, "FPS %.0f", fps);
+            else text = "FPS \u2014";
+        } else {
+            text = displayHz();
+        }
+        final String shown = text;
+        handler.post(() -> showFps(shown));
+    }
+
+    private void showFps(String text) {
+        fpsText = text;
+        if (bubble != null) {
+            if (text.startsWith("FPS ") && text.length() < 12) bubble.setText(text.replace("FPS ", "M\u00b7"));
+            else bubble.setText("M");
+        }
+        LinearLayout box = panel;
+        if (box != null && box.getParent() != null) refreshPanel();
+    }
+
+    private String displayHz() {
+        float hz = 0f;
+        try {
+            DisplayManager dm = (DisplayManager) getSystemService("display");
+            Display d = null;
+            if (dm != null) d = dm.getDisplay(0);
+            if (d != null) {
+                Display.Mode mode = d.getMode();
+                hz = mode != null ? mode.getRefreshRate() : d.getRefreshRate();
+            }
+        } catch (Exception e) {
+            hz = 0f;
+        }
+        if (hz > 0f) return String.format(Locale.US, "Display %.0f Hz", hz);
+        return "FPS needs Core or Shizuku";
+    }
+
+    /** Last min(n, 120) FrameCompleted stamps (column 12), (count-1) / seconds. */
+    private static Double frameStats(String target) {
+        String out = GamingShellRun.run(4, "dumpsys gfxinfo " + target + " framestats");
+        if (out == null || out.length() == 0) return null;
+        int at = out.indexOf("---PROFILEDATA---");
+        if (at < 0) return null;
+        String[] lines = out.substring(at).split("\n");
+        ArrayList<Long> ts = new ArrayList<Long>();
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            if (line.startsWith("---") || line.startsWith("Flags")) continue;
+            String[] cols = line.split(",");
+            if (cols.length < 13) continue;
+            try {
+                long v = Long.parseLong(cols[Math.min(12, cols.length - 1)].trim());
+                if (v > 0xf4240L) ts.add(Long.valueOf(v));
+            } catch (Exception ignored) { }
+        }
+        if (ts.size() < 4) return null;
+        int n = Math.min(ts.size(), 0x78);
+        long first = ts.get(ts.size() - n).longValue();
+        long last = ts.get(ts.size() - 1).longValue();
+        double seconds = (last - first) / 1.0E9;
+        if (seconds < 0.05) return null;
+        return Double.valueOf((n - 1) / seconds);
+    }
+
+    private static Double gfxInfo(String target) {
+        String out = GamingShellRun.run(4, "dumpsys gfxinfo ".concat(target));
+        if (out == null) return null;
+        Matcher m = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*frames/s").matcher(out);
+        if (!m.find()) return null;
+        try { return Double.valueOf(Double.parseDouble(m.group(1))); }
+        catch (Exception e) { return null; }
+    }
+
+    private static Double surfaceFlinger(String target) {
+        String out = GamingShellRun.run(5, "dumpsys SurfaceFlinger --timestats");
+        if (out == null) return null;
+        int i = out.indexOf(target);
+        if (i < 0) i = 0;
+        String slice = out.substring(i, Math.min(out.length(), i + 0xfa0));
+        Matcher m = Pattern.compile("(?i)Average\\s*FPS\\s*[:=]\\s*([0-9]+(?:\\.[0-9]+)?)").matcher(slice);
+        if (!m.find()) return null;
+        try { return Double.valueOf(Double.parseDouble(m.group(1))); }
+        catch (Exception e) { return null; }
+    }
+
+    /** n */
+    private final class BubbleTouch implements View.OnTouchListener {
+        private float downX, downY;
+        private int startX, startY;
+        private boolean dragged;
+        private final WindowManager.LayoutParams params;
+
+        BubbleTouch(WindowManager.LayoutParams params) { this.params = params; }
+
+        @Override public boolean onTouch(View v, MotionEvent e) {
+            int action = e.getAction();
+            if (action == 0) {
+                downX = e.getRawX();
+                downY = e.getRawY();
+                startX = params.x;
+                startY = params.y;
+                dragged = false;
+                return true;
+            }
+            action = e.getAction();
+            if (action == 2) {
+                int x = startX + (int) (e.getRawX() - downX);
+                int y = startY + (int) (e.getRawY() - downY);
+                if (Math.abs(x - startX) + Math.abs(y - startY) > 12) dragged = true;
+                params.x = x;
+                params.y = y;
+                window.updateViewLayout(bubble, params);
+                return true;
+            }
+            action = e.getAction();
+            if (action == 1 && !dragged) {
+                if (panel != null) removePanel();
+                else openPanel();
+            }
+            return true;
+        }
+    }
+}

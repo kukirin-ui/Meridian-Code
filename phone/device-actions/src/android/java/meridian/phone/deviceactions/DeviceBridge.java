@@ -26,4 +26,13 @@ public final class DeviceBridge {
             if (m != null) m.hideSoftInputFromWindow(web.getWindowToken(), 0);
         });
     }
+
+    public void showKeyboard() {
+        act.runOnUiThread(() -> {
+            if (web == null) return;
+            web.requestFocus();
+            InputMethodManager m = (InputMethodManager) act.getSystemService("input_method");
+            if (m != null) m.showSoftInput(web, 1);
+        });
+    }
 }

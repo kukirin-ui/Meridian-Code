@@ -7,7 +7,9 @@
  "state": "planned",
  "purpose": "the apps: shell.",
  "after": [
-  "bus/link"
+  "bus/link",
+  "care/health",
+  "phone/termux-jobs"
  ],
  "found": [
   {

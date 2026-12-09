@@ -1,0 +1,49 @@
+package meridian.front.chat;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.webkit.WebView;
+import com.meridian.shell.BrainLink;
+import com.meridian.shell.CoreElevate;
+import com.meridian.shell.Deck;
+import com.meridian.shell.MainActivity;
+import meridian.agent.turn.AgentBridge;
+import meridian.agent.turn.AgentExecutor;
+import meridian.agent.turn.AgentPhone;
+import meridian.cloud.complete.ChatClient;
+import meridian.core.secrets.SecretStore;
+import meridian.core.secrets.Secrets;
+import meridian.engine.modelstore.HfBridge;
+import meridian.front.shell.ShellApp;
+import meridian.phone.apps.AppsBridge;
+import meridian.phone.deviceactions.DeviceBridge;
+import meridian.phone.files.FilesBridge;
+import meridian.phone.netswitch.Vpn;
+import meridian.voice.ears.Ears;
+
+/** What Chat adds to the shared shell: its Deck and the bridges only Chat's page calls. */
+public final class ChatShell implements ShellApp {
+    public static final ShellApp APP = new ChatShell();
+    FilesBridge files;
+    Ears ears;
+
+    public void attach(Activity act, WebView web) {
+        MainActivity m = (MainActivity) act;
+        Secrets keys = SecretStore.open(act);
+        files = new FilesBridge(act, m.page, m.termux);
+        ears = new Ears(act, web);
+        AgentPhone phone = new AgentPhone(act);
+        ChatClient client = new ChatClient(keys, () -> Vpn.active(act));
+        AgentBridge agent = new AgentBridge(act, m.page, new AgentExecutor(phone, client::completeWithTools, client::complete, null));
+        web.addJavascriptInterface(new Deck(act, web, m.termux, files, new AppsBridge(act), new DeviceBridge(act, web), keys, new HfBridge(act, m.page, keys), ears, agent), "MeridianPhone");
+        web.addJavascriptInterface(new BrainLink(act), "MeridianBrain");
+        web.addJavascriptInterface(new CoreElevate(act), "MeridianElevate");
+        AgentPhone.host = act;
+    }
+
+    public void resume(Activity act, WebView web) { AgentPhone.host = act; if (ears != null) ears.resumed(); }
+    public void pause(Activity act, WebView web) { AgentPhone.host = null; if (ears != null) ears.paused(); }
+    public void destroy(Activity act, WebView web) { AgentPhone.host = null; if (ears != null) ears.destroyed(); }
+    public void activityResult(Activity act, int request, int result, Intent data) { if (files != null) files.result(request, result, data); }
+    public void permissions(Activity act, int request, String[] perms, int[] grants) { if (ears != null && request == Ears.PERMISSION_REQUEST) ears.permissionResult(); }
+}

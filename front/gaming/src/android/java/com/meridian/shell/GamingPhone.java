@@ -1,0 +1,376 @@
+package com.meridian.shell;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import android.webkit.WebView;
+import io.nayuki.qrcodegen.QrCode;
+import java.util.concurrent.atomic.AtomicReference;
+import meridian.front.shell.Links;
+import meridian.hardware.killer.KillerAndroid;
+import meridian.phone.apps.AppsBridge;
+import meridian.phone.deviceactions.DeviceBridge;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * window.MeridianPhone for Gaming. Methods whose job already lives in a station call that station.
+ * The rest is the old Deck, translated. The native bench runner (old class d) is not this class.
+ */
+public final class GamingPhone {
+    static final String PREFS = "game_profiles";
+    static final String[] SITES = {
+        "pcgamingwiki.com", "protondb.com", "github.com", "wikipedia.org", "f-droid.org", "termux.dev", "rikka.app",
+        "android.com", "arm.com", "khronos.org", "vulkan.org", "gpuinfo.org", "mesa3d.org", "geekbench.com",
+        "chipsandcheese.com", "gsmarena.com", "hwbot.org", "notebookcheck.net", "overclock.net", "techpowerup.com",
+        "tomshardware.com", "xda-developers.com", "grapheneos.org", "lineageos.org", "gog.com", "itch.io",
+        "steampowered.com", "epicgames.com"
+    };
+
+    final Activity act;
+    final WebView web;
+    public final CoreElevate elevate;
+    final DeviceBridge device;
+    final AppsBridge apps;
+    final KillerAndroid killer;
+    final GamingRead read;
+    final AtomicReference<String> speed = new AtomicReference<String>(null);
+    volatile boolean speedStop;
+    final GamingBench bench = new GamingBench();
+    volatile boolean benchBusy;
+    JSONObject benchCard;
+    static final int SAVE_BENCH = 0x1c86;
+
+    public GamingPhone(Activity act, WebView web, CoreElevate elevate) {
+        this.act = act; this.web = web; this.elevate = elevate;
+        this.device = new DeviceBridge(act, web);
+        this.apps = new AppsBridge(act);
+        this.killer = new KillerAndroid(act);
+        this.read = new GamingRead(act);
+    }
+
+    public void stop() { speedStop = true; }
+
+    public void result(int request, int result, Intent data) {
+        if (request != SAVE_BENCH) return;
+        JSONObject card = benchCard;
+        benchCard = null;
+        if (result == Activity.RESULT_OK && data != null && data.getData() != null && card != null) {
+            final android.net.Uri uri = data.getData();
+            final JSONObject kept = card;
+            new Thread(() -> {
+                String state = "fail";
+                try {
+                    OutputStream out = act.getContentResolver().openOutputStream(uri);
+                    try {
+                        out.write(Base64.decode(kept.optString("b64"), 0));
+                    } finally { if (out != null) out.close(); }
+                    state = "saved";
+                } catch (Exception e) { state = "fail"; }
+                final String s = state;
+                act.runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(" + JSONObject.quote(s) + ")", null); });
+            }).start();
+            return;
+        }
+        if (web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(\"cancel\")", null);
+    }
+
+    @JavascriptInterface public boolean appInstalled(String pkg) { return apps.appInstalled(pkg); }
+    @JavascriptInterface public void openApp(String pkg) { apps.openApp(pkg); }
+    @JavascriptInterface public void openDeviceSettings(String which) { apps.openDeviceSettings(which); }
+    @JavascriptInterface public void clip(String text) { device.clip(text); }
+    @JavascriptInterface public void haptic() { device.haptic(); }
+    @JavascriptInterface public void hideKeyboard() { device.hideKeyboard(); }
+    @JavascriptInterface public void showKeyboard() { device.showKeyboard(); }
+    @JavascriptInterface public String killerList() { return killer.killerList(); }
+
+    /** Gaming's own site list. The check is Links.hostListed, the same one Chat uses. */
+    @JavascriptInterface public void open(String url) {
+        if (!Links.hostListed(url, SITES)) return;
+        final String u = url.trim();
+        act.runOnUiThread(() -> {
+            try { act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { }
+        });
+    }
+
+    @JavascriptInterface public void share(String title, String text) {
+        if (title == null || text == null) return;
+        title = title.trim();
+        if (title.length() == 0 || text.length() == 0) return;
+        if (title.length() > 200 || text.length() > 0x186a0) return;
+        final String t = title, b = text;
+        act.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, t).putExtra(Intent.EXTRA_TEXT, b);
+                act.startActivity(Intent.createChooser(i, t));
+            } catch (Exception e) { }
+        });
+    }
+
+    @JavascriptInterface public String version() {
+        try {
+            String n = act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName;
+            return n == null ? "" : n;
+        } catch (Exception e) { return ""; }
+    }
+
+    @JavascriptInterface public int coreElevationState() { return elevate.state(); }
+
+    @JavascriptInterface public String coreDiag() {
+        int s = elevate.state();
+        return "state=" + s + " bound=" + (elevate.binder != null) + " err=";
+    }
+
+    @JavascriptInterface public String profilesLoad() {
+        String j = act.getSharedPreferences(PREFS, 0).getString("profiles_json", "[]");
+        return j == null || j.length() == 0 ? "[]" : j;
+    }
+
+    @JavascriptInterface public String profilesSave(String json) {
+        try {
+            JSONArray a = new JSONArray(json == null ? "[]" : json);
+            act.getSharedPreferences(PREFS, 0).edit().putString("profiles_json", a.toString()).apply();
+            return "ok";
+        } catch (Exception e) { return "fail"; }
+    }
+
+    @JavascriptInterface public String profilesStatus() {
+        try {
+            android.content.SharedPreferences sp = act.getSharedPreferences(PREFS, 0);
+            JSONObject o = new JSONObject();
+            o.put("watch", sp.getBoolean("watch_on", false));
+            o.put("active", sp.getString("active_pkg", ""));
+            boolean write = true;
+            if (Build.VERSION.SDK_INT >= 23) write = Settings.System.canWrite(act);
+            o.put("writeSettings", write);
+            boolean dnd = false;
+            try {
+                android.app.NotificationManager nm = (android.app.NotificationManager) act.getSystemService("notification");
+                dnd = nm != null && nm.isNotificationPolicyAccessGranted();
+            } catch (Throwable t) { }
+            o.put("dnd", dnd);
+            o.put("overlay", Settings.canDrawOverlays(act));
+            return o.toString();
+        } catch (Throwable t) { return "{}"; }
+    }
+
+    @JavascriptInterface public String profilesWatch(String on) {
+        boolean start = "1".equals(on) || "true".equalsIgnoreCase(on);
+        act.getSharedPreferences(PREFS, 0).edit().putBoolean("watch_on", start).apply();
+        Intent i = new Intent(act, ProfileWatchService.class).setAction(start ? "com.meridian.shell.gaming.WATCH_START" : "com.meridian.shell.gaming.WATCH_STOP");
+        try {
+            if (start) act.startForegroundService(i); else act.startService(i);
+        } catch (Throwable t) { }
+        return start ? "on" : "off";
+    }
+
+    /** write, dnd, overlay or usage: the settings screen the old runnable W opened */
+    @JavascriptInterface public void profilesOpenPerm(String which) {
+        final String w = which == null ? "" : which;
+        act.runOnUiThread(() -> {
+            String action = "android.settings.SETTINGS";
+            if ("write".equals(w)) action = "android.settings.action.MANAGE_WRITE_SETTINGS";
+            else if ("dnd".equals(w) || "notification".equals(w)) action = "android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS";
+            else if ("overlay".equals(w)) action = "android.settings.action.MANAGE_OVERLAY_PERMISSION";
+            try {
+                Intent i = new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if ("write".equals(w) || "overlay".equals(w)) i.setData(Uri.parse("package:" + act.getPackageName()));
+                act.startActivity(i);
+            } catch (Throwable t) { }
+        });
+    }
+
+    @JavascriptInterface public String qrMatrix(String text) {
+        try {
+            if (text == null) text = "";
+            if (text.length() > 800) text = text.substring(0, 800);
+            QrCode q = QrCode.encodeText(text, QrCode.Ecc.MEDIUM);
+            JSONArray rows = new JSONArray();
+            for (int y = 0; y < q.size; y++) {
+                StringBuilder line = new StringBuilder(q.size);
+                for (int x = 0; x < q.size; x++) line.append(q.getModule(x, y) ? '1' : '0');
+                rows.put(line.toString());
+            }
+            return new JSONObject().put("size", q.size).put("rows", rows).toString();
+        } catch (Throwable t) { return "{\"size\":0,\"rows\":[]}"; }
+    }
+
+    @JavascriptInterface public String startSpeed() {
+        if ("run".equals(speed.get())) return "run";
+        speed.set("run"); speedStop = false;
+        Thread t = new Thread(() -> { if (!speedStop) speed.set(GamingSpeed.measure()); }, "meridian-speed");
+        t.start();
+        return "run";
+    }
+
+    @JavascriptInterface public String speedStatus() {
+        String s = speed.get();
+        return s == null || s.length() == 0 ? "run" : s;
+    }
+
+    @JavascriptInterface public void stopSpeed() {
+        if ("run".equals(speed.get())) speed.set("{\"ok\":false,\"error\":\"The test timed out.\"}");
+    }
+
+    @JavascriptInterface public String probe() { return read.probe(); }
+    @JavascriptInterface public String status() { return read.status(); }
+    @JavascriptInterface public String signalBars() { return read.signalBars(); }
+    @JavascriptInterface public String networkName() { return read.networkName(); }
+    @JavascriptInterface public String networkPosture() { return read.networkPosture(); }
+    @JavascriptInterface public String sysRead(String name) { return read.sysRead(name); }
+    @JavascriptInterface public String deviceFacts() { return read.deviceFacts(); }
+    @JavascriptInterface public String installedApps() { return read.installedApps(); }
+    @JavascriptInterface public String batteryTemp() { return read.batteryTemp(); }
+
+    /** d + E. Duration is clamped to 1s..60s. Heat at or under 0 becomes 45 °C, which is what the old method did. */
+    @JavascriptInterface public String benchNativeStart(String kind, int n, float heat) {
+        if (benchBusy) return "busy";
+        if (kind == null) kind = "";
+        if (!"cpu1".equals(kind) && !"cpuN".equals(kind) && !"ram".equals(kind)) return "bad";
+        final String k = kind;
+        final long ms = Math.max(1000, Math.min(60000, n));
+        final float limit = heat > 0 ? heat : 45f;
+        benchBusy = true;
+        new Thread(() -> {
+            try { bench.run(k, ms, limit); }
+            catch (Exception e) { }
+            finally { benchBusy = false; }
+        }, "bench-native").start();
+        return "started";
+    }
+
+    @JavascriptInterface public void benchNativeAbort() { bench.abort.set(true); }
+
+    @JavascriptInterface public String benchNativeStatus() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("status", bench.status);
+            if (bench.result != null) o.put("result", bench.result);
+            return o.toString();
+        } catch (Exception e) { return "{\"status\":\"error\"}"; }
+    }
+
+    @JavascriptInterface public String benchSign(String text) {
+        try { return BenchKey.sign(text); }
+        catch (Exception e) { return ""; }
+    }
+
+    @JavascriptInterface public boolean benchVerify(String text, String sig) {
+        try { return BenchKey.verify(text, sig); }
+        catch (Exception e) { return false; }
+    }
+
+    /** F: the system file picker. "asked" means the picker was posted to the UI thread, not that the user chose a file. */
+    @JavascriptInterface public String saveBenchCard(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            String file = o.optString("file", "bench.png").replaceAll("[^A-Za-z0-9._-]", "_");
+            String mime = o.optString("mime", "image/png");
+            if (o.optString("b64", "").length() == 0) return "fail";
+            benchCard = o;
+            final String name = file, type = mime;
+            act.runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type);
+                    i.putExtra(Intent.EXTRA_TITLE, name);
+                    act.startActivityForResult(i, SAVE_BENCH);
+                } catch (Exception e) { benchCard = null; }
+            });
+            return "asked";
+        } catch (Exception e) { return "fail"; }
+    }
+
+    /** L: GitHub release assets whose name ends in .apk, summed, at most five pages. The page hears window.onDownloads. */
+    @JavascriptInterface public void loadDownloads() {
+        new Thread(() -> {
+            String shown = null;
+            String url = "https://api.github.com/repos/kukirin-ui/Meridian/releases?per_page=100";
+            long total = 0;
+            try {
+                for (int page = 0; page < 5 && url != null; page++) {
+                    if (!githubReleases(url)) { shown = null; break; }
+                    HttpURLConnection c = null;
+                    try {
+                        c = (HttpURLConnection) new URL(url).openConnection();
+                        c.setInstanceFollowRedirects(false);
+                        c.setConnectTimeout(8000);
+                        c.setReadTimeout(8000);
+                        c.setRequestMethod("GET");
+                        c.setRequestProperty("User-Agent", "Meridian");
+                        c.setRequestProperty("Accept", "application/vnd.github+json");
+                        if (c.getResponseCode() != 200) { shown = null; break; }
+                        JSONArray releases = new JSONArray(readLimited(c.getInputStream()));
+                        for (int i = 0; i < releases.length(); i++) {
+                            JSONObject rel = releases.optJSONObject(i);
+                            if (rel == null) continue;
+                            JSONArray assets = rel.optJSONArray("assets");
+                            if (assets == null) continue;
+                            for (int a = 0; a < assets.length(); a++) {
+                                JSONObject asset = assets.optJSONObject(a);
+                                if (asset == null) continue;
+                                String name = asset.optString("name", "").toLowerCase(Locale.US);
+                                if (name.endsWith(".apk")) total += asset.optLong("download_count", 0);
+                            }
+                        }
+                        url = nextLink(c.getHeaderField("Link"));
+                        shown = String.valueOf(total);
+                    } catch (Exception e) {
+                        shown = null;
+                        break;
+                    } finally { if (c != null) c.disconnect(); }
+                }
+            } catch (Exception e) { shown = null; }
+            final String n = shown;
+            act.runOnUiThread(() -> {
+                if (web == null) return;
+                String q = n == null ? "\"\"" : JSONObject.quote(n);
+                web.evaluateJavascript("window.onDownloads && window.onDownloads(" + q + ")", null);
+            });
+        }).start();
+    }
+
+    /** MainActivity.L: only this repo's release list, no userinfo, space or backslash. */
+    static boolean githubReleases(String url) {
+        if (url == null || !url.startsWith("https://api.github.com/")) return false;
+        if (url.indexOf('@') >= 0 || url.indexOf(' ') >= 0 || url.indexOf('\\') >= 0) return false;
+        if (url.startsWith("https://api.github.com/repos/kukirin-ui/Meridian/releases")) return true;
+        return url.startsWith("https://api.github.com/repositories/") && url.indexOf("/releases") >= 0;
+    }
+
+    /** MainActivity.w: the rel="next" URL, if it is still a release list. */
+    static String nextLink(String header) {
+        if (header == null) return null;
+        for (String part : header.split(",")) {
+            String s = part.trim();
+            if (s.indexOf("rel=\"next\"") < 0) continue;
+            int a = s.indexOf('<');
+            int b = s.indexOf('>');
+            if (a < 0 || b <= a) return null;
+            String url = s.substring(a + 1, b);
+            return githubReleases(url) ? url : null;
+        }
+        return null;
+    }
+
+    /** MainActivity.H: at most 1_000_000 characters. */
+    static String readLimited(java.io.InputStream in) throws Exception {
+        if (in == null) return "";
+        byte[] buf = new byte[2048];
+        StringBuilder sb = new StringBuilder();
+        int n;
+        while ((n = in.read(buf)) > 0 && sb.length() < 0xf4240) sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+        in.close();
+        return sb.length() > 0xf4240 ? sb.substring(0, 0xf4240) : sb.toString();
+    }
+}
