@@ -1136,7 +1136,11 @@
     "front/shell",
     "phone/apps",
     "phone/device-actions",
+    "phone/net-switch",
+    "update/setup",
     "hardware/task-killer",
+    "hardware/system",
+    "hardware/battery",
     "third/qrcodegen"
    ]
   },
@@ -2884,7 +2888,23 @@
   ],
   [
    "front/gaming",
+   "phone/net-switch"
+  ],
+  [
+   "front/gaming",
+   "update/setup"
+  ],
+  [
+   "front/gaming",
    "hardware/task-killer"
+  ],
+  [
+   "front/gaming",
+   "hardware/system"
+  ],
+  [
+   "front/gaming",
+   "hardware/battery"
   ],
   [
    "front/gaming",

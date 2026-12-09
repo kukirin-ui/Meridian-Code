@@ -3,7 +3,7 @@ chat                               planned   agent/turn, bus/link, care/health, 
 core                               planned   core/work, phone/net-switch, care/maintenance, library/mirror, library/refresh, lang/translate, voice/aurora, phone/elevation, bus/ports, core/settings, front/theme, front/shell, core/secrets
 core-hub                           planned   -
 core-page                          planned   -
-gaming                             planned   front/shell, phone/apps, phone/device-actions, hardware/task-killer, third/qrcodegen
+gaming                             planned   front/shell, phone/apps, phone/device-actions, phone/net-switch, update/setup, hardware/task-killer, hardware/system, hardware/battery, third/qrcodegen
 nullcloud                          planned   -
 parallel                           planned   -
 shell                              planned   bus/link, care/health, phone/termux-jobs

@@ -80,7 +80,7 @@ public final class Organism {
         { "front/core-hub", "Core hub", "service", "planned", "core", "on-demand", "0", "", "", "the apps: core hub." },
         { "front/core-page", "Core page", "service", "planned", "core", "on-demand", "0", "", "", "the apps: core page." },
         { "front/core", "Core", "app", "planned", "core", "on-demand", "0", "", "core/work,phone/net-switch,care/maintenance,library/mirror,library/refresh,lang/translate,voice/aurora,phone/elevation,bus/ports,core/settings,front/theme,front/shell,core/secrets", "Meridian Core: the family's IDE page, the manifest and the stations Core is made of." },
-        { "front/gaming", "Gaming", "app", "planned", "gaming", "on-demand", "0", "", "front/shell,phone/apps,phone/device-actions,hardware/task-killer,third/qrcodegen", "Meridian Gaming: the old gaming page, its manifest, and the phone bridge that is not already another station." },
+        { "front/gaming", "Gaming", "app", "planned", "gaming", "on-demand", "0", "", "front/shell,phone/apps,phone/device-actions,phone/net-switch,update/setup,hardware/task-killer,hardware/system,hardware/battery,third/qrcodegen", "Meridian Gaming: the old gaming page, its manifest, and the phone bridge that is not already another station." },
         { "front/nullcloud", "Nullcloud", "service", "planned", "nullcloud", "on-demand", "0", "", "", "the apps: nullcloud." },
         { "front/parallel", "Parallel", "service", "planned", "parallel", "on-demand", "0", "", "", "the apps: parallel." },
         { "front/shell", "Shell", "service", "planned", "core", "on-demand", "0", "", "bus/link,care/health,phone/termux-jobs", "the apps: shell." },

@@ -228,10 +228,10 @@ public final class GamingPhone {
     @JavascriptInterface public String signalBars() { return read.signalBars(); }
     @JavascriptInterface public String networkName() { return read.networkName(); }
     @JavascriptInterface public String networkPosture() { return read.networkPosture(); }
-    @JavascriptInterface public String sysRead(String name) { return read.sysRead(name); }
+    @JavascriptInterface public String sysRead(String name) { return meridian.hardware.system.SysFiles.read(name); }
     @JavascriptInterface public String deviceFacts() { return read.deviceFacts(); }
     @JavascriptInterface public String installedApps() { return read.installedApps(); }
-    @JavascriptInterface public String batteryTemp() { return read.batteryTemp(); }
+    @JavascriptInterface public int batteryTemp() { return meridian.hardware.battery.BatteryTemp.read(act); }
 
     /** d + E. Duration is clamped to 1s..60s. Heat at or under 0 becomes 45 °C, which is what the old method did. */
     @JavascriptInterface public String benchNativeStart(String kind, int n, float heat) {

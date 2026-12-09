@@ -10,7 +10,11 @@
   "front/shell",
   "phone/apps",
   "phone/device-actions",
+  "phone/net-switch",
+  "update/setup",
   "hardware/task-killer",
+  "hardware/system",
+  "hardware/battery",
   "third/qrcodegen"
  ],
  "found": [],
