@@ -70,13 +70,15 @@
    "id": "bus/ports",
    "name": "Ports",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "how the apps talk through Core: ports.",
-   "depends": []
+   "purpose": "How the apps talk through Core: typed data ports (tlm, prm, cmd, evr) declared once, the rules Core checks before every write, the provider that keeps them and the page's bus.",
+   "depends": [
+    "kernel/json"
+   ]
   },
   {
    "id": "care/folder-guard",
@@ -983,7 +985,6 @@
     "fetch/fetch-page",
     "front/shell",
     "front/theme",
-    "hardware/battery",
     "hardware/system",
     "phone/apps",
     "phone/device-actions",
@@ -1953,6 +1954,10 @@
    "kernel/json"
   ],
   [
+   "bus/ports",
+   "kernel/json"
+  ],
+  [
    "care/health",
    "care/pulse"
   ],
@@ -2355,10 +2360,6 @@
   [
    "front/chat",
    "front/theme"
-  ],
-  [
-   "front/chat",
-   "hardware/battery"
   ],
   [
    "front/chat",

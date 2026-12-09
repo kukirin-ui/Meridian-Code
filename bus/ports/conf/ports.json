@@ -1,0 +1,1327 @@
+{
+ "_doc": "The family's data ports (F Prime pattern: components, typed ports, one topology): the only place a shared port is declared. tools/genports.py turns it into Core's rules (bus/ports Ports.java) and the apps' copy (the block in bus/ports/web/meridian-bus.js), with the model servers (ports/PORT/conf/port.json) and the router's jobs (engine/router/conf/jobs.json) added to the apps' copy; tools/check.py fails when either is out of date. Types: tlm = live reading, prm = setting others read, cmd = request to one app (anyone sends, only that app reads and clears), evr = event log (any app appends). A name with {app} is one port per app, owned by that app. Schemas use JSON Schema keywords: type, required, properties, enum, minimum, maximum, maxLength, items. keyed: the owner writes one entry per key (a job id), Core keeps the newest 100. maxBytes: the largest value Core accepts (default 65536; Android allows about 1 MB per call).",
+ "version": 1,
+ "apps": {
+  "core": "com.meridian.core",
+  "chat": "com.meridian.chat",
+  "gaming": "com.meridian.shell.gaming",
+  "parallel": "com.meridian.parallel",
+  "nullcloud": "com.meridian.nullcloud"
+ },
+ "ports": {
+  "cap.now": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "What access this phone gives: Core's helper (shell user) and root. Core finds out (HubActivity.capProbe); every app hides what the phone cannot run. 3.0.00: wake true = this Core opens family apps for their work (cmd wake/release); the apps then never open each other.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "level",
+     "shell",
+     "root"
+    ],
+    "properties": {
+     "level": {
+      "type": "string",
+      "enum": [
+       "none",
+       "shell",
+       "root"
+      ]
+     },
+     "shell": {
+      "type": "boolean"
+     },
+     "root": {
+      "type": "boolean"
+     },
+     "wake": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "prm.engine": {
+   "type": "prm",
+   "owner": "chat",
+   "desc": "Chat's model engine: main model on 8080 (with its adapters), helper on 8081 and judge on 8082, any size. NullCloud's own model is on 8083 (docs/ports.json models). Embedding stays on 8085 with proxy 8086. Model-free paths remain valid. Other apps never name these ports: they send a job and Core's ModelGate picks the server.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "url",
+     "name"
+    ],
+    "properties": {
+     "v": {
+      "type": "integer"
+     },
+     "url": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "file": {
+      "type": "string",
+      "maxLength": 400
+     },
+     "mmproj": {
+      "type": "string",
+      "maxLength": 400
+     },
+     "ctx": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1048576
+     },
+     "mesh": {
+      "type": "boolean"
+     },
+     "reader": {
+      "type": "object",
+      "properties": {
+       "url": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "name": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "ctx": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1048576
+       }
+      }
+     },
+     "helper": {
+      "type": "object",
+      "properties": {
+       "url": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "name": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "ctx": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1048576
+       },
+       "up": {
+        "type": "boolean"
+       },
+       "think": {
+        "type": "boolean"
+       }
+      }
+     },
+     "judge": {
+      "type": "object",
+      "properties": {
+       "url": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "name": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "ctx": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1048576
+       },
+       "up": {
+        "type": "boolean"
+       },
+       "think": {
+        "type": "boolean"
+       }
+      }
+     },
+     "reading": {
+      "type": "object"
+     },
+     "tune": {
+      "type": "object"
+     },
+     "at": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "prm.premium": {
+   "type": "prm",
+   "owner": "core",
+   "desc": "The Premium switch for diagnostics (generator, Sandbox, Code on request). Set in Core's settings sheet; default on, so everything is unlocked until the owner turns it off. Parallel reads it and applies the free limits when it is off.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "on"
+    ],
+    "properties": {
+     "on": {
+      "type": "boolean"
+     },
+     "at": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "prm.suite": {
+   "type": "prm",
+   "owner": "core",
+   "desc": "3.0.00: the owner's family settings (Core's Mind.suite; any family app changes them through Core, every change is a Trust Ledger record). helpers: one switch per app's model-free helper (core = the Reasoner, chat = the Concierge, parallel = the Technician, gaming = the Tuner, nullcloud = the Librarian; 3.0.00: translator = Core's Translator, Croatian <-> English for the English-only models, off until the owner turns it on); off means that helper does not act or advise, while the app, its ports and the family's data keep working and every workflow skips the step and says so. heat (Heat Guard) and safe (Safeguard): the owner's temperature limits in °C for battery, CPU, GPU and AP; a model pauses at a Heat Guard limit and resumes at Safeguard, which stays at least 2 °C under it. The limits are safety guards, not a helper: no helper switch turns them off. net: the internet. master is the whole family's switch, core is Core's own, hard says Android's VPN is dropping the family's and Termux's internet traffic (only Core sets it, after Android asks the owner). Each app keeps its own switch too and goes online only when its own and master are on; loopback is never blocked. Absent = every helper on, the default limits and the internet on.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "helpers",
+     "heat",
+     "safe"
+    ],
+    "properties": {
+     "helpers": {
+      "type": "object",
+      "properties": {
+       "core": {
+        "type": "boolean"
+       },
+       "chat": {
+        "type": "boolean"
+       },
+       "parallel": {
+        "type": "boolean"
+       },
+       "gaming": {
+        "type": "boolean"
+       },
+       "nullcloud": {
+        "type": "boolean"
+       },
+       "translator": {
+        "type": "boolean"
+       }
+      }
+     },
+     "heat": {
+      "type": "object",
+      "required": [
+       "on",
+       "batt",
+       "cpu",
+       "gpu",
+       "ap"
+      ],
+      "properties": {
+       "on": {
+        "type": "boolean"
+       },
+       "batt": {
+        "type": "integer",
+        "minimum": 25,
+        "maximum": 65
+       },
+       "cpu": {
+        "type": "integer",
+        "minimum": 40,
+        "maximum": 100
+       },
+       "gpu": {
+        "type": "integer",
+        "minimum": 40,
+        "maximum": 100
+       },
+       "ap": {
+        "type": "integer",
+        "minimum": 35,
+        "maximum": 95
+       }
+      }
+     },
+     "safe": {
+      "type": "object",
+      "required": [
+       "on",
+       "batt",
+       "cpu",
+       "gpu",
+       "ap"
+      ],
+      "properties": {
+       "on": {
+        "type": "boolean"
+       },
+       "batt": {
+        "type": "integer",
+        "minimum": 25,
+        "maximum": 65
+       },
+       "cpu": {
+        "type": "integer",
+        "minimum": 40,
+        "maximum": 100
+       },
+       "gpu": {
+        "type": "integer",
+        "minimum": 40,
+        "maximum": 100
+       },
+       "ap": {
+        "type": "integer",
+        "minimum": 35,
+        "maximum": 95
+       }
+      }
+     },
+     "at": {
+      "type": "number"
+     },
+     "net": {
+      "type": "object",
+      "properties": {
+       "master": {
+        "type": "boolean"
+       },
+       "core": {
+        "type": "boolean"
+       },
+       "hard": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   }
+  },
+  "prm.theme": {
+   "type": "prm",
+   "owner": "core",
+   "maxBytes": 131072,
+   "desc": "3.0.00: the suite's theme, made in Core's Theme Studio. Every app applies it live (shared/web/meridian-theme.js): colours, shapes, type, spacing, glass, icons, background, and per-app changes. Absent = the Meridian default (each app's own gyro scene).",
+   "schema": {
+    "type": "object",
+    "required": [
+     "v",
+     "name"
+    ],
+    "properties": {
+     "v": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "at": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "tlm.app.{app}": {
+   "type": "tlm",
+   "owner": "{app}",
+   "desc": "The app's Basic Maintainer check-in (3.0.15, meridian-mind.js): the app opened, when, the port topology it was built with (topo, the fingerprint tools/genports.py writes into meridian-bus.js and Ports.java), whether it applies its helper switch from prm.suite (helper) and whether it is in front (active). Only the app may write it. Core judges it (Roster.java) against what Android says is installed and publishes the result on tlm.roster; a check-in alone never means healthy. mods (3.0.15, Android Lab): the shared modules the page carries as id@version (window.MeridianModules), so Core knows which tools are registered on which version. miss (3.0.30): the scripts the page could not load or that stopped while it was starting (the start watch tools/assemble.py puts first in every page), as \"file: why\"; Core's roster shows the app DEGRADED with them, and Maintenance names them.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "app"
+    ],
+    "properties": {
+     "app": {
+      "type": "string",
+      "maxLength": 16
+     },
+     "v": {
+      "type": "string",
+      "maxLength": 16
+     },
+     "at": {
+      "type": "number"
+     },
+     "topo": {
+      "type": "string",
+      "maxLength": 16
+     },
+     "helper": {
+      "type": "boolean"
+     },
+     "active": {
+      "type": "boolean"
+     },
+     "mods": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+       "type": "string",
+       "maxLength": 48
+      }
+     },
+     "miss": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+       "type": "string",
+       "maxLength": 120
+      }
+     }
+    }
+   }
+  },
+  "cmd.{app}": {
+   "type": "cmd",
+   "owner": "{app}",
+   "desc": "Requests and results for this app (was inbox.<app>): any family app sends, only this app reads and clears. 3.0.00 Wake: wake true = Core opens this app for the message (it is closed to keep memory free; Core is the one process that always runs); release true = the sender's work is done, Core may close the sender again (only an app Core opened for it).",
+   "schema": {
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "from": {
+      "type": "string",
+      "maxLength": 16
+     },
+     "ts": {
+      "type": "number"
+     },
+     "wake": {
+      "type": "boolean"
+     },
+     "release": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "evr.log": {
+   "type": "evr",
+   "owner": "*",
+   "desc": "The family's event log: what an app did that another may want to know (applied, failed, refused). Newest 100 kept.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "what"
+    ],
+    "properties": {
+     "what": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "level": {
+      "type": "string",
+      "enum": [
+       "info",
+       "warn",
+       "error"
+      ]
+     }
+    }
+   }
+  },
+  "tlm.work.{app}": {
+   "type": "tlm",
+   "owner": "core",
+   "keyed": true,
+   "maxBytes": 900000,
+   "desc": "Progress and result of work Core runs for this app (model calls, Termux and shell jobs, game profiles), one entry per job id (was work.<app>). 2.6.58: \"gate\" is there while Core holds a model call for one of Chat's servers (8080, 8081, 8082) because Chat is using it: state stays \"running\" until the server is free or the owner allows it on the phone. 3.0.30: \"route\" is Core's routing record for a model job (job, the port it chose or 0 for no model, every server it tried and why).",
+   "schema": {
+    "type": "object",
+    "required": [
+     "state"
+    ],
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "running",
+       "done",
+       "error",
+       "cancelled"
+      ]
+     },
+     "kind": {
+      "type": "string",
+      "maxLength": 16
+     },
+     "text": {
+      "type": "string"
+     },
+     "code": {
+      "type": "integer"
+     },
+     "err": {
+      "type": "string",
+      "maxLength": 4000
+     },
+     "ms": {
+      "type": "number"
+     },
+     "at": {
+      "type": "number"
+     },
+     "gate": {
+      "type": "object",
+      "properties": {
+       "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+       },
+       "state": {
+        "type": "string",
+        "enum": [
+         "waiting",
+         "free",
+         "allowed",
+         "denied",
+         "paused"
+        ]
+       },
+       "role": {
+        "type": "string",
+        "maxLength": 32
+       }
+      }
+     },
+     "route": {
+      "type": "object",
+      "properties": {
+       "job": {
+        "type": "string",
+        "maxLength": 32
+       },
+       "port": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 65535
+       },
+       "why": {
+        "type": "string",
+        "maxLength": 400
+       },
+       "tried": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 80
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "tlm.watch": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "Core's game watch: on or off, and the game whose profile is applied now (was core/watch; the settings Core restores stay private to Core).",
+   "schema": {
+    "type": "object",
+    "required": [
+     "on",
+     "game"
+    ],
+    "properties": {
+     "on": {
+      "type": "boolean"
+     },
+     "game": {
+      "type": "string",
+      "maxLength": 200
+     }
+    }
+   }
+  },
+  "prm.games": {
+   "type": "prm",
+   "owner": "gaming",
+   "desc": "Gaming's game profiles; Core applies them while it watches (was gaming/profiles).",
+   "schema": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "required": [
+      "pkg"
+     ],
+     "properties": {
+      "pkg": {
+       "type": "string",
+       "maxLength": 200
+      }
+     }
+    }
+   }
+  },
+  "prm.doctor": {
+   "type": "prm",
+   "owner": "parallel",
+   "desc": "What the Meridian Doctor learned: which fix worked for which problem. Recorded in Parallel, where fixes run; Chat and NullCloud read it (was doctor/learned).",
+   "schema": {
+    "type": "object"
+   }
+  },
+  "tlm.phone": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "The phone's live readings, read only by Core for the whole family (hardware/system PhoneTlm): Chat, Gaming, Parallel and NullCloud read them here and never read the phone themselves. Core reads every 2 s while an app asks (a lease); props and features come with the first reading and are kept.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "at",
+     "zones"
+    ],
+    "properties": {
+     "at": {
+      "type": "number"
+     },
+     "zones": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "n": {
+         "type": "string",
+         "maxLength": 64
+        },
+        "t": {
+         "type": "number"
+        },
+        "type": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "cpu": {
+      "type": "number"
+     },
+     "gpu": {
+      "type": "number"
+     },
+     "battery": {
+      "type": "number"
+     },
+     "memTotal": {
+      "type": "number"
+     },
+     "memAvail": {
+      "type": "number"
+     },
+     "net": {
+      "type": "object",
+      "properties": {
+       "rxBytes": {
+        "type": "number"
+       },
+       "txBytes": {
+        "type": "number"
+       },
+       "rxPackets": {
+        "type": "number"
+       },
+       "txPackets": {
+        "type": "number"
+       }
+      }
+     },
+     "status": {
+      "type": "number"
+     },
+     "swapTotal": {
+      "type": "number"
+     },
+     "swapFree": {
+      "type": "number"
+     },
+     "gpuBusy": {
+      "type": "number"
+     },
+     "batt": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "type": "number"
+       },
+       "status": {
+        "type": "number"
+       },
+       "health": {
+        "type": "number"
+       }
+      }
+     },
+     "disk": {
+      "type": "object",
+      "properties": {
+       "dataTotal": {
+        "type": "number"
+       },
+       "dataFree": {
+        "type": "number"
+       },
+       "sharedTotal": {
+        "type": "number"
+       },
+       "sharedFree": {
+        "type": "number"
+       }
+      }
+     },
+     "clk": {
+      "type": "string",
+      "maxLength": 8000
+     },
+     "features": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "props": {
+      "type": "object"
+     }
+    }
+   }
+  },
+  "evr.outcome": {
+   "type": "evr",
+   "owner": "*",
+   "desc": "3.0.00: one learner result (Learning Kernel). Any family app logs what its learner tried, in which context, and what the verifier measured. Core's consolidator turns these into the ranker's counts and trust promotions. reward is 0..1 (1 = verified success). evidence is a short reference (a job id, a test name, a URL), never raw output.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "learner",
+     "action",
+     "reward"
+    ],
+    "properties": {
+     "learner": {
+      "type": "string",
+      "enum": [
+       "core",
+       "chat",
+       "gaming",
+       "parallel",
+       "nullcloud"
+      ]
+     },
+     "action": {
+      "type": "string",
+      "maxLength": 120
+     },
+     "ctx": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "reward": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "evidence": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "card": {
+      "type": "string",
+      "maxLength": 64
+     }
+    }
+   }
+  },
+  "tlm.mind": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "3.0.00: the castle of mirrors. Core's hot knowledge (cards, skills, context, learner state) lives in one read-only shared memory region that every family app maps (FamilyDataProvider method mind.mirror). This port only says that the mirror changed: its version and which sections, so an app re-reads just those. The knowledge itself is never copied into a port.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "version",
+     "at"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "at": {
+      "type": "number"
+     },
+     "bytes": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "sections": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 32
+      }
+     }
+    }
+   }
+  },
+  "tlm.trust": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "3.0.00: the Trust Ledger's head: how many records, the newest hash and whether the hash chain verified. Records themselves are read with mind.trust.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "records",
+     "head",
+     "ok"
+    ],
+    "properties": {
+     "records": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "head": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "ok": {
+      "type": "boolean"
+     },
+     "at": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "tlm.care": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "3.0.00: the Caretaker (the organism looking after itself). Core's plan and last upkeep: the focus of the moment (gaming, building, thinking, researching, using the phone, resting), the moment's load (0..1), the learned rest window (the quiet, charging hours when heavy upkeep runs), what ran, what was skipped and why, and file upkeep waiting for the owner's answer.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "at",
+     "focus",
+     "load"
+    ],
+    "properties": {
+     "at": {
+      "type": "number"
+     },
+     "focus": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "load": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "moment": {
+      "type": "object"
+     },
+     "rest": {
+      "type": "object",
+      "properties": {
+       "day": {
+        "type": "string",
+        "maxLength": 3
+       },
+       "from": {
+        "type": "string",
+        "maxLength": 5
+       },
+       "hours": {
+        "type": "integer"
+       },
+       "quiet": {
+        "type": "number"
+       },
+       "sure": {
+        "type": "boolean"
+       }
+      }
+     },
+     "allowFiles": {
+      "type": "boolean"
+     },
+     "last": {
+      "type": "object"
+     },
+     "pending": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  "tlm.health": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "3.0.00: Survival Mode. Core's state (ONLINE, DEGRADED, STORAGE_CRITICAL, RECOVERY), why it is not ONLINE, free and total storage, when the deep check last ran, and the Constitution in force (version, SHA-256, whether the owner has suspended autonomy). Apps read it to know what Core will take: in RECOVERY Core takes no writes from apps; in STORAGE_CRITICAL only small ones.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "state",
+     "at"
+    ],
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "ONLINE",
+       "DEGRADED",
+       "STORAGE_CRITICAL",
+       "RECOVERY"
+      ]
+     },
+     "reasons": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 300
+      }
+     },
+     "at": {
+      "type": "number"
+     },
+     "free": {
+      "type": "number"
+     },
+     "total": {
+      "type": "number"
+     },
+     "checked": {
+      "type": "number"
+     },
+     "constitution": {
+      "type": "object",
+      "properties": {
+       "version": {
+        "type": "integer"
+       },
+       "hash": {
+        "type": "string",
+        "maxLength": 64
+       },
+       "suspended": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   }
+  },
+  "tlm.roster": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "3.0.15: the family roster, Core's truthful view of every app's Basic Maintainer (Roster.java): MISSING (not installed), REGISTERED (installed, never checked in since), STALE (updated or on another release or topology than Core, or not applying its helper switch: it must open once), DEGRADED (it stopped after its last check-in, or 3.0.30: part of its page did not start, listed in miss), ACTIVE (checked in, in front, in the last 2 minutes) or IDLE (synchronized, not in front). Declared facts (installed version) and live ones (check-in) are kept apart.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "at",
+     "apps"
+    ],
+    "properties": {
+     "at": {
+      "type": "number"
+     },
+     "topo": {
+      "type": "string",
+      "maxLength": 16
+     },
+     "core": {
+      "type": "string",
+      "maxLength": 24
+     },
+     "apps": {
+      "type": "object",
+      "properties": {
+       "chat": {
+        "type": "object",
+        "required": [
+         "status"
+        ],
+        "properties": {
+         "status": {
+          "type": "string",
+          "enum": [
+           "MISSING",
+           "REGISTERED",
+           "STALE",
+           "DEGRADED",
+           "ACTIVE",
+           "IDLE"
+          ]
+         },
+         "synced": {
+          "type": "boolean"
+         },
+         "why": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "seen": {
+          "type": "number"
+         },
+         "version": {
+          "type": "string",
+          "maxLength": 24
+         },
+         "mods": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+           "type": "string",
+           "maxLength": 48
+          }
+         },
+         "miss": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+           "type": "string",
+           "maxLength": 120
+          }
+         }
+        }
+       },
+       "gaming": {
+        "type": "object",
+        "required": [
+         "status"
+        ],
+        "properties": {
+         "status": {
+          "type": "string",
+          "enum": [
+           "MISSING",
+           "REGISTERED",
+           "STALE",
+           "DEGRADED",
+           "ACTIVE",
+           "IDLE"
+          ]
+         },
+         "synced": {
+          "type": "boolean"
+         },
+         "why": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "seen": {
+          "type": "number"
+         },
+         "version": {
+          "type": "string",
+          "maxLength": 24
+         },
+         "mods": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+           "type": "string",
+           "maxLength": 48
+          }
+         },
+         "miss": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+           "type": "string",
+           "maxLength": 120
+          }
+         }
+        }
+       },
+       "parallel": {
+        "type": "object",
+        "required": [
+         "status"
+        ],
+        "properties": {
+         "status": {
+          "type": "string",
+          "enum": [
+           "MISSING",
+           "REGISTERED",
+           "STALE",
+           "DEGRADED",
+           "ACTIVE",
+           "IDLE"
+          ]
+         },
+         "synced": {
+          "type": "boolean"
+         },
+         "why": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "seen": {
+          "type": "number"
+         },
+         "version": {
+          "type": "string",
+          "maxLength": 24
+         },
+         "mods": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+           "type": "string",
+           "maxLength": 48
+          }
+         },
+         "miss": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+           "type": "string",
+           "maxLength": 120
+          }
+         }
+        }
+       },
+       "nullcloud": {
+        "type": "object",
+        "required": [
+         "status"
+        ],
+        "properties": {
+         "status": {
+          "type": "string",
+          "enum": [
+           "MISSING",
+           "REGISTERED",
+           "STALE",
+           "DEGRADED",
+           "ACTIVE",
+           "IDLE"
+          ]
+         },
+         "synced": {
+          "type": "boolean"
+         },
+         "why": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "seen": {
+          "type": "number"
+         },
+         "version": {
+          "type": "string",
+          "maxLength": 24
+         },
+         "mods": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+           "type": "string",
+           "maxLength": 48
+          }
+         },
+         "miss": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+           "type": "string",
+           "maxLength": 120
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "evr.adapter": {
+   "type": "evr",
+   "owner": "*",
+   "desc": "3.0.00: one use of a LoRA adapter on Chat's model server. Any family app logs which adapter a request wanted (slot), whether the server had it (used / missing), and how the job ended when it knows (pass / fail, with a short error). Chat folds these into its Adapters page; Core keeps the newest 100.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "slot",
+     "kind"
+    ],
+    "properties": {
+     "slot": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "used",
+       "missing",
+       "pass",
+       "fail"
+      ]
+     },
+     "job": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "err": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "at": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "tlm.mem": {
+   "type": "tlm",
+   "owner": "core",
+   "desc": "3.0.16: the phone's memory pressure as Core's Memory Governor judges it (MemoryGovernor.kt): NORMAL, LOW or CRITICAL, from /proc/meminfo (ActivityManager when it cannot be read), Core's own memory (PSS) and Android's trim signals, with hysteresis so it does not flap. Published only when the state changes. Apps read it (meridian-mem.js) to drop what they can rebuild (caches, off-screen pictures, idle canvases) before Android has to end a page; Core uses it for its own page's renderer priority. availPct/availMB/totalMB/pssMB are -1 when the readings were not valid.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "state",
+     "at"
+    ],
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "NORMAL",
+       "LOW",
+       "CRITICAL"
+      ]
+     },
+     "at": {
+      "type": "number"
+     },
+     "availPct": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 100
+     },
+     "availMB": {
+      "type": "number"
+     },
+     "totalMB": {
+      "type": "number"
+     },
+     "pssMB": {
+      "type": "number"
+     },
+     "valid": {
+      "type": "boolean"
+     },
+     "source": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 120
+     }
+    }
+   }
+  },
+  "tlm.beat": {
+   "type": "tlm",
+   "owner": "core",
+   "keyed": true,
+   "maxBytes": 4096,
+   "desc": "3.0.32: the pulse of Core's own nodes (docs/plans/living-meridian.md step 2). One entry per organism node (the key is the node id from \"organism\"): when it last ran, whether it ended well, how long it took, a short note, and its last error with its time; off when the owner switched it off. Written only when ok or the error changes, or at most every 10 minutes (Beat.mark). Core judges every node against its cadence (Beat.judge) for Health and the graph on its page.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "id",
+     "at",
+     "ok"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 48
+     },
+     "at": {
+      "type": "number"
+     },
+     "ok": {
+      "type": "boolean"
+     },
+     "ms": {
+      "type": "number",
+      "minimum": 0
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "err": {
+      "type": "string",
+      "maxLength": 240
+     },
+     "errAt": {
+      "type": "number"
+     },
+     "off": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "evr.beat": {
+   "type": "evr",
+   "owner": "*",
+   "maxBytes": 4096,
+   "desc": "3.0.32: the pulse of the apps' own nodes, the same record as tlm.beat (the apps' bridges write no keyed ports, so they append here, through MeridianBus.beat, only when ok or the error changes or at most every 10 minutes). Core keeps the newest 100 and takes, per node, the newest entry from the app the node lives in (organism home); an entry from another app is ignored.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "id",
+     "at",
+     "ok"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 48
+     },
+     "at": {
+      "type": "number"
+     },
+     "ok": {
+      "type": "boolean"
+     },
+     "ms": {
+      "type": "number",
+      "minimum": 0
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "err": {
+      "type": "string",
+      "maxLength": 240
+     },
+     "errAt": {
+      "type": "number"
+     },
+     "off": {
+      "type": "boolean"
+     }
+    }
+   }
+  }
+ }
+}
