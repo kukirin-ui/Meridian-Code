@@ -1,4 +1,4 @@
-package meridian.engine.proven;
+package meridian.library.testdb;
 
 import meridian.library.mind.Db;
 
@@ -12,7 +12,7 @@ import java.util.Map;
 import meridian.kernel.json.Json;
 
 /** A real SQLite with FTS5 for the tests: Python's sqlite3 in a child process, one JSON line per statement. */
-final class PyDb implements Db, AutoCloseable {
+public final class PyDb implements Db, AutoCloseable {
     /* whole numbers travel as text both ways, so a 64-bit SimHash stays exact (JSON numbers are doubles) */
     static final String PY = "import sys,json,sqlite3\n"
         + "c=sqlite3.connect(':memory:')\n"
@@ -27,7 +27,7 @@ final class PyDb implements Db, AutoCloseable {
         + "  sys.stdout.flush()\n";
     final Process p; final Writer w; final BufferedReader r;
 
-    PyDb() throws Exception {
+    public PyDb() throws Exception {
         p = new ProcessBuilder("python3", "-I", "-c", PY).redirectErrorStream(true).start();
         w = new OutputStreamWriter(p.getOutputStream(), StandardCharsets.UTF_8); r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
     }

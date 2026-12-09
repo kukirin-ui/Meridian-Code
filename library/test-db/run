@@ -1,0 +1,4 @@
+#!/bin/sh
+# test-db run
+echo "NOTBUILT test-db"
+exit 3

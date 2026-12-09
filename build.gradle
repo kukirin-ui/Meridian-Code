@@ -20,5 +20,7 @@ subprojects { p ->
         def dp = p.project(':' + dep.replace('/', ':'))
         p.dependencies.add('compileOnly', dp); p.dependencies.add('testImplementation', dp)
     }
+    // stations only the tests use (library/test-db): never compiled into the station itself
+    (meta.test_with ?: []).each { dep -> p.dependencies.add('testImplementation', p.project(':' + dep.replace('/', ':'))) }
     test { testLogging { events 'failed'; exceptionFormat 'full' } }
 }

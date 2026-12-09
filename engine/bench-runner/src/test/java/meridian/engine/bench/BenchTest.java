@@ -1,5 +1,6 @@
 package meridian.engine.bench;
 
+import meridian.library.testdb.PyDb;
 import static org.junit.Assert.*;
 import static org.junit.Assume.assumeTrue;
 

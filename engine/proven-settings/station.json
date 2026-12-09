@@ -61,5 +61,8 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the model ports: proven settings."
+ "manual": "the model ports: proven settings.",
+ "test_with": [
+  "library/test-db"
+ ]
 }

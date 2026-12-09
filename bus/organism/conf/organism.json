@@ -1661,6 +1661,21 @@
    ]
   },
   {
+   "id": "library/test-db",
+   "name": "Test database",
+   "kind": "store",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "A real SQLite with FTS5 for the JVM tests of every station that keeps data in Core's Mind database: Python's sqlite3 in a child process behind the Mind's Db. Never packed in an app.",
+   "depends": [
+    "library/mind",
+    "kernel/json"
+   ]
+  },
+  {
    "id": "library/tree-link",
    "name": "Tree link",
    "kind": "rule",
@@ -2562,6 +2577,14 @@
   [
    "library/search",
    "library/query"
+  ],
+  [
+   "library/test-db",
+   "library/mind"
+  ],
+  [
+   "library/test-db",
+   "kernel/json"
   ],
   [
    "library/tree-link",
