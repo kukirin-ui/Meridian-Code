@@ -483,7 +483,8 @@
   /* ================= 4. shared heartbeat ================= */
   var MOOD = { idle: [1, 1, null], thinking: [2.3, 1.35, null], loading: [1.6, 1.2, '#4b8dff'], hot: [1.4, 1.25, '#ff4a1f'] };
   var RANK = { idle: 0, thinking: 1, loading: 2, hot: 3 }, forced = null, shown = '';
-  function temp() { try { var P2 = W.MeridianPhone; if (!P2 || !P2.batteryTemp) return 0; var v = Number(P2.batteryTemp()); if (!isFinite(v) || v < -100) return 0; return v > 200 ? v / 10 : v; } catch (e) { return 0; } }
+  /* the battery's temperature: Core's reading (MeridianTelemetry), 0 without one */
+  function temp() { try { var d = W.MeridianTelemetry && W.MeridianTelemetry.fresh(); return d && d.battery != null ? d.battery : 0; } catch (e) { return 0; } }
   function mine() {
     if (forced) return forced;
     try {

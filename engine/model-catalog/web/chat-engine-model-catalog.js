@@ -90,13 +90,11 @@ function autoSizeNext() {
   if (autoSizing || busy) return;
   const m = meshModels().find(function (x) { return !x.meta && !x.missing && !x.sizeTried && !x.paramsManual; }); if (!m) return;
   autoSizing = true; m.sizeTried = true;
-  termuxRun('F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo MISSING; exit 3; }\necho "SIZE $(stat -c %s "$F")"\necho -n "B64 "; head -c 65536 "$F" | base64 | tr -d "\\n"; echo', 90).then(function (r) {
+  ggufRead(m, 90).then(function (r) {
     autoSizing = false;
-    const o = String(r.out || "");
-    if (/MISSING/.test(o)) { m.missing = true; saveX(); paint(); return; }
+    if (r.missing) { paint(); return; }
     if (!r.ok) { m.sizeTried = false; return; }
-    const sz = (o.match(/SIZE (\d+)/) || [])[1]; if (sz) m.bytes = Number(sz);
-    const meta = ggufMeta((o.match(/B64 ([A-Za-z0-9+\/=]+)/) || [])[1]); if (meta) m.meta = meta;
+    const meta = r.meta;
     const est = paramsFromMeta(meta, m);
     if (est && !m.paramsManual) { const old = m.params; m.params = est.p; m.paramSrc = est.src; if (!m.jobsManual && Math.abs((old || 0) - est.p) > .3) m.jobs = defaultJobs(est.p); }
     saveX();

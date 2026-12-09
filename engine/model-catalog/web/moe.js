@@ -33,14 +33,14 @@
     return { experts: E, used: used, layers: L, totalB: Math.round(totalB * 10) / 10, activeB: Math.round((totalB - expAll + expUsed) * 10) / 10,
       fileGB: gb(bytes), expertGB: gb(bytes * share), restGB: gb(bytes * (1 - share)), share: share };
   }
-  /* the KV cache at the owner's context, in MB (meshKvMB when Chat has it, else a plain estimate) */
+  /* the KV cache and recurrent state at the owner's context, in MB: engine/fit's estimate (fitEstimate), the one formula */
   function kvMB(m) {
-    var me = m.meta || {}, tu = typeof meshTuneFor === "function" ? meshTuneFor(m) : { ctx: 8192, ctk: "f16" }, ctx = tu.ctx || 8192;
-    var L = typeof kvLayers === "function" && me.layers ? kvLayers(me) : (me.layers || 32), kb = tu.ctk === "q8_0" ? 1.06 : tu.ctk === "q4_0" ? 0.56 : 2;
-    return Math.round(L * (me.nKv || 8) * ((me.kDim || 128) + (me.vDim || me.kDim || 128)) * ctx * kb / 1048576);
+    var tu = typeof meshTuneFor === "function" ? meshTuneFor(m) : { ctx: 8192, ctk: "f16" };
+    if (typeof fitEstimate !== "function") return 0;
+    var f = fitEstimate(m, tu.ctx || 8192, tu.ctk || "f16");
+    return Math.round((f.kv + f.rec) / 1048576);
   }
 
-  /* ---------------------------------------------------------------- the phone */
   /* real RAM, RAM Plus (swap) and free storage are Core's reading (MeridianTelemetry, tlm.phone); nothing is read here */
   function fromCore(d) {
     if (!d || !d.memTotal) return null;

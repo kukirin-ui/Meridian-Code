@@ -9,8 +9,6 @@ import meridian.core.secrets.Secrets;
 import meridian.engine.modelstore.HfBridge;
 import meridian.fetch.page.PageReader;
 import meridian.fetch.page.WebGet;
-import meridian.hardware.battery.BatteryTemp;
-import meridian.hardware.system.SysFiles;
 import meridian.phone.apps.AppsBridge;
 import meridian.phone.deviceactions.DeviceBridge;
 import meridian.phone.files.FilesBridge;
@@ -61,8 +59,6 @@ public final class Deck {
     @JavascriptInterface public void haptic() { device.haptic(); }
     @JavascriptInterface public void hideKeyboard() { device.hideKeyboard(); }
     @JavascriptInterface public boolean vpnActive() { return Vpn.active(act); }
-    @JavascriptInterface public int batteryTemp() { return BatteryTemp.read(act); }
-    @JavascriptInterface public String sysRead(String path) { return SysFiles.read(path); }
 
     /* core/secrets, cloud/platforms */
     @JavascriptInterface public boolean hasApiKey() { return keys != null && keys.hasApiKey(); }
