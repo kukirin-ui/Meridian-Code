@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Build a resumable int8 card-vector sidecar from a local OpenAI-compatible embeddings API.
+
+Does not start/stop any model server. Safe to run manually while the phone is idle.
+"""
+import argparse, base64, hashlib, json, math, os, struct, sys, time, urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+INDEX = ROOT / "card-index.json"
+CARDS = ROOT / "meridian-cards"
+DEFAULT_MODEL = "Qwen3-Embedding-0.6B-Q8_0.gguf"
+INSTRUCTION = "Instruct: Retrieve the Meridian fix card that answers the question. Prefer exact command or error matches.\nQuery: "
+
+
+def pack_hash(cards):
+    h = hashlib.sha256()
+    for c in cards:
+        h.update(c["id"].encode("utf-8")); h.update(b"\0")
+        h.update(c["title"].encode("utf-8")); h.update(b"\0")
+        h.update(c["problem"].encode("utf-8")); h.update(b"\0")
+        h.update(c["body"].encode("utf-8")); h.update(b"\0")
+    return h.hexdigest()
+
+
+def load_cards():
+    # Read the exact built pack consumed by the apps, not the separate card-index
+    # or source zip layout. This guarantees vectors correspond to the live IDs/text.
+    # 3.0.00: the pack lives in Core (shared/web/knowledge-pack.json, the mirror's "pack"); Core hands Termux the same file
+    data = None
+    for base in (ROOT.parent.parent, ROOT.parent.parent.parent):
+        js = base / "shared" / "web" / "knowledge-pack.json"
+        if js.exists():
+            data = json.loads(js.read_text(encoding="utf-8")); break
+    if data is None:
+        packed = (ROOT.parent.parent / "shared" / "web" / "meridian-knowledge.js")
+        if not packed.exists():
+            packed = ROOT.parent.parent.parent / "shared" / "web" / "meridian-knowledge.js"
+        source = packed.read_text(encoding="utf-8")
+        marker = "window.MERIDIAN_KNOWLEDGE_DATA = "
+        at = source.find(marker)
+        if at < 0:
+            raise RuntimeError("built knowledge pack export not found")
+        data, _ = json.JSONDecoder().raw_decode(source[at + len(marker):])
+    cards = []
+    for item in data.get("cards", []):
+        if item.get("kind") != "fix":
+            continue
+        cards.append({"id": item["id"], "title": item.get("title", ""),
+                      "problem": item.get("problem", ""), "body": item.get("body", "")})
+    if not cards:
+        raise RuntimeError("built pack contained no fix cards")
+    return cards
+
+
+def request_embeddings(url, texts, model, timeout):
+    payload = json.dumps({"model": model, "input": texts}).encode("utf-8")
+    req = urllib.request.Request(url.rstrip("/") + "/v1/embeddings", data=payload,
+                              headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        obj = json.loads(response.read())
+    data = obj.get("data")
+    if not isinstance(data, list) or len(data) != len(texts):
+        raise RuntimeError("embedding API returned a different batch size")
+    data.sort(key=lambda x: x.get("index", 0))
+    vectors = [d.get("embedding") for d in data]
+    if any(not isinstance(v, list) or not v for v in vectors):
+        raise RuntimeError("embedding API returned an empty vector")
+    dim = len(vectors[0])
+    if any(len(v) != dim or any(not isinstance(x, (int, float)) or not math.isfinite(x) for x in v) for v in vectors):
+        raise RuntimeError("embedding API returned invalid or inconsistent dimensions")
+    return vectors
+
+
+def quantize(vec):
+    norm = math.sqrt(sum(float(x) * float(x) for x in vec))
+    if not norm or not math.isfinite(norm):
+        raise ValueError("cannot quantize a zero/nonfinite vector")
+    normalized = [float(x) / norm for x in vec]
+    maxabs = max(abs(x) for x in normalized)
+    scale = maxabs / 127.0
+    quant = bytes((max(-127, min(127, round(x / scale))) & 255) for x in normalized)
+    return quant, scale
+
+
+def port_num(*keys):
+    """A port from the environment or from the file setup wrote. Never a number baked into this file."""
+    saved = {}
+    p = Path.home() / ".meridian" / "search-ports"
+    try:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                saved[k.strip()] = v.strip()
+    except OSError:
+        pass
+    for k in keys:
+        v = (os.environ.get(k) or saved.get(k) or "").strip()
+        if v.isdigit() and int(v) > 0:
+            return int(v)
+    return 0
+
+
+def encode_row(card_id, q, scale):
+    return card_id + "\t" + format(scale, ".9g") + "\t" + base64.b64encode(q).decode("ascii")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ep = port_num("EP", "EMBED_PORT")
+    ap.add_argument("--url", default=("http://127.0.0.1:%d" % ep) if ep else None, help="embedding server base URL")
+    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--output", default="", help="defaults to ~/.meridian/cards-<packhash>.vec")
+    ap.add_argument("--batch", type=int, default=32)
+    ap.add_argument("--timeout", type=int, default=60)
+    ap.add_argument("--resume", action="store_true")
+    args = ap.parse_args()
+    if not args.url:
+        ap.error("the embedding port is not set")
+    if args.batch < 1 or args.batch > 32:
+        ap.error("batch size must be 1..32")
+    cards = load_cards()
+    pack = pack_hash(cards)
+    out = Path(os.path.expanduser(args.output)) if args.output else Path.home() / ".meridian" / ("cards-" + pack + ".vec")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(out.suffix + ".building")
+    progress = out.with_suffix(out.suffix + ".progress.json")
+    done = {}
+    dim_seen = 0
+    if out.exists():
+        try:
+            first = out.read_text(encoding="utf-8").splitlines()[0]
+            h = json.loads(first)
+            if h.get("pack") == pack and h.get("n") == len(cards) and h.get("model") == args.model:
+                print(f"Index up to date: {out}", flush=True)
+                return 0
+        except Exception:
+            pass
+    if args.resume and tmp.exists() and progress.exists():
+        try:
+            state = json.loads(progress.read_text(encoding="utf-8"))
+            if state.get("pack") == pack and state.get("model") == args.model:
+                for line in tmp.read_text(encoding="utf-8").splitlines()[1:]:
+                    p = line.split("\t")
+                    if len(p) == 3 and p[0] in {c["id"] for c in cards}:
+                        decoded = base64.b64decode(p[2], validate=True)
+                        sc = float(p[1])
+                        if not decoded or not math.isfinite(sc) or sc <= 0: raise ValueError("invalid resumed row scale or vector")
+                        if dim_seen and len(decoded) != dim_seen: raise ValueError("resumed rows have mixed dimensions")
+                        dim_seen = len(decoded)
+                        done[p[0]] = line
+        except Exception:
+            done = {}
+    if len(done) != len(cards):
+        if not done:
+            tmp.write_text(json.dumps({"model": args.model, "dim": 0, "n": len(cards), "pack": pack}) + "\n", encoding="utf-8")
+        pending = [c for c in cards if c["id"] not in done]
+        for start in range(0, len(pending), args.batch):
+            batch = pending[start:start + args.batch]
+            texts = [c["title"] + "\n" + c["problem"] + "\n" + c["body"][:600] for c in batch]
+            vectors = request_embeddings(args.url, texts, args.model, args.timeout)
+            if not vectors: continue
+            dim = len(vectors[0])
+            if dim_seen and dim != dim_seen: raise RuntimeError("embedding dimension changed during indexing")
+            dim_seen = dim
+            for c, v in zip(batch, vectors):
+                q, scale = quantize(v)
+                done[c["id"]] = encode_row(c["id"], q, scale)
+            header = {"model": args.model, "dim": dim_seen, "n": len(cards), "pack": pack}
+            with tmp.open("w", encoding="utf-8") as f:
+                f.write(json.dumps(header, separators=(",", ":")) + "\n")
+                for c in cards:
+                    if c["id"] in done: f.write(done[c["id"]] + "\n")
+            progress.write_text(json.dumps({"model": args.model, "pack": pack, "completed": len(done), "total": len(cards)}), encoding="utf-8")
+            print(f"INDEXED {len(done)} / {len(cards)}", flush=True)
+    if len(done) != len(cards):
+        print(f"Incomplete: {len(done)} / {len(cards)}; rerun with --resume", file=sys.stderr)
+        return 2
+    # Final pass: header dimension inferred from the stored row payload length.
+    first = next(iter(done.values())).split("\t")
+    dim = len(base64.b64decode(first[2]))
+    tmp.write_text(json.dumps({"model": args.model, "dim": dim, "n": len(cards), "pack": pack}, separators=(",", ":")) + "\n" + "\n".join(done[c["id"]] for c in cards) + "\n", encoding="utf-8")
+    # Atomic replacement preserves any previous finished index until this point.
+    tmp.replace(out)
+    progress.unlink(missing_ok=True)
+    print(f"DONE {len(cards)} cards; dimension {dim}; pack {pack}; {out}")
+
+if __name__ == "__main__":
+    main()

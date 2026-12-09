@@ -14,6 +14,7 @@ set -u
 M="$HOME/.meridian"; BIN="$M/bin"; L="$M/logs"; mkdir -p "$L"
 if [ $# -ge 2 ]; then EP=$1; SP=$2; fi
 : "${EP:?embedding port}"; : "${SP:?search port}"
+export EP SP
 WAIT=${MERIDIAN_SEARCH_WAIT:-150}; STABLE=${MERIDIAN_SEARCH_STABLE:-3}
 MODEL="$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
 LOG="$L/embedding-server.log"; SLOG="$L/vector-search-server.log"

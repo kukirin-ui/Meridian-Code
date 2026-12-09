@@ -43,8 +43,8 @@ public final class MeridianSetup {
     private MeridianSetup() { }
 
     static final String NS = "setup";
-    /** bump when termux/meridian-setup.sh or what it installs changes: Termux's part runs again after the update */
-    static final int VERSION = 1;
+    /** bump when what Termux installs changes: Termux's part runs again after the update */
+    static final int VERSION = 2;
     static volatile boolean running;
     static final JSONObject state = new JSONObject();
     static final String[][] STEPS = {
@@ -69,15 +69,19 @@ public final class MeridianSetup {
     }
     static void set(Context c, String id, String st) { set(c, id, st, null, null); }
 
-    static String resource(String name) {
-        try (InputStream in = MeridianSetup.class.getResourceAsStream("/termux/" + name)) {
-            if (in == null) return null;
+    static String resource(Context c, String name) {
+        InputStream in = null;
+        try { in = c.getAssets().open("termux/" + name); }
+        catch (Exception ignored) { }
+        if (in == null) in = MeridianSetup.class.getResourceAsStream("/termux/" + name);
+        if (in == null) return null;
+        try (InputStream use = in) {
             ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[1 << 15];
-            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            for (int n; (n = use.read(buf)) > 0; ) b.write(buf, 0, n);
             return new String(b.toByteArray(), StandardCharsets.UTF_8);
         } catch (Exception e) { return null; }
     }
-    public static JSONObject manifest() { try { String s = resource("models.json"); return s == null ? new JSONObject() : new JSONObject(s); } catch (Exception e) { return new JSONObject(); } }
+    public static JSONObject manifest(Context c) { try { String s = resource(c, "models.json"); return s == null ? new JSONObject() : new JSONObject(s); } catch (Exception e) { return new JSONObject(); } }
 
     static boolean metered(Context c) { try { return c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered(); } catch (Throwable t) { return true; } }
     static boolean netOk(Context c) { return SettingsApi.netAllowed(c, "https://github.com/"); }
@@ -182,7 +186,7 @@ public final class MeridianSetup {
 
     /** "all": the tools, search and the 0.6B (right size and checksum) are in Termux; "model": only the 0.6B is; "": not */
     static String haveTermuxPart(Context c) throws Exception {
-        JSONArray e = manifest().optJSONArray("embedding");
+        JSONArray e = manifest(c).optJSONArray("embedding");
         JSONObject emb = e == null ? null : e.optJSONObject(0);
         if (emb == null) return "";
         String script = "M=\"$HOME/.meridian\"; f=\"$HOME/models/" + emb.optString("name") + "\"\n"
@@ -215,7 +219,7 @@ public final class MeridianSetup {
     /** the presets: on the phone or not (read from Termux's files by the last setup run), and whether we asked */
     static JSONArray presetsJson(Context c) throws Exception {
         JSONArray out = new JSONArray(); String have = prefs(c).getString("have", "");
-        JSONArray a = manifest().optJSONArray("presets");
+        JSONArray a = manifest(c).optJSONArray("presets");
         if (a == null) return out;
         for (int i = 0; i < a.length(); i++) {
             JSONObject p = a.getJSONObject(i), whole = p.optJSONObject("whole");
@@ -241,12 +245,12 @@ public final class MeridianSetup {
 
     /** Termux's part: hands Termux Core's bundle over a one-off loopback channel, then runs the setup script as a job */
     static void termuxSetup(Context c, String preset) throws Exception {
-        JSONObject m = manifest();
+        JSONObject m = manifest(c);
         JSONArray emb = m.optJSONArray("embedding");
         boolean unpinned = emb == null; if (emb != null) for (int i = 0; i < emb.length(); i++) if (emb.getJSONObject(i).optString("sha").isEmpty()) unpinned = true;
         if (unpinned) { set(c, "termuxsetup", "needs", "waiting for the models' release (the 0.6B embedding model is not published yet)", null); return; }
-        int ep = Ports.model("embedding"), sp = Ports.model("search");
-        if (ep < 1 || sp < 1) { set(c, "termuxsetup", "needs", "the port table has no embedding server or no search index", null); return; }
+        int ep = Ports.model("embedding"), sp = Ports.model("search"), rp = Ports.model("rerank");
+        if (ep < 1 || sp < 1 || rp < 1) { set(c, "termuxsetup", "needs", "the port table has no embedding server, reranker or search index", null); return; }
         String release = m.optString("release");
         JSONArray e2 = new JSONArray();
         for (int i = 0; i < emb.length(); i++) { JSONObject f = emb.getJSONObject(i); e2.put(new JSONObject().put("name", f.optString("name")).put("url", f.optString("url", release + f.optString("name"))).put("sha", f.optString("sha")).put("size", f.optLong("size"))); }
@@ -261,7 +265,8 @@ public final class MeridianSetup {
         }
         final byte[] bundle;
         try (InputStream in = c.getAssets().open("termux/meridian-termux.tgz")) { ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[1 << 16]; for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n); bundle = b.toByteArray(); }
-        String script = resource("meridian-setup.sh");
+        String script = resource(c, "meridian-setup.sh");
+        if (script == null) { set(c, "termuxsetup", "failed", "Core's setup script is missing from this build", null); return; }
         final ServerSocket ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")); ss.setSoTimeout(15 * 60 * 1000);
         byte[] tb = new byte[16]; new SecureRandom().nextBytes(tb);
         StringBuilder th = new StringBuilder(); for (byte b : tb) th.append(String.format("%02x", b));
@@ -277,7 +282,7 @@ public final class MeridianSetup {
             } catch (Throwable ignored) {
             } finally { try { ss.close(); } catch (Exception ignored) { } }
         }, "meridian-setup-bundle").start();
-        String full = "export EP=" + ep + " SP=" + sp + "\n"
+        String full = "export EP=" + ep + " SP=" + sp + " RP=" + rp + "\n"
             + "M=\"$HOME/.meridian\"; mkdir -p \"$M\"; B=\"$M/bundle.tgz\"\n"
             + "exec 3<>/dev/tcp/127.0.0.1/" + ss.getLocalPort() + " && printf '%s\\n' " + tok + " >&3 && cat <&3 > \"$B\"; exec 3<&-\n"
             + "[ -s \"$B\" ] || { echo 'FAILED Core could not hand Termux its files'; exit 1; }\n"

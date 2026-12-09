@@ -34,6 +34,23 @@ jobs:
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libsherpa-onnx-jni.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libonnxruntime.so"
           unzip -l "$APK" | grep -F "assets/www/index.html"
+          unzip -l "$APK" | grep -F "assets/termux/meridian-termux.tgz"
+          unzip -l "$APK" | grep -F "assets/termux/meridian-setup.sh"
+          unzip -l "$APK" | grep -F "assets/termux/models.json"
+          unzip -l "$APK" | grep -F "assets/termux/search-up.sh"
+          python3 - "$APK" << 'PY'
+import io, json, sys, tarfile, zipfile
+apk = sys.argv[1]
+spec = json.load(open("update/setup/conf/termux-bundle.json", encoding="utf-8"))
+z = zipfile.ZipFile(apk)
+raw = z.read("assets/termux/" + spec["bundle"])
+with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tar:
+    got = sorted(m.name for m in tar.getmembers() if m.isfile())
+want = sorted(row["path"] for row in spec["archive"])
+if got != want:
+    sys.exit("termux archive is %s, the list says %s" % (got, want))
+print("termux bundle: %d files, including the tools and the pack" % len(got))
+PY
       - name: Sign a test copy with a throwaway key
         run: |
           set -eu

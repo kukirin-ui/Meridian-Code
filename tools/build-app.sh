@@ -24,6 +24,9 @@ W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 mkdir -p "$OUT" "$W/apk/assets" "$W/cls" "$W/dex"
 python3 tools/assemble_chat.py "$W/apk/assets/www" --app "$APP"
+if [ "$APP" = "core" ]; then
+  python3 tools/termux_bundle.py "$W/apk/assets/termux"
+fi
 python3 tools/chat_sources.py "$ST" > "$W/sources.txt"
 python3 tools/android_deps.py "$ST" "$W/deps" "$APP"
 # every component the manifest names is a class in this source list
