@@ -6,7 +6,9 @@
  "kind": "store",
  "state": "built",
  "purpose": "Every trust decision as one sealed record chained to the one before it: never edited, never deleted, a correction is a new record; the whole chain, or only what is new, can be checked.",
- "after": [],
+ "after": [
+  "library/mind"
+ ],
  "found": [
   {
    "repo": "clean-meridian",
@@ -31,5 +33,8 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "deepcheck",
- "manual": "Every claim and its proof. The deep check verifies its chain."
+ "manual": "Every claim and its proof. The deep check verifies its chain.",
+ "test_with": [
+  "library/test-db"
+ ]
 }

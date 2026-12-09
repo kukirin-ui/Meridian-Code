@@ -168,7 +168,7 @@ public final class Mind {
             if (!rec.isEmpty()) {
                 Trust was = Trust.of((String) rec.get(0).get("trust"));
                 Trust after = afterOutcome(was, r0, !evidence.isEmpty(), str(in, "scope", ""), !learner.equals(rec.get(0).get("app")));
-                if (after != was) db.exec("UPDATE doc SET trust=? WHERE id=?", after.name(), card);
+                if (after != was) { db.exec("UPDATE doc SET trust=? WHERE id=?", after.name(), card); res.put("was", was.name()); }
                 db.exec("UPDATE doc SET hits=hits+1 WHERE id=?", card);
                 res.put("trust", after.name());
             }
@@ -188,7 +188,8 @@ public final class Mind {
         return was;
     }
 
-    double updateArm(String key, double reward) {
+    /** a learner's Beta belief after one reward (forgets at LAMBDA); its mean */
+    public double updateArm(String key, double reward) {
         List<Map<String, Object>> a = db.rows("SELECT alpha, beta, n FROM arm WHERE key=?", key);
         Arm arm = a.isEmpty() ? new Arm(LAMBDA) : new Arm(((Number) a.get(0).get("alpha")).doubleValue(), ((Number) a.get(0).get("beta")).doubleValue(), LAMBDA);
         arm.update(reward);
@@ -196,7 +197,7 @@ public final class Mind {
         db.exec("INSERT OR REPLACE INTO arm (key, alpha, beta, n, at) VALUES (?,?,?,?,?)", key, arm.alpha, arm.beta, n, now.getAsLong());
         return arm.mean();
     }
-    double armMean(String key) {
+    public double armMean(String key) {
         List<Map<String, Object>> a = db.rows("SELECT alpha, beta FROM arm WHERE key=?", key);
         if (a.isEmpty()) return 0.5;
         double al = ((Number) a.get(0).get("alpha")).doubleValue(), be = ((Number) a.get(0).get("beta")).doubleValue();
@@ -221,7 +222,8 @@ public final class Mind {
 
     /* ---------------------------------------------------------------- helpers */
 
-    static String ftsQuery(List<String> toks, int max) {
+    /** an FTS5 MATCH of the words (each quoted, OR), at most max: the one way every store in the Mind database asks its index */
+    public static String ftsQuery(List<String> toks, int max) {
         Set<String> used = new LinkedHashSet<>();
         for (String t : toks) if (t.length() > 1 && used.size() < max) used.add(t);
         StringBuilder b = new StringBuilder();

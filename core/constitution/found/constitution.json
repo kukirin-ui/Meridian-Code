@@ -1,0 +1,49 @@
+// found: clean-meridian@5cc46d7 docs/constitution.json, whole file (lines 1-49)
+{
+  "_doc": "Meridian Constitution: the rules every app, learner and model in the suite obeys. The only place they are written. Core's build copies this file into Core (assets/constitution.json); Core publishes its version and SHA-256 on tlm.health and records every refusal it makes under a rule in the Trust Ledger. Nothing in the suite can change it while it runs: a change is a new version of this file, made by the owner and shipped in a new Core. Each rule names what enforces it, so a rule without enforcement is visible as such.",
+  "version": 1,
+  "owner": "Alen Požun",
+  "rules": [
+    {
+      "id": "C1",
+      "rule": "Core is the authority for privileged operations and for arbitration between the apps.",
+      "enforcedBy": ["Android signature permissions CORE, ELEVATION, FAMILY_PREFS (Core's manifest)", "Core's elevation service is the only elevated path (Elev.java)", "Core's Caretaker arbitrates load and upkeep"]
+    },
+    {
+      "id": "C2",
+      "rule": "No model, app or learner raises its own authority or the trust of what it wrote.",
+      "enforcedBy": ["Mind.put caps a writer's trust label at SOURCE", "trust rises only on Core's evidence: outcomes with evidence, another app's confirmation (Kernel.Trust)", "learners report only their own outcomes (Mind.outcome)"]
+    },
+    {
+      "id": "C3",
+      "rule": "Shared knowledge is never silently deleted or overwritten.",
+      "enforcedBy": ["the Mind has no delete for apps; the Caretaker retires records, restorable for 90 days, each retirement in the Trust Ledger", "exact and near copies are refused, not overwritten (Mind.put)", "the fix library merges by its rules (LibCards) and records retirements"]
+    },
+    {
+      "id": "C4",
+      "rule": "A consequential action needs a complete proof: intent, justification, evidence, preconditions, expected result, verification, rollback and uncertainty. Without it the action stays a proposal.",
+      "enforcedBy": ["Constitution.permit checks the proof (Kernel.Proof) before the action", "the proof and its verification are kept and referenced from the Trust Ledger (mind.proof, mind.verify)"],
+      "consequential": ["care.files", "helper.apply", "forge.apply", "library.backup", "device.setting"]
+    },
+    {
+      "id": "C5",
+      "rule": "The owner can suspend all autonomous activity at once, and revoke what was allowed.",
+      "enforcedBy": ["Core's page: Suspend autonomy (Constitution.suspend)", "while suspended: no upkeep but observation, no acting learner, every refusal recorded"]
+    },
+    {
+      "id": "C6",
+      "rule": "The Constitution changes only through the owner's versioned process: a new version of docs/constitution.json in a new Core.",
+      "enforcedBy": ["the file is inside Core's APK, signed with the owner's key", "Core offers no way to change it at run time", "its version and SHA-256 are published on tlm.health"]
+    },
+    {
+      "id": "C7",
+      "rule": "No artificial limits: knowledge is bounded only by the phone's real capacity, measured by Core, never by a fixed count chosen in code.",
+      "enforcedBy": ["the Mind stores any size (documents in parts)", "limits apply only in Survival Mode STORAGE_CRITICAL (Kernel.Health)", "Binder's per-call size is met by paging, never by cutting"]
+    },
+    {
+      "id": "C8",
+      "rule": "Nothing measured is invented, and nothing estimated is shown as measured. Trust is scoped to the environment it was earned in.",
+      "enforcedBy": ["trust labels on every record (Kernel.Trust)", "trust scoped to Android version and phone (Kernel.Env)", "unavailable readings are shown as unavailable"]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 card                               built     kernel/json
 card-outcomes                      planned   -
 card-search                        built     card
-episodes                           built     kernel/trust, kernel/json
+episodes                           built     kernel/json, kernel/text, kernel/trust, library/mind
 heal                               planned   -
 learn-dups                         built     kernel/json
 learn-export                       planned   -

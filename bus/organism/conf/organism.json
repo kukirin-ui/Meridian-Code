@@ -178,14 +178,18 @@
   {
    "id": "core/constitution",
    "name": "Constitution",
-   "kind": "service",
-   "state": "planned",
+   "kind": "rule",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the top station: constitution.",
-   "depends": []
+   "purpose": "The Meridian Constitution, shipped read-only in Core: the rules every app, learner and model obeys; the gate for consequential actions (C4, their proof) and the owner's Suspend autonomy (C5); the Proof Engine's records.",
+   "depends": [
+    "kernel/json",
+    "kernel/proof",
+    "library/mind"
+   ]
   },
   {
    "id": "core/hub",
@@ -209,7 +213,9 @@
    "everyMin": 0,
    "repair": "deepcheck",
    "purpose": "Every trust decision as one sealed record chained to the one before it: never edited, never deleted, a correction is a new record; the whole chain, or only what is new, can be checked.",
-   "depends": []
+   "depends": [
+    "library/mind"
+   ]
   },
   {
    "id": "core/reasoner",
@@ -1488,8 +1494,10 @@
    "repair": "",
    "purpose": "A piece of work and its result as one episode: what may be stored, the trust its result earns (only evidence verifies), when two are the same, and when the Caretaker retires one (verified and judged work never).",
    "depends": [
+    "kernel/json",
+    "kernel/text",
     "kernel/trust",
-    "kernel/json"
+    "library/mind"
    ]
   },
   {
@@ -2027,6 +2035,22 @@
    "kernel/json"
   ],
   [
+   "core/constitution",
+   "kernel/json"
+  ],
+  [
+   "core/constitution",
+   "kernel/proof"
+  ],
+  [
+   "core/constitution",
+   "library/mind"
+  ],
+  [
+   "core/ledger",
+   "library/mind"
+  ],
+  [
    "core/reasoner",
    "kernel/bandit"
   ],
@@ -2508,11 +2532,19 @@
   ],
   [
    "library/episodes",
+   "kernel/json"
+  ],
+  [
+   "library/episodes",
+   "kernel/text"
+  ],
+  [
+   "library/episodes",
    "kernel/trust"
   ],
   [
    "library/episodes",
-   "kernel/json"
+   "library/mind"
   ],
   [
    "library/index",

@@ -23,3 +23,11 @@ Not here, each in its own station: the fix library's cards (library/card), episo
 (core/ledger), the mirror (library/mirror), the proof engine (kernel/proof), suite state and the internet switch (core).
 Their calls from the old Mind.handle (mind.episode, mind.trust, mind.proof, mind.verify, mind.suite, mind.reason) are
 answered there; the bus (bus/ports) carries them all.
+
+src/android (compiled with Core's app; androidx.sqlite's bundled SQLite, station.json "android"):
+- AndroidDb: meridian-mind.db on the bundled SQLite (it has FTS5), one connection and one lock for every store in it.
+- MindApi: every "mind." method behind the family's data provider. The Mind answers put, query, outcome, stats; each
+  other part registers its own (core/ledger mind.trust, library/episodes mind.episode(s), core/constitution mind.proof
+  and mind.verify, ...). A change of knowledge or trust is a Trust Ledger record (Recorder, registered by core/ledger)
+  and tells the mirror (onChange). env(): this phone, Android and Core (kernel/trust Env). gate(): Survival Mode.
+
