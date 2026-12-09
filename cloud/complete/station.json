@@ -8,7 +8,8 @@
  "purpose": "online models, only when the owner sets them up and the internet switch allows: complete.",
  "after": [
   "cloud/platforms",
-  "core/secrets"
+  "core/secrets",
+  "phone/net-switch"
  ],
  "found": [
   {

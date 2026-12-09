@@ -54,7 +54,9 @@
     "kernel/json",
     "bus/ports",
     "core/settings",
-    "cloud/complete"
+    "cloud/complete",
+    "phone/net-switch",
+    "update/setup"
    ]
   },
   {
@@ -197,7 +199,8 @@
    "purpose": "online models, only when the owner sets them up and the internet switch allows: complete.",
    "depends": [
     "cloud/platforms",
-    "core/secrets"
+    "core/secrets",
+    "phone/net-switch"
    ]
   },
   {
@@ -1136,8 +1139,6 @@
     "front/shell",
     "phone/apps",
     "phone/device-actions",
-    "phone/net-switch",
-    "update/setup",
     "hardware/task-killer",
     "hardware/system",
     "hardware/battery",
@@ -2207,6 +2208,14 @@
    "cloud/complete"
   ],
   [
+   "bus/link",
+   "phone/net-switch"
+  ],
+  [
+   "bus/link",
+   "update/setup"
+  ],
+  [
    "bus/ports",
    "kernel/json"
   ],
@@ -2321,6 +2330,10 @@
   [
    "cloud/complete",
    "core/secrets"
+  ],
+  [
+   "cloud/complete",
+   "phone/net-switch"
   ],
   [
    "cloud/platforms",
@@ -2885,14 +2898,6 @@
   [
    "front/gaming",
    "phone/device-actions"
-  ],
-  [
-   "front/gaming",
-   "phone/net-switch"
-  ],
-  [
-   "front/gaming",
-   "update/setup"
   ],
   [
    "front/gaming",
