@@ -10,15 +10,11 @@ import android.database.sqlite.SQLiteOpenHelper;
 import android.net.Uri;
 import android.os.Bundle;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
-import meridian.bus.ports.Namespace;
 import meridian.bus.ports.PortRules;
 
 /**
@@ -50,43 +46,46 @@ import meridian.bus.ports.PortRules;
  * The stored value is {seq, at, from, data}; seq only grows per port, "from" is the app Android says is calling.
  * Namespaces in use: brain (Chat's current model), learned (learned cards), commands (each app's published commands),
  * inbox.<app> (results and notes for that app).
- * 2026-11-17: methods "lib.put", "lib.search", "lib.get", "lib.stats" are the family's fix library (LibStore, its own database);
- * the namespace is not used for them. They go there before any namespace rule, with the caller Android reported.
+ * Methods with a registered prefix ("mind.", "lib.", "lang.", ...) go to the part of Core that registered it (extend), with
+ * the caller Android reported, before any namespace rule; namespaces a part owns (the Mind's learned cards) likewise (own).
+ * This class knows none of them: Core's Application registers them in attachBaseContext, which runs before any provider.
+ * Moved from Clean-Meridian's Core; its direct calls into the Mind, Library, Lang, Auralis, Wake and the Roster became
+ * these registrations (bus/ports does not depend on them).
  */
 public class FamilyDataProvider extends ContentProvider {
+    /** a part of Core that answers a family of methods ("mind.put", "lib.search"): the caller is the app Android reported */
+    public interface Extension { Bundle handle(Context ctx, String method, Bundle x, String app); }
+    /** a part of Core that keeps some namespaces in its own database: the same Namespace answers, on its own rows */
+    public interface Owner { boolean owns(String ns); meridian.bus.ports.Namespace store(Context ctx); }
+    /** what Core does around the ports: at its process start, after a cmd was sent (wake the app it is for), after a publish */
+    public interface Events {
+        void started(Context ctx);
+        void sent(Context ctx, String port, String from, String json);
+        void published(Context ctx, String port, String app);
+    }
+    private static final Map<String, Extension> EXT = new LinkedHashMap<String, Extension>();
+    private static Owner owner;
+    private static Events events;
+    public static synchronized void extend(String prefix, Extension e) { EXT.put(prefix, e); }
+    public static synchronized void own(Owner o) { owner = o; }
+    public static synchronized void on(Events e) { events = e; }
+
     public static final String AUTHORITY = "com.meridian.core.data";
     private static final String PERM = "com.meridian.permission.FAMILY_PREFS";
-
-    /** A method prefix ("lang.", "lib.", "auralis.", "peer.") a station registers. The station's install() calls extend. */
-    public interface Door { Bundle open(Context ctx, String method, Bundle x, String caller); }
-    /** A namespace that lives in another store (the learned cards). LearnedApi.install calls own. */
-    public interface Owner { boolean owns(String ns); Namespace store(Context ctx); }
-    private static final Map<String, Door> DOORS = new LinkedHashMap<String, Door>();
-    private static final List<Owner> OWNERS = new ArrayList<Owner>();
-    public static synchronized void extend(String prefix, Door door) { DOORS.put(prefix, door); }
-    public static synchronized void own(Owner owner) { OWNERS.add(owner); }
-    private static synchronized List<Map.Entry<String, Door>> doors() { return new ArrayList<Map.Entry<String, Door>>(DOORS.entrySet()); }
-    private static synchronized List<Owner> owners() { return new ArrayList<Owner>(OWNERS); }
-
-    static Bundle bundleOf(Map<String, Object> m) {
-        Bundle b = new Bundle();
-        if (m == null) return b;
-        for (Map.Entry<String, Object> e : m.entrySet()) {
-            Object v = e.getValue();
-            if (v == null || "changed".equals(e.getKey())) continue;
-            if (v instanceof Boolean) b.putBoolean(e.getKey(), (Boolean) v);
-            else b.putString(e.getKey(), String.valueOf(v));
-        }
-        return b;
-    }
-    private static final int KEEP = 100;
-    private static final int SINCE_BUDGET = 200000, SINCE_ROWS = 500;
+    private static final int KEEP = meridian.bus.ports.Namespace.KEEP;
     private static long lastTick;
 
     /** A row time that is never smaller than the one before it (the clock can stand still within a millisecond or step back). */
     public static synchronized long tick() { long t = Math.max(System.currentTimeMillis(), lastTick + 1); lastTick = t; return t; }
     private Db db;
     private static Db shared;
+    private static meridian.bus.ports.Namespace plain;
+
+    /** the plain namespaces of the port database (every namespace no Owner keeps and that is not a port) */
+    static synchronized meridian.bus.ports.Namespace plain(Context c) {
+        if (plain == null) plain = new meridian.bus.ports.Namespace(new FrameworkDb(open(c).getWritableDatabase()), "data", FamilyDataProvider::tick, null, null);
+        return plain;
+    }
 
     /** One database for the provider and Core's own code (WorkService writes job progress here). */
     static synchronized Db open(Context c) { if (shared == null) shared = new Db(c.getApplicationContext()); return shared; }
@@ -113,10 +112,9 @@ public class FamilyDataProvider extends ContentProvider {
 
     @Override public boolean onCreate() {
         db = open(getContext());
-        /* 3.0.15: Core's process started (any app or Core itself touched it): the release's knowledge and Health's look are
-           refreshed when this versionCode has not been refreshed for yet (Refresh; a background thread, a few seconds later) */
-        try { Class.forName("com.meridian.core.refresh.Refresh").getMethod("onStart", Context.class).invoke(null, getContext()); }
-        catch (Throwable t) { android.util.Log.w("MeridianRefresh", "not started", t); }
+        /* Core's process started (any app or Core itself touched it): Core's start work (the release's knowledge, Health) */
+        Events e = events;
+        if (e != null) try { e.started(getContext()); } catch (Throwable t) { android.util.Log.w("MeridianPorts", "start work failed", t); }
         return true;
     }
 
@@ -155,26 +153,12 @@ public class FamilyDataProvider extends ContentProvider {
             d.setTransactionSuccessful();
         } finally { d.endTransaction(); }
         out.putBoolean("ok", true); out.putString("seq", String.valueOf(seq)); notifyNs(ctx, ns);
-        if ("send".equals(method)) wakeFor(ctx, name, app, v);
-        /* 3.0.15: an app's check-in is judged at once (Roster), so tlm.roster follows it without a manual reconnect */
-        if ("pub".equals(method) && name.startsWith("tlm.app.")) {
-            try { Class.forName("com.meridian.core.care.Maintenance").getMethod("roster", Context.class).invoke(null, ctx); }
-            catch (Throwable e) { android.util.Log.w("MeridianRoster", "the roster after " + name + " was not built", e); }
+        Events e = events;
+        if (e != null) {
+            try { if ("send".equals(method)) e.sent(ctx, name, app, v); else if ("pub".equals(method)) e.published(ctx, name, app); }
+            catch (RuntimeException er) { android.util.Log.w("MeridianPorts", "after " + method + " " + name, er); }
         }
         return out;
-    }
-
-    /* 3.0.00 (Wake): work sent to an app wakes it. wake: true = Core opens the cmd port's app (it takes the message itself);
-       release: true = the sender's work is done, Core may close the sender again (only when Core opened it). */
-    private static void wakeFor(Context ctx, String port, String from, String v) {
-        try {
-            JSONObject m = new JSONObject(v);
-            String to = PortRules.ownerOf(port);
-            if (m.optBoolean("wake", false) && to != null && !to.equals(from))
-                com.meridian.core.work.AppWake.open(ctx, to, PortRules.pkgOf(to), from, m.optString("kind", ""));
-            if (m.optBoolean("release", false) && from != null && !"core".equals(from))
-                com.meridian.core.work.AppWake.release(ctx, from, PortRules.pkgOf(from));
-        } catch (Throwable ignored) { }
     }
 
     private static void notifyNs(Context c, String ns) {
@@ -191,11 +175,8 @@ public class FamilyDataProvider extends ContentProvider {
 
     /** Every value of a namespace (Core's own code: the daily look at the learned cards). */
     public static java.util.List<String> values(Context c, String ns) {
-        for (Owner o : owners()) if (o.owns(ns)) return o.store(c).values(ns);
-        java.util.List<String> out = new java.util.ArrayList<String>();
-        Cursor q = open(c).getWritableDatabase().rawQuery("SELECT v FROM data WHERE ns=?", new String[] { ns });
-        try { while (q.moveToNext()) out.add(q.getString(0)); } finally { q.close(); }
-        return out;
+        Owner o = owner;
+        return (o != null && o.owns(ns) ? o.store(c) : plain(c)).values(ns);
     }
 
     /** The API itself. The provider checks the family permission first; Core's own page (HubData) calls it directly, as Core. */
@@ -218,92 +199,26 @@ public class FamilyDataProvider extends ContentProvider {
     /** app: the calling family app ("chat"), from the package Android reports; null when it is not one. */
     static Bundle handle(Context ctx, String method, String ns, Bundle x, String app) {
         if (method != null) {
-            for (Map.Entry<String, Door> e : doors()) if (method.startsWith(e.getKey())) return e.getValue().open(ctx, method, x, app);
+            Extension hit = null;
+            synchronized (FamilyDataProvider.class) { for (Map.Entry<String, Extension> e : EXT.entrySet()) if (method.startsWith(e.getKey())) { hit = e.getValue(); break; } }
+            if (hit != null) return hit.handle(ctx, method, x, app);
         }
-        /* Mind, Translator and Auralis answer directly. A station that has called extend() for the same prefix is taken above. */
-        if (method != null && method.startsWith("mind.")) return com.meridian.core.mind.MindApi.handle(ctx, method, x, app);
-        if (method != null && method.startsWith("lang.")) return com.meridian.core.lang.Lang.handle(ctx, method, x, app);
-        if (method != null && method.startsWith("auralis.")) return com.meridian.core.auralis.Auralis.provider(ctx, method, x, app);
-        if (method != null && method.matches("get|put|del|list|add|since|putif|clear")) {
-            for (Owner o : owners()) if (o.owns(ns)) {
-                try {
-                    String kk = x == null ? null : x.getString("k"), vv = x == null ? null : x.getString("v"), tt = x == null ? null : x.getString("t");
-                    return bundleOf(o.store(ctx).call(method, ns, kk, vv, tt));
-                } catch (Exception ex) {
-                    Bundle err = new Bundle(); err.putString("err", String.valueOf(ex.getMessage())); return err;
-                }
-            }
+        if (ns != null && ns.length() > 0 && ns.length() <= 64) {
+            if ("portseq".equals(ns) && !"get".equals(method) && !"list".equals(method) && !"since".equals(method)) { Bundle out = new Bundle(); out.putString("err", "portseq is Core's"); return out; }
+            if (ns.startsWith("port.") && !"get".equals(method) && !"list".equals(method) && !"since".equals(method))
+                return port(ctx, open(ctx).getWritableDatabase(), method, ns, x == null ? null : x.getString("k"), x == null ? null : x.getString("v"), app);
         }
+        Owner own = owner;
+        meridian.bus.ports.Namespace store = own != null && own.owns(ns) ? own.store(ctx) : plain(ctx);
         Bundle out = new Bundle();
-        if (ns == null || ns.length() == 0 || ns.length() > 64) { out.putString("err", "namespace"); return out; }
-        String k = x == null ? null : x.getString("k"), v = x == null ? null : x.getString("v");
-        SQLiteDatabase d = open(ctx).getWritableDatabase();
-        long now = System.currentTimeMillis();
-        if ("portseq".equals(ns) && !"get".equals(method) && !"list".equals(method) && !"since".equals(method)) { out.putString("err", "portseq is Core's"); return out; }
-        if (ns.startsWith("port.") && !"get".equals(method) && !"list".equals(method) && !"since".equals(method)) return port(ctx, d, method, ns, k, v, app);
-        if ("get".equals(method)) {
-            Cursor c = d.rawQuery("SELECT v FROM data WHERE ns=? AND k=?", new String[] { ns, k == null ? "" : k });
-            try { if (c.moveToFirst()) out.putString("v", c.getString(0)); } finally { c.close(); }
-        } else if ("put".equals(method) && k != null) {
-            ContentValues cv = new ContentValues(); cv.put("ns", ns); cv.put("k", k); cv.put("v", v); cv.put("t", tick());
-            d.insertWithOnConflict("data", null, cv, SQLiteDatabase.CONFLICT_REPLACE); out.putBoolean("ok", true); notifyNs(ctx, ns);
-        } else if ("del".equals(method) && k != null) {
-            d.delete("data", "ns=? AND k=?", new String[] { ns, k }); out.putBoolean("ok", true); notifyNs(ctx, ns);
-        } else if ("list".equals(method)) {
-            JSONObject o = new JSONObject();
-            Cursor c = d.rawQuery("SELECT k, v FROM data WHERE ns=? ORDER BY t DESC", new String[] { ns });
-            try { while (c.moveToNext()) o.put(c.getString(0), c.getString(1)); } catch (Throwable t) { } finally { c.close(); }
-            out.putString("v", o.toString());
-        } else if ("add".equals(method)) {
-            String key = now + "-" + Integer.toHexString((int) (Math.random() * 0xffff));
-            ContentValues cv = new ContentValues(); cv.put("ns", ns); cv.put("k", key); cv.put("v", v); cv.put("t", now);
-            d.insert("data", null, cv);
-            d.execSQL("DELETE FROM data WHERE ns=? AND k NOT IN (SELECT k FROM data WHERE ns=? ORDER BY t DESC LIMIT " + KEEP + ")", new Object[] { ns, ns });
-            out.putString("k", key); notifyNs(ctx, ns);
-        } else if ("since".equals(method)) {
-            long st = 0; String sk = "";
-            if (k != null && k.length() > 0) {
-                int bar = k.indexOf('|');
-                try { st = Long.parseLong(bar < 0 ? k : k.substring(0, bar)); } catch (NumberFormatException e) { st = 0; }
-                sk = bar < 0 ? "" : k.substring(bar + 1);
+        try {
+            java.util.Map<String, Object> a = store.call(method, ns, x == null ? null : x.getString("k"), x == null ? null : x.getString("v"), x == null ? null : x.getString("t"));
+            for (java.util.Map.Entry<String, Object> e : a.entrySet()) {
+                if ("changed".equals(e.getKey())) continue;
+                if (e.getValue() instanceof Boolean) out.putBoolean(e.getKey(), (Boolean) e.getValue()); else out.putString(e.getKey(), String.valueOf(e.getValue()));
             }
-            JSONArray rows = new JSONArray(); int size = 0; boolean more = false; long lt = st; String lk = sk;
-            Cursor c = d.rawQuery("SELECT k, v, t FROM data WHERE ns=? AND (t>? OR (t=? AND k>?)) ORDER BY t, k LIMIT " + (SINCE_ROWS + 1),
-                new String[] { ns, String.valueOf(st), String.valueOf(st), sk });
-            try {
-                while (c.moveToNext()) {
-                    String ck = c.getString(0), cv = c.getString(1); long ct = c.getLong(2);
-                    int n = ck.length() + (cv == null ? 0 : cv.length()) + 40;
-                    if (rows.length() > 0 && (size + n > SINCE_BUDGET || rows.length() >= SINCE_ROWS)) { more = true; break; }
-                    JSONObject r = new JSONObject(); r.put("k", ck); r.put("v", cv == null ? JSONObject.NULL : cv); r.put("t", ct);
-                    rows.put(r); size += n; lt = ct; lk = ck;
-                }
-            } catch (Throwable t) { } finally { c.close(); }
-            JSONObject o = new JSONObject();
-            try { o.put("rows", rows); o.put("next", lt + "|" + lk); o.put("more", more); } catch (Throwable t) { }
-            out.putString("v", o.toString());
-        } else if ("putif".equals(method) && k != null) {
-            long want; try { want = Long.parseLong(x.getString("t")); } catch (Throwable e) { want = -1; }
-            boolean changed = false;
-            d.beginTransaction();
-            try {
-                Cursor c = d.rawQuery("SELECT v, t FROM data WHERE ns=? AND k=?", new String[] { ns, k });
-                boolean has = false; String cur = null; long ct = 0;
-                try { if (c.moveToFirst()) { has = true; cur = c.getString(0); ct = c.getLong(1); } } finally { c.close(); }
-                if ((has ? ct : 0) != want) {
-                    out.putBoolean("conflict", true); if (has) out.putString("v", cur); out.putString("t", String.valueOf(has ? ct : 0));
-                } else {
-                    long t = tick();
-                    ContentValues cv = new ContentValues(); cv.put("ns", ns); cv.put("k", k); cv.put("v", v); cv.put("t", t);
-                    d.insertWithOnConflict("data", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
-                    out.putBoolean("ok", true); out.putString("t", String.valueOf(t)); changed = true;
-                }
-                d.setTransactionSuccessful();
-            } finally { d.endTransaction(); }
-            if (changed) notifyNs(ctx, ns);
-        } else if ("clear".equals(method)) {
-            d.delete("data", "ns=?", new String[] { ns }); out.putBoolean("ok", true); notifyNs(ctx, ns);
-        } else out.putString("err", "method");
+            if (Boolean.TRUE.equals(a.get("changed"))) notifyNs(ctx, ns);
+        } catch (Exception e) { out.putString("err", String.valueOf(e.getMessage())); }
         return out;
     }
 
