@@ -33,3 +33,9 @@ Telefon nije pokrenut. Stranica u `benchProbeSnap` čita `z.temp`, a zone su `{n
 - `libmeridian_spake2` i dalje nije u buildu.
 
 Jedna `com.meridian.shell.MainActivity`, u `front/shell`. Chat i Gaming je dijele. Nema druge.
+
+## 84c956c
+
+`Port` zove `Update` i `Net`, `CloudGate` zove `Net.allowed`. Zato su `phone/net-switch` i `update/setup` u `bus/link` `"after"`, a `phone/net-switch` i u `cloud/complete` `"after"`. Skinuti su s `front/gaming`: Gaming ih i dalje dobije kroz `front/shell`. Nema petlje. `GamingRead` nije diran.
+
+Zeleno na tom commitu: [check](https://github.com/kukirin-ui/Meridian-Code/actions/runs/48379497302), [chat](https://github.com/kukirin-ui/Meridian-Code/actions/runs/48379497140), [gaming](https://github.com/kukirin-ui/Meridian-Code/actions/runs/48379497510), [core](https://github.com/kukirin-ui/Meridian-Code/actions/runs/48379497265).
