@@ -131,7 +131,9 @@
     "core/work",
     "bus/ports",
     "care/survival",
-    "library/learn-export"
+    "library/learn-export",
+    "care/health",
+    "update/setup"
    ]
   },
   {
@@ -2205,6 +2207,14 @@
   [
    "care/maintenance",
    "library/learn-export"
+  ],
+  [
+   "care/maintenance",
+   "care/health"
+  ],
+  [
+   "care/maintenance",
+   "update/setup"
   ],
   [
    "care/pulse",
