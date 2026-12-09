@@ -74,7 +74,7 @@ public class WorkService extends Service {
         /** a Termux job's answer came back (TermuxDone): the parts that started it read it */
         void termuxDone(Context c, String app, String id, boolean ok, String out);
         /** a model on this phone did not answer: a paired Core may (peer/mesh); null when there is none, else {state, code, text, error} */
-        JSONObject peer(Context c, String body, String headers, String url, Runnable cancelled) throws Exception;
+        JSONObject peer(Context c, String body, String headers, String url, java.util.function.BooleanSupplier cancelled) throws Exception;
     }
     private static volatile Hooks hooks;
     public static void hooks(Hooks h) { hooks = h; }
@@ -333,7 +333,7 @@ public class WorkService extends Service {
             if (!wasCancelled && !routed && !stream && code == 0 && err.length() > 0 && hk != null) {
                 put(WorkService.this, app, id, "running", "http", "Local model unreachable; trying paired Core…", 0, "", System.currentTimeMillis() - t0);
                 try {
-                    JSONObject remote = hk.peer(WorkService.this, body, headers, url, () -> { });
+                    JSONObject remote = hk.peer(WorkService.this, body, headers, url, () -> !LIVE.containsKey(jobKey));
                     if (remote != null) {
                         code = remote.optInt("code", 0);
                         sb.setLength(0); sb.append(remote.optString("text", ""));
