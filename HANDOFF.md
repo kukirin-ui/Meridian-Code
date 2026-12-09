@@ -53,5 +53,11 @@ Svaki model port je jednom u `ports/<port>/conf/port.json`. Search index je u ta
 
 ## A3, Core's Termux bundle
 
-`tools/build-app.sh core` čita `update/setup/conf/termux-bundle.json` i stavlja u APK `assets/termux/meridian-termux.tgz`, `meridian-setup.sh`, `models.json` i `search-up.sh`. Svaka datoteka dolazi iz stanice koja je vodi, ne iz kopije. Arhiva zadržava putanje koje setup skripta već raspakuje (alati i knowledge pack). Portovi nisu upisani u alate: setup ih izveze, instalacija zapiše `~/.meridian/search-ports`, alati to čitaju. Reranker nema svoju skriptu; ostaje u poslužitelju pretrage. A2 još nije počeo.
+`tools/build-app.sh core` čita `update/setup/conf/termux-bundle.json` i stavlja u APK `assets/termux/meridian-termux.tgz`, `meridian-setup.sh`, `models.json` i `search-up.sh`. Svaka datoteka dolazi iz stanice koja je vodi, ne iz kopije. Arhiva zadržava putanje koje setup skripta već raspakuje (alati i knowledge pack). Portovi nisu upisani u alate: setup ih izveze, instalacija zapiše `~/.meridian/search-ports`, alati to čitaju. Reranker nema svoju skriptu; ostaje u poslužitelju pretrage.
+
+## A2, stranica pita Core
+
+Jedan most `engine.`: `EngineApi` u `engine/router`, `Ask` zove stanicu koja pravilo već ima. Jedina promjena u `CoreApp` je `EngineApi.install`. Stranica šalje ono što je izmjerila; ako Core ne odgovori, nema lokalne kopije formule.
+
+Pita Core: pretraga i kartice za model (`engine.pack`), brzina (`engine.speed`), kontekst i memorija (`engine.fit`, `engine.tokens`, `engine.memory`). Ostaje na stranici, jer Java to ne odlučuje: ICM router, filter LEARN_CARD odgovora, prikaz pulsea, i `meshNeed`. Popis je u `front/chat/TRANSLATED.md`. `AskTest` drži zapisane odgovore.
 

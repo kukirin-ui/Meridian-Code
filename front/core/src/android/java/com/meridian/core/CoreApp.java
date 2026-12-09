@@ -8,6 +8,7 @@ import com.meridian.core.care.Caretaker;
 import com.meridian.core.care.Maintenance;
 import com.meridian.core.constitution.ConstitutionApi;
 import com.meridian.core.data.FamilyDataProvider;
+import com.meridian.core.engine.EngineApi;
 import com.meridian.core.episodes.EpisodesApi;
 import com.meridian.core.fixes.LibApi;
 import com.meridian.core.lang.Lang;
@@ -72,6 +73,7 @@ public final class CoreApp extends Application {
         PeerApi.install(app);                      /* peer.* */
         Lang.install(app);                         /* lang.* */
         Auralis.install(app);                      /* auralis.* */
+        EngineApi.install(app);                    /* engine.* */
         FamilyDataProvider.extend("mind.", (ctx, method, x, caller) -> MindApi.handle(app, method, x, caller));
 
         MirrorApi.install(app);
