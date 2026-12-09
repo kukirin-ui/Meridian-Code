@@ -2058,13 +2058,19 @@
    "id": "update/setup",
    "name": "Setup",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
    "purpose": "the family's own updater: setup.",
-   "depends": []
+   "depends": [
+    "voice/aurora",
+    "lang/translate",
+    "core/settings",
+    "core/work",
+    "bus/ports"
+   ]
   },
   {
    "id": "voice/aurora",
@@ -3087,6 +3093,26 @@
   [
    "ports/8085",
    "engine/start-port"
+  ],
+  [
+   "update/setup",
+   "voice/aurora"
+  ],
+  [
+   "update/setup",
+   "lang/translate"
+  ],
+  [
+   "update/setup",
+   "core/settings"
+  ],
+  [
+   "update/setup",
+   "core/work"
+  ],
+  [
+   "update/setup",
+   "bus/ports"
   ],
   [
    "voice/aurora",

@@ -1,0 +1,321 @@
+package com.meridian.core.setup;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+
+import com.meridian.core.auralis.AuralisModels;
+import com.meridian.core.data.FamilyDataProvider;
+import com.meridian.core.lang.Lang;
+import com.meridian.core.settings.SettingsApi;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Meridian's setup: everything the suite needs, by itself, on Core's first start, with one line for each part saying why.
+ * Nothing to install by hand, nothing to type (except the one line that lets Core run Termux commands, which only Termux
+ * itself can allow).
+ *   1 Aurora (voice, ears, wake word)   in Core   she speaks, hears and wakes on the phone, offline
+ *   2 the Croatian translator           in Core   optional: the English-only models understand and answer in Croatian
+ *   3 Termux                            an app    it runs the models and Parallel's sandbox
+ *   4 Termux's part: packages, search tools, the 0.6B embedding model, the search index (termux/meridian-setup.sh)
+ * Presets are asked about once; installed or not is read from the phone's files (self-heal), never remembered. Downloads
+ * start on Wi-Fi by themselves; on mobile data they wait for one tap; Core's internet switch is respected. State for the
+ * pages: Core data setup/state. The old MeridianSetup.kt, in Java.
+ */
+public final class MeridianSetup {
+    private MeridianSetup() { }
+
+    static final String NS = "setup";
+    /** bump when termux/meridian-setup.sh or what it installs changes: Termux's part runs again after the update */
+    static final int VERSION = 1;
+    static volatile boolean running;
+    static final JSONObject state = new JSONObject();
+    static final String[][] STEPS = {
+        { "aurora", "Aurora: voice, ears and wake word", "She speaks, hears you and wakes on her name, on the phone, with the internet off." },
+        { "translator", "The Croatian translator (optional)", "The models think in English. Add this only if you want to write to them in Croatian." },
+        { "termux", "Termux", "It runs the models and Parallel's sandbox (where code is built and tested)." },
+        { "termuxsetup", "Termux's part", "The model server, Python, Node.js and the compiler; the 0.6B embedding model and search by meaning." } };
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("setup", Context.MODE_PRIVATE); }
+    static void publish(Context c) { synchronized (state) { try { state.put("at", System.currentTimeMillis()); } catch (Exception ignored) { } FamilyDataProvider.write(c, NS, "state", state.toString()); } }
+
+    static JSONObject step(String id) throws Exception {
+        JSONArray a = state.optJSONArray("steps");
+        if (a == null) { a = new JSONArray(); state.put("steps", a); }
+        for (int i = 0; i < a.length(); i++) if (id.equals(a.getJSONObject(i).optString("id"))) return a.getJSONObject(i);
+        for (String[] t : STEPS) if (t[0].equals(id)) { JSONObject o = new JSONObject().put("id", id).put("title", t[1]).put("why", t[2]).put("state", "waiting"); a.put(o); return o; }
+        throw new IllegalArgumentException(id);
+    }
+    static void set(Context c, String id, String st, String detail, Double progress) {
+        synchronized (state) { try { step(id).put("state", st).put("detail", detail == null ? JSONObject.NULL : detail).put("progress", progress == null ? JSONObject.NULL : progress); } catch (Exception ignored) { } }
+        publish(c);
+    }
+    static void set(Context c, String id, String st) { set(c, id, st, null, null); }
+
+    static String resource(String name) {
+        try (InputStream in = MeridianSetup.class.getResourceAsStream("/termux/" + name)) {
+            if (in == null) return null;
+            ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[1 << 15];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            return new String(b.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Exception e) { return null; }
+    }
+    public static JSONObject manifest() { try { String s = resource("models.json"); return s == null ? new JSONObject() : new JSONObject(s); } catch (Exception e) { return new JSONObject(); } }
+
+    static boolean metered(Context c) { try { return c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered(); } catch (Throwable t) { return true; } }
+    static boolean netOk(Context c) { return SettingsApi.netAllowed(c, "https://github.com/"); }
+    /** null: downloads may start; else what they wait for ("mobile": one tap on mobile data) */
+    static String canDownload(Context c) {
+        if (!netOk(c)) return "Core's internet is off (Settings › Internet)";
+        if (metered(c) && !prefs(c).getBoolean("mobileOk", false)) return "mobile";
+        return null;
+    }
+
+    /** go on with what is left (Core's start, the page's Continue); mobile: the owner tapped "Download now" */
+    public static void tick(Context c0, boolean mobile) {
+        final Context c = c0.getApplicationContext();
+        if (mobile) prefs(c).edit().putBoolean("mobileOk", true).apply();
+        synchronized (MeridianSetup.class) { if (running) return; running = true; }
+        new Thread(() -> {
+            try { run(c); }
+            catch (Throwable t) { synchronized (state) { try { state.put("error", t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()); } catch (Exception ignored) { } } publish(c); }
+            finally { running = false; }
+        }, "meridian-setup").start();
+    }
+
+    static void run(Context c) throws Exception {
+        for (String[] s : STEPS) synchronized (state) { step(s[0]); }
+        synchronized (state) { state.put("presets", presetsJson(c)); }
+        publish(c);
+        /* 1 Aurora */
+        List<AuralisModels.Pack> packs = Arrays.asList(AuralisModels.VOICE, AuralisModels.EARS, AuralisModels.WAKE);
+        boolean all = true; for (AuralisModels.Pack p : packs) all &= AuralisModels.ready(c, p);
+        if (all) set(c, "aurora", "done");
+        else {
+            String wait = canDownload(c);
+            if (wait != null) set(c, "aurora", "needs", wait, null);
+            else {
+                for (AuralisModels.Pack p : packs) {
+                    if (AuralisModels.ready(c, p)) continue;
+                    set(c, "aurora", "running", p.title, null);
+                    String no = AuralisModels.download(c, p.id);
+                    if (no != null) { set(c, "aurora", "failed", no, null); return; }
+                    while (true) {
+                        Thread.sleep(700);
+                        JSONObject s = AuralisModels.state(c).optJSONObject(p.id);
+                        set(c, "aurora", "running", p.title, s == null ? null : s.optDouble("progress", 0.0));
+                        if (s == null || !s.optBoolean("busy")) break;
+                    }
+                    if (!AuralisModels.ready(c, p)) { set(c, "aurora", "failed", AuralisModels.state(c).optString("last"), null); return; }
+                }
+                set(c, "aurora", "done");
+            }
+        }
+        /* 2 the translator: optional (Meridian speaks English); only when the owner adds it in Settings */
+        if (Lang.pack(c).ready()) set(c, "translator", "done");
+        else if (!prefs(c).getBoolean("wantTranslator", false)) set(c, "translator", "optional");
+        else {
+            String wait = canDownload(c);
+            if (wait != null) set(c, "translator", "needs", wait, null);
+            else {
+                set(c, "translator", "running", null, 0.0);
+                try { Lang.pack(c).download((d, t) -> { if (d % (1 << 20) < 65536) set(c, "translator", "running", null, (double) d / t); }); set(c, "translator", "done"); }
+                catch (Exception e) { set(c, "translator", "failed", e.getMessage(), null); }   /* optional: the rest goes on */
+            }
+        }
+        /* 3 Termux */
+        if (!has(c, "com.termux")) { set(c, "termux", "needs", "termux", null); return; }
+        if (!has(c, "com.termux.api")) { set(c, "termux", "needs", "termuxapi", null); return; }
+        /* allowed to run Termux commands? a tiny job tells (the one line in Termux only Termux can allow) */
+        set(c, "termux", "running", "checking that Core may run Termux commands", null);
+        if (!job(c, "setup-probe-", "echo MERIDIAN_OK", 45_000).contains("MERIDIAN_OK")) { set(c, "termux", "needs", "connect", null); return; }
+        set(c, "termux", "done");
+        /* 4 Termux's part */
+        if (prefs(c).getInt("termuxSetupVersion", 0) == VERSION) { set(c, "termuxsetup", "done"); look(c); return; }
+        /* what is already in Termux: nothing is downloaded for what is there */
+        set(c, "termuxsetup", "running", "looking at what Termux already has", null);
+        String have = haveTermuxPart(c);
+        if ("all".equals(have)) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return; }
+        /* the big file (the 0.6B) is there: what is left is small, so mobile data is no reason to wait */
+        if (!"model".equals(have)) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return; } }
+        else if (!netOk(c)) { set(c, "termuxsetup", "needs", "Core's internet is off (Settings › Internet)", null); return; }
+        termuxSetup(c, null);
+    }
+
+    static boolean has(Context c, String pkg) { try { c.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; } }
+
+    /** a job in Termux through Core's own path (WorkService); its text when it ended, "" when it did not in time */
+    static String job(Context c, String prefix, String script, long waitMs) throws Exception {
+        String id = prefix + System.currentTimeMillis();
+        start(c, id, script);
+        long t0 = System.currentTimeMillis();
+        while (System.currentTimeMillis() - t0 < waitMs) {
+            Thread.sleep(1000);
+            JSONObject d = work(c, id);
+            if (d == null || "running".equals(d.optString("state"))) continue;
+            return d.optString("text");
+        }
+        return "";
+    }
+    static void start(Context c, String id, String script) {
+        c.startForegroundService(new Intent(com.meridian.core.work.WorkService.ACTION).setClass(c, com.meridian.core.work.WorkService.class)
+            .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", script).putExtra("stream", true));
+    }
+    static JSONObject work(Context c, String id) { try { String d = FamilyDataProvider.portData(c, "tlm.work.core", id); return d == null ? null : new JSONObject(d); } catch (Exception e) { return null; } }
+
+    /** "all": the tools, search and the 0.6B (right size and checksum) are in Termux; "model": only the 0.6B is; "": not */
+    static String haveTermuxPart(Context c) throws Exception {
+        JSONArray e = manifest().optJSONArray("embedding");
+        JSONObject emb = e == null ? null : e.optJSONObject(0);
+        if (emb == null) return "";
+        String script = "M=\"$HOME/.meridian\"; f=\"$HOME/models/" + emb.optString("name") + "\"\n"
+            + "t=1; for x in llama-server python3 node clang curl; do command -v $x >/dev/null 2>&1 || t=0; done\n"
+            + "[ -x \"$M/bin/meridian-embedding\" ] || t=0\n"
+            + "e=0; [ -f \"$f\" ] && [ \"$(wc -c < \"$f\")\" = " + emb.optLong("size") + " ] && [ \"$(sha256sum \"$f\" | cut -c1-64)\" = " + emb.optString("sha") + " ] && e=1\n"
+            + "echo \"HAVE tools=$t model=$e\"";
+        String line = "";
+        for (String l : job(c, "setup-have-", script, 90_000).split("\n")) if (l.startsWith("HAVE ")) line = l;
+        return line.contains("tools=1") && line.contains("model=1") ? "all" : line.contains("model=1") ? "model" : "";
+    }
+
+    /** Settings › Meridian setup › Add the Croatian translator (optional) */
+    public static void wantTranslator(Context c) { prefs(c).edit().putBoolean("wantTranslator", true).apply(); tick(c, false); }
+
+    static String haveOf(String text) {
+        StringBuilder b = new StringBuilder("|");
+        for (String l : text.split("\n")) if (l.startsWith("HAVE ")) b.append(l.substring(5).trim()).append('|');
+        return b.toString();
+    }
+
+    /** which models are on the phone, read from Termux's ~/models (self-heal: a deleted model shows as not installed) */
+    static void look(Context c) throws Exception {
+        String text = job(c, "setup-look-", "for f in \"$HOME\"/models/*.gguf; do [ -f \"$f\" ] && echo \"HAVE $(basename \"$f\")\"; done; echo LOOK_DONE", 45_000);
+        if (text.contains("LOOK_DONE")) prefs(c).edit().putString("have", haveOf(text)).apply();
+        synchronized (state) { state.put("presets", presetsJson(c)); }
+        publish(c);
+    }
+
+    /** the presets: on the phone or not (read from Termux's files by the last setup run), and whether we asked */
+    static JSONArray presetsJson(Context c) throws Exception {
+        JSONArray out = new JSONArray(); String have = prefs(c).getString("have", "");
+        JSONArray a = manifest().optJSONArray("presets");
+        if (a == null) return out;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject p = a.getJSONObject(i), whole = p.optJSONObject("whole");
+            String w = whole == null ? "" : whole.optString("name"); int q = w.indexOf("-Q"); String base = q < 0 ? w : w.substring(0, q);
+            boolean all = !w.isEmpty() && have.contains("|" + w + "|");
+            JSONArray ad = p.optJSONArray("adapters");
+            if (ad != null) for (int j = 0; j < ad.length(); j++) if (!have.contains("|" + base + "." + ad.getString(j) + ".lora.gguf|")) all = false;
+            boolean pinned = whole != null && !whole.optString("sha").isEmpty();
+            out.put(new JSONObject().put("id", p.optString("id")).put("title", p.optString("title")).put("about", p.optString("about"))
+                .put("installed", all).put("asked", prefs(c).getBoolean("asked:" + p.optString("id"), false)).put("available", pinned)
+                .put("gb", Math.round((whole == null ? 0L : whole.optLong("size", 0L)) / 1e8) / 10.0)
+                .put("busy", p.optString("id").equals(prefs(c).getString("busyPreset", ""))));
+        }
+        return out;
+    }
+
+    /** the one question, answered: yes downloads now; no is never asked again (Settings › Presets keeps the Download) */
+    public static void answer(final Context c, final String preset, boolean yes) {
+        prefs(c).edit().putBoolean("asked:" + preset, true).apply();
+        if (yes) { prefs(c).edit().putString("busyPreset", preset).apply(); new Thread(() -> { try { termuxSetup(c, preset); } catch (Exception e) { android.util.Log.w("MeridianSetup", "preset", e); } }, "meridian-setup").start(); }
+        else { synchronized (state) { try { state.put("presets", presetsJson(c)); } catch (Exception ignored) { } } publish(c); }
+    }
+
+    /** Termux's part: hands Termux Core's bundle over a one-off loopback channel, then runs the setup script as a job */
+    static void termuxSetup(Context c, String preset) throws Exception {
+        JSONObject m = manifest();
+        JSONArray emb = m.optJSONArray("embedding");
+        boolean unpinned = emb == null; if (emb != null) for (int i = 0; i < emb.length(); i++) if (emb.getJSONObject(i).optString("sha").isEmpty()) unpinned = true;
+        if (unpinned) { set(c, "termuxsetup", "needs", "waiting for the models' release (the 0.6B embedding model is not published yet)", null); return; }
+        String release = m.optString("release");
+        JSONArray e2 = new JSONArray();
+        for (int i = 0; i < emb.length(); i++) { JSONObject f = emb.getJSONObject(i); e2.put(new JSONObject().put("name", f.optString("name")).put("url", f.optString("url", release + f.optString("name"))).put("sha", f.optString("sha")).put("size", f.optLong("size"))); }
+        JSONObject man = new JSONObject().put("embedding", e2);
+        JSONArray ps = m.optJSONArray("presets");
+        if (preset != null && ps != null) for (int i = 0; i < ps.length(); i++) {
+            JSONObject p = ps.getJSONObject(i); if (!preset.equals(p.optString("id"))) continue;
+            man.put("whole", p.optJSONObject("whole"));
+            JSONArray big = new JSONArray(), fs = p.optJSONArray("files");
+            if (fs != null) for (int j = 0; j < fs.length(); j++) { JSONObject f = new JSONObject(fs.getJSONObject(j).toString()); big.put(f.put("url", f.optString("url", release + f.optString("name")))); }
+            man.put("big", big);
+        }
+        final byte[] bundle;
+        try (InputStream in = c.getAssets().open("termux/meridian-termux.tgz")) { ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[1 << 16]; for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n); bundle = b.toByteArray(); }
+        String script = resource("meridian-setup.sh");
+        final ServerSocket ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")); ss.setSoTimeout(15 * 60 * 1000);
+        byte[] tb = new byte[16]; new SecureRandom().nextBytes(tb);
+        StringBuilder th = new StringBuilder(); for (byte b : tb) th.append(String.format("%02x", b));
+        final String tok = th.toString();
+        /* the bundle goes to the job's own connection only (the token), once */
+        new Thread(() -> {
+            try {
+                for (int k = 0; k < 3; k++) try (Socket so = ss.accept()) {
+                    StringBuilder line = new StringBuilder(); InputStream in = so.getInputStream();
+                    for (int ch; (ch = in.read()) >= 0 && ch != '\n' && line.length() < 64; ) line.append((char) ch);
+                    if (tok.equals(line.toString())) { OutputStream o = so.getOutputStream(); o.write(bundle); o.flush(); return; }
+                }
+            } catch (Throwable ignored) {
+            } finally { try { ss.close(); } catch (Exception ignored) { } }
+        }, "meridian-setup-bundle").start();
+        String full = "M=\"$HOME/.meridian\"; mkdir -p \"$M\"; B=\"$M/bundle.tgz\"\n"
+            + "exec 3<>/dev/tcp/127.0.0.1/" + ss.getLocalPort() + " && printf '%s\\n' " + tok + " >&3 && cat <&3 > \"$B\"; exec 3<&-\n"
+            + "[ -s \"$B\" ] || { echo 'FAILED Core could not hand Termux its files'; exit 1; }\n"
+            + "cat > \"$M/manifest.json\" <<'MERIDIAN_MANIFEST'\n" + man + "\nMERIDIAN_MANIFEST\n"
+            + "set -- \"$B\" \"$M/manifest.json\" " + (preset != null ? "big" : "") + "\n" + script
+            + "\n# what is on the phone (Core reads presets as installed from this)\nfor f in \"$HOME\"/models/*.gguf; do [ -f \"$f\" ] && echo \"HAVE $(basename \"$f\")\"; done\n";
+        String id = "setup-" + System.currentTimeMillis();
+        if (preset == null) set(c, "termuxsetup", "running", "starting in Termux", null);
+        start(c, id, full);
+        /* follow it: the script's STEP / PROGRESS lines become the page's progress */
+        long t0 = System.currentTimeMillis();
+        while (System.currentTimeMillis() - t0 < 6 * 3600_000L) {
+            Thread.sleep(1500);
+            JSONObject d = work(c, id); if (d == null) continue;
+            String text = d.optString("text"); String[] lines = text.split("\n");
+            String stepLine = null, failed = null; Double prog = null;
+            for (String l : lines) {
+                if (l.startsWith("STEP ")) stepLine = l.substring(5);
+                if (l.startsWith("FAILED ")) failed = l.substring(7);
+                if (l.startsWith("PROGRESS ")) { String[] p = l.split(" "); try { prog = Double.parseDouble(p[1]) / Double.parseDouble(p[2]); } catch (Exception ignored) { } }
+            }
+            if (preset == null) set(c, "termuxsetup", "running", stepLine, prog);
+            else { synchronized (state) { state.put("presetRun", new JSONObject().put("id", preset).put("detail", stepLine == null ? "" : stepLine).put("progress", prog == null ? JSONObject.NULL : prog)); } publish(c); }
+            if ("running".equals(d.optString("state"))) continue;
+            prefs(c).edit().putString("have", haveOf(text)).remove("busyPreset").apply();
+            boolean ok = text.contains("SETUP_DONE");
+            if (preset == null) {
+                if (ok) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); }
+                else set(c, "termuxsetup", "failed", failed != null ? failed : !d.optString("err").isEmpty() ? d.optString("err") : "Termux stopped; Continue tries again where it stopped", null);
+            }
+            synchronized (state) { state.put("presets", presetsJson(c)); state.remove("presetRun"); if (preset != null && !ok) state.put("presetError", failed == null ? "stopped" : failed); }
+            publish(c); return;
+        }
+    }
+
+    /** automatic repair's "termuxagain": Termux's part runs again (reinstalls what is missing; models already checked are kept) */
+    public static void redoTermux(Context c) { prefs(c).edit().remove("termuxSetupVersion").apply(); tick(c, false); }
+
+    /** what the page shows (Core data setup/state is the same) */
+    public static JSONObject stateJson(Context c) {
+        synchronized (state) {
+            try { for (String[] s : STEPS) step(s[0]); state.put("presets", presetsJson(c)); return new JSONObject(state.toString()); }
+            catch (Exception e) { return new JSONObject(); }
+        }
+    }
+}

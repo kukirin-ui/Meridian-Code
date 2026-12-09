@@ -4,17 +4,39 @@
  "id": "setup",
  "name": "Setup",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "the family's own updater: setup.",
- "after": [],
+ "after": [
+  "voice/aurora",
+  "lang/translate",
+  "core/settings",
+  "core/work",
+  "bus/ports"
+ ],
  "found": [
   {
    "repo": "clean-meridian",
    "path": "shared/java/port/com/meridian/port/Update.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/setup/MeridianSetup.kt"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "tools/termux/meridian-setup.sh"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "tools/termux/models.json"
   }
  ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the family's own updater: setup."
+ "manual": "the family's own updater: setup.",
+ "jvm_only": [
+  "kernel/android-json"
+ ],
+ "termux_bundle": "Core's build packs termux/meridian-termux.tgz into Core's assets: the search tools (ports/8084, ports/8085, engine/search-index) and the knowledge pack (library/pack); see the old Core build's termuxBundle task"
 }

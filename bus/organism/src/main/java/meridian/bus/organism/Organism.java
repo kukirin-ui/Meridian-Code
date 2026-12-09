@@ -149,7 +149,7 @@ public final class Organism {
         { "ports/8085", "Port 8085, the reranker", "endpoint", "built", "core", "on-demand", "0", "", "engine/port-preset,engine/start-port", "The reranker: orders the cards the embedded model found; woken by the first search, sleeps after its idle minutes. Everything for this port in one place: what it is for (conf/port.json), how it runs (conf/preset.env), its own build, its proven settings, its log." },
         { "ports/8086", "Port 8086", "endpoint", "planned", "core", "on-demand", "0", "", "", "Port 8086, the search index server (vectors, then the reranker): everything for this port in one place." },
         { "update/release", "Release", "service", "built", "core", "on-demand", "0", "", "", "Version and hash rules every family install checks: only a newer version, only the bytes that were announced." },
-        { "update/setup", "Setup", "service", "planned", "core", "on-demand", "0", "", "", "the family's own updater: setup." },
+        { "update/setup", "Setup", "service", "built", "core", "on-demand", "0", "", "voice/aurora,lang/translate,core/settings,core/work,bus/ports", "the family's own updater: setup." },
         { "voice/aurora", "Aurora", "service", "built", "core", "on-demand", "0", "", "bus/ports,core/settings,care/survival", "Aurora in Core: Auralis, the phone's own voice, ears, wake word and learning how you speak (offline models), for every family app." },
         { "voice/ears", "Ears", "service", "planned", "core", "on-demand", "0", "", "", "Aurora: ears." },
         { "voice/speak", "Speak", "service", "planned", "core", "on-demand", "0", "", "", "Aurora: speak." },
