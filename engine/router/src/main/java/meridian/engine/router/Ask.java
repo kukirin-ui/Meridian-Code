@@ -48,6 +48,8 @@ public final class Ask {
             return s;
         }
     }
+    /** Load the pack once, off the page's first question. */
+    public static void warm() { found(); }
     static ModelContext model() { found(); return model; }
 
     public static String answer(String method, String json) {

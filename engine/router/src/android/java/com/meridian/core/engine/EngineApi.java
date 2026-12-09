@@ -13,7 +13,7 @@ public final class EngineApi {
 
     public static void install(Context app) {
         FamilyDataProvider.extend("engine.", (ctx, method, x, caller) -> handle(method, x));
-        if (app != null) new Thread(() -> { try { Ask.found(); } catch (Throwable t) { } }, "meridian-engine").start();
+        if (app != null) new Thread(() -> { try { Ask.warm(); } catch (Throwable t) { } }, "meridian-engine").start();
     }
 
     static Bundle handle(String method, Bundle x) {
