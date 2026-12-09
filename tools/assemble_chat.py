@@ -6,7 +6,13 @@
        (moved as pieces, proven by tools/split_chatjs.js --check and tools/check_chatjs_load.js)"""
 import base64, hashlib, json, os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-out = sys.argv[1]; assets = json.load(open(os.path.join(ROOT, "front/chat/web/assets.json"))); www = assets["www"]; included = assets.get("include", {})
+args = sys.argv[1:]
+if not args or args[0].startswith("-"):
+    sys.exit("usage: python3 tools/assemble_chat.py <out dir> [--app chat] [--compare <clean-meridian>]")
+out = args[0]
+app = args[args.index("--app") + 1] if "--app" in args else "chat"
+assets = json.load(open(os.path.join(ROOT, "front", app, "web", "assets.json")))
+www = assets["www"]; included = assets.get("include", {})
 os.makedirs(out, exist_ok=True)
 for name, src in www.items():
     os.makedirs(os.path.dirname(os.path.join(out, name)), exist_ok=True); shutil.copyfile(os.path.join(ROOT, src), os.path.join(out, name))
@@ -18,7 +24,9 @@ INCLUDE = re.compile(r"/\*#include ([\w./-]+)#\*/")
 INLINE = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>")
 CSP_META = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)"\s*/?>')
 SCRIPT_SRC = re.compile(r'<script[^>]*\bsrc="([^"]+)"')
-LAZY = {"skill-trees.js": "meridian-router.js", "meridian-licenses.js": "index.html"}
+# Chat's page loads two scripts from inside other files, not from a <script src>. Other apps name theirs in assets.json "lazy".
+LAZY = {"skill-trees.js": "meridian-router.js", "meridian-licenses.js": "index.html"} if app == "chat" else {}
+LAZY.update(assets.get("lazy") or {})
 START_WATCH = open(os.path.join(ROOT, "front/shell/web/meridian-start.js"), encoding="utf-8").read()
 
 def include(m):
@@ -59,7 +67,7 @@ def csp(html):
 page = os.path.join(out, "index.html")
 html = watch(INCLUDE.sub(include, open(page, encoding="utf-8").read()))
 bad = check_scripts(html)
-if bad: sys.exit("assemble: chat:\n  " + "\n  ".join(bad))
+if bad: sys.exit("assemble: %s:\n  " % app + "\n  ".join(bad))
 open(page, "w", encoding="utf-8").write(csp(html))
 print("assembled %d files into %s" % (len(www) + 1, out))
 if "--compare" in sys.argv:

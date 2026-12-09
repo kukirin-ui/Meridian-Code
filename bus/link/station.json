@@ -8,7 +8,9 @@
  "purpose": "how the apps talk through Core: link.",
  "after": [
   "kernel/json",
-  "bus/ports"
+  "bus/ports",
+  "core/settings",
+  "cloud/complete"
  ],
  "found": [
   {

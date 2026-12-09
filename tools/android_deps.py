@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Fetch the Maven jars and native libraries a Meridian app's stations name, check the pinned sha256, and lay them out
+for tools/build-app.sh. Nothing here is committed.
+
+    python3 tools/android_deps.py <start station> <out dir> <app>
+
+Writes under <out dir>:
+    javac/   jars and classes.jar files for javac's classpath
+    dex/     the same, minus compile-only jars (dex: false)
+    lib/arm64-v8a/   .so files that go in the APK
+Prints one line per thing it fetched.
+"""
+import hashlib, io, json, os, shutil, sys, tarfile, urllib.request, zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import chat_sources
+
+PIN = json.load(open(os.path.join(ROOT, "tools", "natives.json")))
+CACHE = os.environ.get("MERIDIAN_CACHE", os.path.join(os.path.expanduser("~"), ".cache", "meridian"))
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+    return h.hexdigest()
+
+def fetch(url, digest, name):
+    dest = os.path.join(CACHE, "dl", digest)
+    if not (os.path.isfile(dest) and sha256(dest) == digest):
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        tmp = dest + ".part"
+        urllib.request.urlretrieve(url, tmp)
+        got = sha256(tmp)
+        if got != digest:
+            os.remove(tmp)
+            sys.exit("sha256 mismatch for %s\n  pinned %s\n  got    %s" % (name, digest, got))
+        os.replace(tmp, dest)
+    return dest
+
+def maven_coords(stations):
+    out = []
+    for st in stations:
+        m = chat_sources.meta(st)
+        android = m.get("android") or {}
+        for c in (android.get("maven") or m.get("android.maven") or []):
+            if c not in out: out.append(c)
+    return out
+
+def resolve(coord, seen):
+    spec = PIN["maven"].get(coord)
+    if spec is None: sys.exit("no pin in tools/natives.json for %s" % coord)
+    if coord in seen: return []
+    seen.add(coord)
+    if "use" in spec:
+        uses = spec["use"]
+        uses = [uses] if isinstance(uses, str) else uses
+        got = []
+        for u in uses: got += resolve(u, seen)
+        return got
+    return [(coord, spec)]
+
+def classes_from(path, dest_dir, coord, kind):
+    """Copy a jar of .class files into dest_dir. None when the artifact has no classes (a Kotlin metadata shell, a prefab).
+    kind is '.jar' or '.aar' from the pinned URL: the cache file has no extension."""
+    out = os.path.join(dest_dir, coord.replace(":", "_") + ".jar")
+    if kind == ".jar":
+        with zipfile.ZipFile(path) as z:
+            if not any(n.endswith(".class") for n in z.namelist()): return None
+        shutil.copyfile(path, out)
+        return out
+    with zipfile.ZipFile(path) as z:
+        if "classes.jar" not in z.namelist(): return None
+        raw = z.read("classes.jar")
+    if not any(n.endswith(".class") for n in zipfile.ZipFile(io.BytesIO(raw)).namelist()): return None
+    open(out, "wb").write(raw)
+    return out
+
+def so_from_aar(path, libdir):
+    n = 0
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            base = name.split("/")[-1]
+            if name.endswith(".so") and "/arm64-v8a/" in name and base:
+                open(os.path.join(libdir, base), "wb").write(z.read(name))
+                n += 1
+    return n
+
+def main():
+    if len(sys.argv) != 4: sys.exit("usage: android_deps.py <start station> <out dir> <app>")
+    start, out, app = sys.argv[1:]
+    stations = chat_sources.closure(start)
+    os.makedirs(os.path.join(out, "javac"), exist_ok=True)
+    os.makedirs(os.path.join(out, "dex"), exist_ok=True)
+    libdir = os.path.join(out, "lib", "arm64-v8a")
+    os.makedirs(libdir, exist_ok=True)
+    seen = set()
+    for coord in maven_coords(stations):
+        for name, spec in resolve(coord, seen):
+            path = fetch(spec["url"], spec["sha256"], name)
+            kind = ".aar" if spec["url"].endswith(".aar") else ".jar"
+            jar = classes_from(path, os.path.join(out, "javac"), name, kind)
+            if jar:
+                if spec.get("dex", True): shutil.copyfile(jar, os.path.join(out, "dex", os.path.basename(jar)))
+                print("maven %s" % name)
+            else:
+                print("maven %s (no classes)" % name)
+            if kind == ".aar":
+                n = so_from_aar(path, libdir)
+                if n: print("jni %s (%d arm64 .so)" % (name, n))
+    sh = PIN["sherpa-onnx"]
+    if sh["station"] in stations:
+        blob = fetch(sh["url"], sh["sha256"], "sherpa-onnx")
+        with tarfile.open(blob, "r:bz2") as tf:
+            for lib, inner in sh["libs"].items():
+                member = None
+                for m in tf.getmembers():
+                    if m.name.endswith(inner) or m.name.replace("\\", "/").endswith("/" + inner):
+                        member = m; break
+                    if m.name.lstrip("./") == inner: member = m; break
+                if member is None: sys.exit("sherpa archive has no %s" % inner)
+                src = tf.extractfile(member)
+                open(os.path.join(libdir, lib), "wb").write(src.read())
+                print("native %s" % lib)
+    lang = PIN["lang"]
+    if lang["station"] in stations:
+        if app == "core" and not os.environ.get("ANDROID_NDK"):
+            sys.exit("core needs libmeridian_lang.so: set ANDROID_NDK (the NDK) so %s can build it" % lang["script"])
+        if os.environ.get("ANDROID_NDK"):
+            import subprocess
+            built = os.path.join(out, "lang-build")
+            subprocess.check_call(["sh", os.path.join(ROOT, lang["script"]), built, "android"])
+            shutil.copyfile(os.path.join(built, lang["lib"]), os.path.join(libdir, lang["lib"]))
+            print("native %s" % lang["lib"])
+        else:
+            print("note: %s is in this app but ANDROID_NDK is not set, so %s is not in the APK" % (lang["station"], lang["lib"]))
+    if app == "core":
+        need = ["libmeridian_lang.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
+        missing = [n for n in need if not os.path.isfile(os.path.join(libdir, n))]
+        if missing: sys.exit("core APK is missing " + ", ".join(missing))
+
+if __name__ == "__main__":
+    main()

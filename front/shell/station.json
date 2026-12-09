@@ -6,7 +6,9 @@
  "kind": "service",
  "state": "planned",
  "purpose": "the apps: shell.",
- "after": [],
+ "after": [
+  "bus/link"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

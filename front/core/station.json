@@ -1,0 +1,30 @@
+{
+ "station": 1,
+ "area": "front",
+ "id": "core",
+ "name": "Core",
+ "kind": "app",
+ "state": "planned",
+ "purpose": "Meridian Core: the family's IDE page, the manifest and the stations Core is made of.",
+ "after": [
+  "core/work",
+  "phone/net-switch",
+  "care/maintenance",
+  "library/mirror",
+  "library/refresh",
+  "lang/translate",
+  "voice/aurora",
+  "phone/elevation",
+  "bus/ports",
+  "core/settings",
+  "front/theme",
+  "front/shell",
+  "core/secrets"
+ ],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Meridian Core: the family's IDE page, the manifest and the stations Core is made of.",
+ "home": "core"
+}

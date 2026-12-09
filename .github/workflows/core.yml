@@ -1,0 +1,55 @@
+name: core
+# Meridian Core from Meridian-Code: the APK (tools/build-core.sh), unsigned, and a copy signed with a throwaway key made for
+# this run, to install and test. Not the family key (that stays on the owner's phone).
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    env:
+      BUILD_TOOLS: "35.0.0"
+      NDK_VERSION: "27.2.12479018"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - name: Android SDK, NDK, cmake
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq cmake ninja-build > /dev/null
+          for i in 1 2 3; do ( yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;$BUILD_TOOLS" "ndk;$NDK_VERSION" > /dev/null ) && break; [ "$i" = 3 ] && exit 1; sleep 30; done
+          echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-35/android.jar" >> "$GITHUB_ENV"
+          echo "D8=$ANDROID_HOME/build-tools/$BUILD_TOOLS/d8" >> "$GITHUB_ENV"
+          echo "AAPT2=$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt2" >> "$GITHUB_ENV"
+          echo "APKSIGNER=$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - name: Build Meridian Core
+        run: sh tools/build-core.sh out
+      - name: The package, the page and the three native libraries
+        run: |
+          set -eu
+          APK=$(ls out/meridian-core-*-unsigned.apk)
+          "$AAPT2" dump badging "$APK" | head -n 1 | grep -F "package: name='com.meridian.core'"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libmeridian_lang.so"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libsherpa-onnx-jni.so"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libonnxruntime.so"
+          unzip -l "$APK" | grep -F "assets/www/index.html"
+      - name: Sign a test copy with a throwaway key
+        run: |
+          set -eu
+          pip install -q cryptography
+          K=$(mktemp -d)
+          keytool -genkeypair -keystore "$K/t.p12" -storetype PKCS12 -storepass testtest -keypass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Meridian test build (throwaway)"
+          VCODE=$(sed -n 's/^versionCode=//p' front/core/conf/version.properties)
+          VNAME=$(sed -n 's/^versionName=//p' front/core/conf/version.properties)
+          APK=$(ls out/meridian-core-*-unsigned.apk)
+          KS_PASS=testtest python3 tools/apksign.py "$APK" - "$K/meridian-core-$VNAME.apk" "$VCODE" "$VNAME" "$K/t.p12"
+          "$APKSIGNER" verify --verbose "$K/meridian-core-$VNAME.apk" | grep -E "^Verified using v[123]"
+          "$AAPT2" dump badging "$K/meridian-core-$VNAME.apk" | head -n 1
+          cp "$K/meridian-core-$VNAME.apk" "out/meridian-core-$VNAME-test.apk"
+          rm -rf "$K"; ls -l out
+      - uses: actions/upload-artifact@v6
+        with:
+          name: meridian-core
+          path: out/*.apk
+          if-no-files-found: error

@@ -19,7 +19,7 @@ The pieces are copied, untouched, into found/ (tools/harvest.py).
 ## What the code really does
 
 - search-up.sh starts 8085 (--embedding --pooling last) and 8086, closed: its own build only, NOBUILD otherwise; settings in ~/.meridian/search.conf.
-- search-model.js is Chat's card for it (a copy of search-up.sh is embedded as STARTER; a test keeps them equal).
+- search-model.js is Chat's card for it. It fetches search-up.sh from the app (the file in care/maintenance); it does not keep a copy.
 
 ## Inputs
 
