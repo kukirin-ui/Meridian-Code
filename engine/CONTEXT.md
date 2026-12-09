@@ -41,7 +41,7 @@ These were read while going through the engine code and are left for their own a
 - shared/web/port.js is the one-time export/import from the merged app, not the 8081/8082 worlds.
 - shared/java/port/Port.java is the apps' bridge to the family (MeridianData, MeridianWork, import), not the build manager.
 - shared/web/meridian-router.js routes knowledge cards (ICM policy and skills), not model requests: core/knowledge.
-- embedding-service-8090 was merged into search-world-8085 in Chat 3.0.37.
+- embedding-service-8090 was merged into the embedding port's folder in Chat 3.0.37.
 
 ## Doubles found
 

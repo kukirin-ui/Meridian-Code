@@ -72,7 +72,10 @@ public final class ResidencyTest {
         assertTrue(s.contains("$HOME/.meridian/ports/8082/preset.env"));
         assertTrue(s.contains("http://127.0.0.1:8082/health"));
         assertTrue(s.contains("echo NOWAKE") && s.contains("NOFIT") && !s.contains("RAMPLUS") && !s.contains("SwapFree"));
-        assertTrue(s.contains("for P2 in 8081 8089;"));                 // 8080 is always, 8083 manual: never stopped
+        String eng = "{\"framework\":{\"8080\":{\"keep\":\"always\"}}}";
+        StringBuilder stop = new StringBuilder();
+        for (Table.Server sv : T.servers) if (sv.port != 8082 && "demand".equals(RES.keep(sv.port, eng))) stop.append(stop.length() > 0 ? " " : "").append(sv.port);
+        assertTrue(s.contains("for P2 in " + stop + ";"));                 // an always port and a manual one are never stopped
         assertFalse(s.contains("for P2 in 8080") || s.contains(" 8083;"));
         assertTrue(s.endsWith("sh \"$E/start-port/script/start.sh\" \"$P\""));
     }
@@ -120,8 +123,8 @@ public final class ResidencyTest {
     public void sameAsOld() throws Exception {
         Map<String, Object> g;
         try (InputStream in = new GZIPInputStream(getClass().getResourceAsStream("/golden-residency.json.gz"))) { g = (Map<String, Object>) Json.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8)); }
-        int[] ports = { 8080, 8081, 8082, 8083, 8089, 8087, 9999, 1 };
-        String[] names = { "aurora", "chat", "classify", "fix", "format", "helper", "judge", "read", "write", "nojob", "8080", "8081", "8082", "8083", "8089", "8099", "808", "080800", "rm -rf", null };
+        int[] ports = recordedPorts();
+        String[] names = recordedNames();
         int n = 0;
         for (Object o : (List<Object>) g.get("cases")) {
             Map<String, Object> c = (Map<String, Object>) o; String eng = (String) c.get("engine"); Map<String, Object> hs = (Map<String, Object>) c.get("health");
@@ -149,5 +152,28 @@ public final class ResidencyTest {
     static String stopsOf(String script) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("for P2? in ([^;]*);").matcher(script);
         assertTrue(script, m.find()); return m.group(1);
+    }
+
+    /** the vectors the recorded golden was generated with (golden/Golden.java), not retyped here */
+    static int[] recordedPorts() throws Exception {
+        String src = Files.readString(Paths.get("golden/Golden.java"));
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("int\\[\\] PORTS = \\{([^}]*)}").matcher(src);
+        if (!m.find()) throw new AssertionError("PORTS");
+        String[] p = m.group(1).split(",");
+        int[] o = new int[p.length];
+        for (int i = 0; i < p.length; i++) o[i] = Integer.parseInt(p[i].trim());
+        return o;
+    }
+    static String[] recordedNames() throws Exception {
+        String src = Files.readString(Paths.get("golden/Golden.java"));
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("String\\[\\] NAMES = \\{([^}]*)}").matcher(src);
+        if (!m.find()) throw new AssertionError("NAMES");
+        String[] p = m.group(1).split(",");
+        String[] o = new String[p.length];
+        for (int i = 0; i < p.length; i++) {
+            String t = p[i].trim();
+            o[i] = "null".equals(t) ? null : t.substring(1, t.length() - 1);
+        }
+        return o;
     }
 }

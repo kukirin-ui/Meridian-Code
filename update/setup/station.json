@@ -38,5 +38,5 @@
  "jvm_only": [
   "kernel/android-json"
  ],
- "termux_bundle": "Core's build packs termux/meridian-termux.tgz into Core's assets: the search tools (ports/8084, ports/8085, engine/search-index) and the knowledge pack (library/pack); see the old Core build's termuxBundle task"
+ "termux_bundle": "Core's build packs termux/meridian-termux.tgz into Core's assets: the search tools (the embedding, reranker and search stations, and engine/search-index) and the knowledge pack (library/pack); see the old Core build's termuxBundle task"
 }

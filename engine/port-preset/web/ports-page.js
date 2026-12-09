@@ -10,48 +10,78 @@
      env         that port's driver and switches (sourced after the family ones, so the port's own win): Android's driver,
                  or RADV for Xclipse through a Khronos loader kept in ~/.meridian/drivers (nothing installed globally, so the
                  other ports keep Android's driver)
-   Roles (the model in each is the owner's choice):
-     8080 Seat 1 · Master: the MoE or any model, real RAM; its file mapped (mmap), never locked
-     8081 Seat 2 · Worker: Doctor, Fixer, code, Labs while it waits; the backup when Seat 1 is down
-     8082 Seat 3: a helper or judge next to the search model
-     8085 Embedding: search by meaning (Core starts it with 8086; its starter reads this pod), 8089 Reranker (8086 wakes it)
+   Roles come from the port table (MeridianBus), not from numbers typed here:
+     main Seat 1 · Master, helper Seat 2, cpu the CPU build (not a third seat), gpu the GPU build,
+     embedding, reranker. The search index is not a llama pod, so it has no card.
    Live, per port, read from /proc (never estimated): the process, its memory in RAM (anonymous: KV and buffers) and mapped
    from the file (the weights), swap, and page reads from storage per second (on a MoE these are its experts coming in).
    chat.js llamaEnv(tu, port) adds the pod to every start of that port. */
 (function (W) {
   "use strict";
-  /* 3.0.33 role presets: where each seat runs on a 10-core Exynos with an Xclipse GPU (the S26: cores 6-9 are the big
+  /* role presets: where each seat runs on a 10-core Exynos with an Xclipse GPU (the S26: cores 6-9 are the big
      ones). A preset fills only what the model's own settings leave empty; the start script's CFG line shows the result.
-     The search model (8085) has its own default in Core's starter: cores 0-5, 2 threads, CPU. */
-  var ROLE = { 8080: { cores: "6-9", threads: 4 }, 8081: { cores: "2-5", threads: 4 }, 8082: { cores: "0-1", threads: 2 } };
+     Keyed by the server's name in the table, so a moved port keeps the same cores. */
+  var CORES = { main: { cores: "6-9", threads: 4 }, helper: { cores: "2-5", threads: 4 }, cpu: { cores: "0-1", threads: 2 }, embedding: { cores: "0-5", threads: 2 }, reranker: { cores: "0-5", threads: 2 } };
+  var DEFNAME = { main: "gpu", helper: "gpu", cpu: "cpu", gpu: "gpu", embedding: "cpu", reranker: "cpu" };
+  var CARD = {
+    main: { t: "Seat 1 · Master", d: "The MoE or any model, in real RAM. Its file is mapped (mmap), never locked, so the experts stay in the file and come in as needed." },
+    helper: { t: "Seat 2 · Worker and backup", d: "Doctor, Fixer, code and Labs while it waits; Seat 1's backup when Seat 1 is down." },
+    cpu: { t: "CPU build", d: "A small model on the CPU (format, judge). Not a third seat." },
+    gpu: { t: "GPU build", d: "A small model on the GPU." },
+    embedding: { t: "Embedding", d: "Turns text into vectors, so cards are found by meaning. The search index uses it." },
+    reranker: { t: "Reranker", d: "Puts the cards the vectors found in order. The search index wakes it on the first search." }
+  };
+  var ROLE = {}, DEF = {}, PORTS = [], BASE = [], BUS = false;
   function role(port, raw, big) {
+    refresh();
     var r = ROLE[port]; raw = raw || {}; if (!r || !big) return {};
     var out = {}; if (raw.cores === undefined || raw.cores === "") { out.cores = r.cores; if (raw.threads === undefined || raw.threads === "") out.threads = r.threads; }
     return out;
   }
-  var PORTS = [
-    { port: 8080, role: "master", t: "Seat 1 · Master", d: "The MoE or any model, in real RAM. Its file is mapped (mmap), never locked, so the experts stay in the file and come in as needed." },
-    { port: 8081, role: "worker", t: "Seat 2 · Worker and backup", d: "Doctor, Fixer, code and Labs while it waits; Seat 1's backup when Seat 1 is down." },
-    { port: 8082, role: "seat3", t: "Seat 3", d: "A helper or judge next to the search model." },
-    /* 3.0.37 search by meaning is one system on two closed ports: 8085 turns text into vectors (Core starts it with 8086,
-       the search), 8089 puts the cards the vectors found in order (8086 wakes it on the first search and lets it sleep) */
-    { port: 8085, role: "embed", t: "Embedding", d: "Turns text into vectors, so cards are found by meaning; 8086 searches with it." },
-    { port: 8089, role: "rerank", t: "Reranker", d: "Puts the cards the vectors found in order; 8086 wakes it on the first search." }
-  ];
-  /* 3.0.34 ports the owner adds (Tweaks › Ports › New port): kept in X.extraPorts, each with its own pod like the four above */
-  var ROLE_T = { chat: "Chat model", reranker: "Reranker", empty: "Empty seat" };
-  function syncExtra() {
+  function readBus() {
+    var B = W.MeridianBus;
+    if (!B || typeof B.models !== "function") return null;
+    var m = B.models();
+    if (!m || !m.servers) return null;
+    var keys = Object.keys(m.servers);
+    if (!keys.length) return null;
+    var out = [];
+    keys.sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (k) {
+      var s = m.servers[k];
+      if (!s || s.role === "search") return;
+      var card = CARD[s.name] || { t: s.name || ("Port " + k), d: s.what || "" };
+      out.push({ port: Number(k), role: s.role, name: s.name, t: card.t, d: card.d });
+    });
+    return out;
+  }
+  function fillMaps() {
+    Object.keys(ROLE).forEach(function (k) { delete ROLE[k]; });
+    Object.keys(DEF).forEach(function (k) { delete DEF[k]; });
+    PORTS.forEach(function (p) {
+      if (CORES[p.name]) ROLE[p.port] = CORES[p.name];
+      if (DEFNAME[p.name]) DEF[p.port] = DEFNAME[p.name];
+    });
+  }
+  /* the llama pods, read when something asks (the bus may load after this file) plus ports the owner added */
+  function refresh() {
+    var b = readBus();
+    if (b) { BASE = b; BUS = true; }
+    PORTS.length = 0;
+    BASE.forEach(function (p) { PORTS.push({ port: p.port, role: p.role, name: p.name, t: p.t, d: p.d }); });
     var x = xs(), want = x && Array.isArray(x.extraPorts) ? x.extraPorts : [];
-    for (var i = PORTS.length - 1; i >= 0; i--) if (PORTS[i].extra && !want.some(function (w) { return Number(w.port) === PORTS[i].port; })) PORTS.splice(i, 1);
     want.forEach(function (w) {
       var n = Number(w.port); if (!(n >= 1024 && n <= 65535)) return;
-      var have = PORTS.find(function (p) { return p.port === n; });
-      if (!have) PORTS.push(have = { port: n, extra: true });
-      if (have.extra) { have.role = ROLE_T[w.role] ? w.role : "chat"; have.t = String(w.name || "").trim() || ROLE_T[have.role]; have.d = "Added by you: " + ROLE_T[have.role].toLowerCase() + "."; }
+      if (PORTS.some(function (p) { return p.port === n; })) return;
+      var roleName = ROLE_T[w.role] ? w.role : "chat";
+      PORTS.push({ port: n, extra: true, role: roleName, name: "", t: String(w.name || "").trim() || ROLE_T[roleName], d: "Added by you: " + ROLE_T[roleName].toLowerCase() + "." });
     });
     PORTS.sort(function (a, b) { return a.port - b.port; });
+    fillMaps();
     return PORTS;
   }
+  /* ports the owner adds (Tweaks › Ports › New port): kept in X.extraPorts, each with its own pod */
+  var ROLE_T = { chat: "Chat model", reranker: "Reranker", empty: "Empty seat" };
+  function syncExtra() { return refresh(); }
   function addPort(port, role, name, preset) {
     var x = xs(), n = Number(port); if (!x) return "Chat's settings are not ready.";
     if (!(n >= 1024 && n <= 65535)) return "A port is a number from 1024 to 65535.";
@@ -67,7 +97,12 @@
     if (x.portBuild) delete x.portBuild[n];
     try { saveX(); } catch (e) {} syncExtra();
   }
-  function nextFree() { syncExtra(); for (var n = 8083; n < 8200; n++) if (!PORTS.some(function (p) { return p.port === n; })) return n; return 8200; }
+  function nextFree() {
+    refresh();
+    var floor = BUS ? 1024 : 8200;
+    for (var n = floor; n < 9000; n++) if (!PORTS.some(function (p) { return p.port === n; })) return n;
+    return 9000;
+  }
   var DRV = "$HOME/.meridian/drivers", RADV = DRV + "/radv-xclipse", KHR = DRV + "/khronos";
   var ui = { st: {}, prev: {} };
   function e(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -78,17 +113,18 @@
   function env(port) {
     if (!known(port)) return "";
     var D = dir(port);
-    /* 3.0.33 a pod's own build is static: nothing else's libraries may be on the path (the S26's MoE crash, 2026-12-05,
-       was a new binary loading Termux's older libllama-server-impl.so); the driver's env adds back only the driver */
-    return writeEnsure(port) + (Number(port) !== 8085 ? writeEnsure(8085) : "") + 'sh ' + D + '/ensure.sh\n'
+    /* a pod's own build is static: nothing else's libraries may be on the path; the driver's env adds back only the driver.
+       every start also writes the embedding pod, unless this port is that pod */
+    var emb = W.MeridianBus && MeridianBus.model ? MeridianBus.model("embedding") : 0;
+    return writeEnsure(port) + (emb && Number(port) !== emb ? writeEnsure(emb) : "") + 'sh ' + D + '/ensure.sh\n'
       + 'PD=' + D + '; if [ -x $PD/bin/llama-server ]; then export PATH="$PD/bin:$PATH"; unset LD_LIBRARY_PATH; fi; [ -f $PD/env ] && . $PD/env\n';
   }
 
   /* ---------------------------------------------------------------- build presets per port */
   var PROFILES = [["gpu", "GPU build (Vulkan)"], ["cpu", "CPU build (no Vulkan)"], ["mine", "My Build settings (Tweaks › Build)"], ["package", "Termux package (no build)"]];
-  var DEF = { 8080: "gpu", 8081: "gpu", 8082: "cpu", 8085: "cpu", 8089: "cpu" };
   function xs() { try { return typeof X !== "undefined" ? X : null; } catch (x) { return null; } }
   function profile(port) {
+    refresh();
     var x = xs(), v = x && x.portBuild && x.portBuild[port];
     return PROFILES.some(function (p) { return p[0] === v; }) ? v : DEF[port] || "package";
   }

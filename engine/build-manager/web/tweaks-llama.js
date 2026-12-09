@@ -1,6 +1,6 @@
 /* Meridian Chat 3.0.35: Tweaks › llama.cpp, one page for everything llama.cpp is: how a port's model runs (Run), the
    llama.cpp it runs with (Build), what the backends read at start (Drivers) and saved setups (Presets).
-   One port at a time, picked at the top (8080, 8081, 8082, the ports the owner added, 8085 embedding, 8089 reranker).
+   One port at a time, picked at the top (the seats, the CPU and GPU builds, the ports the owner added, the embedding model, the reranker).
    Every page fits one screen: each option with one sentence where there is room and only its name where there is not.
    3.0.37 Run has two tabs, Basics and Advanced, each one screen; the llama-server options are merged by what they do
    (about 18 in all, chat.js ADV_KEYS), so there is no fast pick on Run. Build and Presets keep theirs (Windows 10 logic). */

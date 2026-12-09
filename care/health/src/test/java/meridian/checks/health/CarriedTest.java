@@ -19,7 +19,8 @@ public class CarriedTest {
         assertEquals("storage", fix("cp: error writing 'model.gguf': No space left on device"));
         assertEquals("storage", fix("android.database.sqlite.SQLiteFullException: database or disk is full (code 13 SQLITE_FULL)"));
         assertEquals("deepcheck", fix("android.database.sqlite.SQLiteDatabaseCorruptException: database disk image is malformed"));
-        assertEquals("search", fix("curl: (7) Failed to connect to 127.0.0.1 port 8085 after 0 ms: Connection refused"));
+        assertEquals("search", fix("curl: (7) Failed to connect to 127.0.0.1 port " + meridian.bus.ports.Ports.model("embedding") + " after 0 ms: Connection refused"));
+        assertEquals("search", fix("connection refused on " + meridian.bus.ports.Ports.model("search")));
         assertEquals("termuxagain", fix("bash: python3: command not found"));
         assertEquals("termuxagain", fix("CANNOT LINK EXECUTABLE \"llama-server\": library \"libc++_shared.so\" not found"));
         assertEquals("termuxagain", fix("ModuleNotFoundError: No module named 'numpy'"));

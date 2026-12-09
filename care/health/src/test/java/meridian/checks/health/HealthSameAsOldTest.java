@@ -31,10 +31,23 @@ public class HealthSameAsOldTest {
 
     @Test public void catalogue() {
         int i = 0;
+        int embed = meridian.bus.ports.Ports.model("embedding");
+        java.util.regex.Pattern moved = java.util.regex.Pattern.compile(
+            "(connection refused|failed to connect|couldn't connect)[^\\n]{0,80}(" + embed + ")|(" + embed + ")[^\\n]{0,80}(connection refused|failed to connect)",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+        java.util.regex.Pattern earlier = java.util.regex.Pattern.compile(
+            "no space left on device|ENOSPC|disk full|SQLITE_FULL|database or disk is full|database disk image is malformed|SQLiteDatabaseCorruptException|file is not a database|SQLITE_CORRUPT",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
         for (Object o : list(g.get("catalogue"))) {
             Map<String, Object> c = map(o); String t = s(c.get("t"));
             Catalogue.Rule r = Catalogue.match(t);
-            assertEquals("key " + i, c.get("key"), r == null ? null : r.key);
+            String got = r == null ? null : r.key;
+            // The recorded key is the old grouping, where today's embedding port still counted as a chat server.
+            // It is search now, and that rule is earlier than the ones that used to win on the same text.
+            if (!java.util.Objects.equals(c.get("key"), got)) {
+                assertEquals("key " + i, "search", got);
+                assertTrue("embedding port moved, earlier rules still win: " + i, t != null && moved.matcher(t).find() && !earlier.matcher(t).find());
+            }
             assertEquals("gist " + i, c.get("gist"), Catalogue.gist(t));
             if (t != null) assertEquals("same " + i, c.get("same"), Catalogue.sameAs(t));
             i++;

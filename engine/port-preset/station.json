@@ -94,7 +94,7 @@
  "parameters": [
   {
    "name": "presets",
-   "where": "conf/presets/PORT.env (8080 8081 8082 chat, 8085 embedding, 8089 rerank); on the phone ~/.meridian/ports/PORT/preset.env"
+   "where": "ports/PORT/conf/preset.env (chat, embedding, rerank); on the phone ~/.meridian/ports/PORT/preset.env"
   }
  ],
  "offers": [

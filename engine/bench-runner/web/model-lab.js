@@ -287,7 +287,7 @@
   /* ---------------------------------------------------------------- JSON, instructions, long context */
   var JSON_CASES = [
     ["Ana is 31 years old.", { name: "Ana", age: 31 }], ["The Galaxy S26 has 12 GB of RAM.", { phone: "Galaxy S26", ram_gb: 12 }],
-    ["Zagreb is in Croatia.", { city: "Zagreb", country: "Croatia" }], ["The build passed: true.", { passed: true }], ["Port 8084 serves the All-known model.", { port: 8084, role: "All-known" }],
+    ["Zagreb is in Croatia.", { city: "Zagreb", country: "Croatia" }], ["The build passed: true.", { passed: true }], ["Port 9070 serves the All-known model.", { port: 9070, role: "All-known" }],
     ["The model Qwen3.5-2B needs 1.6 GB.", { model: "Qwen3.5-2B", size_gb: 1.6 }], ["Marko ordered 3 coffees.", { name: "Marko", coffees: 3 }],
     ["Dark mode is off.", { dark_mode: false }], ["The meeting is in room B12 at 14:30.", { room: "B12", time: "14:30" }],
     ["Run it with 4 threads and 40 GPU layers.", { threads: 4, gpu_layers: 40 }]

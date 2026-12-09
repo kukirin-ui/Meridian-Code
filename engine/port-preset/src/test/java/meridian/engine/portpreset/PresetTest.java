@@ -3,6 +3,7 @@ package meridian.engine.portpreset;
 import static org.junit.Assert.*;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -19,22 +20,43 @@ public final class PresetTest {
     }
     static String script(String n) { return Paths.get("script/" + n).toAbsolutePath().toString(); }
 
-    @Test public void theShippedPresetsAreValidOnePerPort() throws Exception {
-        for (int p : new int[] { 8080, 8081, 8082, 8083, 8084, 8085 }) {
-            Path f = Paths.get("../../ports/" + p + "/conf/preset.env"); Preset x = Preset.read(Files.readString(f));
-            assertNull(p + "", x.problem()); assertEquals(p, x.port());
-            assertEquals("OK " + p + " " + x.role(), sh("sh", script("check.sh"), f.toString())[0]);
-            assertEquals(Preset.read(x.text()).values, x.values);
+    static Path presetWithRole(String role) throws Exception {
+        try (DirectoryStream<Path> s = Files.newDirectoryStream(Paths.get("../../ports"))) {
+            for (Path d : s) {
+                Path f = d.resolve("conf/preset.env");
+                if (!Files.isRegularFile(f)) continue;
+                Preset x = Preset.read(Files.readString(f));
+                if (role.equals(x.role())) return f;
+            }
         }
-        assertEquals("embedding", Preset.read(Files.readString(Paths.get("../../ports/8084/conf/preset.env"))).role());
-        assertEquals("rerank", Preset.read(Files.readString(Paths.get("../../ports/8085/conf/preset.env"))).role());
+        throw new AssertionError("no preset for " + role);
+    }
+
+    @Test public void theShippedPresetsAreValidOnePerPort() throws Exception {
+        int n = 0; boolean embed = false, rerank = false;
+        try (DirectoryStream<Path> s = Files.newDirectoryStream(Paths.get("../../ports"))) {
+            for (Path d : s) {
+                if (!d.getFileName().toString().matches("\\d+")) continue;
+                Path f = d.resolve("conf/preset.env");
+                if (!Files.isRegularFile(f)) continue;
+                int p = Integer.parseInt(d.getFileName().toString());
+                Preset x = Preset.read(Files.readString(f));
+                assertNull(p + "", x.problem()); assertEquals(p, x.port());
+                assertEquals("OK " + p + " " + x.role(), sh("sh", script("check.sh"), f.toString())[0]);
+                assertEquals(Preset.read(x.text()).values, x.values);
+                if ("embedding".equals(x.role())) embed = true;
+                if ("rerank".equals(x.role())) rerank = true;
+                n++;
+            }
+        }
+        assertTrue(n >= 6); assertTrue(embed); assertTrue(rerank);
     }
 
     /** any model for any role: a preset names no model-specific flag, and a role's own flag is not the owner's to set */
     @Test public void anyModelForAnyRole() throws Exception {
         for (String role : new String[] { "chat", "embedding", "rerank" })
             for (String model : new String[] { "/m/bge-m3.gguf", "/m/nomic-embed-text-v1.5.Q8_0.gguf", "/m/jina-reranker-v2.gguf", "/m/whatever-I-like.gguf" }) {
-                Preset p = Preset.read(Files.readString(Paths.get("../../ports/8085/conf/preset.env"))).with("ROLE", role).with("MODEL", model);
+                Preset p = Preset.read(Files.readString(presetWithRole("rerank"))).with("ROLE", role).with("MODEL", model);
                 assertNull(role + " " + model, p.problem());
                 assertEquals("ARGS", p.with("ARGS", "-np 1 --reranking").problem());
             }
@@ -42,8 +64,8 @@ public final class PresetTest {
 
     /** 1,000 presets with one or two values changed: the script and the Java name the same problem, or none */
     @Test public void theScriptAndTheJavaAgree() throws Exception {
-        String base = Files.readString(Paths.get("../../ports/8085/conf/preset.env"));
-        String[][] vals = { { "ROLE", "chat", "embedding", "rerank", "vision", "" }, { "PORT", "8085", "80", "1024", "1025", "65535", "65536", "008085", "x", "" },
+        String base = Files.readString(presetWithRole("rerank"));
+        String[][] vals = { { "ROLE", "chat", "embedding", "rerank", "vision", "" }, { "PORT", "8070", "80", "1024", "1025", "65535", "65536", "008070", "x", "" },
             { "BUILD", "cpu", "gpu", "package", "vulkan" }, { "MODEL", "/m.gguf", "m.gguf", "" }, { "CTX", "2048", "2k", "" }, { "THREADS", "2", "-1" },
             { "CORES", "0-5", "", "0,1", "a" }, { "NGL", "0", "99", "x" }, { "WAIT", "60", "" },
             { "ARGS", "-np 1 -b 2048", "--embedding", "--pooling last", "--reranking", "-np 1 --rerank", "--embeddings -np 1", "-np 1; ls", "-np 1 $(x)", "", "-ot blk\\.(1[0-9])\\.ffn_.*_exps=CPU", "-ot blk.(1[0-9]).ffn_.*_exps=CPU", "--chat-template-kwargs {\"enable_thinking\":false}", "-np 1 | ls", "-np 1 `id`", "a&b", "x>y" },
@@ -60,7 +82,7 @@ public final class PresetTest {
     }
 
     @Test public void setChangesOneKeyAndRefusesWhatWouldBreakThePreset() throws Exception {
-        Path f = Files.createTempFile("preset", ".env"); Files.copy(Paths.get("../../ports/8085/conf/preset.env"), f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Path f = Files.createTempFile("preset", ".env"); Files.copy(presetWithRole("rerank"), f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         String before = Files.readString(f);
         assertEquals("SET THREADS", sh("sh", script("set.sh"), f.toString(), "THREADS", "4")[0]);
         assertEquals("4", Preset.read(Files.readString(f)).get("THREADS"));

@@ -61,7 +61,7 @@ public final class Table {
             if (!(keep.equals("always") || keep.equals("demand") || keep.equals("manual")) || !(idle instanceof Double) || (Double) idle != Math.rint((Double) idle) || (Double) idle < 0 || (Double) idle > 720)
                 throw new IllegalArgumentException("models: server " + port + ": keep must be always, demand or manual and idle 0-720 minutes");
             String role = v.containsKey("role") ? str(v.get("role")) : "chat";
-            if (!ROLES.contains(role)) throw new IllegalArgumentException("models: server " + port + ": role must be chat, embedding or rerank");
+            if (!ROLES.contains(role)) throw new IllegalArgumentException("models: server " + port + ": role must be chat, embedding, rerank or search");
             servers.add(new Server(Integer.parseInt(port), owner, str(v.get("name")), str(v.get("what")), keep, ((Double) idle).intValue(), role));
         }
         List<Job> jobs = new ArrayList<>();
@@ -73,7 +73,7 @@ public final class Table {
             List<Object> ps = v.get("ports") instanceof List ? (List<Object>) v.get("ports") : List.of();
             if (ps.isEmpty() || (kind.equals("seat") && ps.size() != 1)) throw new IllegalArgumentException("models: job " + name + ": a seat has one port, a chain at least one");
             String role = v.containsKey("role") ? str(v.get("role")) : "chat";
-            if (!ROLES.contains(role)) throw new IllegalArgumentException("models: job " + name + ": role must be chat, embedding or rerank");
+            if (!ROLES.contains(role)) throw new IllegalArgumentException("models: job " + name + ": role must be chat, embedding, rerank or search");
             int[] ports = new int[ps.size()];
             for (int i = 0; i < ports.length; i++) {
                 ports[i] = ((Number) ps.get(i)).intValue();
@@ -86,7 +86,7 @@ public final class Table {
         return new Table(servers, jobs);
     }
 
-    static final Set<String> ROLES = Set.of("chat", "embedding", "rerank");
+    static final Set<String> ROLES = Set.of("chat", "embedding", "rerank", "search");
 
     /**
      * The table from where it lives. ports: each port's conf/port.json text; roles: the ROLE each port's preset.env runs
@@ -100,8 +100,10 @@ public final class Table {
             int port = e.getKey(); Map<String, Object> v = map(Json.parse(e.getValue()), "port " + port + "'s port.json");
             if (!(v.get("port") instanceof Double) || ((Double) v.get("port")).intValue() != port) throw new IllegalArgumentException("models: ports/" + port + "/conf/port.json names port " + v.get("port"));
             String preset = roles.get(port);
-            if (preset == null) continue;
-            if (!preset.equals(str(v.get("role")))) throw new IllegalArgumentException("models: port " + port + ": port.json says " + v.get("role") + ", its preset runs " + preset);
+            String declared = str(v.get("role"));
+            if (preset == null) {
+                if (!"search".equals(declared)) continue;   /* a llama port without its preset runs nothing; the search index is not a llama server */
+            } else if (!preset.equals(declared)) throw new IllegalArgumentException("models: port " + port + ": port.json says " + v.get("role") + ", its preset runs " + preset);
             sv.put(String.valueOf(port), v);
         }
         Map<String, Object> j = map(Json.parse(jobs), "jobs.json");
@@ -125,6 +127,8 @@ public final class Table {
 
     public Job job(String name) { if (name == null) return null; for (Job j : jobs) if (j.name.equals(name)) return j; return null; }
     public Server server(int port) { for (Server s : servers) if (s.port == port) return s; return null; }
+    /** the port of the first server with this role (chat is the lowest numbered seat), or -1 */
+    public int byRole(String role) { if (role == null) return -1; for (Server s : servers) if (role.equals(s.role)) return s.port; return -1; }
     /** the servers an app owns, in table order */
     public int[] portsOf(String owner) { List<Integer> l = new ArrayList<>(); for (Server s : servers) if (s.owner.equals(owner)) l.add(s.port); int[] o = new int[l.size()]; for (int i = 0; i < o.length; i++) o[i] = l.get(i); return o; }
 

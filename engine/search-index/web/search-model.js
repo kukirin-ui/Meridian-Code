@@ -1,5 +1,5 @@
-/* Meridian Chat 3.0.32: Tweaks › Search model. Core's own small model (Qwen3-Embedding-0.6B in Termux, port 8085, with the
-   vector-search proxy on 8086) is what finds things by meaning: Core's knowledge, the Fixer's retrieval. It runs on this
+/* Meridian Chat 3.0.32: Tweaks › Search model. Core's own small model (Qwen3-Embedding-0.6B in Termux, the embedding port, with the
+   search index) is what finds things by meaning: Core's knowledge, the Fixer's retrieval. It runs on this
    phone's hardware like any model, so it has its own settings, its own Auto-tweak and an On/Off that Core honours.
    The settings live in Termux at ~/.meridian/search.conf (KEY=value lines; Core's starter reads them with sed, never runs
    them): off, threads, cores (taskset list; default 0-5, the small cores, so a chat model keeps the big ones), ctx, batch,
@@ -25,8 +25,14 @@
     return ["off=" + (c.off ? 1 : 0), "threads=" + c.threads, "cores=" + c.cores, "ctx=" + c.ctx, "batch=" + c.batch, "ubatch=" + c.ubatch, "ngl=" + c.ngl].join("\n") + "\n";
   }
   function run(sc, polls) { return typeof W.termuxRun === "function" ? W.termuxRun(sc, polls || 60) : Promise.resolve({ ok: false, out: "Termux is not linked" }); }
-  /* the server on 8085, whoever started it: kill it so the new settings take effect */
-  var STOP = 'for p in $(pgrep -f "llama-server .*--port 8085" 2>/dev/null); do kill "$p" 2>/dev/null; done; sleep 1';
+  function ports() {
+    var B = W.MeridianBus;
+    var e = B && B.model ? B.model("embedding") : 0, s = B && B.model ? B.model("search") : 0;
+    if (!(e > 0 && s > 0)) throw new Error("the port table has no embedding server or no search index");
+    return { e: e, s: s };
+  }
+  /* the embedding server, whoever started it: kill it so the new settings take effect */
+  function stopSh(e) { return 'for p in $(pgrep -f "llama-server .*--port ' + e + '" 2>/dev/null); do kill "$p" 2>/dev/null; done; sleep 1'; }
   var STARTER_URL = "search-up.sh";
   function starterText() {
     if (starterText.have) return Promise.resolve(starterText.have);
@@ -42,8 +48,9 @@
     var c = clean(cfg()); opt = opt || {};
     ST.busy = c.off ? "Turning it off…" : "Starting it with these settings…"; ST.msg = ""; repaint();
     return starterText().then(function (starter) {
+      var P = ports();
       var sc = 'mkdir -p "$HOME/.meridian" && echo ' + b64(confText(c)) + ' | base64 -d > "$HOME/.meridian/search.conf"\n'
-        + (c.off ? "" : STOP + "\n") + 'echo ' + b64(starter) + ' | base64 -d > "$HOME/.meridian/search-up.sh"\nbash "$HOME/.meridian/search-up.sh"';
+        + (c.off ? "" : stopSh(P.e) + "\n") + 'echo ' + b64(starter) + ' | base64 -d > "$HOME/.meridian/search-up.sh"\nbash "$HOME/.meridian/search-up.sh" ' + P.e + " " + P.s;
       return run(sc, 400);
     }).then(function (r) {
       var o = String(r.out || ""); ST.busy = ""; ST.out = o.split("\n").filter(function (l) { return /^(STEP|OK|READY|FAILED|KILLED|OFF|UNRESOLVED|LOW_RAM)/.test(l); }).slice(-6).join("\n");
@@ -61,8 +68,9 @@
   }
   function check(repaint) {
     ST.busy = "Looking…"; repaint();
-    return run('h() { curl -fsS -m 3 "http://127.0.0.1:$1/health" >/dev/null 2>&1 && echo up || echo down; }\necho "E $(h 8085) S $(h 8086)"\n'
-      + 'p=$(pgrep -f "llama-server .*--port 8085" 2>/dev/null | head -n 1); [ -n "$p" ] && { echo "CMD $(tr "\\0" " " < /proc/$p/cmdline | cut -c1-300)"; echo "CPUS $(taskset -cp $p 2>/dev/null | sed "s/.*: //")"; echo "RSS $(grep VmRSS /proc/$p/status | tr -dc 0-9)"; }\n'
+    var P = ports();
+    return run('h() { curl -fsS -m 3 "http://127.0.0.1:$1/health" >/dev/null 2>&1 && echo up || echo down; }\necho "E $(h ' + P.e + ') S $(h ' + P.s + ')"\n'
+      + 'p=$(pgrep -f "llama-server .*--port ' + P.e + '" 2>/dev/null | head -n 1); [ -n "$p" ] && { echo "CMD $(tr "\\0" " " < /proc/$p/cmdline | cut -c1-300)"; echo "CPUS $(taskset -cp $p 2>/dev/null | sed "s/.*: //")"; echo "RSS $(grep VmRSS /proc/$p/status | tr -dc 0-9)"; }\n'
       + 'cat "$HOME/.meridian/search.conf" 2>/dev/null | sed "s/^/CONF /"', 30).then(function (r) {
       var o = String(r.out || ""), m = /E (\w+) S (\w+)/.exec(o) || [], cmd = (o.match(/^CMD (.*)$/m) || [])[1] || "", cpus = (o.match(/^CPUS (.*)$/m) || [])[1] || "", rss = Number((o.match(/^RSS (\d+)/m) || [])[1]) || 0;
       ST.status = { emb: m[1] === "up", srch: m[2] === "up", cmd: cmd, cpus: cpus, mb: Math.round(rss / 1024), off: /^CONF off=1$/m.test(o) };
@@ -119,15 +127,16 @@
   }
 
   /* ---------------------------------------------------------------- the card */
-  /* 3.0.37 the embedding port's settings in the ports' look: only what an embedding model has; which llama.cpp is the port's
-     own build (Tweaks › llama.cpp › 8085 › Build), so there is no package/build choice here any more */
+  /* the embedding port's settings in the ports' look: only what an embedding model has; which llama.cpp is the port's
+     own build (Tweaks › llama.cpp › the embedding port › Build), so there is no package/build choice here any more */
   function field(k, lab, v, sentence) {
     return '<div class="tw-opt' + (sentence ? "" : " tight") + '" data-twk="sm.' + k + '"><div class="tw-l"><b>' + e(lab) + '<em class="tw-ok">✓ saved</em></b>' + (sentence ? '<span>' + e(sentence) + '</span>' : '') + '</div>'
       + '<input class="tw-in" data-smk="' + k + '" value="' + e(v) + '" inputmode="' + (k === "cores" ? "text" : "numeric") + '"' + (ST.busy ? " disabled" : "") + '></div>';
   }
   function card() {
     css(); var c = cfg(), s = ST.status, best = rank()[0];
-    var h = '<div class="x-card" id="smcard"><div class="tw-t"><b>Embedding</b><span>port 8085 · search by meaning through 8086</span></div>'
+    var where = (function () { try { var P = ports(); return "port " + P.e + " · search by meaning through " + P.s; } catch (e) { return "the embedding model and the search index"; } })();
+    var h = '<div class="x-card" id="smcard"><div class="tw-t"><b>Embedding</b><span>' + e(where) + '</span></div>'
       + '<div class="tw-seg two" role="radiogroup" aria-label="Embedding on or off"><button type="button" data-smon="1" class="' + (c.off ? "" : "on") + '"' + (ST.busy ? " disabled" : "") + '>On</button><button type="button" data-smon="0" class="' + (c.off ? "on" : "") + '"' + (ST.busy ? " disabled" : "") + '>Off</button></div>'
       + (c.off ? '<p class="tw-note bad">Off: cards are found by words only, in Chat, Core and the Fixer.</p>' : "")
       + (s ? '<div class="tw-stat' + (s.emb && s.srch ? "" : s.off ? " off" : " bad") + '">' + (s.emb && s.srch ? "Running" : s.off ? "Off" : "Not answering") + (s.mb ? " · " + s.mb + " MB" : "") + (s.cpus ? " · cores " + e(s.cpus) : "") + '</div>' : "")

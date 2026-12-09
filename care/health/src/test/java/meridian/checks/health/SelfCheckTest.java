@@ -34,7 +34,7 @@ public class SelfCheckTest {
         f.careFailed = List.of("vacuum: locked");
         f.setup = List.of(new SelfCheck.SetupStep("termuxsetup", "Termux's part", "done", "", ""),
                           new SelfCheck.SetupStep("models", "The models", "failed", "SHA-256 mismatch", "Chat needs them."));
-        f.searchWhy = "FAILED port 8085 is occupied"; f.searchUp = false;
+        f.searchWhy = "FAILED port is occupied"; f.searchUp = false;
         f.crashes = List.of(new SelfCheck.Crash("chat", NOW - 1000, "NullPointerException"));
         f.errors = List.of(new SelfCheck.Err("Chat · job", NOW - 5000, "curl: (7) Failed to connect to 127.0.0.1 port 8080: Connection refused"),
                            new SelfCheck.Err("Chat · job", NOW - 4000, "curl: (7) Failed to connect to 127.0.0.1 port 8080: Connection refused"),
@@ -63,7 +63,7 @@ public class SelfCheckTest {
 
     @Test public void portsNotStartedAreNotProblems() {
         SelfCheck.Facts f = healthy();
-        f.ports = List.of(new SelfCheck.Port(8083, "NullCloud model", false, false, null), new SelfCheck.Port(8089, "Reranker", false, true, null));
+        f.ports = List.of(new SelfCheck.Port(8083, "NullCloud model", false, false, null), new SelfCheck.Port(8099, "Reranker", false, true, null));
         assertEquals(List.of(), ids(SelfCheck.look(f)));
     }
 

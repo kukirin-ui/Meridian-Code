@@ -124,7 +124,7 @@
   {
    "id": "meridian-man-chat-lessons-skills-and-the-knowledge-pack",
    "title": "Meridian Chat: Lessons, skills and the knowledge pack",
-   "body": "Lessons keeps what the family learned (kept lessons, lessons by branch, the English dictionary). Skills shows the skill branches and sub-branches. The knowledge pack is the cards that come with Meridian; search by meaning over them runs in Termux (ports 8085 and 8086), plain word search always works.",
+   "body": "Lessons keeps what the family learned (kept lessons, lessons by branch, the English dictionary). Skills shows the skill branches and sub-branches. The knowledge pack is the cards that come with Meridian; search by meaning over them runs in Termux (the embedding model and the search index), plain word search always works.",
    "url": "meridian:manual/chat#lessons-skills-and-the-knowledge-pack"
   },
   {
@@ -286,7 +286,7 @@
   {
    "id": "meridian-man-troubleshooting-search-by-meaning-is-not-running",
    "title": "Meridian troubleshooting: Search by meaning is not running",
-   "body": "Search by meaning runs in Termux on ports 8085 and 8086; plain word search always works. Core keeps it running by itself. Repair starts it again in Termux and waits for its answer. If Termux gave no answer, Termux may not be running, or Core may not be allowed to run commands in it (see \"Core is not allowed to run Termux commands\").",
+   "body": "Search by meaning runs in Termux on the embedding model and the search index; plain word search always works. Core keeps it running by itself. Repair starts it again in Termux and waits for its answer. If Termux gave no answer, Termux may not be running, or Core may not be allowed to run commands in it (see \"Core is not allowed to run Termux commands\").",
    "url": "meridian:manual/troubleshooting#search-by-meaning-is-not-running"
   },
   {

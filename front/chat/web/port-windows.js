@@ -1,5 +1,5 @@
 /* Meridian Chat 3.0.34: the ports, each in its own window.
-   Tweaks › Ports shows one card per model port (8080, 8081, 8082, the search model, and every port the owner adds): its
+   Tweaks › Ports shows one card per llama pod (the seats, the CPU and GPU builds, the embedding model, the reranker, and every port the owner adds): its
    model, its state, its build, Load and Stop. A tap on a port opens its window: a panel that floats over everything, moves
    with a finger (its bar), resizes (its corner), shrinks to a chip at the bottom and closes. Several can be open, each live.
    Inside a window, one port only:
@@ -24,9 +24,9 @@
   function pdir(port) { return "$HOME/.meridian/ports/" + Number(port); }
   /* which of Chat's seats a port is: 8080 the fixer, the helper's and the judge's ports; "" for the others */
   function seatOf(port) { port = Number(port); if (port === MAIN_PORT) return "fixer"; return ROLE_KEYS.find(function (r) { return ROLES[r].port === port; }) || ""; }
-  function isSearch(port) { return info(port).role === "embed"; }
+  function isSearch(port) { var r = info(port).role; return r === "embed" || r === "embedding"; }
   function isExtra(port) { return !!info(port).extra; }
-  /* 3.0.37 search by meaning (ADR-0017): 8085 the embedding (Core starts it with the search), 8089 the reranker (8086
+  /* search by meaning: the embedding port (Core starts it with the search index) and the reranker (the search index
      wakes it). A closed port: its own build, its own file and only a reranker's settings; no chat template, no thinking. */
   function isSem(port) { return info(port).role === "rerank"; }
   var SEM_DEF = { rerank: { threads: 2, ctx: 4096, b: 4096, ub: 4096, ngl: 0, cores: "0-5", idle: 10 } };
@@ -41,13 +41,13 @@
   }
   function semFound(port) { return ((X.mesh && X.mesh.semantic) || []).filter(function (f) { return /rerank/i.test(f.path); }); }
   /* a closed port: it runs only what its build preset says. A build preset runs the port's own build and nothing else (not
-     ready yet: it says so and does not start); "Termux package" runs Termux's. The same script is the one 8086 wakes. */
+     ready yet: it says so and does not start); "Termux package" runs Termux's. The same script is the one the search index wakes. */
   /* the reranker's preset from its settings (Tweaks › llama.cpp › its port); engine/start-port starts it */
   function semPreset(port) {
     var c = semCfg(port), n = function (v, d) { v = parseInt(v, 10); return v > 0 || v === 0 ? v : d; };
     return MeridianPreset.forModel(port, { file: c.file }, { ctx: n(c.ctx, 4096), b: n(c.b, 4096), ub: n(c.ub, 4096), threads: n(c.threads, 2), ngl: n(c.ngl, 0), cores: c.cores }, "rerank");
   }
-  /* what 8086 needs to wake and sleep it: the start script and the idle minutes, written a moment after the last change */
+  /* what the search index needs to wake and sleep it: the start script and the idle minutes, written a moment after the last change */
   function semWriteSoon(port) {
     clearTimeout(S.semT); S.semT = setTimeout(function () {
       var c = semCfg(port), P = pdir(port);
@@ -75,10 +75,10 @@
     if (found.length) h += '<div class="tw-chips">' + found.slice(0, 4).map(function (f) { var on = f.path === c.file; return '<button type="button" class="' + (on ? "on" : "") + '" data-pwsemuse="' + port + '|' + e(f.path) + '">' + e(f.path.replace(/^.*\//, "").replace(/\.gguf$/i, "")) + '</button>'; }).join("") + '</div>';
     else h += '<p class="tw-note">Ports › Find models lists the rerankers on this phone here.</p>';
     h += row("cores", "Cores", "Small cores, like 0-5, leave the big ones to the chat models.", inp("cores", "all"))
-      + row("idle", "Sleeps after", "Minutes without a search before 8086 stops it; 0 keeps it awake.", inp("idle", String(d.idle)))
+      + row("idle", "Sleeps after", "Minutes without a search before the search index stops it; 0 keeps it awake.", inp("idle", String(d.idle)))
       + '<div class="tw-g2">' + row("threads", "Threads", "", inp("threads", String(d.threads))) + row("ngl", "GPU layers", "", inp("ngl", String(d.ngl)))
       + row("ctx", "Context", "", inp("ctx", String(d.ctx))) + row("ub", "Micro batch", "", inp("ub", String(d.ub))) + '</div>'
-      + '<p class="tw-note">A question and one card must fit the micro batch. 8086 wakes it on the first search.</p>';
+      + '<p class="tw-note">A question and one card must fit the micro batch. The search index wakes it on the first search.</p>';
     return h;
   }
 
@@ -346,7 +346,7 @@
   function modelPage(w) {
     var port = w.port, m = modelOf(port);
     if (isSem(port)) return '<div class="tw-sem">' + semRows(port) + '</div><div class="pw-acts"><button type="button" class="pw-b pri" data-pwload="' + port + '"' + (S.busy[port] || !m ? " disabled" : "") + '>' + (upOf(port) ? "Reload" : "Load") + '</button></div>';
-    if (isSearch(port)) return '<p class="pw-note">The embedding model of search by meaning. Its settings are in Tweaks › llama.cpp › 8085; Core starts it with 8086.</p><div class="pw-acts"><button type="button" class="pw-b pri" data-pwload="' + port + '">Its settings</button></div>';
+    if (isSearch(port)) return '<p class="pw-note">The embedding model of search by meaning. Its settings are in Tweaks › llama.cpp, on this port. Core starts it with the search index.</p><div class="pw-acts"><button type="button" class="pw-b pri" data-pwload="' + port + '">Its settings</button></div>';
     var h = '<div class="pw-lbl">On this port</div>';
     h += m ? '<div class="pw-mrow on"><div><b>' + e(m.name) + '</b><small>' + e([qOf(m), m.bytes ? (m.bytes / 1073741824).toFixed(1) + " GB" : "", state(port).t].filter(Boolean).join(" · ")) + '</small></div>'
       + '<button type="button" class="pw-b pri" data-pwload="' + port + '"' + (S.busy[port] ? " disabled" : "") + '>' + (upOf(port) ? "Reload" : "Load") + '</button></div>' : '<p class="pw-note">No model yet. Pick one below.</p>';
@@ -384,7 +384,7 @@
   function testPage(w) {
     var port = w.port, t = S.test[port] || "", up = upOf(port) || (stOf(port) || {}).pid;
     if (isSearch(port)) return '<div class="pw-tl"><button type="button" class="pw-b pri" data-pwtest="' + port + '|embed">Make one vector</button><span>Reads how many numbers one text becomes, from the running embedding server.</span></div>'
-      + '<div class="pw-tl"><button type="button" class="pw-b" data-pwtest="' + port + '|props">Health</button><span>/health and /props of 8085</span></div><pre class="pw-term short" data-pwtestout="' + port + '">' + e(t || "(no test yet)") + '</pre>';
+      + '<div class="pw-tl"><button type="button" class="pw-b" data-pwtest="' + port + '|props">Health</button><span>/health and /props of this port</span></div><pre class="pw-term short" data-pwtestout="' + port + '">' + e(t || "(no test yet)") + '</pre>';
     if (isSem(port)) { var rer = true;
       return '<div class="pw-tl"><button type="button" class="pw-b pri" data-pwtest="' + port + '|' + (rer ? "rerank" : "embed") + '"' + (up ? "" : " disabled") + '>' + (rer ? "Score a known pair" : "Make one vector") + '</button><span>' + (rer ? "The right card must score higher than the wrong one; some GGUF conversions score everything near 0." : "Reads how many numbers one text becomes, from the running server.") + '</span></div>'
         + '<div class="pw-tl"><button type="button" class="pw-b" data-pwtest="' + port + '|props"' + (up ? "" : " disabled") + '>Health</button><span>/health and /props of this port</span></div>'

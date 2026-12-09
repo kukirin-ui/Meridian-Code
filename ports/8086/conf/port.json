@@ -1,0 +1,9 @@
+{
+ "port": 8086,
+ "role": "search",
+ "owner": "core",
+ "name": "search",
+ "keep": "always",
+ "idle": 0,
+ "what": "The search index server: vectors first, then the reranker"
+}

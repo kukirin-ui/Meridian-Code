@@ -412,11 +412,15 @@ public final class Maintenance {
 
     static final long SEARCH_WAIT_MS = 240_000;
 
-    /** start search by meaning with Core's own starter (asset termux/search-up.sh); null: it answers; else why not, in plain words */
+    /** start search by meaning with Core's own starter (asset termux/search-up.sh); null: it answers; else why not, in plain words.
+     *  Termux runs the text with bash -c, so the embedding and search ports are written in after the shebang (the script also takes them as arguments). */
     static String startSearch(Context c) throws InterruptedException {
+        int ep = Ports.model("embedding"), sp = Ports.model("search");
+        if (ep < 1 || sp < 1) return "The port table has no embedding server or no search index.";
         String id = "maint-search-" + System.currentTimeMillis(), script;
         try (InputStream in = c.getAssets().open("termux/search-up.sh")) { ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n); script = b.toString("UTF-8"); }
         catch (java.io.IOException e) { return "Core's search starter is missing from this build (" + e.getMessage() + ")."; }
+        script = withPorts(script, ep, sp);
         progress("search", "asking Termux to start it");
         c.startForegroundService(new Intent(com.meridian.core.work.WorkService.ACTION).setClass(c, com.meridian.core.work.WorkService.class)
             .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", script).putExtra("stream", true));
@@ -434,5 +438,12 @@ public final class Maintenance {
             } catch (Exception ignored) { }
         }
         return searchUp() ? null : "Termux gave no answer in 4 minutes: open Termux once (so Android lets it run), then Repair again.";
+    }
+
+    /** ports after the shebang, so a file exec keeps its first line and bash -c still sees them */
+    static String withPorts(String script, int ep, int sp) {
+        String line = "EP=" + ep + "; SP=" + sp + "\n";
+        if (script.startsWith("#!")) { int nl = script.indexOf('\n'); if (nl >= 0) return script.substring(0, nl + 1) + line + script.substring(nl + 1); }
+        return line + script;
     }
 }

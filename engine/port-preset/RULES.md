@@ -15,7 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. Every port has one preset in one format: ROLE, PORT, BUILD, MODEL, CTX, THREADS, CORES, NGL, ARGS, WAIT; 8080 8081 8082 chat, 8085 embedding, 8089 rerank  
+1. Every port has one preset in one format: ROLE, PORT, BUILD, MODEL, CTX, THREADS, CORES, NGL, ARGS, WAIT; chat on the main seats, the CPU build and the GPU build, embedding on the embedding port, rerank on the reranker. The search index is not a llama server and has no preset.  
    Checked by: PresetTest.theShippedPresetsAreValidOnePerPort
 2. A preset is read, never run; a value outside its form is refused  
    Checked by: PresetTest.theScriptAndTheJavaAgree

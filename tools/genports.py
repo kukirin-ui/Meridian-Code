@@ -124,7 +124,28 @@ def java(apps, ports, models):
     for n, p in ports.items():
         o.append("        { %s, %s, %s, %s, %s, %s }," % (jstr(n), jstr(p["type"]), jstr(p["owner"]), jstr(json.dumps(p["schema"], separators=(",", ":"), sort_keys=True)),
                                                          jstr("1" if p["keyed"] else ""), jstr(str(p["maxBytes"]))))
-    o += ["    };", "}", ""]
+    o += ["    };", "    /** port, role, owner, name, keep. One row per ports/PORT/conf/port.json. */", "    public static final String[][] MODELS = {"]
+    for port, v in models["servers"].items():
+        o.append("        { %s, %s, %s, %s, %s }," % (jstr(port), jstr(v["role"]), jstr(v["owner"]), jstr(v["name"]), jstr(v["keep"])))
+    o += ["    };",
+          "    /** the first server of this role, or -1. chat is the lowest numbered seat. */",
+          "    public static int model(String role) {",
+          "        if (role == null) return -1;",
+          "        for (String[] m : MODELS) if (role.equals(m[1])) return Integer.parseInt(m[0]);",
+          "        return -1;",
+          "    }",
+          "    /** the server with this name (main, helper, cpu, gpu, embedding, reranker, search), or -1. */",
+          "    public static int named(String name) {",
+          "        if (name == null) return -1;",
+          "        for (String[] m : MODELS) if (name.equals(m[3])) return Integer.parseInt(m[0]);",
+          "        return -1;",
+          "    }",
+          "    public static String nameOf(int port) {",
+          "        String p = String.valueOf(port);",
+          "        for (String[] m : MODELS) if (p.equals(m[0])) return m[3];",
+          "        return \"\";",
+          "    }",
+          "}", ""]
     return "\n".join(o)
 
 

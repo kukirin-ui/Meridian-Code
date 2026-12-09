@@ -7,7 +7,8 @@
  "state": "built",
  "purpose": "Gaming's posture for one game (DND, Game Mode, FPS cap, downscale, refresh, what happens to the models, the battery heat guard), applied and restored by Core while the game is in front.",
  "after": [
-  "engine/router"
+  "engine/router",
+  "bus/ports"
  ],
  "found": [
   {

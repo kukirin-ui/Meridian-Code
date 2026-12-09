@@ -243,10 +243,14 @@
      lead to the place that now has them. */
   var SECS = [["models", "Ports"], ["llama", "llama.cpp"], ["auto", "Auto-tweak"], ["pipe", "Framework"], ["guard", "Guard"]];
   var OLD = { ports: ["models"], cpu: ["models"], mem: ["models"], phone: ["models"], run: ["llama", "run"], build: ["llama", "build"], drivers: ["llama", "drivers"], presets: ["llama", "presets"],
-    search: ["llama", "run", 8085], heat: ["guard"], focus: ["guard"] };
+    search: ["llama", "run", "embedding"], heat: ["guard"], focus: ["guard"] };
   function sec() {
     var s = X.tweaksSec, o = OLD[s];
-    if (o) { s = X.tweaksSec = o[0]; if (o[1]) X.llamaSeg = o[1]; if (o[2]) X.llamaPort = o[2]; }
+    if (o) {
+      s = X.tweaksSec = o[0]; if (o[1]) X.llamaSeg = o[1];
+      if (o[2] === "embedding") { var ep = window.MeridianBus && MeridianBus.model ? MeridianBus.model("embedding") : 0; if (ep) X.llamaPort = ep; }
+      else if (o[2]) X.llamaPort = o[2];
+    }
     return SECS.some(function (x) { return x[0] === s; }) ? s : "models";
   }
   /* the pieces: a title with its outline, a row with its glowing line, a toggle */
@@ -313,6 +317,7 @@
      docs/ports.json models (keep, idle, processes) gives the defaults; the owner's choice goes to Core in prm.engine. */
   var KEEP = [["always", "Always"], ["demand", "On demand"], ["manual", "By hand"]];
   function portName(p) { var x = window.MeridianPorts ? MeridianPorts.syncExtra().find(function (y) { return y.port === p; }) : null; return x ? x.t : String(p); }
+  function serverRole(p) { var t = fwTable(), s = t && t.servers && t.servers[String(p)]; return s ? s.role : ""; }
   function jobPorts(t, j) { var x = t && t.jobs[j]; return x ? x.ports.join("/") : j; }
   function fwPage() {
     var t = fwTable(), h = tt("Ports", "Always · On demand (minutes, 0 = never) · By hand");
@@ -320,10 +325,9 @@
       var f = fwOf(p), m = window.MeridianPortWin ? MeridianPortWin.modelOf(p) : null, st = window.MeridianPortWin ? MeridianPortWin.state(p) : { k: "" };
       var ctl = '<select class="tw-sel" data-fwkeep="' + p + '">' + KEEP.map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === f.keep ? " selected" : "") + '>' + k[1] + '</option>'; }).join("") + '</select>'
         + '<input class="tw-in fw-idle" data-fwidle="' + p + '" inputmode="numeric" value="' + (f.keep === "demand" ? f.idle : "") + '" placeholder="' + (f.keep === "demand" ? "never" : "-") + '"' + (f.keep === "demand" ? "" : " disabled") + ' aria-label="Minutes before it sleeps">';
-      var say = f.keep === "always" ? "never sleeps" : f.keep === "manual" ? "only you start it" : (p === 8089 ? "8086 wakes it" : "Core starts it") + (f.idle ? ", sleeps after " + f.idle + " min" : ", never sleeps");
-      h += row(p + " · " + portName(p), (m ? m.name : p === 8089 ? "its reranker file" : "no model") + (st.k === "up" ? " · running" : "") + " · " + say, ctl, "fw" + p);
+      var say = f.keep === "always" ? "never sleeps" : f.keep === "manual" ? "only you start it" : (serverRole(p) === "rerank" ? "the search index wakes it" : "Core starts it") + (f.idle ? ", sleeps after " + f.idle + " min" : ", never sleeps");
+      h += row(p + " · " + portName(p), (m ? m.name : serverRole(p) === "rerank" ? "its reranker file" : "no model") + (st.k === "up" ? " · running" : "") + " · " + say, ctl, "fw" + p);
     });
-    h += row("8085 · Embedding", "Always: Core keeps search by meaning up and starts it again.", '<span class="tw-dot up"></span>');
     h += tt("Processes", "chains of ports and tools");
     Object.keys((t && t.processes) || {}).forEach(function (n) {
       var pr = t.processes[n], chain = pr.steps.map(function (st) { return st.job ? st.name + " " + jobPorts(t, st.job) : st.name; }).join(" → ");
