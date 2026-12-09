@@ -4,8 +4,8 @@
 # <app> is the station id under front/ (chat, core, ...). The page is front/<app>/web/assets.json, the Java is that
 # station and everything it needs (tools/chat_sources.py), the manifest is front/<app>/src/android.
 # Needs java/javac 17+, python3, and ANDROID_JAR (platforms/android-35/android.jar), D8 and AAPT2 (build-tools).
-# Native libraries (sherpa-onnx, libmeridian_lang.so) and Maven jars are fetched and checked against tools/natives.json.
-# Core also needs ANDROID_NDK, because libmeridian_lang.so is built here and is not committed.
+# Native libraries (sherpa-onnx, libmeridian_lang.so, libmeridian_spake2.so) and Maven jars are fetched and checked
+# against tools/natives.json. Core also needs ANDROID_NDK: the two libraries above are built here and are not committed.
 # Signing is separate: the family key on the owner's phone, or a throwaway key in CI.
 set -e
 cd "$(dirname "$0")/.."

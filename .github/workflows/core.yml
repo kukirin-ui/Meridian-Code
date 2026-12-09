@@ -25,12 +25,13 @@ jobs:
           echo "ANDROID_NDK=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - name: Build Meridian Core
         run: sh tools/build-core.sh out
-      - name: The package, the page and the three native libraries
+      - name: The package, the page and the native libraries
         run: |
           set -eu
           APK=$(ls out/meridian-core-*-unsigned.apk)
           "$AAPT2" dump badging "$APK" | head -n 1 | grep -F "package: name='com.meridian.core'"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libmeridian_lang.so"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libmeridian_spake2.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libsherpa-onnx-jni.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libonnxruntime.so"
           unzip -l "$APK" | grep -F "assets/www/index.html"

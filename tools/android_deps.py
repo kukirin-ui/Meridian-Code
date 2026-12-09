@@ -134,8 +134,20 @@ def main():
             print("native %s" % lang["lib"])
         else:
             print("note: %s is in this app but ANDROID_NDK is not set, so %s is not in the APK" % (lang["station"], lang["lib"]))
+    sp = PIN.get("spake2")
+    if sp and sp["station"] in stations:
+        if app == "core" and not os.environ.get("ANDROID_NDK"):
+            sys.exit("core needs %s: set ANDROID_NDK (the NDK) so %s can build it" % (sp["lib"], sp["script"]))
+        if os.environ.get("ANDROID_NDK"):
+            import subprocess
+            built = os.path.join(out, "spake2-build")
+            subprocess.check_call(["sh", os.path.join(ROOT, sp["script"]), built])
+            shutil.copyfile(os.path.join(built, sp["lib"]), os.path.join(libdir, sp["lib"]))
+            print("native %s" % sp["lib"])
+        else:
+            print("note: %s is in this app but ANDROID_NDK is not set, so %s is not in the APK" % (sp["station"], sp["lib"]))
     if app == "core":
-        need = ["libmeridian_lang.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
+        need = ["libmeridian_lang.so", "libmeridian_spake2.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
         missing = [n for n in need if not os.path.isfile(os.path.join(libdir, n))]
         if missing: sys.exit("core APK is missing " + ", ".join(missing))
 
