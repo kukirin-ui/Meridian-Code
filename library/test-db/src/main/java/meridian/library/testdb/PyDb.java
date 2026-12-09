@@ -1,6 +1,6 @@
 package meridian.library.testdb;
 
-import meridian.library.mind.Db;
+import meridian.kernel.db.Db;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;

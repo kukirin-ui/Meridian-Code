@@ -1,0 +1,31 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "fixes",
+ "name": "Fix library",
+ "kind": "store",
+ "state": "built",
+ "purpose": "The family's fix library in Core's Mind database: proven fixes and failed lessons, stored once, found by their error, merged, and the proven fixes written into the Knowledge Tree.",
+ "after": [
+  "library/card",
+  "library/card-search",
+  "library/mind",
+  "kernel/json",
+  "kernel/text",
+  "kernel/trust",
+  "kernel/db"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/data/LibStore.java"
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The family's fix library in Core's Mind database: proven fixes and failed lessons, stored once, found by their error, merged, and the proven fixes written into the Knowledge Tree.",
+ "test_with": [
+  "library/test-db"
+ ]
+}

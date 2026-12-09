@@ -7,8 +7,8 @@
  "state": "built",
  "purpose": "A real SQLite with FTS5 for the JVM tests of every station that keeps data in Core's Mind database: Python's sqlite3 in a child process behind the Mind's Db. Never packed in an app.",
  "after": [
-  "library/mind",
-  "kernel/json"
+  "kernel/json",
+  "kernel/db"
  ],
  "found": [],
  "runs": "on-demand",

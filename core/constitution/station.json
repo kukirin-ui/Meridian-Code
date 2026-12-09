@@ -9,7 +9,8 @@
  "after": [
   "kernel/json",
   "kernel/proof",
-  "library/mind"
+  "library/mind",
+  "kernel/db"
  ],
  "found": [
   {

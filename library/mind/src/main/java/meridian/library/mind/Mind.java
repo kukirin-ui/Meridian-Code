@@ -1,5 +1,6 @@
 package meridian.library.mind;
 
+import meridian.kernel.db.Db;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -209,6 +210,13 @@ public final class Mind {
         return al / (al + be);
     }
 
+    /** a Knowledge Tree card's stored trust, or "" when there is no such card */
+    public String cardTrust(String id) {
+        if (id == null || id.isEmpty()) return "";
+        List<Map<String, Object>> r = db.rows("SELECT trust FROM doc WHERE id=? AND kind='card'", id);
+        return r.isEmpty() || r.get(0).get("trust") == null ? "" : String.valueOf(r.get(0).get("trust"));
+    }
+
     /** the cards whose id starts with prefix (a station's own family of cards, e.g. build-8083-), newest first */
     public List<Map<String, Object>> cards(String prefix) {
         if (prefix == null || !ID.matcher(prefix + "aa").matches()) throw new IllegalArgumentException("a card family is named by its id's start");
@@ -247,8 +255,8 @@ public final class Mind {
     static Trust max(Trust a, Trust b) { return a.ordinal() >= b.ordinal() ? a : b; }
     static String str(Map<String, Object> in, String k, String d) { Object v = in.get(k); return v == null ? d : String.valueOf(v); }
     static double num(Map<String, Object> in, String k, double d) { Object v = in.get(k); return v instanceof Number ? ((Number) v).doubleValue() : d; }
-    static String clip(String s, int n) { return s == null ? "" : s.length() <= n ? s : s.substring(0, n); }
-    static double round(double v) { return Math.round(v * 1000) / 1000.0; }
+    public static String clip(String s, int n) { return s == null ? "" : s.length() <= n ? s : s.substring(0, n); }
+    public static double round(double v) { return Math.round(v * 1000) / 1000.0; }
     static String sha256(String s) {
         try { StringBuilder b = new StringBuilder(); for (byte x : MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8))) b.append(String.format("%02x", x)); return b.toString(); }
         catch (Exception e) { throw new IllegalStateException(e); }

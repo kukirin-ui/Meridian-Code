@@ -1,0 +1,4 @@
+#!/bin/sh
+# db run
+echo "NOTBUILT db"
+exit 3

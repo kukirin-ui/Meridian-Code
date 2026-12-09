@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 
 import meridian.kernel.json.Json;
 import meridian.kernel.proof.Proof;
-import meridian.library.mind.Db;
+import meridian.kernel.db.Db;
 
 /**
  * The Proof Engine (Constitution C4) in Core's Mind database (table proof, as the old Core had it): an action proposed with

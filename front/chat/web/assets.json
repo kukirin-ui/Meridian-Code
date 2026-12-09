@@ -88,7 +88,6 @@
   "meridian-router.js": "engine/router/web/meridian-router.js",
   "meridian-sandbox-run.js": "fixer/sandbox/web/meridian-sandbox-run.js",
   "meridian-schema-runtime.js": "agent/turn/web/meridian-schema-runtime.js",
-  "meridian-secrets.js": "core/secrets/web/meridian-secrets.js",
   "meridian-stop-apps.js": "hardware/task-killer/web/meridian-stop-apps.js",
   "meridian-theme.js": "front/theme/web/meridian-theme.js",
   "meridian-tools.js": "agent/actions/web/meridian-tools.js",
@@ -522,6 +521,7 @@
   "motion.js": "front/theme/web/motion.js",
   "meridian-report.js": "care/health/web/meridian-report.js",
   "meridian-fx.js": "front/theme/web/meridian-fx.js",
-  "mfx-design.js": "front/theme/web/mfx-design.js"
+  "mfx-design.js": "front/theme/web/mfx-design.js",
+  "meridian-secrets.js": "core/secrets/web/meridian-secrets.js"
  }
 }

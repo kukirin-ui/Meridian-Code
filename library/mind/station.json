@@ -10,7 +10,8 @@
   "kernel/trust",
   "kernel/text",
   "kernel/bandit",
-  "kernel/json"
+  "kernel/json",
+  "kernel/db"
  ],
  "found": [
   {

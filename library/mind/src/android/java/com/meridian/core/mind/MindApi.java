@@ -24,7 +24,11 @@ public final class MindApi {
     /** a method's answer from its JSON input; caller is the app Android named ("core" for Core's own) */
     public interface Method { Map<String, Object> call(Context ctx, Map<String, Object> in, String caller) throws Exception; }
     /** may this write go in now (Survival Mode); null yes, else why not */
-    public interface Gate { String write(String method, String caller, int bytes); }
+    public interface Gate {
+        String write(String method, String caller, int bytes);
+        /** Survival Mode STORAGE_CRITICAL: the stores make room (the fix library's least seen cards) */
+        default boolean storageCritical() { return false; }
+    }
     /** the Trust Ledger (core/ledger registers it): one record per change of knowledge or trust */
     public interface Recorder { void record(String event, String actor, String subject, String decision, String reason); }
     private static volatile Recorder recorder;
@@ -68,6 +72,9 @@ public final class MindApi {
         return r;
     }
     public static void gate(Gate g) { gate = g; }
+    /** may an app's write go in now: null yes, else why not (Core's own writes always) */
+    public static String writeGate(String method, String caller, int bytes) { Gate g = gate; return g == null || "core".equals(caller) ? null : g.write(method, caller, bytes); }
+    public static boolean storageCritical() { Gate g = gate; return g != null && g.storageCritical(); }
 
     private static String env;
     /** This phone, this Android, this Core: "sdk=37;dev=SM-S942B;core=118" (kernel/trust Env, Constitution C8) */
@@ -100,8 +107,7 @@ public final class MindApi {
             String raw = x == null || x.getString("v") == null ? "{}" : x.getString("v");
             Object in = Json.parse(raw);
             if (!(in instanceof Map)) throw new IllegalArgumentException("the input is a JSON object");
-            Gate g = gate;
-            String no = g == null || "core".equals(caller) ? null : g.write(method, caller, raw.length());
+            String no = writeGate(method, caller, raw.length());
             if (no != null) throw new IllegalStateException(no);
             Method m; synchronized (MindApi.class) { m = METHODS.get(method); }
             if (m == null) throw new IllegalArgumentException("unknown Mind method " + method);

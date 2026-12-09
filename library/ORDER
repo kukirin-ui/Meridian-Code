@@ -2,16 +2,18 @@
 card                               built     kernel/json
 card-outcomes                      planned   -
 card-search                        built     card
-episodes                           built     kernel/json, kernel/text, kernel/trust, library/mind
+episodes                           built     kernel/json, kernel/text, kernel/trust, library/mind, kernel/db
+fixes                              built     library/card, library/card-search, library/mind, kernel/json, kernel/text, kernel/trust, kernel/db
 heal                               planned   -
 learn-dups                         built     kernel/json
 learn-export                       planned   -
 learn-gate                         built     kernel/json
-mind                               built     kernel/trust, kernel/text, kernel/bandit, kernel/json
+learned                            built     bus/ports, core/secrets, kernel/db, kernel/json, kernel/text, kernel/trust, library/learn-gate, library/mind
+mind                               built     kernel/trust, kernel/text, kernel/bandit, kernel/json, kernel/db
 mirror                             planned   -
 pack                               built     kernel/json
 refresh                            planned   -
-test-db                            built     library/mind, kernel/json
+test-db                            built     kernel/json, kernel/db
 tree-link                          built     card, kernel/trust
 vectors                            built     kernel/json
 words                              built     kernel/jscompat
