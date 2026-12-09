@@ -1,0 +1,90 @@
+package meridian.engine.residency;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
+import org.junit.Test;
+
+import meridian.engine.memory.Fit;
+
+/** The wake's Fit is made from the port's own preset and model file, with the run start.sh really makes. */
+public class PortFitTest {
+    /** a GGUF header with string and uint32 keys, as llama.cpp writes it (v3) */
+    static String header(Object... kv) {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        ByteBuffer b = ByteBuffer.allocate(1 << 16).order(ByteOrder.LITTLE_ENDIAN);
+        b.putInt(0x46554747).putInt(3).putLong(0).putLong(kv.length / 2);
+        for (int i = 0; i < kv.length; i += 2) {
+            byte[] k = ((String) kv[i]).getBytes(StandardCharsets.UTF_8); b.putLong(k.length).put(k);
+            if (kv[i + 1] instanceof String) { byte[] v = ((String) kv[i + 1]).getBytes(StandardCharsets.UTF_8); b.putInt(8).putLong(v.length).put(v); }
+            else b.putInt(4).putInt((Integer) kv[i + 1]);
+        }
+        o.write(b.array(), 0, b.position());
+        return Base64.getEncoder().encodeToString(o.toByteArray());
+    }
+    static final String MOE = header("general.architecture", "qwen3moe", "qwen3moe.block_count", 48, "qwen3moe.embedding_length", 2048,
+        "qwen3moe.attention.head_count", 32, "qwen3moe.attention.head_count_kv", 4, "qwen3moe.attention.key_length", 128,
+        "qwen3moe.attention.value_length", 128, "qwen3moe.expert_count", 128, "qwen3moe.expert_used_count", 8,
+        "qwen3moe.expert_feed_forward_length", 768, "qwen3moe.context_length", 40960);
+    static String facts(String args, String ngl, String spec) {
+        return "PRESET\nROLE='chat'\nPORT='8080'\nBUILD='gpu'\nMODEL='/m/Qwen3-30B-A3B-Q4_K_M.gguf'\nCTX='8192'\nTHREADS='4'\nCORES='6-9'\nNGL='" + ngl
+            + "'\nARGS='" + args + "'\nWAIT='300'\nLORA=''\nSPEC='" + spec + "'\n\nEND\nSIZE 18600000000\nB64 " + MOE + "\n";
+    }
+
+    @Test public void readsThePresetAndTheHeader() {
+        Fit.Request q = PortFit.request(facts("-np 1 -ctk q8_0", "99", "auto"), 6000, null);
+        assertEquals(8192, q.run.ctx, 0);
+        assertEquals("q8_0", q.run.ctk);
+        assertEquals("auto", q.run.spec);
+        assertEquals(48, q.model.meta.layers, 0);
+        assertEquals(1, q.gpuShare, 0);
+        assertTrue("start.sh maps a MoE on the GPU with its experts on the CPU", q.cpuMoe);
+        assertEquals(18600000000.0, q.model.bytes, 0);
+    }
+
+    @Test public void theRunStartShMakes() {
+        assertFalse("ARGS says how to load it", PortFit.request(facts("--no-mmap", "99", ""), 6000, null).cpuMoe);
+        assertTrue(PortFit.request(facts("--no-mmap", "99", ""), 6000, null).run.mmapOff);
+        assertFalse("on the CPU only, no --cpu-moe", PortFit.request(facts("", "0", ""), 6000, null).cpuMoe);
+        assertEquals(0, PortFit.request(facts("", "0", ""), 6000, null).gpuShare, 0);
+        assertEquals(0.5, PortFit.request(facts("", "24", ""), 6000, null).gpuShare, 0);
+        assertEquals("off", PortFit.request(facts("", "0", ""), 6000, null).run.spec);
+        assertEquals("f16", PortFit.request(facts("--cache-type-k", "0", ""), 6000, null).run.ctk);
+    }
+
+    @Test public void noPresetNoFit() {
+        assertNull(PortFit.fit("NOPRESET\n", 6000, null));
+        assertNull(PortFit.preset(null));
+    }
+
+    @Test public void theWakeGetsAnAnswer() {
+        Fit.Result r = PortFit.fit(facts("", "99", "auto"), 6087, null);
+        assertTrue(r.needMb > 0);
+        assertTrue(ResidencyTest.RES.wakeScript(8080, null, r).contains("NEED=" + r.needMb));
+    }
+
+    /** factsScript in a real shell: what it prints is what fit() reads */
+    @Test public void theScriptPrintsWhatFitReads() throws Exception {
+        java.nio.file.Path home = java.nio.file.Files.createTempDirectory("pf"), m = home.resolve("m.gguf");
+        java.nio.file.Files.write(m, Base64.getDecoder().decode(MOE));
+        java.nio.file.Path d = home.resolve(".meridian/ports/8080"); java.nio.file.Files.createDirectories(d);
+        java.nio.file.Files.writeString(d.resolve("preset.env"), facts("", "99", "auto").split("\nEND\n")[0].substring(7).replace("/m/Qwen3-30B-A3B-Q4_K_M.gguf", m.toString()));
+        ProcessBuilder b = new ProcessBuilder("sh", "-c", PortFit.factsScript(8080)).redirectErrorStream(true);
+        b.environment().put("HOME", home.toString());
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); p.waitFor();
+        Fit.Request q = PortFit.request(out, 6000, null);
+        assertEquals(48, q.model.meta.layers, 0);
+        assertEquals(java.nio.file.Files.size(m), q.model.bytes, 0);
+        java.nio.file.Files.delete(d.resolve("preset.env"));
+        Process p2 = b.start(); String none = new String(p2.getInputStream().readAllBytes(), StandardCharsets.UTF_8); p2.waitFor();
+        assertEquals("NOPRESET\n", none);
+    }
+}

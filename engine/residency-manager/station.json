@@ -10,7 +10,9 @@
   "router",
   "kernel/json",
   "fit",
-  "start-port"
+  "start-port",
+  "port-preset",
+  "gguf-reader"
  ],
  "found": [
   {

@@ -13,6 +13,6 @@ search-index                       found     -
 start-port                         built     port-preset
 bench-runner                       built     start-port, fit, port-preset, library/mind
 proven-settings                    built     bench-runner, port-preset, library/mind, kernel/trust, gguf-reader, kernel/json
-residency-manager                  built     router, kernel/json, fit, start-port
+residency-manager                  built     router, kernel/json, fit, start-port, port-preset, gguf-reader
 speed-predictor                    built     gguf-reader, bench-runner, kernel/jscompat, kernel/json
 stop-port                          built     -
