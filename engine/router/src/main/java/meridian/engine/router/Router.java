@@ -50,6 +50,10 @@ public final class Router {
 
     /* ---------------------------------------------------------------- addresses */
 
+    /** What an http job may name itself (no job): a model on this phone (loopbackHttp) or any https address. The old Core's
+     *  WorkUrls.allowed, whose loopback check was this one's copy. */
+    public static boolean allowedUrl(String url) { return url != null && (url.startsWith("https://") || loopbackHttp(url)); }
+
     /** http://127.0.0.1:PORT/... or http://localhost:PORT/...; the parsed host must be loopback (no user info such as 127.0.0.1:1@other.host). */
     public static boolean loopbackHttp(String url) {
         if (url == null || !(url.startsWith("http://127.0.0.1:") || url.startsWith("http://localhost:"))) return false;

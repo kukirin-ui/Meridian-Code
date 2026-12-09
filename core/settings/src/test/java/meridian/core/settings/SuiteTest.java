@@ -1,0 +1,69 @@
+package meridian.core.settings;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+/** 3.0.00: the owner's family settings: a helper switch touches only its helper, and Safeguard stays under Heat Guard. */
+public class SuiteTest {
+
+    @Test public void switchesAndLimits() {
+        Suite.State s = new Suite.State();
+        for (String a : Suite.APPS) assertTrue(a + " on by default", s.helperOn(a));
+
+        assertNull(Suite.helper(s, "gaming", false));
+        assertFalse(s.helperOn("gaming"));
+        assertTrue("the others stay on", s.helperOn("chat") && s.helperOn("core"));
+        assertNotNull(Suite.helper(s, "browser", false));
+        /* the limits are not a helper: switching Gaming's helper off leaves them as they were */
+        assertEquals(85, s.heat[1]);
+
+        /* lowering Heat Guard pulls Safeguard down with it */
+        assertNull(Suite.limit(s, "heat", "cpu", 60));
+        assertEquals(60, s.heat[1]);
+        assertEquals(58, s.safe[1]);
+        /* Safeguard cannot reach Heat Guard */
+        assertNull(Suite.limit(s, "safe", "cpu", 90));
+        assertEquals(58, s.safe[1]);
+        /* a value outside the range is kept inside it */
+        assertNull(Suite.limit(s, "heat", "batt", 200));
+        assertEquals(65, s.heat[0]);
+        assertNotNull(Suite.limit(s, "heat", "modem", 50));
+        assertNotNull(Suite.limit(s, "heat", "cpu", Double.NaN));
+
+        /* the internet: on by default; the master switch is separate from Core's own; loopback is never the internet */
+        assertTrue(s.netMaster && s.netCore && !s.netHard);
+        assertNull(Suite.net(s, "master", false));
+        assertFalse(s.netMaster);
+        assertTrue("Core's own switch untouched", s.netCore);
+        assertNotNull(Suite.net(s, "wifi", false));
+        assertTrue(Suite.local("http://127.0.0.1:8080/v1/chat/completions"));
+        assertTrue(Suite.local("http://localhost:8083/health"));
+        assertTrue(Suite.local("http://[::1]:8080/"));
+        assertFalse(Suite.local("https://huggingface.co/api/models"));
+        assertFalse("a lookalike host is not loopback", Suite.local("https://127.0.0.1.evil.example/"));
+    }
+
+    /** the stored form reads back the same, and a stored Safeguard over its Heat Guard is pulled under it */
+    @Test public void storedFormRoundTrips() {
+        Suite.State s = new Suite.State();
+        Suite.limit(s, "heat", "cpu", 60); Suite.guard(s, "heat", true); Suite.net(s, "core", false); Suite.helper(s, "gaming", false); s.at = 7;
+        Suite.State r = Suite.read(Suite.json(s));
+        assertEquals(Suite.json(s), Suite.json(r));
+        assertTrue(r.heatOn && !r.helperOn("gaming") && !r.netCore && r.heat[1] == 60 && r.safe[1] <= 58 && r.at == 7);
+        Suite.State bad = Suite.read("{\"heat\":{\"cpu\":60},\"safe\":{\"cpu\":90}}");
+        assertEquals(58, bad.safe[1]);
+        assertEquals(Suite.json(new Suite.State()), Suite.json(Suite.read("not json")));
+    }
+    @Test public void internetRule() {
+        Suite.State s = new Suite.State();
+        assertTrue(Suite.netAllowed(s, "https://huggingface.co/"));
+        Suite.net(s, "master", false);
+        assertFalse(Suite.netAllowed(s, "https://huggingface.co/"));
+        assertTrue(Suite.netAllowed(s, "http://127.0.0.1:8080/health"));
+    }
+}
