@@ -46,5 +46,10 @@
  "manual": "mind.put, mind.query, mind.outcome, mind.stats: Core's knowledge store.",
  "test_with": [
   "library/test-db"
- ]
+ ],
+ "android": {
+  "maven": [
+   "androidx.sqlite:sqlite-bundled:2.5.0"
+  ]
+ }
 }

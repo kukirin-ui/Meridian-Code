@@ -3,13 +3,40 @@
  "area": "core",
  "id": "constitution",
  "name": "Constitution",
- "kind": "service",
- "state": "planned",
- "purpose": "the top station: constitution.",
- "after": [],
- "found": [],
+ "kind": "rule",
+ "state": "built",
+ "purpose": "The Meridian Constitution, shipped read-only in Core: the rules every app, learner and model obeys; the gate for consequential actions (C4, their proof) and the owner's Suspend autonomy (C5); the Proof Engine's records.",
+ "after": [
+  "kernel/json",
+  "kernel/proof",
+  "library/mind"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Constitution.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Mind.java",
+   "symbols": [
+    "proof",
+    "verifyProof",
+    "coreProof",
+    "coreVerify",
+    "envNow"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "docs/constitution.json"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the top station: constitution."
+ "manual": "Changed only by a new version of conf/constitution.json shipped in a new Core; the owner suspends or resumes autonomy on Core's page.",
+ "test_with": [
+  "library/test-db"
+ ]
 }

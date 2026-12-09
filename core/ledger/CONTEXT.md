@@ -40,3 +40,8 @@ chains already on phones still check.
 
 - apps/core/android/core/src/main/java/com/meridian/core/mind/Mind.java (coreRecord, ledger, recordOk, shortened, canonical,
   verify, trust, verifyNew, resetVerified, chainHead, chainOk, sha256, clip); LedgerSealTest ported unchanged but for the names.
+
+- DbRows.java: the records in Core's Mind database (table trust, as the old Core had it); tested on a real SQLite.
+- src/android LedgerApi: the ledger on the Mind's database, started with Core; it records every knowledge and trust change
+  the Mind reports (MindApi.recorder) and answers mind.trust {ok, verify, recent}.
+
