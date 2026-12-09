@@ -3,9 +3,9 @@ chat                               planned   agent/turn, bus/link, care/health, 
 core                               planned   core/work, phone/net-switch, care/maintenance, library/mirror, library/refresh, lang/translate, voice/aurora, phone/elevation, bus/ports, core/settings, front/theme, front/shell, core/secrets
 core-hub                           planned   -
 core-page                          planned   -
-gaming                             planned   -
+gaming                             planned   front/shell, phone/apps, phone/device-actions, hardware/task-killer, third/qrcodegen
 nullcloud                          planned   -
 parallel                           planned   -
-shell                              planned   bus/link
+shell                              planned   bus/link, care/health, phone/termux-jobs
 theme                              planned   -
 workspace-selector                 found     -

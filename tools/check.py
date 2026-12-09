@@ -28,7 +28,7 @@ STATES = {"found", "planned", "proposed", "merged", "built"}
 RUNS = ("always", "on-demand", "daily", "weekly", "core-open", "dormant")
 # the only names a station folder may hold (build/ is Gradle's output and is not tracked)
 ALLOWED = {"script", "web", "station.json", "CONTEXT.md", "RULES.md", "TASK.md", "run", "check", "conf", "data", "log", "found", "src", "build",
-           "golden", "golden.js", "golden.py"}
+           "golden", "golden.js", "golden.py", "TRANSLATED.md"}
 AREA_FILES = ("AGENTS.md", "RULES.md", "ROADMAP.md", "ORDER")
 
 

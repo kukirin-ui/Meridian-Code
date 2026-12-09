@@ -1,0 +1,5 @@
+#!/bin/sh
+# qrcodegen check: start | ready | alive
+case "${1:-ready}" in start|ready|alive) ;; *) echo "usage: check start|ready|alive"; exit 2;; esac
+echo "NOTBUILT qrcodegen ($1)"
+exit 3

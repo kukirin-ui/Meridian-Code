@@ -3,13 +3,19 @@
  "area": "front",
  "id": "gaming",
  "name": "Gaming",
- "kind": "service",
+ "kind": "app",
  "state": "planned",
- "purpose": "the apps: gaming.",
- "after": [],
+ "purpose": "Meridian Gaming: the old gaming page, its manifest, and the phone bridge that is not already another station.",
+ "after": [
+  "front/shell",
+  "phone/apps",
+  "phone/device-actions",
+  "hardware/task-killer",
+  "third/qrcodegen"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the apps: gaming."
+ "manual": "Meridian Gaming: the old gaming page, its manifest, and the phone bridge that is not already another station."
 }

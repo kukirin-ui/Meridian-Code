@@ -1125,14 +1125,20 @@
   {
    "id": "front/gaming",
    "name": "Gaming",
-   "kind": "service",
+   "kind": "app",
    "state": "planned",
    "home": "gaming",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the apps: gaming.",
-   "depends": []
+   "purpose": "Meridian Gaming: the old gaming page, its manifest, and the phone bridge that is not already another station.",
+   "depends": [
+    "front/shell",
+    "phone/apps",
+    "phone/device-actions",
+    "hardware/task-killer",
+    "third/qrcodegen"
+   ]
   },
   {
    "id": "front/nullcloud",
@@ -1169,7 +1175,9 @@
    "repair": "",
    "purpose": "the apps: shell.",
    "depends": [
-    "bus/link"
+    "bus/link",
+    "care/health",
+    "phone/termux-jobs"
    ]
   },
   {
@@ -2075,6 +2083,18 @@
    "depends": []
   },
   {
+   "id": "third/qrcodegen",
+   "name": "QR code",
+   "kind": "converter",
+   "state": "planned",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Nayuki's QR encoder (MIT). Gaming's bench card asks it for a matrix. The six smali classes are not copied.",
+   "depends": []
+  },
+  {
    "id": "update/release",
    "name": "Release",
    "kind": "service",
@@ -2851,8 +2871,36 @@
    "core/secrets"
   ],
   [
+   "front/gaming",
+   "front/shell"
+  ],
+  [
+   "front/gaming",
+   "phone/apps"
+  ],
+  [
+   "front/gaming",
+   "phone/device-actions"
+  ],
+  [
+   "front/gaming",
+   "hardware/task-killer"
+  ],
+  [
+   "front/gaming",
+   "third/qrcodegen"
+  ],
+  [
    "front/shell",
    "bus/link"
+  ],
+  [
+   "front/shell",
+   "care/health"
+  ],
+  [
+   "front/shell",
+   "phone/termux-jobs"
   ],
   [
    "hardware/memory-guard",

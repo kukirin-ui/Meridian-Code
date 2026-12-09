@@ -2,7 +2,6 @@ package com.meridian.shell;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Insets;
 import android.graphics.Rect;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -24,30 +23,39 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.util.ArrayList;
 import java.util.List;
-import meridian.agent.turn.AgentBridge;
-import meridian.agent.turn.AgentExecutor;
-import meridian.agent.turn.AgentPhone;
-import meridian.cloud.complete.ChatClient;
-import meridian.core.secrets.SecretStore;
-import meridian.core.secrets.Secrets;
-import meridian.engine.modelstore.HfBridge;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Page;
-import meridian.phone.apps.AppsBridge;
-import meridian.phone.deviceactions.DeviceBridge;
-import meridian.phone.files.FilesBridge;
-import meridian.phone.netswitch.Vpn;
+import meridian.front.shell.ShellApp;
 import meridian.phone.termuxjobs.TermuxBridge;
-import meridian.voice.ears.Ears;
 
 /**
- * Meridian Chat's one screen, written in Java from the old shell's smali (MainActivity: onCreate, r, the window and
- * keyboard helpers f, g, h, o, a.m; the clients p and u; i(0..4); j; q; the lifecycle). It loads the assembled page and
- * connects the bridges; what each bridge does is in its station.
+ * The one screen of Chat, Gaming and Parallel. The window, the keyboard, the family settings and Termux are the same in
+ * each; what differs is the {@link ShellApp} that app compiled in. The class keeps this name: the other apps start
+ * {@code <package>/com.meridian.shell.MainActivity}.
  */
 public class MainActivity extends Activity {
-    WebView web; Page page; TermuxBridge termux; FilesBridge files; Ears ears; FamilyPrefs.Link family;
-    ConnectivityManager.NetworkCallback net; int keyboardDp = -1;
+    public WebView web;
+    public Page page;
+    public TermuxBridge termux;
+    public FamilyPrefs.Link family;
+    ShellApp app;
+    ConnectivityManager.NetworkCallback net;
+    int keyboardDp = -1;
+
+    static ShellApp findApp() {
+        String[] names = {
+            "meridian.front.chat.ChatShell",
+            "meridian.front.gaming.GamingShell",
+            "meridian.front.parallel.ParallelShell",
+            "meridian.front.nullcloud.NullShell"
+        };
+        for (String n : names) {
+            try { return (ShellApp) Class.forName(n).getField("APP").get(null); }
+            catch (ClassNotFoundException e) { }
+            catch (Throwable t) { return null; }
+        }
+        return null;
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -55,7 +63,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(true); s.setAllowContentAccess(false);
         web.setWebChromeClient(new WebChromeClient() {
-            /** i(4): the page may use the microphone (and nothing else) */
+            /** the page may use the microphone (and nothing else) */
             @Override public void onPermissionRequest(final PermissionRequest r) {
                 runOnUiThread(() -> {
                     List<String> ok = new ArrayList<>();
@@ -72,22 +80,15 @@ public class MainActivity extends Activity {
         web.setFocusable(true); web.setFocusableInTouchMode(true);
 
         page = new Page(this, web);
-        Secrets keys = SecretStore.open(this);
         TermuxBridge.receiver = TermuxResult.class;
         termux = new TermuxBridge(this, web);
-        files = new FilesBridge(this, page, termux);
-        ears = new Ears(this, web);
-        AgentPhone phone = new AgentPhone(this);
-        ChatClient client = new ChatClient(keys, () -> Vpn.active(this));
-        AgentBridge agent = new AgentBridge(this, page, new AgentExecutor(phone, client::completeWithTools, client::complete, null));
-        web.addJavascriptInterface(new Deck(this, web, termux, files, new AppsBridge(this), new DeviceBridge(this, web), keys, new HfBridge(this, page, keys), ears, agent), "MeridianPhone");
-        com.meridian.port.Port.attach(web);
-        CoreAsync.attach(web);
-        web.addJavascriptInterface(new CoreLink(this), "MeridianCoreLink");
         family = new FamilyPrefs.Link(this, web);
         web.addJavascriptInterface(family, "MeridianFamily");
-        web.addJavascriptInterface(new BrainLink(this), "MeridianBrain");
-        web.addJavascriptInterface(new CoreElevate(this), "MeridianElevate");
+        web.addJavascriptInterface(new CoreLink(this), "MeridianCoreLink");
+        app = findApp();
+        if (app != null) app.attach(this, web);
+        com.meridian.port.Port.attach(web);
+        CoreAsync.attach(web);
         web.loadUrl("file:///android_asset/www/index.html");
         setContentView(web);
         web.requestFocus();
@@ -103,15 +104,14 @@ public class MainActivity extends Activity {
                 cm.registerDefaultNetworkCallback(net);
             }
         } catch (Exception e) { net = null; }
-        AgentPhone.host = this;
         termux.askAtStart();
         linkedFrom(getIntent());
     }
 
-    /** i(1): the page reads the network again */
-    void signal() { runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.meridianSignal&&window.meridianSignal()", null); }); }
+    /** the page reads the network again */
+    public void signal() { runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.meridianSignal&&window.meridianSignal()", null); }); }
 
-    /** Core's pairing brings Chat back with meridian_linked: Termux is linked, and the page hears it (i(3)) */
+    /** Core's pairing brings the app back with meridian_linked */
     boolean linkedFrom(Intent i) {
         if (i == null || !i.getBooleanExtra("meridian_linked", false)) return false;
         i.removeExtra("meridian_linked");
@@ -120,10 +120,10 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    /** r: edge to edge, bars hidden until swiped, the cutout used; the keyboard height sent to the page */
+    /** edge to edge, bars hidden until swiped, the cutout used; the keyboard height sent to the page */
     void window() {
         Window w = getWindow();
-        w.addFlags(0x80000400 /* FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS | FLAG_FULLSCREEN */);
+        w.addFlags(0x80000400);
         w.setStatusBarColor(0); w.setNavigationBarColor(0);
         if (Build.VERSION.SDK_INT >= 29) { w.setStatusBarContrastEnforced(false); w.setNavigationBarContrastEnforced(false); }
         if (Build.VERSION.SDK_INT >= 28) { WindowManager.LayoutParams lp = w.getAttributes(); lp.layoutInDisplayCutoutMode = 1; w.setAttributes(lp); }
@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         if (web != null) web.post(() -> web.evaluateJavascript("document.documentElement.style.setProperty('--cutout','0px')", null));
     }
 
-    /** h: the keyboard (IME) height becomes the view's bottom margin and is told to the page in dp */
+    /** the keyboard height becomes the view's bottom margin and is told to the page in dp */
     WindowInsets insets(View v, WindowInsets in) {
         int bottom = in.getInsets(WindowInsets.Type.ime()).bottom;
         if (v.getPaddingLeft() != 0 || v.getPaddingTop() != 0 || v.getPaddingRight() != 0 || v.getPaddingBottom() != 0) v.setPadding(0, 0, 0, 0);
@@ -148,7 +148,7 @@ public class MainActivity extends Activity {
         return WindowInsets.CONSUMED;
     }
 
-    /** o: before Android 11 the keyboard is found from the visible frame and kept clear with padding */
+    /** before Android 11 the keyboard is found from the visible frame */
     void keyboardOld() {
         if (web == null) return;
         Rect r = new Rect(); web.getWindowVisibleDisplayFrame(r);
@@ -170,35 +170,32 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
-        AgentPhone.host = this;
         if (family != null) family.pull();
         window();
-        ears.resumed();
+        if (app != null) app.resume(this, web);
     }
 
     @Override protected void onPause() {
-        AgentPhone.host = null;
-        ears.paused();
-        if (!com.meridian.port.Lease.held() && web != null) web.onPause();   // a task lease keeps the page running
+        if (app != null) app.pause(this, web);
+        if (!com.meridian.port.Lease.held() && web != null) web.onPause();
         super.onPause();
     }
 
     @Override protected void onDestroy() {
         if (family != null) family.close();
-        ears.destroyed();
         try { if (net != null) ((ConnectivityManager) getSystemService("connectivity")).unregisterNetworkCallback(net); } catch (Exception e) { }
-        AgentPhone.host = null;
+        if (app != null) app.destroy(this, web);
         super.onDestroy();
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        files.result(request, result, data);
+        if (app != null) app.activityResult(this, request, result, data);
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] p, int[] r) {
         super.onRequestPermissionsResult(request, p, r);
         if (request == TermuxBridge.PERMISSION_REQUEST) termux.permissionResult();
-        else if (request == Ears.PERMISSION_REQUEST) ears.permissionResult();
+        else if (app != null) app.permissions(this, request, p, r);
     }
 }

@@ -1,0 +1,4 @@
+#!/bin/sh
+# qrcodegen run
+echo "NOTBUILT qrcodegen"
+exit 3
