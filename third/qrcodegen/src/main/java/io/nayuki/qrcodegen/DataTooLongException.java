@@ -45,6 +45,7 @@ package io.nayuki.qrcodegen;
  * @see QrCode#encodeSegments(java.util.List, QrCode.Ecc, int, int, int, boolean)
  * @see QrSegmentAdvanced#makeSegmentsOptimally(CharSequence, QrCode.Ecc, int, int)
  */
+@SuppressWarnings("serial")
 public class DataTooLongException extends IllegalArgumentException {
 	
 	public DataTooLongException() {}
