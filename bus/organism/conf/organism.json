@@ -1493,13 +1493,17 @@
    "id": "lang/translate",
    "name": "Translate",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the optional translator (Bergamot), on the phone: translate.",
-   "depends": []
+   "purpose": "Core's Translator: Croatian to English and back, on the phone (the glossary, code and commands kept out, Mozilla's Bergamot engine in Core's own :lang process, the pinned Croatian pack). Nothing it translates is stored.",
+   "depends": [
+    "kernel/json",
+    "core/settings",
+    "bus/ports"
+   ]
   },
   {
    "id": "library/card-outcomes",
@@ -2764,6 +2768,18 @@
   [
    "kernel/unify",
    "kernel/text"
+  ],
+  [
+   "lang/translate",
+   "kernel/json"
+  ],
+  [
+   "lang/translate",
+   "core/settings"
+  ],
+  [
+   "lang/translate",
+   "bus/ports"
   ],
   [
    "library/card-search",

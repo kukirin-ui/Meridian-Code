@@ -1,0 +1,45 @@
+# Core · Translator glossary (3.0.00). One pair a line: English<TAB>Croatian.
+# A message that is exactly one of these phrases (case and a final . ! ? do not matter) gets this translation, both ways,
+# with no engine. The owner adds lines here; names that must never change (Meridian Core, Termux, llama.cpp) need no line,
+# because the Translator never sends code, commands, paths, card ids or OPEN_APP lines to the engine at all.
+Open in Core	Otvori u Coreu
+Open in Chat	Otvori u Chatu
+Open in Gaming	Otvori u Gamingu
+Open in Parallel	Otvori u Parallelu
+Open in NullCloud	Otvori u NullCloudu
+Run	Pokreni
+Copy	Kopiraj
+Cancel	Odustani
+Allow now	Dopusti sada
+Deny	Odbij
+Done	Gotovo
+Saved	Spremljeno
+Not saved	Nije spremljeno
+Try again	Pokušaj ponovno
+No card for this yet	Za ovo još nema kartice
+This belongs in another app	Ovo pripada drugoj aplikaciji
+Unreviewed card	Nepregledana kartica
+Proven card	Dokazana kartica
+Learned card	Naučena kartica
+The Sandbox passed it	Sandbox je to potvrdio
+The Sandbox did not pass it	Sandbox to nije potvrdio
+Not fixed	Nije popravljeno
+Fixed	Popravljeno
+Thinking	Razmišljam
+Loading the model	Učitavam model
+The model is busy	Model je zauzet
+No model is loaded	Nijedan model nije učitan
+Connect Termux first	Prvo poveži Termux
+Termux is not linked	Termux nije povezan
+Install Meridian Core first	Prvo instaliraj Meridian Core
+Heat Guard paused the model	Heat Guard je pauzirao model
+The phone is too hot	Mobitel je prevruć
+Free RAM before loading	Oslobodi RAM prije učitavanja
+Release RAM	Oslobodi RAM
+Check again	Provjeri ponovno
+What did you verify?	Što si provjerio?
+Next step	Sljedeći korak
+Hello	Bok
+Thank you	Hvala
+Yes	Da
+No	Ne

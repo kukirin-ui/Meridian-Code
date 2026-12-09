@@ -4,12 +4,56 @@
  "id": "translate",
  "name": "Translate",
  "kind": "service",
- "state": "planned",
- "purpose": "the optional translator (Bergamot), on the phone: translate.",
- "after": [],
- "found": [],
+ "state": "built",
+ "purpose": "Core's Translator: Croatian to English and back, on the phone (the glossary, code and commands kept out, Mozilla's Bergamot engine in Core's own :lang process, the pinned Croatian pack). Nothing it translates is stored.",
+ "after": [
+  "kernel/json",
+  "core/settings",
+  "bus/ports"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/Bergamot.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/Lang.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/LangPack.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/LangProvider.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/LangText.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/assets/lang/glossary.tsv"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "tools/translator/CMakeLists.txt"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "tools/translator/build.sh"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "tools/translator/meridian_lang.cpp"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the optional translator (Bergamot), on the phone: translate."
+ "manual": "Translator: Croatian and English on the phone, in Core's own process.",
+ "android": {
+  "native_build": "src/android/cpp/build.sh (Bergamot, arm64-v8a: libmeridian_lang.so into jniLibs; not built by Gradle)"
+ }
 }
