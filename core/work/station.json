@@ -1,0 +1,50 @@
+{
+ "station": 1,
+ "area": "core",
+ "id": "work",
+ "name": "Work",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Core runs the family's long work so closing an app never kills it: Termux jobs, the helper's shell, http to the model servers (routed, held, woken), the phone readings and task leases; each job's progress and answer on the app's tlm.work port.",
+ "after": [
+  "kernel/json",
+  "bus/ports",
+  "core/settings",
+  "engine/router",
+  "engine/residency-manager",
+  "engine/fit",
+  "hardware/system",
+  "hardware/profiles",
+  "phone/termux-jobs"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/WorkService.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/Elev.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/Wake.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/WakeCmd.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/TermuxDone.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/GateAction.java"
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Apps start it with action com.meridian.core.WORK (permission com.meridian.permission.CORE); a job's progress and answer are on the app's tlm.work port."
+}
