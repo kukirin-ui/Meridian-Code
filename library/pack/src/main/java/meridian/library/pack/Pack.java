@@ -41,13 +41,16 @@ public final class Pack {
     }
 
     /** the pack this station carries */
-    public static Pack builtIn() {
+    public static Pack builtIn() { return new Pack(text()); }
+
+    /** the pack's JSON as this station carries it (Core's mirror section "pack": the one copy every app's engine reads) */
+    public static String text() {
         try (java.io.InputStream in = Pack.class.getResourceAsStream("/knowledge-pack.json")) {
             if (in == null) throw new IllegalStateException("knowledge-pack.json is not on the class path");
             java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[65536];
             for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
-            return new Pack(new String(b.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+            return new String(b.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
     }
 

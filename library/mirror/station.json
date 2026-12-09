@@ -4,12 +4,25 @@
  "id": "mirror",
  "name": "Mirror",
  "kind": "service",
- "state": "planned",
- "purpose": "Core's knowledge: mirror.",
- "after": [],
- "found": [],
+ "state": "built",
+ "purpose": "Core's hall of mirrors: the hot knowledge of every store, section by section, in one read-only shared memory region every family app maps (MindService hands it out).",
+ "after": [
+  "bus/ports",
+  "kernel/json",
+  "library/mind"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Mirror.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/MindService.java"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Core's knowledge: mirror."
+ "manual": "Core's hall of mirrors: the hot knowledge of every store in one read-only shared memory region."
 }

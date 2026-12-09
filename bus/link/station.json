@@ -7,7 +7,8 @@
  "state": "planned",
  "purpose": "how the apps talk through Core: link.",
  "after": [
-  "kernel/json"
+  "kernel/json",
+  "bus/ports"
  ],
  "found": [
   {

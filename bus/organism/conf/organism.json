@@ -51,7 +51,8 @@
    "repair": "",
    "purpose": "how the apps talk through Core: link.",
    "depends": [
-    "kernel/json"
+    "kernel/json",
+    "bus/ports"
    ]
   },
   {
@@ -1650,13 +1651,17 @@
    "id": "library/mirror",
    "name": "Mirror",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Core's knowledge: mirror.",
-   "depends": []
+   "purpose": "Core's hall of mirrors: the hot knowledge of every store, section by section, in one read-only shared memory region every family app maps (MindService hands it out).",
+   "depends": [
+    "bus/ports",
+    "kernel/json",
+    "library/mind"
+   ]
   },
   {
    "id": "library/model-context",
@@ -2063,6 +2068,10 @@
   [
    "bus/link",
    "kernel/json"
+  ],
+  [
+   "bus/link",
+   "bus/ports"
   ],
   [
    "bus/ports",
@@ -2735,6 +2744,18 @@
   [
    "library/mind",
    "kernel/db"
+  ],
+  [
+   "library/mirror",
+   "bus/ports"
+  ],
+  [
+   "library/mirror",
+   "kernel/json"
+  ],
+  [
+   "library/mirror",
+   "library/mind"
   ],
   [
    "library/model-context",

@@ -80,6 +80,23 @@ public final class LearnedCards {
     }
     static String str(Object o) { return o instanceof String ? (String) o : ""; }
 
+    /** the newest learned cards for the mirror (section learned) */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> mirror(int maxRows) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : db.rows("SELECT k, v FROM kv WHERE ns=? ORDER BY t DESC LIMIT ?", NS, (long) maxRows)) {
+            if (r.get("v") == null) continue;
+            Map<String, Object> c;
+            try { Object o = Json.parse(String.valueOf(r.get("v"))); if (!(o instanceof Map)) continue; c = (Map<String, Object>) o; } catch (RuntimeException e) { continue; }
+            if (Boolean.TRUE.equals(c.get("deleted"))) continue;
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("id", String.valueOf(r.get("k"))); o.put("kind", "learned"); o.put("title", str(c.get("title")));
+            o.put("body", (str(c.get("intent")) + "\n" + str(c.get("method"))).trim()); o.put("trust", trust(str(c.get("tier")))); o.put("app", str(c.get("from")));
+            out.add(o);
+        }
+        return out;
+    }
+
     /** The learned cards' part of Core's one search (mind.query), scored on the Mind's scale. kinds null: every kind. */
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> hits(Mind mind, String q, int limit, Set<String> kinds) {

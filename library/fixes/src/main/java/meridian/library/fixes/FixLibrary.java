@@ -209,6 +209,30 @@ public final class FixLibrary {
         return out;
     }
 
+    /** The library's cards of one kind for the mirror (sections fixes, lessons), most confirmed first. Trust is the knowledge
+     *  card's or the library's evidence (CardKnowledge.shownTrust), never a fixed VERIFIED. */
+    public List<Map<String, Object>> mirror(String kind, int maxRows, Mind mind) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : db.rows("SELECT c.id AS id, c.lang AS lang, c.source AS source, c.count AS count, c.json AS json, f.sig AS sig, f.etext AS etext, f.code AS code"
+                + " FROM lib_cards c JOIN lib_fts f ON f.rowid=c.n WHERE c.kind=? ORDER BY c.count DESC, c.at DESC LIMIT ?", kind, (long) maxRows)) {
+            String id = nz(r.get("id")), source = nz(r.get("source")), kid = id;
+            Map<String, Object> card = asMap(nz(r.get("json")));
+            String tier = nz(card.get("tier"));
+            if (!nz(card.get("source")).isEmpty()) source = nz(card.get("source"));
+            if (!nz(card.get("knowledgeId")).isEmpty()) kid = nz(card.get("knowledgeId"));
+            String cardTrust = mind.cardTrust(kid);
+            if (cardTrust.isEmpty() && !kid.equals(id)) cardTrust = mind.cardTrust(id);
+            String code = nz(r.get("code"));
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("id", id); o.put("kind", kind); o.put("title", nz(r.get("sig")));
+            o.put("body", nz(r.get("etext")) + (code.isEmpty() ? "" : "\n" + ("fix".equals(kind) ? "Change: " : "Tried: ") + code));
+            o.put("trust", CardKnowledge.shownTrust(cardTrust, kind, tier, source)); o.put("scope", "environment not recorded");
+            o.put("lang", nz(r.get("lang"))); o.put("app", nz(r.get("source"))); o.put("hits", whole(r.get("count")));
+            out.add(o);
+        }
+        return out;
+    }
+
     public Map<String, Object> get(String id) {
         if (id == null || id.isEmpty() || id.length() > 64) return no("id is missing");
         List<Map<String, Object>> r = db.rows("SELECT json FROM lib_cards WHERE id=?", id);
