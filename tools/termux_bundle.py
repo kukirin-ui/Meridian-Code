@@ -3,11 +3,12 @@
 
     python3 tools/termux_bundle.py <assets/termux dir>     write meridian-termux.tgz and the loose files
     python3 tools/termux_bundle.py --check                 fail unless every named file exists and the archive lists exactly those paths
+    python3 tools/termux_bundle.py --apk <apk>             fail unless that APK carries the loose files and the same archive
 
 The archive keeps the paths the setup script already unpacks (knowledge/pack, shared/web). Each file is read from the
 station that owns it. Nothing is copied into a second place in the tree.
 """
-import json, os, sys, tarfile, tempfile
+import io, json, os, sys, tarfile, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPEC = os.path.join(HERE, "update", "setup", "conf", "termux-bundle.json")
@@ -62,7 +63,28 @@ def write(dest):
     return bundle
 
 
+def apk_ok(apk):
+    spec, assets, archive = load()
+    z = zipfile.ZipFile(apk)
+    names = set(z.namelist())
+    missing = ["assets/termux/" + row["name"] for row in assets if "assets/termux/" + row["name"] not in names]
+    bundle = "assets/termux/" + spec["bundle"]
+    if bundle not in names:
+        missing.append(bundle)
+    if missing:
+        sys.exit("termux bundle: the APK is missing " + ", ".join(missing))
+    with tarfile.open(fileobj=io.BytesIO(z.read(bundle)), mode="r:gz") as tar:
+        got = sorted(m.name for m in tar.getmembers() if m.isfile())
+    want = sorted(row["path"] for row in archive)
+    if got != want:
+        sys.exit("termux bundle: archive is %s, the list says %s" % (got, want))
+    print("termux bundle in the apk ok (%d files)" % len(got))
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--apk":
+        apk_ok(sys.argv[2])
+        return
     if len(sys.argv) == 2 and sys.argv[1] == "--check":
         dest = tempfile.mkdtemp(prefix="termux-bundle-")
         try:
@@ -73,7 +95,7 @@ def main():
         print("termux bundle ok")
         return
     if len(sys.argv) != 2:
-        sys.exit("usage: termux_bundle.py <assets/termux dir> | --check")
+        sys.exit("usage: termux_bundle.py <assets/termux dir> | --check | --apk <apk>")
     path = write(sys.argv[1])
     print("termux bundle %s" % path)
 
