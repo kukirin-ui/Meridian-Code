@@ -7,8 +7,7 @@
  "state": "built",
  "purpose": "Every station's last beat (when it ran, whether it ended well, how long, a note, its last error) and what that beat means for how often the station should run: OK, LATE, FAILING, OFF, NEVER, IDLE or DORMANT.",
  "after": [
-  "kernel/json",
-  "bus/ports"
+  "kernel/json"
  ],
  "found": [
   {

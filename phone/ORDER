@@ -3,5 +3,5 @@ apps                               planned   front/shell
 device-actions                     planned   -
 elevation                          built     -
 files                              built     phone/termux-jobs
-net-switch                         planned   -
+net-switch                         planned   bus/ports
 termux-jobs                        built     -

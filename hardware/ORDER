@@ -3,7 +3,7 @@ battery                            planned   -
 bench                              planned   -
 cpu-clusters                       planned   -
 game-bubble                        planned   -
-memory-guard                       planned   -
+memory-guard                       built     kernel/json, bus/ports, core/work, care/survival
 net-speed                          planned   -
 network                            planned   -
 profiles                           built     engine/router
