@@ -5,7 +5,7 @@
     MF_KEY=/path/key.p12 python3 tools/new-family-key.py
 
 RSA 4096, a self-signed certificate valid 30 years, in a PKCS#12 file with the password you type (asked twice).
-Every Meridian app is signed with this one key (tools/sign-chat.sh, and the other apps' signers), so the apps trust each
+Every Meridian app is signed with this one key (tools/sign-app.sh), so the apps trust each
 other. It never overwrites an existing key: a lost or replaced key means no app signed with it can ever be updated.
 The key and its password stay on the phone. Keep a copy of the .p12 somewhere safe off the phone.
 Needs: pkg install python python-cryptography
