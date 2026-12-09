@@ -223,6 +223,30 @@ public final class Mind {
         return db.rows("SELECT id, title, body, trust, hits, at FROM doc WHERE kind='card' AND substr(id, 1, ?)=? ORDER BY at DESC", (long) prefix.length(), prefix);
     }
 
+    /* ---------------------------------------------------------------- the mirror's rows */
+
+    /** the Mind's hot knowledge for the mirror (section cards): cards, skills and context, strongest evidence and most used first */
+    public List<Map<String, Object>> mirrorCards(int maxRows) {
+        StringBuilder rank = new StringBuilder("CASE trust");
+        for (Trust t : Trust.values()) rank.append(" WHEN '").append(t.name()).append("' THEN ").append(t.ordinal());
+        rank.append(" ELSE 0 END");
+        return db.rows("SELECT id, kind, title, body, trust, app, hits FROM doc WHERE kind IN ('card','skill','ctx') ORDER BY " + rank + " DESC, hits DESC, at DESC LIMIT ?", (long) maxRows);
+    }
+    /** the newest sources (section docs): title and url, the text one query away */
+    public List<Map<String, Object>> mirrorDocs(int maxRows) {
+        return db.rows("SELECT id, title, url, trust, app FROM doc WHERE kind='doc' ORDER BY at DESC LIMIT ?", (long) maxRows);
+    }
+    /** the learners' arms (section arms), most tried first: key, mean, n */
+    public List<Map<String, Object>> mirrorArms(int maxRows) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> a : db.rows("SELECT key, alpha, beta, n FROM arm ORDER BY n DESC LIMIT ?", (long) maxRows)) {
+            double al = ((Number) a.get("alpha")).doubleValue(), be = ((Number) a.get("beta")).doubleValue();
+            Map<String, Object> o = new LinkedHashMap<>(); o.put("key", a.get("key")); o.put("mean", round(al / (al + be))); o.put("n", a.get("n"));
+            out.add(o);
+        }
+        return out;
+    }
+
     /* ---------------------------------------------------------------- stats */
 
     public Map<String, Object> stats() {

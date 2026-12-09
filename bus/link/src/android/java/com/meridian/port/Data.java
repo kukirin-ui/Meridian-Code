@@ -220,17 +220,11 @@ public final class Data {
     private static Object mirrorMem;                 /* android.os.SharedMemory (API 27+) */
     private static java.nio.ByteBuffer mirrorBuf;
 
-    /* 3.0.00: "pack" is the knowledge pack (in Core only); appended, never renumbered (Core's Mirror.SECTIONS) */
-    private static final String[] SECTIONS = { "cards", "fixes", "lessons", "learned", "docs", "arms", "trust", "care", "pack" };
-    /* the table holds 16 entries (Core's Mirror.TABLE). A section this app does not know yet (a newer Core appended it) is
-       skipped, not a reason to read nothing: an older app keeps working with a newer Core */
-    private static final int TABLE = 16;
-
     /**
      * The hall of mirrors' table: {"version": v, "sections": {"cards": 3, "fixes": 7, ...}} (each section's own version), read
-     * under Core's sequence lock. want: the version tlm.mind announced (0 = any): when the mapped region is older (Core
-     * restarted and made a new one), the region is fetched again. "" when there is no Core, no mirror yet, or Android is
-     * older than 8.1.
+     * under Core's sequence lock (meridian.bus.ports.MirrorLayout, the one layout Core writes). want: the version tlm.mind
+     * announced (0 = any): when the mapped region is older (Core restarted and made a new one), the region is fetched again.
+     * "" when there is no Core, no mirror yet, or Android is older than 8.1.
      */
     @JavascriptInterface public String mirrorIndex(String want) {
         if (android.os.Build.VERSION.SDK_INT < 27) return "";
@@ -238,66 +232,14 @@ public final class Data {
         try { w = Integer.parseInt(want == null ? "0" : want.trim()); } catch (NumberFormatException e) { w = 0; }
         synchronized (Data.class) {
             if (mirrorBuf == null || (w > 0 && mirrorBuf.getInt(8) < w)) { mapMirror(); if (mirrorBuf == null) return ""; }
-            for (int tries = 0; tries < 8; tries++) {
-                int s1 = mirrorBuf.getInt(4);
-                if ((s1 & 1) == 1) { Thread.yield(); continue; }
-                fence();
-                if (mirrorBuf.capacity() < 528 || mirrorBuf.getInt(0) != 0x4D524433) return "";
-                int version = mirrorBuf.getInt(8), n = mirrorBuf.getInt(12);
-                if (version < 0 || n < 0 || n > TABLE) return "";
-                StringBuilder b = new StringBuilder("{\"version\":").append(version).append(",\"sections\":{");
-                boolean[] seen = new boolean[TABLE];
-                for (int i = 0; i < n; i++) {
-                    int e = 16 + i * 32, id = mirrorBuf.getInt(e), sv = mirrorBuf.getInt(e + 12);
-                    if (id < 0 || id >= TABLE || seen[id] || sv < 0) return "";
-                    seen[id] = true;
-                    if (id >= SECTIONS.length) continue;
-                    if (b.charAt(b.length() - 1) != '{') b.append(',');
-                    b.append('"').append(SECTIONS[id]).append("\":").append(sv);
-                }
-                b.append("}}");
-                fence();
-                if (mirrorBuf.getInt(0) == 0x4D524433 && mirrorBuf.getInt(4) == s1) return b.toString();
-            }
-            return "";
+            return meridian.bus.ports.MirrorLayout.index(mirrorBuf);
         }
     }
 
     /** One section's JSON, read in place under the sequence lock; "" when it is not there or Core is writing for too long. */
     @JavascriptInterface public String mirrorSection(String name) {
-        synchronized (Data.class) {
-            if (mirrorBuf == null || name == null) return "";
-            for (int tries = 0; tries < 8; tries++) {
-                int s1 = mirrorBuf.getInt(4);
-                if ((s1 & 1) == 1) { Thread.yield(); continue; }
-                fence();
-                if (mirrorBuf.capacity() < 528 || mirrorBuf.getInt(0) != 0x4D524433) return "";
-                int n = mirrorBuf.getInt(12), off = -1, len = 0, crc = 0;
-                if (n < 0 || n > TABLE || mirrorBuf.getInt(8) < 0) return "";
-                boolean[] seen = new boolean[TABLE];
-                for (int i = 0; i < n; i++) {
-                    int e = 16 + i * 32, id = mirrorBuf.getInt(e), o = mirrorBuf.getInt(e + 4), l = mirrorBuf.getInt(e + 8), sv = mirrorBuf.getInt(e + 12);
-                    if (id < 0 || id >= TABLE || seen[id] || sv < 0 || o < 528 || l < 0 || (long) o + (long) l > mirrorBuf.capacity()) return "";
-                    seen[id] = true;
-                    if (id < SECTIONS.length && SECTIONS[id].equals(name)) { off = o; len = l; crc = mirrorBuf.getInt(e + 16); }
-                }
-                if (off < 528 || len < 0 || (long) off + (long) len > mirrorBuf.capacity()) return "";
-                byte[] p = new byte[len];
-                java.nio.ByteBuffer view = mirrorBuf.duplicate(); view.position(off); view.get(p);
-                fence();
-                if (mirrorBuf.getInt(0) != 0x4D524433 || mirrorBuf.getInt(4) != s1) continue;
-                /* the bytes are the section Core wrote only when their CRC32 matches the table's */
-                java.util.zip.CRC32 c = new java.util.zip.CRC32(); c.update(p, 0, p.length);
-                if ((int) c.getValue() == crc) return new String(p, java.nio.charset.StandardCharsets.UTF_8);
-            }
-            return "";
-        }
+        synchronized (Data.class) { return mirrorBuf == null ? "" : meridian.bus.ports.MirrorLayout.section(mirrorBuf, name); }
     }
-
-    /** A full memory barrier (ART emits one for a monitor enter and exit): the reader's side of Core's barriers. */
-    private static final Object FENCE = new Object();
-    private static int fenceTick;
-    private static void fence() { synchronized (FENCE) { fenceTick++; } }
 
     private static final long MIRROR_BIND_MS = 3000, MIRROR_RETRY_MS = 60000;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -324,7 +266,7 @@ public final class Data {
         Binding(Context c) { ctx = c; }
 
         void start() {
-            try { bound = ctx.bindService(new Intent().setComponent(new ComponentName("com.meridian.core", "com.meridian.core.mind.MindService")), this, Context.BIND_AUTO_CREATE); }
+            try { bound = ctx.bindService(new Intent().setComponent(new ComponentName("com.meridian.core", meridian.bus.ports.MirrorLayout.SERVICE)), this, Context.BIND_AUTO_CREATE); }
             catch (Throwable t) { bound = false; }
             if (!bound) { end(false); return; }
             MAIN.postDelayed(late, MIRROR_BIND_MS);
@@ -360,15 +302,15 @@ public final class Data {
         private static boolean fetch(IBinder service) {
             android.os.Parcel d = android.os.Parcel.obtain(), r = android.os.Parcel.obtain();
             try {
-                d.writeInterfaceToken("com.meridian.core.mind.IMind");
-                service.transact(1, d, r, 0);
+                d.writeInterfaceToken(meridian.bus.ports.MirrorLayout.DESC);
+                service.transact(meridian.bus.ports.MirrorLayout.GET_MIRROR, d, r, 0);
                 r.readException();
                 if (r.readInt() != 1) return false;
                 android.os.SharedMemory m = r.readParcelable(android.os.SharedMemory.class.getClassLoader());
                 if (m == null) return false;
                 java.nio.ByteBuffer b = m.mapReadOnly();
                 b.order(java.nio.ByteOrder.LITTLE_ENDIAN);
-                if (b.getInt(0) != 0x4D524433) { m.close(); return false; }
+                if (b.getInt(0) != meridian.bus.ports.MirrorLayout.MAGIC) { m.close(); return false; }
                 synchronized (Data.class) {
                     if (mirrorMem != null) { try { ((android.os.SharedMemory) mirrorMem).close(); } catch (Throwable t) { } }
                     mirrorMem = m; mirrorBuf = b;

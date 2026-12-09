@@ -10,7 +10,7 @@ learn-export                       planned   -
 learn-gate                         built     kernel/json
 learned                            built     bus/ports, core/secrets, kernel/db, kernel/json, kernel/text, kernel/trust, library/learn-gate, library/mind
 mind                               built     kernel/trust, kernel/text, kernel/bandit, kernel/json, kernel/db
-mirror                             planned   -
+mirror                             built     bus/ports, kernel/json, library/mind
 pack                               built     kernel/json
 refresh                            planned   -
 test-db                            built     kernel/json, kernel/db
