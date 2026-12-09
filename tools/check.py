@@ -52,6 +52,9 @@ def main():
     # the secret shapes (core/secrets/conf/secret-rules.json) must match the page's and Core's generated copies
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "gensecrets.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # Core's Termux bundle: the manifest names every file, and the archive it builds lists exactly those
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "termux_bundle.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     everywhere = {a + "/" + n for a, ap in areas() for n in os.listdir(ap) if os.path.isfile(os.path.join(ap, n, "station.json"))}
     for area, ap in areas():
         st = {}

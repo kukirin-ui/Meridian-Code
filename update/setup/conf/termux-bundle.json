@@ -1,0 +1,20 @@
+{
+  "about": "Every file Core hands Termux. The build reads only this list: assets are copied beside the archive, and the archive's paths are exactly the paths below.",
+  "bundle": "meridian-termux.tgz",
+  "assets": [
+    {"name": "meridian-setup.sh", "from": "update/setup/src/main/resources/termux/meridian-setup.sh"},
+    {"name": "models.json", "from": "update/setup/src/main/resources/termux/models.json"},
+    {"name": "search-up.sh", "from": "care/maintenance/src/main/resources/termux/search-up.sh"}
+  ],
+  "archive": [
+    {"path": "knowledge/pack/build_vectors.py", "from": "engine/search-index/src/main/resources/termux/build_vectors.py"},
+    {"path": "knowledge/pack/vector-search-server.py", "from": "engine/search-index/src/main/resources/termux/vector-search-server.py"},
+    {"path": "knowledge/pack/scripts/install-embedding-search.sh", "from": "engine/search-index/src/main/resources/termux/install-embedding-search.sh"},
+    {"path": "knowledge/pack/scripts/embedding-server.sh", "from": "ports/8084/src/main/resources/termux/embedding-server.sh"},
+    {"path": "knowledge/pack/scripts/stop-embedding-server.sh", "from": "ports/8084/src/main/resources/termux/stop-embedding-server.sh"},
+    {"path": "knowledge/pack/scripts/start-vector-search-server.sh", "from": "ports/8086/src/main/resources/termux/start-vector-search-server.sh"},
+    {"path": "knowledge/pack/scripts/stop-vector-search-server.sh", "from": "ports/8086/src/main/resources/termux/stop-vector-search-server.sh"},
+    {"path": "knowledge/pack/scripts/search-up.sh", "from": "care/maintenance/src/main/resources/termux/search-up.sh"},
+    {"path": "shared/web/knowledge-pack.json", "from": "library/pack/src/main/resources/knowledge-pack.json"}
+  ]
+}

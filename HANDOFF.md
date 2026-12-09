@@ -49,5 +49,9 @@ NullCloud: stranica pokazuje na stanice. Most je `NullPhone` i `NC` (`NcBridge`)
 
 ## A1, one port table
 
-Svaki model port je jednom u `ports/<port>/conf/port.json`. Search index je u tablici i nema llama preset. Java čita `Ports.model` / `Ports.named` i `Table.byRole`, stranice `MeridianBus.model`, a `search-up.sh` dobije portove od Jave koja ga pokreće. `SelfCheck.SEARCH_PORTS` su embedding i search index; `SearchPortsTest` to provjerava. Snimljeni `golden-*.json` nije diran. Veličina jednog lexicon paketa u `LangPack` sadrži znamenke starog porta slučajno i nije port. A2 još nije počeo.
+Svaki model port je jednom u `ports/<port>/conf/port.json`. Search index je u tablici i nema llama preset. Java čita `Ports.model` / `Ports.named` i `Table.byRole`, stranice `MeridianBus.model`, a `search-up.sh` dobije portove od Jave koja ga pokreće. `SelfCheck.SEARCH_PORTS` su embedding i search index; `SearchPortsTest` to provjerava. Snimljeni `golden-*.json` nije diran. Veličina jednog lexicon paketa u `LangPack` sadrži znamenke starog porta slučajno i nije port.
+
+## A3, Core's Termux bundle
+
+`tools/build-app.sh core` čita `update/setup/conf/termux-bundle.json` i stavlja u APK `assets/termux/meridian-termux.tgz`, `meridian-setup.sh`, `models.json` i `search-up.sh`. Svaka datoteka dolazi iz stanice koja je vodi, ne iz kopije. Arhiva zadržava putanje koje setup skripta već raspakuje (alati i knowledge pack). Portovi nisu upisani u alate: setup ih izveze, instalacija zapiše `~/.meridian/search-ports`, alati to čitaju. Reranker nema svoju skriptu; ostaje u poslužitelju pretrage. A2 još nije počeo.
 
