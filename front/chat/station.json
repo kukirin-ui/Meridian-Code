@@ -17,7 +17,6 @@
   "fetch/fetch-page",
   "front/shell",
   "front/theme",
-  "hardware/battery",
   "hardware/system",
   "phone/apps",
   "phone/device-actions",

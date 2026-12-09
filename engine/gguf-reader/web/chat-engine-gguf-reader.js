@@ -63,16 +63,28 @@ function paramsFromMeta(meta, m) {
   if (m && m.bytes) return { p: Math.round(m.bytes * 8 / bpwOf(m.file || "") / 1e8) / 10, src: "from the file size" };
   return null;
 }
+/* the one read of a model file's header through Termux: its size and the first HEAD bytes (engine/gguf-reader Gguf.HEAD_BYTES:
+   the numbers come before the tokenizer) -> Promise<{ ok, missing, bytes, meta }>; m.bytes, m.meta and m.missing are set */
+const GGUF_HEAD = 49152;
+function ggufRead(m, polls) {
+  return termuxRun('F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo MISSING; exit 3; }\necho "SIZE $(stat -c %s "$F")"\necho -n "B64 "; head -c ' + GGUF_HEAD + ' "$F" | base64 | tr -d "\\n"; echo', polls || 120).then(function (r) {
+    const o = String(r.out || "");
+    if (/MISSING/.test(o)) { m.missing = true; saveX(); return { ok: false, missing: true }; }
+    if (!r.ok) return { ok: false };
+    const sz = (o.match(/SIZE (\d+)/) || [])[1]; if (sz) m.bytes = Number(sz);
+    const meta = ggufMeta((o.match(/B64 ([A-Za-z0-9+\/=]+)/) || [])[1]); if (meta) m.meta = meta;
+    saveX();
+    return { ok: true, bytes: m.bytes, meta: meta };
+  });
+}
 function fitReadMeta(m) {
   if (busy || fitUi.busy) { toast("Wait for the current job"); return; }
   fitUi.busy = "meta"; fitUi.msg = "Reading " + m.name + "…"; paint();
-  termuxRun('F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo MISSING; exit 3; }\necho "SIZE $(stat -c %s "$F")"\necho -n "B64 "; head -c 49152 "$F" | base64 | tr -d "\\n"; echo', 120).then(function (r) {
+  ggufRead(m).then(function (r) {
     fitUi.busy = "";
-    const o = String(r.out || "");
-    if (/MISSING/.test(o)) { m.missing = true; fitUi.msg = m.name + ": file not found."; saveX(); paint(); return; }
-    const sz = (o.match(/SIZE (\d+)/) || [])[1]; if (sz) m.bytes = Number(sz);
-    const meta = ggufMeta((o.match(/B64 ([A-Za-z0-9+\/=]+)/) || [])[1]);
-    if (meta) { m.meta = meta; fitUi.msg = m.name + ": " + meta.layers + " layers, " + meta.nKv + " KV heads."; } else fitUi.msg = m.name + ": could not read the details; the estimate uses its size.";
-    saveX(); paint();
+    if (r.missing) fitUi.msg = m.name + ": file not found.";
+    else if (r.meta) fitUi.msg = m.name + ": " + r.meta.layers + " layers, " + r.meta.nKv + " KV heads.";
+    else fitUi.msg = m.name + ": could not read the details; the estimate uses its size.";
+    paint();
   });
 }
