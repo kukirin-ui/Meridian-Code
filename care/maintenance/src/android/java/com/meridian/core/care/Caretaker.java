@@ -120,6 +120,8 @@ public class Caretaker extends JobService {
             () -> { db(() -> { mind(c).vacuum(); return null; }); return "space given back"; });
         add(tasks, work, new CareRun.Task("immune", "Keep failing knowledge out of advice; note what the phone's changes leave untested", 0.6, 0.8, 0.1, false),
             () -> db(() -> mind(c).immune()) + " records quarantined or released");
+        if (rest) add(tasks, work, new CareRun.Task("deepcheck", "Check the knowledge database and the whole Trust Ledger chain", 0.5, 0.9, 0.3, false),
+            () -> "Survival Mode: " + com.meridian.core.survival.Survival.deepCheck(c).get("state"));
         add(tasks, work, new CareRun.Task("episodes", "Retire work that never got a result in 90 days, and failed work older than 180 days (verified work stays)", oldOpen / 200.0, 0.4, 0.1, false),
             () -> db(() -> EpisodesApi.store(c).retireOld((id, why) -> MindApi.recorder().record("care.retire", "core", "episode:" + id, "retired", why))) + " retired");
         add(tasks, work, new CareRun.Task("purge", "Remove records retired 90+ days ago", num(look, "oldRetired") / 20.0, 0.3, 0.1, false),

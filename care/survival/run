@@ -1,0 +1,4 @@
+#!/bin/sh
+# survival run
+echo "NOTBUILT survival"
+exit 3

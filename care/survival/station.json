@@ -1,0 +1,29 @@
+{
+ "station": 1,
+ "area": "care",
+ "id": "survival",
+ "name": "Survival Mode",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Core's state from what it can check (ONLINE, DEGRADED, STORAGE_CRITICAL, RECOVERY), published on tlm.health; it decides which writes the Mind and the fix library take now.",
+ "after": [
+  "kernel/health",
+  "kernel/json",
+  "library/mind",
+  "library/mirror",
+  "core/ledger",
+  "core/constitution",
+  "care/pulse",
+  "bus/ports"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Health.java"
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core's state from what it can check (ONLINE, DEGRADED, STORAGE_CRITICAL, RECOVERY), published on tlm.health; it decides which writes the Mind and the fix library take now."
+}
