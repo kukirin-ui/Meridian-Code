@@ -4,12 +4,53 @@
  "id": "mesh",
  "name": "Mesh",
  "kind": "service",
- "state": "planned",
- "purpose": "phone to phone: mesh.",
- "after": [],
- "found": [],
+ "state": "built",
+ "purpose": "Phone to phone: two Cores pinned to each other over TLS 1.3 on the local network (opt-in), and a model job this phone cannot answer runs on the paired Core's model (a separate opt-in).",
+ "after": [
+  "bus/ports",
+  "core/work"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/peer/PeerMesh.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/peer/PeerMeshProtocol.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/peer/PeerModelTasks.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/peer/PeerModelTaskPolicy.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/app/meridian/core/bridge/CoreRuntime.kt",
+   "symbols": [
+    "init",
+    "setPeerMeshEnabled",
+    "peerMeshEnabled",
+    "peerInferenceEnabled",
+    "setPeerInferenceEnabled"
+   ]
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/WorkService.java",
+   "symbols": [
+    "remoteModelFallback"
+   ]
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "phone to phone: mesh."
+ "manual": "Peer mesh: two pinned Cores on the local network; optional model failover.",
+ "jvm_only": [
+  "kernel/android-json"
+ ]
 }

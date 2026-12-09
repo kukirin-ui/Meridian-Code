@@ -1851,13 +1851,16 @@
    "id": "peer/mesh",
    "name": "Mesh",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "phone to phone: mesh.",
-   "depends": []
+   "purpose": "Phone to phone: two Cores pinned to each other over TLS 1.3 on the local network (opt-in), and a model job this phone cannot answer runs on the paired Core's model (a separate opt-in).",
+   "depends": [
+    "bus/ports",
+    "core/work"
+   ]
   },
   {
    "id": "phone/apps",
@@ -3012,6 +3015,14 @@
   [
    "library/words",
    "kernel/jscompat"
+  ],
+  [
+   "peer/mesh",
+   "bus/ports"
+  ],
+  [
+   "peer/mesh",
+   "core/work"
   ],
   [
    "phone/apps",
