@@ -1148,14 +1148,18 @@
   {
    "id": "front/nullcloud",
    "name": "Nullcloud",
-   "kind": "service",
+   "kind": "app",
    "state": "planned",
    "home": "nullcloud",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the apps: nullcloud.",
-   "depends": []
+   "purpose": "Meridian NullCloud: the old page pointed at the stations that already own each file, and the phone bridge that is not already another station.",
+   "depends": [
+    "front/shell",
+    "phone/apps",
+    "phone/device-actions"
+   ]
   },
   {
    "id": "front/parallel",
@@ -2923,6 +2927,18 @@
   [
    "front/gaming",
    "third/qrcodegen"
+  ],
+  [
+   "front/nullcloud",
+   "front/shell"
+  ],
+  [
+   "front/nullcloud",
+   "phone/apps"
+  ],
+  [
+   "front/nullcloud",
+   "phone/device-actions"
   ],
   [
    "front/parallel",

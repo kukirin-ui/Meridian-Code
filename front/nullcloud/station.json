@@ -3,13 +3,17 @@
  "area": "front",
  "id": "nullcloud",
  "name": "Nullcloud",
- "kind": "service",
+ "kind": "app",
  "state": "planned",
- "purpose": "the apps: nullcloud.",
- "after": [],
+ "purpose": "Meridian NullCloud: the old page pointed at the stations that already own each file, and the phone bridge that is not already another station.",
+ "after": [
+  "front/shell",
+  "phone/apps",
+  "phone/device-actions"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the apps: nullcloud."
+ "manual": "Meridian NullCloud: the old page pointed at the stations that already own each file, and the phone bridge that is not already another station."
 }

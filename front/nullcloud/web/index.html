@@ -1,0 +1,2172 @@
+<!doctype html>
+<html data-family="nullcloud" lang="en" data-theme="oled" data-accent="meridian">
+<head>
+<script>/* Meridian port (kit/port/port.js, verbatim) */
+/*#include port.js#*/
+</script>
+<script>
+/*#include meridian-net.js#*/
+</script>
+<script>window.MERIDIAN_APP="nullcloud";</script>
+<script>
+/*#include meridian-bus.js#*/
+/*#include meridian-watch.js#*/
+</script>
+<script>
+/*#include meridian-priv.js#*/
+</script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+<title>NullCloud</title>
+<style>
+  /* Meridian family design system (shared with Gaming, Parallel and Chat). Default colour: Meridian (MfxFamily), ambient: mist. */
+  :root {
+    --bg:#14161c; --fg:#F2F3F5; --muted:#9AA0AB; --line:rgba(255,255,255,.10);
+    --accent:#22D3A6; --accent2:#A7F3E0; --btnfg:#04120E; --plate:#1E212B; --field:#12141A;
+    --header:rgba(20,22,28,.96); --win:#181B24; --icon:#F4F6F8; --bad:#ef4444;
+    --accent-border:rgba(34,211,166,.55); --accent-strong:rgba(34,211,166,.75); --accent-glow:rgba(34,211,166,.28);
+    --ease:cubic-bezier(0.25, 1, 0.5, 1);
+    --frame-w:1px; --frame-c:var(--accent); --frame-r:16px; --cell-gap:8px; --inset:16px;
+    color-scheme: dark;
+  }
+  html[data-theme="dark"] { --bg:#01040c; --fg:#F4F7FF; --muted:#93A0BA; --plate:#0c1b22; --field:#07101c; --header:rgba(1,4,12,.96); --win:#06141a; --icon:#F4F7FF; }
+  html[data-theme="oled"] { --bg:#000; --fg:#F4F1EA; --muted:#D4D0C8; --plate:#000; --field:#000; --header:#000; --win:#000; --icon:#F4F1EA; }
+  html[data-theme="light"] { --bg:#f3ecdf; --fg:#1c1610; --muted:#6d5d4c; --plate:#fffaf3; --field:#fff; --header:rgba(246,241,232,.97); --win:#f6efe4; --icon:#1c1610; --bad:#b91c1c; color-scheme: light; }
+  @media (prefers-color-scheme: light) {
+    html[data-theme="system"] { --bg:#f3ecdf; --fg:#1c1610; --muted:#6d5d4c; --plate:#fffaf3; --field:#fff; --header:rgba(246,241,232,.97); --win:#f6efe4; --icon:#1c1610; --bad:#b91c1c; color-scheme: light; }
+  }
+  * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; min-height: 100dvh; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: var(--accent); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+
+  header { position: relative; z-index: 8; flex: none; display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 8px; background: var(--header); }
+  .brandlogo { width: 70px; height: 40px; flex: none; color: var(--icon); }
+  .brandmark { width: 100%; height: 100%; display: block; object-fit: contain; }
+  .brandmark.flat, html[data-theme="light"] .brandmark.metal, html.mfx-light .brandmark.metal { display: none; }
+  html[data-theme="light"] .brandmark.flat, html.mfx-light .brandmark.flat { display: block; }
+  .clockstack { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; max-width: 46vw; min-width: 0; pointer-events: none; text-align: left; }
+  #clock { align-self: flex-start; color: var(--fg); font-size: 1.05rem; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .carrierrow { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+  .signal { width: 16px; height: 14px; flex: none; display: block; color: var(--fg); }
+  #carrierline { margin: 0; min-width: 0; flex: 1; max-width: 100%; color: var(--muted); font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.14em; line-height: 1.15; text-transform: uppercase; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .iconbtn { display: grid; place-items: center; }
+  .setmenu { position: absolute; top: calc(60px + var(--cutout, 0px)); right: 10px; z-index: 12; display: flex; flex-direction: column; min-width: 220px; padding: 6px; background: var(--plate); border: 1px solid var(--accent); border-radius: 16px; }
+  .setmenu[hidden] { display: none !important; }
+  .setmenu button { min-height: 44px; text-align: left; background: transparent; border: 0; border-radius: 12px; padding: 0 12px; color: var(--fg); }
+  .meridian-pulse { width: 22px; height: 22px; display: grid; place-items: center; position: relative; color: var(--accent); }
+  .meridian-pulse svg { width: 22px; height: 22px; display: block; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transform-origin: center; animation: latpulse 2.8s var(--ease) infinite; }
+  @keyframes latpulse { 0%, 100% { opacity: 0.28; } 50% { opacity: 1; } }
+  html[data-motion="reduce"] .meridian-pulse svg { animation: none; opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { html[data-motion="system"] .meridian-pulse svg { animation: none; opacity: 1; } }
+  .swatch { width: 40px; height: 40px; min-width: 40px; min-height: 40px; flex: none; border-radius: 50%; border: 2px solid transparent; padding: 0; background: var(--sw); }
+  .swatch.on { border-color: var(--fg); box-shadow: 0 0 0 2px var(--accent); }
+  .accentrow { display: flex; flex-wrap: wrap; gap: 10px; }
+  .plate > b.ptitle { font-size: 1rem; font-weight: 650; }
+  .policycard h3 { margin: 0 0 6px; font-size: 1rem; }
+  .policycard p, .aboutcard p { margin: 0; color: var(--muted); }
+  .aboutlogo { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .aboutart { display: block; width: min(100%, 360px); height: auto; aspect-ratio: 3 / 2; border-radius: 18px; border: 1px solid var(--accent-border, var(--line)); box-shadow: 0 12px 36px rgba(0, 0, 0, .45); background: #000; }
+  .aboutlogo b { font-size: 1.2rem; }
+  .grow { flex: 1; min-width: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; vertical-align: middle; }
+  .dot.on { background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+  .dot.bad { background: var(--bad); }
+
+  .ghost, .btn { border-radius: 14px; min-height: 44px; padding: 0 14px; }
+  .ghost { background: transparent; border: 1px solid var(--accent-border); color: var(--accent); }
+  .ghost.on { background: var(--accent); color: var(--btnfg); border-color: var(--accent); }
+  .ghost.danger { color: var(--bad); border-color: var(--bad); }
+  .btn { background: var(--accent); color: var(--btnfg); border: 0; font-weight: 650; width: 100%; border-radius: 16px; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btnrow > * { flex: 1 1 120px; }
+
+  #main { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 8px calc(84px + env(safe-area-inset-bottom)); }
+  .win { position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; border: var(--frame-w) solid var(--frame-c); border-radius: var(--frame-r); background: color-mix(in srgb, var(--win) 88%, transparent); overflow: hidden; }
+  .wintop { position: relative; display: flex; align-items: center; justify-content: center; height: 48px; padding: 0 16px; }
+  .wintop b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wintop::after { content: ""; position: absolute; left: var(--inset); right: var(--inset); bottom: 0; height: 1px; background: var(--accent); opacity: .45; }
+  .winbody { flex: 1; min-height: 0; overflow: auto; padding: 16px 16px 32px; overscroll-behavior: contain; }
+
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .plate { display: flex; flex-direction: column; gap: 10px; }
+  .stack > .plate + .plate { position: relative; padding-top: 16px; }
+  .stack > .plate + .plate::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--accent); opacity: .45; }
+  .sec { color: var(--accent); font-size: 13px; font-weight: 650; margin: 0; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 0 12px var(--accent-glow); }
+  .muted { color: var(--muted); font-size: .8125rem; margin: 0; }
+  p { margin: 0; }
+  /* Read-only rows: label left, value right, a 16px-inset divider between rows. */
+  .kv { position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; }
+  .kv + .kv::before, .row + .row::before, .setrow + .setrow::before { content: ""; position: absolute; top: 0; left: var(--inset); right: var(--inset); height: 1px; background: var(--line); }
+  .kv span { color: var(--muted); font-size: .8125rem; }
+  .kv b { font-weight: 400; font-size: .8125rem; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .list { display: flex; flex-direction: column; }
+  .row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 10px 0; background: transparent; border: 0; text-align: left; }
+  .row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .pill { flex: none; font-size: .75rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent-border); color: var(--accent); }
+  .setrow { position: relative; padding: 12px 0; }
+  .setrow .k { margin-bottom: 8px; color: var(--muted); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg .ghost { width: auto; min-height: 40px; }
+  .seg > button { flex: 1 1 0; }
+  label.f { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: .8125rem; }
+  input, textarea, select { width: 100%; background: var(--field); color: var(--fg); border: 1px solid var(--accent-strong); border-radius: 12px; padding: 12px; }
+  textarea { min-height: 120px; resize: vertical; }
+  .out { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9375rem; line-height: 1.5; padding: 12px; border: 1px solid var(--accent-border); border-radius: 12px; min-height: 64px; }
+  .out:empty::before { content: attr(data-empty); color: var(--muted); }
+  .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: .875rem; }
+  code { font: .8125rem/1.4 ui-monospace, monospace; color: var(--accent2); overflow-wrap: anywhere; }
+
+  nav { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: var(--cell-gap); }
+  nav button { position: relative; flex: 1 1 0; min-width: 0; height: 52px; border: var(--frame-w) solid var(--frame-c); border-radius: var(--frame-r); background: var(--header); color: var(--muted); font-size: .6875rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  nav button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  nav button.on { color: var(--accent); }
+  nav button.on::before { content: ""; position: absolute; top: 4px; left: 50%; width: 18px; height: 3px; border-radius: 3px; background: var(--accent); transform: translateX(-50%); }
+  @media (min-width: 720px) {
+    nav { top: 72px; bottom: 10px; right: auto; width: 96px; flex-direction: column; }
+    nav button { flex: 0 0 auto; height: 56px; }
+    #main { padding: 8px 10px 10px 116px; }
+    .win { max-width: 1100px; width: 100%; margin: 0 auto; }
+  }
+  /* Short sideways phone: the bar stays under the window. The note and the result scroll in the space that is left. */
+  @media (orientation: landscape) and (max-height: 600px) {
+    header { height: 44px; }
+    .brandlogo { width: 49px; height: 28px; }
+    #clock { font-size: .9rem; }
+    .setmenu { top: 48px; }
+    .ghost, .btn { min-height: 36px; }
+    .wintop { height: 36px; }
+    .winbody { padding: 8px 10px 16px; }
+    textarea { min-height: 72px; max-height: 28dvh; }
+    .out, code, pre { overflow-wrap: anywhere; }
+    .out { max-height: 36dvh; overflow: auto; }
+    .toast { bottom: calc(52px + env(safe-area-inset-bottom)); }
+  }
+  @media (orientation: landscape) and (max-height: 600px) and (max-width: 719px) {
+    html[data-family="nullcloud"] body #main { padding-bottom: calc(56px + env(safe-area-inset-bottom)) !important; }
+    nav button { height: 44px; font-size: .625rem; }
+    nav button svg { width: 14px; height: 14px; }
+  }
+  @media (orientation: landscape) and (max-height: 600px) and (min-width: 720px) {
+    nav { top: 48px; }
+    nav button { height: 44px; }
+  }
+  .toast { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); z-index: 20; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 14px; border: 1px solid var(--accent); background: var(--plate); color: var(--fg); font-size: .875rem; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s var(--ease); }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* NullCloud ambient: mist. Two soft clouds drift and thin out, as if they dissolve. Gaming pulses, Parallel scans, Chat waves. */
+  .ambient-mist { pointer-events: none; position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+  .ambient-mist::before, .ambient-mist::after { content: ""; position: absolute; width: 90vmax; height: 60vmax; border-radius: 50%; background: radial-gradient(closest-side, rgba(34,211,166,.16), rgba(34,211,166,.05) 55%, transparent); filter: blur(24px); }
+  .ambient-mist::before { left: -30vmax; top: -10vmax; animation: mistA 26s ease-in-out infinite; }
+  .ambient-mist::after { right: -35vmax; bottom: -20vmax; animation: mistB 32s ease-in-out infinite; }
+  @keyframes mistA { 0%,100% { transform: translate(0,0) scale(1); opacity: .9; } 50% { transform: translate(28vmax, 12vmax) scale(1.15); opacity: .25; } }
+  @keyframes mistB { 0%,100% { transform: translate(0,0) scale(1.1); opacity: .3; } 50% { transform: translate(-24vmax, -16vmax) scale(.9); opacity: .85; } }
+  html[data-motion="reduce"] .ambient-mist::before, html[data-motion="reduce"] .ambient-mist::after { animation: none; opacity: .4; }
+  @media (prefers-reduced-motion: reduce) { html[data-motion="system"] .ambient-mist::before, html[data-motion="system"] .ambient-mist::after { animation: none; opacity: .4; } }
+  html[data-theme="light"] .ambient-mist { opacity: .6; }
+
+/* Meridian 2.4 */
+.nmhome { gap: 16px !important; }
+.nmkick { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.nmhero h2 { margin: 0; font-size: 24px !important; line-height: 1.2; font-weight: 750; color: var(--fg); text-transform: none; letter-spacing: -.01em; }
+.nmlead { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.nmstat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nmst { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; padding: 12px 14px; text-align: left; border-radius: 16px;
+  background: rgba(255,255,255,.045) !important; border: 1px solid rgba(255,255,255,.09) !important; color: var(--fg) !important; font: inherit; box-shadow: none !important; }
+.nmst .k { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.nmst .v { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
+.nmst .v i { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 3px rgba(61,220,132,.2); }
+.nmst.warn .v i { background: #ffb347; box-shadow: 0 0 0 3px rgba(255,179,71,.2); }
+.nmst .v i.m { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.nmst small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.nmcta { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.nmcta b { font-size: 16px; } .nmcta p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.nmsec { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.nmgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.nmtile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 8px 4px; border-radius: 16px;
+  background: rgba(255,255,255,.045) !important; border: 1px solid rgba(255,255,255,.09) !important; color: var(--fg) !important; font: inherit; box-shadow: none !important; }
+.nmtile svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nmtile em { font-style: normal; font-size: 12px; font-weight: 600; text-align: center; }
+.nmempty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 28px 18px !important; }
+.nmempty svg { width: 40px; height: 40px; fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.nmempty b { font-size: 17px; } .nmempty p { margin: 0; max-width: 32ch; }
+@media (orientation: landscape) and (min-width: 700px) {
+  .nmhome { display: grid !important; grid-template-columns: 1fr 1fr; column-gap: 16px; align-items: start; }
+  .nmhome > .nmhero, .nmhome > .nmstat, .nmhome > .nmcta { grid-column: 1; }
+  .nmhome > section:not(.nmhero):not(.nmcta), .nmhome > .nmclip { grid-column: 2; }
+  .nmhome > .ncstudio { grid-column: 1 / -1; }
+}
+/* 3.0.00: the Studio */
+.ncstudio input, .ncstudio textarea, .ncstudio select { width: 100%; box-sizing: border-box; }
+.ncsq { margin: 10px 0; }
+.ncsgo { grid-template-columns: repeat(3, 1fr); }
+.studiolog { max-height: 40vh; overflow: auto; font: 12px/1.45 ui-monospace, monospace; opacity: .85; margin-top: 8px; }
+.studiolog:empty { display: none; }
+</style>
+<script src="meridian-schema-runtime.js"></script>
+<script src="meridian-jobs.js"></script>
+<script src="meridian-knowledge.js" data-app="nullcloud"></script>
+<script src="meridian-secrets.js"></script>
+<script src="meridian-learn.js"></script>
+<script src="meridian-cards.js"></script>
+<script src="meridian-library.js"></script>
+<script src="meridian-router.js"></script>
+<script src="meridian-links.js"></script>
+<script src="meridian-adapters.js"></script>
+<script src="meridian-lang.js"></script>
+<script src="meridian-doctor.js"></script>
+<script src="meridian-mind.js"></script>
+<script src="nullcloud-studio.js"></script>
+<script src="mfx-sound.js"></script>
+<script src="meridian-icons.js"></script>
+<script src="meridian-theme.js"></script>
+<script src="core-telemetry.js"></script>
+<script src="meridian-voice.js"></script>
+<script src="meridian-voice-studio.js"></script>
+<script src="meridian-pulse.js"></script>
+<script src="meridian-deck.js"></script>
+<script src="meridian-mem.js"></script>
+<script src="meridian-aurora.js"></script>
+<script>
+/*#include mshell.js#*/
+</script>
+<style id="meridian-shell-v14">
+/* Meridian Family shell v14. One geometry for Gaming, Parallel, NullCloud and Chat.
+   Loaded after every other style, so each rule carries `html:root` to win over the app's own rules and over
+   family-install.js (which injects `html[data-family] #main` rules at run time). Only colour and lighting differ per app. */
+html:root {
+  --fs-pad: 16px;          /* the one content edge: text, rows and dividers all start and end here */
+  --fs-edge: 8px;          /* gap between the screen edge and any frame */
+  --fs-gap: 6px;           /* gap between frames */
+  --fs-nav-h: 44px;        /* bottom bar height */
+  --fs-side-w: 76px;       /* side bar width in landscape */
+  --fs-head-h: 52px;
+  --fs-r: 14px;
+  --cell-gap: var(--fs-gap);
+  --frame-r: var(--fs-r);
+  --fs-safe-b: env(safe-area-inset-bottom, 0px);
+  --fs-safe-l: env(safe-area-inset-left, 0px);
+  --fs-safe-r: env(safe-area-inset-right, 0px);
+  --fs-dock-h: 48px;
+}
+
+/* ---------- page skeleton: header, one card, one bar ---------- */
+html:root, html:root body { overflow: hidden; max-width: 100vw; overscroll-behavior: none; }
+html:root body { padding-left: var(--fs-safe-l); padding-right: var(--fs-safe-r); }
+html:root header { min-height: calc(var(--fs-head-h) + var(--cutout, 0px)); height: calc(var(--fs-head-h) + var(--cutout, 0px)); padding: var(--cutout, 0px) var(--fs-edge) 0; gap: 6px; }
+html:root header .ghost { min-height: 40px; max-width: 40vw; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 12px; }
+html:root header .iconbtn { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 12px; }
+html:root body #main { padding: var(--fs-gap) var(--fs-edge) calc(var(--fs-nav-h) + var(--fs-edge) + var(--fs-gap) + var(--fs-safe-b)) !important; }
+html:root body #app { padding-left: var(--fs-edge) !important; padding-right: var(--fs-edge) !important; }
+html:root .win { border-radius: var(--fs-r); width: 100%; max-width: none; margin: 0; }
+html:root .wintop { height: 44px; }
+html:root .wintop > b, html:root .wintop b { font-size: 17px; }
+html:root .winbody { padding: 12px var(--fs-pad) 20px; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+
+/* bottom bar: smaller, on its own row below the card, inside the safe area */
+html:root nav {
+  position: fixed; left: calc(var(--fs-edge) + var(--fs-safe-l)); right: calc(var(--fs-edge) + var(--fs-safe-r));
+  bottom: calc(var(--fs-edge) + var(--fs-safe-b)); top: auto; width: auto; height: var(--fs-nav-h);
+  display: flex; flex-direction: row; align-items: stretch; gap: var(--fs-gap);
+  padding: 0; border: 0; background: transparent; box-shadow: none; z-index: 20;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity;
+}
+html:root nav::-webkit-scrollbar { display: none; }
+html:root nav button {
+  flex: 1 1 0; min-width: 0; width: auto; height: var(--fs-nav-h); min-height: 0; max-height: none;
+  padding: 2px 1px; gap: 1px; border-radius: 12px; font-size: clamp(8.5px, 2.7vw, 10px); line-height: 1.1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; scroll-snap-align: center;
+}
+html:root nav button svg { width: 15px; height: 15px; }
+html:root nav button span, html:root nav button em { font-size: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+html:root nav button.on::before { top: 2px; width: 14px; height: 2px; }
+html:root body.ime nav, html:root body.kbopen nav { visibility: hidden; }
+
+/* ---------- landscape: bar moves to the left side, card keeps its own column ---------- */
+@media (min-width: 720px), (orientation: landscape) and (min-width: 560px) {
+  html:root header { min-height: calc(40px + var(--cutout, 0px)); height: calc(40px + var(--cutout, 0px)); }
+  html:root header .ghost, html:root header .iconbtn { min-height: 34px; height: 34px; }
+  html:root header .iconbtn { width: 34px; }
+  html:root nav {
+    left: calc(var(--fs-edge) + var(--fs-safe-l)) !important; right: auto !important; width: var(--fs-side-w) !important;
+    top: calc(40px + var(--cutout, 0px) + var(--fs-gap)) !important; bottom: calc(var(--fs-edge) + var(--fs-safe-b)) !important; height: auto !important;
+    flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-snap-type: none;
+  }
+  html:root nav button { flex: 1 1 0; width: 100%; min-width: 0; min-height: 34px; max-height: 52px; height: auto; }
+  html:root body #main { padding: var(--fs-gap) calc(var(--fs-edge) + var(--fs-safe-r)) var(--fs-edge) calc(var(--fs-edge) * 2 + var(--fs-side-w) + var(--fs-safe-l)) !important; }
+  html:root body #app { padding-left: calc(var(--fs-edge) * 2 + var(--fs-side-w)) !important; }
+  html:root .win { max-width: none; }
+  html:root .wintop { height: 34px; }
+  html:root .winbody { padding: 8px var(--fs-pad) 14px; }
+}
+
+/* ---------- dividers: one inset for every line, so each line runs from the text start to the text end ---------- */
+html:root .kv { margin: 0; padding: 10px 0; }
+html:root .kv::before { left: 0; right: 0; }
+html:root .rowline::after, html:root .accordion::before, html:root .deskfoot::before { left: 0; right: 0; }
+html:root .accordion { width: 100%; margin-left: 0; margin-right: 0; }
+html:root .desk > .bend, html:root .bend { width: 100%; margin: 14px 0; }
+html:root .stack > .plate + .plate::before { left: 0; right: 0; }
+html:root .wintop::after { left: 0; right: 0; }
+html:root .desk { margin: 0; width: 100%; }
+html:root .desk .sec, html:root .sec { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
+html:root .desk .grid, html:root .grid { padding: 10px 0; }
+html:root .deskfoot { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
+html:root .spark { width: 100%; margin-left: 0; margin-right: 0; }
+html:root a, html:root .kv span, html:root .kv b, html:root .sec, html:root summary, html:root .muted { text-decoration: none; }
+html:root .winbody * { max-width: 100%; }
+html:root .winbody pre, html:root .winbody textarea { max-width: 100%; }
+
+/* ---------- settings / preferences menu ---------- */
+html:root .setmenu { left: var(--fs-edge); right: var(--fs-edge); width: auto; max-width: calc(100vw - 2 * var(--fs-edge)); max-height: calc(100dvh - var(--fs-head-h) - var(--cutout, 0px) - 2 * var(--fs-edge)); overflow-y: auto; overflow-x: hidden; box-sizing: border-box; }
+html:root .setmenu * { max-width: 100%; }
+html:root .sheet, html:root #sheet { max-width: 100vw; overflow-x: hidden; }
+
+/* ---------- Parallel console: bar sits in the same frame language as the nav ---------- */
+html:root body #dock {
+  position: fixed; left: calc(var(--fs-edge) + var(--fs-safe-l)) !important; right: calc(var(--fs-edge) + var(--fs-safe-r)) !important;
+  bottom: calc(var(--fs-edge) + var(--fs-nav-h) + var(--fs-gap) + var(--fs-safe-b)); height: var(--fs-dock-h);
+  gap: var(--fs-gap); z-index: 21; align-items: stretch; padding: 0; background: transparent; border: 0;
+}
+html:root #dock input { height: 100%; min-height: 0; padding: 0 14px; border-radius: 12px; border: var(--frame-w, 1px) solid var(--frame-c, var(--accent)); background: var(--header, var(--field)); color: var(--fg); font-size: var(--term-size, 13px); min-width: 0; }
+html:root #dock .btn { height: 100%; min-height: 0; padding: 0 18px; border-radius: 12px; border: var(--frame-w, 1px) solid var(--accent); }
+html:root body.console #main { padding-bottom: calc(var(--fs-nav-h) + var(--fs-dock-h) + var(--fs-edge) + 2 * var(--fs-gap) + var(--fs-safe-b)) !important; }
+html:root body.console.kbopen #dock, html:root body.kbopen.console #dock { bottom: calc(var(--fs-gap) + var(--kb, 0px)); }
+html:root body.console.kbopen #main, html:root body.kbopen.console #main { padding-bottom: calc(var(--fs-dock-h) + 2 * var(--fs-gap) + var(--kb, 0px)) !important; }
+html:root body.console .winbody { padding-bottom: 12px; }
+@media (min-width: 720px), (orientation: landscape) and (min-width: 560px) {
+  html:root body #dock { left: calc(var(--fs-edge) * 2 + var(--fs-side-w) + var(--fs-safe-l)) !important; right: calc(var(--fs-edge) + var(--fs-safe-r)) !important; bottom: calc(var(--fs-edge) + var(--fs-safe-b)); height: 42px; }
+  html:root body.console #main { padding-bottom: calc(42px + var(--fs-edge) + var(--fs-gap) + var(--fs-safe-b)) !important; }
+  html:root body.console.kbopen #dock { bottom: calc(var(--fs-gap) + var(--kb, 0px)); }
+  html:root body.console .winbody { padding: 4px 10px 6px; }
+}
+
+/* ---------- pinch zoom: content of the card scales, bars never do ---------- */
+html:root:not([data-family="parallel"]):not([data-family="gaming"]) .winbody > * { zoom: var(--fs-zoom, .8); }
+html:root[data-family="parallel"] .winbody > * { zoom: 1; }
+
+/* ---------- in-app dialogs (replace confirm / prompt) ---------- */
+.mf-veil { position: fixed; inset: 0; z-index: 10050; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.66); }
+.mf-dlg { width: 100%; max-width: 420px; box-sizing: border-box; padding: 16px; border-radius: var(--fs-r, 14px); background: var(--win, #111); color: var(--fg, #eee); border: var(--frame-w, 1px) solid var(--frame-c, var(--accent, #888)); box-shadow: 0 0 18px var(--accent-glow, transparent); display: flex; flex-direction: column; gap: 12px; }
+.mf-msg { margin: 0; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mf-in { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--accent-strong, var(--accent, #888)); background: var(--field, #000); color: var(--fg, #eee); font: inherit; }
+.mf-row { display: flex; gap: var(--fs-gap, 6px); justify-content: flex-end; }
+.mf-btn { min-height: 44px; min-width: 88px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--accent-strong, var(--accent, #888)); background: transparent; color: var(--fg, #eee); font: inherit; font-weight: 600; }
+.mf-yes { background: var(--accent, #888); color: var(--btnfg, #111); border-color: var(--accent, #888); }
+.mf-danger { background: var(--bad, #ef4444); border-color: var(--bad, #ef4444); color: #fff; }
+
+html:root body.console #log, html:root body.console .page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+/* titles share one look; colour comes from each app's accent */
+html:root .wintop > b, html:root .wintop b { color: var(--accent); }
+html[data-family="chat"] .wintop > b { color: var(--accent2); }
+/* lighting: each app has its own (Gaming: pulsing ring, Parallel: scanning grid, NullCloud: mist, Chat: aurora) */
+html[data-family="nullcloud"] .win { animation: ncBreathe 6.4s steps(48) infinite; }
+@keyframes ncBreathe { 0%,100% { box-shadow: 0 0 3px var(--accent-glow), inset 0 0 20px rgba(34,211,166,.03); } 50% { box-shadow: 0 0 16px var(--accent-glow), inset 0 0 34px rgba(34,211,166,.09); } }
+html[data-family="parallel"] .win { position: relative; }
+html[data-family="parallel"] .win::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); transform: translateX(-100%); animation: parSweep 4.6s ease-in-out infinite; pointer-events: none; z-index: 3; }
+@keyframes parSweep { 0% { transform: translateX(-100%); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
+html[data-motion="reduce"][data-family="parallel"] .win::before, html[data-motion="reduce"][data-family="nullcloud"] .win { animation: none; }
+@media (prefers-reduced-motion: reduce) { html[data-family="parallel"] .win::before, html[data-family="nullcloud"] .win { animation: none; } }
+html:root header .ghost { flex: none; max-width: none; }
+
+/* breathing room between a field and the button under it */
+html:root .winbody textarea + button, html:root .winbody textarea + .btn, html:root .winbody input + button, html:root .winbody .field + button { margin-top: 10px; }
+html:root .winbody .stack > textarea { margin-bottom: 0; }
+
+html:root #clock { white-space: nowrap; }
+
+</style>
+<style id="nullcloud-v16">
+  .agrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+  .agrid .ghost { min-height: 44px; padding: 0 10px; font-size: .875rem; }
+  .cliptext { margin: 0; font-size: .8125rem; overflow-wrap: anywhere; color: var(--fg); opacity: .9; }
+  .mrow { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; }
+  .mrow > div { min-width: 0; flex: 1; }
+  .mrow > button { flex: none; width: auto; min-width: 104px; }
+  .mrow p { margin: 4px 0 0; }
+  /* model presets: three quiet cards; the one for this phone carries the accent */
+  .presets { display: flex; flex-direction: column; gap: 10px; }
+  .preset { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 12px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.28)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: border-color .3s var(--ease), box-shadow .3s var(--ease); }
+  .preset.rec { border-color: var(--accent-border); box-shadow: 0 0 0 1px var(--accent-glow) inset, 0 8px 28px -14px var(--accent-glow); }
+  .preset.rec::before { content: ""; position: absolute; left: 14px; right: 14px; top: -1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .8; }
+  .preset.big { opacity: .62; }
+  .presethd { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+  .presettier { font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+  .presetfit { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: var(--btnfg, #000); }
+  .presetname { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .presetname b { font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; }
+  .presetname .muted { font-size: .75rem; }
+  .presetnote { margin: 0; font-size: .875rem; line-height: 1.45; opacity: .86; }
+  .presetmeters { display: flex; gap: 18px; font-size: .75rem; opacity: .8; }
+  .presetmeters > span { display: inline-flex; align-items: center; gap: 7px; }
+  .meter { display: inline-flex; gap: 3px; }
+  .meter i { width: 14px; height: 4px; border-radius: 2px; background: var(--line); }
+  .meter i.on { background: var(--accent); box-shadow: 0 0 6px var(--accent-glow); }
+  .presetfacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .75rem; }
+  .presetfacts > span { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); opacity: .9; }
+  html:root .winbody .presetlic { width: auto; min-height: 0; margin: 0; padding: 3px 9px; border-radius: 999px; border: 1px dashed var(--accent-border); background: none; color: var(--accent); font-size: .75rem; box-shadow: none; }
+  .presetwarn { margin: 0; font-size: .75rem; color: var(--warn, #f0b35a); }
+  html[data-theme="light"] .preset { background: rgba(255,255,255,.62); }
+  html[data-theme="light"] .presetwarn { color: #9a5800; }
+  .preset > button[data-dl], .preset > #dlcancel { margin-top: 4px; width: 100%; }
+  .bar { height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; background: var(--accent); transition: width .4s var(--ease); }
+  details { border-top: 1px solid var(--line); padding-top: 8px; }
+  details > summary { cursor: pointer; color: var(--accent); font-size: .875rem; padding: 6px 0; }
+  details[open] > summary { margin-bottom: 8px; }
+  code.cmd { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, monospace; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+  .out.md { white-space: normal; }
+  .out.md p { margin: 0 0 8px; }
+  .out.md .mdh { font-weight: 700; color: var(--accent); margin-top: 10px; }
+  .out.md ul, .out.md ol { margin: 0 0 8px; padding-left: 22px; }
+  .out.md li { margin: 2px 0; }
+  .out.md pre.code { white-space: pre-wrap; font: 12.5px/1.45 ui-monospace, monospace; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0 10px; }
+  .out.md code { font: 12.5px ui-monospace, monospace; }
+  pre.err { white-space: pre-wrap; overflow-wrap: anywhere; font: 11.5px/1.4 ui-monospace, monospace; color: var(--bad); border: 1px solid var(--bad); border-radius: 10px; padding: 8px; margin: 0; max-height: 220px; overflow: auto; }
+  .mpath { overflow-wrap: anywhere; font-size: .75rem; }
+</style>
+<script>/* Meridian FX: motion engine + scenes */
+/*#include motion.js#*/
+
+/*#include mfx-gl.js#*/
+
+/*#include meridian-report.js#*/
+
+/*#include meridian-fx.js#*/
+
+/*#include mfx-design.js#*/
+</script></head>
+<body>
+<div class="ambient-mist" aria-hidden="true"></div>
+<header>
+  <span class="brandlogo" data-mark role="img" aria-label="NullCloud"></span>
+  <div class="clockstack">
+    <b id="clock" aria-hidden="true"></b>
+    <span class="carrierrow"><svg id="signal" class="signal" viewBox="0 0 24 24" aria-label="Network"></svg><span id="carrierline"></span></span>
+  </div>
+  <div class="grow"></div>
+  <button class="ghost iconbtn" id="openset" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Settings"><span class="meridian-pulse" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span></button>
+  <div id="setmenu" class="setmenu" hidden role="menu">
+    <button type="button" role="menuitem" data-menu="about" data-t="about"></button>
+    <button type="button" role="menuitem" data-menu="privacy" data-t="privacyTitle"></button>
+    <button type="button" role="menuitem" data-menu="settings" data-t="appPrefs"></button>
+  </div>
+  <span data-mshell-head="conn"></span>
+</header>
+<main id="main"></main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<nav aria-label="Main"><!-- Settings: one entry, the gear menu in the header (Phase C) -->
+  <button type="button" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/></svg><span data-t="navHome"></span></button>
+  <button type="button" data-view="read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5zM9 12h6M9 16h6"/></svg><span data-t="navRead"></span></button>
+  <button type="button" data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M15 5l4 15"/></svg><span data-t="navLibrary"></span></button>
+  <button type="button" data-view="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 12h10M4 16h16"/></svg><span data-t="navTools"></span></button>
+</nav>
+<script>
+/* Meridian Core onboarding card. Usage: MeridianCoreCard.html(opts) returns markup ("" when not
+   needed or dismissed); call MeridianCoreCard.wire(root, onChange) after the markup is in the page.
+   opts: { need: "installed" | "running", lang: "en" | "hr", why: {en, hr} } */
+(function () {
+  var KEY = "m-core-card-dismissed";
+  var T = {
+    en: { title: "This needs Meridian Core", install: "Install Core", open: "Open Core", later: "Not now",
+          sheetTitle: "Get Meridian Core", close: "Close", have: "I have the APK",
+          where: "Core comes in the same package as this app: open the folder MeridianCore, unzip MeridianCore.zip and install MeridianCore.apk. It is signed with the same key as this app.",
+          steps: "1. Tap I have the APK: your Downloads open. 2. Tap MeridianCore.apk and allow installing from that app if Android asks. 3. Open Core and pair it once (6-digit code from Wireless debugging).",
+          noDl: "Could not open Downloads. Open MeridianCore.apk from your file manager.",
+          paired: "Core is installed but not started. Open it and tap Start Core.",
+          notPaired: "Core is installed but not paired yet. Open it to pair once." }
+  };
+  var cache = { at: 0, need: "", state: "" };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function tr(lang) { return T["en"]; }
+  function state(need) {
+    if (!window.MeridianCoreLink) return "running";
+    var now = Date.now();
+    if (cache.need === need && now - cache.at < 15000) return cache.state;
+    var s = "running";
+    try { s = String(MeridianCoreLink.state(need === "running")); } catch (e) {}
+    cache = { at: now, need: need, state: s };
+    return s;
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) cache.at = 0; });
+  function css() {
+    if (document.getElementById("mcc-style")) return;
+    var st = document.createElement("style");
+    st.id = "mcc-style";
+    st.textContent =
+      ".mcc{border:1px solid rgba(127,127,127,.35);border-radius:14px;padding:14px;margin:12px 0;display:flex;flex-direction:column;gap:10px}" +
+      ".mcc b{font-size:1rem}.mcc p{margin:0;opacity:.8;font-size:.88rem;line-height:1.35}" +
+      ".mcc-row{display:flex;gap:10px;flex-wrap:wrap}" +
+      ".mcc-btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;font:inherit}" +
+      ".mcc-btn.pri{border-color:currentColor;font-weight:600}" +
+      ".mcc-veil{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:flex-end;justify-content:center}" +
+      ".mcc-sheet{width:100%;max-width:560px;box-sizing:border-box;margin:12px;padding:18px;border-radius:18px;border:1px solid rgba(127,127,127,.35);background:#111;color:#eee;display:flex;flex-direction:column;gap:12px}" +
+      ".mcc-sheet p{margin:0;font-size:.9rem;line-height:1.4;opacity:.9}";
+    document.head.appendChild(st);
+  }
+  function sheet(lang) {
+    var t = tr(lang);
+    css();
+    var v = document.createElement("div");
+    v.className = "mcc-veil";
+    v.innerHTML = '<div class="mcc-sheet" role="dialog" aria-label="' + esc(t.sheetTitle) + '"><b>' + esc(t.sheetTitle) + '</b><p>' + esc(t.where) + '</p><p>' + esc(t.steps) + '</p>' +
+      '<div class="mcc-row"><button type="button" class="mcc-btn pri" data-mcc="have">' + esc(t.have) + '</button><button type="button" class="mcc-btn" data-mcc="close">' + esc(t.close) + '</button></div></div>';
+    v.addEventListener("click", function (e) {
+      var a = e.target && e.target.getAttribute && e.target.getAttribute("data-mcc");
+      if (e.target === v || a === "close") { v.remove(); return; }
+      if (a === "have") {
+        var ok = false;
+        try { ok = MeridianCoreLink.downloads(); } catch (x) {}
+        if (!ok) { var p = document.createElement("p"); p.textContent = t.noDl; v.firstChild.appendChild(p); }
+      }
+    });
+    document.body.appendChild(v);
+  }
+  window.MeridianCoreCard = {
+    html: function (o) {
+      o = o || {};
+      var need = o.need === "running" ? "running" : "installed";
+      try { if (localStorage.getItem(KEY) === "1") return ""; } catch (e) {}
+      var s = state(need);
+      if (s === "running" || (need === "installed" && s !== "missing")) return "";
+      css();
+      var t = tr(o.lang), why = (o.why && (o.why[String(o.lang || "en").slice(0, 2)] || o.why.en)) || "";
+      var missing = s === "missing";
+      var extra = missing ? "" : '<p>' + esc(s === "paired" ? t.paired : t.notPaired) + '</p>';
+      return '<div class="mcc" data-mcc-card="1"><b>' + esc(t.title) + '</b><p>' + esc(why) + '</p>' + extra +
+        '<div class="mcc-row"><button type="button" class="mcc-btn pri" data-mcc="' + (missing ? "install" : "open") + '">' + esc(missing ? t.install : t.open) + '</button>' +
+        '<button type="button" class="mcc-btn" data-mcc="later">' + esc(t.later) + '</button></div></div>';
+    },
+    wire: function (root, lang, onChange) {
+      (root || document).querySelectorAll("[data-mcc-card] [data-mcc]").forEach(function (b) {
+        b.onclick = function () {
+          var a = b.getAttribute("data-mcc");
+          if (a === "install") { if (window.MeridianInstall && MeridianInstall.downloadPackage) { try { MeridianInstall.downloadPackage("com.meridian.core"); } catch (e) { sheet(lang); } } else sheet(lang); }
+          else if (a === "open") { try { MeridianCoreLink.open(); } catch (e) {} cache.at = 0; }
+          else if (a === "later") {
+            try { localStorage.setItem(KEY, "1"); } catch (e) {}
+            var card = b.closest("[data-mcc-card]"); if (card) card.remove();
+            if (onChange) onChange();
+          }
+        };
+      });
+    }
+  };
+})();
+</script>
+<script>
+"use strict";
+/* NullCloud v16. Offline reading assistant.
+   Standalone: NullCloud runs its own model (llama-server on 127.0.0.1:8083 in Termux).
+   Family (3.0.30): NullCloud sends each reading to Meridian Core as a job ("read", Studio's writing "write"); Core's ModelGate
+   takes Chat's main model on 8080, else the first free of 8081, 8082 and NullCloud's own 8083 (docs/ports.json models).
+   With no model free it reads without one: the page's key sentences, and a card of 3-5 questions and answers with its
+   source and how it was made, which Core checks before it keeps it.
+   Pages are fetched by the phone, read by the phone and answered by a model on the phone. */
+const Phone = window.MeridianPhone || null;
+const NC = window.NC || null;
+
+/* ---------- shared family prefs (same key and fields as Gaming, Parallel and Chat) ---------- */
+const PREFS_KEY = "m-prefs";
+const SHARED = ["theme", "accent", "refresh", "haptics", "motion", "lang", "notices"];
+const prefs = (function () {
+  const p = { theme: "oled", accent: "meridian", haptics: true, motion: "system", lang: "en", notices: true };
+  try { const s = JSON.parse(localStorage.getItem(PREFS_KEY) || "null"); if (s && typeof s === "object") SHARED.forEach(function (k) { if (s[k] !== undefined) p[k] = s[k]; }); } catch (e) {}
+  return p;
+})();
+function savePrefs() {
+  try {
+    const s = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {};
+    SHARED.forEach(function (k) { if (prefs[k] !== undefined) s[k] = prefs[k]; });
+    localStorage.setItem(PREFS_KEY, JSON.stringify(s));
+  } catch (e) {}
+}
+const ACCENTS = { meridian: "#48d8ff", mint: "#34d399", amber: "#c4a46a", violet: "#a78bfa", rose: "#fb7185", copper: "#E07A3D", bronze: "#8C5B2E" };   /* the family colours (MfxFamily) */
+const ACCENTS_LIGHT = { meridian: "#6d28d9", mint: "#0f766e", amber: "#8a6a3e", violet: "#6d28d9", rose: "#be123c", copper: "#C2410C", bronze: "#5c3d1e" };
+const THEMES = ["system", "dark", "oled", "light"];
+const LANGS = [["en", "English"]];   /* English only for now */
+
+/* ---------- NullCloud's own settings (this app only) ---------- */
+const CFG_KEY = "nc16-cfg";
+const cfg = (function () {
+  const c = { mode: "auto", model: null, phone: null, threads: 2, ngl: 99, ctx: 0, outLang: "" };
+  try { const s = JSON.parse(localStorage.getItem(CFG_KEY) || "null"); if (s && typeof s === "object") Object.keys(c).forEach(function (k) { if (s[k] !== undefined) c[k] = s[k]; }); } catch (e) {}
+  return c;
+})();
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} }
+
+const I18N = {
+  en: {
+    navHome: "Home", navRead: "Read", navLibrary: "Library", navTools: "Model", navSettings: "Settings",
+    privacyTitle: "Privacy", appPrefs: "App preferences", net_wifi: "Wi-Fi", net_cell: "Mobile data", net_eth: "Ethernet", net_on: "Online", net_off: "Offline",
+    aboutWhat: "NullCloud turns a link, a PDF or pasted text into a summary, key points, steps or answers with a model on this phone. It can also use the model Meridian Chat has loaded.",
+    p1t: "No account, no cloud AI", p1: "NullCloud has no account and no server of its own. Answers come from a model running on this phone.",
+    p2t: "Internet", p2: "Used only to open the link you give it and to download a model you pick.",
+    p3t: "Your reads", p3: "The Library stays in this app on this phone. Save file writes a copy only when you tap it.",
+    p4t: "Meridian Core", p4: "With Core, model calls and links shared from other Meridian apps pass through Core's shared data on this phone. Nothing leaves the phone.",
+    p5t: "Support mail", p5: "Support mail is manual. The message holds only what you write.",
+    famMode: "Family", soloMode: "Standalone", ready: "Model ready", loading: "Model loading…", off: "No model", start: "Start model", stop: "Stop model",
+    homeIntro: "Copy a link, open NullCloud, pick what you want. The model runs on this phone; nothing goes to a cloud AI.",
+    copied: "Copied link", useCopied: "Use the copied link", pasteOwn: "Or paste a link or text",
+    readSomething: "Read something", recent: "Recent", noModel: "No model yet", setupModel: "Set up a model",
+    famUses: "Uses Meridian Chat's model", famNone: "Chat has no local model running yet.",
+    readTitle: "Read", source: "Source", urlPh: "Link (https://…) or text", pickPdf: "PDF", clear: "Clear", paste: "Paste",
+    action: "What do you want?", question: "Your question", outLang: "Answer language (optional)", run: "Run on this phone", stopRun: "Stop",
+    result: "Result", resultEmpty: "The answer appears here.", copy: "Copy", share: "Share", saveFile: "Save file", saveLib: "Library",
+    copiedT: "Copied", savedLib: "Saved to library", savedFile: "Saved to ", fetching: "Opening the page…", reading: "Reading…", thinking: "Model is working…",
+    partOf: "Long source: part ", of: " of ",
+    a_report: "Research report", a_blog: "Blog post", a_summary: "Summarize", a_bullets: "Bullet points", a_keypoints: "Key points", a_about: "What it's about", a_facts: "Knowledge & facts",
+    a_recipe: "Recipe", a_howto: "How-to steps", a_claims: "Claims check", a_eli5: "Simple words", a_translate: "Translate", a_ask: "Ask",
+    libTitle: "Library", search: "Search", empty: "Nothing saved yet.", del: "Delete", deleted: "Deleted", back: "Back", open: "Open",
+    modelTitle: "Model", device: "This phone", phone: "Phone", ram: "RAM", chip: "Chip", detected: "Detected automatically",
+    notRight: "Not right? Enter your phone", phoneName: "Phone name", saveDevice: "Save",
+    download: "Download", downloading: "Downloading", dlDone: "Downloaded. Starting the model…", dlFail: "Download failed",
+    haveModel: "I already have a model", pickModel: "Choose model file (.gguf)", pathLabel: "File path Termux will open", useModel: "Use this model",
+    active: "Active model", none: "None", engine: "Engine (Termux)", engineSteps: ["Install Termux from F-Droid.", "Tap Connect at the top right (once).", "Tap Install engine. It checks Termux first and installs only what is missing."],
+    engineHave: "llama.cpp is already installed in Termux. Nothing to install.", engineChecking: "Checking what Termux already has…", engineMissing: "Installing only what is missing:",
+    findModels: "Find models on this phone", findingModels: "Looking…", foundNone: "No .gguf files found in Termux ~/models, Download or Documents.", useThis: "Use", inUse: "In use", orPick: "Or choose a file",
+    installEngine: "Install engine", advanced: "Advanced", threads: "Threads", gpu: "GPU layers", ctx: "Context", auto: "Auto",
+    modeLabel: "Mode", modeAuto: "Auto: Core picks Chat's models first, then NullCloud's own; with none free it reads without a model", modeSolo: "Always standalone",
+    routeOwn: "NullCloud's own model (8083)", routeChat: "Chat's {role} ({port})", routeCore: "Meridian Core picks the model (Chat's first)", routeNone: "No model was free: read without one", routeHeld: "Chat is using its {role} ({port}). Meridian Core asked you on the phone: Allow now or Deny. It also goes on its own as soon as the model is free.",
+    routeFree: "Chat's model is free. Reading…", routeAllowed: "Allowed. Reading with Chat's model…", routeDenied: "Not allowed: Chat keeps its model.",
+    e_noRoute: "No model is running. Load one in Meridian Chat, or start NullCloud's own model.", noModelRead: "No model was free, so this is the page's own key sentences (no model). A card with its questions and answers went to Meridian Core to check.", noModelReadNoCore: "No model was free, so this is the page's own key sentences (no model).",
+    chatServers: "Chat's model servers", srvFree: "free", srvBusy: "busy", srvUp: "loaded in Chat", srvOff: "not running", role_main: "main model", role_helper: "helper model", role_judge: "judge model", viaCore: "Through Meridian Core: it picks the free one (main first, then helper, judge, NullCloud's own)", noCore: "Meridian Core is not installed: only NullCloud's own model (8083) is used",
+    family: "Meridian family", famRole: { "com.meridian.core": "Gives the family its system access (wireless debugging).", "com.meridian.chat": "The boss: runs the one model for all apps and gives the commands.", "com.meridian.shell.gaming": "Monitors and tunes CPU, GPU and heat.", "com.meridian.parallel": "Console, plan and tools." },
+    installed: "Installed", missing: "Not installed", openApp: "Open",
+    chatModel: "Chat's model", startChat: "Load Chat's reading model on 8083 (second copy)",
+    t_sent: "Sent to Termux.", t_asking: "Allow NullCloud to run Termux commands.", t_denied: "Termux permission was denied.", t_no: "Install Termux first.", t_blocked: "Termux refused. Run the first line from Model → Engine in Termux.",
+    e_input: "Add a link, text or PDF.", e_net: "Could not open the page: ", e_noModel: "No model is running. Open Model to start one.", e_short: "The page has almost no readable text.",
+    e_model: "The model stopped: ", e_q: "Type your question first.", e_path: "Enter the file path Termux will use.",
+    setTitle: "Settings", look: "Look", feel: "Feel", theme: "Theme", accent: "Accent", language: "Language", motion: "Motion", haptics: "Haptics", notices: "Notices", on: "On", off2: "Off",
+    th_system: "System", th_dark: "Dark", th_oled: "OLED", th_light: "Light", mo_system: "System", mo_full: "On", mo_reduce: "Off",
+    sharedNote: "Theme, language, motion, haptics and notices are shared with the other Meridian apps on this phone.",
+    about: "About", privacy: "Pages and answers stay on this phone. NullCloud has no account and no cloud AI. Internet is only used to open the link you give it and to download a model.", version: "Version",
+    libLine: "Recipe library: {s} · Learned cards: {m}", libOn: "loaded ({n} cards)", libOff: "not loaded", libOpen: "Recipe library",
+    cut: "The source was cut to fit the model.", chars: "characters",
+    swapReader: "Switching Chat's model for reading:", e_missing: "Termux cannot find the model file:", e_noengine: "llama.cpp is not installed in Termux. Tap Install engine.",
+    e_oldengine: "This model needs a newer engine. Termux has llama.cpp build {have}; this model needs build {need} or newer. Tap Update the engine. If Termux has no newer build yet, choose another model.", updateEngine: "Update the engine",
+    presetsT: "Models", presetsIntro: "Three presets, picked for speed on phones. The one that fits this phone is marked.", fits: "Fits this phone", tooBig: "Needs more RAM than this phone has", speedL: "Speed", depthL: "Depth", licL: "License", e_fail: "The model did not start. Termux says:"
+  }
+};
+function t(k) { const pack = I18N[prefs.lang] || I18N.en; return pack[k] !== undefined ? pack[k] : (I18N.en[k] !== undefined ? I18N.en[k] : k); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; }
+function inkFor(hex) { const n = parseInt(hex.slice(1), 16); const l = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; return l > 0.55 ? "#04120E" : "#FFFFFF"; }
+function isLight() { return prefs.theme === "light" || (prefs.theme === "system" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches); }
+function applySkin() {
+  const root = document.documentElement;
+  if (THEMES.indexOf(prefs.theme) < 0) prefs.theme = "oled";
+  const slot = ACCENTS[prefs.accent] ? prefs.accent : "meridian";
+  const acc = isLight() ? ACCENTS_LIGHT[slot] : ACCENTS[slot];
+  root.setAttribute("data-theme", prefs.theme);
+  root.setAttribute("data-accent", slot);
+  root.setAttribute("data-motion", prefs.motion || "system");
+  root.lang = I18N[prefs.lang] ? prefs.lang : "en";
+  const st = root.style;
+  st.setProperty("--accent", acc);
+  st.setProperty("--btnfg", inkFor(acc));
+  st.setProperty("--line", isLight() ? "rgba(28,22,16,0.14)" : hexA(acc, 0.18));
+  st.setProperty("--accent-border", hexA(acc, 0.55));
+  st.setProperty("--accent-strong", hexA(acc, 0.75));
+  st.setProperty("--accent-glow", hexA(acc, 0.28));
+}
+/* the Meridian emblem (M + Earth, brand/README.md): the metal one; the flat one on the light theme */
+function meridianMark() {
+  return '<img class="brandmark metal" src="img/meridian-emblem.webp" alt="" draggable="false">'
+    + '<svg class="brandmark flat" viewBox="20 30 840 470" aria-hidden="true"><defs><clipPath id="mhz"><rect x="0" y="0" width="880" height="478"/></clipPath></defs><g clip-path="url(#mhz)"><circle cx="440" cy="905" r="530" fill="#173f8f"/><circle cx="440" cy="905" r="530" fill="none" stroke="#56adff" stroke-width="16"/></g><path fill="#13254a" d="M268 50 L440 236 L612 50 L840 478 L600 222 L440 352 L280 222 L40 478 Z"/><circle cx="440" cy="375" r="17" fill="#ffc35a"/></svg>';
+}
+let toastTimer = null;
+function toast(text) {
+  if (prefs.notices === false) return;
+  const el = document.getElementById("toast");
+  el.textContent = text;
+  el.className = "toast on";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.className = "toast"; }, 2600);
+}
+function tap() { if (prefs.haptics && Phone) try { Phone.haptic(); } catch (e) {} }
+function gb(bytes) { return (bytes / 1073741824).toFixed(bytes >= 10737418240 ? 0 : 1) + " GB"; }
+
+/* ---------- the three presets NullCloud offers, one per phone size ----------
+   Picked for speed on phones (Artificial Analysis on-device test and Liquid's llama.cpp edge test, checked
+   15 Nov 2026); files checked on huggingface.co. speed/depth are relative to each other (1-3), shown as two
+   small meters. minBuild: the oldest llama.cpp build that runs the model (0 = no known limit). */
+const LIC = {
+  lfm: { name: "LFM Open License", url: "https://www.liquid.ai/lfm-license", note: "Free, also for business under 10 M USD a year." },
+  apache: { name: "Apache 2.0", url: "https://www.apache.org/licenses/LICENSE-2.0", note: "Free for any use." }
+};
+const CATALOG = [
+  { id: "fast", tier: "Fast", name: "LFM3 1.7B", maker: "Liquid AI", lic: "lfm", speed: 3, depth: 1,
+    file: "LFM3-1.7B-Q4_K_M.gguf", size: "1.1 GB", minRam: 4, ctx: 4096, minBuild: 11960,
+    url: "https://huggingface.co/bartowski/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-Q4_K_M.gguf",
+    note: "Answers in seconds. Summaries, key points, short pages." },
+  { id: "balanced", tier: "Balanced", name: "LFM2.5 2.6B", maker: "Liquid AI", lic: "lfm", speed: 2, depth: 2,
+    file: "LFM2.5-2.6B-QAD-Q4_0.gguf", size: "1.6 GB", minRam: 6, ctx: 8192, minBuild: 0,
+    url: "https://huggingface.co/LiquidAI/LFM2.5-2.6B-GGUF/resolve/main/LFM2.5-2.6B-QAD-Q4_0.gguf",
+    note: "The best quality per second on a phone. Long articles and recipes." },
+  { id: "strong", tier: "Strong", name: "Gemma 4 E4B", maker: "Google", lic: "apache", speed: 1, depth: 3,
+    file: "gemma-4-E4B-it-Q4_K_M.gguf", size: "5.3 GB", minRam: 12, ctx: 8192, minBuild: 0,
+    url: "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf",
+    note: "The most careful reading. Slower and warmer." }
+];
+function presetOf(m) { return m ? CATALOG.filter(function (x) { return x.id === m.id || x.file === m.file; })[0] || null : null; }
+const RAM_STEPS = [2, 3, 4, 6, 8, 10, 12, 16, 18, 24];
+function marketingRam(bytes) {
+  const g = bytes / 1073741824;
+  for (let i = 0; i < RAM_STEPS.length; i++) if (g <= RAM_STEPS[i] * 1.0) return RAM_STEPS[i];
+  return Math.round(g);
+}
+function detectDevice() {
+  let d = {};
+  try { d = JSON.parse(NC ? NC.device() : "{}") || {}; } catch (e) { d = {}; }
+  const name = ((d.manufacturer || "") + " " + (d.model || "")).trim();
+  const chip = d.soc ? ((d.socMaker ? d.socMaker + " " : "") + d.soc) : (d.hardware || d.board || "");
+  return { name: name || "Android phone", ram: d.ramBytes ? marketingRam(d.ramBytes) : 0, chip: chip, cores: d.cores || 0, sdk: d.sdk || 0, raw: d };
+}
+function myPhone() { return cfg.phone || state.device; }
+function recommendFor(ram) {
+  let best = CATALOG[0];
+  CATALOG.forEach(function (m) { if (ram >= m.minRam) best = m; });
+  return best;
+}
+
+/* ---------- family ---------- */
+const FAMILY = [
+  { label: "Meridian Core", pkg: "com.meridian.core" },
+  { label: "Meridian Chat", pkg: "com.meridian.chat" },
+  { label: "Meridian Gaming", pkg: "com.meridian.shell.gaming" },
+  { label: "Parallel", pkg: "com.meridian.parallel" }
+];
+const SELF_PKG = "com.meridian.nullcloud";
+function enrichBrain(b) {
+  if (!b || !b.url || b.file) return b;
+  const out = Object.assign({}, b);
+  try {
+    const root = String(out.url).replace(/\/+$/, "").replace(/\/v1$/, "");
+    const props = JSON.parse(healthOf(root + "/props").body || "{}");
+    out.file = props.model_path || "";
+    if (!out.name && out.file) out.name = out.file.split("/").pop();
+  } catch (e) {}
+  return out;
+}
+function readBrain() {
+  if (!NC) return null;
+  try { const e = window.MeridianBus && MeridianBus.read("prm.engine"); if (e && e.data && e.data.url) return enrichBrain(e.data); } catch (e) {}   /* Chat's engine: the prm.engine port (docs/ports.json) */
+  /* 3.0.30: only through Core (Chat's provider and a guess from port 8080 are gone: apps talk through Core) */
+  return null;
+}
+function isFamily() { return cfg.mode !== "solo" && !!state.brain; }
+function endpoint() {
+  /* NullCloud's own model server (docs/ports.json models: 8083, last in NullCloud's order) */
+  return "http://127.0.0.1:8083/v1";
+}
+function serverRoot() { return endpoint().replace(/\/v1$/, ""); }
+
+/* ---------- 3.0.30: where a model call goes ----------
+   With Meridian Core (mode Auto): every call is a job ("read", Studio's writing "write"); Core's ModelGate takes Chat's main
+   model on 8080, else the first free of 8081, 8082 and NullCloud's own 8083 (docs/ports.json models). NullCloud never names a
+   port to Core and never probes Chat's servers itself. No model free: the reading goes on without one (readNoModel).
+   Without Core (or mode Always standalone): only NullCloud's own server on 8083, asked directly.
+   One route per reading (state.route), so the parts of a long page all go the same way. */
+function coreReady() {
+  try { return !!(window.MeridianWork && window.MeridianData && String(MeridianWork.available()) === "1" && String(MeridianData.available()) === "1"); }
+  catch (e) { return false; }
+}
+function rootOf(url) { return String(url || "").replace(/\/+$/, "").replace(/\/v1$/, ""); }
+function ctxOf(root, fallback) {
+  try { const j = JSON.parse(healthOf(root + "/props").body || "{}"); return (j.default_generation_settings && j.default_generation_settings.n_ctx) || j.n_ctx || fallback || 4096; }
+  catch (e) { return fallback || 4096; }
+}
+function roleWord(role) { return t("role_" + role); }
+const PORT_ROLE = { 8080: "main", 8081: "helper", 8082: "judge" };
+function routeLabel(r) {
+  if (!r) return "";
+  if (r.via === "own") return t("routeOwn");
+  if (r.via === "none") return t("routeNone");
+  if (r.via === "core") return r.port === 8083 ? t("routeOwn") : r.port ? t("routeChat").replace("{role}", roleWord(PORT_ROLE[r.port] || "main")).replace("{port}", r.port) : t("routeCore");
+  return "";
+}
+/* the route for the next reading: { via: "core", job } (Core picks), { via: "own", url } (NullCloud's own, directly) or { error } */
+function pickRoute(job) {
+  checkEngine();
+  const own = state.engine === "ready" ? { via: "own", root: serverRoot(), url: endpoint(), port: 8083, role: "main", name: (state.engineInfo && state.engineInfo.model) || "", ctx: (state.engineInfo && state.engineInfo.ctx) || 0 } : null;
+  if (cfg.mode === "solo") return own || { error: t("e_noModel") };
+  if (coreReady()) return { via: "core", job: job || "read", port: 0, ctx: (state.brain && state.brain.ctx) || (own && own.ctx) || 8192, name: (state.brain && state.brain.name) || "" };
+  if (own) return own;
+  return { error: t("e_noRoute") };
+}
+/* Core's answer while it holds a call for one of Chat's servers (the tlm.work gate field) */
+function ncGate(id, g) {
+  if (!pending[id] || !g) return;
+  const role = PORT_ROLE[g.port] || "main";
+  const msg = g.state === "waiting" ? t("routeHeld").replace("{role}", roleWord(role)).replace("{port}", g.port)
+    : g.state === "allowed" ? t("routeAllowed") : g.state === "free" ? t("routeFree") : g.state === "denied" ? t("routeDenied") : "";
+  if (msg && state.running) setOut(state.output, msg);
+}
+
+/* ---------- state ---------- */
+const state = {
+  view: "home", device: null, brain: null, engine: "off", engineInfo: null, clip: "",
+  src: "", pdf: null, action: "summary", running: false, runId: 0, output: "", status: "", meta: null, last: null,
+  library: [], libQuery: "", openItem: null, pickedModel: null, dlTimer: null, dlInfo: null,
+  scan: { busy: false, list: [], msg: "" }, engineChecking: false, engineMsg: ""
+};
+const ACTIONS = ["summary", "bullets", "keypoints", "about", "facts", "recipe", "howto", "claims", "eli5", "translate", "ask"];
+const PROMPTS = {
+  summary: "Summarize the source in one short paragraph, then 3-5 bullet points with the main ideas.",
+  bullets: "Turn the source into clear bullet points: one idea per bullet, no filler, keep numbers and names.",
+  keypoints: "Extract only the most important points: at most 7 numbered key points, most important first, each one sentence.",
+  about: "In 2-3 sentences say what this source is about, who it is for, and its main message.",
+  facts: "List the key facts, numbers, names and dates in the source as bullets, grouped under short headings. Add nothing that is not in the source.",
+  recipe: "If the source contains a cooking recipe, write it as: '# <Dish>', servings and total time if given, '## Ingredients' (bullets with amounts), '## Steps' (numbered), '## Tips' (only if the source has them). If there is no recipe, say 'No recipe found in this source.'",
+  howto: "Turn the useful know-how in the source into a short guide: '# <Title>', '## Goal' (1-2 sentences), '## Steps' (numbered), '## Commands' (each command in its own code block, or 'None'). Use only what the source says.",
+  claims: "List the main claims the source makes. For each, say whether the source itself gives evidence for it. Stay neutral.",
+  eli5: "Explain the source in simple words a 12-year-old would understand, in at most 6 sentences.",
+  translate: "Translate the main content of the source into {lang}. Keep the structure.",
+  ask: "Answer this question using only the source: {q}"
+};
+const SYSTEM = "You are NullCloud, a careful reading assistant running offline on the user's phone. Use only the SOURCE text. If the source does not contain something, say so. Answer in plain Markdown.";
+/* 2026-11-12: the answer the user reads gets the Meridian agent layer too (meridian-knowledge.js agent(): his language, library,
+   memory and LEARN_CARD, the five apps and OPEN_APP); the per-part notes of a long page keep the short SYSTEM only */
+function agentSystem() {
+  const K = window.MeridianKnowledge; let a = "";
+  try { a = K && K.agent ? K.agent({ app: "nullcloud", size: "small" }) : ""; } catch (e) { a = ""; }
+  return a ? a + "\n\n" + SYSTEM : SYSTEM;
+}
+const LIB_KEY = "nc16-library";
+
+/* ---------- native callbacks ---------- */
+const pending = {};
+let seq = 0;
+function nid() { return "n" + (++seq) + "_" + Date.now(); }
+window.ncFetched = function (id, json) { const p = pending[id]; if (!p) return; delete pending[id]; let o = null; /* the bridge passes an object literal, older builds a string */ if (json && typeof json === "object") o = json; else { try { o = JSON.parse(json); } catch (e) { o = { status: 0, error: "bad reply" }; } } p(o); };
+/* 2.5.0: the model answer streams through Meridian Core's work service (MeridianWork http, stream), so closing NullCloud never
+   kills it. Core's text grows in its shared data (work.nullcloud); the new part goes to ncTok as before, the end to ncLlmDone.
+   An answer that finished while NullCloud was closed opens in the reader when NullCloud is opened again. */
+const ncCore = {};
+const NC_PENDING = "nc-core-pending";
+function ncPend(list) { if (list) { try { localStorage.setItem(NC_PENDING, JSON.stringify(list)); } catch (e) {} return list; } try { return JSON.parse(localStorage.getItem(NC_PENDING) || "[]"); } catch (e) { return []; } }
+function ncRec(id) { try { const e = MeridianBus.read("tlm.work.nullcloud", id); return e ? e.data : null; } catch (e) { return null; } }   /* the tlm.work.nullcloud port */
+let ncWorkSub = false;
+const ncGets = {};   /* id -> check(): GETs through Core waiting for their answer */
+/* one subscription to Core's tlm.work.nullcloud: a streamed answer and a waiting GET both move the moment Core writes */
+function ncWorkWatch() {
+  if (ncWorkSub || !window.MeridianBus) return;
+  ncWorkSub = true;
+  MeridianBus.subscribe("tlm.work.nullcloud", function () { Object.keys(ncCore).forEach(ncCoreStep); Object.keys(ncGets).forEach(function (k) { ncGets[k](); }); });
+}
+function ncCoreLlm(id, to, body) {
+  ncCore[id] = { sent: 0 };
+  ncPend(ncPend().concat([{ id: id, ts: Date.now() }]).slice(-10));
+  ncWorkWatch();
+  let started = "";
+  /* to: { job, path } (Core picks the server) or a url (a page) */
+  const spec = typeof to === "string" ? { url: to, body: body, stream: true } : { job: to.job, path: to.path, body: body, stream: true };
+  try { started = String(MeridianWork.start("http", id, JSON.stringify(spec))); }
+  catch (e) { started = String(e && e.message || e); }
+  if (started !== "ok") {
+    delete ncCore[id];
+    ncPend(ncPend().filter(function (p) { return p.id !== id; }));
+    window.ncLlmDone(id, 0, "Meridian Core did not take the request" + (started ? ": " + started : "."));
+  }
+}
+function ncCoreStep(id) {
+  const w = ncCore[id]; if (!w) return;
+  const r = ncRec(id); if (!r) return;
+  const text = String(r.text || "");
+  if (r.gate && r.gate.state !== w.gate) { w.gate = r.gate.state; ncGate(id, r.gate); }
+  if (r.route && state.route && state.route.via === "core" && r.route.port !== state.route.port) { state.route.port = r.route.port; state.route.tried = r.route.tried || []; if (state.meta) state.meta.route = routeLabel(state.route); }
+  if (text.length > w.sent) { const part = text.slice(w.sent); w.sent = text.length; window.ncTok(id, part); }
+  if (r.state === "running") return;
+  delete ncCore[id];
+  ncPend(ncPend().filter(function (p) { return p.id !== id; }));
+  window.ncLlmDone(id, r.code || (r.state === "done" ? 200 : 0), r.state === "cancelled" ? "Stopped." : (r.err || ""));
+}
+function ncCoreSweep() {
+  if (!window.MeridianData || document.hidden) return;
+  ncPend().forEach(function (p) {
+    if (ncCore[p.id]) return;
+    const r = ncRec(p.id);
+    if (r && r.state === "running") return;
+    ncPend(ncPend().filter(function (x) { return x.id !== p.id; }));
+    if (!r || r.state !== "done") return;
+    let text = ""; String(r.text || "").split("\n").forEach(function (l) { const m = l.match(/^data:\s*(\{.*\})\s*$/); if (m) { try { const d = JSON.parse(m[1]); text += ((d.choices || [])[0] || {}).delta ? (d.choices[0].delta.content || "") : ""; } catch (e) {} } });
+    if (text.trim()) { useSource(text, null); toast("An answer finished while NullCloud was closed. It is open in the reader."); }
+  });
+}
+document.addEventListener("visibilitychange", ncCoreSweep);
+document.addEventListener("DOMContentLoaded", function () { setTimeout(ncCoreSweep, 600); });
+window.ncTok = function (id, chunk) { const p = pending[id]; if (p && p.onChunk) p.onChunk(chunk); };
+window.ncLlmDone = function (id, code, err) { const p = pending[id]; if (!p) return; delete pending[id]; p.done(Number(code), err); };
+function fetchPage(url) { const off = window.MeridianOffline ? MeridianOffline(url) : ""; if (off) return Promise.resolve({ status: 0, error: off }); return new Promise(function (resolve) { const id = nid(); pending[id] = resolve; NC.fetch(id, url); }); }
+
+/* 3.0.00 Core · Translator and the chat adapter. The family's models speak English: with the Translator ready, the owner's
+   last message goes to the model in English (up to 6000 characters; longer stays as written) and the finished answer
+   comes back in the owner's language (the English streams first, then the translation replaces it). Any failure keeps
+   the original. */
+function llmStream(messages, maxTokens, onText) {
+  const L = window.MeridianLang;
+  if (!L || !L.ready()) return llmStreamRaw(messages, maxTokens, onText);
+  let k = -1; for (let i = messages.length - 1; i >= 0; i--) { if (messages[i].role === "user" && typeof messages[i].content === "string") { k = i; break; } }
+  if (k < 0 || messages[k].content.length > 6000) return llmStreamRaw(messages, maxTokens, onText);
+  return L.forModel(messages[k].content).then(function (fm) {
+    if (!fm.ok || !fm.from || fm.from === "en") return llmStreamRaw(messages, maxTokens, onText);
+    const m2 = messages.slice(); m2[k] = Object.assign({}, m2[k], { content: fm.text });
+    return llmStreamRaw(m2, maxTokens, onText).then(function (r) {
+      if (!r.ok || !r.text) return r;
+      return L.forOwner(r.text, fm.from).then(function (fo) { if (fo.ok) { r.en = r.text; r.text = fo.text; if (onText) onText(fo.text); } return r; });
+    });
+  });
+}
+/* Streams one chat completion. onText gets the full text so far. Resolves { ok, text, error }. */
+function llmStreamRaw(messages, maxTokens, onText) {
+  return new Promise(function (resolve) {
+    const id = nid();
+    let buf = "", text = "", raw = "";
+    state.liveId = id;
+    pending[id] = {
+      onChunk: function (chunk) {
+        raw += chunk;
+        buf += chunk;
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (line.indexOf("data:") !== 0) continue;
+          const data = line.slice(5).trim();
+          if (data === "[DONE]") continue;
+          try {
+            const j = JSON.parse(data);
+            const d = j.choices && j.choices[0] && j.choices[0].delta;
+            if (d && d.content) { text += d.content; if (onText) onText(cleanThink(text)); }
+          } catch (e) {}
+        }
+      },
+      done: function (code, err) {
+        state.liveId = null;
+        if (code === 200) resolve({ ok: true, text: cleanThink(text) });
+        else {
+          let msg = err || ("HTTP " + code);
+          try { const j = JSON.parse(raw); if (j && j.error) msg = j.error.message || JSON.stringify(j.error); } catch (e) {}
+          resolve({ ok: false, text: cleanThink(text), error: msg, code: code });
+        }
+      }
+    };
+    const body = { messages: messages, stream: true, temperature: 0.3, max_tokens: maxTokens || 900, cache_prompt: true, chat_template_kwargs: { enable_thinking: false } };
+    const R = state.route || {};
+    /* 3.0.30: a job through Core (Core picks the server); a chain job carries no adapter list (the server is not known
+       until Core picks it, and the 14 adapters exist only for Chat's main model) */
+    if (R.via === "core" && coreReady()) { ncCoreLlm(id, { job: R.job || "read", path: "/v1/chat/completions" }, JSON.stringify(body)); return; }
+    const base = R.url || endpoint();
+    /* NullCloud's own server (no Core, or mode Always standalone): through Core when it is there (the answer survives
+       NullCloud being closed; Core lets an app name only its own server), else directly */
+    if (coreReady()) ncCoreLlm(id, base + "/chat/completions", JSON.stringify(body));
+    else NC.llm(id, base + "/chat/completions", JSON.stringify(body));
+  });
+}
+function cleanThink(s) { return String(s).replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^\s+/, ""); }
+
+/* ---------- engine (the model server) ---------- */
+function healthOf(url) {
+  if (!NC) return { code: 0 };
+  const r = String(NC.health(url) || "0");
+  const i = r.indexOf("|");
+  return { code: Number(i < 0 ? r : r.slice(0, i)), body: i < 0 ? "" : r.slice(i + 1) };
+}
+function checkEngine() {
+  state.brain = readBrain();
+  const h = healthOf(serverRoot() + "/health");
+  const before = state.engine;
+  if (h.code === 200) state.engine = "ready";
+  else if (h.code === 503) state.engine = "loading";
+  else if (state.engine !== "starting") state.engine = "off";
+  if (state.engine === "ready" && !isFamily() && !cfg.engineOk) { cfg.engineOk = true; saveCfg(); }
+  if (state.engine === "ready") { state.engineError = ""; if (!state.engineInfo || before !== "ready") {
+    const p = healthOf(serverRoot() + "/props");
+    try {
+      const j = JSON.parse(p.body || "{}");
+      const path = j.model_path || "";
+      state.engineInfo = { model: path.split("/").pop() || "", ctx: (j.default_generation_settings && j.default_generation_settings.n_ctx) || j.n_ctx || 0 };
+    } catch (e) { state.engineInfo = { model: "", ctx: 0 }; }
+  } }
+  if (state.engine === "off") state.engineInfo = null;
+  if (NC) try { NC.setPref("endpoint", isFamily() ? "" : (state.engine === "ready" ? endpoint() : "")); NC.setPref("maxChars", String(maxChars())); } catch (e) {}
+  if (before !== state.engine && (state.view === "home" || state.view === "tools")) render();
+}
+function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+/* NullCloud owns port 8083 (docs/ports.json models). Starts and stops target only a llama-server whose command line
+   contains --port 8083 (or the old 8087 of 3.0.20 and earlier); Chat's 8080/8081/8082 model processes are left untouched.
+   The job waits for /health and answers READY, or FAIL with the end of the log. */
+/* kill (optional): custom shell line to stop the previous NullCloud server on 8083. */
+function startScript(file, mmproj, port, ctx, ngl, threads, log, minBuild, kill) {
+  return "F=" + shq(file) + "; [ -r \"$F\" ] || { echo \"MISSING $F\"; exit 2; }\n" +
+    "command -v llama-server >/dev/null || { echo NOENGINE; exit 3; }\n" +
+    (minBuild ? "V=$(llama-server --version 2>&1 | sed -n 's/^version: *\\([0-9][0-9]*\\).*/\\1/p' | head -n 1); " +
+      "[ -n \"$V\" ] && [ \"$V\" -lt " + Number(minBuild) + " ] && { echo \"OLDENGINE $V " + Number(minBuild) + "\"; exit 4; }\n" : "") +
+    "termux-wake-lock 2>/dev/null; " + (kill || "pkill -x llama-server; ") + "sleep 1; mkdir -p \"$(dirname " + log + ")\"\n" +
+    "setsid nohup llama-server -m \"$F\"" + (mmproj ? " --mmproj " + shq(mmproj) : "") + " -ngl " + Number(ngl) + " -t " + Number(threads) + " -c " + Number(ctx) +
+    " --jinja --host 127.0.0.1 --port " + port + " > " + log + " 2>&1 < /dev/null &\n" +
+    "P=$!; i=0; while [ $i -lt 240 ]; do curl -s -m 2 http://127.0.0.1:" + port + "/health 2>/dev/null | grep -q ok && { echo READY; exit 0; }; kill -0 $P 2>/dev/null || break; sleep 1; i=$((i+1)); done\n" +
+    "echo FAIL; tail -15 " + log + "; exit 1";
+}
+function soloScript(m) {
+  const pre = presetOf(m);
+  return startScript(m.path, "", 8083, cfg.ctx || m.ctx || 4096, cfg.ngl, cfg.threads, "\"$HOME/.nullcloud-llm.log\"", pre ? pre.minBuild : 0,
+    "for p in $(pgrep -x llama-server); do tr '\\0' ' ' < /proc/$p/cmdline | grep -qE -- '--port (8083|8087) ' && kill $p; done\n");
+}
+function familyScript(b, tune) {
+  const tu = tune || {};
+  /* NullCloud's reading model runs beside Chat on 8083; Chat's 8080/8081/8082 servers remain untouched. */
+  return startScript(b.file, b.mmproj || "", 8083, tu.ctx || b.ctx || 8192, tu.ngl == null ? 99 : tu.ngl, tu.threads || 2, "\"$HOME/.nullcloud-llm.log\"", 0,
+    "for p in $(pgrep -x llama-server); do tr '\\0' ' ' < /proc/$p/cmdline | grep -qE -- '--port (8083|8087) ' && kill $p; done\n");
+}
+/* Chat's model for reading pages: "reading" since Chat 2.6.7 ("reader" is now Chat's pipeline server); older Chat sent it as "reader" with a file */
+function readingOf(b) { return b && b.reading && b.reading.file ? b.reading : b && b.reader && b.reader.file ? b.reader : null; }
+function sizeOf(name) { const g = String(name || "").match(/(\d+(?:\.\d+)?)\s*[bB]\b/); return g ? Number(g[1]) : 0; }
+/* Family: Chat may have a tiny model loaded for chit-chat. Reading needs Chat's reader model (level 3+). */
+function ensureReader() {
+  return new Promise(function (resolve) {
+    const b = state.brain;
+    const rd = readingOf(b);
+    if (!isFamily() || !rd) return resolve(true);
+    const cur = (state.engineInfo && state.engineInfo.model) || "";
+    const want = rd.file.split("/").pop();
+    if (state.engine === "ready" && (cur === want || (sizeOf(cur) === 0 || sizeOf(cur) > 2.5))) return resolve(true);
+    toast(t("swapReader") + " " + rd.name);
+    startJob(familyScript(rd, b.tune), function (ok) { resolve(ok); });
+  });
+}
+const STOP_SOLO = "for p in $(pgrep -x llama-server); do tr '\\0' ' ' < /proc/$p/cmdline | grep -qE -- '--port (8083|8087) ' && kill $p; done; echo stopped";
+function termuxToast(r) { const map = { sent: "t_sent", asking: "t_asking", denied: "t_denied", "no-termux": "t_no", blocked: "t_blocked" }; toast(t(map[r] || "t_sent")); }
+window.ncTermuxResult = function (r, job) {
+  if (r !== "sent") { termuxToast(r); if (job) { state.engine = "off"; render(); } return; }
+  if (!job && state.afterTermux) { const f = state.afterTermux; state.afterTermux = null; f(); }
+};
+function runTermux(script, bg, after) {
+  if (!NC) return;
+  const r = NC.termux(script, bg !== false);
+  if (r === "asking") { state.afterTermux = after || null; toast(t("t_asking")); return; }
+  if (r !== "sent") termuxToast(r);
+  if (r === "sent" && after) after();
+}
+/* Start a model and listen for the real answer from Termux. */
+function startJob(script, onDone) {
+  if (!NC) { if (onDone) onDone(false); return; }
+  const id = nid();
+  state.engine = "starting"; state.engineError = ""; render();
+  pending[id] = function (o) {
+    const out = String((o && o.out) || "") + String((o && o.err) || "");
+    state.engineOld = false;
+    if (/READY/.test(out)) { if (!cfg.engineOk) { cfg.engineOk = true; saveCfg(); } state.engineError = ""; state.engineInfo = null; checkEngine(); render(); if (onDone) onDone(true); return; }
+    let msg = (o && o.errmsg) || "";
+    if (/MISSING/.test(out)) msg = t("e_missing") + " " + out.replace(/[\s\S]*MISSING\s*/, "").split("\n")[0];
+    else if (/NOENGINE/.test(out)) { msg = t("e_noengine"); if (cfg.engineOk) { cfg.engineOk = false; saveCfg(); } }
+    else if (/OLDENGINE/.test(out)) { const v = out.match(/OLDENGINE (\d+) (\d+)/) || []; msg = t("e_oldengine").replace("{have}", v[1] || "?").replace("{need}", v[2] || "?"); state.engineOld = true; }
+    else if (/FAIL/.test(out)) msg = t("e_fail") + "\n" + out.replace(/^[\s\S]*?FAIL\s*/, "").slice(-900);
+    else if (!msg) msg = t("e_fail") + " " + out.slice(-300);
+    state.engine = "off"; state.engineError = msg; render();
+    toast(msg.split("\n")[0]);
+    if (onDone) onDone(false);
+  };
+  const r = NC.termuxJob ? NC.termuxJob(id, script) : NC.termux(script, true);
+  if (r === "asking") { toast(t("t_asking")); return; }
+  if (r !== "sent") { delete pending[id]; state.engine = "off"; termuxToast(r); render(); if (onDone) onDone(false); }
+}
+window.ncJob = function (id, json) { const p = pending[id]; if (!p) return; delete pending[id]; let o = {}; try { o = JSON.parse(json) || {}; } catch (e) {} p(o); };
+/* chatReader: load Chat's reading model on 8083 (a second copy beside Chat, for when Chat's servers stay busy).
+   Otherwise NullCloud's own model. */
+function startEngine(chatReader) {
+  if (chatReader && state.brain) {
+    const model = readingOf(state.brain) || state.brain;
+    if (!model.file) { toast(t("famNone")); if (NC) NC.openApp("com.meridian.chat", ""); return; }
+    startJob(familyScript(model, state.brain.tune));
+    return;
+  }
+  if (!cfg.model || !cfg.model.path) { go("tools"); toast(t("noModel")); return; }
+  startJob(soloScript(cfg.model));
+}
+function stopEngine() {
+  if (isFamily() && state.engine !== "ready") { toast(t("famUses")); return; }
+  runTermux(STOP_SOLO, true, function () { setTimeout(checkEngine, 1500); });
+  state.engine = "off"; state.engineInfo = null; render();
+}
+function engineWord() { return state.engine === "ready" ? t("ready") : state.engine === "off" ? t("off") : t("loading"); }
+function maxChars() {
+  const ctx = (state.route && state.route.ctx) || (state.engineInfo && state.engineInfo.ctx) || (isFamily() ? (state.brain.ctx || 8192) : (cfg.ctx || (cfg.model && cfg.model.ctx) || 4096));
+  return Math.max(3000, Math.floor(ctx * 2.6) - 3500);
+}
+
+/* ---------- reading: turn a web page into clean text ---------- */
+function pageToText(html, url) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const meta = function (sel) { const m = doc.querySelector(sel); return m ? (m.getAttribute("content") || "").trim() : ""; };
+  const title = meta('meta[property="og:title"]') || (doc.title || "").trim() || url;
+  const desc = meta('meta[name="description"]') || meta('meta[property="og:description"]');
+  const extra = [];
+  doc.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) {
+    try { collectLd(JSON.parse(s.textContent), extra); } catch (e) {}
+  });
+  doc.querySelectorAll("script,style,noscript,svg,iframe,form,nav,footer,aside,header,button,template,[aria-hidden=true],.ads,.advert,.cookie,.newsletter,.share,.comments").forEach(function (n) { n.remove(); });
+  let root = doc.querySelector("article") || doc.querySelector("main") || doc.querySelector('[role="main"]');
+  if (!root || root.textContent.trim().length < 400) {
+    let best = doc.body, bestScore = 0;
+    doc.querySelectorAll("div,section").forEach(function (d) {
+      const ps = d.querySelectorAll(":scope > p, :scope > ul, :scope > ol, :scope > h2, :scope > h3, :scope > pre");
+      let score = 0;
+      ps.forEach(function (p) { score += p.textContent.trim().length; });
+      if (score > bestScore) { bestScore = score; best = d; }
+    });
+    if (bestScore > 300) root = best; else root = root || doc.body;
+  }
+  const out = [];
+  const seen = new Set();
+  (root || doc.body || doc.documentElement).querySelectorAll("h1,h2,h3,h4,p,li,pre,blockquote,td,th,figcaption,dt,dd").forEach(function (n) {
+    if (n.closest("li") && n.tagName !== "LI") return;
+    let s = (n.innerText || n.textContent || "").replace(/[ \t ]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+    if (!s || s.length < 2 || seen.has(s)) return;
+    seen.add(s);
+    const tag = n.tagName;
+    if (/^H[1-4]$/.test(tag)) s = "#".repeat(Math.min(4, Number(tag[1]) + 1)) + " " + s;
+    else if (tag === "LI") s = "- " + s;
+    else if (tag === "PRE") s = "```\n" + s + "\n```";
+    out.push(s);
+  });
+  let text = out.join("\n");
+  if (text.length < 200) text = ((root || doc.body) ? (root || doc.body).textContent : "").replace(/\s+\n/g, "\n").replace(/[ \t]+/g, " ").trim();
+  const head = extra.length ? extra.join("\n") + "\n\n" : "";
+  return { title: title, text: (desc ? desc + "\n\n" : "") + head + text };
+}
+/* Structured data many sites carry; recipes are read from it exactly. */
+function collectLd(node, out) {
+  if (!node) return;
+  if (Array.isArray(node)) { node.forEach(function (n) { collectLd(n, out); }); return; }
+  if (typeof node !== "object") return;
+  if (node["@graph"]) collectLd(node["@graph"], out);
+  const type = [].concat(node["@type"] || []).join(",");
+  if (/Recipe/i.test(type)) {
+    const lines = ["RECIPE DATA (from the page):", "Name: " + (node.name || "")];
+    if (node.recipeYield) lines.push("Servings: " + [].concat(node.recipeYield).join(", "));
+    ["prepTime", "cookTime", "totalTime"].forEach(function (k) { if (node[k]) lines.push(k + ": " + isoDur(node[k])); });
+    if (node.recipeIngredient) { lines.push("Ingredients:"); [].concat(node.recipeIngredient).forEach(function (i) { lines.push("- " + String(i).trim()); }); }
+    const steps = [];
+    (function walk(x) {
+      if (!x) return;
+      if (typeof x === "string") { steps.push(x); return; }
+      if (Array.isArray(x)) { x.forEach(walk); return; }
+      if (x.itemListElement) walk(x.itemListElement);
+      else if (x.text) steps.push(x.text);
+    })(node.recipeInstructions);
+    if (steps.length) { lines.push("Steps:"); steps.forEach(function (s, i) { lines.push((i + 1) + ". " + String(s).replace(/<[^>]+>/g, "").trim()); }); }
+    out.push(lines.join("\n"));
+  } else if (/HowTo/i.test(type) && node.step) {
+    const lines = ["HOW-TO DATA (from the page): " + (node.name || "")];
+    [].concat(node.step).forEach(function (s, i) { lines.push((i + 1) + ". " + String((s && (s.text || s.name)) || s).replace(/<[^>]+>/g, "").trim()); });
+    out.push(lines.join("\n"));
+  }
+}
+function isoDur(s) { const m = String(s).match(/PT(?:(\d+)H)?(?:(\d+)M)?/); return m ? ((m[1] ? m[1] + " h " : "") + (m[2] ? m[2] + " min" : "")).trim() || s : s; }
+
+/* ---------- run an action ---------- */
+function taskFor(action, q, lang) {
+  let p = PROMPTS[action] || PROMPTS.summary;
+  p = p.replace("{lang}", lang || "English").replace("{q}", q || "");
+  if (lang && action !== "translate") p += " Write the answer in " + lang + ".";
+  return p;
+}
+function setOut(text, status) {
+  state.output = text;
+  if (status !== undefined) state.status = status;
+  const out = document.getElementById("out");
+  if (out) out.innerHTML = md(text);
+  const st = document.getElementById("runstatus");
+  if (st) st.textContent = state.status || "";
+}
+async function getSource() {
+  const raw = (document.getElementById("src") ? document.getElementById("src").value : state.src || "").trim();
+  state.src = raw;
+  if (state.pdf) return { ok: true, title: state.pdf.name, text: state.pdf.text, url: "" };
+  const m = raw.match(/^https?:\/\/\S+$/i) || (raw.length < 600 ? raw.match(/https?:\/\/\S+/i) : null);
+  if (m) {
+    setOut("", t("fetching"));
+    /* 3.0.00: the Studio's fetcher first (any size, the page's own charset); a PDF goes through the reader's fetcher */
+    const sf = window.NcStudio ? NcStudio.fetch(m[0]) : null;
+    let r = sf ? await sf : null;
+    if (r && r.status >= 200 && r.status < 400 && !/pdf/.test(r.type || "")) r = { status: r.status, url: r.url, kind: "html", html: r.text };
+    else r = await fetchPage(m[0]);
+    if (!r || r.status === 0 || r.error && !r.text) return { ok: false, error: t("e_net") + ((r && r.error) || "offline") };
+    if (r.status >= 400) return { ok: false, error: t("e_net") + "HTTP " + r.status };
+    if (r.kind === "pdf") return r.text && r.text.trim().length > 20 ? { ok: true, title: m[0].split("/").pop(), text: r.text, url: r.url } : { ok: false, error: r.error || t("e_short") };
+    const p = pageToText(r.html || "", r.url || m[0]);
+    if (p.text.trim().length < 60) return { ok: false, error: t("e_short") };
+    return { ok: true, title: p.title, text: p.text, url: r.url || m[0] };
+  }
+  if (raw.length >= 20) return { ok: true, title: raw.split("\n")[0].slice(0, 80), text: raw, url: "" };
+  return { ok: false, error: t("e_input") };
+}
+async function runAction(action) {
+  if (state.running) return;
+  if (action) state.action = action;
+  const q = (document.getElementById("q") || {}).value || "";
+  const lang = ((document.getElementById("lang") || {}).value || cfg.outLang || "").trim();
+  if (state.action === "ask" && !q.trim()) { toast(t("e_q")); return; }
+  const route = pickRoute();
+  if (route.error) { state.route = null; toast(route.error); if (cfg.mode === "solo" || !state.brain) go("tools"); return; }
+  state.route = route;
+  /* 8083 runs a copy of Chat's reading model only when NullCloud has no model of its own: then keep it the right one */
+  if (route.via === "own" && !cfg.model && !(await ensureReader())) return;
+  state.running = true;
+  const runId = ++state.runId;
+  state.output = ""; state.status = t("reading"); state.meta = null;
+  render();
+  setTimeout(function () { const o = document.getElementById("runstatus"); if (o && o.scrollIntoView) o.scrollIntoView({ block: "start", behavior: "smooth" }); }, 60);
+  const src = await getSource();
+  if (runId !== state.runId) return;
+  if (!src.ok) { state.running = false; setOut("", ""); toast(src.error); render(); return; }
+  const limit = maxChars();
+  let task = taskFor(state.action, q, lang) + nmCards(state.action, q);
+  state.meta = { title: src.title, url: src.url, chars: src.text.length, cut: false, route: routeLabel(state.route) };
+  /* a phone problem in the source or the question: steps and answers may end with a Meridian Doctor plan for Parallel */
+  state.doctor = "";
+  if (window.MeridianDoctor && (state.action === "howto" || state.action === "ask") && MeridianDoctor.isProblem(src.text.slice(0, 6000) + " " + q)) task += "\n\n" + MeridianDoctor.skill();
+  let res;
+  const chunked = ["summary", "bullets", "keypoints", "facts", "about", "eli5"].indexOf(state.action) >= 0 && src.text.length > limit * 1.15;
+  if (!chunked) {
+    let text = src.text;
+    if (text.length > limit) { text = text.slice(0, limit); state.meta.cut = true; }
+    setOut("", t("thinking"));
+    res = await llmStream([{ role: "system", content: agentSystem() }, { role: "user", content: "SOURCE (" + src.title + "):\n" + text + "\n\nTASK: " + task }], 1100, function (s) { if (runId === state.runId) setOut(s); });
+  } else {
+    /* Long page: short notes per part, then the task over the notes. */
+    const parts = [];
+    for (let i = 0; i < src.text.length; i += limit) parts.push(src.text.slice(i, i + limit));   /* 3.0.00: every part (C7), Stop ends it */
+    const notes = [];
+    for (let i = 0; i < parts.length; i++) {
+      if (runId !== state.runId) return;
+      setOut(notes.join("\n"), t("partOf") + (i + 1) + t("of") + parts.length);
+      const r = await llmStream([{ role: "system", content: SYSTEM }, { role: "user", content: "SOURCE PART " + (i + 1) + " of " + parts.length + ":\n" + parts[i] + "\n\nTASK: Write compact bullet notes with every important point, fact and number in this part." }], 600, null);
+      if (!r.ok) { res = r; break; }
+      notes.push(r.text);
+    }
+    if (!res) {
+      setOut("", t("thinking"));
+      res = await llmStream([{ role: "system", content: agentSystem() }, { role: "user", content: "SOURCE (notes from all parts of \"" + src.title + "\"):\n" + notes.join("\n\n") + "\n\nTASK: " + task }], 1100, function (s) { if (runId === state.runId) setOut(s); });
+    }
+  }
+  if (runId !== state.runId) return;
+  state.running = false;
+  /* 3.0.30: Core found no model free for the job (no-model): the reading goes on without one */
+  if (!res.ok && /^no-model:/.test(String(res.error || ""))) { readNoModel(src, q); return; }
+  if (!res.ok) { state.status = ""; toast(t("e_model") + res.error); if (res.code === 0) checkEngine(); }
+  state.output = res.text || state.output;
+  /* 2026-11-12: LEARN_CARD → learned card (ICM, never proven); OPEN_APP → Open buttons under the answer (a tap opens the app) */
+  state.open = [];
+  if (res.ok && window.MeridianLearn && MeridianLearn.fromReply) {
+    try {
+      const given = (task.match(/--- CARD (\S+)|\n(L-[a-z0-9]+) · /g) || []).map(function (x) { return x.replace(/^\n|--- CARD | · $/g, "").trim(); });
+      const lr = MeridianLearn.fromReply(state.output, { app: "nullcloud", injected: given, verified: src.url ? [src.url] : [], io: function (sc) { try { if (NC) NC.termux(sc, true); } catch (e) {} } });
+      state.output = lr.clean || state.output; state.open = lr.open.map(function (f) { return f.id; });
+      const n = MeridianLearn.note(lr, "en"); if (n) toast(n);
+    } catch (e) {}
+  }
+  state.status = "";
+  state.last = { action: state.action, title: src.title, url: src.url, output: state.output, at: new Date().toISOString() };
+  render();
+  setTimeout(function () { const o = document.getElementById("runstatus"); if (o && o.scrollIntoView) o.scrollIntoView({ block: "start" }); }, 30);
+}
+/* 3.0.30 reading without a model: the page's key sentences (MeridianLearn.keySentences, no model), and from them a card of
+   3-5 questions and answers with its source and how it was made (MeridianLearn.qaCard). The card is saved through the
+   shared learned cards, so it reaches Meridian Core, whose learn gate (CoreLearnGate) keeps it only when every answer is
+   the source's own sentence; it stays a SOURCE card, never VERIFIED. */
+function readNoModel(src, q) {
+  const L = window.MeridianLearn;
+  const sents = L && L.keySentences ? L.keySentences(src.text, 7, state.action === "ask" ? q : "") : [];
+  state.route = { via: "none" };
+  if (state.meta) state.meta.route = routeLabel(state.route);
+  let sent = false;
+  if (L && L.qaCard && L.save && sents.length >= 3) {
+    const card = L.qaCard({ topic: src.title, title: src.title, sentences: sents.slice(0, 5), sources: src.url ? [src.url] : [], from: "nullcloud:read",
+      how: "model-free (NullCloud; no model was free): the page's sentences scored by how many of its main words they carry, the best kept in page order" });
+    if (card) { try { const r = L.save(card); sent = !!(r && r.card); } catch (e) { sent = false; } }
+  }
+  state.output = sents.length ? sents.map(function (x) { return "- " + x; }).join("\n") : t("e_short");
+  state.status = "";
+  toast(t(sent && coreReady() ? "noModelRead" : "noModelReadNoCore"));
+  state.last = { action: state.action, title: src.title, url: src.url, output: state.output, at: new Date().toISOString(), noModel: true };
+  render();
+}
+function stopRun() {
+  state.runId++;
+  if (state.liveId && ncCore[state.liveId]) { try { MeridianWork.cancel(state.liveId); } catch (e) {} }
+  else if (state.liveId && NC) NC.stop(state.liveId);
+  state.running = false; state.status = "";
+  render();
+}
+
+/* ---------- tiny, safe Markdown ---------- */
+function md(src) {
+  const lines = String(src || "").split("\n");
+  let html = "", inCode = false, list = "";
+  const inline = function (s) {
+    return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
+  };
+  const close = function () { if (list) { html += "</" + list + ">"; list = ""; } };
+  lines.forEach(function (l) {
+    if (/^```/.test(l.trim())) { close(); html += inCode ? "</pre>" : '<pre class="code">'; inCode = !inCode; return; }
+    if (inCode) { html += esc(l) + "\n"; return; }
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { close(); html += '<p class="mdh">' + inline(m[2]) + "</p>"; return; }
+    if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { if (list !== "ul") { close(); html += "<ul>"; list = "ul"; } html += "<li>" + inline(m[1]) + "</li>"; return; }
+    if ((m = l.match(/^\s*(\d+)[.)]\s+(.*)/))) { if (list !== "ol") { close(); html += "<ol>"; list = "ol"; } html += "<li>" + inline(m[2]) + "</li>"; return; }
+    close();
+    if (l.trim()) html += "<p>" + inline(l) + "</p>";
+  });
+  close();
+  if (inCode) html += "</pre>";
+  return html;
+}
+
+/* ---------- library (on this phone) ---------- */
+function loadLibrary() {
+  try { state.library = JSON.parse(localStorage.getItem(LIB_KEY) || "[]") || []; } catch (e) { state.library = []; }
+  if (!localStorage.getItem("nc16-migrated")) {
+    try {
+      const old = JSON.parse(localStorage.getItem("nc-local-notes") || "[]") || [];
+      old.forEach(function (n) { state.library.push({ id: "o" + Math.random().toString(36).slice(2), title: n.title || "Note", action: n.focus || "note", url: "", output: n.summary || "", at: n.created_at || "" }); });
+      localStorage.setItem("nc16-migrated", "1");
+      saveLibrary();
+    } catch (e) {}
+  }
+}
+/* 3.0.00: the library keeps what this phone's storage holds (C7); when a save no longer fits, the oldest item goes, and you are told */
+function saveLibrary() {
+  for (let dropped = 0; ; dropped++) {
+    try { localStorage.setItem(LIB_KEY, JSON.stringify(state.library)); if (dropped) toast(dropped + " oldest library item" + (dropped > 1 ? "s" : "") + " removed: storage is full"); return; }
+    catch (e) { if (!(e && (e.name === "QuotaExceededError" || e.code === 22)) || !state.library.length) return; state.library.pop(); }
+  }
+}
+function addToLibrary(it) {
+  loadLibrary();
+  state.library.unshift({ id: "i" + Date.now().toString(36), title: it.title || "Result", action: it.action, url: it.url || "", output: it.output, at: it.at || new Date().toISOString() });
+  saveLibrary();
+  toast(t("savedLib"));
+}
+function fileFor(it) {
+  const base = String(it.title || "nullcloud").replace(/[^\w .()-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "nullcloud";
+  return base + " - " + t("a_" + it.action) + ".md";
+}
+function asMarkdown(it) {
+  return "# " + (it.title || "NullCloud") + "\n\n" + (it.url ? "Source: " + it.url + "\n" : "") + "Task: " + t("a_" + it.action) + "\nMade on this phone with NullCloud, " + String(it.at || "").slice(0, 10) + "\n\n" + it.output + "\n";
+}
+function saveFile(it) {
+  if (!NC || !it) return;
+  const r = NC.saveText(fileFor(it).replace(/[^\w .()-]/g, ""), asMarkdown(it));
+  toast(r.indexOf("err") === 0 ? r : t("savedFile") + r);
+}
+
+/* ---------- views ---------- */
+/* Meridian 2.4 helpers: Home tiles, empty library, recipe cards for Ask and How-to */
+function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function nmCards(action, q) {
+  var K = window.MeridianKnowledge, ML = window.MeridianLearn;
+  if (action !== "ask" && action !== "howto") return "";
+  var qq = String(q || ""), out = "";
+  if (K && K.isTask(qq)) {
+    var f = K.forModel(qq, 3, { k: 1, methods: false, brief: false });   /* the agent layer is the system message */
+    if (f.used.length) out += "\n\nRECIPE LIBRARY (use it only where the source does not cover the fix; name the card id):\n" + f.text;
+  }
+  /* 2.4.5: learned cards saved by the models (Chat's web answers, Parallel's fixes) */
+  if (ML) { try { var lc = ML.forModel(qq, 900); if (lc.used.length) out += "\n\n" + lc.text; } catch (e) {} }
+  return out;
+}
+/* About > Recipe library: the offline library view of meridian-knowledge.js (read and copy) */
+document.addEventListener("click", function (ev) {
+  var b = ev.target && ev.target.closest && ev.target.closest("[data-kpack]"); if (!b || !window.MeridianKnowledge) return;
+  ev.preventDefault(); ev.stopPropagation();
+  window.MeridianKnowledge.browse({ lang: "en", app: "nullcloud", copy: function (t) { MeridianPhone.copy(t); } });
+}, true);
+/* Settings: whether meridian-knowledge.js loaded, and how many learned cards this phone has (shared with Chat and Parallel) */
+function libLine() {
+  var K = window.MeridianKnowledge, n = 0, m = 0;
+  try { n = K ? K.stats().total : 0; } catch (e) {}
+  try { m = window.MeridianLearn ? window.MeridianLearn.all().length : 0; } catch (e) {}
+  return t("libLine").replace("{s}", K ? t("libOn").replace("{n}", n) : t("libOff")).replace("{m}", m);
+}
+document.addEventListener("click", function (ev) {
+  var b = ev.target && ev.target.closest && ev.target.closest("[data-nm]");
+  if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  var k = b.getAttribute("data-nm");
+  try { go("read"); } catch (e) {}
+  setTimeout(function () { var id = k === "pdf" ? "pickpdf" : "pastebtn"; var n = document.getElementById(id); if (n) n.click(); }, 60);
+}, true);
+function win(title, body) { return '<section class="win"><div class="wintop"><b>' + esc(title) + '</b></div><div class="winbody">' + (state.view !== "home" && !/id="libback"/.test(body) ? '<button class="ghost winbackpill" type="button" data-winback>' + esc(t("back")) + '</button>' : "") + body + '</div></section>'; }
+function kv(k, v) { return '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
+function actionGrid(prefix) {
+  return '<div class="agrid">' + ACTIONS.map(function (a) {
+    return '<button class="ghost' + (state.action === a && prefix === "run" ? " on" : "") + '" type="button" data-' + prefix + '="' + a + '">' + esc(t("a_" + a)) + '</button>';
+  }).join("") + '</div>';
+}
+function engineErr() {
+  if (!state.engineError) return "";
+  return '<pre class="err">' + esc(state.engineError) + '</pre>' + (state.engineOld ? '<button class="btn" type="button" id="updateengine">' + esc(t("updateEngine")) + '</button>' : "");
+}
+/* Chat's model servers as Chat's engine record says (prm.engine, read through Core): which model each one runs. NullCloud
+   does not probe them itself (3.0.30): Core's ModelGate looks at them when a job comes, and picks the free one. */
+function chatServers() {
+  const b = state.brain, list = [];
+  if (!b || !b.url) return list;
+  [["main", b], ["helper", b.helper], ["judge", b.judge]].forEach(function (r) {
+    const x = r[1], m = x && x.url ? rootOf(x.url).match(/:(\d+)$/) : null;
+    if (m) list.push({ role: r[0], port: Number(m[1]), name: x.name || "", up: r[0] === "main" ? true : x.up !== false });
+  });
+  return list;
+}
+function chatLine() {
+  const b = state.brain;
+  if (!b) return "";
+  const rows = chatServers().map(function (x) {
+    return kv(roleWord(x.role) + " · " + x.port, (x.name || "—") + " · " + t(x.up ? "srvUp" : "srvOff"));
+  }).join("");
+  return kv(t("chatModel"), (b.name || (b.file || "").split("/").pop() || "—")) + rows +
+    '<p class="muted">' + esc(coreReady() ? t("viaCore") : t("noCore")) + '</p>';
+}
+function engineLine() {
+  const m = cfg.model;
+  return kv(t("active"), m ? (m.name || m.file) : t("none")) + (m && m.path ? '<p class="muted mpath">' + esc(m.path) + '</p>' : "") + kv("", engineWord()) + engineErr();
+}
+function homeView() {
+  var fam = false; try { fam = isFamily(); } catch (e) {}
+  var m = null; try { m = cfg.model; } catch (e) {}
+  var eng = ""; try { eng = state.engine; } catch (e) {}
+  var ready = eng === "ready";
+  var modelName = fam ? ((state.brain && (state.brain.name || (state.brain.file || "").split("/").pop())) || "Chat has none loaded") : (m ? (m.name || m.file) : "None yet");
+  var h = '<div class="stack nmhome">';
+  if (window.NcStudio) h += NcStudio.homeCard();   /* 3.0.00: write, learn or scrape */
+  h += '<section class="nmhero"><p class="nmkick">' + E("Offline reader") + '</p><h2>' + E("Any page, the way you need it.") + '</h2><p class="nmlead">' + E("A link, a PDF or pasted text becomes a summary, key points, steps or answers. The model runs on this phone.") + '</p></section>';
+  h += '<div class="nmstat">'
+    + '<button type="button" class="nmst' + (ready ? "" : " warn") + '" data-go="tools"><span class="k">' + E("Model") + '</span><span class="v"><i></i>' + E(ready ? "Ready" : eng === "off" ? "Not running" : "Loading") + '</span><small>' + E(modelName) + '</small></button>'
+    + '<button type="button" class="nmst" data-go="settings"><span class="k">' + E("Mode") + '</span><span class="v"><i class="m"></i>' + E(fam ? "With Chat" : "Standalone") + '</span><small>' + E(fam ? "Uses Meridian Chat's model" : "Uses its own model") + '</small></button>'
+    + '</div>';
+  var clip = ""; try { clip = state.clip; } catch (e) {}
+  if (clip) h += '<article class="plate nmclip"><p class="sec">' + E("Copied link") + '</p><p class="cliptext">' + E(clip) + '</p>' + actionGrid("quick") + '</article>';
+  if (!fam && !m) h += '<section class="nmcta"><b>' + E("Set up a model") + '</b><p>' + E("Pick a recommended model for this phone, or a .gguf you already have.") + '</p><button class="btn" type="button" data-go="tools">' + E("Open Model") + '</button></section>';
+  h += '<section><p class="nmsec">' + E("Start") + '</p><div class="nmgrid">'
+    + '<button type="button" class="nmtile" data-go="read"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 1 0-6l2-2a4 4 0 0 1 6 6l-1 1M14 10a4 4 0 0 1 0 6l-2 2a4 4 0 0 1-6-6l1-1"/></svg><em>' + E("Read a link") + '</em></button>'
+    + '<button type="button" class="nmtile" data-nm="pdf"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7zM14 3v5h5"/></svg><em>PDF</em></button>'
+    + '<button type="button" class="nmtile" data-nm="paste"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 6H5v15h14V6h-2"/></svg><em>' + E("Paste text") + '</em></button>'
+    + '<button type="button" class="nmtile" data-go="library"><svg viewBox="0 0 24 24"><path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3 .8-3.6 14.4-3-.8"/></svg><em>' + E("Library") + '</em></button>'
+    + '</div></section>';
+  var lib = []; try { lib = state.library.slice(0, 4); } catch (e) {}
+  if (lib.length) h += '<section><p class="nmsec">' + E("Recent") + '</p><div class="list">' + lib.map(function (it, i) { return '<button class="row" type="button" data-lib="' + i + '"><span><b>' + E(it.title) + '</b><br><span class="muted">' + E(t("a_" + it.action)) + '</span></span><span class="pill">' + E(t("open")) + '</span></button>'; }).join("") + '</div></section>';
+  return win("NullCloud", h + '</div>');
+}
+function readView() {
+  const pdf = state.pdf ? '<div class="row"><span>PDF · ' + esc(state.pdf.name) + ' · ' + state.pdf.text.length + ' ' + esc(t("chars")) + '</span><button class="ghost danger" type="button" id="clearpdf">' + esc(t("clear")) + '</button></div>' : "";
+  const ask = state.action === "ask" ? '<label class="f">' + esc(t("question")) + '<input id="q" autocomplete="off" /></label>' : "";
+  const meta = state.meta ? '<p class="muted">' + esc(state.meta.title || "") + " · " + state.meta.chars + " " + esc(t("chars")) + (state.meta.cut ? " · " + esc(t("cut")) : "") + (state.meta.route ? " · " + esc(state.meta.route) : "") + '</p>' : "";
+  return win(t("readTitle"),
+    '<div class="stack">' +
+      '<article class="plate"><p class="sec">' + esc(t("source")) + '</p>' +
+        (state.pdf ? pdf : '<textarea id="src" rows="2" placeholder="' + esc(t("urlPh")) + '" autocapitalize="off" spellcheck="false">' + esc(state.src) + '</textarea>') +
+        '<div class="btnrow"><button class="ghost" type="button" id="pastebtn">' + esc(t("paste")) + '</button><button class="ghost" type="button" id="pickpdf">' + esc(t("pickPdf")) + '</button><button class="ghost" type="button" id="clearsrc">' + esc(t("clear")) + '</button></div>' +
+      '</article>' +
+      '<article class="plate"><p class="sec">' + esc(t("action")) + '</p>' + actionGrid("run") + ask +
+        '<label class="f">' + esc(t("outLang")) + '<input id="lang" autocomplete="off" placeholder="English, Hrvatski…" value="' + esc(cfg.outLang) + '" /></label>' +
+        (state.running ? '<button class="ghost danger" type="button" id="stoprun">' + esc(t("stopRun")) + '</button>' : '<button class="btn" type="button" id="run">' + esc(t("run")) + '</button>') +
+      '</article>' +
+      '<article class="plate"><p class="sec">' + esc(t("result")) + '</p>' + meta + '<p class="muted" id="runstatus">' + esc(state.status) + '</p>' +
+        '<div class="out md" id="out" aria-live="polite" data-empty="' + esc(t("resultEmpty")) + '">' + md(state.output) + '</div>' + ncDoctorHtml() + ncOpenHtml() +
+        (state.output && !state.running ? '<div class="btnrow"><button class="ghost" type="button" id="copy">' + esc(t("copy")) + '</button><button class="ghost" type="button" id="share">' + esc(t("share")) + '</button><button class="ghost" type="button" id="savefile">' + esc(t("saveFile")) + '</button><button class="ghost" type="button" id="savelib">' + esc(t("saveLib")) + '</button></div>' : "") +
+      '</article>' +
+    '</div>');
+}
+function libraryView() {
+  if (!state.openItem && !state.library.length) {
+    return win(t("libTitle") || "Library", '<div class="stack"><article class="plate nmempty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3 .8-3.6 14.4-3-.8"/></svg><b>' + E("Your reads land here") + '</b><p class="muted">' + E("Every summary, list of key points or answer you save stays on this phone. Search them later.") + '</p><button class="btn" type="button" data-go="read">' + E("Read something") + '</button></article></div>');
+  }
+  if (state.openItem) {
+    const it = state.openItem;
+    return win(it.title || t("libTitle"),
+      '<div class="stack"><article class="plate">' + (it.url ? kv("URL", it.url) : "") + kv(t("action"), t("a_" + it.action)) + kv("", String(it.at || "").replace("T", " ").slice(0, 16)) +
+      '</article><article class="plate"><div class="out md">' + md(it.output) + '</div>' +
+      '<div class="btnrow"><button class="ghost" type="button" id="libback">' + esc(t("back")) + '</button><button class="ghost" type="button" id="libcopy">' + esc(t("copy")) + '</button><button class="ghost" type="button" id="libshare">' + esc(t("share")) + '</button><button class="ghost" type="button" id="libfile">' + esc(t("saveFile")) + '</button><button class="ghost danger" type="button" id="libdel">' + esc(t("del")) + '</button></div></article></div>');
+  }
+  const q = state.libQuery.toLowerCase();
+  const rows = state.library.map(function (it, i) { return [it, i]; }).filter(function (p) { return !q || (p[0].title + " " + p[0].output + " " + p[0].url).toLowerCase().indexOf(q) >= 0; }).map(function (p) {
+    const it = p[0];
+    return '<button class="row" type="button" data-lib="' + p[1] + '"><span><b>' + esc(it.title) + '</b><br><span class="muted">' + esc(t("a_" + it.action) + " · " + String(it.at || "").slice(0, 10)) + '</span></span><span class="pill">' + esc(t("open")) + '</span></button>';
+  }).join("");
+  return win(t("libTitle"),
+    '<div class="stack"><article class="plate"><input id="libq" type="search" autocomplete="off" placeholder="' + esc(t("search")) + '" value="' + esc(state.libQuery) + '" /></article>' +
+    '<article class="plate"><div class="list">' + (rows || '<p class="muted">' + esc(t("empty")) + '</p>') + '</div></article></div>');
+}
+function meter(n) { return '<span class="meter" aria-hidden="true">' + [1, 2, 3].map(function (i) { return '<i' + (i <= n ? ' class="on"' : '') + '></i>'; }).join("") + '</span>'; }
+/* one preset: tier, model, what it is for, two meters, size / RAM / license, one button */
+function presetCard(m, rec, ram) {
+  const dl = cfg.dl && cfg.dl.id === m.id ? state.dlInfo : null;
+  const pct = dl && dl.total > 0 ? Math.floor(dl.done * 100 / dl.total) : 0;
+  const prog = dl ? '<div class="bar"><i style="width:' + pct + '%"></i></div><p class="muted">' + esc(t("downloading")) + " " + pct + "% · " + gb(dl.done || 0) + " / " + (dl.total > 0 ? gb(dl.total) : m.size) + '</p>' : "";
+  const active = cfg.model && cfg.model.file === m.file;
+  const big = ram > 0 && ram < m.minRam;
+  const lic = LIC[m.lic];
+  return '<div class="preset' + (rec ? " rec" : "") + (big ? " big" : "") + '" data-preset="' + m.id + '">' +
+    '<div class="presethd"><span class="presettier">' + esc(m.tier) + '</span>' +
+      (active ? '<span class="pill">' + esc(t("active")) + '</span>' : rec ? '<span class="presetfit">' + esc(t("fits")) + '</span>' : "") + '</div>' +
+    '<div class="presetname"><b>' + esc(m.name) + '</b><span class="muted">' + esc(m.maker) + '</span></div>' +
+    '<p class="presetnote">' + esc(m.note) + '</p>' +
+    '<div class="presetmeters"><span>' + esc(t("speedL")) + meter(m.speed) + '</span><span>' + esc(t("depthL")) + meter(m.depth) + '</span></div>' +
+    '<div class="presetfacts"><span>' + esc(m.size) + '</span><span>' + m.minRam + '+ GB RAM</span>' +
+      '<button class="presetlic" type="button" data-lic="' + m.lic + '" aria-label="' + esc(t("licL") + ": " + lic.name) + '">' + esc(lic.name) + '</button></div>' +
+    (big ? '<p class="presetwarn">' + esc(t("tooBig")) + '</p>' : "") + prog +
+    (dl ? '<button class="ghost danger" type="button" id="dlcancel">' + esc(t("stopRun")) + '</button>'
+        : active ? "" : '<button class="' + (rec ? "btn" : "ghost") + '" type="button" data-dl="' + m.id + '">' + esc(t("download")) + ' · ' + esc(m.size) + '</button>') +
+  '</div>';
+}
+/* the .gguf files already on this phone: Termux ~/models first, then Download and Documents (one background Termux job) */
+const MODEL_DIRS = ["/data/data/com.termux/files/home/models", "/data/data/com.termux/files/home", "/sdcard/Download", "/sdcard/Documents", "/sdcard/Models", "/sdcard"];
+function scanModels() {
+  if (!NC || !NC.termuxJob || state.scan.busy) return;
+  const id = nid();
+  state.scan = { busy: true, list: state.scan.list || [], msg: "" }; render();
+  pending[id] = function (o) {
+    const out = String((o && o.out) || "");
+    const list = out.split("\n").filter(function (l) { return l.indexOf("GGUF|") === 0; }).map(function (l) { const q = l.split("|"); return { bytes: Number(q[1]) || 0, path: q.slice(2).join("|") }; })
+      .filter(function (f) { return !/mmproj/i.test(f.path); }).sort(function (a, b) { return a.bytes - b.bytes; });
+    state.scan = { busy: false, list: list, msg: list.length ? "" : (o && o.errmsg ? o.errmsg : t("foundNone")) };
+    render();
+  };
+  const r = NC.termuxJob(id, "for d in " + MODEL_DIRS.map(shq).join(" ") + "; do [ -d \"$d\" ] && find \"$d\" -maxdepth 5 -iname '*.gguf' -size +20M 2>/dev/null; done | sort -u | while IFS= read -r f; do echo \"GGUF|$(stat -c %s \"$f\" 2>/dev/null)|$f\"; done; echo SCAN_END");
+  if (r === "asking") return;
+  if (r !== "sent") { delete pending[id]; state.scan = { busy: false, list: [], msg: "" }; termuxToast(r); render(); }
+}
+function scanHtml() {
+  const sc = state.scan;
+  let h = '<div class="btnrow"><button class="btn" type="button" id="scanmodels"' + (sc.busy ? " disabled" : "") + '>' + esc(sc.busy ? t("findingModels") : t("findModels")) + '</button></div>';
+  if (sc.msg) h += '<p class="muted">' + esc(sc.msg) + '</p>';
+  if (sc.list && sc.list.length) h += '<div class="list">' + sc.list.map(function (f, i) {
+    const on = cfg.model && cfg.model.path === f.path;
+    return '<button class="row" type="button" data-usescan="' + i + '"><span><b>' + esc(f.path.split("/").pop().replace(/\.gguf$/i, "")) + '</b><br><span class="muted">' + gb(f.bytes) + " · " + esc(f.path.replace(/\/[^\/]*$/, "").replace("/data/data/com.termux/files/home", "~")) + '</span></span><span class="pill">' + esc(on ? t("inUse") : t("useThis")) + '</span></button>';
+  }).join("") + '</div>';
+  return h;
+}
+function useModelPath(p) {
+  const name = p.split("/").pop();
+  cfg.model = { id: "own", name: name.replace(/\.gguf$/i, ""), file: name, path: p, ctx: (myPhone() && myPhone().ram >= 8) ? 8192 : 4096 };
+  saveCfg(); state.pickedModel = null;
+  startEngine(false); render();
+}
+/* Install engine: a background job first reads what Termux has; only the missing packages are installed (in a visible session) */
+const ENGINE_PKGS = ["llama-cpp", "llama-cpp-backend-vulkan", "vulkan-loader-android"];
+function installEngine() {
+  if (!NC || !NC.termuxJob) return;
+  const id = nid();
+  state.engineChecking = true; state.engineMsg = ""; render();
+  pending[id] = function (o) {
+    state.engineChecking = false;
+    const out = String((o && o.out) || "");
+    if (!/CHECK_END/.test(out)) { state.engineMsg = (o && o.errmsg) || out.slice(-200) || t("t_blocked"); render(); return; }
+    const need = (out.match(/^NEED (\S+)$/gm) || []).map(function (l) { return l.slice(5); });
+    const storage = /^STORAGE ok$/m.test(out);
+    if (!need.length && /^ENGINE ok$/m.test(out)) {
+      cfg.engineOk = true; saveCfg(); state.engineMsg = "";
+      toast(t("engineHave"));
+      if (!storage) runTermux("termux-setup-storage; echo; echo 'Storage allowed. Go back to NullCloud.'", false, null);
+      render(); return;
+    }
+    state.engineMsg = t("engineMissing") + " " + (need.length ? need.join(", ") : "llama-cpp");
+    render();
+    runTermux("pkg update -y && pkg install -y " + (need.length ? need : ["llama-cpp"]).join(" ") + (storage ? "" : "; termux-setup-storage") + "; echo; command -v llama-server >/dev/null && echo 'NullCloud engine ready. Go back to NullCloud.' || echo 'llama-server is still missing. Look at the lines above.'", false, null);
+  };
+  const r = NC.termuxJob(id, "for p in " + ENGINE_PKGS.join(" ") + "; do dpkg -s \"$p\" >/dev/null 2>&1 && echo \"HAVE $p\" || echo \"NEED $p\"; done; command -v llama-server >/dev/null && echo 'ENGINE ok'; [ -d \"$HOME/storage/shared\" ] && echo 'STORAGE ok'; echo CHECK_END");
+  if (r === "asking") return;
+  if (r !== "sent") { delete pending[id]; state.engineChecking = false; termuxToast(r); render(); }
+}
+function toolsView() {
+  const ph = myPhone() || { name: "", ram: 0, chip: "" };
+  const rec = recommendFor(ph.ram || 4);
+  const famRows = FAMILY.map(function (a) {
+    const ok = NC && NC.installed(a.pkg) === "1";
+    return '<div class="row"><span><b>' + esc(a.label) + '</b><br><span class="muted">' + esc((t("famRole") || {})[a.pkg] || "") + '</span></span>' +
+      (ok ? '<button class="ghost" type="button" data-openpkg="' + a.pkg + '">' + esc(t("openApp")) + '</button>' : '<span class="pill">' + esc(t("missing")) + '</span>') + '</div>';
+  }).join("");
+  const solo = '<article class="plate"><p class="sec">' + esc(t("device")) + '</p>' +
+      kv(t("phone"), ph.name || "—") + kv(t("ram"), ph.ram ? ph.ram + " GB" : "—") + kv(t("chip"), ph.chip || "—") +
+      '<p class="muted">' + esc(cfg.phone ? t("notRight") : t("detected")) + '</p>' +
+      '<details><summary>' + esc(t("notRight")) + '</summary>' +
+        '<label class="f">' + esc(t("phoneName")) + '<input id="phname" value="' + esc(ph.name) + '" /></label>' +
+        '<label class="f">' + esc(t("ram")) + '<select id="phram">' + RAM_STEPS.map(function (r) { return '<option value="' + r + '"' + (r === ph.ram ? " selected" : "") + '>' + r + ' GB</option>'; }).join("") + '</select></label>' +
+        '<label class="f">' + esc(t("chip")) + '<input id="phchip" value="' + esc(ph.chip) + '" placeholder="Exynos 2600, Snapdragon 8 Elite…" /></label>' +
+        '<div class="btnrow"><button class="ghost" type="button" id="savephone">' + esc(t("saveDevice")) + '</button><button class="ghost" type="button" id="autophone">' + esc(t("auto")) + '</button></div>' +
+      '</details></article>' +
+    '<article class="plate"><p class="sec">' + esc(t("presetsT")) + '</p><p class="muted">' + esc(t("presetsIntro")) + '</p>' +
+      (window.MeridianLinks ? MeridianLinks.row("models") : '') + '<div class="presets">' + CATALOG.map(function (m) { return presetCard(m, m === rec, ph.ram || 0); }).join("") + '</div></article>' +
+    '<article class="plate"><p class="sec">' + esc(t("haveModel")) + '</p>' + scanHtml() +
+      '<details' + (state.pickedModel ? " open" : "") + '><summary>' + esc(t("orPick")) + '</summary><button class="ghost" type="button" id="pickmodel">' + esc(t("pickModel")) + '</button>' +
+      (state.pickedModel ? '<p class="muted">' + esc(state.pickedModel.name) + (state.pickedModel.size > 0 ? " · " + gb(state.pickedModel.size) : "") + '</p>' +
+        '<label class="f">' + esc(t("pathLabel")) + '<input id="mpath" autocapitalize="off" spellcheck="false" value="' + esc(state.pickedModel.path || "") + '" placeholder="/storage/emulated/0/…/model.gguf" /></label>' +
+        '<button class="btn" type="button" id="usemodel">' + esc(t("useModel")) + '</button>' : "") +
+    '</details></article>' +
+    '<article class="plate"><p class="sec">' + esc(t("active")) + '</p>' + engineLine() +
+      '<div class="btnrow"><button class="btn" type="button" id="enginego">' + esc(state.engine === "off" ? t("start") : t("stop")) + '</button></div>' +
+      '<details><summary>' + esc(t("advanced")) + '</summary>' +
+        '<label class="f">' + esc(t("threads")) + '<input id="cthreads" type="number" min="1" max="8" value="' + Number(cfg.threads) + '" /></label>' +
+        '<label class="f">' + esc(t("gpu")) + '<input id="cngl" type="number" min="0" max="999" value="' + Number(cfg.ngl) + '" /></label>' +
+        '<label class="f">' + esc(t("ctx")) + '<input id="cctx" type="number" min="0" step="1024" value="' + Number(cfg.ctx) + '" placeholder="0 = ' + esc(t("auto")) + '" /></label>' +
+        '<button class="ghost" type="button" id="saveadv">' + esc(t("saveDevice")) + '</button></details>' +
+    '</article>' +
+    (cfg.engineOk ? "" : '<article class="plate"><p class="sec">' + esc(t("engine")) + '</p><ol class="steps">' + t("engineSteps").map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + '</ol>' +
+      (state.engineMsg ? '<p class="muted" role="status">' + esc(state.engineMsg) + '</p>' : '') +
+      '<div class="btnrow"><button class="btn" type="button" id="installengine"' + (state.engineChecking ? " disabled" : "") + '>' + esc(state.engineChecking ? t("engineChecking") : t("installEngine")) + '</button></div></article>');
+  const fam = !isFamily() ? "" : '<article class="plate"><p class="sec">' + esc(t("chatServers")) + '</p><p class="muted">' + esc(t("modeAuto")) + '</p>' + chatLine() +
+      (state.engine === "off" ? '<button class="ghost" type="button" id="chatreader">' + esc(t("startChat")) + '</button>' : "") +
+      '<button class="ghost" type="button" data-openpkg="com.meridian.chat">Meridian Chat</button></article>';
+  return win(t("modelTitle"),
+    '<div class="stack">' +
+      '<article class="plate"><p class="sec">' + esc(t("modeLabel")) + '</p><div class="seg">' +
+        '<button class="ghost' + (cfg.mode !== "solo" ? " on" : "") + '" type="button" data-cmode="auto">' + esc(t("modeAuto")) + '</button>' +
+        '<button class="ghost' + (cfg.mode === "solo" ? " on" : "") + '" type="button" data-cmode="solo">' + esc(t("modeSolo")) + '</button></div></article>' +
+      (isFamily() ? fam : "") + solo +
+      (window.MeridianFamilyUi ? window.MeridianFamilyUi.plate(SELF_PKG) : "") +
+    '</div>');
+}
+function seg(key, opts) {
+  return '<div class="seg">' + opts.map(function (o) { return '<button class="ghost' + (String(prefs[key]) === String(o[0]) ? " on" : "") + '" type="button" data-pref="' + key + '" data-val="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join("") + '</div>';
+}
+function coreCardHtml() {
+  if (!window.MeridianCoreCard) return "";
+  return MeridianCoreCard.html({ need: "installed", lang: prefs.lang, why: {
+    en: "Optional: with Core, theme, language and other settings stay the same in every Meridian app." } });
+}
+function settingsView() {
+  /* the family part (Look, Feel) is the same in all five apps: MfxFamily */
+  return win(t("setTitle"),
+    '<div class="stack">' + coreCardHtml()
+    + '<article class="plate stack">' + MfxFamily.html()
+    + '</article>' + (window.NcStudio ? NcStudio.settingsHtml() : '') + (window.MeridianImport ? '<button class="ghost" type="button" id="importfam">Import from Meridian Family</button>' : '') + '</div>');
+}
+function aboutView() {
+  const ver = Phone ? Phone.version() : "";
+  return win(t("about"),
+    '<div class="stack"><article class="plate stack aboutcard"><div class="aboutlogo"><img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false"><b>NullCloud</b></div>'
+    + '<p>' + esc(t("aboutWhat")) + '</p>' + kv(t("version"), ver) + '<p>' + esc(libLine()) + '</p>'
+    + (window.MeridianKnowledge ? '<button class="ghost" type="button" data-kpack="1">' + esc(t("libOpen")) + '</button>' : '') + '</article>'
+    + '<button class="btn" type="button" id="supportmail">kalyx.solutions@proton.me</button>' + (window.MeridianLinks ? MeridianLinks.row("all") : '') + MfxFamily.about() + '</div>');
+}
+function privacyView() {
+  const card = function (n, k) { return '<article class="plate policycard"><h3>' + n + '. ' + esc(t(k + "t")) + '</h3><p>' + esc(t(k)) + '</p></article>'; };
+  return win(t("privacyTitle"), '<div class="stack">' + card(1, "p1") + card(2, "p2") + card(3, "p3") + card(4, "p4") + card(5, "p5") + '</div>');
+}const VIEWS = { studio: function () { return window.NcStudio ? NcStudio.view() : homeView(); }, home: homeView, read: readView, library: libraryView, tools: toolsView, settings: settingsView, about: aboutView, privacy: privacyView };
+function render() {
+  const qEl = document.getElementById("q");
+  const qv = qEl ? qEl.value : null;
+  const scroller = document.querySelector(".winbody");
+  const top = scroller ? scroller.scrollTop : 0;
+  const same = render.last === state.view;
+  /* 2.6.58: a page that fails to draw shows why, instead of an empty screen */
+  let html = "";
+  try { html = VIEWS[state.view](); }
+  catch (e) { html = '<div class="stack"><article class="plate"><p class="sec">This page could not be drawn</p><pre class="err">' + esc(String(e && e.stack || e).slice(0, 1200)) + '</pre><p class="muted">Send a screenshot of this to the developer. The other tabs still work.</p></article></div>'; try { console.error(e); } catch (x) {} }
+  document.getElementById("main").innerHTML = html;
+  if (same) { const sc = document.querySelector(".winbody"); if (sc) sc.scrollTop = top; }
+  render.last = state.view;
+  if (qv != null && document.getElementById("q")) document.getElementById("q").value = qv;
+  if (window.MeridianCoreCard) MeridianCoreCard.wire(document.getElementById("main"), prefs.lang, render);
+  document.querySelectorAll("[data-mark]").forEach(function (el) { el.innerHTML = meridianMark(); });
+  document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-view") === state.view); });
+  document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = t(el.getAttribute("data-t")); });
+}
+window.mshellSettings = function () { go("settings"); };
+function go(view) {
+  state.view = view;
+  if (view !== "library") state.openItem = null;
+  if (view === "library" || view === "home") loadLibrary();
+  render();
+}
+
+/* ---------- clipboard: "use the copied link" ---------- */
+function readClip() {
+  if (!NC) return;
+  const c = String(NC.clip() || "").trim();
+  const m = c.match(/https?:\/\/\S+/i);
+  const val = m ? m[0] : "";
+  if (val && val !== localStorage.getItem("nc16-clip-used")) state.clip = val; else state.clip = "";
+}
+function useSource(text, action) {
+  state.pdf = null;
+  state.src = text;
+  state.view = "read";
+  render();
+  if (action) runAction(action);
+}
+
+/* ---------- downloads ---------- */
+/* Only when the owner taps Download on a preset: nothing is ever downloaded on its own (restored in 2.6.58; 5dfb531 had cut it off) */
+function startDownload(id) {
+  const m = CATALOG.filter(function (x) { return x.id === id; })[0];
+  if (!m || !NC) return;
+  const r = window.MeridianOffline && MeridianOffline(m.url) ? "err:" + MeridianOffline(m.url) : NC.download(m.url, m.file);
+  if (String(r).indexOf("err") === 0) { toast(t("dlFail") + ": " + r.slice(4)); return; }
+  cfg.dl = { id: m.id, dm: r };
+  saveCfg();
+  pollDownload();
+  render();
+}
+function pollDownload() {
+  clearInterval(state.dlTimer);
+  if (!cfg.dl || !NC) return;
+  state.dlTimer = setInterval(function () {
+    let s = {};
+    try { s = JSON.parse(NC.dlStatus(cfg.dl.dm)) || {}; } catch (e) {}
+    state.dlInfo = s;
+    if (s.status === 8) {
+      const m = CATALOG.filter(function (x) { return x.id === cfg.dl.id; })[0];
+      clearInterval(state.dlTimer);
+      cfg.dl = null; state.dlInfo = null;
+      if (m) { cfg.model = { id: m.id, name: m.name, file: m.file, path: "/storage/emulated/0/Download/MeridianModels/" + m.file, ctx: m.ctx }; cfg.ctx = 0; }
+      saveCfg();
+      toast(t("dlDone"));
+      if (!isFamily()) startEngine(false);   /* with Chat, Chat's models come first: the download waits as the fallback */
+      render();
+      return;
+    }
+    if (s.status === 16 || s.status === -1) {
+      clearInterval(state.dlTimer);
+      toast(t("dlFail") + (s.reason ? " (" + s.reason + ")" : ""));
+      cfg.dl = null; state.dlInfo = null; saveCfg(); render();
+      return;
+    }
+    if (state.view === "tools") {
+      const pct = s.total > 0 ? Math.floor(s.done * 100 / s.total) : 0;
+      const bar = document.querySelector(".bar i");
+      if (bar) { bar.style.width = pct + "%"; const p = bar.parentNode.nextSibling; if (p) p.textContent = t("downloading") + " " + pct + "% · " + gb(s.done || 0) + " / " + (s.total > 0 ? gb(s.total) : "…"); }
+      else render();
+    }
+  }, 1500);
+}
+
+/* ---------- bridge callbacks ---------- */
+/* 2.5.0: Chat leaves a link or text in NullCloud's inbox in Meridian Core instead of opening NullCloud; NullCloud takes the newest
+   one when it is on screen (at start, when it comes back, or at once through Core's change notice). */
+/* Meridian Doctor: a result with a plan of recipe ids goes to Parallel through Core; Parallel's result comes back here */
+function ncOpenHtml() { try { return state.open && state.open.length && !state.running && window.MeridianLearn ? MeridianLearn.chipsHtml(state.open, { lang: "en", cls: "ghost", wrap: "btnrow" }) : ""; } catch (e) { return ""; } }
+function ncDoctorPlan() { return window.MeridianDoctor && state.output && !state.running ? MeridianDoctor.parsePlan(state.output) : null; }
+function ncDoctorHtml() {
+  const p = ncDoctorPlan();
+  let h = "";
+  if (p && p.ids.length) h += '<div class="btnrow"><button class="btn" type="button" id="ncdoctor">Run in Parallel (' + p.ids.length + ' step' + (p.ids.length === 1 ? "" : "s") + ')</button></div>' + (p.unknown.length ? '<p class="muted">Not in the library, left out: ' + esc(p.unknown.join(", ")) + '</p>' : '');
+  if (state.doctor) h += '<p class="muted" id="ncdoctorres">' + esc(state.doctor) + '</p>';
+  return h;
+}
+function ncDoctorSend() {
+  const p = ncDoctorPlan(); if (!p || !p.ids.length) return;
+  if (!window.MeridianData) { toast("Meridian Core is needed to send the plan to Parallel."); return; }
+  const id = MeridianDoctor.sendPlan({ from: "nullcloud", ids: p.ids, note: (state.meta && state.meta.title) || "" });
+  if (!id) { toast("Could not reach Meridian Core."); return; }
+  state.doctor = "Sent to Parallel. Approve each step there; the result shows here."; render();
+}
+function ncDoctorResults() {
+  if (!window.MeridianDoctor) return;
+  const list = MeridianDoctor.inbox("nullcloud", "doctor-result"); if (!list.length) return;
+  const r = list[list.length - 1];
+  state.doctor = "Parallel (Meridian Doctor): " + (r.ok ? "fixed. " : "not fixed yet. ") + r.text;
+  toast(r.ok ? "Parallel fixed it." : "Parallel: not fixed yet."); render();
+}
+function ncInbox() {
+  if (!window.MeridianBus || document.hidden) return;
+  ncDoctorResults();
+  /* NullCloud's cmd port: take the newest note, leave other kinds for whoever reads them */
+  const e = MeridianBus.inbox("cmd.nullcloud").filter(function (x) { return x.data && x.data.kind === "note" && (x.data.url || x.data.text); }).pop();
+  if (!e) return;
+  const m = e.data;
+  MeridianBus.take("cmd.nullcloud", e.key);
+  window.ncShared(m.url || m.text, m.subject || "");
+  toast("From " + (m.from === "chat" ? "Chat" : m.from || "another app") + ": " + String(m.url || m.text).slice(0, 60));
+}
+/* Core tells the page when shared data changed: Core work answers, or the inbox */
+document.addEventListener("visibilitychange", ncInbox);
+document.addEventListener("DOMContentLoaded", function () { try { if (window.MeridianBus) MeridianBus.subscribe("cmd.nullcloud", function () { ncInbox(); }); } catch (e) {} setTimeout(ncInbox, 0); });
+window.ncShared = function (text, subject) {
+  const s = String(text || "");
+  const m = s.match(/https?:\/\/\S+/);
+  /* Meridian Chat sends "nullcloud:action=<id>" when the user already said what they want. */
+  const a = String(subject || "").match(/^nullcloud:action=([a-z0-9]+)$/);
+  const action = a && ACTIONS.indexOf(a[1]) >= 0 ? a[1] : null;
+  if (action) state.action = action;
+  if (!s.trim()) { state.view = "read"; render(); return; }
+  useSource(m && s.trim().length < m[0].length + 40 ? m[0] : s, action);
+};
+window.ncPdfText = function (json) {
+  let o = {};
+  try { o = JSON.parse(json) || {}; } catch (e) {}
+  if (o.cancel) return;
+  if (o.error && !(o.text && o.text.trim().length > 20)) { toast(o.error); return; }
+  state.pdf = { name: o.name || "PDF", text: o.text || "", pages: o.pages || 0 };
+  state.view = "read";
+  render();
+};
+window.ncModel = function (json) {
+  let o = {};
+  try { o = JSON.parse(json) || {}; } catch (e) {}
+  if (o.cancel) return;
+  if (o.error) { toast(o.error); return; }
+  state.pickedModel = { name: o.name || "model.gguf", size: o.size || 0, path: o.path || "" };
+  state.view = "tools";
+  render();
+};
+window.ncTermux = function () {};
+window.ncPdf = function () {};
+window.ncBack = function () {
+  if (menuOpen()) { closeMenu(); return true; }
+  if (state.view === "about" || state.view === "privacy") { go("settings"); return true; }
+  if (state.openItem) { state.openItem = null; render(); return true; }
+  if (state.view !== "home") { go("home"); return true; }
+  return false;
+};
+
+/* ---------- header: gear menu, clock, network ---------- */
+function menuOpen() { const m = document.getElementById("setmenu"); return !!m && !m.hidden; }
+function closeMenu() { const m = document.getElementById("setmenu"), b = document.getElementById("openset"); if (m) m.hidden = true; if (b) b.setAttribute("aria-expanded", "false"); }
+function toggleMenu() { const m = document.getElementById("setmenu"), b = document.getElementById("openset"); if (!m) return; m.hidden = !m.hidden; if (b) b.setAttribute("aria-expanded", m.hidden ? "false" : "true"); }
+/* the phone's own clock; the line under it is the connection type Android gives the page (no carrier name: NullCloud's bridge has none) */
+function netNow() {
+  const c = navigator.connection || {};
+  if (navigator.onLine === false || c.type === "none") return { kind: "none", label: t("net_off") };
+  if (c.type === "wifi") return { kind: "wifi", label: t("net_wifi") };
+  if (c.type === "cellular") return { kind: "cell", label: t("net_cell") };
+  if (c.type === "ethernet") return { kind: "ethernet", label: t("net_eth") };
+  return { kind: "online", label: t("net_on") };
+}
+function paintNet() {
+  const n = netNow(), line = document.getElementById("carrierline"), sig = document.getElementById("signal");
+  if (line) line.textContent = n.label;
+  if (!sig) return;
+  sig.setAttribute("aria-label", n.label);
+  const st = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"';
+  sig.innerHTML = n.kind === "wifi" ? '<path d="M4.2 9.2a11.2 11.2 0 0 1 15.6 0" ' + st + '/><path d="M7 12a7.2 7.2 0 0 1 10 0" ' + st + '/><path d="M9.8 14.9a3.2 3.2 0 0 1 4.4 0" ' + st + '/><circle cx="12" cy="18" r="1.3" fill="currentColor"/>'
+    : n.kind === "cell" ? '<path d="M12 20V10M8.5 6.5a5 5 0 0 1 7 0M6 4a8.5 8.5 0 0 1 12 0" ' + st + '/><circle cx="12" cy="9" r="1.3" fill="currentColor"/>'
+    : n.kind === "ethernet" ? '<rect x="3" y="8" width="18" height="10" rx="1.5" ' + st + '/><path d="M7 8V5.5M12 8V5.5M17 8V5.5" ' + st + '/>'
+    : n.kind === "none" ? '<path d="M4.2 9.2a11.2 11.2 0 0 1 15.6 0M7 12a7.2 7.2 0 0 1 10 0" ' + st + ' opacity=".35"/><path d="M5 5l14 14" ' + st + '/>'
+    : '<circle cx="12" cy="12" r="8" ' + st + '/><path d="M4 12h16M12 4c2.5 2.6 2.5 13.4 0 16M12 4c-2.5 2.6-2.5 13.4 0 16" ' + st + '/>';
+}
+function tickClock() {
+  const el = document.getElementById("clock");
+  if (el) el.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  paintNet();
+}
+tickClock();
+setInterval(function () { if (!document.hidden) tickClock(); }, 2000);
+window.addEventListener("online", paintNet);
+window.addEventListener("offline", paintNet);
+if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener("change", paintNet);
+document.addEventListener("pointerdown", function (ev) { if (menuOpen() && !ev.target.closest("#setmenu, #openset")) closeMenu(); }, true);
+
+/* ---------- events ---------- */
+document.addEventListener("click", function (ev) {
+  const el = ev.target.closest("button");
+  if (!el || el.disabled) return;
+  tap();
+  const id = el.id;
+  if (id === "openset") return toggleMenu();
+  if (el.hasAttribute("data-menu")) { closeMenu(); return go(el.getAttribute("data-menu")); }
+  if (el.hasAttribute("data-view")) return go(el.getAttribute("data-view"));
+  if (el.hasAttribute("data-go")) return go(el.getAttribute("data-go"));
+  if (el.hasAttribute("data-run")) { state.action = el.getAttribute("data-run"); return render(); }
+  if (el.hasAttribute("data-quick")) { const c = state.clip; try { localStorage.setItem("nc16-clip-used", c); } catch (e) {} state.clip = ""; return useSource(c, el.getAttribute("data-quick")); }
+  if (el.hasAttribute("data-lib")) { loadLibrary(); state.openItem = state.library[Number(el.getAttribute("data-lib"))] || null; state.view = "library"; return render(); }
+  if (el.hasAttribute("data-dl")) return startDownload(el.getAttribute("data-dl"));
+  if (el.hasAttribute("data-usescan")) { const f = (state.scan.list || [])[Number(el.getAttribute("data-usescan"))]; if (f) useModelPath(f.path); return; }
+  if (el.hasAttribute("data-lic")) { const l = LIC[el.getAttribute("data-lic")]; if (l) { toast(l.name + ": " + l.note); if (Phone && Phone.openUrl) Phone.openUrl(l.url); } return; }
+  if (el.hasAttribute("data-openpkg")) { if (NC) NC.openApp(el.getAttribute("data-openpkg"), ""); return; }
+  if (el.hasAttribute("data-cmode")) {
+    cfg.mode = el.getAttribute("data-cmode"); saveCfg();
+    state.engineInfo = null; state.engine = "off";
+    if (cfg.mode !== "solo") runTermux(STOP_SOLO, true, null);
+    checkEngine(); return render();
+  }
+  if (el.hasAttribute("data-pref")) {
+    const k = el.getAttribute("data-pref");
+    let v = el.getAttribute("data-val");
+    if (v === "true" || v === "false") v = v === "true";
+    prefs[k] = v; savePrefs(); applySkin();
+    if (FAMILY_SYNC_KEYS.indexOf(k) >= 0) familyPush();
+    return render();
+  }
+  if (el.hasAttribute("data-fam-pkg")) { if (Phone) Phone.openApp(el.getAttribute("data-fam-pkg")); return; }
+  switch (id) {
+    case "enginego": if (state.engine === "off") { if (!cfg.model) { go("tools"); toast(t("noModel")); } else startEngine(false); } else stopEngine(); break;
+    case "chatreader": if (state.engine === "off") startEngine(true); else toast(t("routeOwn") + ": " + engineWord()); break;
+    case "run": runAction(); break;
+    case "stoprun": stopRun(); break;
+    case "pickpdf": if (NC) NC.pickPdf(); break;
+    case "clearpdf": state.pdf = null; render(); break;
+    case "clearsrc": state.pdf = null; state.src = ""; state.output = ""; state.meta = null; render(); break;
+    case "pastebtn": { const c = NC ? NC.clip() : ""; if (c) { state.pdf = null; state.src = c; render(); } break; }
+    case "copy": if (state.output && Phone) { Phone.copy(state.output); toast(t("copiedT")); } break;
+    case "ncdoctor": ncDoctorSend(); break;
+    case "share": if (state.output && Phone) Phone.share(state.output); break;
+    case "savefile": saveFile(state.last); break;
+    case "savelib": if (state.last) addToLibrary(state.last); break;
+    case "libback": state.openItem = null; render(); break;
+    case "libcopy": if (Phone && state.openItem) { Phone.copy(state.openItem.output); toast(t("copiedT")); } break;
+    case "libshare": if (Phone && state.openItem) Phone.share(state.openItem.output); break;
+    case "libfile": saveFile(state.openItem); break;
+    case "libdel": { const it = state.openItem; state.library = state.library.filter(function (x) { return x !== it; }); saveLibrary(); state.openItem = null; toast(t("deleted")); render(); break; }
+    case "pickmodel": if (NC) NC.pickModel(); break;
+    case "usemodel": {
+      const p = (document.getElementById("mpath").value || "").trim();
+      if (!/^\/.+\.gguf$/i.test(p)) { toast(t("e_path")); break; }
+      useModelPath(p); break;
+    }
+    case "savephone": {
+      cfg.phone = { name: document.getElementById("phname").value.trim(), ram: Number(document.getElementById("phram").value), chip: document.getElementById("phchip").value.trim() };
+      saveCfg(); render(); break;
+    }
+    case "autophone": cfg.phone = null; saveCfg(); render(); break;
+    case "saveadv": {
+      cfg.threads = Math.max(1, Math.min(8, Number(document.getElementById("cthreads").value) || 2));
+      cfg.ngl = Math.max(0, Number(document.getElementById("cngl").value) || 0);
+      cfg.ctx = Math.max(0, Number(document.getElementById("cctx").value) || 0);
+      saveCfg(); toast(t("saveDevice")); break;
+    }
+    case "dlcancel": if (cfg.dl && NC) NC.dlCancel(cfg.dl.dm); clearInterval(state.dlTimer); cfg.dl = null; state.dlInfo = null; saveCfg(); render(); break;
+    /* the engine is there but too old for this model: upgrade llama.cpp (and its Vulkan backend when it is installed) */
+    case "updateengine": runTermux("pkg update -y && pkg install -y llama-cpp $(dpkg -s llama-cpp-backend-vulkan >/dev/null 2>&1 && echo llama-cpp-backend-vulkan); echo; llama-server --version 2>&1 | head -n 2; echo 'Go back to NullCloud and start the model again.'", false, null); break;
+    case "installengine": installEngine(); break;
+    case "scanmodels": scanModels(); break;
+    case "importfam": MeridianPort.banner("import"); break;
+    case "supportmail": if (Phone && Phone.openUrl) Phone.openUrl("mailto:kalyx.solutions@proton.me?subject=NullCloud%20support"); break;
+  }
+});
+document.addEventListener("input", function (ev) {
+  /* the reader's fields live in state as you type, so a redraw never puts back an old value */
+  if (ev.target.id === "src") { state.src = ev.target.value; return; }
+  if (ev.target.id === "lang") { cfg.outLang = ev.target.value; return; }
+  if (ev.target.id === "libq") {
+    state.libQuery = ev.target.value;
+    const pos = ev.target.selectionStart;
+    render();
+    const q = document.getElementById("libq");
+    if (q) { q.focus(); q.setSelectionRange(pos, pos); }
+  }
+});
+
+/* Family settings sync: shared keys follow the newest change in any Meridian app; accent stays per app. */
+const FAMILY_SYNC_KEYS = ["theme", "lang", "motion", "haptics", "notices", "refresh"];
+function familyPush() {
+  if (!window.MeridianFamily) return;
+  const o = {};
+  FAMILY_SYNC_KEYS.forEach(function (k) { if (prefs[k] !== undefined) o[k] = prefs[k]; });
+  try { MeridianFamily.put(JSON.stringify(o)); } catch (e) {}
+}
+window.mFamilyPrefsPull = function () {
+  if (!window.MeridianFamily) return;
+  let s = null;
+  try { s = JSON.parse(MeridianFamily.get() || "null"); } catch (e) { s = null; }
+  if (!s) return;
+  let changed = false;
+  FAMILY_SYNC_KEYS.forEach(function (k) {
+    if (s[k] === undefined || prefs[k] === undefined || String(prefs[k]) === String(s[k])) return;
+    if (k === "lang" && !LANGS.some(function (l) { return l[0] === s[k]; })) return;
+    if (k === "theme" && THEMES.indexOf(s[k]) < 0) return;
+    prefs[k] = s[k];
+    changed = true;
+  });
+  if (changed) { savePrefs(); applySkin(); render(); }
+};
+
+function onShow() {
+  checkEngine();
+  readClip();
+  if (state.view === "home" || state.view === "tools") render();
+}
+applySkin();
+state.device = detectDevice();
+loadLibrary();
+checkEngine();
+readClip();
+render();
+mFamilyPrefsPull();
+if (cfg.dl) pollDownload();   /* a download the owner started goes on after a restart */
+if (Phone && Phone.ready) try { Phone.ready(); } catch (e) {}
+document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(onShow, 150); });
+window.addEventListener("focus", function () { setTimeout(onShow, 150); });
+setInterval(function () { if (!state.running && !document.hidden) checkEngine(); }, 8000);
+
+</script>
+<script id="meridian-shell-v14-js">window.__FAM_APP="nullcloud";
+/* Meridian Family shell v14, runtime part. Shared by Chat, Gaming, Parallel and NullCloud.
+   1. In-app dialogs: Android WebView ignores window.confirm() (always "no") and window.prompt() (always null)
+      unless the host app answers them, and none of the five shells do. mfConfirm / mfPrompt replace them.
+   2. A tap on a button while a text field has focus must reach the button (the keyboard closing used to move
+      the layout between finger-down and finger-up, so the first tap was lost).
+   3. Pinch zoom inside the card (Gaming, NullCloud, Chat; Parallel has its own) and a persisted text scale.
+   4. Short labels for the bottom bar. */
+(function () {
+  "use strict";
+  var APP = window.__FAM_APP || "app";
+  var doc = document, root = doc.documentElement;
+  function $(s, r) { return (r || doc).querySelector(s); }
+  function el(tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  /* ---------- 1. dialogs ---------- */
+  var dlgOpen = null;
+  function dialog(opts) {
+    return new Promise(function (resolve) {
+      if (dlgOpen) { try { dlgOpen(null); } catch (e) {} }
+      var veil = el("div", "mf-veil"), box = el("div", "mf-dlg");
+      box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+      var msg = el("p", "mf-msg", opts.message); box.appendChild(msg);
+      var input = null;
+      if (opts.input) {
+        input = el("input", "mf-in"); input.type = "text"; input.value = opts.value || "";
+        input.autocapitalize = "off"; input.autocomplete = "off"; input.spellcheck = false; input.enterKeyHint = "done";
+        box.appendChild(input);
+      }
+      var row = el("div", "mf-row");
+      var no = el("button", "mf-btn", opts.cancel || "Cancel"); no.type = "button";
+      var yes = el("button", "mf-btn mf-yes" + (opts.danger ? " mf-danger" : ""), opts.ok || "OK"); yes.type = "button";
+      row.appendChild(no); row.appendChild(yes); box.appendChild(row); veil.appendChild(box);
+      var done = false;
+      function finish(v) {
+        if (done) return; done = true; dlgOpen = null;
+        try { veil.remove(); } catch (e) {}
+        try { if (window.MeridianPhone && MeridianPhone.hideKeyboard) MeridianPhone.hideKeyboard(); } catch (e) {}
+        resolve(v);
+      }
+      dlgOpen = finish;
+      no.onclick = function () { finish(opts.input ? null : false); };
+      yes.onclick = function () { finish(opts.input ? input.value : true); };
+      veil.addEventListener("click", function (ev) { if (ev.target === veil) finish(opts.input ? null : false); });
+      box.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") finish(opts.input ? null : false);
+        if (ev.key === "Enter" && input) { ev.preventDefault(); finish(input.value); }
+      });
+      doc.body.appendChild(veil);
+      setTimeout(function () { try { (input || yes).focus(); if (input) input.select(); } catch (e) {} }, 30);
+    });
+  }
+  window.mfConfirm = function (message, o) { o = o || {}; return dialog({ message: String(message), ok: o.ok || "OK", cancel: o.cancel || "Cancel", danger: !!o.danger }); };
+  window.mfPrompt = function (message, value, o) { o = o || {}; return dialog({ message: String(message), input: true, value: value == null ? "" : String(value), ok: o.ok || "OK", cancel: o.cancel || "Cancel" }); };
+
+  /* ---------- 2. taps that must not be lost ---------- */
+  function isText(n) { return !!n && /^(INPUT|TEXTAREA)$/.test(n.tagName) && !/^(checkbox|radio|button|submit)$/.test(n.type || ""); }
+  function pressable(t) { return t && t.closest ? t.closest("button, .btn, .ghost, .ico, .chip, a[href], summary, [role=button], nav button") : null; }
+  function keepFocus(ev) {
+    var a = doc.activeElement;
+    if (!isText(a)) return;
+    var b = pressable(ev.target);
+    if (!b || isText(ev.target)) return;
+    ev.preventDefault();                      /* keeps the text field focused until the click has been delivered */
+  }
+  doc.addEventListener("pointerdown", keepFocus, true);
+  doc.addEventListener("mousedown", keepFocus, true);
+  doc.addEventListener("click", function (ev) {
+    var a = doc.activeElement;
+    if (!isText(a)) return;
+    var b = pressable(ev.target);
+    if (!b || a.id === "line" || (b.closest && b.closest("#dock"))) return;   /* console prompt keeps the keyboard */
+    setTimeout(function () {
+      var cur = doc.activeElement;
+      if (isText(cur) && cur === a) { try { cur.blur(); } catch (e) {} try { MeridianPhone.hideKeyboard(); } catch (e) {} }
+    }, 80);
+  }, false);
+
+  /* ---------- 3. pinch zoom ---------- */
+  var ZMIN = 0.65, ZMAX = 2.0, ZSTART = 0.8, KEY = "m-fs-zoom-" + APP;
+  function zoomGet() { try { var v = parseFloat(localStorage.getItem(KEY)); if (v >= ZMIN && v <= ZMAX) return v; } catch (e) {} return ZSTART; }
+  function zoomSet(v, save) {
+    v = Math.max(ZMIN, Math.min(ZMAX, Math.round(v * 100) / 100));
+    root.style.setProperty("--fs-zoom", String(v));
+    if (save) { try { localStorage.setItem(KEY, String(v)); } catch (e) {} }
+    return v;
+  }
+  window.mfZoom = { get: zoomGet, set: function (v) { return zoomSet(v, true); }, reset: function () { return zoomSet(ZSTART, true); } };
+  if (APP !== "parallel" && APP !== "gaming") {   /* Gaming and Parallel zoom each page themselves */
+    zoomSet(zoomGet(), false);
+    var pin = null;
+    function dist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
+    doc.addEventListener("touchstart", function (ev) {
+      if (ev.touches.length === 2 && ev.target.closest && ev.target.closest(".win, #app")) {
+        pin = { d: dist(ev.touches), z: zoomGet() };
+      } else pin = null;
+    }, { passive: true });
+    doc.addEventListener("touchmove", function (ev) {
+      if (!pin || ev.touches.length !== 2) return;
+      ev.preventDefault();
+      zoomSet(pin.z * dist(ev.touches) / pin.d, false);
+    }, { passive: false });
+    function end() { if (pin) { var v = parseFloat(root.style.getPropertyValue("--fs-zoom")) || ZSTART; zoomSet(v, true); pin = null; } }
+    doc.addEventListener("touchend", end, { passive: true });
+    doc.addEventListener("touchcancel", end, { passive: true });
+    var lastTap = 0;                          /* double tap on the card title resets the zoom */
+    doc.addEventListener("click", function (ev) {
+      var t = ev.target.closest && ev.target.closest(".wintop");
+      if (!t) return;
+      var now = Date.now();
+      if (now - lastTap < 350) { window.mfZoom.reset(); }
+      lastTap = now;
+    }, true);
+  }
+
+  /* ---------- 4. short bar labels ---------- */
+  var SHORT = { "API Platforms": "APIs", "Dashboard": "Dash", "Preferences": "Prefs" };
+  function shorten() {
+    var btns = doc.querySelectorAll("nav button");
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i], w = b.getBoundingClientRect().width;
+      if (w && w < 62) {
+        for (var n = b.firstChild; n; n = n.nextSibling) {
+          if (n.nodeType === 3 && SHORT[n.nodeValue.trim()]) { b.setAttribute("title", n.nodeValue.trim()); n.nodeValue = SHORT[n.nodeValue.trim()]; }
+          else if (n.nodeType === 1 && n.children.length === 0 && SHORT[(n.textContent || "").trim()]) { b.setAttribute("title", n.textContent.trim()); n.textContent = SHORT[n.textContent.trim()]; }
+        }
+      }
+    }
+  }
+  var mo = new MutationObserver(function () { shorten(); });
+  function arm() { var n = $("nav"); if (n) { shorten(); mo.observe(n, { childList: true, subtree: true, characterData: true }); } }
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", arm); else arm();
+  window.addEventListener("resize", shorten);
+
+  /* ---------- 5. keyboard: bar and card make room (Chat and NullCloud; Gaming and Parallel track it themselves) ---------- */
+  if (APP === "chat" || APP === "nullcloud") {
+    var baseH = window.innerHeight, nativeKb = 0;
+    function kbSync() {
+      var f = isText(doc.activeElement);
+      if (window.innerHeight > baseH) baseH = window.innerHeight;
+      var vv = window.visualViewport;
+      var inset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      var shrink = baseH - window.innerHeight;
+      var px = Math.max(nativeKb, inset);
+      var open = f && (px > 48 || shrink > 120);
+      doc.body.classList.toggle("ime", open);
+      doc.body.classList.toggle("kbopen", open);
+      root.style.setProperty("--kb", (open ? px : 0) + "px");
+      if (open && f) {
+        var r = doc.activeElement.getBoundingClientRect();
+        var limit = (vv ? vv.offsetTop + vv.height : window.innerHeight) - 12;
+        var sc = doc.activeElement.closest(".winbody") || doc.activeElement.closest(".sheet .panel");
+        if (sc && r.bottom > limit) sc.scrollTop += r.bottom - limit + 24;
+      }
+    }
+    window.meridianKeyboard = function (px) { nativeKb = Math.max(0, Number(px) || 0); kbSync(); setTimeout(kbSync, 120); };
+    doc.addEventListener("focusin", function () { kbSync(); setTimeout(kbSync, 80); setTimeout(kbSync, 320); });
+    doc.addEventListener("focusout", function () { setTimeout(kbSync, 120); });
+    window.addEventListener("resize", kbSync);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", kbSync);
+  }
+})();
+
+</script>
+<script>
+/* links from the shared About and Licenses pages open through this app's own bridge */
+document.addEventListener("mfam-open", function (e) { try { MeridianPhone.openUrl(String(e.detail.url)); e.preventDefault(); } catch (er) {} });
+</script>
+</body>
+</html>

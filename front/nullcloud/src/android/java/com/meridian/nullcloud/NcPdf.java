@@ -1,0 +1,81 @@
+package com.meridian.nullcloud;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.graphics.pdf.PdfRenderer;
+import android.graphics.pdf.content.PdfPageTextContent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.ParcelFileDescriptor;
+
+import java.io.File;
+import java.util.List;
+
+/** PDF text on the phone, with Android's own PDF reader (text needs Android 15 or newer). */
+final class NcPdf {
+    static final int MAX_PAGES = 120;
+    static final int MAX_CHARS = 400000;
+
+    static final class Result {
+        String text = "";
+        int pages;
+        String error;
+    }
+
+    static String[] meta(Context ctx, Uri u) {
+        String name = "document";
+        long size = -1;
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(u, null, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                int i = c.getColumnIndex("_display_name");
+                if (i >= 0 && c.getString(i) != null) name = c.getString(i);
+                int j = c.getColumnIndex("_size");
+                if (j >= 0) size = c.getLong(j);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignored) { }
+        }
+        return new String[]{name, String.valueOf(size)};
+    }
+
+    static Result extract(Context ctx, Uri u, File f) {
+        Result r = new Result();
+        if (Build.VERSION.SDK_INT < 35) {
+            r.error = "Reading PDF text needs Android 15 or newer. Copy the text and paste it instead.";
+            return r;
+        }
+        ParcelFileDescriptor fd = null;
+        PdfRenderer pr = null;
+        try {
+            fd = f != null ? ParcelFileDescriptor.open(f, 0x10000000) : ctx.getContentResolver().openFileDescriptor(u, "r");
+            pr = new PdfRenderer(fd);
+            int n = pr.getPageCount();
+            r.pages = n;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < n && i < MAX_PAGES && sb.length() < MAX_CHARS; i++) {
+                PdfRenderer.Page pg = pr.openPage(i);
+                try {
+                    List<PdfPageTextContent> parts = pg.getTextContents();
+                    if (parts != null) for (PdfPageTextContent t : parts) {
+                        String s = t.getText();
+                        if (s != null && s.length() > 0) sb.append(s).append('\n');
+                    }
+                } finally {
+                    pg.close();
+                }
+                sb.append('\n');
+            }
+            r.text = sb.length() > MAX_CHARS ? sb.substring(0, MAX_CHARS) : sb.toString();
+            if (r.text.trim().length() < 20) r.error = "This PDF has no readable text (it may be scanned images).";
+        } catch (Throwable t) {
+            r.error = "Could not read that PDF.";
+        } finally {
+            if (pr != null) try { pr.close(); } catch (Throwable ignored) { }
+            if (fd != null) try { fd.close(); } catch (Throwable ignored) { }
+        }
+        return r;
+    }
+}

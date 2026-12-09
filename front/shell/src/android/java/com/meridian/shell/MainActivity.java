@@ -29,7 +29,7 @@ import meridian.front.shell.ShellApp;
 import meridian.phone.termuxjobs.TermuxBridge;
 
 /**
- * The one screen of Chat, Gaming and Parallel. The window, the keyboard, the family settings and Termux are the same in
+ * The one screen of Chat, Gaming, Parallel and NullCloud. The window, the keyboard, the family settings and Termux are the same in
  * each; what differs is the {@link ShellApp} that app compiled in. The class keeps this name: the other apps start
  * {@code <package>/com.meridian.shell.MainActivity}.
  */
@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
             v -> { if (v == null || !v.contains("true")) moveTaskToBack(true); });
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); linkedFrom(i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); linkedFrom(i); if (app != null) app.newIntent(this, i); }
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) window(); }
 
     @Override protected void onResume() {

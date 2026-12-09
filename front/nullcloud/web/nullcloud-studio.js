@@ -1,0 +1,777 @@
+/* NULLCLOUD_STUDIO  nullcloud-studio.js: "What should we write, learn or scrape today?" (3.0.00, NullCloud's own file).
+
+   Learn   model-free. A topic goes through the search chain; every result is fetched, its text extracted with the rule this
+           phone learned for that site, and stored in Core's Mind as a SOURCE document. The sentences that carry the topic
+           become fact cards with their source and how many independent sites said the same thing.
+   Scrape  model-free. One page, or a site followed link by link to the depth you choose (robots.txt respected); each page
+           goes to the Mind the same way. Extraction rules are learned: per site, each candidate rule is an arm (Beta-
+           Bernoulli in Core), rewarded by how clean the text it gave was. The best rule wins next time; a weak result explores.
+   Write   needs a model. Sources from the Mind and your research list are numbered; the model proposes a plan, you approve
+           or edit it, then every section is written from the sources only, with [n] after each claim. A model-free check
+           lists every sentence with no source and every [n] that points nowhere.
+
+   Search  a chain of providers ranked by what they measurably delivered on this phone (Thompson sampling over Core's arms,
+           kept locally too when Core is absent): DuckDuckGo Lite, Brave Search (with your key), SearXNG (your instance).
+   Modes   ACTIVE: unfinished Learn and Scrape work resumes by itself while NullCloud is open. IDLE (the default): only what
+           you start. OFF: the Studio makes no network request. No mode touches Chat's model servers.
+   Limits  none of its own (Constitution C7): no cap on results, pages, depth or size. You can stop any run; the fetcher
+           stops only when storage reaches the floor Android needs. */
+(function () {
+  "use strict";
+  if (window.NcStudio) return;
+  var W = window, KEY = "nc-studio", seq = 0, waiting = {}, inflight = {};
+  /* Stop and OFF end the requests on the wire too, not only the Studio's own steps */
+  function cancelAll() { Object.keys(inflight).forEach(function (id) { try { MeridianStudio.cancel(id); } catch (e) { } }); }
+
+  /* ---------------------------------------------------------------- settings and records */
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch (e) { return {}; } }
+  var S = load();
+  S.mode = S.mode || "IDLE";
+  S.brave = S.brave || ""; S.searx = S.searx || "";
+  S.topics = S.topics || []; S.research = S.research || []; S.arms = S.arms || {};
+  /* a run that was still going when NullCloud closed was interrupted, not stopped by you: ACTIVE may continue it */
+  S.topics.forEach(function (t) { if (t.status === "running") t.status = "interrupted"; });
+  var texts = {};   /* this session's extracted text by URL, for Write when Core is absent (the list itself keeps no text) */
+  /* the real capacity of localStorage decides: when a save no longer fits, the oldest finished topic goes, never a running one */
+  function save() {
+    for (;;) {
+      try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+      catch (e) {
+        if (!full(e)) return false;   /* only a full storage drops anything */
+        var i = -1; for (var k = S.topics.length - 1; k >= 0; k--) if (S.topics[k].status !== "running") { i = k; break; }
+        if (i < 0) return false;
+        S.topics.splice(i, 1);
+      }
+    }
+  }
+  function full(e) { return e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22); }
+  var run = { on: false, id: 0, what: "", log: [], stop: false };
+
+  function Mind() { try { return W.MeridianMind && MeridianMind.available() ? MeridianMind : null; } catch (e) { return null; } }
+  function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function note(s) { run.log.push(s); paint(); }
+  function paint() { var el = document.getElementById("studiolog"); if (el) el.innerHTML = logHtml(); }
+  function logHtml() { return run.log.slice(-400).map(function (l) { return "<div>" + E(l) + "</div>"; }).join(""); }
+
+  /* ---------------------------------------------------------------- fetch: any size, in parts */
+  W.ncStudioGot = function (id, o) {
+    var p = waiting[id]; delete inflight[id]; if (!p) return; delete waiting[id];
+    var text = "";
+    try { for (var k = 0; k < (o.parts || 0); k++) text += MeridianStudio.part(id, k); MeridianStudio.drop(id); } catch (e) { }
+    o.text = text; p(o);
+  };
+  function get(url, headers, reader) {
+    if (S.mode === "OFF" && !reader) return Promise.resolve({ status: 0, error: "The Studio is OFF: no network requests." });
+    if (W.MeridianStudio && MeridianStudio.get) return new Promise(function (resolve) {
+      var id = "s" + (++seq) + "_" + Date.now(); waiting[id] = resolve; inflight[id] = 1;
+      MeridianStudio.get(id, url, JSON.stringify(headers || {}));
+    });
+    /* an older NullCloud build: the reader's fetcher (HTML only, no headers) */
+    if (typeof W.fetchPage === "function" && !headers) return W.fetchPage(url).then(function (r) { return { status: r.status, url: r.url, type: r.kind === "pdf" ? "application/pdf" : "text/html", text: r.html || r.text || "", error: r.error }; });
+    return Promise.resolve({ status: 0, error: "This NullCloud build cannot fetch for the Studio." });
+  }
+
+  /* ---------------------------------------------------------------- learners: Core's arms, kept locally too */
+  function armOf(key) {
+    var local = S.arms[key] || { a: 1, b: 1, n: 0 }, best = local;
+    try {
+      var m = W.MeridianMind && MeridianMind.mirror();
+      (m && m.arms || []).forEach(function (x) {
+        if (x.key === "nullcloud:" + key + "|" && x.n > best.n) best = { a: 1 + x.mean * x.n, b: 1 + (1 - x.mean) * x.n, n: x.n };
+      });
+    } catch (e) { }
+    return best;
+  }
+  /* Marsaglia-Tsang. Forgetting can take an arm's alpha or beta below 1, where the method does not hold: then
+     Gamma(k) = Gamma(k + 1) * U^(1/k) */
+  function gamma(k) {
+    if (!(k > 0)) return 0;
+    if (k < 1) return gamma(k + 1) * Math.pow(Math.random() || 1e-12, 1 / k);
+    var d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+    for (;;) {
+      var x, v;
+      do { var u1 = Math.random() || 1e-12, u2 = Math.random(); x = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); v = 1 + c * x; } while (v <= 0);
+      v = v * v * v; var u = Math.random();
+      if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
+    }
+  }
+  /* 3.0.00: the Librarian's switch (Core > Helpers): off, it neither learns nor advises; Learn and Scrape still run, with every
+     rule and provider in its plain order, and every source counts the same */
+  function libOn() { try { return !W.MeridianMind || !MeridianMind.helperOn || MeridianMind.helperOn("nullcloud"); } catch (e) { return true; } }
+  function sample(arm) { if (!libOn()) return 0.5; var x = gamma(arm.a), y = gamma(arm.b); return x + y > 0 ? x / (x + y) : 0.5; }
+  function reward(key, r, evidence) {
+    if (!libOn()) return;
+    var a = S.arms[key] || { a: 1, b: 1, n: 0 };
+    a.a = 0.98 * a.a + r; a.b = 0.98 * a.b + (1 - r); a.n++;   /* the same forgetting factor Core uses */
+    S.arms[key] = a; save();
+    var M = Mind(); if (M) try { M.outcome({ learner: "nullcloud", action: key, reward: r, evidence: String(evidence || "").slice(0, 200) }); } catch (e) { }
+  }
+  function mean(key) { var a = armOf(key); return a.a / (a.a + a.b); }
+
+  /* ---------------------------------------------------------------- search providers */
+  var PROVIDERS = {
+    ddg: { name: "DuckDuckGo Lite", ready: function () { return true; },
+      url: function (q) { return "https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(q); },
+      parse: function (r) {
+        var doc = new DOMParser().parseFromString(r.text || "", "text/html"), out = [];
+        doc.querySelectorAll("a.result-link, a[rel=nofollow]").forEach(function (a) {
+          var href = a.getAttribute("href") || "", m = href.match(/[?&]uddg=([^&]+)/);
+          if (m) href = decodeURIComponent(m[1]);
+          if (href.indexOf("//") === 0) href = "https:" + href;
+          if (!/^https?:\/\//.test(href) || /duckduckgo\.com/.test(href)) return;
+          var row = a.closest("tr"), snip = "";
+          for (var n = row && row.nextElementSibling, i = 0; n && i < 2; n = n.nextElementSibling, i++) { var s = n.querySelector(".result-snippet"); if (s) { snip = s.textContent.trim(); break; } }
+          out.push({ url: href, title: a.textContent.trim(), snippet: snip });
+        });
+        return out;
+      } },
+    brave: { name: "Brave Search", ready: function () { return !!S.brave; },
+      url: function (q) { return "https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(q); },
+      headers: function () { return { "Accept": "application/json", "X-Subscription-Token": S.brave }; },
+      parse: function (r) { var j = JSON.parse(r.text || "{}"); return ((j.web && j.web.results) || []).map(function (x) { return { url: x.url, title: x.title, snippet: String(x.description || "").replace(/<[^>]+>/g, "") }; }); } },
+    searx: { name: "SearXNG", ready: function () { return /^https?:\/\//.test(S.searx); },
+      url: function (q) { return S.searx.replace(/\/+$/, "") + "/search?format=json&q=" + encodeURIComponent(q); },
+      parse: function (r) { var j = JSON.parse(r.text || "{}"); return (j.results || []).map(function (x) { return { url: x.url, title: x.title, snippet: x.content || "" }; }); } }
+  };
+  /* the chain, best first: each ready provider draws from its arm; the draw orders them */
+  function chain() {
+    return Object.keys(PROVIDERS).filter(function (k) { return PROVIDERS[k].ready(); })
+      .map(function (k) { return { k: k, s: sample(armOf("search:" + k)) }; })
+      .sort(function (a, b) { return b.s - a.s; }).map(function (x) { return x.k; });
+  }
+  function search(q) {
+    var order = chain(), i = 0;
+    function next() {
+      if (i >= order.length) return Promise.resolve({ ok: false, results: [], why: "No provider answered." });
+      var k = order[i++], P = PROVIDERS[k];
+      note("Searching with " + P.name + "…");
+      return get(P.url(q), P.headers ? P.headers() : null).then(function (r) {
+        var list = [];
+        if (r.status >= 200 && r.status < 300) try { list = P.parse(r); } catch (e) { list = []; }
+        var seen = {}; list = list.filter(function (x) { var u = String(x.url).split("#")[0]; if (seen[u]) return false; seen[u] = 1; return true; });
+        reward("search:" + k, list.length ? 1 : 0, list.length + " results, HTTP " + r.status);
+        if (!list.length) { note(P.name + ": nothing (" + (r.error || "HTTP " + r.status) + ")."); return next(); }
+        note(P.name + ": " + list.length + " results.");
+        return { ok: true, provider: k, results: list };
+      });
+    }
+    return next();
+  }
+
+  /* ---------------------------------------------------------------- extraction rules, learned per site */
+  var RULES = ["article", "main", "[itemprop=articleBody]", "[role=main]", ".post-content", ".entry-content", ".article-body", "#content", "#mw-content-text", "densest"];
+  function host(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+  function densest(doc) {   /* the block with the most paragraph text: the rule that needs no knowledge of the site */
+    var best = null, bs = 0;
+    doc.querySelectorAll("div,section,td").forEach(function (d) {
+      var s = 0; d.querySelectorAll(":scope > p").forEach(function (p) { s += p.textContent.trim().length; });
+      if (s > bs) { bs = s; best = d; }
+    });
+    return best;
+  }
+  function textOf(node) {
+    var out = [];
+    node.querySelectorAll("h1,h2,h3,h4,p,li,pre,blockquote,td,th,dt,dd,figcaption").forEach(function (n) {
+      if (n.closest("li") !== n && n.closest("li") && n.tagName !== "LI") return;
+      var s = n.textContent.replace(/\s+/g, " ").trim(); if (s.length > 1) out.push(/^H\d/.test(n.tagName) ? "## " + s : s);
+    });
+    return out.join("\n");
+  }
+  /* how clean a result is, 0..1, measured: enough words, prose in paragraphs, little of it link text */
+  function quality(node, text) {
+    var words = (text.match(/\S+/g) || []).length; if (!words) return 0;
+    var linkWords = 0; node.querySelectorAll("a").forEach(function (a) { linkWords += (a.textContent.match(/\S+/g) || []).length; });
+    var paras = text.split("\n").filter(function (l) { return l.length > 80; }).length;
+    return Math.min(1, words / 350) * Math.max(0, 1 - linkWords / words) * (paras >= 3 ? 1 : paras ? 0.7 : 0.4);
+  }
+  function extract(html, url) {
+    var doc = new DOMParser().parseFromString(html || "", "text/html"), h = host(url);
+    doc.querySelectorAll("script,style,noscript,svg,iframe,form,nav,footer,aside,header,button,template,[aria-hidden=true]").forEach(function (n) { n.remove(); });
+    var title = (doc.querySelector("meta[property='og:title']") || {}).content || (doc.title || "").trim() || url;
+    /* rules that match this page, ordered by a draw from this site's arms; try until one is clean, report every try */
+    var tries = RULES.map(function (r) { return { r: r, node: r === "densest" ? densest(doc) : doc.querySelector(r) }; })
+      .filter(function (x) { return x.node; })
+      .map(function (x) { x.s = sample(armOf("extract:" + x.r + "@" + h)); return x; })
+      .sort(function (a, b) { return b.s - a.s; });
+    var best = { text: "", q: 0, rule: "" };
+    for (var i = 0; i < tries.length; i++) {
+      var t = textOf(tries[i].node), q = quality(tries[i].node, t);
+      reward("extract:" + tries[i].r + "@" + h, q, (t.match(/\S+/g) || []).length + " words");
+      if (q > best.q) best = { text: t, q: q, rule: tries[i].r };
+      if (q >= 0.6) break;
+    }
+    if (!best.text && doc.body) best = { text: textOf(doc.body), q: 0.2, rule: "body" };
+    return { title: String(title).trim(), text: best.text, quality: best.q, rule: best.rule, links: links(doc, url) };
+  }
+  function links(doc, base) {
+    var out = [], seen = {};
+    doc.querySelectorAll("a[href]").forEach(function (a) {
+      try { var u = new URL(a.getAttribute("href"), base); u.hash = ""; var s = u.toString(); if (/^https?:/.test(s) && !seen[s]) { seen[s] = 1; out.push(s); } } catch (e) { }
+    });
+    return out;
+  }
+  function rules() {   /* what this phone learned: per site, the rule with the best mean */
+    var by = {};
+    Object.keys(S.arms).forEach(function (k) {
+      var m = k.match(/^extract:(.+)@(.+)$/); if (!m) return;
+      var v = mean(k); if (!by[m[2]] || v > by[m[2]].mean) by[m[2]] = { site: m[2], rule: m[1], mean: v, n: armOf(k).n };
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n; });
+  }
+
+  /* ---------------------------------------------------------------- facts: the sentences that carry the topic */
+  function toks(s) { return String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").match(/[\p{L}\p{N}]+/gu) || []; }
+  var STOP = /^(the|a|an|and|or|of|to|in|on|for|is|are|was|were|be|by|with|as|at|it|this|that|from|i|je|i|u|na|za|od|da|se|su|što|koji|kako)$/;
+  function facts(text, topic) {
+    var qt = toks(topic).filter(function (w) { return !STOP.test(w); }); if (!qt.length) return [];
+    var sents = String(text).replace(/\n## [^\n]*/g, "\n").split(/(?<=[.!?])\s+|\n+/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length >= 40 && s.length <= 600; });
+    var scored = sents.map(function (s) {
+      var st = toks(s), hit = qt.filter(function (w) { return st.indexOf(w) >= 0; }).length;
+      var specific = /\d/.test(s) ? 1.3 : 1;   /* a number makes a sentence a claim that can be checked */
+      return { s: s, v: hit / qt.length * specific };
+    }).filter(function (x) { return x.v >= 0.5; });
+    var top = scored.reduce(function (m, x) { return Math.max(m, x.v); }, 0);
+    return scored.filter(function (x) { return x.v >= top * 0.6; }).map(function (x) { return x.s; });
+  }
+  function sig(s) { return toks(s).filter(function (w) { return !STOP.test(w); }).sort().join(" "); }
+
+  /* ---------------------------------------------------------------- what never leaves for Core: secrets and personal contacts
+     Public pages still carry them by accident (a pasted key, a contact block). Replaced with a marker, never sent. */
+  var SECRET = [
+    [/\b(sk|pk|rk)[-_](live|test|proj)?[-_]?[A-Za-z0-9]{16,}\b/g, "[key removed]"],
+    [/\bAKIA[0-9A-Z]{16}\b/g, "[key removed]"],
+    [/\bgh[pousr]_[A-Za-z0-9]{30,}\b/g, "[token removed]"],
+    [/\bxox[abpr]-[A-Za-z0-9-]{10,}\b/g, "[token removed]"],
+    [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[token removed]"],
+    [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[private key removed]"],
+    [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[email removed]"],
+    [/(?:\+|00)\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,4}/g, "[phone removed]"]
+  ];
+  function scrub(t) { var s = String(t || ""); SECRET.forEach(function (r) { s = s.replace(r[0], r[1]); }); return s; }
+
+  /* ---------------------------------------------------------------- storing: Core's Mind, or the research list alone */
+  function keep(page, url, topic, factSeen) {
+    var M = Mind(), out = { doc: "", facts: 0 };
+    page = { title: scrub(page.title), text: scrub(page.text), rule: page.rule, quality: page.quality };
+    if (M) {
+      var r = M.putDoc({ title: page.title, url: url, text: page.text, trust: "SOURCE", tags: topic ? ["topic:" + topic] : [] });
+      out.doc = r && r.ok ? r.id : "";
+    }
+    facts(page.text, topic).forEach(function (f) {
+      var k = sig(f), seen = factSeen[k] || (factSeen[k] = { text: f, hosts: {} });
+      seen.hosts[host(url)] = url;
+      out.facts++;
+    });
+    texts[url] = page.text;
+    S.research = S.research.filter(function (r) { return r.url !== url; });
+    S.research.unshift({ url: url, title: page.title, at: Date.now(), topic: topic || "", chars: page.text.length, doc: out.doc });
+    save();
+    return out;
+  }
+  /* ---------------------------------------------------------------- 3.0.00: how reliable each source is
+     A site earns trust when an independent site states the same fact (reward 1 on "source:<site>"). Two sites that state the
+     same fact with different numbers contradict each other: Core's Reasoner says which one is more likely wrong (from what
+     this phone learned about both) and what would settle it; a third site that sides with one settles it, and both sites
+     learn from that. More reliable sites are read first next time. */
+  function numbersOf(t) { return String(t).match(/\d+(?:[.,]\d+)?/g) || []; }
+  function frame(t) { return sig(String(t).replace(/\d+(?:[.,]\d+)?/g, " ")); }
+  function contradictions(factSeen) {
+    var byFrame = {};
+    Object.keys(factSeen).forEach(function (k) {
+      var f = factSeen[k], nums = numbersOf(f.text).join("|"), fr = frame(f.text); if (!nums || fr.split(" ").length < 4) return;
+      (byFrame[fr] = byFrame[fr] || []).push({ nums: nums, hosts: Object.keys(f.hosts), text: f.text });
+    });
+    var out = [];
+    Object.keys(byFrame).forEach(function (fr) {
+      var v = byFrame[fr]; if (v.length < 2) return;
+      for (var i = 0; i < v.length; i++) for (var j = i + 1; j < v.length; j++) if (v[i].nums !== v[j].nums) out.push({ a: v[i], b: v[j] });
+    });
+    return out;
+  }
+  function judgeSources(topic, factSeen) {
+    if (!libOn()) return [];
+    var notes = [];
+    Object.keys(factSeen).forEach(function (k) {
+      var hosts = Object.keys(factSeen[k].hosts);
+      if (hosts.length >= 2) hosts.forEach(function (h) { reward("source:" + h, 1, "confirmed by " + (hosts.length - 1) + " other site(s)"); });
+    });
+    var MM = W.MeridianMind;
+    contradictions(factSeen).forEach(function (c) {
+      var A = c.a.hosts, B = c.b.hosts;
+      /* a side two or more sites agree on outweighs a single site: that settles it now */
+      if (A.length !== B.length && (A.length >= 2 || B.length >= 2)) {
+        var right = A.length > B.length ? A : B, wrong = right === A ? B : A;
+        wrong.forEach(function (h) { reward("source:" + h, 0, "contradicted by " + right.join(", ")); });
+        if (MM && MM.reasonLearn) try { MM.reasonLearn({ family: "nullcloud:contradiction", strategy: "diagnose", ok: true, fault: wrong, normal: right, evidence: "settled by agreement" }); } catch (e) { }
+        notes.push("Settled: " + right.join(", ") + " agree; " + wrong.join(", ") + " said otherwise.");
+        return;
+      }
+      var r = null;
+      if (MM && MM.reason) try { r = MM.reason({ family: "nullcloud:contradiction", conflicts: [A.concat(B)], checks: [{ id: "a third site on: " + c.a.text.slice(0, 80), component: A[0], cost: 1 }] }); } catch (e) { r = null; }
+      var lead = r && r.ok && !r.off && r.top && r.top[0] ? " Likely wrong: " + r.top[0].what.join(", ") + " (" + Math.round(r.top[0].p * 100) + "%)." : "";
+      notes.push("Contradiction on " + topic + ": " + A.join(", ") + " vs " + B.join(", ") + "." + lead + " A third source will settle it.");
+    });
+    return notes;
+  }
+
+  /* only independently corroborated facts can become cards (3.0.30: cards of 3 to 5 questions and answers). A fact one
+     site states stays in Core as a SOURCE document. The corroborated facts of a topic go into cards of up to 5: each answer
+     is a site's own sentence (MeridianLearn.qaCard), the card names every site behind it and how it was made, and Core's
+     learn gate keeps it only with two independent domains and every answer in its excerpt. Never VERIFIED. */
+  function keepFacts(topic, factSeen) {
+    var M = Mind(), L = W.MeridianLearn, n = 0;
+    judgeSources(topic, factSeen).forEach(function (t) { note(t); });
+    var good = [], single = [];
+    Object.keys(factSeen).forEach(function (k) {
+      var f = factSeen[k], hosts = Object.keys(f.hosts).filter(function (h) { return !!h; }), urls = hosts.map(function (h) { return f.hosts[h]; });
+      if (hosts.length < 2) { note("Held as SOURCE only: " + host(urls[0] || "") + " · needs 2 independent sites."); if (hosts.length === 1) single.push({ text: scrub(f.text), host: hosts[0] }); return; }
+      good.push({ text: scrub(f.text), hosts: hosts, urls: urls });
+    });
+    if (!L || typeof L.save !== "function" || typeof L.personal !== "function" || typeof L.qaCard !== "function") { if (good.length) note("Cards withheld: the shared card saver is not in this build."); return 0; }
+    var groups = [];
+    for (var i = 0; i < good.length; i += 5) groups.push(good.slice(i, i + 5));
+    if (groups.length > 1 && groups[groups.length - 1].length < 3) {   /* a short last group joins the one before when it fits, else waits */
+      var last = groups.pop(), prev = groups[groups.length - 1];
+      while (last.length && prev.length < 5) prev.push(last.shift());
+      if (last.length) groups.push(last);
+    }
+    groups.forEach(function (g) {
+      /* fewer than 3 corroborated facts: the card is still about them, and the rest of its 3 answers are sentences that one
+         of the same corroborating sites states (each answer is in the card's excerpt; how it was made says which is which) */
+      var gh = {}; g.forEach(function (x) { x.hosts.forEach(function (h) { gh[h] = 1; }); });
+      var extra = 0;
+      while (g.length < 3) {
+        var j = -1; for (var q = 0; q < single.length; q++) if (gh[single[q].host]) { j = q; break; }
+        if (j < 0) break;
+        g = g.concat([{ text: single[j].text, hosts: [], urls: [], one: single[j].host }]); single.splice(j, 1); extra++;
+      }
+      if (g.length < 3) { note("Waiting for more: " + g.length + " corroborated fact" + (g.length === 1 ? "" : "s") + " on " + (topic || "this topic") + " (a card holds 3 to 5)."); return; }
+      var hosts = {}, urls = [];
+      g.forEach(function (x) { x.hosts.forEach(function (h, j) { if (!hosts[h]) { hosts[h] = 1; urls.push(x.urls[j]); } }); });
+      var card = L.qaCard({ topic: topic || "Research", title: topic || "Research", sentences: g.map(function (x) { return x.text; }), sources: urls.slice(0, 12), from: "nullcloud:learn",
+        how: "model-free (NullCloud Learn): " + (extra ? (g.length - extra) + " answer" + (g.length - extra === 1 ? " is a sentence" : "s are sentences") + " that at least two independent sites state, " + extra + " stated by one of those same sites" : "each answer is a sentence that at least two independent sites state") + " (" + Object.keys(hosts).slice(0, 12).join(", ") + ")" });
+      if (!card) { note("Card withheld: fewer than 3 usable answers."); return; }
+      card.context += "\nCorroboration: " + Object.keys(hosts).length + " independent domains. This is source-supported, not independently verified.";
+      card.grade = "E" + Math.min(3, Object.keys(hosts).length);
+      var combined = [card.title, card.intent, card.context, card.method, card.sources.join("\n")].join("\n");
+      if (L.personal(combined)) { note("Card withheld: the privacy check failed."); return; }
+      var saved = null;
+      try { saved = L.save(card); } catch (e) { saved = null; }
+      if (!saved || !saved.card || !saved.card.id) { note("Card withheld: the shared card saver refused it."); return; }
+      /* Trust Ledger evidence records the gate decision, not a claim that the facts are true. */
+      if (M) try { M.outcome({ learner: "nullcloud", action: "corroborated-card:" + saved.card.id, reward: 1,
+        evidence: Object.keys(hosts).length + " independent domains; " + card.qa.length + " questions and answers; privacy gate passed; not VERIFIED" }); } catch (e) {}
+      note("Card of " + card.qa.length + " questions and answers sent to Core: " + saved.card.id + " · " + Object.keys(hosts).length + " independent domains.");
+      n++;
+    });
+    return n;
+  }
+
+  /* ---------------------------------------------------------------- robots.txt (one read per site per run) */
+  function robots(u, cache) {
+    var h; try { h = new URL(u); } catch (e) { return Promise.resolve(false); }
+    var key = h.origin; if (cache[key]) return cache[key].then(function (rs) { return allowed(rs, h.pathname); });
+    cache[key] = get(key + "/robots.txt").then(function (r) { return r.status >= 200 && r.status < 300 ? parseRobots(r.text) : []; });
+    return cache[key].then(function (rs) { return allowed(rs, h.pathname); });
+  }
+  function parseRobots(t) {
+    var rs = [], mine = false;
+    String(t || "").split(/\r?\n/).forEach(function (l) {
+      var m = l.replace(/#.*/, "").trim().match(/^([A-Za-z-]+)\s*:\s*(.*)$/); if (!m) return;
+      var k = m[1].toLowerCase(), v = m[2].trim();
+      if (k === "user-agent") mine = v === "*";
+      else if (mine && (k === "disallow" || k === "allow") && v) rs.push({ allow: k === "allow", path: v });
+    });
+    return rs;
+  }
+  function allowed(rs, path) {   /* the longest matching rule wins, as RFC 9309 says */
+    var best = null;
+    rs.forEach(function (r) {
+      var re = new RegExp("^" + r.path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$"));
+      if (re.test(path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
+    });
+    return !best || best.allow;
+  }
+
+  /* ---------------------------------------------------------------- the three runs */
+  function topicRec(kind, topic, extra) {
+    var t = Object.assign({ id: "t" + Date.now().toString(36), kind: kind, topic: topic, status: "running", at: Date.now(), done: [], sources: 0, facts: 0 }, extra || {});
+    S.topics.unshift(t); save(); return t;
+  }
+  function begin(what) { if (run.on) return false; run = { on: true, id: run.id + 1, what: what, log: [], stop: false }; rerender(); return true; }
+  function end(t, status) { run.on = false; if (t) { t.status = status; t.end = Date.now(); save(); } rerender(); }
+  function rerender() { if (typeof state !== "undefined" && state.view === "studio" && typeof W.render === "function") W.render(); else paint(); }
+
+  /* Learn: search, then every result, three at a time */
+  function learn(topic, resume) {
+    topic = String(topic || "").trim(); if (!topic) return Promise.resolve({ ok: false, why: "Write a topic first." });
+    if (!begin("learn")) return Promise.resolve({ ok: false, why: "Something is already running." });
+    var t = resume || topicRec("learn", topic), seen = {}, factSeen = {};
+    (t.done || []).forEach(function (u) { seen[u] = 1; });
+    note("Learning: " + topic);
+    return search(topic).then(function (s) {
+      if (!s.ok) { note(s.why); end(t, "stopped"); return { ok: false, why: s.why }; }
+      var queue = s.results.filter(function (r) { return !seen[r.url]; }), useful = 0, fetched = 0;
+      /* 3.0.00: the sites this phone found reliable first (a new site counts as even; with the Librarian off the order stays) */
+      if (libOn()) queue = queue.map(function (r, i) { return { r: r, i: i, m: mean("source:" + host(r.url)) }; }).sort(function (a, b) { return b.m - a.m || a.i - b.i; }).map(function (x) { return x.r; });
+      function worker() {
+        if (run.stop || !queue.length) return Promise.resolve();
+        var r = queue.shift();
+        return get(r.url).then(function (p) {
+          fetched++;
+          if (!(p.status >= 200 && p.status < 300) || /pdf/.test(p.type || "")) { note("Skipped " + host(r.url) + " (" + (p.error || (/pdf/.test(p.type || "") ? "PDF: use Read" : "HTTP " + p.status)) + ")."); return; }
+          var page = extract(p.text, p.url || r.url);
+          if (page.quality < 0.3) { note("Thin page: " + host(r.url) + " (" + Math.round(page.quality * 100) + "%)."); return; }
+          var k = keep(page, p.url || r.url, topic, factSeen);
+          useful++; t.sources++; t.done.push(r.url); save();
+          note("Kept " + page.title + " · " + page.text.length + " chars · rule " + page.rule + " · " + k.facts + " facts");
+        }).then(worker);
+      }
+      return Promise.all([worker(), worker(), worker()]).then(function () {
+        /* the provider's real worth: how many of its results gave usable text */
+        if (fetched) reward("yield:" + s.provider, useful / fetched, useful + "/" + fetched + " usable");
+        t.facts += keepFacts(topic, factSeen);
+        note((run.stop ? "Stopped. " : "Done. ") + useful + " sources, " + t.facts + " facts" + (Mind() ? " in Core's Mind." : " (Core is not here: kept in the research list)."));
+        end(t, run.stop ? "stopped" : "done");
+        return { ok: true, sources: useful, facts: t.facts };
+      });
+    });
+  }
+
+  /* Scrape: one page, or a site to the depth you choose (same site only) */
+  function scrape(url, depth, resume) {
+    url = String(url || "").trim(); depth = Math.max(0, Number(depth) || 0);
+    if (!/^https?:\/\//.test(url)) return Promise.resolve({ ok: false, why: "Give a link that starts with http." });
+    if (!begin("scrape")) return Promise.resolve({ ok: false, why: "Something is already running." });
+    var t = resume || topicRec("scrape", url, { depth: depth }), site = host(url), seen = {}, rb = {}, pages = 0, factSeen = {};
+    var queue = resume && resume.queue && resume.queue.length ? resume.queue : [{ u: url, d: 0 }];
+    (t.done || []).forEach(function (u) { seen[u] = 1; }); queue.forEach(function (x) { seen[x.u] = 1; });
+    note("Scraping " + url + (depth ? " to depth " + depth : ""));
+    function step() {
+      if (run.stop || !queue.length) {
+        t.queue = queue; t.facts += keepFacts(site, factSeen);
+        note((run.stop ? "Stopped. " : "Done. ") + pages + " pages kept.");
+        end(t, run.stop ? "stopped" : "done");
+        return Promise.resolve({ ok: true, pages: pages });
+      }
+      var x = queue.shift();
+      return robots(x.u, rb).then(function (ok) {
+        if (!ok) { note("robots.txt asks not to: " + x.u); return; }
+        return get(x.u).then(function (p) {
+          t.done.push(x.u);
+          if (!(p.status >= 200 && p.status < 300)) { note("HTTP " + p.status + ": " + x.u); return; }
+          var page = extract(p.text, p.url || x.u);
+          if (page.text.length > 40) { keep(page, p.url || x.u, site, factSeen); pages++; t.sources++; note("Kept " + page.title + " · rule " + page.rule + " · " + Math.round(page.quality * 100) + "%"); }
+          if (x.d < depth) page.links.forEach(function (l) { if (!seen[l] && host(l) === site) { seen[l] = 1; queue.push({ u: l, d: x.d + 1 }); } });
+          t.queue = queue; save();
+        });
+      }).then(step);
+    }
+    return step();
+  }
+
+  /* Write: sources numbered, a plan you approve, sections written from the sources only, then the check */
+  function sourcesFor(topic) {
+    var out = [], seen = {}, M = Mind();
+    if (M) try {
+      var q = M.query(topic, { limit: 24, kinds: ["doc", "card"] });
+      ((q && q.hits) || []).forEach(function (h) { var u = h.url || h.id; if (!seen[u]) { seen[u] = 1; out.push({ title: h.title || u, url: h.url || "", text: String(h.text || h.body || h.snippet || "") }); } });
+    } catch (e) { }
+    S.research.filter(function (r) { return !r.topic || r.topic === topic || topic.toLowerCase().indexOf(String(r.topic).toLowerCase()) >= 0; })
+      .forEach(function (r) { if (!seen[r.url] && !r.pending) { seen[r.url] = 1; out.push({ title: r.title, url: r.url, text: texts[r.url] || "" }); } });
+    return out;
+  }
+  /* one context window, shared: the answer gets what its length needs (a third of the window with no target), the sources the rest */
+  function ctxTokens() { try { return (state.route && state.route.ctx) || (typeof W.pickRoute === "function" && W.pickRoute().ctx) || 8192; } catch (e) { return 8192; } }
+  function budget(words) {
+    var ctx = ctxTokens(), ans = words ? Math.ceil(words * 1.8) : Math.floor(ctx / 3);
+    ans = Math.min(ans, ctx - 1024);
+    return { answer: Math.max(256, ans), sources: Math.max(2000, (ctx - ans - 512) * 3) };
+  }
+  /* the sources the model sees for one section: the passages that share the most words with it, as many as its context holds */
+  function packFor(src, about, room) {
+    var qt = toks(about), pieces = [];
+    src.forEach(function (s, i) {
+      String(s.text || s.title).split(/\n+/).forEach(function (p) {
+        if (p.length < 30) return;
+        var pt = toks(p), v = qt.filter(function (w) { return pt.indexOf(w) >= 0; }).length;
+        if (v) pieces.push({ n: i + 1, p: p, v: v });
+      });
+    });
+    pieces.sort(function (a, b) { return b.v - a.v; });
+    var out = "", used = {};
+    for (var i = 0; i < pieces.length && out.length < room; i++) { out += "[" + pieces[i].n + "] " + pieces[i].p + "\n"; used[pieces[i].n] = 1; }
+    if (!out) src.forEach(function (s, i) { if (out.length < room) out += "[" + (i + 1) + "] " + s.title + ": " + String(s.text).slice(0, Math.max(200, room / src.length)) + "\n"; });
+    return out;
+  }
+  function check(text, n) {   /* model-free: every sentence needs a source, every [k] must point at one */
+    var unsourced = [], dangling = {};
+    String(text).split("\n").forEach(function (l) {
+      if (/^\s*(#|$)/.test(l)) return;
+      l.split(/(?<=[.!?])\s+/).forEach(function (s) { if (s.trim().length > 25 && !/\[\d+\]/.test(s)) unsourced.push(s.trim()); });
+      (l.match(/\[(\d+)\]/g) || []).forEach(function (m) { var k = Number(m.slice(1, -1)); if (k < 1 || k > n) dangling[k] = 1; });
+    });
+    return { unsourced: unsourced, dangling: Object.keys(dangling).map(Number) };
+  }
+  function ask(messages, max, onText) {
+    if (typeof W.pickRoute !== "function" || typeof W.llmStream !== "function") return Promise.resolve({ ok: false, error: "No model in this build." });
+    var r = W.pickRoute("write"); if (r.error) return Promise.resolve({ ok: false, error: r.error });   /* 3.0.30: Core's job "write" */
+    state.route = r;
+    return W.llmStream(messages, max, onText);
+  }
+  var draft = null;   /* {topic, style, src, plan, text, check} */
+  /* pages taken from the web pane are read (fetched, extracted, kept) before a plan uses them */
+  function readPending(topic) {
+    var list = S.research.filter(function (r) { return r.pending; });
+    function one() {
+      var r = list.shift(); if (!r || run.stop) return Promise.resolve();
+      note("Reading " + r.title + "…");
+      return get(r.url).then(function (p) {
+        if (p.status >= 200 && p.status < 300 && !/pdf/.test(p.type || "")) { var page = extract(p.text, p.url || r.url); if (page.text.length > 40) { keep(page, p.url || r.url, topic, {}); return; } }
+        r.pending = false; r.unread = true; save(); note("Could not read " + r.url + " (" + (p.error || "HTTP " + p.status) + ").");
+      }).then(one);
+    }
+    return one();
+  }
+  function plan(topic, style) {
+    topic = String(topic || "").trim(); if (!topic) return Promise.resolve({ ok: false, why: "Write a topic first." });
+    if (!begin("write")) return Promise.resolve({ ok: false, why: "Something is already running." });
+    return readPending(topic).then(function () {
+    var src = sourcesFor(topic);
+    if (!src.length) { end(null); return { ok: false, why: "No sources yet: Learn this topic first, or add pages from the web pane." }; }
+    note("Planning from " + src.length + " sources…");
+    var list = src.map(function (s, i) { return "[" + (i + 1) + "] " + s.title; }).join("\n");
+    var sys = "You plan a " + (style === "blog" ? "blog post" : "research report") + ". Answer with the outline only: one section per line, '## Title: what it covers'. Use only what the sources can support.";
+    var bd = budget(0);
+    return ask([{ role: "system", content: sys }, { role: "user", content: "TOPIC: " + topic + "\nSOURCES:\n" + list + "\n\n" + packFor(src, topic, Math.max(2000, bd.sources - list.length)) }], bd.answer, null).then(function (r) {
+      run.on = false;
+      if (!r.ok) { note("The model did not answer: " + r.error); rerender(); return { ok: false, why: r.error }; }
+      draft = { topic: topic, style: style, src: src, plan: r.text.trim(), text: "", check: null, t: topicRec("write", topic, { style: style, status: "planned" }) };
+      note("Plan ready: read it, change it, then Write.");
+      rerender();
+      return { ok: true, plan: draft.plan };
+    });
+    });
+  }
+  function write(planText) {
+    if (!draft) return Promise.resolve({ ok: false, why: "Make a plan first." });
+    if (!begin("write")) return Promise.resolve({ ok: false, why: "Something is already running." });
+    draft.plan = String(planText || draft.plan);
+    var secs = draft.plan.split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return /^#{1,3}\s|^\d+[.)]\s|^-\s/.test(l); });
+    if (!secs.length) secs = [draft.topic];
+    var out = "# " + draft.topic + "\n\n", i = 0, n = draft.src.length;
+    /* a length target is spread over the sections (about 450 words a page); none means: as much as the sources support */
+    var pages = Number(view.len) || 0, per = pages ? Math.max(80, Math.round(pages * 450 / secs.length)) : 0;
+    var sys = "Write one section of a " + (draft.style === "blog" ? "blog post, clear and lively" : "research report, precise") + (view.aud ? " for " + view.aud : "") + (per ? ", about " + per + " words" : "") + ". Use ONLY the numbered sources. Put the source number in brackets, like [2], after every claim. If the sources do not support something, leave it out. Markdown, no title line.";
+    function nextSec() {
+      if (run.stop || i >= secs.length) return finish();
+      var sec = secs[i++].replace(/^#{1,3}\s|^\d+[.)]\s|^-\s/, "");
+      note("Writing " + i + " of " + secs.length + ": " + sec.split(":")[0]);
+      var bd = budget(per), user = "TOPIC: " + draft.topic + "\nSECTION: " + sec + "\nSOURCES:\n" + packFor(draft.src, draft.topic + " " + sec, bd.sources);
+      return ask([{ role: "system", content: sys }, { role: "user", content: user }], bd.answer, function (s) { draft.text = out + "## " + sec.split(":")[0] + "\n\n" + s; paintDraft(); })
+        .then(function (r) {
+          if (!r.ok) { note("Stopped at section " + i + ": " + r.error); run.stop = true; return finish(); }
+          out += "## " + sec.split(":")[0] + "\n\n" + r.text.trim() + "\n\n";
+          draft.text = out;
+          return nextSec();
+        });
+    }
+    function finish() {
+      draft.text = out + "## Sources\n\n" + draft.src.map(function (s, k) { return (k + 1) + ". " + s.title + (s.url ? " - " + s.url : ""); }).join("\n");
+      draft.check = check(out, n);
+      note("Check: " + draft.check.unsourced.length + " sentences without a source, " + draft.check.dangling.length + " sources that do not exist.");
+      var M = Mind(); if (M) try { var r = M.putDoc({ title: draft.topic + (draft.style === "blog" ? " (blog)" : " (report)"), text: draft.text, trust: "INFERRED", tags: ["written", "topic:" + draft.topic] }); draft.doc = r && r.id; } catch (e) { }
+      if (typeof W.addToLibrary === "function") W.addToLibrary({ title: draft.topic, action: draft.style === "blog" ? "blog" : "report", url: "", output: draft.text });
+      end(draft.t, run.stop ? "stopped" : "done");
+      return Promise.resolve({ ok: true, text: draft.text, check: draft.check });
+    }
+    return nextSec();
+  }
+  function paintDraft() { var el = document.getElementById("studiodraft"); if (el && draft) el.innerHTML = typeof W.md === "function" ? W.md(draft.text) : E(draft.text); }
+
+  /* ACTIVE: unfinished model-free work resumes by itself while NullCloud is open */
+  /* 3.0.00: the Caretaker's moment (tlm.care): background learning waits while a game is in front or the phone is busy or hot */
+  function careBusy() { try { var e = W.MeridianBus && MeridianBus.read("tlm.care"), d = e && e.data; return !!d && (d.focus === "gaming" || Number(d.load) >= 0.8); } catch (x) { return false; } }
+  function resume() {
+    if (S.mode !== "ACTIVE" || run.on || document.hidden || careBusy()) return;
+    var t = S.topics.filter(function (x) { return x.status === "interrupted" && (x.kind === "learn" || x.kind === "scrape"); }).pop();
+    if (!t) return;
+    t.status = "running";
+    if (t.kind === "learn") learn(t.topic, t); else scrape(t.topic, t.depth, t);
+  }
+  setInterval(resume, 30000);
+
+  /* ---------------------------------------------------------------- what to suggest today */
+  function suggestions() {
+    var out = [];
+    S.topics.filter(function (t) { return t.status === "stopped" || t.status === "interrupted" || t.status === "planned"; }).slice(0, 3)
+      .forEach(function (t) { out.push({ kind: t.kind, label: "Continue: " + t.topic, topic: t.topic, id: t.id }); });
+    try {
+      var m = W.MeridianMind && MeridianMind.mirror(), docs = (m && m.docs || []).filter(function (d) { return d.app === "nullcloud" && d.trust === "UNVERIFIED"; });
+      docs.slice(0, 2).forEach(function (d) { out.push({ kind: "learn", label: "Check again: " + d.title, topic: d.title }); });
+      /* what other apps keep asking about: learned cards from Chat and Parallel nobody has sources for yet */
+      (m && m.learned || []).filter(function (c) { return c.app && c.app !== "nullcloud" && c.trust === "UNVERIFIED"; }).slice(0, 2)
+        .forEach(function (c) { out.push({ kind: "learn", label: "Find sources: " + c.title, topic: c.title }); });
+    } catch (e) { }
+    return out;
+  }
+
+  /* ---------------------------------------------------------------- pages */
+  /* OFF also ends what is running (its requests too); it never touches Chat's model servers */
+  function setMode(m) {
+    if (!/^(ACTIVE|IDLE|OFF)$/.test(m)) return;
+    S.mode = m; save();
+    if (m === "OFF" && run.on) { run.stop = true; cancelAll(); if (draft && typeof W.stopRun === "function" && typeof state !== "undefined" && state.liveId) W.stopRun(); note("OFF: stopped."); }
+  }
+  W.ncStudioAdd = function (o) {
+    if (!o || !/^https?:/.test(o.url || "")) return;
+    S.research.unshift({ url: o.url, title: o.title || o.url, at: Date.now(), topic: "", pending: true }); save();
+    if (typeof W.toast === "function") W.toast("Added to research");
+    rerender();
+  };
+  function gb(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
+  /* 3.0.30 the Studio talks a little, without a model: one sentence in the box ("learn about solar panels", "napiši blog o
+     Termuxu", "scrape https://… 2 levels", a bare link) is understood by its words and goes to the function it names; the
+     Studio says in one line what it is doing. No model is asked for this. */
+  var SAY = {
+    write: /\b(write|draft|blog|book|article|essay|story|report|napi[sš]i|pi[sš]i|blog|knjig\w*|[čc]lanak|esej|pri[čc]u|izvje[sš]taj)\b/i,
+    scrape: /\b(scrape|crawl|mirror|collect|grab|download (?:the )?site|pokupi|skini|scrap\w*|pro[čc]e[sš]lj\w*)\b/i,
+    read: /\b(read|summari[sz]e|summary|explain this|pro[čc]itaj|sa[žz]mi|sa[žz]etak)\b/i,
+    learn: /\b(learn|research|find out|teach me|study|look up|nau[čc]i|istra[žz]i|saznaj|prou[čc]i)\b/i
+  };
+  function understand(text) {
+    var t = String(text || "").trim(), url = (t.match(/https?:\/\/\S+/) || [""])[0].replace(/[).,]+$/, "");
+    var kind = SAY.write.test(t) ? "write" : SAY.scrape.test(t) ? "scrape" : SAY.read.test(t) ? "read" : SAY.learn.test(t) ? "learn" : url ? "read" : "learn";
+    var depth = (t.match(/\b(\d{1,2})\s*(?:levels?|deep|razin\w*|nivo\w*)\b/i) || [])[1];
+    var style = /\bblog\b/i.test(t) ? "blog" : /\b(book|knjig\w*)\b/i.test(t) ? "book" : /\b(article|[čc]lanak)\b/i.test(t) ? "article" : "report";
+    var topic = t.replace(url, " ").replace(new RegExp(SAY[kind].source, "gi"), " ")
+      .replace(/\b(please|can you|could you|i want to|let'?s|me|a|an|the|about|on|of|for|molim|mo[žz]e[sš]?|o|u|na|za|mi)\b/gi, " ")
+      .replace(/\b\d{1,2}\s*(levels?|deep|razin\w*|nivo\w*)\b/gi, " ").replace(/[?!.,:;]+/g, " ").replace(/\s+/g, " ").trim();
+    return { kind: kind, topic: topic, url: url, depth: depth ? Number(depth) : 0, style: style };
+  }
+  function sayLine(u) {
+    return u.kind === "write" ? "Writing a " + u.style + " about " + (u.topic || "your topic") + " from the sources (this part needs a model)."
+      : u.kind === "scrape" ? "Scraping " + (u.url || "the link") + (u.depth ? ", " + u.depth + " levels deep" : "") + " (no model needed)."
+      : u.kind === "read" ? "Reading " + (u.url || "it") + " in the reader."
+      : "Learning about " + (u.topic || "it") + ": searching, reading and keeping cards (no model needed).";
+  }
+  function homeCard() {
+    var h = '<section class="nmhero ncstudio"><p class="nmkick">NullCloud Studio</p><h2>What should we write, learn or scrape today?</h2>'
+      + '<div class="ncsq"><input id="studioq" placeholder="A topic or a link" autocomplete="off"></div>'
+      + '<div class="nmgrid ncsgo"><button type="button" class="nmtile" data-studio="say"><em>Go</em></button><button type="button" class="nmtile" data-studio="learn"><em>Learn</em></button><button type="button" class="nmtile" data-studio="write"><em>Write</em></button><button type="button" class="nmtile" data-studio="scrape"><em>Scrape</em></button></div>'
+      + '<p class="muted">Say it in a sentence and tap Go, e.g. "learn about solar panels", "write a blog about Termux", "scrape https://… 2 levels".</p>';
+    var sg = suggestions();
+    if (sg.length) h += '<div class="list">' + sg.map(function (s, i) { return '<button class="row" type="button" data-studio-sg="' + i + '"><span><b>' + E(s.label) + '</b><br><span class="muted">' + E(s.kind) + '</span></span><span class="pill">Go</span></button>'; }).join("") + '</div>';
+    return h + (S.mode === "OFF" ? '<p class="muted">The Studio is OFF: it makes no network requests. Settings › Studio.</p>' : "") + '</section>';
+  }
+  function view() {
+    var h = '<div class="stack ncstudio">';
+    h += '<article class="plate"><p class="sec">Studio</p><input id="studioq" placeholder="A topic or a link" autocomplete="off" value="' + E(view.q || "") + '">'
+      + '<div class="btnrow"><button class="btn" type="button" data-studio="say"' + (run.on ? " disabled" : "") + '>Go</button><button class="btn" type="button" data-studio="learn"' + (run.on ? " disabled" : "") + '>Learn</button><button class="btn" type="button" data-studio="write"' + (run.on ? " disabled" : "") + '>Write</button><button class="btn" type="button" data-studio="scrape"' + (run.on ? " disabled" : "") + '>Scrape</button></div>'
+      + '<div class="btnrow"><label class="f">Audience <input id="studioaud" value="' + E(view.aud || "") + '" placeholder="Anyone"></label><label class="f">Length (pages) <input id="studiolen" type="number" min="0" step="0.5" value="' + E(view.len || "") + '" placeholder="As the sources allow"></label></div>'
+      + '<div class="btnrow"><label class="f">Scrape depth <input id="studiodepth" type="number" min="0" value="' + E(view.depth || 0) + '"></label><label class="f">Write as <select id="studiostyle"><option value="report">Research report</option><option value="blog"' + (view.style === "blog" ? " selected" : "") + '>Blog post</option></select></label></div>'
+      + (run.on ? '<button class="ghost" type="button" data-studio="stop">Stop</button>' : "")
+      + '<div id="studiolog" class="studiolog">' + logHtml() + '</div></article>';
+    if (draft) {
+      h += '<article class="plate"><p class="sec">Write · ' + E(draft.topic) + ' · ' + draft.src.length + ' sources</p>';
+      if (!draft.text) h += '<p class="muted">The plan. Change anything, then Write.</p><textarea id="studioplan" rows="10">' + E(draft.plan) + '</textarea><div class="btnrow"><button class="btn" type="button" data-studio="go"' + (run.on ? " disabled" : "") + '>Write</button><button class="ghost" type="button" data-studio="discard">Discard</button></div>';
+      h += '<div id="studiodraft" class="out">' + (draft.text && typeof W.md === "function" ? W.md(draft.text) : "") + '</div>';
+      if (draft.check) h += '<p class="sec">Check</p>' + (draft.check.unsourced.length || draft.check.dangling.length
+        ? '<ul>' + draft.check.unsourced.map(function (s) { return "<li>No source: " + E(s) + "</li>"; }).join("") + draft.check.dangling.map(function (k) { return "<li>[" + k + "] points at no source</li>"; }).join("") + '</ul>'
+        : '<p class="muted">Every sentence has a source.</p>') + '<button class="ghost" type="button" data-studio="discard">Close</button>';
+      h += '</article>';
+    }
+    var res = S.research.slice(0, 40);
+    h += '<article class="plate"><p class="sec">Research list · ' + S.research.length + '</p>' + (res.length ? '<div class="list">' + res.map(function (r) { return '<div class="row"><span><b>' + E(r.title) + '</b><br><span class="muted">' + E(host(r.url)) + (r.chars ? " · " + r.chars + " chars" : "") + (r.pending ? " · not read yet" : r.unread ? " · could not be read" : "") + '</span></span></div>'; }).join("") + '</div>' : '<p class="muted">Pages you keep from Learn, Scrape or the web pane.</p>') + '</article>';
+    var rl = rules();
+    if (rl.length) h += '<article class="plate"><p class="sec">Extraction rules this phone learned</p>' + rl.slice(0, 30).map(function (r) { return '<div class="kv"><span>' + E(r.site) + '</span><b>' + E(r.rule) + ' · ' + Math.round(r.mean * 100) + '% · ' + r.n + '</b></div>'; }).join("") + '</article>';
+    h += '<article class="plate"><p class="sec">Search providers, as measured here</p>' + Object.keys(PROVIDERS).map(function (k) { var a = armOf("search:" + k), y = armOf("yield:" + k); return '<div class="kv"><span>' + E(PROVIDERS[k].name) + (PROVIDERS[k].ready() ? "" : " (not set up)") + '</span><b>answers ' + Math.round(a.a / (a.a + a.b) * 100) + '% · usable ' + Math.round(y.a / (y.a + y.b) * 100) + '% · ' + a.n + ' searches</b></div>'; }).join("") + '</article>';
+    return typeof W.win === "function" ? W.win("Studio", h + "</div>") : h + "</div>";
+  }
+  function settingsHtml() {
+    var c = {}; try { c = JSON.parse(W.MeridianStudio && MeridianStudio.cache ? MeridianStudio.cache() : "{}") || {}; } catch (e) { }
+    return '<article class="plate"><p class="sec">Studio</p>'
+      + '<div class="seg">' + [["ACTIVE", "Active"], ["IDLE", "Manual only"], ["OFF", "Off"]].map(function (m) { return '<button class="ghost' + (S.mode === m[0] ? " on" : "") + '" type="button" data-studio-mode="' + m[0] + '">' + m[1] + '</button>'; }).join("") + '</div>'
+      + '<p class="muted">Active: unfinished Learn and Scrape work continues by itself while NullCloud is open. Manual only: only what you start. Off: no network requests from the Studio. None of these touch Chat\'s model servers.</p>'
+      + '<label class="f">Brave Search key <input id="studiobrave" type="password" value="' + E(S.brave) + '" autocomplete="off"></label>'
+      + '<label class="f">SearXNG address <input id="studiosearx" value="' + E(S.searx) + '" placeholder="https://…" autocomplete="off"></label>'
+      + '<button class="ghost" type="button" data-studio="savekeys">Save</button>'
+      + '<p class="sec">Storage &amp; cache</p>'
+      + '<div class="kv"><span>Fetch cache</span><b>' + (c.files != null ? c.files + " files · " + gb(c.bytes || 0) : "-") + '</b></div>'
+      + '<div class="kv"><span>Free on this phone</span><b>' + (c.free != null ? gb(c.free) : "-") + '</b></div>'
+      + '<div class="kv"><span>Research list</span><b>' + S.research.length + " pages · " + S.topics.length + " topics" + '</b></div>'
+      + '<div class="btnrow"><button class="ghost" type="button" data-studio="clearcache">Clear fetch cache</button><button class="ghost" type="button" data-studio="clearlist">Clear research list</button></div>'
+      + '<p class="muted">Documents and facts live in Meridian Core\'s Mind, not here; clearing this list does not remove them.</p></article>';
+  }
+
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("[data-studio],[data-studio-sg],[data-studio-mode]"); if (!b) return;
+    var qEl = document.getElementById("studioq"), q = qEl ? qEl.value.trim() : "";
+    var dEl = document.getElementById("studiodepth"), sEl = document.getElementById("studiostyle");
+    view.q = q; if (dEl) view.depth = dEl.value; if (sEl) view.style = sEl.value;
+    var aEl = document.getElementById("studioaud"), lEl = document.getElementById("studiolen");
+    if (aEl) view.aud = aEl.value.trim(); if (lEl) view.len = lEl.value;
+    var msg = function (r) { if (r && !r.ok && r.why && typeof W.toast === "function") W.toast(r.why); };
+    var open = function () { if (typeof state !== "undefined" && state.view !== "studio" && typeof W.go === "function") W.go("studio"); };
+    if (b.hasAttribute("data-studio-mode")) { setMode(b.getAttribute("data-studio-mode")); if (typeof W.render === "function") W.render(); return; }
+    if (b.hasAttribute("data-studio-sg")) {
+      var s = suggestions()[Number(b.getAttribute("data-studio-sg"))]; if (!s) return; view.q = s.topic; open();
+      var old = s.id ? S.topics.filter(function (x) { return x.id === s.id; })[0] : null;
+      if (s.kind === "scrape") scrape(s.topic, old && old.depth, old).then(msg);
+      else if (s.kind === "write") plan(s.topic, old && old.style).then(msg);
+      else learn(s.topic, old).then(msg);
+      return;
+    }
+    switch (b.getAttribute("data-studio")) {
+      case "say": {
+        if (!q) { if (typeof W.toast === "function") W.toast("Say what to learn, write, scrape or read"); break; }
+        var u = understand(q); if (typeof W.toast === "function") W.toast(sayLine(u));
+        if (u.kind === "read") { if (typeof W.go === "function") W.go("read"); setTimeout(function () { var src = document.getElementById("src"); if (src) src.value = u.url || q; if (typeof W.runAction === "function") W.runAction("summary"); }, 80); break; }
+        open(); note(sayLine(u));
+        if (u.kind === "write") { view.style = u.style; plan(u.topic || q, u.style).then(msg); }
+        else if (u.kind === "scrape") { view.depth = u.depth; scrape(u.url, u.depth).then(msg); }
+        else learn(u.topic || q).then(msg);
+        break;
+      }
+      case "learn": open(); learn(q).then(msg); break;
+      case "scrape": open(); scrape(/^https?:\/\//.test(q) ? q : "", view.depth).then(msg); break;
+      case "write": open(); plan(q, view.style || "report").then(msg); break;
+      case "go": { var p = document.getElementById("studioplan"); write(p ? p.value : "").then(msg); break; }
+      case "discard": draft = null; rerender(); break;
+      case "stop": run.stop = true; cancelAll(); try { if (typeof W.stopRun === "function" && typeof state !== "undefined" && state.liveId) W.stopRun(); } catch (e) { } note("Stopping…"); break;
+      case "savekeys": {
+        var br = document.getElementById("studiobrave"), sx = document.getElementById("studiosearx");
+        S.brave = br ? br.value.trim() : S.brave; S.searx = sx ? sx.value.trim() : S.searx; save();
+        if (typeof W.toast === "function") W.toast("Saved"); break;
+      }
+      case "clearcache": { var n = 0; try { n = Number(MeridianStudio.clear()) || 0; } catch (e) { } if (typeof W.toast === "function") W.toast("Cleared " + gb(n)); if (typeof W.render === "function") W.render(); break; }
+      case "clearlist": {
+        var go2 = function (yes) { if (!yes) return; S.research = []; S.topics = S.topics.filter(function (t) { return t.status === "running"; }); save(); if (typeof W.render === "function") W.render(); };
+        if (typeof W.mfConfirm === "function") W.mfConfirm("Clear the research list on this phone? Documents in Core's Mind stay.", { ok: "Clear", danger: true }).then(go2); else go2(true);
+        break;
+      }
+    }
+  });
+
+  /* Enter in the box = Go (3.0.30) */
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter" || !ev.target || ev.target.id !== "studioq") return;
+    var go = document.querySelector('[data-studio="say"]'); if (go) { ev.preventDefault(); go.click(); }
+  });
+
+  /* 3.0.00: the Morning Radar (NcRadar, NullCloud's own job): scheduled once when NullCloud opens, once a day in the
+     morning; its items go to Core (radar.item) and every app's Deck ranks them (meridian-pulse.js) */
+  try { if (W.MeridianStudio && MeridianStudio.radar) MeridianStudio.radar("schedule"); } catch (e) { }
+  W.ncRadarDone = function (id, r) { try { W.dispatchEvent(new CustomEvent("meridian-radar", { detail: r || {} })); } catch (e) { } };
+
+  W.NcStudio = {
+    view: view, homeCard: homeCard, settingsHtml: settingsHtml,
+    /* the reader's fetch (Read is not the Studio: OFF does not apply); null when this build has no Studio fetcher */
+    fetch: function (url) { return W.MeridianStudio && MeridianStudio.get ? get(url, null, true) : null; },
+    learn: learn, scrape: scrape, plan: plan, write: write, search: search, chain: chain, understand: understand, sayLine: sayLine,
+    extract: extract, facts: facts, check: check, robots: { parse: parseRobots, allowed: allowed },
+    state: function () { return { mode: S.mode, running: run.on, log: run.log.slice(), topics: S.topics.slice(), research: S.research.slice(), arms: JSON.parse(JSON.stringify(S.arms)), draft: draft }; },
+    setMode: setMode, scrub: scrub,
+    stop: function () { run.stop = true; cancelAll(); }
+  };
+})();

@@ -1,7 +1,10 @@
 package com.meridian.shell;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
 import android.webkit.JavascriptInterface;
 
 /** window.MeridianBrain: Chat shares its model with the family and opens family apps with work. */
@@ -9,6 +12,23 @@ public final class BrainLink {
     final Activity a;
 
     public BrainLink(Activity a) { this.a = a; }
+
+    /** content://com.meridian.chat.brain/state: the model Chat published for the family, or "" when Chat is not there. */
+    public static String shared(Context ctx) {
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(Uri.parse("content://com.meridian.chat.brain/state"), null, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                int i = c.getColumnIndex("json");
+                String s = i >= 0 ? c.getString(i) : null;
+                return s == null ? "" : s;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignored) { }
+        }
+        return "";
+    }
 
     @JavascriptInterface
     public void put(String json) {
