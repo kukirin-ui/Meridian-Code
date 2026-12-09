@@ -199,6 +199,13 @@ public final class Data {
         return b == null || b.getString("v") == null ? "" : b.getString("v");
     }
 
+    /** One ask for a rule Core already decides. method is "engine.<name>". "" when Core did not answer. */
+    @JavascriptInterface public String call(String method, String json) {
+        if (method == null || !method.matches("engine\\.[a-z]{1,16}")) return "{\"ok\":false,\"why\":\"unknown method\"}";
+        Bundle b = call(method, "engine", null, json == null ? "{}" : json);
+        return b == null || b.getString("v") == null ? "" : b.getString("v");
+    }
+
     /**
      * 3.0.00: the same, without holding the page: Core answers on a background thread and the answer comes back through
      * window.__meridianLang(id, answer). A translation takes about a second per paragraph; the page keeps working meanwhile.

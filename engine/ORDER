@@ -7,7 +7,7 @@ fit                                built     gguf-reader, kernel/jscompat
 model-catalog                      proposed  gguf-reader
 model-store                        built     kernel/json
 port-preset                        built     -
-router                             built     backup-chain, kernel/json
+router                             built     backup-chain, kernel/json, library/model-context, library/learn-gate, engine/speed-predictor, engine/fit, care/pulse
 port-health                        built     router, kernel/json
 search-index                       found     -
 start-port                         built     port-preset

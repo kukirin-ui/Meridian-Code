@@ -522,7 +522,12 @@
    "purpose": "Picks the world for each job by the table, health and load; apps never pick a port.",
    "depends": [
     "engine/backup-chain",
-    "kernel/json"
+    "kernel/json",
+    "library/model-context",
+    "library/learn-gate",
+    "engine/speed-predictor",
+    "engine/fit",
+    "care/pulse"
    ]
   },
   {
@@ -1133,6 +1138,11 @@
     "library/learned",
     "library/mind",
     "library/pack",
+    "engine/router",
+    "library/learn-gate",
+    "engine/speed-predictor",
+    "engine/fit",
+    "care/pulse",
     "peer/mesh",
     "hardware/memory-guard",
     "library/learn-export",
@@ -2576,6 +2586,26 @@
    "kernel/json"
   ],
   [
+   "engine/router",
+   "library/model-context"
+  ],
+  [
+   "engine/router",
+   "library/learn-gate"
+  ],
+  [
+   "engine/router",
+   "engine/speed-predictor"
+  ],
+  [
+   "engine/router",
+   "engine/fit"
+  ],
+  [
+   "engine/router",
+   "care/pulse"
+  ],
+  [
    "engine/speed-predictor",
    "engine/gguf-reader"
   ],
@@ -2954,6 +2984,26 @@
   [
    "front/core",
    "library/pack"
+  ],
+  [
+   "front/core",
+   "engine/router"
+  ],
+  [
+   "front/core",
+   "library/learn-gate"
+  ],
+  [
+   "front/core",
+   "engine/speed-predictor"
+  ],
+  [
+   "front/core",
+   "engine/fit"
+  ],
+  [
+   "front/core",
+   "care/pulse"
   ],
   [
    "front/core",
