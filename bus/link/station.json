@@ -10,7 +10,9 @@
   "kernel/json",
   "bus/ports",
   "core/settings",
-  "cloud/complete"
+  "cloud/complete",
+  "phone/net-switch",
+  "update/setup"
  ],
  "found": [
   {
