@@ -2,13 +2,16 @@
 
 Which world is kept always, started on demand or left to the owner, and when an idle one sleeps.
 
-- Kind: service · state: built · after: router, kernel/json, fit, start-port (the wake asks engine/fit and starts with
+- Kind: service · state: built · after: router, kernel/json, fit, start-port, port-preset, gguf-reader (the wake asks engine/fit and starts with
   engine/start-port's script from the port's own preset)
 
 src/main/java/meridian/engine/residency/:
 - Residency.java: the old Core Residency. keep, idle, wakeable, target(job) (the server to start), portOf, wakeScript(port, engine, fit)
   (the Termux script: decides again with engine/fit's decide.sh at that moment, stops other demand servers when it is not
   FIT, then starts with start-port from ~/.meridian/ports/PORT/preset.env; READY, UP, NOWAKE, UNKNOWN, TIGHT, NOFIT, STOPPED).
+- PortFit.java: the wake's Fit for one port: factsScript(port) prints the port's preset, its model's size and header in
+  Termux; fit(output, availMb, policy) is the one Fit (engine/fit) for the run start.sh really makes (context, KV cache
+  type, speculative decoding, the GPU's share from NGL, --no-mmap, --mlock, and the --cpu-moe start.sh adds to a MoE).
 - Wake.java: the old WorkService.wakeWait as plain steps: claim(port) starts a port once; step() is one look while
   waiting (STARTED, NEVER after 45 s unseen, TOO_LONG after 240 s, CANCELLED).
 - Sleep.java and src/main/resources/.../idle-watch.sh: the old Chat idle watcher, word for word but its header line;

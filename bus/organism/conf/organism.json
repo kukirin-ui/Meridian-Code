@@ -428,7 +428,9 @@
     "engine/router",
     "kernel/json",
     "engine/fit",
-    "engine/start-port"
+    "engine/start-port",
+    "engine/port-preset",
+    "engine/gguf-reader"
    ]
   },
   {
@@ -2098,6 +2100,14 @@
   [
    "engine/residency-manager",
    "engine/start-port"
+  ],
+  [
+   "engine/residency-manager",
+   "engine/port-preset"
+  ],
+  [
+   "engine/residency-manager",
+   "engine/gguf-reader"
   ],
   [
    "engine/router",
