@@ -39,3 +39,9 @@ for the names.
 
 - apps/core/android/core/src/main/java/com/meridian/core/mind/Reasoner.java (whole); the adapter that fed it (Mind.reason)
   belongs to the Mind's stations.
+
+- Adapter.java: mind.reason's JSON both ways (the old Core Mind.reason): solve with this phone's arms and the trusted
+  analogs; learn returns the outcomes to record. Tested (AdapterTest).
+- src/android ReasonApi: mind.reason in Core: the arms from the Mind, the analogs from Core's one search, Core's helper
+  switch from core/settings; a verdict's outcomes go into the Mind as Core's.
+

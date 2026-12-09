@@ -3,7 +3,9 @@ package com.meridian.core.mind;
 import android.content.Context;
 import android.os.Bundle;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -42,6 +44,29 @@ public final class MindApi {
     private static Mind mind;
 
     public static synchronized void add(String method, Method m) { METHODS.put(method, m); }
+
+    /** another store's part of mind.query (the fix library's fixes and lessons, the learned cards): hits shaped like the
+     *  Mind's {id, kind, title, text, trust, url?, score, why}; kinds null means every kind */
+    public interface Search { List<Map<String, Object>> search(Context ctx, String q, int limit, java.util.Set<String> kinds); }
+    private static final List<Search> SEARCH = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void addSearch(Search s) { SEARCH.add(s); }
+
+    /** the one search over everything Core knows: the Mind's documents and cards, and every registered store, by score */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> query(Context c, Map<String, Object> in) {
+        Map<String, Object> r = mind(c).query(in);
+        if (SEARCH.isEmpty()) return r;
+        List<Map<String, Object>> hits = new ArrayList<>((List<Map<String, Object>>) r.get("hits"));
+        int limit = (int) Math.max(1, Math.min(Mind.MAX_LIMIT, in.get("limit") instanceof Number ? ((Number) in.get("limit")).doubleValue() : 10));
+        java.util.Set<String> kinds = null;
+        if (in.get("kinds") instanceof List) { kinds = new java.util.HashSet<>(); for (Object k : (List<Object>) in.get("kinds")) kinds.add(String.valueOf(k)); }
+        String q = in.get("q") instanceof String ? (String) in.get("q") : "";
+        for (Search s : SEARCH) try { hits.addAll(s.search(c, q, limit, kinds)); } catch (Throwable ignored) { }
+        hits.sort((a, b) -> Double.compare(((Number) b.get("score")).doubleValue(), ((Number) a.get("score")).doubleValue()));
+        while (hits.size() > limit) hits.remove(hits.size() - 1);
+        r.put("hits", hits);
+        return r;
+    }
     public static void gate(Gate g) { gate = g; }
 
     private static String env;
@@ -62,7 +87,7 @@ public final class MindApi {
 
     static {
         add("mind.put", (c, in, who) -> mind(c).put(in, who));
-        add("mind.query", (c, in, who) -> mind(c).query(in));
+        add("mind.query", (c, in, who) -> query(c, in));
         add("mind.outcome", (c, in, who) -> mind(c).outcome(in, who));
         add("mind.stats", (c, in, who) -> mind(c).stats());
     }

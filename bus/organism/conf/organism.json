@@ -228,9 +228,11 @@
    "repair": "",
    "purpose": "Reasoning without a model: the three likeliest explanations of a failure with their probabilities, and the one check that best tells them apart; never the same idea twice.",
    "depends": [
-    "kernel/bandit",
+    "core/settings",
     "fixer/hitting-sets",
-    "kernel/json"
+    "kernel/bandit",
+    "kernel/json",
+    "library/mind"
    ]
   },
   {
@@ -258,7 +260,9 @@
    "repair": "",
    "purpose": "The owner's family settings, one record for all five apps (prm.suite): each helper's switch, Heat Guard and Safeguard limits, the internet switches; their rules and their stored form.",
    "depends": [
-    "kernel/json"
+    "kernel/json",
+    "library/mind",
+    "bus/ports"
    ]
   },
   {
@@ -2052,7 +2056,7 @@
   ],
   [
    "core/reasoner",
-   "kernel/bandit"
+   "core/settings"
   ],
   [
    "core/reasoner",
@@ -2060,7 +2064,15 @@
   ],
   [
    "core/reasoner",
+   "kernel/bandit"
+  ],
+  [
+   "core/reasoner",
    "kernel/json"
+  ],
+  [
+   "core/reasoner",
+   "library/mind"
   ],
   [
    "core/secrets",
@@ -2069,6 +2081,14 @@
   [
    "core/settings",
    "kernel/json"
+  ],
+  [
+   "core/settings",
+   "library/mind"
+  ],
+  [
+   "core/settings",
+   "bus/ports"
   ],
   [
    "core/work",
