@@ -1,18 +1,20 @@
 # Elevation: rules
 
-What this station must always and never do, and what checks each rule.
-
 ## For every station
 
 1. Uses only the stations named in `after` in station.json.  
-   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check.py (import scan, not written yet).
-2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
-   Checked by: tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
-3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
-   Checked by: tools/coverage.py and this station's tests.
-4. When it dies it is restarted by its rule; past its limit it stays stopped and the stop is recorded.  
-   Checked by: os/supervisor (built; wired at the end).
+   Checked by: Java: Gradle dependencies (the build fails).
+2. Keeps its own files only in its own folder: conf/, data/, log/ here.  
+   Checked by: tools/check.py.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Only an app signed with the family key reaches the helper (signature permission com.meridian.permission.ELEVATION),
+   and every helper request carries the token the helper was started with.  
+   Checked by: TokenCheckTest; the permission is in Core's manifest.
+2. Only the phone's own debugging port on this device is used (loopback, a port Android announced).  
+   Checked by: DebugPortPolicyTest.
+3. A failure is reported as what happened (refused, not paired, wireless debugging off), never as a guess.  
+   Checked by: LinkFailureTest.
+4. App priority changes only what the shell user may change, and "normal" puts it all back.  
+   Checked by: AppPriorityTest.

@@ -131,7 +131,7 @@ public final class Organism {
         { "peer/mesh", "Mesh", "service", "planned", "core", "on-demand", "0", "", "", "phone to phone: mesh." },
         { "phone/apps", "Apps", "service", "planned", "core", "on-demand", "0", "", "front/shell", "what Android and Termux give: apps." },
         { "phone/device-actions", "Device actions", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: device actions." },
-        { "phone/elevation", "Elevation", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: elevation." },
+        { "phone/elevation", "Elevation", "service", "built", "core", "on-demand", "0", "", "", "Shell rights for the family without root: Core pairs with the phone's own wireless debugging once, starts a helper process as the shell user and gives family apps a guarded Binder API (run, force-stop, dumpsys, settings, game mode, app priority)." },
         { "phone/files", "Files", "service", "built", "core", "on-demand", "0", "", "phone/termux-jobs", "what Android and Termux give: files." },
         { "phone/net-switch", "Net switch", "service", "planned", "core", "on-demand", "0", "", "", "what Android and Termux give: net switch." },
         { "phone/termux-jobs", "Termux jobs", "service", "built", "core", "on-demand", "0", "", "", "Every Termux job by number: queued by priority, started when a slot is free, its answer routed back to that job only, stopped only by its owner or its own time limit. No caller ever waits on, reads or stops another caller's job." },

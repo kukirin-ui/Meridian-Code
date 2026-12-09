@@ -1,0 +1,11 @@
+Third-party components in Meridian Core / elevation module
+=========================================================
+
+1) libadb-android — see libadb-android/NOTICE (Apache-2.0 option)
+2) BoringSSL (via io.github.vvb2060.ndk:boringssl) — OpenSSL / ISC / Apache-2.0
+3) Conscrypt (org.conscrypt:conscrypt-android) — Apache-2.0
+4) Bouncy Castle (org.bouncycastle:bcprov / bcpkix) — MIT
+5) AndroidX / Jetpack Compose / Kotlin — Apache-2.0
+
+SPAKE2-Java (LGPL-3.0) is NOT used. Pairing uses BoringSSL's SPAKE2 via a thin
+Apache-2.0 JNI binding in this repository.
