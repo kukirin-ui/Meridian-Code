@@ -134,6 +134,18 @@ def main():
             errs.append(area + ": ORDER is out of date (run python3 tools/check.py)")
         elif not only_check:
             open(op, "w").write(text)
+    # one class in one place: the same class in two stations would be two copies of one function (and clash in the APK)
+    owner = {}
+    for _, ap in areas():
+        for dp, dn, fn in os.walk(ap):
+            if "/build" in dp or "/test/" in dp + "/" or "/found" in dp: continue
+            for f in fn:
+                if not f.endswith(".java"): continue
+                path = os.path.join(dp, f); i = path.find("/java/")
+                if i < 0: continue
+                cls = path[i + 6:-5].replace("/", ".")
+                if cls in owner: errs.append("class " + cls + " is in two places: " + owner[cls] + " and " + path)
+                else: owner[cls] = path
     for e in errs:
         print("error: " + e)
     print("stations ok" if not errs else "%d error(s)" % len(errs))
