@@ -1,0 +1,810 @@
+// found: clean-meridian@5cc46d7 docs/manual/manual.json, whole file (lines 1-810)
+{
+ "what": "Aurora's manual: written by tools/manual.py from docs/manual/*.md and docs/SUITE-INVENTORY.txt; do not edit",
+ "cards": [
+  {
+   "id": "meridian-man-suite-what-meridian-family-is",
+   "title": "Meridian Family: What Meridian Family is",
+   "body": "Meridian Family is five Android apps that work together on one phone, offline: Meridian Core, Chat, Gaming, Parallel and NullCloud. Core is the owner: it keeps the family's knowledge, routes every model job, watches the phone's health and memory, and repairs what it safely can. Chat runs the local language models. Gaming monitors and tunes the phone. Parallel puts Termux to work (commands, builds, the debugger, Labs). NullCloud reads any web page or file the way you need it. Aurora is the assistant in every app: she guides, answers and opens pages. Nothing is sent to a server; there are no accounts.",
+   "url": "meridian:manual/suite#what-meridian-family-is"
+  },
+  {
+   "id": "meridian-man-suite-how-the-apps-talk-to-each-other",
+   "title": "Meridian Family: How the apps talk to each other",
+   "body": "Every app reaches Core through its bridges (MeridianData and the ports of MeridianBus). Knowledge, fixes, lessons, results and episodes are written to Core and read from Core; no app keeps its own knowledge store or its own model routing. Core reads which app sent a request from a PendingIntent Android signs, so one app cannot pretend to be another.",
+   "url": "meridian:manual/suite#how-the-apps-talk-to-each-other"
+  },
+  {
+   "id": "meridian-man-suite-models-and-ports",
+   "title": "Meridian Family: Models and ports",
+   "body": "One table (docs/ports.json) declares every model server. Chat owns 8080 (main), 8081 (helper: classify and help) and 8082 (judge: format and judge). NullCloud owns 8083, normally empty. An app asks for a job, never a port; Core's ModelGate picks the server. Seat jobs (chat and fix on 8080, helper and classify on 8081, judge and format on 8082) wait for their one server. Chain jobs (read, write, aurora) take the first server that is up and free, in the order 8080, 8081, 8082, 8083; a failed server is skipped for 60 seconds. With no server free the job ends \"no-model\" and the app goes on without a model: NullCloud still reads, and Aurora answers from the cards and this manual. Online models are off: Chat refuses every online request.",
+   "url": "meridian:manual/suite#models-and-ports"
+  },
+  {
+   "id": "meridian-man-suite-termux-and-core-s-helper",
+   "title": "Meridian Family: Termux and Core's helper",
+   "body": "Models, search by meaning, Parallel's sandbox and builds run in Termux (from F-Droid, not Google Play) with Termux:API. Core needs Android's permission \"Run commands in Termux\" (Settings › Termux › Connect Termux, once). Core's helper is a process that runs with ADB shell rights (or root): it lets Core read Android's own facts (memory per process, the app in front, battery and heat) and do what an ordinary app cannot. Settings › Helpers, internet & heat limits in Core shows it.",
+   "url": "meridian:manual/suite#termux-and-core-s-helper"
+  },
+  {
+   "id": "meridian-man-suite-memory-how-meridian-is-protected",
+   "title": "Meridian Family: Memory: how Meridian is protected",
+   "body": "Core's memory guard samples the phone every 30 seconds (every 5 when memory is tight). Its states: normal, low (phone below 15% free, or Core itself above 380 MB) and critical (phone below 8% free, or Core above 550 MB). Since 3.0.30 (versionCode 152) Meridian's pages stay as important as their app at every state: Meridian is never offered to Android first. Under pressure the pages drop what they can rebuild (caches, 3D detail). When the guard leaves normal, Core asks Android, through its helper, which processes hold the most memory, and keeps the 8 biggest. Android can still end any app in a real emergency; when it does, the Flight recorder says why and who held the memory.",
+   "url": "meridian:manual/suite#memory-how-meridian-is-protected"
+  },
+  {
+   "id": "meridian-man-suite-where-things-are-kept",
+   "title": "Meridian Family: Where things are kept",
+   "body": "Core's Mind is the one store: cards (proven, tested, unchecked, and yours), the full-text index, the mirror the apps read fast, episodes, outcomes and the Trust Ledger (every change, with who and why). Settings and screens may keep a small cache in the app; the truth is in Core. Cards are never deleted, only retired (restorable).",
+   "url": "meridian:manual/suite#where-things-are-kept"
+  },
+  {
+   "id": "meridian-man-suite-updates-and-releases",
+   "title": "Meridian Family: Updates and releases",
+   "body": "The five apps are updated together, one release for all. Each release has a version name (3.0.30) and a versionCode that always goes up (a bug-fix build keeps the name and raises the code). On every update Core puts the release notes and this manual into its Mind (Refresh), runs Maintenance and the roster again, and writes one Trust Ledger line. An app on another release than Core shows up in Health as \"out of step with Core\": update the family together.",
+   "url": "meridian:manual/suite#updates-and-releases"
+  },
+  {
+   "id": "meridian-man-suite-the-orb-the-deck-and-the-flight-recorder",
+   "title": "Meridian Family: The orb, the Deck and the Flight recorder",
+   "body": "Every app has the orb: tap it to open the Deck (the apps, pages, cards, the phone's state and Aurora). The orb › Flight recorder lists every time an app stopped or Android ended its page: when, Android's own reason, what Core's memory guard saw then and who held the memory. Health in Core collects the same into one list with what Repair does.",
+   "url": "meridian:manual/suite#the-orb-the-deck-and-the-flight-recorder"
+  },
+  {
+   "id": "meridian-man-suite-privacy",
+   "title": "Meridian Family: Privacy",
+   "body": "Zero servers and accounts. Termux runs on this phone. Usage access is used only to know which app is in front and which apps ran lately (Gaming's Isolate, Core's routing). Keys for online providers stay encrypted on the phone (online use is off). Support mail goes only when you send it yourself.",
+   "url": "meridian:manual/suite#privacy"
+  },
+  {
+   "id": "meridian-man-core-what-core-does",
+   "title": "Meridian Core: What Core does",
+   "body": "Core is the owner of the family. It keeps the knowledge (Core's Mind), routes every model job (ModelGate), runs the helper, the Caretaker and Maintenance, guards memory, sets up Termux and the models on a new phone, and hosts Aurora's home. Its home screen is the 3D hub: four portals (Parallel top left, Gaming top right, NullCloud bottom left, Chat bottom right) around Core. Tap a portal to open that app's function page inside Core; the gear opens Settings.",
+   "url": "meridian:manual/core#what-core-does"
+  },
+  {
+   "id": "meridian-man-core-core-s-settings",
+   "title": "Meridian Core: Core's Settings",
+   "body": "Settings (the gear) has these sections: Theme (System, Dark, Light, OLED; Theme Studio), Colour, Voice studio, Window, Motion and Motion level (High, Mid, Low, Off), Showcase, Haptics, Termux windows (a small window for every Termux command, in all five apps), Smoothness (measures this page on the phone for 20 seconds), Health, Meridian setup, Presets, Termux (Connect Termux), Self-test (Run self-test, Copy report), Knowledge (Merge, Merge all), Helpers, internet & heat limits, Mind & Caretaker (Run now, Check now), Constitution & Survival Mode, and Licenses and Report a problem.",
+   "url": "meridian:manual/core#core-s-settings"
+  },
+  {
+   "id": "meridian-man-core-health-and-maintenance",
+   "title": "Meridian Core: Health and Maintenance",
+   "body": "Health is Core's one list of what needs you (level 2) and what is worth a look (level 1); the top line says \"All good. Nothing needs you.\" when the list is empty. Each item says what happened and what Repair does. Maintenance runs in two modes: Read (it only looks) and Read-write (it may do safe repairs by itself, at most 3 tries a day, never while suspended). Repairs Core knows: storage (compact the knowledge), deepcheck (check the knowledge database and the Trust Ledger), search (start search by meaning again), termuxagain (run Termux's part of setup again) and setup (continue setup, download a damaged model again). An error no rule matches is shown as \"Core does not know this error yet\", never guessed at.",
+   "url": "meridian:manual/core#health-and-maintenance"
+  },
+  {
+   "id": "meridian-man-core-meridian-setup",
+   "title": "Meridian Core: Meridian setup",
+   "body": "On a new phone Core sets everything up without the repository: it hands Termux the search tools, the knowledge cards and the setup script over a one-off local channel. The steps: get Termux and Termux:API from F-Droid, connect Termux once (Android's \"Run commands in Termux\"), then Core installs the packages and downloads the models (on Wi-Fi by itself; \"Download now\" uses mobile data). If setup stops, Health says where and \"Continue setup\" goes on from there.",
+   "url": "meridian:manual/core#meridian-setup"
+  },
+  {
+   "id": "meridian-man-core-mind-and-the-caretaker",
+   "title": "Meridian Core: Mind and the Caretaker",
+   "body": "Core's Mind holds the cards, the index, the mirror, episodes and the Trust Ledger. The Caretaker does the upkeep: it compacts the knowledge, checks it (the deep check usually runs while the phone charges) and publishes the state for Health. Mind & Caretaker in Settings shows the last run; \"Run now\" runs it, \"Check now\" runs the full check.",
+   "url": "meridian:manual/core#mind-and-the-caretaker"
+  },
+  {
+   "id": "meridian-man-core-constitution-and-survival-mode",
+   "title": "Meridian Core: Constitution and Survival Mode",
+   "body": "The Meridian Constitution ships inside Core read-only: the rules every app, learner and model obeys, each with what enforces it (models never override mandatory tests or validation; an app cannot raise a card's trust above SOURCE). Survival Mode is Core's state, what still works when something is wrong: Online (everything works), Degraded (one service is isolated, the rest works), Storage critical (only small writes; space-hungry upkeep waits) and Recovery (the apps' writes wait while Core checks its knowledge). The switch in this section suspends Core's own repairs.",
+   "url": "meridian:manual/core#constitution-and-survival-mode"
+  },
+  {
+   "id": "meridian-man-core-core-s-helper-and-routing",
+   "title": "Meridian Core: Core's helper and routing",
+   "body": "The helper runs with ADB shell rights (or root) and answers Core's calls only. Through it Core reads the app in front, memory per process and the phone's state, and does what Android does not let an app do. Core routes every model job from the table in docs/ports.json and writes each route (job, port, every server tried and why) so a slow or missing answer can be traced.",
+   "url": "meridian:manual/core#core-s-helper-and-routing"
+  },
+  {
+   "id": "meridian-man-core-what-core-does-in-the-background",
+   "title": "Meridian Core: What Core does in the background",
+   "body": "When you leave Core its page is paused. What keeps running: WorkService (jobs the apps send), the helper and the data providers (they only answer calls), the memory guard's sampling, scheduled upkeep, Auralis only if voice is on, and the VPN only if you turned it on. The paused page still holds some memory; the memory guard watches it.",
+   "url": "meridian:manual/core#what-core-does-in-the-background"
+  },
+  {
+   "id": "meridian-man-chat-what-chat-does",
+   "title": "Meridian Chat: What Chat does",
+   "body": "Chat runs the family's local language models (llama.cpp in Termux) and is where you talk to them. It owns the model servers 8080 (main, with its adapters), 8081 (helper) and 8082 (judge); other apps use them through Core. It starts its model server by itself when opened. Online models are off: Chat's online path refuses every request (ONLINE_OFF); keys and provider settings are kept.",
+   "url": "meridian:manual/chat#what-chat-does"
+  },
+  {
+   "id": "meridian-man-chat-chat-s-sheets",
+   "title": "Meridian Chat: Chat's sheets",
+   "body": "The drawer opens these sheets: Projects, Instructions, Memory, Files, Termux files ($HOME), Prompts, Termux, Mesh (local models), Online, Fit (what fits this phone now), Recipes (build recipes), Knowledge pack, Lessons, Skills, Adapters, Lab (the live speed test and tests per model), Phone, Cluster, Family, About, Settings, Connect Termux (the setup line) and Pick a model (on this phone). The + button opens Image, File or .zip, From Files, Prompt and Search the web. Web search has its own sheet (when to search, the search engine, an optional Brave Search API key). GitHub and Hugging Face have sheets with your account: public repositories and public models work without a token.",
+   "url": "meridian:manual/chat#chat-s-sheets"
+  },
+  {
+   "id": "meridian-man-chat-local-models-mesh",
+   "title": "Meridian Chat: Local models (Mesh)",
+   "body": "Mesh is where the models on this phone are kept: Model files (rename, move, download, which models each chat uses), each model with its name and size (and whether it is in the mesh), Add a model (one file by its path, or Browse; files without a path are looked for in the default models folder) and Get a model from Hugging Face. Fit says which of your models fits this phone now (memory and heat). A model too big for free memory is the most common reason Android stops a long answer.",
+   "url": "meridian:manual/chat#local-models-mesh"
+  },
+  {
+   "id": "meridian-man-chat-lessons-skills-and-the-knowledge-pack",
+   "title": "Meridian Chat: Lessons, skills and the knowledge pack",
+   "body": "Lessons keeps what the family learned (kept lessons, lessons by branch, the English dictionary). Skills shows the skill branches and sub-branches. The knowledge pack is the cards that come with Meridian; search by meaning over them runs in Termux (ports 8085 and 8086), plain word search always works.",
+   "url": "meridian:manual/chat#lessons-skills-and-the-knowledge-pack"
+  },
+  {
+   "id": "meridian-man-chat-when-chat-does-not-answer",
+   "title": "Meridian Chat: When Chat does not answer",
+   "body": "If a family app says Chat's model server was not running, open Chat: it starts the server by itself. If answers stop half-way on long work, close heavy apps (games, the camera) or pick a smaller model in Fit. If Chat cannot reach Termux, connect it once (Connect Termux) and check that Termux is from F-Droid.",
+   "url": "meridian:manual/chat#when-chat-does-not-answer"
+  },
+  {
+   "id": "meridian-man-gaming-what-gaming-does",
+   "title": "Meridian Gaming: What Gaming does",
+   "body": "Gaming monitors and tunes the phone: CPU, GPU, memory, battery, heat and network. Its tabs are Home, Hardware, System, Battery, Security and Tools. Home shows the live numbers (battery %, free memory, CPU clock, load), Hold, Test network speed and Device care. It works through Termux, or through Meridian Core's helper or root.",
+   "url": "meridian:manual/gaming#what-gaming-does"
+  },
+  {
+   "id": "meridian-man-gaming-gaming-setup",
+   "title": "Meridian Gaming: Gaming setup",
+   "body": "Setup shows whether Gaming reaches Termux and Meridian Core's helper (or root), with Get Termux, Fix Termux connection and Check again. Reading the phone works without them; the controls that really stop another app or change the system (Isolate, the tuning) need Meridian Core or root, and you see every command before it runs.",
+   "url": "meridian:manual/gaming#gaming-setup"
+  },
+  {
+   "id": "meridian-man-gaming-advanced-tuning",
+   "title": "Meridian Gaming: Advanced tuning",
+   "body": "Advanced settings (from Hardware, System or Battery) is one place for CPU, GPU, Thermal, Memory, Battery and General controls, with one drawer per CPU cluster and GPU clocks apart. Hardware also has Share hardware report, ZRAM and Copy as Markdown. Tuning has the mesh heat stop: the temperature at which model work pauses.",
+   "url": "meridian:manual/gaming#advanced-tuning"
+  },
+  {
+   "id": "meridian-man-gaming-isolate-task-killer",
+   "title": "Meridian Gaming: Isolate (task killer)",
+   "body": "Isolate (Tools) frees the phone for one app: tick the app (or apps) you want to use, then Isolate now. Everything else that is running is force-stopped through Meridian Core, except what Android and your chosen apps need: System UI, phone and network, the keyboard, the launcher, WebView, Meridian Family and Termux. \"Keep Play services\" also keeps Google Play services (most games use it for login and cloud saves). \"Also stop Samsung and system extras\" stops Bixby, Samsung Free, Tips and similar. \"Keep it isolated while the app is open\" has Core check every 15 seconds and stop what starts again; it ends by itself 3 minutes after the app closes. Use it before a game or long model work.",
+   "url": "meridian:manual/gaming#isolate-task-killer"
+  },
+  {
+   "id": "meridian-man-gaming-game-profiles-and-benchmark",
+   "title": "Meridian Gaming: Game profiles and benchmark",
+   "body": "Game profiles detects your games and keeps a profile per game; \"Auto-add new games\" gives a game you install a profile by itself. It can ask for write settings, Do Not Disturb access and the overlay bubble. Benchmark measures the phone itself: CPU single, CPU multi, GPU and RAM (or Run all), keeps a History and can verify a result. It does not run a language model.",
+   "url": "meridian:manual/gaming#game-profiles-and-benchmark"
+  },
+  {
+   "id": "meridian-man-gaming-smart-gaming-the-least-power-that-s-fa546611",
+   "title": "Meridian Gaming: Smart gaming (the least power that still holds the game)",
+   "body": "Smart gaming (Tools) finds, per game and on this chip, the cheapest setup that keeps the game's frame rate. Core records each session while the game is in front (frame times, load and clock per core, GPU, temperatures, battery power, the CPU time of the game and of Chat's models); Gaming reads it when opened again. The Sweet Spot Finder tries one change at a time (models off the game's cores, an FPS cap, Android's battery game mode, a lower refresh, a lower resolution) and keeps a change only when the 1% low holds and energy per frame or heat drops. Silicon Fingerprint measures each core group (throughput, watts, throughput per watt). Throttle Forecast learns the temperature at which this phone throttles. Postures: Keep, Efficient, Pause and Full offload (closes everything else and stops all three models; costs heat, the battery guard watches it). Nothing changes before you tap Play on the plan, and everything comes back when the game closes.",
+   "url": "meridian:manual/gaming#smart-gaming-the-least-power-that-still-holds-the-game"
+  },
+  {
+   "id": "meridian-man-gaming-other-gaming-pages",
+   "title": "Meridian Gaming: Other Gaming pages",
+   "body": "Tools also has Docs (getting started, advanced tuning, task killer), Links, Parallel, Privacy, Support and About. Security shows the network posture. Settings has Look, Feel and Gaming's own options, including the refresh rate (Battery-saver 2 s, Normal 1 s, Live 250 ms) and keyboard shortcuts.",
+   "url": "meridian:manual/gaming#other-gaming-pages"
+  },
+  {
+   "id": "meridian-man-parallel-what-parallel-does",
+   "title": "Meridian Parallel: What Parallel does",
+   "body": "Parallel puts Termux to work: a console, ready commands, builds, files, the debugger and the Fixer, a plan of what to install, a scheduler, a Debian or Ubuntu desktop in Termux, client mode and the mesh of phones. Its pages are Home, Plan, Build, Console, Debug, Diagnose, Labs, Files, APIs, Key, Tools, Setup, Support and Settings; Tools opens Commands, Desk, Doctor, Fixes, Mesh, Phone, PC, Clients, Docs, Privacy and About.",
+   "url": "meridian:manual/parallel#what-parallel-does"
+  },
+  {
+   "id": "meridian-man-parallel-bonding-with-termux",
+   "title": "Meridian Parallel: Bonding with Termux",
+   "body": "Install F-Droid, then Termux from F-Droid (not Play). Come back and press Connect. If Android says permission denied, it is asking for the Termux command permission: allow \"Run commands in Termux\" for the app.",
+   "url": "meridian:manual/parallel#bonding-with-termux"
+  },
+  {
+   "id": "meridian-man-parallel-plan-and-build",
+   "title": "Meridian Parallel: Plan and Build",
+   "body": "Plan lists what to install, by topic (for this phone, Termux basics, AI on this phone, web and servers, developer tools, languages and builds, files and media, phone and system, Linux desktop). Build groups care, languages, build tools, files, run and systems.",
+   "url": "meridian:manual/parallel#plan-and-build"
+  },
+  {
+   "id": "meridian-man-parallel-the-fixer-and-the-repair-route",
+   "title": "Meridian Parallel: The Fixer and the repair route",
+   "body": "Every repair takes one route: Core's proven cards and lessons, then the templates (locked files are never changed), then the debugger, then Core's Reasoner, then the model lines in Core's order (empty seats skipped). With Parallel's helper off in Core, the templates, debugger and Reasoner are skipped and the route says so. Every call writes a route trace to Core. Fixes and Doctor read this phone and the Termux shell; Diagnose runs the model lines.",
+   "url": "meridian:manual/parallel#the-fixer-and-the-repair-route"
+  },
+  {
+   "id": "meridian-man-parallel-code-on-request-the-forge-and-labs",
+   "title": "Meridian Parallel: Code on request, the Forge and Labs",
+   "body": "Code on request writes a program in stages and checks it in the sandbox (tests must pass; a model never overrides them). The Forge reaches it through Code on request. Labs writes every run and finding to Core; its Build tab checks Android files without running them.",
+   "url": "meridian:manual/parallel#code-on-request-the-forge-and-labs"
+  },
+  {
+   "id": "meridian-man-parallel-mesh-and-phone-controls",
+   "title": "Meridian Parallel: Mesh and phone controls",
+   "body": "Mesh joins phones for model work, with models and heat limits (pause, resume, cores). Phone shows the live monitor, throttling now, fixed performance mode, the heat guard and Samsung's game services (GOS). Desk has the scheduler and automatic tasks. Key keeps API keys encrypted on this phone. Clients is client mode (Add client: a name and an optional contact).",
+   "url": "meridian:manual/parallel#mesh-and-phone-controls"
+  },
+  {
+   "id": "meridian-man-nullcloud-what-nullcloud-does",
+   "title": "Meridian NullCloud: What NullCloud does",
+   "body": "NullCloud reads any page or file the way you need it: it fetches a web page (or opens a file), takes out what matters and gives it back plainly. Its pages are Home, Read, Tools, Library and Settings. Your reads land in the Library.",
+   "url": "meridian:manual/nullcloud#what-nullcloud-does"
+  },
+  {
+   "id": "meridian-man-nullcloud-reading-with-and-without-a-model",
+   "title": "Meridian NullCloud: Reading with and without a model",
+   "body": "A read is a chain job: Core gives it the first free model server (8080, 8081, 8082, then NullCloud's own 8083). With no model free NullCloud still reads: it extracts the text itself and sends its question-and-answer card to Core, which checks it before the family trusts it.",
+   "url": "meridian:manual/nullcloud#reading-with-and-without-a-model"
+  },
+  {
+   "id": "meridian-man-nullcloud-when-a-page-reads-wrong",
+   "title": "Meridian NullCloud: When a page reads wrong",
+   "body": "Tools shows the phone NullCloud detected; if it is wrong, \"Not right? Enter your phone\" lets you type the phone's name and save it. \"Or choose a file\" reads a file instead of a page; Advanced has the rest. If a page needs the internet and there is none, NullCloud says so; check Wi-Fi or mobile data and Core's Settings › Internet.",
+   "url": "meridian:manual/nullcloud#when-a-page-reads-wrong"
+  },
+  {
+   "id": "meridian-man-troubleshooting-the-phone-is-almost-out-of-space",
+   "title": "Meridian troubleshooting: The phone is almost out of space",
+   "body": "Core then takes only small writes, so new cards and learning wait (Survival Mode: Storage critical). Repair runs the Caretaker's upkeep: it compacts the knowledge and gives space back; your files are never touched. If it comes back, free space on the phone (old downloads, models you no longer use in Chat › Mesh).",
+   "url": "meridian:manual/troubleshooting#the-phone-is-almost-out-of-space"
+  },
+  {
+   "id": "meridian-man-troubleshooting-core-s-knowledge-failed-it-2cc36214",
+   "title": "Meridian troubleshooting: Core's knowledge failed its check, or a database is damaged",
+   "body": "The apps' writes wait until the check passes, so nothing wrong spreads (Survival Mode: Recovery). Repair checks the knowledge database and the Trust Ledger again. The full check also runs by itself, usually while the phone charges; Health reminds you when it is old. Cards are never deleted, so a check does not lose your knowledge.",
+   "url": "meridian:manual/troubleshooting#core-s-knowledge-failed-its-check-or-a-database-is-damaged"
+  },
+  {
+   "id": "meridian-man-troubleshooting-one-part-of-core-is-isolated",
+   "title": "Meridian troubleshooting: One part of Core is isolated",
+   "body": "The rest works (Survival Mode: Degraded). Health names the part. Repair checks the knowledge database and the Trust Ledger again; if the part stays isolated, the Flight recorder has its error.",
+   "url": "meridian:manual/troubleshooting#one-part-of-core-is-isolated"
+  },
+  {
+   "id": "meridian-man-troubleshooting-part-of-the-last-upkeep-failed",
+   "title": "Meridian troubleshooting: Part of the last upkeep failed",
+   "body": "Health lists which steps failed. Repair runs the Caretaker's upkeep again. Settings › Mind & Caretaker › Run now does the same.",
+   "url": "meridian:manual/troubleshooting#part-of-the-last-upkeep-failed"
+  },
+  {
+   "id": "meridian-man-troubleshooting-termux-or-termux-api-is-no-f41028d5",
+   "title": "Meridian troubleshooting: Termux or Termux:API is not installed",
+   "body": "Models, search by meaning, Parallel's sandbox and builds need Termux and Termux:API from F-Droid (not Google Play: that Termux is old and cannot be connected). Core › Settings › Meridian setup has Get Termux and Get Termux:API.",
+   "url": "meridian:manual/troubleshooting#termux-or-termux-api-is-not-installed"
+  },
+  {
+   "id": "meridian-man-troubleshooting-core-is-not-allowed-to-run-b8ff9320",
+   "title": "Meridian troubleshooting: Core is not allowed to run Termux commands",
+   "body": "Android must allow Core to run commands in Termux. Core › Settings › Termux › Connect Termux (once). If it is still refused: Android Settings › Apps › Meridian Core › Permissions › Additional permissions › Run commands in Termux. Parallel, Chat and Gaming need the same permission for their own Termux work.",
+   "url": "meridian:manual/troubleshooting#core-is-not-allowed-to-run-termux-commands"
+  },
+  {
+   "id": "meridian-man-troubleshooting-a-download-waits-for-wi-fi-f49a3238",
+   "title": "Meridian troubleshooting: A download waits for Wi-Fi, or Core's internet is off",
+   "body": "Models download by themselves on Wi-Fi. Core › Settings › Meridian setup › Download now uses mobile data instead. If Core's internet is off, turn it on in Core › Settings › Internet. \"No internet when something needed it\" means Wi-Fi or mobile data was down: check them and Core's Internet switch.",
+   "url": "meridian:manual/troubleshooting#a-download-waits-for-wi-fi-or-core-s-internet-is-off"
+  },
+  {
+   "id": "meridian-man-troubleshooting-the-croatian-translator-ca-89c5ebc6",
+   "title": "Meridian troubleshooting: The Croatian translator cannot be downloaded",
+   "body": "Its source (Mozilla's old model repository) was closed. It is optional: Meridian works in English without it. A new source comes with an update; nothing to do now.",
+   "url": "meridian:manual/troubleshooting#the-croatian-translator-cannot-be-downloaded"
+  },
+  {
+   "id": "meridian-man-troubleshooting-setup-stopped-half-way-or-6f6447ac",
+   "title": "Meridian troubleshooting: Setup stopped half-way, or a download arrived damaged",
+   "body": "Health says which step stopped and the last error. Repair \"Continue setup\" goes on from there and downloads again a model that failed its checksum.",
+   "url": "meridian:manual/troubleshooting#setup-stopped-half-way-or-a-download-arrived-damaged"
+  },
+  {
+   "id": "meridian-man-troubleshooting-search-by-meaning-is-not-running",
+   "title": "Meridian troubleshooting: Search by meaning is not running",
+   "body": "Search by meaning runs in Termux on ports 8085 and 8086; plain word search always works. Core keeps it running by itself. Repair starts it again in Termux and waits for its answer. If Termux gave no answer, Termux may not be running, or Core may not be allowed to run commands in it (see \"Core is not allowed to run Termux commands\").",
+   "url": "meridian:manual/troubleshooting#search-by-meaning-is-not-running"
+  },
+  {
+   "id": "meridian-man-troubleshooting-a-program-termux-needs-is-0f89bcfa",
+   "title": "Meridian troubleshooting: A program Termux needs is missing or broken",
+   "body": "Seen as \"command not found\", \"No module named\", \"CANNOT LINK EXECUTABLE\" or a missing shared library. Repair runs Termux's part of setup again: it reinstalls the missing packages and tools.",
+   "url": "meridian:manual/troubleshooting#a-program-termux-needs-is-missing-or-broken"
+  },
+  {
+   "id": "meridian-man-troubleshooting-chat-s-model-server-was-not-running",
+   "title": "Meridian troubleshooting: Chat's model server was not running",
+   "body": "Open Chat: it starts its model server by itself. Until then model jobs go to the next free server (chain jobs) or go on without a model; Aurora answers from the cards and this manual.",
+   "url": "meridian:manual/troubleshooting#chat-s-model-server-was-not-running"
+  },
+  {
+   "id": "meridian-man-troubleshooting-an-app-stopped-or-android-f5a17c3a",
+   "title": "Meridian troubleshooting: An app stopped, or Android ended a page",
+   "body": "The orb › Flight recorder keeps each stop with Android's own reason, what Core's memory guard saw and who held the memory. \"Android ran out of memory\" is not a fault in your data: close heavy apps (games, the camera) before long model work, pick a smaller model in Chat › Fit, or stop background apps in Gaming › Isolate. Since 3.0.30 (versionCode 152) Meridian's pages are never offered to Android first; if the record names a big process that is not Meridian, that app held the memory. Mark as seen clears the item; tell Aurora if it happens again.",
+   "url": "meridian:manual/troubleshooting#an-app-stopped-or-android-ended-a-page"
+  },
+  {
+   "id": "meridian-man-troubleshooting-an-app-is-out-of-step-with-core",
+   "title": "Meridian troubleshooting: An app is out of step with Core",
+   "body": "That app is on another release than Core, or has not checked in. Open it once; if it is on another release, update the family together (one release for all five apps).",
+   "url": "meridian:manual/troubleshooting#an-app-is-out-of-step-with-core"
+  },
+  {
+   "id": "meridian-man-troubleshooting-part-of-an-app-did-not-start",
+   "title": "Meridian troubleshooting: Part of an app did not start",
+   "body": "A script of that app was not found or stopped while the page started; the rest of the app works, but what that part does is off until it starts. Health names the files. Update the app to a complete build of this release; its Flight recorder has the error.",
+   "url": "meridian:manual/troubleshooting#part-of-an-app-did-not-start"
+  },
+  {
+   "id": "meridian-man-troubleshooting-a-part-of-meridian-is-late-13fd3ab5",
+   "title": "Meridian troubleshooting: A part of Meridian is late, has never run, or failed",
+   "body": "Every part of Meridian reports its pulse to Core: when it last ran, whether it ended well and its last error. A part with a schedule (the Caretaker and the daily learning look every day, the deep check every week) is late when it missed more than half a period while the phone was on; a part that runs only when it is used is never late, Core only shows how it last ended. Where a real repair exists, Health offers it (the Caretaker runs again, the deep check runs, search starts again). Where none exists there is no Repair button: ask Aurora about that part and she says what it does and what to try. A part the owner switched off is shown as off, not as broken.",
+   "url": "meridian:manual/troubleshooting#a-part-of-meridian-is-late-has-never-run-or-failed"
+  },
+  {
+   "id": "meridian-man-troubleshooting-an-error-core-does-not-know-yet",
+   "title": "Meridian troubleshooting: An error Core does not know yet",
+   "body": "Core will not guess at a repair. If it keeps coming back, copy the text from the Flight recorder to the owner so a rule can be added. Aurora can look for a card that matches it in the family's knowledge.",
+   "url": "meridian:manual/troubleshooting#an-error-core-does-not-know-yet"
+  },
+  {
+   "id": "meridian-man-troubleshooting-a-model-answer-is-slow-or-stops",
+   "title": "Meridian troubleshooting: A model answer is slow, or stops",
+   "body": "Each model job's route (job, port, every server tried and why) is in Core. A seat job waits for its own server while another app uses it; a chain job takes the next free one. If answers stop on long work, the phone is short on memory or hot: see the Flight recorder, Gaming's heat numbers and Chat › Fit.",
+   "url": "meridian:manual/troubleshooting#a-model-answer-is-slow-or-stops"
+  },
+  {
+   "id": "meridian-man-chat-page-view-home",
+   "title": "Meridian Chat page: Home",
+   "body": "Meridian Chat, page Home. Settings on it: text:. Buttons: Connect · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦.",
+   "url": "meridian:page/chat/view:home"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-about",
+   "title": "Meridian Chat page: sheet About",
+   "body": "Meridian Chat, page sheet About. It shows: ICM answers · QUESTIONS · LEGAL · About Meridian. Settings on it: text:. Buttons: Connect · Explain like a senior engineer · Review this code · Summarise the files · Support: kalyx.solutions@proton.me · Website · Documentation · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:about"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-adapters",
+   "title": "Meridian Chat page: sheet Adapters",
+   "body": "Meridian Chat, page sheet Adapters. Settings on it: text:. Buttons: Connect · Explain like a senior engineer · Review this code · Summarise the files · Weakest first · Strongest first · By name · Refresh · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:adapters"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-cluster",
+   "title": "Meridian Chat page: sheet Cluster",
+   "body": "Meridian Chat, page sheet Cluster. Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:cluster"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-family",
+   "title": "Meridian Chat page: sheet Family",
+   "body": "Meridian Chat, page sheet Family. Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:family"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-files",
+   "title": "Meridian Chat page: sheet Files",
+   "body": "Meridian Chat, page sheet Files. Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:files"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-fit",
+   "title": "Meridian Chat page: sheet Fit",
+   "body": "Meridian Chat, page sheet Fit. It shows: This phone now · Qwen3.5-4B. Settings on it: text:  ; select: KV cache for the estimate Each model's own setting f16 q8_0 q4_0. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Test · Read model details · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:fit"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-gh",
+   "title": "Meridian Chat page: sheet Gh",
+   "body": "Meridian Chat, page sheet Gh. It shows: OPEN ON GITHUB · Account · ADD A FILE TO YOUR MESSAGE. Settings on it: text:  ; text: Public repositories work without a token. A fine-grained token with re ; text: ADD A FILE TO YOUR MESSAGE. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · GitHub ↗ · Your repositories ↗ · llama.cpp ↗ · llama.cpp releases ↗ · Termux packages ↗ · Termux on F-Droid ↗ · Save token · Show files · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:gh"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-hf",
+   "title": "Meridian Chat page: sheet Hf",
+   "body": "Meridian Chat, page sheet Hf. It shows: OPEN ON HUGGINGFACE.CO · Account. Settings on it: text:  ; text: Public models download without a token. A read token adds gated models. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · Save token · Download models · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:hf"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-instructions",
+   "title": "Meridian Chat page: sheet Instructions",
+   "body": "Meridian Chat, page sheet Instructions. Settings on it: text:  ; text: Sent with every message in every chat. Projects can add their own. ; select: Tone ; toggle: Me mode Your message is your permission: termux commands in the answer ; toggle: Online when local fails Off: your messages never leave this phone. On: ; toggle: Teacher Needs an online seat with a key (Settings › Seats). ; toggle: ICM headings Answer under Inputs, Process, Outputs. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Export training data (0) · Save · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:instructions"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-kpack",
+   "title": "Meridian Chat page: sheet Kpack",
+   "body": "Meridian Chat, page sheet Kpack. Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:kpack"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-lab",
+   "title": "Meridian Chat page: sheet Lab",
+   "body": "Meridian Chat, page sheet Lab. Settings on it: text:  ; select: Model Qwen3.5-4B. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Speed · Tests · Store · Run the live speed test · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:lab"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-lessons",
+   "title": "Meridian Chat page: sheet Lessons",
+   "body": "Meridian Chat, page sheet Lessons. It shows: English dictionary · KEPT LESSONS · 0 · LESSONS BY BRANCH. Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Install (about 30 MB) · Read the library · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:lessons"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-memory",
+   "title": "Meridian Chat page: sheet Memory",
+   "body": "Meridian Chat, page sheet Memory. Settings on it: text:  ; text: Add. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Add · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:memory"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-mesh",
+   "title": "Meridian Chat page: sheet Mesh",
+   "body": "Meridian Chat, page sheet Mesh. It shows: Model files rename, move, download, models per chat · Qwen3.5-4B · Name and size · ADD A MODEL · Add one file by its path · BROWSE · GET A MODEL FROM HUGGING FACE. Settings on it: text:  ; toggle:  ; toggle:  ; toggle:  ; toggle: In mesh ; text: NAME ; number: SIZE (BILLIONS) ; text: Look here ; text: Add one file by its path ; text: DEFAULT MODELS FOLDER (USED FOR FILE NAMES WITHOUT A PATH) ; text: Search. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Models · llama.cpp · Build · Drivers · Presets · Pipeline · Focus · Heat Guard · CPU · Memory · Phone · 1 — empty · 2 — empty · 3 — empty · Qwen3.5-4B Q4_K_M · 4.5B ~/models · 1 · 2 · 3 · × · Find models · Fit check · Start search services · Build / resume index · Stop · Refresh status · Talk · ✓ Quick questions · ✓ Code and reasoning · Hard thinking · Load now · Speed test · Remove · Move to… · Copy to… · Find models on this phone · Look here · Add this file · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · Search · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:mesh"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-online",
+   "title": "Meridian Chat page: sheet Online",
+   "body": "Meridian Chat, page sheet Online. It shows: Provider · ANSWERS · PRIVACY · SEATS · Seat 1 · chosen · Seat 2 · Seat 3. Settings on it: text:  ; toggle: Answer online Off. Nothing is sent online until you switch this on. ; select: Online provider ; text: Model id ; text: API key ; select: Quality ; number: Step budget (tool rounds) ; number: Cost cap per answer (USD, 0 = off) ; toggle: ICM answers Inputs, Process, Outputs; unknowns labelled. ; toggle: Block online without a VPN No VPN is running now. ; text: Your VPN config ; toggle: In ; toggle: In ; select: Provider for Seat 2 ; text: Groq OpenRouter Mistral Cerebras NVIDIA NIM OpenAI Grok (xAI) Custom ; toggle: In ; select: Provider for Seat 3 ; text: Groq OpenRouter Mistral Cerebras NVIDIA NIM OpenAI Grok (xAI) Custom ; text: Add. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Get a key · Official limits · Save · Save to Termux home · Android VPN settings · Online · Local · Add · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:online"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-phone",
+   "title": "Meridian Chat page: sheet Phone",
+   "body": "Meridian Chat, page sheet Phone. It shows: Model files rename, move, download, models per chat · Qwen3.5-4B · Name and size · ADD A MODEL · Add one file by its path · BROWSE · GET A MODEL FROM HUGGING FACE. Settings on it: text:  ; toggle:  ; toggle:  ; toggle:  ; toggle: In mesh ; text: NAME ; number: SIZE (BILLIONS) ; text: Look here ; text: Add one file by its path ; text: DEFAULT MODELS FOLDER (USED FOR FILE NAMES WITHOUT A PATH) ; text: Search. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Models · llama.cpp · Build · Drivers · Presets · Pipeline · Focus · Heat Guard · CPU · Memory · Phone · 1 — empty · 2 — empty · 3 — empty · Qwen3.5-4B Q4_K_M · 4.5B ~/models · 1 · 2 · 3 · × · Looking… · Fit check · Start search services · Build / resume index · Stop · Refresh status · Talk · ✓ Quick questions · ✓ Code and reasoning · Hard thinking · Load now · Speed test · Remove · Move to… · Copy to… · Look here · Add this file · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · Search · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:phone"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-pick",
+   "title": "Meridian Chat page: sheet Pick",
+   "body": "Meridian Chat, page sheet Pick. Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:pick"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-plus",
+   "title": "Meridian Chat page: sheet Plus",
+   "body": "Meridian Chat, page sheet Plus. Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Image · File or .zip · From Files · Prompt · Search the web · Web settings · From GitHub · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:plus"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-projects",
+   "title": "Meridian Chat page: sheet Projects",
+   "body": "Meridian Chat, page sheet Projects. Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · New project · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:projects"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-prompts",
+   "title": "Meridian Chat page: sheet Prompts",
+   "body": "Meridian Chat, page sheet Prompts. Settings on it: text:  ; text: Summarise the files Summarise every attached file in 3 bullet points e ; text: Summarise the files Summarise every attached file in 3 bullet points e. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Use · × · Save prompt · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:prompts"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-recipes",
+   "title": "Meridian Chat page: sheet Recipes",
+   "body": "Meridian Chat, page sheet Recipes. It shows: BUILD RECIPES (ONLINE AGENT, IN TERMUX). Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Sync library · Open Termux · Browse the recipe pack (0 cards) · Copy · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:recipes"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-settings",
+   "title": "Meridian Chat page: sheet Settings",
+   "body": "Meridian Chat, page sheet Settings. It shows: LOOK · FEEL · INTERNET · MODELS · Local models · DATA. Settings on it: text:  ; slider: Window. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · System · Dark · Light · OLED · On · Off · High · Mid · Low · Check the connection · Licenses · Report a problem · Local models · Online (BYOK) · Fit check · Delete all chats · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:settings"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-skills",
+   "title": "Meridian Chat page: sheet Skills",
+   "body": "Meridian Chat, page sheet Skills. It shows: Sub-branches. Settings on it: text:  ; toggle: 1. Foundations of Knowledge 4 sub-branches · 6 skill cards ; toggle: 2. Natural and Formal Sciences 6 sub-branches · 11 skill cards ; toggle: 3. Life and Health Sciences 6 sub-branches · 6 skill cards ; toggle: 4. Engineering and Technology 7 sub-branches · 3 skill cards ; toggle: 5. Computing and Artificial Intelligence 10 sub-branches · 39 skill ca ; toggle: 6. Human and Social Sciences 7 sub-branches · 5 skill cards ; toggle: 7. Humanities and Languages 5 sub-branches · 6 skill cards ; toggle: 8. Arts, Design and Creative Practice 5 sub-branches · 35 skill cards ; toggle: 9. Business, Economics and Finance 3 sub-branches · 18 skill cards ; toggle: 10. Law, Governance and Ethics 3 sub-branches · 4 skill cards ; toggle: 11. Practical, Industrial and Vocational Skills 3 sub-branches · 4 ski ; toggle: 12. Emerging and Interdisciplinary Knowledge 2 sub-branches · 2 skill  ; toggle: 13. Universal Operating Principles 6 sub-branches · 7 skill cards. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:skills"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-tconnect",
+   "title": "Meridian Chat page: sheet Tconnect",
+   "body": "Meridian Chat, page sheet Tconnect. It shows: The setup line. Settings on it: text:  ; text: It turns on allow-external-apps in ~/.termux/termux.properties, reload. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Check the link · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:tconnect"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-termux",
+   "title": "Meridian Chat page: sheet Termux",
+   "body": "Meridian Chat, page sheet Termux. Settings on it: text:. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:termux"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-tfiles",
+   "title": "Meridian Chat page: sheet Tfiles",
+   "body": "Meridian Chat, page sheet Tfiles. Settings on it: text:  ; text: Find. Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Home · Download · Models · Meridian · Phone · Camera · Documents · Trash · Big files · Recent · Refresh · Find · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:tfiles"
+  },
+  {
+   "id": "meridian-man-chat-page-sheet-web",
+   "title": "Meridian Chat page: sheet Web",
+   "body": "Meridian Chat, page sheet Web. Settings on it: text:  ; select: When ; select: Search engine ; text: Brave Search API key (optional). Buttons: Connected · Explain like a senior engineer · Review this code · Summarise the files · Save · Import from Termux keys.env · ‹ · ✦.",
+   "url": "meridian:page/chat/sheet:web"
+  },
+  {
+   "id": "meridian-man-gaming-page-view-battery",
+   "title": "Meridian Gaming page: Battery",
+   "body": "Meridian Gaming, page Battery. It shows: Advanced settings. Buttons: Connected · Back · Open Advanced · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/view:battery"
+  },
+  {
+   "id": "meridian-man-gaming-page-view-hardware",
+   "title": "Meridian Gaming page: Hardware",
+   "body": "Meridian Gaming, page Hardware. It shows: Advanced settings. Buttons: Connected · Back · SHARE HARDWARE REPORT · ZRAM · Copy as Markdown · Open Advanced · Open Isolate · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/view:hardware"
+  },
+  {
+   "id": "meridian-man-gaming-page-view-home",
+   "title": "Meridian Gaming page: Home",
+   "body": "Meridian Gaming, page Home. It shows: 63% · 2.0 GB · 2.10 GHz · 12%. Buttons: Connected · Back · Hold · Test network speed · Device care · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/view:home"
+  },
+  {
+   "id": "meridian-man-gaming-page-view-security",
+   "title": "Meridian Gaming page: Security",
+   "body": "Meridian Gaming, page Security. It shows: Network posture. Buttons: Connected · Back · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/view:security"
+  },
+  {
+   "id": "meridian-man-gaming-page-view-settings",
+   "title": "Meridian Gaming page: Settings",
+   "body": "Meridian Gaming, page Settings. It shows: LOOK · FEEL · INTERNET · Gaming. Settings on it: slider: Window. Buttons: Connected · Back · System · Dark · Light · OLED · On · Off · High · Mid · Low · Check the connection · Licenses · Report a problem · Battery-saver 2s · Normal 1s · Live 250ms · Help · Keyboard shortcuts · Home · Hardware · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/view:settings"
+  },
+  {
+   "id": "meridian-man-gaming-page-view-setup",
+   "title": "Meridian Gaming page: Setup",
+   "body": "Meridian Gaming, page Setup. It shows: 63% · 2.0 GB · —. Buttons: Connected · Back · Hold · Test network speed · Device care · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/view:setup"
+  },
+  {
+   "id": "meridian-man-gaming-page-view-support",
+   "title": "Meridian Gaming page: Support",
+   "body": "Meridian Gaming, page Support. It shows: Support. Buttons: Connected · Back · Get support · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/view:support"
+  },
+  {
+   "id": "meridian-man-gaming-page-view-system",
+   "title": "Meridian Gaming page: System",
+   "body": "Meridian Gaming, page System. It shows: Advanced settings. Buttons: Connected · Back · Open Advanced · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/view:system"
+  },
+  {
+   "id": "meridian-man-gaming-page-view-tools",
+   "title": "Meridian Gaming page: Tools",
+   "body": "Meridian Gaming, page Tools. Buttons: Connected · Back · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/view:tools"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-about",
+   "title": "Meridian Gaming page: Tools › About",
+   "body": "Meridian Gaming, page Tools › About. It shows: i About Meridian Gaming · Gaming and monitoring · Offline on this phone Local only · About Meridian. Buttons: Connected · Back · Contact Support · Website · Documentation · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:about"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-bench",
+   "title": "Meridian Gaming page: Tools › Bench",
+   "body": "Meridian Gaming, page Tools › Bench. It shows: Benchmark. Buttons: Connected · Back · CPU single · CPU multi · GPU · RAM · Run all · History · Verify result · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:bench"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-docs",
+   "title": "Meridian Gaming page: Tools › Docs",
+   "body": "Meridian Gaming, page Tools › Docs. It shows: Advanced tuning CPU, GPU, thermal and memory · Task killer Stop apps you are not using. Buttons: Connected · Back · Open Tuning · Open Task killer · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:docs"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-helper",
+   "title": "Meridian Gaming page: Tools › Helper",
+   "body": "Meridian Gaming, page Tools › Helper. It shows: The least power that still holds the game.. Buttons: Connected · Back · Silicon Fingerprint not measured yet · Task lists 0 never · 0 ask · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:helper"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-killer",
+   "title": "Meridian Gaming page: Tools › Killer",
+   "body": "Meridian Gaming, page Tools › Killer. Settings on it: search: Tick the app (or apps) you want to use. Everything else that is runnin ; toggle: Keep Play services A system service most games use for login, cloud sa ; toggle: Also stop Samsung and system extras Bixby, Samsung Free, Tips, Samsung ; toggle: Keep it isolated while the app is open Core checks every 15 s and stop. Buttons: Connected · Back · Isolate now · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:killer"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-links",
+   "title": "Meridian Gaming page: Tools › Links",
+   "body": "Meridian Gaming, page Tools › Links. It shows: Links · Android How Android is built, the official developer docs, and open systems and tools for your phone. 7 · GPU and graphics Graphics and compute APIs, the group that defines them, and tools to see what your GPU supports. 12 · Hardware, overclocking and gaming Reviews, benchmarks and overclocking communities, plus the main hubs for PC and mobile games. 14. Buttons: Connected · Back · GOGA PC game store with DRM-free games. · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:links"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-parallel",
+   "title": "Meridian Gaming page: Tools › Parallel",
+   "body": "Meridian Gaming, page Tools › Parallel. It shows: Parallel. Buttons: Connected · Back · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:parallel"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-privacy",
+   "title": "Meridian Gaming page: Tools › Privacy",
+   "body": "Meridian Gaming, page Tools › Privacy. It shows: Your data is your own · 1. Zero servers and accounts · 2. Meridian Core · 3. Usage access · 4. Support mail. Buttons: Connected · Back · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:privacy"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-profiles",
+   "title": "Meridian Gaming page: Tools › Profiles",
+   "body": "Meridian Gaming, page Tools › Profiles. It shows: Game profiles · Detected games. Settings on it: toggle: Auto-add new games (a game you install gets a profile by itself). Buttons: Connected · Back · Start watching · Add profile · Allow write settings · Allow Do Not Disturb access · Allow overlay bubble · Add any app · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:profiles"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-support",
+   "title": "Meridian Gaming page: Tools › Support",
+   "body": "Meridian Gaming, page Tools › Support. It shows: Support. Buttons: Connected · Back · Get support · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:support"
+  },
+  {
+   "id": "meridian-man-gaming-page-more-tuning",
+   "title": "Meridian Gaming page: Tools › Tuning",
+   "body": "Meridian Gaming, page Tools › Tuning. It shows: Mesh heat stop. Settings on it: number: Stop at battery temperature (C) ; slider: Stop at battery temperature (C). Buttons: Connected · Back · − · + · Save heat stop · Scanning the phone... · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦.",
+   "url": "meridian:page/gaming/more:tuning"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-apis",
+   "title": "Meridian Parallel page: Apis",
+   "body": "Meridian Parallel, page Apis. It shows: Put Termux to work.. Buttons: Connected · Back · TERMUX Connected Ready for commands · Fixer · Plan · Console · Files · Labs · Scheduler · Fix recipes · Extensions · Home · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:apis"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-build",
+   "title": "Meridian Parallel page: Build",
+   "body": "Meridian Parallel, page Build. It shows: Care 7 · Languages 9 · Build tools 5 · Files 8 · Run 8 · Systems 2. Buttons: Connected · Back · Node2 stepsRun JavaScript with Node.js. · Rust2 stepsThe Rust compiler. · Go2 stepsThe Go compiler. · Ruby2 stepsRuby. · PHP2 stepsPHP. · Lua2 stepsLua. · Java2 stepsA Java compiler. · Clang2 stepsThe C and C++ compiler. · jq2 stepsRead and filter JSON. · Tree2 stepsShow a folder as a tree. · Unzip1 stepOpen and make zip files. · Rsync2 stepsCopy folders. · Disk1 stepHow full the storage is. · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:build"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-console",
+   "title": "Meridian Parallel page: Console",
+   "body": "Meridian Parallel, page Console. Settings on it: text: Type a command. Buttons: Connected · ☰ Session 1 ▾ · Open Termux · Storage · Battery · Run · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:console"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-debug",
+   "title": "Meridian Parallel page: Debug",
+   "body": "Meridian Parallel, page Debug. Settings on it: text: Debug a program. Buttons: Connected · Back · Open file · Find source files · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:debug"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-diagnose",
+   "title": "Meridian Parallel page: Diagnose",
+   "body": "Meridian Parallel, page Diagnose. It shows: Specification · optional, the engine writes it when this is empty · CURRENT CASE · COUNTERS · LAST PROVEN FIXES · TRAINING TRACES. Settings on it: text: Paste the error ; text: Describe a program. The engine writes its specification, then the test ; text: Specification · optional, the engine writes it when this is empty ; slider: Size 250 lines ; number: OR ANY SIZE, IN LINES (NO LIMIT; ABOVE ONE GO IT IS WRITTEN AND PROVEN ; slider: Program size 250 lines ; slider: Files (project mode above 1) 1 file ; slider: Faults per case 1 ; slider: Pause between cycles 10 s ; slider: Cycles until stopped. Buttons: Connected · Back · Diagnose · Use last failed command · New · Clear history · Local · none · Online · none · Write it · Practice cases · A program you describe · Your code in the Sandbox · Auto feed · Off · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:diagnose"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-files",
+   "title": "Meridian Parallel page: Files",
+   "body": "Meridian Parallel, page Files. Buttons: Connected · Back · Home · Downloads · Shared · DCIM · Models · Projects · Notes · Logs · Bin · Meridian · home · Up · Select · New project · New folder · New file · Reload · meridian-library · models · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:files"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-home",
+   "title": "Meridian Parallel page: Home",
+   "body": "Meridian Parallel, page Home. It shows: Put Termux to work.. Buttons: Connected · Back · TERMUX Connected Ready for commands · Fixer · Plan · Console · Files · Labs · Scheduler · Fix recipes · Extensions · Home · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:home"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-key",
+   "title": "Meridian Parallel page: Key",
+   "body": "Meridian Parallel, page Key. It shows: Put Termux to work.. Buttons: Connected · Back · TERMUX Connected Ready for commands · Fixer · Plan · Console · Files · Labs · Scheduler · Fix recipes · Extensions · Home · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:key"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-labs",
+   "title": "Meridian Parallel page: Labs",
+   "body": "Meridian Parallel, page Labs. It shows: Labs. Settings on it: select: Target This phone · read through Meridian Core's helper or Termux Andr ; slider: Pause between cycles ; slider: Cycles ; text: Repository (its Actions minutes pay) ; number: Virtual phone: Android API level ; text: Kernel branch. Buttons: Connected · Back · Read again · New session · Test · Build · Reproduce · Engineer · Material · Library · Discover tests · Run all (22) · Auto feed · Start virtual phone · Start kernel build · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:labs"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-plan",
+   "title": "Meridian Parallel page: Plan",
+   "body": "Meridian Parallel, page Plan. It shows: For this phone 6 · Termux basics 16 · AI on this phone 19 · Web and servers 23 · Developer tools 22 · Languages and builds 26 · Files and media 35 · Phone and system 43 · Linux desktop 7 · Care 7 · Languages 9 · Build tools 5 · Files 8 · Run 8 · Systems 2. Settings on it: text: Describe the job ; search: Search 191 plans and commands. Buttons: Connected · Back · Write the steps · Node2 stepsRun JavaScript with Node.js. · Rust2 stepsThe Rust compiler. · Go2 stepsThe Go compiler. · Ruby2 stepsRuby. · PHP2 stepsPHP. · Lua2 stepsLua. · Java2 stepsA Java compiler. · Clang2 stepsThe C and C++ compiler. · Node.js+NPM3 stepsNode.js and npm. · Git+Curl3 stepsGit and curl. · Java JDK2 stepsOpenJDK 21. · jq2 stepsRead and filter JSON. · Tree2 stepsShow a folder as a tree. · Rsync2 stepsCopy folders. · Unzip1 stepOpen and make zip files. · Disk1 stepHow full the storage is. · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:plan"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-settings",
+   "title": "Meridian Parallel page: Settings",
+   "body": "Meridian Parallel, page Settings. It shows: LOOK · FEEL · INTERNET · Parallel. Settings on it: slider: Window. Buttons: Connected · Back · System · Dark · Light · OLED · On · Off · High · Mid · Low · Check the connection · Licenses · Report a problem · A− · A+ · Help · Keyboard shortcuts · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:settings"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-setup",
+   "title": "Meridian Parallel page: Setup",
+   "body": "Meridian Parallel, page Setup. It shows: 1. Termux connection. Buttons: Connected · Back · Check again · F-Droid · Termux:API · Update · Storage · Reload settings · Wake lock · Compilers · llama.cpp · Python · Node · Git · GPU · Readout · Download · SSH · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:setup"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-support",
+   "title": "Meridian Parallel page: Support",
+   "body": "Meridian Parallel, page Support. It shows: Support. Buttons: Connected · Back · Get support · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/view:support"
+  },
+  {
+   "id": "meridian-man-parallel-page-view-tools",
+   "title": "Meridian Parallel page: Tools",
+   "body": "Meridian Parallel, page Tools. Buttons: Connected · Back · Installed · Update · Upgrade · Search · Show package · Apt cache · Repair · Reinstall core · Format · Python+Pip · Node.js+NPM · Rust · Go · Ruby · PHP · Lua · Java JDK · Clang · CMake · Make · C/C++ build-essential · Git · Docker CLI · Folders · Storage · Home files · Find · Disk use · Vim · Neovim · Micro · Ripgrep · jq · Tree · Unzip · Rsync · Curl · Wget · Local model · On-device AI · llama server · GPU compute · Python job · Node service · Web page · Media box · Remote shell · Debian · Ubuntu · Termux API · Fastfetch · btop · htop · tmux · Zsh · FFmpeg · SQLite · Nmap.",
+   "url": "meridian:page/parallel/view:tools"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-about",
+   "title": "Meridian Parallel page: Tools › About",
+   "body": "Meridian Parallel, page Tools › About. It shows: i About Parallel · Deep Termux integration · Offline on this phone Local only · Local key security · Links · About Meridian. Buttons: Connected · Back · Contact Support · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · GitHub ↗ · Your repositories ↗ · llama.cpp ↗ · llama.cpp releases ↗ · Termux packages ↗ · Termux on F-Droid ↗ · r/LocalLLaMA ↗ · r/termux ↗ · XDA Forums ↗ · Termux wiki ↗ · Stack Overflow ↗ · Website · Documentation · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/more:about"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-clients",
+   "title": "Meridian Parallel page: Tools › Clients",
+   "body": "Meridian Parallel, page Tools › Clients. It shows: Client mode · Add client. Settings on it: text: Client name ; text: Contact (optional). Buttons: Connected · Back · Add client · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/more:clients"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-commands",
+   "title": "Meridian Parallel page: Tools › Commands",
+   "body": "Meridian Parallel, page Tools › Commands. Buttons: Connected · Back · Installed · Update · Upgrade · Search · Show package · Apt cache · Repair · Reinstall core · Format · Python+Pip · Node.js+NPM · Rust · Go · Ruby · PHP · Lua · Java JDK · Clang · CMake · Make · C/C++ build-essential · Git · Docker CLI · Folders · Storage · Home files · Find · Disk use · Vim · Neovim · Micro · Ripgrep · jq · Tree · Unzip · Rsync · Curl · Wget · Local model · On-device AI · llama server · GPU compute · Python job · Node service · Web page · Media box · Remote shell · Debian · Ubuntu · Termux API · Fastfetch · btop · htop · tmux · Zsh · FFmpeg · SQLite · Nmap.",
+   "url": "meridian:page/parallel/more:commands"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-desk",
+   "title": "Meridian Parallel page: Tools › Desk",
+   "body": "Meridian Parallel, page Tools › Desk. It shows: Scheduler · Automatic tasks · Show command. Settings on it: select: What to run ; select: How often. Buttons: Connected · Back · Schedule · Refresh · Stop all · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/more:desk"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-docs",
+   "title": "Meridian Parallel page: Tools › Docs",
+   "body": "Meridian Parallel, page Tools › Docs. It shows: Getting Started How to bond with Termux · Troubleshooting Reading logs and solving errors · Online models Set up in Chat · Termux setup guide Prerequisites and commands. Buttons: Connected · Back · Open Setup · Open Doctor · Open Chat · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/more:docs"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-doctor",
+   "title": "Meridian Parallel page: Tools › Doctor",
+   "body": "Meridian Parallel, page Tools › Doctor. Buttons: Connected · Back · ICM heal · Network · Storage · Memory · Heat · Battery · Termux · Packages · Local model · Meridian Core · Permissions · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/more:doctor"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-fixes",
+   "title": "Meridian Parallel page: Tools › Fixes",
+   "body": "Meridian Parallel, page Tools › Fixes. Buttons: Connected · Back · Phantom processes · Android 14 checklist · Termux battery page · CPU and GPU · System check · Vulkan repair · Package lock · Broken install · Missing files · Core tools · Shebang · Repo check · Repo refresh · Package lists · Change mirror · Keyring · Certificates · X11 repo · Audit · API check · Phone report · Command cache · Reload Termux · Storage link · Clean cache · Temp folder · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/more:fixes"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-mesh",
+   "title": "Meridian Parallel page: Tools › Mesh",
+   "body": "Meridian Parallel, page Tools › Mesh. Buttons: Connected · Back · Installed · Update · Upgrade · Search · Show package · Apt cache · Repair · Reinstall core · Format · Python+Pip · Node.js+NPM · Rust · Go · Ruby · PHP · Lua · Java JDK · Clang · CMake · Make · C/C++ build-essential · Git · Docker CLI · Folders · Storage · Home files · Find · Disk use · Vim · Neovim · Micro · Ripgrep · jq · Tree · Unzip · Rsync · Curl · Wget · Local model · On-device AI · llama server · GPU compute · Python job · Node service · Web page · Media box · Remote shell · Debian · Ubuntu · Termux API · Fastfetch · btop · htop · tmux · Zsh · FFmpeg · SQLite · Nmap.",
+   "url": "meridian:page/parallel/more:mesh"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-pc",
+   "title": "Meridian Parallel page: Tools › Pc",
+   "body": "Meridian Parallel, page Tools › Pc. It shows: Debian or Ubuntu in Termux. Buttons: Connected · Back · Check proot-distro · Install Debian · Open Debian · Install Ubuntu · Open Ubuntu · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/more:pc"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-phone",
+   "title": "Meridian Parallel page: Tools › Phone",
+   "body": "Meridian Parallel, page Tools › Phone. It shows: Live monitor · Throttling now · Fixed performance mode · Enhanced CPU responsiveness · Heat guard · Game auto temperature control · Restricted device performance · Samsung Game Optimizing Service (GOS) · Phantom process killer · Stop Samsung game services now · Restore everything to factory · Highest-clock core · Lock all CPU clusters to max · Cap CPU 2 steps below max · Lock GPU to max · Cap GPU 2 steps below max · GPU driver and Vulkan · Termux adb (when Wireless debugging is on). Settings on it: select: Now: — ; select: Now: — ; select: Now: — ; number: CPU limit °C ; number: GPU limit °C ; number: Battery limit °C ; select: When hot ; select: Now: — ; select: Now: — ; select: Now: — ; select: Now: — ; select: Now: —. Buttons: Connected · Back · Read · Apply · Copy · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/more:phone"
+  },
+  {
+   "id": "meridian-man-parallel-page-more-privacy",
+   "title": "Meridian Parallel page: Tools › Privacy",
+   "body": "Meridian Parallel, page Tools › Privacy. It shows: Your data is your own · 1. Zero servers and accounts · 2. Termux bonding · 3. Keys stay in Chat · 4. Support mail. Buttons: Connected · Back · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦.",
+   "url": "meridian:page/parallel/more:privacy"
+  },
+  {
+   "id": "meridian-man-nullcloud-page-view-home",
+   "title": "Meridian NullCloud page: Home",
+   "body": "Meridian NullCloud, page Home. It shows: What should we write, learn or scrape today? · Any page, the way you need it.. Settings on it: text:. Buttons: Connect · Go · Learn · Write · Scrape · MODEL Not running None yet · MODE Standalone Uses its own model · Open Model · Read a link · PDF · Paste text · Library · Home · Read · Model · ‹ · ✦.",
+   "url": "meridian:page/nullcloud/view:home"
+  },
+  {
+   "id": "meridian-man-nullcloud-page-view-library",
+   "title": "Meridian NullCloud page: Library",
+   "body": "Meridian NullCloud, page Library. It shows: Your reads land here. Buttons: Connect · Back · Read something · Home · Read · Library · Model · ‹ · ✦.",
+   "url": "meridian:page/nullcloud/view:library"
+  },
+  {
+   "id": "meridian-man-nullcloud-page-view-read",
+   "title": "Meridian NullCloud page: Read",
+   "body": "Meridian NullCloud, page Read. Settings on it: text: SOURCE ; text: Answer language (optional). Buttons: Connect · Back · Paste · PDF · Clear · Summarize · Bullet points · Key points · What it's about · Knowledge & facts · Recipe · How-to steps · Claims check · Simple words · Translate · Ask · Run on this phone · Home · Read · Library · Model · ‹ · ✦.",
+   "url": "meridian:page/nullcloud/view:read"
+  },
+  {
+   "id": "meridian-man-nullcloud-page-view-settings",
+   "title": "Meridian NullCloud page: Settings",
+   "body": "Meridian NullCloud, page Settings. It shows: LOOK · FEEL · INTERNET. Settings on it: slider: Window ; text: Brave Search key ; text: SearXNG address. Buttons: Connect · Back · System · Dark · Light · OLED · On · Off · High · Mid · Low · Check the connection · Licenses · Report a problem · Active · Manual only · Save · Clear fetch cache · Clear research list · Home · Read · Library · Model · ‹ · ✦.",
+   "url": "meridian:page/nullcloud/view:settings"
+  },
+  {
+   "id": "meridian-man-nullcloud-page-view-tools",
+   "title": "Meridian NullCloud page: Tools",
+   "body": "Meridian NullCloud, page Tools. It shows: Not right? Enter your phone · Or choose a file · Advanced. Settings on it: text: Phone name ; select: RAM2 GB3 GB4 GB6 GB8 GB10 GB12 GB16 GB18 GB24 GB ; text: Chip ; number: Threads ; number: GPU layers ; number: Context. Buttons: Connect · Back · Always standalone · Save · Auto · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · LFM Open License · Download · 1.1 GB · Download · 1.6 GB · Apache 2.0 · Download · 5.3 GB · Find models on this phone · Choose model file (.gguf) · Start model · Install engine · Home · Read · Library · Model · ‹ · ✦.",
+   "url": "meridian:page/nullcloud/view:tools"
+  }
+ ]
+}

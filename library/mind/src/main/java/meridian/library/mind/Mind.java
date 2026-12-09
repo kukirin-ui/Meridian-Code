@@ -38,6 +38,8 @@ public final class Mind {
     public static final int CHUNK = 1200, MAX_LIMIT = 50;
     public static final double LAMBDA = 0.98;
     static final Pattern ID = Pattern.compile("[a-z][a-z0-9-]{2,63}");
+    /** a record id an app may give (lower case, digits and dashes, 3..64) */
+    public static boolean validId(String id) { return id != null && ID.matcher(id).matches(); }
     static final Set<String> KINDS = Set.of("doc", "card", "skill", "ctx");
 
     private final Db db; private final LongSupplier now; private final Supplier<String> ids;

@@ -4,12 +4,39 @@
  "id": "refresh",
  "name": "Refresh",
  "kind": "service",
- "state": "planned",
- "purpose": "Core's knowledge: refresh.",
- "after": [],
- "found": [],
+ "state": "built",
+ "purpose": "On every update and every start of Core: the release history and Aurora's manual become context cards in Core's Mind (stable ids, unchanged cards not rewritten, gone ones retired), and the maintenance helpers look again.",
+ "after": [
+  "kernel/json",
+  "core/secrets",
+  "library/mind",
+  "bus/ports",
+  "care/survival",
+  "care/maintenance"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Refresh.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/RefreshReceiver.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "docs/history/releases.json"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "docs/manual/manual.json"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Core's knowledge: refresh."
+ "manual": "Refresh: what is new reaches Aurora by itself.",
+ "test_with": [
+  "library/test-db"
+ ]
 }

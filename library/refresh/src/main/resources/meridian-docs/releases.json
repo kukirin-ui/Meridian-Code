@@ -1,0 +1,3770 @@
+[
+ {
+  "version": "3.0.18",
+  "id": "v3018",
+  "tag": "",
+  "date": "2026-12-01",
+  "channel": "prepared",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Labs tests the phone.** A new Test tab, first in Labs, finds every test that fits what you pick (this phone, your imported material or a fetched source) and runs them all. Each result has a status (PASS, FAIL, BLOCKED, NOT TESTED, UNKNOWN) and the evidence behind it (DEVICE, HOST, SOURCE). Nothing passes without its output kept with it.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The phone, read through Meridian Core.** Treble, verified boot, SELinux mode and denials, loaded kernel modules, the kernel's common-kernel branch, every HAL the vendor declares against what is really registered (a follow-up tells a lazy HAL from a broken one), init services stuck restarting, crashes and ANRs. What needs root or a runner says so: BLOCKED, with the reason.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Your material, checked.** Archives are unpacked in the sandbox. A kernel tree is compared with the running kernel and its arm64 defconfigs are listed; init .rc, SELinux, VINTF and Android.bp files go through Android Lab's parsers; vendor libraries and binaries are checked for missing libraries and the wrong architecture; .ko modules for a vermagic that matches the running kernel; and your tree is compared with the Android Common Kernel.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Library sources tested.** Test this source: the branch exists on the server, the license file says what the Library claims, and the fetched objects are intact.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Android Auto feed.** Runs the tests again and again. Each cycle finds new tests (new material, a fetched source, a new access level) and marks a PASS that turns FAIL as a regression and a FAIL that turns PASS as fixed.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Readings and reports.** CPU, GPU and battery temperature and RAM come from Meridian Core, the one reader. Labs also shows its sandbox size and the free space, writes a report for every run (report.md and report.json in the session) and removes old sessions when you ask.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One Fixer.** The Generator and the Forge are back on the Fixer page, under \"Practice and generate\". A failed Labs test has Open in the Fixer.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Labs builds Android too.** A new Build tab works the Fixer's way. Practice cases come from 12 HAL stacks (camera provider, audio, sensors, power, thermal, health, vibrator, lights, USB, GNSS, NFC, Bluetooth), 4 kernel drivers, and single parts (init service, VINTF, SELinux, Android.bp, device tree, Kconfig). Each case has 1, 2 or 3 faults at Easy, Normal, Hard or Expert. Pick several parts, set the pause and the number of cases, or leave the Android Auto feed running.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Real stacks, really checked.** A HAL stack is written as on a real phone: Android.bp, its init service, VINTF fragment, SELinux domain, file label and main.cpp. A driver stack has the C driver, Kbuild, Kconfig, defconfig and the device tree node with the same compatible. Android Lab's parsers check each file and the files against each other, and dtc compiles the device tree when it is installed.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Repairs that prove themselves.** The repair ladder fixes each finding in its own place without seeing the answer, then the Fixer takes over. A case counts as fixed only when no error is left and every file means what the clean case meant. Proven fixes become cards in Core's library.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Make a component, check your files.** Describe a HAL or a driver and Labs writes the whole stack into the sandbox as material, ready for Labs › Test, and builds the driver as a .ko against the fetched common kernel. Paste your own Android files to check them together and repair them.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The whole phone, mapped.** 64 parts in 12 layers, from the hardware, boot chain and kernel through drivers, HALs, native services, security, Treble, the framework and apps to the build and firmware. Each part shows what Labs can test, make, build and find for it today, and what it cannot yet.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Sources from GitHub.** Find on GitHub searches device trees, kernels, vendor files, HALs, drivers and policy, with ready searches for this phone. A source keeps its license, part, Android version, phone and chip. New starting points: the AOSP hardware/interfaces and system/sepolicy mirrors, mainline Linux and TheMuppets.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The knowledge tree in Labs.** The phone problems you solved for people are placed on the parts of the phone they are about, so each part shows what is fixed (proven on a device or a checked answer), what is still open and the how-tos. Their symptoms become a phone test: a card whose error shows up in this phone's logs is named with its fix. A card's read-only commands can run from Labs; anything that flashes, mounts or writes stays a manual step.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Virtual phones and kernel builds on our own runner.** Labs starts our own GitHub workflow from Termux: a virtual Android phone booted and tested (boot, services, SELinux, crashes, ANRs, init, packages, an app start, a second boot) or the Android Common Kernel built for this phone's branch. The results come back into the Test tab as EMULATOR and HOST evidence.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Your kernel against the official release list.** Labs reads the certified GKI release builds for your branch and tells you whether the phone runs the certified kernel or one the maker rebuilt. It also checks whether the phone can run virtual machines itself (AVF).",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Our own SELinux tools.** Turn denials (from a Test run or pasted) into allow rules, checked before you use them, and search which rules let a domain reach a type.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Hardware on the map.** A hardware layer: test points and emergency modes, buttons and flex cables, battery and charging port, screen, antennas and SIM.",
+    "kind": ""
+   }
+  ],
+  "site": [],
+  "site_date": "",
+  "highlights": [
+   "**Labs tests the phone.** A new Test tab, first in Labs, finds every test that fits what you pick (this phone, your imported material or a fetched source) and runs them all. Each result has a status (PASS, FAIL, BLOCKED, NOT TESTED, UNKNOWN) and the evidence behind it (DEVICE, HOST, SOURCE). Nothing passes without its output kept with it.",
+   "**The phone, read through Meridian Core.** Treble, verified boot, SELinux mode and denials, loaded kernel modules, the kernel's common-kernel branch, every HAL the vendor declares against what is really registered (a follow-up tells a lazy HAL from a broken one), init services stuck restarting, crashes and ANRs. What needs root or a runner says so: BLOCKED, with the reason.",
+   "**Your material, checked.** Archives are unpacked in the sandbox. A kernel tree is compared with the running kernel and its arm64 defconfigs are listed; init .rc, SELinux, VINTF and Android.bp files go through Android Lab's parsers; vendor libraries and binaries are checked for missing libraries and the wrong architecture; .ko modules for a vermagic that matches the running kernel; and your tree is compared with the Android Common Kernel.",
+   "**Library sources tested.** Test this source: the branch exists on the server, the license file says what the Library claims, and the fetched objects are intact.",
+   "**Android Auto feed.** Runs the tests again and again. Each cycle finds new tests (new material, a fetched source, a new access level) and marks a PASS that turns FAIL as a regression and a FAIL that turns PASS as fixed.",
+   "**Readings and reports.** CPU, GPU and battery temperature and RAM come from Meridian Core, the one reader. Labs also shows its sandbox size and the free space, writes a report for every run (report.md and report.json in the session) and removes old sessions when you ask.",
+   "**One Fixer.** The Generator and the Forge are back on the Fixer page, under \"Practice and generate\". A failed Labs test has Open in the Fixer.",
+   "**Labs builds Android too.** A new Build tab works the Fixer's way. Practice cases come from 12 HAL stacks (camera provider, audio, sensors, power, thermal, health, vibrator, lights, USB, GNSS, NFC, Bluetooth), 4 kernel drivers, and single parts (init service, VINTF, SELinux, Android.bp, device tree, Kconfig). Each case has 1, 2 or 3 faults at Easy, Normal, Hard or Expert. Pick several parts, set the pause and the number of cases, or leave the Android Auto feed running.",
+   "**Real stacks, really checked.** A HAL stack is written as on a real phone: Android.bp, its init service, VINTF fragment, SELinux domain, file label and main.cpp. A driver stack has the C driver, Kbuild, Kconfig, defconfig and the device tree node with the same compatible. Android Lab's parsers check each file and the files against each other, and dtc compiles the device tree when it is installed.",
+   "**Repairs that prove themselves.** The repair ladder fixes each finding in its own place without seeing the answer, then the Fixer takes over. A case counts as fixed only when no error is left and every file means what the clean case meant. Proven fixes become cards in Core's library.",
+   "**Make a component, check your files.** Describe a HAL or a driver and Labs writes the whole stack into the sandbox as material, ready for Labs › Test, and builds the driver as a .ko against the fetched common kernel. Paste your own Android files to check them together and repair them.",
+   "**The whole phone, mapped.** 64 parts in 12 layers, from the hardware, boot chain and kernel through drivers, HALs, native services, security, Treble, the framework and apps to the build and firmware. Each part shows what Labs can test, make, build and find for it today, and what it cannot yet.",
+   "**Sources from GitHub.** Find on GitHub searches device trees, kernels, vendor files, HALs, drivers and policy, with ready searches for this phone. A source keeps its license, part, Android version, phone and chip. New starting points: the AOSP hardware/interfaces and system/sepolicy mirrors, mainline Linux and TheMuppets.",
+   "**The knowledge tree in Labs.** The phone problems you solved for people are placed on the parts of the phone they are about, so each part shows what is fixed (proven on a device or a checked answer), what is still open and the how-tos. Their symptoms become a phone test: a card whose error shows up in this phone's logs is named with its fix. A card's read-only commands can run from Labs; anything that flashes, mounts or writes stays a manual step.",
+   "**Virtual phones and kernel builds on our own runner.** Labs starts our own GitHub workflow from Termux: a virtual Android phone booted and tested (boot, services, SELinux, crashes, ANRs, init, packages, an app start, a second boot) or the Android Common Kernel built for this phone's branch. The results come back into the Test tab as EMULATOR and HOST evidence.",
+   "**Your kernel against the official release list.** Labs reads the certified GKI release builds for your branch and tells you whether the phone runs the certified kernel or one the maker rebuilt. It also checks whether the phone can run virtual machines itself (AVF).",
+   "**Our own SELinux tools.** Turn denials (from a Test run or pasted) into allow rules, checked before you use them, and search which rules let a domain reach a type.",
+   "**Hardware on the map.** A hardware layer: test points and emergency modes, buttons and flex cables, battery and charging port, screen, antennas and SIM."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": "docs/history/notes/3.0.18.md"
+ },
+ {
+  "version": "3.0.17",
+  "id": "v3017",
+  "tag": "",
+  "date": "2026-12-01",
+  "channel": "prepared",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Motion On, smooth again.** The living background no longer freezes the screen every two seconds. It was reading the theme's colour every 2 s in a way that made the WebView work out the style of the whole page again; on a long page, like the Fixer's output, that took long enough to drop frames. The colour is now read only when the theme or the accent changes. All five apps.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora and the Deck in one drawer.** Both orbs live in a drawer on the right edge, always in the same place, on every page and in every app. Its tab opens and closes it; closed, the tab shows a dot while work runs or something waits. They no longer move with a scroll, a sheet or her card.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A lighter Deck orb.** While work runs, a serpent of light chases its own tail along the orb's edge. The compositor turns it, so it stays smooth while the Fixer is busy.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The Fixer has its own page.** Diagnose is now called the Fixer, and its page is the Fixer alone: the Generator and Forge moved to Labs.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Labs.** A new entry in Parallel's bottom bar (Files moved into Tools): Reproduce (Repro Lab), Engineer (the Android Engineering Engine), Generate, Material and Library in one page. One target bar on every tab says what is tested: the phone, Android, kernel, chip, vendor build, Termux, the sandbox session and the component you chose.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Your own material, in a sandbox.** Bring in kernel sources, vendor files, system images, repositories, configs and patches by their path. Labs checks the size, copies them into the session's sandbox with a SHA-256, and lets you inspect, replace or remove them; the originals are only read. Sliders set the sandbox size limit, the time per command and how much Inspect shows.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A clearer Generator.** Choose what to generate (practice cases, a program you describe, code on request, your own code), pick a level (Easy, Normal, Hard, Expert: each says what it sets), and follow each case through four steps: write, fix, prove in the Sandbox, keep.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A Library with provenance.** Official sources first, each with its maintainer, branch, license, how it fits this phone (the common kernel branch is matched to this phone's kernel), the day its license was looked at, and the exact commit once fetched into the sandbox. Sources licensed package by package or not at all are kept apart. Add your own.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The right version number.** Chat, Gaming, Parallel and NullCloud told Core they were 2.5.0, a number written into the shared shell long ago; they now report the version Android has installed.",
+    "kind": ""
+   }
+  ],
+  "site": [],
+  "site_date": "",
+  "highlights": [
+   "**Motion On, smooth again.** The living background no longer freezes the screen every two seconds. It was reading the theme's colour every 2 s in a way that made the WebView work out the style of the whole page again; on a long page, like the Fixer's output, that took long enough to drop frames. The colour is now read only when the theme or the accent changes. All five apps.",
+   "**Aurora and the Deck in one drawer.** Both orbs live in a drawer on the right edge, always in the same place, on every page and in every app. Its tab opens and closes it; closed, the tab shows a dot while work runs or something waits. They no longer move with a scroll, a sheet or her card.",
+   "**A lighter Deck orb.** While work runs, a serpent of light chases its own tail along the orb's edge. The compositor turns it, so it stays smooth while the Fixer is busy.",
+   "**The Fixer has its own page.** Diagnose is now called the Fixer, and its page is the Fixer alone: the Generator and Forge moved to Labs.",
+   "**Labs.** A new entry in Parallel's bottom bar (Files moved into Tools): Reproduce (Repro Lab), Engineer (the Android Engineering Engine), Generate, Material and Library in one page. One target bar on every tab says what is tested: the phone, Android, kernel, chip, vendor build, Termux, the sandbox session and the component you chose.",
+   "**Your own material, in a sandbox.** Bring in kernel sources, vendor files, system images, repositories, configs and patches by their path. Labs checks the size, copies them into the session's sandbox with a SHA-256, and lets you inspect, replace or remove them; the originals are only read. Sliders set the sandbox size limit, the time per command and how much Inspect shows.",
+   "**A clearer Generator.** Choose what to generate (practice cases, a program you describe, code on request, your own code), pick a level (Easy, Normal, Hard, Expert: each says what it sets), and follow each case through four steps: write, fix, prove in the Sandbox, keep.",
+   "**A Library with provenance.** Official sources first, each with its maintainer, branch, license, how it fits this phone (the common kernel branch is matched to this phone's kernel), the day its license was looked at, and the exact commit once fetched into the sandbox. Sources licensed package by package or not at all are kept apart. Add your own.",
+   "**The right version number.** Chat, Gaming, Parallel and NullCloud told Core they were 2.5.0, a number written into the shared shell long ago; they now report the version Android has installed."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": "docs/history/notes/3.0.17.md"
+ },
+ {
+  "version": "3.0.16",
+  "id": "v3016",
+  "tag": "",
+  "date": "2026-12-01",
+  "channel": "prepared",
+  "notes": [
+   {
+    "group": "",
+    "text": "**No more render bleed.** While Aurora's window is open, the glass cards under it stop sampling the page, so no dark rectangles stay on them. Core's playbook card is solid; nothing behind it shows through.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core's page stays alive.** A new Memory Governor in Core watches the phone's memory (normal, low, critical) and keeps Core's page as important as Core itself while memory is normal, so Android stops ending the hidden page first. When memory does get low, every family page lets go of what it can rebuild before Android has to step in, and after an end Core waits a moment before it brings its page back.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Honest crash reports.** When Android ends a page to free memory, the Flight recorder says so in plain words, with the phone's free memory at that moment, and \"Why did it fail?\" explains it instead of guessing unrelated causes.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Playbook Lab.** The engineering playbooks' Sandbox check runs in a window you can watch in Parallel: every playbook, its state with a running timer, the code that ran, what it printed, the exit code, what Core kept, and a timed log. Run all, one, or stop.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Motion levels, redefined.** High: every effect at 60 frames a second. Mid: lighter effects at 60. Low: Mid's picture at 30.",
+    "kind": ""
+   }
+  ],
+  "site": [],
+  "site_date": "",
+  "highlights": [
+   "**No more render bleed.** While Aurora's window is open, the glass cards under it stop sampling the page, so no dark rectangles stay on them. Core's playbook card is solid; nothing behind it shows through.",
+   "**Core's page stays alive.** A new Memory Governor in Core watches the phone's memory (normal, low, critical) and keeps Core's page as important as Core itself while memory is normal, so Android stops ending the hidden page first. When memory does get low, every family page lets go of what it can rebuild before Android has to step in, and after an end Core waits a moment before it brings its page back.",
+   "**Honest crash reports.** When Android ends a page to free memory, the Flight recorder says so in plain words, with the phone's free memory at that moment, and \"Why did it fail?\" explains it instead of guessing unrelated causes.",
+   "**Playbook Lab.** The engineering playbooks' Sandbox check runs in a window you can watch in Parallel: every playbook, its state with a running timer, the code that ran, what it printed, the exit code, what Core kept, and a timed log. Run all, one, or stop.",
+   "**Motion levels, redefined.** High: every effect at 60 frames a second. Mid: lighter effects at 60. Low: Mid's picture at 30."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": "docs/history/notes/3.0.16.md"
+ },
+ {
+  "version": "3.0.15",
+  "id": "v3015",
+  "tag": "",
+  "date": "2026-11-30",
+  "channel": "prepared",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Core guards what it knows.** No secret enters the shared knowledge: every learned card is masked on save and sync, and Core refuses one that still holds a secret, using the same rules as the family's sanitizer. A card an app calls \"verified\" is the app's claim (SOURCE), never Core's VERIFIED.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core knows every app.** Each app's maintainer checks in with Core (when it opened, the port topology it was built with, the modules it carries), and Core judges it from facts it reads itself: missing, registered, stale, degraded, active or idle. A check-in alone is never healthy.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Repairs say how they ended.** Every repair answers PASS, FAIL, UNRESOLVED, CANCELLED, BLOCKED or INFRASTRUCTURE_ERROR, with the reason, in the Trust Ledger; starting a repair is no longer reported as repaired. A crashing page is recreated at most twice in 2 minutes, then Safe Mode.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Android Lab engineers Android (Retro Lab).** A new Engineering pane checks device trees, kernel configs, SELinux, init, VINTF, manifests and build files, proposes reviewable unified diffs, applies them only after approval and builds and proves fixes through Repro Lab, up to REGRESSION_VERIFIED. Nothing is claimed as tested on a phone unless a real device run was imported; flashing and other root-only steps are blocked, not simulated.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Aurora hears you again.** Her ears and wake word come back after updates and restarts when you wanted them, the way Android allows. One tap, a sentence and a pause is enough; the microphone shows that it listens, or says why it cannot. Chat hands over to Aurora's ears when the phone's speech service stays silent.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Knowledge refreshes on every update.** Each update puts Meridian's release history into Core's Mind, so Aurora answers what is new from Core.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Search by meaning starts for real.** It is ready only when an embedding really comes back; Health › Repair shows that it runs and ends with PASS, FAIL or UNRESOLVED and the reason, never a bare \"exit 0\".",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Engineering playbooks in Core.** Thirteen engineering playbooks (evidence-first debugging, test-first repair, build triage, reviews and more) come into Core's knowledge as SOURCE. Core's first card asks you to check them: Parallel runs the four that have a runnable drill in its Sandbox; a pass makes that playbook OBSERVED (a Sandbox pass, not a phone check) and a failure leaves it at SOURCE. The nine review methods have nothing to run and stay SOURCE.",
+    "kind": ""
+   }
+  ],
+  "site": [],
+  "site_date": "",
+  "highlights": [
+   "**Core guards what it knows.** No secret enters the shared knowledge: every learned card is masked on save and sync, and Core refuses one that still holds a secret. A card an app calls \"verified\" is never Core's VERIFIED.",
+   "**Core knows every app.** Each app's maintainer checks in with Core, and Core judges it from facts it reads itself (installed, updated, crashing, built with the same ports): missing, stale, degraded or active.",
+   "**Repairs say how they ended.** Every repair answers PASS, FAIL, UNRESOLVED, BLOCKED or an infrastructure error, with the reason; starting a repair is no longer reported as repaired.",
+   "**Android Lab engineers Android.** A new Engineering pane checks device trees, kernel configs, SELinux, init, VINTF, manifests and build files, proposes reviewable diffs, and builds and proves fixes through Repro Lab. Nothing is claimed as tested on a phone unless it was.",
+   "**Aurora hears you again.** Her ears and wake word come back after updates and restarts when you wanted them, and the microphone shows that it listens or says why it cannot.",
+   "**Knowledge refreshes on every update.** Each update puts Meridian's release history into Core, so Aurora can answer what is new.",
+   "**Search by meaning starts for real.** Repair waits for a real answer from the search service and shows that it runs and how it ended.",
+   "**Engineering playbooks in Core.** Thirteen engineering playbooks come into Core's knowledge. Core's first card lets you check them: Parallel's Sandbox runs the four that have a drill, each pass is raised to OBSERVED, and the rest stay SOURCE."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": "docs/history/notes/3.0.15.md"
+ },
+ {
+  "version": "3.0.1.4",
+  "id": "v3014",
+  "tag": "v3.0.1.4",
+  "date": "2026-11-30",
+  "channel": "stable",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Repro Lab keeps evidence you can trust.** One family sanitizer (meridian-secrets) masks secrets before anything is logged, shown, exported or sent to Core, also in Termux's own logs; without it nothing is logged or exported. Every run is pass, fail or unresolved: a timeout, a cut-off run or a runner that did not answer is never a pass and never a new failure.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Proven means proven.** A fix counts only after the failure was recorded by a finished run, something changed since (a linked recipe or an update), and 3 Sandbox runs plus 1 Termux run all passed. Core keeps it as OBSERVED, never as phone-verified, and a regression takes the proof back.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**One card per problem.** Repro Lab writes to Core under one stable card (repro-<problem>) that changes in place; a deleted problem's card is retired and can be restored for 90 days.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Training data from proven fixes.** Repro Lab exports proven fixes as sanitized JSONL, one record per line (schema meridian.repro.training.v1): the failure, the commands and files, the repair with its diff and description, the proof runs, the environment before and after. Only complete, proven cases with Core's trust; nothing is trained automatically.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Android Lab runs Repro.** Android Lab has a Repro pane: Replay, Recheck, Minimize, the proof, the evidence and the sanitized export, run by Repro Lab itself on the same problem and card, with PASS, FAIL and UNRESOLVED as Repro gives them. A step whose prerequisite is missing does not start; a timeout or a lost runner is UNRESOLVED; Stop is honest about what it stops.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Calmer under pressure.** Minimize treats an unfinished try as unknown and stops after three in a row; when storage is critical Repro Lab waits instead of writing, and Core writes wait in a queue while Core recovers.",
+    "kind": ""
+   }
+  ],
+  "site": [],
+  "site_date": "",
+  "highlights": [
+   "**Repro Lab keeps evidence you can trust.** One family sanitizer masks secrets before anything is logged, shown, exported or sent to Core, and every run is pass, fail or unresolved: a timeout or a runner that did not answer is never a pass.",
+   "**Proven means proven.** A fix counts only after the failure was recorded, something changed, and 3 Sandbox runs plus 1 Termux run all passed. Core keeps it as OBSERVED, never as phone-verified.",
+   "**One card per problem.** Repro Lab's knowledge goes to Core under one stable card that changes in place, and a deleted problem's card is retired, not silently removed.",
+   "**Training data from proven fixes.** Each proven fix can be exported as one sanitized record (meridian.repro.training.v1): the failure, the files, the repair with its diff and the proof. Nothing is trained automatically.",
+   "**Android Lab runs Repro.** A new Repro pane takes a problem through Replay, Recheck, Minimize, the proof, the evidence and the export, with Repro Lab's own PASS, FAIL and UNRESOLVED.",
+   "**Calmer under pressure.** Minimize stops when the runner keeps failing, and when storage is critical Repro Lab waits instead of writing."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": "docs/history/notes/3.0.1.4.md"
+ },
+ {
+  "version": "3.0.13",
+  "id": "v3013",
+  "tag": "v3.0.13",
+  "date": "2026-11-30",
+  "channel": "stable",
+  "notes": [
+   {
+    "group": "",
+    "text": "Parallel has a new Android Lab page (Home and Tools: Android Lab). It is an engineering workspace for Android problems: device profiles, sessions with hypotheses and evidence, scenarios, a case library, and checks that run in Termux through the same runner as Parallel's console. Nothing runs until you start it, automatic mode stays off unless you give it a scope, and a result is only called verified after a separate recheck passed. Simulated and host-only results stay labelled as such. It is not a virtual machine: a command runs in a Lab folder in Termux and the page says so. Exports leave out passwords, tokens and email addresses.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "A fix that Meridian's library keeps as proven or verified now also becomes a card in Core's Knowledge Tree. Each fix has one card: storing the same fix again updates that card instead of adding a copy.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "The card says how far the fix was checked. A fix that only passed in the sandbox is marked \"PROVEN (sandbox)\". Only a fix confirmed on this phone (by Diagnose or by you) is marked \"VERIFIED (phone)\", and a card never drops back from phone-verified to sandbox. Library search shows the same grade.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Lessons do not become cards. If writing the card fails, the library entry is still saved.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "In the Knowledge Tree, \"Learned on this phone\" is shown in cyan instead of orange.",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Parallel has a new Android Lab page (Home and Tools: Android Lab).",
+   "A fix that Meridian's library keeps as proven or verified now also becomes a card in Core's Knowledge Tree.",
+   "The card says how far the fix was checked.",
+   "Lessons do not become cards.",
+   "In the Knowledge Tree, \"Learned on this phone\" is shown in cyan instead of orange."
+  ],
+  "site_date": "2026-11-30",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "3.0.12",
+  "id": "v3012",
+  "tag": "v3.0.12",
+  "date": "2026-11-29",
+  "channel": "stable",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Aurora, your assistant in every app.** She introduces herself, learns your name (shared with her voice), shows you around from what is really done on this phone (a ring on the button to tap; a step ends when you did it), explains what is on the screen, answers through Chat's model when it runs, and speaks up rarely: look-alike cards to merge, Health needs you, a benchmark running. Talk to Aurora is in the orb.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Chat's model hears Aurora.** Questions about the phone, setup, an error, a running task or the screen go with her current facts; \"Aurora checked\" under the answer shows exactly what she gave it. The model also gets the tree's cards with their status.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Cards from you.** \"Aurora, remember that…\" becomes a card from the owner, which every model treats as his experience.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A fuller voice.** Kokoro's full model instead of the compressed one, on four cores.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Knowledge outcomes in Core.** Card confirmations against failures, sandbox results apart, per app; drawn when Settings opens.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**NullCloud learns from agreement.** A fact becomes an ICM card only from two independent sites; Core checks the registrable domains itself and records every decision in the Trust Ledger. One site stays a source document.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**No more frozen screens.** When Android stops an app's page, every app starts the screen over with a new WebView (twice within 120 s), then shows Safe Mode with Try again and Close; Core too.",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "**Aurora, your assistant in every app.** She introduces herself, learns your name (shared with her voice), shows you around from what is really done on this phone (a ring on the button to tap; a step ends when you did…",
+   "**Chat's model hears Aurora.** Questions about the phone, setup, an error, a running task or the screen go with her current facts; \"Aurora checked\" under the answer shows exactly what she gave it.",
+   "**Cards from you.** \"Aurora, remember that…\" becomes a card from the owner, which every model treats as his experience.",
+   "**A fuller voice.** Kokoro's full model instead of the compressed one, on four cores.",
+   "**Knowledge outcomes in Core.** Card confirmations against failures, sandbox results apart, per app; drawn when Settings opens.",
+   "**NullCloud learns from agreement.** A fact becomes an ICM card only from two independent sites; Core checks the registrable domains itself and records every decision in the Trust Ledger.",
+   "**Aurora, your assistant in every app.** She introduces herself, learns your name (shared with her voice), shows you around from what is really done on this phone (a ring on the button to tap; a step ends when you did it), explains what is on the screen, answers through Chat's model when it runs, and speaks up rarely: look-alike cards to merge, Health needs you, a benchmark running. Talk to Aurora is in the orb.",
+   "**Chat's model hears Aurora.** Questions about the phone, setup, an error, a running task or the screen go with her current facts; \"Aurora checked\" under the answer shows exactly what she gave it. The model also gets the tree's cards with their status.",
+   "**Cards from you.** \"Aurora, remember that…\" becomes a card from the owner, which every model treats as his experience.",
+   "**A fuller voice.** Kokoro's full model instead of the compressed one, on four cores.",
+   "**Knowledge outcomes in Core.** Card confirmations against failures, sandbox results apart, per app; drawn when Settings opens.",
+   "**NullCloud learns from agreement.** A fact becomes an ICM card only from two independent sites; Core checks the registrable domains itself and records every decision in the Trust Ledger. One site stays a source document.",
+   "**No more frozen screens.** When Android stops an app's page, every app starts the screen over with a new WebView (twice within 120 s), then shows Safe Mode with Try again and Close; Core too."
+  ],
+  "site_date": "2026-11-30",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "3.0.11",
+  "id": "v3011",
+  "tag": "v3.0.11",
+  "date": "2026-11-29",
+  "channel": "stable",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Aurora, your assistant in every app.** She introduces herself, learns your name (shared with her voice), shows you around from what is really done on this phone (a ring on the button to tap; a step ends when you did it), explains what is on the screen, answers through Chat's model when it runs, and speaks up rarely: look-alike cards to merge, Health needs you, a benchmark running. Talk to Aurora is in the orb.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Chat's model hears Aurora.** Questions about the phone, setup, an error, a running task or the screen go with her current facts; \"Aurora checked\" under the answer shows exactly what she gave it. The model also gets the tree's cards with their status.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Cards from you.** \"Aurora, remember that…\" becomes a card from the owner, which every model treats as his experience.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A fuller voice.** Kokoro's full model instead of the compressed one, on four cores.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Knowledge outcomes in Core.** Card confirmations against failures, sandbox results apart, per app; drawn when Settings opens.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**NullCloud learns from agreement.** A fact becomes an ICM card only from two independent sites; Core checks the registrable domains itself and records every decision in the Trust Ledger. One site stays a source document.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**No more frozen screens.** When Android stops an app's page, every app starts the screen over with a new WebView (twice within 120 s), then shows Safe Mode with Try again and Close; Core too.",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "**Aurora, your assistant in every app.** She introduces herself, learns your name, shows you around from what is really done on this phone, explains what is on the screen, and speaks up only when something needs you.",
+   "**Chat's model hears Aurora.** A question about the phone goes with her current facts, and \"Aurora checked\" under the answer shows what she gave it.",
+   "**Cards from you.** Say \"Aurora, remember that…\" and what you know becomes a card every model treats as your experience.",
+   "**A fuller voice.** Aurora speaks with Kokoro's full model.",
+   "**Knowledge outcomes in Core.** How often the family's cards proved right, with sandbox results apart and each app's share.",
+   "**NullCloud learns from agreement.** A fact becomes a card only when two independent sites state it, and Core checks the sources itself."
+  ],
+  "site_date": "2026-11-30",
+  "highlights": [
+   "**Aurora, your assistant in every app.** She introduces herself, learns your name, shows you around from what is really done on this phone, explains what is on the screen, and speaks up only when something needs you.",
+   "**Chat's model hears Aurora.** A question about the phone goes with her current facts, and \"Aurora checked\" under the answer shows what she gave it.",
+   "**Cards from you.** Say \"Aurora, remember that…\" and what you know becomes a card every model treats as your experience.",
+   "**A fuller voice.** Aurora speaks with Kokoro's full model.",
+   "**Knowledge outcomes in Core.** How often the family's cards proved right, with sandbox results apart and each app's share.",
+   "**NullCloud learns from agreement.** A fact becomes a card only when two independent sites state it, and Core checks the sources itself."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "3.0.10",
+  "id": "v3010",
+  "tag": "v3.0.10",
+  "date": "2026-11-28",
+  "channel": "stable",
+  "notes": [
+   {
+    "group": "",
+    "text": "**Aurora hears you on quiet microphones.** Core brings the microphone up to a speaking level (Android's gain control where the phone has it, then Core's own, at most +20 dB), and when she hears her name the phone buzzes and shows \"Aurora is listening…\".",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Teaching her a word never gets stuck.** Say it has a Stop, gives up by itself after 12 s when nothing is heard, and says why; the Ears page has a microphone check (the loudest level of the last 3 s, her name, what she understood).",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Health in Core.** Everything that went wrong anywhere in Meridian, in one place, with Repair or Leave it; Read only shows, Read-write repairs the safe ones by itself (at most 3 tries a day each).",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Setup keeps what you already have.** Core looks at what Termux holds (tools, search, the 0.6B model by its checksum) before downloading anything; the Croatian translator is optional.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**A smoother Deck.** Back returns to the deck, Core's deck opens the other apps, Find a card opens no keyboard by itself, a crash seen once is seen in every app, and the screen stays smooth while the deck is open.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**The right temperature.** The phone's own skin sensor, never the charger or the USB port.",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "**Core's knowledge check fixed.** Long records in the Trust Ledger no longer block Core (Survival Mode stayed in Recovery).",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "**Aurora hears you on quiet microphones.** Core brings the microphone up to a speaking level, and when she hears her name the phone buzzes and shows \"Aurora is listening…\".",
+   "**Health in Core.** Everything that went wrong anywhere in Meridian, in one place, with Repair or Leave it; Read only shows, Read-write repairs the safe ones by itself.",
+   "**Setup keeps what you already have.** Core looks at what Termux holds before downloading anything; the Croatian translator is now optional.",
+   "**A smoother Deck.** Back returns to the deck, Core's deck opens the other apps, no keyboard pops up by itself, and the screen stays smooth while the deck is open."
+  ],
+  "site_date": "2026-11-30",
+  "highlights": [
+   "**Aurora hears you on quiet microphones.** Core brings the microphone up to a speaking level, and when she hears her name the phone buzzes and shows \"Aurora is listening…\".",
+   "**Health in Core.** Everything that went wrong anywhere in Meridian, in one place, with Repair or Leave it; Read only shows, Read-write repairs the safe ones by itself.",
+   "**Setup keeps what you already have.** Core looks at what Termux holds before downloading anything; the Croatian translator is now optional.",
+   "**A smoother Deck.** Back returns to the deck, Core's deck opens the other apps, no keyboard pops up by itself, and the screen stays smooth while the deck is open."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "3.0.00",
+  "id": "v3000",
+  "tag": "v3.0.00",
+  "date": "2026-11-24",
+  "channel": "stable",
+  "notes": [
+   {
+    "group": "New in this build",
+    "text": "**Meridian Deck, in all five apps.** One orb, always at hand: tap it for the Command deck (search every action on the screen, pin your shortcuts, open the other apps and the live views), hold it for the Task tray (every job running anywhere in the family, live). Its ring turns while work runs, so you start something, go elsewhere and see it finish. Ctrl+K from a keyboard.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Live 3D views:** the Family map (the five apps and every port between them; tap a port to see everything it reaches), the Knowledge graph (the One Knowledge Tree and its cards by status), Evidence (one card and the work on this phone that used it: passes, failures, trust) and the Flight recorder (events, jobs and results from every app on one timeline). Drag to orbit, pinch to zoom, tap for details.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Depth everywhere:** a light layer that follows the phone's tilt, layered shadows and a spring on every press. Motion off keeps everything still.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Your words stay on this phone.** A saved online key no longer sends a failed local turn online by itself: that is a switch, Online when local fails, off by default. A local model never searches the web by itself; only your own words (search, look up, pretraži) or Web: on do. Daily learning never exports what you wrote in Chat or NullCloud.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Web apps with a real screen.** Ask any model for one (or pick Web app in Parallel's Code on request): Parallel writes the page, its style and its logic, tests the logic in the Sandbox, checks that the page loads everything it uses and fits a phone, and tells you how to open it.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Answers in seconds:** small talk is answered directly, thinking happens only when a question needs it (with a budget), a reply that was all thinking is asked again, the prompt cache is reused turn to turn, and a stopped answer says so and stops.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Auto-tweak:** finds this phone's chip, applies a measured preset (Exynos, Snapdragon, Dimensity, Tensor) and checks it with a short benchmark; Full sweep measures threads, cores, GPU layers, flash attention and batch sizes, keeps only what is faster, and Undo puts it back.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Speed:** speculative decoding with a same-family draft model (kept only when it measures faster), SME2 on every thread, the true memory estimate for hybrid models, chats kept on disk, big MoE models that stream their experts, and the speed predicted before a model loads.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Exact maths:** a calculator works out sums exactly, and a wrong sum in an answer gets the exact result under it. Answers come in the language of your message.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Questions in parts** get a card for each part; optional hybrid search with an embedding model (off without the model).",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Two phones, one family (opt-in):** Core can pair with another Meridian phone on the same Wi-Fi (TLS 1.3, both fingerprints approved by you, revocable). Remote model failover is a second switch, off by default.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Small helper models:** an optional classifier (port 8081) and formatter (8082), 1.5B at most; NullCloud's own model moved to port 8087.",
+    "kind": ""
+   },
+   {
+    "group": "New in this build",
+    "text": "**Me mode holds what it says:** every delete and every push waits for your tap, so do hidden, key and start-up files, and the command after output that came from the internet.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**Core is the family's mind.** One library and one memory for all five apps, in one database inside Core: documents, recipe cards, proven fixes, lessons and learned cards. What Core trusts rises only with evidence, and every change of trust is written to the Trust Ledger, a hash chain anyone can verify.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**Learning Kernel.** Every app's results teach Core which answers, fixes and models work on this phone (Thompson sampling, change detection, duplicate detection), and advice is ranked by how often it really worked.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**Every app's verified work is shared.** A command that ran, a file that passed its check, a fix the Sandbox proved and a program whose tests passed are kept in Core with their evidence; before it answers, every model, local or online, gets the most similar verified work as an example.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**Core opens the apps for their work.** Only Core runs all the time, so the other apps leave memory free. Work sent from one app to another goes through Core; Core opens the app that gets it and closes it again when the work is done. Doctor plans no longer wait for you to open Parallel.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**A shared view of Core's knowledge for every app,** read-only and checked before it is trusted, so the apps read it without waking Core.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**The Caretaker.** Core looks after itself while the phone charges and rests: it compacts and checks its database, merges duplicates, retires knowledge that kept failing (restorable for 90 days) and learns your week so upkeep never runs during a game. Clearing files is always asked first.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**Core learns every day.** Once a day the Caretaker writes the verified work every app did (a command that ran, a fix the Sandbox proved, an answer the teacher judged) to Download/meridian-train, one file per adapter. What you wrote in Chat and NullCloud is never exported. Where the Meridian source is cloned in Termux, it merges them into the training data (tools/learn_daily.sh): no duplicates and nothing that looks like a key, token or password. When an adapter has gathered about 100 new rows, Core shows one quiet notice that it is worth training again.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**Constitution, Proof Engine and Survival Mode.** Eight rules every app follows; a consequential action (deleting files, changing system settings, saving a build) needs a proof first and is verified after; when storage runs critically low the family protects itself and says so.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**Knowledge that is checked where it was earned.** Trust remembers the phone and Android version it was proven on, and knowledge whose use keeps failing is kept out of advice until it recovers.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**No artificial limits.** No caps on document, card, PDF or program size; only free storage sets the limit.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**The internet switch.** One switch per app and a master switch in Core; Hard offline drops all internet traffic of the Meridian apps and Termux while the phone's own network keeps working.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**The whole family from the release, from any app's drawer:** what you are missing, what is behind, versions and sizes, one tap to update.",
+    "kind": ""
+   },
+   {
+    "group": "The family: one mind, one system",
+    "text": "**A model-free helper in every app and the Core Reasoner,** which names the three likeliest causes of a failure and the check that tells them apart, without a model.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**14 LoRA adapters, made only for Qwen3.5-4B.** Meridian's own adapters were trained exclusively on Qwen3.5-4B: six code languages, a fixer and a worker for Termux, a judge, recipe cards, Android, local models, networking and conversation. Each answer gets the adapter its job needs, and the Adapters page shows every one. They load only with a Qwen3.5-4B model (any quant of it, Q4_K_M recommended); with any other model they stay off and that model answers on its own.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Me mode:** your message is your permission. Commands run at once, files are checked in a sandbox and the old file is backed up first, and anything destructive waits for your tap.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Teacher mode:** when a local model's command or file fails, an online model you choose tries the same turn, and its passing fix becomes a training example for the local adapter. Optionally, the teacher also checks local answers in the background.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Any model can have a program built:** Chat asks Parallel to write it, test it and deliver it, and the result comes back into the conversation.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Tools for local models:** models the Model Lab measured as reliable with tools call Meridian's tools (run a command, write a file, build a program) directly.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Model Lab:** a live speed test with the phone's temperatures, and tests checked by code (tool calling, code against unit tests, strict JSON, instructions, long context) that show which model is better at what; the Store finds and downloads GGUF models with this phone's measurements beside them.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**The chain never ends empty:** when no local model can answer, the closest library card comes with the reason; with Online when local fails switched on, your online seat answers instead.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Chat is the family's one home for API platforms:** the keys live in Chat, and the other apps use them through Chat.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Tweaks in sections,** with llama.cpp built from source in Termux, Vulkan drivers (Mesa Turnip included), presets and 19 more llama-server options.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Storage:** the phone's files from inside Chat.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Croatian with English-only models:** Core's Translator turns your Croatian into English for the model and the answer back into Croatian.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Chat",
+    "text": "**Training data from every answer,** exported per adapter, ready to train.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Parallel",
+    "text": "**Forge:** from an idea to a proven product with the whole suite. Spec, knowledge, architecture review, every part written with its tests and proven in the Sandbox, diagnosis by every free model, a security review of every line, and the product with README, FORGE.json and checksums.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Parallel",
+    "text": "**Programs for any app and any model:** Parallel takes a build request from the family, writes the program with its tests, repairs what fails and saves the working program in Termux.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Parallel",
+    "text": "**Recipe Compiler:** from \"it worked once\" to a recipe that is safe to run again, with a rollback for every change.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Parallel",
+    "text": "**Repro Lab:** every problem as a package that runs again, minimized to the smallest case that still fails.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Parallel",
+    "text": "**Every fix the Sandbox proves is kept in Core** with its evidence and teaches the family.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Parallel",
+    "text": "**Training traces** (opt-in): each fix attempt with the Sandbox's verdict, secrets masked.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian NullCloud",
+    "text": "**Studio:** \"what should we write, learn or scrape today?\" Learn a topic from ranked sources into Core's library as fact cards with every site that said them, scrape a page or a site with robots.txt respected, and write from sources only, with a check for every unsourced sentence.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian NullCloud",
+    "text": "**Only the public web,** checked on every hop: no redirect can lead the reader into your local network.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian NullCloud",
+    "text": "**No size caps** on pages or PDFs.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Gaming",
+    "text": "**The battery guard is yours to switch on:** Gaming never lowers quality by itself.",
+    "kind": ""
+   },
+   {
+    "group": "Meridian Gaming",
+    "text": "**Smart gaming:** the least power that still holds the game. The Sweet Spot Finder, the chip's own efficiency fingerprint, a throttle forecast, a flight recorder of frame times, and an exact restore when you leave the game.",
+    "kind": ""
+   },
+   {
+    "group": "Looks",
+    "text": "**Theme Studio:** one theme for all five apps, part by part: colours, shapes, cards, glass, spacing, typeface, icon sets and living backgrounds, with 27 presets from Meridian and open projects, every licence credited, and contrast checked as you go.",
+    "kind": ""
+   },
+   {
+    "group": "Looks",
+    "text": "**Looks and Effects:** lens glass, tilt, depth and shadows on Meridian's own scene, and a whole palette from one colour.",
+    "kind": ""
+   },
+   {
+    "group": "Security",
+    "text": "**Each app's page runs only its own scripts,** Core's own screen can no longer be opened by other apps, and Core's page has no file access.",
+    "kind": ""
+   },
+   {
+    "group": "Knowledge",
+    "text": "**Knowledge pack checked line by line:** every recipe card rewritten into one format and checked, Meridian's own cards proven against the 3.0.00 source, and more than 200 verified question-and-answer packs for the adapters.",
+    "kind": ""
+   },
+   {
+    "group": "Knowledge",
+    "text": "**1,392 new source-verified answers** for local models, networking and Termux (llm 400, net 300, fixer 392, worker 300), every source quote checked word for word on its live page and every key fact stated in its answer. The library now holds 3,553 cards.",
+    "kind": ""
+   },
+   {
+    "group": "Knowledge",
+    "text": "**Every verified answer reaches the apps:** a card carries the checked answer to the question it was written for, and a question with no library card gets a verified card of its own.",
+    "kind": ""
+   },
+   {
+    "group": "Knowledge",
+    "text": "**Training data at 1,500 rows** each for the local-models, networking, fixer and worker adapters, from Meridian's own verified knowledge only.",
+    "kind": ""
+   },
+   {
+    "group": "Fixes",
+    "text": "**Core's Merge button** is hidden when no learned cards look alike.",
+    "kind": ""
+   },
+   {
+    "group": "Fixes",
+    "text": "**Chat history:** a long press on a chat opens rename and delete on touch screens again.",
+    "kind": ""
+   },
+   {
+    "group": "Fixes",
+    "text": "**Adapters** recognize a Qwen3.5-4B file whose name starts with an uploader's prefix.",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "**Aurora, Meridian's own voice.** She speaks, listens and wakes on her name, made on the phone by Core, with the internet off.",
+   "**Meridian Deck in all five apps.** One orb for search, your shortcuts, the other apps, running tasks, the Knowledge tree and the Flight recorder.",
+   "**One knowledge for the whole family.** Core keeps every card, proven fix and lesson; every app reads it, and trust rises only with evidence, written to the Trust Ledger.",
+   "**Health and the Caretaker.** Everything that went wrong anywhere in Meridian, in one place, with Repair or Leave it; upkeep runs while the phone charges.",
+   "**Set up by Core itself.** Aurora, Termux's part and the 0.6B search model come down on their own; Qwen3.5-4B with Meridian's 14 adapters is one optional download.",
+   "**Offline by design.** An internet switch in every app and a master switch in Core; your words stay on the phone."
+  ],
+  "site_date": "2026-11-29",
+  "highlights": [
+   "**Aurora, Meridian's own voice.** She speaks, listens and wakes on her name, made on the phone by Core, with the internet off.",
+   "**Meridian Deck in all five apps.** One orb for search, your shortcuts, the other apps, running tasks, the Knowledge tree and the Flight recorder.",
+   "**One knowledge for the whole family.** Core keeps every card, proven fix and lesson; every app reads it, and trust rises only with evidence, written to the Trust Ledger.",
+   "**Health and the Caretaker.** Everything that went wrong anywhere in Meridian, in one place, with Repair or Leave it; upkeep runs while the phone charges.",
+   "**Set up by Core itself.** Aurora, Termux's part and the 0.6B search model come down on their own; Qwen3.5-4B with Meridian's 14 adapters is one optional download.",
+   "**Offline by design.** An internet switch in every app and a master switch in Core; your words stay on the phone."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.58",
+  "id": "v2658",
+  "tag": "v2.6.58-beta",
+  "date": "2026-11-20",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Port topology with tlm.phone net",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Tlm.phone carries network totals; Chat reads no sensors when Core publishes",
+    "kind": "feat"
+   },
+   {
+    "group": "",
+    "text": "Core-telemetry.js for Chat and Gaming; port topology with tlm.phone",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Core is the suite's one telemetry reader (tlm.phone); Chat and Gaming read it",
+    "kind": "feat"
+   },
+   {
+    "group": "",
+    "text": "Live phone temperatures in Chat's Tweaks; NullCloud shows why a page did not draw",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "ICM heal is back, under Tools > Doctor",
+    "kind": "feat"
+   },
+   {
+    "group": "",
+    "text": "A tool under Plan > Tools to install opens its commands on the Build page",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Tools to install on the Plan page add their steps (they did nothing)",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "An empty Add (memory fact, seat) says what to type instead of doing nothing (pagesweep)",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Build-local.sh builds, signs and installs on the phone without GitHub",
+    "kind": "feat"
+   },
+   {
+    "group": "",
+    "text": "Retire the tests of Parallel's mesh that Phase C removed (1887e4a), keep them in tests/retired",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Bridgecheck knows the guarded older Core bridge names and keeps an alias to its own scope",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Diagnose page tests wait for the tapped job instead of a fixed 0.7 s",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Termuxconnect follows the model picker on the Tweaks page",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Looktest reads the gauge ring from ::before (041c6fc draws it as ticks there)",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Router-picked cards can make a learned card; one lesson is one card",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Scrolltest checks the llama.cpp settings on the Tweaks page",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Tweaks page fixes from the test suite",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "A cut model scan no longer marks every model missing; help on Tweaks",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "The phone cluster (cluster-switch.js) is back in Chat's menu",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "The Tweaks page shows the GPU clock and each cluster's Now · Limit again",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Settings has Models and Data again (Import, Delete all chats)",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Chat's models through Core come first; own 8083 only as the fallback",
+    "kind": "feat"
+   },
+   {
+    "group": "",
+    "text": "Meridian 2.6.58 (NullCloud fixed, Chat's models shared through Core)",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Own model first, then Chat's free model, all through Core",
+    "kind": "feat"
+   },
+   {
+    "group": "",
+    "text": "Read /slots as text so a cut answer still shows a busy slot",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Chat, Gaming, Parallel, NullCloud take the port topology with the tlm.work gate",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Share Chat's model servers through Core (ModelGate)",
+    "kind": "feat"
+   },
+   {
+    "group": "",
+    "text": "Restore the working reader from cc07d60",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Match NullCloud availability checks to the shared Meridian bridge",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Document NullCloud inference over the shared Core bridge",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Cover Chat reader endpoint selection in NullCloud tests",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Harden NullCloud Core bridge and honor Chat reader endpoint",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Verify Core cancellation and absence of the old endpoint",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Complete Core bridge test harness and remove stale model fixture",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Test NullCloud through the shared Meridian Core bridge",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Clean NullCloud model-only remnants and clarify Core bridge privacy",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Remove obsolete NullCloud local model lifecycle",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Route NullCloud inference and app messaging through the shared Core bridge",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Retain manual device details in Tools",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Cover restored reader and Chat-hosted inference",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "restore(nullcloud): route reading through Meridian Chat and Core",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "restore(nullcloud): bring back reader, library and suite tools without model UI",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Remove legacy model preset dependency",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Remove obsolete Chat mode handler",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Remove family mode and clarify standalone server",
+    "kind": "feat"
+   },
+   {
+    "group": "",
+    "text": "Verify manual model selection and single 8083 server",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Keep standalone local model workflow only",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Remove Chat mode and model catalogue UI",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Remove Chat model coupling and legacy server path",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Remove model catalogue and auto-download flow",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Bump Meridian to 2.6.57",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Document single standalone server on 8083",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Use one local inference server on 8083",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Align API 8083 and inference 8084",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Move model inference to port 8084",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Move legacy endpoint from 8080 to 8083",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Resolve Chat model file for NullCloud port isolation",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Start NullCloud family reading model on dedicated port",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Test NullCloud port isolation in both family modes",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Document NullCloud always isolated on port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Clarify dedicated NullCloud model server behavior",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Route all NullCloud inference through dedicated port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Clarify NullCloud family reader port behavior",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Cover NullCloud family reader port isolation",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Document NullCloud isolated server lifecycle",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Clarify NullCloud dedicated family and standalone port",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Isolate NullCloud family reader on port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Fix NullCloud port test assertion",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Test NullCloud dedicated model port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Document NullCloud standalone inference port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Move NullCloud standalone model server to port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Fix Termux website update payload size limit",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Harden release uploads with per-asset retry and resume",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian 2.6.55 model intelligence",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Add Meridian installation instructions",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Fix Meridian one-confirmation release pipeline",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.44: measure model chance, code returned, applied",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.43: smart profile with preset toggle, adaptive CTX, extract after </think>",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.42: extract code from thinking-only replies, or pass reasoning forward",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.41: reject thinking-only model replies (no code block)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.40: zero-telemetry note, append-only audit log, detonation check before apply",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.39: reject placeholder/garbage model replies before applying",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.38: fix syntax error in diag-fix (literal newline in top-3 injection)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.37: Ochiai auto-applied in localize when coverage present, mining proposal in candidates",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.36: restore full structural retrieval (TF-IDF, BM25, PATH, detailed mining)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.35: top-3 in fixer prompt, mining, Ochiai auto-rank, regressionOk, structural retrieval",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.34: full structural retrieval, verified mining on proven cards, Ochiai, top-3 seat context, UI, competitors",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "**Core reads the phone for everyone.** Chat and Gaming get temperatures, memory and network from Core instead of reading the sensors themselves.",
+   "**NullCloud uses Chat's models through Core,** so a model runs once for both; its own model is only the fallback.",
+   "**Parallel's ICM heal is back,** under Tools › Doctor, and Tools to install add their steps again.",
+   "**Chat's Tweaks page is complete again:** live temperatures, the GPU clock and each cluster's limits.",
+   "**Build on the phone without GitHub:** build-local.sh builds, signs and installs the apps in Termux."
+  ],
+  "site_date": "2026-11-29",
+  "highlights": [
+   "**Core reads the phone for everyone.** Chat and Gaming get temperatures, memory and network from Core instead of reading the sensors themselves.",
+   "**NullCloud uses Chat's models through Core,** so a model runs once for both; its own model is only the fallback.",
+   "**Parallel's ICM heal is back,** under Tools › Doctor, and Tools to install add their steps again.",
+   "**Chat's Tweaks page is complete again:** live temperatures, the GPU clock and each cluster's limits.",
+   "**Build on the phone without GitHub:** build-local.sh builds, signs and installs the apps in Termux."
+  ],
+  "engineering": [
+   "docs/2.6.58-model-sharing.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.57",
+  "id": "v2657",
+  "tag": "v2.6.57-beta",
+  "date": "2026-11-20",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Remove legacy model preset dependency",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Remove obsolete Chat mode handler",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Remove family mode and clarify standalone server",
+    "kind": "feat"
+   },
+   {
+    "group": "",
+    "text": "Verify manual model selection and single 8083 server",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Keep standalone local model workflow only",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Remove Chat mode and model catalogue UI",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Remove Chat model coupling and legacy server path",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Remove model catalogue and auto-download flow",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Bump Meridian to 2.6.57",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Document single standalone server on 8083",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Use one local inference server on 8083",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Align API 8083 and inference 8084",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Move model inference to port 8084",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Move legacy endpoint from 8080 to 8083",
+    "kind": "fix"
+   },
+   {
+    "group": "",
+    "text": "Resolve Chat model file for NullCloud port isolation",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Start NullCloud family reading model on dedicated port",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Test NullCloud port isolation in both family modes",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Document NullCloud always isolated on port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Clarify dedicated NullCloud model server behavior",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Route all NullCloud inference through dedicated port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Clarify NullCloud family reader port behavior",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Cover NullCloud family reader port isolation",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Document NullCloud isolated server lifecycle",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Clarify NullCloud dedicated family and standalone port",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Isolate NullCloud family reader on port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Fix NullCloud port test assertion",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Test NullCloud dedicated model port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Document NullCloud standalone inference port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Move NullCloud standalone model server to port 8083",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Fix Termux website update payload size limit",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Harden release uploads with per-asset retry and resume",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian 2.6.55 model intelligence",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Add Meridian installation instructions",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Fix Meridian one-confirmation release pipeline",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.44: measure model chance, code returned, applied",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.43: smart profile with preset toggle, adaptive CTX, extract after </think>",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.42: extract code from thinking-only replies, or pass reasoning forward",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.41: reject thinking-only model replies (no code block)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.40: zero-telemetry note, append-only audit log, detonation check before apply",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.39: reject placeholder/garbage model replies before applying",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.38: fix syntax error in diag-fix (literal newline in top-3 injection)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.37: Ochiai auto-applied in localize when coverage present, mining proposal in candidates",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.36: restore full structural retrieval (TF-IDF, BM25, PATH, detailed mining)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.35: top-3 in fixer prompt, mining, Ochiai auto-rank, regressionOk, structural retrieval",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.34: full structural retrieval, verified mining on proven cards, Ochiai, top-3 seat context, UI, competitors",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "**NullCloud runs its own model server on port 8083,** apart from Chat's ports, so the two never take each other's model.",
+   "**NullCloud is simpler:** the old Chat mode, the model catalogue and the automatic download are gone; you choose its model yourself.",
+   "**Releases upload more safely:** each file is retried and resumed if the connection drops.",
+   "Remove legacy model preset dependency",
+   "Remove family mode and clarify standalone server",
+   "Remove Chat mode and model catalogue UI",
+   "Use one local inference server on 8083",
+   "Move model inference to port 8084",
+   "Move legacy endpoint from 8080 to 8083",
+   "Resolve Chat model file for NullCloud port isolation",
+   "Start NullCloud family reading model on dedicated port",
+   "Test NullCloud port isolation in both family modes",
+   "Document NullCloud always isolated on port 8083",
+   "Clarify dedicated NullCloud model server behavior",
+   "Route all NullCloud inference through dedicated port 8083",
+   "Clarify NullCloud family reader port behavior",
+   "Cover NullCloud family reader port isolation",
+   "Document NullCloud isolated server lifecycle",
+   "Clarify NullCloud dedicated family and standalone port",
+   "Isolate NullCloud family reader on port 8083",
+   "Fix NullCloud port test assertion",
+   "Test NullCloud dedicated model port 8083",
+   "Document NullCloud standalone inference port 8083",
+   "Move NullCloud standalone model server to port 8083",
+   "Fix Termux website update payload size limit",
+   "Harden release uploads with per-asset retry and resume",
+   "Meridian 2.6.55 model intelligence",
+   "Add Meridian installation instructions",
+   "Fix Meridian one-confirmation release pipeline",
+   "2.6.44: measure model chance, code returned, applied",
+   "2.6.43: smart profile with preset toggle, adaptive CTX, extract after </think>",
+   "2.6.42: extract code from thinking-only replies, or pass reasoning forward",
+   "2.6.41: reject thinking-only model replies (no code block)",
+   "2.6.40: zero-telemetry note, append-only audit log, detonation check before apply",
+   "2.6.39: reject placeholder/garbage model replies before applying",
+   "2.6.38: fix syntax error in diag-fix (literal newline in top-3 injection)",
+   "2.6.37: Ochiai auto-applied in localize when coverage present, mining proposal in candidates",
+   "2.6.36: restore full structural retrieval (TF-IDF, BM25, PATH, detailed mining)",
+   "2.6.35: top-3 in fixer prompt, mining, Ochiai auto-rank, regressionOk, structural retrieval",
+   "2.6.34: full structural retrieval, verified mining on proven cards, Ochiai, top-3 seat context, UI, competitors"
+  ],
+  "site_date": "2026-11-28",
+  "highlights": [
+   "**NullCloud runs its own model server on port 8083,** apart from Chat's ports, so the two never take each other's model.",
+   "**NullCloud is simpler:** the old Chat mode, the model catalogue and the automatic download are gone; you choose its model yourself.",
+   "**Releases upload more safely:** each file is retried and resumed if the connection drops."
+  ],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.56",
+  "id": "v2656",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [],
+  "commits": [
+   "2.6.34: full structural retrieval, verified mining on proven cards, Ochiai, top-3 seat context, UI, competitors",
+   "2.6.35: top-3 in fixer prompt, mining, Ochiai auto-rank, regressionOk, structural retrieval",
+   "2.6.36: restore full structural retrieval (TF-IDF, BM25, PATH, detailed mining)",
+   "2.6.37: Ochiai auto-applied in localize when coverage present, mining proposal in candidates",
+   "2.6.38: fix syntax error in diag-fix (literal newline in top-3 injection)",
+   "2.6.39: reject placeholder/garbage model replies before applying",
+   "2.6.40: zero-telemetry note, append-only audit log, detonation check before apply",
+   "2.6.41: reject thinking-only model replies (no code block)",
+   "2.6.42: extract code from thinking-only replies, or pass reasoning forward",
+   "2.6.43: smart profile with preset toggle, adaptive CTX, extract after </think>",
+   "2.6.44: measure model chance, code returned, applied",
+   "Fix Meridian one-confirmation release pipeline",
+   "Add Meridian installation instructions",
+   "Meridian 2.6.55 model intelligence",
+   "Harden release uploads with per-asset retry and resume",
+   "Fix Termux website update payload size limit",
+   "Move NullCloud standalone model server to port 8083",
+   "Document NullCloud standalone inference port 8083",
+   "Test NullCloud dedicated model port 8083",
+   "Fix NullCloud port test assertion",
+   "Isolate NullCloud family reader on port 8083",
+   "Clarify NullCloud dedicated family and standalone port",
+   "Document NullCloud isolated server lifecycle",
+   "Cover NullCloud family reader port isolation",
+   "Clarify NullCloud family reader port behavior",
+   "Route all NullCloud inference through dedicated port 8083",
+   "Clarify dedicated NullCloud model server behavior",
+   "Document NullCloud always isolated on port 8083",
+   "Test NullCloud port isolation in both family modes",
+   "Start NullCloud family reading model on dedicated port",
+   "Resolve Chat model file for NullCloud port isolation"
+  ],
+  "doc": ""
+ },
+ {
+  "version": "2.6.55",
+  "id": "v2655",
+  "tag": "v2.6.55-beta",
+  "date": "2026-11-20",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Fix Termux website update payload size limit",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Harden release uploads with per-asset retry and resume",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian 2.6.55 model intelligence",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Add Meridian installation instructions",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Fix Meridian one-confirmation release pipeline",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.44: measure model chance, code returned, applied",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.43: smart profile with preset toggle, adaptive CTX, extract after </think>",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.42: extract code from thinking-only replies, or pass reasoning forward",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.41: reject thinking-only model replies (no code block)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.40: zero-telemetry note, append-only audit log, detonation check before apply",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.39: reject placeholder/garbage model replies before applying",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.38: fix syntax error in diag-fix (literal newline in top-3 injection)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.37: Ochiai auto-applied in localize when coverage present, mining proposal in candidates",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.36: restore full structural retrieval (TF-IDF, BM25, PATH, detailed mining)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.35: top-3 in fixer prompt, mining, Ochiai auto-rank, regressionOk, structural retrieval",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.34: full structural retrieval, verified mining on proven cards, Ochiai, top-3 seat context, UI, competitors",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Parallel fix ladder: a time limit per case, cut answers retried, the grammar always on",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Fix Termux website update payload size limit",
+   "Harden release uploads with per-asset retry and resume",
+   "Meridian 2.6.55 model intelligence",
+   "Add Meridian installation instructions",
+   "Fix Meridian one-confirmation release pipeline",
+   "2.6.44: measure model chance, code returned, applied",
+   "2.6.43: smart profile with preset toggle, adaptive CTX, extract after </think>",
+   "2.6.42: extract code from thinking-only replies, or pass reasoning forward",
+   "2.6.41: reject thinking-only model replies (no code block)",
+   "2.6.40: zero-telemetry note, append-only audit log, detonation check before apply",
+   "2.6.39: reject placeholder/garbage model replies before applying",
+   "2.6.38: fix syntax error in diag-fix (literal newline in top-3 injection)",
+   "2.6.37: Ochiai auto-applied in localize when coverage present, mining proposal in candidates",
+   "2.6.36: restore full structural retrieval (TF-IDF, BM25, PATH, detailed mining)",
+   "2.6.35: top-3 in fixer prompt, mining, Ochiai auto-rank, regressionOk, structural retrieval",
+   "2.6.34: full structural retrieval, verified mining on proven cards, Ochiai, top-3 seat context, UI, competitors",
+   "Parallel fix ladder: a time limit per case, cut answers retried, the grammar always on"
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.55-model-intelligence.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.54",
+  "id": "v2654",
+  "tag": "v2.6.54-beta",
+  "date": "2026-11-19",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Add Meridian installation instructions",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Fix Meridian one-confirmation release pipeline",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.44: measure model chance, code returned, applied",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.43: smart profile with preset toggle, adaptive CTX, extract after </think>",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.42: extract code from thinking-only replies, or pass reasoning forward",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.41: reject thinking-only model replies (no code block)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.40: zero-telemetry note, append-only audit log, detonation check before apply",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.39: reject placeholder/garbage model replies before applying",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.38: fix syntax error in diag-fix (literal newline in top-3 injection)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.37: Ochiai auto-applied in localize when coverage present, mining proposal in candidates",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.36: restore full structural retrieval (TF-IDF, BM25, PATH, detailed mining)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.35: top-3 in fixer prompt, mining, Ochiai auto-rank, regressionOk, structural retrieval",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "2.6.34: full structural retrieval, verified mining on proven cards, Ochiai, top-3 seat context, UI, competitors",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Parallel fix ladder: a time limit per case, cut answers retried, the grammar always on",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Add Meridian installation instructions",
+   "Fix Meridian one-confirmation release pipeline",
+   "2.6.44: measure model chance, code returned, applied",
+   "2.6.43: smart profile with preset toggle, adaptive CTX, extract after </think>",
+   "2.6.42: extract code from thinking-only replies, or pass reasoning forward",
+   "2.6.41: reject thinking-only model replies (no code block)",
+   "2.6.40: zero-telemetry note, append-only audit log, detonation check before apply",
+   "2.6.39: reject placeholder/garbage model replies before applying",
+   "2.6.38: fix syntax error in diag-fix (literal newline in top-3 injection)",
+   "2.6.37: Ochiai auto-applied in localize when coverage present, mining proposal in candidates",
+   "2.6.36: restore full structural retrieval (TF-IDF, BM25, PATH, detailed mining)",
+   "2.6.35: top-3 in fixer prompt, mining, Ochiai auto-rank, regressionOk, structural retrieval",
+   "2.6.34: full structural retrieval, verified mining on proven cards, Ochiai, top-3 seat context, UI, competitors",
+   "Parallel fix ladder: a time limit per case, cut answers retried, the grammar always on"
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.54-termux-release-fail-closed.md",
+   "docs/2.6.54-termux-release-one-confirmation.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.53",
+  "id": "v2653",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.53-model-free-core-retrieval.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.52",
+  "id": "v2652",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.52-codegen-termux-save.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.51",
+  "id": "v2651",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.51-codegen-single-flight.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.50",
+  "id": "v2650",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.50-codegen-plan-budget.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.49",
+  "id": "v2649",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.49-codegen-contract-hardening.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.48",
+  "id": "v2648",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.48-sandbox-audit-hardening.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.47",
+  "id": "v2647",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.47-retrieval-sandbox-audit.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.46",
+  "id": "v2646",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.46-audit-fail-closed.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.45",
+  "id": "v2645",
+  "tag": "",
+  "date": "2026-11-20",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [
+   "docs/2.6.45-foundation-hardening.md"
+  ],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.44",
+  "id": "v2644",
+  "tag": "v2.6.44-beta",
+  "date": "2026-11-19",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Counts how often the model returns thinking only, how often it returns code, and how often that code is applied.",
+   "Stored locally in md-measure."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.43",
+  "id": "v2643",
+  "tag": "v2.6.43-beta",
+  "date": "2026-11-19",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Model name is scanned for type and size. Reasoning models get a thinking prompt when the preset is on.",
+   "Preset can be turned off. Set localStorage md-preset to \"off\" to disable.",
+   "Code is extracted after . Thinking budget scales with context."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.42",
+  "id": "v2642",
+  "tag": "v2.6.42-beta",
+  "date": "2026-11-19",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Thinking-only replies are scanned for code. If found, it is applied. If not, the reasoning is passed to the next seat."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.41",
+  "id": "v2641",
+  "tag": "v2.6.41-beta",
+  "date": "2026-11-19",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Replies longer than 4000 characters with no code block are rejected before apply.",
+   "Audit log records the rejection."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.40",
+  "id": "v2640",
+  "tag": "v2.6.40-beta",
+  "date": "2026-11-19",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Zero telemetry. Core, Sandbox, cards and ranking stay on the phone.",
+   "Append-only audit log of every repair attempt.",
+   "Detonation check rejects placeholder or comment-only model replies before they are applied."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.39",
+  "id": "v2639",
+  "tag": "v2.6.39-beta",
+  "date": "2026-11-19",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Model replies that contain placeholders or instructions instead of code are rejected before they are applied."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.38",
+  "id": "v2638",
+  "tag": "v2.6.38-beta",
+  "date": "2026-11-19",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Fixed a syntax error in the Diagnose fixer that prevented Auto feed from starting."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.37",
+  "id": "v2637",
+  "tag": "v2.6.37-beta",
+  "date": "2026-11-19",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Ochiai ranking is applied automatically in localization when coverage data is present.",
+   "Mined templates are proposed in the candidates path.",
+   "Full structural retrieval, top-3 seat context, and regression helpers remain."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.36",
+  "id": "v2636",
+  "tag": "v2.6.36-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Full model-free structural retrieval restored: TF-IDF, BM25, PATH abstraction, detailed mining.",
+   "Top-3 similar cards in fixer prompt, Ochiai ranking, and regression guard remain."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.35",
+  "id": "v2635",
+  "tag": "v2.6.35-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Top-3 similar Core cards are passed into the fixer prompt as examples.",
+   "Verified mining proposes one template from proven cards, accepted only with zero regressions.",
+   "Ochiai ranking and structural retrieval are available for localization and template choice."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.34",
+  "id": "v2634",
+  "tag": "v2.6.34-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Model-free structural retrieval (TF-IDF + abstraction + BM25) ranks proven Core cards for template choice and top-3 seat context.",
+   "Verified fix-pattern mining (anti-unification) turns matching proven cards into one template.",
+   "Ochiai spectrum-based fault localization when multiple tests exist."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.33",
+  "id": "v2633",
+  "tag": "v2.6.33-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "The models get 4 minutes per case, every seat together, so one slow case no longer holds the others back. Seat 1 stops early when its answers change nothing.",
+   "A model server that stops mid-answer is started and asked once more, and a failure is explained in plain words.",
+   "The reply form is enforced for every seat, also one that thinks first, so a model can no longer answer with only its reasoning and no code."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.32",
+  "id": "v2632",
+  "tag": "v2.6.32-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "The fix templates and the debugger work on their own, with or without a model. With no model set up, Parallel still runs them and says plainly that no model was there to try more.",
+   "Model seats run strictly in order, 1, 2, then 3, and a seat with no model is skipped. Model 1 no longer stands in for an empty seat 2."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.31",
+  "id": "v2631",
+  "tag": "v2.6.31-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Parallel fix ladder: block replies, three seats that build on each other, Core lessons",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "The models write their fix as plain code, not inside JSON. The small local model no longer breaks its own answer with escape characters, and it gets the program as it really is.",
+   "Three seats, each building on the one before: model 1 works together with the fix templates (the model finds the place, the templates finish the fix), model 2 works with the debugger and sees everything model 1 tried, model 3 gets all of it. A change that already failed is never tried again.",
+   "Models of any size: when the phone has too little free memory for all of them, they load one after another. When nothing works, Parallel says Not fixed and shows what every step did.",
+   "Meridian Core keeps lessons next to proven fixes: what was tried and failed, so no app tries it again. The practice feed brings more of what is still hard and less of what is already mastered."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.30",
+  "id": "v2630",
+  "tag": "v2.6.30-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Your code in the Sandbox: Diagnose takes your own Python, C, C++ or JavaScript program (up to 5000 lines) and the output it should print; it runs as it is, then the fix templates and the models fix it the way they fix a practice case, and a fix counts only when a real run prints exactly that output (without an expected output it runs once and shows the run)",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Diagnose takes your own program: paste Python, C, C++ or JavaScript code (up to 5000 lines) and the output it should print. The Sandbox runs it as it is, then the fix templates and the models try to fix it, the same way they fix a practice case.",
+   "A fix counts only when a real run in the Sandbox prints exactly the expected output and exits with 0. Without an expected output your code runs once and you see what it printed and its errors; nothing is called fixed."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.29",
+  "id": "v2629",
+  "tag": "v2.6.29-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Go string + number becomes a string literal; built-in method names (JS, Python, Go) for close-name fixes (toUppercase -> toUpperCase); the 1 / 2 / 3 counters read the per-language totals when older saved totals lack them",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Fix templates know the built-in method names of JavaScript, Python and Go, so a typo like toUppercase becomes toUpperCase on the first try. In Go, a number joined to a string becomes a string.",
+   "Diagnose's counters show the fixes made by models 1, 2 and 3 correctly."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.28",
+  "id": "v2628",
+  "tag": "v2.6.28-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Type templates: a number written as text loses its quotes (\"3\" - 1), a Python str + int join gets str() (fixes the generator's type faults on the first try)",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Fix templates now handle type bugs: a number written as text (\"3\" - 1) loses its quotes, and in Python a text + number join gets str() around the number. These used to crash, fail to build or segfault until a model guessed the fix."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.27",
+  "id": "v2627",
+  "tag": "v2.6.27-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Fixes are wired to the skill tree: one map from the kind of error, language and fixing patterns to Code Master skills; every proven card carries its skills (also in its ICM), Diagnose counts proven fixes per skill, and the router brings the skill card the kind of error calls for next to the language card",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Fix templates use Core's cards: a proven card's change is replayed first on lines of the same shape (numbers masked), and template-proven cards seed the learned ranking once each",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Template search scores how close a wrong output is (matching words, numbers by relative distance), so fixing one of two faults counts as progress and the second fix is built on it: a 2-fault case that gave up after 16 runs is fixed in 22",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Every proven fix is now placed on the Code Master skill tree: the kind of error, the language and the patterns that fixed it each map to a skill (for example L-16 Debugging method, L-08 Algorithm design, L-13 JavaScript). The skills travel with the card into Meridian Core, in its intent, context and method form.",
+   "Diagnose shows how many proven fixes each skill holds, and a model working on a case now gets the skill card that kind of error calls for, next to its language card."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.26",
+  "id": "v2626",
+  "tag": "",
+  "date": "",
+  "channel": "",
+  "notes": [],
+  "site": [
+   "Fix templates now use the proven cards in Meridian Core. A card whose wrong line has the same shape as a line in the new case (numbers aside) has its change tried first, so a bug the library has seen before is often fixed on the first attempt.",
+   "Cards that a template proved also seed what the templates learned, so the order of attempts starts from the library's experience instead of from zero."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.25",
+  "id": "v2625",
+  "tag": "",
+  "date": "",
+  "channel": "",
+  "notes": [],
+  "site": [
+   "Fix templates now measure how close a wrong output is to the right one: matching words, and numbers by how near they are. Fixing one of two bugs moves the output closer, the search sees it as progress and builds the second fix on top, instead of throwing the half-fix away."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.24",
+  "id": "v2624",
+  "tag": "v2.6.24-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Fix templates learn: a Beta estimate per language, error class and pattern from every Sandbox run ranks the templates (posterior mean against the prior; progress counts half; old evidence fades); Diagnose shows what was learned",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Every Sandbox run of a fix template now updates a success estimate for that pattern, per language and kind of error (wrong output, syntax, unknown name, import, type, crash). Templates are tried in the order of what has actually worked, so a kind of bug that took 7 tries the first time takes 2 the next.",
+   "Old results fade, so the order follows the bugs of now. Diagnose shows what was learned for each kind of error."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.23",
+  "id": "v2623",
+  "tag": "v2.6.23-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Model 1 searches wide: up to 12 small patches (one line or one expression, rising temperature), each checked in the Sandbox as it arrives, rewrites dropped before they cost a run; a crash is reported as a crash with its error line",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Model 1 no longer bets on three big rewrites. It tries up to 12 small fixes, one line or one expression each, and the Sandbox checks every one as it arrives, stopping at the first that passes.",
+   "A fix that crashes the program is reported as a crash, with its error line, instead of as wrong output."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.22",
+  "id": "v2622",
+  "tag": "v2.6.22-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Templates hand their furthest partial fix to the models (one of three faults fixed: the models get the rest and its real error); each failed step says why (no answer in time, no change, does not build, wrong output); a language without its tools (TypeScript without tsc) is left out of the run instead of failing every cycle",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "When fix templates get part of the way (a build error fixed, one of three faults gone), the models start from that program and its real remaining error instead of the original.",
+   "Every failed step says why: no answer in time, no change, does not build, or wrong output.",
+   "A language whose tools are missing, such as TypeScript without tsc, is left out of the run instead of failing every few cases."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.21",
+  "id": "v2621",
+  "tag": "v2.6.21-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Models get one case at a time (templates still run in 3 workers): three cases queued nine requests on model 1's single slot and all timed out; llama-server stops writing before the deadline (t_max_predict_ms) so an abandoned request no longer blocks the slot; thinking budget +3000 instead of +6000",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Parallel gives the models one case at a time. Fix templates still work on three cases at once, but a local model answers one request at a time, and three cases queued up on it ran out of time while they waited.",
+   "A model stops writing by itself before its deadline, so an answer that is given up on no longer blocks the model for the next case.",
+   "A model with Thinking on gets a thinking budget it can finish on a phone."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.20",
+  "id": "v2620",
+  "tag": "v2.6.20-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Generator: no repeated cases (a case's shape is remembered across runs; after 4 repeats the next size up is used, up to 3 sizes above the chosen one); the status line says what runs now (model 1 loading and writing, the debugger, 2, 3) instead of the last template count; 4 Sandbox sessions shown",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Parallel's generator remembers every case it made, across runs. A case it has seen before is made again with a new seed, and when a size has nothing new left (the 1-line programs run out fast) it moves up a size by itself, so cases get harder instead of repeating.",
+   "The status line says what is happening now: templates, model 1 starting and writing fixes, the debugger, 2 or 3, instead of showing the last template count while a model works.",
+   "The Sandbox shows its real 4 sessions."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.19",
+  "id": "v2619",
+  "tag": "v2.6.19-beta",
+  "date": "2026-11-18",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Chat Tweaks: model board instead of the system picker (slots 1 2 3 on top, every model a row with its own 1 2 3 boxes and x to remove it; Pipeline as 1 -> 2 -> 3); Fix library leaves Chat (it lives in Core); knowledge pack 2026-11-18: R35-R38 and the PyMuPDF note merged from the 2026-11-17 export (only what was new), every fix card carries its ICM form and small models get it when the whole card does not fit",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Chat's Tweaks has a model board instead of the system picker: three slots on top show which models are 1, 2 and 3 and whether they run, and every model in the list has its own 1 2 3 boxes and an × to take it off the list (the file stays).",
+   "The fix pipeline reads 1 → 2 → 3: model 1 writes three fixes, 2 looks at the best failed one with the debugger's view, 3 decides last. Parallel's counters and steps use the same numbers.",
+   "The knowledge pack gains four proven recipes (Vanguard IOMMU BSOD, phone inference battery drain, local vision in Termux with llama.cpp mtmd, OpenStick EDL backup) and one unreviewed note. Every fix card now carries its intent, context and method, and small models get that form when the whole card would not fit."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.18",
+  "id": "v2618",
+  "tag": "v2.6.18-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Gauge rings made of ticks: lit from the accent to violet up to the value, faint ticks for the rest, a thin chrome circle around",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Chat finds models anywhere on the phone (Termux home, all of /sdcard, SD cards) and re-links moved files; Fix library in Chat's menu; Gaming dashboard: accent-to-violet rings with halo and glass disc, glowing tiles and bar, graph grid, edge-lit card (family design layer)",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Chat now finds model files anywhere on the phone: Termux, all of the phone's storage and SD cards. A listed model whose file was moved is found again by itself instead of being called missing.",
+   "Chat's menu has a **Fix library** with the live count of proven fixes by language and the latest cards, each in its ICM form.",
+   "Gaming's dashboard rings are made of glowing ticks, lit from cyan to violet up to the value, around a raised glass centre, with glowing tiles, a gradient memory bar, a grid behind the live graphs and an edge-lit main card."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.17",
+  "id": "v2617",
+  "tag": "v2.6.17-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Retry the Android SDK download up to 3 times (a cut-off NDK archive failed the core job)",
+    "kind": "dev"
+   },
+   {
+    "group": "",
+    "text": "Gaming dashboard: gradient rings with icons, icon stat tiles, glass hero, gradient graphs (edited in place, no override layer)",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "The build server now retries a cut-off Android SDK download up to three times, so a network glitch no longer stops a release."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.16",
+  "id": "v2616",
+  "tag": "",
+  "date": "",
+  "channel": "",
+  "notes": [],
+  "site": [
+   "Gaming's dashboard has gradient rings with an icon in each (storage, network, CPU, GPU, RAM, battery), stat tiles with icons and live clock graphs that fade into the card."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.15",
+  "id": "v2615",
+  "tag": "v2.6.15-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Chat Tweaks: Focus (Gaming's Isolate for the models): stop every running app except Termux, the Meridian apps, what Android needs and Play services; optional before loading models",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Chat's Tweaks has **Focus**, Gaming's Isolate for the models: every running app is stopped through Core except Termux, the Meridian apps, what Android needs and Google Play services, and the RAM it gave back is shown. It can also run by itself before the models load."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.14",
+  "id": "v2614",
+  "tag": "v2.6.14-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Core writes every library card in the ICM form (intent, context, method); the fixer, helper and judge get up to 3/5 proven fixes, most-found first; clusters follow the model chosen in llama.cpp settings, with a check of where each llama-server really runs",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Core now keeps every proven fix in one ICM form (intent, context, method), whichever app found it.",
+   "The fixer gets up to 3 matching proven fixes and the helper and judge up to 5, the most-found first, so the models learn from the library as it grows.",
+   "CPU clusters apply to the model chosen in llama.cpp settings (each model keeps its own), and a check shows the cores each running model really uses."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.13",
+  "id": "v2613",
+  "tag": "v2.6.13-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Fix ladder: fixer -> helper -> judge, each its own model, port and full llama.cpp settings; the real Debugger (pdb, node inspect, lldb, gdb) runs each failed attempt for the next step; reader pipeline and Python tracer removed; Tweaks cards fold; Sandbox 4 sessions, 3 workers",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Diagnose now fixes in up to three steps, each a model you pick: the **fixer** writes three candidates; if none passes, the **helper** looks at the problem anew; if that fails, the **judge** weighs both attempts and writes the last fix. Every fix that passes the Sandbox becomes a card in Core's library.",
+   "Before each next step, Parallel's Debugger runs the failed attempt under the real debugger (pdb, node inspect, lldb or gdb) and hands over the call stack and variables at the line that matters. Bash gets a bash -x trace.",
+   "Every model in use has its own full llama.cpp settings, and the cards in Tweaks fold away.",
+   "The Sandbox runs 4 jobs at once instead of 2, so cases no longer queue behind each other."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.12",
+  "id": "v2612",
+  "tag": "v2.6.12-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Self-debug gets a runtime trace of the failed attempt: Python values per line (sys.settrace), Bash commands (bash -x)",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "When the fixer's attempts fail, its second try now gets a trace of the failed attempt: for Python the variables that changed on each line, for Bash every command with its real values. Logic bugs print no error, so this shows the model what actually happened."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.11",
+  "id": "v2611",
+  "tag": "v2.6.11-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Parallel wakes Chat's fixer and reader when they are down (Chat writes ~/.meridian/engine/fixer.sh and reader.sh); llama.cpp settings for the fixer when it is another model; quantization in model names; 1 line",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "When Chat's fixer or reader is not running (after a speed test, a Fit check or a Termux restart), Parallel's Diagnose starts it again by itself with the exact settings Chat last used, then asks again. No more \"Failed to connect\" failures in the generator.",
+   "When the fixer is another model than the one that answers, Tweaks › llama.cpp settings lets you edit the fixer's own settings.",
+   "Model lists show the quantization (Q4_K_M, Q8_0), so two files of the same model can be told apart."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.10",
+  "id": "v2610",
+  "tag": "v2.6.10-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Generator: Reset counters, Last failures with Copy failures, right file count and Node error line; Core Knowledge shows the fix library; Chat drops --draft-max without a draft model",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Parallel's generator has **Reset counters**, and a **Last failures** list that says why each case was not fixed, with **Copy failures**.",
+   "Core's Settings › Knowledge now shows the fix library: every fix the Sandbox proved, by language and by where it came from. Cards arrive by themselves; Plan and Diagnose search them.",
+   "JavaScript errors are named by their real error line, not by Node's version line.",
+   "Chat no longer passes draft tokens to llama-server when no draft model is set."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.9",
+  "id": "v269",
+  "tag": "v2.6.9-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Chat Tweaks: a server running with older settings than the ones shown gets a Restart with the new settings button (fixer, reader, model that answers)",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "When the fixer, the reader or the model that answers is running with older settings than the ones shown in Tweaks, Chat says so and offers **Restart with the new settings**, so a change never silently waits for the next load."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.8",
+  "id": "v268",
+  "tag": "v2.6.8-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Chat Tweaks: model pickers offer files found on the phone (picking adds them); models no longer on the phone are marked and can be removed from the list; one scan per visit",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "In Tweaks, every model picker (the model that answers, Reader, Fixer) also offers the .gguf files found on the phone that are not in the list yet; picking one adds it.",
+   "Models whose file is no longer on the phone are marked, and one tap removes them from the list (the files themselves are never deleted).",
+   "Tweaks looks for models once each time it opens, so the lists stay current."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.7",
+  "id": "v267",
+  "tag": "v2.6.7-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Pins: the port bus with prm.engine.reader for Chat, Parallel and NullCloud",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Chat: Fit check matches the start script's ready line again (it grew an NCTX step), so the fill test runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Chat: two-model pipeline (reader on 8081, fixer on 8080) and visible speed tests",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Parallel: reader model step before the fixer (two-model pipeline, 2.6.7)",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "**Pipeline** in Chat's Tweaks: pick a small **reader** model and a **fixer**. Chat runs the reader as a second llama-server; both stay in memory but never compute at the same moment.",
+   "Diagnose now goes fix templates → reader → fixer. The reader answers in a fixed JSON shape (which file, which lines, what kind of fault, one sentence on what is wrong); the fixer gets only that region and the matching cards. If the reader is slow or off, the old path is used.",
+   "The Generator counts fixes by template, by model with the reader and by model without it, so the difference shows in numbers.",
+   "**Speed test** is back in sight: on the Local model card, and \"Test both\" for the reader and the fixer.",
+   "Fit check runs its full memory test again."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.6",
+  "id": "v266",
+  "tag": "v2.6.6-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Parallel: the auto feed's model turn tries up to 3 candidates, each verified, then one self-debug attempt",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Parallel: fix templates before the model in Auto feed (meridian-repair.js)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Generator: sizes start at 1 line, with a snippet tier below 100",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Diagnose: whole-region JSON fixes with a schema, candidates, self-debug; Code: validate tests before locking them",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "**Fix templates**: Diagnose first tries known fix patterns at the spot the error points to (a misspelled name, a wrong operator, off by one, a missing bracket or keyword, an inverted condition, a missing import), in all 10 languages. Every attempt runs in the Sandbox; no model is needed for these.",
+   "When the templates don't find it, the **model** answers in a fixed JSON shape with whole functions (llama-server enforces the shape), thinking is off for repairs, up to 3 candidates are tested, and the best failed one goes back with its new error once more.",
+   "Everything starts at **1 line**: the generator writes tiny real programs (1, 5, 10, 25 and 50 lines) in every language, and Diagnose and Code on request take 1 to 5000 lines.",
+   "**Code on request** checks the tests first: tests that don't even run are repaired before they are locked, so a broken test can't block the program.",
+   "The Generator shows how many cases were fixed by templates and how many by the model."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.5",
+  "id": "v265",
+  "tag": "v2.6.5-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Pins: the router for Chat, Parallel and NullCloud; skill cards for Chat and Parallel",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Pins: the fix library for Chat, Parallel and NullCloud; Parallel's port bus with prm.premium",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "ICM router: one focused card per task for Diagnose, Code on request, Plan and Chat",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Parallel: the generator's blocks are inlined at build time (meridian-gen-data.js), since the page cannot fetch local files",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Parallel: error generator (MeridianGen) with block data for ten languages",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Parallel: load meridian-library.js once",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Parallel: Generator in Diagnose, Code on request, Plan uses proven cards; Core: Premium switch",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Parallel: Sandbox, Diagnose fixCase and AutoFeed for the error generator",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: the family's fix library (lib.put/search/get/stats, SQLite FTS4); MeridianLibrary in Chat, Parallel and NullCloud",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "**Generator** in Parallel's Diagnose: writes real programs in 10 languages (Python, C, C++, JavaScript, TypeScript, Bash, Go, Rust, Lua, Ruby), from 100 up to 5000 lines, puts 1 to 3 faults in them and runs them in Termux for the real error. With **Auto feed** on, every case goes to Diagnose by itself.",
+   "**Sandbox**: every fix Diagnose makes is tested on a copy of the whole program, with time and memory limits, 2 sessions at once. A fix counts only when the program's own self-test gives exactly the same output as before the fault.",
+   "Every proven fix becomes a card in the new **library in Meridian Core**, shared by Chat, Parallel and NullCloud, with duplicates merged, so every app learns from it.",
+   "**Code on request**: describe a program and the model writes it with tests; the Sandbox runs them and Diagnose fixes failures. Up to 5000 lines, written in tested parts above 1000.",
+   "An **ICM router** hands the model only the cards that fit: proven fixes first, then the one skill card for that language, never loosely related filler. Plan and Chat use it too. When a skill card changes, the Sandbox re-runs the programs that used it."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.4",
+  "id": "v264",
+  "tag": "v2.6.4-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Chat: Tweaks page holds the models; sensors from Android's thermal service; a chosen model stays",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.6.3",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Chat: clusters choose where the model runs; no cluster limits",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Chat: one Phone page, reply bubbles, real connectors; Gaming sliders; Core shows the cluster count",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: import AdbMdns; Elevation's 'io' executor hid the io.github package name",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.6.1",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: Reconnect finds the new Wireless debugging port",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.6.0",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: one screen. The link to the classic Core screen and its theme/text size options are gone",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: the port setting shows what is saved, also before the helper runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: leave Wireless debugging alone (switching it off stopped the helper on a Galaxy S26)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.5.9",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: close the debugging ports once the helper runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Remove the mesh pipeline files from Chat (mesh-v2: nothing in Chat used them)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C: remove Parallel's hidden mesh",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C (part 1): one owner per function in Chat and Gaming",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, second batch): job progress, watch state, game profiles, Doctor lessons",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, first batch): one port bus between the apps, rules enforced by Core",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Access layer: one capability probe and one execution path through Core's helper",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Isolation: per-app pins of shared web code, one CI job per app",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Chat's **Tweaks** page now holds everything about the local models: the model that answers, its llama.cpp settings, advanced llama-server options (memory lock, MoE experts on CPU, thread priority, cache reuse, sampling, a draft model), and the list of models with speed tests and downloads.",
+   "Temperatures come from Android's thermal service through Core, so CPU, GPU, battery and skin readings show on phones that hide their sensors. Heat Guard goes up to 65 °C for the battery.",
+   "A model you chose stays: when its context is full, Chat gives it a bigger context instead of switching to another model.",
+   "**Ask about this phone** now answers with the readings and your own speed tests, not a guess.",
+   "Local models and Cluster left the menu; the connection button is back in the right corner."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.3",
+  "id": "v263",
+  "tag": "v2.6.3-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Meridian Family 2.6.3",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Chat: clusters choose where the model runs; no cluster limits",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Chat: one Phone page, reply bubbles, real connectors; Gaming sliders; Core shows the cluster count",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: import AdbMdns; Elevation's 'io' executor hid the io.github package name",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.6.1",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: Reconnect finds the new Wireless debugging port",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.6.0",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: one screen. The link to the classic Core screen and its theme/text size options are gone",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: the port setting shows what is saved, also before the helper runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: leave Wireless debugging alone (switching it off stopped the helper on a Galaxy S26)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.5.9",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: close the debugging ports once the helper runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Remove the mesh pipeline files from Chat (mesh-v2: nothing in Chat used them)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C: remove Parallel's hidden mesh",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C (part 1): one owner per function in Chat and Gaming",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, second batch): job progress, watch state, game profiles, Doctor lessons",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, first batch): one port bus between the apps, rules enforced by Core",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Access layer: one capability probe and one execution path through Core's helper",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Isolation: per-app pins of shared web code, one CI job per app",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: Wi-Fi debugging and USB debugging as two buttons, USB connect race fixed; Chat: no flicker or jump on repaint, compact tweaks",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "On Chat's Phone page, CPU clusters only choose where the local model runs: tick the clusters and Termux starts llama-server on those cores (taskset). No root needed.",
+   "The cluster limit sliders are gone."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.2",
+  "id": "v262",
+  "tag": "",
+  "date": "",
+  "channel": "",
+  "notes": [],
+  "site": [
+   "**Phone** in Chat's menu is now one page: the phone and its chip by the names Android reports, every temperature sensor (read through Core), memory, the model that answers and all of its llama.cpp settings with sliders. **Fit check** opens from there.",
+   "**Heat Guard** pauses the local model when the battery, CPU, GPU or AP reaches its limit; **Safeguard** lets it continue once everything has cooled down.",
+   "**CPU clusters** as the kernel lists them: tick the ones the model runs on. With root through Core you can set each cluster's limit. Core itself now shows only the number of clusters.",
+   "Replies now sit in a bubble. The model button left the header, and Settings keeps only look and feel.",
+   "New connectors: **GitHub** (add a file from a repository to your message) and **Hugging Face** (a token for gated models), next to Web search.",
+   "Gaming's number settings got the same sliders."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.1",
+  "id": "v261",
+  "tag": "v2.6.1-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Core: import AdbMdns; Elevation's 'io' executor hid the io.github package name",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.6.1",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: Reconnect finds the new Wireless debugging port",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.6.0",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: one screen. The link to the classic Core screen and its theme/text size options are gone",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: the port setting shows what is saved, also before the helper runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: leave Wireless debugging alone (switching it off stopped the helper on a Galaxy S26)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.5.9",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: close the debugging ports once the helper runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Remove the mesh pipeline files from Chat (mesh-v2: nothing in Chat used them)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C: remove Parallel's hidden mesh",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C (part 1): one owner per function in Chat and Gaming",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, second batch): job progress, watch state, game profiles, Doctor lessons",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, first batch): one port bus between the apps, rules enforced by Core",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Access layer: one capability probe and one execution path through Core's helper",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Isolation: per-app pins of shared web code, one CI job per app",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: Wi-Fi debugging and USB debugging as two buttons, USB connect race fixed; Chat: no flicker or jump on repaint, compact tweaks",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Wireless debugging gets a new port every time it is turned on, and Android can still report the old one first. Core tried that old port, was refused and gave up, so **Reconnect** did nothing.",
+   "Core now reads the current port from Android when it is allowed to, and otherwise tries every port Android reports on this phone until one answers. After you turn Wireless debugging back on, Reconnect works without pairing again.",
+   "Turning Wireless debugging off still stops Core's helper on some phones (seen on a Galaxy S26); only root could prevent that. Leave it on: it is encrypted and needs your pairing key."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.6.0",
+  "id": "v260",
+  "tag": "v2.6.0-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Meridian Family 2.6.0",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: one screen. The link to the classic Core screen and its theme/text size options are gone",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: the port setting shows what is saved, also before the helper runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: leave Wireless debugging alone (switching it off stopped the helper on a Galaxy S26)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Meridian Family 2.5.9",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: close the debugging ports once the helper runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Remove the mesh pipeline files from Chat (mesh-v2: nothing in Chat used them)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C: remove Parallel's hidden mesh",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C (part 1): one owner per function in Chat and Gaming",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, second batch): job progress, watch state, game profiles, Doctor lessons",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, first batch): one port bus between the apps, rules enforced by Core",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Access layer: one capability probe and one execution path through Core's helper",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Isolation: per-app pins of shared web code, one CI job per app",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: Wi-Fi debugging and USB debugging as two buttons, USB connect race fixed; Chat: no flicker or jump on repaint, compact tweaks",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "2.5.9 switched Wireless debugging off once Core's helper was running. On a Galaxy S26 that stopped the helper, so Core asked to reconnect and Gaming showed it as not started. Core now leaves Wireless debugging as it is: it is encrypted and needs your pairing key.",
+   "Port 5555 (adb tcpip) is still handled: on a rooted phone Core closes it to the network once it is connected; without root Core warns you to run adb usb. The setting is now called **Close port 5555 after connecting** and always shows what is saved.",
+   "One Core screen: the link to the old classic Core screen is gone, so Core no longer has three different menus."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.5.9",
+  "id": "v259",
+  "tag": "v2.5.9-beta",
+  "date": "2026-11-17",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Meridian Family 2.5.9",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: close the debugging ports once the helper runs",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Remove the mesh pipeline files from Chat (mesh-v2: nothing in Chat used them)",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C: remove Parallel's hidden mesh",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Phase C (part 1): one owner per function in Chat and Gaming",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, second batch): job progress, watch state, game profiles, Doctor lessons",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Ports (Phase B, first batch): one port bus between the apps, rules enforced by Core",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Access layer: one capability probe and one execution path through Core's helper",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Isolation: per-app pins of shared web code, one CI job per app",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: Wi-Fi debugging and USB debugging as two buttons, USB connect race fixed; Chat: no flicker or jump on repaint, compact tweaks",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Every app now knows what this phone allows: Core's helper, root, or neither. Settings the phone cannot run are hidden, not shown greyed out.",
+   "Gaming's tweaks run through Core's helper, the same way Chat's did. Before, Gaming sent some of them to Termux, where they did nothing. Gaming no longer needs Termux at all.",
+   "The apps share data through Core on checked channels: only the app that owns a piece of data can change it, and Core checks every write.",
+   "Core closes the debugging port once it is connected: Wireless debugging is switched off, and on a rooted phone port 5555 is blocked from the Wi-Fi. Without root, Core warns you to run adb usb. You can turn this off in Core's settings.",
+   "One place for each thing: Settings is the gear at the top of every app. Chat no longer carries a copy of Gaming's tweaks; change them in Gaming.",
+   "Removed what had no place: Parallel's hidden mesh, and Gaming's model benchmark, Vulkan driver switch and agent (models belong to Chat)."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.5.8",
+  "id": "v258",
+  "tag": "v2.5.8-beta",
+  "date": "2026-11-16",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Core: Wi-Fi debugging and USB debugging as two buttons, USB connect race fixed; Chat: no flicker or jump on repaint, compact tweaks",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Core's pairing sheet now has two buttons: **Wi-Fi debugging** (pairing, unchanged) and **USB debugging** (adb tcpip 5555, then **Connect over USB**).",
+   "USB: Core no longer asks \"Allow USB debugging?\" at launch and gives up before you can answer. A tap on Connect over USB is never lost, and after you allow it Core connects again by itself.",
+   "Chat: no flicker and no jumping after Apply, Load or Add. The screen stays where you left it.",
+   "Chat: Phone tweaks are compact, one line each, with the choice and Apply side by side."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.5.7",
+  "id": "v257",
+  "tag": "v2.5.7-beta",
+  "date": "2026-11-16",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Chat: Phone tweaks in Settings for this model; model fields in one aligned grid",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Core: keep the pair sheet open across the 2.5 s refresh, show the live USB result",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Core's page refreshes every 2.5 seconds, and it rebuilt the pairing sheet each time. **No Wi-Fi? Connect over USB instead** closed within a second, and the message under the button vanished.",
+   "The pairing sheet now stays as you left it: folded parts stay open, and a typed code stays typed.",
+   "After **Connect over USB**, the line under the button follows Core live: Core's own reason if it fails (for example, nothing answers on port 5555), or **Connected over USB**, after which the sheet closes.",
+   "**Chat › Local models › Settings for this model** has **Phone tweaks** again: clusters, GPU, heat, memory and Release RAM, the same tweaks as Meridian Gaming, through Core and without root. Every command is shown before you approve it.",
+   "The model's number fields (threads, cores, context, GPU layers, batch, micro batch, max reply) now line up two per row. A label that wraps no longer pushes its field out of line."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.5.6",
+  "id": "v256",
+  "tag": "v2.5.6-beta",
+  "date": "2026-11-16",
+  "channel": "beta",
+  "notes": [
+   {
+    "group": "",
+    "text": "Core: connect without Wi-Fi over adb tcpip 5555",
+    "kind": ""
+   },
+   {
+    "group": "",
+    "text": "Release notes: a What's new section from the commits since the last version, shown before publishing",
+    "kind": ""
+   }
+  ],
+  "site": [
+   "Core's pairing sheet has **No Wi-Fi? Connect over USB instead**: run adb tcpip 5555 once from a computer or another phone over USB, then tap **Connect over USB**.",
+   "Core connects to the phone itself (127.0.0.1). The first time, Android asks \"Allow USB debugging?\"; tick Always allow.",
+   "Pairing over Wireless debugging works as before, and phones that are already paired connect exactly as before."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.5.5",
+  "id": "v255",
+  "tag": "v2.5.5-beta",
+  "date": "2026-11-16",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "**Core › Settings › Knowledge** shows the learned cards the apps share and how many are verified on this phone.",
+   "Cards that say the same thing are joined by themselves. Cards that only look alike wait for you: **Merge** or **Keep both**, and a pair you kept apart is not asked again.",
+   "Once a day, one quiet notice when pairs look alike. It only counts; it never changes a card. It is off when Notices are off."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.5.4",
+  "id": "v254",
+  "tag": "v2.5.4-beta",
+  "date": "2026-11-16",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Parallel's Diagnose can read how a failing program is built on your phone: its package, the libraries it loads, its dependencies and whether their files are intact. Read-only, and shown before it runs.",
+   "The old pattern engine now only gives weak evidence. The model-based engine decides, and a repair is offered only after a read-only check confirms it.",
+   "When a repair is verified (the check failed before and passes after), Parallel saves a learned card. The next time the same failure appears, the card is suggested; if a fix stops working, the card is marked failed.",
+   "Learned cards sync between the apps through Core, card by card, without losing changes. Each app still works alone; Gaming keeps only gaming cards."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.5.3",
+  "id": "v253",
+  "tag": "v2.5.3-beta",
+  "date": "2026-11-16",
+  "channel": "beta",
+  "notes": [],
+  "site": [
+   "Paste code into Diagnose and it is checked, never run: Python, JavaScript, C, C++, shell, SQL, JSON, YAML and .env.",
+   "Each finding shows its line and where it came from: the language's own tool, or a known-mistake pattern.",
+   "A Beginner and a Technical view, and a missing checker (like pyflakes) is offered as a labelled step with what it changes, the risk and how to undo it."
+  ],
+  "site_date": "2026-11-27",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.5.2",
+  "id": "v252",
+  "tag": "v2.5.2-beta",
+  "date": "2026-11-16",
+  "channel": "beta",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [],
+  "commits": [
+   "Termux connect in one tap, no stuck \"busy\", real model picker, NullCloud engine check",
+   "Tests: Settings without the phone monitor, the Model picker, the shell's optional bridge calls, sweep the picker",
+   "Diagnose: model-based engine, analyzers, offline monitor, Android network evidence"
+  ],
+  "doc": ""
+ },
+ {
+  "version": "2.5.1",
+  "id": "v251",
+  "tag": "v2.5.1-beta",
+  "date": "2026-11-15",
+  "channel": "beta",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [],
+  "commits": [],
+  "doc": ""
+ },
+ {
+  "version": "2.5.0",
+  "id": "v250",
+  "tag": "",
+  "date": "2026-11-13",
+  "channel": "internal",
+  "notes": [],
+  "site": [],
+  "site_date": "",
+  "highlights": [],
+  "engineering": [],
+  "commits": [
+   "Meridian Family: five apps, each in its own folder, shared code once",
+   "Calm readable pages, Showcase switch, colour tints the picture, Back button, no sound options",
+   "Window slider: one control for how solid the windows are, in every app",
+   "Core settings match the other apps; New project through Termux; About, thanks and licences in every app",
+   "One-command update in Termux: wait for the build, sign, install",
+   "Licenses is its own page, opened from Settings, with the full licence texts",
+   "Visual pass: one labelled Back, lighter corners, rim light back, About without the gap, Console prompt",
+   "Diagnose page in Parallel, framed cells and section lights in all apps",
+   "Diagnostic engine in Parallel: evidence, classification, methods, ranked causes, fix ladder",
+   "Console and Diagnose fixes from the first run on the phone",
+   "Code check: source code is checked as code, not run as a shell fix",
+   "update.sh installs the build of the current commit, not the newest one in the list",
+   "Recipes: 47 cards from building the apps, Coding area, findings link to cards",
+   "hubframetest waits for the refusal instead of a fixed 600 ms",
+   "Remove three functions nothing calls (firstTok, markDone, locOut)",
+   "Core: the Wireless debugging button says why when nothing opens",
+   "Core release build keeps the runtime and state the 3D menu calls by name",
+   "English only: the other languages' texts and switches are removed",
+   "Fixes from the phone: page switch without the flash, no lines across card borders, one Pair button",
+   "Code check: JSON, YAML, .env, SQL, and Termux mistakes in shell scripts",
+   "Plan: Check first, and Diagnose on a failed step",
+   "Library: 162 reference and method cards from the contributor archive",
+   "Library: the browser link audit applied to the 162 contributed cards",
+   "Console: sessions run side by side",
+   "Diagnose: hardened on 60 independently collected GitHub failures",
+   "Diagnose hardened on 240 independently collected failures; code check reads TOML and Markdown fences",
+   "Clock cards show the numbers only: no source-file paths, no CPU part or capacity lines",
+   "API providers checked on 15.11.2026: Gemini and Grok (xAI) added, defaults and notes updated",
+   "Diagnose: Alen's phone test fixed, pinned by a test that runs the real tools",
+   "NullCloud: three model presets (Fast, Balanced, Strong), engine build check",
+   "Report a problem in all five apps (Settings)",
+   "Debugger engine for Parallel: pdb, node inspect, lldb and gdb through a pipe",
+   "Debugger engine reworked for Core's job channel: each action returns its own answer",
+   "Debugger page in Parallel, with every command shown before it runs",
+   "Debugger: fixes from a cold review of the engine and the page",
+   "Debugger without Core: Parallel's background reads no longer take the one runner",
+   "tools/release.sh: publish the five signed apps on meridian-releases",
+   "Family certificate fingerprint",
+   "Improve Diagnose safety and regression handling",
+   "Diagnose: corrected evidence guards and read-only checks (diagfix corrected patch)",
+   "Diagnose tests: paint-only hook (__dgShow) so the 340 px report checks can render a stored report"
+  ],
+  "doc": "",
+  "title": "Before the first release"
+ }
+]
