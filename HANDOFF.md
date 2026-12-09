@@ -29,7 +29,6 @@ Telefon nije pokrenut. Stranica u `benchProbeSnap` čita `z.temp`, a zone su `{n
 ## Nije ovo
 
 - Sekcija 9 (tijela `MeridianCore.call`/`start`, Termux naredbe, model serveri, elevation) nije započeta.
-- `libmeridian_spake2` i dalje nije u buildu.
 
 Jedna `com.meridian.shell.MainActivity`, u `front/shell`. Chat, Gaming, Parallel i NullCloud je dijele. Nema druge.
 
@@ -60,4 +59,9 @@ Svaki model port je jednom u `ports/<port>/conf/port.json`. Search index je u ta
 Jedan most `engine.`: `EngineApi` u `engine/router`, `Ask` zove stanicu koja pravilo već ima. Jedina promjena u `CoreApp` je `EngineApi.install`. Stranica šalje ono što je izmjerila; ako Core ne odgovori, nema lokalne kopije formule.
 
 Pita Core: pretraga i kartice za model (`engine.pack`), brzina (`engine.speed`), kontekst i memorija (`engine.fit`, `engine.tokens`, `engine.memory`). Ostaje na stranici, jer Java to ne odlučuje: ICM router, filter LEARN_CARD odgovora, prikaz pulsea, i `meshNeed`. Popis je u `front/chat/TRANSLATED.md`. `AskTest` drži zapisane odgovore.
+
+## A4, pairing library
+
+`tools/build-spake2.sh` gradi `libmeridian_spake2.so` iz pina u `tools/natives.json` (BoringSSL prefab) i `tools/build-app.sh core` ga stavlja u APK. `Spake2Context` učitava tu biblioteku. Nema druge kopije razmjene.
+
 

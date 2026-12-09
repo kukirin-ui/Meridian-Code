@@ -15,6 +15,12 @@
     "script": "lang/translate/src/android/cpp/build.sh",
     "lib": "libmeridian_lang.so"
   },
+  "spake2": {
+    "station": "phone/elevation",
+    "script": "tools/build-spake2.sh",
+    "lib": "libmeridian_spake2.so",
+    "maven": "io.github.vvb2060.ndk:boringssl:20241024"
+  },
   "maven": {
     "org.apache.commons:commons-compress:1.27.1": {
       "url": "https://repo1.maven.org/maven2/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.jar",
@@ -55,7 +61,7 @@
       "url": "https://repo1.maven.org/maven2/io/github/vvb2060/ndk/boringssl/20241024/boringssl-20241024.aar",
       "sha256": "b52f5f14b049dea2fb9e073f50b9555b1ffb499fb2c994678aa5b9724e3bd076",
       "dex": false,
-      "note": "prefab static library for phone/elevation's libmeridian_spake2 (src/android/cpp). Not packed: that library is not built by tools/build-app.sh yet."
+      "note": "prefab static library. tools/build-spake2.sh links it into libmeridian_spake2.so for Core."
     }
   }
 }

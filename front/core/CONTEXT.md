@@ -26,7 +26,7 @@ health.repair, health.leave, health.mode, roster, setup.state, setup.run, care.l
 survival, net.probe, core.info. The long ones (health.repair, care.run, learn.run, setup.run) only run through start, on
 a worker thread. `?mock=1` still runs the page without Java.
 
-`phone/elevation`'s `libmeridian_spake2` (src/android/cpp, boringssl prefab) is not built by `tools/build-app.sh`. The boringssl pin is checked; the `.so` is not in the APK until that cmake build is added. Pairing that loads `Spake2Context` needs it.
+`phone/elevation`'s `libmeridian_spake2` is built by `tools/build-spake2.sh` from the BoringSSL pin in `tools/natives.json` and packed into Core's APK. `Spake2Context` loads it. Pairing does not keep a second copy of the exchange.
 
 ## Page
 
