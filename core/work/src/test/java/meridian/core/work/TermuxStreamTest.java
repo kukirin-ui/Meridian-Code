@@ -1,0 +1,50 @@
+package meridian.core.work;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.Test;
+
+/** The wrap in a real shell, through a real local socket: the token, the pid, the output and the exit code come back. */
+public class TermuxStreamTest {
+    static TermuxStream.Result run(String script, String nc) throws Exception {
+        try (ServerSocket ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))) {
+            ss.setSoTimeout(15000);
+            String token = TermuxStream.token();
+            new ProcessBuilder("bash", "-c", TermuxStream.wrap(nc) + ss.getLocalPort(), "meridian", script, token).redirectErrorStream(true).start();
+            try (Socket so = ss.accept()) {
+                BufferedReader rd = TermuxStream.accept(so.getInputStream(), token);
+                AtomicInteger pid = new AtomicInteger();
+                TermuxStream.Result r = TermuxStream.read(rd, new TermuxStream.Listener() { public void pid(int p) { pid.set(p); } public void text(String s) { } });
+                assertTrue(r.hadPid && pid.get() > 0);
+                return r;
+            }
+        }
+    }
+
+    @Test public void outputAndExitCodeComeBack() throws Exception {
+        TermuxStream.Result r = run("echo hello; echo err >&2; exit 3", "nc -N");
+        assertEquals(3, r.code);
+        assertTrue(r.text, r.text.startsWith("hello\nerr\n") && r.text.endsWith("\nexit 3\n"));
+        assertEquals(0, run("true", "nc -N").code);
+    }
+
+    @Test public void anotherConnectionIsNotTheJob() throws Exception {
+        assertNull(TermuxStream.accept(new ByteArrayInputStream("not-the-token\npid 1\n".getBytes(StandardCharsets.UTF_8)), "abc"));
+    }
+
+    @Test public void longOutputKeepsItsEnd() {
+        StringBuilder b = new StringBuilder(); for (int i = 0; i < 50000; i++) b.append('x'); b.append("END");
+        String t = TermuxStream.tail(b);
+        assertTrue(t.startsWith("[earlier output trimmed]\n") && t.endsWith("END") && t.length() < TermuxStream.CAP + 40);
+    }
+}

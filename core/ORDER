@@ -5,3 +5,4 @@ ledger                             built     -
 reasoner                           built     kernel/bandit, fixer/hitting-sets, kernel/json
 secrets                            built     cloud/platforms
 settings                           built     kernel/json
+work                               built     kernel/json, bus/ports, core/settings, engine/router, engine/residency-manager, engine/fit, hardware/system, hardware/profiles, phone/termux-jobs

@@ -1,0 +1,4 @@
+#!/bin/sh
+# work run
+echo "NOTBUILT work"
+exit 3

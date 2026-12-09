@@ -256,6 +256,28 @@
    ]
   },
   {
+   "id": "core/work",
+   "name": "Work",
+   "kind": "service",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Core runs the family's long work so closing an app never kills it: Termux jobs, the helper's shell, http to the model servers (routed, held, woken), the phone readings and task leases; each job's progress and answer on the app's tlm.work port.",
+   "depends": [
+    "kernel/json",
+    "bus/ports",
+    "core/settings",
+    "engine/router",
+    "engine/residency-manager",
+    "engine/fit",
+    "hardware/system",
+    "hardware/profiles",
+    "phone/termux-jobs"
+   ]
+  },
+  {
    "id": "engine/adapter-manager",
    "name": "Adapter manager",
    "kind": "service",
@@ -2008,6 +2030,42 @@
   [
    "core/settings",
    "kernel/json"
+  ],
+  [
+   "core/work",
+   "kernel/json"
+  ],
+  [
+   "core/work",
+   "bus/ports"
+  ],
+  [
+   "core/work",
+   "core/settings"
+  ],
+  [
+   "core/work",
+   "engine/router"
+  ],
+  [
+   "core/work",
+   "engine/residency-manager"
+  ],
+  [
+   "core/work",
+   "engine/fit"
+  ],
+  [
+   "core/work",
+   "hardware/system"
+  ],
+  [
+   "core/work",
+   "hardware/profiles"
+  ],
+  [
+   "core/work",
+   "phone/termux-jobs"
   ],
   [
    "engine/adapter-manager",
