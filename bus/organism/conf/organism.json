@@ -129,7 +129,8 @@
     "care/pulse",
     "core/constitution",
     "core/work",
-    "bus/ports"
+    "bus/ports",
+    "care/survival"
    ]
   },
   {
@@ -158,6 +159,27 @@
    "repair": "",
    "purpose": "Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why. No state of its own beyond the restart history.",
    "depends": []
+  },
+  {
+   "id": "care/survival",
+   "name": "Survival Mode",
+   "kind": "service",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Core's state from what it can check (ONLINE, DEGRADED, STORAGE_CRITICAL, RECOVERY), published on tlm.health; it decides which writes the Mind and the fix library take now.",
+   "depends": [
+    "kernel/health",
+    "kernel/json",
+    "library/mind",
+    "library/mirror",
+    "core/ledger",
+    "core/constitution",
+    "care/pulse",
+    "bus/ports"
+   ]
   },
   {
    "id": "cloud/complete",
@@ -2141,11 +2163,47 @@
    "bus/ports"
   ],
   [
+   "care/maintenance",
+   "care/survival"
+  ],
+  [
    "care/pulse",
    "kernel/json"
   ],
   [
    "care/pulse",
+   "bus/ports"
+  ],
+  [
+   "care/survival",
+   "kernel/health"
+  ],
+  [
+   "care/survival",
+   "kernel/json"
+  ],
+  [
+   "care/survival",
+   "library/mind"
+  ],
+  [
+   "care/survival",
+   "library/mirror"
+  ],
+  [
+   "care/survival",
+   "core/ledger"
+  ],
+  [
+   "care/survival",
+   "core/constitution"
+  ],
+  [
+   "care/survival",
+   "care/pulse"
+  ],
+  [
+   "care/survival",
    "bus/ports"
   ],
   [

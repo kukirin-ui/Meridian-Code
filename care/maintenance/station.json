@@ -15,7 +15,8 @@
   "care/pulse",
   "core/constitution",
   "core/work",
-  "bus/ports"
+  "bus/ports",
+  "care/survival"
  ],
  "found": [
   {
