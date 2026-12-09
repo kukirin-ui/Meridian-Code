@@ -111,7 +111,7 @@ public final class Organism {
         { "lab/android", "Android", "service", "planned", "parallel", "on-demand", "0", "", "", "Android Lab: android." },
         { "lab/lab", "Lab", "service", "planned", "parallel", "on-demand", "0", "", "", "Android Lab: lab." },
         { "lab/repro", "Repro", "service", "planned", "parallel", "on-demand", "0", "", "", "Android Lab: repro." },
-        { "lang/translate", "Translate", "service", "planned", "core", "on-demand", "0", "", "", "the optional translator (Bergamot), on the phone: translate." },
+        { "lang/translate", "Translate", "service", "built", "core", "on-demand", "0", "", "kernel/json,core/settings,bus/ports", "Core's Translator: Croatian to English and back, on the phone (the glossary, code and commands kept out, Mozilla's Bergamot engine in Core's own :lang process, the pinned Croatian pack). Nothing it translates is stored." },
         { "library/card-outcomes", "Card outcomes", "service", "planned", "core", "on-demand", "0", "", "", "Core's knowledge: card outcomes." },
         { "library/card-search", "Card search", "rule", "built", "core", "on-demand", "0", "", "library/card", "The fix library's search: query words (letters and digits, at most 12), the FTS MATCH text, and the score that ranks hits." },
         { "library/card", "Card rules", "rule", "built", "core", "on-demand", "0", "", "kernel/json", "What a library card is (fix or lesson, size limits per field, ICM lines), which cards are the same, how two merge." },
