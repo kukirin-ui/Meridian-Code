@@ -130,4 +130,36 @@ public final class EpisodeStore {
     public void env(String id, String env) { db.exec("UPDATE episode SET env=? WHERE id=?", env, id); }
 
     static double round(double v) { return Math.round(v * 1000) / 1000.0; }
+
+    /* ---------------------------------------------------------------- upkeep (the Caretaker's task on episodes) */
+
+    /** unresolved work old enough that the Caretaker should look at it (its score) */
+    public long oldOpen() {
+        List<Map<String, Object>> r = db.rows("SELECT COUNT(*) AS n FROM episode WHERE trust='UNVERIFIED' AND at < ?", now.getAsLong() - Episodes.OPEN_DAYS * Episodes.DAY);
+        return ((Number) r.get(0).get("n")).longValue();
+    }
+
+    /**
+     * Work that never got a result, and old failed work (Episodes.retireWhy), moves to the Mind's retired records (restorable
+     * for 90 days, then gone); verified and judged work stays (Constitution C7). Returns how many moved; each is reported.
+     */
+    public int retireOld(Retired out) {
+        long t = now.getAsLong();
+        int n = 0;
+        for (Map<String, Object> e : db.rows("SELECT * FROM episode WHERE trust='UNVERIFIED' AND at < ? ORDER BY n LIMIT 2000", t - Episodes.OPEN_DAYS * Episodes.DAY)) {
+            String why = Episodes.retireWhy(((Number) e.get("reward")).doubleValue(), str(e, "trust"), t - ((Number) e.get("at")).longValue());
+            if (why == null) continue;
+            String id = str(e, "id");
+            Map<String, Object> row = new java.util.LinkedHashMap<>(e); row.remove("n"); row.put("kind", "episode");
+            String p = str(e, "prompt").replaceAll("\\s+", " ");
+            row.put("title", str(e, "slot") + ": " + (p.length() > 80 ? p.substring(0, 80) : p));
+            db.exec("INSERT OR REPLACE INTO retired (id, kind, row, reason, at) VALUES (?,?,?,?,?)", id, "episode", meridian.kernel.json.Json.json(row), why, t);
+            db.exec("DELETE FROM episode_fts WHERE id=?", id);
+            db.exec("DELETE FROM episode WHERE id=?", id);
+            if (out != null) out.retired(id, why);
+            n++;
+        }
+        return n;
+    }
+    public interface Retired { void retired(String id, String why); }
 }

@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import meridian.kernel.bandit.Arm;
 import meridian.kernel.text.Text;
+import meridian.kernel.trust.Env;
 import meridian.kernel.trust.Trust;
 
 /**
@@ -43,9 +44,20 @@ public final class Mind {
 
     public Mind(Db db, LongSupplier now, Supplier<String> ids) { this.db = db; this.now = now; this.ids = ids; schema(); }
 
+    /** where trust is earned and read (Constitution C8): this phone, this Android, this Core (kernel/trust Env.of); "" unknown */
+    private volatile Supplier<String> here = () -> "";
+    public Mind here(Supplier<String> env) { here = env; return this; }
+
+    /** the Trust Ledger, for the Mind's own decisions (immune, retire); none until Core sets it */
+    public interface Recorder { void record(String event, String actor, String subject, String decision, String reason); }
+    private volatile Recorder ledger = (e, a, s, d, r) -> { };
+    public Mind ledger(Recorder r) { ledger = r; return this; }
+
     void schema() {
         db.exec("CREATE TABLE IF NOT EXISTS doc (id TEXT PRIMARY KEY, kind TEXT NOT NULL, url TEXT, title TEXT, body TEXT, trust TEXT NOT NULL,"
-            + " app TEXT NOT NULL, hash TEXT NOT NULL, sim INTEGER NOT NULL, hits INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)");
+            + " app TEXT NOT NULL, hash TEXT NOT NULL, sim INTEGER NOT NULL, hits INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL,"
+            + " env TEXT NOT NULL DEFAULT '', quarantine TEXT NOT NULL DEFAULT '')");
+        db.exec("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)");
         db.exec("CREATE UNIQUE INDEX IF NOT EXISTS doc_hash ON doc(kind, hash)");
         db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS text_fts USING fts5(title, text, doc UNINDEXED, kind UNINDEXED, tokenize='unicode61 remove_diacritics 2')");
         db.exec("CREATE TABLE IF NOT EXISTS outcome (n INTEGER PRIMARY KEY, learner TEXT NOT NULL, action TEXT NOT NULL, ctx TEXT, reward REAL NOT NULL,"
@@ -135,16 +147,22 @@ public final class Mind {
         String q = ftsQuery(toks, 24);
         if (q.isEmpty()) return res;
         Set<String> seen = new HashSet<>();
-        for (Map<String, Object> r : db.rows("SELECT d.id AS id, d.kind AS kind, d.title AS title, f.text AS text, d.trust AS trust, d.url AS url, -bm25(text_fts, 3.0, 1.0) AS s"
-                + " FROM text_fts f JOIN doc d ON d.id=f.doc WHERE text_fts MATCH ? ORDER BY bm25(text_fts, 3.0, 1.0) LIMIT ? OFFSET ?", q, (long) limit * 4, (long) offset)) {
+        boolean quarantined = Boolean.TRUE.equals(in.get("quarantined"));
+        String env = here.get();
+        for (Map<String, Object> r : db.rows("SELECT d.id AS id, d.kind AS kind, d.title AS title, f.text AS text, d.trust AS trust, d.url AS url, d.env AS env, d.quarantine AS quarantine,"
+                + " -bm25(text_fts, 3.0, 1.0) AS s FROM text_fts f JOIN doc d ON d.id=f.doc WHERE text_fts MATCH ? ORDER BY bm25(text_fts, 3.0, 1.0) LIMIT ? OFFSET ?", q, (long) limit * 4, (long) offset)) {
             if (kinds != null && !kinds.contains(r.get("kind"))) continue;
             if (!seen.add(r.get("id") + "|" + String.valueOf(r.get("text")).hashCode())) continue;
-            Trust t = Trust.of((String) r.get("trust"));
+            /* the Knowledge Immune System: quarantined records are not advice unless asked for */
+            if (!quarantined && !str(r, "quarantine", "").isEmpty()) continue;
+            Trust stored = Trust.of((String) r.get("trust")), t = Env.scoped(stored, str(r, "env", ""), env);
+            String note = Env.scopeNote(stored, str(r, "env", ""), env);
             double bm = ((Number) r.get("s")).doubleValue(), use = armMean("use:" + r.get("id")), score = bm * (1 + 0.15 * t.ordinal()) * (0.5 + use);
             Map<String, Object> h = new LinkedHashMap<>();
             h.put("id", r.get("id")); h.put("kind", r.get("kind")); h.put("title", r.get("title")); h.put("text", clip(String.valueOf(r.get("text")), 1200));
-            h.put("trust", t.name()); h.put("url", r.get("url")); h.put("score", round(score));
-            h.put("why", "bm25 " + round(bm) + " · trust " + t.name() + " · use " + round(use));
+            h.put("trust", t.name()); h.put("stored", stored.name()); h.put("scope", note); h.put("url", r.get("url")); h.put("score", round(score));
+            h.put("why", "bm25 " + round(bm) + " · trust " + t.name() + (note.isEmpty() ? "" : " (" + note + ")") + " · use " + round(use));
+            if (!str(r, "quarantine", "").isEmpty()) h.put("quarantine", r.get("quarantine"));
             hits.add(h);
         }
         hits.sort((a, b) -> Double.compare((Double) b.get("score"), (Double) a.get("score")));
@@ -169,7 +187,11 @@ public final class Mind {
             if (!rec.isEmpty()) {
                 Trust was = Trust.of((String) rec.get(0).get("trust"));
                 Trust after = afterOutcome(was, r0, !evidence.isEmpty(), str(in, "scope", ""), !learner.equals(rec.get(0).get("app")));
-                if (after != was) { db.exec("UPDATE doc SET trust=? WHERE id=?", after.name(), card); res.put("was", was.name()); }
+                if (after != was) {
+                    db.exec("UPDATE doc SET trust=? WHERE id=?", after.name(), card); res.put("was", was.name());
+                    /* the trust was earned here: on this phone, this Android (Constitution C8) */
+                    if (after.ordinal() >= Trust.OBSERVED.ordinal()) db.exec("UPDATE doc SET env=? WHERE id=?", here.get(), card);
+                }
                 db.exec("UPDATE doc SET hits=hits+1 WHERE id=?", card);
                 res.put("trust", after.name());
             }
@@ -230,7 +252,15 @@ public final class Mind {
         StringBuilder rank = new StringBuilder("CASE trust");
         for (Trust t : Trust.values()) rank.append(" WHEN '").append(t.name()).append("' THEN ").append(t.ordinal());
         rank.append(" ELSE 0 END");
-        return db.rows("SELECT id, kind, title, body, trust, app, hits FROM doc WHERE kind IN ('card','skill','ctx') ORDER BY " + rank + " DESC, hits DESC, at DESC LIMIT ?", (long) maxRows);
+        String env = here.get();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : db.rows("SELECT id, kind, title, body, trust, app, hits, env FROM doc WHERE kind IN ('card','skill','ctx') AND quarantine=''"
+                + " ORDER BY " + rank + " DESC, hits DESC, at DESC LIMIT ?", (long) maxRows)) {
+            Trust stored = Trust.of(str(r, "trust", ""));
+            r.put("trust", Env.scoped(stored, str(r, "env", ""), env).name()); r.put("scope", Env.scopeNote(stored, str(r, "env", ""), env)); r.remove("env");
+            out.add(r);
+        }
+        return out;
     }
     /** the newest sources (section docs): title and url, the text one query away */
     public List<Map<String, Object>> mirrorDocs(int maxRows) {
@@ -245,6 +275,125 @@ public final class Mind {
             out.add(o);
         }
         return out;
+    }
+
+    /* ---------------------------------------------------------------- upkeep (the Caretaker's tasks on the Mind) */
+
+    public static final long DAY = 24L * 60 * 60 * 1000;
+
+    private long count(String sql, Object... args) { List<Map<String, Object>> r = db.rows(sql, args); return r.isEmpty() || r.get(0).isEmpty() ? 0 : ((Number) r.get(0).values().iterator().next()).longValue(); }
+
+    /** what upkeep would find right now, for the Caretaker's scores: oldOutcomes, freeShare, cards, failing, oldRetired */
+    public Map<String, Object> look() {
+        long t = now.getAsLong(), pages = count("PRAGMA page_count"), free = count("PRAGMA freelist_count");
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("oldOutcomes", count("SELECT COUNT(*) AS n FROM outcome WHERE at < ?", t - 30 * DAY));
+        o.put("freeShare", pages == 0 ? 0.0 : (double) free / pages);
+        o.put("cards", count("SELECT COUNT(*) AS n FROM doc WHERE kind<>'doc'"));
+        o.put("failing", (long) failing().size());
+        o.put("oldRetired", count("SELECT COUNT(*) AS n FROM retired WHERE at < ?", t - 90 * DAY));
+        return o;
+    }
+
+    /** outcomes older than 30 days: their effect already lives in the arms, so the rows go */
+    public int rollup() {
+        long cut = now.getAsLong() - 30 * DAY;
+        int n = (int) count("SELECT COUNT(*) AS n FROM outcome WHERE at < ?", cut);
+        db.exec("DELETE FROM outcome WHERE at < ?", cut);
+        return n;
+    }
+
+    /** FTS5 merges its index segments; the write-ahead log is folded back into the database */
+    public void optimize() { db.exec("INSERT INTO text_fts(text_fts) VALUES('optimize')"); db.rows("PRAGMA wal_checkpoint(TRUNCATE)"); }
+
+    /** the database gives back the pages it no longer uses */
+    public void vacuum() { db.exec("VACUUM"); }
+
+    /**
+     * Near-duplicate cards (SimHash within 3 bits, same kind): the stronger one stays (higher trust, then more uses), takes the
+     * other's use count, and the other is retired, not deleted: it stays in "retired" for 90 days and can be restored.
+     */
+    public int merge() {
+        List<Map<String, Object>> rows = db.rows("SELECT id, kind, sim, trust, hits FROM doc WHERE kind<>'doc' ORDER BY at DESC LIMIT 3000");
+        Set<String> gone = new HashSet<>();
+        int merged = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            Map<String, Object> a = rows.get(i);
+            if (gone.contains(a.get("id"))) continue;
+            for (int j = i + 1; j < rows.size(); j++) {
+                Map<String, Object> b = rows.get(j);
+                if (gone.contains(b.get("id")) || !a.get("kind").equals(b.get("kind"))) continue;
+                if (Text.hamming(((Number) a.get("sim")).longValue(), ((Number) b.get("sim")).longValue()) > 3) continue;
+                int ta = Trust.of(str(a, "trust", "")).ordinal(), tb = Trust.of(str(b, "trust", "")).ordinal();
+                long ha = ((Number) a.get("hits")).longValue(), hb = ((Number) b.get("hits")).longValue();
+                boolean keepA = ta > tb || (ta == tb && ha >= hb);
+                Map<String, Object> keep = keepA ? a : b, drop = keepA ? b : a;
+                db.exec("UPDATE doc SET hits = hits + ? WHERE id=?", keepA ? hb : ha, keep.get("id"));
+                retire((String) drop.get("id"), "near duplicate of " + keep.get("id"));
+                ledger.record("care.retire", "core", (String) drop.get("id"), "retired", "near duplicate of " + keep.get("id"));
+                gone.add((String) drop.get("id")); merged++;
+                if (drop == a) break;
+            }
+        }
+        return merged;
+    }
+
+    /** cards whose use kept failing (5 or more uses, success under 20%): retired, restorable, with the reason */
+    public int retireFailing() {
+        int n = 0;
+        for (String id : failing()) { retire(id, "kept failing when used"); ledger.record("care.retire", "core", id, "retired", "kept failing when used"); n++; }
+        return n;
+    }
+
+    /** retired records older than 90 days leave for good */
+    public int purgeRetired() {
+        long cut = now.getAsLong() - 90 * DAY;
+        int n = (int) count("SELECT COUNT(*) AS n FROM retired WHERE at < ?", cut);
+        db.exec("DELETE FROM retired WHERE at < ?", cut);
+        return n;
+    }
+
+    private List<String> failing() {
+        List<String> out = new ArrayList<>();
+        for (Map<String, Object> a : db.rows("SELECT key, alpha, beta FROM arm WHERE key LIKE 'use:%' AND n >= 5")) {
+            double al = ((Number) a.get("alpha")).doubleValue(), be = ((Number) a.get("beta")).doubleValue();
+            if (al / (al + be) < 0.2) { String id = str(a, "key", "").substring(4); if (!db.rows("SELECT id FROM doc WHERE id=?", id).isEmpty()) out.add(id); }
+        }
+        return out;
+    }
+
+    /**
+     * The Knowledge Immune System: records whose use is going wrong (3 or more uses, success under 35%) leave advice,
+     * quarantined with the reason and kept whole; one that recovers (success 60% or more) comes back by itself. When the
+     * phone changed (an Android update, another phone), what was verified elsewhere counts as INFERRED here until re-tested
+     * (Env.scoped), and a ledger record says how many. Returns how many records changed.
+     */
+    public int immune() {
+        int n = 0;
+        for (Map<String, Object> a : db.rows("SELECT key, alpha, beta, n FROM arm WHERE key LIKE 'use:%' AND n >= 3")) {
+            String id = str(a, "key", "").substring(4);
+            double al = ((Number) a.get("alpha")).doubleValue(), be = ((Number) a.get("beta")).doubleValue(), mean = al / (al + be);
+            List<Map<String, Object>> d = db.rows("SELECT quarantine FROM doc WHERE id=?", id);
+            if (d.isEmpty()) continue;
+            boolean q = !str(d.get(0), "quarantine", "").isEmpty();
+            if (mean < 0.35 && !q) {
+                String why = "success " + Math.round(mean * 100) + "% over " + ((Number) a.get("n")).longValue() + " uses";
+                db.exec("UPDATE doc SET quarantine=? WHERE id=?", why, id);
+                ledger.record("immune.quarantine", "core", id, "quarantined", why); n++;
+            } else if (mean >= 0.6 && q) {
+                db.exec("UPDATE doc SET quarantine='' WHERE id=?", id);
+                ledger.record("immune.release", "core", id, "released", "success back to " + Math.round(mean * 100) + "%"); n++;
+            }
+        }
+        String env = here.get();
+        List<Map<String, Object>> w = db.rows("SELECT v FROM meta WHERE k='env'");
+        String was = w.isEmpty() ? "" : str(w.get(0), "v", "");
+        if (!env.isEmpty() && !env.equals(was)) {
+            long scoped = count("SELECT COUNT(*) AS n FROM doc WHERE env<>'' AND env<>?", env);
+            db.exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('env', ?)", env);
+            if (!was.isEmpty()) ledger.record("immune.environment", "core", "environment", was + " -> " + env, scoped + " records were verified in the old environment; they count as INFERRED here until re-tested");
+        }
+        return n;
     }
 
     /* ---------------------------------------------------------------- stats */

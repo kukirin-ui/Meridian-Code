@@ -88,7 +88,11 @@ public final class MindApi {
 
     /** the Mind on Core's database (created once) */
     public static synchronized Mind mind(Context ctx) {
-        if (mind == null) mind = new Mind(AndroidDb.get(ctx), System::currentTimeMillis, () -> UUID.randomUUID().toString());
+        if (mind == null) {
+            final Context app = ctx.getApplicationContext();
+            mind = new Mind(AndroidDb.get(ctx), System::currentTimeMillis, () -> UUID.randomUUID().toString())
+                .here(() -> env(app)).ledger(MindApi::record);
+        }
         return mind;
     }
 
