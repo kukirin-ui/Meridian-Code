@@ -4,12 +4,19 @@
  "id": "aurora",
  "name": "Aurora",
  "kind": "service",
- "state": "planned",
- "purpose": "Aurora: aurora.",
- "after": [],
+ "state": "built",
+ "purpose": "Aurora in Core: Auralis, the phone's own voice, ears, wake word and learning how you speak (offline models), for every family app.",
+ "after": [
+  "bus/ports",
+  "core/settings",
+  "care/survival"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Aurora: aurora."
+ "manual": "Aurora: voice, ears and wake word in Core, offline.",
+ "jvm_only": [
+  "kernel/android-json"
+ ]
 }
