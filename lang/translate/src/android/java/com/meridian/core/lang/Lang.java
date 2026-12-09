@@ -45,7 +45,7 @@ public final class Lang {
 
     public static void install(final Context app) { FamilyDataProvider.extend("lang.", (ctx, method, x, caller) -> handle(app, method, x, caller)); }
 
-    static LangPack pack(Context c) { return new LangPack(new File(c.getFilesDir(), "lang"), url -> SettingsApi.netAllowed(c, url)); }
+    public static LangPack pack(Context c) { return new LangPack(new File(c.getFilesDir(), "lang"), url -> SettingsApi.netAllowed(c, url)); }
     private static Map<String, Object> obj(Object... kv) { Map<String, Object> o = new LinkedHashMap<>(); for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); return o; }
 
     @SuppressWarnings("unchecked")
