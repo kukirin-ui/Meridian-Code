@@ -15,4 +15,7 @@ public interface ShellApp {
     void destroy(Activity act, WebView web);
     void activityResult(Activity act, int request, int result, Intent data);
     void permissions(Activity act, int request, String[] perms, int[] grants);
+
+    /** A new intent on the screen already open. NullCloud delivers a share; the other apps ignore it. */
+    default void newIntent(Activity act, Intent intent) {}
 }

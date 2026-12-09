@@ -28,11 +28,10 @@ Telefon nije pokrenut. Stranica u `benchProbeSnap` čita `z.temp`, a zone su `{n
 
 ## Nije ovo
 
-- Parallel i NullCloud nisu započeti.
 - Sekcija 9 (tijela `MeridianCore.call`/`start`, Termux naredbe, model serveri, elevation) nije započeta.
 - `libmeridian_spake2` i dalje nije u buildu.
 
-Jedna `com.meridian.shell.MainActivity`, u `front/shell`. Chat i Gaming je dijele. Nema druge.
+Jedna `com.meridian.shell.MainActivity`, u `front/shell`. Chat, Gaming, Parallel i NullCloud je dijele. Nema druge.
 
 ## 84c956c
 
@@ -46,5 +45,5 @@ Zeleno na tom commitu: [check](https://github.com/kukirin-ui/Meridian-Code/actio
 
 Parallel: stranica pokazuje na stanice koje Chat već ima. Skripte koje postoje samo ovdje su u `front/parallel/web`. `android/hardware/biometrics` stub nije u APK-u. `ParallelPhone` zove postojeće stanice. `askNet` nije vraćen: stranica ide kroz `FamilyCloud` → `MeridianCloud`. `bond` je na `TermuxBridge`, `removePath` / `renamePath` na `phone/files`. `front/parallel/TRANSLATED.md`. `parallel.yml`.
 
-NullCloud nije započet.
+NullCloud: stranica pokazuje na stanice. Most je `NullPhone` i `NC` (`NcBridge`). `FamilyAsk` i `NcFamily` čitaju Chatov model kroz `BrainLink.shared`, ne svojim upitom. Share na već otvorenom ekranu je `ShellApp.newIntent`. `front/nullcloud/TRANSLATED.md`. `nullcloud.yml`. Nema druge `MainActivity`.
 
