@@ -44,10 +44,14 @@ public final class RouterTest {
     @Test
     public void chatPortsComeFromTheEngineRecordToo() {
         String env = "{\"seq\":4,\"at\":1,\"from\":\"chat\",\"data\":{\"url\":\"http://127.0.0.1:8090/v1\",\"name\":\"x\",\"helper\":{\"url\":\"http://127.0.0.1:8081/v1\"},\"judge\":{\"url\":\"http://127.0.0.1:8095/v1\"}}}";
-        assertArrayEquals(new int[] { 8080, 8081, 8082, 8089, 8090, 8095 }, R.chatPorts(env));
-        assertArrayEquals(new int[] { 8080, 8081, 8082, 8089 }, R.chatPorts(null));
-        assertArrayEquals(new int[] { 8080, 8081, 8082, 8089 }, R.chatPorts("not json"));
-        assertArrayEquals(new int[] { 8080, 8081, 8082, 8089 }, R.chatPorts("{\"url\":\"http://127.0.0.1:8087/v1\",\"name\":\"n\"}"));   // never NullCloud's port
+        int[] base = R.chatPorts;
+        assertArrayEquals(base, R.chatPorts(null));
+        assertArrayEquals(base, R.chatPorts("not json"));
+        assertArrayEquals(base, R.chatPorts("{\"url\":\"http://127.0.0.1:8087/v1\",\"name\":\"n\"}"));   // never NullCloud's port
+        int[] more = new int[base.length + 2];
+        System.arraycopy(base, 0, more, 0, base.length);
+        more[base.length] = 8090; more[base.length + 1] = 8095;
+        assertArrayEquals(more, R.chatPorts(env));
         assertEquals(8090, R.heldPort("nullcloud", "http://127.0.0.1:8090" + V1, R.chatPorts(env)));
     }
 
@@ -94,7 +98,8 @@ public final class RouterTest {
         assertEquals(4, T.job("write").ports.length);
         assertEquals(8083, T.job("write").ports[3]);   // NullCloud's own model is last
         assertNull(T.job("anything"));
-        assertEquals(4, R.chatPorts.length);           // 8080, 8081, 8082 and the reranker 8089 (3.0.37) belong to Chat
+        int owned = 0; for (Table.Server s : T.servers) if ("chat".equals(s.owner)) owned++;
+        assertEquals(owned, R.chatPorts.length);           // every chat-owned server in the recorded old table
     }
 
     @Test
@@ -256,15 +261,26 @@ public final class RouterTest {
     @Test
     public void theTableIsThePortsFoldersAndTheJobs() {
         Table t = now();
-        StringBuilder b = new StringBuilder();
-        for (Table.Server s : t.servers) b.append(s.port).append(' ').append(s.role).append(' ').append(s.owner).append(' ').append(s.keep).append('\n');
-        assertEquals("8080 chat chat demand\n8081 chat chat demand\n8082 chat chat demand\n8083 chat chat demand\n8084 embedding core always\n8085 rerank core demand\n", b.toString());
-        assertArrayEquals(new int[] { 8080, 8081 }, t.job("chat").ports);
-        assertArrayEquals(new int[] { 8081, 8080 }, t.job("fix").ports);
-        assertArrayEquals(new int[] { 8080, 8081 }, t.job("research").ports);
-        assertArrayEquals(new int[] { 8084 }, t.job("embed").ports);
-        assertArrayEquals(new int[] { 8085 }, t.job("rerank").ports);
-        assertNull(t.server(8089)); assertNull(t.server(8086));                     // 8089 is gone; 8086 runs no model
+        assertEquals(7, t.servers.size());
+        int embed = t.byRole("embedding"), rerank = t.byRole("rerank"), search = t.byRole("search"), chat = t.byRole("chat");
+        assertTrue(embed > 0 && rerank > 0 && search > 0 && chat > 0);
+        assertEquals("embedding", t.server(embed).name);
+        assertEquals("core", t.server(embed).owner);
+        assertEquals("always", t.server(embed).keep);
+        assertEquals("reranker", t.server(rerank).name);
+        assertEquals("demand", t.server(rerank).keep);
+        assertEquals("search", t.server(search).name);
+        assertEquals("always", t.server(search).keep);
+        assertEquals("main", t.server(chat).name);
+        assertEquals(embed, t.job("embed").ports[0]);
+        assertEquals(rerank, t.job("rerank").ports[0]);
+        assertEquals(chat, t.job("chat").ports[0]);
+        assertEquals(2, t.job("chat").ports.length);
+        assertEquals(t.job("chat").ports[1], t.job("fix").ports[0]);
+        assertEquals(t.job("chat").ports[0], t.job("fix").ports[1]);
+        int reranks = 0; for (Table.Server s : t.servers) if ("rerank".equals(s.role)) reranks++;
+        assertEquals(1, reranks);
+        assertNotNull(t.server(search));
     }
 
     @Test
@@ -300,18 +316,20 @@ public final class RouterTest {
 
     @Test
     public void aJobGoesOnlyToPortsOfItsRole() {
-        String port = "{\"port\":8084,\"role\":\"embedding\",\"owner\":\"core\",\"keep\":\"always\",\"idle\":0}";
-        String chat = "{\"port\":8080,\"role\":\"chat\",\"owner\":\"chat\",\"keep\":\"demand\",\"idle\":0}";
-        Map<Integer, String> ports = Map.of(8084, port, 8080, chat); Map<Integer, String> roles = Map.of(8084, "embedding", 8080, "chat");
-        assertEquals(1, Table.assemble(ports, roles, "{\"jobs\":{\"embed\":{\"kind\":\"seat\",\"ports\":[8084],\"role\":\"embedding\"}}}", APPS).jobs.size());
+        String port = "{\"port\":9104,\"role\":\"embedding\",\"owner\":\"core\",\"keep\":\"always\",\"idle\":0}";
+        String chat = "{\"port\":9100,\"role\":\"chat\",\"owner\":\"chat\",\"keep\":\"demand\",\"idle\":0}";
+        String search = "{\"port\":9106,\"role\":\"search\",\"owner\":\"core\",\"keep\":\"always\",\"idle\":0}";
+        Map<Integer, String> ports = Map.of(9104, port, 9100, chat); Map<Integer, String> roles = Map.of(9104, "embedding", 9100, "chat");
+        assertEquals(1, Table.assemble(ports, roles, "{\"jobs\":{\"embed\":{\"kind\":\"seat\",\"ports\":[9104],\"role\":\"embedding\"}}}", APPS).jobs.size());
         for (String jobs : new String[] {
-                "{\"jobs\":{\"chat\":{\"kind\":\"chain\",\"ports\":[8080,8084]}}}",                       // a chat job on the embedding port
-                "{\"jobs\":{\"embed\":{\"kind\":\"seat\",\"ports\":[8080],\"role\":\"embedding\"}}}",  // an embedding job on a chat port
-                "{\"jobs\":{\"x\":{\"kind\":\"seat\",\"ports\":[8084],\"role\":\"vision\"}}}" })
+                "{\"jobs\":{\"chat\":{\"kind\":\"chain\",\"ports\":[9100,9104]}}}",                       // a chat job on the embedding port
+                "{\"jobs\":{\"embed\":{\"kind\":\"seat\",\"ports\":[9100],\"role\":\"embedding\"}}}",  // an embedding job on a chat port
+                "{\"jobs\":{\"x\":{\"kind\":\"seat\",\"ports\":[9104],\"role\":\"vision\"}}}" })
             try { Table.assemble(ports, roles, jobs, APPS); fail(jobs); } catch (IllegalArgumentException expected) { assertTrue(expected.getMessage().startsWith("models: ")); }
-        try { Table.assemble(ports, Map.of(8084, "rerank", 8080, "chat"), "{\"jobs\":{}}", APPS); fail("port.json and preset disagree"); } catch (IllegalArgumentException expected) { assertTrue(expected.getMessage().contains("its preset runs rerank")); }
-        try { Table.assemble(Map.of(8085, port), Map.of(8085, "embedding"), "{\"jobs\":{}}", APPS); fail("a port.json in another port's folder"); } catch (IllegalArgumentException expected) { assertTrue(expected.getMessage().contains("names port 8084")); }
-        assertEquals("a port without a preset runs nothing and is no server", 1, Table.assemble(ports, Map.of(8080, "chat"), "{\"jobs\":{}}", APPS).servers.size());
+        try { Table.assemble(ports, Map.of(9104, "rerank", 9100, "chat"), "{\"jobs\":{}}", APPS); fail("port.json and preset disagree"); } catch (IllegalArgumentException expected) { assertTrue(expected.getMessage().contains("its preset runs rerank")); }
+        try { Table.assemble(Map.of(9105, port), Map.of(9105, "embedding"), "{\"jobs\":{}}", APPS); fail("a port.json in another port's folder"); } catch (IllegalArgumentException expected) { assertTrue(expected.getMessage().contains("names port 9104")); }
+        assertEquals("a port without a preset runs nothing and is no server", 1, Table.assemble(ports, Map.of(9100, "chat"), "{\"jobs\":{}}", APPS).servers.size());
+        assertNotNull("the search index is a server even with no llama preset", Table.assemble(Map.of(9106, search, 9100, chat), Map.of(9100, "chat"), "{\"jobs\":{}}", APPS).server(9106));
     }
 
     @Test
@@ -380,11 +398,21 @@ public final class RouterTest {
             }
         }
         assertTrue(calls > 3000);
-        int[] ports = { 8080, 8081, 8082, 8083, 8087, 8089, 8090, 8095, 0, 65536, 99999, 1 };
+        int[] ports = recordedPorts();
         List<Object> roles = (List<Object>) g.get("roles");
         for (int i = 0; i < ports.length; i++) assertEquals(roles.get(i), R.role(ports[i]));
     }
     static int num(Object o) { return ((Double) o).intValue(); }
+    /** the port vector the recorded golden was generated with (golden/Golden.java), not retyped here */
+    static int[] recordedPorts() throws Exception {
+        String src = Files.readString(Paths.get("golden/Golden.java"));
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("int\\[\\] PORTS = \\{([^}]*)}").matcher(src);
+        if (!m.find()) throw new AssertionError("PORTS");
+        String[] p = m.group(1).split(",");
+        int[] o = new int[p.length];
+        for (int i = 0; i < p.length; i++) o[i] = Integer.parseInt(p[i].trim());
+        return o;
+    }
     static List<Integer> ints(List<Object> l) { List<Integer> o = new ArrayList<>(); for (Object x : l) o.add(num(x)); return o; }
     static List<Integer> list(int[] a) { List<Integer> o = new ArrayList<>(); for (int x : a) o.add(x); return o; }
 }

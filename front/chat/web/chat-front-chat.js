@@ -45,15 +45,17 @@ function openNewChat(){
   const ta=document.getElementById("draft");
   if(ta){ try{ ta.focus(); }catch(e){} }
 }
-/* 3.0.33 the port parcel the owner works in, in the top bar's corner: a marker the owner switches by hand (8080 Master,
-   8081 Worker, 8082 Seat 3, 8085 Embedding). Nothing changes it by itself; a backup answer does not. Tweaks › Ports
+/* the port parcel the owner works in, in the top bar's corner: a marker the owner switches by hand (Seat 1, Seat 2,
+   the CPU build, the embedding model). Nothing changes it by itself; a backup answer does not. Tweaks › Ports
    marks that port. */
 function workPort() {
-  const P = (window.MeridianPorts && MeridianPorts.PORTS) || [];
-  return P.some(function (x) { return x.port === Number(X.workPort); }) ? Number(X.workPort) : 8080;
+  const P = (window.MeridianPorts && MeridianPorts.syncExtra && MeridianPorts.syncExtra()) || (window.MeridianPorts && MeridianPorts.PORTS) || [];
+  if (P.some(function (x) { return x.port === Number(X.workPort); })) return Number(X.workPort);
+  const main = window.MeridianBus && MeridianBus.named ? MeridianBus.named("main") : 0;
+  return main || (P[0] && P[0].port) || 0;
 }
 function portChip() {
-  const P = (window.MeridianPorts && MeridianPorts.PORTS) || []; if (!P.length) return "";
+  const P = (window.MeridianPorts && MeridianPorts.syncExtra && MeridianPorts.syncExtra()) || (window.MeridianPorts && MeridianPorts.PORTS) || []; if (!P.length) return "";
   const w = workPort(), short = function (x) { return x.t.replace(/^Seat \d+ · /, "").replace(/ and backup$/, ""); };
   return '<select class="x-port" id="xport" aria-label="The port I work in">' + P.map(function (x) {
     return '<option value="' + x.port + '"' + (x.port === w ? " selected" : "") + '>' + x.port + ' · ' + esc(short(x)) + '</option>'; }).join("") + '</select>';

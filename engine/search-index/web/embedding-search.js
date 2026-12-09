@@ -7,6 +7,10 @@
   function cacheSet(q, v) { var k = String(q || "").trim().toLowerCase(); if (!k) return; if (CACHE.has(k)) CACHE.delete(k); CACHE.set(k, v); if (CACHE.size > CACHE_MAX) CACHE.delete(CACHE.keys().next().value); }
   try { var saved = W.localStorage.getItem(KEY); if (saved !== null) enabled = saved === "1"; } catch (e) {}
   function setEnabled(v) { enabled = !!v; try { W.localStorage.setItem(KEY, enabled ? "1" : "0"); } catch (e) {} apply(); return enabled; }
+  function searchBase() {
+    var p = W.MeridianBus && MeridianBus.model ? MeridianBus.model("search") : 0;
+    return p > 0 ? "http://127.0.0.1:" + p : "";
+  }
   function apply() {
     var K = W.MeridianKnowledge;
     if (!K || !K.setRemoteVectorSearch) return;
@@ -15,13 +19,17 @@
       var signal = opt && opt.signal;
       var q = String(query || "").slice(0, 2000), hit = cacheGet(q);
       if (hit) return Promise.resolve(hit);
-      return W.fetch("http://127.0.0.1:8086/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, limit: 10 }), signal: signal })
+      var base = searchBase();
+      if (!base) return Promise.reject(new Error("the port table has no search index"));
+      return W.fetch(base + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, limit: 10 }), signal: signal })
         .then(function (r) { if (!r.ok) throw new Error("semantic search HTTP " + r.status); return r.json(); })
         .then(function (d) { var res = Array.isArray(d.results) ? d.results : []; cacheSet(q, res); return res; });
     });
   }
   function refresh() {
-    return W.fetch("http://127.0.0.1:8086/health", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("search proxy offline"); return r.json(); })
+    var base = searchBase();
+    if (!base) { state.ready = false; state.index = false; state.embedding = false; state.reason = "Search services offline"; apply(); return Promise.resolve(state); }
+    return W.fetch(base + "/health", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("search proxy offline"); return r.json(); })
       .then(function (d) { state.ready = !!d.ready; state.index = !!d.index; state.embedding = !!d.embedding; state.dim = Number(d.dim) || 0; state.count = Number(d.count) || 0; state.pack = d.pack || ""; state.reason = state.ready ? "Ready" : !state.index ? "Index missing" : !state.embedding ? "Embedding server offline" : "Not ready"; apply(); return state; })
       .catch(function () { state.ready = false; state.index = false; state.embedding = false; state.reason = "Search services offline"; apply(); return state; });
   }

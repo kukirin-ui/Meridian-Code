@@ -47,3 +47,7 @@ Parallel: stranica pokazuje na stanice koje Chat već ima. Skripte koje postoje 
 
 NullCloud: stranica pokazuje na stanice. Most je `NullPhone` i `NC` (`NcBridge`). `FamilyAsk` i `NcFamily` čitaju Chatov model kroz `BrainLink.shared`, ne svojim upitom. Share na već otvorenom ekranu je `ShellApp.newIntent`. `front/nullcloud/TRANSLATED.md`. `nullcloud.yml`. Nema druge `MainActivity`.
 
+## A1, one port table
+
+Svaki model port je jednom u `ports/<port>/conf/port.json`. Search index je u tablici i nema llama preset. Java čita `Ports.model` / `Ports.named` i `Table.byRole`, stranice `MeridianBus.model`, a `search-up.sh` dobije portove od Jave koja ga pokreće. `SelfCheck.SEARCH_PORTS` su embedding i search index; `SearchPortsTest` to provjerava. Snimljeni `golden-*.json` nije diran. Veličina jednog lexicon paketa u `LangPack` sadrži znamenke starog porta slučajno i nije port. A2 još nije počeo.
+

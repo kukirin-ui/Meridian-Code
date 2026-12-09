@@ -2,6 +2,7 @@ package meridian.checks.health;
 
 import java.util.Locale;
 import java.util.regex.Pattern;
+import meridian.bus.ports.Ports;
 
 /**
  * The error catalogue: an error's own text is matched to the repair known for it. An error no rule matches is shown as
@@ -19,20 +20,28 @@ public final class Catalogue {
         }
     }
 
+    static String join(int... ps) {
+        StringBuilder b = new StringBuilder();
+        for (int p : ps) { if (b.length() > 0) b.append('|'); b.append(p); }
+        return b.toString();
+    }
+    static final String SEARCH = join(Ports.model("embedding"), Ports.model("rerank"), Ports.model("search"));
+    static final String CHAT = join(Ports.named("main"), Ports.named("helper"), Ports.named("cpu"));
+
     public static final Rule[] RULES = {
         new Rule("space", "no space left on device|ENOSPC|disk full|SQLITE_FULL|database or disk is full",
             "storage", "The phone ran out of space while working.", null),
         new Rule("corrupt", "database disk image is malformed|SQLiteDatabaseCorruptException|file is not a database|SQLITE_CORRUPT",
             "deepcheck", "A database is damaged.", null),
-        new Rule("search", "(connection refused|failed to connect|couldn't connect)[^\\n]{0,80}808[56]|808[56][^\\n]{0,80}(connection refused|failed to connect)",
-            "search", "Search by meaning (Termux, ports 8085/8086) was not running.", null),
+        new Rule("search", "(connection refused|failed to connect|couldn't connect)[^\\n]{0,80}(" + SEARCH + ")|(" + SEARCH + ")[^\\n]{0,80}(connection refused|failed to connect)",
+            "search", "Search by meaning (Termux, the embedding model, the reranker and the search index) was not running.", null),
         new Rule("missingtool", "(command not found|not found: (python3?|node|clang|llama-server|curl))|CANNOT LINK EXECUTABLE|No module named|cannot open shared object file",
             "termuxagain", "A program Termux needs is missing or broken.", null),
         new Rule("checksum", "sha-?256 (mismatch|does not match|failed)|checksum (mismatch|failed)|wrong size|failed its check",
             "setup", "A download arrived damaged.", null),
         new Rule("termuxperm", "RUN_COMMAND|allow-external-apps|com\\.termux[^\\n]{0,60}permission|Permission Denial[^\\n]{0,80}termux",
             null, "Core was not allowed to run a Termux command.", "Settings › Termux › Connect Termux (once)"),
-        new Rule("chatmodel", "(connection refused|failed to connect|couldn't connect)[^\\n]{0,80}80(80|81|82|84)|80(80|81|82|84)[^\\n]{0,80}(connection refused|failed to connect)",
+        new Rule("chatmodel", "(connection refused|failed to connect|couldn't connect)[^\\n]{0,80}(" + CHAT + ")|(" + CHAT + ")[^\\n]{0,80}(connection refused|failed to connect)",
             null, "Chat's model server was not running.", "Open Chat: it starts its model server by itself"),
         new Rule("offline", "could not resolve host|temporary failure in name resolution|network is unreachable|UnknownHostException|no address associated with hostname",
             null, "There was no internet when something needed it.", "Check Wi-Fi or mobile data, and Settings › Internet in Core"),

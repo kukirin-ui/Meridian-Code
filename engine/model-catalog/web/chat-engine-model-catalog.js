@@ -1,7 +1,7 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
 function meshPath(f) { f = String(f || "").trim().replace(/^~(?=\/|$)/, TERMUX_HOME); return f.charAt(0) === "/" ? f : String(X.mesh.dir || "").replace(/\/+$/, "") + "/" + f; }
-/* 3.0.36 embedding models and rerankers never chat: they sit on their own ports (8085 embedding, started by Core with search; 8089 reranker, woken by 8086) */
+/* embedding models and rerankers never chat: they sit on the embedding port and the reranker, not on a chat seat */
 function isEmbeddingModel(m) { return /embedding|rerank/i.test(String((m && m.file) || "") + " " + String((m && m.name) || "")); }
 function meshModels() { return ((X.mesh && X.mesh.models) || []).filter(function (m) { return !isEmbeddingModel(m); }); }
 function meshName(id) { const m = meshModels().find(function (x) { return x.id === id; }); return m ? m.name : id; }
@@ -27,7 +27,7 @@ function scanModels(folder) {
       .filter(function (f, i, a) { return a.findIndex(function (g) { return g.path === f.path; }) === i; });
     /* adapters (*.<slot>.lora.gguf) are not models: they go to X.mesh.adapters (full scans only) */
     const isAd = function (f) { return /\.lora\.gguf$/i.test(f.path); };
-    /* Embedding GGUFs and rerankers are never chat/mesh candidates: they belong to 8085 (embedding) and 8089 (reranker), 3.0.37 */
+    /* Embedding GGUFs and rerankers are never chat/mesh candidates: they belong to the embedding port and the reranker */
     if (!folder && r.ok) X.mesh.semantic = list.filter(function (f) { return /embed|rerank/i.test(f.path) && !/\.lora\.gguf$|mmproj/i.test(f.path); });
     list = list.filter(function (f) { return !/embedding|rerank/i.test(f.path); });
     const ads = list.filter(isAd); list = list.filter(function (f) { return !isAd(f); });
@@ -52,7 +52,7 @@ function scanModels(folder) {
 }
 function addModel(path, mmproj, bytes) {
   path = meshPath(path); if (!/\.gguf$/i.test(path)) { toast("Pick a .gguf file"); return; }
-  if (/embedding|rerank/i.test(path)) { toast("Embedding models belong to 8085, rerankers to 8089 (Tweaks › llama.cpp)."); return; }
+  if (/embedding|rerank/i.test(path)) { toast("Embedding models and rerankers are not chat models. They belong to the embedding port and the reranker (Tweaks › llama.cpp)."); return; }
   mmproj = String(mmproj || "").trim() ? meshPath(mmproj) : "";
   if (meshModels().some(function (m) { return meshPath(m.file) === path; })) { toast("Already in the list"); return; }
   const base = path.replace(/^.*\//, "").replace(/\.gguf$/i, "");

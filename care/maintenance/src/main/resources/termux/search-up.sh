@@ -1,8 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Meridian 3.0.15: start search by meaning and wait until it really answers. Core runs this text itself (Health ›
 # Repair and keepSearch), so it does not depend on the scripts an older setup installed.
-#   8085  llama-server --embedding with Qwen3-Embedding-0.6B (ready = /v1/embeddings returns a vector, not only /health)
-#   8086  Meridian's vector-search proxy (vector-search-server.py)
+# The embedding server (llama-server --embedding; ready = /v1/embeddings returns a vector, not only /health)
+# and the search index (vector-search-server.py). Their ports are arguments, or EP and SP set by the Java that starts this.
 # Both start detached (setsid nohup, stdin from /dev/null): they do not belong to this job, so they keep running when it
 # ends. Android 12+ can still stop Termux's child processes (the "phantom process" limit and its CPU check); when the
 # server disappears with nothing in its log, this says so (KILLED) instead of guessing.
@@ -12,16 +12,17 @@
 # 0-5, the small cores, so a chat model keeps the big ones), ctx, batch, ubatch, ngl. Which llama.cpp: the port's build (below).
 set -u
 M="$HOME/.meridian"; BIN="$M/bin"; L="$M/logs"; mkdir -p "$L"
-EP=8085; SP=8086
+if [ $# -ge 2 ]; then EP=$1; SP=$2; fi
+: "${EP:?embedding port}"; : "${SP:?search port}"
 WAIT=${MERIDIAN_SEARCH_WAIT:-150}; STABLE=${MERIDIAN_SEARCH_STABLE:-3}
 MODEL="$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
 LOG="$L/embedding-server.log"; SLOG="$L/vector-search-server.log"
 fail() { echo "FAILED $*"; exit 1; }
 health() { curl -fsS -m 3 "http://127.0.0.1:$1/health" >/dev/null 2>&1; }
 embeds() { curl -fsS -m 30 -H 'Content-Type: application/json' -d '{"input":"meridian"}' "http://127.0.0.1:$EP/v1/embeddings" 2>/dev/null | grep -q '"embedding"'; }
-# our embedding server: a llama-server whose command line names port 8085 (other llama-servers are never touched)
+# our embedding server: a llama-server whose command line names $EP (other llama-servers are never touched)
 ours() {
-  for p in $(pgrep -x llama-server 2>/dev/null; pgrep -f 'llama-server .*--port 8085' 2>/dev/null); do
+  for p in $(pgrep -x llama-server 2>/dev/null; pgrep -f "llama-server .*--port ${EP}" 2>/dev/null); do
     tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -Eq "(^|[[:space:]])--port[= ]+${EP}([[:space:]]|$)" && { echo "$p"; return 0; }
   done; return 1
 }
@@ -47,7 +48,7 @@ SCORES=$(cv cores); case "$SCORES" in ''|*[!0-9,-]*) SCORES="0-5";; esac
 TS=(); command -v taskset >/dev/null 2>&1 && TS=(taskset -c "$SCORES")
 
 echo "STEP 1/4 checking what search needs"
-# 3.0.37 a closed port: 8085 runs only what its own build preset says (Chat › Tweaks › llama.cpp › 8085 › Build). Its ensure.sh
+# a closed port: the embedding port runs only what its own build preset says. Its ensure.sh
 # brings the preset's build in (built once in the background when it is not there yet); until it is ready search waits
 # (Chat and Core search by words meanwhile). Before Chat has set the port up (no ensure.sh yet) the Termux package runs it.
 PD="$M/ports/$EP"; ENS=""; [ -f "$PD/ensure.sh" ] && ENS="$(sh "$PD/ensure.sh" 2>&1 | tail -n 1)"

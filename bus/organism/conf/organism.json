@@ -111,7 +111,8 @@
    "depends": [
     "care/pulse",
     "kernel/health",
-    "kernel/json"
+    "kernel/json",
+    "bus/ports"
    ]
   },
   {
@@ -1335,7 +1336,8 @@
    "repair": "",
    "purpose": "Gaming's posture for one game (DND, Game Mode, FPS cap, downscale, refresh, what happens to the models, the battery heat guard), applied and restored by Core while the game is in front.",
    "depends": [
-    "engine/router"
+    "engine/router",
+    "bus/ports"
    ]
   },
   {
@@ -2262,6 +2264,10 @@
    "kernel/json"
   ],
   [
+   "care/health",
+   "bus/ports"
+  ],
+  [
    "care/maintenance",
    "kernel/care"
   ],
@@ -3068,6 +3074,10 @@
   [
    "hardware/profiles",
    "engine/router"
+  ],
+  [
+   "hardware/profiles",
+   "bus/ports"
   ],
   [
    "hardware/task-killer",

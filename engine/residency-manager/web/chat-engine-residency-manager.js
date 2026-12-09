@@ -7,12 +7,13 @@
    script it runs, with its current settings) with every model job, and each server it starts launches
    ~/.meridian/ports/idle-watch.sh, which stops it after its idle minutes (ports/<port>/idle) without a request. */
 function fwTable() { try { return (window.MeridianBus && MeridianBus.models && MeridianBus.models()) || null; } catch (e) { return null; } }
-function fwPorts() { const t = fwTable(); return t ? Object.keys(t.servers).filter(function (p) { return t.servers[p].owner === "chat"; }).map(Number).sort() : [8080, 8081, 8082, 8089]; }
+function fwPorts() { const t = fwTable(); return t && t.servers ? Object.keys(t.servers).filter(function (p) { return t.servers[p].role !== "search"; }).map(Number).sort() : []; }
+function rerankPort() { try { return window.MeridianBus && MeridianBus.model ? MeridianBus.model("rerank") : 0; } catch (e) { return 0; } }
 function fwOf(port) {
   const t = fwTable(), s = (t && t.servers[String(port)]) || {}, own = (X.framework || {})[String(port)] || {};
   const keep = /^(always|demand|manual)$/.test(own.keep) ? own.keep : /^(always|demand|manual)$/.test(s.keep) ? s.keep : "manual";
   let idle = /^\d{1,3}$/.test(String(own.idle)) ? Number(own.idle) : Number(s.idle) || 0;
-  if (Number(port) === 8089 && window.MeridianPortWin) idle = Number(MeridianPortWin.semCfg(8089).idle) || 0;   /* 8086 puts the reranker to sleep */
+  if (rerankPort() && Number(port) === rerankPort() && window.MeridianPortWin) idle = Number(MeridianPortWin.semCfg(port).idle) || 0;   /* the search index puts the reranker to sleep */
   return { keep: keep, idle: keep === "demand" ? Math.min(720, idle) : 0 };
 }
 function fwState() { const o = {}; fwPorts().forEach(function (p) { o[p] = fwOf(p); }); return o; }
@@ -20,11 +21,11 @@ function fwSet(port, k, v) {
   if (!X.framework || typeof X.framework !== "object") X.framework = {};
   const o = X.framework[String(port)] = Object.assign({}, X.framework[String(port)]);
   if (k === "keep" && /^(always|demand|manual)$/.test(v)) o.keep = v;
-  if (k === "idle" && /^\d{1,3}$/.test(String(v))) { o.idle = Math.min(720, Number(v)); if (Number(port) === 8089 && window.MeridianPortWin) MeridianPortWin.semCfg(8089).idle = String(o.idle); }
+  if (k === "idle" && /^\d{1,3}$/.test(String(v))) { o.idle = Math.min(720, Number(v)); if (rerankPort() && Number(port) === rerankPort() && window.MeridianPortWin) MeridianPortWin.semCfg(port).idle = String(o.idle); }
   saveX(); brainSync();
   if (termuxFree()) termuxRun(fwIdleScript() + "echo OK", 40);
 }
-/* each port's idle minutes, read by its watcher every minute (0 = never); 8089's by 8086 */
+/* each port's idle minutes, read by its watcher every minute (0 = never); the reranker's by the search index */
 function fwIdleScript() { const fw = fwState(); return Object.keys(fw).map(function (p) { return 'mkdir -p "$HOME/.meridian/ports/' + p + '"; echo ' + fw[p].idle + ' > "$HOME/.meridian/ports/' + p + '/idle"\n'; }).join(""); }
 /* the line every start of a Chat server ends with when it is up: its watcher, detached, one per port */
 function fwWatch(port) { return 'W=$HOME/.meridian/ports/idle-watch.sh; [ -f "$W" ] && (setsid nohup sh "$W" ' + port + ' "$L" >/dev/null 2>&1 < /dev/null &); '; }

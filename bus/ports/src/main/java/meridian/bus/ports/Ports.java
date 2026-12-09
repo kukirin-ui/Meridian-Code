@@ -5,7 +5,7 @@ package meridian.bus.ports;
 public final class Ports {
     private Ports() { }
     /** the topology's fingerprint (tools/genports.py topo()): the same string is in meridian-bus.js */
-    public static final String TOPO = "a0d4c9741c8a";
+    public static final String TOPO = "8bcd7c2607e7";
     public static final String[][] APPS = {
         { "core", "com.meridian.core" },
         { "chat", "com.meridian.chat" },
@@ -51,4 +51,31 @@ public final class Ports {
         { "tlm.work.nullcloud", "tlm", "core", "{\"properties\":{\"at\":{\"type\":\"number\"},\"code\":{\"type\":\"integer\"},\"err\":{\"maxLength\":4000,\"type\":\"string\"},\"gate\":{\"properties\":{\"port\":{\"maximum\":65535,\"minimum\":1,\"type\":\"integer\"},\"role\":{\"maxLength\":32,\"type\":\"string\"},\"state\":{\"enum\":[\"waiting\",\"free\",\"allowed\",\"denied\",\"paused\"],\"type\":\"string\"}},\"type\":\"object\"},\"kind\":{\"maxLength\":16,\"type\":\"string\"},\"ms\":{\"type\":\"number\"},\"route\":{\"properties\":{\"job\":{\"maxLength\":32,\"type\":\"string\"},\"port\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"tried\":{\"items\":{\"maxLength\":80,\"type\":\"string\"},\"type\":\"array\"},\"why\":{\"maxLength\":400,\"type\":\"string\"}},\"type\":\"object\"},\"state\":{\"enum\":[\"running\",\"done\",\"error\",\"cancelled\"],\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"}", "1", "900000" },
         { "tlm.work.parallel", "tlm", "core", "{\"properties\":{\"at\":{\"type\":\"number\"},\"code\":{\"type\":\"integer\"},\"err\":{\"maxLength\":4000,\"type\":\"string\"},\"gate\":{\"properties\":{\"port\":{\"maximum\":65535,\"minimum\":1,\"type\":\"integer\"},\"role\":{\"maxLength\":32,\"type\":\"string\"},\"state\":{\"enum\":[\"waiting\",\"free\",\"allowed\",\"denied\",\"paused\"],\"type\":\"string\"}},\"type\":\"object\"},\"kind\":{\"maxLength\":16,\"type\":\"string\"},\"ms\":{\"type\":\"number\"},\"route\":{\"properties\":{\"job\":{\"maxLength\":32,\"type\":\"string\"},\"port\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"tried\":{\"items\":{\"maxLength\":80,\"type\":\"string\"},\"type\":\"array\"},\"why\":{\"maxLength\":400,\"type\":\"string\"}},\"type\":\"object\"},\"state\":{\"enum\":[\"running\",\"done\",\"error\",\"cancelled\"],\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"}", "1", "900000" },
     };
+    /** port, role, owner, name, keep. One row per ports/PORT/conf/port.json. */
+    public static final String[][] MODELS = {
+        { "8080", "chat", "chat", "main", "demand" },
+        { "8081", "chat", "chat", "helper", "demand" },
+        { "8082", "chat", "chat", "cpu", "demand" },
+        { "8083", "chat", "chat", "gpu", "demand" },
+        { "8084", "embedding", "core", "embedding", "always" },
+        { "8085", "rerank", "core", "reranker", "demand" },
+        { "8086", "search", "core", "search", "always" },
+    };
+    /** the first server of this role, or -1. chat is the lowest numbered seat. */
+    public static int model(String role) {
+        if (role == null) return -1;
+        for (String[] m : MODELS) if (role.equals(m[1])) return Integer.parseInt(m[0]);
+        return -1;
+    }
+    /** the server with this name (main, helper, cpu, gpu, embedding, reranker, search), or -1. */
+    public static int named(String name) {
+        if (name == null) return -1;
+        for (String[] m : MODELS) if (name.equals(m[3])) return Integer.parseInt(m[0]);
+        return -1;
+    }
+    public static String nameOf(int port) {
+        String p = String.valueOf(port);
+        for (String[] m : MODELS) if (p.equals(m[0])) return m[3];
+        return "";
+    }
 }

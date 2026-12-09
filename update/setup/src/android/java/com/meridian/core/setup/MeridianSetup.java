@@ -25,6 +25,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import meridian.bus.ports.Ports;
+
 /**
  * Meridian's setup: everything the suite needs, by itself, on Core's first start, with one line for each part saying why.
  * Nothing to install by hand, nothing to type (except the one line that lets Core run Termux commands, which only Termux
@@ -243,6 +245,8 @@ public final class MeridianSetup {
         JSONArray emb = m.optJSONArray("embedding");
         boolean unpinned = emb == null; if (emb != null) for (int i = 0; i < emb.length(); i++) if (emb.getJSONObject(i).optString("sha").isEmpty()) unpinned = true;
         if (unpinned) { set(c, "termuxsetup", "needs", "waiting for the models' release (the 0.6B embedding model is not published yet)", null); return; }
+        int ep = Ports.model("embedding"), sp = Ports.model("search");
+        if (ep < 1 || sp < 1) { set(c, "termuxsetup", "needs", "the port table has no embedding server or no search index", null); return; }
         String release = m.optString("release");
         JSONArray e2 = new JSONArray();
         for (int i = 0; i < emb.length(); i++) { JSONObject f = emb.getJSONObject(i); e2.put(new JSONObject().put("name", f.optString("name")).put("url", f.optString("url", release + f.optString("name"))).put("sha", f.optString("sha")).put("size", f.optLong("size"))); }
@@ -273,7 +277,8 @@ public final class MeridianSetup {
             } catch (Throwable ignored) {
             } finally { try { ss.close(); } catch (Exception ignored) { } }
         }, "meridian-setup-bundle").start();
-        String full = "M=\"$HOME/.meridian\"; mkdir -p \"$M\"; B=\"$M/bundle.tgz\"\n"
+        String full = "export EP=" + ep + " SP=" + sp + "\n"
+            + "M=\"$HOME/.meridian\"; mkdir -p \"$M\"; B=\"$M/bundle.tgz\"\n"
             + "exec 3<>/dev/tcp/127.0.0.1/" + ss.getLocalPort() + " && printf '%s\\n' " + tok + " >&3 && cat <&3 > \"$B\"; exec 3<&-\n"
             + "[ -s \"$B\" ] || { echo 'FAILED Core could not hand Termux its files'; exit 1; }\n"
             + "cat > \"$M/manifest.json\" <<'MERIDIAN_MANIFEST'\n" + man + "\nMERIDIAN_MANIFEST\n"

@@ -1,5 +1,7 @@
 package meridian.hardware.profiles;
 
+import meridian.bus.ports.Ports;
+
 /**
  * 3.0.00: Gaming's helper, the part Core runs while a game is in front (Gaming's page is in the background then, and Android
  * slows its timers, so it cannot measure or restore anything). Plain Java, no Android: the JVM test runs it as it is.
@@ -10,8 +12,8 @@ package meridian.hardware.profiles;
  *   fps        0 untouched, else the FPS cap for that game          (Game Mode intervention, Android 13+, next game start)
  *   downscale  0 untouched, else 0.3..1.0 render resolution         (same)
  *   refresh    0 untouched, else peak screen refresh in Hz          (takes effect at once; a game cannot draw faster than it)
- *   models     "keep", "efficient" (Chat's llama-servers on the efficiency cores), "pause" (the helper and judge stopped,
- *              the main model on the efficiency cores), "full" (all three stopped). NullCloud's own model (8083) and the old standalone port 8087 are never touched.
+ *   models     "keep", "efficient" (Chat's llama-servers on the efficiency cores), "pause" (the helper and the CPU build stopped,
+ *              the main model on the efficiency cores), "full" (main, helper and the CPU build stopped). The GPU build and the old standalone port 8087 are never touched.
  *   effMask    the efficiency cores as a hex mask, measured by Gaming's Silicon Fingerprint
  *   guard      battery temperature in °C: past it, Core caps the screen at 60 Hz until the game closes (0: no guard)
  *   record     the flight recorder: frame times, load and clocks per core, GPU, temperatures, battery power, the CPU time of
@@ -92,10 +94,10 @@ public final class GamePosture {
         return v.matches("-?[0-9]+(\\.[0-9]+)?") ? "settings put system " + k + " " + v + "; " : "settings delete system " + k + "; ";
     }
 
-    /** Chat's model ports this posture stops (Core holds requests to them until the game closes or the owner resumes) */
+    /** Chat's model ports this posture stops (Core holds requests to them until the game closes or the owner resumes). The GPU build is not one of them. */
     public int[] pausePorts() {
-        if ("full".equals(models)) return new int[] { 8080, 8081, 8082 };
-        if ("pause".equals(models)) return new int[] { 8081, 8082 };
+        if ("full".equals(models)) return new int[] { Ports.named("main"), Ports.named("helper"), Ports.named("cpu") };
+        if ("pause".equals(models)) return new int[] { Ports.named("helper"), Ports.named("cpu") };
         return new int[0];
     }
 
@@ -103,7 +105,9 @@ public final class GamePosture {
      *  server's pid, port and affinity mask, then moves and stops as the posture says. */
     public String termuxEnter() {
         if ("keep".equals(models) || models.length() == 0) return "";
-        String m = mask(effMask), stop = "full".equals(models) ? "8080|8081|8082" : "pause".equals(models) ? "8081|8082" : "";
+        String m = mask(effMask);
+        String stop = "full".equals(models) ? Ports.named("main") + "|" + Ports.named("helper") + "|" + Ports.named("cpu")
+            : "pause".equals(models) ? Ports.named("helper") + "|" + Ports.named("cpu") : "";
         /* a posture left over (Core was stopped before the last game closed) is put back first, then this one is saved */
         StringBuilder s = new StringBuilder(termuxLeave());
         s.append("D=$HOME/.meridian; mkdir -p \"$D\"; : > \"$D/posture.prev\"\n");
@@ -111,8 +115,8 @@ public final class GamePosture {
         /* the program itself must be llama-server: this script's own text also holds that word, so a plain match would stop it */
         s.append("  a0=$(tr '\\0' '\\n' < /proc/$p/cmdline 2>/dev/null | head -n1); [ \"${a0##*/}\" = llama-server ] || continue\n");
         s.append("  c=$(tr '\\0' ' ' < /proc/$p/cmdline 2>/dev/null)\n");
-        s.append("  port=$(echo \"$c\" | grep -oE -- '--port [0-9]+' | grep -oE '[0-9]+$'); [ -z \"$port\" ] && port=8080\n");
-        s.append("  [ \"$port\" = 8083 ] && continue\n");
+        s.append("  port=$(echo \"$c\" | grep -oE -- '--port [0-9]+' | grep -oE '[0-9]+$'); [ -z \"$port\" ] && port=").append(Ports.named("main")).append("\n");
+        s.append("  [ \"$port\" = ").append(Ports.named("gpu")).append(" ] && continue\n");
         s.append("  [ \"$port\" = 8087 ] && continue\n");
         s.append("  was=$(/system/bin/taskset -p $p 2>/dev/null | grep -oE '[0-9a-f]+$')\n");
         s.append("  echo \"$p $port $was\" >> \"$D/posture.prev\"\n");

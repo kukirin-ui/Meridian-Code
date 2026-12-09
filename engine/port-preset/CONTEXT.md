@@ -7,9 +7,9 @@ Every port's preset (role, build, model, flags) in one format: kept, checked and
 What is here:
 - The presets themselves live with their ports: ports/PORT/conf/preset.env (everything for a port in its folder).
   conf/model-cards.json: the sampling each model family's makers recommend, per request.
-- The ports today: 8080, 8081, 8082: chat (MiniCPM5-15B-A2.5B, Qwen3.5-4B, Qwen3.5-0.8B, the models on the
-  phone on 2026-12-08). 8085: embedding, Qwen3-Embedding-0.6B, Core's search by meaning (Core's knowledge, the Fixer's
-  retrieval, Android Lab's cases). 8089: rerank, Qwen3-Reranker-0.6B. Their numbers are starting values until a port's
+- The ports today, by role: main and helper (chat), the CPU build, the GPU build, the embedding model
+  (search by meaning: Core's knowledge, the Fixer's retrieval, Android Lab's cases) and the reranker.
+  Their numbers live in ports/PORT/conf/port.json. They are starting values until a port's
   start (READY) and a speed test on the phone prove them.
 - script/check.sh: is a preset right? OK port role, or BADPRESET key. script/set.sh: changes one key of any port's preset,
   checked on a copy first.

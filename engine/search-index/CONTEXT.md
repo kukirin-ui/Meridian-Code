@@ -12,7 +12,7 @@ The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 
-- Index loads the card vectors, embeds a query through 8085 and ranks by cosine.
+- Index loads the card vectors, embeds a query through the embedding server and ranks by cosine.
 
 ## Inputs
 
@@ -24,4 +24,4 @@ top cards for a query
 
 ## Taken in (2026-12-08, with the owner's yes)
 
-- search-index-endpoint-8086 (found): The search server in front of the index: cosine first, then the reranker orders the best 30. The function; the port itself is ports/8086.
+- search-index-endpoint (found): The search server in front of the index: cosine first, then the reranker orders the best 30. The function; the port itself is the search station under ports/.

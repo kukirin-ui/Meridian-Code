@@ -9,7 +9,8 @@
  "after": [
   "care/pulse",
   "kernel/health",
-  "kernel/json"
+  "kernel/json",
+  "bus/ports"
  ],
  "found": [
   {
@@ -59,5 +60,8 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Core's own look at itself: what needs you, with a repair where one exists."
+ "manual": "Core's own look at itself: what needs you, with a repair where one exists.",
+ "test_with": [
+  "engine/router"
+ ]
 }

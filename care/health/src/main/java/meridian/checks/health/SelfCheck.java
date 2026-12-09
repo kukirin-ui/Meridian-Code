@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import meridian.bus.ports.Ports;
 import meridian.checks.pulse.Pulse;
 import meridian.kernel.health.State;
 
@@ -32,9 +33,8 @@ public final class SelfCheck {
     public static final long DAY = 24L * 3600_000L, DEEP_EVERY = 7 * DAY, CRASH_DAYS = 7 * DAY;
     public static final String STILL_LOADING = "still loading", OFF = "off by you";
     public static final String[] FAMILY = { "chat", "gaming", "parallel", "nullcloud" };
-    /** search by meaning in Termux: the embedding server and the vector search in front of it (the ports the catalogue's
-     *  "search" rule and the page's starter use; one place for Core's repair) */
-    public static final int[] SEARCH_PORTS = { 8085, 8086 };
+    /** search by meaning: the embedding server and the search index, read from the port table (not typed here) */
+    public static final int[] SEARCH_PORTS = { Ports.model("embedding"), Ports.model("search") };
 
     /** one problem; level 2 needs the owner, 1 is worth a look; fix null: only the owner can, see where */
     public static final class Finding {
@@ -293,7 +293,9 @@ public final class SelfCheck {
         if (m.find()) return "the phone had only " + (Long.parseLong(m.group(1)) / 1024) + " MB of memory free; it needs 1 GB (close a model or a game, it starts again by itself).";
         if (out.contains("embedding model missing")) return "the 0.6B model is not in ~/models (Meridian setup brings it).";
         if (out.contains("search is not installed") || out.contains("llama-server not found")) return "its tools are not installed in Termux (Meridian setup installs them).";
-        if (out.contains("is occupied")) return "another program uses port 8085.";
+        m = Pattern.compile("port (\\d+) is occupied").matcher(out);
+        if (m.find()) return "another program uses port " + m.group(1) + ".";
+        if (out.contains("is occupied")) return "another program uses port " + SEARCH_PORTS[0] + ".";
         m = Pattern.compile("(?m)^UNRESOLVED still loading after (\\d+) s").matcher(out);
         if (m.find()) return STILL_LOADING + " after " + m.group(1) + " s: the model may answer a little later (Core looks again by itself).";
         if (Pattern.compile("(?m)^KILLED ").matcher(out).find())
