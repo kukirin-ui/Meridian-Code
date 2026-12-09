@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "db",
+ "name": "Database",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "The one SQLite interface every store is written against: exec, rows, tx. On the phone androidx bundled SQLite or the framework's; in tests a real SQLite with FTS5.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The one SQLite interface every store is written against: exec, rows, tx. On the phone androidx bundled SQLite or the framework's; in tests a real SQLite with FTS5."
+}

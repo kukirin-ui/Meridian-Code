@@ -10,7 +10,8 @@
   "kernel/json",
   "kernel/text",
   "kernel/trust",
-  "library/mind"
+  "library/mind",
+  "kernel/db"
  ],
  "found": [
   {

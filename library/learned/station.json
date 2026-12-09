@@ -1,0 +1,36 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "learned",
+ "name": "Learned cards",
+ "kind": "store",
+ "state": "built",
+ "purpose": "The family's learned cards (namespace learned.c) in Core's Mind database: the same data API answers as any namespace, a secret or an uncorroborated research card refused, every card searchable in Core's one search.",
+ "after": [
+  "bus/ports",
+  "core/secrets",
+  "kernel/db",
+  "kernel/json",
+  "kernel/text",
+  "kernel/trust",
+  "library/learn-gate",
+  "library/mind"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Library.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Secrets.java"
+  }
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The family's learned cards (namespace learned.c) in Core's Mind database: the same data API answers as any namespace, a secret or an uncorroborated research card refused, every card searchable in Core's one search.",
+ "test_with": [
+  "library/test-db"
+ ]
+}

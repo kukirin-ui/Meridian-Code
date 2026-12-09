@@ -29,12 +29,9 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   /* ---------------------------------------------------------------- masking */
-  var SECRET = /(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|hf_[A-Za-z0-9]{16,}|sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|xox[abp]-[A-Za-z0-9-]{10,})/g;
+  /* the family's one sanitizer (meridian-secrets.js, included just before this file); long blobs shown as their size */
   function mask(t) {
-    return String(t == null ? "" : t)
-      .replace(SECRET, "••••")
-      .replace(/(Bearer\s+)[^\s'"]+/gi, "$1••••")
-      .replace(/((?:api[_-]?key|token|passw(?:or)?d|secret|authorization)["']?\s*[=:]\s*["']?)[^\s'"&;]+/gi, "$1••••")
+    return W.MeridianSecrets.mask(String(t == null ? "" : t))
       .replace(/[A-Za-z0-9+\/=]{120,}/g, function (b) { return "[" + b.length + " characters of data]"; });
   }
   /* a script sent as base64 (printf %s '...' | base64 -d | bash) is shown as the script itself */

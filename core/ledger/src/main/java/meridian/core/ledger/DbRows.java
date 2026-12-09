@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import meridian.library.mind.Db;
+import meridian.kernel.db.Db;
 
 /** The ledger's records in Core's Mind database (table trust, Ledger.SCHEMA), as the old Core kept them. */
 public final class DbRows implements Ledger.Rows {

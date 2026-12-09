@@ -10,7 +10,7 @@ import java.util.function.Supplier;
 import meridian.kernel.json.Json;
 import meridian.kernel.text.Text;
 import meridian.kernel.trust.Trust;
-import meridian.library.mind.Db;
+import meridian.kernel.db.Db;
 import meridian.library.mind.Mind;
 
 /**

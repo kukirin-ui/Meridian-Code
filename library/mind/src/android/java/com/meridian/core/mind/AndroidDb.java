@@ -11,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import meridian.library.mind.Db;
+import meridian.kernel.db.Db;
 
 /**
  * Core's Mind database on the phone: meridian-mind.db on androidx's bundled SQLite (it has FTS5; Android's own SQLite has
@@ -79,7 +79,7 @@ public final class AndroidDb implements Db {
     }
 
     /** statements that belong together: all of them or none */
-    public <T> T tx(java.util.concurrent.Callable<T> work) throws Exception {
+    @Override public <T> T tx(java.util.concurrent.Callable<T> work) throws Exception {
         synchronized (LOCK) {
             exec("BEGIN IMMEDIATE");
             try { T r = work.call(); exec("COMMIT"); return r; }

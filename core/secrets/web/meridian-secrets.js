@@ -19,27 +19,29 @@
 (function (W) {
   "use strict";
   if (W.MeridianSecrets) return;
+  /*SECRETS-BEGIN (tools/gensecrets.py, do not edit)*/
   var M = "<SECRET>";
   /* id, source, JS flags ("i" for case-insensitive; "g" always added), replacement with $n groups */
   var RULES = [
-    ["github", "\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", "", M],
-    ["sk-key", "\\b(sk|pk|rk)-[A-Za-z0-9_-]{16,}", "", M],
-    ["stripe", "\\b[srp]k_(live|test|prod)_[A-Za-z0-9]{10,}", "", M],
-    ["huggingface", "\\bhf_[A-Za-z0-9]{20,}", "", M],
-    ["aws", "\\b(AKIA|ASIA|ABIA|ACCA|A3T[A-Z0-9])[A-Z0-9]{16}\\b", "", M],
-    ["google", "\\bAIza[0-9A-Za-z_-]{30,}", "", M],
-    ["slack", "\\bxox[abposr]-[A-Za-z0-9-]{10,}", "", M],
-    ["groq", "\\bgsk_[A-Za-z0-9]{20,}", "", M],
-    ["gitlab", "\\bglpat-[A-Za-z0-9_-]{20,}", "", M],
-    ["npm", "\\bnpm_[A-Za-z0-9]{36}", "", M],
-    ["telegram", "\\b[0-9]{8,10}:AA[A-Za-z0-9_-]{33}", "", M],
-    ["jwt", "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "", M],
-    ["url-password", "([a-z][a-z0-9+.-]*://)[^/\\s:@]+:[^/\\s@]+@", "i", "$1" + M + "@"],
-    ["auth-header", "\\b(Bearer|Basic|Token)\\s+[A-Za-z0-9._~+/=-]{6,}", "i", "$1 " + M],
-    ["cookie", "\\b((Set-)?Cookie:\\s*)[^\\s;]+", "i", "$1" + M],
-    ["assignment", "\\b([A-Za-z0-9_]*(api[_-]?key|token|secret|password|passwd|credential|auth))\\b([\"']?\\s*[:=]\\s*[\"']?)([^\"'\\s,;<]{6,})", "i", "$1$3" + M]
+    ["github", "\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})", "", "<SECRET>"],
+    ["sk-key", "\\b(sk|pk|rk)-[A-Za-z0-9_-]{16,}", "", "<SECRET>"],
+    ["stripe", "\\b[srp]k_(live|test|prod)_[A-Za-z0-9]{10,}", "", "<SECRET>"],
+    ["huggingface", "\\bhf_[A-Za-z0-9]{20,}", "", "<SECRET>"],
+    ["aws", "\\b(AKIA|ASIA|ABIA|ACCA|A3T[A-Z0-9])[A-Z0-9]{16}\\b", "", "<SECRET>"],
+    ["google", "\\bAIza[0-9A-Za-z_-]{30,}", "", "<SECRET>"],
+    ["slack", "\\bxox[abposr]-[A-Za-z0-9-]{10,}", "", "<SECRET>"],
+    ["groq", "\\bgsk_[A-Za-z0-9]{20,}", "", "<SECRET>"],
+    ["gitlab", "\\bglpat-[A-Za-z0-9_-]{20,}", "", "<SECRET>"],
+    ["npm", "\\bnpm_[A-Za-z0-9]{36}", "", "<SECRET>"],
+    ["telegram", "\\b[0-9]{8,10}:AA[A-Za-z0-9_-]{33}", "", "<SECRET>"],
+    ["jwt", "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "", "<SECRET>"],
+    ["url-password", "([a-z][a-z0-9+.-]*://)[^/\\s:@]+:[^/\\s@]+@", "i", "$1<SECRET>@"],
+    ["auth-header", "\\b(Bearer|Basic|Token)\\s+[A-Za-z0-9._~+/=-]{6,}", "i", "$1 <SECRET>"],
+    ["cookie", "\\b((Set-)?Cookie:\\s*)[^\\s;]+", "i", "$1<SECRET>"],
+    ["assignment", "\\b([A-Za-z0-9_]*(api[_-]?key|token|secret|password|passwd|credential|auth))\\b([\"']?\\s*[:=]\\s*[\"']?)([^\"'\\s,;<]{6,})", "i", "$1$3<SECRET>"]
   ];
   var KEY_BEGIN = "-----BEGIN [A-Z ]*PRIVATE KEY-----", KEY_END = "-----END [A-Z ]*PRIVATE KEY-----";
+  /*SECRETS-END*/
   var KEY_RE = new RegExp(KEY_BEGIN + "[\\s\\S]*?(" + KEY_END + "|$)", "g");
   var COMPILED = RULES.map(function (r) { return { id: r[0], re: new RegExp(r[1], "g" + r[2]), rep: r[3] }; });
   var NAME = /(KEY|TOKEN|SECRET|PASS|AUTH|COOKIE|CRED|SESSION|PRIVATE)/i;
