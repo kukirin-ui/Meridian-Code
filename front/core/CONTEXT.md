@@ -8,14 +8,23 @@ Meridian Core: the family's IDE page, the manifest, and the stations the manifes
 
 ## Not ported (do not add them until they exist)
 
-- `app.meridian.core.OpenPairing` — the activity-alias the other apps used to open pairing. Not in this manifest.
-- `app.meridian.core.install.InstallStatusReceiver` — the install-status receiver. Not in this manifest.
+- `app.meridian.core.OpenPairing` — the activity-alias the other apps use to open Core (bus/link CoreLink.open): kept, it now opens CoreActivity.
+- `app.meridian.core.install.InstallStatusReceiver` — not needed: update/setup's Update registers its own install-status receiver for each session (one place).
 - `app.meridian.core.MainActivity` — the old Compose screens. The IDE page replaced them.
 - `com.meridian.hub.LearnDaily` — library/learn-export replaces it. Not a component of this manifest.
 
-## Connected later (the method bodies)
+## Composition root and the page's methods
 
-`com.meridian.core.CoreActivity` loads `assets/www/index.html` and exposes `MeridianCore.call` / `MeridianCore.start`. Both answer `{"ok":false,"why":"not connected"}`. The page's panels are wired to the method names; the Java behind them is not written here. `?mock=1` runs the page without that Java.
+`com.meridian.core.CoreApp` (the Application) joins Core's parts in attachBaseContext, before any provider exists: the ledger,
+survival's write gate, constitution, settings, reasoner, episodes, the library (lib.*), learned cards, peer (peer.*), the
+translator (lang.*), Auralis (auralis.*) and the Mind (mind.*) on FamilyDataProvider; the nine mirror sections with the old
+budgets; the provider's events (refresh and search at start, wake-on-send, the roster after a check-in); and after each
+refresh the roster and the automatic repairs. onCreate starts the memory governor and the Caretaker's schedule.
+
+`com.meridian.core.CoreActivity` answers the page's methods, each one line into the part that owns it: health.state,
+health.repair, health.leave, health.mode, roster, setup.state, setup.run, care.last, care.run, learn.state, learn.run,
+survival, net.probe, core.info. The long ones (health.repair, care.run, learn.run, setup.run) only run through start, on
+a worker thread. `?mock=1` still runs the page without Java.
 
 `phone/elevation`'s `libmeridian_spake2` (src/android/cpp, boringssl prefab) is not built by `tools/build-app.sh`. The boringssl pin is checked; the `.so` is not in the APK until that cmake build is added. Pairing that loads `Spake2Context` needs it.
 

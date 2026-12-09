@@ -1122,7 +1122,20 @@
     "core/settings",
     "front/theme",
     "front/shell",
-    "core/secrets"
+    "core/secrets",
+    "core/ledger",
+    "care/survival",
+    "core/constitution",
+    "core/reasoner",
+    "library/episodes",
+    "library/fixes",
+    "library/learned",
+    "library/mind",
+    "library/pack",
+    "peer/mesh",
+    "hardware/memory-guard",
+    "library/learn-export",
+    "update/setup"
    ]
   },
   {
@@ -2899,6 +2912,58 @@
   [
    "front/core",
    "core/secrets"
+  ],
+  [
+   "front/core",
+   "core/ledger"
+  ],
+  [
+   "front/core",
+   "care/survival"
+  ],
+  [
+   "front/core",
+   "core/constitution"
+  ],
+  [
+   "front/core",
+   "core/reasoner"
+  ],
+  [
+   "front/core",
+   "library/episodes"
+  ],
+  [
+   "front/core",
+   "library/fixes"
+  ],
+  [
+   "front/core",
+   "library/learned"
+  ],
+  [
+   "front/core",
+   "library/mind"
+  ],
+  [
+   "front/core",
+   "library/pack"
+  ],
+  [
+   "front/core",
+   "peer/mesh"
+  ],
+  [
+   "front/core",
+   "hardware/memory-guard"
+  ],
+  [
+   "front/core",
+   "library/learn-export"
+  ],
+  [
+   "front/core",
+   "update/setup"
   ],
   [
    "front/gaming",

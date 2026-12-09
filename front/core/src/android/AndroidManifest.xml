@@ -37,6 +37,7 @@
     </queries>
 
     <application
+        android:name="com.meridian.core.CoreApp"
         android:allowBackup="false"
         android:extractNativeLibs="true"
         android:hardwareAccelerated="true"
@@ -58,6 +59,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Family apps open Core here (bus/link CoreLink.open). Only apps signed with the family key may start it. -->
+        <activity-alias
+            android:name="app.meridian.core.OpenPairing"
+            android:targetActivity="com.meridian.core.CoreActivity"
+            android:exported="true"
+            android:permission="com.meridian.permission.FAMILY_PREFS">
+            <intent-filter>
+                <action android:name="com.meridian.core.ACTION_OPEN_PAIRING"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name="com.meridian.core.elevation.ElevationService"

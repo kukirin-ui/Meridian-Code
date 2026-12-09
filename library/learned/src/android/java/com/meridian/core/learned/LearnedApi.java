@@ -17,7 +17,7 @@ public final class LearnedApi {
     private LearnedApi() { }
     private static LearnedCards cards;
 
-    static synchronized LearnedCards cards(Context app) {
+    public static synchronized LearnedCards cards(Context app) {
         if (cards == null) cards = new LearnedCards(AndroidDb.get(app), FamilyDataProvider::tick, (e, a, s, d, r) -> MindApi.recorder().record(e, a, s, d, r), MindApi::changed);
         return cards;
     }

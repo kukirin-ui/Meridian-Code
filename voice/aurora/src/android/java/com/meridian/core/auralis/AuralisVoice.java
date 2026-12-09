@@ -98,7 +98,7 @@ public final class AuralisVoice {
 
     public static synchronized void init(Context c) {
         if (app != null) return;
-        app = c.getApplicationContext();
+        app = c.getApplicationContext() != null ? c.getApplicationContext() : c;   /* null inside Application.attachBaseContext: then c is the Application */
         /* barge-in: you speak over her, clearly louder than the room, for a fifth of a second: she stops. Measured as the
            microphone gives it, before Core's gain: with the gain her own voice coming back was loud enough to stop her */
         AuralisService.frameListeners.add((x, f, speaking) -> {

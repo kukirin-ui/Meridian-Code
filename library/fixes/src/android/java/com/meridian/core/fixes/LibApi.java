@@ -21,7 +21,7 @@ public final class LibApi {
     private LibApi() { }
     private static FixLibrary lib;
 
-    static synchronized FixLibrary lib(Context app) {
+    public static synchronized FixLibrary lib(Context app) {
         if (lib == null) lib = new FixLibrary(AndroidDb.get(app), System::currentTimeMillis);
         return lib;
     }

@@ -1,19 +1,36 @@
 package com.meridian.core;
 
 import android.app.Activity;
+import android.content.pm.PackageInfo;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import com.meridian.core.care.Caretaker;
+import com.meridian.core.care.Maintenance;
+import com.meridian.core.learn.LearnExport;
+import com.meridian.core.mem.MemoryGovernor;
+import com.meridian.core.setup.MeridianSetup;
+import com.meridian.core.survival.Survival;
+import com.meridian.core.vpn.CoreVpn;
+
+import org.json.JSONObject;
+
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
- * Hosts Core's page (assets/www/index.html). The page talks to Java only through MeridianCore.call and MeridianCore.start.
- * The method bodies are not connected yet: every call answers {"ok":false,"why":"not connected"}. The owner wires the
- * real methods (health, roster, setup, care, learn, survival, net, about). With ?mock=1 the page never asks this class.
+ * Hosts Core's page (assets/www/index.html). The page talks to Java only through MeridianCore.call (quick, answers at
+ * once) and MeridianCore.start (long: runs on a worker, then calls window[cb](json)). Each method is one line into the
+ * part of Core that owns it; this class decides nothing itself.
  */
 public class CoreActivity extends Activity {
     private WebView web;
+    private final ExecutorService work = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-page"); t.setDaemon(true); return t; });
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -25,7 +42,20 @@ public class CoreActivity extends Activity {
         s.setAllowFileAccess(true);
         web.setWebViewClient(new WebViewClient());
         web.addJavascriptInterface(new Bridge(), "MeridianCore");
+        MemoryGovernor.attachWebView(web);
         web.loadUrl("file:///android_asset/www/index.html");
+        work.execute(() -> Maintenance.keepSearch(getApplicationContext()));
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        work.execute(() -> Maintenance.keepSearch(getApplicationContext()));   /* at most every 5 minutes, by its own rule */
+    }
+
+    @Override protected void onDestroy() {
+        work.shutdownNow();
+        if (web != null) { web.destroy(); web = null; }
+        super.onDestroy();
     }
 
     @Override public void onBackPressed() {
@@ -33,17 +63,61 @@ public class CoreActivity extends Activity {
         else super.onBackPressed();
     }
 
+    static String json(Object o) {
+        if (o instanceof JSONObject) return o.toString();
+        if (o instanceof Map) return new JSONObject((Map<?, ?>) o).toString();
+        if (o instanceof String) { try { return new JSONObject().put("ok", true).put("note", o).toString(); } catch (Exception e) { return "{\"ok\":true}"; } }
+        return "{\"ok\":true}";
+    }
+    static String no(String why) { try { return new JSONObject().put("ok", false).put("why", why).toString(); } catch (Exception e) { return "{\"ok\":false}"; } }
+
+    /** the page's methods; long ones are only reached through start, on the worker */
+    String answer(String method, String argsJson) {
+        final android.content.Context c = getApplicationContext();
+        try {
+            JSONObject a = argsJson == null || argsJson.isEmpty() ? new JSONObject() : new JSONObject(argsJson);
+            switch (method == null ? "" : method) {
+                case "health.state": return Maintenance.state(c).toString();
+                case "health.repair": return Maintenance.repair(c, a.optString("id"), "owner").toString();
+                case "health.leave": Maintenance.leave(c, a.optString("id")); return "{\"ok\":true}";
+                case "health.mode": Maintenance.setMode(c, a.optString("mode")); return "{\"ok\":true}";
+                case "roster": return Maintenance.roster(c).toString();
+                case "setup.state": return MeridianSetup.stateJson(c).toString();
+                case "setup.run": MeridianSetup.tick(c, false); return MeridianSetup.stateJson(c).toString();
+                case "care.last": return Caretaker.last(c);
+                case "care.run": return json(Caretaker.run(c, false, true));
+                case "learn.state": return new JSONObject().put("lastAt", LearnExport.lastAt(c)).put("waiting", LearnExport.waiting(c)).toString();
+                case "learn.run": return json(LearnExport.run(c));
+                case "survival": return json(Survival.publish(c));
+                case "net.probe": return json(CoreVpn.probe());
+                case "core.info": {
+                    PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
+                    return new JSONObject().put("version", p.versionName).put("code", p.getLongVersionCode()).put("package", getPackageName())
+                        .put("upMs", SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()).put("memory", MemoryGovernor.describe()).toString();
+                }
+                default: return no("Core has no method " + method);
+            }
+        } catch (Throwable t) { return no(String.valueOf(t.getMessage())); }
+    }
+
+    static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m); }
+
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {
-            return "{\"ok\":false,\"why\":\"not connected\"}";
+            if (isLong(method)) return no(method + " runs with start");
+            return answer(method, argsJson);
         }
 
         @JavascriptInterface public void start(final String method, final String argsJson, final String cb) {
-            final String answer = call(method, argsJson);
-            runOnUiThread(() -> {
-                if (web == null || cb == null || !cb.matches("[A-Za-z0-9_]+")) return;
-                String q = answer.replace("\\", "\\\\").replace("'", "\\'");
-                web.evaluateJavascript("window['" + cb + "'] && window['" + cb + "']('" + q + "')", null);
+            if (cb == null || !cb.matches("[A-Za-z0-9_]+")) return;
+            work.execute(() -> {
+                final String out = answer(method, argsJson);
+                runOnUiThread(() -> {
+                    if (web == null) return;
+                    /* JSONObject.quote makes it a safe JS string (quotes, backslashes, newlines, U+2028/9) */
+                    String q = JSONObject.quote(out).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+                    web.evaluateJavascript("window['" + cb + "'] && window['" + cb + "'](" + q + ")", null);
+                });
             });
         }
     }
