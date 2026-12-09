@@ -1,0 +1,139 @@
+/* Core's IDE page. Java is reached only through MeridianCore.call and MeridianCore.start. */
+(function (W) {
+  "use strict";
+  var panel = "health";
+  var cbN = 0;
+  function mask(t) {
+    t = t == null ? "" : String(t);
+    try { if (W.MeridianSecrets && typeof MeridianSecrets.mask === "function") return MeridianSecrets.mask(t); } catch (e) {}
+    return t;
+  }
+  function esc(t) {
+    return mask(t).replace(/[&<>"]/g, function (c) {
+      if (c === "&") return "&" + "amp;";
+      if (c === "<") return "&" + "lt;";
+      if (c === ">") return "&" + "gt;";
+      return "&" + "quot;";
+    });
+  }
+  function bridge() { return W.MeridianCore && typeof MeridianCore.call === "function"; }
+  function call(method, args) {
+    if (!bridge()) return null;
+    try { return JSON.parse(MeridianCore.call(method, JSON.stringify(args || {})) || "null"); }
+    catch (e) { return { ok: false, why: String(e.message || e) }; }
+  }
+  function start(method, args, done) {
+    if (!W.MeridianCore || typeof MeridianCore.start !== "function") { done({ ok: false, why: "not connected" }); return; }
+    var name = "meridianCoreCb" + (++cbN);
+    W[name] = function (json) { try { delete W[name]; } catch (e) {} var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
+    MeridianCore.start(method, JSON.stringify(args || {}), name);
+  }
+  function tree(v, indent) {
+    indent = indent || 0;
+    var pad = new Array(indent + 1).join("  ");
+    if (v == null) return pad + "—";
+    if (typeof v !== "object") return pad + esc(v);
+    if (Array.isArray(v)) {
+      if (!v.length) return pad + "(empty)";
+      return v.map(function (x) { return tree(x, indent); }).join("\n");
+    }
+    var keys = Object.keys(v);
+    if (!keys.length) return pad + "(empty)";
+    return keys.map(function (k) {
+      var val = v[k];
+      if (val && typeof val === "object") return pad + esc(k) + "\n" + tree(val, indent + 1);
+      return pad + esc(k) + ": " + esc(val);
+    }).join("\n");
+  }
+  function empty(msg) { return '<div class="empty">' + esc(msg) + "</div>"; }
+  function disconnected() { return empty("Not connected. Open this page with ?mock=1 to try it, or from Core once the methods are wired."); }
+
+  function healthCard(it, parked) {
+    var h = '<article class="card' + (it.level === 1 ? " lv1" : "") + '">';
+    h += "<h2>" + esc(it.title || it.id) + "</h2>";
+    if (it.why) h += '<p class="why">' + esc(it.why) + "</p>";
+    if (it.where) h += '<p class="where">what you do: ' + esc(it.where) + "</p>";
+    if (it.last) h += '<p class="meta">' + esc(it.last.outcome || "") + (it.last.note ? " · " + esc(it.last.note) : "") + "</p>";
+    if (it.busy) h += '<p class="meta">working · ' + esc(it.busy.step || "") + "</p>";
+    h += '<div class="row">';
+    if (!parked && it.fix != null) h += '<button type="button" class="act" data-repair="' + esc(it.id) + '">' + esc(it.fix) + "</button>";
+    if (!parked) h += '<button type="button" class="quiet" data-leave="' + esc(it.id) + '">Leave it</button>';
+    h += "</div></article>";
+    return h;
+  }
+  function drawHealth(root) {
+    var s = call("health.state", {});
+    if (!s) { root.innerHTML = disconnected(); return; }
+    var html = "<h1>Health</h1>";
+    html += '<p class="sub">' + esc(s.summary || "") + "</p>";
+    html += '<div class="counts"><span>' + esc(s.needYou) + " need you</span><span>" + esc(s.worthALook) + " worth a look</span><span>mode " + esc(s.mode) + "</span></div>";
+    html += '<div class="row">';
+    html += '<button type="button" class="quiet" data-mode="read"' + (s.mode === "read" ? " disabled" : "") + ">Read</button>";
+    html += '<button type="button" class="quiet" data-mode="write"' + (s.mode === "write" ? " disabled" : "") + ">Write</button>";
+    html += "</div>";
+    var items = s.items || [];
+    if (!items.length) html += empty("Nothing in the list.");
+    items.forEach(function (it) { html += healthCard(it, false); });
+    var left = s.left || [];
+    if (left.length) {
+      html += "<h1>Left for a day</h1>";
+      left.forEach(function (it) { html += healthCard(it, true); });
+    }
+    root.innerHTML = html;
+  }
+  function drawTree(root, title, method, args, blurb) {
+    if (!bridge()) { root.innerHTML = "<h1>" + esc(title) + "</h1>" + disconnected(); return; }
+    var s = call(method, args || {});
+    var html = "<h1>" + esc(title) + "</h1>";
+    if (blurb) html += '<p class="sub">' + esc(blurb) + "</p>";
+    if (s == null) html += empty("No answer.");
+    else html += '<div class="card"><div class="tree">' + tree(s) + "</div></div>";
+    if (method === "care.last") html += '<div class="row"><button type="button" class="act" data-start="care.run">Run upkeep</button></div><div id="job"></div>';
+    if (method === "learn.state") html += '<div class="row"><button type="button" class="act" data-start="learn.run">Export</button></div><div id="job"></div>';
+    if (method === "setup.state") html += '<div class="row"><button type="button" class="act" data-start="setup.run">Run setup</button></div><div id="job"></div>';
+    root.innerHTML = html;
+  }
+  function draw(root) {
+    if (panel === "health") drawHealth(root);
+    else if (panel === "roster") drawTree(root, "Apps in step", "roster");
+    else if (panel === "setup") drawTree(root, "Setup", "setup.state");
+    else if (panel === "care") drawTree(root, "Upkeep", "care.last");
+    else if (panel === "learn") drawTree(root, "Learning export", "learn.state");
+    else if (panel === "survival") drawTree(root, "Survival", "survival");
+    else if (panel === "net") drawTree(root, "Network", "net.probe");
+    else if (panel === "about") drawTree(root, "About", "core.info");
+  }
+  function boot() {
+    var root = document.getElementById("main");
+    document.querySelector("nav").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-panel]"); if (!b) return;
+      panel = b.getAttribute("data-panel");
+      document.querySelectorAll("nav button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      draw(root);
+    });
+    root.addEventListener("click", function (ev) {
+      var b = ev.target.closest("button"); if (!b) return;
+      if (b.hasAttribute("data-repair")) {
+        var id = b.getAttribute("data-repair");
+        b.disabled = true;
+        start("health.repair", { id: id }, function () { draw(root); });
+      } else if (b.hasAttribute("data-leave")) {
+        call("health.leave", { id: b.getAttribute("data-leave") });
+        draw(root);
+      } else if (b.hasAttribute("data-mode")) {
+        call("health.mode", { mode: b.getAttribute("data-mode") });
+        draw(root);
+      } else if (b.hasAttribute("data-start")) {
+        var method = b.getAttribute("data-start");
+        var job = document.getElementById("job");
+        if (job) job.innerHTML = '<p class="meta">working…</p>';
+        start(method, {}, function (r) {
+          if (job) job.innerHTML = '<div class="card"><div class="tree">' + tree(r) + "</div></div>";
+        });
+      }
+    });
+    draw(root);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})(window);

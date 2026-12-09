@@ -23,7 +23,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KINDS = {"service", "script", "converter", "store", "endpoint", "rule", "ui"}
+KINDS = {"service", "script", "converter", "store", "endpoint", "rule", "ui", "app"}
 STATES = {"found", "planned", "proposed", "merged", "built"}
 RUNS = ("always", "on-demand", "daily", "weekly", "core-open", "dormant")
 # the only names a station folder may hold (build/ is Gradle's output and is not tracked)

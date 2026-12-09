@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meridian Core</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_log">Activity log</string>
+    <string name="nav_about">About</string>
+
+    <string name="status_running">Core is running</string>
+    <string name="status_stopped">Core is stopped</string>
+    <string name="status_apps">Connected apps</string>
+    <string name="btn_start_core">Start Core</string>
+    <string name="btn_stop_core">Stop Core</string>
+
+    <string name="setup_title">Setup</string>
+    <string name="step1_title">Enable Developer options</string>
+    <string name="step1_body">Open Settings, then About phone. Tap Build number seven times.</string>
+    <string name="step2_title">Turn on Wireless debugging</string>
+    <string name="step2_body">In Developer options, switch on Wireless debugging.</string>
+    <string name="step3_title">Pair device with pairing code</string>
+    <string name="step3_body">Tap "Pair device with pairing code" and keep that screen open.</string>
+    <string name="step4_title">Enter the 6-digit code</string>
+    <string name="step4_body">Type the code shown on your phone into Core.</string>
+    <string name="step5_title">Done</string>
+    <string name="step5_body">Core is connected. Family apps can now ask Core for elevated access.</string>
+    <string name="family_switch_label">Phone type</string>
+    <string name="family_samsung">Samsung One UI</string>
+    <string name="family_honor">Honor MagicOS</string>
+    <string name="family_stock">Stock Android</string>
+    <string name="pair_wrong">That code did not work. Try again with a new code.</string>
+    <string name="pair_help_title">Need help?</string>
+    <string name="pair_help_body">Pairing failed twice. Write to support or share your screen so someone can guide you.</string>
+    <string name="reboot_note">After a reboot, turn Wireless debugging on once and tap Reconnect. When the card says the helper is on this phone, Wi-Fi can be off.</string>
+
+    <string name="btn_back">Back</string>
+    <string name="btn_next">Next</string>
+    <string name="btn_finish">Finish</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_clear">Clear</string>
+    <string name="btn_call_help">kalyx.solutions@proton.me</string>
+    <string name="btn_share_screen">Share screen</string>
+
+
+    <string name="settings_title">Settings</string>
+    <string name="set_shared_note">Shared by all Meridian apps. Changes apply everywhere.</string>
+    <string name="set_language">Language</string>
+    <string name="set_theme">Theme</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="set_text_size">Text size</string>
+    <string name="size_small">Small</string>
+    <string name="size_default">Default</string>
+    <string name="size_large">Large</string>
+    <string name="reduce_motion">Reduce motion</string>
+    <string name="reduce_motion_desc">Turns off the ambient core glow.</string>
+    <string name="set_haptics">Haptic feedback</string>
+    <string name="set_contrast">High contrast</string>
+
+    <string name="log_title">Activity log</string>
+    <string name="log_empty">No elevated actions yet.</string>
+    <string name="log_clear_title">Clear activity log?</string>
+    <string name="log_clear_body">All entries are removed from this device.</string>
+    <string name="act_grant_access">Access granted</string>
+    <string name="act_start_server">Model server started</string>
+    <string name="act_stop_server">Model server stopped</string>
+    <string name="act_load_model">Model loaded</string>
+
+    <string name="about_title">About</string>
+    <string name="about_version">Version</string>
+    <string name="about_licences">Open-source licences</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_privacy_body">Everything stays on this device. Core does not send models, settings, or activity to any server.</string>
+    <string name="about_support">Copyright and support</string>
+    <string name="about_support_body">Write to this address for copyright and support.</string>
+    <string name="about_support_mail" translatable="false">kalyx.solutions@proton.me</string>
+
+    <string name="pair_working">Pairing…</string>
+    <string name="btn_open_developer">Open Developer options</string>
+    <string name="pair_help_share_text">I need help pairing Meridian Core with Wireless debugging. I am on the pairing-code step.</string>
+
+
+    <string name="link_adb_active">ADB Active</string>
+    <string name="link_connected_label">Connected</string>
+    <string name="link_reconnecting">Reconnecting</string>
+    <string name="link_connecting">Connecting</string>
+    <string name="link_pairing">Pairing</string>
+    <string name="link_error">Couldn\'t connect</string>
+    <string name="link_disconnected">Disconnected</string>
+    <string name="link_not_connected">Not connected</string>
+    <string name="link_endpoint_pending">Address will appear when Wireless debugging answers.</string>
+    <string name="link_disconnected_hint">Wireless debugging is not connected. Turn it on, then tap Reconnect. Pairing is still saved.</string>
+    <string name="link_setup_hint">Pair once with the 6-digit code from Wireless debugging.</string>
+    <string name="link_error_hint">The connection did not complete.</string>
+    <string name="link_working">Looking for Wireless debugging on this phone.</string>
+    <string name="btn_disconnect">Disconnect</string>
+    <string name="btn_reconnect">Reconnect</string>
+    <string name="btn_pair_again">Pair again</string>
+    <string name="btn_check_update">Check for updates</string>
+    <string name="btn_update">Update</string>
+    <string name="btn_close">Close</string>
+    <string name="family_section">Meridian family</string>
+    <string name="family_section_hint">Each app installs on its own. Connect it to share settings. Shared settings stay off until you connect.</string>
+    <string name="family_catalog_wait">Family list is not available yet.</string>
+    <string name="fam_download">Download</string>
+    <string name="fam_downloading">Downloading</string>
+    <string name="fam_verifying">Verifying</string>
+    <string name="fam_installing">Installing</string>
+    <string name="fam_open">Open</string>
+    <string name="fam_connect">Connect</string>
+    <string name="fam_disconnect_link">Disconnect</string>
+    <string name="fam_separate">Installed separately. Shared settings are off.</string>
+    <string name="fam_linked">Connected. Shared settings are on.</string>
+    <string name="fam_retry">Retry</string>
+    <string name="fam_installed">Installed — tap to open</string>
+    <string name="fam_not_installed">Not installed</string>
+    <string name="fam_percent">Downloading %1$d%%</string>
+    <string name="fam_checking_hash">Checking SHA-256</string>
+    <string name="fam_opening_installer">Opening the system installer</string>
+    <string name="fam_failed">Download failed</string>
+    <string name="update_title">Update</string>
+    <string name="update_manual_hint">Core checks for a newer version only when you tap the button. Nothing downloads in the background.</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_meta">Size %1$s · SHA-256 %2$s…</string>
+    <string name="update_current">You\'re up to date (%1$s).</string>
+    <string name="update_missing">No update listing for Meridian Core.</string>
+    <string name="update_failed">Couldn\'t check for updates.</string>
+    <string name="fam_no_screen">This app is installed but has no screen to open.</string>
+    <string name="fam_no_file">No signed download is published for this app yet.</string>
+    <string name="fam_busy">Another download is still running.</string>
+    <string name="fam_hash_mismatch">SHA-256 did not match. The file was discarded.</string>
+    <string name="fam_installed_done">Installed.</string>
+    <string name="fam_install_failed">Install did not finish.</string>
+    <string name="fam_allow_install">Allow Meridian Core to install apps, then tap again.</string>
+    <string name="fam_http">Download failed (HTTP %1$d)</string>
+    <string name="fam_store_failed">Could not store the download.</string>
+    <string name="link_helper_local">Helper on this phone</string>
+    <string name="link_helper_local_body">Wi-Fi can be off. Mobile data can be on. After a reboot, turn Wireless debugging on once and tap Reconnect.</string>
+    <string name="link_helper_stopped">The helper stopped. Tap Reconnect. Wireless debugging has to be on for that start.</string>
+    <string name="fam_priority_hint">High priority sets standby, the Doze whitelist, and game mode. The phone\'s answer shows under the button. Clock speeds are not changed.</string>
+    <string name="fam_priority_high">High priority</string>
+    <string name="fam_priority_normal">Normal</string>
+    <string name="fam_priority_working">Applying…</string>
+    <string name="fam_priority_core">This phone</string>
+</resources>

@@ -1,0 +1,4 @@
+#!/bin/sh
+# core run
+echo "NOTBUILT core"
+exit 3

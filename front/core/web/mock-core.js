@@ -1,0 +1,78 @@
+/* Sample MeridianCore, only when the page is opened with ?mock=1. The same two functions as the Java bridge. */
+(function (W) {
+  "use strict";
+  if (!/[?&]mock=1(?:&|$)/.test(location.search)) return;
+  var mode = "read";
+  var seq = 0;
+  function item(id, level, title, why, fix, auto, where) {
+    return { id: id, level: level, title: title, why: why, fix: fix, auto: auto, where: where, triesToday: 0, autoNow: false };
+  }
+  var items = [
+    item("search", 1, "Search by meaning is off", "The embedding server on this phone is not answering.", "Start it", false, null),
+    item("theme", 2, "Theme was not published", "prm.theme has no envelope yet.", null, false, "Open Chat once so it publishes the theme.")
+  ];
+  var left = [];
+  var last = {};
+  var busy = {};
+  function health() {
+    var need = 0, look = 0;
+    items.forEach(function (it) { if (it.level === 1) need++; else look++; });
+    return {
+      ok: need === 0, mode: mode, suspended: false,
+      summary: need ? need + " thing" + (need === 1 ? "" : "s") + " need you." : "Nothing needs you.",
+      needYou: need, worthALook: look, at: Date.now(),
+      items: items, left: left, busy: busy, last: last,
+      repairs: { days: 30, pass: 1, fail: 0 }
+    };
+  }
+  function tree(name) { return { ok: true, name: name, at: Date.now(), note: "sample, from the mock" }; }
+  function call(method, argsJson) {
+    var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
+    var r;
+    if (method === "health.state") r = health();
+    else if (method === "health.leave") {
+      items = items.filter(function (it) { if (it.id === a.id) { left.push(it); return false; } return true; });
+      r = { ok: true };
+    } else if (method === "health.mode") {
+      if (a.mode !== "read" && a.mode !== "write") r = { ok: false, why: "mode" };
+      else { mode = a.mode; r = { ok: true }; }
+    } else if (method === "roster") r = {
+      at: Date.now(), topo: "sample", core: { version: "4.0.0" },
+      apps: {
+        chat: { status: "in step", synced: true, why: "", seen: Date.now(), version: "4.0.0", mods: [], miss: [] },
+        gaming: { status: "not seen", synced: false, why: "not installed in this mock", seen: 0, version: "", mods: [], miss: ["package"] },
+        parallel: { status: "not seen", synced: false, why: "", seen: 0, version: "", mods: [], miss: [] },
+        nullcloud: { status: "not seen", synced: false, why: "", seen: 0, version: "", mods: [], miss: [] }
+      }
+    };
+    else if (method === "setup.state") r = { step: "wireless", done: false, steps: ["developer", "wireless", "pair", "code"] };
+    else if (method === "setup.answer") r = { ok: true, step: a.step || "", answer: a.answer || "" };
+    else if (method === "care.last") r = tree("upkeep");
+    else if (method === "learn.state") r = { cards: 0, last: null };
+    else if (method === "survival") r = { state: "ok", reasons: [], checked: Date.now() };
+    else if (method === "net.probe") r = { wifi: true, dns: "127.0.0.1", note: "mock probe" };
+    else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000 };
+    else r = { ok: false, why: "not connected" };
+    return JSON.stringify(r);
+  }
+  function start(method, argsJson, cb) {
+    var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
+    var id = a.id || method;
+    busy[id] = { since: Date.now(), by: "mock", step: "running" };
+    var n = ++seq;
+    setTimeout(function () {
+      delete busy[id];
+      var r;
+      if (method === "health.repair") {
+        last[a.id] = { at: Date.now(), by: "mock", ok: true, outcome: "PASS", req: method, note: "sample repair" };
+        r = { ok: true, outcome: "PASS", note: "sample repair" };
+      } else if (method === "care.run") r = { ok: true, outcome: "PASS", note: "sample upkeep" };
+      else if (method === "learn.run") r = { ok: true, outcome: "UNRESOLVED", why: "no cards in the mock" };
+      else if (method === "setup.run") r = { ok: true, outcome: "PASS", note: "sample setup" };
+      else r = { ok: false, why: "not connected" };
+      if (typeof W[cb] === "function") W[cb](JSON.stringify(r));
+    }, 350);
+    return String(n);
+  }
+  W.MeridianCore = { call: call, start: start };
+})(window);

@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meridian Core</string>
+    <string name="nav_home">Početna</string>
+    <string name="nav_settings">Postavke</string>
+    <string name="nav_log">Dnevnik aktivnosti</string>
+    <string name="nav_about">O aplikaciji</string>
+
+    <string name="status_running">Core radi</string>
+    <string name="status_stopped">Core je zaustavljen</string>
+    <string name="status_apps">Povezane aplikacije</string>
+    <string name="btn_start_core">Pokreni Core</string>
+    <string name="btn_stop_core">Zaustavi Core</string>
+
+    <string name="setup_title">Postavljanje</string>
+    <string name="step1_title">Uključi opcije za programere</string>
+    <string name="step1_body">Otvori Postavke, zatim O telefonu. Dodirni Broj verzije sedam puta.</string>
+    <string name="step2_title">Uključi bežično otklanjanje pogrešaka</string>
+    <string name="step2_body">U opcijama za programere uključi Bežično otklanjanje pogrešaka.</string>
+    <string name="step3_title">Upari uređaj kodom za uparivanje</string>
+    <string name="step3_body">Dodirni „Upari uređaj kodom za uparivanje“ i ostavi taj zaslon otvoren.</string>
+    <string name="step4_title">Upiši 6-znamenkasti kod</string>
+    <string name="step4_body">Upiši kod koji se prikazuje na telefonu u Core.</string>
+    <string name="step5_title">Gotovo</string>
+    <string name="step5_body">Core je povezan. Aplikacije iz obitelji sada mogu zatražiti povišeni pristup od Corea.</string>
+    <string name="family_switch_label">Vrsta telefona</string>
+    <string name="family_samsung">Samsung One UI</string>
+    <string name="family_honor">Honor MagicOS</string>
+    <string name="family_stock">Standardni Android</string>
+    <string name="pair_wrong">Kod nije ispravan. Pokušaj ponovno s novim kodom.</string>
+    <string name="pair_help_title">Treba pomoć?</string>
+    <string name="pair_help_body">Uparivanje nije uspjelo dvaput. Možeš nazvati podršku ili podijeliti zaslon.</string>
+    <string name="reboot_note">Nakon ponovnog pokretanja uključi bežično otklanjanje pogrešaka jednom i dodirni Ponovno poveži. Kad kartica kaže da je pomoćnik na ovom telefonu, Wi-Fi može biti isključen.</string>
+
+    <string name="btn_back">Natrag</string>
+    <string name="btn_next">Dalje</string>
+    <string name="btn_finish">Završi</string>
+    <string name="btn_cancel">Odustani</string>
+    <string name="btn_clear">Obriši</string>
+    <string name="btn_call_help">Nazovi podršku</string>
+    <string name="btn_share_screen">Podijeli zaslon</string>
+
+
+    <string name="settings_title">Postavke</string>
+    <string name="set_shared_note">Zajedničko za sve Meridian aplikacije. Promjene vrijede svuda.</string>
+    <string name="set_language">Jezik</string>
+    <string name="set_theme">Tema</string>
+    <string name="theme_dark">Tamna</string>
+    <string name="theme_light">Svijetla</string>
+    <string name="set_text_size">Veličina teksta</string>
+    <string name="size_small">Mala</string>
+    <string name="size_default">Standardna</string>
+    <string name="size_large">Velika</string>
+    <string name="reduce_motion">Smanji pokret</string>
+    <string name="reduce_motion_desc">Isključuje ambijentalni sjaj jezgre.</string>
+    <string name="set_haptics">Haptički odziv</string>
+    <string name="set_contrast">Visoki kontrast</string>
+
+    <string name="log_title">Dnevnik aktivnosti</string>
+    <string name="log_empty">Još nema povišenih radnji.</string>
+    <string name="log_clear_title">Obrisati dnevnik?</string>
+    <string name="log_clear_body">Svi zapisi uklanjaju se s uređaja.</string>
+    <string name="act_grant_access">Pristup odobren</string>
+    <string name="act_start_server">Poslužitelj modela pokrenut</string>
+    <string name="act_stop_server">Poslužitelj modela zaustavljen</string>
+    <string name="act_load_model">Model učitan</string>
+
+    <string name="about_title">O aplikaciji</string>
+    <string name="about_version">Verzija</string>
+    <string name="about_licences">Licence otvorenog koda</string>
+    <string name="about_privacy">Privatnost</string>
+    <string name="about_privacy_body">Sve ostaje na tvom uređaju. Core ne šalje modele, postavke ni dnevnik nigdje.</string>
+    <string name="about_support">Autorska prava i podrška</string>
+    <string name="about_support_body">Za autorska prava i podršku piši na ovu adresu.</string>
+
+    <string name="pair_working">Uparivanje…</string>
+    <string name="btn_open_developer">Otvori opcije za programere</string>
+    <string name="pair_help_share_text">Trebam pomoć s uparivanjem Meridian Corea i bežičnim otklanjanjem pogrešaka. Na koraku sam s kodom za uparivanje.</string>
+
+
+    <string name="link_adb_active">ADB aktivan</string>
+    <string name="link_connected_label">Povezano</string>
+    <string name="link_reconnecting">Ponovno povezivanje</string>
+    <string name="link_connecting">Povezivanje</string>
+    <string name="link_pairing">Uparivanje</string>
+    <string name="link_error">Povezivanje nije uspjelo</string>
+    <string name="link_disconnected">Prekinuto</string>
+    <string name="link_not_connected">Nije povezano</string>
+    <string name="link_endpoint_pending">Adresa će se pojaviti kad bežično otklanjanje pogrešaka odgovori.</string>
+    <string name="link_disconnected_hint">Bežično otklanjanje pogrešaka nije povezano. Uključi ga, zatim dodirni Ponovno poveži. Uparivanje je i dalje spremljeno.</string>
+    <string name="link_setup_hint">Upari jednom 6-znamenkastim kodom iz bežičnog otklanjanja pogrešaka.</string>
+    <string name="link_error_hint">Veza se nije uspostavila.</string>
+    <string name="link_working">Tražim bežično otklanjanje pogrešaka na ovom mobitelu.</string>
+    <string name="btn_disconnect">Prekini</string>
+    <string name="btn_reconnect">Ponovno poveži</string>
+    <string name="btn_pair_again">Upari ponovno</string>
+    <string name="btn_check_update">Provjeri nadogradnje</string>
+    <string name="btn_update">Nadogradi</string>
+    <string name="btn_close">Zatvori</string>
+    <string name="family_section">Meridian obitelj</string>
+    <string name="family_section_hint">Svaka aplikacija se instalira zasebno. Poveži je da dijeli postavke. Dijeljene postavke su isključene dok je ne povežeš.</string>
+    <string name="family_catalog_wait">Popis obitelji još nije dostupan.</string>
+    <string name="fam_download">Preuzmi</string>
+    <string name="fam_downloading">Preuzimanje</string>
+    <string name="fam_verifying">Provjera</string>
+    <string name="fam_installing">Instaliranje</string>
+    <string name="fam_open">Otvori</string>
+    <string name="fam_connect">Poveži</string>
+    <string name="fam_disconnect_link">Prekini vezu</string>
+    <string name="fam_separate">Instalirano zasebno. Dijeljene postavke su isključene.</string>
+    <string name="fam_linked">Povezano. Dijeljene postavke su uključene.</string>
+    <string name="fam_retry">Pokušaj ponovno</string>
+    <string name="fam_installed">Instalirano — dodirni za otvaranje</string>
+    <string name="fam_not_installed">Nije instalirano</string>
+    <string name="fam_percent">Preuzimanje %1$d%%</string>
+    <string name="fam_checking_hash">Provjera SHA-256</string>
+    <string name="fam_opening_installer">Otvaranje sistemskog instalacijskog programa</string>
+    <string name="fam_failed">Preuzimanje nije uspjelo</string>
+    <string name="update_title">Nadogradnja</string>
+    <string name="update_manual_hint">Core provjerava noviju verziju samo kad dodirneš gumb. Ništa se ne preuzima u pozadini.</string>
+    <string name="update_checking">Provjeravam…</string>
+    <string name="update_meta">Veličina %1$s · SHA-256 %2$s…</string>
+    <string name="update_current">Nema novije verzije (%1$s).</string>
+    <string name="update_missing">Nema zapisa o nadogradnji za Meridian Core.</string>
+    <string name="update_failed">Provjera nadogradnje nije uspjela.</string>
+    <string name="fam_no_screen">Aplikacija je instalirana, ali nema zaslon za otvaranje.</string>
+    <string name="fam_no_file">Za ovu aplikaciju još nema potpisanog preuzimanja.</string>
+    <string name="fam_busy">Drugo preuzimanje još traje.</string>
+    <string name="fam_hash_mismatch">SHA-256 se ne podudara. Datoteka je odbačena.</string>
+    <string name="fam_installed_done">Instalirano.</string>
+    <string name="fam_install_failed">Instalacija nije dovršena.</string>
+    <string name="fam_allow_install">Dopusti Meridian Coreu instalaciju aplikacija, zatim dodirni ponovno.</string>
+    <string name="fam_http">Preuzimanje nije uspjelo (HTTP %1$d)</string>
+    <string name="fam_store_failed">Preuzimanje nije spremljeno.</string>
+    <string name="link_helper_local">Pomoćnik je na ovom telefonu</string>
+    <string name="link_helper_local_body">Wi-Fi može biti isključen. Mobilni podaci mogu biti uključeni. Nakon ponovnog pokretanja uključi bežično otklanjanje pogrešaka jednom i dodirni Ponovno poveži.</string>
+    <string name="link_helper_stopped">Pomoćnik je stao. Dodirni Ponovno poveži. Bežično otklanjanje pogrešaka mora biti uključeno za taj početak.</string>
+    <string name="fam_priority_hint">Visoki prioritet postavlja standby, Doze popis i način igre. Odgovor telefona je ispod gumba. Brzine takta se ne mijenjaju.</string>
+    <string name="fam_priority_high">Visoki prioritet</string>
+    <string name="fam_priority_normal">Normalno</string>
+    <string name="fam_priority_working">Primjenjujem…</string>
+    <string name="fam_priority_core">Ovaj telefon</string>
+</resources>

@@ -4,10 +4,17 @@ import static org.junit.Assert.*;
 
 import java.util.Arrays;
 import java.util.Map;
+import meridian.core.settings.FamilyPrefsShape;
 import meridian.kernel.json.Json;
 import org.junit.Test;
 
 public final class FamilyPrefsRulesTest {
+    @Test public void theKeysAreTheOneList() {
+        assertSame(FamilyPrefsShape.KEYS, FamilyPrefsRules.KEYS);
+        assertEquals(FamilyPrefsShape.ACTION_CHANGED, FamilyPrefsRules.CHANGED);
+        assertEquals("content://com.meridian.core.familyprefs/prefs", FamilyPrefsRules.CORE_PREFS);
+    }
+
     @Test public void onlyTheSevenKeysPass() {
         Map<String, Object> f = FamilyPrefsRules.filter("{\"vpnOnly\":true,\"theme\":\"dark\",\"lang\":\"" + "x".repeat(25) + "\",\"motion\":3,\"secret\":\"k\"}");
         assertEquals("{\"theme\":\"dark\",\"vpnOnly\":true}", Json.json(f));

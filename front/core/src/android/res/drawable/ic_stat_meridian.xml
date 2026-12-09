@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Meridian emblem, flat and white: the notification icon (Android tints it) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.02892" android:scaleY="0.02892" android:translateX="-0.723" android:translateY="3.614">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M268 50 L440 236 L612 50 L840 478 L600 222 L440 352 L280 222 L40 478 Z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="44" android:pathData="M126,478 A530,530 0 0,1 754,478" />
+    </group>
+</vector>

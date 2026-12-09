@@ -103,6 +103,7 @@
   "ports-page.js": "engine/port-preset/web/ports-page.js",
   "preset-from-page.js": "engine/port-preset/web/preset-from-page.js",
   "search-model.js": "engine/search-index/web/search-model.js",
+  "search-up.sh": "care/maintenance/src/main/resources/termux/search-up.sh",
   "skill-cards.js": "library/card/web/skill-cards.js",
   "skill-trees.js": "library/tree-link/web/skill-trees.js",
   "skills-workspace/APEX-ENGINEER-v6.md": "library/tree-link/web/skills-workspace/APEX-ENGINEER-v6.md",

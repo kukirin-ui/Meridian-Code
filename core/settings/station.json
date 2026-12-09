@@ -29,5 +29,10 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Changed in any app (Chat › Tweaks › Heat Guard, Core's settings); Core stores it and publishes prm.suite."
+ "manual": "Changed in any app (Chat › Tweaks › Heat Guard, Core's settings); Core stores it and publishes prm.suite.",
+ "android": {
+  "maven": [
+   "androidx.annotation:annotation:1.9.1"
+  ]
+ }
 }

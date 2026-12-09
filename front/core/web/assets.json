@@ -1,0 +1,16 @@
+{
+ "_doc": "Core's page. Shared files are pointers to the station that owns them. Nothing in this list is a copy of another station's file.",
+ "www": {
+  "index.html": "front/core/web/index.html",
+  "core-page.js": "front/core/web/core-page.js",
+  "mock-core.js": "front/core/web/mock-core.js",
+  "meridian-secrets.js": "core/secrets/web/meridian-secrets.js",
+  "meridian-watch.js": "front/shell/web/meridian-watch.js",
+  "meridian-theme.js": "front/theme/web/meridian-theme.js",
+  "meridian-icons.js": "front/theme/web/meridian-icons.js",
+  "motion.js": "front/theme/web/motion.js",
+  "mfx-design.js": "front/theme/web/mfx-design.js",
+  "mfx-gl.js": "front/theme/web/mfx-gl.js",
+  "mfx-sound.js": "front/theme/web/mfx-sound.js"
+ }
+}

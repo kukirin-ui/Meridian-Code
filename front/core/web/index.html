@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="oled" data-family="core" data-motion="system">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Meridian Core</title>
+<style>
+:root{
+  --bg:#07080c; --fg:#F7F4EE; --muted:#D2CDC3; --plate:#101114; --field:#16181e;
+  --line:rgba(247,244,238,.42); --btnfg:#140E24; --bad:#ff8a80; --ok:#b6f3c9;
+  --accent:#C4B5FD; --accent2:#E9D5FF; --accent-border:rgba(196,181,253,.65);
+  --frame-r:16px; --ease:cubic-bezier(.22,.61,.36,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+body{display:grid;grid-template-columns:196px 1fr;height:100dvh;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:
+  linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+  linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+  background-size:32px 32px;opacity:.35}
+nav,main{position:relative;z-index:1}
+nav{border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:4px;background:rgba(7,8,12,.72)}
+nav .mark{font-weight:650;letter-spacing:.04em;padding:6px 8px 14px}
+nav button{text-align:left;background:transparent;color:inherit;border:1px solid transparent;border-radius:12px;padding:10px 10px;font:inherit;cursor:pointer}
+nav button.on{border-color:var(--accent-border);background:rgba(196,181,253,.12)}
+main{overflow:auto;padding:18px 18px 48px}
+h1{font-size:1.25rem;font-weight:650;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+button.act,button.quiet{min-height:42px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;padding:0 14px;font:inherit;cursor:pointer}
+button.act{background:var(--accent);color:var(--btnfg);border-color:transparent;font-weight:650}
+.card{border:1px solid var(--line);border-radius:var(--frame-r);padding:12px 14px;margin:0 0 10px;background:rgba(16,17,20,.86)}
+.card h2{margin:0 0 4px;font-size:1rem}
+.why{color:var(--muted);margin:0 0 8px}
+.where{margin:0 0 8px}
+.meta{font-size:.8rem;color:var(--muted)}
+.empty{border:1px dashed var(--line);border-radius:var(--frame-r);padding:18px;color:var(--muted)}
+.tree{font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.lv1{border-color:#ffb020}
+.counts{display:flex;gap:14px;margin:0 0 12px;color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<nav>
+  <div class="mark">Meridian Core</div>
+  <button type="button" data-panel="health" class="on">Health</button>
+  <button type="button" data-panel="roster">Apps in step</button>
+  <button type="button" data-panel="setup">Setup</button>
+  <button type="button" data-panel="care">Upkeep</button>
+  <button type="button" data-panel="learn">Learning export</button>
+  <button type="button" data-panel="survival">Survival</button>
+  <button type="button" data-panel="net">Network</button>
+  <button type="button" data-panel="about">About</button>
+</nav>
+<main id="main"></main>
+<script src="meridian-secrets.js"></script>
+<script src="meridian-watch.js"></script>
+<script src="meridian-theme.js"></script>
+<script src="meridian-icons.js"></script>
+<script src="motion.js"></script>
+<script src="mfx-design.js"></script>
+<script src="mfx-gl.js"></script>
+<script src="mfx-sound.js"></script>
+<script src="mock-core.js"></script>
+<script src="core-page.js"></script>
+</body>
+</html>

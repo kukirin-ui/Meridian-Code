@@ -52,7 +52,9 @@
    "purpose": "how the apps talk through Core: link.",
    "depends": [
     "kernel/json",
-    "bus/ports"
+    "bus/ports",
+    "core/settings",
+    "cloud/complete"
    ]
   },
   {
@@ -1095,6 +1097,32 @@
    "depends": []
   },
   {
+   "id": "front/core",
+   "name": "Core",
+   "kind": "app",
+   "state": "planned",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Meridian Core: the family's IDE page, the manifest and the stations Core is made of.",
+   "depends": [
+    "core/work",
+    "phone/net-switch",
+    "care/maintenance",
+    "library/mirror",
+    "library/refresh",
+    "lang/translate",
+    "voice/aurora",
+    "phone/elevation",
+    "bus/ports",
+    "core/settings",
+    "front/theme",
+    "front/shell",
+    "core/secrets"
+   ]
+  },
+  {
    "id": "front/gaming",
    "name": "Gaming",
    "kind": "service",
@@ -1140,7 +1168,9 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "the apps: shell.",
-   "depends": []
+   "depends": [
+    "bus/link"
+   ]
   },
   {
    "id": "front/theme",
@@ -2145,6 +2175,14 @@
    "bus/ports"
   ],
   [
+   "bus/link",
+   "core/settings"
+  ],
+  [
+   "bus/link",
+   "cloud/complete"
+  ],
+  [
    "bus/ports",
    "kernel/json"
   ],
@@ -2759,6 +2797,62 @@
   [
    "front/chat",
    "voice/ears"
+  ],
+  [
+   "front/core",
+   "core/work"
+  ],
+  [
+   "front/core",
+   "phone/net-switch"
+  ],
+  [
+   "front/core",
+   "care/maintenance"
+  ],
+  [
+   "front/core",
+   "library/mirror"
+  ],
+  [
+   "front/core",
+   "library/refresh"
+  ],
+  [
+   "front/core",
+   "lang/translate"
+  ],
+  [
+   "front/core",
+   "voice/aurora"
+  ],
+  [
+   "front/core",
+   "phone/elevation"
+  ],
+  [
+   "front/core",
+   "bus/ports"
+  ],
+  [
+   "front/core",
+   "core/settings"
+  ],
+  [
+   "front/core",
+   "front/theme"
+  ],
+  [
+   "front/core",
+   "front/shell"
+  ],
+  [
+   "front/core",
+   "core/secrets"
+  ],
+  [
+   "front/shell",
+   "bus/link"
   ],
   [
    "hardware/memory-guard",

@@ -21,7 +21,7 @@ An area gets AGENTS.md (how to work in it), RULES.md (what holds for all its sta
 import argparse, json, os, re, sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KINDS = ("service", "script", "converter", "store", "endpoint", "rule", "ui")
+KINDS = ("service", "script", "converter", "store", "endpoint", "rule", "ui", "app")
 SKIP = ("tools", "gradle", "build", "atlas")
 
 ALL_RULES = [
@@ -37,6 +37,7 @@ KIND_RULES = {
     "rule": ("Changes only through a decision record.", "review (no tool)."),
     "script": ("Running it twice is safe: the second run changes nothing the first did not.", "not checked yet (a run-twice test per station)."),
     "ui": ("Shows readings and sends commands; holds no logic of its own.", "review (no tool)."),
+    "app": ("One family app: its manifest, its page and the stations it needs. No second copy of a rule.", "tools/check.py (one class in one place) and the app's build."),
 }
 
 

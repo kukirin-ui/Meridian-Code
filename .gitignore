@@ -9,6 +9,8 @@
 !**/log/.keep
 **/data/*
 !**/data/.keep
+# com.meridian.core.data is a Java package, not a station's data folder
+!**/src/**/data/**
 __pycache__/
 
 # build output (gradle)
