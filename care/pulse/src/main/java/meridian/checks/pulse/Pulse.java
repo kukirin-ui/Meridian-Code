@@ -97,6 +97,29 @@ public final class Pulse {
         }
     }
 
+    /** a beat as the tlm.beat port carries it */
+    public static String json(Beat b) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("id", b.id); o.put("at", (double) b.at); o.put("ok", b.ok); o.put("ms", (double) b.ms);
+        if (b.off) o.put("off", true);
+        if (b.note != null) o.put("note", b.note);
+        if (b.err != null) { o.put("err", b.err); o.put("errAt", (double) b.errAt); }
+        return meridian.kernel.json.Json.json(o);
+    }
+    /** a beat from the port's JSON, or null */
+    @SuppressWarnings("unchecked")
+    public static Beat parse(String json) {
+        try {
+            Object x = meridian.kernel.json.Json.parse(json);
+            if (!(x instanceof Map)) return null;
+            Map<String, Object> o = (Map<String, Object>) x;
+            return new Beat(String.valueOf(o.get("id")), lng(o.get("at")), !Boolean.FALSE.equals(o.get("ok")), lng(o.get("ms")),
+                o.get("note") instanceof String ? (String) o.get("note") : null, o.get("err") instanceof String ? (String) o.get("err") : null,
+                lng(o.get("errAt")), Boolean.TRUE.equals(o.get("off")));
+        } catch (RuntimeException e) { return null; }
+    }
+    private static long lng(Object o) { return o instanceof Number ? ((Number) o).longValue() : 0; }
+
     static String clip(String s, int n) { return s == null ? "" : s.length() <= n ? s : s.substring(0, n); }
 
     /** beats in memory (tests; on the phone they are kept with the stations' state) */

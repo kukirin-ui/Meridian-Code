@@ -4,12 +4,31 @@
  "id": "maintenance",
  "name": "Maintenance",
  "kind": "service",
- "state": "planned",
- "purpose": "the system looking after itself: maintenance.",
- "after": [],
- "found": [],
+ "state": "built",
+ "purpose": "The Caretaker: Core looking after itself. Every upkeep task scored in the moment (heat, battery, charging, a game in front) and in the owner's learned week; the knowledge's metabolism always on, files only when the owner allows and with a permitted proof.",
+ "after": [
+  "kernel/care",
+  "kernel/rhythm",
+  "kernel/json",
+  "library/mind",
+  "library/episodes",
+  "care/pulse",
+  "core/constitution",
+  "core/work",
+  "bus/ports"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Caretaker.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/CareAction.java"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the system looking after itself: maintenance."
+ "manual": "The Caretaker: Core's upkeep, scored in the moment; files only with the owner's yes."
 }
