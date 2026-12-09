@@ -32,6 +32,9 @@ public final class SelfCheck {
     public static final long DAY = 24L * 3600_000L, DEEP_EVERY = 7 * DAY, CRASH_DAYS = 7 * DAY;
     public static final String STILL_LOADING = "still loading", OFF = "off by you";
     public static final String[] FAMILY = { "chat", "gaming", "parallel", "nullcloud" };
+    /** search by meaning in Termux: the embedding server and the vector search in front of it (the ports the catalogue's
+     *  "search" rule and the page's starter use; one place for Core's repair) */
+    public static final int[] SEARCH_PORTS = { 8085, 8086 };
 
     /** one problem; level 2 needs the owner, 1 is worth a look; fix null: only the owner can, see where */
     public static final class Finding {

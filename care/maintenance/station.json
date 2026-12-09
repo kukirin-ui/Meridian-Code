@@ -17,7 +17,9 @@
   "core/work",
   "bus/ports",
   "care/survival",
-  "library/learn-export"
+  "library/learn-export",
+  "care/health",
+  "update/setup"
  ],
  "found": [
   {
@@ -27,6 +29,14 @@
   {
    "repo": "clean-meridian",
    "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/CareAction.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "knowledge/pack/scripts/search-up.sh"
   }
  ],
  "runs": "on-demand",
