@@ -20,7 +20,7 @@ public final class EpisodesApi {
     private EpisodesApi() { }
     private static EpisodeStore store;
 
-    static synchronized EpisodeStore store(final Context app) {
+    public static synchronized EpisodeStore store(final Context app) {
         if (store == null) store = new EpisodeStore(AndroidDb.get(app), System::currentTimeMillis, () -> UUID.randomUUID().toString(),
             (id, slot, model, reward, evidence, t, caller) -> {
                 if (reward >= 0) {

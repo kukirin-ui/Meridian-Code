@@ -43,4 +43,12 @@ public class PulseTest {
         p.off("engine-router", true);
         assertEquals(State.OFF, Pulse.judge("daily", 1440, p.beat("engine-router"), t[0], DAY));
     }
+
+    @org.junit.Test public void aBeatGoesThroughThePortUnchanged() {
+        Pulse.Beat b = Pulse.next(null, "core.caretaker", false, 1200, "3 ran", "merge: locked", 5000);
+        Pulse.Beat c = Pulse.parse(Pulse.json(b));
+        org.junit.Assert.assertEquals(Pulse.json(b), Pulse.json(c));
+        org.junit.Assert.assertEquals("merge: locked", c.err);
+        org.junit.Assert.assertNull(Pulse.parse("[1]"));
+    }
 }
