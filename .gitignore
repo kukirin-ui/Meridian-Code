@@ -5,12 +5,11 @@
 *.pem
 .env
 *.key
-**/log/*
-!**/log/.keep
-**/data/*
-!**/data/.keep
-# com.meridian.core.data is a Java package, not a station's data folder
-!**/src/**/data/**
+# a station's own log/ and data/ (area/id/log, area/id/data) hold runtime files; a Java package named data is code
+/*/*/log/*
+!/*/*/log/.keep
+/*/*/data/*
+!/*/*/data/.keep
 __pycache__/
 
 # build output (gradle)
