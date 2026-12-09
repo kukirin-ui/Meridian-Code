@@ -56,7 +56,7 @@ public final class MirrorApi {
     private static String check(String s) { for (String n : MirrorLayout.SECTIONS) if (n.equals(s)) return s; throw new IllegalArgumentException("not a mirror section: " + s); }
 
     public static synchronized void install(Context c) {
-        app = c.getApplicationContext();
+        app = c.getApplicationContext() != null ? c.getApplicationContext() : c;   /* null inside Application.attachBaseContext: then c is the Application */
         MindApi.onChange(MirrorApi::queue);
     }
 

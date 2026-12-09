@@ -33,7 +33,7 @@ public final class PeerApi {
     private static volatile Context app;
 
     public static synchronized void install(Context c) {
-        app = c.getApplicationContext();
+        app = c.getApplicationContext() != null ? c.getApplicationContext() : c;   /* null inside Application.attachBaseContext: then c is the Application */
         if (tasks != null) tasks.close();
         if (mesh != null) mesh.close();
         tasks = new PeerModelTasks(() -> FamilyDataProvider.portData(app, "prm.engine", null));
