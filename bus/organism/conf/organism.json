@@ -130,7 +130,8 @@
     "core/constitution",
     "core/work",
     "bus/ports",
-    "care/survival"
+    "care/survival",
+    "library/learn-export"
    ]
   },
   {
@@ -1623,13 +1624,18 @@
    "id": "library/learn-export",
    "name": "Learn export",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Core's knowledge: learn export.",
-   "depends": []
+   "purpose": "Every day what the family learned in use goes to the training data: verified or judged work only, never the owner's own words, one JSONL per adapter slot in Download/meridian-train; Termux merges and says which adapter is worth training again.",
+   "depends": [
+    "kernel/json",
+    "library/episodes",
+    "core/work",
+    "bus/ports"
+   ]
   },
   {
    "id": "library/learn-gate",
@@ -1749,13 +1755,20 @@
    "id": "library/refresh",
    "name": "Refresh",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Core's knowledge: refresh.",
-   "depends": []
+   "purpose": "On every update and every start of Core: the release history and Aurora's manual become context cards in Core's Mind (stable ids, unchanged cards not rewritten, gone ones retired), and the maintenance helpers look again.",
+   "depends": [
+    "kernel/json",
+    "core/secrets",
+    "library/mind",
+    "bus/ports",
+    "care/survival",
+    "care/maintenance"
+   ]
   },
   {
    "id": "library/search",
@@ -2171,6 +2184,10 @@
   [
    "care/maintenance",
    "care/survival"
+  ],
+  [
+   "care/maintenance",
+   "library/learn-export"
   ],
   [
    "care/pulse",
@@ -2817,6 +2834,22 @@
    "kernel/json"
   ],
   [
+   "library/learn-export",
+   "kernel/json"
+  ],
+  [
+   "library/learn-export",
+   "library/episodes"
+  ],
+  [
+   "library/learn-export",
+   "core/work"
+  ],
+  [
+   "library/learn-export",
+   "bus/ports"
+  ],
+  [
    "library/learn-gate",
    "kernel/json"
   ],
@@ -2907,6 +2940,30 @@
   [
    "library/query",
    "kernel/jscompat"
+  ],
+  [
+   "library/refresh",
+   "kernel/json"
+  ],
+  [
+   "library/refresh",
+   "core/secrets"
+  ],
+  [
+   "library/refresh",
+   "library/mind"
+  ],
+  [
+   "library/refresh",
+   "bus/ports"
+  ],
+  [
+   "library/refresh",
+   "care/survival"
+  ],
+  [
+   "library/refresh",
+   "care/maintenance"
   ],
   [
    "library/search",

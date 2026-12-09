@@ -4,12 +4,26 @@
  "id": "learn-export",
  "name": "Learn export",
  "kind": "service",
- "state": "planned",
- "purpose": "Core's knowledge: learn export.",
- "after": [],
- "found": [],
+ "state": "built",
+ "purpose": "Every day what the family learned in use goes to the training data: verified or judged work only, never the owner's own words, one JSONL per adapter slot in Download/meridian-train; Termux merges and says which adapter is worth training again.",
+ "after": [
+  "kernel/json",
+  "library/episodes",
+  "core/work",
+  "bus/ports"
+ ],
+ "found": [
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/LearnExport.java"
+  },
+  {
+   "repo": "clean-meridian",
+   "path": "apps/core/android/core/src/test/java/com/meridian/core/mind/LearnExportTest.java"
+  }
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Core's knowledge: learn export."
+ "manual": "Learn export: verified work to the training data, daily."
 }

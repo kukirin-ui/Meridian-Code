@@ -16,7 +16,8 @@
   "core/constitution",
   "core/work",
   "bus/ports",
-  "care/survival"
+  "care/survival",
+  "library/learn-export"
  ],
  "found": [
   {

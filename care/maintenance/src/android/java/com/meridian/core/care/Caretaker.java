@@ -131,6 +131,12 @@ public class Caretaker extends JobService {
         add(tasks, work, new CareRun.Task("sessions", "Clear Parallel Console session scripts older than 7 days (in Termux)", rest ? 0.4 : 0.15, 0.3, 0.2, true),
             () -> termuxSessions(c));
 
+        /* what the family learned in use goes to the training data every day (LearnExport); Termux merges and pushes */
+        long learnNew = com.meridian.core.learn.LearnExport.waiting(c);
+        if (learnNew > 0 && now - com.meridian.core.learn.LearnExport.lastAt(c) > 20 * 3600 * 1000L)
+            add(tasks, work, new CareRun.Task("learn", "Export the verified work learned in use to the training data (Download/meridian-train), then merge it in Termux", 0.7, 0.9, 0.2, false),
+                () -> com.meridian.core.learn.LearnExport.run(c));
+
         final String ctx = rest ? "rest" : "day";
         java.util.function.ToDoubleFunction<String> arm = name -> { try { return db(() -> mind(c).armMean("core:care:" + name + "|" + ctx)); } catch (Exception e) { return 0.5; } };
         List<Object> ran = new ArrayList<>(), pending = new ArrayList<>(), skipped = new ArrayList<>();
