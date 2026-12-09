@@ -1,0 +1,1122 @@
+{
+ "lang": "c",
+ "head": {
+  "main": [
+   "/* Generated self-test program: each unit checks itself and prints one line. */",
+   "#include <stdio.h>",
+   "#include <stdlib.h>",
+   "#include <string.h>"
+  ],
+  "mod": [
+   "/* Generated self-test module. */",
+   "#include <stdio.h>",
+   "#include <stdlib.h>",
+   "#include <string.h>",
+   "#include \"{hdr}\""
+  ]
+ },
+ "tail": {
+  "main": [],
+  "mod": []
+ },
+ "blocks": [
+  {
+   "id": "stack",
+   "p": {
+    "A": [
+     2,
+     12
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "typedef struct {",
+    "    char items[256];",
+    "    int top;",
+    "} Stack@N@;",
+    "",
+    "static void stack_push@N@(Stack@N@ *s, char c) {",
+    "    if (s->top < 256) s->items[s->top++] = c;",
+    "}",
+    "",
+    "static int stack_pop@N@(Stack@N@ *s, char *out) {",
+    "    §inverted_condition§if (s->top == 0) return 0;§if (s->top != 0) return 0;§",
+    "    *out = s->items[--s->top];",
+    "    return 1;",
+    "}",
+    "",
+    "static int balanced@N@(const char *text) {",
+    "    Stack@N@ st;",
+    "    st.top = 0;",
+    "    for (const char *p = text; *p; p++) {",
+    "        char c = *p, want = 0, got = 0;",
+    "        if (c == '(' || c == '[' || c == '{') {",
+    "            §type_mismatch§stack_push@N@(&st, c);§stack_push@N@(st, c);§",
+    "            continue;",
+    "        }",
+    "        if (c == ')') want = '(';",
+    "        else if (c == ']') want = '[';",
+    "        else if (c == '}') want = '{';",
+    "        else continue;",
+    "        if (!stack_pop@N@(&st, &got)) return 0;",
+    "        §inverted_condition§if (got != want) return 0;§if (got == want) return 0;§",
+    "    }",
+    "    §wrong_return§return st.top == 0;§return 1;§",
+    "}",
+    "",
+    "static void repeat@N@(char *buf, const char *unit, int n) {",
+    "    buf[0] = '\\0';",
+    "    for (int i = 0; i < n; i++) strcat(buf, unit);",
+    "}",
+    "",
+    "int @T@(void) {",
+    "    char a[128], b[128], text[256];",
+    "    int ok = 0;",
+    "    repeat@N@(a, \"(\", @A@);",
+    "    repeat@N@(b, \")\", @A@);",
+    "    snprintf(text, sizeof text, \"%s%s\", a, b);",
+    "    if (balanced@N@(text)) ok++;",
+    "    repeat@N@(text, \"([]{})\", @B@);",
+    "    if (balanced@N@(text)) ok++;",
+    "    snprintf(text, sizeof text, \")%s\", a);",
+    "    if (!balanced@N@(text)) ok++;",
+    "    repeat@N@(b, \"{[()]}\", @B@);",
+    "    snprintf(text, sizeof text, \"%s(\", b);",
+    "    if (!balanced@N@(text)) ok++;",
+    "    printf(\"stack@N@: balanced %d/4\\n\", ok);",
+    "    return 4 - ok;",
+    "}"
+   ]
+  },
+  {
+   "id": "rpn",
+   "p": {
+    "A": [
+     2,
+     9
+    ],
+    "B": [
+     3,
+     20
+    ],
+    "C": [
+     2,
+     9
+    ],
+    "D": [
+     10,
+     99
+    ]
+   },
+   "code": [
+    "typedef struct {",
+    "    int kind; /* 0 = number, 1 = operator or bracket */",
+    "    long val;",
+    "    char op;",
+    "} Tok@N@;",
+    "",
+    "static int tokenize@N@(const char *s, Tok@N@ *out) {",
+    "    int n = 0;",
+    "    size_t i = 0, len = strlen(s);",
+    "    while (i < len && n < 63) {",
+    "        char c = s[i];",
+    "        if (c >= '0' && c <= '9') {",
+    "            long v = 0;",
+    "            size_t j = i;",
+    "            §off_by_one§while (j < len && s[j] >= '0' && s[j] <= '9') {§while (j + 1 < len && s[j] >= '0' && s[j] <= '9') {§",
+    "                v = v * 10 + (s[j] - '0');",
+    "                j++;",
+    "            }",
+    "            out[n].kind = 0;",
+    "            out[n].val = v;",
+    "            out[n].op = 0;",
+    "            n++;",
+    "            i = j;",
+    "            continue;",
+    "        }",
+    "        if (strchr(\"+-*()\", c)) {",
+    "            out[n].kind = 1;",
+    "            out[n].val = 0;",
+    "            out[n].op = c;",
+    "            n++;",
+    "        }",
+    "        i++;",
+    "    }",
+    "    return n;",
+    "}",
+    "",
+    "static int prec@N@(char op) {",
+    "    return op == '*' ? 2 : 1;",
+    "}",
+    "",
+    "static int to_rpn@N@(const Tok@N@ *in, int n, Tok@N@ *out) {",
+    "    Tok@N@ ops[64];",
+    "    int no = 0, m = 0;",
+    "    for (int i = 0; i < n; i++) {",
+    "        Tok@N@ t = in[i];",
+    "        if (t.kind == 0) {",
+    "            out[m++] = t;",
+    "        } else if (t.op == '(') {",
+    "            ops[no++] = t;",
+    "        } else if (t.op == ')') {",
+    "            while (no > 0 && ops[no - 1].op != '(') out[m++] = ops[--no];",
+    "            if (no > 0) no--;",
+    "        } else {",
+    "            §inverted_condition§while (no > 0 && ops[no - 1].op != '(' && prec@N@(ops[no - 1].op) >= prec@N@(t.op)) out[m++] = ops[--no];§while (no > 0 && ops[no - 1].op != '(' && prec@N@(ops[no - 1].op) < prec@N@(t.op)) out[m++] = ops[--no];§",
+    "            ops[no++] = t;",
+    "        }",
+    "    }",
+    "    while (no > 0) out[m++] = ops[--no];",
+    "    return m;",
+    "}",
+    "",
+    "static long run_rpn@N@(const Tok@N@ *rpn, int m) {",
+    "    long st[64];",
+    "    int sp = 0;",
+    "    for (int i = 0; i < m; i++) {",
+    "        if (rpn[i].kind == 0) {",
+    "            st[sp++] = rpn[i].val;",
+    "            continue;",
+    "        }",
+    "        if (sp < 2) return -1;",
+    "        long b = st[--sp], a = st[--sp];",
+    "        if (rpn[i].op == '+') st[sp++] = a + b;",
+    "        §wrong_operator§else if (rpn[i].op == '-') st[sp++] = a - b;§else if (rpn[i].op == '-') st[sp++] = b - a;§",
+    "        else st[sp++] = a * b;",
+    "    }",
+    "    return sp == 1 ? st[0] : -1;",
+    "}",
+    "",
+    "int @T@(void) {",
+    "    long a = @A@, b = @B@, c = @C@, d = @D@;",
+    "    long want[4] = { a + b * c, (a + b) * c, a * (b - c) + d, d - a - b };",
+    "    char src[4][64];",
+    "    snprintf(src[0], 64, \"%ld + %ld * %ld\", a, b, c);",
+    "    snprintf(src[1], 64, \"(%ld + %ld) * %ld\", a, b, c);",
+    "    snprintf(src[2], 64, \"%ld * (%ld - %ld) + %ld\", a, b, c, d);",
+    "    snprintf(src[3], 64, \"%ld - %ld - %ld\", d, a, b);",
+    "    int ok = 0;",
+    "    long total = 0;",
+    "    for (int k = 0; k < 4; k++) {",
+    "        Tok@N@ toks[64], rpn[64];",
+    "        int n = tokenize@N@(src[k], toks);",
+    "        long got = run_rpn@N@(rpn, to_rpn@N@(toks, n, rpn));",
+    "        total += got;",
+    "        if (got == want[k]) ok++;",
+    "    }",
+    "    printf(\"rpn@N@: %d/4 exprs, sum %ld\\n\", ok, total);",
+    "    return 4 - ok;",
+    "}"
+   ]
+  },
+  {
+   "id": "sort",
+   "p": {
+    "A": [
+     8,
+     40
+    ],
+    "B": [
+     1,
+     9999
+    ]
+   },
+   "code": [
+    "static void lcg@N@(unsigned seed, int *out, int n) {",
+    "    unsigned long long x = seed;",
+    "    for (int i = 0; i < n; i++) {",
+    "        x = (x * 1103515245ULL + 12345ULL) % 2147483648ULL;",
+    "        out[i] = (int)(x % 1000);",
+    "    }",
+    "}",
+    "",
+    "static void insertion_sort@N@(int *a, int n) {",
+    "    for (int i = 1; i < n; i++) {",
+    "        int key = a[i];",
+    "        int j = i - 1;",
+    "        §inverted_condition§while (j >= 0 && a[j] > key) {§while (j >= 0 && a[j] < key) {§",
+    "            a[j + 1] = a[j];",
+    "            j--;",
+    "        }",
+    "        §off_by_one§a[j + 1] = key;§a[j] = key;§",
+    "    }",
+    "}",
+    "",
+    "static int bsearch@N@(const int *a, int n, int target) {",
+    "    int lo = 0, hi = n - 1;",
+    "    while (lo <= hi) {",
+    "        int mid = lo + (hi - lo) / 2;",
+    "        if (a[mid] == target) return mid;",
+    "        §inverted_condition§if (a[mid] < target) lo = mid + 1;§if (a[mid] > target) lo = mid + 1;§",
+    "        else hi = mid - 1;",
+    "    }",
+    "    return -1;",
+    "}",
+    "",
+    "int @T@(void) {",
+    "    int data[64], s[64];",
+    "    int n = @A@, ok = 0, checks = 0;",
+    "    lcg@N@(@B@u, data, n);",
+    "    memcpy(s, data, sizeof(int) * n);",
+    "    insertion_sort@N@(s, n);",
+    "    for (int i = 0; i + 1 < n; i++) {",
+    "        checks++;",
+    "        if (s[i] <= s[i + 1]) ok++;",
+    "    }",
+    "    for (int i = 0; i < n; i++) {",
+    "        checks++;",
+    "        int k = bsearch@N@(s, n, data[i]);",
+    "        if (k >= 0 && s[k] == data[i]) ok++;",
+    "    }",
+    "    printf(\"sort@N@: %d/%d checks, min %d max %d median %d\\n\", ok, checks, s[0], s[n - 1], s[n / 2]);",
+    "    return checks - ok;",
+    "}"
+   ]
+  },
+  {
+   "id": "words",
+   "p": {
+    "A": [
+     1,
+     9
+    ]
+   },
+   "code": [
+    "typedef struct Word@N@ {",
+    "    char text[32];",
+    "    int count;",
+    "    struct Word@N@ *next;",
+    "} Word@N@;",
+    "",
+    "typedef struct {",
+    "    Word@N@ *buckets[31];",
+    "    Word@N@ pool[64];",
+    "    int used;",
+    "} Table@N@;",
+    "",
+    "static unsigned hash@N@(const char *s) {",
+    "    unsigned h = 5381;",
+    "    while (*s) h = h * 33 + (unsigned char)*s++;",
+    "    return h % 31;",
+    "}",
+    "",
+    "static Word@N@ *find_word@N@(Table@N@ *t, const char *w) {",
+    "    for (Word@N@ *e = t->buckets[hash@N@(w)]; e; e = e->next) {",
+    "        if (strcmp(e->text, w) == 0) return e;",
+    "    }",
+    "    return NULL;",
+    "}",
+    "",
+    "static Word@N@ *add_word@N@(Table@N@ *t, const char *w) {",
+    "    Word@N@ *e = &t->pool[t->used++];",
+    "    unsigned h = hash@N@(w);",
+    "    snprintf(e->text, sizeof e->text, \"%s\", w);",
+    "    e->count = 0;",
+    "    e->next = t->buckets[h];",
+    "    t->buckets[h] = e;",
+    "    return e;",
+    "}",
+    "",
+    "static const char *TEXT@N@ = \"the quick brown fox jumps over the lazy dog and the cat naps while the fox runs\";",
+    "",
+    "int @T@(void) {",
+    "    Table@N@ t;",
+    "    memset(&t, 0, sizeof t);",
+    "    int total = 0, fails = 0;",
+    "    for (int r = 0; r < @A@; r++) {",
+    "        char buf[128];",
+    "        snprintf(buf, sizeof buf, \"%s\", TEXT@N@);",
+    "        for (char *w = strtok(buf, \" \"); w; w = strtok(NULL, \" \")) {",
+    "            Word@N@ *e = find_word@N@(&t, w);",
+    "            §null_deref§if (!e) e = add_word@N@(&t, w);§§",
+    "            e->count++;",
+    "            total++;",
+    "        }",
+    "    }",
+    "    const char *best = \"\";",
+    "    int best_n = 0;",
+    "    for (int i = 0; i < t.used; i++) {",
+    "        §inverted_condition§if (t.pool[i].count > best_n) {§if (t.pool[i].count < best_n) {§",
+    "            best = t.pool[i].text;",
+    "            best_n = t.pool[i].count;",
+    "        }",
+    "    }",
+    "    Word@N@ *fox = find_word@N@(&t, \"fox\");",
+    "    if (total != 17 * @A@) fails++;",
+    "    §wrong_operator§if (strcmp(best, \"the\") != 0 || best_n != 4 * @A@) fails++;§if (strcmp(best, \"the\") != 0 && best_n != 4 * @A@) fails++;§",
+    "    if (!fox || fox->count != 2 * @A@) fails++;",
+    "    printf(\"words@N@: %d words, %d distinct, top %s x%d\\n\", total, t.used, best, best_n);",
+    "    return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "fsm",
+   "p": {
+    "A": [
+     10,
+     60
+    ],
+    "B": [
+     2,
+     7
+    ]
+   },
+   "code": [
+    "typedef enum { LOCKED@N@, OPEN@N@, ERROR@N@ } State@N@;",
+    "",
+    "static State@N@ step@N@(State@N@ s, char ev) {",
+    "    switch (s) {",
+    "    case LOCKED@N@:",
+    "        return ev == 'c' ? OPEN@N@ : LOCKED@N@;",
+    "    case OPEN@N@:",
+    "        return ev == 'p' ? LOCKED@N@ : OPEN@N@;",
+    "    default:",
+    "        return ERROR@N@;",
+    "    }",
+    "}",
+    "",
+    "int @T@(void) {",
+    "    char events[256];",
+    "    int n = 0, passed = 0, refunds = 0, coins = 0, fails = 0;",
+    "    for (int i = 0; i < @A@; i++) {",
+    "        events[n++] = (i % 3 != 2) ? 'c' : 'p';",
+    "        §off_by_one§if (i % @B@ == 0) events[n++] = 'p';§if (i % @B@ == 1) events[n++] = 'p';§",
+    "    }",
+    "    State@N@ s = LOCKED@N@;",
+    "    for (int i = 0; i < n; i++) {",
+    "        char e = events[i];",
+    "        if (e == 'c') coins++;",
+    "        §inverted_condition§if (s == OPEN@N@ && e == 'p') passed++;§if (s != OPEN@N@ && e == 'p') passed++;§",
+    "        if (s == OPEN@N@ && e == 'c') refunds++;",
+    "        s = step@N@(s, e);",
+    "    }",
+    "    if (passed + refunds > coins) fails++;",
+    "    if (s == ERROR@N@) fails++;",
+    "    printf(\"fsm@N@: %d events, passed %d, refunds %d, end %s\\n\", n, passed, refunds, s == OPEN@N@ ? \"open\" : \"locked\");",
+    "    return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "matrix",
+   "p": {
+    "A": [
+     3,
+     7
+    ],
+    "B": [
+     1,
+     999
+    ],
+    "C": [
+     1,
+     999
+    ]
+   },
+   "code": [
+    "static void make_matrix@N@(int n, unsigned seed, long m[8][8]) {",
+    "    unsigned x = seed;",
+    "    for (int i = 0; i < n; i++) {",
+    "        for (int j = 0; j < n; j++) {",
+    "            x = (x * 75 + 74) % 65537;",
+    "            m[i][j] = x % 10;",
+    "        }",
+    "    }",
+    "}",
+    "",
+    "static void mat_mul@N@(int n, long a[8][8], long b[8][8], long out[8][8]) {",
+    "    for (int i = 0; i < n; i++) {",
+    "        for (int j = 0; j < n; j++) {",
+    "            long s = 0;",
+    "            §off_by_one§for (int k = 0; k < n; k++) s += a[i][k] * b[k][j];§for (int k = 0; k < n - 1; k++) s += a[i][k] * b[k][j];§",
+    "            out[i][j] = s;",
+    "        }",
+    "    }",
+    "}",
+    "",
+    "static long trace@N@(int n, long m[8][8]) {",
+    "    long t = 0;",
+    "    §wrong_return§for (int i = 0; i < n; i++) t += m[i][i];§for (int i = 0; i < n; i++) t += m[0][i];§",
+    "    return t;",
+    "}",
+    "",
+    "int @T@(void) {",
+    "    long a[8][8] = {{0}}, b[8][8] = {{0}}, ab[8][8] = {{0}}, ba[8][8] = {{0}};",
+    "    int n = @A@, fails = 0;",
+    "    make_matrix@N@(n, @B@u, a);",
+    "    make_matrix@N@(n, @C@u, b);",
+    "    mat_mul@N@(n, a, b, ab);",
+    "    mat_mul@N@(n, b, a, ba);",
+    "    long t1 = trace@N@(n, ab), t2 = trace@N@(n, ba);",
+    "    §wrong_operator§if (t1 != t2) fails++;§if (t1 == t2) fails++;§",
+    "    printf(\"matrix@N@: %dx%d trace %ld corner %ld\\n\", n, n, t1, ab[n - 1][n - 1]);",
+    "    return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "ledger",
+   "p": {
+    "A": [
+     50,
+     500
+    ],
+    "B": [
+     10,
+     40
+    ],
+    "C": [
+     3,
+     50
+    ]
+   },
+   "code": [
+    "typedef struct {",
+    "    char name[16];",
+    "    long balance;",
+    "    int ops;",
+    "    int rejected;",
+    "} Account@N@;",
+    "",
+    "static int apply@N@(Account@N@ *acct, int deposit, long amount) {",
+    "    acct->ops++;",
+    "    if (deposit) {",
+    "        acct->balance += amount;",
+    "        return 1;",
+    "    }",
+    "    §inverted_condition§if (amount > acct->balance) {§if (amount < acct->balance) {§",
+    "        acct->rejected++;",
+    "        return 0;",
+    "    }",
+    "    §wrong_operator§acct->balance -= amount;§acct->balance += amount;§",
+    "    return 1;",
+    "}",
+    "",
+    "int @T@(void) {",
+    "    Account@N@ acct = { \"main\", @A@, 0, 0 };",
+    "    long deposits = 0, withdrawals = 0;",
+    "    int fails = 0;",
+    "    for (int i = 0; i < @B@; i++) {",
+    "        long amount = (i * @C@) % 97 + 1;",
+    "        int deposit = i % 3 == 0;",
+    "        §type_mismatch§if (apply@N@(&acct, deposit, amount)) {§if (apply@N@(acct, deposit, amount)) {§",
+    "            if (deposit) deposits += amount;",
+    "            else withdrawals += amount;",
+    "        }",
+    "    }",
+    "    if (acct.balance != @A@ + deposits - withdrawals) fails++;",
+    "    if (acct.balance < 0) fails++;",
+    "    printf(\"ledger@N@: balance %ld, in %ld, out %ld, rejected %d\\n\", acct.balance, deposits, withdrawals, acct.rejected);",
+    "    return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "rle",
+   "p": {
+    "A": [
+     1,
+     7
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "static int rle_encode@N@(const char *s, char *out, int cap) {",
+    "    int n = 0;",
+    "    size_t len = strlen(s);",
+    "    for (size_t i = 0; i < len;) {",
+    "        size_t j = i;",
+    "        while (j < len && s[j] == s[i]) j++;",
+    "        §off_by_one§n += snprintf(out + n, cap - n, \"%d%c\", (int)(j - i), s[i]);§n += snprintf(out + n, cap - n, \"%d%c\", (int)(j - i - 1), s[i]);§",
+    "        i = j;",
+    "    }",
+    "    return n;",
+    "}",
+    "",
+    "static int rle_decode@N@(const char *s, char *out) {",
+    "    int n = 0, num = 0;",
+    "    for (const char *p = s; *p; p++) {",
+    "        if (*p >= '0' && *p <= '9') {",
+    "            num = num * 10 + (*p - '0');",
+    "        } else {",
+    "            for (int k = 0; k < num; k++) out[n++] = *p;",
+    "            num = 0;",
+    "        }",
+    "    }",
+    "    out[n] = '\\0';",
+    "    return n;",
+    "}",
+    "",
+    "int @T@(void) {",
+    "    static const char base[] = \"abcabcxyz\";",
+    "    char src[512], enc[512], dec[512];",
+    "    int n = 0;",
+    "    for (int r = 0; r < @B@; r++) {",
+    "        for (int k = 0; k < 9; k++) {",
+    "            int idx = r * 9 + k;",
+    "            for (int c = 0; c <= (idx * @A@) % 5; c++) src[n++] = base[k];",
+    "        }",
+    "    }",
+    "    src[n] = '\\0';",
+    "    int elen = rle_encode@N@(src, enc, sizeof enc);",
+    "    rle_decode@N@(enc, dec);",
+    "    unsigned long long h = 0;",
+    "    for (int i = 0; i < elen; i++) {",
+    "        §overflow§h = (h * 31 + (unsigned char)enc[i]) % 1000000007ULL;§h = h * 31 + (unsigned char)enc[i];§",
+    "    }",
+    "    int fails = strcmp(src, dec) == 0 ? 0 : 1;",
+    "    printf(\"rle@N@: %d -> %d chars, hash %llu\\n\", n, elen, h);",
+    "    return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "inventory",
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     1,
+     90
+    ],
+    "C": [
+     1,
+     20
+    ]
+   },
+   "code": [
+    "int @T@(void) {",
+    "    const char *path = \"inventory@N@.csv\";",
+    "    const char *names[4] = { \"bolt\", \"nut\", \"gear\", \"spring\" };",
+    "    int qty[4] = { @A@, @B@, @C@, @A@ + @C@ };",
+    "    int price[4] = { 3, 1, 12, 2 };",
+    "    FILE *out = fopen(path, \"w\");",
+    "    if (!out) return 1;",
+    "    for (int i = 0; i < 4; i++) fprintf(out, \"%s,%d,%d\\n\", names[i], qty[i], price[i]);",
+    "    §resource_leak§fclose(out);§§",
+    "    FILE *in = fopen(path, \"r\");",
+    "    if (!in) return 1;",
+    "    char line[64], name[32];",
+    "    int rows = 0, q, p;",
+    "    long value = 0;",
+    "    while (fgets(line, sizeof line, in)) {",
+    "        if (sscanf(line, \"%31[^,],%d,%d\", name, &q, &p) == 3) {",
+    "            rows++;",
+    "            §wrong_operator§value += (long)q * p;§value += (long)q + p;§",
+    "        }",
+    "    }",
+    "    fclose(in);",
+    "    remove(path);",
+    "    printf(\"inventory@N@: %d rows, stock value %ld\\n\", rows, value);",
+    "    return rows == 4 ? 0 : 1;",
+    "}"
+   ]
+  }
+ ],
+ "ext": "c",
+ "names": {
+  "main": "main.c",
+  "mod": "mod_{x}.c"
+ },
+ "hdr": {
+  "name": "mod_{x}.h",
+  "proto": "int {fn}(void);",
+  "lines": [
+   "/* Generated: self-tests of this module, called from main.c. */",
+   "#ifndef {guard}",
+   "#define {guard}",
+   "",
+   "%PROTOS%",
+   "",
+   "#endif"
+  ]
+ },
+ "ns": {
+  "main": "",
+  "mod": ""
+ },
+ "pub": {
+  "main": "",
+  "mod": ""
+ },
+ "call": "    fails += {fn}();",
+ "run": {
+  "build": "clang -std=c11 -O0 -o app %SRC% -lm",
+  "cmd": "./app"
+ },
+ "tools": {
+  "build": "clang",
+  "run": "app"
+ },
+ "certain": [
+  "syntax",
+  "undefined_name",
+  "wrong_import",
+  "type_mismatch"
+ ],
+ "memMB": 1024,
+ "rx": [
+  {
+   "kind": "syntax",
+   "re": "^(\\s+\\S.*);\\s*$",
+   "to": "$1",
+   "desc": "missing ';'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(\\s*)\\}\\s*$",
+   "to": "$1",
+   "desc": "missing closing '}'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(.*)\\)(;\\s*)$",
+   "to": "$1$2",
+   "balanced": true,
+   "desc": "missing closing ')'"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^#include <string\\.h>$",
+   "to": "#include <string>",
+   "zone": "head",
+   "desc": "includes the C++ header <string> instead of <string.h>"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^#include \"mod_(\\w+)\\.h\"$",
+   "to": "#include \"mod$1.h\"",
+   "zone": "head",
+   "desc": "includes a header that does not exist (missing '_')"
+  }
+ ],
+ "import": [
+  "#include \"{hdr}\""
+ ],
+ "main": [
+  "int main(void) {",
+  "    int fails = 0;",
+  "%CALLS%",
+  "    printf(\"== %d self-tests, %d failed ==\\n\", %N%, fails);",
+  "    return fails ? 1 : 0;",
+  "}"
+ ],
+ "snippets": [
+  {
+   "id": "sum",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     1,
+     99
+    ],
+    "C": [
+     1,
+     99
+    ],
+    "D": [
+     2,
+     9
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "int main(void) { printf(\"%d\\n\", (@A@ + @B@ + @C@) §wrong_operator§/§*§ @D@); §syntax§return 0;§return 0§ }"
+   ]
+  },
+  {
+   "id": "slice",
+   "size": 1,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ],
+    "A": [
+     3,
+     6
+    ],
+    "B": [
+     1,
+     99
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "int main(void) { printf(\"%.*s§type_mismatch§%d§%s§\\n\", @A@ - 1, &\"@W@\"[§off_by_one§1§0§], @B@); return 0; }"
+   ]
+  },
+  {
+   "id": "parity",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     2,
+     12
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "int main(void) { int n = @A@; printf(\"%s %d\\n\", §undefined_name§n§m§ % 2 §inverted_condition§==§!=§ 0 ? \"even\" : \"odd\", n §wrong_operator§*§-§ @B@); return 0; }"
+   ]
+  },
+  {
+   "id": "factorial",
+   "size": 5,
+   "p": {
+    "A": [
+     3,
+     10
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "static int fact(int n) { return n <= 1 ? 1 : n §wrong_operator§*§+§ fact(n §off_by_one§- 1§- 2§); }",
+    "int main(void) {",
+    "    printf(\"%d %d\\n\", @A@, §undefined_name§fact§fac§(@A@));",
+    "}"
+   ]
+  },
+  {
+   "id": "clamp",
+   "size": 5,
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     5,
+     20
+    ],
+    "C": [
+     25,
+     60
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "static int clamp(int x, int lo, int hi) {",
+    "    return x §inverted_condition§<§>§ lo ? lo : x > hi ? hi : §wrong_return§x§lo§;",
+    "}",
+    "int main(void) { printf(\"%d %d\\n\", clamp(@A@, @B@, @C@), §undefined_name§clamp§clmap§(-@A@, @B@, @C@)); }"
+   ]
+  },
+  {
+   "id": "vowels",
+   "size": 5,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "int main(void) {",
+    "    int v = 0; for (const char *p = \"@W@\"; *p; p++) v += §inverted_condition§(*p == 'a' || *p == 'e' || *p == 'i' || *p == 'o' || *p == 'u')§!(*p == 'a' || *p == 'e' || *p == 'i' || *p == 'o' || *p == 'u')§;",
+    "    printf(\"%s %d\\n\", &\"@W@\"[§off_by_one§1§0§], §undefined_name§v§vv§);",
+    "}"
+   ]
+  },
+  {
+   "id": "primes",
+   "size": 10,
+   "p": {
+    "A": [
+     20,
+     200
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "static int is_prime(int n) {",
+    "    for (int d = 2; d * d §off_by_one§<=§<§ n; d++) if (n % d §inverted_condition§==§!=§ 0) return 0;",
+    "    §wrong_return§return n >= 2;§return 1;§",
+    "}",
+    "int main(void) {",
+    "    int count = 0, last = 0;",
+    "    for (int n = 0; n < @A@; n++) if (§undefined_name§is_prime§is_prim§(n)) { count++; last = n; }",
+    "    printf(\"%d %d\\n\", count, last);",
+    "}"
+   ]
+  },
+  {
+   "id": "gcd",
+   "size": 10,
+   "p": {
+    "A": [
+     12,
+     240
+    ],
+    "B": [
+     8,
+     180
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "static int gcd(int a, int b) {",
+    "    while (b) { int t = §wrong_operator§a % b§b % a§; a = b; b = t; }",
+    "    §wrong_return§return a;§return b;§",
+    "}",
+    "static int lcm(int a, int b) { return a / §undefined_name§gcd§gdc§(a, b) * b; }",
+    "int main(void) {",
+    "    printf(\"%d %d\\n\", gcd(@A@, @B@), lcm(@A@, @B@));",
+    "    return 0;",
+    "}"
+   ]
+  },
+  {
+   "id": "rle",
+   "size": 25,
+   "p": {
+    "W": [
+     "aaabccdddd",
+     "wwwwbbbwwwww",
+     "xxyzzzzzzx",
+     "mmmmmmnnooop",
+     "kkkkkkkkqrrs",
+     "abbcccdddde"
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "#include <string.h>",
+    "static void encode(const char *s, char *out) {",
+    "    size_t n = strlen(s), i = 0, j;",
+    "    while (i < n) {",
+    "        for (j = i; j < n && s[j] == s[i]; j++) {}",
+    "        out += sprintf(out, \"%d%c\", (int)(§off_by_one§j - i§j - i - 1§), s[i]);",
+    "        i = j;",
+    "    }",
+    "}",
+    "static void decode(const char *s, char *out) {",
+    "    int num = 0;",
+    "    for (; *s; s++) {",
+    "        if (*s >= '0' && *s <= '9') num = num §wrong_operator§*§+§ 10 + (*s - '0');",
+    "        else { memset(out, *s, (size_t)num); out += num; num = 0; }",
+    "    }",
+    "    *out = '\\0';",
+    "}",
+    "",
+    "int main(void) {",
+    "    char packed[64], back[256];",
+    "    encode(\"@W@\", packed);",
+    "    §undefined_name§decode§decod§(packed, back);",
+    "    printf(\"%s %s %d\\n\", packed, strcmp(back, \"@W@\") §inverted_condition§==§!=§ 0 ? \"true\" : \"false\", (int)strlen(\"@W@\"));",
+    "}"
+   ]
+  },
+  {
+   "id": "ledger",
+   "size": 25,
+   "p": {
+    "A": [
+     20,
+     90
+    ],
+    "B": [
+     10,
+     80
+    ],
+    "C": [
+     5,
+     60
+    ],
+    "D": [
+     30,
+     120
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "#include <string.h>",
+    "",
+    "static int apply(int *balance, const char *kind, int amount) {",
+    "    if (strcmp(kind, \"deposit\") == 0) { *balance §wrong_operator§+=§-=§ amount; return 1; }",
+    "    if (amount §inverted_condition§>§<§ *balance) return 0;",
+    "    *balance -= amount;",
+    "    return 1;",
+    "}",
+    "",
+    "int main(void) {",
+    "    const char *kinds[] = { \"deposit\", \"withdraw\", \"deposit\", \"withdraw\", \"withdraw\" };",
+    "    int amounts[] = { @A@, @B@, @C@, @D@, @B@ };",
+    "    int balance = 0, rejected = 0, history[5];",
+    "    for (int i = 0; i < 5; i++) {",
+    "        if (!apply(§type_mismatch§&balance§balance§, kinds[i], amounts[i])) §undefined_name§rejected§rejectd§++;",
+    "        history[i] = balance;",
+    "    }",
+    "    printf(\"balance %d rejected %d moves %d\\nhistory\", balance, rejected, 5);",
+    "    for (int i = 0; i < §off_by_one§5§4§; i++) printf(\" %d\", history[i]);",
+    "    printf(\"\\n\");",
+    "}"
+   ]
+  },
+  {
+   "id": "stats",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     9999
+    ],
+    "B": [
+     7,
+     20
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "#include <string.h>",
+    "static int lcg(int seed, int n, int *out) {",
+    "    for (int i = 0; i < n; i++) {",
+    "        seed = (seed * 75 §wrong_operator§+§-§ 74) % 65537;",
+    "        out[i] = seed % 100;",
+    "    }",
+    "    return n;",
+    "}",
+    "",
+    "static void insertion_sort(int *a, int n) {",
+    "    for (int i = 1; i < n; i++) {",
+    "        int key = a[i], j = i - 1;",
+    "        while (j >= 0 && a[j] §inverted_condition§>§<§ key) {",
+    "            a[j + 1] = a[j];",
+    "            j--;",
+    "        }",
+    "        a[j + 1] = key;",
+    "    }",
+    "}",
+    "",
+    "static int median(const int *xs, int n) {",
+    "    int mid = n / 2;",
+    "    if (n % 2 §inverted_condition§==§!=§ 1) return xs[mid];",
+    "    return (xs[mid - 1] + xs[mid]) / 2;",
+    "}",
+    "",
+    "static int mode(const int *xs, int n) {",
+    "    int counts[100] = { 0 }, best = xs[0];",
+    "    for (int i = 0; i < n; i++) §undefined_name§counts§count§[xs[i]]++;",
+    "    for (int i = 0; i < n; i++) if (counts[xs[i]] > counts[best]) best = xs[i];",
+    "    §wrong_return§return best;§return xs[n - 1];§",
+    "}",
+    "",
+    "static void show(const char *label, const int *xs, int n) {",
+    "    printf(\"%s\", label);",
+    "    for (int i = 0; i < §off_by_one§n§n - 1§; i++) printf(\" %d\", xs[i]);",
+    "    printf(\"\\n\");",
+    "}",
+    "",
+    "int main(void) {",
+    "    int data[32], s[32], n = lcg(@A@, @B@, data), sum = 0;",
+    "    memcpy(s, data, n * sizeof *data);",
+    "    insertion_sort(s, n);",
+    "    for (int i = 0; i < n; i++) sum += data[i];",
+    "    show(\"data:\", data, n);",
+    "    show(\"sorted:\", s, n);",
+    "    printf(\"min %d max %d sum %d\\n\", s[0], s[n - 1], sum);",
+    "    printf(\"median %d mode %d\\n\", median(s, n), mode(data, n));",
+    "}"
+   ]
+  },
+  {
+   "id": "cipher",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     25
+    ],
+    "W": [
+     "the quick brown fox jumps over the lazy dog",
+     "pack my box with five dozen liquor jugs",
+     "sphinx of black quartz judge my vow",
+     "how vexingly quick daft zebras jump"
+    ],
+    "V": [
+     "radar",
+     "civic",
+     "kayak",
+     "rotor",
+     "stats"
+    ]
+   },
+   "code": [
+    "#include <stdio.h>",
+    "#include <string.h>",
+    "",
+    "static void shift(const char *text, int key, char *out) {",
+    "    for (; *text; text++, out++)",
+    "        *out = (*text >= 'a' && *text <= 'z') ? (char)((*text - 'a' §wrong_operator§+§-§ key + 26) % 26 + 'a') : *text;",
+    "    *out = '\\0';",
+    "}",
+    "",
+    "static const char *longest(const char **words, int n) {",
+    "    const char *best = \"\";",
+    "    for (int i = 0; i < n; i++) if (strlen(words[i]) §inverted_condition§>§<§ strlen(best)) best = words[i];",
+    "    return best;",
+    "}",
+    "",
+    "static int is_palindrome(const char *w) {",
+    "    int i = 0, j = (int)strlen(w) §off_by_one§- 1§§;",
+    "    while (i < j) {",
+    "        if (w[i] != w[j]) §wrong_return§return 0;§return 1;§",
+    "        i++;",
+    "        j--;",
+    "    }",
+    "    return 1;",
+    "}",
+    "",
+    "int main(void) {",
+    "    const char *sentence = \"@W@\";",
+    "    char secret[128], back[128], buf[128];",
+    "    const char *words[32];",
+    "    int n = 0, count = 0;",
+    "    strcpy(buf, sentence);",
+    "    for (char *w = strtok(buf, \" \"); w; w = strtok(NULL, \" \")) words[n++] = w;",
+    "    words[n++] = \"level\";",
+    "    words[n++] = \"@V@\";",
+    "    words[n++] = \"noon\";",
+    "    shift(sentence, @A@, secret);",
+    "    shift(secret, 26 - @A@, back);",
+    "    printf(\"%s\\n%s\\n\", secret, strcmp(back, sentence) == 0 ? \"true\" : \"false\");",
+    "    printf(\"words %d longest %s\\n\", n, §undefined_name§longest§longst§(words, n));",
+    "    for (int i = 0; i < n; i++) count += is_palindrome(words[i]);",
+    "    printf(\"palindromes %d\\n\", count);",
+    "}"
+   ]
+  }
+ ],
+ "minProgram": 2,
+ "snippetNote": "C needs #include <stdio.h> and main, so a 1-line case is the smallest valid program: 2 lines whose main body is one statement."
+}

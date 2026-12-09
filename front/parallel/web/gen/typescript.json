@@ -1,0 +1,1008 @@
+{
+ "lang": "typescript",
+ "head": {
+  "main": [
+   "// Generated self-test program: each unit checks itself and prints one line.",
+   "declare const process: { exitCode?: number };"
+  ],
+  "mod": [
+   "// Generated self-test module."
+  ]
+ },
+ "tail": {
+  "main": [],
+  "mod": []
+ },
+ "blocks": [
+  {
+   "id": "stack",
+   "p": {
+    "A": [
+     2,
+     12
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "class Stack@N@<T> {",
+    "  private items: T[] = [];",
+    "",
+    "  push(x: T): void {",
+    "    this.items.push(x);",
+    "  }",
+    "",
+    "  pop(): T | null {",
+    "    §inverted_condition§if (this.items.length === 0) return null;§if (this.items.length !== 0) return null;§",
+    "    return this.items.pop() as T;",
+    "  }",
+    "",
+    "  size(): number {",
+    "    return this.items.length;",
+    "  }",
+    "}",
+    "",
+    "const PAIRS@N@: Record<string, string> = { \")\": \"(\", \"]\": \"[\", \"}\": \"{\" };",
+    "",
+    "function balanced@N@(text: string): boolean {",
+    "  const st = new Stack@N@<string>();",
+    "  for (const ch of text) {",
+    "    if (\"([{\".includes(ch)) {",
+    "      st.push(ch);",
+    "    } else if (ch in PAIRS@N@) {",
+    "      §inverted_condition§if (st.pop() !== PAIRS@N@[ch]) return false;§if (st.pop() === PAIRS@N@[ch]) return false;§",
+    "    }",
+    "  }",
+    "  §wrong_return§return st.size() === 0;§return true;§",
+    "}",
+    "",
+    "@P@function @T@(): number {",
+    "  const cases: [string, boolean][] = [[\"(\".repeat(@A@) + \")\".repeat(@A@), true], [\"([]{})\".repeat(@B@), true], [\")\" + \"(\".repeat(@A@), false], [\"{[()]}\".repeat(@B@) + \"(\", false]];",
+    "  let ok = 0;",
+    "  for (const [text, want] of cases) {",
+    "    if (balanced@N@(text) === want) ok++;",
+    "  }",
+    "  let depth = 0, best = 0;",
+    "  for (const ch of \"(\".repeat(@A@) + \")\".repeat(@A@)) {",
+    "    depth += ch === \"(\" ? 1 : -1;",
+    "    best = Math.max(best, depth);",
+    "  }",
+    "  console.log(`stack@N@: balanced ${ok}/${cases.length} depth ${best}`);",
+    "  return cases.length - ok;",
+    "}"
+   ]
+  },
+  {
+   "id": "rpn",
+   "p": {
+    "A": [
+     2,
+     9
+    ],
+    "B": [
+     3,
+     20
+    ],
+    "C": [
+     2,
+     9
+    ],
+    "D": [
+     10,
+     99
+    ]
+   },
+   "code": [
+    "type Tok@N@ = number | string;",
+    "",
+    "function tokens@N@(src: string): Tok@N@[] {",
+    "  const out: Tok@N@[] = [];",
+    "  let i = 0;",
+    "  while (i < src.length) {",
+    "    const ch = src[i];",
+    "    if (ch >= \"0\" && ch <= \"9\") {",
+    "      let j = i;",
+    "      while (j < src.length && src[j] >= \"0\" && src[j] <= \"9\") j++;",
+    "      §off_by_one§out.push(Number(src.slice(i, j)));§out.push(Number(src.slice(i, j - 1)));§",
+    "      i = j;",
+    "      continue;",
+    "    }",
+    "    if (\"+-*()\".includes(ch)) out.push(ch);",
+    "    i++;",
+    "  }",
+    "  return out;",
+    "}",
+    "",
+    "const PREC@N@: Record<string, number> = { \"+\": 1, \"-\": 1, \"*\": 2 };",
+    "",
+    "function toRpn@N@(toks: Tok@N@[]): Tok@N@[] {",
+    "  const out: Tok@N@[] = [], ops: string[] = [];",
+    "  for (const t of toks) {",
+    "    if (typeof t === \"number\") {",
+    "      out.push(t);",
+    "    } else if (t === \"(\") {",
+    "      ops.push(t);",
+    "    } else if (t === \")\") {",
+    "      while (ops[ops.length - 1] !== \"(\") out.push(ops.pop() as string);",
+    "      ops.pop();",
+    "    } else {",
+    "      §inverted_condition§while (ops.length && ops[ops.length - 1] !== \"(\" && PREC@N@[ops[ops.length - 1]] >= PREC@N@[t]) {§while (ops.length && ops[ops.length - 1] !== \"(\" && PREC@N@[ops[ops.length - 1]] < PREC@N@[t]) {§",
+    "        out.push(ops.pop() as string);",
+    "      }",
+    "      ops.push(t);",
+    "    }",
+    "  }",
+    "  while (ops.length) out.push(ops.pop() as string);",
+    "  return out;",
+    "}",
+    "",
+    "function runRpn@N@(rpn: Tok@N@[]): number {",
+    "  const st: number[] = [];",
+    "  for (const t of rpn) {",
+    "    if (typeof t === \"number\") {",
+    "      st.push(t);",
+    "      continue;",
+    "    }",
+    "    const b = st.pop() as number, a = st.pop() as number;",
+    "    if (t === \"+\") st.push(a + b);",
+    "    §wrong_operator§else if (t === \"-\") st.push(a - b);§else if (t === \"-\") st.push(b - a);§",
+    "    else st.push(a * b);",
+    "  }",
+    "  return st[0];",
+    "}",
+    "",
+    "@P@function @T@(): number {",
+    "  const a = @A@, b = @B@, c = @C@, d = @D@;",
+    "  const exprs: [string, number][] = [",
+    "    [`${a} + ${b} * ${c}`, a + b * c],",
+    "    [`(${a} + ${b}) * ${c}`, (a + b) * c],",
+    "    [`${a} * (${b} - ${c}) + ${d}`, a * (b - c) + d],",
+    "    [`${d} - ${a} - ${b}`, d - a - b],",
+    "  ];",
+    "  let ok = 0, total = 0;",
+    "  for (const [src, want] of exprs) {",
+    "    const got: number = runRpn@N@(toRpn@N@(tokens@N@(src)));",
+    "    total += got;",
+    "    if (got === want) ok++;",
+    "  }",
+    "  console.log(`rpn@N@: ${ok}/${exprs.length} exprs, sum ${total}`);",
+    "  return exprs.length - ok;",
+    "}"
+   ]
+  },
+  {
+   "id": "sort",
+   "p": {
+    "A": [
+     8,
+     40
+    ],
+    "B": [
+     1,
+     9999
+    ]
+   },
+   "code": [
+    "function lcg@N@(seed: number, n: number): number[] {",
+    "  const out: number[] = [];",
+    "  let x = seed;",
+    "  for (let i = 0; i < n; i++) {",
+    "    x = (x * 1103515245 + 12345) % 2147483648;",
+    "    out.push(x % 1000);",
+    "  }",
+    "  return out;",
+    "}",
+    "",
+    "function insertionSort@N@(xs: readonly number[]): number[] {",
+    "  const a = xs.slice();",
+    "  for (let i = 1; i < a.length; i++) {",
+    "    const key = a[i];",
+    "    let j = i - 1;",
+    "    §inverted_condition§while (j >= 0 && a[j] > key) {§while (j >= 0 && a[j] < key) {§",
+    "      a[j + 1] = a[j];",
+    "      j--;",
+    "    }",
+    "    §off_by_one§a[j + 1] = key;§a[j] = key;§",
+    "  }",
+    "  return a;",
+    "}",
+    "",
+    "function bsearch@N@(a: number[], target: number): number {",
+    "  let lo = 0, hi = a.length - 1;",
+    "  while (lo <= hi) {",
+    "    const mid = (lo + hi) >> 1;",
+    "    if (a[mid] === target) return mid;",
+    "    §inverted_condition§if (a[mid] < target) lo = mid + 1;§if (a[mid] > target) lo = mid + 1;§",
+    "    else hi = mid - 1;",
+    "  }",
+    "  §wrong_return§return -1;§return 0;§",
+    "}",
+    "",
+    "@P@function @T@(): number {",
+    "  const data = lcg@N@(@B@, @A@);",
+    "  const s = insertionSort@N@(data);",
+    "  let ok = 0, checks = 0;",
+    "  for (let i = 0; i < s.length - 1; i++) {",
+    "    checks++;",
+    "    if (s[i] <= s[i + 1]) ok++;",
+    "  }",
+    "  for (const v of data) {",
+    "    checks++;",
+    "    const k = bsearch@N@(s, v);",
+    "    if (k >= 0 && s[k] === v) ok++;",
+    "  }",
+    "  checks++;",
+    "  if (bsearch@N@(s, 1000 + @B@) === -1) ok++;",
+    "  console.log(`sort@N@: ${ok}/${checks} checks, min ${s[0]} max ${s[s.length - 1]} median ${s[s.length >> 1]}`);",
+    "  return checks - ok;",
+    "}"
+   ]
+  },
+  {
+   "id": "words",
+   "p": {
+    "A": [
+     1,
+     9
+    ]
+   },
+   "code": [
+    "const TEXT@N@ = \"the quick brown fox jumps over the lazy dog and the cat naps while the fox runs\";",
+    "",
+    "interface WordStats@N@ {",
+    "  counts: Map<string, number>;",
+    "  groups: Map<string, string[]>;",
+    "}",
+    "",
+    "function countWords@N@(text: string): WordStats@N@ {",
+    "  const counts = new Map<string, number>();",
+    "  const groups = new Map<string, string[]>();",
+    "  for (const w of text.split(\" \")) {",
+    "    counts.set(w, (counts.get(w) ?? 0) + 1);",
+    "    §null_deref§if (!groups.has(w[0])) groups.set(w[0], []);§§",
+    "    groups.get(w[0])!.push(w);",
+    "  }",
+    "  return { counts, groups };",
+    "}",
+    "",
+    "function topWord@N@(counts: Map<string, number>): [string, number] {",
+    "  let best = \"\", bestN = 0;",
+    "  for (const w of [...counts.keys()].sort()) {",
+    "    const n = counts.get(w) ?? 0;",
+    "    §inverted_condition§if (n > bestN) {§if (n < bestN) {§",
+    "      best = w;",
+    "      bestN = n;",
+    "    }",
+    "  }",
+    "  return [best, bestN];",
+    "}",
+    "",
+    "@P@function @T@(): number {",
+    "  const text = Array(@A@).fill(TEXT@N@).join(\" \");",
+    "  const stats = countWords@N@(text);",
+    "  const [word, n] = topWord@N@(stats.counts);",
+    "  let total = 0;",
+    "  for (const v of stats.counts.values()) total += v;",
+    "  let fails = 0;",
+    "  if (total !== text.split(\" \").length) fails++;",
+    "  §wrong_operator§if (word !== \"the\" || n !== 4 * @A@) fails++;§if (word !== \"the\" && n !== 4 * @A@) fails++;§",
+    "  if ((stats.counts.get(\"fox\") ?? 0) !== 2 * @A@) fails++;",
+    "  console.log(`words@N@: ${total} words, ${stats.counts.size} distinct, ${stats.groups.size} letters, top ${word} x${n}`);",
+    "  return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "fsm",
+   "p": {
+    "A": [
+     10,
+     60
+    ],
+    "B": [
+     2,
+     7
+    ]
+   },
+   "code": [
+    "type State@N@ = \"locked\" | \"open\" | \"error\";",
+    "type Event@N@ = \"coin\" | \"push\";",
+    "",
+    "interface FsmResult@N@ {",
+    "  state: State@N@;",
+    "  passed: number;",
+    "  refunds: number;",
+    "}",
+    "",
+    "const TRANS@N@: Record<string, State@N@> = {",
+    "  \"locked:coin\": \"open\",",
+    "  \"locked:push\": \"locked\",",
+    "  \"open:push\": \"locked\",",
+    "  \"open:coin\": \"open\",",
+    "};",
+    "",
+    "function step@N@(state: State@N@, event: Event@N@): State@N@ {",
+    "  return TRANS@N@[state + \":\" + event] ?? \"error\";",
+    "}",
+    "",
+    "function runFsm@N@(events: Event@N@[]): FsmResult@N@ {",
+    "  let state: State@N@ = \"locked\", passed = 0, refunds = 0;",
+    "  for (const e of events) {",
+    "    const next = step@N@(state, e);",
+    "    §inverted_condition§if (state === \"open\" && e === \"push\") passed++;§if (state !== \"open\" && e === \"push\") passed++;§",
+    "    if (state === \"open\" && e === \"coin\") refunds++;",
+    "    state = next;",
+    "  }",
+    "  return { state, passed, refunds };",
+    "}",
+    "",
+    "@P@function @T@(): number {",
+    "  const events: Event@N@[] = [];",
+    "  for (let i = 0; i < @A@; i++) {",
+    "    events.push(i % 3 !== 2 ? \"coin\" : \"push\");",
+    "    §off_by_one§if (i % @B@ === 0) events.push(\"push\");§if (i % @B@ === 1) events.push(\"push\");§",
+    "  }",
+    "  const r = runFsm@N@(events);",
+    "  const coins = events.filter((e) => e === \"coin\").length;",
+    "  let fails = 0;",
+    "  if (r.passed + r.refunds > coins) fails++;",
+    "  if (r.state === \"error\") fails++;",
+    "  console.log(`fsm@N@: ${events.length} events, passed ${r.passed}, refunds ${r.refunds}, end ${r.state}`);",
+    "  return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "matrix",
+   "p": {
+    "A": [
+     3,
+     7
+    ],
+    "B": [
+     1,
+     999
+    ],
+    "C": [
+     1,
+     999
+    ]
+   },
+   "code": [
+    "type Matrix@N@ = number[][];",
+    "",
+    "function makeMatrix@N@(n: number, seed: number): Matrix@N@ {",
+    "  const m: Matrix@N@ = [];",
+    "  let x = seed;",
+    "  for (let i = 0; i < n; i++) {",
+    "    const row: number[] = [];",
+    "    for (let j = 0; j < n; j++) {",
+    "      x = (x * 75 + 74) % 65537;",
+    "      row.push(x % 10);",
+    "    }",
+    "    m.push(row);",
+    "  }",
+    "  return m;",
+    "}",
+    "",
+    "function matMul@N@(a: Matrix@N@, b: Matrix@N@): Matrix@N@ {",
+    "  const n = a.length;",
+    "  const out: Matrix@N@ = a.map(() => Array<number>(n).fill(0));",
+    "  for (let i = 0; i < n; i++) {",
+    "    for (let j = 0; j < n; j++) {",
+    "      let s = 0;",
+    "      §off_by_one§for (let k = 0; k < n; k++) s += a[i][k] * b[k][j];§for (let k = 0; k < n - 1; k++) s += a[i][k] * b[k][j];§",
+    "      out[i][j] = s;",
+    "    }",
+    "  }",
+    "  return out;",
+    "}",
+    "",
+    "function transpose@N@(m: Matrix@N@): Matrix@N@ {",
+    "  return m[0].map((_, j) => m.map((row) => row[j]));",
+    "}",
+    "",
+    "function trace@N@(m: Matrix@N@): number {",
+    "  let t = 0;",
+    "  §wrong_return§for (let i = 0; i < m.length; i++) t += m[i][i];§for (let i = 0; i < m.length; i++) t += m[0][i];§",
+    "  return t;",
+    "}",
+    "",
+    "@P@function @T@(): number {",
+    "  const n = @A@;",
+    "  const a = makeMatrix@N@(n, @B@), b = makeMatrix@N@(n, @C@);",
+    "  const ab = matMul@N@(a, b);",
+    "  let fails = JSON.stringify(transpose@N@(ab)) === JSON.stringify(matMul@N@(transpose@N@(b), transpose@N@(a))) ? 0 : 1;",
+    "  const t1 = trace@N@(ab), t2 = trace@N@(matMul@N@(b, a));",
+    "  §wrong_operator§if (t1 !== t2) fails++;§if (t1 === t2) fails++;§",
+    "  console.log(`matrix@N@: ${n}x${n} trace ${t1} corner ${ab[n - 1][n - 1]}`);",
+    "  return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "ledger",
+   "p": {
+    "A": [
+     50,
+     500
+    ],
+    "B": [
+     10,
+     40
+    ],
+    "C": [
+     3,
+     50
+    ]
+   },
+   "code": [
+    "type Kind@N@ = \"deposit\" | \"withdraw\";",
+    "",
+    "class Account@N@ {",
+    "  name: string;",
+    "  balance: number;",
+    "  history: [string, number][] = [];",
+    "",
+    "  constructor(name: string, balance: number) {",
+    "    this.name = name;",
+    "    this.balance = balance;",
+    "  }",
+    "",
+    "  apply(kind: Kind@N@, amount: number): boolean {",
+    "    if (kind === \"deposit\") {",
+    "      this.balance += amount;",
+    "    } else {",
+    "      §inverted_condition§if (amount > this.balance) {§if (amount < this.balance) {§",
+    "        this.history.push([\"rejected\", amount]);",
+    "        return false;",
+    "      }",
+    "      §wrong_operator§this.balance -= amount;§this.balance += amount;§",
+    "    }",
+    "    this.history.push([kind, amount]);",
+    "    return true;",
+    "  }",
+    "}",
+    "",
+    "@P@function @T@(): number {",
+    "  const acct = new Account@N@(\"main\", @A@);",
+    "  let deposits = 0, withdrawals = 0, rejected = 0;",
+    "  for (let i = 0; i < @B@; i++) {",
+    "    const amount = ((i * @C@) % 97) + 1;",
+    "    const kind: Kind@N@ = i % 3 === 0 ? \"deposit\" : \"withdraw\";",
+    "    §type_mismatch§if (acct.apply(kind, amount)) {§if (acct.apply(kind, String(amount))) {§",
+    "      if (kind === \"deposit\") deposits += amount;",
+    "      else withdrawals += amount;",
+    "    } else {",
+    "      rejected++;",
+    "    }",
+    "  }",
+    "  let fails = 0;",
+    "  if (acct.balance !== @A@ + deposits - withdrawals) fails++;",
+    "  if (acct.balance < 0) fails++;",
+    "  console.log(`ledger@N@: balance ${acct.balance}, in ${deposits}, out ${withdrawals}, rejected ${rejected}`);",
+    "  return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "rle",
+   "p": {
+    "A": [
+     1,
+     7
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "function rleEncode@N@(s: string): string {",
+    "  let out = \"\";",
+    "  let i = 0;",
+    "  while (i < s.length) {",
+    "    let j = i;",
+    "    while (j < s.length && s[j] === s[i]) j++;",
+    "    out += String(§off_by_one§j - i§j - i - 1§) + s[i];",
+    "    i = j;",
+    "  }",
+    "  return out;",
+    "}",
+    "",
+    "function rleDecode@N@(s: string): string {",
+    "  let out = \"\", num = \"\";",
+    "  for (const ch of s) {",
+    "    if (ch >= \"0\" && ch <= \"9\") {",
+    "      num += ch;",
+    "    } else {",
+    "      §type_mismatch§out += ch.repeat(Number(num));§out += ch.repeat(num);§",
+    "      num = \"\";",
+    "    }",
+    "  }",
+    "  return out;",
+    "}",
+    "",
+    "@P@function @T@(): number {",
+    "  let src = \"\";",
+    "  const base = \"abcabcxyz\".repeat(@B@);",
+    "  for (let k = 0; k < base.length; k++) src += base[k].repeat(((k * @A@) % 5) + 1);",
+    "  const enc = rleEncode@N@(src);",
+    "  const dec = rleDecode@N@(enc);",
+    "  let h = 0;",
+    "  for (const ch of enc) {",
+    "    §overflow§h = (h * 31 + ch.charCodeAt(0)) % 1000000007;§h = h * 31 + ch.charCodeAt(0);§",
+    "  }",
+    "  const fails = dec === src ? 0 : 1;",
+    "  console.log(`rle@N@: ${src.length} -> ${enc.length} chars, hash ${h}`);",
+    "  return fails;",
+    "}"
+   ]
+  }
+ ],
+ "ext": "ts",
+ "names": {
+  "main": "main.ts",
+  "mod": "mod_{x}.ts"
+ },
+ "ns": {
+  "main": "",
+  "mod": "{mod}."
+ },
+ "pub": {
+  "main": "",
+  "mod": "export "
+ },
+ "call": "  fails += {ns}{fn}();",
+ "run": {
+  "tsc": {
+   "build": "tsc --target es2022 --module nodenext --moduleResolution nodenext --rewriteRelativeImportExtensions --strict --noEmitOnError --skipLibCheck --outDir out %SRC%",
+   "cmd": "node out/main.js",
+   "single": {
+    "build": "tsc --target es2022 --module nodenext --moduleResolution nodenext --strict --noEmitOnError --skipLibCheck --outDir out %SRC%",
+    "cmd": "node out/main.js"
+   }
+  },
+  "strip": {
+   "build": "",
+   "cmd": "node --experimental-strip-types --no-warnings %MAIN%"
+  }
+ },
+ "tools": {
+  "build": "tsc",
+  "run": "node"
+ },
+ "certain": [
+  "syntax",
+  "wrong_import",
+  "undefined_name",
+  "type_mismatch"
+ ],
+ "memMB": 1024,
+ "rx": [
+  {
+   "kind": "syntax",
+   "re": "^(.*)\\)(\\s*(?:;|\\{)?\\s*)$",
+   "to": "$1$2",
+   "balanced": true,
+   "desc": "missing closing ')'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(\\s*)\\}\\s*$",
+   "to": "$1",
+   "desc": "missing closing '}'"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "from \"\\./mod_(\\w+)\\.ts\"",
+   "to": "from \"./mod$1.ts\"",
+   "zone": "head",
+   "desc": "imports a module file that does not exist (missing '_')"
+  }
+ ],
+ "import": [
+  "import * as {mod} from \"./{mod}.ts\";"
+ ],
+ "main": [
+  "function main(): void {",
+  "  let fails = 0;",
+  "%CALLS%",
+  "  console.log(`== %N% self-tests, ${fails} failed ==`);",
+  "  process.exitCode = fails ? 1 : 0;",
+  "}",
+  "",
+  "main();"
+ ],
+ "snippets": [
+  {
+   "id": "sum",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     1,
+     99
+    ],
+    "C": [
+     1,
+     99
+    ],
+    "D": [
+     2,
+     9
+    ]
+   },
+   "code": [
+    "console.log(Math.§undefined_name§floor§flor§([@A@, @B@, @C@].reduce((a: number, b: number) => a + b, 0) §wrong_operator§/§*§ @D@));"
+   ]
+  },
+  {
+   "id": "slice",
+   "size": 1,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ],
+    "A": [
+     3,
+     6
+    ],
+    "B": [
+     1,
+     99
+    ]
+   },
+   "code": [
+    "console.log(\"@W@\".slice(§off_by_one§1§0§, @A@).§undefined_name§toUpperCase§toUppercase§() + §type_mismatch§String(@B@)§@B@ * true§);"
+   ]
+  },
+  {
+   "id": "parity",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     2,
+     12
+    ]
+   },
+   "code": [
+    "const parity: string = @A@ % 2 §inverted_condition§===§!==§ 0 ? \"even\" : \"odd\"; console.log(parity, @A@ §wrong_operator§*§-§ @B@);"
+   ]
+  },
+  {
+   "id": "factorial",
+   "size": 5,
+   "p": {
+    "A": [
+     3,
+     10
+    ]
+   },
+   "code": [
+    "const n: number = @A@;",
+    "let total: §type_mismatch§number§string§ = 1;",
+    "for (let i = 1; i §off_by_one§<=§<§ n; i++) total §wrong_operator§*=§+=§ i;",
+    "console.log(n, §undefined_name§total§totl§);"
+   ]
+  },
+  {
+   "id": "clamp",
+   "size": 5,
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     5,
+     20
+    ],
+    "C": [
+     25,
+     60
+    ]
+   },
+   "code": [
+    "function clamp(x: number, lo: number, hi: number): number {",
+    "  if (x §inverted_condition§<§>§ lo) §wrong_return§return lo;§return hi;§",
+    "  return Math.min(x, hi);",
+    "}",
+    "console.log(clamp(@A@, @B@, @C@), clamp(-@A@, @B@, §type_mismatch§@C@§\"@C@\"§));"
+   ]
+  },
+  {
+   "id": "vowels",
+   "size": 5,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ]
+   },
+   "code": [
+    "const word: string = \"@W@\";",
+    "let vowels = 0;",
+    "for (const ch of word) if (§inverted_condition§\"aeiou\".includes(ch)§!\"aeiou\".includes(ch)§) vowels++;",
+    "console.log([...word].§undefined_name§reverse§revers§().join(\"\"), vowels);"
+   ]
+  },
+  {
+   "id": "primes",
+   "size": 10,
+   "p": {
+    "A": [
+     20,
+     200
+    ]
+   },
+   "code": [
+    "function isPrime(n: number): boolean {",
+    "  if (n < 2) return false;",
+    "  for (let d = 2; d * d §off_by_one§<=§<§ n; d++) {",
+    "    if (n % d §inverted_condition§===§!==§ 0) return false;",
+    "  }",
+    "  §wrong_return§return true;§return false;§",
+    "}",
+    "const primes: number[] = [];",
+    "for (let n = 0; n < @A@; n++) if (§undefined_name§isPrime§isPrim§(n)) primes.push(n);",
+    "console.log(primes.length, primes[primes.length - 1]);"
+   ]
+  },
+  {
+   "id": "gcd",
+   "size": 10,
+   "p": {
+    "A": [
+     12,
+     240
+    ],
+    "B": [
+     8,
+     180
+    ]
+   },
+   "code": [
+    "function gcd(a: number, b: number): number {",
+    "  while (b) [a, b] = [b, §wrong_operator§a % b§b % a§];",
+    "  §wrong_return§return a;§return b;§",
+    "}",
+    "",
+    "function lcm(a: number, b: number): §type_mismatch§number§string§ {",
+    "  return (a * b) / §undefined_name§gcd§gdc§(a, b);",
+    "}",
+    "",
+    "console.log(gcd(@A@, @B@), lcm(@A@, @B@));"
+   ]
+  },
+  {
+   "id": "rle",
+   "size": 25,
+   "p": {
+    "A": [
+     1,
+     12
+    ],
+    "B": [
+     1,
+     12
+    ],
+    "C": [
+     1,
+     12
+    ]
+   },
+   "code": [
+    "function encode(s: string): string {",
+    "  let out = \"\";",
+    "  for (let i = 0; i < s.length; ) {",
+    "    let j = i;",
+    "    while (j < s.length && s[j] === s[i]) j++;",
+    "    out += §off_by_one§(j - i)§(j - i - 1)§ + s[i];",
+    "    i = j;",
+    "  }",
+    "  return out;",
+    "}",
+    "",
+    "function decode(s: string): string {",
+    "  let out = \"\", num = \"\";",
+    "  for (const ch of s) {",
+    "    if (§inverted_condition§ch >= \"0\" && ch <= \"9\"§ch < \"0\" || ch > \"9\"§) num += ch;",
+    "    else { out += ch.§undefined_name§repeat§repeats§(§type_mismatch§Number(num)§num§); num = \"\"; }",
+    "  }",
+    "  §wrong_return§return out;§return s;§",
+    "}",
+    "",
+    "const text = \"a\".repeat(@A@) + \"b\".repeat(@B@) + \"c\".repeat(@C@) + \"a\";",
+    "const packed = encode(text);",
+    "console.log(packed, decode(packed) === text, text.length);"
+   ]
+  },
+  {
+   "id": "ledger",
+   "size": 25,
+   "p": {
+    "A": [
+     20,
+     90
+    ],
+    "B": [
+     10,
+     80
+    ],
+    "C": [
+     5,
+     60
+    ],
+    "D": [
+     30,
+     120
+    ]
+   },
+   "code": [
+    "type Move = [string, number];",
+    "",
+    "function apply(balance: number, kind: string, amount: number): [number, boolean] {",
+    "  if (kind === \"deposit\") return [balance §wrong_operator§+§-§ amount, true];",
+    "  if (amount §inverted_condition§>§<§ balance) return [balance, false];",
+    "  return [balance - amount, true];",
+    "}",
+    "",
+    "const moves: Move[] = [[\"deposit\", @A@], [\"withdraw\", @B@], [\"deposit\", @C@], [\"withdraw\", @D@], [\"withdraw\", §type_mismatch§@B@§\"@B@\"§]];",
+    "let balance = 0, rejected = 0;",
+    "const history: number[] = [];",
+    "for (const [kind, amount] of moves) {",
+    "  let ok: boolean;",
+    "  [balance, ok] = apply(balance, kind, amount);",
+    "  if (!ok) rejected §wrong_operator§+=§=§ 1;",
+    "  history.§undefined_name§push§pushh§(balance);",
+    "}",
+    "console.log(\"balance\", balance, \"rejected\", rejected, \"moves\", moves.length);",
+    "console.log(\"history\", history.join(\" \"));"
+   ]
+  },
+  {
+   "id": "stats",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     9999
+    ],
+    "B": [
+     7,
+     20
+    ]
+   },
+   "code": [
+    "function lcg(seed: number, n: number): number[] {",
+    "  const out: number[] = [];",
+    "  let x = seed;",
+    "  for (let i = 0; i < n; i++) {",
+    "    x = (x * 75 §wrong_operator§+§-§ 74) % 65537;",
+    "    out.push(x % 100);",
+    "  }",
+    "  return out;",
+    "}",
+    "",
+    "function insertionSort(xs: number[]): number[] {",
+    "  const a = xs.slice();",
+    "  for (let i = 1; i < a.length; i++) {",
+    "    const key = a[i];",
+    "    let j = i - 1;",
+    "    while (j >= 0 && a[j] §inverted_condition§>§<§ key) {",
+    "      a[j + 1] = a[j];",
+    "      j--;",
+    "    }",
+    "    §off_by_one§a[j + 1] = key;§a[j] = key;§",
+    "  }",
+    "  return a;",
+    "}",
+    "",
+    "function median(xs: number[]): number {",
+    "  const mid = Math.floor(xs.length / 2);",
+    "  if (xs.length % 2 §inverted_condition§===§!==§ 1) return xs[mid];",
+    "  return Math.floor((xs[mid - 1] + xs[mid]) / 2);",
+    "}",
+    "",
+    "function mode(xs: number[]): number {",
+    "  const counts = new Map<number, number>();",
+    "  for (const x of xs) counts.set(x, (§undefined_name§counts§count§.get(x) || 0) + 1);",
+    "  let best = xs[0];",
+    "  for (const x of xs) if ((counts.get(x) || 0) > (counts.get(best) || 0)) best = x;",
+    "  §wrong_return§return best;§return xs[xs.length - 1];§",
+    "}",
+    "",
+    "const data = lcg(@A@, @B@);",
+    "const sorted = insertionSort(data);",
+    "console.log(\"data:\", data.join(\" \"));",
+    "console.log(\"sorted:\", sorted.join(\" \"));",
+    "console.log(\"min\", sorted[0], \"max\", sorted[sorted.length - 1], \"sum\", data.reduce((a, b) => a + b, 0));",
+    "console.log(\"median\", median(sorted), \"mode\", mode(data));"
+   ]
+  },
+  {
+   "id": "cipher",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     25
+    ],
+    "W": [
+     "the quick brown fox jumps over the lazy dog",
+     "pack my box with five dozen liquor jugs",
+     "sphinx of black quartz judge my vow",
+     "how vexingly quick daft zebras jump"
+    ],
+    "V": [
+     "radar",
+     "civic",
+     "kayak",
+     "rotor",
+     "stats"
+    ]
+   },
+   "code": [
+    "const SENTENCE = \"@W@\";",
+    "",
+    "function shift(text: string, key: number): string {",
+    "  let out = \"\";",
+    "  for (const ch of text) {",
+    "    if (ch >= \"a\" && ch <= \"z\") {",
+    "      out += String.fromCharCode(((ch.charCodeAt(0) - 97 §wrong_operator§+§-§ key) % 26 + 26) % 26 + 97);",
+    "    } else {",
+    "      out += ch;",
+    "    }",
+    "  }",
+    "  return out;",
+    "}",
+    "",
+    "function longest(words: string[]): string {",
+    "  let best = \"\";",
+    "  for (const w of words) if (w.length §inverted_condition§>§<§ best.length) best = w;",
+    "  return best;",
+    "}",
+    "",
+    "function isPalindrome(w: string): boolean {",
+    "  let i = 0, j = w.length §off_by_one§- 1§§;",
+    "  while (i < j) {",
+    "    if (w[i] !== w[j]) §wrong_return§return false;§return true;§",
+    "    i++;",
+    "    j--;",
+    "  }",
+    "  return true;",
+    "}",
+    "",
+    "const words: string[] = SENTENCE.split(\" \").concat([\"level\", \"@V@\", \"noon\"]);",
+    "const secret = shift(SENTENCE, @A@);",
+    "console.log(secret);",
+    "console.log(shift(secret, 26 - @A@) === SENTENCE);",
+    "console.log(\"words\", words.length, \"longest\", §undefined_name§longest§longst§(words));",
+    "console.log(\"palindromes\", words.filter(isPalindrome).length);"
+   ]
+  }
+ ]
+}

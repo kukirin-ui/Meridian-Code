@@ -39,3 +39,12 @@ Jedna `com.meridian.shell.MainActivity`, u `front/shell`. Chat i Gaming je dijel
 `Port` zove `Update` i `Net`, `CloudGate` zove `Net.allowed`. Zato su `phone/net-switch` i `update/setup` u `bus/link` `"after"`, a `phone/net-switch` i u `cloud/complete` `"after"`. Skinuti su s `front/gaming`: Gaming ih i dalje dobije kroz `front/shell`. Nema petlje. `GamingRead` nije diran.
 
 Zeleno na tom commitu: [check](https://github.com/kukirin-ui/Meridian-Code/actions/runs/48379497302), [chat](https://github.com/kukirin-ui/Meridian-Code/actions/runs/48379497140), [gaming](https://github.com/kukirin-ui/Meridian-Code/actions/runs/48379497510), [core](https://github.com/kukirin-ui/Meridian-Code/actions/runs/48379497265).
+
+## Parallel
+
+`tools/sign-app.sh` je jedini potpis na telefonu. `tools/sign-chat.sh` je jedna linija za Chat.
+
+Parallel: stranica pokazuje na stanice koje Chat već ima. Skripte koje postoje samo ovdje su u `front/parallel/web`. `android/hardware/biometrics` stub nije u APK-u. `ParallelPhone` zove postojeće stanice. `askNet` nije vraćen: stranica ide kroz `FamilyCloud` → `MeridianCloud`. `bond` je na `TermuxBridge`, `removePath` / `renamePath` na `phone/files`. `front/parallel/TRANSLATED.md`. `parallel.yml`.
+
+NullCloud nije započet.
+

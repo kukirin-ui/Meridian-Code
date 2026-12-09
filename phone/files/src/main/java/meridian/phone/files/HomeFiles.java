@@ -33,6 +33,12 @@ public final class HomeFiles {
 
     public static String makeDir(String quoted) { return "mkdir -p -- ".concat(quoted); }
 
+    /** removePath: never the home itself */
+    public static String remove(String quoted) { return "rm -rf -- ".concat(quoted); }
+
+    /** renamePath: mv -n, both words already quoted */
+    public static String rename(String from, String to) { return "mv -n -- " + from + " " + to; }
+
     /** readFile: text only (exit 2 for a binary file), the first 200 KB of a larger one (exit 3) */
     public static String readFile(String quoted) { return "f=" + quoted + "; if [ ! -f \"$f\" ]; then echo \'Not a file\'; exit 1; fi; if [ \"$(head -c 4000 \"$f\" | tr -d \'\\000\' | wc -c)\" -ne \"$(head -c 4000 \"$f\" | wc -c)\" ]; then echo \"[binary file, $(wc -c < \"$f\") bytes. Meridian only edits text.]\"; exit 2; fi; s=$(wc -c < \"$f\"); if [ \"$s\" -gt 200000 ]; then head -c 200000 \"$f\"; printf \'\\n[Parallel showed the first 200 KB of %s bytes. Saving is disabled for files this large.]\\n\' \"$s\"; exit 3; fi; cat \"$f\""; }
 

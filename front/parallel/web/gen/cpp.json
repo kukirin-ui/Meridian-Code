@@ -1,0 +1,1116 @@
+{
+ "lang": "cpp",
+ "head": {
+  "main": [
+   "// Generated self-test program: each unit checks itself and prints one line.",
+   "#include <algorithm>",
+   "#include <cstdio>",
+   "#include <fstream>",
+   "#include <iostream>",
+   "#include <map>",
+   "#include <sstream>",
+   "#include <string>",
+   "#include <vector>"
+  ],
+  "mod": [
+   "// Generated self-test module.",
+   "#include <algorithm>",
+   "#include <cstdio>",
+   "#include <fstream>",
+   "#include <iostream>",
+   "#include <map>",
+   "#include <sstream>",
+   "#include <string>",
+   "#include <vector>",
+   "#include \"{hdr}\""
+  ]
+ },
+ "tail": {
+  "main": [],
+  "mod": []
+ },
+ "blocks": [
+  {
+   "id": "stack",
+   "p": {
+    "A": [
+     2,
+     12
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "class Stack@N@ {",
+    "public:",
+    "    void push(char c) { items_.push_back(c); }",
+    "",
+    "    bool pop(char &out) {",
+    "        §inverted_condition§if (items_.empty()) return false;§if (!items_.empty()) return false;§",
+    "        out = items_.back();",
+    "        items_.pop_back();",
+    "        return true;",
+    "    }",
+    "",
+    "    std::size_t size() const { return items_.size(); }",
+    "",
+    "private:",
+    "    std::vector<char> items_;",
+    "};",
+    "",
+    "static bool balanced@N@(const std::string &text) {",
+    "    static const std::map<char, char> pairs = {{')', '('}, {']', '['}, {'}', '{'}};",
+    "    Stack@N@ st;",
+    "    for (char c : text) {",
+    "        if (c == '(' || c == '[' || c == '{') {",
+    "            st.push(c);",
+    "            continue;",
+    "        }",
+    "        auto it = pairs.find(c);",
+    "        if (it == pairs.end()) continue;",
+    "        char got = 0;",
+    "        if (!st.pop(got)) return false;",
+    "        §inverted_condition§if (got != it->second) return false;§if (got == it->second) return false;§",
+    "    }",
+    "    §wrong_return§return st.size() == 0;§return true;§",
+    "}",
+    "",
+    "static std::string repeat@N@(const std::string &unit, int n) {",
+    "    std::string out;",
+    "    for (int i = 0; i < n; i++) out += unit;",
+    "    return out;",
+    "}",
+    "",
+    "int @T@() {",
+    "    std::vector<std::pair<std::string, bool>> cases = {",
+    "        {repeat@N@(\"(\", @A@) + repeat@N@(\")\", @A@), true},",
+    "        {repeat@N@(\"([]{})\", @B@), true},",
+    "        {\")\" + repeat@N@(\"(\", @A@), false},",
+    "        {repeat@N@(\"{[()]}\", @B@) + \"(\", false},",
+    "    };",
+    "    int ok = 0;",
+    "    for (const auto &c : cases) {",
+    "        if (balanced@N@(c.first) == c.second) ok++;",
+    "    }",
+    "    std::cout << \"stack@N@: balanced \" << ok << \"/\" << cases.size() << std::endl;",
+    "    return static_cast<int>(cases.size()) - ok;",
+    "}"
+   ]
+  },
+  {
+   "id": "rpn",
+   "p": {
+    "A": [
+     2,
+     9
+    ],
+    "B": [
+     3,
+     20
+    ],
+    "C": [
+     2,
+     9
+    ],
+    "D": [
+     10,
+     99
+    ]
+   },
+   "code": [
+    "struct Tok@N@ {",
+    "    bool num;",
+    "    long val;",
+    "    char op;",
+    "};",
+    "",
+    "static std::vector<Tok@N@> tokenize@N@(const std::string &s) {",
+    "    std::vector<Tok@N@> out;",
+    "    std::size_t i = 0;",
+    "    while (i < s.size() && out.size() < 64) {",
+    "        char c = s[i];",
+    "        if (c >= '0' && c <= '9') {",
+    "            long v = 0;",
+    "            std::size_t j = i;",
+    "            §off_by_one§while (j < s.size() && s[j] >= '0' && s[j] <= '9') {§while (j + 1 < s.size() && s[j] >= '0' && s[j] <= '9') {§",
+    "                v = v * 10 + (s[j] - '0');",
+    "                j++;",
+    "            }",
+    "            out.push_back({true, v, 0});",
+    "            i = j;",
+    "            continue;",
+    "        }",
+    "        if (std::string(\"+-*()\").find(c) != std::string::npos) out.push_back({false, 0, c});",
+    "        i++;",
+    "    }",
+    "    return out;",
+    "}",
+    "",
+    "static int prec@N@(char op) { return op == '*' ? 2 : 1; }",
+    "",
+    "static std::vector<Tok@N@> to_rpn@N@(const std::vector<Tok@N@> &in) {",
+    "    std::vector<Tok@N@> out, ops;",
+    "    for (const Tok@N@ &t : in) {",
+    "        if (t.num) {",
+    "            out.push_back(t);",
+    "        } else if (t.op == '(') {",
+    "            ops.push_back(t);",
+    "        } else if (t.op == ')') {",
+    "            while (!ops.empty() && ops.back().op != '(') {",
+    "                out.push_back(ops.back());",
+    "                ops.pop_back();",
+    "            }",
+    "            if (!ops.empty()) ops.pop_back();",
+    "        } else {",
+    "            §inverted_condition§while (!ops.empty() && ops.back().op != '(' && prec@N@(ops.back().op) >= prec@N@(t.op)) {§while (!ops.empty() && ops.back().op != '(' && prec@N@(ops.back().op) < prec@N@(t.op)) {§",
+    "                out.push_back(ops.back());",
+    "                ops.pop_back();",
+    "            }",
+    "            ops.push_back(t);",
+    "        }",
+    "    }",
+    "    while (!ops.empty()) {",
+    "        out.push_back(ops.back());",
+    "        ops.pop_back();",
+    "    }",
+    "    return out;",
+    "}",
+    "",
+    "static long run_rpn@N@(const std::vector<Tok@N@> &rpn) {",
+    "    std::vector<long> st;",
+    "    for (const Tok@N@ &t : rpn) {",
+    "        if (t.num) {",
+    "            st.push_back(t.val);",
+    "            continue;",
+    "        }",
+    "        if (st.size() < 2) return -1;",
+    "        long b = st.back();",
+    "        st.pop_back();",
+    "        long a = st.back();",
+    "        st.pop_back();",
+    "        if (t.op == '+') st.push_back(a + b);",
+    "        §wrong_operator§else if (t.op == '-') st.push_back(a - b);§else if (t.op == '-') st.push_back(b - a);§",
+    "        else st.push_back(a * b);",
+    "    }",
+    "    return st.size() == 1 ? st[0] : -1;",
+    "}",
+    "",
+    "int @T@() {",
+    "    const long a = @A@, b = @B@, c = @C@, d = @D@;",
+    "    std::vector<std::pair<std::string, long>> exprs;",
+    "    std::ostringstream e0, e1, e2, e3;",
+    "    e0 << a << \" + \" << b << \" * \" << c;",
+    "    e1 << \"(\" << a << \" + \" << b << \") * \" << c;",
+    "    e2 << a << \" * (\" << b << \" - \" << c << \") + \" << d;",
+    "    e3 << d << \" - \" << a << \" - \" << b;",
+    "    exprs.push_back({e0.str(), a + b * c});",
+    "    exprs.push_back({e1.str(), (a + b) * c});",
+    "    exprs.push_back({e2.str(), a * (b - c) + d});",
+    "    exprs.push_back({e3.str(), d - a - b});",
+    "    int ok = 0;",
+    "    long total = 0;",
+    "    for (const auto &e : exprs) {",
+    "        long got = run_rpn@N@(to_rpn@N@(tokenize@N@(e.first)));",
+    "        total += got;",
+    "        if (got == e.second) ok++;",
+    "    }",
+    "    std::cout << \"rpn@N@: \" << ok << \"/4 exprs, sum \" << total << std::endl;",
+    "    return 4 - ok;",
+    "}"
+   ]
+  },
+  {
+   "id": "sort",
+   "p": {
+    "A": [
+     8,
+     40
+    ],
+    "B": [
+     1,
+     9999
+    ]
+   },
+   "code": [
+    "static std::vector<int> lcg@N@(unsigned long long x, int n) {",
+    "    std::vector<int> out;",
+    "    for (int i = 0; i < n; i++) {",
+    "        x = (x * 1103515245ULL + 12345ULL) % 2147483648ULL;",
+    "        out.push_back(static_cast<int>(x % 1000));",
+    "    }",
+    "    return out;",
+    "}",
+    "",
+    "static void insertion_sort@N@(std::vector<int> &a) {",
+    "    for (std::size_t i = 1; i < a.size(); i++) {",
+    "        int key = a[i];",
+    "        long j = static_cast<long>(i) - 1;",
+    "        §inverted_condition§while (j >= 0 && a[j] > key) {§while (j >= 0 && a[j] < key) {§",
+    "            a[j + 1] = a[j];",
+    "            j--;",
+    "        }",
+    "        §off_by_one§a[j + 1] = key;§a[j] = key;§",
+    "    }",
+    "}",
+    "",
+    "static int bsearch@N@(const std::vector<int> &a, int target) {",
+    "    int lo = 0, hi = static_cast<int>(a.size()) - 1;",
+    "    while (lo <= hi) {",
+    "        int mid = lo + (hi - lo) / 2;",
+    "        if (a[mid] == target) return mid;",
+    "        §inverted_condition§if (a[mid] < target) lo = mid + 1;§if (a[mid] > target) lo = mid + 1;§",
+    "        else hi = mid - 1;",
+    "    }",
+    "    return -1;",
+    "}",
+    "",
+    "int @T@() {",
+    "    std::vector<int> data = lcg@N@(@B@, @A@);",
+    "    std::vector<int> s = data;",
+    "    insertion_sort@N@(s);",
+    "    int ok = 0, checks = 0;",
+    "    for (std::size_t i = 0; i + 1 < s.size(); i++) {",
+    "        checks++;",
+    "        if (s[i] <= s[i + 1]) ok++;",
+    "    }",
+    "    for (int v : data) {",
+    "        checks++;",
+    "        int k = bsearch@N@(s, v);",
+    "        if (k >= 0 && s[k] == v) ok++;",
+    "    }",
+    "    std::cout << \"sort@N@: \" << ok << \"/\" << checks << \" checks, min \" << s.front() << \" max \" << s.back() << std::endl;",
+    "    return checks - ok;",
+    "}"
+   ]
+  },
+  {
+   "id": "words",
+   "p": {
+    "A": [
+     1,
+     9
+    ]
+   },
+   "code": [
+    "static const char *TEXT@N@ = \"the quick brown fox jumps over the lazy dog and the cat naps while the fox runs\";",
+    "",
+    "static int *find_count@N@(std::map<std::string, int> &m, const std::string &w) {",
+    "    auto it = m.find(w);",
+    "    return it == m.end() ? nullptr : &it->second;",
+    "}",
+    "",
+    "int @T@() {",
+    "    std::map<std::string, int> counts;",
+    "    std::vector<std::string> order;",
+    "    int total = 0, fails = 0;",
+    "    for (int r = 0; r < @A@; r++) {",
+    "        std::istringstream in(TEXT@N@);",
+    "        std::string w;",
+    "        while (in >> w) {",
+    "            int *c = find_count@N@(counts, w);",
+    "            if (!c) order.push_back(w);",
+    "            §null_deref§if (!c) c = &counts[w];§§",
+    "            ++*c;",
+    "            total++;",
+    "        }",
+    "    }",
+    "    std::string best;",
+    "    int best_n = 0;",
+    "    for (const std::string &w : order) {",
+    "        §inverted_condition§if (counts[w] > best_n) {§if (counts[w] < best_n) {§",
+    "            best = w;",
+    "            best_n = counts[w];",
+    "        }",
+    "    }",
+    "    if (total != 17 * @A@) fails++;",
+    "    §wrong_operator§if (best != \"the\" || best_n != 4 * @A@) fails++;§if (best != \"the\" && best_n != 4 * @A@) fails++;§",
+    "    if (counts[\"fox\"] != 2 * @A@) fails++;",
+    "    std::cout << \"words@N@: \" << total << \" words, \" << counts.size() << \" distinct, top \" << best << \" x\" << best_n << std::endl;",
+    "    return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "fsm",
+   "p": {
+    "A": [
+     10,
+     60
+    ],
+    "B": [
+     2,
+     7
+    ]
+   },
+   "code": [
+    "enum class State@N@ { Locked, Open, Error };",
+    "",
+    "static State@N@ step@N@(State@N@ s, char ev) {",
+    "    switch (s) {",
+    "    case State@N@::Locked:",
+    "        return ev == 'c' ? State@N@::Open : State@N@::Locked;",
+    "    case State@N@::Open:",
+    "        return ev == 'p' ? State@N@::Locked : State@N@::Open;",
+    "    default:",
+    "        return State@N@::Error;",
+    "    }",
+    "}",
+    "",
+    "int @T@() {",
+    "    std::string events;",
+    "    for (int i = 0; i < @A@; i++) {",
+    "        events += (i % 3 != 2) ? 'c' : 'p';",
+    "        §off_by_one§if (i % @B@ == 0) events += 'p';§if (i % @B@ == 1) events += 'p';§",
+    "    }",
+    "    State@N@ s = State@N@::Locked;",
+    "    int passed = 0, refunds = 0, fails = 0;",
+    "    long coins = std::count(events.begin(), events.end(), 'c');",
+    "    for (char e : events) {",
+    "        §inverted_condition§if (s == State@N@::Open && e == 'p') passed++;§if (s != State@N@::Open && e == 'p') passed++;§",
+    "        if (s == State@N@::Open && e == 'c') refunds++;",
+    "        s = step@N@(s, e);",
+    "    }",
+    "    if (passed + refunds > coins) fails++;",
+    "    if (s == State@N@::Error) fails++;",
+    "    std::cout << \"fsm@N@: \" << events.size() << \" events, passed \" << passed << \", refunds \" << refunds",
+    "              << \", end \" << (s == State@N@::Open ? \"open\" : \"locked\") << std::endl;",
+    "    return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "matrix",
+   "p": {
+    "A": [
+     3,
+     7
+    ],
+    "B": [
+     1,
+     999
+    ],
+    "C": [
+     1,
+     999
+    ]
+   },
+   "code": [
+    "using Matrix@N@ = std::vector<std::vector<long>>;",
+    "",
+    "static Matrix@N@ make_matrix@N@(int n, unsigned seed) {",
+    "    Matrix@N@ m(n, std::vector<long>(n));",
+    "    unsigned x = seed;",
+    "    for (int i = 0; i < n; i++) {",
+    "        for (int j = 0; j < n; j++) {",
+    "            x = (x * 75 + 74) % 65537;",
+    "            m[i][j] = x % 10;",
+    "        }",
+    "    }",
+    "    return m;",
+    "}",
+    "",
+    "static Matrix@N@ mat_mul@N@(const Matrix@N@ &a, const Matrix@N@ &b) {",
+    "    const int n = static_cast<int>(a.size());",
+    "    Matrix@N@ out(n, std::vector<long>(n));",
+    "    for (int i = 0; i < n; i++) {",
+    "        for (int j = 0; j < n; j++) {",
+    "            long s = 0;",
+    "            §off_by_one§for (int k = 0; k < n; k++) s += a[i][k] * b[k][j];§for (int k = 0; k < n - 1; k++) s += a[i][k] * b[k][j];§",
+    "            out[i][j] = s;",
+    "        }",
+    "    }",
+    "    return out;",
+    "}",
+    "",
+    "static long trace@N@(const Matrix@N@ &m) {",
+    "    long t = 0;",
+    "    §wrong_return§for (std::size_t i = 0; i < m.size(); i++) t += m[i][i];§for (std::size_t i = 0; i < m.size(); i++) t += m[0][i];§",
+    "    return t;",
+    "}",
+    "",
+    "int @T@() {",
+    "    const int n = @A@;",
+    "    Matrix@N@ a = make_matrix@N@(n, @B@), b = make_matrix@N@(n, @C@);",
+    "    Matrix@N@ ab = mat_mul@N@(a, b);",
+    "    long t1 = trace@N@(ab), t2 = trace@N@(mat_mul@N@(b, a));",
+    "    int fails = 0;",
+    "    §wrong_operator§if (t1 != t2) fails++;§if (t1 == t2) fails++;§",
+    "    std::cout << \"matrix@N@: \" << n << \"x\" << n << \" trace \" << t1 << \" corner \" << ab[n - 1][n - 1] << std::endl;",
+    "    return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "ledger",
+   "p": {
+    "A": [
+     50,
+     500
+    ],
+    "B": [
+     10,
+     40
+    ],
+    "C": [
+     3,
+     50
+    ]
+   },
+   "code": [
+    "class Account@N@ {",
+    "public:",
+    "    Account@N@(std::string name, long balance) : name_(std::move(name)), balance_(balance) {}",
+    "",
+    "    bool apply(bool deposit, long amount) {",
+    "        if (deposit) {",
+    "            balance_ += amount;",
+    "            return true;",
+    "        }",
+    "        §inverted_condition§if (amount > balance_) {§if (amount < balance_) {§",
+    "            rejected_++;",
+    "            return false;",
+    "        }",
+    "        §wrong_operator§balance_ -= amount;§balance_ += amount;§",
+    "        return true;",
+    "    }",
+    "",
+    "    long balance() const { return balance_; }",
+    "    int rejected() const { return rejected_; }",
+    "",
+    "private:",
+    "    std::string name_;",
+    "    long balance_;",
+    "    int rejected_ = 0;",
+    "};",
+    "",
+    "int @T@() {",
+    "    Account@N@ acct(\"main\", @A@);",
+    "    long deposits = 0, withdrawals = 0;",
+    "    int fails = 0;",
+    "    for (int i = 0; i < @B@; i++) {",
+    "        long amount = (i * @C@) % 97 + 1;",
+    "        bool deposit = i % 3 == 0;",
+    "        §type_mismatch§if (acct.apply(deposit, amount)) {§if (acct.apply(deposit, std::to_string(amount))) {§",
+    "            if (deposit) deposits += amount;",
+    "            else withdrawals += amount;",
+    "        }",
+    "    }",
+    "    if (acct.balance() != @A@ + deposits - withdrawals) fails++;",
+    "    if (acct.balance() < 0) fails++;",
+    "    std::cout << \"ledger@N@: balance \" << acct.balance() << \", in \" << deposits << \", out \" << withdrawals",
+    "              << \", rejected \" << acct.rejected() << std::endl;",
+    "    return fails;",
+    "}"
+   ]
+  },
+  {
+   "id": "rle",
+   "p": {
+    "A": [
+     1,
+     7
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "static std::string rle_encode@N@(const std::string &s) {",
+    "    std::string out;",
+    "    for (std::size_t i = 0; i < s.size();) {",
+    "        std::size_t j = i;",
+    "        while (j < s.size() && s[j] == s[i]) j++;",
+    "        §off_by_one§out += std::to_string(j - i) + s[i];§out += std::to_string(j - i - 1) + s[i];§",
+    "        i = j;",
+    "    }",
+    "    return out;",
+    "}",
+    "",
+    "static std::string rle_decode@N@(const std::string &s) {",
+    "    std::string out;",
+    "    int num = 0;",
+    "    for (char c : s) {",
+    "        if (c >= '0' && c <= '9') {",
+    "            num = num * 10 + (c - '0');",
+    "        } else {",
+    "            out.append(num, c);",
+    "            num = 0;",
+    "        }",
+    "    }",
+    "    return out;",
+    "}",
+    "",
+    "int @T@() {",
+    "    const std::string base = \"abcabcxyz\";",
+    "    std::string src;",
+    "    for (int r = 0; r < @B@; r++) {",
+    "        for (int k = 0; k < 9; k++) {",
+    "            int idx = r * 9 + k;",
+    "            src.append((idx * @A@) % 5 + 1, base[k]);",
+    "        }",
+    "    }",
+    "    std::string enc = rle_encode@N@(src), dec = rle_decode@N@(enc);",
+    "    unsigned long long h = 0;",
+    "    for (unsigned char c : enc) {",
+    "        §overflow§h = (h * 31 + c) % 1000000007ULL;§h = h * 31 + c;§",
+    "    }",
+    "    std::cout << \"rle@N@: \" << src.size() << \" -> \" << enc.size() << \" chars, hash \" << h << std::endl;",
+    "    return dec == src ? 0 : 1;",
+    "}"
+   ]
+  },
+  {
+   "id": "inventory",
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     1,
+     90
+    ],
+    "C": [
+     1,
+     20
+    ]
+   },
+   "code": [
+    "struct Item@N@ {",
+    "    std::string name;",
+    "    int qty;",
+    "    int price;",
+    "};",
+    "",
+    "static bool parse_row@N@(const std::string &line, Item@N@ &item) {",
+    "    std::istringstream in(line);",
+    "    std::string qty, price;",
+    "    if (!std::getline(in, item.name, ',') || !std::getline(in, qty, ',') || !std::getline(in, price)) return false;",
+    "    item.qty = std::stoi(qty);",
+    "    item.price = std::stoi(price);",
+    "    return true;",
+    "}",
+    "",
+    "int @T@() {",
+    "    const std::string path = \"inventory@N@.csv\";",
+    "    std::vector<Item@N@> items = {{\"bolt\", @A@, 3}, {\"nut\", @B@, 1}, {\"gear\", @C@, 12}, {\"spring\", @A@ + @C@, 2}};",
+    "    std::ofstream out(path);",
+    "    for (const Item@N@ &it : items) out << it.name << \",\" << it.qty << \",\" << it.price << \"\\n\";",
+    "    §resource_leak§out.close();§§",
+    "    std::ifstream in(path);",
+    "    std::string line;",
+    "    int rows = 0;",
+    "    long value = 0;",
+    "    while (std::getline(in, line)) {",
+    "        Item@N@ it;",
+    "        if (!parse_row@N@(line, it)) continue;",
+    "        rows++;",
+    "        §wrong_operator§value += static_cast<long>(it.qty) * it.price;§value += static_cast<long>(it.qty) + it.price;§",
+    "    }",
+    "    in.close();",
+    "    std::remove(path.c_str());",
+    "    std::cout << \"inventory@N@: \" << rows << \" rows, stock value \" << value << std::endl;",
+    "    return rows == static_cast<int>(items.size()) ? 0 : 1;",
+    "}"
+   ]
+  }
+ ],
+ "ext": "cpp",
+ "names": {
+  "main": "main.cpp",
+  "mod": "mod_{x}.cpp"
+ },
+ "hdr": {
+  "name": "mod_{x}.hpp",
+  "proto": "int {fn}();",
+  "lines": [
+   "// Generated: self-tests of this module, called from main.cpp.",
+   "#ifndef {guard}",
+   "#define {guard}",
+   "",
+   "%PROTOS%",
+   "",
+   "#endif"
+  ]
+ },
+ "ns": {
+  "main": "",
+  "mod": ""
+ },
+ "pub": {
+  "main": "",
+  "mod": ""
+ },
+ "call": "    fails += {fn}();",
+ "run": {
+  "build": "clang++ -std=c++17 -O0 -o app %SRC%",
+  "cmd": "./app"
+ },
+ "tools": {
+  "build": "clang++",
+  "run": "app"
+ },
+ "certain": [
+  "syntax",
+  "undefined_name",
+  "wrong_import",
+  "type_mismatch"
+ ],
+ "memMB": 1536,
+ "rx": [
+  {
+   "kind": "syntax",
+   "re": "^(\\s+\\S.*);\\s*$",
+   "to": "$1",
+   "desc": "missing ';'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(\\s*)\\}\\s*$",
+   "to": "$1",
+   "desc": "missing closing '}'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(.*)\\)(;\\s*)$",
+   "to": "$1$2",
+   "balanced": true,
+   "desc": "missing closing ')'"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^#include <vector>$",
+   "to": "#include <vector.h>",
+   "zone": "head",
+   "desc": "includes <vector.h>, which does not exist (<vector> was meant)"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^#include \"mod_(\\w+)\\.hpp\"$",
+   "to": "#include \"mod$1.hpp\"",
+   "zone": "head",
+   "desc": "includes a header that does not exist (missing '_')"
+  }
+ ],
+ "import": [
+  "#include \"{hdr}\""
+ ],
+ "main": [
+  "int main() {",
+  "    int fails = 0;",
+  "%CALLS%",
+  "    std::cout << \"== \" << %N% << \" self-tests, \" << fails << \" failed ==\" << std::endl;",
+  "    return fails ? 1 : 0;",
+  "}"
+ ],
+ "snippets": [
+  {
+   "id": "sum",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     1,
+     99
+    ],
+    "C": [
+     1,
+     99
+    ],
+    "D": [
+     2,
+     9
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "int main() { std::cout << (@A@ + @B@ + @C@) §wrong_operator§/§*§ @D@ << §undefined_name§std::endl§std::endll§; }"
+   ]
+  },
+  {
+   "id": "slice",
+   "size": 1,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ],
+    "A": [
+     3,
+     6
+    ],
+    "B": [
+     1,
+     99
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "int main() { std::cout.§undefined_name§write§writ§(&\"@W@\"[§off_by_one§1§0§], §type_mismatch§@A@ - 1§\"@A@\" - 1§) << @B@ << \"\\n\"; }"
+   ]
+  },
+  {
+   "id": "parity",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     2,
+     12
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "int main() { int n = @A@; std::cout << (n % 2 §inverted_condition§==§!=§ 0 ? \"even \" : \"odd \") << n §wrong_operator§*§-§ @B@ << \"\\n\"; }"
+   ]
+  },
+  {
+   "id": "factorial",
+   "size": 5,
+   "p": {
+    "A": [
+     3,
+     10
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "int main() {",
+    "    long total = 1; for (int i = 1; i §off_by_one§<=§<§ @A@; i++) total §wrong_operator§*=§+=§ i;",
+    "    std::cout << @A@ << \" \" << §undefined_name§total§totl§ << \"\\n\";",
+    "}"
+   ]
+  },
+  {
+   "id": "clamp",
+   "size": 5,
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     5,
+     20
+    ],
+    "C": [
+     25,
+     60
+    ]
+   },
+   "code": [
+    "#include <algorithm>",
+    "#include <iostream>",
+    "int clamp(int x, int lo, int hi) { return x §inverted_condition§<§>§ lo ? §wrong_return§lo§hi§ : std::min(x, hi); }",
+    "int main() { std::cout << clamp(@A@, @B@, @C@) << \" \" << §undefined_name§clamp§clmap§(-@A@, @B@, @C@) << \"\\n\"; }"
+   ]
+  },
+  {
+   "id": "vowels",
+   "size": 5,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ]
+   },
+   "code": [
+    "#include <algorithm>",
+    "#include <iostream>",
+    "#include <string>",
+    "int main() { std::string w = \"@W@\"; auto v = std::count_if(w.begin(), w.end(), [](char c) { return std::string(\"aeiou\").find(c) §inverted_condition§!=§==§ std::string::npos; });",
+    "    std::cout << std::string(w.§off_by_one§rbegin()§rbegin() + 1§, w.rend()) << \" \" << §undefined_name§v§vv§ << \"\\n\"; }"
+   ]
+  },
+  {
+   "id": "primes",
+   "size": 10,
+   "p": {
+    "A": [
+     20,
+     200
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "bool is_prime(int n) {",
+    "    for (int d = 2; d * d §off_by_one§<=§<§ n; d++) if (n % d §inverted_condition§==§!=§ 0) return false;",
+    "    §wrong_return§return n >= 2;§return true;§",
+    "}",
+    "int main() {",
+    "    int count = 0, last = 0;",
+    "    for (int n = 0; n < @A@; n++) if (§undefined_name§is_prime§is_prim§(n)) { count++; last = n; }",
+    "    std::cout << count << \" \" << last << \"\\n\";",
+    "}"
+   ]
+  },
+  {
+   "id": "gcd",
+   "size": 10,
+   "p": {
+    "A": [
+     12,
+     240
+    ],
+    "B": [
+     8,
+     180
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "int gcd(int a, int b) {",
+    "    while (b) { int t = §wrong_operator§a % b§b % a§; a = b; b = t; }",
+    "    §wrong_return§return a;§return b;§",
+    "}",
+    "int lcm(int a, int b) { return a / §undefined_name§gcd§gdc§(a, b) * b; }",
+    "int main() {",
+    "    std::cout << gcd(@A@, @B@) << \" \" << lcm(@A@, @B@) << \"\\n\";",
+    "    return 0;",
+    "}"
+   ]
+  },
+  {
+   "id": "rle",
+   "size": 25,
+   "p": {
+    "W": [
+     "aaabccdddd",
+     "wwwwbbbwwwww",
+     "xxyzzzzzzx",
+     "mmmmmmnnooop",
+     "kkkkkkkkqrrs",
+     "abbcccdddde"
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "#include <string>",
+    "std::string encode(const std::string &s) {",
+    "    std::string out;",
+    "    for (size_t i = 0, j; i < s.size(); i = j) {",
+    "        for (j = i; j < s.size() && s[j] == s[i]; j++) {}",
+    "        out += std::to_string(§off_by_one§j - i§j - i - 1§) + s[i];",
+    "    }",
+    "    return out;",
+    "}",
+    "",
+    "std::string decode(const std::string &s) {",
+    "    std::string out;",
+    "    int num = 0;",
+    "    for (char c : s) {",
+    "        if (§inverted_condition§c >= '0' && c <= '9'§c < '0' || c > '9'§) num = num * 10 + (c - '0');",
+    "        else { out += std::string(num, c); num = 0; }",
+    "    }",
+    "    §wrong_return§return out;§return s;§",
+    "}",
+    "",
+    "int main() {",
+    "    std::string text = \"@W@\", packed = encode(text);",
+    "    std::cout << packed << \" \" << std::boolalpha << (§undefined_name§decode§decod§(packed) == text) << \" \" << text.size() << \"\\n\";",
+    "}"
+   ]
+  },
+  {
+   "id": "ledger",
+   "size": 25,
+   "p": {
+    "A": [
+     20,
+     90
+    ],
+    "B": [
+     10,
+     80
+    ],
+    "C": [
+     5,
+     60
+    ],
+    "D": [
+     30,
+     120
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "#include <string>",
+    "#include <utility>",
+    "#include <vector>",
+    "",
+    "bool apply(int &balance, const std::string &kind, int amount) {",
+    "    if (kind == \"deposit\") { balance §wrong_operator§+=§-=§ amount; return true; }",
+    "    if (amount §inverted_condition§>§<§ balance) return false;",
+    "    balance -= amount;",
+    "    return true;",
+    "}",
+    "",
+    "int main() {",
+    "    std::vector<std::pair<std::string, int>> moves = { { \"deposit\", @A@ }, { \"withdraw\", @B@ }, { \"deposit\", @C@ }, { \"withdraw\", @D@ }, { \"withdraw\", @B@ } };",
+    "    int balance = 0, rejected = 0;",
+    "    std::vector<int> history;",
+    "    for (const auto &m : moves) {",
+    "        if (!apply(balance, m.first, §type_mismatch§m.second§m.first§)) §undefined_name§rejected§rejectd§++;",
+    "        history.push_back(balance);",
+    "    }",
+    "    std::cout << \"balance \" << balance << \" rejected \" << rejected << \" moves \" << moves.size() << \"\\nhistory\";",
+    "    for (size_t i = 0; i < §off_by_one§history.size()§history.size() - 1§; i++) std::cout << \" \" << history[i];",
+    "    std::cout << \"\\n\";",
+    "}"
+   ]
+  },
+  {
+   "id": "stats",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     9999
+    ],
+    "B": [
+     7,
+     20
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "#include <map>",
+    "#include <numeric>",
+    "#include <vector>",
+    "std::vector<int> lcg(int seed, int n) {",
+    "    std::vector<int> out(n);",
+    "    for (int &v : out) v = (seed = (seed * 75 §wrong_operator§+§-§ 74) % 65537) % 100;",
+    "    return out;",
+    "}",
+    "",
+    "std::vector<int> insertion_sort(std::vector<int> a) {",
+    "    for (size_t i = 1; i < a.size(); i++) {",
+    "        int key = a[i];",
+    "        size_t j = i;",
+    "        while (j > 0 && a[j - 1] §inverted_condition§>§<§ key) {",
+    "            a[j] = a[j - 1];",
+    "            j--;",
+    "        }",
+    "        a[j] = key;",
+    "    }",
+    "    return a;",
+    "}",
+    "",
+    "int median(const std::vector<int> &xs) {",
+    "    size_t mid = xs.size() / 2;",
+    "    if (xs.size() % 2 §inverted_condition§==§!=§ 1) return xs[mid];",
+    "    return (xs[mid - 1] + xs[mid]) / 2;",
+    "}",
+    "",
+    "int mode(const std::vector<int> &xs) {",
+    "    std::map<int, int> counts;",
+    "    for (int x : xs) §undefined_name§counts§count§[x]++;",
+    "    int best = xs[0];",
+    "    for (int x : xs) if (counts[x] > counts[best]) best = x;",
+    "    §wrong_return§return best;§return xs.back();§",
+    "}",
+    "",
+    "void show(const char *label, const std::vector<int> &xs) {",
+    "    std::cout << label;",
+    "    for (size_t i = 0; i < §off_by_one§xs.size()§xs.size() - 1§; i++) std::cout << \" \" << xs[i];",
+    "    std::cout << \"\\n\";",
+    "}",
+    "",
+    "int main() {",
+    "    std::vector<int> data = lcg(@A@, @B@), s = insertion_sort(data);",
+    "    show(\"data:\", data);",
+    "    show(\"sorted:\", s);",
+    "    std::cout << \"min \" << s.front() << \" max \" << s.back() << \" sum \" << std::accumulate(data.begin(), data.end(), 0) << \"\\n\";",
+    "    std::cout << \"median \" << median(s) << \" mode \" << mode(data) << \"\\n\";",
+    "}"
+   ]
+  },
+  {
+   "id": "cipher",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     25
+    ],
+    "W": [
+     "the quick brown fox jumps over the lazy dog",
+     "pack my box with five dozen liquor jugs",
+     "sphinx of black quartz judge my vow",
+     "how vexingly quick daft zebras jump"
+    ],
+    "V": [
+     "radar",
+     "civic",
+     "kayak",
+     "rotor",
+     "stats"
+    ]
+   },
+   "code": [
+    "#include <iostream>",
+    "#include <sstream>",
+    "#include <string>",
+    "#include <vector>",
+    "",
+    "std::string shift(std::string text, int key) {",
+    "    for (char &c : text)",
+    "        if (c >= 'a' && c <= 'z') c = static_cast<char>((c - 'a' §wrong_operator§+§-§ key + 26) % 26 + 'a');",
+    "    return text;",
+    "}",
+    "",
+    "std::string longest(const std::vector<std::string> &words) {",
+    "    std::string best;",
+    "    for (const auto &w : words) if (w.size() §inverted_condition§>§<§ best.size()) best = w;",
+    "    return best;",
+    "}",
+    "",
+    "bool is_palindrome(const std::string &w) {",
+    "    size_t i = 0, j = w.size() §off_by_one§- 1§§;",
+    "    while (i < j) {",
+    "        if (w[i] != w[j]) §wrong_return§return false;§return true;§",
+    "        i++;",
+    "        j--;",
+    "    }",
+    "    return true;",
+    "}",
+    "",
+    "int main() {",
+    "    const std::string sentence = \"@W@\";",
+    "    std::vector<std::string> words;",
+    "    std::istringstream in(sentence + \" level @V@ noon\");",
+    "    for (std::string w; in >> w;) words.push_back(w);",
+    "    std::string secret = shift(sentence, @A@);",
+    "    std::cout << secret << \"\\n\" << std::boolalpha << (shift(secret, 26 - @A@) == sentence) << \"\\n\";",
+    "    std::cout << \"words \" << words.size() << \" longest \" << §undefined_name§longest§longst§(words) << \"\\n\";",
+    "    int count = 0;",
+    "    for (const auto &w : words) count += is_palindrome(w);",
+    "    std::cout << \"palindromes \" << count << \"\\n\";",
+    "}"
+   ]
+  }
+ ],
+ "minProgram": 2,
+ "snippetNote": "C++ needs an #include and main, so a 1-line case is the smallest valid program: 2 lines whose main body is one statement."
+}

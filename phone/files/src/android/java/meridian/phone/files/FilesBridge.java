@@ -27,6 +27,20 @@ public final class FilesBridge {
     public String readFile(String p) { String q = HomeFiles.path(p); return q == null ? HomeFiles.OUTSIDE : termux.runNow(HomeFiles.readFile(q)); }
     public String writeFile(String p, String text) { String q = HomeFiles.path(p); return q == null ? HomeFiles.OUTSIDE : termux.runNow(HomeFiles.writeFile(q, text)); }
 
+    /** removePath: rm -rf inside the home, never the home itself */
+    public String removePath(String p) {
+        String q = HomeFiles.path(p);
+        if (q == null || "\"$HOME\"".equals(q)) return HomeFiles.OUTSIDE;
+        return termux.runNow(HomeFiles.remove(q));
+    }
+
+    /** renamePath: mv -n, both paths inside the home, and not renaming the home itself */
+    public String renamePath(String from, String to) {
+        String a = HomeFiles.path(from), b = HomeFiles.path(to);
+        if (a == null || b == null || "\"$HOME\"".equals(a)) return HomeFiles.OUTSIDE;
+        return termux.runNow(HomeFiles.rename(a, b));
+    }
+
     /** AttachPick: Android's picker for any file, or images only for "image"; the answer is an attach-picked event */
     public void pickAttach(final String kind) {
         act.runOnUiThread(() -> {

@@ -45,5 +45,9 @@ public final class HomeFilesTest {
         assertEquals("3", r[1]); assertTrue(r[0].endsWith("[Parallel showed the first 200 KB of 250000 bytes. Saving is disabled for files this large.]\n"));
         r = bash(HomeFiles.readFile(HomeFiles.path("$HOME/none")), home);
         assertEquals("1", r[1]); assertEquals("Not a file\n", r[0]);
+        assertEquals("0", bash(HomeFiles.rename(HomeFiles.path("$HOME/d/f.txt"), HomeFiles.path("$HOME/d/g.txt")), home)[1]);
+        assertTrue(Files.exists(home.resolve("d/g.txt")));
+        assertEquals("0", bash(HomeFiles.remove(HomeFiles.path("$HOME/d/g.txt")), home)[1]);
+        assertTrue(!Files.exists(home.resolve("d/g.txt")));
     }
 }

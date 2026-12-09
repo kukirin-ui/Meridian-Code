@@ -1160,14 +1160,23 @@
   {
    "id": "front/parallel",
    "name": "Parallel",
-   "kind": "service",
+   "kind": "app",
    "state": "planned",
    "home": "parallel",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the apps: parallel.",
-   "depends": []
+   "purpose": "Meridian Parallel: the old page pointed at the stations that already own each file, and the phone bridge that is not already another station.",
+   "depends": [
+    "front/shell",
+    "phone/apps",
+    "phone/device-actions",
+    "phone/files",
+    "fetch/fetch-page",
+    "voice/ears",
+    "hardware/system",
+    "hardware/battery"
+   ]
   },
   {
    "id": "front/shell",
@@ -2914,6 +2923,38 @@
   [
    "front/gaming",
    "third/qrcodegen"
+  ],
+  [
+   "front/parallel",
+   "front/shell"
+  ],
+  [
+   "front/parallel",
+   "phone/apps"
+  ],
+  [
+   "front/parallel",
+   "phone/device-actions"
+  ],
+  [
+   "front/parallel",
+   "phone/files"
+  ],
+  [
+   "front/parallel",
+   "fetch/fetch-page"
+  ],
+  [
+   "front/parallel",
+   "voice/ears"
+  ],
+  [
+   "front/parallel",
+   "hardware/system"
+  ],
+  [
+   "front/parallel",
+   "hardware/battery"
   ],
   [
    "front/shell",

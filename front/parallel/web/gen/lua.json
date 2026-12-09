@@ -1,0 +1,1109 @@
+{
+ "lang": "lua",
+ "head": {
+  "main": [
+   "-- Generated self-test program: each unit checks itself and prints one line.",
+   "-- Each unit lives in its own do ... end scope so its locals stay inside it.",
+   "local T = {}"
+  ],
+  "mod": [
+   "-- Generated self-test module.",
+   "local T = {}"
+  ]
+ },
+ "tail": {
+  "main": [],
+  "mod": [
+   "return T"
+  ]
+ },
+ "blocks": [
+  {
+   "id": "stack",
+   "p": {
+    "A": [
+     2,
+     12
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "do",
+    "  local Stack@N@ = {}",
+    "  Stack@N@.__index = Stack@N@",
+    "",
+    "  function Stack@N@.new()",
+    "    return setmetatable({ items = {}, n = 0 }, Stack@N@)",
+    "  end",
+    "",
+    "  function Stack@N@:push(x)",
+    "    self.n = self.n + 1",
+    "    self.items[self.n] = x",
+    "  end",
+    "",
+    "  function Stack@N@:pop()",
+    "    §inverted_condition§if self.n == 0 then§if self.n ~= 0 then§",
+    "      return nil",
+    "    end",
+    "    local x = self.items[self.n]",
+    "    self.items[self.n] = nil",
+    "    self.n = self.n - 1",
+    "    return x",
+    "  end",
+    "",
+    "  local PAIRS@N@ = { [\")\"] = \"(\", [\"]\"] = \"[\", [\"}\"] = \"{\" }",
+    "",
+    "  local function balanced@N@(text)",
+    "    local st = Stack@N@.new()",
+    "    for i = 1, #text do",
+    "      local ch = text:sub(i, i)",
+    "      if ch == \"(\" or ch == \"[\" or ch == \"{\" then",
+    "        st:push(ch)",
+    "      elseif PAIRS@N@[ch] then",
+    "        §inverted_condition§if st:pop() ~= PAIRS@N@[ch] then§if st:pop() == PAIRS@N@[ch] then§",
+    "          return false",
+    "        end",
+    "      end",
+    "    end",
+    "    §wrong_return§return st.n == 0§return true§",
+    "  end",
+    "",
+    "  function @M@.@T@()",
+    "    local cases = {",
+    "      { string.rep(\"(\", @A@) .. string.rep(\")\", @A@), true },",
+    "      { string.rep(\"([]{})\", @B@), true },",
+    "      { \")\" .. string.rep(\"(\", @A@), false },",
+    "      { string.rep(\"{[()]}\", @B@) .. \"(\", false },",
+    "    }",
+    "    local ok = 0",
+    "    for _, c in ipairs(cases) do",
+    "      if balanced@N@(c[1]) == c[2] then",
+    "        ok = ok + 1",
+    "      end",
+    "    end",
+    "    print(string.format(\"stack@N@: balanced %d/%d\", ok, #cases))",
+    "    return #cases - ok",
+    "  end",
+    "end"
+   ]
+  },
+  {
+   "id": "rpn",
+   "p": {
+    "A": [
+     2,
+     9
+    ],
+    "B": [
+     3,
+     20
+    ],
+    "C": [
+     2,
+     9
+    ],
+    "D": [
+     10,
+     99
+    ]
+   },
+   "code": [
+    "do",
+    "  local function tokens@N@(src)",
+    "    local out = {}",
+    "    local i = 1",
+    "    while i <= #src do",
+    "      local ch = src:sub(i, i)",
+    "      if ch:match(\"%d\") then",
+    "        local j = i",
+    "        while j <= #src and src:sub(j, j):match(\"%d\") do",
+    "          j = j + 1",
+    "        end",
+    "        §off_by_one§out[#out + 1] = tonumber(src:sub(i, j - 1))§out[#out + 1] = tonumber(src:sub(i, j - 2))§",
+    "        i = j",
+    "      else",
+    "        if ch:match(\"[%+%-%*%(%)]\") then",
+    "          out[#out + 1] = ch",
+    "        end",
+    "        i = i + 1",
+    "      end",
+    "    end",
+    "    return out",
+    "  end",
+    "",
+    "  local PREC@N@ = { [\"+\"] = 1, [\"-\"] = 1, [\"*\"] = 2 }",
+    "",
+    "  local function to_rpn@N@(toks)",
+    "    local out, ops = {}, {}",
+    "    for _, t in ipairs(toks) do",
+    "      if type(t) == \"number\" then",
+    "        out[#out + 1] = t",
+    "      elseif t == \"(\" then",
+    "        ops[#ops + 1] = t",
+    "      elseif t == \")\" then",
+    "        while ops[#ops] ~= \"(\" do",
+    "          out[#out + 1] = table.remove(ops)",
+    "        end",
+    "        table.remove(ops)",
+    "      else",
+    "        §inverted_condition§while #ops > 0 and ops[#ops] ~= \"(\" and PREC@N@[ops[#ops]] >= PREC@N@[t] do§while #ops > 0 and ops[#ops] ~= \"(\" and PREC@N@[ops[#ops]] < PREC@N@[t] do§",
+    "          out[#out + 1] = table.remove(ops)",
+    "        end",
+    "        ops[#ops + 1] = t",
+    "      end",
+    "    end",
+    "    while #ops > 0 do",
+    "      out[#out + 1] = table.remove(ops)",
+    "    end",
+    "    return out",
+    "  end",
+    "",
+    "  local function run_rpn@N@(rpn)",
+    "    local st = {}",
+    "    for _, t in ipairs(rpn) do",
+    "      if type(t) == \"number\" then",
+    "        st[#st + 1] = t",
+    "      else",
+    "        local b = table.remove(st)",
+    "        local a = table.remove(st)",
+    "        if t == \"+\" then",
+    "          st[#st + 1] = a + b",
+    "        elseif t == \"-\" then",
+    "          §wrong_operator§st[#st + 1] = a - b§st[#st + 1] = b - a§",
+    "        else",
+    "          st[#st + 1] = a * b",
+    "        end",
+    "      end",
+    "    end",
+    "    return st[1]",
+    "  end",
+    "",
+    "  function @M@.@T@()",
+    "    local a, b, c, d = @A@, @B@, @C@, @D@",
+    "    local exprs = {",
+    "      { string.format(\"%d + %d * %d\", a, b, c), a + b * c },",
+    "      { string.format(\"(%d + %d) * %d\", a, b, c), (a + b) * c },",
+    "      { string.format(\"%d * (%d - %d) + %d\", a, b, c, d), a * (b - c) + d },",
+    "      { string.format(\"%d - %d - %d\", d, a, b), d - a - b },",
+    "    }",
+    "    local ok, total = 0, 0",
+    "    for _, e in ipairs(exprs) do",
+    "      local got = run_rpn@N@(to_rpn@N@(tokens@N@(e[1])))",
+    "      total = total + got",
+    "      if got == e[2] then",
+    "        ok = ok + 1",
+    "      end",
+    "    end",
+    "    print(string.format(\"rpn@N@: %d/%d exprs, sum %d\", ok, #exprs, total))",
+    "    return #exprs - ok",
+    "  end",
+    "end"
+   ]
+  },
+  {
+   "id": "sort",
+   "p": {
+    "A": [
+     8,
+     40
+    ],
+    "B": [
+     1,
+     9999
+    ]
+   },
+   "code": [
+    "do",
+    "  local function lcg@N@(seed, n)",
+    "    local out = {}",
+    "    local x = seed",
+    "    for i = 1, n do",
+    "      x = (x * 75 + 74) % 65537",
+    "      out[i] = x % 1000",
+    "    end",
+    "    return out",
+    "  end",
+    "",
+    "  local function insertion_sort@N@(xs)",
+    "    local a = {}",
+    "    for i = 1, #xs do",
+    "      a[i] = xs[i]",
+    "    end",
+    "    for i = 2, #a do",
+    "      local key = a[i]",
+    "      local j = i - 1",
+    "      §inverted_condition§while j >= 1 and a[j] > key do§while j >= 1 and a[j] < key do§",
+    "        a[j + 1] = a[j]",
+    "        j = j - 1",
+    "      end",
+    "      §off_by_one§a[j + 1] = key§a[j] = key§",
+    "    end",
+    "    return a",
+    "  end",
+    "",
+    "  local function bsearch@N@(a, target)",
+    "    local lo, hi = 1, #a",
+    "    while lo <= hi do",
+    "      local mid = math.floor((lo + hi) / 2)",
+    "      if a[mid] == target then",
+    "        return mid",
+    "      end",
+    "      §inverted_condition§if a[mid] < target then§if a[mid] > target then§",
+    "        lo = mid + 1",
+    "      else",
+    "        hi = mid - 1",
+    "      end",
+    "    end",
+    "    return nil",
+    "  end",
+    "",
+    "  function @M@.@T@()",
+    "    local data = lcg@N@(@B@, @A@)",
+    "    local s = insertion_sort@N@(data)",
+    "    local ok, checks = 0, 0",
+    "    for i = 1, #s - 1 do",
+    "      checks = checks + 1",
+    "      if s[i] <= s[i + 1] then",
+    "        ok = ok + 1",
+    "      end",
+    "    end",
+    "    for _, v in ipairs(data) do",
+    "      checks = checks + 1",
+    "      local k = bsearch@N@(s, v)",
+    "      if k and s[k] == v then",
+    "        ok = ok + 1",
+    "      end",
+    "    end",
+    "    print(string.format(\"sort@N@: %d/%d checks, min %d max %d\", ok, checks, s[1], s[#s]))",
+    "    return checks - ok",
+    "  end",
+    "end"
+   ]
+  },
+  {
+   "id": "words",
+   "p": {
+    "A": [
+     1,
+     9
+    ]
+   },
+   "code": [
+    "do",
+    "  local TEXT@N@ = \"the quick brown fox jumps over the lazy dog and the cat naps while the fox runs\"",
+    "",
+    "  local function count_words@N@(text)",
+    "    local counts, distinct = {}, 0",
+    "    for w in text:gmatch(\"%a+\") do",
+    "      if not counts[w] then",
+    "        distinct = distinct + 1",
+    "      end",
+    "      §null_deref§counts[w] = (counts[w] or 0) + 1§counts[w] = counts[w] + 1§",
+    "    end",
+    "    return counts, distinct",
+    "  end",
+    "",
+    "  local function top_word@N@(counts)",
+    "    local keys = {}",
+    "    for w in pairs(counts) do",
+    "      keys[#keys + 1] = w",
+    "    end",
+    "    table.sort(keys)",
+    "    local best, best_n = \"\", 0",
+    "    for _, w in ipairs(keys) do",
+    "      §inverted_condition§if counts[w] > best_n then§if counts[w] < best_n then§",
+    "        best, best_n = w, counts[w]",
+    "      end",
+    "    end",
+    "    return best, best_n",
+    "  end",
+    "",
+    "  function @M@.@T@()",
+    "    local parts = {}",
+    "    for i = 1, @A@ do",
+    "      parts[i] = TEXT@N@",
+    "    end",
+    "    local counts, distinct = count_words@N@(table.concat(parts, \" \"))",
+    "    local word, n = top_word@N@(counts)",
+    "    local total = 0",
+    "    for _, v in pairs(counts) do",
+    "      total = total + v",
+    "    end",
+    "    local fails = 0",
+    "    if total ~= 17 * @A@ then",
+    "      fails = fails + 1",
+    "    end",
+    "    §wrong_operator§if word ~= \"the\" or n ~= 4 * @A@ then§if word ~= \"the\" and n ~= 4 * @A@ then§",
+    "      fails = fails + 1",
+    "    end",
+    "    print(string.format(\"words@N@: %d words, %d distinct, top %s x%d\", total, distinct, word, n))",
+    "    return fails",
+    "  end",
+    "end"
+   ]
+  },
+  {
+   "id": "fsm",
+   "p": {
+    "A": [
+     10,
+     60
+    ],
+    "B": [
+     2,
+     7
+    ]
+   },
+   "code": [
+    "do",
+    "  local TRANS@N@ = {",
+    "    locked = { coin = \"open\", push = \"locked\" },",
+    "    open = { coin = \"open\", push = \"locked\" },",
+    "  }",
+    "",
+    "  local function step@N@(state, event)",
+    "    local row = TRANS@N@[state]",
+    "    return row and row[event] or \"error\"",
+    "  end",
+    "",
+    "  local function run_fsm@N@(events)",
+    "    local state, passed, refunds = \"locked\", 0, 0",
+    "    for _, e in ipairs(events) do",
+    "      local nxt = step@N@(state, e)",
+    "      §inverted_condition§if state == \"open\" and e == \"push\" then§if state ~= \"open\" and e == \"push\" then§",
+    "        passed = passed + 1",
+    "      end",
+    "      if state == \"open\" and e == \"coin\" then",
+    "        refunds = refunds + 1",
+    "      end",
+    "      state = nxt",
+    "    end",
+    "    return state, passed, refunds",
+    "  end",
+    "",
+    "  function @M@.@T@()",
+    "    local events, coins = {}, 0",
+    "    for i = 0, @A@ - 1 do",
+    "      if i % 3 ~= 2 then",
+    "        events[#events + 1] = \"coin\"",
+    "        coins = coins + 1",
+    "      else",
+    "        events[#events + 1] = \"push\"",
+    "      end",
+    "      §off_by_one§if i % @B@ == 0 then§if i % @B@ == 1 then§",
+    "        events[#events + 1] = \"push\"",
+    "      end",
+    "    end",
+    "    local state, passed, refunds = run_fsm@N@(events)",
+    "    local fails = 0",
+    "    if passed + refunds > coins then",
+    "      fails = fails + 1",
+    "    end",
+    "    if state == \"error\" then",
+    "      fails = fails + 1",
+    "    end",
+    "    print(string.format(\"fsm@N@: %d events, passed %d, refunds %d, end %s\", #events, passed, refunds, state))",
+    "    return fails",
+    "  end",
+    "end"
+   ]
+  },
+  {
+   "id": "matrix",
+   "p": {
+    "A": [
+     3,
+     7
+    ],
+    "B": [
+     1,
+     999
+    ],
+    "C": [
+     1,
+     999
+    ]
+   },
+   "code": [
+    "do",
+    "  local function make_matrix@N@(n, seed)",
+    "    local m, x = {}, seed",
+    "    for i = 1, n do",
+    "      m[i] = {}",
+    "      for j = 1, n do",
+    "        x = (x * 75 + 74) % 65537",
+    "        m[i][j] = x % 10",
+    "      end",
+    "    end",
+    "    return m",
+    "  end",
+    "",
+    "  local function mat_mul@N@(a, b)",
+    "    local n, out = #a, {}",
+    "    for i = 1, n do",
+    "      out[i] = {}",
+    "      for j = 1, n do",
+    "        local s = 0",
+    "        §off_by_one§for k = 1, n do§for k = 1, n - 1 do§",
+    "          s = s + a[i][k] * b[k][j]",
+    "        end",
+    "        out[i][j] = s",
+    "      end",
+    "    end",
+    "    return out",
+    "  end",
+    "",
+    "  local function trace@N@(m)",
+    "    local t = 0",
+    "    for i = 1, #m do",
+    "      §wrong_return§t = t + m[i][i]§t = t + m[1][i]§",
+    "    end",
+    "    return t",
+    "  end",
+    "",
+    "  function @M@.@T@()",
+    "    local n = @A@",
+    "    local a = make_matrix@N@(n, @B@)",
+    "    local b = make_matrix@N@(n, @C@)",
+    "    local ab = mat_mul@N@(a, b)",
+    "    local t1 = trace@N@(ab)",
+    "    local t2 = trace@N@(mat_mul@N@(b, a))",
+    "    local fails = 0",
+    "    §wrong_operator§if t1 ~= t2 then§if t1 == t2 then§",
+    "      fails = fails + 1",
+    "    end",
+    "    print(string.format(\"matrix@N@: %dx%d trace %d corner %d\", n, n, t1, ab[n][n]))",
+    "    return fails",
+    "  end",
+    "end"
+   ]
+  },
+  {
+   "id": "ledger",
+   "p": {
+    "A": [
+     50,
+     500
+    ],
+    "B": [
+     10,
+     40
+    ],
+    "C": [
+     3,
+     50
+    ]
+   },
+   "code": [
+    "do",
+    "  local Account@N@ = {}",
+    "  Account@N@.__index = Account@N@",
+    "",
+    "  function Account@N@.new(name, balance)",
+    "    return setmetatable({ name = name, balance = balance, history = {} }, Account@N@)",
+    "  end",
+    "",
+    "  function Account@N@:apply(kind, amount)",
+    "    if kind == \"deposit\" then",
+    "      self.balance = self.balance + amount",
+    "    else",
+    "      §inverted_condition§if amount > self.balance then§if amount < self.balance then§",
+    "        self.history[#self.history + 1] = { \"rejected\", amount }",
+    "        return false",
+    "      end",
+    "      §wrong_operator§self.balance = self.balance - amount§self.balance = self.balance + amount§",
+    "    end",
+    "    self.history[#self.history + 1] = { kind, amount }",
+    "    return true",
+    "  end",
+    "",
+    "  function @M@.@T@()",
+    "    local acct = Account@N@.new(\"main\", @A@)",
+    "    local deposits, withdrawals, rejected = 0, 0, 0",
+    "    for i = 0, @B@ - 1 do",
+    "      local amount = (i * @C@) % 97 + 1",
+    "      local kind = (i % 3 == 0) and \"deposit\" or \"withdraw\"",
+    "      §type_mismatch§if acct:apply(kind, amount) then§if acct:apply(kind, tostring(amount)) then§",
+    "        if kind == \"deposit\" then",
+    "          deposits = deposits + amount",
+    "        else",
+    "          withdrawals = withdrawals + amount",
+    "        end",
+    "      else",
+    "        rejected = rejected + 1",
+    "      end",
+    "    end",
+    "    local fails = 0",
+    "    if acct.balance ~= @A@ + deposits - withdrawals then",
+    "      fails = fails + 1",
+    "    end",
+    "    if acct.balance < 0 then",
+    "      fails = fails + 1",
+    "    end",
+    "    print(string.format(\"ledger@N@: balance %d, in %d, out %d, rejected %d\", acct.balance, deposits, withdrawals, rejected))",
+    "    return fails",
+    "  end",
+    "end"
+   ]
+  },
+  {
+   "id": "rle",
+   "p": {
+    "A": [
+     1,
+     7
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "do",
+    "  local function rle_encode@N@(s)",
+    "    local out = {}",
+    "    local i = 1",
+    "    while i <= #s do",
+    "      local ch = s:sub(i, i)",
+    "      local j = i",
+    "      while j <= #s and s:sub(j, j) == ch do",
+    "        j = j + 1",
+    "      end",
+    "      out[#out + 1] = tostring(§off_by_one§j - i§j - i - 1§) .. ch",
+    "      i = j",
+    "    end",
+    "    return table.concat(out)",
+    "  end",
+    "",
+    "  local function rle_decode@N@(s)",
+    "    local out = {}",
+    "    for num, ch in s:gmatch(\"(%d+)(%a)\") do",
+    "      out[#out + 1] = string.rep(ch, tonumber(num))",
+    "    end",
+    "    return table.concat(out)",
+    "  end",
+    "",
+    "  function @M@.@T@()",
+    "    local base = string.rep(\"abcabcxyz\", @B@)",
+    "    local parts = {}",
+    "    for k = 1, #base do",
+    "      parts[k] = string.rep(base:sub(k, k), ((k - 1) * @A@) % 5 + 1)",
+    "    end",
+    "    local src = table.concat(parts)",
+    "    local enc = rle_encode@N@(src)",
+    "    local dec = rle_decode@N@(enc)",
+    "    local h = 0",
+    "    for k = 1, #enc do",
+    "      §overflow§h = (h * 31 + enc:byte(k)) % 1000000007§h = h * 31 + enc:byte(k)§",
+    "    end",
+    "    local fails = (dec == src) and 0 or 1",
+    "    print(string.format(\"rle@N@: %d -> %d chars, hash %.0f\", #src, #enc, h))",
+    "    return fails",
+    "  end",
+    "end"
+   ]
+  },
+  {
+   "id": "inventory",
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     1,
+     90
+    ],
+    "C": [
+     1,
+     20
+    ]
+   },
+   "code": [
+    "do",
+    "  local function parse_row@N@(line)",
+    "    local name, qty, price = line:match(\"^(%a+),(%d+),(%d+)$\")",
+    "    return name, tonumber(qty), tonumber(price)",
+    "  end",
+    "",
+    "  function @M@.@T@()",
+    "    local path = \"inventory@N@.csv\"",
+    "    local items = { { \"bolt\", @A@, 3 }, { \"nut\", @B@, 1 }, { \"gear\", @C@, 12 }, { \"spring\", @A@ + @C@, 2 } }",
+    "    local out = assert(io.open(path, \"w\"))",
+    "    for _, it in ipairs(items) do",
+    "      out:write(string.format(\"%s,%d,%d\\n\", it[1], it[2], it[3]))",
+    "    end",
+    "    §resource_leak§out:close()§§",
+    "    local rows, value = 0, 0",
+    "    local f = assert(io.open(path, \"r\"))",
+    "    for line in f:lines() do",
+    "      local _, qty, price = parse_row@N@(line)",
+    "      rows = rows + 1",
+    "      §wrong_operator§value = value + qty * price§value = value + qty + price§",
+    "    end",
+    "    f:close()",
+    "    os.remove(path)",
+    "    local fails = (rows == #items) and 0 or 1",
+    "    print(string.format(\"inventory@N@: %d rows, stock value %d\", rows, value))",
+    "    return fails",
+    "  end",
+    "end"
+   ]
+  }
+ ],
+ "ext": "lua",
+ "names": {
+  "main": "main.lua",
+  "mod": "mod_{x}.lua"
+ },
+ "ns": {
+  "main": "T.",
+  "mod": "{mod}."
+ },
+ "pub": {
+  "main": "",
+  "mod": ""
+ },
+ "call": "  fails = fails + {ns}{fn}()",
+ "run": {
+  "build": "",
+  "cmd": "\"$(command -v lua || command -v lua5.4 || command -v lua5.3 || echo lua)\" %MAIN%"
+ },
+ "tools": {
+  "build": "",
+  "run": "lua"
+ },
+ "certain": [
+  "syntax",
+  "wrong_import"
+ ],
+ "memMB": 512,
+ "rx": [
+  {
+   "kind": "syntax",
+   "re": "^(\\s*)end\\s*$",
+   "to": "$1",
+   "desc": "missing 'end'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(\\s*(?:if|elseif) .*) then\\s*$",
+   "to": "$1",
+   "desc": "missing 'then'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(.*)\\)(\\s*)$",
+   "to": "$1$2",
+   "balanced": true,
+   "desc": "missing closing ')'"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "require\\(\"mod_(\\w+)\"\\)",
+   "to": "require(\"mod$1\")",
+   "zone": "head",
+   "desc": "requires a module that does not exist (missing '_')"
+  }
+ ],
+ "import": [
+  "local {mod} = require(\"{mod}\")"
+ ],
+ "main": [
+  "local function main()",
+  "  local fails = 0",
+  "%CALLS%",
+  "  print(string.format(\"== %d self-tests, %d failed ==\", %N%, fails))",
+  "  return fails",
+  "end",
+  "",
+  "os.exit(main() == 0 and 0 or 1)"
+ ],
+ "snippets": [
+  {
+   "id": "sum",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     1,
+     99
+    ],
+    "C": [
+     1,
+     99
+    ],
+    "D": [
+     2,
+     9
+    ]
+   },
+   "code": [
+    "print((@A@ + @B@ + @C@) §wrong_operator§//§/§ @D@, §undefined_name§math§maths§.max(@A@, @B@, @C@))"
+   ]
+  },
+  {
+   "id": "slice",
+   "size": 1,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ],
+    "A": [
+     3,
+     6
+    ],
+    "B": [
+     1,
+     99
+    ]
+   },
+   "code": [
+    "print(string.§undefined_name§upper§uppr§(string.sub(\"@W@\", §off_by_one§2§1§, @A@)) .. §type_mismatch§@B@§{}§)"
+   ]
+  },
+  {
+   "id": "parity",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     2,
+     12
+    ]
+   },
+   "code": [
+    "print(@A@ % 2 §inverted_condition§==§~=§ 0 and \"even\" or \"odd\", @A@ §wrong_operator§*§-§ @B@)"
+   ]
+  },
+  {
+   "id": "factorial",
+   "size": 5,
+   "p": {
+    "A": [
+     3,
+     10
+    ]
+   },
+   "code": [
+    "local n = @A@",
+    "local total = 1",
+    "for i = 1, §off_by_one§n§n - 1§ do total = total §wrong_operator§*§+§ i end",
+    "print(n, §undefined_name§total§totl§)"
+   ]
+  },
+  {
+   "id": "clamp",
+   "size": 5,
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     5,
+     20
+    ],
+    "C": [
+     25,
+     60
+    ]
+   },
+   "code": [
+    "local function clamp(x, lo, hi)",
+    "  if x §inverted_condition§<§>§ lo then §wrong_return§return lo§return hi§ end",
+    "  return math.min(x, hi)",
+    "end",
+    "print(clamp(@A@, @B@, @C@), clamp(-@A@, @B@, @C@))"
+   ]
+  },
+  {
+   "id": "vowels",
+   "size": 5,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ]
+   },
+   "code": [
+    "local word = \"@W@\"",
+    "local _, vowels = string.gsub(word, §inverted_condition§\"[aeiou]\"§\"[^aeiou]\"§, \"\")",
+    "print(word:§undefined_name§reverse§revers§(), §type_mismatch§vowels§vowels + \"x\"§)"
+   ]
+  },
+  {
+   "id": "primes",
+   "size": 10,
+   "p": {
+    "A": [
+     20,
+     200
+    ]
+   },
+   "code": [
+    "local function is_prime(n)",
+    "  if n < 2 then return false end",
+    "  for d = 2, math.floor(math.sqrt(n)) §off_by_one§§ - 1§ do",
+    "    if n % d §inverted_condition§==§~=§ 0 then return false end",
+    "  end",
+    "  §wrong_return§return true§return false§",
+    "end",
+    "local primes = {}",
+    "for n = 0, @A@ - 1 do if §undefined_name§is_prime§is_prim§(n) then primes[#primes + 1] = n end end",
+    "print(#primes, primes[#primes])"
+   ]
+  },
+  {
+   "id": "gcd",
+   "size": 10,
+   "p": {
+    "A": [
+     12,
+     240
+    ],
+    "B": [
+     8,
+     180
+    ]
+   },
+   "code": [
+    "local function gcd(a, b)",
+    "  while b ~= 0 do a, b = b, §wrong_operator§a % b§b % a§ end",
+    "  §wrong_return§return a§return b§",
+    "end",
+    "",
+    "local function lcm(a, b)",
+    "  return a * b // §undefined_name§gcd§gdc§(a, b)",
+    "end",
+    "",
+    "print(gcd(@A@, @B@), lcm(@A@, @B@))"
+   ]
+  },
+  {
+   "id": "rle",
+   "size": 25,
+   "p": {
+    "A": [
+     1,
+     12
+    ],
+    "B": [
+     1,
+     12
+    ],
+    "C": [
+     1,
+     12
+    ]
+   },
+   "code": [
+    "local function encode(s)",
+    "  local out, i = {}, 1",
+    "  while i <= #s do",
+    "    local j = i",
+    "    while j <= #s and s:sub(j, j) == s:sub(i, i) do j = j + 1 end",
+    "    out[#out + 1] = §off_by_one§(j - i)§(j - i - 1)§ .. s:sub(i, i)",
+    "    i = j",
+    "  end",
+    "  return table.concat(out)",
+    "end",
+    "",
+    "local function decode(s)",
+    "  local out = {}",
+    "  for num, ch in s:gmatch(\"(%d+)(%D)\") do",
+    "    out[#out + 1] = string.rep(ch, §type_mismatch§tonumber(num)§{}§)",
+    "  end",
+    "  §wrong_return§return table.concat(out)§return s§",
+    "end",
+    "",
+    "local text = string.rep(\"a\", @A@) .. string.rep(\"b\", @B@) .. string.rep(\"c\", @C@) .. \"a\"",
+    "local packed = encode(text)",
+    "print(packed, decode(packed) §inverted_condition§==§~=§ text, §undefined_name§#text§#txt§)"
+   ]
+  },
+  {
+   "id": "ledger",
+   "size": 25,
+   "p": {
+    "A": [
+     20,
+     90
+    ],
+    "B": [
+     10,
+     80
+    ],
+    "C": [
+     5,
+     60
+    ],
+    "D": [
+     30,
+     120
+    ]
+   },
+   "code": [
+    "local function apply(balance, kind, amount)",
+    "  if kind == \"deposit\" then return balance §wrong_operator§+§-§ amount, true end",
+    "  if amount §inverted_condition§>§<§ balance then return balance, false end",
+    "  return balance - amount, true",
+    "end",
+    "",
+    "local moves = { { \"deposit\", @A@ }, { \"withdraw\", @B@ }, { \"deposit\", @C@ }, { \"withdraw\", @D@ }, { \"withdraw\", @B@ } }",
+    "local balance, rejected, history = 0, 0, {}",
+    "for _, m in ipairs(moves) do",
+    "  local ok",
+    "  balance, ok = apply(balance, m[1], m[2])",
+    "  if not ok then rejected = rejected §wrong_operator§+ 1§- 1§ end",
+    "  history[#history + 1] = §undefined_name§balance§balanse§",
+    "end",
+    "print(\"balance\", balance, \"rejected\", rejected, \"moves\", #moves)",
+    "print(\"history \" .. table.concat(history, \" \"))"
+   ]
+  },
+  {
+   "id": "stats",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     9999
+    ],
+    "B": [
+     7,
+     20
+    ]
+   },
+   "code": [
+    "local function lcg(seed, n)",
+    "  local out, x = {}, seed",
+    "  for i = 1, n do",
+    "    x = (x * 75 §wrong_operator§+§-§ 74) % 65537",
+    "    out[i] = x % 100",
+    "  end",
+    "  return out",
+    "end",
+    "",
+    "local function insertion_sort(xs)",
+    "  local a = { table.unpack(xs) }",
+    "  for i = 2, #a do",
+    "    local key, j = a[i], i - 1",
+    "    while j >= 1 and a[j] §inverted_condition§>§<§ key do",
+    "      a[j + 1] = a[j]",
+    "      j = j - 1",
+    "    end",
+    "    §off_by_one§a[j + 1] = key§a[j] = key§",
+    "  end",
+    "  return a",
+    "end",
+    "",
+    "local function median(xs)",
+    "  local n = #xs",
+    "  local mid = n // 2",
+    "  if n % 2 §inverted_condition§==§~=§ 1 then return xs[mid + 1] end",
+    "  return (xs[mid] + xs[mid + 1]) // 2",
+    "end",
+    "",
+    "local function mode(xs)",
+    "  local counts = {}",
+    "  for _, x in ipairs(xs) do counts[x] = (§undefined_name§counts§count§[x] or 0) + 1 end",
+    "  local best = xs[1]",
+    "  for _, x in ipairs(xs) do if counts[x] > counts[best] then best = x end end",
+    "  §wrong_return§return best§return xs[#xs]§",
+    "end",
+    "",
+    "local data = lcg(@A@, @B@)",
+    "local s = insertion_sort(data)",
+    "local sum = 0",
+    "for _, x in ipairs(data) do sum = sum + x end",
+    "print(\"data: \" .. table.concat(data, \" \"))",
+    "print(\"sorted: \" .. table.concat(s, \" \"))",
+    "print(\"min \" .. s[1] .. \" max \" .. s[#s] .. \" sum \" .. sum)",
+    "print(\"median \" .. median(s) .. \" mode \" .. mode(data))"
+   ]
+  },
+  {
+   "id": "cipher",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     25
+    ],
+    "W": [
+     "the quick brown fox jumps over the lazy dog",
+     "pack my box with five dozen liquor jugs",
+     "sphinx of black quartz judge my vow",
+     "how vexingly quick daft zebras jump"
+    ],
+    "V": [
+     "radar",
+     "civic",
+     "kayak",
+     "rotor",
+     "stats"
+    ]
+   },
+   "code": [
+    "local SENTENCE = \"@W@\"",
+    "",
+    "local function shift(text, key)",
+    "  return (text:gsub(\"%l\", function(ch)",
+    "    return string.char((ch:byte() - 97 §wrong_operator§+§-§ key) % 26 + 97)",
+    "  end))",
+    "end",
+    "",
+    "local function longest(words)",
+    "  local best = \"\"",
+    "  for _, w in ipairs(words) do",
+    "    if #w §inverted_condition§>§<§ #best then best = w end",
+    "  end",
+    "  return best",
+    "end",
+    "",
+    "local function is_palindrome(w)",
+    "  local i, j = 1, #w §off_by_one§§ + 1§",
+    "  while i < j do",
+    "    if w:sub(i, i) ~= w:sub(j, j) then §wrong_return§return false§return true§ end",
+    "    i, j = i + 1, j - 1",
+    "  end",
+    "  return true",
+    "end",
+    "",
+    "local words = {}",
+    "for w in SENTENCE:gmatch(\"%S+\") do words[#words + 1] = w end",
+    "for _, w in ipairs({ \"level\", \"@V@\", \"noon\" }) do words[#words + 1] = w end",
+    "local secret = shift(SENTENCE, @A@)",
+    "print(secret)",
+    "print(shift(secret, 26 - @A@) == SENTENCE)",
+    "print(\"words \" .. #words .. \" longest \" .. §undefined_name§longest§longst§(words))",
+    "local count = 0",
+    "for _, w in ipairs(words) do if is_palindrome(w) then count = count + 1 end end",
+    "print(\"palindromes \" .. count)"
+   ]
+  }
+ ]
+}
