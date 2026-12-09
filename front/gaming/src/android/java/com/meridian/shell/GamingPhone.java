@@ -26,7 +26,7 @@ import org.json.JSONObject;
 
 /**
  * window.MeridianPhone for Gaming. Methods whose job already lives in a station call that station.
- * The rest is the old Deck, translated. The native bench runner (old class d) is not this class.
+ * The rest is the old Deck, translated. The bench engine is GamingBench; the key is BenchKey.
  */
 public final class GamingPhone {
     static final String PREFS = "game_profiles";

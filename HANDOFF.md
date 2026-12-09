@@ -1,10 +1,10 @@
 # HANDOFF — stani ovdje
 
 Grana: `work`
-Zadnji commit prije ovog predavanja: `47df7bf63e3f7aebe6da8d362190bca12293667c`
-Ovaj commit: vidi `git log -1` nakon pusha (nedovršeno, nije CI-zeleno).
+Baza nakon povlačenja remotea: `a5acf2a` (FamilyDataProvider u `bus/ports`, `.gitignore` više ne guta `com.meridian.core.data`).
+Handoff commit na toj bazi: `3b04d10` plus ovaj zadnji commit (Deck konstruktor je `public`; komentar u GamingPhone). Točan vrh: `git rev-parse HEAD` nakon pusha.
 Remote: https://github.com/kukirin-ui/Meridian-Code
-Stari kod: `/tmp/clean-meridian` → Clean-Meridian `5cc46d73e4b928b8972b3d9a1280089c6c50ba94` (nije diran).
+Stari kod: Clean-Meridian `5cc46d73e4b928b8972b3d9a1280089c6c50ba94` (nije diran).
 
 ## Odluka vlasnika (nije dalje rađena)
 
