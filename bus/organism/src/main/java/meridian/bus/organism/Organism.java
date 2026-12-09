@@ -150,7 +150,7 @@ public final class Organism {
         { "ports/8086", "Port 8086", "endpoint", "planned", "core", "on-demand", "0", "", "", "Port 8086, the search index server (vectors, then the reranker): everything for this port in one place." },
         { "update/release", "Release", "service", "built", "core", "on-demand", "0", "", "", "Version and hash rules every family install checks: only a newer version, only the bytes that were announced." },
         { "update/setup", "Setup", "service", "planned", "core", "on-demand", "0", "", "", "the family's own updater: setup." },
-        { "voice/aurora", "Aurora", "service", "planned", "core", "on-demand", "0", "", "", "Aurora: aurora." },
+        { "voice/aurora", "Aurora", "service", "built", "core", "on-demand", "0", "", "bus/ports,core/settings,care/survival", "Aurora in Core: Auralis, the phone's own voice, ears, wake word and learning how you speak (offline models), for every family app." },
         { "voice/ears", "Ears", "service", "planned", "core", "on-demand", "0", "", "", "Aurora: ears." },
         { "voice/speak", "Speak", "service", "planned", "core", "on-demand", "0", "", "", "Aurora: speak." },
         { "voice/wake", "Wake", "service", "planned", "core", "on-demand", "0", "", "", "Aurora: wake." },

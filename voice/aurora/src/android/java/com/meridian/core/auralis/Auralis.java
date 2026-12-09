@@ -1,0 +1,156 @@
+package com.meridian.core.auralis;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+
+import com.meridian.core.data.FamilyDataProvider;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+import meridian.voice.aurora.EarsKeep;
+import meridian.voice.aurora.Learning;
+
+/**
+ * Auralis's one door: Core's page and the four apps (the provider's "auralis.*" methods) ask here. Answers are JSON. Android
+ * lets the microphone start only while Core is in front, so "start" from an app is refused with a reason; everything else
+ * works from anywhere. Changing what was learned is yours to do in Core.
+ *
+ * ops: state · preview {text, blend, speed} · learn {word} · learnstop · learnplay {id} · keep {word, ipa} · soundsof {how}
+ *      · wake {on, high} · say {text} · hush · bargein {on} · voicechanged · start · stop · resume · models · download {id}
+ *      · unmodel {id} · learning {on} · ptt {down} · profile · proposals · approve {key,value} · rollback {revision} · reset
+ *      · ledger {last}
+ * The old Auralis.kt.
+ */
+public final class Auralis {
+    private Auralis() { }
+    static final String NS = "auralis";
+    static final Set<String> CORE_ONLY = new HashSet<>(Arrays.asList("approve", "rollback", "reset", "learning", "download", "unmodel", "bargein", "wake"));
+
+    public static void put(Context c, String k, String v) { FamilyDataProvider.write(c, NS, k, v); }
+
+    public static void install(Context app) {
+        AuralisVoice.init(app);
+        FamilyDataProvider.extend("auralis.", (ctx, method, x, caller) -> provider(app, method, x, caller));
+    }
+
+    static JSONObject ok() { JSONObject o = new JSONObject(); try { o.put("ok", true); } catch (Exception ignored) { } return o; }
+    static JSONObject no(String why) { JSONObject o = new JSONObject(); try { o.put("ok", false).put("why", why); } catch (Exception ignored) { } return o; }
+    static JSONObject res(String err) { return err == null ? ok() : no(err); }
+
+    /** the learner to read: the running service's, or one loaded from the files when the microphone is off */
+    static Learning.Learner learner(Context c) {
+        AuralisService s = AuralisService.self;
+        if (s != null) return s.learner;
+        Learning.Learner L = new Learning.Learner(); AuralisStore.load(c, L); return L;
+    }
+    static void saved(Context c, Learning.Learner L) { AuralisStore.save(c, L); AuralisService s = AuralisService.self; if (s != null) { s.applyLearned(); s.publish(true); } }
+
+    public static JSONObject state(Context c) {
+        try {
+            AuralisService s = AuralisService.self;
+            if (s != null) {
+                String why = EarsKeep.why(true, true, true, s.wake != null && "ready".equals(s.wake.status), s.ears != null && "ready".equals(s.ears.status));
+                return s.stateJson().put("models", AuralisModels.state(c)).put("voice", AuralisVoice.state(c)).put("permission", true).put("why", why == null ? JSONObject.NULL : why);
+            }
+            Learning.Learner L = learner(c);
+            boolean perm = c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            String why = EarsKeep.why(AuralisKeep.wanted(c), false, AuralisKeep.permission(c), false, false);
+            return new JSONObject().put("on", false).put("learning", c.getSharedPreferences("auralis", Context.MODE_PRIVATE).getBoolean("learning", true))
+                .put("revision", L.profile().revision).put("models", AuralisModels.state(c)).put("voice", AuralisVoice.state(c))
+                .put("wake", new JSONObject().put("status", "off").put("on", AuralisWake.on(c)).put("high", AuralisWake.high(c))).put("permission", perm)
+                .put("wanted", AuralisKeep.wanted(c)).put("why", why == null ? JSONObject.NULL : why);
+        } catch (Exception e) { return no(String.valueOf(e.getMessage())); }
+    }
+
+    public static JSONObject handle(Context c, String op, String json, String app) {
+        JSONObject a;
+        try { a = new JSONObject(json == null ? "{}" : json); } catch (Exception e) { a = new JSONObject(); }
+        long now = System.currentTimeMillis();
+        Learning.Learner L = learner(c);
+        try {
+            synchronized (L) {
+                switch (op) {
+                    case "state": return state(c).put("ok", true);
+                    case "start":
+                        if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return no("permission").put("need", "microphone");
+                        if (!"core".equals(app)) return no("Android starts the microphone only from the app in front: open Core and start listening there");
+                        try { c.startForegroundService(new Intent(c, AuralisService.class)); return ok(); } catch (Throwable t) { return no("Android refused: " + t.getClass().getSimpleName()); }
+                    case "stop": { AuralisService s = AuralisService.self; if (s != null) s.stopAll(); else AuralisKeep.setWanted(c, false); return ok(); }
+                    case "resume": return !"core".equals(app) ? no("only in Core (apps send Core's PendingIntent)") : ok().put("act", AuralisKeep.resume(c, true, "page").name());
+                    case "models": return ok().put("models", AuralisModels.state(c));
+                    case "say": { String t = a.optString("text").trim(); if (t.length() > 4000) t = t.substring(0, 4000); return t.isEmpty() ? no("nothing to say") : res(AuralisVoice.say(c, t)); }
+                    case "hush": AuralisVoice.hush(); return ok();
+                    case "preview": {
+                        JSONObject b = a.optJSONObject("blend"); Map<String, Float> m = new LinkedHashMap<>();
+                        if (b != null) for (Iterator<String> it = b.keys(); it.hasNext(); ) { String k = it.next(); m.put(k, (float) b.optDouble(k)); }
+                        String text = a.optString("text"); if (text.length() > 600) text = text.substring(0, 600);
+                        return res(AuralisVoice.preview(c, text, m.isEmpty() ? null : m, Math.max(0.5f, Math.min(2f, (float) a.optDouble("speed", 1.0)))));
+                    }
+                    case "learn":
+                        if (AuralisService.self == null && "core".equals(app)) try { c.startForegroundService(new Intent(c, AuralisService.class)); } catch (Throwable ignored) { }
+                        return res(AuralisVoice.learnArm(c, a.optString("word")));
+                    case "learnstop": AuralisVoice.learnStop(); return ok();
+                    case "learnplay": return AuralisVoice.playHeard(a.optString("id")) ? ok() : no("that sound is gone: learn the word again");
+                    case "keep": return res(AuralisVoice.keep(c, a.optString("word"), a.optString("ipa")));
+                    case "soundsof": { String ipa = AuralisVoice.soundsOf(c, a.optString("how")); return ipa == null ? no("no sounds found for that") : ok().put("ipa", ipa); }
+                    case "wake": AuralisWake.set(c, a.has("on") ? a.optBoolean("on") : null, a.has("high") ? a.optBoolean("high") : null); return ok();
+                    case "bargein": AuralisVoice.setInterrupts(c, a.optBoolean("on", true)); return ok();
+                    case "voicechanged": AuralisVoice.changed(); return ok();
+                    case "download": return !"core".equals(app) ? no("only in Core") : res(AuralisModels.download(c, a.optString("id", "ears")));
+                    case "unmodel": return !"core".equals(app) ? no("only in Core") : AuralisModels.delete(c, a.optString("id", "ears")) ? ok() : no("not now (it is downloading)");
+                    case "learning": {
+                        boolean on = a.optBoolean("on", true); AuralisService s = AuralisService.self;
+                        if (s != null) s.turnLearning(on); else c.getSharedPreferences("auralis", Context.MODE_PRIVATE).edit().putBoolean("learning", on).apply();
+                        return ok();
+                    }
+                    case "ptt": { AuralisService s = AuralisService.self; if (s == null) return no("not listening"); if (a.optBoolean("down")) s.ptt = true; else s.releasePtt(); return ok(); }
+                    case "profile": { JSONArray r = new JSONArray(); for (Learning.Profile p : L.history) r.put(p.revision); return ok().put("profile", AuralisStore.profileJson(L.profile())).put("revisions", r); }
+                    case "proposals": {
+                        JSONArray r = new JSONArray();
+                        for (Learning.Proposal p : L.proposals()) { Integer cur = L.profile().applied.get(p.key); r.put(new JSONObject().put("key", p.key).put("value", p.value).put("current", cur == null ? JSONObject.NULL : cur).put("why", p.why)); }
+                        return ok().put("proposals", r);
+                    }
+                    case "approve": {
+                        String key = a.optString("key"); Learning.Proposal p = null;
+                        for (Learning.Proposal x : L.proposals()) if (x.key.equals(key)) { p = x; break; }
+                        if (p == null) return no("no such proposal");
+                        if (a.has("value") && a.optInt("value") != p.value) return no("the proposal changed: look again");
+                        L.approve(key, p.value, now); saved(c, L); return ok();
+                    }
+                    case "rollback": if (!L.rollback(a.optInt("revision", -1), now)) return no("no such revision"); saved(c, L); return ok();
+                    case "reset": L.reset(now); saved(c, L); return ok();
+                    case "ledger": return ok().put("ledger", AuralisStore.ledgerJson(L.ledger, Math.max(1, Math.min(500, a.optInt("last", 100)))));
+                    default: return no("unknown Auralis method");
+                }
+            }
+        } catch (Exception e) { return no(String.valueOf(e.getMessage())); }
+    }
+
+    /** the provider's way in (apps): method "auralis.<op>", argument v */
+    public static Bundle provider(Context c, String method, Bundle x, String app) {
+        String op = method.startsWith("auralis.") ? method.substring(8) : method;
+        Bundle out = new Bundle();
+        /* a family app in front asks for Core's PendingIntent and sends it itself while it is visible (Android's exemption for a
+           while-in-use foreground service); only when you wanted listening and it is off */
+        if ("resume".equals(op)) {
+            EarsKeep.Act act = EarsKeep.decide(AuralisKeep.wanted(c), AuralisService.running(), AuralisKeep.permission(c), true);
+            if (act == EarsKeep.Act.START) out.putParcelable("pi", AuralisKeep.pending(c));
+            try { out.putString("v", ok().put("act", act.name()).toString()); } catch (Exception ignored) { }
+            return out;
+        }
+        if (!"core".equals(app) && CORE_ONLY.contains(op)) { out.putString("v", no("only in Core").toString()); return out; }
+        out.putString("v", handle(c, op, x == null ? null : x.getString("v"), app).toString());
+        return out;
+    }
+}

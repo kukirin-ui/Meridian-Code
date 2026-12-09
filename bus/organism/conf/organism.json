@@ -2070,13 +2070,17 @@
    "id": "voice/aurora",
    "name": "Aurora",
    "kind": "service",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Aurora: aurora.",
-   "depends": []
+   "purpose": "Aurora in Core: Auralis, the phone's own voice, ears, wake word and learning how you speak (offline models), for every family app.",
+   "depends": [
+    "bus/ports",
+    "core/settings",
+    "care/survival"
+   ]
   },
   {
    "id": "voice/ears",
@@ -3083,6 +3087,18 @@
   [
    "ports/8085",
    "engine/start-port"
+  ],
+  [
+   "voice/aurora",
+   "bus/ports"
+  ],
+  [
+   "voice/aurora",
+   "core/settings"
+  ],
+  [
+   "voice/aurora",
+   "care/survival"
   ]
  ]
 }
