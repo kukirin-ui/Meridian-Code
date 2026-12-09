@@ -29,14 +29,7 @@
   },
   {
    "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/app/meridian/core/bridge/CoreRuntime.kt",
-   "symbols": [
-    "init",
-    "setPeerMeshEnabled",
-    "peerMeshEnabled",
-    "peerInferenceEnabled",
-    "setPeerInferenceEnabled"
-   ]
+   "path": "apps/core/android/core/src/main/java/app/meridian/core/bridge/CoreRuntime.kt"
   },
   {
    "repo": "clean-meridian",
