@@ -1,0 +1,1134 @@
+{
+ "lang": "rust",
+ "head": {
+  "main": [
+   "// Generated self-test program: each unit checks itself and prints one line.",
+   "#![allow(dead_code, unused)]",
+   "use std::collections::HashMap;",
+   "use std::fs;",
+   "use std::io::{BufWriter, Write};"
+  ],
+  "mod": [
+   "// Generated self-test module.",
+   "use std::collections::HashMap;",
+   "use std::fs;",
+   "use std::io::{BufWriter, Write};"
+  ]
+ },
+ "tail": {
+  "main": [],
+  "mod": []
+ },
+ "blocks": [
+  {
+   "id": "stack",
+   "p": {
+    "A": [
+     2,
+     12
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "struct Stack@N@ {",
+    "    items: Vec<char>,",
+    "}",
+    "",
+    "impl Stack@N@ {",
+    "    fn new() -> Self {",
+    "        Stack@N@ { items: Vec::new() }",
+    "    }",
+    "",
+    "    fn push(&mut self, c: char) {",
+    "        self.items.push(c);",
+    "    }",
+    "",
+    "    fn pop(&mut self) -> Option<char> {",
+    "        §inverted_condition§if self.items.is_empty() {§if !self.items.is_empty() {§",
+    "            return None;",
+    "        }",
+    "        self.items.pop()",
+    "    }",
+    "}",
+    "",
+    "fn balanced@N@(text: &str) -> bool {",
+    "    let mut st = Stack@N@::new();",
+    "    for c in text.chars() {",
+    "        let want = match c {",
+    "            '(' | '[' | '{' => {",
+    "                st.push(c);",
+    "                continue;",
+    "            }",
+    "            ')' => '(',",
+    "            ']' => '[',",
+    "            '}' => '{',",
+    "            _ => continue,",
+    "        };",
+    "        match st.pop() {",
+    "            §inverted_condition§Some(got) if got == want => {}§Some(got) if got != want => {}§",
+    "            _ => return false,",
+    "        }",
+    "    }",
+    "    §wrong_return§st.items.is_empty()§true§",
+    "}",
+    "",
+    "@P@fn @T@() -> i32 {",
+    "    let cases = [",
+    "        (\"(\".repeat(@A@) + &\")\".repeat(@A@), true),",
+    "        (\"([]{})\".repeat(@B@), true),",
+    "        (\")\".to_string() + &\"(\".repeat(@A@), false),",
+    "        (\"{[()]}\".repeat(@B@) + \"(\", false),",
+    "    ];",
+    "    let mut ok = 0;",
+    "    for (text, want) in cases.iter() {",
+    "        if balanced@N@(text) == *want {",
+    "            ok += 1;",
+    "        }",
+    "    }",
+    "    println!(\"stack@N@: balanced {}/{}\", ok, cases.len());",
+    "    cases.len() as i32 - ok",
+    "}"
+   ]
+  },
+  {
+   "id": "rpn",
+   "p": {
+    "A": [
+     2,
+     9
+    ],
+    "B": [
+     3,
+     20
+    ],
+    "C": [
+     2,
+     9
+    ],
+    "D": [
+     10,
+     99
+    ]
+   },
+   "code": [
+    "#[derive(Clone, Copy)]",
+    "enum Tok@N@ {",
+    "    Num(i64),",
+    "    Op(char),",
+    "}",
+    "",
+    "fn tokenize@N@(s: &str) -> Vec<Tok@N@> {",
+    "    let b = s.as_bytes();",
+    "    let mut out = Vec::new();",
+    "    let mut i = 0;",
+    "    while i < b.len() && out.len() < 64 {",
+    "        let c = b[i] as char;",
+    "        if c.is_ascii_digit() {",
+    "            let mut j = i;",
+    "            let mut v: i64 = 0;",
+    "            §off_by_one§while j < b.len() && b[j].is_ascii_digit() {§while j + 1 < b.len() && b[j].is_ascii_digit() {§",
+    "                v = v * 10 + (b[j] - b'0') as i64;",
+    "                j += 1;",
+    "            }",
+    "            out.push(Tok@N@::Num(v));",
+    "            i = j;",
+    "            continue;",
+    "        }",
+    "        if \"+-*()\".contains(c) {",
+    "            out.push(Tok@N@::Op(c));",
+    "        }",
+    "        i += 1;",
+    "    }",
+    "    out",
+    "}",
+    "",
+    "fn prec@N@(op: char) -> u8 {",
+    "    if op == '*' {",
+    "        2",
+    "    } else {",
+    "        1",
+    "    }",
+    "}",
+    "",
+    "fn to_rpn@N@(toks: &[Tok@N@]) -> Vec<Tok@N@> {",
+    "    let mut out = Vec::new();",
+    "    let mut ops: Vec<char> = Vec::new();",
+    "    for t in toks {",
+    "        match *t {",
+    "            Tok@N@::Num(_) => out.push(*t),",
+    "            Tok@N@::Op('(') => ops.push('('),",
+    "            Tok@N@::Op(')') => {",
+    "                while let Some(&top) = ops.last() {",
+    "                    if top == '(' {",
+    "                        break;",
+    "                    }",
+    "                    out.push(Tok@N@::Op(top));",
+    "                    ops.pop();",
+    "                }",
+    "                ops.pop();",
+    "            }",
+    "            Tok@N@::Op(op) => {",
+    "                while let Some(&top) = ops.last() {",
+    "                    §inverted_condition§if top == '(' || prec@N@(top) < prec@N@(op) {§if top == '(' || prec@N@(top) >= prec@N@(op) {§",
+    "                        break;",
+    "                    }",
+    "                    out.push(Tok@N@::Op(top));",
+    "                    ops.pop();",
+    "                }",
+    "                ops.push(op);",
+    "            }",
+    "        }",
+    "    }",
+    "    while let Some(top) = ops.pop() {",
+    "        out.push(Tok@N@::Op(top));",
+    "    }",
+    "    out",
+    "}",
+    "",
+    "fn run_rpn@N@(rpn: &[Tok@N@]) -> i64 {",
+    "    let mut st: Vec<i64> = Vec::new();",
+    "    for t in rpn {",
+    "        match *t {",
+    "            Tok@N@::Num(v) => st.push(v),",
+    "            Tok@N@::Op(op) => {",
+    "                if st.len() < 2 {",
+    "                    return -1;",
+    "                }",
+    "                let b = st.pop().unwrap();",
+    "                let a = st.pop().unwrap();",
+    "                st.push(match op {",
+    "                    '+' => a + b,",
+    "                    §wrong_operator§'-' => a - b,§'-' => b - a,§",
+    "                    _ => a * b,",
+    "                });",
+    "            }",
+    "        }",
+    "    }",
+    "    if st.len() == 1 {",
+    "        st[0]",
+    "    } else {",
+    "        -1",
+    "    }",
+    "}",
+    "",
+    "@P@fn @T@() -> i32 {",
+    "    let (a, b, c, d): (i64, i64, i64, i64) = (@A@, @B@, @C@, @D@);",
+    "    let exprs = [",
+    "        (format!(\"{} + {} * {}\", a, b, c), a + b * c),",
+    "        (format!(\"({} + {}) * {}\", a, b, c), (a + b) * c),",
+    "        (format!(\"{} * ({} - {}) + {}\", a, b, c, d), a * (b - c) + d),",
+    "        (format!(\"{} - {} - {}\", d, a, b), d - a - b),",
+    "    ];",
+    "    let mut ok = 0;",
+    "    let mut total = 0;",
+    "    for (src, want) in exprs.iter() {",
+    "        let got = run_rpn@N@(&to_rpn@N@(&tokenize@N@(src)));",
+    "        total += got;",
+    "        if got == *want {",
+    "            ok += 1;",
+    "        }",
+    "    }",
+    "    println!(\"rpn@N@: {}/{} exprs, sum {}\", ok, exprs.len(), total);",
+    "    4 - ok",
+    "}"
+   ]
+  },
+  {
+   "id": "sort",
+   "p": {
+    "A": [
+     8,
+     40
+    ],
+    "B": [
+     1,
+     9999
+    ]
+   },
+   "code": [
+    "fn lcg@N@(seed: u64, n: usize) -> Vec<i32> {",
+    "    let mut x = seed;",
+    "    let mut out = Vec::with_capacity(n);",
+    "    for _ in 0..n {",
+    "        x = (x * 1103515245 + 12345) % 2147483648;",
+    "        out.push((x % 1000) as i32);",
+    "    }",
+    "    out",
+    "}",
+    "",
+    "fn insertion_sort@N@(xs: &[i32]) -> Vec<i32> {",
+    "    let mut a = xs.to_vec();",
+    "    for i in 1..a.len() {",
+    "        let key = a[i];",
+    "        let mut j = i as isize - 1;",
+    "        §inverted_condition§while j >= 0 && a[j as usize] > key {§while j >= 0 && a[j as usize] < key {§",
+    "            a[(j + 1) as usize] = a[j as usize];",
+    "            j -= 1;",
+    "        }",
+    "        §off_by_one§a[(j + 1) as usize] = key;§a[j as usize] = key;§",
+    "    }",
+    "    a",
+    "}",
+    "",
+    "fn bsearch@N@(a: &[i32], target: i32) -> Option<usize> {",
+    "    let (mut lo, mut hi) = (0i64, a.len() as i64 - 1);",
+    "    while lo <= hi {",
+    "        let mid = (lo + hi) / 2;",
+    "        let v = a[mid as usize];",
+    "        if v == target {",
+    "            return Some(mid as usize);",
+    "        }",
+    "        §inverted_condition§if v < target {§if v > target {§",
+    "            lo = mid + 1;",
+    "        } else {",
+    "            hi = mid - 1;",
+    "        }",
+    "    }",
+    "    None",
+    "}",
+    "",
+    "@P@fn @T@() -> i32 {",
+    "    let data = lcg@N@(@B@, @A@);",
+    "    let s = insertion_sort@N@(&data);",
+    "    let mut ok = 0;",
+    "    let mut checks = 0;",
+    "    for w in s.windows(2) {",
+    "        checks += 1;",
+    "        if w[0] <= w[1] {",
+    "            ok += 1;",
+    "        }",
+    "    }",
+    "    for &v in &data {",
+    "        checks += 1;",
+    "        if let Some(k) = bsearch@N@(&s, v) {",
+    "            if s[k] == v {",
+    "                ok += 1;",
+    "            }",
+    "        }",
+    "    }",
+    "    println!(\"sort@N@: {}/{} checks, min {} max {}\", ok, checks, s[0], s[s.len() - 1]);",
+    "    checks - ok",
+    "}"
+   ]
+  },
+  {
+   "id": "words",
+   "p": {
+    "A": [
+     1,
+     9
+    ]
+   },
+   "code": [
+    "const TEXT@N@: &str = \"the quick brown fox jumps over the lazy dog and the cat naps while the fox runs\";",
+    "",
+    "fn count_words@N@(text: &str) -> (HashMap<String, i32>, Vec<String>) {",
+    "    let mut counts: HashMap<String, i32> = HashMap::new();",
+    "    let mut order = Vec::new();",
+    "    for w in text.split_whitespace() {",
+    "        if !counts.contains_key(w) {",
+    "            order.push(w.to_string());",
+    "        }",
+    "        §null_deref§let n = counts.get(w).copied().unwrap_or(0);§let n = counts.get(w).copied().unwrap();§",
+    "        counts.insert(w.to_string(), n + 1);",
+    "    }",
+    "    (counts, order)",
+    "}",
+    "",
+    "@P@fn @T@() -> i32 {",
+    "    let text = vec![TEXT@N@; @A@].join(\" \");",
+    "    let (counts, order) = count_words@N@(&text);",
+    "    let mut best = String::new();",
+    "    let mut best_n = 0;",
+    "    let mut total = 0;",
+    "    for w in &order {",
+    "        let n = counts[w];",
+    "        total += n;",
+    "        §inverted_condition§if n > best_n {§if n < best_n {§",
+    "            best = w.clone();",
+    "            best_n = n;",
+    "        }",
+    "    }",
+    "    let mut fails = 0;",
+    "    if total != 17 * @A@ {",
+    "        fails += 1;",
+    "    }",
+    "    §wrong_operator§if best != \"the\" || best_n != 4 * @A@ {§if best != \"the\" && best_n != 4 * @A@ {§",
+    "        fails += 1;",
+    "    }",
+    "    if counts.get(\"fox\").copied().unwrap_or(0) != 2 * @A@ {",
+    "        fails += 1;",
+    "    }",
+    "    println!(\"words@N@: {} words, {} distinct, top {} x{}\", total, counts.len(), best, best_n);",
+    "    fails",
+    "}"
+   ]
+  },
+  {
+   "id": "fsm",
+   "p": {
+    "A": [
+     10,
+     60
+    ],
+    "B": [
+     2,
+     7
+    ]
+   },
+   "code": [
+    "#[derive(Clone, Copy, PartialEq, Debug)]",
+    "enum State@N@ {",
+    "    Locked,",
+    "    Open,",
+    "}",
+    "",
+    "fn step@N@(s: State@N@, ev: char) -> State@N@ {",
+    "    match (s, ev) {",
+    "        (State@N@::Locked, 'c') => State@N@::Open,",
+    "        (State@N@::Open, 'p') => State@N@::Locked,",
+    "        (other, _) => other,",
+    "    }",
+    "}",
+    "",
+    "@P@fn @T@() -> i32 {",
+    "    let mut events = Vec::new();",
+    "    for i in 0..@A@ {",
+    "        events.push(if i % 3 != 2 { 'c' } else { 'p' });",
+    "        §off_by_one§if i % @B@ == 0 {§if i % @B@ == 1 {§",
+    "            events.push('p');",
+    "        }",
+    "    }",
+    "    let mut s = State@N@::Locked;",
+    "    let (mut passed, mut refunds, mut coins) = (0, 0, 0);",
+    "    for &e in &events {",
+    "        if e == 'c' {",
+    "            coins += 1;",
+    "        }",
+    "        §inverted_condition§if s == State@N@::Open && e == 'p' {§if s != State@N@::Open && e == 'p' {§",
+    "            passed += 1;",
+    "        }",
+    "        if s == State@N@::Open && e == 'c' {",
+    "            refunds += 1;",
+    "        }",
+    "        s = step@N@(s, e);",
+    "    }",
+    "    let fails = if passed + refunds > coins { 1 } else { 0 };",
+    "    println!(\"fsm@N@: {} events, passed {}, refunds {}, end {:?}\", events.len(), passed, refunds, s);",
+    "    fails",
+    "}"
+   ]
+  },
+  {
+   "id": "matrix",
+   "p": {
+    "A": [
+     3,
+     7
+    ],
+    "B": [
+     1,
+     999
+    ],
+    "C": [
+     1,
+     999
+    ]
+   },
+   "code": [
+    "type Matrix@N@ = Vec<Vec<i64>>;",
+    "",
+    "fn make_matrix@N@(n: usize, seed: i64) -> Matrix@N@ {",
+    "    let mut x = seed;",
+    "    let mut m = vec![vec![0i64; n]; n];",
+    "    for i in 0..n {",
+    "        for j in 0..n {",
+    "            x = (x * 75 + 74) % 65537;",
+    "            m[i][j] = x % 10;",
+    "        }",
+    "    }",
+    "    m",
+    "}",
+    "",
+    "fn mat_mul@N@(a: &Matrix@N@, b: &Matrix@N@) -> Matrix@N@ {",
+    "    let n = a.len();",
+    "    let mut out = vec![vec![0i64; n]; n];",
+    "    for i in 0..n {",
+    "        for j in 0..n {",
+    "            let mut s = 0;",
+    "            §off_by_one§for k in 0..n {§for k in 0..n - 1 {§",
+    "                s += a[i][k] * b[k][j];",
+    "            }",
+    "            out[i][j] = s;",
+    "        }",
+    "    }",
+    "    out",
+    "}",
+    "",
+    "fn trace@N@(m: &Matrix@N@) -> i64 {",
+    "    §wrong_return§(0..m.len()).map(|i| m[i][i]).sum()§(0..m.len()).map(|i| m[0][i]).sum()§",
+    "}",
+    "",
+    "@P@fn @T@() -> i32 {",
+    "    let n = @A@;",
+    "    let a = make_matrix@N@(n, @B@);",
+    "    let b = make_matrix@N@(n, @C@);",
+    "    let ab = mat_mul@N@(&a, &b);",
+    "    let t1 = trace@N@(&ab);",
+    "    let t2 = trace@N@(&mat_mul@N@(&b, &a));",
+    "    let mut fails = 0;",
+    "    §wrong_operator§if t1 != t2 {§if t1 == t2 {§",
+    "        fails += 1;",
+    "    }",
+    "    println!(\"matrix@N@: {}x{} trace {} corner {}\", n, n, t1, ab[n - 1][n - 1]);",
+    "    fails",
+    "}"
+   ]
+  },
+  {
+   "id": "ledger",
+   "p": {
+    "A": [
+     50,
+     500
+    ],
+    "B": [
+     10,
+     40
+    ],
+    "C": [
+     3,
+     50
+    ]
+   },
+   "code": [
+    "struct Account@N@ {",
+    "    name: String,",
+    "    balance: i64,",
+    "    rejected: i32,",
+    "}",
+    "",
+    "impl Account@N@ {",
+    "    fn apply(&mut self, deposit: bool, amount: i64) -> bool {",
+    "        if deposit {",
+    "            self.balance += amount;",
+    "            return true;",
+    "        }",
+    "        §inverted_condition§if amount > self.balance {§if amount < self.balance {§",
+    "            self.rejected += 1;",
+    "            return false;",
+    "        }",
+    "        §wrong_operator§self.balance -= amount;§self.balance += amount;§",
+    "        true",
+    "    }",
+    "}",
+    "",
+    "@P@fn @T@() -> i32 {",
+    "    let mut acct = Account@N@ { name: \"main\".to_string(), balance: @A@, rejected: 0 };",
+    "    let (mut deposits, mut withdrawals) = (0i64, 0i64);",
+    "    for i in 0..@B@ {",
+    "        let amount: i32 = (i * @C@) % 97 + 1;",
+    "        let deposit = i % 3 == 0;",
+    "        §type_mismatch§if acct.apply(deposit, amount as i64) {§if acct.apply(deposit, amount) {§",
+    "            if deposit {",
+    "                deposits += amount as i64;",
+    "            } else {",
+    "                withdrawals += amount as i64;",
+    "            }",
+    "        }",
+    "    }",
+    "    let mut fails = 0;",
+    "    if acct.balance != @A@ + deposits - withdrawals {",
+    "        fails += 1;",
+    "    }",
+    "    if acct.balance < 0 {",
+    "        fails += 1;",
+    "    }",
+    "    println!(\"ledger@N@: balance {}, in {}, out {}, rejected {}\", acct.balance, deposits, withdrawals, acct.rejected);",
+    "    fails",
+    "}"
+   ]
+  },
+  {
+   "id": "rle",
+   "p": {
+    "A": [
+     1,
+     7
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "fn rle_encode@N@(s: &str) -> String {",
+    "    let b = s.as_bytes();",
+    "    let mut out = String::new();",
+    "    let mut i = 0;",
+    "    while i < b.len() {",
+    "        let mut j = i;",
+    "        while j < b.len() && b[j] == b[i] {",
+    "            j += 1;",
+    "        }",
+    "        §off_by_one§out.push_str(&format!(\"{}{}\", j - i, b[i] as char));§out.push_str(&format!(\"{}{}\", j - i - 1, b[i] as char));§",
+    "        i = j;",
+    "    }",
+    "    out",
+    "}",
+    "",
+    "fn rle_decode@N@(s: &str) -> String {",
+    "    let mut out = String::new();",
+    "    let mut num = 0usize;",
+    "    for c in s.chars() {",
+    "        if let Some(d) = c.to_digit(10) {",
+    "            num = num * 10 + d as usize;",
+    "        } else {",
+    "            out.push_str(&c.to_string().repeat(num));",
+    "            num = 0;",
+    "        }",
+    "    }",
+    "    out",
+    "}",
+    "",
+    "@P@fn @T@() -> i32 {",
+    "    let base = \"abcabcxyz\".repeat(@B@);",
+    "    let mut src = String::new();",
+    "    for (k, c) in base.chars().enumerate() {",
+    "        src.push_str(&c.to_string().repeat((k * @A@) % 5 + 1));",
+    "    }",
+    "    let enc = rle_encode@N@(&src);",
+    "    let dec = rle_decode@N@(&enc);",
+    "    let mut h: u64 = 0;",
+    "    for c in enc.bytes() {",
+    "        §overflow§h = (h * 31 + c as u64) % 1_000_000_007;§h = h * 31 + c as u64;§",
+    "    }",
+    "    println!(\"rle@N@: {} -> {} chars, hash {}\", src.len(), enc.len(), h);",
+    "    if dec == src {",
+    "        0",
+    "    } else {",
+    "        1",
+    "    }",
+    "}"
+   ]
+  },
+  {
+   "id": "inventory",
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     1,
+     90
+    ],
+    "C": [
+     1,
+     20
+    ]
+   },
+   "code": [
+    "@P@fn @T@() -> i32 {",
+    "    let path = \"inventory@N@.csv\";",
+    "    let items = [(\"bolt\", @A@, 3), (\"nut\", @B@, 1), (\"gear\", @C@, 12), (\"spring\", @A@ + @C@, 2)];",
+    "    let mut w = BufWriter::new(fs::File::create(path).expect(\"create\"));",
+    "    for (name, qty, price) in items.iter() {",
+    "        writeln!(w, \"{},{},{}\", name, qty, price).expect(\"write\");",
+    "    }",
+    "    §resource_leak§drop(w);§§",
+    "    let text = fs::read_to_string(path).unwrap_or_default();",
+    "    let _ = fs::remove_file(path);",
+    "    let mut rows = 0;",
+    "    let mut value: i64 = 0;",
+    "    for line in text.lines() {",
+    "        let parts: Vec<&str> = line.split(',').collect();",
+    "        if parts.len() != 3 {",
+    "            continue;",
+    "        }",
+    "        let qty: i64 = parts[1].parse().unwrap_or(0);",
+    "        let price: i64 = parts[2].parse().unwrap_or(0);",
+    "        rows += 1;",
+    "        §wrong_operator§value += qty * price;§value += qty + price;§",
+    "    }",
+    "    println!(\"inventory@N@: {} rows, stock value {}\", rows, value);",
+    "    if rows == items.len() {",
+    "        0",
+    "    } else {",
+    "        1",
+    "    }",
+    "}"
+   ]
+  }
+ ],
+ "ext": "rs",
+ "names": {
+  "main": "main.rs",
+  "mod": "mod_{x}.rs"
+ },
+ "ns": {
+  "main": "",
+  "mod": "{mod}::"
+ },
+ "pub": {
+  "main": "",
+  "mod": "pub "
+ },
+ "call": "    fails += {ns}{fn}();",
+ "run": {
+  "build": "rustc --edition 2021 -o app %MAIN%",
+  "cmd": "./app"
+ },
+ "tools": {
+  "build": "rustc",
+  "run": "app"
+ },
+ "certain": [
+  "syntax",
+  "undefined_name",
+  "wrong_import",
+  "type_mismatch"
+ ],
+ "memMB": 2048,
+ "rx": [
+  {
+   "kind": "syntax",
+   "re": "^(\\s+let .*);\\s*$",
+   "to": "$1",
+   "desc": "missing ';'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(\\s*)\\}\\s*$",
+   "to": "$1",
+   "desc": "missing closing '}'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(.*)\\)(;\\s*)$",
+   "to": "$1$2",
+   "balanced": true,
+   "desc": "missing closing ')'"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^use std::collections::HashMap;$",
+   "to": "use std::collection::HashMap;",
+   "zone": "head",
+   "desc": "uses std::collection, which does not exist (std::collections was meant)"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^mod mod_(\\w+);$",
+   "to": "mod mod$1;",
+   "zone": "head",
+   "desc": "declares a module whose file does not exist (missing '_')"
+  }
+ ],
+ "import": [
+  "mod {mod};"
+ ],
+ "main": [
+  "fn main() {",
+  "    let mut fails = 0;",
+  "%CALLS%",
+  "    println!(\"== {} self-tests, {} failed ==\", %N%, fails);",
+  "    std::process::exit(if fails > 0 { 1 } else { 0 });",
+  "}"
+ ],
+ "snippets": [
+  {
+   "id": "sum",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     1,
+     99
+    ],
+    "C": [
+     1,
+     99
+    ],
+    "D": [
+     2,
+     9
+    ]
+   },
+   "code": [
+    "fn main() { println!(\"{}\", [@A@, @B@, @C@].§undefined_name§iter§itr§().sum::<i32>() §wrong_operator§/§*§ @D@§type_mismatch§§ as f64§); }"
+   ]
+  },
+  {
+   "id": "slice",
+   "size": 1,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ],
+    "A": [
+     3,
+     6
+    ],
+    "B": [
+     1,
+     99
+    ]
+   },
+   "code": [
+    "fn main() { println!(\"{}{}\", \"@W@\"[§off_by_one§1§0§..@A@].§undefined_name§to_uppercase§to_upper§(), @B@); }"
+   ]
+  },
+  {
+   "id": "parity",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     2,
+     12
+    ]
+   },
+   "code": [
+    "fn main() { let n = @A@; println!(\"{} {}\", if n % 2 §inverted_condition§==§!=§ 0 { \"even\" } else { \"odd\" }, n §wrong_operator§*§-§ @B@); }"
+   ]
+  },
+  {
+   "id": "factorial",
+   "size": 5,
+   "p": {
+    "A": [
+     3,
+     10
+    ]
+   },
+   "code": [
+    "fn main() {",
+    "    let mut total: u64 = 1;",
+    "    for i in 1..§off_by_one§=§§@A@ { total §wrong_operator§*=§+=§ i; }",
+    "    println!(\"{} {}\", @A@, §undefined_name§total§totl§);",
+    "}"
+   ]
+  },
+  {
+   "id": "clamp",
+   "size": 5,
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     5,
+     20
+    ],
+    "C": [
+     25,
+     60
+    ]
+   },
+   "code": [
+    "fn clamp(x: i32, lo: i32, hi: i32) -> i32 {",
+    "    if x §inverted_condition§<§>§ lo { return §wrong_return§lo§hi§; }",
+    "    x.min(hi)",
+    "}",
+    "fn main() { println!(\"{} {}\", clamp(@A@, @B@, @C@), §undefined_name§clamp§clmap§(-@A@, @B@, @C@)); }"
+   ]
+  },
+  {
+   "id": "vowels",
+   "size": 5,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ]
+   },
+   "code": [
+    "fn main() {",
+    "    let word = \"@W@\";",
+    "    let vowels§type_mismatch§: usize§: i32§ = word.chars().filter(|c| §inverted_condition§\"aeiou\".contains(*c)§!\"aeiou\".contains(*c)§).count();",
+    "    println!(\"{} {}\", word.chars().§undefined_name§rev§rv§().collect::<String>(), vowels);",
+    "}"
+   ]
+  },
+  {
+   "id": "primes",
+   "size": 10,
+   "p": {
+    "A": [
+     20,
+     200
+    ]
+   },
+   "code": [
+    "fn is_prime(n: u32) -> bool {",
+    "    if n < 2 { return false; }",
+    "    let mut d = 2;",
+    "    while d * d §off_by_one§<=§<§ n { if n % d §inverted_condition§==§!=§ 0 { return false; } d += 1; }",
+    "    §wrong_return§true§false§",
+    "}",
+    "fn main() {",
+    "    let primes: Vec<u32> = (0..@A@).filter(|&n| §undefined_name§is_prime§is_prim§(n)).collect();",
+    "    println!(\"{} {}\", primes.len(), primes[primes.len() - 1]);",
+    "}"
+   ]
+  },
+  {
+   "id": "gcd",
+   "size": 10,
+   "p": {
+    "A": [
+     12,
+     240
+    ],
+    "B": [
+     8,
+     180
+    ]
+   },
+   "code": [
+    "fn gcd(mut a: u64, mut b: u64) -> u64 {",
+    "    while b != 0 { let t = §wrong_operator§a % b§b % a§; a = b; b = t; }",
+    "    §wrong_return§a§b§",
+    "}",
+    "",
+    "fn lcm(a: u64, b: u64) -> u64 { a / §undefined_name§gcd§gdc§(a, b) * b }",
+    "",
+    "fn main() {",
+    "    println!(\"{} {}\", gcd(@A@, @B@), lcm(@A@, @B@));",
+    "}"
+   ]
+  },
+  {
+   "id": "rle",
+   "size": 25,
+   "p": {
+    "W": [
+     "aaabccdddd",
+     "wwwwbbbwwwww",
+     "xxyzzzzzzx",
+     "mmmmmmnnooop",
+     "kkkkkkkkqrrs",
+     "abbcccdddde"
+    ]
+   },
+   "code": [
+    "fn encode(s: &str) -> String {",
+    "    let b = s.as_bytes();",
+    "    let (mut out, mut i) = (String::new(), 0);",
+    "    while i < b.len() {",
+    "        let mut j = i;",
+    "        while j < b.len() && b[j] == b[i] { j += 1; }",
+    "        out += &format!(\"{}{}\", §off_by_one§j - i§j - i - 1§, b[i] as char);",
+    "        i = j;",
+    "    }",
+    "    out",
+    "}",
+    "",
+    "fn decode(s: &str) -> String {",
+    "    let (mut out, mut num) = (String::new(), 0);",
+    "    for c in s.chars() {",
+    "        if §inverted_condition§c.is_ascii_digit()§!c.is_ascii_digit()§ { num = num * 10 + c.to_digit(10).unwrap() as usize; }",
+    "        else { out += &c.to_string().repeat(num); num = 0; }",
+    "    }",
+    "    §wrong_return§out§s.to_string()§",
+    "}",
+    "",
+    "fn main() {",
+    "    let packed = encode(\"@W@\");",
+    "    println!(\"{} {} {}\", packed, §undefined_name§decode§decod§(&packed) == \"@W@\", \"@W@\".len());",
+    "}"
+   ]
+  },
+  {
+   "id": "ledger",
+   "size": 25,
+   "p": {
+    "A": [
+     20,
+     90
+    ],
+    "B": [
+     10,
+     80
+    ],
+    "C": [
+     5,
+     60
+    ],
+    "D": [
+     30,
+     120
+    ]
+   },
+   "code": [
+    "fn apply(balance: i32, kind: &str, amount: i32) -> (i32, bool) {",
+    "    if kind == \"deposit\" { return (balance §wrong_operator§+§-§ amount, true); }",
+    "    if amount §inverted_condition§>§<§ balance { return (balance, false); }",
+    "    (balance - amount, true)",
+    "}",
+    "",
+    "fn main() {",
+    "    let moves = [(\"deposit\", @A@), (\"withdraw\", @B@), (\"deposit\", @C@), (\"withdraw\", @D@), (\"withdraw\", @B@)];",
+    "    let (mut balance, mut rejected) = (0, 0);",
+    "    let mut history = Vec::new();",
+    "    for (kind, amount) in moves.iter() {",
+    "        let (b, ok) = apply(balance, kind, §type_mismatch§*amount§amount§);",
+    "        balance = b;",
+    "        if !ok { §undefined_name§rejected§rejectd§ += 1; }",
+    "        history.push(balance.to_string());",
+    "    }",
+    "    println!(\"balance {} rejected {} moves {}\", balance, rejected, moves.len());",
+    "    println!(\"history {}\", history.join(\" \"));",
+    "}"
+   ]
+  },
+  {
+   "id": "stats",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     9999
+    ],
+    "B": [
+     7,
+     20
+    ]
+   },
+   "code": [
+    "fn lcg(mut seed: u32, n: usize) -> Vec<u32> {",
+    "    let mut out = Vec::new();",
+    "    for _ in 0..n {",
+    "        seed = (seed * 75 §wrong_operator§+§-§ 74) % 65537;",
+    "        out.push(seed % 100);",
+    "    }",
+    "    out",
+    "}",
+    "",
+    "fn insertion_sort(xs: &[u32]) -> Vec<u32> {",
+    "    let mut a = xs.to_vec();",
+    "    for i in §off_by_one§1§2§..a.len() {",
+    "        let key = a[i];",
+    "        let mut j = i;",
+    "        while j > 0 && a[j - 1] §inverted_condition§>§<§ key {",
+    "            a[j] = a[j - 1];",
+    "            j -= 1;",
+    "        }",
+    "        a[j] = key;",
+    "    }",
+    "    a",
+    "}",
+    "",
+    "fn median(xs: &[u32]) -> u32 {",
+    "    let mid = xs.len() / 2;",
+    "    if xs.len() % 2 §inverted_condition§==§!=§ 1 { return xs[mid]; }",
+    "    (xs[mid - 1] + xs[mid]) / 2",
+    "}",
+    "",
+    "fn mode(xs: &[u32]) -> u32 {",
+    "    let mut counts = std::collections::HashMap::new();",
+    "    for &x in xs { *§undefined_name§counts§count§.entry(x).or_insert(0) += 1; }",
+    "    let mut best = xs[0];",
+    "    for &x in xs { if counts[&x] > counts[&best] { best = x; } }",
+    "    §wrong_return§best§xs[xs.len() - 1]§",
+    "}",
+    "",
+    "fn join(xs: &[u32]) -> String {",
+    "    xs.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(\" \")",
+    "}",
+    "",
+    "fn main() {",
+    "    let data = lcg(@A@, @B@);",
+    "    let s = insertion_sort(&data);",
+    "    println!(\"data: {}\", join(&data));",
+    "    println!(\"sorted: {}\", join(&s));",
+    "    println!(\"min {} max {} sum {}\", s[0], s[s.len() - 1], data.iter().sum::<u32>());",
+    "    println!(\"median {} mode {}\", median(&s), mode(&data));",
+    "}"
+   ]
+  },
+  {
+   "id": "cipher",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     25
+    ],
+    "W": [
+     "the quick brown fox jumps over the lazy dog",
+     "pack my box with five dozen liquor jugs",
+     "sphinx of black quartz judge my vow",
+     "how vexingly quick daft zebras jump"
+    ],
+    "V": [
+     "radar",
+     "civic",
+     "kayak",
+     "rotor",
+     "stats"
+    ]
+   },
+   "code": [
+    "const SENTENCE: &str = \"@W@\";",
+    "",
+    "fn shift(text: &str, key: u8) -> String {",
+    "    text.chars()",
+    "        .map(|c| if c.is_ascii_lowercase() { ((c as u8 - b'a' §wrong_operator§+§-§ key + 26) % 26 + b'a') as char } else { c })",
+    "        .collect()",
+    "}",
+    "",
+    "fn longest<'a>(words: &[&'a str]) -> &'a str {",
+    "    let mut best = \"\";",
+    "    for &w in words { if w.len() §inverted_condition§>§<§ best.len() { best = w; } }",
+    "    best",
+    "}",
+    "",
+    "fn is_palindrome(w: &str) -> bool {",
+    "    let b = w.as_bytes();",
+    "    let (mut i, mut j) = (0, b.len() §off_by_one§- 1§§);",
+    "    while i < j {",
+    "        if b[i] != b[j] { §wrong_return§return false;§return true;§ }",
+    "        i += 1;",
+    "        j -= 1;",
+    "    }",
+    "    true",
+    "}",
+    "",
+    "fn main() {",
+    "    let mut words: Vec<&str> = SENTENCE.split_whitespace().collect();",
+    "    words.extend([\"level\", \"@V@\", \"noon\"]);",
+    "    let secret = shift(SENTENCE, @A@);",
+    "    println!(\"{}\", secret);",
+    "    println!(\"{}\", shift(&secret, 26 - @A@) == SENTENCE);",
+    "    println!(\"words {} longest {}\", words.len(), §undefined_name§longest§longst§(&words));",
+    "    println!(\"palindromes {}\", words.iter().filter(|w| is_palindrome(w)).count());",
+    "}"
+   ]
+  }
+ ]
+}

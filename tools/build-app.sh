@@ -33,9 +33,14 @@ text = open(sys.argv[1], encoding="utf-8").read()
 sources = open(sys.argv[2], encoding="utf-8").read().splitlines()
 bad = []
 for m in re.finditer(r"<(activity-alias|activity|service|receiver|provider)\b([^>]*?)>", text, re.S):
-    n = re.search(r'android:name="([^"]+)"', m.group(2))
-    if not n: bad.append(m.group(1) + " without android:name"); continue
-    name = n.group(1)
+    kind = m.group(1)
+    if kind == "activity-alias":
+        n = re.search(r'android:targetActivity="([^"]+)"', m.group(2))
+        name = n.group(1) if n else ""
+    else:
+        n = re.search(r'android:name="([^"]+)"', m.group(2))
+        name = n.group(1) if n else ""
+    if not name: bad.append(kind + " without a class name"); continue
     if name.startswith("."): name = "com.meridian.core" + name
     suffix = name.replace(".", "/") + ".java"
     if not any(s.endswith(suffix) for s in sources):

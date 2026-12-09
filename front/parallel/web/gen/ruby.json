@@ -1,0 +1,1009 @@
+{
+ "lang": "ruby",
+ "head": {
+  "main": [
+   "# Generated self-test program: each unit checks itself and prints one line.",
+   "require \"set\""
+  ],
+  "mod": [
+   "# Generated self-test module.",
+   "require \"set\""
+  ]
+ },
+ "tail": {
+  "main": [],
+  "mod": []
+ },
+ "blocks": [
+  {
+   "id": "stack",
+   "p": {
+    "A": [
+     2,
+     12
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "class Stack@N@",
+    "  def initialize",
+    "    @items = []",
+    "  end",
+    "",
+    "  def push(x)",
+    "    @items.push(x)",
+    "  end",
+    "",
+    "  def pop",
+    "    §inverted_condition§return nil if @items.empty?§return nil unless @items.empty?§",
+    "    @items.pop",
+    "  end",
+    "",
+    "  def size",
+    "    @items.size",
+    "  end",
+    "end",
+    "",
+    "PAIRS@N@ = { \")\" => \"(\", \"]\" => \"[\", \"}\" => \"{\" }.freeze",
+    "",
+    "def balanced@N@(text)",
+    "  st = Stack@N@.new",
+    "  text.each_char do |ch|",
+    "    if \"([{\".include?(ch)",
+    "      st.push(ch)",
+    "    elsif PAIRS@N@.key?(ch)",
+    "      §inverted_condition§return false if st.pop != PAIRS@N@[ch]§return false if st.pop == PAIRS@N@[ch]§",
+    "    end",
+    "  end",
+    "  §wrong_return§st.size.zero?§true§",
+    "end",
+    "",
+    "def @T@",
+    "  cases = [[\"(\" * @A@ + \")\" * @A@, true], [\"([]{})\" * @B@, true], [\")\" + \"(\" * @A@, false], [\"{[()]}\" * @B@ + \"(\", false]]",
+    "  ok = cases.count { |text, want| balanced@N@(text) == want }",
+    "  depth = 0",
+    "  best = 0",
+    "  (\"(\" * @A@ + \")\" * @A@).each_char do |ch|",
+    "    depth += ch == \"(\" ? 1 : -1",
+    "    best = [best, depth].max",
+    "  end",
+    "  puts \"stack@N@: balanced \" + §type_mismatch§ok.to_s§ok§ + \"/\" + cases.size.to_s + \" depth \" + best.to_s",
+    "  cases.size - ok",
+    "end"
+   ]
+  },
+  {
+   "id": "rpn",
+   "p": {
+    "A": [
+     2,
+     9
+    ],
+    "B": [
+     3,
+     20
+    ],
+    "C": [
+     2,
+     9
+    ],
+    "D": [
+     10,
+     99
+    ]
+   },
+   "code": [
+    "def tokens@N@(src)",
+    "  out = []",
+    "  i = 0",
+    "  while i < src.length",
+    "    ch = src[i]",
+    "    if ch =~ /\\d/",
+    "      j = i",
+    "      j += 1 while j < src.length && src[j] =~ /\\d/",
+    "      §off_by_one§out << src[i...j].to_i§out << src[i...j - 1].to_i§",
+    "      i = j",
+    "      next",
+    "    end",
+    "    out << ch if \"+-*()\".include?(ch)",
+    "    i += 1",
+    "  end",
+    "  out",
+    "end",
+    "",
+    "PREC@N@ = { \"+\" => 1, \"-\" => 1, \"*\" => 2 }.freeze",
+    "",
+    "def to_rpn@N@(toks)",
+    "  out = []",
+    "  ops = []",
+    "  toks.each do |t|",
+    "    if t.is_a?(Integer)",
+    "      out << t",
+    "    elsif t == \"(\"",
+    "      ops << t",
+    "    elsif t == \")\"",
+    "      out << ops.pop while ops.last != \"(\"",
+    "      ops.pop",
+    "    else",
+    "      §inverted_condition§out << ops.pop while !ops.empty? && ops.last != \"(\" && PREC@N@[ops.last] >= PREC@N@[t]§out << ops.pop while !ops.empty? && ops.last != \"(\" && PREC@N@[ops.last] < PREC@N@[t]§",
+    "      ops << t",
+    "    end",
+    "  end",
+    "  out << ops.pop until ops.empty?",
+    "  out",
+    "end",
+    "",
+    "def run_rpn@N@(rpn)",
+    "  st = []",
+    "  rpn.each do |t|",
+    "    if t.is_a?(Integer)",
+    "      st << t",
+    "      next",
+    "    end",
+    "    b = st.pop",
+    "    a = st.pop",
+    "    st << case t",
+    "          when \"+\" then a + b",
+    "          §wrong_operator§when \"-\" then a - b§when \"-\" then b - a§",
+    "          else a * b",
+    "          end",
+    "  end",
+    "  st[0]",
+    "end",
+    "",
+    "def @T@",
+    "  a, b, c, d = @A@, @B@, @C@, @D@",
+    "  exprs = [",
+    "    [\"#{a} + #{b} * #{c}\", a + b * c],",
+    "    [\"(#{a} + #{b}) * #{c}\", (a + b) * c],",
+    "    [\"#{a} * (#{b} - #{c}) + #{d}\", a * (b - c) + d],",
+    "    [\"#{d} - #{a} - #{b}\", d - a - b]",
+    "  ]",
+    "  ok = 0",
+    "  total = 0",
+    "  exprs.each do |src, want|",
+    "    got = run_rpn@N@(to_rpn@N@(tokens@N@(src)))",
+    "    total += got",
+    "    ok += 1 if got == want",
+    "  end",
+    "  puts format(\"rpn@N@: %d/%d exprs, sum %d\", ok, exprs.size, total)",
+    "  exprs.size - ok",
+    "end"
+   ]
+  },
+  {
+   "id": "sort",
+   "p": {
+    "A": [
+     8,
+     40
+    ],
+    "B": [
+     1,
+     9999
+    ]
+   },
+   "code": [
+    "def lcg@N@(seed, n)",
+    "  x = seed",
+    "  Array.new(n) do",
+    "    x = (x * 1103515245 + 12345) % 2147483648",
+    "    x % 1000",
+    "  end",
+    "end",
+    "",
+    "def insertion_sort@N@(xs)",
+    "  a = xs.dup",
+    "  (1...a.size).each do |i|",
+    "    key = a[i]",
+    "    j = i - 1",
+    "    §inverted_condition§while j >= 0 && a[j] > key§while j >= 0 && a[j] < key§",
+    "      a[j + 1] = a[j]",
+    "      j -= 1",
+    "    end",
+    "    §off_by_one§a[j + 1] = key§a[j] = key§",
+    "  end",
+    "  a",
+    "end",
+    "",
+    "def bsearch@N@(a, target)",
+    "  lo = 0",
+    "  hi = a.size - 1",
+    "  while lo <= hi",
+    "    mid = (lo + hi) / 2",
+    "    return mid if a[mid] == target",
+    "    §inverted_condition§if a[mid] < target§if a[mid] > target§",
+    "      lo = mid + 1",
+    "    else",
+    "      hi = mid - 1",
+    "    end",
+    "  end",
+    "  -1",
+    "end",
+    "",
+    "def @T@",
+    "  data = lcg@N@(@B@, @A@)",
+    "  s = insertion_sort@N@(data)",
+    "  ok = 0",
+    "  checks = 0",
+    "  (0...s.size - 1).each do |i|",
+    "    checks += 1",
+    "    ok += 1 if s[i] <= s[i + 1]",
+    "  end",
+    "  data.each do |v|",
+    "    checks += 1",
+    "    k = bsearch@N@(s, v)",
+    "    ok += 1 if k >= 0 && s[k] == v",
+    "  end",
+    "  puts format(\"sort@N@: %d/%d checks, min %d max %d median %d\", ok, checks, s[0], s[-1], s[s.size / 2])",
+    "  checks - ok",
+    "end"
+   ]
+  },
+  {
+   "id": "words",
+   "p": {
+    "A": [
+     1,
+     9
+    ]
+   },
+   "code": [
+    "TEXT@N@ = \"the quick brown fox jumps over the lazy dog and the cat naps while the fox runs\"",
+    "",
+    "def count_words@N@(text)",
+    "  §null_deref§counts = Hash.new(0)§counts = {}§",
+    "  text.split.each { |w| counts[w] += 1 }",
+    "  counts",
+    "end",
+    "",
+    "def top_word@N@(counts)",
+    "  best = \"\"",
+    "  best_n = 0",
+    "  counts.keys.sort.each do |w|",
+    "    §inverted_condition§if counts[w] > best_n§if counts[w] < best_n§",
+    "      best = w",
+    "      best_n = counts[w]",
+    "    end",
+    "  end",
+    "  [best, best_n]",
+    "end",
+    "",
+    "def @T@",
+    "  text = ([TEXT@N@] * @A@).join(\" \")",
+    "  counts = count_words@N@(text)",
+    "  word, n = top_word@N@(counts)",
+    "  total = counts.values.sum",
+    "  letters = Set.new(counts.keys.map { |w| w[0] })",
+    "  fails = 0",
+    "  fails += 1 if total != text.split.size",
+    "  §wrong_operator§fails += 1 if word != \"the\" || n != 4 * @A@§fails += 1 if word != \"the\" && n != 4 * @A@§",
+    "  fails += 1 if counts.fetch(\"fox\", 0) != 2 * @A@",
+    "  puts \"words@N@: #{total} words, #{counts.size} distinct, #{letters.size} letters, top #{word} x#{n}\"",
+    "  fails",
+    "end"
+   ]
+  },
+  {
+   "id": "fsm",
+   "p": {
+    "A": [
+     10,
+     60
+    ],
+    "B": [
+     2,
+     7
+    ]
+   },
+   "code": [
+    "TRANS@N@ = {",
+    "  %w[locked coin] => \"open\",",
+    "  %w[locked push] => \"locked\",",
+    "  %w[open push] => \"locked\",",
+    "  %w[open coin] => \"open\"",
+    "}.freeze",
+    "",
+    "def step@N@(state, event)",
+    "  TRANS@N@.fetch([state, event], \"error\")",
+    "end",
+    "",
+    "def run_fsm@N@(events)",
+    "  state = \"locked\"",
+    "  passed = 0",
+    "  refunds = 0",
+    "  events.each do |e|",
+    "    nxt = step@N@(state, e)",
+    "    §inverted_condition§passed += 1 if state == \"open\" && e == \"push\"§passed += 1 if state != \"open\" && e == \"push\"§",
+    "    refunds += 1 if state == \"open\" && e == \"coin\"",
+    "    state = nxt",
+    "  end",
+    "  [state, passed, refunds]",
+    "end",
+    "",
+    "def @T@",
+    "  events = []",
+    "  @A@.times do |i|",
+    "    events << (i % 3 != 2 ? \"coin\" : \"push\")",
+    "    §off_by_one§events << \"push\" if i % @B@ == 0§events << \"push\" if i % @B@ == 1§",
+    "  end",
+    "  state, passed, refunds = run_fsm@N@(events)",
+    "  coins = events.count(\"coin\")",
+    "  fails = 0",
+    "  fails += 1 if passed + refunds > coins",
+    "  fails += 1 unless %w[locked open].include?(state)",
+    "  puts \"fsm@N@: #{events.size} events, passed #{passed}, refunds #{refunds}, end #{state}\"",
+    "  fails",
+    "end"
+   ]
+  },
+  {
+   "id": "matrix",
+   "p": {
+    "A": [
+     3,
+     7
+    ],
+    "B": [
+     1,
+     999
+    ],
+    "C": [
+     1,
+     999
+    ]
+   },
+   "code": [
+    "def make_matrix@N@(n, seed)",
+    "  x = seed",
+    "  Array.new(n) do",
+    "    Array.new(n) do",
+    "      x = (x * 75 + 74) % 65537",
+    "      x % 10",
+    "    end",
+    "  end",
+    "end",
+    "",
+    "def mat_mul@N@(a, b)",
+    "  n = a.size",
+    "  Array.new(n) do |i|",
+    "    Array.new(n) do |j|",
+    "      s = 0",
+    "      §off_by_one§(0...n).each { |k| s += a[i][k] * b[k][j] }§(0...n - 1).each { |k| s += a[i][k] * b[k][j] }§",
+    "      s",
+    "    end",
+    "  end",
+    "end",
+    "",
+    "def trace@N@(m)",
+    "  §wrong_return§(0...m.size).sum { |i| m[i][i] }§(0...m.size).sum { |i| m[0][i] }§",
+    "end",
+    "",
+    "def @T@",
+    "  n = @A@",
+    "  a = make_matrix@N@(n, @B@)",
+    "  b = make_matrix@N@(n, @C@)",
+    "  ab = mat_mul@N@(a, b)",
+    "  fails = ab.transpose == mat_mul@N@(b.transpose, a.transpose) ? 0 : 1",
+    "  t1 = trace@N@(ab)",
+    "  t2 = trace@N@(mat_mul@N@(b, a))",
+    "  §wrong_operator§fails += 1 if t1 != t2§fails += 1 if t1 == t2§",
+    "  puts \"matrix@N@: #{n}x#{n} trace #{t1} corner #{ab[n - 1][n - 1]}\"",
+    "  fails",
+    "end"
+   ]
+  },
+  {
+   "id": "ledger",
+   "p": {
+    "A": [
+     50,
+     500
+    ],
+    "B": [
+     10,
+     40
+    ],
+    "C": [
+     3,
+     50
+    ]
+   },
+   "code": [
+    "class Account@N@",
+    "  attr_reader :name, :balance, :history",
+    "",
+    "  def initialize(name, balance)",
+    "    @name = name",
+    "    @balance = balance",
+    "    @history = []",
+    "  end",
+    "",
+    "  def apply(kind, amount)",
+    "    if kind == :deposit",
+    "      @balance += amount",
+    "    else",
+    "      §inverted_condition§if amount > @balance§if amount < @balance§",
+    "        @history << [:rejected, amount]",
+    "        return false",
+    "      end",
+    "      §wrong_operator§@balance -= amount§@balance += amount§",
+    "    end",
+    "    @history << [kind, amount]",
+    "    true",
+    "  end",
+    "end",
+    "",
+    "def @T@",
+    "  acct = Account@N@.new(\"main\", @A@)",
+    "  deposits = 0",
+    "  withdrawals = 0",
+    "  rejected = 0",
+    "  @B@.times do |i|",
+    "    amount = (i * @C@) % 97 + 1",
+    "    kind = (i % 3).zero? ? :deposit : :withdraw",
+    "    if acct.apply(kind, amount)",
+    "      if kind == :deposit",
+    "        deposits += amount",
+    "      else",
+    "        withdrawals += amount",
+    "      end",
+    "    else",
+    "      rejected += 1",
+    "    end",
+    "  end",
+    "  fails = 0",
+    "  fails += 1 if acct.balance != @A@ + deposits - withdrawals",
+    "  fails += 1 if acct.balance.negative?",
+    "  puts \"ledger@N@: balance #{acct.balance}, in #{deposits}, out #{withdrawals}, rejected #{rejected}\"",
+    "  fails",
+    "end"
+   ]
+  },
+  {
+   "id": "rle",
+   "p": {
+    "A": [
+     1,
+     7
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "def rle_encode@N@(s)",
+    "  out = +\"\"",
+    "  i = 0",
+    "  while i < s.length",
+    "    j = i",
+    "    j += 1 while j < s.length && s[j] == s[i]",
+    "    out << (§off_by_one§j - i§j - i - 1§).to_s << s[i]",
+    "    i = j",
+    "  end",
+    "  out",
+    "end",
+    "",
+    "def rle_decode@N@(s)",
+    "  out = +\"\"",
+    "  num = +\"\"",
+    "  s.each_char do |ch|",
+    "    if ch =~ /\\d/",
+    "      num << ch",
+    "    else",
+    "      §type_mismatch§out << ch * num.to_i§out << ch * num§",
+    "      num = +\"\"",
+    "    end",
+    "  end",
+    "  out",
+    "end",
+    "",
+    "def @T@",
+    "  base = \"abcabcxyz\" * @B@",
+    "  src = base.chars.each_with_index.map { |ch, k| ch * ((k * @A@) % 5 + 1) }.join",
+    "  enc = rle_encode@N@(src)",
+    "  dec = rle_decode@N@(enc)",
+    "  h = 0",
+    "  enc.each_byte { |c| h = (h * 31 + c) % 1_000_000_007 }",
+    "  fails = dec == src ? 0 : 1",
+    "  puts \"rle@N@: #{src.size} -> #{enc.size} chars, hash #{h}\"",
+    "  fails",
+    "end"
+   ]
+  },
+  {
+   "id": "inventory",
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     1,
+     90
+    ],
+    "C": [
+     1,
+     20
+    ]
+   },
+   "code": [
+    "def parse_row@N@(line)",
+    "  name, qty, price = line.split(\",\")",
+    "  [name, Integer(qty), Integer(price)]",
+    "end",
+    "",
+    "def @T@",
+    "  path = \"inventory@N@.csv\"",
+    "  items = [[\"bolt\", @A@, 3], [\"nut\", @B@, 1], [\"gear\", @C@, 12], [\"spring\", @A@ + @C@, 2]]",
+    "  out = File.open(path, \"w\")",
+    "  items.each { |name, qty, price| out.write(\"#{name},#{qty},#{price}\\n\") }",
+    "  §resource_leak§out.close§§",
+    "  rows = File.readlines(path, chomp: true).map { |line| parse_row@N@(line) }",
+    "  File.delete(path)",
+    "  value = 0",
+    "  rows.each do |_name, qty, price|",
+    "    §wrong_operator§value += qty * price§value += qty + price§",
+    "  end",
+    "  fails = rows.size == items.size ? 0 : 1",
+    "  puts \"inventory@N@: #{rows.size} rows, stock value #{value}\"",
+    "  fails",
+    "end"
+   ]
+  }
+ ],
+ "ext": "rb",
+ "names": {
+  "main": "main.rb",
+  "mod": "mod_{x}.rb"
+ },
+ "ns": {
+  "main": "",
+  "mod": ""
+ },
+ "pub": {
+  "main": "",
+  "mod": ""
+ },
+ "call": "  fails += {fn}()",
+ "run": {
+  "build": "",
+  "cmd": "ruby %MAIN%"
+ },
+ "tools": {
+  "build": "",
+  "run": "ruby"
+ },
+ "certain": [
+  "syntax",
+  "wrong_import"
+ ],
+ "memMB": 512,
+ "rx": [
+  {
+   "kind": "syntax",
+   "re": "^(\\s*)end\\s*$",
+   "to": "$1",
+   "desc": "missing 'end'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(.*)\\)(\\s*)$",
+   "to": "$1$2",
+   "balanced": true,
+   "desc": "missing closing ')'"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^require_relative \"mod_(\\w+)\"$",
+   "to": "require_relative \"mod$1\"",
+   "zone": "head",
+   "desc": "require_relative names a file that does not exist (missing '_')"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^require \"set\"$",
+   "to": "require \"sets\"",
+   "zone": "head",
+   "desc": "requires 'sets' instead of the standard library 'set'"
+  }
+ ],
+ "import": [
+  "require_relative \"{mod}\""
+ ],
+ "main": [
+  "def main",
+  "  fails = 0",
+  "%CALLS%",
+  "  puts \"== %N% self-tests, #{fails} failed ==\"",
+  "  fails.zero? ? 0 : 1",
+  "end",
+  "",
+  "exit(main)"
+ ],
+ "snippets": [
+  {
+   "id": "sum",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     1,
+     99
+    ],
+    "C": [
+     1,
+     99
+    ],
+    "D": [
+     2,
+     9
+    ]
+   },
+   "code": [
+    "puts [@A@, @B@, @C@].§undefined_name§sum§summ§ §wrong_operator§/§*§ @D@"
+   ]
+  },
+  {
+   "id": "slice",
+   "size": 1,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ],
+    "A": [
+     3,
+     6
+    ],
+    "B": [
+     1,
+     99
+    ]
+   },
+   "code": [
+    "puts \"@W@\"[§off_by_one§1§0§...@A@].§undefined_name§upcase§upcases§ + §type_mismatch§@B@.to_s§@B@§"
+   ]
+  },
+  {
+   "id": "parity",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     2,
+     12
+    ]
+   },
+   "code": [
+    "puts \"#{@A@ % 2 §inverted_condition§==§!=§ 0 ? \"even\" : \"odd\"} #{@A@ §wrong_operator§*§-§ @B@}\""
+   ]
+  },
+  {
+   "id": "factorial",
+   "size": 5,
+   "p": {
+    "A": [
+     3,
+     10
+    ]
+   },
+   "code": [
+    "n = @A@",
+    "total = 1",
+    "(1§off_by_one§..§...§n).each { |i| total §wrong_operator§*=§+=§ i }",
+    "puts \"#{n} #{§undefined_name§total§totl§}\""
+   ]
+  },
+  {
+   "id": "clamp",
+   "size": 5,
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     5,
+     20
+    ],
+    "C": [
+     25,
+     60
+    ]
+   },
+   "code": [
+    "def clamp(x, lo, hi)",
+    "  §wrong_return§return lo§return hi§ if x §inverted_condition§<§>§ lo",
+    "  [x, hi].min",
+    "end",
+    "puts \"#{clamp(@A@, @B@, @C@)} #{clamp(-@A@, @B@, @C@)}\""
+   ]
+  },
+  {
+   "id": "vowels",
+   "size": 5,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ]
+   },
+   "code": [
+    "word = \"@W@\"",
+    "vowels = word.chars.count { |ch| §inverted_condition§\"aeiou\".include?(ch)§!\"aeiou\".include?(ch)§ }",
+    "puts word.§undefined_name§reverse§revers§ + \" \" + §type_mismatch§vowels.to_s§vowels§"
+   ]
+  },
+  {
+   "id": "primes",
+   "size": 10,
+   "p": {
+    "A": [
+     20,
+     200
+    ]
+   },
+   "code": [
+    "def prime?(n)",
+    "  return false if n < 2",
+    "  (2§off_by_one§..§...§Integer.sqrt(n)).each do |d|",
+    "    return false if n % d §inverted_condition§==§!=§ 0",
+    "  end",
+    "  §wrong_return§true§false§",
+    "end",
+    "",
+    "primes = (0...@A@).select { |n| §undefined_name§prime?§primes?§(n) }",
+    "puts \"#{primes.size} #{primes.last}\""
+   ]
+  },
+  {
+   "id": "gcd",
+   "size": 10,
+   "p": {
+    "A": [
+     12,
+     240
+    ],
+    "B": [
+     8,
+     180
+    ]
+   },
+   "code": [
+    "def gcd(a, b)",
+    "  a, b = b, §wrong_operator§a % b§b % a§ while b != 0",
+    "  §wrong_return§a§b§",
+    "end",
+    "",
+    "def lcm(a, b)",
+    "  a * b / §undefined_name§gcd§gdc§(a, b)",
+    "end",
+    "",
+    "puts \"#{gcd(@A@, @B@)} #{lcm(@A@, @B@)}\""
+   ]
+  },
+  {
+   "id": "rle",
+   "size": 25,
+   "p": {
+    "A": [
+     1,
+     12
+    ],
+    "B": [
+     1,
+     12
+    ],
+    "C": [
+     1,
+     12
+    ]
+   },
+   "code": [
+    "def encode(s)",
+    "  out = \"\"",
+    "  i = 0",
+    "  while i < s.size",
+    "    j = i",
+    "    j += 1 while j < s.size && s[j] == s[i]",
+    "    out << §type_mismatch§(j - i).to_s§(j - i)§ << s[i]",
+    "    i = j",
+    "  end",
+    "  out",
+    "end",
+    "",
+    "def decode(s)",
+    "  out = \"\"",
+    "  s.scan(/(\\d+)(\\D)/) { |num, ch| out << ch * §off_by_one§num.to_i§(num.to_i - 1)§ }",
+    "  §wrong_return§out§s§",
+    "end",
+    "",
+    "text = \"a\" * @A@ + \"b\" * @B@ + \"c\" * @C@ + \"a\"",
+    "packed = encode(text)",
+    "puts \"#{packed} #{decode(packed) §inverted_condition§==§!=§ text} #{text.§undefined_name§size§sise§}\""
+   ]
+  },
+  {
+   "id": "ledger",
+   "size": 25,
+   "p": {
+    "A": [
+     20,
+     90
+    ],
+    "B": [
+     10,
+     80
+    ],
+    "C": [
+     5,
+     60
+    ],
+    "D": [
+     30,
+     120
+    ]
+   },
+   "code": [
+    "def apply(balance, kind, amount)",
+    "  return [balance §wrong_operator§+§-§ amount, true] if kind == :deposit",
+    "  return [balance, false] if amount §inverted_condition§>§<§ balance",
+    "  [balance - amount, true]",
+    "end",
+    "",
+    "moves = [[:deposit, @A@], [:withdraw, @B@], [:deposit, @C@], [:withdraw, @D@], [:withdraw, @B@]]",
+    "balance = 0",
+    "rejected = 0",
+    "history = []",
+    "moves.each do |kind, amount|",
+    "  balance, ok = apply(balance, kind, amount)",
+    "  rejected §wrong_operator§+=§=§ 1 unless ok",
+    "  history §undefined_name§<<§<<<§ balance",
+    "end",
+    "puts \"balance #{balance} rejected #{rejected} moves #{moves.size}\"",
+    "puts \"history \" + history.join(\" \")"
+   ]
+  },
+  {
+   "id": "stats",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     9999
+    ],
+    "B": [
+     7,
+     20
+    ]
+   },
+   "code": [
+    "def lcg(seed, n)",
+    "  x = seed",
+    "  Array.new(n) do",
+    "    x = (x * 75 §wrong_operator§+§-§ 74) % 65537",
+    "    x % 100",
+    "  end",
+    "end",
+    "",
+    "def insertion_sort(xs)",
+    "  a = xs.dup",
+    "  (1...a.size).each do |i|",
+    "    key = a[i]",
+    "    j = i - 1",
+    "    while j >= 0 && a[j] §inverted_condition§>§<§ key",
+    "      a[j + 1] = a[j]",
+    "      j -= 1",
+    "    end",
+    "    §off_by_one§a[j + 1] = key§a[j] = key§",
+    "  end",
+    "  a",
+    "end",
+    "",
+    "def median(xs)",
+    "  mid = xs.size / 2",
+    "  return xs[mid] if xs.size % 2 §inverted_condition§==§!=§ 1",
+    "  (xs[mid - 1] + xs[mid]) / 2",
+    "end",
+    "",
+    "def mode(xs)",
+    "  counts = Hash.new(0)",
+    "  xs.each { |x| §undefined_name§counts§count§[x] += 1 }",
+    "  best = xs[0]",
+    "  xs.each { |x| best = x if counts[x] > counts[best] }",
+    "  §wrong_return§best§xs[-1]§",
+    "end",
+    "",
+    "data = lcg(@A@, @B@)",
+    "s = insertion_sort(data)",
+    "puts \"data: \" + data.join(\" \")",
+    "puts \"sorted: \" + s.join(\" \")",
+    "puts \"min #{s[0]} max #{s[-1]} sum \" + §type_mismatch§data.sum.to_s§data.sum§",
+    "puts \"median #{median(s)} mode #{mode(data)}\""
+   ]
+  },
+  {
+   "id": "cipher",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     25
+    ],
+    "W": [
+     "the quick brown fox jumps over the lazy dog",
+     "pack my box with five dozen liquor jugs",
+     "sphinx of black quartz judge my vow",
+     "how vexingly quick daft zebras jump"
+    ],
+    "V": [
+     "radar",
+     "civic",
+     "kayak",
+     "rotor",
+     "stats"
+    ]
+   },
+   "code": [
+    "SENTENCE = \"@W@\"",
+    "",
+    "def shift(text, key)",
+    "  text.chars.map do |ch|",
+    "    if ch >= \"a\" && ch <= \"z\"",
+    "      ((ch.ord - 97 §wrong_operator§+§-§ key) % 26 + 97).chr",
+    "    else",
+    "      ch",
+    "    end",
+    "  end.join",
+    "end",
+    "",
+    "def longest(words)",
+    "  best = \"\"",
+    "  words.each { |w| best = w if w.size §inverted_condition§>§<§ best.size }",
+    "  best",
+    "end",
+    "",
+    "def palindrome?(w)",
+    "  i = 0",
+    "  j = w.size §off_by_one§- 1§§",
+    "  while i < j",
+    "    §wrong_return§return false§return true§ if w[i] != w[j]",
+    "    i += 1",
+    "    j -= 1",
+    "  end",
+    "  true",
+    "end",
+    "",
+    "words = SENTENCE.split + [\"level\", \"@V@\", \"noon\"]",
+    "secret = shift(SENTENCE, @A@)",
+    "puts secret",
+    "puts shift(secret, 26 - @A@) == SENTENCE",
+    "puts \"words #{words.size} longest #{§undefined_name§longest§longst§(words)}\"",
+    "puts \"palindromes #{words.count { |w| palindrome?(w) }}\""
+   ]
+  }
+ ]
+}

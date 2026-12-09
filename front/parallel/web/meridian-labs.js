@@ -1,0 +1,286 @@
+/* meridian-labs.js 3.0.17: Labs, one place for testing on this phone.
+   One shell around the engines that were spread over Tools: Repro Lab (meridian-lab.js / meridian-repro.js), the Android
+   Engineering Engine (modules/android-lab), test material you import, and the Library of sources. The code Generator and
+   the Forge are the Fixer's practice options and live on the Fixer page; when a Lab needs a repair it opens the Fixer
+   (fixer(cmd, out)) and the screen moves there. Every tab shows the same target bar: which phone, which Android, which kernel and
+   vendor build, which sandbox session, which imported component. Everything a Lab copies, unpacks or removes happens
+   inside the session folder ($HOME/.meridian/labs/<session>); the original files are only read, never changed.
+   Page state: view "labs", more = the tab (test, repro, engine, material, library). */
+(function (W) {
+  "use strict";
+  var D = W.document, KEY = "m-labs";
+  function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function $(id) { return D.getElementById(id); }
+  function say(m) { try { W.toast(m); } catch (e) { } }
+  function load() { try { return JSON.parse(W.localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
+  var S = load();
+  S.items = S.items || []; S.set = S.set || {}; S.env = S.env || null;
+  function save() { try { W.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+
+  /* ---------------- settings: each slider changes what a Lab really does ---------------- */
+  var SET = [
+    { k: "cap", label: "Sandbox size limit", unit: "MB", min: 64, max: 8192, step: 64, def: 1024, what: "Material bigger than this is not copied in. Checked with du before the copy." },
+    { k: "secs", label: "Time per Lab command", unit: "s", min: 10, max: 900, step: 10, def: 120, what: "A copy, an inspection or a hash that runs longer is stopped (timeout)." },
+    { k: "lines", label: "Lines shown when you inspect", unit: "lines", min: 20, max: 1000, step: 20, def: 120, what: "How much of a listing or a file Inspect shows." }
+  ];
+  function set(k) { var d = SET.filter(function (s) { return s.k === k; })[0]; var v = Number(S.set[k]); return isFinite(v) && v >= d.min && v <= d.max ? v : d.def; }
+
+  /* ---------------- the shell ---------------- */
+  function run(sh) {
+    return new Promise(function (res) {
+      var X = W.MeridianRepro; if (!X || !X.sh) { res(null); return; }
+      X.sh(sh).then(function (o) { res(o == null ? null : String(o)); }, function () { res(null); });
+    });
+  }
+  function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+  /* a path you typed, for the shell: ~ becomes $HOME (outside the quotes, so it expands); the rest is quoted */
+  function qp(p) { p = String(p).trim(); if (/^~(\/|$)/.test(p)) return '"$HOME"' + (p.length > 1 ? q(p.slice(1)) : ""); return q(p); }
+  function okSrc(p) { p = String(p || "").trim(); return p && !/[\n\r\0]/.test(p) && p.length < 1024; }
+  function sid() { if (!S.sid) { var d = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; }; S.sid = "lab-" + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); save(); } return S.sid; }
+  function root() { return '"$HOME/.meridian/labs/' + sid() + '"'; }
+  function tmo() { return "timeout " + set("secs") + " "; }
+
+  /* ---------------- the target: this phone, read from Android ---------------- */
+  var ENV_SH = [
+    'echo "model=$(getprop ro.product.model)"', 'echo "maker=$(getprop ro.product.manufacturer)"', 'echo "device=$(getprop ro.product.device)"',
+    'echo "android=$(getprop ro.build.version.release)/$(getprop ro.build.version.sdk)"', 'echo "kernel=$(uname -r)"', 'echo "abi=$(getprop ro.product.cpu.abi)"',
+    'echo "soc=$(getprop ro.soc.model)"', 'echo "vendor=$(getprop ro.vendor.build.fingerprint)"', 'echo "patch=$(getprop ro.build.version.security_patch)"',
+    'echo "termux=${TERMUX_VERSION:-}"', 'echo "free=$(df -k "$HOME" 2>/dev/null | awk \'NR==2{print $4}\')"'
+  ].join("\n");
+  var reading = false;
+  function readEnv(paint) {
+    if (reading) return; reading = true;
+    run("echo __E\n" + ENV_SH + "\necho __Z").then(function (o) {
+      reading = false;
+      var i = o ? o.indexOf("__E") : -1, j = o ? o.indexOf("__Z") : -1;
+      if (i < 0 || j < 0) { if (paint) say("Termux did not answer; the target bar shows the last reading."); return; }
+      var e = { at: Date.now() };
+      o.slice(i + 3, j).split("\n").forEach(function (l) { var m = l.match(/^(\w+)=(.*)$/); if (m) e[m[1]] = m[2].trim(); });
+      S.env = e; save(); repaintBar();
+    });
+  }
+  function ago(t) { var s = Math.round((Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); }
+  function active() { return S.items.filter(function (x) { return x.id === S.active; })[0] || null; }
+  function barHtml() {
+    var e = S.env || {}, a = active(), k = function (v) { return v ? E(v) : '<i class="lbx-un">not read yet</i>'; };
+    return '<section class="lbx-bar" id="lbxbar" aria-label="What is being tested">'
+      + '<div class="lbx-bh"><b>Target</b><span class="lbx-pill">this phone · read-only</span><button type="button" class="lbx-mini" data-lbx="env">' + (reading ? "Reading…" : "Read again") + '</button></div>'
+      + '<dl class="lbx-facts"><dt>Device</dt><dd>' + k(e.model ? (e.maker ? e.maker + " " : "") + e.model + (e.device ? " (" + e.device + ")" : "") : "") + '</dd>'
+      + '<dt>Android</dt><dd>' + k(e.android ? e.android.replace("/", " · API ") + (e.patch ? " · patch " + e.patch : "") : "") + '</dd>'
+      + '<dt>Kernel</dt><dd>' + k(e.kernel) + '</dd><dt>Chip</dt><dd>' + k([e.soc, e.abi].filter(Boolean).join(" · ")) + '</dd>'
+      + '<dt>Vendor</dt><dd class="lbx-mono">' + k(e.vendor) + '</dd><dt>Termux</dt><dd>' + k(e.termux) + '</dd>'
+      + '<dt>Sandbox</dt><dd class="lbx-mono">~/.meridian/labs/' + E(sid()) + ' <button type="button" class="lbx-mini" data-lbx="newsess">New session</button></dd>'
+      + '<dt>Component</dt><dd>' + (a ? E(KIND[a.kind] + " · " + a.name) + ' <span class="lbx-mono">sha ' + E((a.sha || "—").slice(0, 12)) + '</span>' : '<i class="lbx-un">none chosen: Labs test this phone itself</i>') + '</dd></dl>'
+      + (e.at ? '<p class="lbx-fine">Read from Android ' + E(ago(e.at)) + '.</p>' : '') + '</section>';
+  }
+  function repaintBar() { var b = $("lbxbar"); if (b) b.outerHTML = barHtml(); }
+
+  /* ---------------- tabs ---------------- */
+  var TABS = [
+    ["test", "Test", "Labs' test engine: it discovers every test that fits the target (this phone, your material or a fetched source), runs them, follows failures with more tests and keeps the evidence. The Android Auto feed repeats it and marks regressions.", ["Discover", "Run", "Follow failures", "Report"]],
+    ["build", "Build", "Android parts, made and repaired the Fixer's way: practice cases with 1 to 3 faults at four levels (HAL stacks, kernel drivers, device trees, init, SELinux, VINTF, Android.bp, Kconfig), components you describe, your own files, and the whole phone mapped layer by layer.", ["Write", "Check", "Repair", "Verify and build"]],
+    ["repro", "Reproduce", "Turn a failure into a package that runs again: its files, its exact commands, what came out and this environment. Then make it smaller and prove the fix.", ["Capture", "Replay", "Smallest case", "Prove the fix"]],
+    ["engine", "Engineer", "The Android Engineering Engine: cases about Android parts (HALs, services, kernel interfaces) worked in its own sessions, checked before anything is approved.", ["Pick a case", "Check environment", "Run", "Score and approve"]],
+    ["material", "Material", "Bring your own kernel source, vendor files, system images, repositories, configs and patches into the sandbox. The original is only read; the Lab works on the copy.", ["Point to it", "Check size", "Copy in", "Inspect, test, replace"]],
+    ["library", "Library", "Where the material comes from: official sources first, each with its maintainer, branch, license and the date it was looked at. Unclear licenses are kept apart.", ["Find a source", "Check the license", "Fetch into the sandbox", "Record its hash"]]
+  ];
+  /* "more" is the page's own top-level let: other scripts see it by name, not on window */
+  function cur() { try { var m = typeof more !== "undefined" ? more : ""; for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === m) return m; } catch (e) { } return S.tab && TABS.some(function (t) { return t[0] === S.tab; }) ? S.tab : "test"; }
+  function stages(t) { return '<ol class="lbx-stages">' + t[3].map(function (s, i) { return '<li><span>' + (i + 1) + '</span>' + E(s) + '</li>'; }).join("") + '</ol>'; }
+  function html() {
+    var c = cur(), t = TABS.filter(function (x) { return x[0] === c; })[0];
+    S.tab = c; save();
+    try { if (typeof more !== "undefined" && more !== c) more = c; } catch (e) { }   /* the page's tab is the Lab you see */
+    setTimeout(after, 0);
+    return '<div class="stack lbx">'
+      + '<section class="lbx-head"><p class="pmkick">Parallel · Labs</p><h2>Labs</h2><p class="lbx-lede">Test on this phone, inside a sandbox. Pick what you want to do; the target bar always says what is being tested.</p></section>'
+      + barHtml()
+      + '<div class="lbx-tabs" role="tablist">' + TABS.map(function (x) { return '<button type="button" role="tab" data-lbxtab="' + x[0] + '" aria-selected="' + (x[0] === c) + '"' + (x[0] === c ? ' class="on"' : '') + '>' + E(x[1]) + '</button>'; }).join("") + '</div>'
+      + '<section class="lbx-about"><p>' + E(t[2]) + '</p>' + stages(t) + '</section>'
+      + '<div id="lbxbody">' + body(c) + '</div></div>';
+  }
+  function body(c) {
+    if (c === "test") return W.MeridianLabsEngine ? W.MeridianLabsEngine.html() : miss("Labs' test engine (meridian-labs-engine.js)");
+    if (c === "build") return W.MeridianAndroidGen ? W.MeridianAndroidGen.html() : miss("Labs' Android generator (meridian-android-gen.js)");
+    if (c === "repro") return W.ParallelLab ? W.ParallelLab.reproHtml() : miss("Repro Lab (meridian-lab.js)");
+    if (c === "engine") return '<div id="aelab"></div>';
+    if (c === "material") return materialHtml();
+    if (c === "library") return W.MeridianLabsLibrary ? W.MeridianLabsLibrary.html() : miss("the Library (meridian-labs-library.js)");
+    return "";
+  }
+  function miss(n) { return '<article class="pmcard"><b>Not in this build</b><p class="pmfine">' + E(n) + ' did not load. Nothing was run.</p></article>'; }
+  function after() {
+    var c = cur();
+    if (c === "repro" && W.ParallelLab) { try { var st = W.ParallelLab.state(); if (st) st.page = "repro"; W.ParallelLab.bind(); } catch (e) { } }
+    if (c === "engine" && typeof W.mountEngine === "function") W.mountEngine();
+    if (!S.env || Date.now() - S.env.at > 6 * 3600 * 1000) readEnv(false);
+  }
+
+  /* ---------------- material ---------------- */
+  var KIND = { kernel: "Kernel source or config", vendor: "Vendor files", system: "System image", repo: "Repository or archive", patch: "Config or patch", other: "Other" };
+  var M = { src: "", kind: "kernel", check: null, busy: "", out: "", sel: null, fail: null };
+  /* A Lab that needs a repair hands the failed command and what it printed to the Fixer; the screen moves to the Fixer page */
+  function fixer(cmd, out) {
+    if (typeof W.pmDiagnose !== "function") { say("The Fixer is not in this build."); return false; }
+    W.pmDiagnose({ cmd: String(cmd || ""), out: String(out || ""), cwd: "~/.meridian/labs/" + sid() });
+    return true;
+  }
+  function size(b) { b = Number(b) || 0; return b >= 1073741824 ? (b / 1073741824).toFixed(2) + " GB" : b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : b >= 1024 ? Math.round(b / 1024) + " KB" : b + " B"; }
+  function materialHtml() {
+    var c = M.check, cap = set("cap") * 1048576;
+    var h = '<section class="pmcard lbx-mat" id="lbxmat"><b class="pmlbl">Bring material into the sandbox</b>'
+      + '<p class="pmfine">A file or a folder on this phone, for example <code>~/storage/downloads/kernel.tar.gz</code>. It is copied into <code>~/.meridian/labs/' + E(sid()) + '/import</code>; the original stays as it is.</p>'
+      + '<label class="lbx-l">Path<input id="lbxsrc" type="text" autocomplete="off" spellcheck="false" value="' + E(M.src) + '" placeholder="~/storage/downloads/…"></label>'
+      + '<label class="lbx-l">What it is<select id="lbxkind">' + Object.keys(KIND).map(function (k) { return '<option value="' + k + '"' + (k === M.kind ? " selected" : "") + '>' + E(KIND[k]) + '</option>'; }).join("") + '</select></label>'
+      + '<div class="lbx-row"><button type="button" class="ghost" data-lbx="check"' + (M.busy ? " disabled" : "") + '>Check it</button><button type="button" class="btn" data-lbx="copy"' + (M.busy || !c || !c.ok || c.bytes > cap ? " disabled" : "") + '>Copy into the sandbox</button></div>';
+    if (c) h += '<div class="lbx-check ' + (c.ok ? (c.bytes > cap ? "warn" : "ok") : "bad") + '">' + (c.ok ? '<b>' + E(c.type === "d" ? "Folder" : "File") + ' · ' + E(size(c.bytes)) + '</b>' + (c.what ? ' <span>' + E(c.what) + '</span>' : '') + (c.bytes > cap ? '<p>Bigger than the sandbox size limit (' + E(size(cap)) + '). Raise it in Settings below, or pick a smaller part.</p>' : '<p>Will run: <code>' + E(copyCmd(true)) + '</code></p>') : '<b>Not found</b><p>' + E(c.err || "Termux cannot read that path.") + '</p>') + '</div>';
+    if (M.busy) h += '<p class="lbx-busy">' + E(M.busy) + '</p>';
+    h += '</section><section class="pmcard"><b class="pmlbl">In this session (' + S.items.filter(function (x) { return x.sid === sid(); }).length + ')</b>';
+    var mine = S.items.filter(function (x) { return x.sid === sid(); });
+    if (!mine.length) h += '<p class="pmfine">Nothing imported yet. Labs then test this phone itself.</p>';
+    mine.forEach(function (x) {
+      h += '<div class="lbx-item' + (x.id === S.active ? " on" : "") + '"><div class="lbx-it"><b>' + E(x.name) + '</b><span>' + E(KIND[x.kind]) + ' · ' + E(size(x.bytes)) + ' · ' + E(x.files ? x.files + " files" : "file") + '</span>'
+        + '<small class="lbx-mono">sha256 ' + E(x.sha || "—") + '</small><small>from ' + E(x.src) + ' · ' + E(ago(x.at)) + '</small></div>'
+        + '<div class="lbx-row"><button type="button" class="ghost" data-lbxi="target" data-id="' + E(x.id) + '">' + (x.id === S.active ? "Chosen" : "Test this") + '</button><button type="button" class="ghost" data-lbxi="inspect" data-id="' + E(x.id) + '">Inspect</button><button type="button" class="ghost" data-lbxi="replace" data-id="' + E(x.id) + '">Replace</button><button type="button" class="ghost" data-lbxi="remove" data-id="' + E(x.id) + '">Remove</button></div></div>';
+    });
+    if (M.out) h += '<pre class="lbx-out" id="lbxout">' + E(M.out) + '</pre>';
+    if (M.fail) h += '<div class="lbx-row"><button type="button" class="btn" data-lbx="fixer">Open in the Fixer</button></div>';
+    h += '</section>' + settingsHtml();
+    return h;
+  }
+  function settingsHtml() {
+    return '<section class="pmcard lbx-set"><b class="pmlbl">Settings</b>' + SET.map(function (s) {
+      var v = set(s.k);
+      return '<label class="lbx-sl"><span><b>' + E(s.label) + '</b><output id="lbxv-' + s.k + '">' + E(v + " " + s.unit) + '</output></span>'
+        + '<input type="range" min="' + s.min + '" max="' + s.max + '" step="' + s.step + '" value="' + v + '" data-lbxset="' + s.k + '" aria-label="' + E(s.label) + '">'
+        + '<small>' + E(s.min + "–" + s.max + " " + s.unit + ". " + s.what) + '</small></label>';
+    }).join("") + '</section>';
+  }
+  function dest(kind) { return root() + '/import/' + kind; }
+  function copyCmd(show) {
+    var src = show ? M.src.trim() : null;
+    return show ? 'cp -a -- ' + src + ' ~/.meridian/labs/' + sid() + '/import/' + M.kind + '/' : "";
+  }
+  function paintMat() { var el = $("lbxbody"); if (el && cur() === "material") el.innerHTML = materialHtml(); }
+  function check() {
+    M.src = ($("lbxsrc") || {}).value || M.src; M.kind = ($("lbxkind") || {}).value || M.kind;
+    if (!okSrc(M.src)) { say("Type the path of a file or folder first."); return; }
+    M.busy = "Looking at it…"; M.check = null; paintMat();
+    var p = qp(M.src);
+    run('P=' + p + '\nif [ -d "$P" ]; then echo "T=d"; elif [ -f "$P" ]; then echo "T=f"; else echo "T=none"; fi\n[ -e "$P" ] && echo "B=$(' + tmo() + 'du -sb -- "$P" 2>/dev/null | cut -f1)"\n[ -f "$P" ] && command -v file >/dev/null && echo "W=$(file -b -- "$P" | head -c 120)"\necho __OK').then(function (o) {
+      M.busy = "";
+      if (o == null || o.indexOf("__OK") < 0) { M.check = { ok: false, err: "Termux did not answer. Is it connected?" }; paintMat(); return; }
+      var g = function (k) { var m = o.match(new RegExp("^" + k + "=(.*)$", "m")); return m ? m[1].trim() : ""; };
+      var t = g("T");
+      M.check = t === "none" ? { ok: false, err: "Nothing at " + M.src + ". Termux sees ~/storage only after termux-setup-storage." } : { ok: true, type: t, bytes: Number(g("B")) || 0, what: g("W") };
+      paintMat();
+    });
+  }
+  function copy(replaceId) {
+    var x = replaceId ? S.items.filter(function (i) { return i.id === replaceId; })[0] : null;
+    var src = x ? x.src : M.src, kind = x ? x.kind : M.kind;
+    if (!okSrc(src)) return;
+    var name = String(src).replace(/\/+$/, "").split("/").pop() || "item";
+    if (!x) x = S.items.filter(function (i) { return i.sid === sid() && i.kind === kind && i.name === name; })[0] || null;   /* the same name again is a replace */
+    if (!/^[^/\0\n]+$/.test(name) || name === "." || name === "..") { say("That name cannot be used inside the sandbox."); return; }
+    M.busy = (x ? "Replacing " : "Copying ") + name + "…"; M.fail = null; paintMat();
+    var d = dest(kind), t = d + '/' + q(name);
+    run('set -e\nmkdir -p ' + d + '\nrm -rf -- ' + t + '\n' + tmo() + 'cp -a -- ' + qp(src) + ' ' + d + '/\n'
+      + 'if [ -d ' + t + ' ]; then echo "N=$(find ' + t + ' -type f | wc -l)"; echo "H=$(cd ' + t + ' && ' + tmo() + 'find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d" " -f1)"; else echo "N=0"; echo "H=$(' + tmo() + 'sha256sum -- ' + t + ' | cut -d" " -f1)"; fi\n'
+      + 'echo "B=$(du -sb -- ' + t + ' | cut -f1)"\necho __OK').then(function (o) {
+      M.busy = "";
+      if (o == null || o.indexOf("__OK") < 0) { M.out = "The copy did not finish" + (o ? ":\n" + o.slice(-600) : ": Termux did not answer.") + "\nNothing outside the sandbox was changed."; if (o) M.fail = { cmd: "cp -a -- " + src + " " + d + "/", out: o.slice(-4000) }; paintMat(); return; }
+      var g = function (k) { var m = o.match(new RegExp("^" + k + "=(.*)$", "m")); return m ? m[1].trim() : ""; };
+      var it = x || { id: "m" + Date.now().toString(36), sid: sid() };
+      it.src = src; it.kind = kind; it.name = name; it.files = Number(g("N")) || 0; it.sha = g("H"); it.bytes = Number(g("B")) || 0; it.at = Date.now();
+      if (!x) S.items.push(it);
+      save(); M.out = (x ? "Replaced " : "Copied ") + name + " into the sandbox. sha256 " + it.sha + (it.files ? " (a hash over all " + it.files + " files)" : "") + "."; M.check = null; paintMat(); repaintBar();
+    });
+  }
+  function inspect(id) {
+    var x = S.items.filter(function (i) { return i.id === id; })[0]; if (!x) return;
+    var t = dest(x.kind) + '/' + q(x.name), n = set("lines");
+    M.busy = "Inspecting " + x.name + "…"; paintMat();
+    run('T=' + t + '\nif [ -d "$T" ]; then ' + tmo() + 'find "$T" -maxdepth 3 | sed "s#^$T#.#" | head -n ' + n + '\n'
+      + 'elif tar -tf "$T" >/dev/null 2>&1; then echo "archive:"; ' + tmo() + 'tar -tvf "$T" | head -n ' + n + '\n'
+      + 'elif unzip -l "$T" >/dev/null 2>&1; then ' + tmo() + 'unzip -l "$T" | head -n ' + n + '\n'
+      + 'elif grep -Iq . "$T" 2>/dev/null; then head -n ' + n + ' "$T"\nelse ls -la "$T"; command -v file >/dev/null && file -b "$T"; fi').then(function (o) {
+      M.busy = ""; M.out = o == null ? "Termux did not answer." : (o.trim() || "(empty)"); paintMat();
+    });
+  }
+  function remove(id) {
+    var x = S.items.filter(function (i) { return i.id === id; })[0]; if (!x) return;
+    if (!/^[^/\0\n]+$/.test(x.name) || x.name === "." || x.name === "..") return;
+    run('rm -rf -- ' + dest(x.kind) + '/' + q(x.name) + ' && echo __OK').then(function (o) {
+      if (o == null || o.indexOf("__OK") < 0) { say("Termux did not remove it."); return; }
+      S.items = S.items.filter(function (i) { return i.id !== id; }); if (S.active === id) S.active = null; save();
+      M.out = "Removed " + x.name + " from the sandbox. The original at " + x.src + " was not touched."; paintMat(); repaintBar();
+    });
+  }
+
+  /* ---------------- wiring ---------------- */
+  D.addEventListener("click", function (ev) {
+    if (!ev.target.closest || !ev.target.closest(".lbx")) return;
+    var tb = ev.target.closest("[data-lbxtab]"); if (tb) { ev.preventDefault(); if (W.goNav) W.goNav({ view: "labs", more: tb.getAttribute("data-lbxtab"), openCmd: "" }, { replace: true }); return; }
+    var b = ev.target.closest("[data-lbx]");
+    if (b) {
+      var a = b.getAttribute("data-lbx");
+      if (a === "env") { readEnv(true); repaintBar(); }
+      else if (a === "newsess") { S.sid = null; S.active = null; sid(); save(); repaintBar(); paintMat(); say("New sandbox session: ~/.meridian/labs/" + S.sid); }
+      else if (a === "check") check();
+      else if (a === "copy") copy(null);
+      else if (a === "fixer" && M.fail) fixer(M.fail.cmd, M.fail.out);
+      return;
+    }
+    var i = ev.target.closest("[data-lbxi]");
+    if (i) {
+      var id = i.getAttribute("data-id"), k = i.getAttribute("data-lbxi");
+      if (k === "target") { S.active = S.active === id ? null : id; save(); repaintBar(); paintMat(); }
+      else if (k === "inspect") inspect(id);
+      else if (k === "replace") copy(id);
+      else if (k === "remove") remove(id);
+    }
+  });
+  D.addEventListener("input", function (ev) {
+    var r = ev.target; if (!r || !r.getAttribute) return;
+    var k = r.getAttribute("data-lbxset");
+    if (k) { S.set[k] = Number(r.value); save(); var d = SET.filter(function (s) { return s.k === k; })[0], o = $("lbxv-" + k); if (o) o.textContent = r.value + " " + d.unit; if (k === "cap" && M.check) { var c = $("lbxmat"); if (c) paintMat(); } return; }
+    if (r.id === "lbxsrc") M.src = r.value;
+    if (r.id === "lbxkind") M.kind = r.value;
+  });
+  D.addEventListener("change", function (ev) { if (ev.target && ev.target.id === "lbxkind") M.kind = ev.target.value; });
+
+
+  /* ---------------- look: the Fixer's cards, the family's tokens ---------------- */
+  var CSS = ".lbx{gap:12px}.lbx-head h2{margin:0 0 4px;font-size:26px;line-height:1.15;color:var(--fg)}.lbx-lede{margin:0;color:var(--muted);font-size:13px;line-height:1.5}"
+    + ".lbx-bar{padding:12px 14px;border-radius:16px;background:var(--pm-tile);border:1px solid color-mix(in srgb,var(--accent) 45%,var(--pm-edge))}"
+    + ".lbx-bh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.lbx-bh b{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}"
+    + ".lbx-pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--pm-edge);color:var(--muted)}"
+    + ".lbx-mini{margin-left:auto;min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--pm-edge);background:transparent;color:var(--fg);font-size:12px}.lbx-facts .lbx-mini{margin-left:6px;min-height:28px}"
+    + ".lbx-facts{display:grid;grid-template-columns:minmax(78px,28%) minmax(0,1fr);gap:6px 10px;margin:0;font-size:12.5px}.lbx-facts dt{color:var(--muted)}.lbx-facts dd{margin:0;overflow-wrap:anywhere;color:var(--fg)}"
+    + ".lbx-mono{font-family:ui-monospace,monospace;font-size:11.5px}.lbx-un{color:var(--muted);font-style:normal;opacity:.8}.lbx-fine{margin:8px 0 0;font-size:11px;color:var(--muted)}"
+    + ".lbx-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.lbx-tabs button{flex:none;min-height:42px;padding:6px 14px;border-radius:999px;border:1px solid var(--pm-edge);background:var(--pm-tile);color:var(--fg);font-size:13px;font-weight:600}"
+    + ".lbx-tabs button.on{background:var(--accent);border-color:var(--accent);color:#04121c}"
+    + ".lbx-about{padding:12px 14px;border-radius:16px;background:var(--pm-tile);border:1px solid var(--pm-edge)}.lbx-about p{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--fg)}"
+    + ".lbx-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}"
+    + ".lbx-stages li{display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.3;color:var(--muted)}.lbx-stages span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--pm-edge);font-weight:700;color:var(--fg)}"
+    + ".lbx-l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}.lbx-l input,.lbx-l select{min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--pm-edge);background:var(--field,rgba(0,0,0,.25));color:var(--fg);font-size:14px}"
+    + ".lbx-row{display:flex;flex-wrap:wrap;gap:8px}.lbx-row>button{flex:1 1 auto;min-height:42px}"
+    + ".lbx-check{padding:10px 12px;border-radius:12px;border:1px solid var(--pm-edge);font-size:12.5px}.lbx-check p{margin:6px 0 0;color:var(--muted)}.lbx-check code{font-size:11.5px;overflow-wrap:anywhere}"
+    + ".lbx-check.ok{border-color:var(--pm-ok)}.lbx-check.warn{border-color:var(--pm-warn)}.lbx-check.bad{border-color:var(--pm-er)}.lbx-busy{margin:0;font-size:12.5px;color:var(--accent)}"
+    + ".lbx-item{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--pm-edge)}.lbx-item.on{border-color:var(--accent)}"
+    + ".lbx-it{display:flex;flex-direction:column;gap:2px;min-width:0}.lbx-it span,.lbx-it small{font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}"
+    + ".lbx-out{margin:0;max-height:320px;overflow:auto;padding:10px;border-radius:12px;background:rgba(0,0,0,.35);font:11.5px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:var(--fg)}"
+    + ".lbx-sl{display:flex;flex-direction:column;gap:6px}.lbx-sl span{display:flex;justify-content:space-between;gap:8px;font-size:13px}.lbx-sl output{font-variant-numeric:tabular-nums;color:var(--accent)}.lbx-sl input{width:100%;accent-color:var(--accent);min-height:32px}.lbx-sl small{font-size:11px;color:var(--muted);line-height:1.4}"
+    + ".lbl-src{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--pm-edge)}.lbl-h{display:flex;align-items:center;justify-content:space-between;gap:8px}"
+    + ".lbl-tag{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--pm-ok);color:var(--pm-ok)}.lbl-src.check .lbl-tag{border-color:var(--pm-warn);color:var(--pm-warn)}.lbl-apart{border-color:color-mix(in srgb,var(--pm-warn) 40%,var(--pm-edge))}"
+    + ".lbx .rphero .rpart,.lbx .rphero .rpcopy>small,.lbx .rphero h2,.lbx .rphero .rpcopy>p{display:none}.lbx .rphero{padding:10px 14px;min-height:0}";
+  (function () { var st = D.createElement("style"); st.id = "lbx-css"; st.textContent = CSS; (D.head || D.documentElement).appendChild(st); })();
+  W.MeridianLabs = { html: html, tab: cur, fixer: fixer, target: function () { return { env: S.env, sandbox: "~/.meridian/labs/" + sid(), component: active() }; }, readEnv: readEnv,
+    /* for the test engine: the material in this session (kind folder and name as copied) and the settings */
+    items: function () { return S.items.filter(function (x) { return x.at && x.name && x.kind && (!x.sid || x.sid === sid()); }).map(function (x) { return { id: x.id, kind: x.kind, kindName: KIND[x.kind] || x.kind, name: x.name, sha: x.sha || "" }; }); },
+    settings: function () { return { cap: set("cap"), secs: set("secs"), lines: set("lines") }; },
+    /* something Labs made in the sandbox (import/<kind>/<name>) becomes material like anything copied in */
+    adopt: function (o) { if (!o || !KIND[o.kind] || !/^[\w.-]+$/.test(o.name || "")) return null; var x = S.items.filter(function (i) { return i.kind === o.kind && i.name === o.name && i.sid === sid(); })[0];
+      if (!x) { x = { id: "m" + Date.now().toString(36), sid: sid(), kind: o.kind, name: o.name }; S.items.push(x); } x.src = "made by Labs"; x.files = o.files || 0; x.at = Date.now(); save(); return x.id; } };
+})(window);

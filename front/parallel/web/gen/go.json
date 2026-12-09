@@ -1,0 +1,1210 @@
+{
+ "lang": "go",
+ "head": {
+  "main": [
+   "// Generated self-test program: each unit checks itself and prints one line.",
+   "package main",
+   "",
+   "import (",
+   "\t\"bufio\"",
+   "\t\"fmt\"",
+   "\t\"os\"",
+   "\t\"sort\"",
+   "\t\"strings\"",
+   ")",
+   "",
+   "// Every file imports the same packages; these keep the compiler from rejecting the ones a file does not use.",
+   "var _ = bufio.NewWriter",
+   "var _ = os.Exit",
+   "var _ = sort.Ints",
+   "var _ = strings.Repeat"
+  ],
+  "mod": [
+   "// Generated self-test module (same package as main.go).",
+   "package main",
+   "",
+   "import (",
+   "\t\"bufio\"",
+   "\t\"fmt\"",
+   "\t\"os\"",
+   "\t\"sort\"",
+   "\t\"strings\"",
+   ")",
+   "",
+   "var _ = bufio.NewWriter",
+   "var _ = fmt.Sprint",
+   "var _ = os.Exit",
+   "var _ = sort.Ints",
+   "var _ = strings.Repeat"
+  ]
+ },
+ "tail": {
+  "main": [],
+  "mod": []
+ },
+ "blocks": [
+  {
+   "id": "stack",
+   "p": {
+    "A": [
+     2,
+     12
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "type Stack@N@ struct {",
+    "\titems []rune",
+    "}",
+    "",
+    "func (s *Stack@N@) Push(r rune) {",
+    "\ts.items = append(s.items, r)",
+    "}",
+    "",
+    "func (s *Stack@N@) Pop() (rune, bool) {",
+    "\t§inverted_condition§if len(s.items) == 0 {§if len(s.items) != 0 {§",
+    "\t\treturn 0, false",
+    "\t}",
+    "\tr := s.items[len(s.items)-1]",
+    "\ts.items = s.items[:len(s.items)-1]",
+    "\treturn r, true",
+    "}",
+    "",
+    "var pairs@N@ = map[rune]rune{')': '(', ']': '[', '}': '{'}",
+    "",
+    "func balanced@N@(text string) bool {",
+    "\tst := &Stack@N@{}",
+    "\tfor _, c := range text {",
+    "\t\tif strings.ContainsRune(\"([{\", c) {",
+    "\t\t\tst.Push(c)",
+    "\t\t\tcontinue",
+    "\t\t}",
+    "\t\twant, ok := pairs@N@[c]",
+    "\t\tif !ok {",
+    "\t\t\tcontinue",
+    "\t\t}",
+    "\t\tgot, ok := st.Pop()",
+    "\t\t§inverted_condition§if !ok || got != want {§if !ok || got == want {§",
+    "\t\t\treturn false",
+    "\t\t}",
+    "\t}",
+    "\t§wrong_return§return len(st.items) == 0§return true§",
+    "}",
+    "",
+    "func @T@() int {",
+    "\tcases := []struct {",
+    "\t\ttext string",
+    "\t\twant bool",
+    "\t}{",
+    "\t\t{strings.Repeat(\"(\", @A@) + strings.Repeat(\")\", @A@), true},",
+    "\t\t{strings.Repeat(\"([]{})\", @B@), true},",
+    "\t\t{\")\" + strings.Repeat(\"(\", @A@), false},",
+    "\t\t{strings.Repeat(\"{[()]}\", @B@) + \"(\", false},",
+    "\t}",
+    "\tok := 0",
+    "\tfor _, c := range cases {",
+    "\t\tif balanced@N@(c.text) == c.want {",
+    "\t\t\tok++",
+    "\t\t}",
+    "\t}",
+    "\tfmt.Printf(\"stack@N@: balanced %d/%d\\n\", ok, len(cases))",
+    "\treturn len(cases) - ok",
+    "}"
+   ]
+  },
+  {
+   "id": "rpn",
+   "p": {
+    "A": [
+     2,
+     9
+    ],
+    "B": [
+     3,
+     20
+    ],
+    "C": [
+     2,
+     9
+    ],
+    "D": [
+     10,
+     99
+    ]
+   },
+   "code": [
+    "type tok@N@ struct {",
+    "\tnum bool",
+    "\tval int",
+    "\top  byte",
+    "}",
+    "",
+    "func tokenize@N@(s string) []tok@N@ {",
+    "\tvar out []tok@N@",
+    "\ti := 0",
+    "\tfor i < len(s) && len(out) < 64 {",
+    "\t\tc := s[i]",
+    "\t\tif c >= '0' && c <= '9' {",
+    "\t\t\tj := i",
+    "\t\t\tv := 0",
+    "\t\t\t§off_by_one§for j < len(s) && s[j] >= '0' && s[j] <= '9' {§for j+1 < len(s) && s[j] >= '0' && s[j] <= '9' {§",
+    "\t\t\t\tv = v*10 + int(s[j]-'0')",
+    "\t\t\t\tj++",
+    "\t\t\t}",
+    "\t\t\tout = append(out, tok@N@{num: true, val: v})",
+    "\t\t\ti = j",
+    "\t\t\tcontinue",
+    "\t\t}",
+    "\t\tif strings.IndexByte(\"+-*()\", c) >= 0 {",
+    "\t\t\tout = append(out, tok@N@{op: c})",
+    "\t\t}",
+    "\t\ti++",
+    "\t}",
+    "\treturn out",
+    "}",
+    "",
+    "func prec@N@(op byte) int {",
+    "\tif op == '*' {",
+    "\t\treturn 2",
+    "\t}",
+    "\treturn 1",
+    "}",
+    "",
+    "func toRPN@N@(in []tok@N@) []tok@N@ {",
+    "\tvar out, ops []tok@N@",
+    "\tfor _, t := range in {",
+    "\t\tswitch {",
+    "\t\tcase t.num:",
+    "\t\t\tout = append(out, t)",
+    "\t\tcase t.op == '(':",
+    "\t\t\tops = append(ops, t)",
+    "\t\tcase t.op == ')':",
+    "\t\t\tfor len(ops) > 0 && ops[len(ops)-1].op != '(' {",
+    "\t\t\t\tout = append(out, ops[len(ops)-1])",
+    "\t\t\t\tops = ops[:len(ops)-1]",
+    "\t\t\t}",
+    "\t\t\tif len(ops) > 0 {",
+    "\t\t\t\tops = ops[:len(ops)-1]",
+    "\t\t\t}",
+    "\t\tdefault:",
+    "\t\t\t§inverted_condition§for len(ops) > 0 && ops[len(ops)-1].op != '(' && prec@N@(ops[len(ops)-1].op) >= prec@N@(t.op) {§for len(ops) > 0 && ops[len(ops)-1].op != '(' && prec@N@(ops[len(ops)-1].op) < prec@N@(t.op) {§",
+    "\t\t\t\tout = append(out, ops[len(ops)-1])",
+    "\t\t\t\tops = ops[:len(ops)-1]",
+    "\t\t\t}",
+    "\t\t\tops = append(ops, t)",
+    "\t\t}",
+    "\t}",
+    "\tfor len(ops) > 0 {",
+    "\t\tout = append(out, ops[len(ops)-1])",
+    "\t\tops = ops[:len(ops)-1]",
+    "\t}",
+    "\treturn out",
+    "}",
+    "",
+    "func runRPN@N@(rpn []tok@N@) int {",
+    "\tvar st []int",
+    "\tfor _, t := range rpn {",
+    "\t\tif t.num {",
+    "\t\t\tst = append(st, t.val)",
+    "\t\t\tcontinue",
+    "\t\t}",
+    "\t\tif len(st) < 2 {",
+    "\t\t\treturn -1",
+    "\t\t}",
+    "\t\ta, b := st[len(st)-2], st[len(st)-1]",
+    "\t\tst = st[:len(st)-2]",
+    "\t\tswitch t.op {",
+    "\t\tcase '+':",
+    "\t\t\tst = append(st, a+b)",
+    "\t\tcase '-':",
+    "\t\t\t§wrong_operator§st = append(st, a-b)§st = append(st, b-a)§",
+    "\t\tdefault:",
+    "\t\t\tst = append(st, a*b)",
+    "\t\t}",
+    "\t}",
+    "\tif len(st) != 1 {",
+    "\t\treturn -1",
+    "\t}",
+    "\treturn st[0]",
+    "}",
+    "",
+    "func @T@() int {",
+    "\ta, b, c, d := @A@, @B@, @C@, @D@",
+    "\texprs := []struct {",
+    "\t\tsrc  string",
+    "\t\twant int",
+    "\t}{",
+    "\t\t{fmt.Sprintf(\"%d + %d * %d\", a, b, c), a + b*c},",
+    "\t\t{fmt.Sprintf(\"(%d + %d) * %d\", a, b, c), (a + b) * c},",
+    "\t\t{fmt.Sprintf(\"%d * (%d - %d) + %d\", a, b, c, d), a*(b-c) + d},",
+    "\t\t{fmt.Sprintf(\"%d - %d - %d\", d, a, b), d - a - b},",
+    "\t}",
+    "\tok, total := 0, 0",
+    "\tfor _, e := range exprs {",
+    "\t\tgot := runRPN@N@(toRPN@N@(tokenize@N@(e.src)))",
+    "\t\ttotal += got",
+    "\t\tif got == e.want {",
+    "\t\t\tok++",
+    "\t\t}",
+    "\t}",
+    "\tfmt.Printf(\"rpn@N@: %d/%d exprs, sum %d\\n\", ok, len(exprs), total)",
+    "\treturn len(exprs) - ok",
+    "}"
+   ]
+  },
+  {
+   "id": "sort",
+   "p": {
+    "A": [
+     8,
+     40
+    ],
+    "B": [
+     1,
+     9999
+    ]
+   },
+   "code": [
+    "func lcg@N@(seed uint64, n int) []int {",
+    "\tout := make([]int, 0, n)",
+    "\tx := seed",
+    "\tfor i := 0; i < n; i++ {",
+    "\t\tx = (x*1103515245 + 12345) % 2147483648",
+    "\t\tout = append(out, int(x%1000))",
+    "\t}",
+    "\treturn out",
+    "}",
+    "",
+    "func insertionSort@N@(xs []int) []int {",
+    "\ta := append([]int(nil), xs...)",
+    "\tfor i := 1; i < len(a); i++ {",
+    "\t\tkey := a[i]",
+    "\t\tj := i - 1",
+    "\t\t§inverted_condition§for j >= 0 && a[j] > key {§for j >= 0 && a[j] < key {§",
+    "\t\t\ta[j+1] = a[j]",
+    "\t\t\tj--",
+    "\t\t}",
+    "\t\t§off_by_one§a[j+1] = key§a[j] = key§",
+    "\t}",
+    "\treturn a",
+    "}",
+    "",
+    "func bsearch@N@(a []int, target int) int {",
+    "\tlo, hi := 0, len(a)-1",
+    "\tfor lo <= hi {",
+    "\t\tmid := (lo + hi) / 2",
+    "\t\tif a[mid] == target {",
+    "\t\t\treturn mid",
+    "\t\t}",
+    "\t\t§inverted_condition§if a[mid] < target {§if a[mid] > target {§",
+    "\t\t\tlo = mid + 1",
+    "\t\t} else {",
+    "\t\t\thi = mid - 1",
+    "\t\t}",
+    "\t}",
+    "\treturn -1",
+    "}",
+    "",
+    "func @T@() int {",
+    "\tdata := lcg@N@(@B@, @A@)",
+    "\ts := insertionSort@N@(data)",
+    "\tok, checks := 0, 0",
+    "\tfor i := 0; i+1 < len(s); i++ {",
+    "\t\tchecks++",
+    "\t\tif s[i] <= s[i+1] {",
+    "\t\t\tok++",
+    "\t\t}",
+    "\t}",
+    "\tfor _, v := range data {",
+    "\t\tchecks++",
+    "\t\tif k := bsearch@N@(s, v); k >= 0 && s[k] == v {",
+    "\t\t\tok++",
+    "\t\t}",
+    "\t}",
+    "\tfmt.Printf(\"sort@N@: %d/%d checks, sorted %v, min %d max %d\\n\", ok, checks, sort.IntsAreSorted(s), s[0], s[len(s)-1])",
+    "\treturn checks - ok",
+    "}"
+   ]
+  },
+  {
+   "id": "words",
+   "p": {
+    "A": [
+     1,
+     9
+    ]
+   },
+   "code": [
+    "const text@N@ = \"the quick brown fox jumps over the lazy dog and the cat naps while the fox runs\"",
+    "",
+    "type word@N@ struct {",
+    "\ttext  string",
+    "\tcount int",
+    "}",
+    "",
+    "func countWords@N@(text string) (map[string]*word@N@, []string) {",
+    "\ttable := map[string]*word@N@{}",
+    "\tvar order []string",
+    "\tfor _, w := range strings.Fields(text) {",
+    "\t\te := table[w]",
+    "\t\t§null_deref§if e == nil {§if e != nil {§",
+    "\t\t\te = &word@N@{text: w}",
+    "\t\t\ttable[w] = e",
+    "\t\t\torder = append(order, w)",
+    "\t\t}",
+    "\t\te.count++",
+    "\t}",
+    "\treturn table, order",
+    "}",
+    "",
+    "func @T@() int {",
+    "\ttext := strings.TrimSpace(strings.Repeat(text@N@+\" \", @A@))",
+    "\ttable, order := countWords@N@(text)",
+    "\tbest, bestN, total, fails := \"\", 0, 0, 0",
+    "\tfor _, w := range order {",
+    "\t\ttotal += table[w].count",
+    "\t\t§inverted_condition§if table[w].count > bestN {§if table[w].count < bestN {§",
+    "\t\t\tbest, bestN = w, table[w].count",
+    "\t\t}",
+    "\t}",
+    "\tif total != 17*@A@ {",
+    "\t\tfails++",
+    "\t}",
+    "\t§wrong_operator§if best != \"the\" || bestN != 4*@A@ {§if best != \"the\" && bestN != 4*@A@ {§",
+    "\t\tfails++",
+    "\t}",
+    "\tif fox := table[\"fox\"]; fox == nil || fox.count != 2*@A@ {",
+    "\t\tfails++",
+    "\t}",
+    "\tfmt.Printf(\"words@N@: %d words, %d distinct, top %s x%d\\n\", total, len(table), best, bestN)",
+    "\treturn fails",
+    "}"
+   ]
+  },
+  {
+   "id": "fsm",
+   "p": {
+    "A": [
+     10,
+     60
+    ],
+    "B": [
+     2,
+     7
+    ]
+   },
+   "code": [
+    "type state@N@ int",
+    "",
+    "const (",
+    "\tlocked@N@ state@N@ = iota",
+    "\topen@N@",
+    "\tbroken@N@",
+    ")",
+    "",
+    "func step@N@(s state@N@, ev byte) state@N@ {",
+    "\tswitch s {",
+    "\tcase locked@N@:",
+    "\t\tif ev == 'c' {",
+    "\t\t\treturn open@N@",
+    "\t\t}",
+    "\t\treturn locked@N@",
+    "\tcase open@N@:",
+    "\t\tif ev == 'p' {",
+    "\t\t\treturn locked@N@",
+    "\t\t}",
+    "\t\treturn open@N@",
+    "\t}",
+    "\treturn broken@N@",
+    "}",
+    "",
+    "func @T@() int {",
+    "\tvar events []byte",
+    "\tfor i := 0; i < @A@; i++ {",
+    "\t\tif i%3 != 2 {",
+    "\t\t\tevents = append(events, 'c')",
+    "\t\t} else {",
+    "\t\t\tevents = append(events, 'p')",
+    "\t\t}",
+    "\t\t§off_by_one§if i%@B@ == 0 {§if i%@B@ == 1 {§",
+    "\t\t\tevents = append(events, 'p')",
+    "\t\t}",
+    "\t}",
+    "\ts := locked@N@",
+    "\tpassed, refunds, coins, fails := 0, 0, 0, 0",
+    "\tfor _, e := range events {",
+    "\t\tif e == 'c' {",
+    "\t\t\tcoins++",
+    "\t\t}",
+    "\t\t§inverted_condition§if s == open@N@ && e == 'p' {§if s != open@N@ && e == 'p' {§",
+    "\t\t\tpassed++",
+    "\t\t}",
+    "\t\tif s == open@N@ && e == 'c' {",
+    "\t\t\trefunds++",
+    "\t\t}",
+    "\t\ts = step@N@(s, e)",
+    "\t}",
+    "\tif passed+refunds > coins {",
+    "\t\tfails++",
+    "\t}",
+    "\tif s == broken@N@ {",
+    "\t\tfails++",
+    "\t}",
+    "\tname := \"locked\"",
+    "\tif s == open@N@ {",
+    "\t\tname = \"open\"",
+    "\t}",
+    "\tfmt.Printf(\"fsm@N@: %d events, passed %d, refunds %d, end %s\\n\", len(events), passed, refunds, name)",
+    "\treturn fails",
+    "}"
+   ]
+  },
+  {
+   "id": "matrix",
+   "p": {
+    "A": [
+     3,
+     7
+    ],
+    "B": [
+     1,
+     999
+    ],
+    "C": [
+     1,
+     999
+    ]
+   },
+   "code": [
+    "type matrix@N@ [][]int",
+    "",
+    "func makeMatrix@N@(n int, seed int) matrix@N@ {",
+    "\tm := make(matrix@N@, n)",
+    "\tx := seed",
+    "\tfor i := range m {",
+    "\t\tm[i] = make([]int, n)",
+    "\t\tfor j := range m[i] {",
+    "\t\t\tx = (x*75 + 74) % 65537",
+    "\t\t\tm[i][j] = x % 10",
+    "\t\t}",
+    "\t}",
+    "\treturn m",
+    "}",
+    "",
+    "func matMul@N@(a, b matrix@N@) matrix@N@ {",
+    "\tn := len(a)",
+    "\tout := make(matrix@N@, n)",
+    "\tfor i := 0; i < n; i++ {",
+    "\t\tout[i] = make([]int, n)",
+    "\t\tfor j := 0; j < n; j++ {",
+    "\t\t\ts := 0",
+    "\t\t\t§off_by_one§for k := 0; k < n; k++ {§for k := 0; k < n-1; k++ {§",
+    "\t\t\t\ts += a[i][k] * b[k][j]",
+    "\t\t\t}",
+    "\t\t\tout[i][j] = s",
+    "\t\t}",
+    "\t}",
+    "\treturn out",
+    "}",
+    "",
+    "func trace@N@(m matrix@N@) int {",
+    "\tt := 0",
+    "\tfor i := range m {",
+    "\t\t§wrong_return§t += m[i][i]§t += m[0][i]§",
+    "\t}",
+    "\treturn t",
+    "}",
+    "",
+    "func @T@() int {",
+    "\tn := @A@",
+    "\ta, b := makeMatrix@N@(n, @B@), makeMatrix@N@(n, @C@)",
+    "\tab := matMul@N@(a, b)",
+    "\tt1, t2 := trace@N@(ab), trace@N@(matMul@N@(b, a))",
+    "\tfails := 0",
+    "\t§wrong_operator§if t1 != t2 {§if t1 == t2 {§",
+    "\t\tfails++",
+    "\t}",
+    "\tfmt.Printf(\"matrix@N@: %dx%d trace %d corner %d\\n\", n, n, t1, ab[n-1][n-1])",
+    "\treturn fails",
+    "}"
+   ]
+  },
+  {
+   "id": "ledger",
+   "p": {
+    "A": [
+     50,
+     500
+    ],
+    "B": [
+     10,
+     40
+    ],
+    "C": [
+     3,
+     50
+    ]
+   },
+   "code": [
+    "type account@N@ struct {",
+    "\tname     string",
+    "\tbalance  int64",
+    "\trejected int",
+    "}",
+    "",
+    "func (a *account@N@) apply(deposit bool, amount int64) bool {",
+    "\tif deposit {",
+    "\t\ta.balance += amount",
+    "\t\treturn true",
+    "\t}",
+    "\t§inverted_condition§if amount > a.balance {§if amount < a.balance {§",
+    "\t\ta.rejected++",
+    "\t\treturn false",
+    "\t}",
+    "\t§wrong_operator§a.balance -= amount§a.balance += amount§",
+    "\treturn true",
+    "}",
+    "",
+    "func @T@() int {",
+    "\tacct := &account@N@{name: \"main\", balance: @A@}",
+    "\tdeposits, withdrawals, fails := 0, 0, 0",
+    "\tfor i := 0; i < @B@; i++ {",
+    "\t\tamount := int64((i*@C@)%97 + 1)",
+    "\t\tdeposit := i%3 == 0",
+    "\t\tif acct.apply(deposit, amount) {",
+    "\t\t\tif deposit {",
+    "\t\t\t\t§type_mismatch§deposits += int(amount)§deposits += amount§",
+    "\t\t\t} else {",
+    "\t\t\t\twithdrawals += int(amount)",
+    "\t\t\t}",
+    "\t\t}",
+    "\t}",
+    "\tif acct.balance != int64(@A@+deposits-withdrawals) {",
+    "\t\tfails++",
+    "\t}",
+    "\tif acct.balance < 0 {",
+    "\t\tfails++",
+    "\t}",
+    "\tfmt.Printf(\"ledger@N@: balance %d, in %d, out %d, rejected %d\\n\", acct.balance, deposits, withdrawals, acct.rejected)",
+    "\treturn fails",
+    "}"
+   ]
+  },
+  {
+   "id": "rle",
+   "p": {
+    "A": [
+     1,
+     7
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "func rleEncode@N@(s string) string {",
+    "\tvar sb strings.Builder",
+    "\tfor i := 0; i < len(s); {",
+    "\t\tj := i",
+    "\t\tfor j < len(s) && s[j] == s[i] {",
+    "\t\t\tj++",
+    "\t\t}",
+    "\t\t§off_by_one§fmt.Fprintf(&sb, \"%d%c\", j-i, s[i])§fmt.Fprintf(&sb, \"%d%c\", j-i-1, s[i])§",
+    "\t\ti = j",
+    "\t}",
+    "\treturn sb.String()",
+    "}",
+    "",
+    "func rleDecode@N@(s string) string {",
+    "\tvar sb strings.Builder",
+    "\tnum := 0",
+    "\tfor i := 0; i < len(s); i++ {",
+    "\t\tc := s[i]",
+    "\t\tif c >= '0' && c <= '9' {",
+    "\t\t\tnum = num*10 + int(c-'0')",
+    "\t\t\tcontinue",
+    "\t\t}",
+    "\t\tsb.WriteString(strings.Repeat(string(c), num))",
+    "\t\tnum = 0",
+    "\t}",
+    "\treturn sb.String()",
+    "}",
+    "",
+    "func @T@() int {",
+    "\tbase := strings.Repeat(\"abcabcxyz\", @B@)",
+    "\tvar sb strings.Builder",
+    "\tfor k := 0; k < len(base); k++ {",
+    "\t\tsb.WriteString(strings.Repeat(base[k:k+1], (k*@A@)%5+1))",
+    "\t}",
+    "\tsrc := sb.String()",
+    "\tenc := rleEncode@N@(src)",
+    "\tdec := rleDecode@N@(enc)",
+    "\tvar h int64",
+    "\tfor i := 0; i < len(enc); i++ {",
+    "\t\t§overflow§h = (h*31 + int64(enc[i])) % 1000000007§h = h*31 + int64(enc[i])§",
+    "\t}",
+    "\tfails := 0",
+    "\tif dec != src {",
+    "\t\tfails++",
+    "\t}",
+    "\tfmt.Printf(\"rle@N@: %d -> %d chars, hash %d\\n\", len(src), len(enc), h)",
+    "\treturn fails",
+    "}"
+   ]
+  },
+  {
+   "id": "inventory",
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     1,
+     90
+    ],
+    "C": [
+     1,
+     20
+    ]
+   },
+   "code": [
+    "func closeAll@N@(w *bufio.Writer, f *os.File) error {",
+    "\tif err := w.Flush(); err != nil {",
+    "\t\treturn err",
+    "\t}",
+    "\treturn f.Close()",
+    "}",
+    "",
+    "func @T@() int {",
+    "\tpath := \"inventory@N@.csv\"",
+    "\tnames := []string{\"bolt\", \"nut\", \"gear\", \"spring\"}",
+    "\tqty := []int{@A@, @B@, @C@, @A@ + @C@}",
+    "\tprice := []int{3, 1, 12, 2}",
+    "\tf, err := os.Create(path)",
+    "\tif err != nil {",
+    "\t\treturn 1",
+    "\t}",
+    "\tw := bufio.NewWriter(f)",
+    "\tfor i, name := range names {",
+    "\t\tfmt.Fprintf(w, \"%s,%d,%d\\n\", name, qty[i], price[i])",
+    "\t}",
+    "\t§resource_leak§closeAll@N@(w, f)§§",
+    "\tdata, err := os.ReadFile(path)",
+    "\tos.Remove(path)",
+    "\tif err != nil {",
+    "\t\treturn 1",
+    "\t}",
+    "\trows, value := 0, 0",
+    "\tfor _, line := range strings.Split(strings.TrimSpace(string(data)), \"\\n\") {",
+    "\t\tvar name string",
+    "\t\tvar q, p int",
+    "\t\tif n, _ := fmt.Sscanf(strings.ReplaceAll(line, \",\", \" \"), \"%s %d %d\", &name, &q, &p); n == 3 {",
+    "\t\t\trows++",
+    "\t\t\t§wrong_operator§value += q * p§value += q + p§",
+    "\t\t}",
+    "\t}",
+    "\tfmt.Printf(\"inventory@N@: %d rows, stock value %d\\n\", rows, value)",
+    "\tif rows != len(names) {",
+    "\t\treturn 1",
+    "\t}",
+    "\treturn 0",
+    "}"
+   ]
+  }
+ ],
+ "ext": "go",
+ "names": {
+  "main": "main.go",
+  "mod": "mod_{x}.go"
+ },
+ "ns": {
+  "main": "",
+  "mod": ""
+ },
+ "pub": {
+  "main": "",
+  "mod": ""
+ },
+ "call": "\tfails += {fn}()",
+ "import": [],
+ "run": {
+  "build": "go build -o app %SRC%",
+  "cmd": "./app"
+ },
+ "tools": {
+  "build": "go",
+  "run": "app"
+ },
+ "certain": [
+  "syntax",
+  "undefined_name",
+  "wrong_import",
+  "type_mismatch"
+ ],
+ "memMB": 2048,
+ "rx": [
+  {
+   "kind": "syntax",
+   "re": "^(\\s*)\\}\\s*$",
+   "to": "$1",
+   "desc": "missing closing '}'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(\\s*(?:if|for) .*) \\{\\s*$",
+   "to": "$1",
+   "desc": "missing '{'"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(.*)\\)(\\s*)$",
+   "to": "$1$2",
+   "balanced": true,
+   "desc": "missing closing ')'"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^(\\s*)\"strings\"$",
+   "to": "$1\"string\"",
+   "zone": "head",
+   "desc": "imports \"string\", which is not a standard package (\"strings\" was meant)"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^(\\s*)\"bufio\"$",
+   "to": "$1\"bufio/v2\"",
+   "zone": "head",
+   "desc": "imports \"bufio/v2\", which does not exist"
+  }
+ ],
+ "main": [
+  "func main() {",
+  "\tfails := 0",
+  "%CALLS%",
+  "\tfmt.Printf(\"== %d self-tests, %d failed ==\\n\", %N%, fails)",
+  "\tif fails > 0 {",
+  "\t\tos.Exit(1)",
+  "\t}",
+  "}"
+ ],
+ "snippets": [
+  {
+   "id": "sum",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     1,
+     99
+    ],
+    "C": [
+     1,
+     99
+    ],
+    "D": [
+     2,
+     9
+    ]
+   },
+   "code": [
+    "package main",
+    "import \"fmt\"",
+    "func main() { fmt.§undefined_name§Println§Printn§((@A@ + @B@ + @C@) §wrong_operator§/§*§ @D@)§syntax§ }§§"
+   ]
+  },
+  {
+   "id": "slice",
+   "size": 1,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ],
+    "A": [
+     3,
+     6
+    ],
+    "B": [
+     1,
+     99
+    ]
+   },
+   "code": [
+    "package main",
+    "import \"fmt\"",
+    "func main() { fmt.Println(\"@W@\"[§off_by_one§1§0§:@A@] + §type_mismatch§fmt.Sprint(@B@)§@B@§) }"
+   ]
+  },
+  {
+   "id": "parity",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     2,
+     12
+    ]
+   },
+   "code": [
+    "package main",
+    "import \"fmt\"",
+    "func main() { n := @A@; if §undefined_name§n§m§%2 §inverted_condition§==§!=§ 0 { fmt.Println(\"even\", n§wrong_operator§*§-§@B@) } else { fmt.Println(\"odd\", n*@B@) } }"
+   ]
+  },
+  {
+   "id": "factorial",
+   "size": 5,
+   "p": {
+    "A": [
+     3,
+     10
+    ]
+   },
+   "code": [
+    "package main",
+    "import \"fmt\"",
+    "func fact(n int) int { if n <= 1 { return 1 }; return n §wrong_operator§*§+§ fact(n§off_by_one§-1§-2§) }",
+    "func main() { fmt.Println(@A@, §undefined_name§fact§fac§(@A@)) }"
+   ]
+  },
+  {
+   "id": "clamp",
+   "size": 5,
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     5,
+     20
+    ],
+    "C": [
+     25,
+     60
+    ]
+   },
+   "code": [
+    "package main",
+    "import \"fmt\"",
+    "func clamp(x, lo, hi int) int { if x §inverted_condition§<§>§ lo { §wrong_return§return lo§return hi§ }; if x > hi { return hi }; return x }",
+    "func main() { fmt.Println(clamp(@A@, @B@, @C@), §undefined_name§clamp§clmap§(-@A@, @B@, @C@)) }"
+   ]
+  },
+  {
+   "id": "vowels",
+   "size": 5,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ]
+   },
+   "code": [
+    "package main",
+    "import (\"fmt\"; \"strings\")",
+    "func vowels(w string) (n int) { for _, c := range \"aeiou\" { n += strings.Count(w, §type_mismatch§string(c)§c§) }; §wrong_return§return§return len(w)§ }",
+    "func main() { fmt.Println(strings.§undefined_name§ToUpper§Toupper§(\"@W@\"[§off_by_one§1§2§:]), vowels(\"@W@\")) }"
+   ]
+  },
+  {
+   "id": "primes",
+   "size": 10,
+   "p": {
+    "A": [
+     20,
+     200
+    ]
+   },
+   "code": [
+    "package main",
+    "import \"fmt\"",
+    "func isPrime(n int) bool {",
+    "\tfor d := 2; d*d §off_by_one§<=§<§ n; d++ { if n%d §inverted_condition§==§!=§ 0 { return false } }; §wrong_return§return n >= 2§return true§",
+    "}",
+    "func main() {",
+    "\tcount, last := 0, 0",
+    "\tfor n := 0; n < @A@; n++ { if §undefined_name§isPrime§isPrim§(n) { count, last = count+1, n } }",
+    "\tfmt.Println(count, last)",
+    "}"
+   ]
+  },
+  {
+   "id": "gcd",
+   "size": 10,
+   "p": {
+    "A": [
+     12,
+     240
+    ],
+    "B": [
+     8,
+     180
+    ]
+   },
+   "code": [
+    "package main",
+    "import \"fmt\"",
+    "func gcd(a, b int) int {",
+    "\tfor b != 0 { a, b = b, §wrong_operator§a%b§b%a§ }",
+    "\t§wrong_return§return a§return b§",
+    "}",
+    "func lcm(a, b int) int { return a / §undefined_name§gcd§gdc§(a, b) * b }",
+    "func main() {",
+    "\tfmt.Println(gcd(@A@, @B@), lcm(@A@, @B@))",
+    "}"
+   ]
+  },
+  {
+   "id": "rle",
+   "size": 25,
+   "p": {
+    "W": [
+     "aaabccdddd",
+     "wwwwbbbwwwww",
+     "xxyzzzzzzx",
+     "mmmmmmnnooop",
+     "kkkkkkkkqrrs",
+     "abbcccdddde"
+    ]
+   },
+   "code": [
+    "package main",
+    "",
+    "import \"fmt\"",
+    "",
+    "func encode(s string) (out string) {",
+    "\tfor i, j := 0, 0; i < len(s); i = j {",
+    "\t\tfor j = i; j < len(s) && s[j] == s[i]; j++ {}",
+    "\t\tout += fmt.Sprintf(\"%d%c\", §off_by_one§j-i§j-i-1§, s[i])",
+    "\t}",
+    "\treturn out",
+    "}",
+    "",
+    "func decode(s string) (out string) {",
+    "\tnum := 0",
+    "\tfor _, c := range s {",
+    "\t\tif §inverted_condition§c >= '0' && c <= '9'§c < '0' || c > '9'§ { num = num*10 + int(c-'0'); continue }",
+    "\t\tfor ; num > 0; num-- { out += string(c) }",
+    "\t}",
+    "\t§wrong_return§return out§return s§",
+    "}",
+    "",
+    "func main() {",
+    "\tpacked := encode(\"@W@\")",
+    "\tfmt.Println(packed, §undefined_name§decode§decod§(packed) == \"@W@\", len(\"@W@\"))",
+    "}"
+   ]
+  },
+  {
+   "id": "ledger",
+   "size": 25,
+   "p": {
+    "A": [
+     20,
+     90
+    ],
+    "B": [
+     10,
+     80
+    ],
+    "C": [
+     5,
+     60
+    ],
+    "D": [
+     30,
+     120
+    ]
+   },
+   "code": [
+    "package main",
+    "",
+    "import \"fmt\"",
+    "",
+    "func apply(balance int, kind string, amount int) (int, bool) {",
+    "\tif kind == \"deposit\" {",
+    "\t\treturn balance §wrong_operator§+§-§ amount, true",
+    "\t}",
+    "\tif amount §inverted_condition§>§<§ balance { return balance, false }",
+    "\treturn balance - amount, true",
+    "}",
+    "",
+    "func main() {",
+    "\tkinds := []string{\"deposit\", \"withdraw\", \"deposit\", \"withdraw\", \"withdraw\"}",
+    "\tamounts := []int{@A@, @B@, @C@, @D@, §type_mismatch§@B@§\"@B@\"§}",
+    "\tbalance, rejected, history := 0, 0, []int{}",
+    "\tfor i, kind := range kinds {",
+    "\t\tvar ok bool",
+    "\t\tbalance, ok = apply(balance, kind, amounts[i])",
+    "\t\tif !ok { §undefined_name§rejected§rejectd§++ }",
+    "\t\thistory = append(history, balance)",
+    "\t}",
+    "\tfmt.Println(\"balance\", balance, \"rejected\", rejected, \"moves\", len(kinds), \"history\", history)",
+    "}"
+   ]
+  },
+  {
+   "id": "stats",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     9999
+    ],
+    "B": [
+     7,
+     20
+    ]
+   },
+   "code": [
+    "package main",
+    "import \"fmt\"",
+    "",
+    "func lcg(seed, n int) []int {",
+    "\tout := make([]int, n)",
+    "\tfor i := range out {",
+    "\t\tseed = (seed*75 §wrong_operator§+§-§ 74) % 65537",
+    "\t\tout[i] = seed % 100",
+    "\t}",
+    "\treturn out",
+    "}",
+    "",
+    "func insertionSort(xs []int) []int {",
+    "\ta := append([]int(nil), xs...)",
+    "\tfor i := 1; i < len(a); i++ {",
+    "\t\tkey, j := a[i], i-1",
+    "\t\tfor j >= 0 && a[j] §inverted_condition§>§<§ key { a[j+1], j = a[j], j-1 }",
+    "\t\t§off_by_one§a[j+1] = key§a[j] = key§",
+    "\t}",
+    "\treturn a",
+    "}",
+    "",
+    "func median(xs []int) int {",
+    "\tmid := len(xs) / 2",
+    "\tif len(xs)%2 §inverted_condition§==§!=§ 1 { return xs[mid] }",
+    "\treturn (xs[mid-1] + xs[mid]) / 2",
+    "}",
+    "",
+    "func mode(xs []int) int {",
+    "\tcounts := map[int]int{}",
+    "\tfor _, x := range xs { §undefined_name§counts§count§[x]++ }",
+    "\tbest := xs[0]",
+    "\tfor _, x := range xs { if counts[x] > counts[best] { best = x } }",
+    "\t§wrong_return§return best§return xs[len(xs)-1]§",
+    "}",
+    "",
+    "func main() {",
+    "\tdata := lcg(@A@, @B@)",
+    "\ts := insertionSort(data)",
+    "\tsum := 0",
+    "\tfor _, x := range data { sum += x }",
+    "\tfmt.Println(\"data:\", data)",
+    "\tfmt.Println(\"sorted:\", s)",
+    "\tfmt.Println(\"min\", s[0], \"max\", s[len(s)-1], \"sum\", sum)",
+    "\tfmt.Println(\"median\", median(s), \"mode\", mode(data))",
+    "}"
+   ]
+  },
+  {
+   "id": "cipher",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     25
+    ],
+    "W": [
+     "the quick brown fox jumps over the lazy dog",
+     "pack my box with five dozen liquor jugs",
+     "sphinx of black quartz judge my vow",
+     "how vexingly quick daft zebras jump"
+    ],
+    "V": [
+     "radar",
+     "civic",
+     "kayak",
+     "rotor",
+     "stats"
+    ]
+   },
+   "code": [
+    "package main",
+    "import (",
+    "\t\"fmt\"",
+    "\t\"strings\"",
+    ")",
+    "",
+    "func shift(text string, key int) string {",
+    "\tout := []byte(text)",
+    "\tfor i, c := range out {",
+    "\t\tif c >= 'a' && c <= 'z' {",
+    "\t\t\tout[i] = byte((int(c-'a') §wrong_operator§+§-§ key + 26) % 26 + 'a')",
+    "\t\t}",
+    "\t}",
+    "\treturn string(out)",
+    "}",
+    "",
+    "func longest(words []string) string {",
+    "\tbest := \"\"",
+    "\tfor _, w := range words {",
+    "\t\tif len(w) §inverted_condition§>§<§ len(best) {",
+    "\t\t\tbest = w",
+    "\t\t}",
+    "\t}",
+    "\treturn best",
+    "}",
+    "",
+    "func isPalindrome(w string) bool {",
+    "\tfor i, j := 0, len(w)§off_by_one§-1§§; i < j; i, j = i+1, j-1 {",
+    "\t\tif w[i] != w[j] {",
+    "\t\t\t§wrong_return§return false§return true§",
+    "\t\t}",
+    "\t}",
+    "\treturn true",
+    "}",
+    "",
+    "func main() {",
+    "\tsentence := \"@W@\"",
+    "\twords := append(strings.Fields(sentence), \"level\", \"@V@\", \"noon\")",
+    "\tsecret := shift(sentence, @A@)",
+    "\tfmt.Println(secret)",
+    "\tfmt.Println(shift(secret, 26-@A@) == sentence)",
+    "\tfmt.Println(\"words\", len(words), \"longest\", §undefined_name§longest§longst§(words))",
+    "\tcount := 0",
+    "\tfor _, w := range words {",
+    "\t\tif isPalindrome(w) {",
+    "\t\t\tcount++",
+    "\t\t}",
+    "\t}",
+    "\tfmt.Println(\"palindromes\", count)",
+    "}"
+   ]
+  }
+ ],
+ "minProgram": 3,
+ "snippetNote": "Go needs package, import and func main, so a 1-line case is the smallest valid program: 3 lines whose main body is one statement. Short tiers keep one-line if/for bodies to stay within their line count."
+}

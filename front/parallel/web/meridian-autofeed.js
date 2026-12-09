@@ -1,0 +1,839 @@
+/* Meridian AutoFeed: the generator feeds Diagnose on its own, and every fix the Sandbox proves becomes a card.
+   One cycle:  MeridianGen.make -> the fix ladder (below), every step's fix checked by MeridianSandbox.verify
+               pass -> MeridianSandbox.keep (proven/<id>/) + MeridianLibrary.put(card, source "generator"), no questions
+               fail -> recorded (counters, the recent-failures list, and Core's lessons: what the models tried)
+               then wait intervalS and start the next case.
+   The fix ladder (2.6.31), cheapest first, each step only when the one before did not pass:
+     1. the fix templates and math (MeridianRepair.repair): Core's proven cards replayed, then patterns ranked by what this
+        phone learned; each candidate is a real Sandbox run. A run that got really further is handed on (see repair).
+     2. the debugger (meridian-debug.js) runs the failing program once and reads the real values where it fails; a program
+        that does not build skips it and the compiler's message goes on instead (there is nothing to run).
+     2b. 3.0.00: Core's Reasoner (no model) names the three likeliest causes and the check that tells them apart; the models
+        get it with the debugger's view, and a case nobody fixes ends with it. The Sandbox's verdict teaches it.
+     3. model line 1 (the fixer, 8080): up to WIDE small patches, each verified as it arrives.
+        3.0.00: per failure family the ladder learns which lines pay; one that keeps failing there is mostly skipped.
+        With Parallel's helper off (Core > Helpers): no templates, debugger, Reasoner or ladder learning; the models still run.
+     4. model line 2 (the helper, 8081) with the debugger's view of the best failed attempt.
+     5. model line 3 (the judge, 8082).
+     Steps 1 and 2 are tools that need no model and always run. The model seats are optional, in this order; an empty
+     seat is skipped and nothing stands in for it. With no model at all the debugger's findings are shown with the verdict.
+     Every failed attempt goes to the next line (what it changed, what the run printed), and a reply that repeats one is
+     not run again. One model line is in memory at a time (MeridianDiag.fix.line): a phone that cannot hold three models
+     still runs all of them, one after the other; line 1 is put back when the queue of cases is empty. When every step
+     fails the case is "Not fixed": nothing is ever called fixed that the Sandbox did not pass.
+   Knowledge goes through Meridian Core: proven fixes (kind "fix") and lessons (kind "lesson", what a model tried that the
+   Sandbox failed) are read from the library before the ladder and written to it after; Core decides what it keeps (a fix
+   for the same change retires its lessons). The template ranking stays on the phone (meridian-repair.js says why).
+   The card says which step made it: tools.repair = "template:<pattern>" or "model:<model>".
+   Up to two cycles run side by side (the Sandbox's own limit of 2 sessions; 1 without Meridian Core, the Sandbox queues the
+   rest); the models take one case at a time. A card is written only for a fix verify() passed: stdout byte-for-byte the
+   clean program's, exit 0.
+   API (window.MeridianAutoFeed): start({ langs, size, files, faults, intervalS, cycles }), stop(), status(), on(event, fn)
+   2.6.30: runOwn({ lang, code, expect }, onStep) and stopOwn(): your own code through the same path (see "your own code" below).
+   Events: "case" (a new case), "try" (a step's progress, with a note), "fix" (the fix to verify: by template or Diagnose),
+   "trace" (the debugger's view), "verdict" (pass or fail, with by: "template"|"fixer"|"helper"|"judge" and steps), "error"
+   (a step could not run), "idle" (the loop ended). Each listener gets one object; the same objects go out as the DOM event
+   "meridian-autofeed".
+   Counters (cases, fixed, byTemplate, byModel = byFixer + byHelper + byJudge, failed, errors, by language, and per language
+   and fault kind for the generator's steering) and the last failures are kept in localStorage. */
+(function (W) {
+  "use strict";
+
+  var STORE = "md-autofeed-v1", FAIL_MAX = 30, WORKERS = 3, WIDE = 12;
+  var SIZES = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];   /* MeridianGen's sizes: below 100 lines it writes one-file snippets */
+  var listeners = {}, run = null;
+
+  /* ---------- counters ---------- */
+  function load() {
+    var s = null; try { s = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { s = null; }
+    if (!s || typeof s !== "object") s = {};
+    s.cases = s.cases || 0; s.fixed = s.fixed || 0; s.failed = s.failed || 0; s.errors = s.errors || 0;
+    s.byTemplate = s.byTemplate || 0; s.byModel = s.byModel || 0;
+    s.byFixer = s.byFixer || 0; s.byHelper = s.byHelper || 0; s.byJudge = s.byJudge || 0;   /* byModel split by ladder step */
+    s.byLang = s.byLang || {}; s.failures = Array.isArray(s.failures) ? s.failures : [];
+    s.kinds = s.kinds && typeof s.kinds === "object" ? s.kinds : {};
+    return s;
+  }
+  function save(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) { } }
+  function bump(field, lang, extra) {
+    var s = load(); s[field]++;
+    var b = s.byLang[lang] = s.byLang[lang] || { cases: 0, fixed: 0, failed: 0, errors: 0 }; b[field] = (b[field] || 0) + 1;
+    if (field === "fixed" && extra && extra.by) {
+      var k = extra.by === "template" ? "byTemplate" : "byModel"; s[k]++; b[k] = (b[k] || 0) + 1;
+      if (k === "byModel") { var k2 = extra.by === "helper" ? "byHelper" : extra.by === "judge" ? "byJudge" : "byFixer"; s[k2]++; b[k2] = (b[k2] || 0) + 1; }
+      extra = null;
+    }
+    if (extra) { s.failures.unshift(extra); s.failures = s.failures.slice(0, FAIL_MAX); }
+    save(s);
+  }
+
+  /* What became of each generated case, per language and fault kind: "cases", then one of "template" (a template fixed
+     it), "model" (a model line did), "failed". The generator is steered by it (steer() below). Counts are halved past
+     KIND_MAX cases, so old results fade and a fault kind that got hard again (a new Core, other models) shows it. */
+  var KIND_MAX = 200;
+  function tally(c, field) {
+    var kinds = {}; (c.faults || []).forEach(function (f) { if (f && f.kind) kinds[f.kind] = 1; });
+    var ks = Object.keys(kinds); if (!ks.length || c.own) return;
+    var s = load();
+    ks.forEach(function (k) {
+      var x = s.kinds[c.lang + "|" + k] = s.kinds[c.lang + "|" + k] || { cases: 0, template: 0, model: 0, failed: 0 };
+      x[field] = (x[field] || 0) + 1;
+      if (x.cases > KIND_MAX) Object.keys(x).forEach(function (f) { x[f] = Math.floor(x[f] / 2); });
+    });
+    save(s);
+  }
+  /* How much the generator should feed of a language and its fault kinds: a kind the templates always fix is mastered
+     (weight near FLOOR, still fed now and then, so a regression shows), one that needs a model is worth more, one that
+     stays unfixed the most; an unseen one sits in the middle. w = FLOOR + (failed + model / 2 + 1) / (decided + 2). */
+  var FLOOR = 0.15;
+  function weightOf(x) { var d = (x.template || 0) + (x.model || 0) + (x.failed || 0); return FLOOR + ((x.failed || 0) + (x.model || 0) / 2 + 1) / (d + 2); }
+  function steer(langs) {
+    var kinds = load().kinds, byLang = {}, out = { langs: {}, kinds: {} };
+    Object.keys(kinds).forEach(function (key) {
+      var i = key.indexOf("|"), lang = key.slice(0, i), w = weightOf(kinds[key]);
+      (out.kinds[lang] = out.kinds[lang] || {})[key.slice(i + 1)] = w;
+      (byLang[lang] = byLang[lang] || []).push(w);
+    });
+    (langs || []).forEach(function (l) { var ws = byLang[l]; out.langs[l] = ws ? ws.reduce(function (a, b) { return a + b; }, 0) / ws.length : FLOOR + 0.5; });
+    return out;
+  }
+  function pickWeighted(items, w, rnd) {
+    items = items || [];
+    var t = 0; items.forEach(function (x) { t += w(x); });
+    var u = rnd() * t; for (var i = 0; i < items.length; i++) { u -= w(items[i]); if (u < 0) return items[i]; }
+    return items[items.length - 1];
+  }
+
+  /* ---------- events ---------- */
+  function on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return function () { listeners[ev] = (listeners[ev] || []).filter(function (f) { return f !== fn; }); }; }
+  function emit(ev, data) {
+    data = Object.assign({ event: ev, at: Date.now() }, data || {});
+    /* 2.6.30: the steps of your own code go to its own listener, not to the generator's counters and live view */
+    if (/^own-/.test(String(data.id || ""))) { if (ownFn) try { ownFn(data); } catch (e) { } return; }
+    (listeners[ev] || []).slice().forEach(function (fn) { try { fn(data); } catch (e) { } });
+    try { if (W.document && W.CustomEvent) W.document.dispatchEvent(new W.CustomEvent("meridian-autofeed", { detail: data })); } catch (e) { }
+  }
+
+  /* ---------- the card ---------- */
+  /* 2.6.27: a skill id with its title from the skill tree (skill-trees.js), and how many proven fixes each skill holds */
+  function skillName(id) {
+    try { var T = typeof SKILL_TREES !== "undefined" ? SKILL_TREES : W.SKILL_TREES; for (var k in T) { var hit = (T[k].skills || []).filter(function (x) { return x.id === id; })[0]; if (hit) return id + " " + hit.title; } } catch (e) { }
+    return id;
+  }
+  var XP_KEY = "meridian-skill-xp";
+  function skillXp() { try { return JSON.parse(localStorage.getItem(XP_KEY) || "{}") || {}; } catch (e) { return {}; } }
+  function addXp(ids) { var x = skillXp(); (ids || []).forEach(function (id) { x[id] = (x[id] || 0) + 1; }); try { localStorage.setItem(XP_KEY, JSON.stringify(x)); } catch (e) { } }
+  /* error signature: the key line with what changes from case to case taken out (numbers, paths, quoted names) */
+  function signature(c) {
+    var t = String((c.error && c.error.text) || ""), key = "";
+    try { key = W.MeridianDiag && W.MeridianDiag.readError ? W.MeridianDiag.readError(t).keyLine : ""; } catch (e) { key = ""; }
+    if (!key) key = t.split("\n").filter(function (l) { return l.trim(); }).pop() || "";
+    return (c.lang + ": " + key).replace(/(?:\/[\w.-]+)+\/([\w.-]+)/g, "$1").replace(/(["'`‘])[^"'`’\n]{1,80}(["'`’])/g, "$1…$2").replace(/\b0x[0-9a-f]+\b/gi, "0x…").replace(/\d+/g, "N").replace(/\s+/g, " ").trim().slice(0, 300);
+  }
+  function hash(text) {
+    var s = String(text);
+    try {
+      if (W.crypto && W.crypto.subtle && W.TextEncoder) return W.crypto.subtle.digest("SHA-256", new W.TextEncoder().encode(s)).then(function (buf) {
+        return "sha256:" + Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+      });
+    } catch (e) { }
+    var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }   /* no WebCrypto: FNV-1a */
+    return Promise.resolve("fnv1a:" + ("0000000" + h.toString(16)).slice(-8));
+  }
+  function toolsFor(lang, versions) {
+    var names = { python: ["python3", "python"], c: ["clang", "gcc", "cc"], cpp: ["clang++", "g++", "c++"], javascript: ["node"], typescript: ["tsc", "tsx", "node"],
+                  bash: ["bash"], go: ["go"], rust: ["rustc"], lua: ["lua5.4", "lua", "lua5.3", "luajit"], ruby: ["ruby"] }[lang] || [], out = {};
+    names.some(function (n) { if (versions[n]) { out[n] = versions[n]; return true; } return false; });
+    return out;
+  }
+  /* the router cards the fix was made with, as "card:<id>": version (Core keeps tools, not unknown fields), so a card
+     change can be traced to the fixes that relied on it */
+  function withCards(tools, cards) {
+    var R = W.MeridianRouter, more = R && typeof R.toolsOf === "function" ? R.toolsOf(cards) : {};
+    Object.keys(more).forEach(function (k) { if (Object.keys(tools).length < 32) tools[k] = more[k]; });
+    return tools;
+  }
+  function makeCard(c, fixed, versions, via) {
+    var r = W.MeridianRepair && W.MeridianRepair.change ? W.MeridianRepair.change(c.files, fixed) : null;   /* the changed lines of the first file that changed */
+    if (!r) return Promise.resolve(null);
+    var test = (c.run && c.run.cmd) || "";
+    return hash(test + "\n" + String(c.expect || "")).then(function (h) {
+      var M = W.MeridianRepair, sk = M && M.skillsFor ? M.skillsFor(c.lang, M.errClass(c.error), via) : [];
+      return { kind: "fix", tier: "proven", lang: c.lang, skills: sk, error: { signature: signature(c), text: String((c.error && c.error.text) || "").slice(0, 2000) },
+               wrong: r.wrong, fixed: r.fixed, file: r.file, line: r.line, lines: r.lines, test: { cmd: test, hash: h },
+               tools: Object.assign(withCards(toolsFor(c.lang, versions || {}), c.cards), via ? { repair: via } : {}), source: "generator", app: "parallel", at: new Date().toISOString(),
+               /* ICM (Core keeps it on every card, and writes it itself when an app leaves it out) */
+               icm: { intent: "Fix a " + c.lang + " program that fails with: " + signature(c), skills: sk.map(skillName).join(", "),
+                      context: c.lang + ", " + (c.size || "?") + " lines in " + ((c.files || []).length || 1) + " file(s); the fault at " + r.file + ":" + r.line + "; tested by: " + test,
+                      method: (via || "fix") + (c.steps ? " (" + c.steps + ")" : "") + "; rewrite " + r.file + " lines " + r.lines[0] + "-" + r.lines[1] + "; proven when the test passes in the Sandbox" } };
+    });
+  }
+
+  /* ---------- one cycle ---------- */
+  function sleep(ms, r) { return new Promise(function (res) { var t = setTimeout(res, ms); r.wake.push(function () { clearTimeout(t); res(); }); }); }
+  function pickSize(o, n) { return Array.isArray(o.size) ? o.size[(n - 1) % o.size.length] : o.size; }
+  /* 2.6.20: no repeats. A case's shape (language, fault kinds, the broken program with its numbers masked) is remembered
+     across runs; a case seen before is made again with another seed, and after 4 repeats at one size the next size up is
+     used, at most 3 sizes above the chosen one. Small sizes hold only a few programs, so the feed grows out of them by
+     itself instead of feeding the same 'never closed' bracket again. */
+  var SEEN_KEY = "meridian-gen-seen", SEEN_MAX = 3000, seen = null;
+  function seenSet() {
+    if (seen) return seen;
+    try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { seen = []; }
+    if (!Array.isArray(seen)) seen = [];
+    return seen;
+  }
+  function shapeOf(c) {
+    var t = c.lang + "|" + (c.faults || []).map(function (f) { return f.kind; }).sort().join(",") + "|"
+      + (c.files || []).map(function (f) { return String(f.broken || "").replace(/\d+(\.\d+)?/g, "#").replace(/\s+/g, " "); }).join("\u0000");
+    var h = 2166136261; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }   /* FNV-1a */
+    return h.toString(36);
+  }
+  function remember(k) {
+    var s = seenSet(); s.push(k); if (s.length > SEEN_MAX) s.splice(0, s.length - SEEN_MAX);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch (e) { }
+  }
+  function makeFresh(r, n, lang, size, weights) {
+    var o = r.opts, start = SIZES.indexOf(size), at = start, dupes = 0, k = 0;
+    var once = function () {
+      var seed = (Date.now() + n * 7919 + k++ * 104729) % 2147483647, sz = SIZES[at];
+      return W.MeridianGen.make({ lang: lang, size: sz, files: o.files, faults: o.faults, seed: seed, weights: weights }).then(function (cs) {
+        if (!cs || !cs.id) throw new Error("The generator returned no case.");
+        var key = shapeOf(cs);
+        if (seenSet().indexOf(key) < 0 || !r.on) { remember(key); if (at !== start) cs.grown = SIZES[start]; return cs; }
+        if (++dupes >= 4 && at < SIZES.length - 1 && at - start < 3) { at++; dupes = 0; }
+        else if (dupes >= 4) { remember(key); return cs; }   /* nothing new left even 3 sizes up: take it */
+        return once();
+      });
+    };
+    return once();
+  }
+  function cycle(r, n) {
+    var o = r.opts, live = o.langs.filter(function (l) { return !r.skip || !r.skip[l]; }), size = pickSize(o, n), c = null, fix = null, stage = "make", tTries = 0;
+    /* 2.6.31: the languages and fault kinds the ladder finds hard come more often, mastered ones less (steer()) */
+    var st = steer(live.length ? live : o.langs), lang = pickWeighted(live.length ? live : o.langs, function (l) { return st.langs[l]; }, Math.random);
+    return makeFresh(r, n, lang, size, st.kinds[lang] || null)
+      .then(function (cs) {
+        c = cs; bump("cases", lang); tally(c, "cases"); emit("case", { n: n, id: c.id, lang: c.lang, size: c.size, grownFrom: c.grown || 0, faults: (c.faults || []).length, error: c.error });
+        if (!r.on) throw { stopped: true };
+        stage = "repair";
+        /* 3.0.00: Parallel's helper switched off in Core's Helpers: no templates, no debugger, no Reasoner, no ladder learning;
+           the model seats still get the case, so the run goes on */
+        if (!helperOn()) { emit("try", { id: c.id, stage: "repair", note: "Parallel's helper is off: the templates and the debugger are skipped" }); return knowledge(c).then(function (k) { return { fix: null, tries: 0, lessons: k.lessons, off: true }; }); }
+        return templates(r, n, c);
+      })
+      .then(function (t) {
+        tTries = t.tries; stage = "fix";
+        return afterTemplates(r, n, c, t).then(function (m) { fix = m.fix; return m.v; });
+      })
+      .then(function (v) {
+        if (v.error) { var e = new Error(v.error); e.stage = "verify"; throw e; }   /* the Sandbox did not run: not a verdict on the fix */
+        var verdict = { n: n, id: c.id, lang: c.lang, size: c.size, pass: !!v.pass, diff: v.diff || "", ms: v.ms, by: fix && fix.by || "model", steps: fix && fix.steps || "" };
+        tally(c, !v.pass ? "failed" : verdict.by === "template" ? "template" : "model");
+        if (!v.pass) { bump("failed", c.lang, { id: c.id, lang: c.lang, size: c.size, diff: v.diff || "", note: fix && fix.note || "", model: fix && fix.model || "", templateRuns: tTries,
+                                                 steps: fix && fix.steps || "", at: new Date().toISOString() }); emit("verdict", verdict); return; }
+        bump("fixed", c.lang, { by: verdict.by });
+        if (fix.pattern) verdict.pattern = fix.pattern;
+        /* a pass is announced once, after it is kept and stored, with where it went (kept, card id, merged) */
+        stage = "keep";
+        return Promise.all([W.MeridianSandbox.keep(c, fix.files, fix.by === "template" ? "template:" + fix.pattern : (fix.model || "model")), W.MeridianSandbox.tools()]).then(function (res) {
+          verdict.kept = !!res[0].ok; verdict.episode = res[0].episode || ""; verdict.core = res[0].core || "";
+          if (!res[0].ok) emit("error", { n: n, id: c.id, stage: "keep", message: res[0].error || "Not kept in proven/." });
+          if (!W.MeridianLibrary || typeof W.MeridianLibrary.put !== "function") { emit("error", { n: n, id: c.id, stage: "library", message: "MeridianLibrary is not loaded; the proven fix is kept in proven/ only." }); emit("verdict", verdict); return; }
+          stage = "library";
+          var via = fix.by === "template" ? "template:" + fix.pattern : "model:" + (fix.model || "unknown"); c.steps = fix.steps || "";
+          return makeCard(c, fix.files, res[1], via).then(function (card) {
+            if (!card) { emit("verdict", verdict); return; }
+            card.case = c.id; addXp(card.skills);
+            return W.MeridianLibrary.put(card).then(function (p) {
+              verdict.card = p && p.id; verdict.merged = !!(p && p.merged); verdict.stored = !!(p && p.ok);
+              /* this phone already learned from this fix: the card is not seeded into its ranking again */
+              if (p && p.id && W.MeridianRepair && W.MeridianRepair.counted) W.MeridianRepair.counted(p.id);
+              emit("verdict", verdict);
+            },
+              function (e) { emit("verdict", verdict); throw e; });
+          });
+        });
+      })
+      .catch(function (e) {
+        if (e && e.stopped) return;
+        /* 2.6.22: a language without its tools (TypeScript without tsc) is left out for the rest of the run, not retried */
+        if (stage === "make" && /needs tsc|not installed|tools are not/i.test(String(e && e.message || e))) {
+          r.skip = r.skip || {}; r.skip[lang] = 1;
+          emit("error", { n: n, stage: "make", message: lang + " is left out of this run: " + String(e && e.message || e) });
+          return;
+        }
+        bump("errors", lang);
+        emit("error", { n: n, id: c && c.id, stage: (e && e.stage) || stage, message: String(e && e.message || e) });
+      });
+  }
+  /* ---------- the debugger's view (2.6.13) ----------
+     D(f): the failed attempt runs once under the real debugger of Parallel's Debugger (meridian-debug.js: pdb, node
+     inspect, lldb or gdb) to the line that matters, and the call stack and local variables there come back as text for
+     the next step. The line: where the error points in the main file, else the first line the attempt changed, else the
+     last line. Bash has no debugger: it gets bash -x (each command with its real values). One job; any problem means no
+     view, never a failed case. The files go to ~/meridian-sandbox/dbg/<id>, removed when the job ends. */
+  var HOME = "/data/data/com.termux/files/home", dbgTools = {};
+  function b64(t) { return btoa(unescape(encodeURIComponent(String(t)))); }
+  function mainOf(c) {
+    var cmd = String((c.run && c.run.cmd) || ""), m = cmd.match(/(?:python3?|node)\s+(\S+\.(?:py|m?js|cjs))/), fs = c.files || [];
+    if (m) return m[1];
+    var src = fs.filter(function (f) { return /\.(c|cc|cpp|cxx)$/.test(f.path); });
+    return src.length === 1 ? src[0].path : "";
+  }
+  function textsFor(c, files) { return (c.files || []).map(function (f) { var g = (files || []).filter(function (x) { return x.path === f.path; })[0]; return { path: f.path, text: g ? String(g.text) : String(f.broken || "") }; }); }
+  function lineFor(c, all, main, errText) {
+    var D = W.MeridianDiag, L = (all.filter(function (f) { return f.path === main; })[0] || { text: "" }).text.split("\n");
+    try { var at = D && D.fix && D.fix.locate ? D.fix.locate(errText, all).filter(function (x) { return x.file === main; })[0] : null; if (at && at.line >= 1 && at.line <= L.length) return at.line; } catch (e) { }
+    var b = String((c.files || []).filter(function (f) { return f.path === main; }).map(function (f) { return f.broken; })[0] || "").split("\n"), k = 0;
+    while (k < L.length && k < b.length && L[k] === b[k]) k++;
+    if (k < L.length && k !== b.length) return k + 1;
+    for (var i = L.length; i >= 1; i--) if (L[i - 1].trim()) return i;
+    return 1;
+  }
+  function toolFor(lang) {
+    var MD = W.MeridianDebug, SB = W.MeridianSandbox, t = MD && MD.toolsFor(lang);
+    if (!t) return Promise.resolve(null);
+    if (t.debuggers.length === 1 && !t.needs.length) return Promise.resolve(t.debuggers[0]);
+    if (dbgTools[lang] !== undefined) return Promise.resolve(dbgTools[lang]);
+    return SB.job(MD.probeScript(lang), 30000).then(function (r) { var p = MD.parseProbe(lang, r.out); dbgTools[lang] = p.ok ? p.tool : null; return dbgTools[lang]; }, function () { return null; });
+  }
+  function viewText(s, line) {
+    var v = s.view, cut = function (x) { x = String(x); return x.length > 90 ? x.slice(0, 87) + "..." : x; };
+    var stack = (v.stack || []).filter(function (f) { return !f.lib; }).slice(0, 6).map(function (f) { return f.func + (f.file ? " (" + String(f.file).replace(/^.*\//, "") + (f.line ? ":" + f.line : "") + ")" : ""); });
+    var vars = (v.locals || []).slice(0, 30).map(function (l) { return l.name + " = " + cut(l.value); });
+    if (!stack.length && !vars.length) {
+      var out = String(v.output || "").trim().split("\n").slice(-6).join("\n");
+      return v.status === "finished" ? "The debugger did not stop at line " + line + " of " + s.base + "; the program ran to its end." + (out ? " It printed:\n" + out : "") : "";
+    }
+    return MDTOOL[s.tool] + " stopped at " + s.base + ":" + (v.line || line) + (v.func ? " in " + v.func + "()" : "") + ", before that line ran.\n" +
+      (vars.length ? "Variables there: " + vars.join(", ") : "No local variables there.") + (stack.length ? "\nCall stack (innermost first): " + stack.join(" < ") : "");
+  }
+  var MDTOOL = { pdb: "pdb", node: "node inspect", lldb: "lldb", gdb: "gdb" };
+  function debugView(c, files, errText) {
+    var MD = W.MeridianDebug, SB = W.MeridianSandbox, all = textsFor(c, files);
+    if (!SB || typeof SB.job !== "function") return Promise.resolve("");
+    var id = ("v" + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6)).slice(0, 10), dir = HOME + "/meridian-sandbox/dbg/" + id;
+    var put = all.map(function (f) { return 'mkdir -p "$(dirname "' + f.path + '")" && printf %s \'' + b64(f.text) + '\' | base64 -d > "' + f.path + '"'; }).join("\n");
+    var head = 'DBGD="' + dir + '"; trap \'rm -rf "$DBGD"\' EXIT; mkdir -p "$DBGD" && cd "$DBGD" || exit 3\n' + put + "\n";
+    if (c.lang === "bash") {
+      var m = String((c.run && c.run.cmd) || "").match(/^(?:ba)?sh\s+(\S+)(.*)$/); if (!m) return Promise.resolve("");
+      return SB.job(head + "PS4='+${LINENO}: ' timeout 30 bash -x " + m[1] + m[2] + " 2>&1 >/dev/null | tail -n 60", 60000).then(function (r) {
+        var t = String(r.out || "").split("\n").filter(function (l) { return /^\++(\d+: | )/.test(l); }).slice(-40);
+        return t.length ? "bash -x, each command with its real values (the last " + t.length + "):\n" + t.join("\n") : "";
+      }, function () { return ""; });
+    }
+    var main = mainOf(c); if (!MD || !main) return Promise.resolve("");
+    var lang = c.lang === "cpp" || c.lang === "c" || c.lang === "javascript" || c.lang === "python" ? c.lang : MD.langOf(main);
+    return toolFor(lang).then(function (tool) {
+      if (!tool) return "";
+      var src = (all.filter(function (f) { return f.path === main; })[0] || { text: "" }).text, line = lineFor(c, all, main, errText);
+      var s = MD.createSession({ id: id, file: dir + "/" + main, lang: lang, source: src, tool: tool });
+      if (!s || s.error) return "";
+      var a = MD.snapshotScript(s, line, { secs: 40 }); if (!a || a.error) return "";
+      return SB.job(head + a.script, 120000).then(function (r) {
+        try { MD.readAnswer(s, r.out); MD.readSession(s, r.out); } catch (e) { return ""; }
+        return viewText(s, line);
+      }, function () { return ""; });
+    }).catch(function () { return ""; });
+  }
+
+  /* ---------- the models' part of the ladder (2.6.31) ----------
+       f_k   = F(x, e, D(x), T)      seat 1, the fixer, with the templates: up to WIDE small patches   V(f_k) = 1 -> fixed
+       h     = H(x, e, T, D(f*))     seat 2, the helper: the problem seen anew                         V(h) = 1   -> fixed
+       j     = J(x, e, T, D(h*))     seat 3, the judge                                                  V(j) = 1   -> fixed, else not fixed
+     x the program, e its error, V the Sandbox verdict, D(x) the debugger's view of the program (taken before any model,
+     see afterTemplates), T every distinct failed attempt so far plus Core's lessons, f* / h* the last failed attempt.
+     Only the seats Chat has a model for run, in order; an empty seat is skipped. Each seat is loaded on its own
+     (MeridianDiag.fix.line), stopping the others first only when memory is short. A seat that cannot load is skipped with
+     its reason in the steps. Resolves { fix, v } with v the verdict of the last verify; fix.steps says what each step did. */
+  /* 2.6.21: one case at a time with the models. Templates run in up to 3 workers, but each llama-server answers one
+     request at a time: three cases with three candidates each queued nine requests on model 1 and every one ran out of
+     time while it waited. Now the next case waits its turn here, and its deadline starts when its own request starts.
+     2.6.31: when no case is waiting any more, line 1 is put back in memory if the ladder moved past it (Chat uses it). */
+  var modelQ = Promise.resolve(), modelWait = 0;
+  function withModels(r, c, fn) {
+    if (modelWait++) emit("try", { id: c.id, stage: "wait", note: "Templates did not fix it: waiting for the models (another case is with them)" });
+    var turn = modelQ.then(function () {
+      if (!r.on) throw { stopped: true };
+      return fn();
+    });
+    var after = function () { if (--modelWait) return; var D = W.MeridianDiag; if (D && D.fix && D.fix.lineDone) return D.fix.lineDone().then(function (x) { if (!x.ok) emit("try", { id: c.id, stage: "line", note: "Line 1 could not be put back: " + x.why }); }); };
+    modelQ = turn.then(after, after).then(function () { }, function () { });
+    return turn;
+  }
+  /* CASE_MS (2.6.33): the models' whole time for one case, every seat together. Cases with the models go one at a time
+     (withModels), so a case without a limit held every other case back; a request never runs past it (p.deadline), and
+     a seat that would start after it is skipped with that reason. IDLE: seat 1 stops after this many replies in a row that
+     changed nothing (no block, the program back unchanged, a repeat); more of them only cost minutes. */
+  /* ---------- 3.0.00: the Technician's switch, the Core Reasoner and the learned ladder ---------- */
+  function helperOn() { try { return !W.MeridianMind || !MeridianMind.helperOn || MeridianMind.helperOn("parallel"); } catch (e) { return true; } }
+  /* the failure family: the language and the kind of error (TypeError, segmentation fault...), never the generator's own labels */
+  function familyOf(c) {
+    var t = String((c.error && c.error.text) || "");
+    var m = t.match(/\b([A-Z][A-Za-z]*(?:Error|Exception))\b/) || t.match(/(segmentation fault|undefined reference|syntax error|timed? ?out)/i);
+    return c.lang + ":" + (m ? m[1].toLowerCase().replace(/\s+/g, "-") : c.error && c.error.phase === "build" ? "build" : "wrong-output");
+  }
+  function reasonFor(c, t, errText) {
+    var MM = W.MeridianMind; if (!MM || typeof MM.reason !== "function") return null;
+    var locs = [];
+    try { var D = W.MeridianDiag; locs = D && D.fix && D.fix.locate ? D.fix.locate(errText, textsFor(c, null)) || [] : []; } catch (e) { locs = []; }
+    var places = locs.slice(0, 8).map(function (x) { return x.file + ":" + x.line; });
+    var attempts = t && t.best && t.best.chain ? [{ id: "templates " + t.best.chain.join("+"), edits: t.best.chain, progress: 0.5 }] : [];
+    var res = null;
+    try { res = MM.reason({ family: familyOf(c), text: (signature(c) + " " + errText.slice(-600)).slice(0, 2000), conflicts: places.length ? [places] : [],
+      checks: places.map(function (k) { return { id: "debugger at " + k, component: k, cost: 1 }; }), attempts: attempts }); } catch (e) { res = null; }
+    return res && res.ok ? res : null;
+  }
+  function reasonText(rs) {
+    if (!rs) return "";
+    if (rs.off) return "Core's Reasoner is switched off.";
+    var lines = (rs.top || []).map(function (h, i) { return (i + 1) + ". " + Math.round(h.p * 100) + "% " + h.why + (h.check ? " (check: " + h.check + ")" : ""); });
+    return lines.length ? "Core Reasoner (" + rs.status + "):\n" + lines.join("\n") + (rs.next ? "\nCheck first: " + rs.next.id : "") : "";
+  }
+  var LADDER = "autofeed.ladder.v1", LADDER_MIN = 6;
+  function ladderArms() { try { return JSON.parse(localStorage.getItem(LADDER) || "{}") || {}; } catch (e) { return {}; } }
+  /* [successes, failures, runs] with forgetting; skipped when it has run LADDER_MIN times here, fixes under 10% of them, and
+     the coin does not send it to explore (one time in five it runs anyway) */
+  function ladderSkip(fam, role) {
+    var a = ladderArms()[fam + "|" + role]; if (!a || a[2] < LADDER_MIN) return "";
+    var mean = (a[0] + 1) / (a[0] + a[1] + 2);
+    return mean < 0.1 && Math.random() >= 0.2 ? "it rarely fixes " + fam + " on this phone (" + Math.round(mean * 100) + "%); tried again now and then" : "";
+  }
+  function ladderLearn(fam, role, reward) {
+    var all = ladderArms(), k = fam + "|" + role, a = all[k] || [0, 0, 0];
+    all[k] = [0.98 * a[0] + reward, 0.98 * a[1] + (1 - reward), a[2] + 1];
+    try { localStorage.setItem(LADDER, JSON.stringify(all)); } catch (e) { }
+  }
+  var LINE = { fixer: 1, helper: 2, judge: 3 }, REFINE = 3, REFINE_RUNS = 8, CASE_MS = 240000, SEAT_MIN_MS = 30000, IDLE = 2;
+  /* what a failed run says: "build", "timeout", "crash" or "output" (Core's lesson outcomes) */
+  function outcomeOf(v) { return v.phase === "build" ? "build" : v.timedOut ? "timeout" : v.exit !== 0 ? "crash" : "output"; }
+  /* the program does not build (the build step failed) or does not parse (MeridianRepair's syntax class): nothing to run
+     under a debugger, and the compiler's or parser's message already says where */
+  function noBuild(c) {
+    var e = c.error || {}, MR = W.MeridianRepair;
+    return e.phase === "build" || !!(MR && MR.errClass && MR.errClass(e) === "syntax");
+  }
+  function seats() { var D = W.MeridianDiag; return D && D.fix && D.fix.roles ? D.fix.roles() : { fixer: false, helper: false, judge: false }; }
+  function modelFix(r, n, c, lessons, view0, helperOff) {
+    var D = W.MeridianDiag, MR = W.MeridianRepair, hist = [], steps = [], keys = {}, repeats = 0, R = seats();
+    var compiled = !noBuild(c), deadline = Date.now() + CASE_MS;
+    var late = function () { return Date.now() > deadline - SEAT_MIN_MS; };
+    var outOfTime = "the models' " + Math.round(CASE_MS / 60000) + " minutes for this case ran out";
+    /* 3.0.00: the owner's opt-in training trace gets the Sandbox's verdict for each model attempt (meridian-trace.js) */
+    var trace = function (fx, v, by) { try { if (W.MeridianTrace && fx && fx.trace) W.MeridianTrace.record(c, fx, v, by, why(fx, v)); } catch (e) { } };
+    var tryOne = function (fx, by, view) {
+      fx = fx || {};
+      fx.by = by; if (fx.cards && fx.cards.length) c.cards = fx.cards;   /* cards go into proven/<id>/case.json for MeridianRouter.recheck */
+      emit("fix", { n: n, id: c.id, changed: !!fx.changed, note: fx.note, slice: fx.slice, model: fx.model, by: by });
+      if (fx.repeat) repeats++;
+      if (!fx.changed) { var nv = { pass: false, diff: "No fix: " + (fx.note || "Diagnose changed nothing."), skipped: true }; trace(fx, nv, by); return Promise.resolve(nv); }
+      /* A repair response is not a fix until it supplies a non-empty files array. Fail closed instead of crashing AutoFeed. */
+      if (!Array.isArray(fx.files) || !fx.files.length) {
+        var invalid = { pass: false, skipped: true, diff: "Invalid repair result: missing files array." };
+        emit("error", { n: n, id: c.id, stage: "fix", message: "Repair returned changed=true without a non-empty files array; ignored." }); trace(fx, invalid, by); return Promise.resolve(invalid);
+      }
+      if (c.locked && c.locked.length && fx.files.some(function (f) { var o = (c.files || []).filter(function (x) { return x.path === f.path; })[0]; return c.locked.indexOf(f.path) >= 0 && o && String(o.broken) !== String(f.text); })) {
+        var lk = { pass: false, skipped: true, diff: "The reply changed a locked file (a locked test); it is not run." }; trace(fx, lk, by); return Promise.resolve(lk);
+      }
+      if (!r.on) return Promise.reject({ stopped: true });
+      return W.MeridianSandbox.verify(c, fx.files).then(function (v) {
+        trace(fx, v, by);
+        if (!v.error && !v.pass) {
+          var ch = MR && MR.change ? MR.change(c.files, fx.files) : null, k = ch ? MR.changeKey(ch.wrong, ch.fixed) : "";
+          if (k && !keys[k]) {
+            keys[k] = 1;
+            hist.push({ by: "line " + LINE[by] + " (" + (fx.model || by) + ")", files: fx.files, error: v.diff || v.err || "" });
+            lesson(c, ch, v, fx, view);
+          }
+        }
+        return v;
+      });
+    };
+    var why = function (fx, v) {   /* 2.6.22: why a step failed, so the counters can be read */
+      if (v.pass) return "";
+      if (v.error) return " (Sandbox error)";
+      if (v.skipped) return fx.repeat ? " (repeated a failed change)" : /in time|timeout/i.test(String(fx.note || "")) ? " (no answer in time)" : " (no change)";
+      if (v.timedOut) return " (program too slow)";
+      if (v.phase === "build") return " (does not build)";
+      if (v.exit !== 0 && String(v.err || "").trim()) { var l = String(v.err).trim().split("\n").pop().trim(); return " (crashes: " + (l.length > 70 ? l.slice(0, 67) + "..." : l) + ")"; }
+      return " (wrong output)";
+    };
+    var done = function (fx, v, word, tries) {
+      steps.push(word + (tries > 1 ? " ×" + tries : "") + (v.pass ? " ✓" : " ✗" + why(fx, v)));
+      /* Calibration learns only from the Sandbox verdict, never from the model's confidence or its own claims. */
+      try {
+        var D = W.MeridianDiag, MI = D && D.fix && D.fix.modelIntelligence;
+        if (MI && typeof MI.recordOutcome === "function" && fx && fx.changed && fx.model && !fx.pattern && v && !v.error && !v.skipped) {
+          /* Only a real Sandbox execution of a model-produced candidate counts. Missing answers, template-only
+             repairs, repeated patches and Sandbox infrastructure errors must not train model calibration. */
+          var role = word === "1" ? "fixer" : word === "2" ? "helper" : word === "3" ? "judge" : String(word || "fixer");
+          MI.recordOutcome({ role: role, model: fx.model, passed: v.pass === true, changed: true, tries: tries || 1 });
+        }
+      } catch (e) { /* advisory metrics must never interrupt a verified repair */ }
+      fx.steps = steps.join(" · ") + (repeats ? " · " + repeats + " repeat" + (repeats > 1 ? "s" : "") + " not run" : ""); return { fix: fx, v: v };
+    };
+    var skipped = function (prev, word, reason) {
+      steps.push(word + " skipped (" + reason + ")"); emit("try", { id: c.id, stage: "line", note: word + " is skipped: " + reason });
+      if (prev) { prev.fix.steps = steps.join(" · "); return prev; }
+      var none = { changed: false, note: "No model could try it: " + reason, steps: steps.join(" · ") };
+      return { fix: none, v: { pass: false, diff: "Not fixed: " + reason, skipped: true } };
+    };
+    /* load one line, with what it means for memory in the status line */
+    var load = function (role) {
+      var k = LINE[role];
+      emit("try", { id: c.id, stage: "line", line: k, note: "Loading model seat " + k + " (other seats are stopped first only when memory is short)" });
+      return D.fix && D.fix.line ? D.fix.line(role) : Promise.resolve({ ok: true });
+    };
+    /* the debugger's view of a failed attempt (the original program's view, view0, came before any model) */
+    var look = function (files, errText, stage) {
+      if (!compiled || !files) return Promise.resolve(files ? "" : view0);
+      emit("try", { id: c.id, stage: stage, note: "The debugger runs the best failed attempt and reads the real values where it fails" });
+      return debugView(c, files, errText).then(function (view) { emit("trace", { n: n, id: c.id, lines: view ? view.split("\n").length : 0, stage: stage, view: view }); return view || view0; });
+    };
+    /* seat 2 or 3: one patch, with every attempt that failed before and the debugger's view of the last one */
+    var seat = function (role, prev) {
+      if (!r.on) return Promise.reject({ stopped: true });
+      var word = String(LINE[role]), last = hist[hist.length - 1];
+      if (late()) return Promise.resolve(skipped(prev, word, outOfTime));
+      return load(role).then(function (w) {
+        if (!w.ok) return skipped(prev, word, w.why);
+        return look(last ? last.files : null, last ? last.error : "", role).then(function (view) {
+          emit("try", { id: c.id, stage: role, note: "Model seat " + LINE[role] + " tries, knowing the " + hist.length + " failed attempt" + (hist.length === 1 ? "" : "s") + " before it" });
+          return D.fixCase(c, { role: role, history: hist, lessons: lessons, debug: view, deadline: deadline, editable: c.editable }).then(function (fx) {
+            if (view) fx.note = (fx.note || "") + " Seat " + word + " had the debugger's view.";
+            return tryOne(fx, role, view).then(function (v) { return done(fx, v, word); });
+          });
+        });
+      });
+    };
+    /* seat 1: up to WIDE small patches (one line or one expression each, rising temperature), each checked by the Sandbox
+       as it arrives, stopping at the first pass; the templates refine each failed one (see refine) */
+    var seatOne = function () {
+      return load("fixer").then(function (w) {
+        if (!w.ok) return skipped(null, "1", w.why);
+        emit("try", { id: c.id, stage: "fixer", note: "Model seat 1 tries up to " + WIDE + " small fixes with the templates, each checked in the Sandbox" });
+        var win = null, lastFx = null, lastV = null, tried = 0, refined = 0, idle = 0;
+        var each = function (fx) {
+          tried++;
+          return tryOne(fx, "fixer", view0).then(function (v) {
+            lastFx = fx; lastV = v;
+            if (v.pass || v.error) { win = { fx: fx, v: v }; return true; }
+            if (!r.on || late()) return true;
+            idle = fx.changed ? 0 : idle + 1;
+            if (idle >= IDLE || (!fx.changed && /in time|stopped before it finished/i.test(String(fx.note || "")))) return true;
+            if (!fx.changed || v.skipped || refined >= REFINE) return false;
+            refined++;
+            return refine(fx, v).then(function (x) { if (x) { win = x; return true; } return !r.on; });
+          });
+        };
+        return D.fixCandidates(c, WIDE, { wide: true, minimal: true, maxLines: 3, history: hist, lessons: lessons, debug: view0, deadline: deadline, onEach: each }).then(function () {
+          if (win) return done(win.fx, win.v, "1", tried);
+          if (lastFx) return done(lastFx, lastV, "1", tried);
+          var none = { changed: false, note: "Model seat 1 gave no small fix." };
+          return tryOne(none, "fixer").then(function (v) { return done(none, v, "1", 0); });
+        });
+      });
+    };
+    /* The model's patch shows the place and the kind of change; the templates finish it from there (its new error
+       localizes them): a patch that fixed the call but left an off-by-one, or one fault of two, is completed instead of
+       thrown away. REFINE patches, REFINE_RUNS runs each. */
+    var refine = function (fx, v) {
+      var M = W.MeridianRepair; if (!M || typeof M.repair !== "function") return Promise.resolve(null);
+      var byPath = {}; (Array.isArray(fx.files) ? fx.files : []).forEach(function (f) { if (f && f.path != null) byPath[f.path] = f.text; });
+      var mc = Object.assign({}, c, { files: c.files.map(function (f) { return Object.assign({}, f, { broken: byPath.hasOwnProperty(f.path) ? byPath[f.path] : f.broken }); }),
+                                      error: Object.assign({ tool: "diff", exit: v.exit, text: v.diff || v.err || "" }, v.phase === "build" ? { phase: "build" } : {}) });
+      emit("try", { id: c.id, stage: "fixer", note: "The templates refine model seat 1's patch" });
+      return Promise.resolve(M.repair(mc, { budget: REFINE_RUNS, lessons: lessons, stop: function () { return !r.on; } })).then(function (res) {
+        if (!res || !res.ok) return null;
+        var both = Object.assign({}, fx, { files: res.files, by: "fixer", pattern: res.pattern, note: (fx.note || "") + " The templates finished it: " + res.desc + "." });
+        return { fx: both, v: { pass: true, diff: "", ms: res.ms } };   /* repair() returns only what MeridianSandbox.verify passed */
+      }, function () { return null; });
+    };
+    /* the seats in order; an empty seat is not there, and nothing stands in for it */
+    var order = ["fixer", "helper", "judge"].filter(function (role) { return R[role]; });
+    /* 3.0.00: the ladder learns, per failure family, which model lines pay; a line that has kept failing on this family is
+       mostly skipped (and still tried now and then); with Parallel's helper off the order stays as it is */
+    var fam = familyOf(c);
+    return order.reduce(function (pr, role) {
+      return pr.then(function (res) {
+        if (res && (res.v.pass || res.v.error)) return res;
+        var why = helperOff ? "" : ladderSkip(fam, role);
+        if (why) return skipped(res, String(LINE[role]), why);
+        return (role === "fixer" ? seatOne() : seat(role, res)).then(function (x) {
+          if (!helperOff && x && x.fix && x.fix.changed && x.v && !x.v.error) ladderLearn(fam, role, x.v.pass ? 1 : 0);
+          return x;
+        });
+      });
+    }, Promise.resolve(null));
+  }
+  /* Core's lesson for one failed model attempt on a generated case: the change, how it failed, and the debugger's view.
+     Core keeps it unless a proven fix of the same change exists, and drops it when such a fix arrives. Your own code
+     gives none (it is not stored anywhere). */
+  function lesson(c, ch, v, fx, view) {
+    var L = W.MeridianLibrary;
+    if (c.own || !ch || !L || typeof L.put !== "function") return;
+    Promise.resolve(L.put({ kind: "lesson", tier: "failed", lang: c.lang, error: { signature: signature(c), text: String((c.error && c.error.text) || "").slice(0, 2000) },
+      wrong: ch.wrong, tried: ch.fixed, file: ch.file, line: ch.line, lines: ch.lines, outcome: outcomeOf(v), by: String(fx.model || fx.by || "model").slice(0, 64),
+      view: String(view || "").slice(0, 2000), source: "generator", app: "parallel", case: c.id, at: new Date().toISOString() })).catch(function () { });
+  }
+  /* Core's knowledge for this error: proven fixes (replayed by the templates) and lessons (never tried again). An older
+     Core that does not know kinds sends fixes for a lesson search: they are filtered out here. */
+  function knowledge(c) {
+    var L = W.MeridianLibrary, q = signature(c) + " " + String((c.error && c.error.text) || "").slice(0, 200);
+    if (!L || typeof L.search !== "function") return Promise.resolve({ cards: [], lessons: [] });
+    var get = function (o) { return Promise.resolve(L.search(q, o)).catch(function () { return []; }); };
+    return Promise.all([get({ lang: c.lang, limit: 12 }), get({ lang: c.lang, kind: "lesson", limit: 20 })]).then(function (x) {
+      return { cards: (x[0] || []).filter(function (k) { return k && k.kind !== "lesson"; }), lessons: (x[1] || []).filter(function (k) { return k && k.kind === "lesson"; }) };
+    });
+  }
+  /* Fix templates (meridian-repair.js): resolves { fix, tries, best, lessons }; fix is set only when a candidate passed
+     verify, else the models get the case. A missing module or a Sandbox error is not a verdict: the models still get
+     their turn. */
+  function templates(r, n, c) {
+    var M = W.MeridianRepair;
+    return knowledge(c).then(function (k) {
+      if (!M || typeof M.repair !== "function") return { fix: null, tries: 0, lessons: k.lessons };
+      /* 2.6.26: Core's proven cards for this kind of error go with the templates (replayed first, and they seed the ranking) */
+      return Promise.resolve(M.repair(c, { cards: k.cards, lessons: k.lessons, stop: function () { return !r.on; }, onTry: function (t) { emit("try", Object.assign({ id: c.id }, t, { cycle: n })); } })).then(function (res) {
+        if (!res || !res.ok) { if (res && res.error) emit("error", { n: n, id: c.id, stage: "repair", message: res.error }); return { fix: null, tries: res && res.tries || 0, best: res && res.best || null, lessons: k.lessons }; }
+        if (!Array.isArray(res.files) || !res.files.length) { emit("error", { n: n, id: c.id, stage: "repair", message: "Template repair reported success but returned no files array; ignored." }); return { fix: null, tries: res.tries || 0, best: res.best || null, lessons: k.lessons }; }
+        return { tries: res.tries, lessons: k.lessons, fix: { files: res.files, changed: true, by: "template", pattern: res.pattern, model: "", tries: res.tries,
+                 note: "Fix template " + res.pattern + ": " + res.desc + " (" + res.tries + " Sandbox runs).",
+                 verdict: { pass: true, diff: "", ms: res.ms } } };   /* repair() returns only what MeridianSandbox.verify passed */
+      }, function (e) { emit("error", { n: n, id: c.id, stage: "repair", message: String(e && e.message || e) }); return { fix: null, tries: 0, lessons: k.lessons }; });
+    });
+  }
+  /* after the templates: their pass, or the models (one case at a time). When the templates got really further (one of
+     two faults fixed, see MeridianRepair's progress), the models get that program and its error, not the original. */
+  function afterTemplates(r, n, c, t) {
+    if (t.fix) { emit("fix", { n: n, id: c.id, changed: true, note: t.fix.note, by: "template", pattern: t.fix.pattern, tries: t.fix.tries }); return Promise.resolve({ fix: t.fix, v: t.fix.verdict }); }
+    if (!r.on) return Promise.reject({ stopped: true });
+    var part = t.best, mc = c;
+    if (part && Array.isArray(part.files) && part.files.length && part.error) {
+      var byPath = {}; part.files.forEach(function (f) { if (f && f.path != null) byPath[f.path] = f.text; });
+      mc = Object.assign({}, c, { error: part.error, files: c.files.map(function (f) { return Object.assign({}, f, { broken: byPath.hasOwnProperty(f.path) ? byPath[f.path] : f.broken }); }) });
+      emit("try", { id: c.id, stage: "part", note: "Templates fixed part of it (" + part.chain.join(" + ") + "): the models get the rest" });
+    }
+    var pre = t.off ? "Parallel's helper off" : "templates ✗" + (part && part.chain ? " (part: " + part.chain.join("+") + ")" : "");
+    /* the debugger is a tool of its own: it runs whether models exist or not, and what it found is shown */
+    var errText = String((mc.error && mc.error.text) || "");
+    var dbg = t.off ? Promise.resolve("") : noBuild(mc) ? (emit("try", { id: c.id, stage: "debugger", note: "The program does not build: no debugger run; the compiler's message is the finding" }), Promise.resolve(""))
+      : (emit("try", { id: c.id, stage: "debugger", note: "The debugger runs the program and reads the real values where it fails" }), debugView(mc, null, errText));
+    return dbg.then(function (view) {
+      emit("trace", { n: n, id: c.id, lines: view ? view.split("\n").length : 0, stage: "debugger", view: view });
+      if (!t.off) pre += " · debugger " + (view ? "ran" : noBuild(mc) ? "skipped (does not build)" : "found nothing");
+      /* 3.0.00: the Core Reasoner, no model: the three likeliest causes and the check that tells them apart. The models get it
+         with the debugger's view; a case nobody fixes ends with it instead of a bare "Not fixed" */
+      var rs = t.off ? null : reasonFor(mc, t, errText), rt = reasonText(rs);
+      if (rs) { pre += rs.off ? " · Reasoner off" : " · Reasoner " + rs.status; emit("try", { id: c.id, stage: "reasoner", note: rt || "The Reasoner had nothing to add" }); }
+      var learnRs = function (v) { if (rs && !rs.off && rs.top && rs.top.length && v && !v.error && !v.skipped) W.MeridianMind.reasonLearn({ family: familyOf(mc), strategy: rs.top[0].strategy, ok: !!v.pass, evidence: "sandbox" }); };
+      var R = seats();
+      if (!R.fixer && !R.helper && !R.judge) {
+        var finding = view || (noBuild(mc) ? errText.split("\n").filter(function (l) { return l.trim(); }).slice(-3).join("\n") : "");
+        var D0 = W.MeridianDiag, cause = t.off ? "Parallel's helper is off" : (D0 && D0.fix && D0.fix.seatsWhy ? D0.fix.seatsWhy() : "") || "no model is reachable";
+        var none = { changed: false, by: "template", note: "No model could try it: " + cause + ". The templates and the debugger did not fix it alone.", steps: pre + " · no model (" + cause + ")" };
+        return { fix: none, v: { pass: false, skipped: true, diff: "Not fixed. " + none.note + (finding ? "\nWhat the debugger found:\n" + finding : "") + (rt ? "\n" + rt : "") } };
+      }
+      return withModels(r, c, function () { return modelFix(r, n, mc, t.lessons, rt ? (view ? view + "\n\n" : "") + rt : view, t.off); }).then(function (m) {
+        if (m.fix) m.fix.steps = pre + " · " + (m.fix.steps || "");
+        learnRs(m.v);
+        if (m.v && !m.v.pass && !m.v.error && rt) m.v.diff = (m.v.diff || "Not fixed.") + "\n" + rt;
+        return m;
+      });
+    });
+  }
+  /* 3.0.00: the Caretaker's moment (tlm.care): the next case waits while a game is in front or the phone is busy or hot,
+     and starts by itself when that passes (Stop still ends the run at once) */
+  function careBusy() { try { var e = W.MeridianBus && MeridianBus.read("tlm.care"), d = e && e.data; return !!d && (d.focus === "gaming" || Number(d.load) >= 0.8); } catch (x) { return false; } }
+  function careWait(r) {
+    if (!r.on || !careBusy()) return Promise.resolve();
+    emit("try", { stage: "wait", note: "Waiting: the Caretaker says the phone is busy (a game, or heat); the next case starts when that passes" });
+    return sleep(60000, r).then(function () { return careWait(r); });
+  }
+  function worker(r) {
+    if (!r.on || (r.opts.cycles > 0 && r.started >= r.opts.cycles)) return Promise.resolve();
+    var n = ++r.started;
+    return cycle(r, n).then(function () {
+      r.done++;
+      if (!r.on || (r.opts.cycles > 0 && r.started >= r.opts.cycles)) return;
+      return sleep(r.opts.intervalS * 1000, r).then(function () { return careWait(r); }).then(function () { return worker(r); });
+    });
+  }
+
+  /* ---------- public ---------- */
+  function missing() {
+    var m = [];
+    if (!W.MeridianGen || typeof W.MeridianGen.make !== "function") m.push("MeridianGen (meridian-gen.js)");
+    if (!W.MeridianDiag || typeof W.MeridianDiag.fixCase !== "function") m.push("MeridianDiag.fixCase (meridian-diag-fix.js)");
+    if (!W.MeridianSandbox) m.push("MeridianSandbox (meridian-sandbox.js)");
+    return m;
+  }
+  function start(opts) {
+    if (run && run.on) return status();
+    var miss = missing();
+    if (miss.length) { emit("error", { stage: "start", message: "Not loaded: " + miss.join(", ") + "." }); emit("idle", { reason: "missing" }); return status(); }
+    opts = opts || {};
+    var langs = Array.isArray(opts.langs) && opts.langs.length ? opts.langs.slice() : (W.MeridianGen.langs ? W.MeridianGen.langs() : []);
+    if (!langs.length) { emit("error", { stage: "start", message: "No language to generate." }); emit("idle", { reason: "nolang" }); return status(); }
+    var size = Array.isArray(opts.size) ? opts.size.filter(function (s) { return SIZES.indexOf(Number(s)) >= 0; }).map(Number) : SIZES.indexOf(Number(opts.size)) >= 0 ? Number(opts.size) : 100;
+    if (Array.isArray(size) && !size.length) size = 100;
+    var o = { langs: langs, size: size, files: Math.max(1, Math.min(3, Number(opts.files) || 1)), faults: Math.max(1, Math.min(3, Number(opts.faults) || 1)),
+              intervalS: Math.max(0, Number(opts.intervalS) >= 0 ? Number(opts.intervalS) : 30), cycles: Math.max(0, Math.floor(Number(opts.cycles) || 0)) };
+    var r = run = { on: true, opts: o, started: 0, done: 0, wake: [], since: Date.now() };
+    var lim = (W.MeridianSandbox.sessions && W.MeridianSandbox.sessions().limit) || 1, k = Math.max(1, Math.min(WORKERS, lim, o.cycles || WORKERS)), ws = [];
+    for (var i = 0; i < k; i++) ws.push(worker(r));
+    Promise.all(ws).then(function () { if (run === r) r.on = false; emit("idle", { reason: r.stopped ? "stopped" : "finished", cycles: r.done }); }, function (e) {
+      if (run === r) r.on = false;
+      emit("error", { stage: "worker", message: String(e && e.message || e || "AutoFeed worker failed") });
+      emit("idle", { reason: r.stopped ? "stopped" : "error", cycles: r.done });
+    });
+    return status();
+  }
+  function stop() {
+    if (!run || !run.on) return status();
+    run.on = false; run.stopped = true;
+    run.wake.splice(0).forEach(function (f) { f(); });   /* a waiting worker ends now; a running cycle ends after its current step */
+    return status();
+  }
+  function status() {
+    var s = load();
+    return { running: !!(run && run.on), started: run ? run.started : 0, done: run ? run.done : 0, since: run ? run.since : null, opts: run ? run.opts : null,
+             sessions: W.MeridianSandbox && W.MeridianSandbox.sessions ? W.MeridianSandbox.sessions() : null,
+             counters: { cases: s.cases, fixed: s.fixed, byTemplate: s.byTemplate, byModel: s.byModel, byModelReader: s.byModelReader, byModelPlain: s.byModelPlain, failed: s.failed, errors: s.errors, byLang: s.byLang }, failures: s.failures.slice(0, 10) };
+  }
+
+  /* ---------- your own code (2.6.30) ----------
+     Code pasted in Diagnose goes the way a generated case goes: one real Sandbox run as it is, then the fix templates,
+     then the models (the same ladder, one case at a time with them), and every fix is checked by MeridianSandbox.verify:
+     it passes only when a real run prints exactly the expected output and exits with 0. Without an expected output the
+     code runs once and the run is shown: nothing can be proven then. Your code is not counted in the generator's
+     counters, not kept in proven/ and not made into a card (there is no clean copy of it to keep).
+     runOwn({ lang, code, expect, maxLines }, onStep) -> Promise<{ pass, already, ranOnly, first, verdict, fix, stopped }>
+     onStep gets the same step objects the generator's listeners get ("try", "fix", "trace", "error", "verdict"). */
+  var OWN = {   /* the generator's own commands for one file (gen/<lang>.json), with the file named */
+    python: { path: "main.py", build: "", cmd: "python3 main.py", tool: "python3", memMB: 512 },
+    c: { path: "main.c", build: "clang -std=c11 -O0 -o app main.c -lm", cmd: "./app", tool: "app", buildTool: "clang", memMB: 1024 },
+    cpp: { path: "main.cpp", build: "clang++ -std=c++17 -O0 -o app main.cpp", cmd: "./app", tool: "app", buildTool: "clang++", memMB: 1536 },
+    javascript: { path: "main.js", build: "", cmd: "node main.js", tool: "node", memMB: 1024 }
+  };
+  var own = null, ownFn = null;
+  /* the first run's real result in the generator's error shape (meridian-gen.js errorOf) */
+  function ownError(o, v, want) {
+    var a = want.split("\n"), b = String(v.out || "").split("\n"), i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    var diff = "stdout differs from the expected output at line " + (i + 1) + "\nexpected: " + (a[i] === undefined ? "(end of output)" : a[i]) +
+      "\ngot:      " + (b[i] === undefined ? "(end of output)" : b[i]);
+    var tool = v.phase === "build" ? o.buildTool : o.tool;
+    if (v.timedOut) return { tool: tool, exit: v.exit, text: ("timed out\n" + (v.err || "")).slice(-4000) };
+    if (v.phase === "build") return { tool: tool, exit: v.exit, phase: "build", text: ((v.err || "") + (v.out || "")).slice(-4000) };
+    if (v.exit === 0) return { tool: "diff", exit: 0, text: "exit 0, but " + diff };
+    if (v.err && String(v.err).trim()) return { tool: tool, exit: v.exit, text: String(v.err).slice(-4000) };
+    return { tool: tool, exit: v.exit, text: ("exit " + v.exit + ", " + diff + "\n--- stdout (end) ---\n" + String(v.out || "").slice(-3000)) };
+  }
+  function runOwn(spec, onStep) {
+    spec = spec || {};
+    var S = W.MeridianSandbox, o = OWN[spec.lang];
+    if (own && own.on) return Promise.reject(new Error("Your code is already in the Sandbox. Stop it first."));
+    if (!S || typeof S.verify !== "function") return Promise.reject(new Error("Not loaded: MeridianSandbox (meridian-sandbox.js)."));
+    if (!o) return Promise.reject(new Error("Your own code runs as Python, C, C++ or JavaScript."));
+    var code = String(spec.code == null ? "" : spec.code).replace(/\r\n?/g, "\n");
+    if (!code.trim()) return Promise.reject(new Error("Paste the code first."));
+    if (!/\n$/.test(code)) code += "\n";
+    var lines = code.split("\n").length - 1, cap = Math.max(1, Math.min(5000, Number(spec.maxLines) || 5000));
+    if (lines > cap) return Promise.reject(new Error("This code has " + lines + " lines; the Sandbox takes up to " + cap + " here."));
+    /* the expected output as print() writes it: the same text, ending with one line break */
+    var given = spec.expect != null && String(spec.expect).trim() !== "";
+    var want = given ? String(spec.expect).replace(/\r\n?/g, "\n").replace(/\n+$/, "") + "\n" : "";
+    var r = own = { on: true, wake: [], opts: { intervalS: 0, cycles: 1 }, own: true };
+    ownFn = typeof onStep === "function" ? onStep : function () { };
+    var c = { id: "own-" + spec.lang + "-" + Date.now().toString(36), lang: spec.lang, size: lines, own: true,
+              files: [{ path: o.path, broken: code }], run: { build: o.build, cmd: o.cmd, memMB: o.memMB }, expect: want, faults: [], created: new Date().toISOString() };
+    var first = null, fix = null;
+    var end = function (res) { if (own === r) r.on = false; if (ownFn && res.verdict) emit("verdict", Object.assign({ id: c.id }, res.verdict)); ownFn = null; return res; };
+    emit("try", { id: c.id, stage: "run", note: "The Sandbox runs your code as it is" + (o.build ? " (build, then run)" : "") });
+    var firstRun = given ? S.verify(c, null)
+      : S.run({ lang: c.lang, files: [{ path: o.path, text: code }], build: o.build, cmd: o.cmd, memMB: o.memMB }).then(function (x) {
+          return { pass: false, out: x.out, err: x.err, ms: x.ms, exit: x.exit, timedOut: x.timedOut, phase: x.phase, error: x.error, cut: x.cut };
+        });
+    return firstRun.then(function (v) {
+      if (v.error) throw new Error("The Sandbox could not run: " + v.error);
+      first = { exit: v.exit, out: v.out || "", err: v.err || "", ms: v.ms, timedOut: !!v.timedOut, phase: v.phase, diff: v.diff || "" };
+      if (!given) return end({ ranOnly: true, pass: false, first: first });
+      if (v.pass) return end({ already: true, pass: true, first: first, verdict: { pass: true, ms: v.ms, by: "", diff: "" } });
+      if (/more than the Sandbox keeps/.test(v.diff || "")) return end({ pass: false, first: first, verdict: { pass: false, diff: v.diff, by: "" } });
+      if (!r.on) throw { stopped: true };
+      c.error = ownError(o, v, want);
+      return templates(r, 1, c).then(function (t) {
+        var D = W.MeridianDiag;
+        if (!t.fix && (!D || typeof D.fixCase !== "function")) return { pass: false, diff: "The fix templates did not fix it, and Diagnose's model step (meridian-diag-fix.js) is not loaded." };
+        return afterTemplates(r, 1, c, t).then(function (m) { fix = m.fix; return m.v; });
+      }).then(function (v2) {
+        if (v2.error) throw new Error("The Sandbox could not run the fix: " + v2.error);
+        var ok = !!v2.pass && !!fix;
+        return end({ pass: ok, first: first,
+          verdict: { pass: ok, ms: v2.ms, diff: v2.diff || "", by: fix ? fix.by || "model" : "", out: ok ? (v2.out != null ? v2.out : want) : v2.out },
+          fix: fix ? { by: fix.by || "model", pattern: fix.pattern || "", model: fix.model || "", note: fix.note || "", steps: fix.steps || "",
+                       files: (fix.files || []).map(function (f) { return { path: f.path, text: String(f.text) }; }) } : null });
+      });
+    }).catch(function (e) {
+      if (e && e.stopped) return end({ stopped: true, pass: false, first: first });
+      if (own === r) r.on = false; ownFn = null; throw e;
+    });
+  }
+  /* 3.0.20 THE Fixer entry point for every caller (Code on request, Labs, Build, Forge): the same ladder as the Fixer's own
+     cases (knowledge from Core, templates, debugger, Core's Reasoner, the model lines in Core's order), nothing re-implemented.
+     caseObj: { id?, lang, files: [{ path, broken }], run: { build, cmd, timeoutS?, memMB? }, expect?, pass?: "exit",
+                error: { tool, exit, text }, locked?: [paths never changed], editable?: [paths Diagnose may change], from }
+     -> Promise<{ pass, fix: { files, by, pattern, model, note, steps } | null, diff, trace: { from, input, mirror, helper,
+                  seats, steps: [{ stage, note, pass?, pattern?, by? }] } }>
+     The trace is the same for the same case and the same Core knowledge whoever calls; it goes to Core as an episode. */
+  var fixing = 0;
+  function inputHash(c) { var t = c.lang + "\n" + (c.files || []).map(function (f) { return f.path + "\n" + f.broken; }).join("\n") + "\n" + String((c.error && c.error.text) || ""); var h = 2166136261; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
+  function fixCase(caseObj, o) {
+    o = o || {};
+    var S = W.MeridianSandbox; if (!S || typeof S.verify !== "function") return Promise.reject(new Error("Not loaded: MeridianSandbox (meridian-sandbox.js)."));
+    var c = Object.assign({ id: "fx-" + Date.now().toString(36) + "-" + (++fixing), expect: "", faults: [] }, caseObj || {}), r = { on: true, wake: [], opts: { intervalS: 0, cycles: 1 }, own: true };
+    var mirror = ""; try { var mm = W.MeridianMind && MeridianMind.mirror && MeridianMind.mirror(); mirror = mm && mm.version != null ? String(mm.version) : ""; } catch (e) { }
+    var R = seats(), trace = { from: String(c.from || o.from || ""), input: inputHash(c), mirror: mirror, helper: helperOn(), seats: { fixer: !!R.fixer, helper: !!R.helper, judge: !!R.judge }, steps: [] };
+    var off = on("try", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: e.stage || (e.pattern ? "template" : "step"), note: String(e.note || e.desc || "").slice(0, 200), pass: e.pass, pattern: e.pattern }); });
+    var off2 = on("fix", function (e) { if (e && e.id === c.id) trace.steps.push({ stage: "fix", by: e.by, pattern: e.pattern, note: String(e.note || "").slice(0, 200) }); });
+    if (typeof o.stop === "function") { var tick = setInterval(function () { if (o.stop()) { r.on = false; r.wake.splice(0).forEach(function (f) { f(); }); } }, 500); }
+    function done(x) { off(); off2(); if (tick) clearInterval(tick); return x; }
+    var helper = helperOn();
+    var start = helper ? templates(r, 1, c) : (trace.steps.push({ stage: "helper", note: "Parallel's helper is off in Core: templates, debugger and Reasoner skipped" }), knowledge(c).then(function (k) { return { fix: null, tries: 0, lessons: k.lessons, off: true }; }));
+    return start.then(function (t) {
+      return afterTemplates(r, 1, c, t).then(function (m) {
+        var fx = m.fix, v = m.v || {}, pass = !!v.pass && !!fx && fx.changed !== false;
+        var res = { pass: pass, diff: v.diff || "", noModel: !!(v.skipped && fx && /No model could try it/.test(fx.note || "")), trace: trace,
+          fix: pass ? { files: (fx.files || []).map(function (f) { return { path: f.path, text: String(f.text) }; }), by: fx.by || "model", pattern: fx.pattern || "", model: fx.model || "", note: fx.note || "", steps: fx.steps || "" } : null };
+        trace.steps.push({ stage: "verdict", pass: pass, by: pass ? res.fix.by : "", note: pass ? (res.fix.pattern || res.fix.model || "") : String(res.diff).split("\n")[0].slice(0, 200) });
+        /* 3.0.32 the pulse (organism node parallel.fixer): the Fixer worked; a case it could not fix is not a fault of the Fixer */
+        try { if (W.MeridianBus && MeridianBus.beat) MeridianBus.beat("parallel.fixer", true, 0, pass ? "fixed (" + (res.fix.by || "model") + ")" : "no fix found"); } catch (e) { }
+        /* every decision goes to Core: the route and its verdict are one episode of the Fixer's work */
+        try {
+          if (W.MeridianMind && typeof MeridianMind.episode === "function") {
+            var slot = (W.MeridianAdapters && W.MeridianAdapters.codeSlot && W.MeridianAdapters.codeSlot(c.lang)) || "fixer-shell";
+            MeridianMind.episode({ slot: slot, prompt: "Repair (" + (trace.from || "fixer") + ", " + c.lang + "): " + String((c.error && c.error.text) || "").slice(0, 1500),
+              reply: JSON.stringify({ route: trace, fix: res.fix ? { by: res.fix.by, pattern: res.fix.pattern, model: res.fix.model } : null }).slice(0, 6000),
+              model: res.fix ? (res.fix.by === "template" ? "template:" + res.fix.pattern : res.fix.model || "model") : "none", reward: pass ? 1 : 0, evidence: pass ? "sandbox: verify passed" : "sandbox: not fixed" });
+          }
+        } catch (e) { }
+        return done(res);
+      });
+    }, function (e) { done(null); throw e; }).catch(function (e) { if (e && e.stopped) return done({ pass: false, stopped: true, fix: null, diff: "Stopped.", trace: trace }); done(null); throw e; });
+  }
+  function stopOwn() {
+    if (!own || !own.on) return false;
+    own.on = false; own.wake.splice(0).forEach(function (f) { f(); });   /* the step that runs now ends first */
+    return true;
+  }
+
+  W.MeridianAutoFeed = { start: start, stop: stop, status: status, on: on, fixCase: fixCase, skillXp: function () { var x = skillXp(); return Object.keys(x).map(function (id) { return { id: id, name: skillName(id), fixes: x[id] }; }).sort(function (a, b) { return b.fixes - a.fixes; }); },
+                         reset: function () { save({}); return status(); },
+                         runOwn: runOwn, stopOwn: stopOwn, ownLangs: function () { return Object.keys(OWN); },
+                         steer: function () { return steer(W.MeridianGen && W.MeridianGen.langs ? W.MeridianGen.langs() : []); },
+                         _card: makeCard, _debugView: debugView, _signature: signature,
+                         /* the ladder after the templates (debugger, then the model seats) for one case, outside a run (tests): { fix, v } */
+                         _ladder: function (c, lessons) { var r = { on: true, wake: [] }; return afterTemplates(r, 1, c, { fix: null, lessons: lessons || [] }); } };
+})(typeof window !== "undefined" ? window : globalThis);

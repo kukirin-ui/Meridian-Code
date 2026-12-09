@@ -1,0 +1,32 @@
+package meridian.front.parallel;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.webkit.WebView;
+import com.meridian.shell.CoreElevate;
+import com.meridian.shell.MainActivity;
+import com.meridian.shell.ParallelPhone;
+import meridian.front.shell.ShellApp;
+import meridian.phone.files.FilesBridge;
+import meridian.voice.ears.Ears;
+
+/** What Parallel adds to the shared shell: its phone bridge. The page and the family link are the shell's. */
+public final class ParallelShell implements ShellApp {
+    public static final ShellApp APP = new ParallelShell();
+    ParallelPhone phone;
+    Ears ears;
+
+    public void attach(Activity act, WebView web) {
+        MainActivity m = (MainActivity) act;
+        ears = new Ears(act, web);
+        phone = new ParallelPhone(act, web, m.termux, new FilesBridge(act, m.page, m.termux), ears);
+        web.addJavascriptInterface(phone, "MeridianPhone");
+        web.addJavascriptInterface(new CoreElevate(act), "MeridianElevate");
+    }
+
+    public void resume(Activity act, WebView web) { if (ears != null) ears.resumed(); }
+    public void pause(Activity act, WebView web) { if (ears != null) ears.paused(); }
+    public void destroy(Activity act, WebView web) { if (ears != null) ears.destroyed(); }
+    public void activityResult(Activity act, int request, int result, Intent data) { if (phone != null) phone.result(request, result, data); }
+    public void permissions(Activity act, int request, String[] perms, int[] grants) { if (ears != null && request == Ears.PERMISSION_REQUEST) ears.permissionResult(); }
+}

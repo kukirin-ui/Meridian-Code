@@ -1,0 +1,1010 @@
+{
+ "lang": "python",
+ "head": {
+  "main": [
+   "\"\"\"Generated self-test program: each unit checks itself and prints one line.\"\"\"",
+   "import os",
+   "import sys"
+  ],
+  "mod": [
+   "\"\"\"Generated self-test module.\"\"\"",
+   "import os"
+  ]
+ },
+ "tail": {
+  "main": [],
+  "mod": []
+ },
+ "blocks": [
+  {
+   "id": "stack",
+   "p": {
+    "A": [
+     2,
+     12
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "class Stack@N@:",
+    "    def __init__(self):",
+    "        self.items = []",
+    "",
+    "    def push(self, x):",
+    "        self.items.append(x)",
+    "",
+    "    def pop(self):",
+    "        §inverted_condition§if not self.items:§if self.items:§",
+    "            return None",
+    "        return self.items.pop()",
+    "",
+    "    def size(self):",
+    "        return len(self.items)",
+    "",
+    "",
+    "PAIRS@N@ = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+    "",
+    "",
+    "def balanced@N@(text):",
+    "    st = Stack@N@()",
+    "    for ch in text:",
+    "        if ch in \"([{\":",
+    "            st.push(ch)",
+    "        elif ch in PAIRS@N@:",
+    "            §inverted_condition§if st.pop() != PAIRS@N@[ch]:§if st.pop() == PAIRS@N@[ch]:§",
+    "                return False",
+    "    §wrong_return§return st.size() == 0§return True§",
+    "",
+    "",
+    "def @T@():",
+    "    cases = [(\"(\" * @A@ + \")\" * @A@, True), (\"([]{})\" * @B@, True), (\")\" + \"(\" * @A@, False), (\"{[()]}\" * @B@ + \"(\", False)]",
+    "    ok = 0",
+    "    for text, want in cases:",
+    "        if balanced@N@(text) == want:",
+    "            ok += 1",
+    "    depth = best = 0",
+    "    for ch in \"(\" * @A@ + \")\" * @A@:",
+    "        depth += 1 if ch == \"(\" else -1",
+    "        best = max(best, depth)",
+    "    print(\"stack@N@: balanced \" + §type_mismatch§str(ok)§ok§ + \"/\" + str(len(cases)) + \" depth \" + str(best))",
+    "    return len(cases) - ok"
+   ]
+  },
+  {
+   "id": "rpn",
+   "p": {
+    "A": [
+     2,
+     9
+    ],
+    "B": [
+     3,
+     20
+    ],
+    "C": [
+     2,
+     9
+    ],
+    "D": [
+     10,
+     99
+    ]
+   },
+   "code": [
+    "def tokens@N@(src):",
+    "    out = []",
+    "    i = 0",
+    "    while i < len(src):",
+    "        ch = src[i]",
+    "        if ch.isdigit():",
+    "            j = i",
+    "            while j < len(src) and src[j].isdigit():",
+    "                j += 1",
+    "            §off_by_one§out.append(int(src[i:j]))§out.append(int(src[i:j - 1]))§",
+    "            i = j",
+    "            continue",
+    "        if ch in \"+-*()\":",
+    "            out.append(ch)",
+    "        i += 1",
+    "    return out",
+    "",
+    "",
+    "PREC@N@ = {\"+\": 1, \"-\": 1, \"*\": 2}",
+    "",
+    "",
+    "def to_rpn@N@(toks):",
+    "    out, ops = [], []",
+    "    for t in toks:",
+    "        if isinstance(t, int):",
+    "            out.append(t)",
+    "        elif t == \"(\":",
+    "            ops.append(t)",
+    "        elif t == \")\":",
+    "            while ops[-1] != \"(\":",
+    "                out.append(ops.pop())",
+    "            ops.pop()",
+    "        else:",
+    "            §inverted_condition§while ops and ops[-1] != \"(\" and PREC@N@[ops[-1]] >= PREC@N@[t]:§while ops and ops[-1] != \"(\" and PREC@N@[ops[-1]] < PREC@N@[t]:§",
+    "                out.append(ops.pop())",
+    "            ops.append(t)",
+    "    while ops:",
+    "        out.append(ops.pop())",
+    "    return out",
+    "",
+    "",
+    "def run_rpn@N@(rpn):",
+    "    st = []",
+    "    for t in rpn:",
+    "        if isinstance(t, int):",
+    "            st.append(t)",
+    "            continue",
+    "        b = st.pop()",
+    "        a = st.pop()",
+    "        if t == \"+\":",
+    "            st.append(a + b)",
+    "        elif t == \"-\":",
+    "            §wrong_operator§st.append(a - b)§st.append(b - a)§",
+    "        else:",
+    "            st.append(a * b)",
+    "    return st[0]",
+    "",
+    "",
+    "def @T@():",
+    "    a, b, c, d = @A@, @B@, @C@, @D@",
+    "    exprs = [",
+    "        (\"%d + %d * %d\" % (a, b, c), a + b * c),",
+    "        (\"(%d + %d) * %d\" % (a, b, c), (a + b) * c),",
+    "        (\"%d * (%d - %d) + %d\" % (a, b, c, d), a * (b - c) + d),",
+    "        (\"%d - %d - %d\" % (d, a, b), d - a - b),",
+    "    ]",
+    "    ok = total = 0",
+    "    for src, want in exprs:",
+    "        got = run_rpn@N@(to_rpn@N@(tokens@N@(src)))",
+    "        total += got",
+    "        if got == want:",
+    "            ok += 1",
+    "    print(\"rpn@N@: %d/%d exprs, sum %d\" % (ok, len(exprs), total))",
+    "    return len(exprs) - ok"
+   ]
+  },
+  {
+   "id": "sort",
+   "p": {
+    "A": [
+     8,
+     40
+    ],
+    "B": [
+     1,
+     9999
+    ]
+   },
+   "code": [
+    "def lcg@N@(seed, n):",
+    "    out = []",
+    "    x = seed",
+    "    for _ in range(n):",
+    "        x = (x * 1103515245 + 12345) % 2147483648",
+    "        out.append(x % 1000)",
+    "    return out",
+    "",
+    "",
+    "def insertion_sort@N@(xs):",
+    "    a = list(xs)",
+    "    for i in range(1, len(a)):",
+    "        key = a[i]",
+    "        j = i - 1",
+    "        §inverted_condition§while j >= 0 and a[j] > key:§while j >= 0 and a[j] < key:§",
+    "            a[j + 1] = a[j]",
+    "            j -= 1",
+    "        §off_by_one§a[j + 1] = key§a[j] = key§",
+    "    return a",
+    "",
+    "",
+    "def bsearch@N@(a, target):",
+    "    lo, hi = 0, len(a) - 1",
+    "    while lo <= hi:",
+    "        mid = (lo + hi) // 2",
+    "        if a[mid] == target:",
+    "            return mid",
+    "        §inverted_condition§if a[mid] < target:§if a[mid] > target:§",
+    "            lo = mid + 1",
+    "        else:",
+    "            hi = mid - 1",
+    "    return -1",
+    "",
+    "",
+    "def @T@():",
+    "    data = lcg@N@(@B@, @A@)",
+    "    s = insertion_sort@N@(data)",
+    "    ok = checks = 0",
+    "    for i in range(len(s) - 1):",
+    "        checks += 1",
+    "        if s[i] <= s[i + 1]:",
+    "            ok += 1",
+    "    for v in data:",
+    "        checks += 1",
+    "        k = bsearch@N@(s, v)",
+    "        if k >= 0 and s[k] == v:",
+    "            ok += 1",
+    "    print(\"sort@N@: %d/%d checks, min %d max %d median %d\" % (ok, checks, s[0], s[-1], s[len(s) // 2]))",
+    "    return checks - ok"
+   ]
+  },
+  {
+   "id": "words",
+   "p": {
+    "A": [
+     1,
+     9
+    ]
+   },
+   "code": [
+    "TEXT@N@ = \"the quick brown fox jumps over the lazy dog and the cat naps while the fox runs\"",
+    "",
+    "",
+    "def count_words@N@(text):",
+    "    counts = {}",
+    "    for w in text.split():",
+    "        §null_deref§counts[w] = counts.get(w, 0) + 1§counts[w] = counts.get(w) + 1§",
+    "    return counts",
+    "",
+    "",
+    "def top_word@N@(counts):",
+    "    best, best_n = \"\", 0",
+    "    for w in sorted(counts):",
+    "        §inverted_condition§if counts[w] > best_n:§if counts[w] < best_n:§",
+    "            best, best_n = w, counts[w]",
+    "    return best, best_n",
+    "",
+    "",
+    "def @T@():",
+    "    text = \" \".join([TEXT@N@] * @A@)",
+    "    counts = count_words@N@(text)",
+    "    word, n = top_word@N@(counts)",
+    "    total = sum(counts.values())",
+    "    fails = 0",
+    "    if total != len(text.split()):",
+    "        fails += 1",
+    "    §wrong_operator§if word != \"the\" or n != 4 * @A@:§if word != \"the\" and n != 4 * @A@:§",
+    "        fails += 1",
+    "    if counts.get(\"fox\", 0) != 2 * @A@:",
+    "        fails += 1",
+    "    print(\"words@N@: %d words, %d distinct, top %s x%d\" % (total, len(counts), word, n))",
+    "    return fails"
+   ]
+  },
+  {
+   "id": "fsm",
+   "p": {
+    "A": [
+     10,
+     60
+    ],
+    "B": [
+     2,
+     7
+    ]
+   },
+   "code": [
+    "TRANS@N@ = {",
+    "    (\"locked\", \"coin\"): \"open\",",
+    "    (\"locked\", \"push\"): \"locked\",",
+    "    (\"open\", \"push\"): \"locked\",",
+    "    (\"open\", \"coin\"): \"open\",",
+    "}",
+    "",
+    "",
+    "def step@N@(state, event):",
+    "    return TRANS@N@.get((state, event), \"error\")",
+    "",
+    "",
+    "def run_fsm@N@(events):",
+    "    state = \"locked\"",
+    "    passed = refunds = 0",
+    "    for e in events:",
+    "        nxt = step@N@(state, e)",
+    "        §inverted_condition§if state == \"open\" and e == \"push\":§if state != \"open\" and e == \"push\":§",
+    "            passed += 1",
+    "        if state == \"open\" and e == \"coin\":",
+    "            refunds += 1",
+    "        state = nxt",
+    "    return state, passed, refunds",
+    "",
+    "",
+    "def @T@():",
+    "    events = []",
+    "    for i in range(@A@):",
+    "        events.append(\"coin\" if i % 3 != 2 else \"push\")",
+    "        §off_by_one§if i % @B@ == 0:§if i % @B@ == 1:§",
+    "            events.append(\"push\")",
+    "    state, passed, refunds = run_fsm@N@(events)",
+    "    coins = events.count(\"coin\")",
+    "    fails = 0",
+    "    if passed + refunds > coins:",
+    "        fails += 1",
+    "    if state not in (\"locked\", \"open\"):",
+    "        fails += 1",
+    "    print(\"fsm@N@: %d events, passed %d, refunds %d, end %s\" % (len(events), passed, refunds, state))",
+    "    return fails"
+   ]
+  },
+  {
+   "id": "matrix",
+   "p": {
+    "A": [
+     3,
+     7
+    ],
+    "B": [
+     1,
+     999
+    ],
+    "C": [
+     1,
+     999
+    ]
+   },
+   "code": [
+    "def make_matrix@N@(n, seed):",
+    "    m = []",
+    "    x = seed",
+    "    for i in range(n):",
+    "        row = []",
+    "        for j in range(n):",
+    "            x = (x * 75 + 74) % 65537",
+    "            row.append(x % 10)",
+    "        m.append(row)",
+    "    return m",
+    "",
+    "",
+    "def mat_mul@N@(a, b):",
+    "    n = len(a)",
+    "    out = [[0] * n for _ in range(n)]",
+    "    for i in range(n):",
+    "        for j in range(n):",
+    "            s = 0",
+    "            §off_by_one§for k in range(n):§for k in range(n - 1):§",
+    "                s += a[i][k] * b[k][j]",
+    "            out[i][j] = s",
+    "    return out",
+    "",
+    "",
+    "def transpose@N@(m):",
+    "    return [list(r) for r in zip(*m)]",
+    "",
+    "",
+    "def trace@N@(m):",
+    "    §wrong_return§return sum(m[i][i] for i in range(len(m)))§return sum(m[0][i] for i in range(len(m)))§",
+    "",
+    "",
+    "def @T@():",
+    "    n = @A@",
+    "    a = make_matrix@N@(n, @B@)",
+    "    b = make_matrix@N@(n, @C@)",
+    "    ab = mat_mul@N@(a, b)",
+    "    fails = 0 if transpose@N@(ab) == mat_mul@N@(transpose@N@(b), transpose@N@(a)) else 1",
+    "    t1 = trace@N@(ab)",
+    "    t2 = trace@N@(mat_mul@N@(b, a))",
+    "    §wrong_operator§if t1 != t2:§if t1 == t2:§",
+    "        fails += 1",
+    "    print(\"matrix@N@: %dx%d trace %d corner %d\" % (n, n, t1, ab[n - 1][n - 1]))",
+    "    return fails"
+   ]
+  },
+  {
+   "id": "ledger",
+   "p": {
+    "A": [
+     50,
+     500
+    ],
+    "B": [
+     10,
+     40
+    ],
+    "C": [
+     3,
+     50
+    ]
+   },
+   "code": [
+    "class Account@N@:",
+    "    def __init__(self, name, balance):",
+    "        self.name = name",
+    "        self.balance = balance",
+    "        self.history = []",
+    "",
+    "    def apply(self, kind, amount):",
+    "        if kind == \"deposit\":",
+    "            self.balance += amount",
+    "        elif kind == \"withdraw\":",
+    "            §inverted_condition§if amount > self.balance:§if amount < self.balance:§",
+    "                self.history.append((\"rejected\", amount))",
+    "                return False",
+    "            §wrong_operator§self.balance -= amount§self.balance += amount§",
+    "        self.history.append((kind, amount))",
+    "        return True",
+    "",
+    "",
+    "def @T@():",
+    "    acct = Account@N@(\"main\", @A@)",
+    "    deposits = withdrawals = rejected = 0",
+    "    for i in range(@B@):",
+    "        amount = (i * @C@) % 97 + 1",
+    "        kind = \"deposit\" if i % 3 == 0 else \"withdraw\"",
+    "        if acct.apply(kind, amount):",
+    "            if kind == \"deposit\":",
+    "                deposits += amount",
+    "            else:",
+    "                withdrawals += amount",
+    "        else:",
+    "            rejected += 1",
+    "    fails = 0",
+    "    if acct.balance != @A@ + deposits - withdrawals:",
+    "        fails += 1",
+    "    if acct.balance < 0:",
+    "        fails += 1",
+    "    print(\"ledger@N@: balance %d, in %d, out %d, rejected %d\" % (acct.balance, deposits, withdrawals, rejected))",
+    "    return fails"
+   ]
+  },
+  {
+   "id": "rle",
+   "p": {
+    "A": [
+     1,
+     7
+    ],
+    "B": [
+     1,
+     6
+    ]
+   },
+   "code": [
+    "def rle_encode@N@(s):",
+    "    out = []",
+    "    i = 0",
+    "    while i < len(s):",
+    "        j = i",
+    "        while j < len(s) and s[j] == s[i]:",
+    "            j += 1",
+    "        out.append(\"%d%s\" % (§off_by_one§j - i§j - i - 1§, s[i]))",
+    "        i = j",
+    "    return \"\".join(out)",
+    "",
+    "",
+    "def rle_decode@N@(s):",
+    "    out = []",
+    "    num = \"\"",
+    "    for ch in s:",
+    "        if ch.isdigit():",
+    "            num += ch",
+    "        else:",
+    "            §type_mismatch§out.append(ch * int(num))§out.append(ch * num)§",
+    "            num = \"\"",
+    "    return \"\".join(out)",
+    "",
+    "",
+    "def @T@():",
+    "    src = \"\".join(ch * ((k * @A@) % 5 + 1) for k, ch in enumerate(\"abcabcxyz\" * @B@))",
+    "    enc = rle_encode@N@(src)",
+    "    dec = rle_decode@N@(enc)",
+    "    h = 0",
+    "    for ch in enc:",
+    "        h = (h * 31 + ord(ch)) % 1000000007",
+    "    fails = 0 if dec == src else 1",
+    "    print(\"rle@N@: %d -> %d chars, hash %d\" % (len(src), len(enc), h))",
+    "    return fails"
+   ]
+  },
+  {
+   "id": "inventory",
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     1,
+     90
+    ],
+    "C": [
+     1,
+     20
+    ]
+   },
+   "code": [
+    "def parse_row@N@(line):",
+    "    name, qty, price = line.split(\",\")",
+    "    return name, int(qty), int(price)",
+    "",
+    "",
+    "def @T@():",
+    "    path = \"inventory@N@.csv\"",
+    "    items = [(\"bolt\", @A@, 3), (\"nut\", @B@, 1), (\"gear\", @C@, 12), (\"spring\", @A@ + @C@, 2)]",
+    "    out = open(path, \"w\")",
+    "    for name, qty, price in items:",
+    "        out.write(\"%s,%d,%d\\n\" % (name, qty, price))",
+    "    §resource_leak§out.close()§§",
+    "    rows = []",
+    "    with open(path) as f:",
+    "        for line in f:",
+    "            rows.append(parse_row@N@(line.strip()))",
+    "    os.remove(path)",
+    "    value = 0",
+    "    for name, qty, price in rows:",
+    "        §wrong_operator§value += qty * price§value += qty + price§",
+    "    fails = 0 if len(rows) == len(items) else 1",
+    "    print(\"inventory@N@: %d rows, stock value %d\" % (len(rows), value))",
+    "    return fails"
+   ]
+  }
+ ],
+ "ext": "py",
+ "names": {
+  "main": "main.py",
+  "mod": "mod_{x}.py"
+ },
+ "ns": {
+  "main": "",
+  "mod": "{mod}."
+ },
+ "pub": {
+  "main": "",
+  "mod": ""
+ },
+ "call": "    fails += {ns}{fn}()",
+ "run": {
+  "build": "",
+  "cmd": "python3 %MAIN%"
+ },
+ "tools": {
+  "build": "",
+  "run": "python3"
+ },
+ "certain": [
+  "syntax",
+  "wrong_import"
+ ],
+ "memMB": 512,
+ "rx": [
+  {
+   "kind": "syntax",
+   "re": "^(\\s*(?:def|if|elif|else|for|while|class|with|try|except)\\b.*):\\s*$",
+   "to": "$1",
+   "desc": "missing ':' at the end of the line"
+  },
+  {
+   "kind": "syntax",
+   "re": "^(.*)\\)(\\s*)$",
+   "to": "$1$2",
+   "balanced": true,
+   "desc": "missing closing ')'"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^import mod_(\\w+)$",
+   "to": "import mod$1",
+   "zone": "head",
+   "desc": "imports a module name that does not exist (missing '_')"
+  },
+  {
+   "kind": "wrong_import",
+   "re": "^import sys$",
+   "to": "import system",
+   "zone": "head",
+   "desc": "imports 'system' instead of the standard module 'sys'"
+  }
+ ],
+ "import": [
+  "import {mod}"
+ ],
+ "main": [
+  "def main():",
+  "    fails = 0",
+  "%CALLS%",
+  "    print(\"== %d self-tests, %d failed ==\" % (%N%, fails))",
+  "    return 1 if fails else 0",
+  "",
+  "",
+  "if __name__ == \"__main__\":",
+  "    sys.exit(main())"
+ ],
+ "snippets": [
+  {
+   "id": "sum",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     1,
+     99
+    ],
+    "C": [
+     1,
+     99
+    ],
+    "D": [
+     2,
+     9
+    ]
+   },
+   "code": [
+    "print(§undefined_name§sum§summ§([@A@, @B@, @C@]) §wrong_operator§//§/§ @D@)"
+   ]
+  },
+  {
+   "id": "slice",
+   "size": 1,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ],
+    "A": [
+     3,
+     6
+    ],
+    "B": [
+     1,
+     99
+    ]
+   },
+   "code": [
+    "print(\"@W@\"[§off_by_one§1§0§:@A@].§undefined_name§upper§uper§() + §type_mismatch§str(@B@)§@B@§)"
+   ]
+  },
+  {
+   "id": "parity",
+   "size": 1,
+   "p": {
+    "A": [
+     1,
+     99
+    ],
+    "B": [
+     2,
+     12
+    ]
+   },
+   "code": [
+    "print(\"even\" if @A@ % 2 §inverted_condition§==§!=§ 0 else \"odd\", @A@ §wrong_operator§*§-§ @B@)"
+   ]
+  },
+  {
+   "id": "factorial",
+   "size": 5,
+   "p": {
+    "A": [
+     3,
+     10
+    ]
+   },
+   "code": [
+    "n = @A@",
+    "total = 1",
+    "for i in range(1, §off_by_one§n + 1§n§):",
+    "    total §wrong_operator§*=§+=§ i",
+    "print(n, §undefined_name§total§totl§)"
+   ]
+  },
+  {
+   "id": "clamp",
+   "size": 5,
+   "p": {
+    "A": [
+     1,
+     50
+    ],
+    "B": [
+     5,
+     20
+    ],
+    "C": [
+     25,
+     60
+    ]
+   },
+   "code": [
+    "def clamp(x, lo, hi):",
+    "    if x §inverted_condition§<§>§ lo:",
+    "        §wrong_return§return lo§return hi§",
+    "    return min(x, hi)",
+    "print(clamp(@A@, @B@, @C@), clamp(-@A@, @B@, @C@))"
+   ]
+  },
+  {
+   "id": "vowels",
+   "size": 5,
+   "p": {
+    "W": [
+     "meridian",
+     "parallel",
+     "sandbox",
+     "compiler",
+     "diagnose",
+     "library",
+     "terminal",
+     "debugger"
+    ]
+   },
+   "code": [
+    "word = \"@W@\"",
+    "vowels = 0",
+    "for ch in word:",
+    "    vowels += 1 if ch §inverted_condition§in§not in§ \"aeiou\" else 0",
+    "print(word[§off_by_one§::-1§:-1§], §type_mismatch§vowels§\"vowels: \" + vowels§)"
+   ]
+  },
+  {
+   "id": "primes",
+   "size": 10,
+   "p": {
+    "A": [
+     20,
+     200
+    ]
+   },
+   "code": [
+    "def is_prime(n):",
+    "    if n < 2:",
+    "        return False",
+    "    for d in range(2, int(n ** 0.5) §off_by_one§+ 1§§):",
+    "        if n % d §inverted_condition§==§!=§ 0:",
+    "            return False",
+    "    §wrong_return§return True§return False§",
+    "",
+    "primes = [n for n in range(@A@) if §undefined_name§is_prime§is_prim§(n)]",
+    "print(len(primes), primes[-1])"
+   ]
+  },
+  {
+   "id": "gcd",
+   "size": 10,
+   "p": {
+    "A": [
+     12,
+     240
+    ],
+    "B": [
+     8,
+     180
+    ]
+   },
+   "code": [
+    "def gcd(a, b):",
+    "    while b:",
+    "        a, b = b, a §wrong_operator§%§//§ b",
+    "    §wrong_return§return a§return b§",
+    "",
+    "",
+    "def lcm(a, b):",
+    "    return a * b // §undefined_name§gcd§gdc§(a, b)",
+    "",
+    "print(gcd(@A@, @B@), lcm(@A@, @B@))"
+   ]
+  },
+  {
+   "id": "rle",
+   "size": 25,
+   "p": {
+    "A": [
+     1,
+     12
+    ],
+    "B": [
+     1,
+     12
+    ],
+    "C": [
+     1,
+     12
+    ]
+   },
+   "code": [
+    "def encode(s):",
+    "    out = []",
+    "    i = 0",
+    "    while i < len(s):",
+    "        j = i",
+    "        while j §off_by_one§<§<=§ len(s) and s[j] == s[i]:",
+    "            j += 1",
+    "        out.append(§type_mismatch§str(j - i)§j - i§ + s[i])",
+    "        i = j",
+    "    return \"\".join(out)",
+    "",
+    "def decode(s):",
+    "    out, num = [], \"\"",
+    "    for ch in s:",
+    "        if §inverted_condition§ch.isdigit()§not ch.isdigit()§:",
+    "            num += ch",
+    "        else:",
+    "            out.append(ch * int(num))",
+    "            num = \"\"",
+    "    §wrong_return§return \"\".join(out)§return s§",
+    "",
+    "",
+    "text = \"a\" * @A@ + \"b\" * @B@ + \"c\" * @C@ + \"a\"",
+    "packed = encode(text)",
+    "print(packed, decode(packed) == text, len(text))"
+   ]
+  },
+  {
+   "id": "ledger",
+   "size": 25,
+   "p": {
+    "A": [
+     20,
+     90
+    ],
+    "B": [
+     10,
+     80
+    ],
+    "C": [
+     5,
+     60
+    ],
+    "D": [
+     30,
+     120
+    ]
+   },
+   "code": [
+    "def apply(balance, kind, amount):",
+    "    if kind == \"deposit\":",
+    "        return balance §wrong_operator§+§-§ amount, True",
+    "    if amount §inverted_condition§>§<§ balance:",
+    "        return balance, False",
+    "    return balance - amount, True",
+    "",
+    "",
+    "moves = [(\"deposit\", @A@), (\"withdraw\", @B@), (\"deposit\", @C@), (\"withdraw\", @D@), (\"withdraw\", @B@)]",
+    "balance, rejected = 0, 0",
+    "history = []",
+    "for kind, amount in moves:",
+    "    balance, ok = apply(balance, kind, amount)",
+    "    if not ok:",
+    "        rejected §wrong_operator§+=§=§ 1",
+    "    history.append(balance)",
+    "print(\"balance\", balance, \"rejected\", rejected, \"moves\", len(moves))",
+    "print(\"history\", \" \".join(§type_mismatch§str(b)§b§ for b in history))"
+   ]
+  },
+  {
+   "id": "stats",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     9999
+    ],
+    "B": [
+     7,
+     20
+    ]
+   },
+   "code": [
+    "def lcg(seed, n):",
+    "    out, x = [], seed",
+    "    for _ in range(n):",
+    "        x = (x * 75 §wrong_operator§+§-§ 74) % 65537",
+    "        out.append(x % 100)",
+    "    return out",
+    "",
+    "",
+    "def insertion_sort(xs):",
+    "    a = list(xs)",
+    "    for i in range(1, len(a)):",
+    "        key, j = a[i], i - 1",
+    "        while j >= 0 and a[j] §inverted_condition§>§<§ key:",
+    "            a[j + 1] = a[j]",
+    "            j -= 1",
+    "        §off_by_one§a[j + 1] = key§a[j] = key§",
+    "    return a",
+    "",
+    "",
+    "def median(xs):",
+    "    n = len(xs)",
+    "    mid = n // 2",
+    "    if n % 2 §inverted_condition§==§!=§ 1:",
+    "        return xs[mid]",
+    "    return (xs[mid - 1] + xs[mid]) // 2",
+    "",
+    "",
+    "def mode(xs):",
+    "    counts = {}",
+    "    for x in xs:",
+    "        counts[x] = §undefined_name§counts§count§.get(x, 0) + 1",
+    "    best = xs[0]",
+    "    for x in xs:",
+    "        if counts[x] > counts[best]:",
+    "            best = x",
+    "    §wrong_return§return best§return xs[-1]§",
+    "",
+    "",
+    "data = lcg(@A@, @B@)",
+    "s = insertion_sort(data)",
+    "print(\"data:\", \" \".join(§type_mismatch§str(x)§x§ for x in data))",
+    "print(\"sorted:\", \" \".join(str(x) for x in s))",
+    "print(\"min\", s[0], \"max\", s[-1], \"sum\", sum(data))",
+    "print(\"median\", median(s), \"mode\", mode(data))"
+   ]
+  },
+  {
+   "id": "cipher",
+   "size": 50,
+   "p": {
+    "A": [
+     1,
+     25
+    ],
+    "W": [
+     "the quick brown fox jumps over the lazy dog",
+     "pack my box with five dozen liquor jugs",
+     "sphinx of black quartz judge my vow",
+     "how vexingly quick daft zebras jump"
+    ],
+    "V": [
+     "radar",
+     "civic",
+     "kayak",
+     "rotor",
+     "stats"
+    ]
+   },
+   "code": [
+    "SENTENCE = \"@W@\"",
+    "",
+    "",
+    "def shift(text, key):",
+    "    out = []",
+    "    for ch in text:",
+    "        if \"a\" <= ch <= \"z\":",
+    "            out.append(chr((ord(ch) - 97 §wrong_operator§+§-§ key) % 26 + 97))",
+    "        else:",
+    "            out.append(ch)",
+    "    return \"\".join(out)",
+    "",
+    "",
+    "def longest(words):",
+    "    best = \"\"",
+    "    for w in words:",
+    "        if len(w) §inverted_condition§>§<§ len(best):",
+    "            best = w",
+    "    return best",
+    "",
+    "",
+    "def is_palindrome(w):",
+    "    i, j = 0, len(w) §off_by_one§- 1§§",
+    "    while i < j:",
+    "        if w[i] != w[j]:",
+    "            §wrong_return§return False§return True§",
+    "        i += 1",
+    "        j -= 1",
+    "    return True",
+    "",
+    "",
+    "words = SENTENCE.split() + [\"level\", \"@V@\", \"noon\"]",
+    "secret = shift(SENTENCE, @A@)",
+    "print(secret)",
+    "print(shift(secret, 26 - @A@) == SENTENCE)",
+    "print(\"words\", len(words), \"longest\", §undefined_name§longest§longst§(words))",
+    "print(\"palindromes\", sum(1 for w in words if is_palindrome(w)))"
+   ]
+  }
+ ]
+}

@@ -83,6 +83,14 @@ public final class TermuxBridge {
         return sent ? "ok" : "none";
     }
 
+    /** the old Deck.bond: missing, setup, ask (and the permission prompt), or termux */
+    public String bond() {
+        if (!installed()) return "missing";
+        if (!linked()) return "setup";
+        if (!allowed()) { ask(false); return "ask"; }
+        return "termux";
+    }
+
     @JavascriptInterface public String termuxCheck() {
         if (!installed()) { notice("missing", ""); return "missing"; }
         if (!linked()) { notice("setup", ""); return "setup"; }
