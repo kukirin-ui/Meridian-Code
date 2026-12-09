@@ -13,3 +13,7 @@ The owner's family settings: one record for all five apps, published by Core on 
 
 The defaults live here only; an app shows what Core publishes. From Clean-Meridian's Core: mind/Suite.java with
 SuiteTest and SuiteTranslatorTest, and the parts of Mind.java that read, wrote and applied it.
+- change(state, set, caller, what): an app's change, refused whole when any part is wrong; hard offline only from Core.
+- src/android SettingsApi: kept in Core's preferences, published on prm.suite from Core's start (so every app reads the
+  same values, defaults included), mind.suite {set} for any family app (the owner's tap), each change a ledger record.
+

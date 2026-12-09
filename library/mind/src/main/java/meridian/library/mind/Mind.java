@@ -197,6 +197,11 @@ public final class Mind {
         db.exec("INSERT OR REPLACE INTO arm (key, alpha, beta, n, at) VALUES (?,?,?,?,?)", key, arm.alpha, arm.beta, n, now.getAsLong());
         return arm.mean();
     }
+    /** a stored arm, or null when this phone has no outcome for it yet */
+    public Arm arm(String key) {
+        List<Map<String, Object>> a = db.rows("SELECT alpha, beta FROM arm WHERE key=?", key);
+        return a.isEmpty() ? null : new Arm(((Number) a.get(0).get("alpha")).doubleValue(), ((Number) a.get(0).get("beta")).doubleValue(), LAMBDA);
+    }
     public double armMean(String key) {
         List<Map<String, Object>> a = db.rows("SELECT alpha, beta FROM arm WHERE key=?", key);
         if (a.isEmpty()) return 0.5;

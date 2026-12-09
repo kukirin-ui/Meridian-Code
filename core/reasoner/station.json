@@ -7,9 +7,11 @@
  "state": "built",
  "purpose": "Reasoning without a model: the three likeliest explanations of a failure with their probabilities, and the one check that best tells them apart; never the same idea twice.",
  "after": [
-  "kernel/bandit",
+  "core/settings",
   "fixer/hitting-sets",
-  "kernel/json"
+  "kernel/bandit",
+  "kernel/json",
+  "library/mind"
  ],
  "found": [
   {

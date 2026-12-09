@@ -2,7 +2,7 @@
 constitution                       built     kernel/json, kernel/proof, library/mind
 hub                                planned   -
 ledger                             built     library/mind
-reasoner                           built     kernel/bandit, fixer/hitting-sets, kernel/json
+reasoner                           built     core/settings, fixer/hitting-sets, kernel/bandit, kernel/json, library/mind
 secrets                            built     cloud/platforms
-settings                           built     kernel/json
+settings                           built     kernel/json, library/mind, bus/ports
 work                               built     kernel/json, bus/ports, core/settings, engine/router, engine/residency-manager, engine/fit, hardware/system, hardware/profiles, phone/termux-jobs

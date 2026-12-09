@@ -7,7 +7,9 @@
  "state": "built",
  "purpose": "The owner's family settings, one record for all five apps (prm.suite): each helper's switch, Heat Guard and Safeguard limits, the internet switches; their rules and their stored form.",
  "after": [
-  "kernel/json"
+  "kernel/json",
+  "library/mind",
+  "bus/ports"
  ],
  "found": [
   {

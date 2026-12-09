@@ -66,4 +66,16 @@ public class SuiteTest {
         assertFalse(Suite.netAllowed(s, "https://huggingface.co/"));
         assertTrue(Suite.netAllowed(s, "http://127.0.0.1:8080/health"));
     }
+
+    @Test public void anAppsChange() {
+        Suite.State s = new Suite.State();
+        java.util.List<String> what = new java.util.ArrayList<>();
+        java.util.Map<String, Object> heat = new java.util.LinkedHashMap<>(); heat.put("on", true); heat.put("cpu", 72.0);
+        java.util.Map<String, Object> set = new java.util.LinkedHashMap<>(); set.put("heat", heat); set.put("helpers", java.util.Map.of("gaming", false));
+        assertTrue(Suite.change(s, set, "chat", what).isEmpty());
+        assertTrue(s.heatOn && s.heat[1] == 72 && !s.helperOn("gaming") && what.size() == 3);
+        assertEquals(1, Suite.change(s, java.util.Map.of("net", java.util.Map.of("hard", true)), "chat", new java.util.ArrayList<>()).size());
+        assertTrue(Suite.change(s, java.util.Map.of("net", java.util.Map.of("hard", true)), "core", new java.util.ArrayList<>()).isEmpty() && s.netHard);
+        assertEquals(1, Suite.change(s, java.util.Map.of("helpers", java.util.Map.of("browser", true)), "chat", new java.util.ArrayList<>()).size());
+    }
 }

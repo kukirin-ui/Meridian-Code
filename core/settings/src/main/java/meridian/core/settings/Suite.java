@@ -3,6 +3,7 @@ package meridian.core.settings;
 import meridian.kernel.json.Json;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -147,4 +148,35 @@ public final class Suite {
 
     /** Core's own request to url: loopback always; the internet only while the owner's master and Core's switch are on. */
     public static boolean netAllowed(State s, String url) { return local(url) || (s.netMaster && s.netCore); }
+
+    /**
+     * An app's change {helpers?:{gaming:false}, heat?:{on?, cpu?...}, safe?:{...}, net?:{master?, core?, hard?}}, applied to s.
+     * Returns the refusals (nothing applied by the caller when there are any); what: the words for each change made.
+     * Hard offline is Android's VPN: only Core starts it (Android asks the owner there), so only Core sets it.
+     */
+    @SuppressWarnings("unchecked")
+    public static List<String> change(State s, Map<String, Object> set, String caller, List<String> what) {
+        List<String> errs = new java.util.ArrayList<>();
+        if (set.get("helpers") instanceof Map) for (Map.Entry<String, Object> e : ((Map<String, Object>) set.get("helpers")).entrySet()) {
+            boolean on = !Boolean.FALSE.equals(e.getValue());
+            String r = helper(s, e.getKey(), on);
+            if (r != null) errs.add(r); else what.add(e.getKey() + " helper " + (on ? "on" : "off"));
+        }
+        for (String side : new String[] { "heat", "safe" }) {
+            if (!(set.get(side) instanceof Map)) continue;
+            Map<String, Object> g = (Map<String, Object>) set.get(side);
+            if (g.get("on") instanceof Boolean) { guard(s, side, (Boolean) g.get("on")); what.add(side + ((Boolean) g.get("on") ? " on" : " off")); }
+            for (int i = 0; i < SENSORS.length; i++) {
+                String k = SENSORS[i]; if (!g.containsKey(k)) continue;
+                String r = limit(s, side, k, g.get(k) instanceof Number ? ((Number) g.get(k)).doubleValue() : Double.NaN);
+                if (r != null) errs.add(r); else what.add(k + " heat " + s.heat[i] + " / safe " + s.safe[i] + " °C");
+            }
+        }
+        if (set.get("net") instanceof Map) for (Map.Entry<String, Object> e : ((Map<String, Object>) set.get("net")).entrySet()) {
+            boolean on = !Boolean.FALSE.equals(e.getValue());
+            String r = "hard".equals(e.getKey()) && !"core".equals(caller) ? "hard offline is switched in Core (Android asks you there)" : net(s, e.getKey(), on);
+            if (r != null) errs.add(r); else what.add("internet " + e.getKey() + (on ? " on" : " off"));
+        }
+        return errs;
+    }
 }
