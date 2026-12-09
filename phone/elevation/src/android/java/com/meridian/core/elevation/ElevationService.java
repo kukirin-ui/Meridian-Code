@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: Apache-2.0
+package com.meridian.core.elevation;
+
+import android.app.Service;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Binder;
+import android.os.IBinder;
+import android.os.RemoteException;
+
+import androidx.annotation.Nullable;
+
+/**
+ * Binder service exposed to Meridian family apps. Protected by the signature
+ * permission {@code com.meridian.permission.ELEVATION}. The calling package is
+ * recorded in the local command log for every request.
+ */
+public final class ElevationService extends Service {
+    private final IElevationService.Stub binder = new IElevationService.Stub() {
+        @Override public int elevationState() {
+            enforce();
+            return BinderState.forClient(Elevation.get(ElevationService.this).liveState());
+        }
+
+        @Override public ElevationResult runCommand(String command) {
+            String caller = enforce();
+            if (command == null) return new ElevationResult(2, "", "null command");
+            return Elevation.get(ElevationService.this).runCommand(caller, command);
+        }
+
+        @Override public ElevationResult forceStop(String pkg) {
+            String caller = enforce();
+            if (pkg == null) return new ElevationResult(2, "", "null pkg");
+            return Elevation.get(ElevationService.this).forceStop(caller, pkg);
+        }
+
+        @Override public ElevationResult dumpsys(String service, String[] args) {
+            String caller = enforce();
+            if (service == null) return new ElevationResult(2, "", "null service");
+            return Elevation.get(ElevationService.this).dumpsys(caller, service, args);
+        }
+
+        @Override public ElevationResult setGameMode(String pkg, String mode) {
+            String caller = enforce();
+            if (pkg == null || mode == null) return new ElevationResult(2, "", "null arg");
+            return Elevation.get(ElevationService.this).setGameMode(caller, pkg, mode);
+        }
+
+        @Override public ElevationResult settingsPut(String namespace, String key, String value) {
+            String caller = enforce();
+            if (namespace == null || key == null || value == null) {
+                return new ElevationResult(2, "", "null arg");
+            }
+            return Elevation.get(ElevationService.this).settingsPut(caller, namespace, key, value);
+        }
+
+        @Override public ElevationResult setPriority(String pkg, String level) {
+            String caller = enforce();
+            if (pkg == null || level == null) return new ElevationResult(2, "", "null arg");
+            return Elevation.get(ElevationService.this).setPriority(caller, pkg, level);
+        }
+    };
+
+    @Nullable @Override public IBinder onBind(Intent intent) { return binder; }
+
+    private String enforce() {
+        /* checkCallingOrSelfPermission: Core's own screens (the 3D menu, self-test) call this
+           service inside Core's process, where checkCallingPermission always says no. */
+        if (checkCallingOrSelfPermission("com.meridian.permission.ELEVATION")
+                != PackageManager.PERMISSION_GRANTED) {
+            throw new SecurityException("missing com.meridian.permission.ELEVATION");
+        }
+        String[] pkgs = getPackageManager().getPackagesForUid(Binder.getCallingUid());
+        return pkgs != null && pkgs.length > 0 ? pkgs[0] : ("uid:" + Binder.getCallingUid());
+    }
+}

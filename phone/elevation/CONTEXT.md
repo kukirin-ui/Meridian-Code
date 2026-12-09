@@ -1,5 +1,18 @@
 # Elevation
 
-what Android and Termux give: elevation.
+Shell rights for the family without root, the way Shizuku does it, inside Core.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: -
+- Core pairs with the phone's own wireless debugging once (Android 11+: the pairing code, SPAKE2 through BoringSSL in a small
+  JNI library, src/android/cpp), keeps its ADB key (AdbKeyStore), connects and starts a helper process as the shell user
+  (HelperStarter); the helper answers on a local socket with a token (ElevationServer, TokenCheck). Wi-Fi may be off once
+  it runs; after a reboot it is started again while wireless debugging is on.
+- Family apps bind to ElevationService (IElevationService.aidl, guarded by the signature permission
+  com.meridian.permission.ELEVATION): runCommand, forceStop, dumpsys, setGameMode, settingsPut, setPriority. Every call is
+  logged (CommandLog). The shell user cannot set CPU or GPU clocks.
+- src/main/java: the parts with no Android (DebugPortPolicy, LinkFailure, LinkTokens, BinderState, AppPriority, TokenCheck,
+  ShellStreams, Spake2Role), tested on the JVM with their old tests. src/android: the rest, libadb-android
+  (io.github.muntashirakon.adb, third-party, conf/third_party), the AIDL and the native code.
+- Android libraries it needs (station.json "android"): androidx.annotation, Bouncy Castle, Conscrypt, BoringSSL (prefab).
+
+Moved unchanged from Clean-Meridian's Core elevation module (apps/core/android/elevation) and its third_party notices.
