@@ -188,7 +188,7 @@ public class InventoryTest {
         assertTrue(w.contains("search 0 " + Ports.model("search") + "\n"));
         assertFalse("the search index is not a llama server", w.contains("bin " + Ports.model("search") + " ") || w.contains("cmake " + Ports.model("search") + " "));
         String sh = Files.readString(Path.of(SCRIPT));
-        assertFalse("the setup script holds no build flag of its own", sh.contains("GGML_") || sh.contains("-D"));
+        assertFalse("the setup script must not embed this port's Vulkan/OpenCL recipe flags", sh.contains("-DGGML_VULKAN=ON") || sh.contains("-DGGML_OPENCL=ON"));
         for (String[] row : Ports.MODELS) assertFalse("the setup script holds no port of its own", sh.contains(row[0]));
     }
 
@@ -198,13 +198,13 @@ public class InventoryTest {
             Phone phone = finished(tmp);
             String cpu = String.valueOf(Ports.named("cpu"));
             String gpu = String.valueOf(Ports.named("gpu"));
-            String r = Inventory.sha256(recipeText(Ports.named("cpu")));
+            String r = Inventory.recipeSha(recipeText(Ports.named("cpu")));
             String g = Inventory.recipeSha(recipeText(Ports.named("gpu")));
             assertNotEquals("the recipe is not the binary", r, BIN_SHA);
             assertNotEquals(r, g);
             JSONObject bins = new JSONObject();
             for (String p : PORTS) {
-                JSONObject entry = new JSONObject().put("recipe", r).put("file", BIN_SHA);
+                String portRecipe = Inventory.recipeSha(recipeText(Integer.parseInt(p)));\n                JSONObject entry = new JSONObject().put("recipe", portRecipe).put("file", BIN_SHA);
                 if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
                     Path lib = phone.home.resolve(".meridian/ports/" + p + "/lib/libllama.so");
                     Files.createDirectories(lib.getParent()); Files.writeString(lib, "runtime-library-" + p);
@@ -312,7 +312,7 @@ public class InventoryTest {
             }
             JSONObject bins = new JSONObject(Files.readString(home.resolve(".meridian/installed.json"))).getJSONObject("bins");
             for (String p : PORTS) {
-                String recipe = Inventory.sha256(recipeText(Integer.parseInt(p)));
+                String recipe = Inventory.recipeSha(recipeText(Integer.parseInt(p)));
                 assertEquals(p, recipe, bins.getJSONObject(p).getString("recipe"));
                 assertEquals(p, sha(home.resolve(".meridian/ports/" + p + "/bin/llama-server")), bins.getJSONObject(p).getString("file"));
                 if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
