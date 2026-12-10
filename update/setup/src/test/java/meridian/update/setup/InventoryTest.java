@@ -12,6 +12,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
+import meridian.bus.ports.Ports;
+
 import org.junit.Test;
 
 /** `--check` only looks. The recorded inventory is what a finished phone prints, and the parser reads that line. */
@@ -118,6 +120,51 @@ public class InventoryTest {
             assertEquals("old\n", Files.readString(retired));
             assertEquals(text, phone.check());
         } finally { delete(tmp); }
+    }
+
+    @Test public void theRecordedInventoryBecomesSetupSteps() throws Exception {
+        Inventory inv = Inventory.parse(sample());
+        List<Inventory.Step> steps = inv.steps();
+        assertEquals(inv.items.size(), steps.size());
+        assertTrue(inv.ready("3"));
+        assertFalse("an older bundle is not this Core", inv.ready("2"));
+        assertEquals(List.of(), inv.needs());
+        Inventory.Step llama = step(steps, "pkg:llama-cpp");
+        assertEquals("llama-cpp is installed (0.0.1).", llama.words);
+        assertEquals("The search index is ready (2 of 2 cards).", step(steps, "search:index").words);
+        assertEquals("Search answers.", step(steps, "search:up").words);
+        assertEquals("The cpu build is installed.", step(steps, "bin:" + Ports.named("cpu")).words);
+        String bad = sample()
+            .replace("\"id\":\"model:embedding\",\"state\":\"ok\"", "\"id\":\"model:embedding\",\"state\":\"missing\"")
+            .replace("\"id\":\"bin:" + Ports.named("cpu") + "\",\"state\":\"ok\"", "\"id\":\"bin:" + Ports.named("cpu") + "\",\"state\":\"old\"")
+            .replace("\"id\":\"search:index\",\"state\":\"ok\",\"cards\":2,\"of\":2", "\"id\":\"search:index\",\"state\":\"partial\",\"cards\":1,\"of\":2")
+            .replace("\"id\":\"search:up\",\"state\":\"ok\"", "\"id\":\"search:up\",\"state\":\"down\"");
+        Inventory broken = Inventory.parse(bad);
+        assertFalse(broken.ready("3"));
+        assertEquals(List.of("model:embedding", "bin:" + Ports.named("cpu")), broken.needs());
+        assertEquals("Qwen3-Embedding-0.6B-Q8_0.gguf is not on the phone.", step(broken.steps(), "model:embedding").words);
+        assertEquals("The cpu build is out of date.", step(broken.steps(), "bin:" + Ports.named("cpu")).words);
+        assertEquals("The search index is half built (1 of 2 cards).", step(broken.steps(), "search:index").words);
+        assertEquals("Search does not answer.", step(broken.steps(), "search:up").words);
+        String sh = Files.readString(Path.of(SCRIPT));
+        for (String[] row : Ports.MODELS) assertFalse("the setup script holds no port of its own", sh.contains(row[0]));
+    }
+
+    @Test public void theWantFileIsWhatThisCoreBrings() {
+        String w = Inventory.want("{\"embedding\":[{\"name\":\"m.gguf\",\"sha\":\"abc\",\"size\":11}]}", 3);
+        assertTrue(w.startsWith("bundle 3\n"));
+        assertTrue(w.contains("pkg llama-cpp\n"));
+        assertTrue(w.contains("model embedding m.gguf abc 11\n"));
+        assertTrue(w.contains("bin " + Ports.named("main") + "\n"));
+        assertTrue(w.contains("bin " + Ports.named("cpu") + "\n"));
+        assertTrue(w.contains("bin " + Ports.model("embedding") + "\n"));
+        assertTrue(w.contains("search 0 " + Ports.model("search") + "\n"));
+        assertFalse("the search index is not a llama server", w.contains("bin " + Ports.model("search") + "\n"));
+    }
+
+    static Inventory.Step step(List<Inventory.Step> steps, String id) {
+        for (Inventory.Step s : steps) if (id.equals(s.id)) return s;
+        fail(id); return null;
     }
 
     static final class Phone {

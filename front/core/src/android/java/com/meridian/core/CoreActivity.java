@@ -83,6 +83,8 @@ public class CoreActivity extends Activity {
                 case "health.mode": Maintenance.setMode(c, a.optString("mode")); return "{\"ok\":true}";
                 case "roster": return Maintenance.roster(c).toString();
                 case "setup.state": return MeridianSetup.stateJson(c).toString();
+                case "setup.check": return MeridianSetup.check(c).toString();
+                case "setup.removeOld": return MeridianSetup.removeOld(c, a.optString("path")).toString();
                 case "setup.run": MeridianSetup.tick(c, false); return MeridianSetup.stateJson(c).toString();
                 case "care.last": return Caretaker.last(c);
                 case "care.run": return json(Caretaker.run(c, false, true));

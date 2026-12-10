@@ -7,7 +7,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The inventory `meridian-setup.sh --check` prints on its last line. One parser. */
+import meridian.bus.ports.Ports;
+
+/** The inventory `meridian-setup.sh --check` prints on its last line. One parser, and the steps the page shows. */
 public final class Inventory {
     public final int schema;
     public final String bundle;
@@ -26,6 +28,12 @@ public final class Inventory {
         public final String path, what;
         public final long bytes;
         Old(String path, String what, long bytes) { this.path = path; this.what = what; this.bytes = bytes; }
+    }
+
+    /** one setup step, in plain words, from one inventory item */
+    public static final class Step {
+        public final String id, state, words;
+        Step(String id, String state, String words) { this.id = id; this.state = state; this.words = words; }
     }
 
     Inventory(int schema, String bundle, List<Item> items, List<Old> old) {
@@ -67,5 +75,92 @@ public final class Inventory {
     public Item item(String id) {
         for (Item i : items) if (id.equals(i.id)) return i;
         return null;
+    }
+
+    /** every item, ok or not, as the page lists it */
+    public List<Step> steps() {
+        List<Step> out = new ArrayList<>();
+        for (Item i : items) out.add(new Step(i.id, i.state, words(i)));
+        return out;
+    }
+
+    /** missing, bad or old: what setup still has to do. A partial index and a search that is down are not these. */
+    public List<String> needs() {
+        List<String> out = new ArrayList<>();
+        for (Item i : items) if ("missing".equals(i.state) || "bad".equals(i.state) || "old".equals(i.state)) out.add(i.id);
+        return out;
+    }
+
+    /** nothing to install: this bundle is the one installed, and every item is ok */
+    public boolean ready(String wantBundle) {
+        if (wantBundle == null || !wantBundle.equals(bundle) || items.isEmpty()) return false;
+        for (Item i : items) if (!"ok".equals(i.state)) return false;
+        return true;
+    }
+
+    /**
+     * What this Core brings, one fact a line, for `meridian-setup.sh --check`. Ports are read from the one table.
+     * The search index is not a llama server, so it is not a bin. Package versions are empty: any installed one is ok.
+     */
+    public static String want(String manifestJson, int bundle) {
+        StringBuilder b = new StringBuilder();
+        b.append("bundle ").append(bundle).append('\n');
+        for (String p : new String[] { "llama-cpp", "python", "nodejs", "clang", "make", "curl", "util-linux" }) b.append("pkg ").append(p).append('\n');
+        try {
+            JSONObject m = new JSONObject(manifestJson == null || manifestJson.isEmpty() ? "{}" : manifestJson);
+            JSONArray emb = m.optJSONArray("embedding");
+            if (emb != null) for (int i = 0; i < emb.length(); i++) {
+                JSONObject f = emb.optJSONObject(i);
+                if (f == null || f.optString("name").isEmpty()) continue;
+                b.append("model embedding ").append(f.optString("name")).append(' ').append(f.optString("sha")).append(' ').append(f.optLong("size")).append('\n');
+            }
+        } catch (JSONException e) { throw new IllegalArgumentException(e.getMessage()); }
+        for (String[] row : Ports.MODELS) if (!"search".equals(row[1])) b.append("bin ").append(row[0]).append('\n');
+        int search = Ports.model("search");
+        if (search > 0) b.append("search 0 ").append(search).append('\n');
+        return b.toString();
+    }
+
+    static String words(Item i) {
+        String id = i.id == null ? "" : i.id;
+        if (id.startsWith("pkg:")) {
+            String name = id.substring(4);
+            if ("ok".equals(i.state)) return name + " is installed" + have(i) + ".";
+            if ("old".equals(i.state)) return name + " is " + blank(i.have, "missing") + "; this Core wants " + blank(i.want, "another version") + ".";
+            return name + " is not installed.";
+        }
+        if ("termux:api".equals(id)) return "ok".equals(i.state) ? "Termux:API is installed." : "Termux:API is not installed.";
+        if (id.startsWith("model:")) {
+            String name = i.file == null || i.file.isEmpty() ? id.substring(6) : i.file;
+            if ("ok".equals(i.state)) return name + " matches its checksum.";
+            if ("partial".equals(i.sha)) return name + " is only partly downloaded.";
+            if ("missing".equals(i.state)) return name + " is not on the phone.";
+            return name + " does not match its checksum.";
+        }
+        if (id.startsWith("bin:")) {
+            String what = buildName(id.substring(4));
+            if ("ok".equals(i.state)) return what + " is installed.";
+            if ("old".equals(i.state)) return what + " is out of date.";
+            return what + " is not installed.";
+        }
+        if ("search:index".equals(id)) {
+            int cards = i.cards == null ? 0 : i.cards, of = i.of == null ? 0 : i.of;
+            if ("ok".equals(i.state)) return "The search index is ready (" + cards + " of " + of + " cards).";
+            if ("partial".equals(i.state)) return "The search index is half built (" + cards + " of " + of + " cards).";
+            return "The search index is not built yet.";
+        }
+        if ("search:up".equals(id)) return "ok".equals(i.state) ? "Search answers." : "Search does not answer.";
+        return id + " is " + blank(i.state, "unknown") + ".";
+    }
+
+    static String have(Item i) { return i.have == null || i.have.isEmpty() ? "" : " (" + i.have + ")"; }
+    static String blank(String s, String d) { return s == null || s.isEmpty() ? d : s; }
+
+    static String buildName(String port) {
+        try {
+            String n = Ports.nameOf(Integer.parseInt(port));
+            if (n != null && !n.isEmpty()) return "The " + n + " build";
+        } catch (NumberFormatException ignored) { }
+        return "A model server";
     }
 }

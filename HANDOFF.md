@@ -72,4 +72,8 @@ Pita Core: pretraga i kartice za model (`engine.pack`), brzina (`engine.speed`),
 
 `meridian-setup.sh --check` samo gleda i ništa ne mijenja. Zadnja linija je jedan JSON inventar: paketi, modeli i njihov checksum, binarne datoteke, indeks pretrage i njegov napredak, odgovara li pretraga, inačica paketa. `Inventory` je jedini parser. Setup na kraju piše `~/.meridian/installed.json` (inačica, modeli i checksum, vrijeme). Korak čiji su predmeti već u redu se ne ponavlja; STEP linije ostaju. Stare datoteke se samo navedu, ne brišu. `VERSION` je 3 da telefon opet prođe setup i zapiše tu datoteku.
 
+## C2, stranica pokazuje inventar
+
+`MeridianSetup.check` pokrene `--check` kroz postojeći Termux posao i drži zadnji inventar. Stranica Setup nabraja korake običnim riječima, stare datoteke s veličinom i gumbom Remove, i Run setup. Remove briše samo putanju koju je inventar naveo, tek nakon dodira, i to zapiše u Trust Ledger. `setup.check` i `setup.removeOld` su po jedna linija u `CoreActivity.answer`. Stavka koja je missing, bad ili old je nalaz; popravak je `setup`, koji već postoji. Ako je sve već u redu, skripta se ne pokreće.
+
 

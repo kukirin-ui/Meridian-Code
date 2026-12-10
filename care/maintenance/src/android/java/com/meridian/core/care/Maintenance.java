@@ -91,10 +91,18 @@ public final class Maintenance {
             f.careFailed = failed;
         } catch (Throwable ignored) { }
         try {
-            JSONArray steps = MeridianSetup.stateJson(c).optJSONArray("steps");
+            JSONObject setup = MeridianSetup.stateJson(c);
+            JSONArray steps = setup.optJSONArray("steps");
             List<SelfCheck.SetupStep> ss = new ArrayList<>();
             if (steps != null) for (int i = 0; i < steps.length(); i++) { JSONObject s = steps.optJSONObject(i); if (s != null) ss.add(new SelfCheck.SetupStep(s.optString("id"), s.optString("title"), s.optString("state"), s.optString("detail", ""), s.optString("why"))); }
             f.setup = ss;
+            JSONArray lines = setup.optJSONArray("lines");
+            List<String[]> inv = new ArrayList<>();
+            if (lines != null) for (int i = 0; i < lines.length(); i++) {
+                JSONObject s = lines.optJSONObject(i);
+                if (s != null) inv.add(new String[] { s.optString("id"), s.optString("state"), s.optString("words") });
+            }
+            f.inventory = inv;
         } catch (Throwable ignored) { }
         try { c.getPackageManager().getPackageInfo("com.termux", 0); f.termuxInstalled = true; } catch (Throwable notInstalled) { f.termuxInstalled = false; }
         f.termuxPermitted = c.checkSelfPermission("com.termux.permission.RUN_COMMAND") == PackageManager.PERMISSION_GRANTED;
@@ -243,7 +251,7 @@ public final class Maintenance {
             }
             String note; boolean searchLoading = false;
             if ("termuxagain".equals(id)) { MeridianSetup.redoTermux(c); note = "Termux's part runs again"; }
-            else if ("setup".equals(id)) { MeridianSetup.tick(c, false); note = "setup continues"; }
+            else if ("setup".equals(id) || id.startsWith("inv:")) { MeridianSetup.tick(c, false); note = "setup continues"; }
             else if ("storage".equals(id) || "care".equals(id)) { Caretaker.run(c, false, true); note = "upkeep ran"; }
             else if ("recovery".equals(id) || "degraded".equals(id) || "deepcheck".equals(id)) { note = "deep check: " + Survival.deepCheck(c).get("state"); }
             else if (id.startsWith("setup:")) note = setupResult(c, id.substring(6));
@@ -257,7 +265,7 @@ public final class Maintenance {
             else return r.put("ok", false).put("why", "Core has no repair for this; see where to tap");
             Boolean still = Boolean.FALSE;
             if (id.startsWith("setup:")) still = !note.startsWith("done");
-            else if ("termuxagain".equals(id) || "setup".equals(id) || searchLoading) still = null;   /* started; the next look decides */
+            else if ("termuxagain".equals(id) || "setup".equals(id) || id.startsWith("inv:") || searchLoading) still = null;   /* started; the next look decides */
             else for (Finding f : look(c)) if (f.id.equals(id)) still = Boolean.TRUE;
             Recovery.Outcome o = Recovery.of(true, false, false, true, still);
             boolean ok = o == Recovery.Outcome.PASS;
