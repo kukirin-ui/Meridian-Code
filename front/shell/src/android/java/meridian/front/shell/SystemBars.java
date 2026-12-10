@@ -42,10 +42,8 @@ public final class SystemBars {
         }
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = w.getInsetsController();
-            if (c != null) {
-                c.setAppearanceLightStatusBars(false);
-                c.setAppearanceLightNavigationBars(false);
-            }
+            /* light icons on the dark page. 8 and 16 are APPEARANCE_LIGHT_STATUS_BARS and APPEARANCE_LIGHT_NAVIGATION_BARS. */
+            if (c != null) c.setSystemBarsAppearance(0, 8 | 16);
         }
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = w.getAttributes();
