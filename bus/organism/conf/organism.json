@@ -1145,6 +1145,7 @@
     "care/pulse",
     "peer/mesh",
     "hardware/memory-guard",
+    "hardware/battery",
     "library/learn-export",
     "update/setup"
    ]
@@ -3011,6 +3012,10 @@
   [
    "front/core",
    "hardware/memory-guard"
+  ],
+  [
+   "front/core",
+   "hardware/battery"
   ],
   [
    "front/core",

@@ -222,6 +222,30 @@ public class InventoryTest {
         assertEquals(out, 0, p.waitFor());
     }
 
+    /** ?mock=1 renders every section and sub-tab in the shared scheme, with no card inside a card. */
+    @Test public void corePageRendersEverySectionInTheScheme() throws Exception {
+        Path root = Files.isRegularFile(Path.of("../../front/core/web/core-page.js")) ? Path.of("../..") : Path.of(".");
+        String js = "const fs=require('fs'),vm=require('vm'),path=require('path');"
+            + "const root=" + org.json.JSONObject.quote(root.toAbsolutePath().toString()) + ";"
+            + "const pageEl={innerHTML:''};"
+            + "const document={readyState:'complete',addEventListener(){},getElementById(id){return id==='page'?pageEl:null;}};"
+            + "const c={console,document,location:{search:'?mock=1'},navigator:{}};"
+            + "c.window=c;c.globalThis=c;vm.createContext(c);"
+            + "function load(rel){vm.runInContext(fs.readFileSync(path.join(root,rel),'utf8'),c,{filename:rel});}"
+            + "load('front/theme/web/meridian-tw.js');load('front/core/web/mock-core.js');load('front/core/web/core-page.js');"
+            + "function html(){return pageEl.innerHTML;}"
+            + "function need(s){if(html().indexOf(s)<0){console.error('missing '+s+'\\n'+html().slice(0,500));process.exit(2);}}"
+            + "function ban(s){if(html().indexOf(s)>=0){console.error('banned '+s);process.exit(3);}}"
+            + "need('Meridian Core');need('31.2');need('NORMAL');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Old leftovers');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
+            + "const views={health:['tw-stat','tw-seg','Leave it','Survival','FAIL'],apps:['tw-dot up','in step'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['wifi','Details'],about:['4.0.0','Details']};"
+            + "Object.keys(views).forEach(function(id){c.coreView(id);views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});";
+        ProcessBuilder pb = new ProcessBuilder("node", "-e", js);
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(out, 0, p.waitFor());
+    }
+
     @Test public void theBuildFollowsTheRecipeAndRecordsIt() throws Exception {
         Path tmp = Files.createTempDirectory("setup-build");
         try {

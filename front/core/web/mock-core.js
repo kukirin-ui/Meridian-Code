@@ -11,6 +11,7 @@
     item("search", 1, "Search by meaning is off", "The embedding server on this phone is not answering.", "Start it", false, null),
     item("theme", 2, "Theme was not published", "prm.theme has no envelope yet.", null, false, "Open Chat once so it publishes the theme.")
   ];
+  items[0].last = { outcome: "FAIL", note: "still down" };
   var left = [];
   var last = {};
   var busy = {};
@@ -64,6 +65,8 @@
       lines: [
         { id: "pkg:llama-cpp", state: "ok", words: "llama-cpp is installed (0.0.1)." },
         { id: "model:embedding", state: "missing", words: "Qwen3-Embedding-0.6B-Q8_0.gguf is not on the phone." },
+        { id: "bin:8080", state: "ok", words: "The main build is installed." },
+        { id: "bin:8082", state: "old", words: "The cpu build is out of date." },
         { id: "search:index", state: "partial", words: "The search index is half built (1 of 2 cards)." },
         { id: "search:up", state: "down", words: "Search does not answer." },
         { id: "termux:api", state: "ok", words: "Termux:API is installed." }
@@ -103,7 +106,7 @@
     else if (method === "learn.state") r = { cards: 0, last: null };
     else if (method === "survival") r = { state: "ok", reasons: [], checked: Date.now() };
     else if (method === "net.probe") r = { wifi: true, dns: "127.0.0.1", note: "mock probe" };
-    else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000 };
+    else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000, memory: "NORMAL, 2310 of 11400 MB free (20.3%), Core 212 MB", battery: 312 };
     else r = { ok: false, why: "not connected" };
     return JSON.stringify(r);
   }
