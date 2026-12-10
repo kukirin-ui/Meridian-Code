@@ -75,6 +75,7 @@
     if (fix && sentence.indexOf(fix) < 0) sentence = sentence ? sentence + " " + fix : fix;
     var acts = "";
     if (!parked && it.fix != null) acts += '<button type="button" class="tw-b pri" data-repair="' + TW().esc(it.id) + '">Repair</button>';
+    if (!parked && it.where === "setup") acts += '<button type="button" class="tw-b" data-sec="setup">Setup</button>';
     if (!parked) acts += '<button type="button" class="tw-b" data-leave="' + TW().esc(it.id) + '">Leave it</button>';
     var h = TW().finding(it.title || it.id, sentence, acts);
     if (it.busy) h += TW().stat("working · " + (it.busy.step || ""), "busy");
