@@ -7,8 +7,7 @@
  "state": "built",
  "purpose": "A stored library card in the Knowledge Tree: which cards become knowledge, the trust label they show, and how a card's Grade..Hash block is found, kept and merged.",
  "after": [
-  "card",
-  "kernel/trust"
+  "card"
  ],
  "found": [],
  "from": {

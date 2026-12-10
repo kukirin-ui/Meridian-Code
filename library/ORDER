@@ -14,7 +14,7 @@ mirror                             built     bus/ports, kernel/json, library/min
 pack                               built     kernel/json
 refresh                            built     kernel/json, core/secrets, library/mind, bus/ports, care/survival, care/maintenance
 test-db                            built     kernel/json, kernel/db
-tree-link                          built     card, kernel/trust
+tree-link                          built     card
 vectors                            built     kernel/json
 words                              built     kernel/jscompat
 index                              built     words, kernel/jscompat

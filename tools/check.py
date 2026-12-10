@@ -149,6 +149,20 @@ def main():
                 cls = path[i + 6:-5].replace("/", ".")
                 if cls in owner: errs.append("class " + cls + " is in two places: " + owner[cls] + " and " + path)
                 else: owner[cls] = path
+    # the old-inventory groups stay only when KEPT.md names each one
+    groups_path = os.path.join(ROOT, "atlas", "dups", "groups.jsonl")
+    kept_path = os.path.join(ROOT, "atlas", "dups", "KEPT.md")
+    if os.path.isfile(groups_path):
+        kept = open(kept_path, encoding="utf-8").read() if os.path.isfile(kept_path) else ""
+        missing = []
+        for line in open(groups_path, encoding="utf-8"):
+            g = json.loads(line)
+            token = "kept: %s %s %s" % (g["kind"], g["name"], "|".join(g["places"]))
+            if token not in kept: missing.append(g["kind"] + " " + g["name"])
+        if not os.path.isfile(kept_path):
+            errs.append("atlas/dups: KEPT.md is missing")
+        elif missing:
+            errs.append("atlas/dups: KEPT.md does not explain %d group(s), first: %s" % (len(missing), missing[0]))
     for e in errs:
         print("error: " + e)
     print("stations ok" if not errs else "%d error(s)" % len(errs))

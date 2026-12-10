@@ -1,10 +1,16 @@
 #!/usr/bin/env node
-/* The same job done in more than one place in what Chat loads: each capability, the files and functions that do it.
-   A capability should have one owner (its station); every other place is to call it. Usage: node tools/duplicates.js > atlas/DUPLICATES-chat.txt */
+/* The same job done in more than one file of one app's page: each capability, the files and functions that do it.
+   A capability should have one owner (its station); every other place is to call it.
+   Usage: node tools/duplicates.js [app]
+   app is chat, gaming, parallel, nullcloud or core (default chat). The page is front/<app>/web/index.html
+   (script tags and #include) and the files are front/<app>/web/assets.json. */
 const fs=require("fs"),acorn=require(require("path").join(__dirname,"node_modules","acorn"));
-const ROOT=require("path").dirname(__dirname), www=JSON.parse(fs.readFileSync(ROOT+"/front/chat/web/assets.json")).www;
-const page=fs.readFileSync(ROOT+"/front/chat/web/index.html","utf8");
-const order=[...page.matchAll(/<script[^>]*src="([^":\/]+\.js)"/g)].map(m=>m[1]);
+const ROOT=require("path").dirname(__dirname);
+const app=process.argv[2]||"chat";
+if(!/^[a-z]+$/.test(app)){ console.error("bad app"); process.exit(2); }
+const assets=JSON.parse(fs.readFileSync(ROOT+"/front/"+app+"/web/assets.json"));
+const www=assets.www||{}, inc=assets.include||{};
+const page=fs.readFileSync(ROOT+"/front/"+app+"/web/index.html","utf8");
 const SIG={
  "temperature reader (thermal_zone / thermalservice)": /thermal_zone|thermalservice/,
  "free RAM reader (/proc/meminfo MemAvailable)": /MemAvailable/,
@@ -28,6 +34,10 @@ function fnsOf(src,ast){const out=[];const walk=(body,pre)=>{for(const n of body
   else if(n.type==="VariableDeclaration")for(const d of n.declarations){if(d.init&&/Function/.test(d.init.type)&&d.id.name)out.push([pre+d.id.name,src.slice(d.start,d.end)]);}
   if(n.type==="ExpressionStatement"&&n.expression.type==="CallExpression"){const c=n.expression.callee;if((c.type==="FunctionExpression"||c.type==="ArrowFunctionExpression")&&c.body.body)walk(c.body.body,"");}
 }};walk(ast.body,"");return out;}
-for(const f of order){const src=fs.readFileSync(ROOT+"/"+www[f],"utf8");let ast;try{ast=acorn.parse(src,{ecmaVersion:"latest"});}catch(e){continue;}
- for(const [n,t] of fnsOf(src,ast)) for(const k in SIG) if(SIG[k].test(t)){ (hits[k][f]=hits[k][f]||[]).push(n);} }
+for(const m of page.matchAll(/<script[^>]*src="([^":\/]+\.js)"|\/\*#include ([^#\s]+\.js)#\*\//g)){
+  const name=m[1]||m[2], rel=m[1]?www[name]:inc[name];
+  if(!rel){ console.error("not in assets.json: "+name); continue; }
+  const src=fs.readFileSync(ROOT+"/"+rel,"utf8"); let ast; try{ast=acorn.parse(src,{ecmaVersion:"latest"});}catch(e){continue;}
+  for(const [n,t] of fnsOf(src,ast)) for(const k in SIG) if(SIG[k].test(t)){ (hits[k][name]=hits[k][name]||[]).push(n);}
+}
 for(const k in hits){const files=Object.keys(hits[k]); console.log(`\n${k}: ${files.length} files, ${files.reduce((a,f)=>a+hits[k][f].length,0)} functions`); for(const f of files) console.log(`   ${f}: ${hits[k][f].slice(0,8).join(", ")}${hits[k][f].length>8?" …":""}`);}

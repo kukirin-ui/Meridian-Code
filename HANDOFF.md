@@ -64,4 +64,8 @@ Pita Core: pretraga i kartice za model (`engine.pack`), brzina (`engine.speed`),
 
 `tools/build-spake2.sh` gradi `libmeridian_spake2.so` iz pina u `tools/natives.json` (BoringSSL prefab) i `tools/build-app.sh core` ga stavlja u APK. `Spake2Context` učitava tu biblioteku. Nema druge kopije razmjene.
 
+## A5, jedna funkcija na jednom mjestu
+
+`atlas/dups/SUMMARY.md` je stari inventar. Nijedna od tih putanja nije u ovom stablu, pa se tu nema što spajati. `atlas/dups/KEPT.md` imenuje svaku grupu i zašto ostaje. `node tools/duplicates.js <app>` piše `atlas/DUPLICATES-<app>.txt` za svaku aplikaciju. Isto tijelo u dvije učitane skripte je signal teme da je stranica zauzeta, čitanje caretaker reda, i poziv Repro ljuske; svako ostaje, iz razloga u KEPT. `TreeLink` je bio drugi primjerak `CardKnowledge`; sada ga zove. `HfClient.fit` je oznaka preuzimanja. `Fit` je može li model raditi. Činjenice agenta nisu Mind.
+
 

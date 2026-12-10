@@ -1,0 +1,36 @@
+
+temperature reader (thermal_zone / thermalservice): 0 files, 0 functions
+
+free RAM reader (/proc/meminfo MemAvailable): 0 files, 0 functions
+
+stops llama-server (kill by --port / pkill): 0 files, 0 functions
+
+starts llama-server (writes its command line): 0 files, 0 functions
+
+server health (/health, /slots): 0 files, 0 functions
+
+model memory estimate (KV, weights): 0 files, 0 functions
+
+GGUF header reader: 0 files, 0 functions
+
+picks a model server for a job (routing): 3 files, 4 functions
+   nullcloud-studio.js: chain, search
+   meridian-deck.js: leaseWatch
+   mfx-gl.js: accent
+
+llama.cpp flags from settings: 0 files, 0 functions
+
+Termux job runner (start/status/cancel): 2 files, 4 functions
+   meridian-watch.js: wrapPhone
+   mshell.js: armTermux, txConnect, txVerify
+
+CPU cores / taskset: 0 files, 0 functions
+
+benchmark (llama-bench / timings): 0 files, 0 functions
+
+Hugging Face download: 0 files, 0 functions
+
+embedding / vector search: 1 files, 2 functions
+   meridian-knowledge.js: forModelAsync, vectorSearch
+
+reranker: 0 files, 0 functions
