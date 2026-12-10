@@ -51,6 +51,7 @@ public final class CoreApp extends Application {
     @Override protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
         com.meridian.port.Crash.start(this);   /* a crash from here on is written down and shown at the next start */
+        watchdog(this);
         wire(this);
     }
 
@@ -138,6 +139,41 @@ public final class CoreApp extends Application {
         });
         MirrorApi.text("care", () -> Caretaker.last(app));
         MirrorApi.text("pack", Pack::text);
+    }
+
+    /** true once Core's screen has drawn (CoreActivity); until then the watchdog keeps looking */
+    public static volatile boolean shown;
+
+    /**
+     * When Core's screen has not drawn 20 s after start, write every thread's stack (the main thread first) and the
+     * joining errors to Download as meridian-core-stuck-<time>.txt, so a hang can be read on the phone itself.
+     * Android 10+ lets an app add a file to Download without a permission (MediaStore).
+     */
+    static void watchdog(final Context app) {
+        Thread t = new Thread(() -> {
+            try { Thread.sleep(20_000); } catch (InterruptedException e) { return; }
+            if (shown) return;
+            StringBuilder b = new StringBuilder("Meridian Core has not shown its screen 20 s after start.\n\njoining errors: " + WIRE_ERRORS + "\n\n");
+            Thread main = android.os.Looper.getMainLooper().getThread();
+            b.append("== main (").append(main.getState()).append(")\n");
+            for (StackTraceElement e : main.getStackTrace()) b.append("  at ").append(e).append('\n');
+            for (Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+                if (e.getKey() == main) continue;
+                b.append("\n== ").append(e.getKey().getName()).append(" (").append(e.getKey().getState()).append(")\n");
+                StackTraceElement[] st = e.getValue();
+                for (int i = 0; i < Math.min(st.length, 25); i++) b.append("  at ").append(st[i]).append('\n');
+            }
+            android.util.Log.e("MeridianCore", b.toString());
+            if (android.os.Build.VERSION.SDK_INT < 29) return;
+            try {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "meridian-core-stuck-" + System.currentTimeMillis() + ".txt");
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                android.net.Uri u = app.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (u != null) try (java.io.OutputStream o = app.getContentResolver().openOutputStream(u)) { o.write(b.toString().getBytes("UTF-8")); }
+            } catch (Throwable ignored) { }
+        }, "meridian-watchdog");
+        t.setDaemon(true); t.start();
     }
 
     /** one part joined; a failure is kept and logged, and the others are still joined */

@@ -36,6 +36,7 @@ public class CoreActivity extends Activity {
         super.onCreate(saved);
         web = new WebView(this);
         setContentView(web);
+        getWindow().getDecorView().post(() -> CoreApp.shown = true);   /* runs after the first layout and draw */
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
