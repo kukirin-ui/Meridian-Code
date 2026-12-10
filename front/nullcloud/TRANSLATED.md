@@ -39,4 +39,15 @@ Not on `NullPhone`: `hasToken`, `setToken`, `server`, `setServer`, `request`, `t
 | `k` | `WebViewClient` (`onRenderProcessGone`, `shouldOverrideUrlLoading`). The shell's `Crash` and `LinkGuard` |
 | `l` | the old Termux result (`ncTermux`, the token server). `NC.termux` answers `ncTermuxResult`; the shell's `TermuxResult` is the shared receiver |
 
+## Pages in the scheme
+
+These pages are drawn with `MeridianTW` (one screen per section, at most five sections, one row per setting). The family rows (Look, Feel, Internet, licences) come from `MfxFamily.parts`, which calls that same scheme. Studio settings are the same rows, from `NcStudio.settingsHtml`. Home, Read, Library and the model page stay as they are.
+
+| Page | Sections |
+|---|---|
+| Settings | Look · Feel · Internet · Studio · More |
+| About | This app · Links · Family |
+| Privacy | Privacy |
+
+
 The page points at station files already in Chat's map. NullCloud-only files stay in `front/nullcloud/web`: `index.html`, `nullcloud-studio.js`, `img/bg/nullcloud.js`, `shared.lock.json`.

@@ -28,6 +28,7 @@
     --accent-border:rgba(34,211,166,.55); --accent-strong:rgba(34,211,166,.75); --accent-glow:rgba(34,211,166,.28);
     --ease:cubic-bezier(0.25, 1, 0.5, 1);
     --frame-w:1px; --frame-c:var(--accent); --frame-r:16px; --cell-gap:8px; --inset:16px;
+    --x-bg:#14161c; --x-fg:#F2F3F5; --x-mut:#9AA0AB; --x-line:rgba(255,255,255,.10); --x-a:#22D3A6; --x-b:#A7F3E0;
     color-scheme: dark;
   }
   html[data-theme="dark"] { --bg:#01040c; --fg:#F4F7FF; --muted:#93A0BA; --plate:#0c1b22; --field:#07101c; --header:rgba(1,4,12,.96); --win:#06141a; --icon:#F4F7FF; }
@@ -225,6 +226,7 @@
 <script src="mfx-sound.js"></script>
 <script src="meridian-icons.js"></script>
 <script src="meridian-theme.js"></script>
+<script src="meridian-tw.js"></script>
 <script src="core-telemetry.js"></script>
 <script src="meridian-voice.js"></script>
 <script src="meridian-voice-studio.js"></script>
@@ -441,7 +443,9 @@ html:root #clock { white-space: nowrap; }
 /*#include meridian-fx.js#*/
 
 /*#include mfx-design.js#*/
-</script></head>
+</script>
+<link rel="stylesheet" href="meridian-tw.css"/>
+</head>
 <body>
 <div class="ambient-mist" aria-hidden="true"></div>
 <header>
@@ -1644,25 +1648,71 @@ function coreCardHtml() {
   return MeridianCoreCard.html({ need: "installed", lang: prefs.lang, why: {
     en: "Optional: with Core, theme, language and other settings stay the same in every Meridian app." } });
 }
+var twOn = {};
+function twKey() { return String(state.view); }
+function twPage(title, sections) {
+  var T = window.MeridianTW;
+  if (!T || !sections.length) return sections.map(function (s) { return s[2] || ""; }).join("");
+  var key = twKey(), on = twOn[key], i, ok = false, body = "", items = [];
+  for (i = 0; i < sections.length; i++) if (sections[i][0] === on) ok = true;
+  if (!ok) on = sections[0][0];
+  twOn[key] = on;
+  for (i = 0; i < sections.length; i++) {
+    items.push([sections[i][0], sections[i][1]]);
+    if (sections[i][0] === on) body = sections[i][2] || "";
+  }
+  if (!String(body).trim() && T.empty) body = T.empty(title, "Nothing to show on this phone.");
+  return '<div class="tw3">' + T.head(title) + (sections.length > 1 ? T.nav(items, on, "data-twsec") : "") + '<div class="tw-page">' + body + '</div></div>';
+}
 function settingsView() {
-  /* the family part (Look, Feel) is the same in all five apps: MfxFamily */
-  return win(t("setTitle"),
-    '<div class="stack">' + coreCardHtml()
-    + '<article class="plate stack">' + MfxFamily.html()
-    + '</article>' + (window.NcStudio ? NcStudio.settingsHtml() : '') + (window.MeridianImport ? '<button class="ghost" type="button" id="importfam">Import from Meridian Family</button>' : '') + '</div>');
+  const T = window.MeridianTW;
+  const fam = window.MfxFamily && MfxFamily.parts ? MfxFamily.parts() : null;
+  if (!T || !fam) {
+    return win(t("setTitle"),
+      '<div class="stack">' + coreCardHtml()
+      + '<article class="plate stack">' + (window.MfxFamily ? MfxFamily.html() : "")
+      + '</article>' + (window.NcStudio ? NcStudio.settingsHtml() : '') + (window.MeridianImport ? '<button class="ghost" type="button" id="importfam">Import from Meridian Family</button>' : '') + '</div>');
+  }
+  const more = fam.more + (window.MeridianImport ? T.acts('<button type="button" class="tw-b" id="importfam">Import from Meridian Family</button>') : "");
+  const sections = [["look", "Look", fam.look], ["feel", "Feel", fam.feel]];
+  if (fam.net) sections.push(["net", "Internet", fam.net]);
+  if (window.NcStudio) sections.push(["studio", "Studio", NcStudio.settingsHtml()]);
+  sections.push(["more", "More", more]);
+  return win(t("setTitle"), coreCardHtml() + twPage(t("setTitle"), sections));
 }
 function aboutView() {
   const ver = Phone ? Phone.version() : "";
-  return win(t("about"),
-    '<div class="stack"><article class="plate stack aboutcard"><div class="aboutlogo"><img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false"><b>NullCloud</b></div>'
-    + '<p>' + esc(t("aboutWhat")) + '</p>' + kv(t("version"), ver) + '<p>' + esc(libLine()) + '</p>'
-    + (window.MeridianKnowledge ? '<button class="ghost" type="button" data-kpack="1">' + esc(t("libOpen")) + '</button>' : '') + '</article>'
-    + '<button class="btn" type="button" id="supportmail">kalyx.solutions@proton.me</button>' + (window.MeridianLinks ? MeridianLinks.row("all") : '') + MfxFamily.about() + '</div>');
+  const T = window.MeridianTW;
+  if (!T) {
+    return win(t("about"),
+      '<div class="stack"><article class="plate stack aboutcard"><div class="aboutlogo"><img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false"><b>NullCloud</b></div>'
+      + '<p>' + esc(t("aboutWhat")) + '</p>' + kv(t("version"), ver) + '<p>' + esc(libLine()) + '</p>'
+      + (window.MeridianKnowledge ? '<button class="ghost" type="button" data-kpack="1">' + esc(t("libOpen")) + '</button>' : '') + '</article>'
+      + '<button class="btn" type="button" id="supportmail">kalyx.solutions@proton.me</button>' + (window.MeridianLinks ? MeridianLinks.row("all") : '') + (window.MfxFamily ? MfxFamily.about() : "") + '</div>');
+  }
+  const app = '<img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false">'
+    + T.stat("NullCloud")
+    + T.row(t("about"), t("aboutWhat"), "")
+    + T.row(t("version"), ver || "—", "")
+    + T.row(t("libOpen"), libLine(), "")
+    + (window.MeridianKnowledge ? T.acts('<button type="button" class="tw-b" data-kpack="1">' + esc(t("libOpen")) + '</button>') : "")
+    + T.acts('<button type="button" class="tw-b pri" id="supportmail">kalyx.solutions@proton.me</button>');
+  const sections = [["app", "This app", app]];
+  if (window.MeridianLinks) sections.push(["links", "Links", MeridianLinks.row("all")]);
+  sections.push(["family", "Family", window.MfxFamily ? MfxFamily.about() : ""]);
+  return win(t("about"), twPage(t("about"), sections));
 }
 function privacyView() {
-  const card = function (n, k) { return '<article class="plate policycard"><h3>' + n + '. ' + esc(t(k + "t")) + '</h3><p>' + esc(t(k)) + '</p></article>'; };
-  return win(t("privacyTitle"), '<div class="stack">' + card(1, "p1") + card(2, "p2") + card(3, "p3") + card(4, "p4") + card(5, "p5") + '</div>');
-}const VIEWS = { studio: function () { return window.NcStudio ? NcStudio.view() : homeView(); }, home: homeView, read: readView, library: libraryView, tools: toolsView, settings: settingsView, about: aboutView, privacy: privacyView };
+  const T = window.MeridianTW;
+  if (!T) {
+    const card = function (n, k) { return '<article class="plate policycard"><h3>' + n + '. ' + esc(t(k + "t")) + '</h3><p>' + esc(t(k)) + '</p></article>'; };
+    return win(t("privacyTitle"), '<div class="stack">' + card(1, "p1") + card(2, "p2") + card(3, "p3") + card(4, "p4") + card(5, "p5") + '</div>');
+  }
+  let body = T.stat(t("privacyTitle"));
+  [1, 2, 3, 4, 5].forEach(function (n) { body += T.row(n + ". " + t("p" + n + "t"), t("p" + n), ""); });
+  return win(t("privacyTitle"), twPage(t("privacyTitle"), [["privacy", "Privacy", body]]));
+}
+const VIEWS = { studio: function () { return window.NcStudio ? NcStudio.view() : homeView(); }, home: homeView, read: readView, library: libraryView, tools: toolsView, settings: settingsView, about: aboutView, privacy: privacyView };
 function render() {
   const qEl = document.getElementById("q");
   const qv = qEl ? qEl.value : null;
@@ -1872,6 +1922,10 @@ document.addEventListener("click", function (ev) {
   const el = ev.target.closest("button");
   if (!el || el.disabled) return;
   tap();
+  if (el.hasAttribute("data-twsec") && el.closest(".tw3")) {
+    twOn[twKey()] = el.getAttribute("data-twsec");
+    return render();
+  }
   const id = el.id;
   if (id === "openset") return toggleMenu();
   if (el.hasAttribute("data-menu")) { closeMenu(); return go(el.getAttribute("data-menu")); }

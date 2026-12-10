@@ -690,18 +690,33 @@
   }
   function settingsHtml() {
     var c = {}; try { c = JSON.parse(W.MeridianStudio && MeridianStudio.cache ? MeridianStudio.cache() : "{}") || {}; } catch (e) { }
-    return '<article class="plate"><p class="sec">Studio</p>'
+    var TW = W.MeridianTW;
+    if (!TW) return '<article class="plate"><p class="sec">Studio</p>'
       + '<div class="seg">' + [["ACTIVE", "Active"], ["IDLE", "Manual only"], ["OFF", "Off"]].map(function (m) { return '<button class="ghost' + (S.mode === m[0] ? " on" : "") + '" type="button" data-studio-mode="' + m[0] + '">' + m[1] + '</button>'; }).join("") + '</div>'
       + '<p class="muted">Active: unfinished Learn and Scrape work continues by itself while NullCloud is open. Manual only: only what you start. Off: no network requests from the Studio. None of these touch Chat\'s model servers.</p>'
       + '<label class="f">Brave Search key <input id="studiobrave" type="password" value="' + E(S.brave) + '" autocomplete="off"></label>'
       + '<label class="f">SearXNG address <input id="studiosearx" value="' + E(S.searx) + '" placeholder="https://…" autocomplete="off"></label>'
       + '<button class="ghost" type="button" data-studio="savekeys">Save</button>'
-      + '<p class="sec">Storage &amp; cache</p>'
+      + '<p class="sec">Storage & cache</p>'
       + '<div class="kv"><span>Fetch cache</span><b>' + (c.files != null ? c.files + " files · " + gb(c.bytes || 0) : "-") + '</b></div>'
       + '<div class="kv"><span>Free on this phone</span><b>' + (c.free != null ? gb(c.free) : "-") + '</b></div>'
       + '<div class="kv"><span>Research list</span><b>' + S.research.length + " pages · " + S.topics.length + " topics" + '</b></div>'
       + '<div class="btnrow"><button class="ghost" type="button" data-studio="clearcache">Clear fetch cache</button><button class="ghost" type="button" data-studio="clearlist">Clear research list</button></div>'
       + '<p class="muted">Documents and facts live in Meridian Core\'s Mind, not here; clearing this list does not remove them.</p></article>';
+    var cache = c.files != null ? c.files + " files · " + gb(c.bytes || 0) : "-";
+    return TW.row("Studio", "Active: unfinished Learn and Scrape work continues by itself while NullCloud is open. Manual only: only what you start. Off: no network requests from the Studio. None of these touch Chat's model servers.", "")
+      + TW.seg([["ACTIVE", "Active"], ["IDLE", "Manual only"], ["OFF", "Off"]], S.mode, "data-studio-mode")
+      + TW.row("Brave Search key", "Stored on this phone.", "")
+      + '<input class="tw-in wide" id="studiobrave" type="password" value="' + E(S.brave) + '" autocomplete="off" style="width:100%;text-align:left">'
+      + TW.row("SearXNG address", "", "")
+      + '<input class="tw-in wide" id="studiosearx" value="' + E(S.searx) + '" placeholder="https://…" autocomplete="off" style="width:100%;text-align:left">'
+      + TW.acts('<button type="button" class="tw-b pri" data-studio="savekeys">Save</button>')
+      + TW.title("Storage")
+      + TW.row("Fetch cache", cache, "")
+      + TW.row("Free on this phone", c.free != null ? gb(c.free) : "-", "")
+      + TW.row("Research list", S.research.length + " pages · " + S.topics.length + " topics", "")
+      + TW.acts('<button type="button" class="tw-b" data-studio="clearcache">Clear fetch cache</button><button type="button" class="tw-b" data-studio="clearlist">Clear research list</button>')
+      + '<p class="tw-note">Documents and facts live in Meridian Core\'s Mind, not here; clearing this list does not remove them.</p>';
   }
 
   document.addEventListener("click", function (ev) {
