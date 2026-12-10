@@ -3,7 +3,7 @@
   function extraStart(port, m) {
     var I = info(port), tu = portTune(meshTuneFor(m), m, port);
     if (I.role === "reranker") tu = Object.assign({}, tu, { extra: (String(tu.extra || "") + " --reranking --pooling rank").trim() });
-    var sc = meshScript(m, { port: port, tu: tu, log: "~/.meridian/ports/" + port + "/server.log", kill: killPort(port), noLora: I.role === "reranker" });
+    var sc = meshScript(m, { port: port, tu: tu, log: "~/.meridian/ports/" + port + "/server.log", kill: killPort(port), noLora: I.role !== "chat" });
     return startDetached(port, sc).then(function (r) {   /* 3.0.39 detached: the window reads the log live while it loads */
       var out = String(r.out || ""), up = pmap("portUp");
       if (/READY/.test(out)) { up[port] = m.id; saveX(); return { ok: true, note: (out.match(/NOTE ([^\n]*)/) || [])[1] || "" }; }
