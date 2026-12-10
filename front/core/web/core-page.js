@@ -44,10 +44,14 @@
     if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
     return (n / 1048576).toFixed(1) + " MB";
   }
-  function memText(info) { return info && info.memory ? String(info.memory) : "memory —"; }
+  function memText(info) {
+    var s = info && info.memory ? String(info.memory) : "";
+    var m = s.match(/\(([\d.]+)\s*%\)/);
+    return m ? "MEM " + Math.round(Number(m[1])) + "%" : "MEM —";
+  }
   function batText(info) {
-    if (!info || info.battery == null || info.battery === -1000) return "battery —";
-    return (Number(info.battery) / 10).toFixed(1) + " °C";
+    if (!info || info.battery == null || info.battery === -1000) return "BAT —";
+    return "BAT " + Math.round(Number(info.battery) / 10) + "°";
   }
   function details(obj) {
     return TW().acts('<button type="button" class="tw-b" data-details="1">Details</button>')
