@@ -25,3 +25,19 @@ Old tree: Clean-Meridian `5cc46d73`, `apps/parallel/android/smali`. One `android
 ## Folded
 
 Single-letter smali (`A`–`S`, `a`–`z`) are the old runnables: keyboard, Termux, the pdf picker (`M`, request `0x1c85`), keep-awake (`r`), speech (`S`). They are inside `ParallelPhone` and the stations it calls, not new files. `B` was the biometric signer. It is not copied.
+
+## Pages in the scheme
+
+These pages are drawn with `MeridianTW` (one screen per section, at most five sections, one row per setting). The family rows (Look, Feel, Internet, licences) come from `MfxFamily.parts`, which calls that same scheme. Job cards, the console, Labs and the tools desk stay as they are.
+
+| Page | Sections |
+|---|---|
+| Settings | Look · Feel · Internet · Parallel · More |
+| Language | Language |
+| Documentation | Docs |
+| Privacy | Privacy |
+| About | This app · Links · Family |
+| Support | Support |
+| Model fit | Fit |
+| Phone | Monitor · Work · Root · GPU · ADB |
+

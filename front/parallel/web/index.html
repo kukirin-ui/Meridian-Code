@@ -31,6 +31,7 @@
     --ease:cubic-bezier(0.25, 1, 0.5, 1);
     /* Shared frame: page window, top icons and bottom nav use the same ring. */
     --frame-w:1px; --frame-c:var(--accent); --frame-r:16px; --cell-gap:6px; --nav-n:5;
+    --x-bg:#14161c; --x-fg:#F2F3F5; --x-mut:#9AA0AB; --x-line:rgba(255,255,255,.10); --x-a:#3B9EFF; --x-b:#4fd1ff;
     color-scheme: dark;
   }
   html[data-theme="system"] { color-scheme: dark; }
@@ -1015,6 +1016,7 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="mfx-sound.js"></script>
 <script src="meridian-icons.js"></script>
 <script src="meridian-theme.js"></script>
+<script src="meridian-tw.js"></script>
 <script src="core-telemetry.js"></script>
 <script src="meridian-voice.js"></script>
 <script src="meridian-voice-studio.js"></script>
@@ -1305,7 +1307,9 @@ html:root body .winbody.norise > * { animation: none !important; }
 /*#include meridian-fx.js#*/
 
 /*#include mfx-design.js#*/
-</script></head>
+</script>
+<link rel="stylesheet" href="meridian-tw.css"/>
+</head>
 <body>
 <div class="ambient-scan" aria-hidden="true"></div>
 <header>
@@ -1791,6 +1795,32 @@ function row(k, v) {
   if (!v || v === "—" || v === "0") return "";
   return '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>';
 }
+var twOn = {};
+function twKey() { return String(view) + ":" + (view === "tools" ? String(more) : ""); }
+function twPage(title, sections) {
+  var T = window.MeridianTW;
+  if (!T || !sections.length) return sections.map(function (s) { return s[2] || ""; }).join("");
+  var key = twKey(), on = twOn[key], i, ok = false, body = "", items = [];
+  for (i = 0; i < sections.length; i++) if (sections[i][0] === on) ok = true;
+  if (!ok) on = sections[0][0];
+  twOn[key] = on;
+  for (i = 0; i < sections.length; i++) {
+    items.push([sections[i][0], sections[i][1]]);
+    if (sections[i][0] === on) body = sections[i][2] || "";
+  }
+  if (!String(body).trim() && T.empty) body = T.empty(title, "Nothing to show on this phone.");
+  return '<div class="tw3">' + T.head(title) + (sections.length > 1 ? T.nav(items, on, "data-twsec") : "") + '<div class="tw-page">' + body + '</div></div>';
+}
+function prefSeg(key, opts) {
+  if (!window.MeridianTW) return seg(key, opts);
+  return MeridianTW.seg(opts, prefs[key], "data-val", 'data-pref="' + key + '"');
+}
+document.addEventListener("click", function (ev) {
+  var b = ev.target && ev.target.closest && ev.target.closest("[data-twsec]");
+  if (!b || !b.closest(".tw3")) return;
+  twOn[twKey()] = b.getAttribute("data-twsec");
+  render();
+});
 let netNameCache = { name: "—", at: 0 };
 function carrierLabel() {
   const now = Date.now();
@@ -2832,33 +2862,64 @@ function appVersion() {
   try { return String(MeridianPhone.version() || ""); } catch (e) { return ""; }
 }
 function docsPage() {
-  function row(icon, title, sub, body, action) {
-    return '<details class="docrow"><summary>' + mark(icon) + '<span><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></span><i class="chev" aria-hidden="true"></i></summary><div class="docbody"><p>' + esc(body) + '</p>' + (action || "") + '</div></details>';
-  }
   function jump(attr, value, label) {
-    return '<button class="ghost" type="button" ' + attr + '="' + value + '">' + esc(label) + '</button>';
+    return '<button class="tw-b" type="button" ' + attr + '="' + value + '">' + esc(label) + '</button>';
   }
-  return '<div class="doclist">'
-    + row("setup", "Getting Started", "How to bond with Termux", "Install F-Droid, then Termux from F-Droid, not Play. Come back and press Connect. If Android says permission denied, it is asking for the Termux command permission. Allow it. That is not a ban. When the line says Connected, Setup moves to the end of Termux.", jump("data-go", "setup", "Open Setup"))
-    + row("doctor", "Troubleshooting", "Reading logs and solving errors", "Fix recipes read this phone and the Termux shell. Permission denied is the Termux command permission. A stuck package installer can be released from the console. On Android 14 and newer, Phantom processes turns off the child-process monitor through Shizuku or adb, with no root. APK assets stay as installed.", jump("data-more", "doctor", "Open Doctor"))
-    + row("key", "Online models", "Set up in Chat", "Chat is the one home for API platforms: it keeps the keys, encrypted with the Android Keystore, and the provider and model you chose. Parallel sends the question through Chat and gets the answer, never a key.", jump("data-openchat", "1", "Open Chat"))
-    + row("command", "Termux setup guide", "Prerequisites and commands", "Termux comes from F-Droid. Setup copies the bond line and walks the first packages. Commands run in Termux on this phone. Nothing runs until you press Run.", jump("data-go", "setup", "Open Setup"))
-    + '</div>';
+  const T = window.MeridianTW;
+  if (!T) {
+    function row(icon, title, sub, body, action) {
+      return '<details class="docrow"><summary>' + mark(icon) + '<span><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></span><i class="chev" aria-hidden="true"></i></summary><div class="docbody"><p>' + esc(body) + '</p>' + (action || "") + '</div></details>';
+    }
+    return '<div class="doclist">'
+      + row("setup", "Getting Started", "How to bond with Termux", "Install F-Droid, then Termux from F-Droid, not Play. Come back and press Connect. If Android says permission denied, it is asking for the Termux command permission. Allow it. That is not a ban. When the line says Connected, Setup moves to the end of Termux.", jump("data-go", "setup", "Open Setup"))
+      + row("doctor", "Troubleshooting", "Reading logs and solving errors", "Fix recipes read this phone and the Termux shell. Permission denied is the Termux command permission. A stuck package installer can be released from the console. On Android 14 and newer, Phantom processes turns off the child-process monitor through Shizuku or adb, with no root. APK assets stay as installed.", jump("data-more", "doctor", "Open Doctor"))
+      + row("key", "Online models", "Set up in Chat", "Chat is the one home for API platforms: it keeps the keys, encrypted with the Android Keystore, and the provider and model you chose. Parallel sends the question through Chat and gets the answer, never a key.", jump("data-openchat", "1", "Open Chat"))
+      + row("command", "Termux setup guide", "Prerequisites and commands", "Termux comes from F-Droid. Setup copies the bond line and walks the first packages. Commands run in Termux on this phone. Nothing runs until you press Run.", jump("data-go", "setup", "Open Setup"))
+      + '</div>';
+  }
+  const body = T.row("Getting Started", "Install F-Droid, then Termux from F-Droid, not Play. Come back and press Connect. If Android says permission denied, it is asking for the Termux command permission. Allow it. That is not a ban. When the line says Connected, Setup moves to the end of Termux.", jump("data-go", "setup", "Open Setup"))
+    + T.row("Troubleshooting", "Fix recipes read this phone and the Termux shell. Permission denied is the Termux command permission. A stuck package installer can be released from the console. On Android 14 and newer, Phantom processes turns off the child-process monitor through Shizuku or adb, with no root. APK assets stay as installed.", jump("data-more", "doctor", "Open Doctor"))
+    + T.row("Online models", "Chat is the one home for API platforms: it keeps the keys, encrypted with the Android Keystore, and the provider and model you chose. Parallel sends the question through Chat and gets the answer, never a key.", jump("data-openchat", "1", "Open Chat"))
+    + T.row("Termux setup guide", "Termux comes from F-Droid. Setup copies the bond line and walks the first packages. Commands run in Termux on this phone. Nothing runs until you press Run.", jump("data-go", "setup", "Open Setup"));
+  return twPage("Documentation", [["docs", "Docs", body]]);
 }
 function privacyPage() {
-  function card(n, title, body) {
-    return '<article class="policycard"><h3>' + n + '. ' + esc(title) + '</h3><p>' + esc(body) + '</p></article>';
+  const T = window.MeridianTW;
+  if (!T) {
+    function card(n, title, body) {
+      return '<article class="policycard"><h3>' + n + '. ' + esc(title) + '</h3><p>' + esc(body) + '</p></article>';
+    }
+    return '<div class="stack"><h2 class="policyhead">Your data is your own</h2>'
+      + card("1", "Zero servers and accounts", "Parallel has no account and no server of its own. Files, client data and keys stay on this handset. We cannot view, store, or access them.")
+      + card("2", "Termux bonding", "Commands run in Termux on this phone. There is no relay. You read a command before it runs.")
+      + card("3", "Keys stay in Chat", "API keys live only in Meridian Chat, encrypted with the Android Keystore. Parallel never holds one: it sends the question to Chat, and Chat sends it to the provider you chose there.")
+      + card("4", "Support mail", "Support mail is manual. The message contains only what you choose to write.")
+      + '</div>';
   }
-  return '<div class="stack"><h2 class="policyhead">Your data is your own</h2>'
-    + card("1", "Zero servers and accounts", "Parallel has no account and no server of its own. Files, client data and keys stay on this handset. We cannot view, store, or access them.")
-    + card("2", "Termux bonding", "Commands run in Termux on this phone. There is no relay. You read a command before it runs.")
-    + card("3", "Keys stay in Chat", "API keys live only in Meridian Chat, encrypted with the Android Keystore. Parallel never holds one: it sends the question to Chat, and Chat sends it to the provider you chose there.")
-    + card("4", "Support mail", "Support mail is manual. The message contains only what you choose to write.")
-    + '</div>';
+  const body = T.stat("Your data is your own")
+    + T.row("Zero servers and accounts", "Parallel has no account and no server of its own. Files, client data and keys stay on this handset. We cannot view, store, or access them.", "")
+    + T.row("Termux bonding", "Commands run in Termux on this phone. There is no relay. You read a command before it runs.", "")
+    + T.row("Keys stay in Chat", "API keys live only in Meridian Chat, encrypted with the Android Keystore. Parallel never holds one: it sends the question to Chat, and Chat sends it to the provider you chose there.", "")
+    + T.row("Support mail", "Support mail is manual. The message contains only what you choose to write.", "");
+  return twPage("Privacy", [["privacy", "Privacy", body]]);
 }
-function aboutPage() { return aboutOwnPage() + (window.MeridianLinks ? '<h3>Links</h3>' + MeridianLinks.row("all") : '') + MfxFamily.about(); }   /* this app's own part, then the family part */
+function aboutPage() {
+  const sections = [["app", "This app", aboutOwnPage()]];
+  if (window.MeridianLinks) sections.push(["links", "Links", MeridianLinks.row("all")]);
+  sections.push(["family", "Family", window.MfxFamily ? MfxFamily.about() : ""]);
+  return twPage(t("titleAbout"), sections);
+}
 function aboutOwnPage() {
-  return '<div class="about-screen"><div class="aboutlogo"><img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false"><span class="logoword">Parallel</span></div><p class="verpill" id="appversion">' + esc(appVersion()) + '</p><article class="studio-card"><h2><span class="studio-ico" aria-hidden="true">i</span> About Parallel</h2><h3>Deep Termux integration</h3><p>' + esc(t("aboutBlurb")) + '</p><h3><span class="studio-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span> Offline on this phone <span class="localpill">Local only</span></h3><p>' + esc(t("aboutReadings")) + '</p><h3><span class="studio-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="3"/><path d="M11 14h10M17 14v3M20 14v2"/></svg></span> Local key security</h3><p>A key you save is encrypted with the Android Keystore on this phone. It is sent only when you press Plan.</p><div class="aboutrow"><button class="aboutbtn" type="button" data-open="mailto:kalyx.solutions@proton.me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>' + esc(t("contactSupport")) + '</button></div></article><hr class="copyrule"><p class="copyfoot">© 2026 Alen Požun (kukirin-ui). All rights reserved.</p></div>';
+  const T = window.MeridianTW;
+  if (!T) return '<div class="about-screen"><div class="aboutlogo"><img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false"><span class="logoword">Parallel</span></div><p class="verpill" id="appversion">' + esc(appVersion()) + '</p><article class="studio-card"><h2><span class="studio-ico" aria-hidden="true">i</span> About Parallel</h2><h3>Deep Termux integration</h3><p>' + esc(t("aboutBlurb")) + '</p><h3><span class="studio-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span> Offline on this phone <span class="localpill">Local only</span></h3><p>' + esc(t("aboutReadings")) + '</p><h3><span class="studio-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="3"/><path d="M11 14h10M17 14v3M20 14v2"/></svg></span> Local key security</h3><p>A key you save is encrypted with the Android Keystore on this phone. It is sent only when you press Plan.</p><div class="aboutrow"><button class="aboutbtn" type="button" data-open="mailto:kalyx.solutions@proton.me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>' + esc(t("contactSupport")) + '</button></div></article><hr class="copyrule"><p class="copyfoot">© 2026 Alen Požun (kukirin-ui). All rights reserved.</p></div>';
+  return '<img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false">'
+    + T.stat("Parallel")
+    + T.row("Version", "", '<b id="appversion">' + esc(appVersion()) + '</b>')
+    + T.row("Deep Termux integration", t("aboutBlurb"), "")
+    + T.row("Offline on this phone", t("aboutReadings"), "")
+    + T.row("Local key security", "A key you save is encrypted with the Android Keystore on this phone. It is sent only when you press Plan.", "")
+    + T.acts('<button type="button" class="tw-b" data-open="mailto:kalyx.solutions@proton.me">' + esc(t("contactSupport")) + '</button>')
+    + '<p class="tw-note">© 2026 Alen Požun (kukirin-ui). All rights reserved.</p>';
 }
 function seg(key, opts) {
   let html = '<div class="seg">';
@@ -2868,20 +2929,37 @@ function seg(key, opts) {
   return html + '</div>';
 }
 function languagePage() {
-  return '<div class="stack"><article class="plate stack"><b>' + esc(t("language")) + '</b><div class="setrow"><div class="k">' + esc(t("language")) + '</div>' + seg("lang", LANGS) + '</div></article><p class="muted">Language is available on every plan.</p></div>';
+  const T = window.MeridianTW;
+  const body = (T ? T.row(t("language"), "Language is available on every plan.", "") : '<p class="muted">Language is available on every plan.</p>') + prefSeg("lang", LANGS);
+  return twPage(t("language"), [["lang", "Language", body]]);
 }
 function deskPage() {
   return '<div class="stack"><article class="plate stack"><b>' + esc(t("deskName")) + '</b><p class="muted">' + esc(t("deskIntro")) + '</p></article>' + schedulerCard() + '</div>';
 }
 function settingsPage() {
-  /* the family part (Look, Feel) is the same in all five apps: MfxFamily; this app adds only its own rows */
-  let html = '<div class="stack"><article class="plate stack">' + MfxFamily.html() + '</article><article class="plate stack"><b>Parallel</b>';
-  html += '<div class="setrow"><div class="k">' + esc(t("consoleFont")) + " " + prefs.termFont + 'px</div><div class="seg"><button class="ghost" type="button" id="fontdown">A−</button><button class="ghost" type="button" id="fontup">A+</button></div></div>';
-  html += '<div class="setrow"><div class="k">' + esc(t("keepAwake")) + '</div>' + seg("keepAwake", [[true, t("on")], [false, t("off")]]) + '</div>';
-  html += '<div class="setrow"><div class="k">Privacy</div><p class="muted">Commands run in Termux on this phone. There is no account and no server.</p></div>';
-  html += '<div class="motionpulse" id="motionpulse">' + esc(resolvedMotion() === "full" ? t("motionTestOn") : t("motionTestOff")) + '</div>';
-  html += '</article><div class="pref-actions"><button class="ghost" type="button" id="openhelp">Help</button>' + (window.MeridianImport ? '<button class="ghost" type="button" id="importfam">Import from Meridian Family</button>' : '') + '<button class="ghost" type="button" id="showcheat">' + esc(t("shortcuts")) + '</button></div></div>';
-  return html;
+  const T = window.MeridianTW;
+  const fam = window.MfxFamily && MfxFamily.parts ? MfxFamily.parts() : null;
+  if (!T || !fam) {
+    let html = '<div class="stack"><article class="plate stack">' + (window.MfxFamily ? MfxFamily.html() : "") + '</article><article class="plate stack"><b>Parallel</b>';
+    html += '<div class="setrow"><div class="k">' + esc(t("consoleFont")) + " " + prefs.termFont + 'px</div><div class="seg"><button class="ghost" type="button" id="fontdown">A−</button><button class="ghost" type="button" id="fontup">A+</button></div></div>';
+    html += '<div class="setrow"><div class="k">' + esc(t("keepAwake")) + '</div>' + seg("keepAwake", [[true, t("on")], [false, t("off")]]) + '</div>';
+    html += '<div class="setrow"><div class="k">Privacy</div><p class="muted">Commands run in Termux on this phone. There is no account and no server.</p></div>';
+    html += '<div class="motionpulse" id="motionpulse">' + esc(resolvedMotion() === "full" ? t("motionTestOn") : t("motionTestOff")) + '</div>';
+    html += '</article><div class="pref-actions"><button class="ghost" type="button" id="openhelp">Help</button>' + (window.MeridianImport ? '<button class="ghost" type="button" id="importfam">Import from Meridian Family</button>' : '') + '<button class="ghost" type="button" id="showcheat">' + esc(t("shortcuts")) + '</button></div></div>';
+    return html;
+  }
+  const parallel = T.row(t("consoleFont"), prefs.termFont + "px", '<span class="tw-acts"><button class="tw-b" type="button" id="fontdown">A−</button><button class="tw-b" type="button" id="fontup">A+</button></span>')
+    + T.row(t("keepAwake"), "Keep the screen on while a command is running.", "")
+    + prefSeg("keepAwake", [[true, t("on")], [false, t("off")]])
+    + T.row("Privacy", "Commands run in Termux on this phone. There is no account and no server.", "")
+    + '<div class="motionpulse tw-note" id="motionpulse">' + esc(resolvedMotion() === "full" ? t("motionTestOn") : t("motionTestOff")) + '</div>';
+  const moreHtml = fam.more + T.acts('<button type="button" class="tw-b" id="openhelp">Help</button>'
+    + (window.MeridianImport ? '<button type="button" class="tw-b" id="importfam">Import from Meridian Family</button>' : '')
+    + '<button type="button" class="tw-b" id="showcheat">' + esc(t("shortcuts")) + '</button>');
+  const sections = [["look", "Look", fam.look], ["feel", "Feel", fam.feel]];
+  if (fam.net) sections.push(["net", "Internet", fam.net]);
+  sections.push(["app", "Parallel", parallel], ["more", "More", moreHtml]);
+  return twPage(t("titleSettings"), sections);
 }
 function pcPage() {
   if (openCmd === "check") return sheet(t("linuxCheck"), t("linuxNote"), "command -v proot-distro >/dev/null && proot-distro list || echo 'proot-distro is not installed. Press Install Debian (or Ubuntu).'", "");
@@ -2933,55 +3011,75 @@ function modelFitInner(p) {
   const usable = Number(p && p.memFree) || 0;
   const gib = usable / 1073741824;
   const plan = fitPlan(gib);
-  let html = row("Usable memory for models", usable > 0 ? gb(usable) : "");
-  html += row("Recommended setup", plan[0]);
-  html += row("Runs on", plan[1]);
-  if (modelFiles.list === null) html += '<div class="kv"><span>Model files</span><b class="plain">' + (modelFiles.off ? "Connect Termux in Setup to list them" : "Reading") + '</b></div>';
-  else if (!modelFiles.list.length) html += '<div class="kv"><span>Model files</span><b class="plain">None in ~/models yet</b></div>';
+  const T = window.MeridianTW;
+  if (!T) {
+    let html = row("Usable memory for models", usable > 0 ? gb(usable) : "");
+    html += row("Recommended setup", plan[0]);
+    html += row("Runs on", plan[1]);
+    if (modelFiles.list === null) html += '<div class="kv"><span>Model files</span><b class="plain">' + (modelFiles.off ? "Connect Termux in Setup to list them" : "Reading") + '</b></div>';
+    else if (!modelFiles.list.length) html += '<div class="kv"><span>Model files</span><b class="plain">None in ~/models yet</b></div>';
+    else {
+      let tested = []; try { tested = JSON.parse(localStorage.getItem("m-fit-tested") || "[]") || []; } catch (e) { tested = []; }
+      let ctk = "f16"; try { ctk = localStorage.getItem("m-fit-ctk") || "f16"; } catch (e) {}
+      html += '<div class="kv"><span>KV cache in the estimate</span><b class="plain"><select id="fitctk">' + ["f16", "q8_0", "q4_0"].map(function (k) { return '<option' + (k === ctk ? " selected" : "") + '>' + k + '</option>'; }).join("") + '</select></b></div>';
+      modelFiles.list.forEach(function (f) {
+        html += '<div class="kv fitrow"><span class="fitname">' + esc(f.name) + '</span><b class="plain">' + esc(gb(f.size)) + '</b></div>';
+        [2048, 4096, 8192].forEach(function (c) {
+          const need = fitCtxNeed(f, c, ctk), badge = fitBadge(need, usable, true);
+          const t = tested.filter(function (x) { return x.ok && x.ctx === c && x.ctk === ctk && String(x.file || "").split("/").pop() === f.name; })[0];
+          html += '<div class="kv fitctx"><span>' + (c / 1024) + 'k · ' + ctk + ' cache · ' + esc(t ? t.backend : "Vulkan or CPU") + '<br><small class="muted">' + (t ? 'Tested on this phone ' + esc(t.date) + ': ' + t.tg + ' t/s, peak ' + (t.peakMB / 1024).toFixed(2) + ' GB' : 'Estimated: ' + gb(need) + ' needed') + '</small></span><b class="plain">' + (badge[0] ? '<em class="fitbadge ' + badge[0] + '">' + esc(t ? "Tested" : badge[1]) + '</em>' : "") + '</b></div>';
+        });
+      });
+      html += '<p class="muted">Estimated = file + KV cache for that context + working memory, against free RAM now. Tested = Meridian Chat ran a prompt of the full length at that context on this phone (Chat · Models · Fit check).</p>';
+    }
+    return html;
+  }
+  function line(k, v, control) {
+    v = String(v == null ? "" : v).trim();
+    if (!control && (!v || v === "—" || v === "0")) return "";
+    return T.row(k, v, control || "");
+  }
+  let html = line("Usable memory for models", usable > 0 ? gb(usable) : "");
+  html += line("Recommended setup", plan[0]);
+  html += line("Runs on", plan[1]);
+  if (modelFiles.list === null) html += T.row("Model files", modelFiles.off ? "Connect Termux in Setup to list them" : "Reading", "");
+  else if (!modelFiles.list.length) html += T.row("Model files", "None in ~/models yet", "");
   else {
     let tested = []; try { tested = JSON.parse(localStorage.getItem("m-fit-tested") || "[]") || []; } catch (e) { tested = []; }
     let ctk = "f16"; try { ctk = localStorage.getItem("m-fit-ctk") || "f16"; } catch (e) {}
-    html += '<div class="kv"><span>KV cache in the estimate</span><b class="plain"><select id="fitctk">' + ["f16", "q8_0", "q4_0"].map(function (k) { return '<option' + (k === ctk ? " selected" : "") + '>' + k + '</option>'; }).join("") + '</select></b></div>';
+    html += T.row("KV cache in the estimate", "", '<select class="tw-sel" id="fitctk">' + ["f16", "q8_0", "q4_0"].map(function (k) { return '<option' + (k === ctk ? " selected" : "") + '>' + k + '</option>'; }).join("") + '</select>');
     modelFiles.list.forEach(function (f) {
-      html += '<div class="kv fitrow"><span class="fitname">' + esc(f.name) + '</span><b class="plain">' + esc(gb(f.size)) + '</b></div>';
+      html += T.row(f.name, gb(f.size), "");
       [2048, 4096, 8192].forEach(function (c) {
         const need = fitCtxNeed(f, c, ctk), badge = fitBadge(need, usable, true);
-        const t = tested.filter(function (x) { return x.ok && x.ctx === c && x.ctk === ctk && String(x.file || "").split("/").pop() === f.name; })[0];
-        html += '<div class="kv fitctx"><span>' + (c / 1024) + 'k · ' + ctk + ' cache · ' + esc(t ? t.backend : "Vulkan or CPU") + '<br><small class="muted">' + (t ? 'Tested on this phone ' + esc(t.date) + ': ' + t.tg + ' t/s, peak ' + (t.peakMB / 1024).toFixed(2) + ' GB' : 'Estimated: ' + gb(need) + ' needed') + '</small></span><b class="plain">' + (badge[0] ? '<em class="fitbadge ' + badge[0] + '">' + esc(t ? "Tested" : badge[1]) + '</em>' : "") + '</b></div>';
+        const hit = tested.filter(function (x) { return x.ok && x.ctx === c && x.ctk === ctk && String(x.file || "").split("/").pop() === f.name; })[0];
+        const sentence = (c / 1024) + "k · " + ctk + " cache · " + (hit ? hit.backend : "Vulkan or CPU") + ". " + (hit ? "Tested on this phone " + hit.date + ": " + hit.tg + " t/s, peak " + (hit.peakMB / 1024).toFixed(2) + " GB" : "Estimated: " + gb(need) + " needed");
+        const mark = badge[0] ? '<em class="fitbadge ' + badge[0] + '">' + esc(hit ? "Tested" : badge[1]) + '</em>' : "";
+        html += T.row((c / 1024) + "k", sentence, mark);
       });
     });
-    html += '<p class="muted">Estimated = file + KV cache for that context + working memory, against free RAM now. Tested = Meridian Chat ran a prompt of the full length at that context on this phone (Chat · Models · Fit check).</p>';
+    html += '<p class="tw-note">Estimated = file + KV cache for that context + working memory, against free RAM now. Tested = Meridian Chat ran a prompt of the full length at that context on this phone (Chat · Models · Fit check).</p>';
   }
   return html;
 }
 function modelFitCard(p) {
   const usable = Number(p && p.memFree) || 0;
   const u = usable > 0 ? gb(usable) : "2.0 GB";
-  return '<article class="plate" id="modelfit">' + modelFitInner(p) + '</article>'
-    + '<article class="plate stack fithow"><b>How it works</b><p class="muted">A model file (.gguf) is loaded into RAM to run. If the file is bigger than the free RAM, the phone slows down or the app closes. Parallel picks the models that fit automatically.</p>'
-    + '<p class="muted"><b>Example:</b> example.gguf is 1.2 GB and usable RAM is ' + esc(u) + ', so it ' + (usable <= 0 || fitNeed(1.2 * 1073741824) <= usable ? "fits and runs" : "does not fit") + '. A 4 GB file ' + (usable > 0 && fitNeed(4 * 1073741824) <= usable ? "would also fit" : "would not fit") + '.</p></article>';
+  const a = usable <= 0 || fitNeed(1.2 * 1073741824) <= usable ? "fits and runs" : "does not fit";
+  const b = usable > 0 && fitNeed(4 * 1073741824) <= usable ? "would also fit" : "would not fit";
+  const T = window.MeridianTW;
+  const how = T
+    ? T.row("How it works", "A model file (.gguf) is loaded into RAM to run. If the file is bigger than the free RAM, the phone slows down or the app closes. Parallel picks the models that fit automatically.", "")
+      + T.row("Example", "example.gguf is 1.2 GB and usable RAM is " + u + ", so it " + a + ". A 4 GB file " + b + ".", "")
+    : '<article class="plate stack fithow"><b>How it works</b><p class="muted">A model file (.gguf) is loaded into RAM to run. If the file is bigger than the free RAM, the phone slows down or the app closes. Parallel picks the models that fit automatically.</p>'
+      + '<p class="muted"><b>Example:</b> example.gguf is 1.2 GB and usable RAM is ' + esc(u) + ', so it ' + a + '. A 4 GB file ' + b + '.</p></article>';
+  const box = (T ? '<div id="modelfit">' : '<article class="plate" id="modelfit">') + modelFitInner(p) + (T ? '</div>' : '</article>');
+  return box + how;
 }
-function loadModelFiles(force) {
-  if (!force && Date.now() - modelFiles.at < 60000) return;
-  if (bond !== "termux") { modelFiles.off = true; return; }
-  modelFiles.at = Date.now();
-  probeJob(MODEL_FIT_LIST, function (out) {
-    if (!/\bEND\b/.test(out)) { modelFiles.off = true; modelFiles.at = 0; return; }
-    const list = [];
-    String(out).split("\n").forEach(function (l) {
-      const f = l.split("|");
-      if (f[0] === "F" && f[1]) list.push({ name: f[1], size: Number(f[2]) || 0 });
-    });
-    modelFiles.list = list;
-    modelFiles.off = false;
-    const box = document.getElementById("modelfit");
-    if (box) box.innerHTML = modelFitInner(live());
-  });
-}
-document.addEventListener("change", function (e) { if (e.target && e.target.id === "fitctk") { try { localStorage.setItem("m-fit-ctk", e.target.value); } catch (er) {} const box = document.getElementById("modelfit"); if (box) box.innerHTML = modelFitInner(live()); } });
 function modelFitPage() {
   setTimeout(function () { loadModelFiles(false); }, 120);
-  return '<div class="stack">' + modelFitCard(live()) + '</div>';
+  const body = modelFitCard(live());
+  return window.MeridianTW ? twPage(t("parModelFit"), [["fit", "Fit", body]]) : '<div class="stack">' + body + '</div>';
 }
 // Ready-made extensions (spec chapter 18). Only what works is a button; the rest is a plain card.
 const EXTENSIONS = [
@@ -3512,34 +3610,66 @@ function phMonHtml(o) {
 }
 const PH_ADB = 'PORT=$(nmap -p 30000-49999 127.0.0.1 --open -T5 2>/dev/null | grep "/tcp" | cut -d/ -f1 | head -n 1); echo "Found port: $PORT"; [ -n "$PORT" ] && adb connect 127.0.0.1:$PORT && adb devices';
 function phCard(c) {
-  let h = '<article class="plate stack phctl" data-ph="' + c.id + '"><b>' + esc(c.name) + '</b><p class="muted">' + esc(c.desc) + '</p>';
-  if (c.custom) {
-    h += '<p class="muted">' + esc(t("phNow")) + ' <b id="phnow-' + c.id + '">—</b></p>' + c.custom()
-      + '<div class="tools"><button class="ghost" type="button" data-phread="' + c.id + '">' + esc(t("phRead")) + '</button><button class="btn" type="button" data-phapply="' + c.id + '">' + esc(t("phApply")) + '</button></div>';
-  } else if (c.opts) {
-    h += '<p class="muted">' + esc(t("phNow")) + ' <b id="phnow-' + c.id + '">—</b></p><select id="phin-' + c.id + '">';
-    c.opts.forEach(function (o) { h += '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; });
-    h += '</select><div class="tools"><button class="ghost" type="button" data-phread="' + c.id + '">' + esc(t("phRead")) + '</button><button class="btn" type="button" data-phapply="' + c.id + '">' + esc(t("phApply")) + '</button></div>';
-  } else {
-    h += '<div class="tools"><button class="btn" type="button" data-phapply="' + c.id + '">' + esc(t("phApply")) + '</button></div>';
+  const T = window.MeridianTW;
+  if (!T) {
+    let h = '<article class="plate stack phctl" data-ph="' + c.id + '"><b>' + esc(c.name) + '</b><p class="muted">' + esc(c.desc) + '</p>';
+    if (c.custom) {
+      h += '<p class="muted">' + esc(t("phNow")) + ' <b id="phnow-' + c.id + '">—</b></p>' + c.custom()
+        + '<div class="tools"><button class="ghost" type="button" data-phread="' + c.id + '">' + esc(t("phRead")) + '</button><button class="btn" type="button" data-phapply="' + c.id + '">' + esc(t("phApply")) + '</button></div>';
+    } else if (c.opts) {
+      h += '<p class="muted">' + esc(t("phNow")) + ' <b id="phnow-' + c.id + '">—</b></p><select id="phin-' + c.id + '">';
+      c.opts.forEach(function (o) { h += '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; });
+      h += '</select><div class="tools"><button class="ghost" type="button" data-phread="' + c.id + '">' + esc(t("phRead")) + '</button><button class="btn" type="button" data-phapply="' + c.id + '">' + esc(t("phApply")) + '</button></div>';
+    } else {
+      h += '<div class="tools"><button class="btn" type="button" data-phapply="' + c.id + '">' + esc(t("phApply")) + '</button></div>';
+    }
+    return h + '<p class="muted" id="phnote-' + c.id + '" role="status"></p></article>';
   }
-  return h + '<p class="muted" id="phnote-' + c.id + '" role="status"></p></article>';
+  const read = '<button class="tw-b" type="button" data-phread="' + c.id + '">' + esc(t("phRead")) + '</button>';
+  const apply = '<button class="tw-b pri" type="button" data-phapply="' + c.id + '">' + esc(t("phApply")) + '</button>';
+  let extra = "";
+  if (c.custom) {
+    extra = '<p class="tw-note">' + esc(t("phNow")) + ' <b id="phnow-' + c.id + '">—</b></p>' + c.custom() + T.acts(read + apply);
+  } else if (c.opts) {
+    extra = '<p class="tw-note">' + esc(t("phNow")) + ' <b id="phnow-' + c.id + '">—</b></p><select class="tw-sel" id="phin-' + c.id + '">';
+    c.opts.forEach(function (o) { extra += '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; });
+    extra += '</select>' + T.acts(read + apply);
+  } else extra = T.acts(apply);
+  return T.row(c.name, c.desc, "") + extra + '<p class="tw-note" id="phnote-' + c.id + '" role="status"></p>';
 }
 function phonePage() {
   const up = phoneCoreUp(), ctl = phoneControls();
-  let h = '<div class="stack"><style>.phgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.phgrid div{border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:8px 4px}.phgrid b{display:block;font-variant-numeric:tabular-nums}.phgrid span{font-size:.72rem;opacity:.7}'
-    + '.phrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25);font-size:.85rem}.phrow span:last-of-type{text-align:right;font-variant-numeric:tabular-nums}.phbar{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(127,127,127,.25);overflow:hidden;display:block}.phbar b{display:block;height:100%;background:currentColor;opacity:.6}</style>';
-  h += '<p class="hint">' + esc(t("phoneIntro")) + '</p><p class="' + (up ? "muted" : "tuneno") + '">' + esc(up ? t("phCoreOk") : t("phCoreNo")) + '</p>';
-  h += '<style>.lrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25);font-size:.85rem}.lrow .lv{text-align:right}</style>';
-  h += '<article class="plate stack"><b>' + esc(t("phMon")) + '</b><div id="phmon"><p class="muted">—</p></div></article>';
-  h += '<article class="plate stack"><b>' + esc(t("pwThrTitle")) + '</b><p class="muted">' + esc(t("pwThrD")) + '</p><div id="phthr"><p class="muted">—</p></div></article>';
-  h += '<p class="sec work">' + esc(t("phWork")) + '</p>';
-  ctl.filter(function (c) { return !c.root && !c.prep; }).forEach(function (c) { h += phCard(c); });
-  h += '<p class="sec mach">' + esc(t("phRoot")) + '</p>';
-  ctl.filter(function (c) { return c.root; }).forEach(function (c) { h += phCard(c); });
-  h += '<article class="plate stack"><b>' + esc(t("pwGpuInfo")) + '</b><p class="muted">' + esc(t("pwGpuInfoD")) + '</p><pre class="cmdline" id="phgpuinfo" style="max-height:40vh;overflow:auto;white-space:pre-wrap">—</pre><div class="tools"><button class="ghost" type="button" id="phgpuread">' + esc(t("phRead")) + '</button></div></article>';
-  h += '<article class="plate stack"><b>' + esc(t("phAdb")) + '</b><p class="muted">' + esc(t("phAdbD")) + '</p><pre class="cmdline" id="phadb">' + esc(PH_ADB) + '</pre><div class="tools"><button class="ghost" type="button" id="phadbcopy">' + esc(t("phCopy")) + '</button></div></article>';
-  return h + '</div>';
+  const T = window.MeridianTW;
+  if (!T) {
+    let h = '<div class="stack"><style>.phgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.phgrid div{border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:8px 4px}.phgrid b{display:block;font-variant-numeric:tabular-nums}.phgrid span{font-size:.72rem;opacity:.7}'
+      + '.phrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25);font-size:.85rem}.phrow span:last-of-type{text-align:right;font-variant-numeric:tabular-nums}.phbar{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(127,127,127,.25);overflow:hidden;display:block}.phbar b{display:block;height:100%;background:currentColor;opacity:.6}</style>';
+    h += '<p class="hint">' + esc(t("phoneIntro")) + '</p><p class="' + (up ? "muted" : "tuneno") + '">' + esc(up ? t("phCoreOk") : t("phCoreNo")) + '</p>';
+    h += '<style>.lrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25);font-size:.85rem}.lrow .lv{text-align:right}</style>';
+    h += '<article class="plate stack"><b>' + esc(t("phMon")) + '</b><div id="phmon"><p class="muted">—</p></div></article>';
+    h += '<article class="plate stack"><b>' + esc(t("pwThrTitle")) + '</b><p class="muted">' + esc(t("pwThrD")) + '</p><div id="phthr"><p class="muted">—</p></div></article>';
+    h += '<p class="sec work">' + esc(t("phWork")) + '</p>';
+    ctl.filter(function (c) { return !c.root && !c.prep; }).forEach(function (c) { h += phCard(c); });
+    h += '<p class="sec mach">' + esc(t("phRoot")) + '</p>';
+    ctl.filter(function (c) { return c.root; }).forEach(function (c) { h += phCard(c); });
+    h += '<article class="plate stack"><b>' + esc(t("pwGpuInfo")) + '</b><p class="muted">' + esc(t("pwGpuInfoD")) + '</p><pre class="cmdline" id="phgpuinfo" style="max-height:40vh;overflow:auto;white-space:pre-wrap">—</pre><div class="tools"><button class="ghost" type="button" id="phgpuread">' + esc(t("phRead")) + '</button></div></article>';
+    h += '<article class="plate stack"><b>' + esc(t("phAdb")) + '</b><p class="muted">' + esc(t("phAdbD")) + '</p><pre class="cmdline" id="phadb">' + esc(PH_ADB) + '</pre><div class="tools"><button class="ghost" type="button" id="phadbcopy">' + esc(t("phCopy")) + '</button></div></article>';
+    return h + '</div>';
+  }
+  const css = '<style>.phgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.phgrid div{border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:8px 4px}.phgrid b{display:block;font-variant-numeric:tabular-nums}.phgrid span{font-size:.72rem;opacity:.7}'
+    + '.phrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25);font-size:.85rem}.phrow span:last-of-type{text-align:right;font-variant-numeric:tabular-nums}.phbar{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(127,127,127,.25);overflow:hidden;display:block}.phbar b{display:block;height:100%;background:currentColor;opacity:.6}'
+    + '.lrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25);font-size:.85rem}.lrow .lv{text-align:right}</style>';
+  const mon = css + '<p class="tw-note">' + esc(t("phoneIntro")) + '</p><p class="tw-note">' + esc(up ? t("phCoreOk") : t("phCoreNo")) + '</p>'
+    + T.title(t("phMon")) + '<div id="phmon"><p class="tw-note">—</p></div>'
+    + T.title(t("pwThrTitle")) + '<p class="tw-note">' + esc(t("pwThrD")) + '</p><div id="phthr"><p class="tw-note">—</p></div>';
+  const work = ctl.filter(function (c) { return !c.root && !c.prep; }).map(phCard).join("");
+  const root = ctl.filter(function (c) { return c.root; }).map(phCard).join("");
+  const gpu = T.row(t("pwGpuInfo"), t("pwGpuInfoD"), "")
+    + '<pre class="tw-pre" id="phgpuinfo" style="max-height:40vh">—</pre>'
+    + T.acts('<button class="tw-b" type="button" id="phgpuread">' + esc(t("phRead")) + '</button>');
+  const adb = T.row(t("phAdb"), t("phAdbD"), "")
+    + '<pre class="tw-pre" id="phadb">' + esc(PH_ADB) + '</pre>'
+    + T.acts('<button class="tw-b" type="button" id="phadbcopy">' + esc(t("phCopy")) + '</button>');
+  return twPage(t("phoneName"), [["mon", "Monitor", mon], ["work", "Work", work], ["root", "Root", root], ["gpu", "GPU", gpu], ["adb", "ADB", adb]]);
 }
 function phRead(id) {
   const c = phoneControls().filter(function (x) { return x.id === id; })[0]; if (!c || !c.read) return;
@@ -3729,8 +3859,10 @@ function doctorInbox() {
 }
 const SUPPORT_MAIL = "mailto:kalyx.solutions@proton.me?subject=Parallel%20support";
 function supportPage() {   /* questions, bug reports and ideas: an email to the developer */
-  return '<div class="stack"><article class="plate stack" id="support"><b>Support</b><p class="muted">Questions, bug reports and feature ideas: Get support opens an email to the developer.</p>'
+  const T = window.MeridianTW;
+  if (!T) return '<div class="stack"><article class="plate stack" id="support"><b>Support</b><p class="muted">Questions, bug reports and feature ideas: Get support opens an email to the developer.</p>'
     + '<div class="tools"><button class="btn" id="supportbtn" type="button">Get support</button></div></article></div>';
+  return twPage("Support", [["support", "Support", T.row("Support", "Questions, bug reports and feature ideas: Get support opens an email to the developer.", '<button type="button" class="tw-b pri" id="supportbtn">Get support</button>')]]);
 }
 // The prompt cursor in the title bar is only for screens where commands are typed or run.
 // The prompt cursor in the title bar is only for screens where commands are typed or run.
