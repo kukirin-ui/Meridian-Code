@@ -96,7 +96,7 @@ public class CoreActivity extends Activity {
                 case "core.info": {
                     PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
                     return new JSONObject().put("version", p.versionName).put("code", p.getLongVersionCode()).put("package", getPackageName())
-                        .put("upMs", SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()).put("memory", MemoryGovernor.describe()).toString();
+                        .put("upMs", SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()).put("memory", MemoryGovernor.describe()).put("wireErrors", new org.json.JSONArray(CoreApp.WIRE_ERRORS)).toString();
                 }
                 default: return no("Core has no method " + method);
             }
