@@ -52,7 +52,9 @@ case "${1:-status}" in
     exec "$BIN/start-vector-search-server.sh"
     ;;
   status)
-    MODEL="$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
+    MODEL=$(sed -n "s/^MODEL='\\([^']*\\)'.*/\\1/p" "$HOME/.meridian/ports/$EP/preset.env" 2>/dev/null | head -n 1)
+    # the model is the owner's choice (port $EP's preset); the pinned file is only the default when no preset names one
+    [ -n "$MODEL" ] || MODEL="$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
     if [ -f "$MODEL" ]; then echo "MODEL found $MODEL ($(wc -c < "$MODEL") bytes)"; else echo "MODEL missing $MODEL"; fi
     if curl -fsS "http://127.0.0.1:$EP/health" >/dev/null 2>&1; then echo "EMBED_SERVER healthy port=$EP"; else echo "EMBED_SERVER offline port=$EP"; fi
     if curl -fsS "http://127.0.0.1:$SP/health" >/dev/null 2>&1; then echo "SEARCH_PROXY reachable port=$SP"; else echo "SEARCH_PROXY offline port=$SP"; fi

@@ -16,7 +16,9 @@ if [ $# -ge 2 ]; then EP=$1; SP=$2; fi
 : "${EP:?embedding port}"; : "${SP:?search port}"
 export EP SP
 WAIT=${MERIDIAN_SEARCH_WAIT:-150}; STABLE=${MERIDIAN_SEARCH_STABLE:-3}
-MODEL="$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
+MODEL=$(sed -n "s/^MODEL='\\([^']*\\)'.*/\\1/p" "$HOME/.meridian/ports/$EP/preset.env" 2>/dev/null | head -n 1)
+# the model is the owner's choice (port $EP's preset); the pinned file is only the default when no preset names one
+[ -n "$MODEL" ] || MODEL="$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
 LOG="$L/embedding-server.log"; SLOG="$L/vector-search-server.log"
 fail() { echo "FAILED $*"; exit 1; }
 health() { curl -fsS -m 3 "http://127.0.0.1:$1/health" >/dev/null 2>&1; }
