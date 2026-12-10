@@ -95,6 +95,8 @@ public final class SelfCheck {
         public List<Port> ports = List.of();
         public Trip trip;
         public List<String> folders = List.of();
+        /** setup's inventory: each row is id, state, words. missing, bad and old are findings; their repair is setup */
+        public List<String[]> inventory = List.of();
     }
 
     /* ---------------------------------------------------------------- what is wrong now */
@@ -126,6 +128,13 @@ public final class SelfCheck {
             if ("termuxsetup".equals(s.id) && "done".equals(s.state)) termuxReady = true;
             if ("done".equals(s.state) || "running".equals(s.state) || "optional".equals(s.state)) continue;
             out.add(setupFinding(s));
+        }
+        for (String[] row : f.inventory) {
+            if (row == null || row.length < 2) continue;
+            String st = row[1];
+            if (!"missing".equals(st) && !"bad".equals(st) && !"old".equals(st)) continue;
+            String words = row.length > 2 && row[2] != null && !row[2].isEmpty() ? row[2] : row[0];
+            out.add(new Finding("inv:" + row[0], 2, words, "Setup installs only this, and leaves what is already right.", FIX_TEXT.get("setup"), true, null));
         }
         /* 5 search by meaning, only once Termux's part is set up, only when starting it failed */
         if (termuxReady && !f.searchWhy.isEmpty() && !f.searchUp)

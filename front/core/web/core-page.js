@@ -93,10 +93,39 @@
     if (method === "setup.state") html += '<div class="row"><button type="button" class="act" data-start="setup.run">Run setup</button></div><div id="job"></div>';
     root.innerHTML = html;
   }
+  function sizeOf(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + " bytes";
+    if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+    return (n / 1048576).toFixed(1) + " MB";
+  }
+  function drawSetup(root) {
+    var s = call("setup.state", {});
+    if (!s || !s.lines) s = call("setup.check", {});
+    if (!s) { root.innerHTML = "<h1>Setup</h1>" + disconnected(); return; }
+    var html = "<h1>Setup</h1>";
+    if (s.why) html += '<p class="why">' + esc(s.why) + "</p>";
+    var lines = s.lines || [];
+    if (!lines.length) html += empty("No inventory yet.");
+    lines.forEach(function (it) {
+      html += '<article class="card"><h2>' + esc(it.words || it.id) + '</h2><p class="meta">' + esc(it.state || "") + "</p></article>";
+    });
+    var old = s.old || [];
+    html += "<h1>Old leftovers</h1>";
+    if (!old.length) html += empty("None.");
+    old.forEach(function (o) {
+      html += '<article class="card"><h2>' + esc(o.path) + "</h2>";
+      html += '<p class="meta">' + esc(sizeOf(o.bytes)) + (o.what ? " · " + esc(o.what) : "") + "</p>";
+      html += '<button type="button" class="act" data-remove="' + esc(o.path) + '">Remove</button></article>';
+    });
+    html += '<div class="row"><button type="button" class="act" data-start="setup.run">Run setup</button>';
+    html += '<button type="button" class="quiet" data-check="1">Look again</button></div><div id="job"></div>';
+    root.innerHTML = html;
+  }
   function draw(root) {
     if (panel === "health") drawHealth(root);
     else if (panel === "roster") drawTree(root, "Apps in step", "roster");
-    else if (panel === "setup") drawTree(root, "Setup", "setup.state");
+    if (panel === "setup") drawSetup(root);
     else if (panel === "care") drawTree(root, "Upkeep", "care.last");
     else if (panel === "learn") drawTree(root, "Learning export", "learn.state");
     else if (panel === "survival") drawTree(root, "Survival", "survival");
@@ -119,6 +148,12 @@
         start("health.repair", { id: id }, function () { draw(root); });
       } else if (b.hasAttribute("data-leave")) {
         call("health.leave", { id: b.getAttribute("data-leave") });
+        draw(root);
+      } else if (b.hasAttribute("data-remove")) {
+        call("setup.removeOld", { path: b.getAttribute("data-remove") });
+        draw(root);
+      } else if (b.hasAttribute("data-check")) {
+        call("setup.check", {});
         draw(root);
       } else if (b.hasAttribute("data-mode")) {
         call("health.mode", { mode: b.getAttribute("data-mode") });

@@ -8,6 +8,7 @@ import android.net.ConnectivityManager;
 import com.meridian.core.auralis.AuralisModels;
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.lang.Lang;
+import com.meridian.core.ledger.LedgerApi;
 import com.meridian.core.settings.SettingsApi;
 
 import org.json.JSONArray;
@@ -26,6 +27,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import meridian.bus.ports.Ports;
+import meridian.update.setup.Inventory;
 
 /**
  * Meridian's setup: everything the suite needs, by itself, on Core's first start, with one line for each part saying why.
@@ -46,6 +48,7 @@ public final class MeridianSetup {
     /** bump when what Termux installs changes: Termux's part runs again after the update */
     static final int VERSION = 3;
     static volatile boolean running;
+    static volatile Inventory last;
     static final JSONObject state = new JSONObject();
     static final String[][] STEPS = {
         { "aurora", "Aurora: voice, ears and wake word", "She speaks, hears you and wakes on her name, on the phone, with the internet off." },
@@ -151,14 +154,15 @@ public final class MeridianSetup {
         set(c, "termux", "running", "checking that Core may run Termux commands", null);
         if (!job(c, "setup-probe-", "echo MERIDIAN_OK", 45_000).contains("MERIDIAN_OK")) { set(c, "termux", "needs", "connect", null); return; }
         set(c, "termux", "done");
-        /* 4 Termux's part */
-        if (prefs(c).getInt("termuxSetupVersion", 0) == VERSION) { set(c, "termuxsetup", "done"); look(c); return; }
-        /* what is already in Termux: nothing is downloaded for what is there */
+        /* 4 Termux's part: look first, and run the script only when something is not already ok */
         set(c, "termuxsetup", "running", "looking at what Termux already has", null);
-        String have = haveTermuxPart(c);
-        if ("all".equals(have)) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return; }
-        /* the big file (the 0.6B) is there: what is left is small, so mobile data is no reason to wait */
-        if (!"model".equals(have)) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return; } }
+        Inventory inv;
+        try { inv = lookTermux(c); }
+        catch (Exception e) { set(c, "termuxsetup", "failed", e.getMessage() == null ? "Termux did not answer" : e.getMessage(), null); return; }
+        if (inv.ready(String.valueOf(VERSION))) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return; }
+        /* the big file (the embedding model) is there: what is left is small, so mobile data is no reason to wait */
+        Inventory.Item model = inv.item("model:embedding");
+        if (model == null || !"ok".equals(model.state)) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return; } }
         else if (!netOk(c)) { set(c, "termuxsetup", "needs", "Core's internet is off (Settings › Internet)", null); return; }
         termuxSetup(c, null);
     }
@@ -184,19 +188,70 @@ public final class MeridianSetup {
     }
     static JSONObject work(Context c, String id) { try { String d = FamilyDataProvider.portData(c, "tlm.work.core", id); return d == null ? null : new JSONObject(d); } catch (Exception e) { return null; } }
 
-    /** "all": the tools, search and the 0.6B (right size and checksum) are in Termux; "model": only the 0.6B is; "": not */
-    static String haveTermuxPart(Context c) throws Exception {
-        JSONArray e = manifest(c).optJSONArray("embedding");
-        JSONObject emb = e == null ? null : e.optJSONObject(0);
-        if (emb == null) return "";
-        String script = "M=\"$HOME/.meridian\"; f=\"$HOME/models/" + emb.optString("name") + "\"\n"
-            + "t=1; for x in llama-server python3 node clang curl; do command -v $x >/dev/null 2>&1 || t=0; done\n"
-            + "[ -x \"$M/bin/meridian-embedding\" ] || t=0\n"
-            + "e=0; [ -f \"$f\" ] && [ \"$(wc -c < \"$f\")\" = " + emb.optLong("size") + " ] && [ \"$(sha256sum \"$f\" | cut -c1-64)\" = " + emb.optString("sha") + " ] && e=1\n"
-            + "echo \"HAVE tools=$t model=$e\"";
-        String line = "";
-        for (String l : job(c, "setup-have-", script, 90_000).split("\n")) if (l.startsWith("HAVE ")) line = l;
-        return line.contains("tools=1") && line.contains("model=1") ? "all" : line.contains("model=1") ? "model" : "";
+    /** the want file and the setup script, as one Termux job that only looks */
+    static String checkBody(Context c) {
+        String script = resource(c, "meridian-setup.sh");
+        if (script == null) return null;
+        String want = Inventory.want(manifest(c).toString(), VERSION);
+        return "set -- --check <(cat <<'MERIDIAN_WANT'\n" + want + "MERIDIAN_WANT\n)\n" + script;
+    }
+
+    /** run --check, keep the inventory, and publish the steps. The script changes nothing. */
+    static Inventory lookTermux(Context c) throws Exception {
+        String body = checkBody(c);
+        if (body == null) throw new IllegalStateException("Core's setup script is missing from this build");
+        Inventory inv = Inventory.fromOutput(job(c, "setup-check-", body, 90_000));
+        remember(c, inv);
+        return inv;
+    }
+
+    static void remember(Context c, Inventory inv) {
+        last = inv;
+        synchronized (state) {
+            try {
+                JSONArray lines = new JSONArray(), old = new JSONArray();
+                for (Inventory.Step s : inv.steps()) lines.put(new JSONObject().put("id", s.id).put("state", s.state).put("words", s.words));
+                for (Inventory.Old o : inv.old) old.put(new JSONObject().put("path", o.path).put("what", o.what).put("bytes", o.bytes));
+                state.put("lines", lines).put("old", old).put("bundle", inv.bundle == null ? JSONObject.NULL : inv.bundle).put("ready", inv.ready(String.valueOf(VERSION)));
+                state.remove("why");
+            } catch (Exception ignored) { }
+        }
+        publish(c);
+    }
+
+    /** the page's setup.check: the last inventory, refreshed unless a setup is already running */
+    public static JSONObject check(Context c) {
+        if (running) return stateJson(c);
+        try { lookTermux(c); return stateJson(c); }
+        catch (Exception e) {
+            String why = e.getMessage() == null ? "Termux did not answer" : e.getMessage();
+            synchronized (state) { try { state.put("why", why); } catch (Exception ignored) { } }
+            JSONObject o = last == null ? new JSONObject() : stateJson(c);
+            try { o.put("ok", false).put("why", why); } catch (Exception ignored) { }
+            return o;
+        }
+    }
+
+    static String shQuote(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
+
+    /** the page's setup.removeOld: only a path --check listed, only after the owner taps, then one Trust Ledger record */
+    public static JSONObject removeOld(Context c, String path) {
+        JSONObject r = new JSONObject();
+        try {
+            if (path == null || path.isEmpty() || path.indexOf('\n') >= 0 || path.indexOf('\r') >= 0) return r.put("ok", false).put("why", "not a leftover");
+            Inventory inv = last; boolean listed = false;
+            if (inv != null) for (Inventory.Old o : inv.old) if (path.equals(o.path)) listed = true;
+            if (!listed) return r.put("ok", false).put("why", "not a leftover");
+            String script = "p=" + shQuote(path) + "\n"
+                + "case \"$p\" in \"$HOME/.meridian/\"*|\"$HOME/.termux/\"*) ;; *) echo FAILED; exit 1 ;; esac\n"
+                + "rm -rf -- \"$p\" && echo REMOVED\n";
+            if (!job(c, "setup-remove-", script, 45_000).contains("REMOVED")) return r.put("ok", false).put("why", "it was not removed");
+            LedgerApi.core(c, "setup.removeOld", path, "removed", "the owner tapped Remove");
+            try { if (!running) lookTermux(c); } catch (Exception ignored) { }
+            return stateJson(c).put("ok", true);
+        } catch (Exception e) {
+            try { return r.put("ok", false).put("why", String.valueOf(e.getMessage())); } catch (Exception ignored) { return r; }
+        }
     }
 
     /** Settings › Meridian setup › Add the Croatian translator (optional) */

@@ -22,6 +22,21 @@ public class SelfCheckTest {
     }
     static List<String> ids(List<SelfCheck.Finding> l) { List<String> o = new ArrayList<>(); for (SelfCheck.Finding x : l) o.add(x.id); return o; }
 
+    @Test public void anInventoryItemThatIsNotOkIsASetupFinding() {
+        SelfCheck.Facts f = healthy();
+        f.inventory = List.of(
+            new String[] { "pkg:llama-cpp", "ok", "llama-cpp is installed (0.0.1)." },
+            new String[] { "model:embedding", "missing", "The embedding model is not on the phone." },
+            new String[] { "bin:cpu", "old", "The cpu build is out of date." },
+            new String[] { "model:whole", "bad", "The model does not match its checksum." },
+            new String[] { "search:index", "partial", "The search index is half built (1 of 2 cards)." },
+            new String[] { "search:up", "down", "Search does not answer." });
+        List<SelfCheck.Finding> out = SelfCheck.look(f);
+        assertEquals(List.of("inv:model:embedding", "inv:bin:cpu", "inv:model:whole"), ids(out));
+        for (SelfCheck.Finding x : out) assertEquals(SelfCheck.FIX_TEXT.get("setup"), x.fix);
+        assertEquals("The embedding model is not on the phone.", out.get(0).title);
+    }
+
     @Test public void aHealthyPhoneHasNothingToSay() {
         assertEquals(List.of(), ids(SelfCheck.look(healthy())));
         assertEquals("All good. Nothing needs you.", SelfCheck.summary(0, 0));

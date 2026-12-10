@@ -26,6 +26,20 @@
     };
   }
   function tree(name) { return { ok: true, name: name, at: Date.now(), note: "sample, from the mock" }; }
+  var mockOld = [{ path: "/data/data/com.termux/files/home/.meridian/reranker-old.sh", what: "left by an older Meridian", bytes: 4 }];
+  function mockSetup() {
+    return {
+      lines: [
+        { id: "pkg:llama-cpp", state: "ok", words: "llama-cpp is installed (0.0.1)." },
+        { id: "model:embedding", state: "missing", words: "Qwen3-Embedding-0.6B-Q8_0.gguf is not on the phone." },
+        { id: "search:index", state: "partial", words: "The search index is half built (1 of 2 cards)." },
+        { id: "search:up", state: "down", words: "Search does not answer." },
+        { id: "termux:api", state: "ok", words: "Termux:API is installed." }
+      ],
+      old: mockOld.slice(),
+      ready: false
+    };
+  }
   function call(method, argsJson) {
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var r;
@@ -45,7 +59,12 @@
         nullcloud: { status: "not seen", synced: false, why: "", seen: 0, version: "", mods: [], miss: [] }
       }
     };
-    else if (method === "setup.state") r = { step: "wireless", done: false, steps: ["developer", "wireless", "pair", "code"] };
+    else if (method === "setup.state" || method === "setup.check") r = mockSetup();
+    else if (method === "setup.removeOld") {
+      mockOld = mockOld.filter(function (o) { return o.path !== a.path; });
+      r = mockSetup();
+      r.ok = true;
+    }
     else if (method === "setup.answer") r = { ok: true, step: a.step || "", answer: a.answer || "" };
     else if (method === "care.last") r = tree("upkeep");
     else if (method === "learn.state") r = { cards: 0, last: null };
