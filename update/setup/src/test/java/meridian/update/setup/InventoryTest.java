@@ -204,7 +204,7 @@ public class InventoryTest {
             assertNotEquals(r, g);
             JSONObject bins = new JSONObject();
             for (String p : PORTS) {
-                String portRecipe = Inventory.recipeSha(recipeText(Integer.parseInt(p)));\n                JSONObject entry = new JSONObject().put("recipe", portRecipe).put("file", BIN_SHA);
+                String portRecipe = Inventory.recipeSha(recipeText(Integer.parseInt(p)));
                 if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
                     Path lib = phone.home.resolve(".meridian/ports/" + p + "/lib/libllama.so");
                     Files.createDirectories(lib.getParent()); Files.writeString(lib, "runtime-library-" + p);
@@ -215,7 +215,7 @@ public class InventoryTest {
             Files.writeString(phone.home.resolve(".meridian/installed.json"),
                 new JSONObject().put("bundle", "4").put("models", new org.json.JSONArray()).put("at", 1).put("bins", bins).toString());
             String w = Files.readString(phone.want);
-            for (String p : PORTS) w = w.replace("bin " + p + " " + BIN_SHA + "\n", "bin " + p + " " + r + "\n");
+            for (String p : PORTS) w = w.replace("bin " + p + " " + BIN_SHA + "\n", "bin " + p + " " + Inventory.recipeSha(recipeText(Integer.parseInt(p))) + "\n");
             Files.writeString(phone.want, w);
             Inventory inv = Inventory.fromOutput(phone.check());
             for (String p : PORTS) assertEquals(p, "ok", inv.item("bin:" + p).state);
