@@ -1,10 +1,7 @@
 
-temperature reader (thermal_zone / thermalservice): 1 files, 2 functions
-   phone-page.js: readLocal, readCore
+temperature reader (thermal_zone / thermalservice): 0 files, 0 functions
 
-free RAM reader (/proc/meminfo MemAvailable): 2 files, 2 functions
-   chat-hardware-system.js: readPhone
-   phone-page.js: focusScript
+free RAM reader (/proc/meminfo MemAvailable): 0 files, 0 functions
 
 stops llama-server (kill by --port / pkill): 0 files, 0 functions
 
@@ -21,14 +18,14 @@ server health (/health, /slots): 4 files, 6 functions
    search-model.js: check
    port-windows.js: testPage, test, propsScript
 
-model memory estimate (KV, weights): 4 files, 10 functions
-   chat-engine-fit.js: kvLayers, recurrentBytes, fitEstimate, fitBody
+model memory estimate (KV, weights): 4 files, 8 functions
+   chat-engine-fit.js: fitEstimate, fitBody
    chat-engine-gguf-reader.js: ggufMeta, paramsFromMeta, fitReadMeta
    autotune.js: fitCtx
    moe.js: kvMB, fit
 
-GGUF header reader: 4 files, 7 functions
-   chat-engine-gguf-reader.js: ggufMeta
+GGUF header reader: 4 files, 8 functions
+   chat-engine-gguf-reader.js: ggufMeta, ggufRead
    chat-engine-model-catalog.js: scanModels
    chat-engine-model-store.js: hfParts, hfBody
    port-windows.js: semRows, testPage, rerankVerdict
@@ -59,19 +56,19 @@ llama.cpp flags from settings: 7 files, 9 functions
    port-windows.js: modelPage
    model-lab.js: report
 
-Termux job runner (start/status/cancel): 5 files, 10 functions
+Termux job runner (start/status/cancel): 7 files, 14 functions
+   meridian-watch.js: wrapPhone
+   mshell.js: armTermux, txConnect, txVerify
    chat-agent-actions.js: runTermux
    chat-agent-rescue.js: jobRun
    chat-phone-termux-jobs.js: jobPeek, jobStart, jobStatusOf, jobCancel, jobGiveUp, termuxRun
    port-windows.js: poll
    phone-page.js: wire
 
-CPU cores / taskset: 6 files, 6 functions
+CPU cores / taskset: 4 files, 4 functions
    chat-engine-port-preset.js: meshTs
    chat-front-chat.js: coreLayoutHtml
-   chat-hardware-system.js: readPhone
    tweaks-pro.js: compare
-   autotune.js: script
    search-model.js: check
 
 benchmark (llama-bench / timings): 9 files, 21 functions
@@ -90,14 +87,11 @@ Hugging Face download: 2 files, 5 functions
    connectors.js: hfBody, wire
 
 embedding / vector search: 2 files, 3 functions
-   meridian-knowledge.js: vectorSearch, forModelAsync
+   meridian-knowledge.js: forModelAsync, vectorSearch
    port-windows.js: embedScript
 
-reranker: 4 files, 16 functions
+reranker: 4 files, 18 functions
    chat-engine-model-catalog.js: isEmbeddingModel, scanModels, addModel
-   chat-engine-residency-manager.js: fwOf
+   chat-engine-residency-manager.js: rerankPort, fwOf, fwSet
    port-windows.js: isSem, semCfg, semFound, semPreset, semRows, extraStart, testPage, test …
    phone-page.js: fwPage
-
-memory rule: engine/model-store HfClient.fit (old shell's hf size label) beside engine/fit Fit.evaluate: to merge
-knowledge store: agent/turn AgentTools remember_fact/recall_memories (Chat's preferences meridian_chat_memory, from the old shell) beside library/mind: to merge into Mind

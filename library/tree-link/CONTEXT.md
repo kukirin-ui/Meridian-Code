@@ -2,11 +2,11 @@
 
 A stored library card in the Knowledge Tree: which cards become knowledge, the trust label they show, and how a card's Grade..Hash block is found, kept and merged.
 
-- Kind: rule · state: built · after: card, kernel/trust
+- Kind: rule · state: built · after: card
 
 ## The code
 
-Taken from Core's LibCards.java (lines 275-503), bodies unchanged. Core's tests for it are its tests.
+The rules are CardKnowledge, one body. TreeLink keeps this station's name and calls it. The tests still call TreeLink.
 
 ## The rules in numbers
 

@@ -1898,8 +1898,7 @@
    "repair": "",
    "purpose": "A stored library card in the Knowledge Tree: which cards become knowledge, the trust label they show, and how a card's Grade..Hash block is found, kept and merged.",
    "depends": [
-    "library/card",
-    "kernel/trust"
+    "library/card"
    ]
   },
   {
@@ -3372,10 +3371,6 @@
   [
    "library/tree-link",
    "library/card"
-  ],
-  [
-   "library/tree-link",
-   "kernel/trust"
   ],
   [
    "library/vectors",
