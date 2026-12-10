@@ -90,6 +90,8 @@
   "meridian-schema-runtime.js": "agent/turn/web/meridian-schema-runtime.js",
   "meridian-stop-apps.js": "hardware/task-killer/web/meridian-stop-apps.js",
   "meridian-theme.js": "front/theme/web/meridian-theme.js",
+  "meridian-tw.css": "front/theme/web/meridian-tw.css",
+  "meridian-tw.js": "front/theme/web/meridian-tw.js",
   "meridian-tools.js": "agent/actions/web/meridian-tools.js",
   "meridian-voice-studio.js": "voice/speak/web/meridian-voice-studio.js",
   "meridian-voice.js": "voice/speak/web/meridian-voice.js",
