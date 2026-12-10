@@ -226,6 +226,8 @@ public class InventoryTest {
             inv = Inventory.fromOutput(text);
             assertEquals("old", inv.item("bin:" + cpu).state);
             for (String p : PORTS) if (!cpu.equals(p)) assertEquals(p, "ok", inv.item("bin:" + p).state);
+            w = w.replace("bin " + cpu + " " + g + "\n", "bin " + cpu + " " + r + "\n");
+            Files.writeString(phone.want, w);
             Path gpuLib = phone.home.resolve(".meridian/ports/" + gpu + "/lib/libllama.so");
             Files.writeString(gpuLib, "changed runtime library");
             inv = Inventory.fromOutput(phone.check());
