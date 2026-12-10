@@ -1,5 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# engine/start-port: starts one port's llama-server from that port's preset. Usage: sh start.sh <preset.env>
+# engine/start-port: starts one port's private llama-server from that port's preset. Usage: sh start.sh <preset.env>
+# Both source and package builds are installed at ~/.meridian/ports/PORT/bin/llama-server; source builds also carry
+# their own shared libraries at ~/.meridian/ports/PORT/lib. The Termux PATH is never a runtime fallback.
 # The preset is read, never run (sed, not "."), so a value cannot become a command.
 # The last line says how it went (exit code). READY means the port does its job, not only that /health answers:
 # a chat port answers /health; an embedding port returns a vector; a rerank port orders a test pair right.
@@ -19,9 +21,13 @@ get() { sed -n "s/^$1='\([^']*\)'.*$/\1/p" "$P" | head -n 1; }
 ROLE=$(get ROLE); PORT=$(get PORT); BUILD=$(get BUILD); MODEL=$(get MODEL); CTX=$(get CTX); THREADS=$(get THREADS); CORES=$(get CORES); NGL=$(get NGL); ARGS=$(get ARGS); WAIT=$(get WAIT); LORA=$(get LORA); SPEC=$(get SPEC)
 D="${MERIDIAN_PORTS:-$HOME/.meridian/ports}/$PORT"; mkdir -p "$D"; L="$D/server.log"
 [ -f "$MODEL" ] || { echo "MISSING $MODEL"; exit 3; }
-if [ "$BUILD" = package ]; then BIN=$(command -v llama-server); else BIN="$D/bin/llama-server"; [ -x "$BIN" ] || BIN=""; unset LD_LIBRARY_PATH; fi
-[ -n "$BIN" ] || { echo "NOBUILD $PORT"; exit 5; }
+BIN="$D/bin/llama-server"
+[ -x "$BIN" ] || { echo "NOBUILD $PORT"; exit 5; }
 [ -f "$D/env" ] && . "$D/env"
+# Source builds carry only their own shared libraries in ../lib. Package builds resolve Termux libraries normally.
+if [ -d "$D/lib" ]; then
+  export LD_LIBRARY_PATH="$D/lib:$D/bin:${LD_LIBRARY_PATH:-}"
+fi
 # the build must know the file's architecture (general.architecture in its header): one that does not ends at once with
 # "unknown model architecture" (the old Chat's check, 3.0.33: the name is looked for in the binary and its libllama)
 ARCH=$(head -c 1048576 "$MODEL" 2>/dev/null | tr -c "a-z0-9_." "\n" | awk 'f&&NF{print;exit} $0=="general.architecture"{f=1}')

@@ -17,6 +17,10 @@ import meridian.bus.ports.Ports;
 
 /** The inventory `meridian-setup.sh --check` prints on its last line. One parser, and the steps the page shows. */
 public final class Inventory {
+    /** Upstream llama.cpp commit reviewed for this setup bundle (2026-12-10). */
+    public static final String LLAMA_REPO = "https://github.com/ggml-org/llama.cpp";
+    public static final String LLAMA_REF = "9aeaa889c6f6b1bb8073a4788c76b139de9229eb";
+
     public final int schema;
     public final String bundle;
     public final List<Item> items;
@@ -118,7 +122,9 @@ public final class Inventory {
     public static String want(String manifestJson, int bundle, Map<String, String> recipes) {
         StringBuilder b = new StringBuilder();
         b.append("bundle ").append(bundle).append('\n');
-        for (String p : new String[] { "llama-cpp", "python", "nodejs", "clang", "make", "curl", "util-linux" }) b.append("pkg ").append(p).append('\n');
+        for (String p : new String[] { "llama-cpp", "python", "nodejs", "npm", "clang", "make", "curl", "util-linux",
+            "git", "unzip", "rsync", "libpopt", "openssl-tool", "cmake", "ninja", "openssl", "vulkan-headers", "vulkan-loader-android", "shaderc",
+            "opencl-headers", "ocl-icd", "clinfo" }) b.append("pkg ").append(p).append('\n');
         try {
             JSONObject m = new JSONObject(manifestJson == null || manifestJson.isEmpty() ? "{}" : manifestJson);
             JSONArray emb = m.optJSONArray("embedding");
@@ -134,11 +140,17 @@ public final class Inventory {
             text = text.trim().replaceAll("\\s+", " ");
             if (text.isEmpty()) b.append("bin ").append(row[0]).append('\n');
             else {
-                String sha = sha256(text);
+                String sha = recipeSha(text);
                 b.append("bin ").append(row[0]).append(' ').append(sha).append('\n');
                 b.append("cmake ").append(row[0]).append(' ').append(sha).append(' ').append(text).append('\n');
             }
         }
+        boolean sourceBuild = false;
+        if (recipes != null) for (String[] row : Ports.MODELS) {
+            String text = recipes.getOrDefault(row[0], "").trim();
+            if (text.startsWith("source ")) { sourceBuild = true; break; }
+        }
+        if (sourceBuild) b.append("source ").append(LLAMA_REPO).append(' ').append(LLAMA_REF).append('\n');
         int search = Ports.model("search");
         if (search > 0) b.append("search 0 ").append(search).append('\n');
         return b.toString();
@@ -161,6 +173,12 @@ public final class Inventory {
             } catch (Exception ignored) { }
         }
         return m;
+    }
+
+    /** The source revision is part of the recipe identity, so a pin update invalidates only source-built ports. */
+    static String recipeSha(String text) {
+        String normalized = text == null ? "" : text.trim().replaceAll("\\s+", " ");
+        return sha256(normalized.startsWith("source ") ? normalized + "\\nsource " + LLAMA_REPO + " " + LLAMA_REF : normalized);
     }
 
     static String sha256(String text) {

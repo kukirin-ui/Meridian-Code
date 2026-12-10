@@ -122,21 +122,23 @@ public final class SelfCheck {
         /* 3 the Caretaker's last run */
         if (!f.careFailed.isEmpty())
             out.add(new Finding("care", 1, "Part of the last upkeep failed.", String.join("; ", f.careFailed) + ".", "Run the Caretaker's upkeep again", true, null));
-        /* 4 setup */
+        /* 4 setup: one finding while it is not finished. The items stay listed only in Setup. */
         boolean termuxReady = false;
+        int open = 0;
         for (SetupStep s : f.setup) {
             if ("termuxsetup".equals(s.id) && "done".equals(s.state)) termuxReady = true;
             if ("done".equals(s.state) || "running".equals(s.state) || "optional".equals(s.state)) continue;
             if ("permission".equals(s.detail) || "external".equals(s.detail)) continue;
-            out.add(setupFinding(s));
+            open++;
         }
         for (String[] row : f.inventory) {
             if (row == null || row.length < 2) continue;
             String st = row[1];
-            if (!"missing".equals(st) && !"bad".equals(st) && !"old".equals(st)) continue;
-            String words = row.length > 2 && row[2] != null && !row[2].isEmpty() ? row[2] : row[0];
-            out.add(new Finding("inv:" + row[0], 2, words, "Setup installs only this, and leaves what is already right.", FIX_TEXT.get("setup"), true, null));
+            if ("missing".equals(st) || "bad".equals(st) || "old".equals(st)) open++;
         }
+        if (open > 0)
+            out.add(new Finding("setup", 2, "Setup is not finished (" + open + (open == 1 ? " item)" : " items)"),
+                "The steps are listed in Setup.", "Continue setup", true, "setup"));
         /* 5 search by meaning, only once Termux's part is set up, only when starting it failed */
         if (termuxReady && !f.searchWhy.isEmpty() && !f.searchUp)
             out.add(new Finding("search", 2, "Search by meaning could not be started.", "Core keeps it running by itself; " + (f.searchWhy.matches("(?s).*[A-Za-z0-9].*")
@@ -222,20 +224,6 @@ public final class SelfCheck {
             "Copy this line into Termux and press Enter. Core sees it from the next job; you do not have to say it worked.",
             TERMUX_LINE, null, null, null, null);
         return null;
-    }
-
-    static Finding setupFinding(SetupStep s) {
-        String title = s.title + ("failed".equals(s.state) ? " failed." : " is not set up yet.");
-        String id = "setup:" + s.id;
-        if ("termux".equals(s.detail)) return new Finding(id, 2, "Termux is not installed.", s.why, null, false, "Settings › Meridian setup › Get Termux (F-Droid)");
-        if ("termuxapi".equals(s.detail)) return new Finding(id, 2, "Termux:API is not installed.", s.why, null, false, "Settings › Meridian setup › Get Termux:API (F-Droid)");
-        if ("connect".equals(s.detail)) return new Finding(id, 2, "Core is not allowed to run Termux commands yet.", s.why, null, false, "Settings › Termux › Connect Termux (once)");
-        if ("mobile".equals(s.detail)) return new Finding(id, 1, s.title + " waits for Wi-Fi.", s.why + " It downloads by itself on Wi-Fi.", null, false, "Settings › Meridian setup › Download now (uses mobile data)");
-        if (s.detail.startsWith("Core's internet is off")) return new Finding(id, 1, s.title + " waits: Core's internet is off.", s.why, null, false, "Settings › Internet");
-        if ("translator".equals(s.id) && s.detail.contains("HTTP 404"))
-            return new Finding(id, 1, "The Croatian translator cannot be downloaded now.", "Its source (Mozilla's old model repository) was closed. It is optional: Meridian works in English without it.",
-                null, false, "Nothing to do now: a new source comes with an update");
-        return new Finding(id, 2, title, s.why + (s.detail.isEmpty() ? "" : " Last: " + s.detail + "."), "Continue setup where it stopped", true, null);
     }
 
     static void errors(Facts f, List<Finding> out) {

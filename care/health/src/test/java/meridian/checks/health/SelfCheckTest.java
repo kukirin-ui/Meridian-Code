@@ -65,9 +65,10 @@ public class SelfCheckTest {
             new String[] { "search:index", "partial", "The search index is half built (1 of 2 cards)." },
             new String[] { "search:up", "down", "Search does not answer." });
         List<SelfCheck.Finding> out = SelfCheck.look(f);
-        assertEquals(List.of("inv:model:embedding", "inv:bin:cpu", "inv:model:whole"), ids(out));
-        for (SelfCheck.Finding x : out) assertEquals(SelfCheck.FIX_TEXT.get("setup"), x.fix);
-        assertEquals("The embedding model is not on the phone.", out.get(0).title);
+        assertEquals(List.of("setup"), ids(out));
+        assertEquals("Setup is not finished (3 items)", out.get(0).title);
+        assertEquals("setup", out.get(0).where);
+        assertEquals("Continue setup", out.get(0).fix);
     }
 
     @Test public void aHealthyPhoneHasNothingToSay() {
@@ -96,7 +97,7 @@ public class SelfCheckTest {
         f.pulse = List.of(new SelfCheck.Node("core.caretaker", "Caretaker", Pulse.State.LATE, "Caretaker has not run for 50 h (it should run every day).", "care", "upkeep"),
                           new SelfCheck.Node("core.learndaily", "Daily learning", Pulse.State.FAILING, "Daily learning failed: disk full.", "", "m"));
         List<SelfCheck.Finding> out = SelfCheck.look(f);
-        assertEquals(List.of("storage", "deepcheck", "care", "setup:models", "search", "crash", "err:chatmodel", "err:?" + Integer.toHexString(Catalogue.sameAs("TypeError: x is undefined").hashCode()),
+        assertEquals(List.of("storage", "deepcheck", "care", "setup", "search", "crash", "err:chatmodel", "err:?" + Integer.toHexString(Catalogue.sameAs("TypeError: x is undefined").hashCode()),
             "roster:gaming", "roster-miss:parallel", "world:8081", "termux", "folders", "beat:core.learndaily"), ids(out));
         SelfCheck.Finding chat = out.get(6);
         assertEquals("the same error twice is one finding", "Chat's model server was not running. (2 times today)", chat.title);

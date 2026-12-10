@@ -50,7 +50,7 @@ public final class MeridianSetup {
 
     static final String NS = "setup";
     /** bump when what Termux installs changes: Termux's part runs again after the update */
-    static final int VERSION = 3;
+    static final int VERSION = 4;
     static volatile boolean running;
     static volatile Inventory last;
     static final JSONObject state = new JSONObject();
@@ -406,6 +406,23 @@ public final class MeridianSetup {
             }
             synchronized (state) { state.put("presets", presetsJson(c)); state.remove("presetRun"); if (preset != null && !ok) state.put("presetError", failed == null ? "stopped" : failed); }
             publish(c); return;
+        }
+    }
+
+    /** First-install diagnostics: install the bundled, bounded collector in Termux and export a local report. */
+    public static JSONObject diagnostics(Context c) {
+        try {
+            String body = resource(c, "meridian-diagnostics.sh");
+            if (body == null || body.isEmpty()) return new JSONObject().put("ok", false).put("why", "Core diagnostics asset is missing");
+            String encoded = android.util.Base64.encodeToString(body.getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
+            String script = "mkdir -p \"$HOME/.meridian/bin\" && printf %s '" + encoded + "' | base64 -d > \"$HOME/.meridian/bin/meridian-diagnostics.sh\" && chmod 700 \"$HOME/.meridian/bin/meridian-diagnostics.sh\" && bash \"$HOME/.meridian/bin/meridian-diagnostics.sh\"";
+            JSONObject result = jobDoc(c, "diagnostics-", script, 120_000, true);
+            boolean ok = result != null && result.optInt("exit", result.optInt("code", -1)) == 0;
+            return new JSONObject().put("ok", ok).put("exit", result == null ? -1 : result.optInt("exit", result.optInt("code", -1)))
+                .put("text", result == null ? "" : result.optString("text")).put("err", result == null ? "Termux did not return a result" : result.optString("err"));
+        } catch (Throwable t) {
+            try { return new JSONObject().put("ok", false).put("why", t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())); }
+            catch (Exception ignored) { return new JSONObject(); }
         }
     }
 

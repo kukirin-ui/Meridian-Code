@@ -11,6 +11,8 @@
 #   pkg NAME [VERSION]
 #   model ID FILE SHA SIZE
 #   bin PORT [RECIPE]          RECIPE is the checksum of that port's build recipe, not of the binary
+# Every port is installed at ~/.meridian/ports/PORT/bin/llama-server, matching engine/start-port and search-up.
+# Source builds also install that port's shared libraries at ~/.meridian/ports/PORT/lib.
 #   cmake PORT RECIPE MODE [FLAGS...]
 #   search CARDS PORT
 #   retired PORT
@@ -20,7 +22,8 @@ set -u
 M="$HOME/.meridian"; MODELS="$HOME/models"
 
 # the packages this setup installs, in the order the inventory lists them (termux-api is its own item)
-PKG_ORDER=(llama-cpp python nodejs clang make curl util-linux)
+PKG_ORDER=(llama-cpp python nodejs npm clang make curl util-linux git unzip rsync libpopt openssl-tool cmake ninja openssl vulkan-headers vulkan-loader-android shaderc opencl-headers ocl-icd clinfo)
+SOURCE_REPO=""; SOURCE_REF=""
 declare -A PKG_WANT
 for _p in "${PKG_ORDER[@]}"; do PKG_WANT[$_p]=""; done
 MODEL_ID=(); MODEL_FILE=(); MODEL_SHA=(); MODEL_SIZE=()
@@ -52,6 +55,7 @@ load_want() {
         [ $# -ge 2 ] || continue
         CMAKE_PORT+=("$1"); CMAKE_SHA+=("$2"); shift 2
         CMAKE_FLAGS+=("$*") ;;
+      source) SOURCE_REPO=${1:-}; SOURCE_REF=${2:-} ;;
       search) SEARCH_CARDS=${1:-0}; SEARCH_PORT=${2:-} ;;
       retired) RETIRED+=("$1") ;;
     esac
@@ -69,10 +73,16 @@ bytes_of() {
   if [ -d "$1" ]; then du -sb "$1" 2>/dev/null | awk '{print $1; exit}'; else wc -c < "$1" | tr -d ' '; fi
 }
 
-# missing: no executable. old: the binary changed since it was recorded, or the recipe changed, or (no recipe recorded) the
-# file is not the checksum the want file names. A recorded recipe is compared to the want file, never to the file's own hash.
+# Hash only the per-port shared libraries shipped beside a source build. Package builds use Termux's runtime libraries.
+runtime_lib_sha() {
+  local dir=$1
+  if [ ! -d "$dir" ]; then printf none; return 0; fi
+  (cd "$dir" && find . -maxdepth 1 -type f -name '*.so*' -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -c1-64)
+}
+
+# missing: no executable. old: the binary, recipe or recorded source-runtime libraries changed.
 bin_state() {
-  local port=$1 sha=${2:-} path="$M/bin/$1/llama-server" got rec recipe file
+  local port=$1 sha=${2:-} path="$M/ports/$1/bin/llama-server" got rec recipe file libsha
   [ "$sha" = "-" ] && sha=""
   if [ ! -x "$path" ]; then printf missing; return 0; fi
   got=$(sha256sum "$path" | cut -c1-64)
@@ -89,15 +99,19 @@ if not isinstance(b, dict) or port not in b:
     raise SystemExit
 e = b[port]
 if isinstance(e, str):
-    sys.stdout.write(e + "\t")
+    sys.stdout.write(e + "\t\t")
 else:
-    sys.stdout.write((e.get("recipe") or "") + "\t" + (e.get("file") or ""))
+    sys.stdout.write((e.get("recipe") or "") + "\t" + (e.get("file") or "") + "\t" + (e.get("libs") or ""))
 ') || rec=""
-  case "$rec" in
-    *$'\t'*) recipe=${rec%%$'\t'*}; file=${rec#*$'\t'} ;;
-    *) recipe=""; file="" ;;
-  esac
+  IFS=$'\t' read -r recipe file libsha <<EOF_REC
+$rec
+EOF_REC
   if [ -n "$file" ] && [ "$got" != "$file" ]; then printf old; return 0; fi
+  if [ -n "$libsha" ]; then
+    local current_libsha
+    current_libsha=$(runtime_lib_sha "$M/ports/$port/lib")
+    [ "$current_libsha" = "$libsha" ] || { printf old; return 0; }
+  fi
   if [ -n "$sha" ] && [ -n "$recipe" ] && [ "$sha" != "$recipe" ]; then printf old; return 0; fi
   if [ -z "$recipe" ] && [ -n "$sha" ] && [ "$got" != "$sha" ]; then printf old; return 0; fi
   printf ok
@@ -191,33 +205,95 @@ if [ "${1:-}" = "--check" ]; then
   exit 0
 fi
 
+# Source builds use one reviewed upstream commit. A shallow fetch keeps the phone's download bounded and reproducible.
+ensure_llama_source() {
+  local src="$M/src/llama.cpp" have=""
+  [ -n "$SOURCE_REPO" ] && [ -n "$SOURCE_REF" ] || { echo "FAILED source recipe has no pinned repository and commit"; return 1; }
+  case "$SOURCE_REPO" in https://github.com/*) ;; *) echo "FAILED source repository is not an allowed HTTPS GitHub URL"; return 1 ;; esac
+  case "$SOURCE_REF" in *[!0-9a-f]*|'') echo "FAILED source ref must be a full lowercase commit SHA"; return 1 ;; esac
+  [ "${#SOURCE_REF}" -eq 40 ] || { echo "FAILED source ref must be a full lowercase commit SHA"; return 1; }
+  command -v git >/dev/null 2>&1 || { echo "FAILED git is required for a source build"; return 1; }
+  if [ -d "$src/.git" ]; then
+    local origin
+    origin=$(git -C "$src" remote get-url origin 2>/dev/null || true)
+    [ "$origin" = "$SOURCE_REPO" ] || { echo "FAILED $src belongs to another repository; it was left untouched"; return 1; }
+    have=$(git -C "$src" rev-parse HEAD 2>/dev/null || true)
+    if [ "$have" = "$SOURCE_REF" ]; then return 0; fi
+  else
+    [ ! -e "$src" ] || { echo "FAILED $src exists but is not a Git checkout; it was left untouched"; return 1; }
+    mkdir -p "$M/src"
+    git init "$src" >/dev/null 2>&1 || { echo "FAILED could not initialize llama.cpp source folder"; return 1; }
+    git -C "$src" remote add origin "$SOURCE_REPO" || { echo "FAILED could not set llama.cpp source"; return 1; }
+  fi
+  git -C "$src" fetch --depth 1 origin "$SOURCE_REF" || { echo "FAILED could not fetch pinned llama.cpp source"; return 1; }
+  git -C "$src" checkout --detach FETCH_HEAD || { echo "FAILED could not check out pinned llama.cpp source"; return 1; }
+  have=$(git -C "$src" rev-parse HEAD 2>/dev/null || true)
+  [ "$have" = "$SOURCE_REF" ] || { echo "FAILED llama.cpp source revision did not match the pin ($have)"; return 1; }
+  echo "OK llama.cpp source $have"
+}
+
 # one model server from its recipe (the want file's cmake line). Skipped when bin_state says it is already this recipe.
 build_one() {
-  local port=$1 sha=$2 spec=$3 mode flags dest got state
+  local port=$1 sha=$2 spec=$3 mode flags portdir stage destdir dest got state builddir libdir f base libs backup_bin backup_lib
   mode=${spec%% *}
   flags=${spec#"$mode"}; flags=${flags# }
   state=$(bin_state "$port" "$sha")
   [ "$state" = ok ] && return 0
-  dest="$M/bin/$port/llama-server"
-  mkdir -p "$M/bin/$port" "$M/built"
+  portdir="$M/ports/$port"; stage="$portdir/.stage"; destdir="$stage/bin"; dest="$destdir/llama-server"
+  libdir="$stage/lib"; builddir="$M/build/$port"
+  mkdir -p "$M/built" "$portdir"
+  rm -rf "$stage"; mkdir -p "$destdir" "$libdir"
   if [ -n "${MERIDIAN_BUILD:-}" ]; then
-    "$MERIDIAN_BUILD" "$port" "$sha" $spec || return 1
+    MERIDIAN_BUILD_OUT="$stage" "$MERIDIAN_BUILD" "$port" "$sha" $spec || { rm -rf "$stage"; return 1; }
   elif [ "$mode" = package ]; then
-    cp "$(command -v llama-server)" "$dest" || return 1
+    # A package recipe means use the Termux package as the source, but install a private copy for this port.
+    # CMake flags are not meaningful for package mode; the recipe is simply `package`.
+    command -v llama-server >/dev/null 2>&1 || { echo "FAILED llama-server package is missing"; rm -rf "$stage"; return 1; }
+    cp "$(command -v llama-server)" "$dest" || { rm -rf "$stage"; return 1; }
   elif [ "$mode" = source ]; then
-    mkdir -p "$M/build/$port"
-    cmake -S "${LLAMA_SRC:-$M/src/llama.cpp}" -B "$M/build/$port" $flags || return 1
-    cmake --build "$M/build/$port" --target llama-server || return 1
-    if [ -f "$M/build/$port/bin/llama-server" ]; then cp "$M/build/$port/bin/llama-server" "$dest"
-    elif [ -f "$M/build/$port/llama-server" ]; then cp "$M/build/$port/llama-server" "$dest"
-    else return 1; fi
+    ensure_llama_source || { rm -rf "$stage"; return 1; }
+    command -v cmake >/dev/null 2>&1 || { echo "FAILED cmake is required for a source build"; rm -rf "$stage"; return 1; }
+    command -v ninja >/dev/null 2>&1 || { echo "FAILED ninja is required for a source build"; rm -rf "$stage"; return 1; }
+    command -v glslc >/dev/null 2>&1 && GLSLC="-DVulkan_GLSLC_EXECUTABLE=$PREFIX/bin/glslc" || GLSLC=""
+    # Reconfigure from a clean per-port build directory: stale objects from another backend must never leak in.
+    rm -rf "$builddir"; mkdir -p "$builddir"
+    cmake -S "$M/src/llama.cpp" -B "$builddir" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_SHARED_LIBS=ON -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+      $GLSLC $flags || { rm -rf "$stage"; return 1; }
+    cmake --build "$builddir" --target llama-server --parallel "${MERIDIAN_BUILD_JOBS:-2}" || { rm -rf "$stage"; return 1; }
+    if [ -f "$builddir/bin/llama-server" ]; then cp "$builddir/bin/llama-server" "$dest"
+    elif [ -f "$builddir/llama-server" ]; then cp "$builddir/llama-server" "$dest"
+    else rm -rf "$stage"; return 1; fi
+    # Keep the runtime libraries built for this exact port beside its executable. Never borrow another port's .so files.
+    while IFS= read -r -d '' f; do
+      base=${f##*/}
+      if [ -f "$libdir/$base" ] && ! cmp -s "$f" "$libdir/$base"; then
+        echo "FAILED conflicting runtime library $base in port $port build"; rm -rf "$stage"; return 1
+      fi
+      [ -f "$libdir/$base" ] || cp -L "$f" "$libdir/$base" || { rm -rf "$stage"; return 1; }
+    done < <(find "$builddir" -type f -name '*.so*' -print0)
   else
-    return 1
+    rm -rf "$stage"; return 1
   fi
-  [ -f "$dest" ] || return 1
-  chmod +x "$dest" || return 1
+  [ -f "$dest" ] || { rm -rf "$stage"; return 1; }
+  chmod +x "$dest" || { rm -rf "$stage"; return 1; }
   got=$(sha256sum "$dest" | cut -c1-64)
-  printf '%s %s\n' "$sha" "$got" > "$M/built/$port"
+  libs=none
+  [ "$mode" = source ] && libs=$(runtime_lib_sha "$libdir")
+  printf '%s %s %s\n' "$sha" "$got" "$libs" > "$M/built/$port.new" || { rm -rf "$stage"; return 1; }
+  # Replace the executable and its private libraries together, preserving the previous working build on failure.
+  backup_bin="$portdir/.bin.previous"; backup_lib="$portdir/.lib.previous"
+  rm -rf "$backup_bin" "$backup_lib"
+  [ ! -d "$portdir/bin" ] || mv "$portdir/bin" "$backup_bin" || { rm -rf "$stage"; return 1; }
+  [ ! -d "$portdir/lib" ] || mv "$portdir/lib" "$backup_lib" || { [ ! -d "$backup_bin" ] || mv "$backup_bin" "$portdir/bin"; rm -rf "$stage"; return 1; }
+  if ! mv "$stage/bin" "$portdir/bin" || ! mv "$stage/lib" "$portdir/lib"; then
+    rm -rf "$portdir/bin" "$portdir/lib"
+    [ ! -d "$backup_bin" ] || mv "$backup_bin" "$portdir/bin"
+    [ ! -d "$backup_lib" ] || mv "$backup_lib" "$portdir/lib"
+    rm -rf "$stage" "$M/built/$port.new"; return 1
+  fi
+  rm -rf "$backup_bin" "$backup_lib" "$stage"
+  mv "$M/built/$port.new" "$M/built/$port" || return 1
   echo "OK build"
 }
 
@@ -251,7 +327,10 @@ if os.path.isdir(built):
             continue
         parts = open(p).read().split()
         if len(parts) >= 2:
-            bins[name] = {"recipe": parts[0], "file": parts[1]}
+            entry = {"recipe": parts[0], "file": parts[1]}
+            if len(parts) >= 3 and parts[2] != "none":
+                entry["libs"] = parts[2]
+            bins[name] = entry
 if bins:
     o["bins"] = bins
 if "models" not in o:
@@ -279,8 +358,8 @@ fail() { echo "FAILED $*"; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1; }
 packages_ok() {
   local p c
-  for p in llama-cpp python nodejs clang make curl util-linux termux-api; do dpkg -s "$p" >/dev/null 2>&1 || return 1; done
-  for c in llama-server python3 node clang curl; do need "$c" || return 1; done
+  for p in "${PKG_ORDER[@]}" termux-api; do dpkg -s "$p" >/dev/null 2>&1 || return 1; done
+  for c in llama-server python3 node npm clang curl git unzip rsync openssl cmake ninja glslc; do need "$c" || return 1; done
 }
 tools_ok() {
   local ver have
@@ -330,19 +409,18 @@ PY
   merge_built
 }
 
-step 1 "Termux packages: the model server (llama.cpp), Python, Node.js, the C/C++ compiler and Termux:API"
-# what Meridian runs in Termux: llama-cpp (Chat's models, search), python (search server, scripts), nodejs and clang/make
-# (Parallel's sandbox runs and tests code in them), curl (downloads), termux-api (phone features), util-linux (taskset:
-# models on the big cores). Java, Rust and Go are added by Parallel when a program needs them.
+step 1 "Termux packages: model runtime, development utilities, pinned source build tools, Python, Node.js/npm, C/C++ and Termux:API"
+# The source-built GPU ports need git, CMake/Ninja, Vulkan headers/loader, shaderc (glslc), and the OpenCL headers/loader.
+# llama-cpp is still installed for the CPU/package ports; each port receives its own private executable.
 if packages_ok; then echo "OK packages"
 else
-  PKGS="llama-cpp python nodejs clang make curl termux-api util-linux"
+  PKGS="${PKG_ORDER[*]} termux-api"
   MISSING=""; for p in $PKGS; do dpkg -s "$p" >/dev/null 2>&1 || MISSING="$MISSING $p"; done
   if [ -n "$MISSING" ]; then
     yes | pkg update -y >/dev/null 2>&1 || true
     yes | pkg install -y $MISSING 2>&1 | tail -n 3 || fail "packages did not install:$MISSING (check Termux's internet, then Continue)"
   fi
-  for c in llama-server python3 node clang curl; do need "$c" || fail "$c is still missing after installing"; done
+  for c in llama-server python3 node npm clang curl git unzip rsync openssl cmake ninja glslc; do need "$c" || fail "$c is still missing after installing"; done
   echo "OK packages"
 fi
 build_bins || exit 1

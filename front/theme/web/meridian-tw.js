@@ -34,6 +34,9 @@
     return '<div class="tw-empty"><b>' + esc(t) + "</b><span>" + esc(sentence || "") + "</span></div>";
   }
   function acts(html) { return '<div class="tw-acts">' + (html || "") + "</div>"; }
+  function finding(name, sentence, actsHtml) {
+    return '<div class="tw-find"><b>' + esc(name) + "</b>" + (sentence ? "<span>" + esc(sentence) + "</span>" : "") + (actsHtml ? '<div class="tw-acts">' + actsHtml + "</div>" : "") + "</div>";
+  }
   function nav(sections, on, attr, label) {
     var n = (sections && sections.length) || 1;
     return '<div class="tw-nav" role="tablist"' + (label ? ' aria-label="' + esc(label) + '"' : "") + ' style="--tw-n:' + n + '">' + buttons(sections, on, attr, true) + "</div>";
@@ -48,5 +51,5 @@
   function fp(t, sub, body) {
     return '<div class="tw-fp" role="dialog" aria-label="' + esc(t) + '"><div class="tw-fph"><div><b>' + esc(t) + "</b><span>" + esc(sub) + '</span></div><button type="button" class="tw-x" data-pgfpx="1" aria-label="Close">×</button></div><div class="tw-fpb2">' + (body || "") + "</div></div>";
   }
-  W.MeridianTW = { esc: esc, title: title, row: row, toggle: toggle, seg: seg, stat: stat, pre: pre, empty: empty, acts: acts, nav: nav, tabs: tabs, head: head, fp: fp };
+  W.MeridianTW = { esc: esc, title: title, row: row, finding: finding, toggle: toggle, seg: seg, stat: stat, pre: pre, empty: empty, acts: acts, nav: nav, tabs: tabs, head: head, fp: fp };
 })(typeof window === "undefined" ? globalThis : window);

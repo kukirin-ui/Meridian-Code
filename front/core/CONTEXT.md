@@ -2,7 +2,7 @@
 
 Meridian Core: the family's IDE page, the manifest, and the stations the manifest names.
 
-- Kind: app · state: planned · home: core
+- Kind: app · state: built · home: core
 - Package `com.meridian.core`, minSdk 26, targetSdk 35. versionCode is in conf/version.properties and must stay above 163.
 - Build: `sh tools/build-core.sh` (that is `tools/build-app.sh core`). CI: `.github/workflows/core.yml`.
 
@@ -22,12 +22,12 @@ budgets; the provider's events (refresh and search at start, wake-on-send, the r
 refresh the roster and the automatic repairs. onCreate starts the memory governor and the Caretaker's schedule.
 
 `com.meridian.core.CoreActivity` answers the page's methods, each one line into the part that owns it: health.state,
-health.repair, health.leave, health.mode, roster, setup.state, setup.run, care.last, care.run, learn.state, learn.run,
-survival, net.probe, core.info. The long ones (health.repair, care.run, learn.run, setup.run) only run through start, on
+health.repair, health.leave, health.mode, roster, setup.state, setup.run, diagnostics.run, care.last, care.run, learn.state, learn.run,
+survival, net.probe, core.info. `diagnostics.run` runs the bundled Termux collector and writes a bounded, filtered report to Downloads when Termux shared-storage access exists, otherwise to `~/.meridian/diagnostics`. The long ones (health.repair, care.run, learn.run, setup.run, diagnostics.run) only run through start, on
 a worker thread. `?mock=1` still runs the page without Java.
 
 `phone/elevation`'s `libmeridian_spake2` is built by `tools/build-spake2.sh` from the BoringSSL pin in `tools/natives.json` and packed into Core's APK. `Spake2Context` loads it. Pairing does not keep a second copy of the exchange.
 
 ## Page
 
-`web/assets.json` points at front/theme (including the shared Tweaks scheme, meridian-tw.css and meridian-tw.js), front/shell's watch and core/secrets. It does not copy those files. The page is one screen per section: Health, Apps, Setup, Upkeep, System. Secrets are loaded before the watch. `core.info` includes the memory line and the battery temperature in tenths of a degree (`BatteryTemp.read`, −1000 when unknown).
+`web/assets.json` points at front/theme (including the shared Tweaks scheme, meridian-tw.css and meridian-tw.js), front/shell's watch and core/secrets. It does not copy those files. The page is one screen per section: Health, Apps, Setup, Upkeep, System. Core's WebView uses the shared LinkGuard for navigation and the shared Crash renderer-recovery circuit breaker; content:// access is disabled. Secrets are loaded before the watch. `core.info` includes the memory line and the battery temperature in tenths of a degree (`BatteryTemp.read`, −1000 when unknown).

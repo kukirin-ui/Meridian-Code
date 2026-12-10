@@ -2,9 +2,10 @@
    Sharp edges and a cut corner, titles inside an outline, a short glowing line at the start of every option
    (from its top to 70% of its height), values in monospace, one screen per section. */
 .tw3{display:flex;flex-direction:column;overflow:hidden!important;padding-bottom:0}
-.tw3 .tw-hd{flex:none;display:flex;align-items:center;gap:10px;margin:0 0 8px}
-.tw3 .tw-hd .pg-strip{margin-left:auto;display:flex;gap:4px;overflow:hidden}
-.tw3 .tw-hd .pg-t{padding:4px 7px!important;border-radius:2px!important;font:600 11px ui-monospace,Menlo,monospace}
+.tw3 .tw-hd{flex:none;display:flex;align-items:center;gap:10px;margin:0 0 8px;min-width:0}
+.tw3 .tw-hd .tw-title{flex:0 0 auto!important;width:max-content;max-width:none;min-width:max-content;white-space:nowrap;overflow:visible}
+.tw3 .tw-hd .pg-strip{margin-left:auto;display:flex;gap:4px;min-width:0;flex:0 1 auto;overflow:hidden;justify-content:flex-end}
+.tw3 .tw-hd .pg-t{padding:4px 7px!important;border-radius:2px!important;font:600 11px ui-monospace,Menlo,monospace;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tw3 .tw-hd .pg-t svg{display:none}
 .tw-title{position:relative;flex:none!important;padding:5px 12px 5px 10px;font-size:16px;letter-spacing:.02em;border:1px solid color-mix(in srgb,var(--x-a) 60%,var(--x-line));clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%);background:linear-gradient(100deg,color-mix(in srgb,var(--x-a) 16%,transparent),transparent 70%);box-shadow:inset 0 0 14px -6px var(--x-a)}
 .tw3 .tw-nav{flex:none;display:grid;grid-template-columns:repeat(var(--tw-n, 5),1fr);border:1px solid var(--x-line);border-radius:3px;overflow:hidden;margin:0 0 8px;background:rgba(0,0,0,.2)}
@@ -18,12 +19,18 @@
 .tw-t>span{flex:1;min-width:0;font-size:11.5px;color:var(--x-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tw-t .tw-tg{margin-left:auto}
 /* an option: the short glowing line, its name, one sentence or none, its control */
-.tw-opt{position:relative;display:flex;align-items:center;gap:10px;min-height:40px;padding:5px 2px 5px 12px;border-bottom:1px solid var(--x-line)}
+.tw-opt{position:relative;display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px;min-height:40px;min-width:0;max-width:100%;box-sizing:border-box;padding:5px 2px 5px 12px;border-bottom:1px solid var(--x-line)}
 .tw-opt::before{content:"";position:absolute;left:0;top:5px;width:2px;height:70%;border-radius:2px;background:linear-gradient(180deg,var(--x-b),color-mix(in srgb,var(--x-a) 70%,transparent) 70%,transparent);box-shadow:0 0 8px color-mix(in srgb,var(--x-b) 70%,transparent)}
 .tw-opt.tight{min-height:36px;padding-top:3px;padding-bottom:3px}
-.tw-l{flex:1;min-width:0}
-.tw-l b{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tw-l>span{display:block;margin-top:1px;font-size:11.5px;line-height:1.3;color:var(--x-mut)}
+.tw-l{flex:1 1 12em;min-width:0;max-width:100%}
+.tw-l b{display:block;font-size:13px;font-weight:600;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.tw-l>span{display:block;margin-top:1px;font-size:11.5px;line-height:1.35;color:var(--x-mut);overflow-wrap:anywhere;word-break:break-word}
+/* a finding: title, its sentence, then the buttons. The row grows; nothing runs past its edge. */
+.tw-find{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;max-width:100%;box-sizing:border-box;padding:8px 2px 8px 12px;border-bottom:1px solid var(--x-line)}
+.tw-find::before{content:"";position:absolute;left:0;top:8px;width:2px;height:70%;border-radius:2px;background:linear-gradient(180deg,var(--x-b),color-mix(in srgb,var(--x-a) 70%,transparent) 70%,transparent);box-shadow:0 0 8px color-mix(in srgb,var(--x-b) 70%,transparent)}
+.tw-find>b{display:block;min-width:0;max-width:100%;font-size:13px;font-weight:600;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.tw-find>span{display:block;min-width:0;max-width:100%;font-size:11.5px;line-height:1.4;color:var(--x-mut);overflow-wrap:anywhere;word-break:break-word}
+.tw-find .tw-acts{max-width:100%}
 .tw3 .tw-live{flex:none;max-width:62%;font:12px/1.35 ui-monospace,Menlo,monospace;color:var(--x-fg);text-align:right}
 .tw-ok{display:none;font-style:normal;font-size:10.5px;font-weight:600;color:#7be3a1}
 .tw-opt.saved .tw-ok{display:inline;animation:twok 1.8s forwards}
@@ -44,7 +51,7 @@
 .tw-tg i::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:1px;background:var(--x-mut);transition:left .15s,background .15s}
 .tw-tg input:checked+i{background:linear-gradient(135deg,var(--x-a),var(--x-b));border-color:transparent}
 .tw-tg input:checked+i::after{left:17px;background:#fff}
-.tw3 .tw-b{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border:1px solid var(--x-line);border-radius:3px;background:rgba(255,255,255,.045);color:var(--x-fg);font-size:12.5px;font-weight:600;white-space:nowrap}
+.tw3 .tw-b{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:32px;max-width:100%;padding:6px 12px;border:1px solid var(--x-line);border-radius:3px;background:rgba(255,255,255,.045);color:var(--x-fg);font-size:12.5px;font-weight:600;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .tw3 .tw-b.pri{border-color:color-mix(in srgb,var(--x-a) 70%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--x-a) 42%,transparent),color-mix(in srgb,var(--x-b) 20%,transparent));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 14px -5px color-mix(in srgb,var(--x-a) 70%,transparent)}
 .tw3 .tw-b:disabled{opacity:.4;cursor:default}
 .tw3 .tw-x{all:unset;cursor:pointer;flex:none;width:26px;height:28px;display:grid;place-items:center;font-size:18px;color:var(--x-mut)}

@@ -33,9 +33,10 @@ AREA_FILES = ("AGENTS.md", "RULES.md", "ROADMAP.md", "ORDER")
 
 
 def areas():
+    ignored = {"tools", "gradle", "atlas", "models"}
     for a in sorted(os.listdir(ROOT)):
         p = os.path.join(ROOT, a)
-        if os.path.isdir(p) and not a.startswith(".") and a not in ("tools", "gradle", "build", "atlas"):
+        if os.path.isdir(p) and not a.startswith(".") and a not in ignored:
             yield a, p
 
 

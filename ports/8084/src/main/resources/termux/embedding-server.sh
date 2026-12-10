@@ -7,11 +7,11 @@ PORTS="$HOME/.meridian/search-ports"
 case "$EP" in ''|*[!0-9]*) echo "ERROR embedding port is not set"; exit 2;; esac
 PORT=$EP
 MODEL="$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
-# the llama-server Termux runs for Chat (on PATH) first: a stale copy in ~/.meridian/bin segfaulted in embedding mode
-# on a Galaxy S26 while the PATH build ran the same model and flags fine
-SERVER="$(command -v llama-server || true)"
-[ -n "$SERVER" ] || SERVER="${HOME}/.meridian/bin/llama-server"
-if [ -z "$SERVER" ] || [ ! -x "$SERVER" ]; then echo "ERROR llama-server not found"; exit 2; fi
+# Every port owns its executable. Do not select whichever llama-server happens to be first on Termux PATH.
+PORT_DIR="$HOME/.meridian/ports/$PORT"
+SERVER="$PORT_DIR/bin/llama-server"
+[ -x "$SERVER" ] || { echo "ERROR NOBUILD port=$PORT expected=$SERVER"; exit 2; }
+[ -d "$PORT_DIR/lib" ] && export LD_LIBRARY_PATH="$PORT_DIR/lib:$PORT_DIR/bin:${LD_LIBRARY_PATH:-}"
 if [ ! -f "$MODEL" ]; then echo "ERROR embedding model missing: $MODEL"; exit 3; fi
 # Idempotent only for our exact port. Never stop or signal unrelated servers.
 for p in $(pgrep -x llama-server 2>/dev/null || true); do

@@ -71,9 +71,39 @@ public final class StartPortTest {
         assertEquals("the same model with other settings is started again", "READY " + port + " 4096", r.last());
     }
 
+
+    @Test public void aPortLoadsOnlyItsOwnRuntimeLibraryDirectoryFirst() throws Exception {
+        Path lib = Files.createDirectories(ports.resolve(port + "/lib"));
+        Files.writeString(lib.resolve("libllama.so"), "test runtime library");
+        Run r = start(preset(port, "model.gguf", "-np 1", "gpu"));
+        assertEquals(r.out, 0, r.code);
+        String env = Files.readString(fake.resolve("env"));
+        assertTrue(env, env.startsWith(lib.toString()));
+    }
+
     @Test public void aPortNeverUsesAnotherBuild() throws Exception {
         Run r = start(preset(port, "model.gguf", "-np 1", "cpu").replace("PORT='" + port + "'", "PORT='" + (port + 1) + "'"));
         assertEquals(r.out, 5, r.code); assertEquals("NOBUILD " + (port + 1), r.last());   // no build in its folder: Termux's or 8080's is not taken
+    }
+
+
+    @Test public void packageBuildStillUsesThePrivatePortCopyNotTermuxPath() throws Exception {
+        Path global = Files.createDirectories(home.resolve("global-bin"));
+        Path wrong = global.resolve("llama-server");
+        Files.writeString(wrong, "#!/bin/sh\necho WRONG_GLOBAL_BINARY >&2\nexit 99\n");
+        wrong.toFile().setExecutable(true);
+        Path preset = home.resolve("package.env");
+        Files.writeString(preset, preset(port, "model.gguf", "-np 1", "package"));
+        ProcessBuilder b = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), preset.toString()).redirectErrorStream(true);
+        b.environment().put("HOME", home.toString());
+        b.environment().put("PATH", global + ":" + System.getenv("PATH"));
+        b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(p.waitFor(60, TimeUnit.SECONDS));
+        assertEquals(out, 0, p.exitValue());
+        assertTrue(out, out.contains("READY " + port));
+        assertFalse(out, out.contains("WRONG_GLOBAL_BINARY"));
+        assertTrue(lastArgs(), lastArgs().contains("--port " + port));
     }
 
     @Test public void aRefusedFlagIsAWrongPresetNotSomethingToDrop() throws Exception {

@@ -1,5 +1,2 @@
 #!/bin/sh
-# parallel check: start | ready | alive
-case "${1:-ready}" in start|ready|alive) ;; *) echo "usage: check start|ready|alive"; exit 2;; esac
-echo "NOTBUILT parallel ($1)"
-exit 3
+exec sh "$(dirname "$0")/../../tools/app-station.sh" "${1:-ready}" parallel

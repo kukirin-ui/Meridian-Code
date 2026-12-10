@@ -22,6 +22,7 @@ def arg(f, d=None):
     return args[args.index(f) + 1] if f in args and args.index(f) + 1 < len(args) else d
 with open(os.path.join(fake, "pids"), "a") as p: p.write("%d\n" % os.getpid())
 with open(os.path.join(fake, "args"), "a") as p: p.write(" ".join(args) + "\n")
+with open(os.path.join(fake, "env"), "a") as p: p.write(os.environ.get("LD_LIBRARY_PATH", "") + "\n")
 refuse = open(os.path.join(fake, "refuse")).read().split() if has("refuse") else []
 for a in args:
     if a in refuse: print("error: invalid argument: " + a); sys.exit(1)

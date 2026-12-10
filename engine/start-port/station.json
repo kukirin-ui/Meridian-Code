@@ -108,7 +108,7 @@
  ],
  "uses": [
   "engine/port-preset: the port's preset and its check (script/check.sh)",
-  "the port's own build: ~/.meridian/ports/PORT/bin/llama-server (BUILD gpu or cpu) or Termux's (package)",
+  "the port's private binary: ~/.meridian/ports/PORT/bin/llama-server (source build or a private copy of the Termux package; never a PATH fallback)",
   "the port's own env: ~/.meridian/ports/PORT/env"
  ],
  "offers": [
