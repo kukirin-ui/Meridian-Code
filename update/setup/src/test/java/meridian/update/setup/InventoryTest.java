@@ -396,7 +396,8 @@ public class InventoryTest {
         Files.createDirectories(home); Files.createDirectories(bin); Files.createDirectories(dpkg);
         StringBuilder w = new StringBuilder("bundle 4\n");
         for (String[] pkg : PKGS) {
-            if (List.of("npm", "unzip", "rsync", "libpopt", "openssl-tool").contains(pkg[0])) w.append("pkg ").append(pkg[0]).append('\n');\n            else w.append("pkg ").append(pkg[0]).append(' ').append(pkg[1]).append('\n');
+            if (List.of("npm", "unzip", "rsync", "libpopt", "openssl-tool").contains(pkg[0])) w.append("pkg ").append(pkg[0]).append('\n');
+            else w.append("pkg ").append(pkg[0]).append(' ').append(pkg[1]).append('\n');
             if (installed) Files.writeString(dpkg.resolve(pkg[0]), pkg[1]);
         }
         if (installed) Files.writeString(dpkg.resolve("termux-api"), "0.1");
