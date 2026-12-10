@@ -1,22 +1,17 @@
-/* Core's IDE page. Java is reached only through MeridianCore.call and MeridianCore.start. */
+/* Core's page, in the one Tweaks scheme (MeridianTW). Java is reached only through MeridianCore.call and MeridianCore.start. */
 (function (W) {
   "use strict";
+  var TW = function () { return W.MeridianTW; };
   var panel = "health";
+  var note = "";
   var cbN = 0;
   var watch = 0;
-  function mask(t) {
-    t = t == null ? "" : String(t);
-    try { if (W.MeridianSecrets && typeof MeridianSecrets.mask === "function") return MeridianSecrets.mask(t); } catch (e) {}
-    return t;
-  }
-  function esc(t) {
-    return mask(t).replace(/[&<>"]/g, function (c) {
-      if (c === "&") return "&" + "amp;";
-      if (c === "<") return "&" + "lt;";
-      if (c === ">") return "&" + "gt;";
-      return "&" + "quot;";
-    });
-  }
+  var SECS = [["health", "Health"], ["apps", "Apps"], ["setup", "Setup"], ["upkeep", "Upkeep"], ["system", "System"]];
+  var TABS = {
+    health: [["health", "Health"], ["survival", "Survival"]],
+    upkeep: [["care", "Upkeep"], ["learn", "Learning export"]],
+    system: [["net", "Network"], ["about", "About"]]
+  };
   function bridge() { return W.MeridianCore && typeof MeridianCore.call === "function"; }
   function call(method, args) {
     if (!bridge()) return null;
@@ -29,70 +24,19 @@
     W[name] = function (json) { try { delete W[name]; } catch (e) {} var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
     MeridianCore.start(method, JSON.stringify(args || {}), name);
   }
-  function tree(v, indent) {
-    indent = indent || 0;
-    var pad = new Array(indent + 1).join("  ");
-    if (v == null) return pad + "—";
-    if (typeof v !== "object") return pad + esc(v);
-    if (Array.isArray(v)) {
-      if (!v.length) return pad + "(empty)";
-      return v.map(function (x) { return tree(x, indent); }).join("\n");
-    }
-    var keys = Object.keys(v);
-    if (!keys.length) return pad + "(empty)";
-    return keys.map(function (k) {
-      var val = v[k];
-      if (val && typeof val === "object") return pad + esc(k) + "\n" + tree(val, indent + 1);
-      return pad + esc(k) + ": " + esc(val);
-    }).join("\n");
+  function disconnected() { return TW().empty("Not connected", "Open this page with ?mock=1 to try it, or from Core once the methods are wired."); }
+  function secOf(id) {
+    if (id === "survival") return "health";
+    if (id === "care" || id === "learn") return "upkeep";
+    if (id === "net" || id === "about") return "system";
+    if (id === "apps" || id === "setup") return id;
+    return "health";
   }
-  function empty(msg) { return '<div class="empty">' + esc(msg) + "</div>"; }
-  function disconnected() { return empty("Not connected. Open this page with ?mock=1 to try it, or from Core once the methods are wired."); }
-
-  function healthCard(it, parked) {
-    var h = '<article class="card' + (it.level === 1 ? " lv1" : "") + '">';
-    h += "<h2>" + esc(it.title || it.id) + "</h2>";
-    if (it.why) h += '<p class="why">' + esc(it.why) + "</p>";
-    if (it.where) h += '<p class="where">what you do: ' + esc(it.where) + "</p>";
-    if (it.last) h += '<p class="meta">' + esc(it.last.outcome || "") + (it.last.note ? " · " + esc(it.last.note) : "") + "</p>";
-    if (it.busy) h += '<p class="meta">working · ' + esc(it.busy.step || "") + "</p>";
-    h += '<div class="row">';
-    if (!parked && it.fix != null) h += '<button type="button" class="act" data-repair="' + esc(it.id) + '">' + esc(it.fix) + "</button>";
-    if (!parked) h += '<button type="button" class="quiet" data-leave="' + esc(it.id) + '">Leave it</button>';
-    h += "</div></article>";
-    return h;
-  }
-  function drawHealth(root) {
-    var s = call("health.state", {});
-    if (!s) { root.innerHTML = disconnected(); return; }
-    var html = "<h1>Health</h1>";
-    html += '<p class="sub">' + esc(s.summary || "") + "</p>";
-    html += '<div class="counts"><span>' + esc(s.needYou) + " need you</span><span>" + esc(s.worthALook) + " worth a look</span><span>mode " + esc(s.mode) + "</span></div>";
-    html += '<div class="row">';
-    html += '<button type="button" class="quiet" data-mode="read"' + (s.mode === "read" ? " disabled" : "") + ">Read</button>";
-    html += '<button type="button" class="quiet" data-mode="write"' + (s.mode === "write" ? " disabled" : "") + ">Write</button>";
-    html += "</div>";
-    var items = s.items || [];
-    if (!items.length) html += empty("Nothing in the list.");
-    items.forEach(function (it) { html += healthCard(it, false); });
-    var left = s.left || [];
-    if (left.length) {
-      html += "<h1>Left for a day</h1>";
-      left.forEach(function (it) { html += healthCard(it, true); });
-    }
-    root.innerHTML = html;
-  }
-  function drawTree(root, title, method, args, blurb) {
-    if (!bridge()) { root.innerHTML = "<h1>" + esc(title) + "</h1>" + disconnected(); return; }
-    var s = call(method, args || {});
-    var html = "<h1>" + esc(title) + "</h1>";
-    if (blurb) html += '<p class="sub">' + esc(blurb) + "</p>";
-    if (s == null) html += empty("No answer.");
-    else html += '<div class="card"><div class="tree">' + tree(s) + "</div></div>";
-    if (method === "care.last") html += '<div class="row"><button type="button" class="act" data-start="care.run">Run upkeep</button></div><div id="job"></div>';
-    if (method === "learn.state") html += '<div class="row"><button type="button" class="act" data-start="learn.run">Export</button></div><div id="job"></div>';
-    if (method === "setup.state") html += '<div class="row"><button type="button" class="act" data-start="setup.run">Run setup</button></div><div id="job"></div>';
-    root.innerHTML = html;
+  function outcomeKind(o) {
+    if (o === "PASS") return "ok";
+    if (o === "UNRESOLVED") return "busy";
+    if (o === "FAIL" || o === "BLOCKED" || o === "INFRASTRUCTURE_ERROR") return "bad";
+    return "";
   }
   function sizeOf(n) {
     n = Number(n) || 0;
@@ -100,56 +44,143 @@
     if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
     return (n / 1048576).toFixed(1) + " MB";
   }
-  function gateCard(g) {
-    var h = '<article class="card"><h2>' + esc(g.title || "") + "</h2>";
-    if (g.words) h += '<p class="why">' + esc(g.words) + "</p>";
-    h += '<div class="row">';
-    if (g.link) h += '<a class="act" href="' + esc(g.link) + '">' + esc(g.linkName || g.link) + "</a>";
-    if (g.link2) h += '<a class="act" href="' + esc(g.link2) + '">' + esc(g.link2Name || g.link2) + "</a>";
-    if (g.id === "permission") h += '<button type="button" class="act" data-permit="1">Allow</button>';
-    if (g.copy) h += '<button type="button" class="act" data-copy="' + esc(g.copy) + '">Copy</button>';
-    h += "</div>";
-    if (g.copy) h += '<div class="tree">' + esc(g.copy) + "</div>";
-    h += "</article>";
+  function memText(info) { return info && info.memory ? String(info.memory) : "memory —"; }
+  function batText(info) {
+    if (!info || info.battery == null || info.battery === -1000) return "battery —";
+    return (Number(info.battery) / 10).toFixed(1) + " °C";
+  }
+  function details(obj) {
+    return TW().acts('<button type="button" class="tw-b" data-details="1">Details</button>')
+      + '<div class="tw-fold" hidden>' + TW().pre(JSON.stringify(obj, null, 2)) + "</div>";
+  }
+  function valueRows(obj) {
+    if (obj == null) return TW().empty("No answer", "");
+    if (typeof obj !== "object") return TW().row("Value", String(obj), "");
+    var keys = Object.keys(obj), h = "";
+    keys.forEach(function (k) {
+      var v = obj[k];
+      if (v && typeof v === "object") h += TW().row(k, Array.isArray(v) ? v.length + " items" : Object.keys(v).length + " fields", "");
+      else h += TW().row(k, v == null ? "" : String(v), "");
+    });
+    return h + details(obj);
+  }
+  function healthRow(it, parked) {
+    var ctl = "";
+    if (!parked && it.fix != null) ctl += '<button type="button" class="tw-b" data-repair="' + TW().esc(it.id) + '">' + TW().esc(it.fix) + "</button>";
+    if (!parked) ctl += '<button type="button" class="tw-b" data-leave="' + TW().esc(it.id) + '">Leave it</button>';
+    var h = TW().row(it.title || it.id, it.why || "", ctl);
+    if (it.busy) h += TW().stat("working · " + (it.busy.step || ""), "busy");
+    if (it.last && it.last.outcome) h += TW().stat(it.last.outcome + (it.last.note ? " · " + it.last.note : ""), outcomeKind(it.last.outcome));
     return h;
   }
-  function drawSetup(root) {
+  function drawHealth() {
+    var s = call("health.state", {});
+    if (!s) return disconnected();
+    var h = TW().stat(s.summary || "");
+    h += TW().seg([["read", "Read"], ["write", "Write"]], s.mode, "data-mode");
+    var items = s.items || [];
+    if (!items.length) h += TW().empty("Nothing in the list", "");
+    items.forEach(function (it) { h += healthRow(it, false); });
+    var left = s.left || [];
+    if (left.length) {
+      h += TW().title("Left for a day");
+      left.forEach(function (it) { h += healthRow(it, true); });
+    }
+    return h;
+  }
+  function drawApps() {
+    var s = call("roster", {});
+    if (!s) return disconnected();
+    var apps = s.apps || {}, names = Object.keys(apps);
+    if (!names.length) return TW().empty("No apps", "Core has not seen the family yet.");
+    return names.map(function (id) {
+      var a = apps[id] || {};
+      var on = a.status === "in step";
+      var dot = '<span class="tw-dot' + (on ? " up" : "") + '"></span>';
+      var ver = a.version ? '<span class="tw-note">' + TW().esc(a.version) + "</span>" : "";
+      return TW().row(id, [a.status, a.why].filter(Boolean).join(" · "), dot + ver);
+    }).join("");
+  }
+  function kindOf(id) {
+    id = id || "";
+    if (id.indexOf("termux") === 0) return "termux";
+    if (id.indexOf("pkg:") === 0) return "pkg";
+    if (id.indexOf("model:") === 0) return "model";
+    if (id.indexOf("bin:") === 0) return "bin";
+    if (id.indexOf("search:") === 0) return "search";
+    return "other";
+  }
+  function gateRow(g) {
+    var ctl = "";
+    if (g.link) ctl += '<a class="tw-b" href="' + TW().esc(g.link) + '">' + TW().esc(g.linkName || "Open") + "</a>";
+    if (g.link2) ctl += '<a class="tw-b" href="' + TW().esc(g.link2) + '">' + TW().esc(g.link2Name || "Open") + "</a>";
+    if (g.id === "permission") ctl += '<button type="button" class="tw-b pri" data-permit="1">Allow</button>';
+    if (g.copy) ctl += '<button type="button" class="tw-b" data-copy="' + TW().esc(g.copy) + '">Copy</button>';
+    var h = TW().title("Termux") + TW().row(g.title || "Termux", g.words || "", ctl);
+    if (g.copy) h += TW().pre(g.copy);
+    return h;
+  }
+  function drawSetup() {
     var s = call("setup.state", {});
     if (!s || (!s.lines && !s.gate)) s = call("setup.check", {});
-    if (!s) { root.innerHTML = "<h1>Setup</h1>" + disconnected(); return; }
-    var html = "<h1>Setup</h1>";
-    if (s.why) html += '<p class="why">' + esc(s.why) + "</p>";
-    if (s.gate && s.gate.id) {
-      html += gateCard(s.gate);
-      root.innerHTML = html;
-      return;
+    if (!s) return disconnected();
+    if (s.gate && s.gate.id) return gateRow(s.gate) + (s.why ? TW().stat(s.why, "bad") : "") + (note ? TW().pre(note) : "");
+    var groups = { termux: [], pkg: [], model: [], bin: [], search: [], other: [] };
+    (s.lines || []).forEach(function (it) { (groups[kindOf(it.id)] || groups.other).push(it); });
+    var titles = [["termux", "Termux"], ["pkg", "Packages"], ["model", "Models"], ["bin", "Ports"], ["search", "Search"]];
+    var h = "";
+    if (s.why) h += TW().stat(s.why, "bad");
+    titles.forEach(function (pair) {
+      var list = groups[pair[0]];
+      h += TW().title(pair[1], list.length ? "" : "none");
+      list.forEach(function (it) { h += TW().row(it.words || it.id, it.state || "", ""); });
+    });
+    if (groups.other.length) {
+      h += TW().title("Also");
+      groups.other.forEach(function (it) { h += TW().row(it.words || it.id, it.state || "", ""); });
     }
-    var lines = s.lines || [];
-    if (!lines.length) html += empty("No inventory yet.");
-    lines.forEach(function (it) {
-      html += '<article class="card"><h2>' + esc(it.words || it.id) + '</h2><p class="meta">' + esc(it.state || "") + "</p></article>";
-    });
     var old = s.old || [];
-    html += "<h1>Old leftovers</h1>";
-    if (!old.length) html += empty("None.");
+    h += TW().title("Old leftovers", old.length ? "" : "none");
     old.forEach(function (o) {
-      html += '<article class="card"><h2>' + esc(o.path) + "</h2>";
-      html += '<p class="meta">' + esc(sizeOf(o.bytes)) + (o.what ? " · " + esc(o.what) : "") + "</p>";
-      html += '<button type="button" class="act" data-remove="' + esc(o.path) + '">Remove</button></article>';
+      h += TW().row(o.path, sizeOf(o.bytes) + (o.what ? " · " + o.what : ""), '<button type="button" class="tw-b" data-remove="' + TW().esc(o.path) + '">Remove</button>');
     });
-    html += '<div class="row"><button type="button" class="act" data-start="setup.run">Run setup</button>';
-    html += '<button type="button" class="quiet" data-check="1">Look again</button></div><div id="job"></div>';
-    root.innerHTML = html;
+    if (note) h += TW().pre(note);
+    h += TW().acts('<button type="button" class="tw-b pri" data-start="setup.run">Run setup</button><button type="button" class="tw-b" data-check="1">Look again</button>');
+    return h;
   }
-  function draw(root) {
-    if (panel === "health") drawHealth(root);
-    else if (panel === "roster") drawTree(root, "Apps in step", "roster");
-    else if (panel === "setup") drawSetup(root);
-    else if (panel === "care") drawTree(root, "Upkeep", "care.last");
-    else if (panel === "learn") drawTree(root, "Learning export", "learn.state");
-    else if (panel === "survival") drawTree(root, "Survival", "survival");
-    else if (panel === "net") drawTree(root, "Network", "net.probe");
-    else if (panel === "about") drawTree(root, "About", "core.info");
+  function drawValues(method, action) {
+    if (!bridge()) return disconnected();
+    var s = call(method, {});
+    var h = s == null ? TW().empty("No answer", "") : valueRows(s);
+    if (action) h += TW().acts('<button type="button" class="tw-b pri" data-start="' + action + '">' + TW().esc(action === "care.run" ? "Run upkeep" : "Export") + "</button>");
+    if (note) h += TW().pre(note);
+    return h;
+  }
+  function body() {
+    if (panel === "health") return drawHealth();
+    if (panel === "survival") return drawValues("survival");
+    if (panel === "apps") return drawApps();
+    if (panel === "setup") return drawSetup();
+    if (panel === "care") return drawValues("care.last", "care.run");
+    if (panel === "learn") return drawValues("learn.state", "learn.run");
+    if (panel === "net") return drawValues("net.probe");
+    if (panel === "about") return drawValues("core.info");
+    return disconnected();
+  }
+  function frame(inner) {
+    var info = call("core.info", {}) || {};
+    var strip = '<span class="pg-t">' + TW().esc(memText(info)) + '</span><span class="pg-t">' + TW().esc(batText(info)) + "</span>";
+    var sec = secOf(panel);
+    var html = TW().head("Meridian Core", strip);
+    html += TW().nav(SECS, sec, "data-sec", "Core");
+    if (TABS[sec]) html += TW().tabs(TABS[sec], panel, "data-tab");
+    html += '<div class="tw-page">' + inner + "</div>";
+    return html;
+  }
+  function draw() {
+    var root = document.getElementById("page");
+    if (!root || !W.MeridianTW) return;
+    root.innerHTML = frame(body());
   }
   function stopWatch() { if (watch) { clearInterval(watch); watch = 0; } }
   function gateId(s) { return s && s.gate && s.gate.id ? s.gate.id : ""; }
@@ -158,8 +189,7 @@
     for (var i = 0; i < steps.length; i++) if (steps[i] && steps[i].state === "running") return true;
     return false;
   }
-  /** after Run setup or Allow, the gate is known only once the job's answer is in */
-  function watchSetup(root) {
+  function watchSetup() {
     stopWatch();
     var n = 0, seen = false, was = gateId(call("setup.state", {}));
     watch = setInterval(function () {
@@ -168,7 +198,7 @@
       var s = call("setup.state", {});
       var id = gateId(s), running = stepRunning(s);
       if (running) seen = true;
-      if (id !== was || (seen && !running)) { stopWatch(); draw(root); }
+      if (id !== was || (seen && !running)) { stopWatch(); draw(); }
       else if (n > 45) stopWatch();
     }, 1200);
   }
@@ -176,55 +206,56 @@
   function firstPanel(state) {
     return state && state.ready === true ? "health" : "setup";
   }
+  function show(id) { panel = id; note = ""; stopWatch(); draw(); }
+  function onClick(ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!b) return;
+    if (b.hasAttribute("data-sec")) {
+      var sec = b.getAttribute("data-sec");
+      show(sec === "upkeep" ? "care" : sec === "system" ? "net" : sec);
+      return;
+    }
+    if (b.hasAttribute("data-tab")) { show(b.getAttribute("data-tab")); return; }
+    if (b.hasAttribute("data-details")) {
+      var fold = b.parentElement && b.parentElement.nextElementSibling;
+      if (fold) fold.hidden = !fold.hidden;
+      return;
+    }
+    if (b.hasAttribute("data-repair")) {
+      var id = b.getAttribute("data-repair");
+      b.disabled = true;
+      start("health.repair", { id: id }, function (r) { note = JSON.stringify(r); draw(); });
+      return;
+    }
+    if (b.hasAttribute("data-leave")) { call("health.leave", { id: b.getAttribute("data-leave") }); draw(); return; }
+    if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: b.getAttribute("data-remove") }); draw(); return; }
+    if (b.hasAttribute("data-check")) { note = ""; call("setup.check", {}); draw(); return; }
+    if (b.hasAttribute("data-permit")) { call("setup.permit", {}); watchSetup(); return; }
+    if (b.hasAttribute("data-copy")) {
+      var line = b.getAttribute("data-copy");
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(line); } catch (e) {}
+      b.textContent = "Copied";
+      return;
+    }
+    if (b.hasAttribute("data-mode")) { call("health.mode", { mode: b.getAttribute("data-mode") }); draw(); return; }
+    if (b.hasAttribute("data-start")) {
+      var method = b.getAttribute("data-start");
+      note = "working…";
+      draw();
+      start(method, {}, function (r) {
+        note = typeof r === "string" ? r : JSON.stringify(r, null, 2);
+        draw();
+        if (method === "setup.run") watchSetup();
+      });
+    }
+  }
   function boot() {
     panel = firstPanel(call("setup.state", {}));
-    var root = document.getElementById("main");
-    document.querySelectorAll("nav button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-panel") === panel); });
-    document.querySelector("nav").addEventListener("click", function (ev) {
-      var b = ev.target.closest("button[data-panel]"); if (!b) return;
-      panel = b.getAttribute("data-panel");
-      stopWatch();
-      document.querySelectorAll("nav button").forEach(function (x) { x.classList.toggle("on", x === b); });
-      draw(root);
-    });
-    root.addEventListener("click", function (ev) {
-      var b = ev.target.closest("button"); if (!b) return;
-      if (b.hasAttribute("data-repair")) {
-        var id = b.getAttribute("data-repair");
-        b.disabled = true;
-        start("health.repair", { id: id }, function () { draw(root); });
-      } else if (b.hasAttribute("data-leave")) {
-        call("health.leave", { id: b.getAttribute("data-leave") });
-        draw(root);
-      } else if (b.hasAttribute("data-remove")) {
-        call("setup.removeOld", { path: b.getAttribute("data-remove") });
-        draw(root);
-      } else if (b.hasAttribute("data-check")) {
-        call("setup.check", {});
-        draw(root);
-      } else if (b.hasAttribute("data-permit")) {
-        call("setup.permit", {});
-        watchSetup(root);
-      } else if (b.hasAttribute("data-copy")) {
-        var line = b.getAttribute("data-copy");
-        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(line); } catch (e) {}
-        b.textContent = "Copied";
-      } else if (b.hasAttribute("data-mode")) {
-        call("health.mode", { mode: b.getAttribute("data-mode") });
-        draw(root);
-      } else if (b.hasAttribute("data-start")) {
-        var method = b.getAttribute("data-start");
-        var job = document.getElementById("job");
-        if (job) job.innerHTML = '<p class="meta">working…</p>';
-        start(method, {}, function (r) {
-          if (method === "setup.run") { draw(root); watchSetup(root); return; }
-          if (job) job.innerHTML = '<div class="card"><div class="tree">' + tree(r) + "</div></div>";
-        });
-      }
-    });
-    draw(root);
+    document.addEventListener("click", onClick);
+    draw();
   }
   W.firstPanel = firstPanel;
+  W.coreView = show;
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
     else boot();

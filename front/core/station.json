@@ -36,6 +36,7 @@
   "care/pulse",
   "peer/mesh",
   "hardware/memory-guard",
+  "hardware/battery",
   "library/learn-export",
   "update/setup"
  ],

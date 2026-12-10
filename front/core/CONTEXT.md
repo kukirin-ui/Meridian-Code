@@ -30,4 +30,4 @@ a worker thread. `?mock=1` still runs the page without Java.
 
 ## Page
 
-`web/assets.json` points at front/theme, front/shell's watch and core/secrets. It does not copy those files. Secrets are loaded before the watch.
+`web/assets.json` points at front/theme (including the shared Tweaks scheme, meridian-tw.css and meridian-tw.js), front/shell's watch and core/secrets. It does not copy those files. The page is one screen per section: Health, Apps, Setup, Upkeep, System. Secrets are loaded before the watch. `core.info` includes the memory line and the battery temperature in tenths of a degree (`BatteryTemp.read`, −1000 when unknown).

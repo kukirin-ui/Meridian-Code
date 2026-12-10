@@ -7,6 +7,8 @@
   "meridian-secrets.js": "core/secrets/web/meridian-secrets.js",
   "meridian-watch.js": "front/shell/web/meridian-watch.js",
   "meridian-theme.js": "front/theme/web/meridian-theme.js",
+  "meridian-tw.css": "front/theme/web/meridian-tw.css",
+  "meridian-tw.js": "front/theme/web/meridian-tw.js",
   "meridian-icons.js": "front/theme/web/meridian-icons.js",
   "motion.js": "front/theme/web/motion.js",
   "mfx-design.js": "front/theme/web/mfx-design.js",
