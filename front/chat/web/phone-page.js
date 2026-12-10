@@ -253,11 +253,7 @@
     }
     return SECS.some(function (x) { return x[0] === s; }) ? s : "models";
   }
-  /* the pieces: a title with its outline, a row with its glowing line, a toggle */
-  function tt(t, aside, tail) { return '<div class="tw-t"><b>' + esc(t) + '</b>' + (aside ? '<span>' + esc(aside) + '</span>' : '') + (tail || '') + '</div>'; }
-  function row(name, sentence, ctrl, k) { return '<div class="tw-opt' + (sentence ? "" : " tight") + '"' + (k ? ' data-twk="' + k + '"' : '') + '><div class="tw-l"><b>' + esc(name) + '<em class="tw-ok">✓ saved</em></b>' + (sentence ? '<span>' + esc(sentence) + '</span>' : '') + '</div>' + ctrl + '</div>'; }
-  function tog(attr, on) { return '<label class="tw-tg"><input type="checkbox" ' + attr + (on ? " checked" : "") + '><i></i></label>'; }
-  function fpPanel(t, sub, body) { return '<div class="tw-fp" role="dialog" aria-label="' + esc(t) + '"><div class="tw-fph"><div><b>' + esc(t) + '</b><span>' + esc(sub) + '</span></div><button type="button" class="tw-x" data-pgfpx="1" aria-label="Close">×</button></div><div class="tw-fpb2">' + body + '</div></div>'; }
+  /* titles, rows, toggles and the fast-pick panel: MeridianTW, the one scheme */
 
   /* ---------- Ports: the ports as tiles, the models on the phone ---------- */
   function portsHome() {
@@ -265,7 +261,7 @@
     var PWi = window.MeridianPortWin, ms = meshModels().slice().sort(bySize), online = X.choice === "online", f = fixerModel(), found = foundList();
     var h = PWi ? PWi.cards({ mini: true }) : "";
     if (keyPresent || online) h += '<div class="tw-opt tight"><div class="tw-l"><b>Chat answers with</b></div><div class="tw-seg two sm"><button type="button" data-pgchat="local" class="' + (online ? "" : "on") + '">' + MAIN_PORT + '</button><button type="button" data-pgchat="online" class="' + (online ? "on" : "") + '"' + (typeof ONLINE_OFF !== "undefined" && ONLINE_OFF ? ' aria-disabled="true" title="' + esc(ONLINE_OFF) + '"' : "") + '>Online' + (typeof ONLINE_OFF !== "undefined" && ONLINE_OFF ? " (off)" : "") + '</button></div></div>';
-    h += tt("On this phone", ms.length + " models · tap a port number to put one there");
+    h += MeridianTW.title("On this phone", ms.length + " models · tap a port number to put one there");
     h += '<div class="tw-models">' + ms.map(function (m) {
       var i = X.mesh.models.indexOf(m), b = benchLast(m);
       /* a measured speed, or the one predicted from what other models really did here, always saying which (speed-predict.js) */
@@ -281,11 +277,11 @@
       + (f ? '<button type="button" class="tw-b" data-xmbench="' + X.mesh.models.indexOf(f) + '"' + (benchBusy ? " disabled" : "") + '>' + (benchBusy === f.id ? "Testing…" : "Speed test") + '</button>' : '')
       + '<button type="button" class="tw-b" data-pgfp="files">Model files</button></div>'
       + (sc.msg ? '<p class="tw-note">' + esc(sc.msg) + '</p>' : '') + (meshModels().some(function (m) { return m.missing; }) ? missingNote() : '') + '</div>';
-    if (pg.fp === "found") h += fpPanel("Found on this phone", found.length + " .gguf files not in the list", found.map(function (x) {
+    if (pg.fp === "found") h += MeridianTW.fp("Found on this phone", found.length + " .gguf files not in the list", found.map(function (x) {
       return '<div class="tw-m"><div class="tw-l"><b>' + esc(x.f.path.replace(/^.*\//, "").replace(/\.gguf$/i, "")) + '</b><span>' + (x.f.bytes / 1073741824).toFixed(1) + ' GB · ' + esc(x.f.path.replace(/\/[^\/]*$/, "").replace(TERMUX_HOME, "~")) + '</span></div><button type="button" class="tw-b" data-pgadd="' + x.i + '">Add</button></div>';
     }).join(""));
-    if (pg.fp === "files") { var tu = meshTune(); h += fpPanel("Model files", "rename, move, download, per chat",
-      row("Smallest model first", "With Auto, each message goes to the smallest model that can do it.", tog('id="xmauto"', tu.auto)) + '<div class="tw-legacy">' + meshListBody() + '</div>'); }
+    if (pg.fp === "files") { var tu = meshTune(); h += MeridianTW.fp("Model files", "rename, move, download, per chat",
+      MeridianTW.row("Smallest model first", "With Auto, each message goes to the smallest model that can do it.", MeridianTW.toggle('id="xmauto"', tu.auto)) + '<div class="tw-legacy">' + meshListBody() + '</div>'); }
     return h;
   }
 
@@ -301,14 +297,14 @@
   }
   function guardPage() {
     var g = guard(), o = focusOpt(), tu = meshTune();
-    return tt("Pause", "every model, at any of these", tog('data-pgon="heat"', g.heat.on)) + tiles("heat")
-      + tt("Go on", "when every one is back below", tog('data-pgon="safe"', g.safe.on)) + tiles("safe")
+    return MeridianTW.title("Pause", "every model, at any of these", MeridianTW.toggle('data-pgon="heat"', g.heat.on)) + tiles("heat")
+      + MeridianTW.title("Go on", "when every one is back below", MeridianTW.toggle('data-pgon="safe"', g.safe.on)) + tiles("safe")
       + '<p class="tw-note">With Go on off, a hot answer stops instead of pausing.</p>'
-      + tt("Before a model loads")
-      + row("Quiet the phone", "Stops the apps a model does not need, so it gets their RAM.", tog('data-pgfocus="auto"', o.auto))
-      + '<div class="tw-g2">' + row("Keep Play services", "", tog('data-pgfocus="gms"', o.gms)) + row("Stop Samsung extras", "", tog('data-pgfocus="extras"', o.extras)) + '</div>'
-      + row("Free cached apps' RAM", "Core closes cached background apps before every load.", tog('id="xmfree"', tu.freeRam))
-      + row("Read temperatures", "", '<select class="tw-sel" data-pglive="1">' + LIVE.map(function (o) { return '<option value="' + o[0] + '"' + (liveMode() === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select>')
+      + MeridianTW.title("Before a model loads")
+      + MeridianTW.row("Quiet the phone", "Stops the apps a model does not need, so it gets their RAM.", MeridianTW.toggle('data-pgfocus="auto"', o.auto))
+      + '<div class="tw-g2">' + MeridianTW.row("Keep Play services", "", MeridianTW.toggle('data-pgfocus="gms"', o.gms)) + MeridianTW.row("Stop Samsung extras", "", MeridianTW.toggle('data-pgfocus="extras"', o.extras)) + '</div>'
+      + MeridianTW.row("Free cached apps' RAM", "Core closes cached background apps before every load.", MeridianTW.toggle('id="xmfree"', tu.freeRam))
+      + MeridianTW.row("Read temperatures", "", '<select class="tw-sel" data-pglive="1">' + LIVE.map(function (o) { return '<option value="' + o[0] + '"' + (liveMode() === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select>')
       + '<div class="tw-acts"><button type="button" class="tw-b pri" id="pgfocus"' + (pg.focusBusy || !hasCore() ? " disabled" : "") + '>' + (pg.focusBusy ? "Stopping apps…" : "Quiet now") + '</button>' + (hasCore() ? '' : '<span class="tw-note">needs Meridian Core</span>') + '</div>'
       + (pg.focusMsg ? '<p class="tw-note">' + esc(pg.focusMsg) + '</p>' : '');
   }
@@ -320,25 +316,25 @@
   function serverRole(p) { var t = fwTable(), s = t && t.servers && t.servers[String(p)]; return s ? s.role : ""; }
   function jobPorts(t, j) { var x = t && t.jobs[j]; return x ? x.ports.join("/") : j; }
   function fwPage() {
-    var t = fwTable(), h = tt("Ports", "Always · On demand (minutes, 0 = never) · By hand");
+    var t = fwTable(), h = MeridianTW.title("Ports", "Always · On demand (minutes, 0 = never) · By hand");
     fwPorts().forEach(function (p) {
       var f = fwOf(p), m = window.MeridianPortWin ? MeridianPortWin.modelOf(p) : null, st = window.MeridianPortWin ? MeridianPortWin.state(p) : { k: "" };
       var ctl = '<select class="tw-sel" data-fwkeep="' + p + '">' + KEEP.map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === f.keep ? " selected" : "") + '>' + k[1] + '</option>'; }).join("") + '</select>'
         + '<input class="tw-in fw-idle" data-fwidle="' + p + '" inputmode="numeric" value="' + (f.keep === "demand" ? f.idle : "") + '" placeholder="' + (f.keep === "demand" ? "never" : "-") + '"' + (f.keep === "demand" ? "" : " disabled") + ' aria-label="Minutes before it sleeps">';
       var say = f.keep === "always" ? "never sleeps" : f.keep === "manual" ? "only you start it" : (serverRole(p) === "rerank" ? "the search index wakes it" : "Core starts it") + (f.idle ? ", sleeps after " + f.idle + " min" : ", never sleeps");
-      h += row(p + " · " + portName(p), (m ? m.name : serverRole(p) === "rerank" ? "its reranker file" : "no model") + (st.k === "up" ? " · running" : "") + " · " + say, ctl, "fw" + p);
+      h += MeridianTW.row(p + " · " + portName(p), (m ? m.name : serverRole(p) === "rerank" ? "its reranker file" : "no model") + (st.k === "up" ? " · running" : "") + " · " + say, ctl, "fw" + p);
     });
-    h += tt("Processes", "chains of ports and tools");
+    h += MeridianTW.title("Processes", "chains of ports and tools");
     Object.keys((t && t.processes) || {}).forEach(function (n) {
       var pr = t.processes[n], chain = pr.steps.map(function (st) { return st.job ? st.name + " " + jobPorts(t, st.job) : st.name; }).join(" → ");
-      h += row(n.charAt(0).toUpperCase() + n.slice(1) + (pr.exclusive ? " · alone" : ""), chain, "");
+      h += MeridianTW.row(n.charAt(0).toUpperCase() + n.slice(1) + (pr.exclusive ? " · alone" : ""), chain, "");
     });
     return h;
   }
   /* ---------- the Framework and the MoE master ---------- */
   function pipePage(r) {
     var sg = X.pipeSeg === "moe" ? "moe" : "fw";
-    var h = '<div class="tw-tabs">' + [["fw", "Framework"], ["moe", "MoE master"]].map(function (x) { return '<button type="button" class="' + (x[0] === sg ? "on" : "") + '" data-pgpipe="' + x[0] + '">' + x[1] + '</button>'; }).join("") + '</div>';
+    var h = MeridianTW.tabs([["fw", "Framework"], ["moe", "MoE master"]], sg, "data-pgpipe");
     if (sg === "moe") return h + (window.MeridianMoE ? '<div class="tw-legacy">' + MeridianMoE.card() + '</div>' : '<p class="tw-note">The MoE engine is not loaded.</p>');
     return h + fwPage();
   }
@@ -346,7 +342,7 @@
     var m = llamaModel(), i = m ? X.mesh.models.indexOf(m) : -1, sw = m && m.sweep;
     var h = window.MeridianAutoTune ? '<div class="tw-legacy">' + MeridianAutoTune.card(m) + '</div>' : '<p class="tw-note">Auto-tweak is not loaded.</p>';
     /* the thread sweep: llama-bench at every thread count on the model's own cores; the best counts for writing and reading */
-    if (m) h += tt("Thread sweep", m.name) + row("Threads, one by one", sw ? (sw.err || "Fastest writing at " + sw.tg + " threads, reading at " + sw.pp + ".") : "llama-bench at every thread count on this model's cores.",
+    if (m) h += MeridianTW.title("Thread sweep", m.name) + MeridianTW.row("Threads, one by one", sw ? (sw.err || "Fastest writing at " + sw.tg + " threads, reading at " + sw.pp + ".") : "llama-bench at every thread count on this model's cores.",
       '<button type="button" class="tw-b" data-xmsweep="' + i + '"' + (typeof sweepBusy !== "undefined" && sweepBusy ? " disabled" : "") + '>Sweep</button>');
     return h;
   }
@@ -361,14 +357,15 @@
   }
   function page() {
     var r = readPhone(), s = sec();
-    var head = '<div class="pg-h tw-hd"><button type="button" class="x-ib sm" id="xsclose" aria-label="Close">' + svg("back") + '</button><b class="tw-title">Tweaks</b><div class="pg-strip" id="pghtemps">' + tempsHtml(temps()) + '</div></div>';
+    var head = MeridianTW.head("Tweaks", tempsHtml(temps()), '<button type="button" class="x-ib sm" id="xsclose" aria-label="Close">' + svg("back") + '</button>').replace('class="tw-hd"', 'class="pg-h tw-hd"').replace('<div class="pg-strip">', '<div class="pg-strip" id="pghtemps">');
     if (pickSend) return '<div class="x-sheet pg tw3">' + head + '<p class="tw-note">Choose the model that answers; your message goes out then.</p>' + modelCard() + '</div>';
     return '<div class="x-sheet pg tw3">' + head
-      + '<div class="tw-nav" role="tablist" aria-label="Tweaks">' + SECS.map(function (x) { return '<button type="button" role="tab" data-pgsec="' + x[0] + '" class="' + (x[0] === s ? "on" : "") + '" aria-selected="' + (x[0] === s) + '">' + x[1] + '</button>'; }).join("") + '</div>'
+      + MeridianTW.nav(SECS, s, "data-pgsec", "Tweaks")
       + '<div class="pg-body tw-page" data-pgsecnow="' + s + '">' + body(s, r) + '</div></div>';
   }
   function fitPage() {
-    return '<div class="x-sheet pg tw3"><div class="pg-h tw-hd"><button type="button" class="x-ib sm" id="pgback" aria-label="Back">' + svg("back") + '</button><b class="tw-title">Fit check</b><span class="tw-note" style="margin-left:auto">will it run here?</span></div><div class="tw-page tw-legacy">' + fitBody() + '</div></div>';
+    var hd = MeridianTW.head("Fit check", null, '<button type="button" class="x-ib sm" id="pgback" aria-label="Back">' + svg("back") + '</button>').replace('class="tw-hd"', 'class="pg-h tw-hd"').replace("</b>", '</b><span class="tw-note" style="margin-left:auto">will it run here?</span>');
+    return '<div class="x-sheet pg tw3">' + hd + '<div class="tw-page tw-legacy">' + fitBody() + '</div></div>';
   }
 
   /* ---------- live numbers while the page is open (the inputs are not repainted) ---------- */
