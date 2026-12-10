@@ -27,6 +27,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import meridian.bus.ports.Ports;
+import meridian.checks.health.SelfCheck;
+import meridian.phone.termuxjobs.PageJob;
 import meridian.update.setup.Inventory;
 
 /**
@@ -147,12 +149,15 @@ public final class MeridianSetup {
                 catch (Exception e) { set(c, "translator", "failed", e.getMessage(), null); }   /* optional: the rest goes on */
             }
         }
-        /* 3 Termux */
+        /* 3 Termux: only the first thing that is missing, then the inventory */
         if (!has(c, "com.termux")) { set(c, "termux", "needs", "termux", null); return; }
         if (!has(c, "com.termux.api")) { set(c, "termux", "needs", "termuxapi", null); return; }
-        /* allowed to run Termux commands? a tiny job tells (the one line in Termux only Termux can allow) */
-        set(c, "termux", "running", "checking that Core may run Termux commands", null);
-        if (!job(c, "setup-probe-", "echo MERIDIAN_OK", 45_000).contains("MERIDIAN_OK")) { set(c, "termux", "needs", "connect", null); return; }
+        if (!permitted(c)) { set(c, "termux", "needs", "permission", null); return; }
+        set(c, "termux", "running", "checking that Termux accepts Core", null);
+        JSONObject probe = jobDoc(c, "setup-probe-", "echo MERIDIAN_OK", 45_000, false);
+        String heard = probe.optString("text") + "\n" + probe.optString("err");
+        if ("external".equals(PageJob.refusalKind(heard))) { set(c, "termux", "needs", "external", null); return; }
+        if (!probe.optString("text").contains("MERIDIAN_OK")) { set(c, "termux", "needs", "connect", null); return; }
         set(c, "termux", "done");
         /* 4 Termux's part: look first, and run the script only when something is not already ok */
         set(c, "termuxsetup", "running", "looking at what Termux already has", null);
@@ -168,23 +173,38 @@ public final class MeridianSetup {
     }
 
     static boolean has(Context c, String pkg) { try { c.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; } }
+    static boolean permitted(Context c) { return c.checkSelfPermission("com.termux.permission.RUN_COMMAND") == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+    public static boolean externalApps(Context c) { return prefs(c).getBoolean("externalApps", true); }
 
-    /** a job in Termux through Core's own path (WorkService); its text when it ended, "" when it did not in time */
-    static String job(Context c, String prefix, String script, long waitMs) throws Exception {
+    /** a job in Termux through Core's own path (WorkService); its record when it ended.
+     *  stream is false when the answer we need is Termux's own error (allow-external-apps), which only the result intent carries. */
+    static JSONObject jobDoc(Context c, String prefix, String script, long waitMs) throws Exception { return jobDoc(c, prefix, script, waitMs, true); }
+    static JSONObject jobDoc(Context c, String prefix, String script, long waitMs, boolean stream) throws Exception {
         String id = prefix + System.currentTimeMillis();
-        start(c, id, script);
+        start(c, id, script, stream);
         long t0 = System.currentTimeMillis();
         while (System.currentTimeMillis() - t0 < waitMs) {
             Thread.sleep(1000);
             JSONObject d = work(c, id);
             if (d == null || "running".equals(d.optString("state"))) continue;
-            return d.optString("text");
+            noteExternal(c, d);
+            return d;
         }
-        return "";
+        return new JSONObject();
     }
-    static void start(Context c, String id, String script) {
+    /** externalApps from the job's answer: off only when Termux said allow-external-apps, on when the job actually ran */
+    static void noteExternal(Context c, JSONObject d) {
+        if (d == null || d.length() == 0) return;
+        String heard = d.optString("text") + "\n" + d.optString("err");
+        if ("external".equals(PageJob.refusalKind(heard))) prefs(c).edit().putBoolean("externalApps", false).apply();
+        else if (heard.contains("MERIDIAN_OK") || d.optString("text").contains("\"schema\"")) prefs(c).edit().putBoolean("externalApps", true).apply();
+    }
+    /** its text when it ended, "" when it did not in time */
+    static String job(Context c, String prefix, String script, long waitMs) throws Exception { return jobDoc(c, prefix, script, waitMs).optString("text"); }
+    static void start(Context c, String id, String script) { start(c, id, script, true); }
+    static void start(Context c, String id, String script, boolean stream) {
         c.startForegroundService(new Intent(com.meridian.core.work.WorkService.ACTION).setClass(c, com.meridian.core.work.WorkService.class)
-            .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", script).putExtra("stream", true));
+            .putExtra("kind", "termux").putExtra("app", "core").putExtra("id", id).putExtra("script", script).putExtra("stream", stream));
     }
     static JSONObject work(Context c, String id) { try { String d = FamilyDataProvider.portData(c, "tlm.work.core", id); return d == null ? null : new JSONObject(d); } catch (Exception e) { return null; } }
 
@@ -200,7 +220,7 @@ public final class MeridianSetup {
     static Inventory lookTermux(Context c) throws Exception {
         String body = checkBody(c);
         if (body == null) throw new IllegalStateException("Core's setup script is missing from this build");
-        Inventory inv = Inventory.fromOutput(job(c, "setup-check-", body, 90_000));
+        Inventory inv = Inventory.fromOutput(jobDoc(c, "setup-check-", body, 90_000, false).optString("text"));
         remember(c, inv);
         return inv;
     }
@@ -226,7 +246,7 @@ public final class MeridianSetup {
         catch (Exception e) {
             String why = e.getMessage() == null ? "Termux did not answer" : e.getMessage();
             synchronized (state) { try { state.put("why", why); } catch (Exception ignored) { } }
-            JSONObject o = last == null ? new JSONObject() : stateJson(c);
+            JSONObject o = stateJson(c);
             try { o.put("ok", false).put("why", why); } catch (Exception ignored) { }
             return o;
         }
@@ -376,10 +396,21 @@ public final class MeridianSetup {
     /** automatic repair's "termuxagain": Termux's part runs again (reinstalls what is missing; models already checked are kept) */
     public static void redoTermux(Context c) { prefs(c).edit().remove("termuxSetupVersion").apply(); tick(c, false); }
 
-    /** what the page shows (Core data setup/state is the same) */
+    /** what the page shows (Core data setup/state is the same). gate is the one Termux step still missing, or absent. */
     public static JSONObject stateJson(Context c) {
         synchronized (state) {
-            try { for (String[] s : STEPS) step(s[0]); state.put("presets", presetsJson(c)); return new JSONObject(state.toString()); }
+            try {
+                for (String[] s : STEPS) step(s[0]);
+                state.put("presets", presetsJson(c));
+                JSONObject o = new JSONObject(state.toString());
+                SelfCheck.TermuxStep g = SelfCheck.termuxStep(has(c, "com.termux"), has(c, "com.termux.api"), permitted(c), externalApps(c));
+                if (g == null) o.remove("gate");
+                else o.put("gate", new JSONObject().put("id", g.id).put("title", g.title).put("words", g.words)
+                    .put("copy", g.copy == null ? JSONObject.NULL : g.copy)
+                    .put("link", g.link == null ? JSONObject.NULL : g.link).put("linkName", g.linkName == null ? JSONObject.NULL : g.linkName)
+                    .put("link2", g.link2 == null ? JSONObject.NULL : g.link2).put("link2Name", g.link2Name == null ? JSONObject.NULL : g.link2Name));
+                return o;
+            }
             catch (Exception e) { return new JSONObject(); }
         }
     }

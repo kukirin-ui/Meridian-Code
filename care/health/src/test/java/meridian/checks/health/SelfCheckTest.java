@@ -22,6 +22,39 @@ public class SelfCheckTest {
     }
     static List<String> ids(List<SelfCheck.Finding> l) { List<String> o = new ArrayList<>(); for (SelfCheck.Finding x : l) o.add(x.id); return o; }
 
+    @Test public void eachTermuxGapIsItsOwnStep() {
+        SelfCheck.TermuxStep missing = SelfCheck.termuxStep(false, false, false, false);
+        assertEquals("termux", missing.id);
+        assertEquals("Termux and its add-ons must come from the same place.", missing.words);
+        assertTrue(missing.link.contains("f-droid.org/packages/com.termux/"));
+        assertTrue(missing.link2.contains("github.com/termux/termux-app/releases"));
+        SelfCheck.TermuxStep api = SelfCheck.termuxStep(true, false, false, false);
+        assertEquals("termuxapi", api.id);
+        assertTrue(api.words.contains("same place"));
+        assertTrue(api.link.contains("f-droid.org/packages/com.termux.api/"));
+        assertTrue(api.link2.contains("github.com/termux/termux-api/releases"));
+        SelfCheck.TermuxStep perm = SelfCheck.termuxStep(true, true, false, false);
+        assertEquals("permission", perm.id);
+        assertTrue(perm.words.contains("Run commands in Termux"));
+        assertNull(perm.copy);
+        SelfCheck.TermuxStep ext = SelfCheck.termuxStep(true, true, true, false);
+        assertEquals("external", ext.id);
+        assertEquals(SelfCheck.TERMUX_LINE, ext.copy);
+        assertTrue(ext.copy.contains("allow-external-apps=true"));
+        assertNull("nothing missing, so setup may run", SelfCheck.termuxStep(true, true, true, true));
+        SelfCheck.Facts none = healthy();
+        none.termuxInstalled = false;
+        assertEquals("not installed is only that step", List.of(), ids(SelfCheck.look(none)));
+        SelfCheck.Facts permOnly = healthy();
+        permOnly.termuxPermitted = false;
+        assertEquals(List.of("termuxperm"), ids(SelfCheck.look(permOnly)));
+        SelfCheck.Facts f = healthy();
+        f.externalApps = false;
+        assertEquals("the job's refusal is its own finding", List.of("external"), ids(SelfCheck.look(f)));
+        f.termuxApi = false; f.externalApps = true;
+        assertEquals(List.of("termuxapi"), ids(SelfCheck.look(f)));
+    }
+
     @Test public void anInventoryItemThatIsNotOkIsASetupFinding() {
         SelfCheck.Facts f = healthy();
         f.inventory = List.of(

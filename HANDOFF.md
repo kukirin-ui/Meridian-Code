@@ -76,4 +76,8 @@ Pita Core: pretraga i kartice za model (`engine.pack`), brzina (`engine.speed`),
 
 `MeridianSetup.check` pokrene `--check` kroz postojeći Termux posao i drži zadnji inventar. Stranica Setup nabraja korake običnim riječima, stare datoteke s veličinom i gumbom Remove, i Run setup. Remove briše samo putanju koju je inventar naveo, tek nakon dodira, i to zapiše u Trust Ledger. `setup.check` i `setup.removeOld` su po jedna linija u `CoreActivity.answer`. Stavka koja je missing, bad ili old je nalaz; popravak je `setup`, koji već postoji. Ako je sve već u redu, skripta se ne pokreće.
 
+## C3, Termux nije tu ili ne pušta Core
+
+Setup pokazuje samo prvi korak koji nedostaje, iz `SelfCheck.termuxStep`: Termux, zatim Termux:API, zatim dozvolu "Run commands in Termux", zatim jednu liniju za kopirati. `externalApps` se čita iz odgovora Termux posla (`allow-external-apps`), ne pita se vlasnika. Stranica se osvježi kad taj odgovor stigne. `?mock=1&gate=` pokazuje svaku od četiri kartice.
+
 
