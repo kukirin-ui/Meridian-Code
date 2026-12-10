@@ -45,15 +45,29 @@ public final class CoreApp extends Application {
     /** the mirror's budgets in bytes, never a count (Constitution C7); the old Core's numbers */
     static final int CARDS = 6 << 20, FIXES = 8 << 20, LESSONS = 2 << 20, LEARNED = 6 << 20, DOCS = 1 << 20, ARMS = 1 << 20;
 
+    /** what failed while joining Core's parts (shown by the page's core.info); Core keeps running without that part */
+    public static final java.util.List<String> WIRE_ERRORS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     @Override protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
+        com.meridian.port.Crash.start(this);   /* a crash from here on is written down and shown at the next start */
         wire(this);
+    }
+
+    /**
+     * Android sets the application context only after attachBaseContext returns, so until then
+     * getApplicationContext() is null, and every part that keeps the app context (the data provider's database, the Mind,
+     * the ledger) would fail while being joined. The Application is that context: answer with it.
+     */
+    @Override public Context getApplicationContext() {
+        Context c = super.getApplicationContext();
+        return c != null ? c : this;
     }
 
     @Override public void onCreate() {
         super.onCreate();
-        MemoryGovernor.init(this);
-        Caretaker.schedule(this);
+        step("MemoryGovernor.init", () -> MemoryGovernor.init(this));
+        step("Caretaker.schedule", () -> Caretaker.schedule(this));
     }
 
     @Override public void onTrimMemory(int level) {
@@ -63,22 +77,22 @@ public final class CoreApp extends Application {
 
     static void wire(final Context app) {
         /* the ledger first: every later part records through MindApi.recorder() */
-        LedgerApi.install(app);
-        Survival.install(app);                     /* the Mind's write gate (storage, recovery) */
-        ConstitutionApi.install(app);
-        SettingsApi.install(app);
-        ReasonApi.install(app);
-        EpisodesApi.install(app);
-        LibApi.install(app);                       /* lib.* */
-        LearnedApi.install(app);                   /* the learned namespaces live in the Mind's database */
-        PeerApi.install(app);                      /* peer.* */
-        Lang.install(app);                         /* lang.* */
-        Auralis.install(app);                      /* auralis.* */
-        EngineApi.install(app);                    /* engine.* */
+        step("LedgerApi.install", () -> LedgerApi.install(app));
+        step("Survival.install", () -> Survival.install(app));                     /* the Mind's write gate (storage, recovery) */
+        step("ConstitutionApi.install", () -> ConstitutionApi.install(app));
+        step("SettingsApi.install", () -> SettingsApi.install(app));
+        step("ReasonApi.install", () -> ReasonApi.install(app));
+        step("EpisodesApi.install", () -> EpisodesApi.install(app));
+        step("LibApi.install", () -> LibApi.install(app));                       /* lib.* */
+        step("LearnedApi.install", () -> LearnedApi.install(app));                   /* the learned namespaces live in the Mind's database */
+        step("PeerApi.install", () -> PeerApi.install(app));                      /* peer.* */
+        step("Lang.install", () -> Lang.install(app));                         /* lang.* */
+        step("Auralis.install", () -> Auralis.install(app));                      /* auralis.* */
+        step("EngineApi.install", () -> EngineApi.install(app));                    /* engine.* */
         FamilyDataProvider.extend("mind.", (ctx, method, x, caller) -> MindApi.handle(app, method, x, caller));
 
-        MirrorApi.install(app);
-        mirror(app);
+        step("MirrorApi.install", () -> MirrorApi.install(app));
+        step("mirror", () -> mirror(app));
 
         FamilyDataProvider.on(new FamilyDataProvider.Events() {
             @Override public void started(Context ctx) {
@@ -124,6 +138,12 @@ public final class CoreApp extends Application {
         });
         MirrorApi.text("care", () -> Caretaker.last(app));
         MirrorApi.text("pack", Pack::text);
+    }
+
+    /** one part joined; a failure is kept and logged, and the others are still joined */
+    static void step(String what, Runnable r) {
+        try { r.run(); }
+        catch (Throwable t) { WIRE_ERRORS.add(what + ": " + t); android.util.Log.e("MeridianCore", "joining " + what, t); }
     }
 
     static IntFunction<List<Map<String, Object>>> locked(IntFunction<List<Map<String, Object>>> f) {
