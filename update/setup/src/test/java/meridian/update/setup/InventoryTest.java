@@ -204,7 +204,7 @@ public class InventoryTest {
             assertNotEquals(r, g);
             JSONObject bins = new JSONObject();
             for (String p : PORTS) {
-                String portRecipe = Inventory.recipeSha(recipeText(Integer.parseInt(p)));
+                String portRecipe = Inventory.recipeSha(recipeText(Integer.parseInt(p)));\n                JSONObject entry = new JSONObject().put("recipe", portRecipe).put("file", BIN_SHA);
                 if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
                     Path lib = phone.home.resolve(".meridian/ports/" + p + "/lib/libllama.so");
                     Files.createDirectories(lib.getParent()); Files.writeString(lib, "runtime-library-" + p);
