@@ -69,3 +69,20 @@ What the smali does, including the parts that look unfinished:
 - `networkPosture` puts `error=posture` on the object it already filled, and still returns that object.
 
 Not called from here: `hardware/profiles` `GamePosture`. The watcher still runs `cmd game mode 2` / `cmd game mode 1`. The bubble's "Run kill list" starts `MainActivity` with `run_kill_list`. Nothing in the old tree reads that extra, so `KillerAndroid` is not called from the bubble.
+
+## Pages in the scheme
+
+These pages are drawn with `MeridianTW` (one screen per section, at most five sections, one row per setting). The family rows (Look, Feel, Internet, licences) come from `MfxFamily.parts`, which calls that same scheme.
+
+| Page | Sections |
+|---|---|
+| Settings | Look · Feel · Internet · Gaming · More |
+| Language | Language |
+| System | Device · OS |
+| Hardware | Processor · GPU · Display · Memory · Storage |
+| Battery | Charge · Thermals |
+| Security | Posture · Listening |
+| Documentation | Docs |
+| Privacy | Privacy |
+| About | This app · Family |
+| Support | Support |

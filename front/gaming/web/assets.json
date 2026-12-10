@@ -24,6 +24,8 @@
     "mfx-sound.js": "front/theme/web/mfx-sound.js",
     "meridian-icons.js": "front/theme/web/meridian-icons.js",
     "meridian-theme.js": "front/theme/web/meridian-theme.js",
+    "meridian-tw.css": "front/theme/web/meridian-tw.css",
+    "meridian-tw.js": "front/theme/web/meridian-tw.js",
     "meridian-voice.js": "voice/speak/web/meridian-voice.js",
     "meridian-voice-studio.js": "voice/speak/web/meridian-voice-studio.js",
     "meridian-pulse.js": "care/pulse/web/meridian-pulse.js",

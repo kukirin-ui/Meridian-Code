@@ -600,26 +600,62 @@
     if (k === 'haptics' || k === 'notices') return p[k] === false || p[k] === 'false' || p[k] === '0' ? 'false' : 'true';
     return '';
   }
+  function famInject() {
+    if (!D.getElementById('mfam-css')) { var st = D.createElement('style'); st.id = 'mfam-css'; st.textContent = FAM_CSS; (D.head || D.documentElement).appendChild(st); }
+  }
   function famSeg(k, opts, p, label) {
-    var v = famVal(k, p);
+    var v = famVal(k, p), TW = W.MeridianTW;
+    if (TW) return TW.seg(opts, v, 'data-mfam-v', 'data-mfam-k="' + k + '"');
     return '<div class="mfam-seg seg" role="group" aria-label="' + label + '">' + opts.map(function (o) {
       return '<button type="button" class="ghost' + (v === o[0] ? ' on' : '') + '" aria-pressed="' + (v === o[0]) + '" data-mfam-k="' + k + '" data-mfam-v="' + o[0] + '">' + o[1] + '</button>';
     }).join('') + '</div>';
   }
   function famRow(label, body) { return '<div class="mfam-r setrow"><span class="k">' + label + '</span>' + body + '</div>'; }
+  /* one setting: the scheme's row, then its control (a seg is too wide to sit in the row) */
+  function famLine(label, sentence, control) {
+    var TW = W.MeridianTW;
+    if (!TW) return famRow(label, (control || '') + (sentence ? '<p class="mfam-note">' + sentence + '</p>' : ''));
+    return TW.row(label, sentence || '', '') + (control || '');
+  }
+  function famSwatches(T, acc) {
+    return '<div class="mfam-sw accentrow" role="group" aria-label="' + T.colour + '">' + Object.keys(PAL).map(function (c) {
+      return '<button type="button" class="' + (acc === c ? 'on' : '') + '" aria-pressed="' + (acc === c) + '" aria-label="' + T[c] + '" data-mfam-k="accent" data-mfam-v="' + c + '" style="--sw:' + (FAM_SW[c] || PAL[c][0]) + ';--sw-glow:' + PAL[c][0] + '"></button>';
+    }).join('') + '</div>';
+  }
+  function famRange(T) {
+    return '<div class="mfam-range"><span>' + T.clear + '</span><input type="range" min="0" max="100" step="1" value="' + windowNow() + '" data-mfam-range="window" aria-label="' + T.windowRow + '"><span>' + T.solid + '</span></div>';
+  }
   W.MfxFamily = {
     colours: Object.keys(PAL),
-    html: function () {
+    /* Look, Feel, Internet, More. Callers that section a page use these; html() shows them all. */
+    parts: function () {
+      var TW = W.MeridianTW; if (!TW) return null;
+      famInject();
       var p = readPrefs(), T = famTxt(), acc = accentNow(p);
-      if (!D.getElementById('mfam-css')) { var st = D.createElement('style'); st.id = 'mfam-css'; st.textContent = FAM_CSS; (D.head || D.documentElement).appendChild(st); }
-      var sw = '<div class="mfam-sw accentrow" role="group" aria-label="' + T.colour + '">' + Object.keys(PAL).map(function (c) {
-        return '<button type="button" class="' + (acc === c ? 'on' : '') + '" aria-pressed="' + (acc === c) + '" aria-label="' + T[c] + '" data-mfam-k="accent" data-mfam-v="' + c + '" style="--sw:' + (FAM_SW[c] || PAL[c][0]) + ';--sw-glow:' + PAL[c][0] + '"></button>';
-      }).join('') + '</div>';
+      var look = TW.title(T.look)
+        + famLine(T.theme, '', famSeg('theme', [['system', T.system], ['dark', T.dark], ['light', T.light], ['oled', T.oled]], p, T.theme))
+        + famLine(T.colour, '', famSwatches(T, acc))
+        + famLine(T.windowRow, '', famRange(T));
+      var feel = TW.title(T.feel)
+        + famLine(T.motion, '', famSeg('motion', [['system', T.system], ['full', T.on], ['reduce', T.off]], p, T.motion))
+        + famLine(T.level, '', W.MfxLevel.html())
+        + famLine(T.showcase, T.showcaseNote, famSeg('showcase', [['off', T.off], ['on', T.on]], p, T.showcase))
+        + famLine(T.haptics, '', famSeg('haptics', [['true', T.on], ['false', T.off]], p, T.haptics))
+        + famLine(T.notices, T.noticesNote, famSeg('notices', [['true', T.on], ['false', T.off]], p, T.notices));
+      var more = '<div class="tw-acts"><button type="button" class="tw-b" data-mfam-lic>' + ABOUT_TXT['en'].lic + '</button>'
+        + (W.MeridianReport ? W.MeridianReport.button('tw-b') : '') + '</div>';
+      return { look: look, feel: feel, net: netHtml(), more: more };
+    },
+    html: function () {
+      famInject();
+      var built = this.parts();
+      if (built) return '<div class="tw3">' + built.look + built.feel + built.net + built.more + '</div>';
+      var p = readPrefs(), T = famTxt(), acc = accentNow(p);
       return '<div class="mfam">' +
         '<section class="mfam-g"><b>' + T.look + '</b>' +
           famRow(T.theme, famSeg('theme', [['system', T.system], ['dark', T.dark], ['light', T.light], ['oled', T.oled]], p, T.theme)) +
-          famRow(T.colour, sw) +
-          famRow(T.windowRow, '<div class="mfam-range"><span>' + T.clear + '</span><input type="range" min="0" max="100" step="1" value="' + windowNow() + '" data-mfam-range="window" aria-label="' + T.windowRow + '"><span>' + T.solid + '</span></div>') +
+          famRow(T.colour, famSwatches(T, acc)) +
+          famRow(T.windowRow, famRange(T)) +
         '</section><section class="mfam-g"><b>' + T.feel + '</b>' +
           famRow(T.motion, famSeg('motion', [['system', T.system], ['full', T.on], ['reduce', T.off]], p, T.motion)) +
           famRow(T.level, W.MfxLevel.html()) +
@@ -639,6 +675,11 @@
       : on ? 'On: this app may reach the internet (web search, online models, downloads, updates). The local models always work.'
       : 'Off: nothing this app asks for leaves the phone. The local models always work.';
     if (st.hard) note += ' Hard offline is on in Core: Android drops all internet traffic of the Meridian apps and Termux.';
+    var TW = W.MeridianTW;
+    if (TW) return '<section class="mfam-g">' + TW.title('Internet')
+      + famLine('This app', note, TW.seg([['1', 'On'], ['0', 'Off']], on ? '1' : '0', 'data-mfam-net'))
+      + famLine('Check', '', '<div class="tw-acts"><button type="button" class="tw-b" data-mfam-netcheck>Check the connection</button></div>')
+      + '<p class="tw-note" data-mfam-netres></p></section>';
     return '<section class="mfam-g"><b>Internet</b>' +
       famRow('This app', '<div class="mfam-seg seg" role="group" aria-label="Internet for this app"><button type="button" class="ghost' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-mfam-net="1">On</button><button type="button" class="ghost' + (!on ? ' on' : '') + '" aria-pressed="' + !on + '" data-mfam-net="0">Off</button></div>' +
         '<p class="mfam-note" data-mfam-netnote>' + note + '</p>') +
@@ -654,7 +695,7 @@
       var host = b.closest('.mfam-g'); if (host) host.outerHTML = netHtml();
     }
     if (c && W.MeridianNetProbe) {
-      var out = c.closest('.mfam-r').querySelector('[data-mfam-netres]'); if (out) out.textContent = 'Checking…';
+      var scope = c.closest('.mfam-g') || D; var out = scope.querySelector('[data-mfam-netres]'); if (out) out.textContent = 'Checking…';
       setTimeout(function () {
         var r = W.MeridianNetProbe(), st = W.MeridianNetState();
         if (!out) return;
@@ -687,12 +728,16 @@
       recipes: 'Recipes: written by Alen Požun from his own forum answers, some drafted with AI assistance.',
       lic: 'Licenses', oss: 'Open-source licences', close: 'Close', used: 'Used in' }
   };
-  W.MfxFamily.about = function (cls) {   /* cls: the app's own card class (Chat has its own) */
-    var T = ABOUT_TXT['en'];
-    if (!D.getElementById('mfam-css')) W.MfxFamily.html();   /* the shared styles */
-    return '<article class="' + (cls || 'plate stack') + ' mfam-about"><b>' + T.about + '</b><p>' + T.what + '</p>' +
+  W.MfxFamily.about = function (cls) {   /* cls: the app's own card class (Chat has its own). No cls: the rows only, for a section. */
+    var T = ABOUT_TXT['en'], TW = W.MeridianTW;
+    if (!D.getElementById('mfam-css')) W.MfxFamily.html();
+    if (!TW) return '<article class="' + (cls || 'plate stack') + ' mfam-about"><b>' + T.about + '</b><p>' + T.what + '</p>' +
       '<div class="mfam-seg"><button type="button" class="ghost" data-mfam-url="' + SITE + '">' + T.site + '</button><button type="button" class="ghost" data-mfam-url="' + SITE + 'docs.html">' + T.docs + '</button></div>' +
       '</article>';
+    var inner = TW.title(T.about) + TW.row(T.about, T.what, '')
+      + '<div class="tw-acts"><button type="button" class="tw-b" data-mfam-url="' + SITE + '">' + T.site + '</button><button type="button" class="tw-b" data-mfam-url="' + SITE + 'docs.html">' + T.docs + '</button></div>';
+    if (!cls) return inner;
+    return '<article class="' + cls + ' tw3">' + inner + '</article>';
   };
   /* Licenses: its own page, opened from Settings. The texts are in meridian-licenses.js, read only when the page is opened. */
   function licOpen() {

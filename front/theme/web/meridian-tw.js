@@ -8,10 +8,10 @@
     });
   }
   function pair(it) { return Array.isArray(it) ? [it[0], it[1]] : [it, it]; }
-  function buttons(items, on, attr, tab) {
+  function buttons(items, on, attr, tab, extra) {
     return (items || []).map(function (it) {
       var p = pair(it), id = p[0], label = p[1], selected = String(id) === String(on);
-      return '<button type="button"' + (attr ? " " + attr + '="' + esc(id) + '"' : "") + ' class="' + (selected ? "on" : "") + '"' + (tab ? ' role="tab" aria-selected="' + selected + '"' : "") + ">" + esc(label) + "</button>";
+      return '<button type="button"' + (extra ? " " + extra : "") + (attr ? " " + attr + '="' + esc(id) + '"' : "") + ' class="' + (selected ? "on" : "") + '"' + (tab ? ' role="tab" aria-selected="' + selected + '"' : "") + ">" + esc(label) + "</button>";
     }).join("");
   }
   function title(t, aside, tail) {
@@ -23,8 +23,8 @@
   function toggle(attr, on) {
     return '<label class="tw-tg"><input type="checkbox" ' + (attr || "") + (on ? " checked" : "") + "><i></i></label>";
   }
-  function seg(items, on, attr) {
-    return '<div class="tw-seg">' + buttons(items, on, attr, false) + "</div>";
+  function seg(items, on, attr, extra) {
+    return '<div class="tw-seg">' + buttons(items, on, attr, false, extra) + "</div>";
   }
   function stat(text, kind) {
     return '<div class="tw-stat' + (kind && kind !== "ok" ? " " + esc(kind) : "") + '">' + esc(text) + "</div>";
@@ -38,8 +38,8 @@
     var n = (sections && sections.length) || 1;
     return '<div class="tw-nav" role="tablist"' + (label ? ' aria-label="' + esc(label) + '"' : "") + ' style="--tw-n:' + n + '">' + buttons(sections, on, attr, true) + "</div>";
   }
-  function tabs(items, on, attr) {
-    return '<div class="tw-tabs">' + buttons(items, on, attr, true) + "</div>";
+  function tabs(items, on, attr, extra) {
+    return '<div class="tw-tabs">' + buttons(items, on, attr, true, extra) + "</div>";
   }
   function head(t, stripHtml, leadHtml) {
     var strip = stripHtml == null ? "" : '<div class="pg-strip">' + stripHtml + "</div>";

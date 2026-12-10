@@ -31,6 +31,7 @@
     --ease:cubic-bezier(0.25, 1, 0.5, 1);
     /* Shared frame: page window, top icons and bottom nav use the same ring. */
     --frame-w:1px; --frame-c:var(--accent); --frame-r:16px; --cell-gap:6px; --nav-n:5;
+    --x-bg:#05060a; --x-fg:#F2F3F5; --x-mut:#9AA0AB; --x-line:rgba(255,255,255,.10); --x-a:#FF5A1F; --x-b:#4fd1ff;
     color-scheme: dark;
   }
   html[data-theme="system"] { color-scheme: dark; }
@@ -741,7 +742,9 @@ html:root body .ftab small { display: block; opacity: .65; font-size: .72rem; li
 /*#include meridian-fx.js#*/
 
 /*#include mfx-design.js#*/
-</script></head>
+</script>
+<link rel="stylesheet" href="meridian-tw.css"/>
+</head>
 <body>
 <header>
   <span class="brandlogo" data-mark role="img" aria-label="Meridian"></span>
@@ -794,6 +797,7 @@ html:root body .ftab small { display: block; opacity: .65; font-size: .72rem; li
 <script src="mfx-sound.js"></script>
 <script src="meridian-icons.js"></script>
 <script src="meridian-theme.js"></script>
+<script src="meridian-tw.js"></script>
 <script src="meridian-voice.js"></script>
 <script src="meridian-voice-studio.js"></script>
 <script src="meridian-pulse.js"></script>
@@ -1176,8 +1180,37 @@ function sameText(a, b) {
 function row(k, v) {
   v = String(v || "").trim();
   if (!v || v === "—" || v === "0") return "";
+  if (window.MeridianTW) return MeridianTW.row(k, v, "");
   return '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>';
 }
+var twOn = {};
+function twKey() { return String(view) + ":" + (view === "tools" ? String(more) : ""); }
+function twPage(title, sections) {
+  var T = window.MeridianTW;
+  if (!T || !sections.length) return sections.map(function (s) { return s[2] || ""; }).join("");
+  var key = twKey(), on = twOn[key], i, ok = false, body = "", items = [];
+  for (i = 0; i < sections.length; i++) if (sections[i][0] === on) ok = true;
+  if (!ok) on = sections[0][0];
+  twOn[key] = on;
+  for (i = 0; i < sections.length; i++) {
+    items.push([sections[i][0], sections[i][1]]);
+    if (sections[i][0] === on) body = sections[i][2] || "";
+  }
+  if (!String(body).trim() && T.empty) body = T.empty(title, "Nothing to show on this phone.");
+  return '<div class="tw3">' + T.head(title) + (sections.length > 1 ? T.nav(items, on, "data-twsec") : "") + '<div class="tw-page">' + body + '</div></div>';
+}
+function twLive(name, sentence, html) { return window.MeridianTW ? MeridianTW.row(name, sentence, html) : row(name, sentence); }
+function liveSpan(k, text) { return '<span class="tw-live" data-k="' + k + '">' + esc(text) + '</span>'; }
+function prefSeg(key, opts) {
+  if (!window.MeridianTW) return seg(key, opts);
+  return MeridianTW.seg(opts, prefs[key], "data-val", 'data-pref="' + key + '"');
+}
+document.addEventListener("click", function (ev) {
+  var b = ev.target && ev.target.closest && ev.target.closest("[data-twsec]");
+  if (!b || !b.closest(".tw3")) return;
+  twOn[twKey()] = b.getAttribute("data-twsec");
+  render();
+});
 function coreGrid(p) {
   const cores = p.coresLive || [];
   if (!cores.length) return '<p class="muted">' + ('Android does not let apps read the core clocks on this phone. Meridian Core can read them.') + '</p>';
@@ -1468,14 +1501,15 @@ if (window.MeridianTelemetry) MeridianTelemetry.on(paintTlm);
 setInterval(paintTlm, 2000);
 function paintHardware() {
   if (document.hidden || view !== "hardware") return;
-  const grid = document.querySelector("[data-k='CPU-C']");
-  if (!grid) return;
   const p = live();
-  const cores = p.coresLive || [];
-  if (cores.length) {
-    grid.innerHTML = cores.map(function (c) {
-      return '<div class="core"><span>CPU' + c.id + '</span><b>' + c.mhz + '</b></div>';
-    }).join("");
+  const grid = document.querySelector("[data-k='CPU-C']");
+  if (grid) {
+    const cores = p.coresLive || [];
+    if (cores.length) {
+      grid.innerHTML = cores.map(function (c) {
+        return '<div class="core"><span>CPU' + c.id + '</span><b>' + c.mhz + '</b></div>';
+      }).join("");
+    }
   }
   const clock = document.querySelector("[data-k='H-GPU']");
   const load = document.querySelector("[data-k='H-LOAD']");
@@ -1484,10 +1518,9 @@ function paintHardware() {
 }
 function paintBattery() {
   if (document.hidden || view !== "battery") return;
-  const pct = document.querySelector("[data-k='BatPct']");
-  if (!pct) return;
   const s = phone();
-  pct.textContent = s.battery >= 0 ? s.battery + "%" : "—";
+  const pct = document.querySelector("[data-k='BatPct']");
+  if (pct) pct.textContent = s.battery >= 0 ? s.battery + "%" : "—";
   const temp = document.querySelector("[data-k='BatTemp']");
   if (temp) {
     if (s.tempKnown) temp.textContent = Number(s.temp || 0).toFixed(1) + "°C";
@@ -1495,7 +1528,7 @@ function paintBattery() {
   }
   const state = document.querySelector("[data-k='BatState']");
   if (state) state.textContent = s.state || "Battery";
-  paintBatGraphic(s);
+  if (document.getElementById("batwin")) paintBatGraphic(s);
 }
 function paintGraph() {
   if (document.hidden || view !== "home") return;
@@ -1527,75 +1560,84 @@ function paintGraph() {
 function systemPage() {
   const s = phone();
   const p = live();
-  let html = '<div class="stack"><p class="sec">Device</p><article class="plate">';
-  const identity = uniqueParts([hw(s.model), hw(p.brand), hw(s.rawModel), hw(p.device), hw(p.board)]);
-  html += row("Phone", hw(s.model) || hw(p.device) || "");
-  html += row("Brand", hw(p.brand) || "");
-  html += row("Model", hw(s.rawModel) || "");
-  html += row("Board", hw(p.board || s.platform) || "");
-  html += '</article><p class="sec">Operating system</p><article class="plate">';
-  html += row("Android", s.release);
-  html += row("API", p.sdk);
-  html += row("One UI", p.oneui);
-  html += row("ABI", p.abi || s.abi);
-  html += row("Security patch", p.patch);
-  html += row("Build", p.buildId);
-  html += row("Built", p.built);
-  html += row("Kernel", shortKernel(p.kernel));
-  html += row("Fingerprint", p.fingerprint);
-  html += '</article>';
-  html += advCard(t("advSystemG").replace("{tuning}", t("titleTuning")), [["tuning", t("titleTuning")]]);
-  return html + '</div>';
+  const device = row("Phone", hw(s.model) || hw(p.device) || "")
+    + row("Brand", hw(p.brand) || "")
+    + row("Model", hw(s.rawModel) || "")
+    + row("Board", hw(p.board || s.platform) || "");
+  const os = row("Android", s.release)
+    + row("API", p.sdk)
+    + row("One UI", p.oneui)
+    + row("ABI", p.abi || s.abi)
+    + row("Security patch", p.patch)
+    + row("Build", p.buildId)
+    + row("Built", p.built)
+    + row("Kernel", shortKernel(p.kernel))
+    + row("Fingerprint", p.fingerprint);
+  const adv = advCard(t("advSystemG").replace("{tuning}", t("titleTuning")), [["tuning", t("titleTuning")]]);
+  return twPage(t("titleSystem"), [["device", "Device", device + adv], ["os", "OS", os + adv]]);
 }
 function hardwarePage() {
   const s = phone();
   const p = live();
-  let html = '<div class="stack"><div class="hwhead"><p class="sec">Processor</p><button type="button" id="sharereport">' + esc(t("shareReport")) + '</button></div><article class="plate">';
-  html += row("SoC", hw(p.soc || s.chip));
-  html += row("Hardware", hw(p.hardware));
-  html += row("Platform", hw(s.platform));
-  html += row("CPU", p.cpuinfo);
-  html += row("Cores", p.cores ? String(p.cores) : String((p.coresLive || []).length || ""));
-  html += row("Governor", (p.clocks && p.clocks[0] && p.clocks[0].gov) || "");
-  html += row("Load", p.load1 || "");
-  html += '<div class="kv"><span>Temperatures (Meridian Core)</span><b data-k="H-TEMP">' + esc(tlmLine()) + '</b></div>';
-  html += coreGrid(p);
+  const share = '<button type="button" class="tw-b" id="sharereport">' + esc(t("shareReport")) + '</button>';
+  const cpu = row("SoC", hw(p.soc || s.chip))
+    + row("Hardware", hw(p.hardware))
+    + row("Platform", hw(s.platform))
+    + row("CPU", p.cpuinfo)
+    + row("Cores", p.cores ? String(p.cores) : String((p.coresLive || []).length || ""))
+    + row("Governor", (p.clocks && p.clocks[0] && p.clocks[0].gov) || "")
+    + row("Load", p.load1 || "")
+    + twLive("Temperatures", "Meridian Core", liveSpan("H-TEMP", tlmLine()))
+    + coreGrid(p)
+    + (window.MeridianTW ? MeridianTW.acts(share) : share);
   const renderer = hw(p.renderer || s.gpu);
   const vendor = hw(p.glVendor);
   const maker = hw(p.maker);
-  html += '</article><p class="sec">GPU</p><article class="plate">';
-  html += row("Renderer", renderer);
-  html += row("OpenGL ES", p.egl ? p.egl : "");
-  if (!sameText(p.glVersion, p.egl)) html += row("Driver", p.glVersion);
-  if (vendor && !sameText(vendor, maker) && !/^samsung/i.test(vendor)) html += row("Vendor", vendor);
+  let gpu = row("Renderer", renderer) + row("OpenGL ES", p.egl ? p.egl : "");
+  if (!sameText(p.glVersion, p.egl)) gpu += row("Driver", p.glVersion);
+  if (vendor && !sameText(vendor, maker) && !/^samsung/i.test(vendor)) gpu += row("Vendor", vendor);
   const vulkan = hw(p.vulkan);
-  if (vulkan && !sameText(vulkan, renderer)) html += row("Vulkan", vulkan);
-  if (p.gpuHz > 0) html += '<div class="kv"><span>Clock now</span><b data-k="H-GPU">' + esc(p.gpuHz + " MHz") + '</b></div>';
+  if (vulkan && !sameText(vulkan, renderer)) gpu += row("Vulkan", vulkan);
+  if (p.gpuHz > 0) gpu += twLive("Clock now", "", liveSpan("H-GPU", p.gpuHz + " MHz"));
   const gk = window.G4 && G4.tele && G4.tele.last && G4.tele.last.clk && G4.tele.last.clk.gpu;
-  if (gk) html += '<div class="kv"><span>Limit</span><b data-k="H-GPULIM">' + esc(gk.limit ? gk.limit + " MHz" + (gk.hw ? " of " + gk.hw + " MHz" : "") : "not readable") + '</b></div>';
-  if (p.gpuLoad >= 0) html += '<div class="kv"><span>Load</span><b data-k="H-LOAD">' + esc(p.gpuLoad + "%") + '</b></div>';
-  html += '</article><p class="sec">Display</p><article class="plate">';
-  html += row("Resolution", s.width && s.height ? s.width + " × " + s.height : "");
-  html += row("Refresh", s.hz ? s.hz + " Hz" : "");
-  html += row("Density", s.dpi ? s.dpi + " dpi" : "");
-  html += '</article><p class="sec">Memory</p><article class="plate">';
-  html += row("RAM", gb(p.memTotal));
-  html += row("Type", hw(p.ramType));
-  html += row("Available", gb(p.memFree));
-  html += row("Cached", gb(p.memCached));
-  html += row("Free", gb(p.memRaw));
-  html += row("Virtual", p.swapTotal ? gb(p.swapFree) + " free of " + gb(p.swapTotal) : "");
-  html += '</article><p class="sec">Storage</p><article class="plate">';
-  html += row("Size", gb(p.diskTotal));
-  html += row("Free", gb(p.diskFree));
-  if (p.ufs) html += row("UFS", hw(p.ufs));
+  if (gk) gpu += twLive("Limit", "", liveSpan("H-GPULIM", gk.limit ? gk.limit + " MHz" + (gk.hw ? " of " + gk.hw + " MHz" : "") : "not readable"));
+  if (p.gpuLoad >= 0) gpu += twLive("Load", "", liveSpan("H-LOAD", p.gpuLoad + "%"));
+  const display = row("Resolution", s.width && s.height ? s.width + " × " + s.height : "")
+    + row("Refresh", s.hz ? s.hz + " Hz" : "")
+    + row("Density", s.dpi ? s.dpi + " dpi" : "");
+  const memory = row("RAM", gb(p.memTotal))
+    + row("Type", hw(p.ramType))
+    + row("Available", gb(p.memFree))
+    + row("Cached", gb(p.memCached))
+    + row("Free", gb(p.memRaw))
+    + row("Virtual", p.swapTotal ? gb(p.swapFree) + " free of " + gb(p.swapTotal) : "");
   const ratio = p.zramOrig > 0 && p.zramComp > 0 ? (p.zramOrig / p.zramComp).toFixed(1) + "×" : "";
   const zramLine = p.zramTotal ? gb(p.zramOrig) + " of " + gb(p.zramTotal) + (ratio ? " · " + ratio : "") : "No ZRAM reading on this phone.";
-  html += '<button class="accordion" type="button" id="zramtoggle" aria-expanded="' + (zramOpen ? "true" : "false") + '"><span>ZRAM</span><i class="chev" aria-hidden="true"></i></button><div class="accordion-body" id="zrambody"' + (zramOpen ? "" : " hidden") + '><p class="hwmono">' + esc(zramLine) + '</p></div>';
-  html += '</article><div class="tools"><button class="ghost" type="button" id="copymdreport">' + esc(t("copyMarkdown")) + '</button></div>';
-  html += advCard(t("advHardwareG").replace("{tuning}", t("titleTuning")).replace("{killer}", t("titleKiller")), [["tuning", t("titleTuning")], ["killer", t("titleKiller")]]);
-  html += '</div>';
-  return html;
+  const copy = '<button class="tw-b" type="button" id="copymdreport">' + esc(t("copyMarkdown")) + '</button>';
+  const storage = row("Size", gb(p.diskTotal)) + row("Free", gb(p.diskFree)) + (p.ufs ? row("UFS", hw(p.ufs)) : "")
+    + row("ZRAM", zramLine) + (window.MeridianTW ? MeridianTW.acts(copy) : copy);
+  const adv = advCard(t("advHardwareG").replace("{tuning}", t("titleTuning")).replace("{killer}", t("titleKiller")), [["tuning", t("titleTuning")], ["killer", t("titleKiller")]]);
+  return twPage(t("titleHardware"), [
+    ["cpu", "Processor", cpu + adv],
+    ["gpu", "GPU", gpu + adv],
+    ["display", "Display", display + adv],
+    ["mem", "Memory", memory + adv],
+    ["disk", "Storage", storage + adv]
+  ]);
+}
+function batteryPage() {
+  const s = phone();
+  const adv = advCard(t("advBatteryG").replace("{tuning}", t("titleTuning")), [["tuning", t("titleTuning")]]);
+  const charge = '<p class="tw-note" data-k="BatState">' + esc(s.state || "Battery") + '</p>'
+    + '<b class="batpct" data-k="BatPct">' + (s.battery >= 0 ? s.battery + "%" : "—") + '</b>'
+    + (s.tempKnown ? '<p class="tw-note" data-k="BatTemp">' + Number(s.temp || 0).toFixed(1) + "°C</p>" : "")
+    + batGraphic(s)
+    + row("Voltage", s.voltage ? Number(s.voltage).toFixed(3) + " V" : "")
+    + row("Current", s.currentMa ? s.currentMa + " mA" : "")
+    + row("Charge", s.chargeMah ? s.chargeMah + " mAh" : "");
+  const therm = row("Battery temperature", s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "")
+    + (window.MeridianTW ? MeridianTW.row("Status", heatLabel(s), '<i class="linkdot ' + heatTone(s) + '" aria-hidden="true"></i>') : "");
+  return twPage(t("titleBattery"), [["charge", "Charge", charge + adv], ["heat", "Thermals", therm + adv]]);
 }
 // Android thermal status (PowerManager): 0 none, 1 light, 2 moderate, 3 severe and above. Falls back to battery temperature.
 function heatLevel(s) {
@@ -1609,25 +1651,6 @@ function heatLevel(s) {
 }
 function heatLabel(s) { const l = heatLevel(s); return l === 2 ? "Hot" : l === 1 ? "Warm" : l === 0 ? "Normal" : "Not reported"; }
 function heatTone(s) { const l = heatLevel(s); return l === 2 ? "off" : l === 1 ? "warm" : l === 0 ? "on" : ""; }
-function batteryPage() {
-  const s = phone();
-  let html = '<div class="stack"><article class="plate"><div class="bathead"><div class="batread"><p class="sec" data-k="BatState">' + esc(s.state || "Battery") + '</p>';
-  html += '<b class="batpct" data-k="BatPct">' + (s.battery >= 0 ? s.battery + "%" : "—") + '</b>';
-  if (s.tempKnown) html += '<p class="muted" data-k="BatTemp">' + Number(s.temp || 0).toFixed(1) + "°C</p>";
-  html += '</div>' + batGraphic(s) + '</div>';
-  html += row("Voltage", s.voltage ? Number(s.voltage).toFixed(3) + " V" : "");
-  html += row("Current", s.currentMa ? s.currentMa + " mA" : "");
-  html += row("Charge", s.chargeMah ? s.chargeMah + " mAh" : "");
-  html += '</article>';
-  // Thermals: plain values from Android only. Tuning is where the limits live.
-  html += '<p class="sec">Thermals</p><article class="plate">';
-  html += row("Battery temperature", s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "");
-  html += '<div class="kv linkrow"><span>Status</span><b><i class="linkdot ' + heatTone(s) + '" aria-hidden="true"></i>' + esc(heatLabel(s)) + '</b></div>';
-  html += '</article>';
-  html += advCard(t("advBatteryG").replace("{tuning}", t("titleTuning")), [["tuning", t("titleTuning")]]);
-  html += '</div>';
-  return html;
-}
 let openCmd = "";
 function cmdRows(cmd) {
   const lines = String(cmd || "").split("\n");
@@ -1740,9 +1763,10 @@ applyZoom();
 })();
 // Read-only pointer from an info screen to where its advanced settings already live.
 function advCard(text, targets) {
-  let html = '<article class="plate stack advcard"><b>' + esc(t("advTitle")) + '</b><p class="muted">' + esc(text) + '</p><div class="tools">';
-  targets.forEach(function (x) { html += '<button class="ghost mini" type="button" data-advgo="' + x[0] + '">' + esc(t("advOpen").replace("{x}", x[1])) + '</button>'; });
-  return html + '</div></article>';
+  var btns = "";
+  targets.forEach(function (x) { btns += '<button class="tw-b" type="button" data-advgo="' + x[0] + '">' + esc(t("advOpen").replace("{x}", x[1])) + '</button>'; });
+  if (!window.MeridianTW) return '<p class="muted">' + esc(text) + '</p>' + btns;
+  return MeridianTW.row(t("advTitle"), text, "") + MeridianTW.acts(btns);
 }
 function advGo(where) {
   if (where === "tuning" || where === "killer") {
@@ -2692,53 +2716,59 @@ function securityPage() {
   const p = live();
   const net = netView(p);
   const transport = uniqueParts([n.wifi ? "Wi-Fi" : "", n.cell ? "Cellular" : "", n.vpn ? "VPN" : ""]).join(" · ");
-  let html = '<div class="stack"><article class="plate stack"><b>Network posture</b><p class="muted">This page reads this phone only. It is for the person who holds the handset. Meridian does not scan other machines and does not capture packets.</p></article><article class="plate">';
-  html += row("Transport", transport);
-  html += row("Interface", n.iface || "");
   const rate = function (k) { k = Number(k) || 0; return k >= 1000 ? (k / 1000).toFixed(k >= 100000 ? 0 : 1) + " Mbps" : k + " kbps"; };
-  html += row("Down link", n.downKbps > 0 ? rate(n.downKbps) : "");
-  html += row("Up link", n.upKbps > 0 ? rate(n.upKbps) : "");
-  html += row("Throughput", net.big === "—" ? "" : net.big + " · " + net.sub);
   const dns = uniqueParts(n.dns || []);
-  if (dns.length) html += row("DNS", dns.join(", "));
   const addrs = uniqueParts(n.addrs || []);
-  if (addrs.length) html += row("Addresses", addrs.join(", "));
-  html += "</article>";
   const listeners = uniqueParts(n.listeners || []);
-  if (listeners.length) {
-    html += '<p class="sec">Listening on this phone</p><article class="plate">';
-    html += row("Sockets", listeners.join(", "));
-    html += "</article>";
-  }
-  return html + "</div>";
+  let posture = row("Transport", transport) + row("Interface", n.iface || "")
+    + row("Down link", n.downKbps > 0 ? rate(n.downKbps) : "")
+    + row("Up link", n.upKbps > 0 ? rate(n.upKbps) : "")
+    + row("Throughput", net.big === "—" ? "" : net.big + " · " + net.sub);
+  if (dns.length) posture += row("DNS", dns.join(", "));
+  if (addrs.length) posture += row("Addresses", addrs.join(", "));
+  const note = window.MeridianTW ? MeridianTW.stat("This page reads this phone only. It is for the person who holds the handset. Meridian does not scan other machines and does not capture packets.") : "";
+  const sections = [["posture", "Posture", note + posture]];
+  if (listeners.length) sections.push(["listen", "Listening", row("Sockets", listeners.join(", "))]);
+  return twPage(t("titleSecurity"), sections);
 }
 function docsPage() {
-  function row(icon, title, sub, body, action) {
-    return '<details class="docrow"><summary>' + mark(icon) + '<span><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></span><i class="chev" aria-hidden="true"></i></summary><div class="docbody"><p>' + esc(body) + '</p>' + (action || "") + '</div></details>';
-  }
   function jump(attr, value, label) {
-    return '<button class="ghost" type="button" ' + attr + '="' + value + '">' + esc(label) + '</button>';
+    return '<button class="tw-b" type="button" ' + attr + '="' + value + '">' + esc(label) + '</button>';
   }
-  return '<div class="doclist">'
-    + row("tuning", "Advanced tuning", "CPU, GPU, thermal and memory", "Tuning reads each control first and shows what this phone allows. Writing a value needs Meridian Core or root. You read every command before it runs, and Reset puts the phone's own value back.", jump("data-more", "tuning", "Open Tuning"))
-    + row("killer", "Task killer", "Stop apps you are not using", "Allow usage access so Meridian can list the apps that ran in the last hours. Tick the ones to stop. On Android 14 and newer only a force stop through Meridian Core or root really stops another app. Without it, App info opens each app's page where Force stop is one tap.", jump("data-more", "killer", "Open Task killer"))
-    + '</div>';
+  const T = window.MeridianTW;
+  if (!T) return "";
+  const body = T.row("Advanced tuning", "CPU, GPU, thermal and memory. Tuning reads each control first and shows what this phone allows. Writing a value needs Meridian Core or root. You read every command before it runs, and Reset puts the phone's own value back.", jump("data-more", "tuning", "Open Tuning"))
+    + T.row("Task killer", "Stop apps you are not using. Allow usage access so Meridian can list the apps that ran in the last hours. On Android 14 and newer only a force stop through Meridian Core or root really stops another app.", jump("data-more", "killer", "Open Task killer"));
+  return twPage("Documentation", [["docs", "Docs", body]]);
 }
 function privacyPage() {
-  function card(n, title, body) {
-    return '<article class="policycard"><h3>' + n + '. ' + esc(title) + '</h3><p>' + esc(body) + '</p></article>';
-  }
-  return '<div class="stack"><h2 class="policyhead">Your data is your own</h2>'
-    + card("1", "Zero servers and accounts", "Meridian has no account and no server of its own. Readings stay on this handset. We cannot view, store, or access what this phone measures.")
-    + card("2", "Meridian Core", "Advanced tuning and the strong task killer send commands to Meridian Core's helper on this phone (127.0.0.1 only, with a one-time key). There is no relay. You read a command before it runs.")
-    + card("3", "Usage access", "The task killer reads which apps ran recently only after you allow usage access. That list stays on this phone and is never sent anywhere.")
-    + card("4", "Support mail", "Support mail is manual. The message contains only what you choose to write. The About page can also ask GitHub for the public download count of release files. That request sends no identifier from this phone.")
-    + '</div>';
+  const T = window.MeridianTW;
+  if (!T) return "";
+  const body = T.stat("Your data is your own")
+    + T.row("Zero servers and accounts", "Meridian has no account and no server of its own. Readings stay on this handset. We cannot view, store, or access what this phone measures.", "")
+    + T.row("Meridian Core", "Advanced tuning and the strong task killer send commands to Meridian Core's helper on this phone (127.0.0.1 only, with a one-time key). There is no relay. You read a command before it runs.", "")
+    + T.row("Usage access", "The task killer reads which apps ran recently only after you allow usage access. That list stays on this phone and is never sent anywhere.", "")
+    + T.row("Support mail", "Support mail is manual. The message contains only what you choose to write. The About page can also ask GitHub for the public download count of release files. That request sends no identifier from this phone.", "");
+  return twPage("Privacy", [["privacy", "Privacy", body]]);
 }
-function aboutPage() { return aboutOwnPage() + MfxFamily.about(); }   /* this app's own part, then the family part */
+function aboutPage() {
+  return twPage(t("titleAbout"), [
+    ["app", "This app", aboutOwnPage()],
+    ["family", "Family", window.MfxFamily ? MfxFamily.about() : ""]
+  ]);
+}
 function aboutOwnPage() {
   const shown = savedDownloads() || "—";
-  return '<div class="about-screen"><div class="aboutlogo"><img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false"><span class="logoword">Meridian Gaming</span></div><p class="verpill" id="appversion">' + esc(appVersion()) + '</p><article class="studio-card"><h2><span class="studio-ico" aria-hidden="true">i</span> About Meridian Gaming</h2><h3>Gaming and monitoring</h3><p>' + esc(t("aboutBlurbG")) + '</p><h3><span class="studio-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span> Offline on this phone <span class="localpill">Local only</span></h3><p>' + esc(t("aboutReadingsG")) + '</p><p class="muted" style="margin-top:10px">' + esc(t("downloads")) + ' <b id="dlcount">' + esc(shown) + '</b></p><div class="aboutrow"><button class="aboutbtn" type="button" data-open="mailto:kalyx.solutions@proton.me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>' + esc(t("contactSupport")) + '</button></div></article><hr class="copyrule"><p class="copyfoot">© 2026 Alen Požun (kukirin-ui). All rights reserved.</p></div>';
+  const T = window.MeridianTW;
+  if (!T) return "";
+  return '<img class="aboutart" src="img/meridian-logo.webp" alt="Meridian" draggable="false">'
+    + T.stat("Meridian Gaming")
+    + T.row("Version", "", '<b id="appversion">' + esc(appVersion()) + '</b>')
+    + T.row("Downloads", t("downloads"), '<b id="dlcount">' + esc(shown) + '</b>')
+    + T.row("Gaming and monitoring", t("aboutBlurbG"), "")
+    + T.row("Offline on this phone", t("aboutReadingsG"), "")
+    + T.acts('<button type="button" class="tw-b" data-open="mailto:kalyx.solutions@proton.me">' + esc(t("contactSupport")) + '</button>')
+    + '<p class="tw-note">© 2026 Alen Požun (kukirin-ui). All rights reserved.</p>';
 }
 function seg(key, opts) {
   let html = '<div class="seg">';
@@ -2748,16 +2778,25 @@ function seg(key, opts) {
   return html + '</div>';
 }
 function languagePage() {
-  return '<div class="stack"><article class="plate stack"><b>' + esc(t("language")) + '</b><div class="setrow"><div class="k">' + esc(t("language")) + '</div>' + seg("lang", LANGS) + '</div></article><p class="muted">Language is available on every plan.</p></div>';
+  const T = window.MeridianTW;
+  const body = (T ? T.row(t("language"), "Language is available on every plan.", "") : "") + prefSeg("lang", LANGS);
+  return twPage(t("language"), [["lang", "Language", body]]);
 }
 function settingsPage() {
-  /* the family part (Look, Feel) is the same in all five apps: MfxFamily; this app adds only its own rows */
-  let html = '<div class="stack"><article class="plate stack">' + MfxFamily.html() + '</article><article class="plate stack"><b>Gaming</b>';
-  html += '<div class="setrow"><div class="k">' + esc(t("refresh")) + '</div>' + seg("refresh", [["saver", t("refreshSaver")], ["normal", t("refreshNormal")], ["live", t("refreshLive")]]) + '</div>';
-  html += '<div class="setrow"><div class="k">Privacy</div><p class="muted">Readings stay on this phone. There is no account and no server.</p></div>';
-  html += '<div class="motionpulse" id="motionpulse">' + esc(resolvedMotion() === "full" ? t("motionTestOn") : t("motionTestOff")) + '</div>';
-  html += '</article><div class="pref-actions"><button class="ghost" type="button" id="openhelp">Help</button>' + (window.MeridianImport ? '<button class="ghost" type="button" id="importfam">Import from Meridian Family</button>' : '') + '<button class="ghost" type="button" id="showcheat">' + esc(t("shortcuts")) + '</button></div></div>';
-  return html;
+  const T = window.MeridianTW;
+  const fam = window.MfxFamily && MfxFamily.parts ? MfxFamily.parts() : null;
+  if (!T || !fam) return window.MfxFamily ? MfxFamily.html() : "";
+  const gaming = T.row(t("refresh"), "How often this page reads the phone.", "")
+    + prefSeg("refresh", [["saver", t("refreshSaver")], ["normal", t("refreshNormal")], ["live", t("refreshLive")]])
+    + T.row("Privacy", "Readings stay on this phone. There is no account and no server.", "")
+    + '<div class="motionpulse tw-note" id="motionpulse">' + esc(resolvedMotion() === "full" ? t("motionTestOn") : t("motionTestOff")) + '</div>';
+  const moreHtml = fam.more + T.acts('<button type="button" class="tw-b" id="openhelp">Help</button>'
+    + (window.MeridianImport ? '<button type="button" class="tw-b" id="importfam">Import from Meridian Family</button>' : '')
+    + '<button type="button" class="tw-b" id="showcheat">' + esc(t("shortcuts")) + '</button>');
+  const sections = [["look", "Look", fam.look], ["feel", "Feel", fam.feel]];
+  if (fam.net) sections.push(["net", "Internet", fam.net]);
+  sections.push(["app", "Gaming", gaming], ["more", "More", moreHtml]);
+  return twPage(t("titleSettings"), sections);
 }
 
 
@@ -3426,8 +3465,9 @@ function windowTitle() {
 }
 const SUPPORT_MAIL = "mailto:kalyx.solutions@proton.me?subject=Meridian%20support";
 function supportPage() {   /* questions, bug reports and ideas: an email to the developer */
-  return '<div class="stack"><article class="plate stack" id="support"><b>Support</b><p class="muted">Questions, bug reports and feature ideas: Get support opens an email to the developer.</p>'
-    + '<div class="tools"><button class="btn" id="supportbtn" type="button">Get support</button></div></article></div>';
+  const T = window.MeridianTW;
+  const body = T ? T.row("Support", "Questions, bug reports and feature ideas: Get support opens an email to the developer.", '<button type="button" class="tw-b pri" id="supportbtn">Get support</button>') : "";
+  return twPage("Support", [["support", "Support", body]]);
 }
 // The prompt cursor in the title bar is only for screens where commands are typed or run.
 // Info screens (Dashboard, Hardware, System, Battery, Security) read as plain widgets.
