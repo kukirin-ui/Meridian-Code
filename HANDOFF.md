@@ -68,4 +68,8 @@ Pita Core: pretraga i kartice za model (`engine.pack`), brzina (`engine.speed`),
 
 `atlas/dups/SUMMARY.md` je stari inventar. Nijedna od tih putanja nije u ovom stablu, pa se tu nema što spajati. `atlas/dups/KEPT.md` imenuje svaku grupu i zašto ostaje. `node tools/duplicates.js <app>` piše `atlas/DUPLICATES-<app>.txt` za svaku aplikaciju. Isto tijelo u dvije učitane skripte je signal teme da je stranica zauzeta, čitanje caretaker reda, i poziv Repro ljuske; svako ostaje, iz razloga u KEPT. `TreeLink` je bio drugi primjerak `CardKnowledge`; sada ga zove. `HfClient.fit` je oznaka preuzimanja. `Fit` je može li model raditi. Činjenice agenta nisu Mind.
 
+## C1, provjera prije setupa
+
+`meridian-setup.sh --check` samo gleda i ništa ne mijenja. Zadnja linija je jedan JSON inventar: paketi, modeli i njihov checksum, binarne datoteke, indeks pretrage i njegov napredak, odgovara li pretraga, inačica paketa. `Inventory` je jedini parser. Setup na kraju piše `~/.meridian/installed.json` (inačica, modeli i checksum, vrijeme). Korak čiji su predmeti već u redu se ne ponavlja; STEP linije ostaju. Stare datoteke se samo navedu, ne brišu. `VERSION` je 3 da telefon opet prođe setup i zapiše tu datoteku.
+
 
