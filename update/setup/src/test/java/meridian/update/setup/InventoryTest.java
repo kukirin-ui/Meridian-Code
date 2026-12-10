@@ -413,7 +413,7 @@ public class InventoryTest {
         if (installed) {
             Path m = home.resolve(".meridian");
             Files.createDirectories(m);
-            Files.writeString(m.resolve("installed.json"), "{\"bundle\":\"3\",\"models\":[],\"at\":1}");
+            Files.writeString(m.resolve("installed.json"), "{\"bundle\":\"4\",\"models\":[],\"at\":1}");
             Files.writeString(m.resolve("cards-test.vec"), "{\"n\":2,\"pack\":\"t\"}\na\nb\n");
             Files.createDirectories(home.resolve("models"));
             Files.writeString(home.resolve("models/Qwen3-Embedding-0.6B-Q8_0.gguf"), MODEL);
