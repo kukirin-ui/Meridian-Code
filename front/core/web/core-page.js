@@ -172,8 +172,14 @@
       else if (n > 45) stopWatch();
     }, 1200);
   }
+  /** Setup until this Core's inventory is ready; otherwise Health. No answer yet is Setup. */
+  function firstPanel(state) {
+    return state && state.ready === true ? "health" : "setup";
+  }
   function boot() {
+    panel = firstPanel(call("setup.state", {}));
     var root = document.getElementById("main");
+    document.querySelectorAll("nav button").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-panel") === panel); });
     document.querySelector("nav").addEventListener("click", function (ev) {
       var b = ev.target.closest("button[data-panel]"); if (!b) return;
       panel = b.getAttribute("data-panel");
@@ -218,6 +224,9 @@
     });
     draw(root);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-  else boot();
-})(window);
+  W.firstPanel = firstPanel;
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+    else boot();
+  }
+})(typeof window === "undefined" ? globalThis : window);
