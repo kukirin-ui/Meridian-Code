@@ -2,9 +2,10 @@
    Sharp edges and a cut corner, titles inside an outline, a short glowing line at the start of every option
    (from its top to 70% of its height), values in monospace, one screen per section. */
 .tw3{display:flex;flex-direction:column;overflow:hidden!important;padding-bottom:0}
-.tw3 .tw-hd{flex:none;display:flex;align-items:center;gap:10px;margin:0 0 8px}
-.tw3 .tw-hd .pg-strip{margin-left:auto;display:flex;gap:4px;overflow:hidden}
-.tw3 .tw-hd .pg-t{padding:4px 7px!important;border-radius:2px!important;font:600 11px ui-monospace,Menlo,monospace}
+.tw3 .tw-hd{flex:none;display:flex;align-items:center;gap:10px;margin:0 0 8px;min-width:0}
+.tw3 .tw-hd .tw-title{flex:0 0 auto!important;width:max-content;max-width:none;min-width:max-content;white-space:nowrap;overflow:visible}
+.tw3 .tw-hd .pg-strip{margin-left:auto;display:flex;gap:4px;min-width:0;flex:0 1 auto;overflow:hidden;justify-content:flex-end}
+.tw3 .tw-hd .pg-t{padding:4px 7px!important;border-radius:2px!important;font:600 11px ui-monospace,Menlo,monospace;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tw3 .tw-hd .pg-t svg{display:none}
 .tw-title{position:relative;flex:none!important;padding:5px 12px 5px 10px;font-size:16px;letter-spacing:.02em;border:1px solid color-mix(in srgb,var(--x-a) 60%,var(--x-line));clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%);background:linear-gradient(100deg,color-mix(in srgb,var(--x-a) 16%,transparent),transparent 70%);box-shadow:inset 0 0 14px -6px var(--x-a)}
 .tw3 .tw-nav{flex:none;display:grid;grid-template-columns:repeat(var(--tw-n, 5),1fr);border:1px solid var(--x-line);border-radius:3px;overflow:hidden;margin:0 0 8px;background:rgba(0,0,0,.2)}
