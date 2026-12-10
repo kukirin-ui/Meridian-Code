@@ -6,7 +6,9 @@ PORTS="$HOME/.meridian/search-ports"
 . "$PORTS"
 case "$EP" in ''|*[!0-9]*) echo "ERROR embedding port is not set"; exit 2;; esac
 PORT=$EP
-MODEL="$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
+MODEL=$(sed -n "s/^MODEL='\\([^']*\\)'.*/\\1/p" "$HOME/.meridian/ports/$PORT/preset.env" 2>/dev/null | head -n 1)
+# the model is the owner's choice (port $PORT's preset); the pinned file is only the default when no preset names one
+[ -n "$MODEL" ] || MODEL="$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
 # Every port owns its executable. Do not select whichever llama-server happens to be first on Termux PATH.
 PORT_DIR="$HOME/.meridian/ports/$PORT"
 SERVER="$PORT_DIR/bin/llama-server"
