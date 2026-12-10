@@ -27,7 +27,39 @@
   }
   function tree(name) { return { ok: true, name: name, at: Date.now(), note: "sample, from the mock" }; }
   var mockOld = [{ path: "/data/data/com.termux/files/home/.meridian/reranker-old.sh", what: "left by an older Meridian", bytes: 4 }];
+  var TERMUX_LINE = "mkdir -p ~/.termux && echo \"allow-external-apps=true\" >> ~/.termux/termux.properties && termux-reload-settings";
+  function qv(name) {
+    var m = new RegExp("[?&]" + name + "=([^&]*)").exec(location.search);
+    return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : "";
+  }
+  /** ?gate= picks one card. The words are SelfCheck.termuxStep's; the choice is not made here. */
+  function mockGate(id) {
+    if (id === "termux") return {
+      id: "termux", title: "Termux is not installed.",
+      words: "Termux and its add-ons must come from the same place.",
+      link: "https://f-droid.org/packages/com.termux/", linkName: "Termux on F-Droid",
+      link2: "https://github.com/termux/termux-app/releases", link2Name: "Termux on GitHub"
+    };
+    if (id === "termuxapi") return {
+      id: "termuxapi", title: "Termux:API is not installed.",
+      words: "Phone features need Termux:API, from the same place as Termux.",
+      link: "https://f-droid.org/packages/com.termux.api/", linkName: "Termux:API on F-Droid",
+      link2: "https://github.com/termux/termux-api/releases", link2Name: "Termux:API on GitHub"
+    };
+    if (id === "permission") return {
+      id: "permission", title: "Core is not allowed to run commands in Termux.",
+      words: "Android asks once: Run commands in Termux."
+    };
+    if (id === "external") return {
+      id: "external", title: "Termux is not accepting commands from other apps.",
+      words: "Copy this line into Termux and press Enter. Core sees it from the next job; you do not have to say it worked.",
+      copy: TERMUX_LINE
+    };
+    return null;
+  }
   function mockSetup() {
+    var g = mockGate(qv("gate"));
+    if (g) return { gate: g, ready: false };
     return {
       lines: [
         { id: "pkg:llama-cpp", state: "ok", words: "llama-cpp is installed (0.0.1)." },
@@ -60,6 +92,7 @@
       }
     };
     else if (method === "setup.state" || method === "setup.check") r = mockSetup();
+    else if (method === "setup.permit") r = { ok: true };
     else if (method === "setup.removeOld") {
       mockOld = mockOld.filter(function (o) { return o.path !== a.path; });
       r = mockSetup();

@@ -105,7 +105,9 @@ public final class Maintenance {
             f.inventory = inv;
         } catch (Throwable ignored) { }
         try { c.getPackageManager().getPackageInfo("com.termux", 0); f.termuxInstalled = true; } catch (Throwable notInstalled) { f.termuxInstalled = false; }
+        try { c.getPackageManager().getPackageInfo("com.termux.api", 0); f.termuxApi = true; } catch (Throwable notInstalled) { f.termuxApi = false; }
         f.termuxPermitted = c.checkSelfPermission("com.termux.permission.RUN_COMMAND") == PackageManager.PERMISSION_GRANTED;
+        f.externalApps = MeridianSetup.externalApps(c);
         f.searchWhy = prefs(c).getString("searchWhy", ""); f.searchUp = searchUp();
         List<SelfCheck.Crash> crashes = new ArrayList<>();
         for (String v : FamilyDataProvider.values(c, "crash")) try { JSONObject r = new JSONObject(v); crashes.add(new SelfCheck.Crash(r.optString("app"), r.optLong("at"), r.optString("what"))); } catch (Throwable ignored) { }

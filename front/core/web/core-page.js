@@ -3,6 +3,7 @@
   "use strict";
   var panel = "health";
   var cbN = 0;
+  var watch = 0;
   function mask(t) {
     t = t == null ? "" : String(t);
     try { if (W.MeridianSecrets && typeof MeridianSecrets.mask === "function") return MeridianSecrets.mask(t); } catch (e) {}
@@ -99,12 +100,30 @@
     if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
     return (n / 1048576).toFixed(1) + " MB";
   }
+  function gateCard(g) {
+    var h = '<article class="card"><h2>' + esc(g.title || "") + "</h2>";
+    if (g.words) h += '<p class="why">' + esc(g.words) + "</p>";
+    h += '<div class="row">';
+    if (g.link) h += '<a class="act" href="' + esc(g.link) + '">' + esc(g.linkName || g.link) + "</a>";
+    if (g.link2) h += '<a class="act" href="' + esc(g.link2) + '">' + esc(g.link2Name || g.link2) + "</a>";
+    if (g.id === "permission") h += '<button type="button" class="act" data-permit="1">Allow</button>';
+    if (g.copy) h += '<button type="button" class="act" data-copy="' + esc(g.copy) + '">Copy</button>';
+    h += "</div>";
+    if (g.copy) h += '<div class="tree">' + esc(g.copy) + "</div>";
+    h += "</article>";
+    return h;
+  }
   function drawSetup(root) {
     var s = call("setup.state", {});
-    if (!s || !s.lines) s = call("setup.check", {});
+    if (!s || (!s.lines && !s.gate)) s = call("setup.check", {});
     if (!s) { root.innerHTML = "<h1>Setup</h1>" + disconnected(); return; }
     var html = "<h1>Setup</h1>";
     if (s.why) html += '<p class="why">' + esc(s.why) + "</p>";
+    if (s.gate && s.gate.id) {
+      html += gateCard(s.gate);
+      root.innerHTML = html;
+      return;
+    }
     var lines = s.lines || [];
     if (!lines.length) html += empty("No inventory yet.");
     lines.forEach(function (it) {
@@ -125,18 +144,40 @@
   function draw(root) {
     if (panel === "health") drawHealth(root);
     else if (panel === "roster") drawTree(root, "Apps in step", "roster");
-    if (panel === "setup") drawSetup(root);
+    else if (panel === "setup") drawSetup(root);
     else if (panel === "care") drawTree(root, "Upkeep", "care.last");
     else if (panel === "learn") drawTree(root, "Learning export", "learn.state");
     else if (panel === "survival") drawTree(root, "Survival", "survival");
     else if (panel === "net") drawTree(root, "Network", "net.probe");
     else if (panel === "about") drawTree(root, "About", "core.info");
   }
+  function stopWatch() { if (watch) { clearInterval(watch); watch = 0; } }
+  function gateId(s) { return s && s.gate && s.gate.id ? s.gate.id : ""; }
+  function stepRunning(s) {
+    var steps = (s && s.steps) || [];
+    for (var i = 0; i < steps.length; i++) if (steps[i] && steps[i].state === "running") return true;
+    return false;
+  }
+  /** after Run setup or Allow, the gate is known only once the job's answer is in */
+  function watchSetup(root) {
+    stopWatch();
+    var n = 0, seen = false, was = gateId(call("setup.state", {}));
+    watch = setInterval(function () {
+      if (panel !== "setup") { stopWatch(); return; }
+      n++;
+      var s = call("setup.state", {});
+      var id = gateId(s), running = stepRunning(s);
+      if (running) seen = true;
+      if (id !== was || (seen && !running)) { stopWatch(); draw(root); }
+      else if (n > 45) stopWatch();
+    }, 1200);
+  }
   function boot() {
     var root = document.getElementById("main");
     document.querySelector("nav").addEventListener("click", function (ev) {
       var b = ev.target.closest("button[data-panel]"); if (!b) return;
       panel = b.getAttribute("data-panel");
+      stopWatch();
       document.querySelectorAll("nav button").forEach(function (x) { x.classList.toggle("on", x === b); });
       draw(root);
     });
@@ -155,6 +196,13 @@
       } else if (b.hasAttribute("data-check")) {
         call("setup.check", {});
         draw(root);
+      } else if (b.hasAttribute("data-permit")) {
+        call("setup.permit", {});
+        watchSetup(root);
+      } else if (b.hasAttribute("data-copy")) {
+        var line = b.getAttribute("data-copy");
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(line); } catch (e) {}
+        b.textContent = "Copied";
       } else if (b.hasAttribute("data-mode")) {
         call("health.mode", { mode: b.getAttribute("data-mode") });
         draw(root);
@@ -163,6 +211,7 @@
         var job = document.getElementById("job");
         if (job) job.innerHTML = '<p class="meta">working…</p>';
         start(method, {}, function (r) {
+          if (method === "setup.run") { draw(root); watchSetup(root); return; }
           if (job) job.innerHTML = '<div class="card"><div class="tree">' + tree(r) + "</div></div>";
         });
       }

@@ -86,7 +86,7 @@ public final class SelfCheck {
         public long deepCheckedAt;
         public List<String> careFailed = List.of();
         public List<SetupStep> setup = List.of();
-        public boolean termuxInstalled, termuxPermitted = true;
+        public boolean termuxInstalled, termuxPermitted = true, termuxApi = true, externalApps = true;
         public String searchWhy = ""; public boolean searchUp;
         public List<Crash> crashes = List.of(); public long crashSeen;
         public List<Err> errors = List.of(); public Map<String, Long> errorRepairedAt = Map.of();
@@ -127,6 +127,7 @@ public final class SelfCheck {
         for (SetupStep s : f.setup) {
             if ("termuxsetup".equals(s.id) && "done".equals(s.state)) termuxReady = true;
             if ("done".equals(s.state) || "running".equals(s.state) || "optional".equals(s.state)) continue;
+            if ("permission".equals(s.detail) || "external".equals(s.detail)) continue;
             out.add(setupFinding(s));
         }
         for (String[] row : f.inventory) {
@@ -142,9 +143,16 @@ public final class SelfCheck {
                 ? "this time Termux said: " + f.searchWhy.trim() : "this time Termux gave no answer: it may not be running, or Meridian may not be allowed to run commands in it (Core's helper or Termux's permission).")
                 + " Plain word search still works.", "Try to start it again in Termux and wait until it answers", true, null));
         /* 6 Termux's run permission */
+        if (f.termuxInstalled && !f.termuxApi)
+            out.add(new Finding("termuxapi", 2, "Termux:API is not installed.", "Phone features need Termux:API, from the same place as Termux.", null, false,
+                "Settings › Meridian setup › Get Termux:API (F-Droid)"));
         if (f.termuxInstalled && !f.termuxPermitted)
             out.add(new Finding("termuxperm", 2, "Core may not start Termux jobs.", "Models, search and Parallel's sandbox all run in Termux.", null, false,
                 "Android Settings › Apps › Meridian Core › Permissions › Additional permissions › Run commands in Termux"));
+        if (f.termuxInstalled && f.termuxPermitted && f.termuxApi && !f.externalApps)
+            out.add(new Finding("external", 2, "Termux is not accepting commands from other apps.",
+                "Termux ignores other apps until allow-external-apps is on. Core reads that from the job's answer.", null, false,
+                "Settings › Meridian setup › the line to copy into Termux"));
         /* 7 apps that stopped, not seen yet */
         long newest = 0; int n = 0; String first = null;
         for (Crash c : f.crashes) {
@@ -187,6 +195,33 @@ public final class SelfCheck {
         for (Finding x : out) said.add(x.id);
         for (Node node : f.pulse) out.addAll(beatFindings(node, said));
         return out;
+    }
+
+    /** the one setup step still missing, or null when Termux can run Core's jobs. Recorded facts, no Android. */
+    public static final class TermuxStep {
+        public final String id, title, words, copy, link, linkName, link2, link2Name;
+        TermuxStep(String id, String title, String words, String copy, String link, String linkName, String link2, String link2Name) {
+            this.id = id; this.title = title; this.words = words; this.copy = copy; this.link = link; this.linkName = linkName; this.link2 = link2; this.link2Name = link2Name;
+        }
+    }
+
+    public static final String TERMUX_LINE = "mkdir -p ~/.termux && echo \"allow-external-apps=true\" >> ~/.termux/termux.properties && termux-reload-settings";
+
+    public static TermuxStep termuxStep(boolean installed, boolean api, boolean permitted, boolean external) {
+        if (!installed) return new TermuxStep("termux", "Termux is not installed.",
+            "Termux and its add-ons must come from the same place.", null,
+            "https://f-droid.org/packages/com.termux/", "Termux on F-Droid",
+            "https://github.com/termux/termux-app/releases", "Termux on GitHub");
+        if (!api) return new TermuxStep("termuxapi", "Termux:API is not installed.",
+            "Phone features need Termux:API, from the same place as Termux.", null,
+            "https://f-droid.org/packages/com.termux.api/", "Termux:API on F-Droid",
+            "https://github.com/termux/termux-api/releases", "Termux:API on GitHub");
+        if (!permitted) return new TermuxStep("permission", "Core is not allowed to run commands in Termux.",
+            "Android asks once: Run commands in Termux.", null, null, null, null, null);
+        if (!external) return new TermuxStep("external", "Termux is not accepting commands from other apps.",
+            "Copy this line into Termux and press Enter. Core sees it from the next job; you do not have to say it worked.",
+            TERMUX_LINE, null, null, null, null);
+        return null;
     }
 
     static Finding setupFinding(SetupStep s) {
