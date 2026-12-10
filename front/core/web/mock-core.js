@@ -8,6 +8,7 @@
     return { id: id, level: level, title: title, why: why, fix: fix, auto: auto, where: where, triesToday: 0, autoNow: false };
   }
   var items = [
+    item("ledger", 2, "Check the knowledge database and the Trust Ledger again before anything else is written", "The apps' writes wait until that check passes, so a damaged card cannot spread into the other apps on this phone.", "Check the knowledge database and the Trust Ledger again", true, null),
     item("search", 1, "Search by meaning is off", "The embedding server on this phone is not answering.", "Start it", false, null),
     item("theme", 2, "Theme was not published", "prm.theme has no envelope yet.", null, false, "Open Chat once so it publishes the theme.")
   ];

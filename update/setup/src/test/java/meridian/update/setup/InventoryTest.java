@@ -237,8 +237,12 @@ public class InventoryTest {
             + "function need(s){if(html().indexOf(s)<0){console.error('missing '+s+'\\n'+html().slice(0,500));process.exit(2);}}"
             + "function ban(s){if(html().indexOf(s)>=0){console.error('banned '+s);process.exit(3);}}"
             + "need('Meridian Core');need('MEM 20%');need('BAT 31°');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Old leftovers');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
-            + "const views={health:['tw-stat','tw-seg','Leave it','Survival','FAIL'],apps:['tw-dot up','in step'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['wifi','Details'],about:['4.0.0','Details']};"
-            + "Object.keys(views).forEach(function(id){c.coreView(id);views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});";
+            + "const views={health:['tw-stat','tw-seg','Leave it','Survival','FAIL','tw-find','>Repair<','Trust Ledger again before'],apps:['tw-dot up','in step'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['wifi','Details'],about:['4.0.0','Details']};"
+            + "Object.keys(views).forEach(function(id){c.coreView(id);views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});"
+            + "c.coreView('health');"
+            + "var h=html();var i=h.indexOf('class=\"tw-find\"');var s=h.indexOf('<span>',i);var a=h.indexOf('class=\"tw-acts\"',s);"
+            + "if(!(i>=0&&s>i&&a>s)){console.error('finding order');process.exit(6);}"
+            + "if(/<button[^>]*>[^<]*Trust Ledger/.test(h)){console.error('fix text is a button');process.exit(5);}";
         ProcessBuilder pb = new ProcessBuilder("node", "-e", js);
         pb.redirectErrorStream(true);
         Process p = pb.start();

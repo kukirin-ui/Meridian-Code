@@ -69,10 +69,14 @@
     return h + details(obj);
   }
   function healthRow(it, parked) {
-    var ctl = "";
-    if (!parked && it.fix != null) ctl += '<button type="button" class="tw-b" data-repair="' + TW().esc(it.id) + '">' + TW().esc(it.fix) + "</button>";
-    if (!parked) ctl += '<button type="button" class="tw-b" data-leave="' + TW().esc(it.id) + '">Leave it</button>';
-    var h = TW().row(it.title || it.id, it.why || "", ctl);
+    var why = it.why || "";
+    var fix = it.fix == null ? "" : String(it.fix);
+    var sentence = why;
+    if (fix && sentence.indexOf(fix) < 0) sentence = sentence ? sentence + " " + fix : fix;
+    var acts = "";
+    if (!parked && it.fix != null) acts += '<button type="button" class="tw-b pri" data-repair="' + TW().esc(it.id) + '">Repair</button>';
+    if (!parked) acts += '<button type="button" class="tw-b" data-leave="' + TW().esc(it.id) + '">Leave it</button>';
+    var h = TW().finding(it.title || it.id, sentence, acts);
     if (it.busy) h += TW().stat("working · " + (it.busy.step || ""), "busy");
     if (it.last && it.last.outcome) h += TW().stat(it.last.outcome + (it.last.note ? " · " + it.last.note : ""), outcomeKind(it.last.outcome));
     return h;
