@@ -1,7 +1,13 @@
 package meridian.update.setup;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -101,8 +107,15 @@ public final class Inventory {
     /**
      * What this Core brings, one fact a line, for `meridian-setup.sh --check`. Ports are read from the one table.
      * The search index is not a llama server, so it is not a bin. Package versions are empty: any installed one is ok.
+     * A port whose build recipe is on disk (`ports/PORT/conf/build.env`, or `../../ports` from this station) names that
+     * recipe's checksum on its bin line and the recipe itself on a cmake line. The setup script holds neither.
      */
     public static String want(String manifestJson, int bundle) {
+        return want(manifestJson, bundle, recipesFromDisk());
+    }
+
+    /** the same list, with each port's build recipe (the text of its build.env) supplied by the caller */
+    public static String want(String manifestJson, int bundle, Map<String, String> recipes) {
         StringBuilder b = new StringBuilder();
         b.append("bundle ").append(bundle).append('\n');
         for (String p : new String[] { "llama-cpp", "python", "nodejs", "clang", "make", "curl", "util-linux" }) b.append("pkg ").append(p).append('\n');
@@ -115,10 +128,48 @@ public final class Inventory {
                 b.append("model embedding ").append(f.optString("name")).append(' ').append(f.optString("sha")).append(' ').append(f.optLong("size")).append('\n');
             }
         } catch (JSONException e) { throw new IllegalArgumentException(e.getMessage()); }
-        for (String[] row : Ports.MODELS) if (!"search".equals(row[1])) b.append("bin ").append(row[0]).append('\n');
+        for (String[] row : Ports.MODELS) {
+            if ("search".equals(row[1])) continue;
+            String text = recipes == null ? "" : recipes.getOrDefault(row[0], "");
+            text = text.trim().replaceAll("\\s+", " ");
+            if (text.isEmpty()) b.append("bin ").append(row[0]).append('\n');
+            else {
+                String sha = sha256(text);
+                b.append("bin ").append(row[0]).append(' ').append(sha).append('\n');
+                b.append("cmake ").append(row[0]).append(' ').append(sha).append(' ').append(text).append('\n');
+            }
+        }
         int search = Ports.model("search");
         if (search > 0) b.append("search 0 ").append(search).append('\n');
         return b.toString();
+    }
+
+    /** the build recipes beside this tree: `ports/PORT/conf/build.env`, found from the repo root or from this station */
+    static Map<String, String> recipesFromDisk() {
+        Map<String, String> m = new LinkedHashMap<>();
+        Path root = Path.of("ports");
+        if (!Files.isDirectory(root)) root = Path.of("../../ports");
+        if (!Files.isDirectory(root)) return m;
+        for (String[] row : Ports.MODELS) {
+            if ("search".equals(row[1])) continue;
+            Path f = root.resolve(row[0]).resolve("conf").resolve("build.env");
+            try {
+                if (Files.isRegularFile(f)) {
+                    String text = Files.readString(f).trim();
+                    if (!text.isEmpty()) m.put(row[0], text);
+                }
+            } catch (Exception ignored) { }
+        }
+        return m;
+    }
+
+    static String sha256(String text) {
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            StringBuilder b = new StringBuilder();
+            for (byte x : d) b.append(String.format("%02x", x));
+            return b.toString();
+        } catch (Exception e) { throw new IllegalStateException(e); }
     }
 
     static String words(Item i) {

@@ -14,6 +14,8 @@ import java.util.Map;
 
 import meridian.bus.ports.Ports;
 
+import org.json.JSONObject;
+
 import org.junit.Test;
 
 /** `--check` only looks. The recorded inventory is what a finished phone prints, and the parser reads that line. */
@@ -150,16 +152,112 @@ public class InventoryTest {
         for (String[] row : Ports.MODELS) assertFalse("the setup script holds no port of its own", sh.contains(row[0]));
     }
 
-    @Test public void theWantFileIsWhatThisCoreBrings() {
+    @Test public void theWantFileIsWhatThisCoreBrings() throws Exception {
         String w = Inventory.want("{\"embedding\":[{\"name\":\"m.gguf\",\"sha\":\"abc\",\"size\":11}]}", 3);
         assertTrue(w.startsWith("bundle 3\n"));
         assertTrue(w.contains("pkg llama-cpp\n"));
         assertTrue(w.contains("model embedding m.gguf abc 11\n"));
-        assertTrue(w.contains("bin " + Ports.named("main") + "\n"));
-        assertTrue(w.contains("bin " + Ports.named("cpu") + "\n"));
-        assertTrue(w.contains("bin " + Ports.model("embedding") + "\n"));
+        String cpu = String.valueOf(Ports.named("cpu"));
+        String text = recipeText(Ports.named("cpu"));
+        String sha = Inventory.sha256(text);
+        assertTrue(w.contains("bin " + cpu + " " + sha + "\n"));
+        assertTrue(w.contains("cmake " + cpu + " " + sha + " " + text + "\n"));
+        assertTrue(w.contains("bin " + Ports.named("main") + " "));
+        assertTrue(w.contains("bin " + Ports.model("embedding") + " "));
         assertTrue(w.contains("search 0 " + Ports.model("search") + "\n"));
-        assertFalse("the search index is not a llama server", w.contains("bin " + Ports.model("search") + "\n"));
+        assertFalse("the search index is not a llama server", w.contains("bin " + Ports.model("search") + " ") || w.contains("cmake " + Ports.model("search") + " "));
+        String sh = Files.readString(Path.of(SCRIPT));
+        assertFalse("the setup script holds no build flag of its own", sh.contains("GGML_") || sh.contains("-D"));
+        for (String[] row : Ports.MODELS) assertFalse("the setup script holds no port of its own", sh.contains(row[0]));
+    }
+
+    @Test public void aChangedPresetMakesOnlyThatPortOld() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-recipe");
+        try {
+            Phone phone = finished(tmp);
+            String cpu = String.valueOf(Ports.named("cpu"));
+            String r = Inventory.sha256(recipeText(Ports.named("cpu")));
+            String g = Inventory.sha256(recipeText(Ports.named("gpu")));
+            assertNotEquals("the recipe is not the binary", r, BIN_SHA);
+            assertNotEquals(r, g);
+            JSONObject bins = new JSONObject();
+            for (String p : PORTS) bins.put(p, new JSONObject().put("recipe", r).put("file", BIN_SHA));
+            Files.writeString(phone.home.resolve(".meridian/installed.json"),
+                new JSONObject().put("bundle", "3").put("models", new org.json.JSONArray()).put("at", 1).put("bins", bins).toString());
+            String w = Files.readString(phone.want);
+            for (String p : PORTS) w = w.replace("bin " + p + " " + BIN_SHA + "\n", "bin " + p + " " + r + "\n");
+            Files.writeString(phone.want, w);
+            Inventory inv = Inventory.fromOutput(phone.check());
+            for (String p : PORTS) assertEquals(p, "ok", inv.item("bin:" + p).state);
+            w = w.replace("bin " + cpu + " " + r + "\n", "bin " + cpu + " " + g + "\n");
+            Files.writeString(phone.want, w);
+            String text = phone.check();
+            inv = Inventory.fromOutput(text);
+            assertEquals("old", inv.item("bin:" + cpu).state);
+            for (String p : PORTS) if (!cpu.equals(p)) assertEquals(p, "ok", inv.item("bin:" + p).state);
+            assertEquals(text, phone.check());
+        } finally { delete(tmp); }
+    }
+
+    @Test public void theBuildFollowsTheRecipeAndRecordsIt() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-build");
+        try {
+            Path home = tmp.resolve("home"), bin = tmp.resolve("bin"), stub = tmp.resolve("build-stub"), log = tmp.resolve("build.log"), want = tmp.resolve("want");
+            Files.createDirectories(home); Files.createDirectories(bin);
+            Files.writeString(stub, "#!/bin/sh\nport=$1; sha=$2; shift 2\nmkdir -p \"$HOME/.meridian/bin/$port\"\nprintf '%s\\n' \"$*\" > \"$HOME/.meridian/bin/$port/llama-server\"\nchmod +x \"$HOME/.meridian/bin/$port/llama-server\"\nprintf '%s %s\\n' \"$port\" \"$*\" >> \"${MERIDIAN_BUILD_LOG:?}\"\n");
+            stub.toFile().setExecutable(true);
+            Files.writeString(bin.resolve("curl"), "#!/bin/sh\nexit 1\n");
+            bin.resolve("curl").toFile().setExecutable(true);
+            String w = Inventory.want("{}", 3);
+            Files.writeString(want, w);
+            String built = run(home, bin, List.of("bash", SCRIPT, "--build", want.toString()), stub, log);
+            assertEquals(built, 0, lastCode);
+            String cpu = String.valueOf(Ports.named("cpu")), gpu = String.valueOf(Ports.named("gpu"));
+            String cpuText = recipeText(Ports.named("cpu")), gpuText = recipeText(Ports.named("gpu"));
+            String logged = Files.readString(log);
+            assertTrue(logged.contains(cpu + " " + cpuText));
+            assertTrue(logged.contains(gpu + " " + gpuText));
+            String sh = Files.readString(Path.of(SCRIPT));
+            assertFalse(sh.contains(cpuText));
+            assertFalse(sh.contains(gpuText));
+            JSONObject bins = new JSONObject(Files.readString(home.resolve(".meridian/installed.json"))).getJSONObject("bins");
+            for (String p : PORTS) {
+                String recipe = Inventory.sha256(recipeText(Integer.parseInt(p)));
+                assertEquals(p, recipe, bins.getJSONObject(p).getString("recipe"));
+                assertEquals(p, sha(home.resolve(".meridian/bin/" + p + "/llama-server")), bins.getJSONObject(p).getString("file"));
+            }
+            Inventory inv = Inventory.fromOutput(run(home, bin, List.of("bash", SCRIPT, "--check", want.toString()), null, null));
+            assertEquals(0, lastCode);
+            for (String p : PORTS) assertEquals(p, "ok", inv.item("bin:" + p).state);
+            String other = Inventory.sha256(gpuText);
+            assertNotEquals(other, Inventory.sha256(cpuText));
+            Files.writeString(want, w.replace("bin " + cpu + " " + Inventory.sha256(cpuText) + "\n", "bin " + cpu + " " + other + "\n"));
+            inv = Inventory.fromOutput(run(home, bin, List.of("bash", SCRIPT, "--check", want.toString()), null, null));
+            assertEquals(0, lastCode);
+            assertEquals("old", inv.item("bin:" + cpu).state);
+            for (String p : PORTS) if (!cpu.equals(p)) assertEquals(p, "ok", inv.item("bin:" + p).state);
+        } finally { delete(tmp); }
+    }
+
+    static int lastCode;
+
+    static String run(Path home, Path bin, List<String> cmd, Path stub, Path log) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        Map<String, String> env = pb.environment();
+        env.put("HOME", home.toString());
+        env.put("PATH", bin + ":/usr/bin:/bin");
+        if (stub != null) env.put("MERIDIAN_BUILD", stub.toString());
+        if (log != null) env.put("MERIDIAN_BUILD_LOG", log.toString());
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        lastCode = p.waitFor();
+        return out;
+    }
+
+    static String recipeText(int port) throws Exception {
+        Path root = Files.isDirectory(Path.of("ports")) ? Path.of("ports") : Path.of("../../ports");
+        return Files.readString(root.resolve(port + "/conf/build.env")).trim();
     }
 
     static Inventory.Step step(List<Inventory.Step> steps, String id) {

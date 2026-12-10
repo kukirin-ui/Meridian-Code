@@ -24,7 +24,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import meridian.bus.ports.Ports;
 import meridian.checks.health.SelfCheck;
@@ -208,11 +210,22 @@ public final class MeridianSetup {
     }
     static JSONObject work(Context c, String id) { try { String d = FamilyDataProvider.portData(c, "tlm.work.core", id); return d == null ? null : new JSONObject(d); } catch (Exception e) { return null; } }
 
+    /** each model port's build recipe, from the asset copied out of ports/PORT/conf/build.env. The search index has none. */
+    static Map<String, String> recipes(Context c) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String[] row : Ports.MODELS) {
+            if ("search".equals(row[1])) continue;
+            String text = resource(c, "build-" + row[0] + ".env");
+            if (text != null && !text.trim().isEmpty()) out.put(row[0], text.trim());
+        }
+        return out;
+    }
+
     /** the want file and the setup script, as one Termux job that only looks */
     static String checkBody(Context c) {
         String script = resource(c, "meridian-setup.sh");
         if (script == null) return null;
-        String want = Inventory.want(manifest(c).toString(), VERSION);
+        String want = Inventory.want(manifest(c).toString(), VERSION, recipes(c));
         return "set -- --check <(cat <<'MERIDIAN_WANT'\n" + want + "MERIDIAN_WANT\n)\n" + script;
     }
 
@@ -342,6 +355,7 @@ public final class MeridianSetup {
         try (InputStream in = c.getAssets().open("termux/meridian-termux.tgz")) { ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[1 << 16]; for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n); bundle = b.toByteArray(); }
         String script = resource(c, "meridian-setup.sh");
         if (script == null) { set(c, "termuxsetup", "failed", "Core's setup script is missing from this build", null); return; }
+        String want = Inventory.want(m.toString(), VERSION, recipes(c));
         final ServerSocket ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")); ss.setSoTimeout(15 * 60 * 1000);
         byte[] tb = new byte[16]; new SecureRandom().nextBytes(tb);
         StringBuilder th = new StringBuilder(); for (byte b : tb) th.append(String.format("%02x", b));
@@ -362,6 +376,8 @@ public final class MeridianSetup {
             + "exec 3<>/dev/tcp/127.0.0.1/" + ss.getLocalPort() + " && printf '%s\\n' " + tok + " >&3 && cat <&3 > \"$B\"; exec 3<&-\n"
             + "[ -s \"$B\" ] || { echo 'FAILED Core could not hand Termux its files'; exit 1; }\n"
             + "cat > \"$M/manifest.json\" <<'MERIDIAN_MANIFEST'\n" + man + "\nMERIDIAN_MANIFEST\n"
+            + "cat > \"$M/want\" <<'MERIDIAN_WANT'\n" + want + "MERIDIAN_WANT\n"
+            + "export MERIDIAN_WANT=\"$M/want\"\n"
             + "set -- \"$B\" \"$M/manifest.json\" " + (preset != null ? "big" : "") + "\n" + script
             + "\n# what is on the phone (Core reads presets as installed from this)\nfor f in \"$HOME\"/models/*.gguf; do [ -f \"$f\" ] && echo \"HAVE $(basename \"$f\")\"; done\n";
         String id = "setup-" + System.currentTimeMillis();

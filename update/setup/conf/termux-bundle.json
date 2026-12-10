@@ -4,7 +4,13 @@
   "assets": [
     {"name": "meridian-setup.sh", "from": "update/setup/src/main/resources/termux/meridian-setup.sh"},
     {"name": "models.json", "from": "update/setup/src/main/resources/termux/models.json"},
-    {"name": "search-up.sh", "from": "care/maintenance/src/main/resources/termux/search-up.sh"}
+    {"name": "search-up.sh", "from": "care/maintenance/src/main/resources/termux/search-up.sh"},
+    {"name": "build-8080.env", "from": "ports/8080/conf/build.env"},
+    {"name": "build-8081.env", "from": "ports/8081/conf/build.env"},
+    {"name": "build-8082.env", "from": "ports/8082/conf/build.env"},
+    {"name": "build-8083.env", "from": "ports/8083/conf/build.env"},
+    {"name": "build-8084.env", "from": "ports/8084/conf/build.env"},
+    {"name": "build-8085.env", "from": "ports/8085/conf/build.env"}
   ],
   "archive": [
     {"path": "knowledge/pack/build_vectors.py", "from": "engine/search-index/src/main/resources/termux/build_vectors.py"},
