@@ -5,7 +5,6 @@ import android.graphics.Insets;
 import android.graphics.Rect;
 import android.os.Build;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -19,9 +18,11 @@ import java.util.WeakHashMap;
 /**
  * Target SDK 35 draws every app edge to edge, so the page would sit under the status bar. One place keeps the page
  * clear of the system bars for all five apps. The content view is padded by the bars and the cutout (the keyboard
- * instead of the navigation bar while it is open), and those insets are not passed on, so a page that also reads
- * env(safe-area-inset-*) does not pad a second time. The keyboard height is still told to the page in dp.
- * The listener sits on the content view: a listener on the WebView is given zeros on current Android.
+ * instead of the navigation bar while it is open). Those insets are passed on as zero, not consumed: a consumed inset
+ * drops the next update, so the page never learns the status bar. env(safe-area-inset-*) therefore does not pad a
+ * second time. The keyboard height is still told to the page in dp.
+ * The listener sits on the content view: a listener on the WebView is given zeros on current Android. A layout pass
+ * reads the window's own insets again, in case the first dispatch arrived before the bars were known.
  */
 public final class SystemBars {
     private SystemBars() { }
@@ -58,10 +59,10 @@ public final class SystemBars {
                 content.setOnApplyWindowInsetsListener(fit);
                 content.requestApplyInsets();
             }
-        } else if (!fit.old) {
-            fit.old = true;
-            web.getViewTreeObserver().addOnGlobalLayoutListener(fit);
         }
+        ViewTreeObserver obs = web.getViewTreeObserver();
+        obs.removeOnGlobalLayoutListener(fit);
+        obs.addOnGlobalLayoutListener(fit);
         web.post(new Runnable() { public void run() {
             web.evaluateJavascript("document.documentElement.style.setProperty('--cutout','0px')", null);
         } });
@@ -76,13 +77,30 @@ public final class SystemBars {
     static final class Fit implements View.OnApplyWindowInsetsListener, ViewTreeObserver.OnGlobalLayoutListener {
         final WeakReference<WebView> web;
         int keyboardDp = -1;
-        boolean old;
 
         Fit(WebView w) { web = new WeakReference<WebView>(w); }
 
         public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
             if (Build.VERSION.SDK_INT < 30) return in;
+            apply(v, in);
+            /* zero, not CONSUMED: a consumed inset is not delivered again, so the status bar never arrives */
+            int types = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
+            return new WindowInsets.Builder(in).setInsets(types, Insets.NONE).setInsets(WindowInsets.Type.ime(), Insets.NONE).build();
+        }
+
+        /** the view's own insets, or the window's when this view was given zeros */
+        WindowInsets source(View v, WindowInsets in) {
+            if (in == null) return v.getRootWindowInsets();
+            Insets bars = in.getInsets(WindowInsets.Type.systemBars());
+            if (bars.top != 0 || bars.bottom != 0 || bars.left != 0 || bars.right != 0) return in;
+            WindowInsets root = v.getRootWindowInsets();
+            return root != null ? root : in;
+        }
+
+        void apply(View v, WindowInsets in) {
+            if (v == null || Build.VERSION.SDK_INT < 30) return;
             WindowInsets src = source(v, in);
+            if (src == null) return;
             int types = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
             Insets bars = src.getInsets(types);
             int ime = src.getInsets(WindowInsets.Type.ime()).bottom;
@@ -92,25 +110,15 @@ public final class SystemBars {
             WebView w = web.get();
             if (w != null && (w.getPaddingLeft() != 0 || w.getPaddingTop() != 0 || w.getPaddingRight() != 0 || w.getPaddingBottom() != 0)) w.setPadding(0, 0, 0, 0);
             tell(w, v, ime);
-            WindowInsets rest = new WindowInsets.Builder(in).setInsets(types, Insets.NONE).setInsets(WindowInsets.Type.ime(), Insets.NONE).build();
-            if (v instanceof ViewGroup) {
-                ViewGroup g = (ViewGroup) v;
-                for (int i = 0; i < g.getChildCount(); i++) g.getChildAt(i).dispatchApplyWindowInsets(rest);
-            }
-            return WindowInsets.CONSUMED;
-        }
-
-        /** the view's own insets, or the window's when this view was given zeros */
-        WindowInsets source(View v, WindowInsets in) {
-            Insets bars = in.getInsets(WindowInsets.Type.systemBars());
-            if (bars.top != 0 || bars.bottom != 0 || bars.left != 0 || bars.right != 0) return in;
-            WindowInsets root = v.getRootWindowInsets();
-            return root != null ? root : in;
         }
 
         public void onGlobalLayout() {
             WebView w = web.get();
             if (w == null) return;
+            if (Build.VERSION.SDK_INT >= 30) {
+                View content = w.getParent() instanceof View ? (View) w.getParent() : null;
+                if (content != null && content.getRootWindowInsets() != null) { apply(content, null); return; }
+            }
             Rect r = new Rect();
             w.getWindowVisibleDisplayFrame(r);
             int h = w.getRootView().getHeight();
