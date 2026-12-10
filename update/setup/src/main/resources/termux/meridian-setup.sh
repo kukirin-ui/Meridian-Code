@@ -4,15 +4,18 @@
 # Every step prints "STEP n/N what it does" and, while downloading, "PROGRESS done total"; Core shows them. Safe to run
 # again: a step whose items are already ok is not run again. The STEP lines stay as they are.
 #   meridian-setup.sh --check [want]                 look only; one JSON inventory on the last line; changes nothing
+#   meridian-setup.sh --build [want]                 build only the model servers whose recipe is not already installed
 #   meridian-setup.sh BUNDLE.tgz MANIFEST.json [big] big: also Qwen3.5-4B and the 14 adapters (asked once in Core)
-# The want file is one fact a line, what this Core brings (no port is written in this script):
+# The want file is one fact a line, what this Core brings (no port and no build flag is written in this script):
 #   bundle VERSION
 #   pkg NAME [VERSION]
 #   model ID FILE SHA SIZE
-#   bin PORT [SHA]
+#   bin PORT [RECIPE]          RECIPE is the checksum of that port's build recipe, not of the binary
+#   cmake PORT RECIPE MODE [FLAGS...]
 #   search CARDS PORT
 #   retired PORT
-# Setup writes ~/.meridian/installed.json when it finishes: the bundle version, the models and their checksums, the time.
+# Setup writes ~/.meridian/installed.json when it finishes: the bundle version, the models and their checksums,
+# each built server's recipe and the binary's checksum, and the time.
 set -u
 M="$HOME/.meridian"; MODELS="$HOME/models"
 
@@ -22,6 +25,7 @@ declare -A PKG_WANT
 for _p in "${PKG_ORDER[@]}"; do PKG_WANT[$_p]=""; done
 MODEL_ID=(); MODEL_FILE=(); MODEL_SHA=(); MODEL_SIZE=()
 BIN_PORT=(); BIN_SHA=()
+CMAKE_PORT=(); CMAKE_SHA=(); CMAKE_FLAGS=()
 SEARCH_CARDS=0; SEARCH_PORT=""; RETIRED=(); BUNDLE_WANT=""
 
 jesc() {
@@ -44,6 +48,10 @@ load_want() {
         PKG_WANT[$1]=${2:-} ;;
       model) MODEL_ID+=("$1"); MODEL_FILE+=("$2"); MODEL_SHA+=("$3"); MODEL_SIZE+=("$4") ;;
       bin) BIN_PORT+=("$1"); BIN_SHA+=("${2:-}") ;;
+      cmake)
+        [ $# -ge 2 ] || continue
+        CMAKE_PORT+=("$1"); CMAKE_SHA+=("$2"); shift 2
+        CMAKE_FLAGS+=("$*") ;;
       search) SEARCH_CARDS=${1:-0}; SEARCH_PORT=${2:-} ;;
       retired) RETIRED+=("$1") ;;
     esac
@@ -59,6 +67,40 @@ pkg_ver() {
 
 bytes_of() {
   if [ -d "$1" ]; then du -sb "$1" 2>/dev/null | awk '{print $1; exit}'; else wc -c < "$1" | tr -d ' '; fi
+}
+
+# missing: no executable. old: the binary changed since it was recorded, or the recipe changed, or (no recipe recorded) the
+# file is not the checksum the want file names. A recorded recipe is compared to the want file, never to the file's own hash.
+bin_state() {
+  local port=$1 sha=${2:-} path="$M/bin/$1/llama-server" got rec recipe file
+  [ "$sha" = "-" ] && sha=""
+  if [ ! -x "$path" ]; then printf missing; return 0; fi
+  got=$(sha256sum "$path" | cut -c1-64)
+  rec=$(MERIDIAN_INST="$M/installed.json" MERIDIAN_PORT="$port" python3 -c '
+import json, os, sys
+path = os.environ.get("MERIDIAN_INST", "")
+port = os.environ.get("MERIDIAN_PORT", "")
+try:
+    o = json.load(open(path))
+except Exception:
+    raise SystemExit
+b = o.get("bins") if isinstance(o, dict) else None
+if not isinstance(b, dict) or port not in b:
+    raise SystemExit
+e = b[port]
+if isinstance(e, str):
+    sys.stdout.write(e + "\t")
+else:
+    sys.stdout.write((e.get("recipe") or "") + "\t" + (e.get("file") or ""))
+') || rec=""
+  case "$rec" in
+    *$'\t'*) recipe=${rec%%$'\t'*}; file=${rec#*$'\t'} ;;
+    *) recipe=""; file="" ;;
+  esac
+  if [ -n "$file" ] && [ "$got" != "$file" ]; then printf old; return 0; fi
+  if [ -n "$sha" ] && [ -n "$recipe" ] && [ "$sha" != "$recipe" ]; then printf old; return 0; fi
+  if [ -z "$recipe" ] && [ -n "$sha" ] && [ "$got" != "$sha" ]; then printf old; return 0; fi
+  printf ok
 }
 
 inventory_line() {
@@ -90,13 +132,7 @@ inventory_line() {
     items+=("{\"id\":\"$(jesc "$id")\",\"state\":\"$state\",\"file\":\"$(jesc "$file")\",\"sha\":\"$sha\"}")
   done
   for i in "${!BIN_PORT[@]}"; do
-    path="$M/bin/${BIN_PORT[$i]}/llama-server"; sha=${BIN_SHA[$i]}
-    if [ ! -f "$path" ]; then state=missing
-    elif [ -n "$sha" ] && [ "$sha" != "-" ]; then
-      got=$(sha256sum "$path" | cut -c1-64)
-      if [ "$got" = "$sha" ] && [ -x "$path" ]; then state=ok; else state=old; fi
-    elif [ -x "$path" ]; then state=ok
-    else state=missing; fi
+    state=$(bin_state "${BIN_PORT[$i]}" "${BIN_SHA[$i]}")
     items+=("{\"id\":\"$(jesc "bin:${BIN_PORT[$i]}")\",\"state\":\"$state\"}")
   done
   of=$SEARCH_CARDS; cards=0; state=missing
@@ -155,7 +191,87 @@ if [ "${1:-}" = "--check" ]; then
   exit 0
 fi
 
+# one model server from its recipe (the want file's cmake line). Skipped when bin_state says it is already this recipe.
+build_one() {
+  local port=$1 sha=$2 spec=$3 mode flags dest got state
+  mode=${spec%% *}
+  flags=${spec#"$mode"}; flags=${flags# }
+  state=$(bin_state "$port" "$sha")
+  [ "$state" = ok ] && return 0
+  dest="$M/bin/$port/llama-server"
+  mkdir -p "$M/bin/$port" "$M/built"
+  if [ -n "${MERIDIAN_BUILD:-}" ]; then
+    "$MERIDIAN_BUILD" "$port" "$sha" $spec || return 1
+  elif [ "$mode" = package ]; then
+    cp "$(command -v llama-server)" "$dest" || return 1
+  elif [ "$mode" = source ]; then
+    mkdir -p "$M/build/$port"
+    cmake -S "${LLAMA_SRC:-$M/src/llama.cpp}" -B "$M/build/$port" $flags || return 1
+    cmake --build "$M/build/$port" --target llama-server || return 1
+    if [ -f "$M/build/$port/bin/llama-server" ]; then cp "$M/build/$port/bin/llama-server" "$dest"
+    elif [ -f "$M/build/$port/llama-server" ]; then cp "$M/build/$port/llama-server" "$dest"
+    else return 1; fi
+  else
+    return 1
+  fi
+  [ -f "$dest" ] || return 1
+  chmod +x "$dest" || return 1
+  got=$(sha256sum "$dest" | cut -c1-64)
+  printf '%s %s\n' "$sha" "$got" > "$M/built/$port"
+  echo "OK build"
+}
+
+build_bins() {
+  local i
+  [ "${#CMAKE_PORT[@]}" -eq 0 ] && return 0
+  for i in "${!CMAKE_PORT[@]}"; do
+    build_one "${CMAKE_PORT[$i]}" "${CMAKE_SHA[$i]}" "${CMAKE_FLAGS[$i]}" || { echo "FAILED a model server did not build"; return 1; }
+  done
+}
+
+# installed.json's bins: the recipe checksum and the binary's checksum, from $M/built/<port>
+merge_built() {
+  mkdir -p "$M"
+  python3 - "$M/installed.json" "$M/built" <<'PY'
+import json, os, sys, time
+dest, built = sys.argv[1], sys.argv[2]
+try:
+    o = json.load(open(dest))
+    if not isinstance(o, dict):
+        o = {}
+except Exception:
+    o = {}
+bins = o.get("bins")
+if not isinstance(bins, dict):
+    bins = {}
+if os.path.isdir(built):
+    for name in sorted(os.listdir(built)):
+        p = os.path.join(built, name)
+        if not os.path.isfile(p):
+            continue
+        parts = open(p).read().split()
+        if len(parts) >= 2:
+            bins[name] = {"recipe": parts[0], "file": parts[1]}
+if bins:
+    o["bins"] = bins
+if "models" not in o:
+    o["models"] = []
+if "at" not in o:
+    o["at"] = int(time.time())
+json.dump(o, open(dest, "w"), separators=(",", ":"))
+PY
+}
+
+if [ "${1:-}" = "--build" ]; then
+  [ -n "${2:-}" ] && load_want "$2"
+  mkdir -p "$M"
+  build_bins || exit 1
+  merge_built || exit 1
+  exit 0
+fi
+
 BUNDLE=${1:?bundle}; MANIFEST=${2:?manifest}; BIG=${3:-}
+if [ -n "${MERIDIAN_WANT:-}" ]; then load_want "$MERIDIAN_WANT"; fi
 mkdir -p "$M/logs" "$MODELS"
 N=6; [ "$BIG" = big ] && N=7
 step() { echo "STEP $1/$N $2"; }
@@ -200,8 +316,18 @@ man = json.load(open(manifest))
 models = [{"file": f["name"], "sha": f["sha"]} for f in (man.get("embedding") or [])]
 w = man.get("whole")
 if isinstance(w, dict) and w.get("name"): models.append({"file": w["name"], "sha": w.get("sha", "")})
-json.dump({"bundle": str(man.get("bundle") or ""), "models": models, "at": int(time.time())}, open(dest, "w"), separators=(",", ":"))
+try:
+    old = json.load(open(dest))
+except Exception:
+    old = {}
+bins = old.get("bins") if isinstance(old, dict) else None
+out = {"bundle": str(man.get("bundle") or ""), "models": models, "at": int(time.time())}
+if isinstance(bins, dict) and bins:
+    out["bins"] = bins
+json.dump(out, open(dest, "w"), separators=(",", ":"))
 PY
+  [ $? -eq 0 ] || return 1
+  merge_built
 }
 
 step 1 "Termux packages: the model server (llama.cpp), Python, Node.js, the C/C++ compiler and Termux:API"
@@ -219,6 +345,7 @@ else
   for c in llama-server python3 node clang curl; do need "$c" || fail "$c is still missing after installing"; done
   echo "OK packages"
 fi
+build_bins || exit 1
 
 step 2 "Meridian's search tools and knowledge cards, from Core"
 if tools_ok; then echo "OK tools"; rm -f "$BUNDLE"
@@ -279,5 +406,5 @@ if [ "$BIG" = big ]; then
 fi
 
 step $N "Done: Meridian is set up"
-write_installed
+write_installed || exit 1
 echo "SETUP_DONE"
