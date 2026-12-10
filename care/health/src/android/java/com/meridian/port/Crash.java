@@ -45,10 +45,13 @@ public final class Crash {
             public void uncaughtException(Thread t, Throwable e) {
                 try {
                     JSONObject o = new JSONObject();
-                    o.put("app", app(c)); o.put("at", System.currentTimeMillis()); o.put("kind", "java");
-                    o.put("what", "crashed in its Java code: " + e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + clip(e.getMessage(), 200) : ""));
+                    long at = System.currentTimeMillis();
+                    String why = "crashed in its Java code: " + e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + clip(e.getMessage(), 200) : "");
+                    o.put("app", app(c)); o.put("at", at); o.put("kind", "java");
+                    o.put("what", why);
                     o.put("thread", t != null ? t.getName() : "");
                     o.put("stack", stack(e));
+                    o.put("saved", Download.text(c, CrashFile.name(app(c), at), CrashFile.text(e, why)));
                     write(new File(c.getFilesDir(), FILE), o.toString());
                 } catch (Throwable ignored) { }
                 if (prev != null) prev.uncaughtException(t, e);   /* Android ends the app as it always does */
@@ -168,15 +171,31 @@ public final class Crash {
                     if (x.getRss() > 0) o.put("rssMB", x.getRss() / 1024);
                     if (crash && java != null && Math.abs(java.optLong("at") - at) < 60000) {   /* the same crash: its exception and stack */
                         o.put("what", java.optString("what", why)); o.put("stack", java.optString("stack")); o.put("thread", java.optString("thread"));
+                        o.put("saved", java.optBoolean("saved"));
                         java = null;
+                    }
+                    if (!o.optBoolean("saved")) {
+                        String reason = o.optString("what");
+                        if (o.has("android")) reason = reason + " — " + o.optString("android");
+                        once(c, p, o.optString("app"), at, reason, o.optString("stack", ""));
                     }
                     if (!send(c, o)) return;                                      /* Core not there: try again next start */
                 }
             }
+            if (java != null && !java.optBoolean("saved"))
+                once(c, p, java.optString("app"), java.optLong("at"), java.optString("what"), java.optString("stack", ""));
             if (java != null && !send(c, java)) return;
             if (f.exists()) f.delete();
             p.edit().putLong("seen", newest).apply();
         } catch (Throwable ignored) { }
+    }
+
+    /** one Download file for this crash time; Core not taking the record yet must not write it again on the next start */
+    private static void once(Context c, SharedPreferences p, String app, long at, String reason, String stack) {
+        if (at <= 0) return;
+        String key = "f" + at;
+        if (p.getBoolean(key, false)) return;
+        if (Download.text(c, CrashFile.name(app, at), CrashFile.text(reason, stack))) p.edit().putBoolean(key, true).apply();
     }
 
     /* Android's reasons, in plain words; null for a normal end */
