@@ -44,7 +44,7 @@ public final class MeridianSetup {
 
     static final String NS = "setup";
     /** bump when what Termux installs changes: Termux's part runs again after the update */
-    static final int VERSION = 2;
+    static final int VERSION = 3;
     static volatile boolean running;
     static final JSONObject state = new JSONObject();
     static final String[][] STEPS = {
@@ -254,7 +254,7 @@ public final class MeridianSetup {
         String release = m.optString("release");
         JSONArray e2 = new JSONArray();
         for (int i = 0; i < emb.length(); i++) { JSONObject f = emb.getJSONObject(i); e2.put(new JSONObject().put("name", f.optString("name")).put("url", f.optString("url", release + f.optString("name"))).put("sha", f.optString("sha")).put("size", f.optLong("size"))); }
-        JSONObject man = new JSONObject().put("embedding", e2);
+        JSONObject man = new JSONObject().put("embedding", e2).put("bundle", String.valueOf(VERSION));
         JSONArray ps = m.optJSONArray("presets");
         if (preset != null && ps != null) for (int i = 0; i < ps.length(); i++) {
             JSONObject p = ps.getJSONObject(i); if (!preset.equals(p.optString("id"))) continue;
