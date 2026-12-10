@@ -199,6 +199,29 @@ public class InventoryTest {
         } finally { delete(tmp); }
     }
 
+    @Test public void aFreshInstallOpensSetupAndAFinishedSetupOpensHealth() throws Exception {
+        Path page = Path.of("../../front/core/web/core-page.js");
+        Path mock = Path.of("../../front/core/web/mock-core.js");
+        if (!Files.isRegularFile(page)) {
+            page = Path.of("front/core/web/core-page.js");
+            mock = Path.of("front/core/web/mock-core.js");
+        }
+        String js = "const fs=require('fs'),vm=require('vm');"
+            + "function load(file,extra){const c=Object.assign({console},extra||{});c.window=c;c.globalThis=c;vm.createContext(c);vm.runInContext(fs.readFileSync(file,'utf8'),c);return c;}"
+            + "const page=load(" + org.json.JSONObject.quote(page.toAbsolutePath().toString()) + ");"
+            + "const fp=page.firstPanel;"
+            + "if(fp(null)!=='setup'||fp({ready:false})!=='setup'||fp({})!=='setup') process.exit(2);"
+            + "if(fp({ready:true})!=='health') process.exit(3);"
+            + "function ready(search){const c=load(" + org.json.JSONObject.quote(mock.toAbsolutePath().toString()) + ",{location:{search}});return JSON.parse(c.MeridianCore.call('setup.state','{}')).ready;}"
+            + "if(ready('?mock=1')!==false) process.exit(4);"
+            + "if(ready('?mock=1&ready=1')!==true) process.exit(5);";
+        ProcessBuilder pb = new ProcessBuilder("node", "-e", js);
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(out, 0, p.waitFor());
+    }
+
     @Test public void theBuildFollowsTheRecipeAndRecordsIt() throws Exception {
         Path tmp = Files.createTempDirectory("setup-build");
         try {

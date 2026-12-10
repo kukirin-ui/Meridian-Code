@@ -419,12 +419,16 @@ public final class MeridianSetup {
                 for (String[] s : STEPS) step(s[0]);
                 state.put("presets", presetsJson(c));
                 JSONObject o = new JSONObject(state.toString());
+                if (!o.has("ready")) o.put("ready", prefs(c).getInt("termuxSetupVersion", -1) == VERSION);
                 SelfCheck.TermuxStep g = SelfCheck.termuxStep(has(c, "com.termux"), has(c, "com.termux.api"), permitted(c), externalApps(c));
                 if (g == null) o.remove("gate");
-                else o.put("gate", new JSONObject().put("id", g.id).put("title", g.title).put("words", g.words)
-                    .put("copy", g.copy == null ? JSONObject.NULL : g.copy)
-                    .put("link", g.link == null ? JSONObject.NULL : g.link).put("linkName", g.linkName == null ? JSONObject.NULL : g.linkName)
-                    .put("link2", g.link2 == null ? JSONObject.NULL : g.link2).put("link2Name", g.link2Name == null ? JSONObject.NULL : g.link2Name));
+                else {
+                    o.put("ready", false);
+                    o.put("gate", new JSONObject().put("id", g.id).put("title", g.title).put("words", g.words)
+                        .put("copy", g.copy == null ? JSONObject.NULL : g.copy)
+                        .put("link", g.link == null ? JSONObject.NULL : g.link).put("linkName", g.linkName == null ? JSONObject.NULL : g.linkName)
+                        .put("link2", g.link2 == null ? JSONObject.NULL : g.link2).put("link2Name", g.link2Name == null ? JSONObject.NULL : g.link2Name));
+                }
                 return o;
             }
             catch (Exception e) { return new JSONObject(); }

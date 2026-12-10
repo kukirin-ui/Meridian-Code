@@ -69,7 +69,7 @@
         { id: "termux:api", state: "ok", words: "Termux:API is installed." }
       ],
       old: mockOld.slice(),
-      ready: false
+      ready: qv("ready") === "1"
     };
   }
   function call(method, argsJson) {

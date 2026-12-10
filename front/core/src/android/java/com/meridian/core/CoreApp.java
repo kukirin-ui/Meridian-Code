@@ -22,6 +22,7 @@ import com.meridian.core.peer.PeerApi;
 import com.meridian.core.reasoner.ReasonApi;
 import com.meridian.core.refresh.Refresh;
 import com.meridian.core.settings.SettingsApi;
+import com.meridian.core.setup.MeridianSetup;
 import com.meridian.core.survival.Survival;
 import com.meridian.core.work.AppWake;
 
@@ -100,6 +101,7 @@ public final class CoreApp extends Application {
         });
 
         Refresh.after(c -> { Maintenance.roster(c); Maintenance.auto(c); });
+        Refresh.after(MeridianSetup::check);
     }
 
     /** the nine mirror sections, each from the part that keeps it */
