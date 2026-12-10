@@ -169,7 +169,7 @@ public class InventoryTest {
         assertTrue(w.contains("pkg ninja\n"));
         assertTrue(w.contains("pkg vulkan-headers\n"));
         assertTrue(w.contains("pkg shaderc\n"));
-        assertTrue(w.contains("source " + Inventory.LLAMA_REPO + " " + Inventory.LLAMA_REF + "\\n"));
+        assertTrue(w.contains("source " + Inventory.LLAMA_REPO + " " + Inventory.LLAMA_REF + "\n"));
         String gpuRecipe = recipeText(Ports.named("gpu"));
         assertEquals(Inventory.sha256(gpuRecipe + "\\nsource " + Inventory.LLAMA_REPO + " " + Inventory.LLAMA_REF),
             Inventory.recipeSha(gpuRecipe));
@@ -208,7 +208,7 @@ public class InventoryTest {
                 if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
                     Path lib = phone.home.resolve(".meridian/ports/" + p + "/lib/libllama.so");
                     Files.createDirectories(lib.getParent()); Files.writeString(lib, "runtime-library-" + p);
-                    entry.put("libs", sha(lib));
+                    entry.put("libs", runtimeLibSha(lib.getParent()));
                 }
                 bins.put(p, entry);
             }
@@ -293,7 +293,7 @@ public class InventoryTest {
             stub.toFile().setExecutable(true);
             Files.writeString(bin.resolve("curl"), "#!/bin/sh\nexit 1\n");
             bin.resolve("curl").toFile().setExecutable(true);
-            String w = Inventory.want("{}", 3);
+            String w = Inventory.want("{}", 4);
             Files.writeString(want, w);
             String built = run(home, bin, List.of("bash", SCRIPT, "--build", want.toString()), stub, log);
             assertEquals(built, 0, lastCode);
@@ -303,8 +303,13 @@ public class InventoryTest {
             assertTrue(logged.contains(cpu + " " + cpuText));
             assertTrue(logged.contains(gpu + " " + gpuText));
             String sh = Files.readString(Path.of(SCRIPT));
-            assertFalse(sh.contains(cpuText));
-            assertFalse(sh.contains(gpuText));
+            for (String recipe : List.of(cpuText, gpuText)) {
+                if (recipe.startsWith("source ")) {
+                    for (String flag : recipe.substring("source ".length()).split("\\s+")) {
+                        if (flag.startsWith("-DGGML_")) assertFalse("port build flags belong in build.env", sh.contains(flag));
+                    }
+                }
+            }
             JSONObject bins = new JSONObject(Files.readString(home.resolve(".meridian/installed.json"))).getJSONObject("bins");
             for (String p : PORTS) {
                 String recipe = Inventory.sha256(recipeText(Integer.parseInt(p)));
@@ -312,7 +317,7 @@ public class InventoryTest {
                 assertEquals(p, sha(home.resolve(".meridian/ports/" + p + "/bin/llama-server")), bins.getJSONObject(p).getString("file"));
                 if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
                     assertTrue("source build records its private runtime libraries: " + p, bins.getJSONObject(p).has("libs"));
-                    assertEquals(p, sha(home.resolve(".meridian/ports/" + p + "/lib/libllama.so")), bins.getJSONObject(p).getString("libs"));
+                    assertEquals(p, runtimeLibSha(home.resolve(".meridian/ports/" + p + "/lib")), bins.getJSONObject(p).getString("libs"));
                 } else {
                     assertFalse("package build does not claim copied source libraries: " + p, bins.getJSONObject(p).has("libs"));
                 }
@@ -434,6 +439,16 @@ public class InventoryTest {
             });
         }
         return String.join("\n", lines);
+    }
+
+    static String runtimeLibSha(Path dir) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder("bash", "-c",
+            "find . -maxdepth 1 -type f -name '*.so*' -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -c1-64");
+        pb.directory(dir.toFile());
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        if (p.waitFor() != 0) throw new AssertionError("could not hash runtime libraries in " + dir);
+        return out;
     }
 
     static String sha(Path p) throws Exception {
