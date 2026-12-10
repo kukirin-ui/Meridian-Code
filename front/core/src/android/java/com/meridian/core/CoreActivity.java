@@ -6,6 +6,8 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -16,8 +18,11 @@ import com.meridian.core.mem.MemoryGovernor;
 import com.meridian.core.setup.MeridianSetup;
 import com.meridian.core.survival.Survival;
 import com.meridian.core.vpn.CoreVpn;
+import com.meridian.port.Crash;
 
 import meridian.hardware.battery.BatteryTemp;
+import meridian.front.shell.SystemBars;
+import meridian.front.shell.LinkGuard;
 
 import org.json.JSONObject;
 
@@ -38,12 +43,21 @@ public class CoreActivity extends Activity {
         super.onCreate(saved);
         web = new WebView(this);
         setContentView(web);
+        SystemBars.attach(this, web);
         getWindow().getDecorView().post(() -> CoreApp.shown = true);   /* runs after the first layout and draw */
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
-        web.setWebViewClient(new WebViewClient());
+        s.setAllowFileAccess(true);       // the page is assembled into android_asset/www
+        s.setAllowContentAccess(false);   // no arbitrary content:// files in the WebView
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                return Crash.recover(view, detail);
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return LinkGuard.override(view, request);
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "MeridianCore");
         MemoryGovernor.attachWebView(web);
         web.loadUrl("file:///android_asset/www/index.html");
@@ -52,7 +66,13 @@ public class CoreActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (web != null) SystemBars.attach(this, web);
         work.execute(() -> Maintenance.keepSearch(getApplicationContext()));   /* at most every 5 minutes, by its own rule */
+    }
+
+    @Override public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has && web != null) SystemBars.attach(this, web);
     }
 
     @Override protected void onDestroy() {
@@ -90,6 +110,7 @@ public class CoreActivity extends Activity {
                 case "setup.removeOld": return MeridianSetup.removeOld(c, a.optString("path")).toString();
                 case "setup.permit": runOnUiThread(() -> requestPermissions(new String[] { "com.termux.permission.RUN_COMMAND" }, 41)); return "{\"ok\":true}";
                 case "setup.run": MeridianSetup.tick(c, false); return MeridianSetup.stateJson(c).toString();
+                case "diagnostics.run": return MeridianSetup.diagnostics(c).toString();
                 case "care.last": return Caretaker.last(c);
                 case "care.run": return json(Caretaker.run(c, false, true));
                 case "learn.state": return new JSONObject().put("lastAt", LearnExport.lastAt(c)).put("waiting", LearnExport.waiting(c)).toString();
@@ -106,7 +127,7 @@ public class CoreActivity extends Activity {
         } catch (Throwable t) { return no(String.valueOf(t.getMessage())); }
     }
 
-    static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m); }
+    static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m); }
 
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {

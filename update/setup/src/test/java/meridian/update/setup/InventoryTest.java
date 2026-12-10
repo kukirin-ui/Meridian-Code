@@ -27,8 +27,11 @@ public class InventoryTest {
     static final String BIN_SHA = "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb";
     static final String[] PORTS = { "8080", "8081", "8082", "8083", "8084", "8085" };
     static final String[][] PKGS = {
-        { "llama-cpp", "0.0.1" }, { "python", "3.12.0" }, { "nodejs", "22.0.0" }, { "clang", "18.0.0" },
-        { "make", "4.4" }, { "curl", "8.5.0" }, { "util-linux", "2.39" } };
+        { "llama-cpp", "0.0.1" }, { "python", "3.12.0" }, { "nodejs", "22.0.0" }, { "npm", "12.2.3" }, { "clang", "18.0.0" },
+        { "make", "4.4" }, { "curl", "8.5.0" }, { "util-linux", "2.39" },
+        { "git", "2.48.0" }, { "unzip", "6.0" }, { "rsync", "3.2.5" }, { "libpopt", "1.19" }, { "openssl-tool", "3.6.5" }, { "cmake", "3.31.0" }, { "ninja", "1.12.0" }, { "openssl", "3.4.0" },
+        { "vulkan-headers", "1.4.0" }, { "vulkan-loader-android", "1.4.0" }, { "shaderc", "2025.0" },
+        { "opencl-headers", "2025.0" }, { "ocl-icd", "2.3.0" }, { "clinfo", "3.0" } };
 
     static String sample() throws Exception {
         try (InputStream in = InventoryTest.class.getResourceAsStream("/inventory-sample.json")) {
@@ -40,7 +43,7 @@ public class InventoryTest {
         String line = sample();
         Inventory inv = Inventory.parse(line);
         assertEquals(1, inv.schema);
-        assertEquals("3", inv.bundle);
+        assertEquals("4", inv.bundle);
         assertEquals(0, inv.old.size());
         assertEquals("ok", inv.item("pkg:llama-cpp").state);
         assertEquals("0.0.1", inv.item("pkg:llama-cpp").have);
@@ -53,7 +56,7 @@ public class InventoryTest {
         assertEquals(Integer.valueOf(2), inv.item("search:index").of);
         assertEquals("ok", inv.item("search:up").state);
         Inventory again = Inventory.fromOutput("STEP 1/6 Termux packages\n" + line + "\n");
-        assertEquals("3", again.bundle);
+        assertEquals("4", again.bundle);
         assertEquals(inv.items.size(), again.items.size());
         assertEquals("Qwen3-Embedding-0.6B-Q8_0.gguf", again.item("model:embedding").file);
     }
@@ -103,7 +106,7 @@ public class InventoryTest {
         Path tmp = Files.createTempDirectory("setup-old");
         try {
             Phone phone = finished(tmp);
-            Files.writeString(phone.home.resolve(".meridian/bin/8082/llama-server"), "nope\n");
+            Files.writeString(phone.home.resolve(".meridian/ports/8082/bin/llama-server"), "nope\n");
             Path boot = phone.home.resolve(".termux/boot/old-start.sh");
             Files.createDirectories(boot.getParent());
             Files.writeString(boot, "boot\n");
@@ -128,7 +131,7 @@ public class InventoryTest {
         Inventory inv = Inventory.parse(sample());
         List<Inventory.Step> steps = inv.steps();
         assertEquals(inv.items.size(), steps.size());
-        assertTrue(inv.ready("3"));
+        assertTrue(inv.ready("4"));
         assertFalse("an older bundle is not this Core", inv.ready("2"));
         assertEquals(List.of(), inv.needs());
         Inventory.Step llama = step(steps, "pkg:llama-cpp");
@@ -142,7 +145,7 @@ public class InventoryTest {
             .replace("\"id\":\"search:index\",\"state\":\"ok\",\"cards\":2,\"of\":2", "\"id\":\"search:index\",\"state\":\"partial\",\"cards\":1,\"of\":2")
             .replace("\"id\":\"search:up\",\"state\":\"ok\"", "\"id\":\"search:up\",\"state\":\"down\"");
         Inventory broken = Inventory.parse(bad);
-        assertFalse(broken.ready("3"));
+        assertFalse(broken.ready("4"));
         assertEquals(List.of("model:embedding", "bin:" + Ports.named("cpu")), broken.needs());
         assertEquals("Qwen3-Embedding-0.6B-Q8_0.gguf is not on the phone.", step(broken.steps(), "model:embedding").words);
         assertEquals("The cpu build is out of date.", step(broken.steps(), "bin:" + Ports.named("cpu")).words);
@@ -153,12 +156,30 @@ public class InventoryTest {
     }
 
     @Test public void theWantFileIsWhatThisCoreBrings() throws Exception {
-        String w = Inventory.want("{\"embedding\":[{\"name\":\"m.gguf\",\"sha\":\"abc\",\"size\":11}]}", 3);
-        assertTrue(w.startsWith("bundle 3\n"));
+        String w = Inventory.want("{\"embedding\":[{\"name\":\"m.gguf\",\"sha\":\"abc\",\"size\":11}]}", 4);
+        assertTrue(w.startsWith("bundle 4\n"));
         assertTrue(w.contains("pkg llama-cpp\n"));
+        assertTrue(w.contains("pkg git\n"));
+        assertTrue(w.contains("pkg unzip\n"));
+        assertTrue(w.contains("pkg rsync\n"));
+        assertTrue(w.contains("pkg libpopt\n"));
+        assertTrue(w.contains("pkg openssl-tool\n"));
+        assertTrue(w.contains("pkg npm\n"));
+        assertTrue(w.contains("pkg cmake\n"));
+        assertTrue(w.contains("pkg ninja\n"));
+        assertTrue(w.contains("pkg vulkan-headers\n"));
+        assertTrue(w.contains("pkg shaderc\n"));
+        assertTrue(w.contains("source " + Inventory.LLAMA_REPO + " " + Inventory.LLAMA_REF + "\\n"));
+        String gpuRecipe = recipeText(Ports.named("gpu"));
+        assertEquals(Inventory.sha256(gpuRecipe + "\\nsource " + Inventory.LLAMA_REPO + " " + Inventory.LLAMA_REF),
+            Inventory.recipeSha(gpuRecipe));
+        assertNotEquals("a source pin change invalidates source builds", Inventory.sha256(gpuRecipe), Inventory.recipeSha(gpuRecipe));
         assertTrue(w.contains("model embedding m.gguf abc 11\n"));
         String cpu = String.valueOf(Ports.named("cpu"));
         String text = recipeText(Ports.named("cpu"));
+        assertEquals("package", recipeText(8082));
+        assertEquals("package", recipeText(8084));
+        assertEquals("package", recipeText(8085));
         String sha = Inventory.sha256(text);
         assertTrue(w.contains("bin " + cpu + " " + sha + "\n"));
         assertTrue(w.contains("cmake " + cpu + " " + sha + " " + text + "\n"));
@@ -176,14 +197,23 @@ public class InventoryTest {
         try {
             Phone phone = finished(tmp);
             String cpu = String.valueOf(Ports.named("cpu"));
+            String gpu = String.valueOf(Ports.named("gpu"));
             String r = Inventory.sha256(recipeText(Ports.named("cpu")));
-            String g = Inventory.sha256(recipeText(Ports.named("gpu")));
+            String g = Inventory.recipeSha(recipeText(Ports.named("gpu")));
             assertNotEquals("the recipe is not the binary", r, BIN_SHA);
             assertNotEquals(r, g);
             JSONObject bins = new JSONObject();
-            for (String p : PORTS) bins.put(p, new JSONObject().put("recipe", r).put("file", BIN_SHA));
+            for (String p : PORTS) {
+                JSONObject entry = new JSONObject().put("recipe", r).put("file", BIN_SHA);
+                if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
+                    Path lib = phone.home.resolve(".meridian/ports/" + p + "/lib/libllama.so");
+                    Files.createDirectories(lib.getParent()); Files.writeString(lib, "runtime-library-" + p);
+                    entry.put("libs", sha(lib));
+                }
+                bins.put(p, entry);
+            }
             Files.writeString(phone.home.resolve(".meridian/installed.json"),
-                new JSONObject().put("bundle", "3").put("models", new org.json.JSONArray()).put("at", 1).put("bins", bins).toString());
+                new JSONObject().put("bundle", "4").put("models", new org.json.JSONArray()).put("at", 1).put("bins", bins).toString());
             String w = Files.readString(phone.want);
             for (String p : PORTS) w = w.replace("bin " + p + " " + BIN_SHA + "\n", "bin " + p + " " + r + "\n");
             Files.writeString(phone.want, w);
@@ -195,7 +225,11 @@ public class InventoryTest {
             inv = Inventory.fromOutput(text);
             assertEquals("old", inv.item("bin:" + cpu).state);
             for (String p : PORTS) if (!cpu.equals(p)) assertEquals(p, "ok", inv.item("bin:" + p).state);
-            assertEquals(text, phone.check());
+            Path gpuLib = phone.home.resolve(".meridian/ports/" + gpu + "/lib/libllama.so");
+            Files.writeString(gpuLib, "changed runtime library");
+            inv = Inventory.fromOutput(phone.check());
+            assertEquals("old", inv.item("bin:" + gpu).state);
+            for (String p : PORTS) if (!gpu.equals(p)) assertEquals(p, "ok", inv.item("bin:" + p).state);
         } finally { delete(tmp); }
     }
 
@@ -236,9 +270,13 @@ public class InventoryTest {
             + "function html(){return pageEl.innerHTML;}"
             + "function need(s){if(html().indexOf(s)<0){console.error('missing '+s+'\\n'+html().slice(0,500));process.exit(2);}}"
             + "function ban(s){if(html().indexOf(s)>=0){console.error('banned '+s);process.exit(3);}}"
-            + "need('Meridian Core');need('31.2');need('NORMAL');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Old leftovers');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
-            + "const views={health:['tw-stat','tw-seg','Leave it','Survival','FAIL'],apps:['tw-dot up','in step'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['wifi','Details'],about:['4.0.0','Details']};"
-            + "Object.keys(views).forEach(function(id){c.coreView(id);views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});";
+            + "need('Meridian Core');need('MEM 20%');need('BAT 31°');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Old leftovers');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
+            + "const views={health:['tw-stat','tw-seg','Leave it','Survival','FAIL','tw-find','>Repair<','Trust Ledger again before'],apps:['tw-dot up','in step'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['wifi','Details'],about:['4.0.0','Details']};"
+            + "Object.keys(views).forEach(function(id){c.coreView(id);views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});"
+            + "c.coreView('health');"
+            + "var h=html();var i=h.indexOf('class=\"tw-find\"');var s=h.indexOf('<span>',i);var a=h.indexOf('class=\"tw-acts\"',s);"
+            + "if(!(i>=0&&s>i&&a>s)){console.error('finding order');process.exit(6);}"
+            + "if(/<button[^>]*>[^<]*Trust Ledger/.test(h)){console.error('fix text is a button');process.exit(5);}";
         ProcessBuilder pb = new ProcessBuilder("node", "-e", js);
         pb.redirectErrorStream(true);
         Process p = pb.start();
@@ -251,7 +289,7 @@ public class InventoryTest {
         try {
             Path home = tmp.resolve("home"), bin = tmp.resolve("bin"), stub = tmp.resolve("build-stub"), log = tmp.resolve("build.log"), want = tmp.resolve("want");
             Files.createDirectories(home); Files.createDirectories(bin);
-            Files.writeString(stub, "#!/bin/sh\nport=$1; sha=$2; shift 2\nmkdir -p \"$HOME/.meridian/bin/$port\"\nprintf '%s\\n' \"$*\" > \"$HOME/.meridian/bin/$port/llama-server\"\nchmod +x \"$HOME/.meridian/bin/$port/llama-server\"\nprintf '%s %s\\n' \"$port\" \"$*\" >> \"${MERIDIAN_BUILD_LOG:?}\"\n");
+            Files.writeString(stub, "#!/bin/sh\nport=$1; sha=$2; shift 2; mode=$1\nout=\"${MERIDIAN_BUILD_OUT:?}\"\nmkdir -p \"$out/bin\" \"$out/lib\"\nprintf '%s\\n' \"$*\" > \"$out/bin/llama-server\"\nchmod +x \"$out/bin/llama-server\"\nif [ \"$mode\" = source ]; then printf 'lib-%s\\n' \"$port\" > \"$out/lib/libllama.so\"; fi\nprintf '%s %s\\n' \"$port\" \"$*\" >> \"${MERIDIAN_BUILD_LOG:?}\"\n");
             stub.toFile().setExecutable(true);
             Files.writeString(bin.resolve("curl"), "#!/bin/sh\nexit 1\n");
             bin.resolve("curl").toFile().setExecutable(true);
@@ -271,7 +309,13 @@ public class InventoryTest {
             for (String p : PORTS) {
                 String recipe = Inventory.sha256(recipeText(Integer.parseInt(p)));
                 assertEquals(p, recipe, bins.getJSONObject(p).getString("recipe"));
-                assertEquals(p, sha(home.resolve(".meridian/bin/" + p + "/llama-server")), bins.getJSONObject(p).getString("file"));
+                assertEquals(p, sha(home.resolve(".meridian/ports/" + p + "/bin/llama-server")), bins.getJSONObject(p).getString("file"));
+                if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
+                    assertTrue("source build records its private runtime libraries: " + p, bins.getJSONObject(p).has("libs"));
+                    assertEquals(p, sha(home.resolve(".meridian/ports/" + p + "/lib/libllama.so")), bins.getJSONObject(p).getString("libs"));
+                } else {
+                    assertFalse("package build does not claim copied source libraries: " + p, bins.getJSONObject(p).has("libs"));
+                }
             }
             Inventory inv = Inventory.fromOutput(run(home, bin, List.of("bash", SCRIPT, "--check", want.toString()), null, null));
             assertEquals(0, lastCode);
@@ -283,6 +327,10 @@ public class InventoryTest {
             assertEquals(0, lastCode);
             assertEquals("old", inv.item("bin:" + cpu).state);
             for (String p : PORTS) if (!cpu.equals(p)) assertEquals(p, "ok", inv.item("bin:" + p).state);
+            Path gpuLib = home.resolve(".meridian/ports/" + gpu + "/lib/libllama.so");
+            Files.writeString(gpuLib, "changed runtime library");
+            inv = Inventory.fromOutput(run(home, bin, List.of("bash", SCRIPT, "--check", want.toString()), null, null));
+            assertEquals("old", inv.item("bin:" + gpu).state);
         } finally { delete(tmp); }
     }
 
@@ -340,7 +388,7 @@ public class InventoryTest {
     static Phone phone(Path tmp, boolean installed, boolean up, boolean api) throws Exception {
         Path home = tmp.resolve("home"), bin = tmp.resolve("bin"), dpkg = tmp.resolve("dpkg"), want = tmp.resolve("want");
         Files.createDirectories(home); Files.createDirectories(bin); Files.createDirectories(dpkg);
-        StringBuilder w = new StringBuilder("bundle 3\n");
+        StringBuilder w = new StringBuilder("bundle 4\n");
         for (String[] pkg : PKGS) {
             w.append("pkg ").append(pkg[0]).append(' ').append(pkg[1]).append('\n');
             if (installed) Files.writeString(dpkg.resolve(pkg[0]), pkg[1]);
@@ -365,7 +413,7 @@ public class InventoryTest {
             Files.createDirectories(home.resolve("models"));
             Files.writeString(home.resolve("models/Qwen3-Embedding-0.6B-Q8_0.gguf"), MODEL);
             for (String p : PORTS) {
-                Path server = m.resolve("bin").resolve(p).resolve("llama-server");
+                Path server = m.resolve("ports").resolve(p).resolve("bin").resolve("llama-server");
                 Files.createDirectories(server.getParent());
                 Files.writeString(server, BIN);
                 server.toFile().setExecutable(true);

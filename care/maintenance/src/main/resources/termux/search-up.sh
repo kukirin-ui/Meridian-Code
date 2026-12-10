@@ -49,17 +49,12 @@ SCORES=$(cv cores); case "$SCORES" in ''|*[!0-9,-]*) SCORES="0-5";; esac
 TS=(); command -v taskset >/dev/null 2>&1 && TS=(taskset -c "$SCORES")
 
 echo "STEP 1/4 checking what search needs"
-# a closed port: the embedding port runs only what its own build preset says. Its ensure.sh
-# brings the preset's build in (built once in the background when it is not there yet); until it is ready search waits
-# (Chat and Core search by words meanwhile). Before Chat has set the port up (no ensure.sh yet) the Termux package runs it.
-PD="$M/ports/$EP"; ENS=""; [ -f "$PD/ensure.sh" ] && ENS="$(sh "$PD/ensure.sh" 2>&1 | tail -n 1)"
-if [ -z "$ENS" ]; then SERVER="$(command -v llama-server || true)"; echo "OK llama.cpp: the Termux package until Chat sets up port $EP's own build"
-else case "$ENS" in
-  *"Termux package"*) SERVER="$(command -v llama-server || true)"; echo "OK llama.cpp: the Termux package, port $EP's choice";;
-  *) SERVER="$PD/bin/llama-server"; [ -x "$SERVER" ] || fail "NOBUILD port $EP runs only its own build and it is not ready yet (${ENS#* })"; echo "OK llama.cpp: port $EP's own build";;
-esac; fi
+# One port, one private executable. No Termux PATH fallback and no implicit build substitution.
+PD="$M/ports/$EP"; SERVER="$PD/bin/llama-server"
+[ -x "$SERVER" ] || fail "NOBUILD port $EP has no private build at $SERVER"
 [ -f "$PD/env" ] && . "$PD/env"
-[ -x "$SERVER" ] || fail "llama-server not found: its tools are not installed in Termux"
+[ -d "$PD/lib" ] && export LD_LIBRARY_PATH="$PD/lib:$PD/bin:${LD_LIBRARY_PATH:-}"
+echo "OK llama.cpp: private build for port $EP"
 [ -f "$MODEL" ] || fail "embedding model missing: $MODEL"
 [ -f "$BIN/vector-search-server.py" ] || fail "search is not installed (Meridian setup puts it there)"
 REPO="$(cat "$M/embedding-repo-path" 2>/dev/null || echo "$M/repo")"; export MERIDIAN_REPO="$REPO"

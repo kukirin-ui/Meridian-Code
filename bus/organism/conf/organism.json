@@ -1109,7 +1109,7 @@
    "id": "front/core",
    "name": "Core",
    "kind": "app",
-   "state": "planned",
+   "state": "built",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,

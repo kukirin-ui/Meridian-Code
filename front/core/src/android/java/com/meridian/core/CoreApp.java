@@ -180,14 +180,7 @@ public final class CoreApp extends Application {
             for (int i = 0; i < Math.min(st.length, 25); i++) b.append("  at ").append(st[i]).append('\n');
         }
         android.util.Log.e("MeridianCore", b.toString());
-        if (android.os.Build.VERSION.SDK_INT < 29) return;
-        try {
-            android.content.ContentValues v = new android.content.ContentValues();
-            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "meridian-core-stuck-" + System.currentTimeMillis() + ".txt");
-            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
-            android.net.Uri u = app.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (u != null) try (java.io.OutputStream o = app.getContentResolver().openOutputStream(u)) { o.write(b.toString().getBytes("UTF-8")); }
-        } catch (Throwable ignored) { }
+        com.meridian.port.Download.text(app, "meridian-core-stuck-" + System.currentTimeMillis() + ".txt", b.toString());
     }
 
     /** one part joined; a failure is kept and logged, and the others are still joined */

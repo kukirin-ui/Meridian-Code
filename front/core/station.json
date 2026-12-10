@@ -4,7 +4,7 @@
  "id": "core",
  "name": "Core",
  "kind": "app",
- "state": "planned",
+ "state": "built",
  "purpose": "Meridian Core: the family's IDE page, the manifest and the stations Core is made of.",
  "after": [
   "core/work",

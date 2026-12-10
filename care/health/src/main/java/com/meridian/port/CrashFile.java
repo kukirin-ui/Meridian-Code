@@ -1,0 +1,28 @@
+package com.meridian.port;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+
+/** The name and the text of one crash file in Download. The MediaStore write lives next to it, on the phone. */
+public final class CrashFile {
+    private CrashFile() { }
+
+    public static String name(String app, long time) {
+        String a = app == null || app.isEmpty() ? "app" : app;
+        return "meridian-" + a + "-crash-" + time + ".txt";
+    }
+
+    /** Android's reason, then the stack. A thrown exception's stack includes its message. */
+    public static String text(Throwable e, String reason) {
+        StringWriter s = new StringWriter();
+        if (e != null) e.printStackTrace(new PrintWriter(s));
+        return text(reason, s.toString());
+    }
+
+    public static String text(String reason, String stack) {
+        StringBuilder b = new StringBuilder();
+        if (reason != null && !reason.isEmpty()) b.append("Android: ").append(reason).append("\n\n");
+        if (stack != null) b.append(stack);
+        return b.toString();
+    }
+}

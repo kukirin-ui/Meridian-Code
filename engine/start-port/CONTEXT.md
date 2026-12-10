@@ -6,7 +6,7 @@ Starts one port's llama-server from that port's own preset (its build, model, fl
 
 What is here:
 - script/start.sh: the start itself. Reads the preset (never runs it), checks it, takes the port's own build
-  (~/.meridian/ports/PORT/bin/llama-server, or Termux's for BUILD package), says UP when this preset's model already answers,
+  (~/.meridian/ports/PORT/bin/llama-server for every build type; package mode is copied there privately), says UP when this preset's model already answers,
   stops whatever else is on the port, starts detached, waits for /health, and ends with one line (READY, UP, FAIL, SLOW,
   MISSING, BADPRESET, BADFLAG, NOBUILD) and its exit code.
 - The presets and their check are engine/port-preset's (it is installed next to this one: $MERIDIAN_ENGINE).
@@ -19,7 +19,7 @@ What is here:
 Decisions:
 - No step-down ladder. The old start dropped refused flags one by one and fell back to the CPU; with one pinned build per
   port, a refused flag means the preset is wrong, so the start stops and says which flag (BADFLAG).
-- No borrowing: a port without its own build does not start (NOBUILD).
+- No borrowing: a port without its own private binary does not start (NOBUILD). Even package mode is copied into that port's folder; PATH is never a fallback.
 
 Not here (their own stations): stopping a port, its health readings, building a port's llama.cpp, checking a preset's
 flags against its build's --help before it is saved, sleeping when idle.

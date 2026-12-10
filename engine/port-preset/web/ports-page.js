@@ -1,12 +1,10 @@
 /* Meridian Chat 3.0.33: Tweaks › Ports (3.0.34: shown as port cards and port windows, port-windows.js; owners add ports). Every model port is its own pod in Termux, ~/.meridian/ports/<port>/:
-     bin/        that port's own llama.cpp (llama-server, llama-bench; static, so two builds never share a .so). None: the
-                 Termux package runs it, as before.
+     bin/        that port's own llama-server copy (source or Termux package); source-build runtime .so files are in lib/.
+                 No port falls back to a global Termux PATH binary.
      build.json  which build preset it is (key, preset, commit, when)
-     ensure.sh   run at every start of the port (Chat's seats and Core's search starter): the pod's build matches the
-                 port's build preset, else it is copied from ~/.meridian/builds/<key> (built once per preset, shared by
-                 the ports that use it), else that build starts in the background, one build at a time; the start goes
-                 on with what is there and the next start uses the new build. A failed build is not retried by a start,
-                 only by Build now.
+     ensure.sh   generated only for an explicit Build now action: it checks/copies the selected shared build preset into
+                 this port. Model starts do not compile in the background; they use the private binary already present
+                 and return NOBUILD when it is missing.
      env         that port's driver and switches (sourced after the family ones, so the port's own win): Android's driver,
                  or RADV for Xclipse through a Khronos loader kept in ~/.meridian/drivers (nothing installed globally, so the
                  other ports keep Android's driver)
@@ -109,15 +107,12 @@
   function known(p) { syncExtra(); return PORTS.some(function (x) { return x.port === Number(p); }); }
   function dir(p) { return "$HOME/.meridian/ports/" + Number(p); }
 
-  /* what every start of a port adds (chat.js llamaEnv): the pod's own binaries first on PATH, then its env */
+  /* what a port-aware local tool adds: the private executable and its own runtime libraries, then its driver env.
+     Building is explicit (Build now); starting a model must never launch a background compiler as a side effect. */
   function env(port) {
     if (!known(port)) return "";
     var D = dir(port);
-    /* a pod's own build is static: nothing else's libraries may be on the path; the driver's env adds back only the driver.
-       every start also writes the embedding pod, unless this port is that pod */
-    var emb = W.MeridianBus && MeridianBus.model ? MeridianBus.model("embedding") : 0;
-    return writeEnsure(port) + (emb && Number(port) !== emb ? writeEnsure(emb) : "") + 'sh ' + D + '/ensure.sh\n'
-      + 'PD=' + D + '; if [ -x $PD/bin/llama-server ]; then export PATH="$PD/bin:$PATH"; unset LD_LIBRARY_PATH; fi; [ -f $PD/env ] && . $PD/env\n';
+    return 'PD=' + D + '; if [ -x $PD/bin/llama-server ]; then export PATH="$PD/bin:$PATH" LD_LIBRARY_PATH="$PD/lib:$PD/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi; [ -f $PD/env ] && . $PD/env\n';
   }
 
   /* ---------------------------------------------------------------- build presets per port */
@@ -234,8 +229,8 @@
   function mb(kb) { return kb ? (kb / 1024 >= 1024 ? (kb / 1048576).toFixed(1) + " GB" : Math.round(kb / 1024) + " MB") : "0"; }
   /* the build line: what runs now and where the preset's build stands */
   function bline(port, s) {
-    var v = profile(port), now = s.bin && s.bin !== "package" ? "own build " + s.bin + (s.build && s.build.commit ? " · commit " + s.build.commit : "") : "the Termux package";
-    if (v === "package") return "llama.cpp: the Termux package";
+    var v = profile(port), now = s.bin && s.bin !== "package" ? "own build " + s.bin + (s.build && s.build.commit ? " · commit " + s.build.commit : "") : "the port's private Termux-package copy";
+    if (v === "package") return "llama.cpp: the port's private Termux-package copy";
     var want = s.bstate === "ready" ? (s.build && s.build.preset === v ? "ready" : "ready, copied in at the next start")
       : s.bstate === "building" ? (s.waiting ? "waiting for another build" : "building" + (s.bstep ? ", step " + s.bstep : ""))
       : s.bstate === "failed" ? "the last build failed (Build now tries again)" : "not built yet: the next start builds it";

@@ -1,4 +1,2 @@
 #!/bin/sh
-# gaming run
-echo "NOTBUILT gaming"
-exit 3
+exec sh "$(dirname "$0")/../../tools/app-station.sh" run gaming

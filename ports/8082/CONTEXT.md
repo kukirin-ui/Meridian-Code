@@ -14,7 +14,8 @@ The CPU build's port: a small model on the CPU (format, judge).
 
 ## What the code really does
 
-- Today 8082 is 'Seat 3' (judge, format) with the cpu preset by default; no CPU-only logic of its own.
+- Today 8082 is 'Seat 3' (judge, format) with the cpu preset by default; CPU behavior is selected by the preset's `-ngl 0`, not by a separately compiled CPU-only binary.
+- `conf/build.env` uses `package`: setup copies the Termux package binary into this port's private `~/.meridian/ports/8082/bin/llama-server`. It does not claim that CMake CPU-only flags were compiled into the package.
 
 ## Inputs
 

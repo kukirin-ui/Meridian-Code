@@ -2,18 +2,10 @@ package com.meridian.shell;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Rect;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.os.Build;
 import android.os.Bundle;
-import android.view.View;
-import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
-import android.view.WindowManager;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
@@ -26,6 +18,7 @@ import java.util.List;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Page;
 import meridian.front.shell.ShellApp;
+import meridian.front.shell.SystemBars;
 import meridian.phone.termuxjobs.TermuxBridge;
 
 /**
@@ -40,7 +33,6 @@ public class MainActivity extends Activity {
     public FamilyPrefs.Link family;
     ShellApp app;
     ConnectivityManager.NetworkCallback net;
-    int keyboardDp = -1;
 
     static ShellApp findApp() {
         String[] names = {
@@ -92,7 +84,6 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/www/index.html");
         setContentView(web);
         web.requestFocus();
-        if (Build.VERSION.SDK_INT < 30) web.getViewTreeObserver().addOnGlobalLayoutListener(this::keyboardOld);
         window();
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService("connectivity");
@@ -120,43 +111,8 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    /** edge to edge, bars hidden until swiped, the cutout used; the keyboard height sent to the page */
-    void window() {
-        Window w = getWindow();
-        w.addFlags(0x80000400);
-        w.setStatusBarColor(0); w.setNavigationBarColor(0);
-        if (Build.VERSION.SDK_INT >= 29) { w.setStatusBarContrastEnforced(false); w.setNavigationBarContrastEnforced(false); }
-        if (Build.VERSION.SDK_INT >= 28) { WindowManager.LayoutParams lp = w.getAttributes(); lp.layoutInDisplayCutoutMode = 1; w.setAttributes(lp); }
-        if (Build.VERSION.SDK_INT >= 30) {
-            w.setDecorFitsSystemWindows(false);
-            w.getDecorView().setSystemUiVisibility(0x1706);
-            WindowInsetsController c = w.getInsetsController();
-            if (c != null) { c.hide(WindowInsets.Type.systemBars()); c.setSystemBarsBehavior(2); }
-            if (web != null) { web.setOnApplyWindowInsetsListener(this::insets); web.requestApplyInsets(); }
-        } else w.getDecorView().setSystemUiVisibility(0x1706);
-        if (web != null) web.post(() -> web.evaluateJavascript("document.documentElement.style.setProperty('--cutout','0px')", null));
-    }
-
-    /** the keyboard height becomes the view's bottom margin and is told to the page in dp */
-    WindowInsets insets(View v, WindowInsets in) {
-        int bottom = in.getInsets(WindowInsets.Type.ime()).bottom;
-        if (v.getPaddingLeft() != 0 || v.getPaddingTop() != 0 || v.getPaddingRight() != 0 || v.getPaddingBottom() != 0) v.setPadding(0, 0, 0, 0);
-        ViewGroup.LayoutParams lp = v.getLayoutParams();
-        if (lp instanceof ViewGroup.MarginLayoutParams && ((ViewGroup.MarginLayoutParams) lp).bottomMargin != bottom) { ((ViewGroup.MarginLayoutParams) lp).bottomMargin = bottom; v.setLayoutParams(lp); }
-        int dp = Math.round(bottom / v.getResources().getDisplayMetrics().density);
-        if (dp != keyboardDp && web != null) { keyboardDp = dp; web.evaluateJavascript("window.meridianKeyboard&&window.meridianKeyboard(" + dp + ")", null); }
-        return WindowInsets.CONSUMED;
-    }
-
-    /** before Android 11 the keyboard is found from the visible frame */
-    void keyboardOld() {
-        if (web == null) return;
-        Rect r = new Rect(); web.getWindowVisibleDisplayFrame(r);
-        int h = web.getRootView().getHeight();
-        if (h <= 0) return;
-        int kb = h - r.bottom; if (kb <= h / 6) kb = 0;
-        if (web.getPaddingBottom() != kb) web.setPadding(0, 0, 0, kb);
-    }
+    /** the page below the status and navigation bars; the keyboard height is still told to the page */
+    void window() { SystemBars.attach(this, web); }
 
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }

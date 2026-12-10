@@ -1,4 +1,2 @@
 #!/bin/sh
-# parallel run
-echo "NOTBUILT parallel"
-exit 3
+exec sh "$(dirname "$0")/../../tools/app-station.sh" run parallel

@@ -44,10 +44,14 @@
     if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
     return (n / 1048576).toFixed(1) + " MB";
   }
-  function memText(info) { return info && info.memory ? String(info.memory) : "memory —"; }
+  function memText(info) {
+    var s = info && info.memory ? String(info.memory) : "";
+    var m = s.match(/\(([\d.]+)\s*%\)/);
+    return m ? "MEM " + Math.round(Number(m[1])) + "%" : "MEM —";
+  }
   function batText(info) {
-    if (!info || info.battery == null || info.battery === -1000) return "battery —";
-    return (Number(info.battery) / 10).toFixed(1) + " °C";
+    if (!info || info.battery == null || info.battery === -1000) return "BAT —";
+    return "BAT " + Math.round(Number(info.battery) / 10) + "°";
   }
   function details(obj) {
     return TW().acts('<button type="button" class="tw-b" data-details="1">Details</button>')
@@ -65,10 +69,15 @@
     return h + details(obj);
   }
   function healthRow(it, parked) {
-    var ctl = "";
-    if (!parked && it.fix != null) ctl += '<button type="button" class="tw-b" data-repair="' + TW().esc(it.id) + '">' + TW().esc(it.fix) + "</button>";
-    if (!parked) ctl += '<button type="button" class="tw-b" data-leave="' + TW().esc(it.id) + '">Leave it</button>';
-    var h = TW().row(it.title || it.id, it.why || "", ctl);
+    var why = it.why || "";
+    var fix = it.fix == null ? "" : String(it.fix);
+    var sentence = why;
+    if (fix && sentence.indexOf(fix) < 0) sentence = sentence ? sentence + " " + fix : fix;
+    var acts = "";
+    if (!parked && it.fix != null) acts += '<button type="button" class="tw-b pri" data-repair="' + TW().esc(it.id) + '">Repair</button>';
+    if (!parked && it.where === "setup") acts += '<button type="button" class="tw-b" data-sec="setup">Setup</button>';
+    if (!parked) acts += '<button type="button" class="tw-b" data-leave="' + TW().esc(it.id) + '">Leave it</button>';
+    var h = TW().finding(it.title || it.id, sentence, acts);
     if (it.busy) h += TW().stat("working · " + (it.busy.step || ""), "busy");
     if (it.last && it.last.outcome) h += TW().stat(it.last.outcome + (it.last.note ? " · " + it.last.note : ""), outcomeKind(it.last.outcome));
     return h;
@@ -77,6 +86,7 @@
     var s = call("health.state", {});
     if (!s) return disconnected();
     var h = TW().stat(s.summary || "");
+    h += TW().acts('<button type="button" class="tw-b pri" data-start="diagnostics.run">Run full check &amp; export log</button>');
     h += TW().seg([["read", "Read"], ["write", "Write"]], s.mode, "data-mode");
     var items = s.items || [];
     if (!items.length) h += TW().empty("Nothing in the list", "");

@@ -17,7 +17,7 @@ The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 
-- Chat writes ~/.meridian/ports/8089/start.sh and idle; 8086 runs start.sh on the first search and kills the port after its idle minutes.
+- 8085 is the reranker port in the current canonical table. Its preset is started through engine/start-port; it must have its own private binary at ~/.meridian/ports/8085/bin/llama-server. The vector-search service may wake it through Core's model routing; it does not borrow the embedding server's binary.
 
 ## Inputs
 
