@@ -20,6 +20,13 @@
 # each built server's recipe and the binary's checksum, and the time.
 set -u
 M="$HOME/.meridian"; MODELS="$HOME/models"
+# the owner's own embedding model: the embedding port's preset names a file that is on the phone (any model; the pinned one is only the offer)
+own_embedding() {
+  local ep=8084 f
+  [ -f "$M/search-ports" ] && ep=$(sed -n 's/^EP=\([0-9][0-9]*\).*/\1/p' "$M/search-ports" | head -n 1)
+  f=$(sed -n "s/^MODEL='\([^']*\)'.*/\1/p" "$M/ports/${ep:-8084}/preset.env" 2>/dev/null | head -n 1)
+  [ -n "$f" ] && [ -s "$f" ]
+}
 
 # the packages this setup installs, in the order the inventory lists them (termux-api is its own item)
 PKG_ORDER=(llama-cpp python nodejs npm clang make curl util-linux git unzip rsync libpopt openssl-tool cmake ninja openssl vulkan-headers vulkan-loader-android shaderc opencl-headers ocl-icd clinfo)
@@ -143,6 +150,7 @@ inventory_line() {
       if [ "$got" = "$sha" ] && [ "$(wc -c < "$path" | tr -d ' ')" = "$size" ]; then state=ok; sha=ok; else state=bad; sha=wrong; fi
     elif [ -f "$part" ]; then state=bad; sha=partial
     else state=missing; sha=wrong; fi
+    [ "${MODEL_ID[$i]}" = embedding ] && [ "$state" != ok ] && own_embedding && { state=ok; sha=ok; }
     items+=("{\"id\":\"$(jesc "$id")\",\"state\":\"$state\",\"file\":\"$(jesc "$file")\",\"sha\":\"$sha\"}")
   done
   for i in "${!BIN_PORT[@]}"; do
@@ -370,6 +378,7 @@ tools_ok() {
   [ -n "$ver" ] && [ "$ver" = "$have" ]
 }
 embedding_ok() {
+  own_embedding && return 0
   python3 - "$MANIFEST" "$MODELS" <<'PY'
 import json, sys, os, hashlib
 man, models = sys.argv[1], sys.argv[2]
