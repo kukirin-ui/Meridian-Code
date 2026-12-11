@@ -264,6 +264,15 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
       parts.push("Skill cards for this message (follow them):\n\n" + sk.map(function (id) { return window.SKILL_CARDS[id].body.slice(0, 2600); }).join("\n\n---\n\n"));
       sk.forEach(function (id) { used.push(id); });
     }
+    /* the Knowledge Tree's questions and answers for this message: up to 3 (2 for a small model), within 1500 characters (800) */
+    if (!tiny) {
+      try {
+        if (await ensureKT()) {
+          const tq = treeQAText(pickTreeQA(text, smallM ? 2 : 3, sk, parts.join("\n")), smallM ? 800 : 1500);
+          if (tq) { parts.push("Knowledge Tree answers for this message (each shows its parent card and its trust; use only if it fits):\n" + tq); used.push("kt-qa"); }
+        }
+      } catch (e) {}
+    }
   }
   const kp = tiny ? [] : pickKept(text, used);
   if (kp.length) parts.push("Lessons from the shared library (kept by the user; follow them):\n" + kp.map(function (k) { return "- [" + k.br + "] " + k.text; }).join("\n"));
