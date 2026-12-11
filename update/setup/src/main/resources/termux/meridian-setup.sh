@@ -22,9 +22,11 @@ set -u
 M="$HOME/.meridian"; MODELS="$HOME/models"
 # the owner's own embedding model: the embedding port's preset names a file that is on the phone (any model; the pinned one is only the offer)
 own_embedding() {
-  local ep=8084 f
-  [ -f "$M/search-ports" ] && ep=$(sed -n 's/^EP=\([0-9][0-9]*\).*/\1/p' "$M/search-ports" | head -n 1)
-  f=$(sed -n "s/^MODEL='\([^']*\)'.*/\1/p" "$M/ports/${ep:-8084}/preset.env" 2>/dev/null | head -n 1)
+  local pf f=""
+  for pf in "$M"/ports/*/preset.env; do
+    [ -f "$pf" ] && grep -q "^ROLE='embedding'" "$pf" 2>/dev/null || continue
+    f=$(sed -n "s/^MODEL='\([^']*\)'.*/\1/p" "$pf" | head -n 1); break
+  done
   [ -n "$f" ] && [ -s "$f" ]
 }
 
