@@ -76,6 +76,61 @@ public class ReadOnlyGuardTest {
         assertFalse("the doctor keeps no allowlist of its own", diag.contains("var allowed = /^(?:ls|cat"));
     }
 
+    /**
+     * Third round: what the shell expands. A substitution inside double quotes still runs ("$(rm x)" went through the second
+     * round); a value the shell fills in can be an option; arithmetic evaluates a variable's text.
+     */
+    @Test public void whatTheShellExpandsIsJudged() {
+        String[] bad = {
+            "echo \"$(rm -rf ~/x)\"", "ls \"$(touch /tmp/pwn)\"", "echo \"${x:=$(rm y)}\"", "echo \"`rm x`\"", "echo $(echo $(rm x))",
+            "echo \"${PATH:=/sdcard}\"", "$(echo rm) -rf x", "\"$p\" --version", "f=-delete; find . $f", "o=-o; sort $o out in",
+            "sed -n 1p \"$f\"", "find \"$HOME$X\" -delete", "x=\"a[\\$(rm y)]\"; echo $((x))", "echo $((RANDOM))", "HOME=/x", "PREFIX=/x",
+            "echo \"x", "adb devices", "file -C -m x",
+        };
+        java.util.List<String> through = new java.util.ArrayList<>();
+        for (String b : bad) if (ReadOnlyGuard.readOnly(b)) through.add(b);
+        assertEquals("let through", "[]", through.toString());
+        String[] good = {
+            "grep -r a \"$(echo .)\"", "p=$(command -v clang); ls -l \"$p\"", "i=0; i=$((i+1)); echo $i", "sed -n 1p -- \"$f\"",
+            "awk -v n=1 -- '{print}' \"$f\"", "find \"$HOME\" -name x", "ls \"${PREFIX}/lib\"", "echo \"${VIRTUAL_ENV:-none}\"",
+            "(ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | head -n 15", "[ -f \"$f\" ] || echo no", "adb version",
+            "while pgrep -x apt >/dev/null; do sleep 2; done", "command -v python python3",
+        };
+        java.util.List<String> refused = new java.util.ArrayList<>();
+        for (String g : good) if (!ReadOnlyGuard.readOnly(g)) refused.add(g);
+        assertEquals("refused", "[]", refused.toString());
+    }
+
+    /**
+     * Every read-only step Parallel's doctor can offer (doctor-read-steps.txt, tools/doctor_steps.js) runs as a check, so
+     * the doctor never sends its own reads to review; except the steps that run a program, which the guard cannot prove
+     * read-only and so are shown first. That list is exact both ways.
+     */
+    @Test public void theDoctorsOwnReadStepsRunAsChecks() throws Exception {
+        java.util.Map<String, String> review = new java.util.LinkedHashMap<>();
+        review.put("(xyz --help", "runs the program the error came from");
+        review.put("xyz", "runs the program the error came from");
+        review.put("./gradlew", "a project's build script runs the project's code");
+        review.put("cat ~/.ssh/id_*.pub", "ssh connects to GitHub with the key");
+        review.put("command -v lldb", "the debugger runs the program");
+        review.put("for t in python node java", "runs each tool to read its version");
+        review.put("grep -m1 -i 'Features'", "dpkg -S takes a path the shell fills in (dpkg has options that change packages)");
+        review.put("p=$(command -v xyz || echo xyz); ldd", "ldd can run the program it reads");
+        java.nio.file.Path root = java.nio.file.Paths.get("").toAbsolutePath();
+        while (root != null && !root.resolve("fixer/checks/src/test/resources/doctor-read-steps.txt").toFile().isFile()) root = root.getParent();
+        java.util.List<String> wrong = new java.util.ArrayList<>();
+        int n = 0;
+        for (String l : java.nio.file.Files.readAllLines(root.resolve("fixer/checks/src/test/resources/doctor-read-steps.txt"), java.nio.charset.StandardCharsets.UTF_8)) {
+            if (l.startsWith("#") || l.isEmpty()) continue;
+            n++;
+            boolean shown = false;
+            for (String k : review.keySet()) if (l.equals(k) || l.startsWith(k + " ") || (k.length() > 3 && l.startsWith(k))) shown = true;
+            if (ReadOnlyGuard.readOnly(l.replace(" \u2424 ", "\n")) == shown) wrong.add((shown ? "runs as a check but is listed for review: " : "refused: ") + l);
+        }
+        assertTrue("the doctor's steps were read", n >= 40);
+        assertEquals("[]", wrong.toString());
+    }
+
     @Test public void aCheckMustBeReadOnly() {
         try { new Check("x", "f", "bad", "rm -rf ~", null); fail(); } catch (IllegalArgumentException e) { assertTrue(e.getMessage().contains("not read-only")); }
         Check c = new Check("c.cc", "build", "clang is installed", "command -v clang", null);

@@ -10,10 +10,12 @@
   "start-port",
   "fit",
   "port-preset",
-  "library/mind",
+  "library/mind"
+ ],
+ "web_after": [
   "stop-port",
-  "hardware/system",
-  "phone/files",
+  "front/chat-kit",
+  "hardware/cpu-clusters",
   "phone/termux-jobs"
  ],
  "found": [

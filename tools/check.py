@@ -28,7 +28,7 @@ STATES = {"found", "planned", "proposed", "merged", "built"}
 # every field a station.json may have; a new field is added here on purpose, so a typo ("aftre") is never silently ignored
 FIELDS = {"station", "area", "id", "name", "kind", "state", "purpose", "after", "found", "runs", "every_min", "repair", "manual",
           "from", "test_with", "jvm_only", "android", "offers", "commands", "readings", "events", "parameters", "apk", "uses", "home",
-          "termux_bundle", "into"}
+          "termux_bundle", "into", "web_after"}
 RUNS = ("always", "on-demand", "daily", "weekly", "core-open", "dormant")
 # the only names a station folder may hold (build/ is Gradle's output and is not tracked)
 ALLOWED = {"script", "web", "station.json", "CONTEXT.md", "RULES.md", "TASK.md", "run", "check", "conf", "data", "log", "found", "src", "build",
@@ -68,6 +68,13 @@ def main():
     # the pages' hidden coupling (docs/JS_COUPLING.md): no new undeclared call between stations' page code, and the list only shrinks
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "jsdeps.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # the doctor's read-only steps, as ReadOnlyGuardTest reads them, are what the doctor's code gives today
+    r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "doctor_steps.js"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # every app's page starts in a stand-in browser without an error (tools/pageload.js: all its scripts, in order)
+    for app in ("chat", "core", "gaming", "parallel", "nullcloud"):
+        r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "pageload.js"), app, "--check"], capture_output=True, text=True)
+        if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # the station inventory (docs/INVENTORY.md, the counts in each area's CONTEXT.md) is generated from the stations
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "genstations.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
@@ -84,7 +91,8 @@ def main():
             m = json.load(open(os.path.join(ROOT, full, "station.json")))
         except Exception:
             continue
-        for x in m.get("after", []) if isinstance(m.get("after", []), list) else []:
+        both = [x for f in ("after", "web_after") if isinstance(m.get(f, []), list) for x in m.get(f, [])]
+        for x in both:
             if not isinstance(x, str): continue
             dep = x if "/" in x else full.split("/")[0] + "/" + x
             if dep in everywhere and lay(dep) > lay(full):
@@ -101,7 +109,7 @@ def main():
         except Exception:
             continue
         a0 = full.split("/")[0]
-        graph[full] = [x if "/" in x else a0 + "/" + x for x in m.get("after", []) if isinstance(x, str)]
+        graph[full] = [x if "/" in x else a0 + "/" + x for f in ("after", "web_after") for x in m.get(f, []) if isinstance(x, str)]
     state, loops = {}, set()
     def visit(n, path):
         state[n] = 1; path.append(n)
@@ -116,7 +124,7 @@ def main():
     for n in sorted(graph):
         if not state.get(n): visit(n, [])
     for l in sorted(loops):
-        errs.append("a loop in 'after': " + l)
+        errs.append("a loop in 'after'/'web_after': " + l)
     for area, ap in areas():
         st = {}
         for f in AREA_FILES[:3]:
@@ -154,8 +162,9 @@ def main():
             unknown = sorted(set(m) - FIELDS)
             if unknown:
                 errs.append(where + ": unknown field(s) in station.json: " + ", ".join(unknown) + " (a new field goes into FIELDS in tools/check.py)")
-            if not isinstance(m.get("after", []), list) or not all(isinstance(a, str) for a in m.get("after", [])):
-                errs.append(where + ": after must be a list of station names")
+            for fld in ("after", "web_after"):
+                if not isinstance(m.get(fld, []), list) or not all(isinstance(a, str) for a in m.get(fld, [])):
+                    errs.append(where + ": " + fld + " must be a list of station names")
             if m.get("state") == "merged":
                 into = m.get("into")
                 if not isinstance(into, str) or not os.path.isfile(os.path.join(ROOT, into, "station.json")):
@@ -178,12 +187,13 @@ def main():
                 errs.append(where + ": found/ missing (run tools/harvest.py)")
             st[name] = m
         for name, m in st.items():
-            for a in m.get("after", []):
-                if "/" in a:
-                    if a not in everywhere:
-                        errs.append("%s/%s: after names %s, which is not a station" % (area, name, a))
-                elif a not in st:
-                    errs.append("%s/%s: after names %s, which is not a station of %s" % (area, name, a, area))
+            for fld in ("after", "web_after"):
+                for a in m.get(fld, []) if isinstance(m.get(fld, []), list) else []:
+                    if "/" in a:
+                        if a not in everywhere:
+                            errs.append("%s/%s: %s names %s, which is not a station" % (area, name, fld, a))
+                    elif a not in st:
+                        errs.append("%s/%s: %s names %s, which is not a station of %s" % (area, name, fld, a, area))
         # the order: Kahn's algorithm, alphabetical among stations that are ready at the same time
         need = {n: set(a for a in m.get("after", []) if a in st) for n, m in st.items()}
         order, ready = [], sorted(n for n, s in need.items() if not s)

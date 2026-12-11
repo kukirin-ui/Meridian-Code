@@ -1,5 +1,8 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+const JOB_NAMES = { en: { 1: "Talk", 2: "Quick questions", 3: "Code and reasoning", 4: "Hard thinking" } };
+const WEAK_RX = /\bESCALATE\b|\bI (do not|don't) know\b|\bI('m| am) not sure\b|\bI can(no|')t (help|answer|do that)\b|\bnisam siguran\b|\bne znam\b|\bnemam informacij/i;
+
 function jobName(j) { return (JOB_NAMES[uiLang()] || JOB_NAMES.en)[j]; }
 function defaultJobs(pb) { return pb <= 1 ? [1] : pb <= 2.5 ? [1, 2] : pb <= 6 ? [2, 3] : pb <= 16 ? [3, 4] : [4]; }
 function jobsOf(m) { return (m.jobs && m.jobs.length) ? m.jobs.map(Number) : defaultJobs(paramsOf(m)); }
@@ -8,7 +11,6 @@ function jobsOf(m) { return (m.jobs && m.jobs.length) ? m.jobs.map(Number) : def
 function meshChat() { return curChat(); }
 function modelOn(m) { const c = meshChat(), o = c && c.meshOn; return o && Object.prototype.hasOwnProperty.call(o, m.id) ? !!o[m.id] : !!m.on; }
 function meshUsable() { return meshModels().filter(function (m) { return modelOn(m) && !m.missing; }); }
-function bySize(a, b) { return paramsOf(a) - paramsOf(b); }
 function meshRoute(text, hasImg, hasFiles, minLevel, skip) {
   let on = meshUsable().filter(function (m) { return !(skip || []).includes(m.id); });
   if (!on.length) return null;
@@ -45,30 +47,6 @@ function meshWeak(reply, need) {
   if (/^(Failed|Error|HTTP \d)/i.test(r)) return true;
   return need >= 3 && r.length < 40;
 }
-/* ---------- 2.6.13: the fix ladder (its seats in Tweaks › Ports, kept by Tweaks › Framework) ----------
-   Parallel's Diagnose fixes in up to three steps, a model of its own for each on its own llama-server:
-     FIXER   8080  the model that answers, or the one picked: three candidates
-     HELPER  8081  any model picked: the fixer's failed attempts plus the debugger's view; it looks at the problem anew
-     JUDGE   8082  any model picked: both attempts, what each did, the debugger's view; it writes the last fix
-   A step runs only when the one before failed the Sandbox (f_k = F(x,e); h = H(x,e,f*,D); j = J(x,e,f*,h,D)).
-   Every model runs with its own full llama.cpp settings (its card in Tweaks). 3.0.37: Core starts a line a job needs
-   (the Framework below), from ~/.meridian/ports/<port>/start.sh, which Chat writes with every model job. */
-/* 3.0.30 the servers come from the one table (docs/ports.json models, MeridianBus.models()): Chat starts its helper and judge
-   on the ports named there; any model size (the owner's choice, no limit) */
-function rolePort(name, fallback) { try { const m = window.MeridianBus && MeridianBus.models(); const p = m && Object.keys(m.servers).find(function (k) { return m.servers[k].owner === "chat" && m.servers[k].name === name; }); return p ? Number(p) : fallback; } catch (e) { return fallback; } }
-function pipeState() {
-  if (!X.pipe || typeof X.pipe !== "object") X.pipe = {};
-  const p = X.pipe;
-  if (p.v !== 2) { delete p.reader; delete p.rt; p.helper = ""; p.judge = ""; p.up = {}; p.sig = {}; p.nctx = {}; p.ran = {}; p.v = 2; }
-  ["up", "sig", "nctx", "ran"].forEach(function (k) { if (!p[k] || typeof p[k] !== "object") p[k] = {}; });
-  if (typeof p.fixer !== "string") p.fixer = "";
-  return p;
-}
-function pipeModel(id) { return id ? meshModels().find(function (m) { return m.id === id; }) || null : null; }
-/* the fixer: the one picked, else the model chosen to answer (locked), else the one loaded */
-function fixerModel() { const p = pipeState(); return pipeModel(p.fixer) || pipeModel(X.mesh.lock) || pipeModel(X.mesh.loaded) || null; }
-/* a helper or judge: picked, its file there, and not the fixer itself (the fixer looks again on its own then) */
-function roleModel(r) { const m = pipeModel(pipeState()[r]), f = fixerModel(), spec = ROLES[r]; return m && !m.missing && spec && !(f && f.id === m.id) ? m : null; }
 function anyRoleUp() { const p = pipeState(); return ROLE_KEYS.some(function (r) { return !!p.up[r]; }); }
 /* after a seat changed in Ports: stop what is no longer picked; the rest starts when it is loaded or when Core starts it
    for a job (the Framework) */
@@ -79,5 +57,5 @@ function pipeSync() {
     const m = roleModel(r);
     if (p.up[r] && (!m || p.up[r] !== m.id)) chain = chain.then(function () { return roleStop(r); });
   });
-  chain.then(function () { brainSync(); fwSyncSoon(); });
+  chain.then(function () { chatFire("engine"); chatFire("ports"); });
 }

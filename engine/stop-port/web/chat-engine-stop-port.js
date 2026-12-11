@@ -24,6 +24,6 @@ function slotCall(lm, action, chatId) {
 function killPort(port) { return 'sh "$HOME/.meridian/engine/stop-port/script/stop.sh" ' + (port === "all" ? "all" : Number(port)) + '\n'; }
 function roleStop(r) {
   const p = pipeState(); if (!p.up[r]) return Promise.resolve(true);
-  p.up[r] = ""; p.nctx[r] = 0; saveX(); brainSync();
+  p.up[r] = ""; p.nctx[r] = 0; saveX(); chatFire("engine");
   return termuxRun(killPort(ROLES[r].port) + "echo STOPPED", 40).then(function (res) { return /STOPPED/.test(String(res.out || "")); });
 }

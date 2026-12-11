@@ -7,8 +7,11 @@
  "state": "planned",
  "purpose": "online models, only when the owner sets them up and the internet switch allows: platforms.",
  "after": [
-  "kernel/json",
-  "engine/model-store"
+  "kernel/json"
+ ],
+ "web_after": [
+  "front/chat-kit",
+  "kernel/text"
  ],
  "found": [
   {

@@ -2,6 +2,10 @@
 
 /* a LEARN_CARD block in a model's answer: saved through meridian-learn.js (close card improved, secrets and copies refused);
    a source counts as evidence only when the app read that page this turn (a search hit seen only as a snippet stays unverified) */
+
+/* where learned cards are written: ~/meridian-library/learned through Chat's file bridge */
+const LEARN_IO = { makeDir: function (d) { return MeridianPhone.makeDir(d); }, writeFile: function (f, t) { return MeridianPhone.writeFile(f, t); } };
+
 function learnFromReply(reply, ctx, model) {
   const ML = window.MeridianLearn; if (!ML || !ML.fromReply) return null;
   let r = null;

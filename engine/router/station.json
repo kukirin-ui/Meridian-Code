@@ -13,10 +13,12 @@
   "library/learn-gate",
   "engine/speed-predictor",
   "engine/fit",
-  "care/pulse",
+  "care/pulse"
+ ],
+ "web_after": [
   "stop-port",
-  "lang/translate",
-  "phone/files"
+  "front/chat-kit",
+  "lang/translate"
  ],
  "found": [
   {

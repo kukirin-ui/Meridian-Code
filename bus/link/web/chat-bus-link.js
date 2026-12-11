@@ -1,5 +1,12 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+/* 2.3.2: Core commands run off the page thread (window.MeridianAsync); the page never waits for a shell command. */
+const __ca = {};
+ let __caN = 0;
+/* ---------- Termux connect, same flow as Gaming and Parallel ---------- */
+const BOND = "mkdir -p ~/.termux && grep -q '^allow-external-apps' ~/.termux/termux.properties 2>/dev/null && sed -i 's/^allow-external-apps.*/allow-external-apps=true/' ~/.termux/termux.properties || echo 'allow-external-apps=true' >> ~/.termux/termux.properties; termux-reload-settings";
+let brainLast = "";
+
 function coreAsync(kind, script, cb) {
   if (!window.MeridianAsync) return false;
   const id = "c" + (++__caN); __ca[id] = cb || function () { };
@@ -49,3 +56,5 @@ function brainSync() {
   try { MeridianBrain.put(JSON.stringify(o)); } catch (e) {}
   try { if (window.MeridianBus) MeridianBus.publish("prm.engine", o); } catch (e) {}   /* the prm.engine port (docs/ports.json): Chat owns the engine, NullCloud uses it */
 }
+/* the engine's parts say when its state changed (chatFire("engine")); Core and NullCloud hear it from here */
+chatOn("engine", brainSync);

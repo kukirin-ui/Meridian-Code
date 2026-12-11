@@ -1,12 +1,18 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+function brName(br) {
+  const T = window.ONE_TREE || {}, top = String(br).split(".")[0];
+  const b = (T.branches || []).find(function (x) { return String(x.n) === top; }); if (!b) return "Branch " + br;
+  const sb = b.subs.find(function (x) { return x.id === br; }); return br + " " + (sb ? sb.name : b.name);
+}
+let CARDSUB = null;
+/* ---------- 2.4.2 shared library: lessons by tree branch, kept lessons, dictionary ---------- */
+let LES = { list: null, busy: "", msg: "", open: "" };
+const LESSON_RE = /^\s*[-*]?\s*\**LESSON\b[^:\n]{0,24}:\s*.+$/gmi;
+
 function cardSub(id) {
   if (!CARDSUB) { CARDSUB = {}; ((window.ONE_TREE || {}).branches || []).forEach(function (b) { b.subs.forEach(function (sb) { sb.cards.forEach(function (c) { CARDSUB[c] = sb.id; }); }); }); }
   return CARDSUB[id] || "";
-}
-function cardBranch(id) {
-  if (!CARDBR) { CARDBR = {}; ((window.ONE_TREE || {}).branches || []).forEach(function (b) { b.subs.forEach(function (sb) { sb.cards.forEach(function (c) { CARDBR[c] = String(b.n); }); }); }); }
-  return CARDBR[id] || "13";
 }
 function lessonsHtml() {
   let h = '<p class="x-muted">What the models learn is saved here, sorted by the One Knowledge Tree. A lesson you keep is attached to future questions in the same branch, for every model.</p>';

@@ -1,5 +1,31 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+let termuxCwd = "$HOME";
+let termuxState = { status:"idle", lines:[], file:null, text:"", err:"" };
+let tc = { line: "", step: "", poll: 0 };
+/* 3.0.39 fix: one Termux slot, many callers: every job gets a number and a caller reads and stops only its own.
+   Before, a caller waiting for its job read whatever job was in the slot. When its own job had ended and another caller's
+   had started, it waited on that one and at its own time limit stopped it: SIGTERM, "exit 143" on loads, the search model
+   and builds, and "Termux is still running another job" while the slot was taken by short reads. The bridge's startJob is
+   wrapped once (like the Watch does) so that every start is counted, whoever makes it; a job's answer is kept by its
+   number from the moment it ends until its caller reads it. */
+const JOBS = { seq: 0, cur: 0, done: {}, label: {}, t0: {}, quiet: {} };
+/* the models loading in the background now: {port, t0} (the pill shows them) */
+const starting = [];
+/* the pill: what Termux is doing now and for how long, so a tap that has to wait is never silent */
+let jobPillT = 0;
+/* read the real size of models that were not read yet, one at a time, when Termux is free */
+let autoSizing = false;
+/* 3.0.39 a model starts detached: start.sh runs in the background and writes start.out, so the one Termux job slot stays
+   free and the port's window reads the server's log live while the model loads (like a build). Short reads follow
+   start.out until the script ends; the result is the script's whole output, as a job's was. */
+let startReads = 0;
+let roleBusy = "";
+/* ---- speed test run: one at a time (llama-bench needs the whole phone, so every llama-server stops first, the reader
+   too). tu: the settings to test with, role "reader" when the reader's own settings are tested. Resolves when stored. */
+let benchBusy = "";
+let fitUi = { ctk: "", busy: "", msg: "" };
+
 function cleanTermux(s){
   return String(s||"").replace(/\u001b\[[0-9;]*[A-Za-z]/g,"").split("\n").map(function(l){ return l.replace(/\r$/,""); }).filter(function(l){
     const t=l.trim();

@@ -24,12 +24,21 @@
   "phone/net-switch",
   "phone/termux-jobs",
   "update/setup",
-  "voice/ears",
+  "voice/ears"
+ ],
+ "web_after": [
+  "agent/actions",
+  "agent/rescue",
+  "engine/build-manager",
+  "engine/model-catalog",
   "engine/stop-port",
+  "fixer/flow",
+  "chat-kit",
   "hardware/memory-guard",
   "library/card",
   "library/learn-export",
-  "peer/mesh"
+  "phone/elevation",
+  "voice/speak"
  ],
  "found": [],
  "runs": "on-demand",

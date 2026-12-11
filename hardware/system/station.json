@@ -6,9 +6,7 @@
  "kind": "service",
  "state": "built",
  "purpose": "Core's reading of the phone for the tlm.phone port: temperatures (Android's thermal service: CPU, GPU, battery), memory, network bytes. The one reader; apps read it from Core.",
- "after": [
-  "engine/port-preset"
- ],
+ "after": [],
  "found": [
   {
    "repo": "clean-meridian",

@@ -1,5 +1,8 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+let specBusy = false;
+let sweepBusy = false;
+
 function benchScript(m, tu) {   /* tu: the settings to test with (the reader passes its own) */
   tu = tu || meshTuneFor(m); const ngl = meshNgl(m, tu);
   return 'F=' + sq(meshPath(m.file)) + '\n[ -f "$F" ] || { echo "MISSING $F"; exit 3; }\n'
@@ -142,8 +145,8 @@ function sweepRun(m) {
     else if (!s) m.sweep = { err: "The sweep did not finish." };
     else {
       m.sweep = Object.assign(s, { at: Date.now() });
-      mSet(X.mesh.models.indexOf(m), "threads", String(s.tg));
-      mSet(X.mesh.models.indexOf(m), "tb", String(s.pp));
+      meshTuneSet(m, "threads", String(s.tg));   /* was mSet, a name local to Chat's model list: the sweep threw here and kept nothing */
+      meshTuneSet(m, "tb", String(s.pp));
     }
     saveX(); paint(); return !!s;
   });

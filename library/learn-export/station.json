@@ -12,6 +12,9 @@
   "core/work",
   "bus/ports"
  ],
+ "web_after": [
+  "front/chat-kit"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

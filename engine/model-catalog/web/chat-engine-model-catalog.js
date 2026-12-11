@@ -1,9 +1,22 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-function meshPath(f) { f = String(f || "").trim().replace(/^~(?=\/|$)/, TERMUX_HOME); return f.charAt(0) === "/" ? f : String(X.mesh.dir || "").replace(/\/+$/, "") + "/" + f; }
-/* embedding models and rerankers never chat: they sit on the embedding port and the reranker, not on a chat seat */
-function isEmbeddingModel(m) { return /embedding|rerank/i.test(String((m && m.file) || "") + " " + String((m && m.name) || "")); }
-function meshModels() { return ((X.mesh && X.mesh.models) || []).filter(function (m) { return !isEmbeddingModel(m); }); }
+/* o (optional): { port, tu, log, kill, noMm } - the reader passes its own port, settings and log; the main model keeps
+   the old behaviour (stop every llama-server first) unless a reader is running, then only the one on 8080 stops */
+/* ---------- 3.0.00 LoRA adapters: one base model, an adapter per job, picked per request ----------
+   A file named <base file name without .gguf and quant>.<slot>.lora.gguf in the models folders belongs to that base.
+   llama-server loads every adapter of the base with --lora-init-without-apply (all at scale 0, so a request without a
+   "lora" field is the plain base) and each request names the one it wants. If the adapters do not load (wrong base, bad
+   file), the server starts without them and says so: the model never stays down because of an adapter. */
+/* the 14 slots (one job or one or two subjects each) live in shared/web/meridian-adapters.js */
+
+const JOB_HINT = { en: { 1: "hi, thanks, short chat", 2: "facts, short answers", 3: "code, files, explanations", 4: "long or complex work" } };
+function jobHint(j) { return (JOB_HINT[uiLang()] || JOB_HINT.en)[j]; }
+/* where a model's size came from (stored in English, shown in the page's language) */
+function srcName(s) { return (s); }
+
+const ADAPTER_SLOTS = (window.MeridianAdapters && MeridianAdapters.SLOTS) || {};
+let meshTileOpen = "";
+
 function meshName(id) { const m = meshModels().find(function (x) { return x.id === id; }); return m ? m.name : id; }
 function meshLevel(m) { const j = jobsOf(m); return Math.max.apply(null, j); }
 /* folder: look only there (any folder on the phone); no folder: Termux ~/models first, then the usual places */
@@ -85,6 +98,15 @@ function xferModel(i, op, dest) {
     }
     paint();
   });
+}
+/* one setting of a model in the list: its name, its size in billions (empty: read it from the file again), its vision
+   file, or a setting of its tune (meshTuneSet) */
+function meshSet(i, k, v) {
+  const m = X.mesh.models[i]; if (!m) return;
+  if (k === "name") { m.name = String(v).slice(0, 40) || m.name; saveX(); return; }
+  if (k === "params") { const n = Number(String(v).replace(",", ".")); m.params = n > 0 ? n : undefined; m.paramsManual = n > 0; m.paramSrc = n > 0 ? "set by you" : ""; if (!(n > 0)) { m.meta = null; setTimeout(autoSizeNext, 300); } saveX(); return; }
+  if (k === "mmproj") { m.mmproj = String(v).trim(); if (X.mesh.loaded === m.id) m.dirty = true; saveX(); return; }
+  return meshTuneSet(m, k, v);
 }
 function autoSizeNext() {
   if (autoSizing || busy) return;
@@ -195,3 +217,5 @@ function meshListBody() {
     + hfBody();
   return h;
 }
+/* a model file arrived (a download finished, chatFire("model-file")): it joins the list */
+chatOn("model-file", function (f) { addModel(f.path, f.mmproj, f.bytes); });

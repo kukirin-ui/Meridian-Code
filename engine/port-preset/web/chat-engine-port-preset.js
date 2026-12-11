@@ -1,5 +1,121 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+/* llama-server's own options beyond the usual ones (Tweaks page, "Advanced"): each key is checked against its pattern and
+   turned into exactly one flag; anything else is ignored */
+/* 3.0.37 Tweaks › llama.cpp › Advanced: the options merged by what they do (about 18 in all). Keep in RAM is mlock + mmap,
+   MoE experts is moe + ncmoe, Chats on disk is slots + slotcap, Scheduling is prio + poll + cpustrict, Sampling is a
+   profile over temp, top-k, top-p and min-p, Longer context is one YaRN factor. The rest went: Extra flags takes any
+   llama-server option; the cores are Cores (taskset), never a second CPU mask. */
+
+/* 3.0.00 the working set: llama-server cannot add an adapter to a running server (POST /lora-adapters only sets scales),
+   and one turn uses one adapter, so a start loads at most ADAPTER_MAX of the base's adapters, not all 14 (13 f16 files
+   were about 1 GB next to two models). Which ones: Chat's own "chat" adapter, then the slots used most recently by any
+   app: Chat's turns (X.mesh.adUse) and the other apps' requests logged in Core (evr.adapter). When Parallel is the one at
+   work its code and shell slots are the recent ones; when only Chat is, Chat's. A slot a turn needs but the server does
+   not have is swapped in when the model is idle (adapterSwapLater), never in the middle of an answer. */
+const ADAPTER_MAX = 4;
+/* the base part of an adapter file: <base>.<slot>.lora.gguf -> <base> */
+function adapterOwner(file) { return String(file || "").replace(/^.*\//, "").replace(/\.[a-z][a-z-]*\.lora\.gguf$/i, ""); }
+/* the adapters found by the last full scan for this base, in a fixed order (the order the server gets them) */
+function meshAdapters(m) {
+  const key = adapterBaseKey(m && m.file); if (!key) return [];
+  return (X.mesh.adapters || []).filter(function (a) { return a.file && adapterBaseKey(a.base || adapterOwner(a.file)) === key; })
+    .sort(function (a, b) { return a.file < b.file ? -1 : 1; });
+}
+function adapterRecency() {
+  const r = Object.assign({}, X.mesh.adUse || {});
+  try { (window.MeridianBus ? MeridianBus.inbox("evr.adapter") : []).forEach(function (e) { const d = e && e.data; if (d && d.slot && (d.kind === "used" || d.kind === "missing" || d.kind === "pass" || d.kind === "fail")) r[d.slot] = Math.max(r[d.slot] || 0, Number(d.at || e.at) || 0); }); } catch (e) { }
+  return r;
+}
+/* 3.0.00: what every llama.cpp program in Termux starts with: your own build when you chose it (Tweaks › Build), the
+   Vulkan driver and runtime switches you chose (Tweaks › Drivers: ~/.meridian/vk_icd, ~/.meridian/env), SME2 kernels when
+   the model asks (KleidiAI builds), and no filename globbing for the options */
+function llamaEnv(tu, port) {   /* port (optional): that port's own pod, Tweaks › Ports (ports-page.js), comes last and wins */
+  /* 3.0.32 ~/.meridian/use_build says where the build runs: empty or "all" everywhere, "cpu" or "gpu" only there (the build's
+     comparison writes it, tweaks-pro.js compare: on the S26 the owner's build won on the CPU and lost on the GPU) */
+  /* a model's own choice wins (tu.bin, set by Auto-tweak's Use this or by hand): "build" or "package" */
+  const side = tu && tu.backend === "cpu" ? "cpu" : "gpu";
+  const pick = tu && (tu.bin === "build" || tu.bin === "package") ? 'UB=' + (tu.bin === "build" ? "yes" : "no") + '\n'
+    : 'UB=""; [ -f $HOME/.meridian/use_build ] && UB=$(cat $HOME/.meridian/use_build) && case "$UB" in ""|all|' + side + ') UB=yes;; *) UB="";; esac\n';
+  return 'set -f\n' + pick
+    + '[ "$UB" = yes ] && [ -x $HOME/.meridian/bin/llama-server ] && export PATH="$HOME/.meridian/bin:$PATH" LD_LIBRARY_PATH="$HOME/.meridian/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
+    + '[ -s $HOME/.meridian/vk_icd ] && export VK_ICD_FILENAMES="$(cat $HOME/.meridian/vk_icd)"\n'
+    + '[ -f $HOME/.meridian/env ] && . $HOME/.meridian/env\n'
+    + smeEnv(tu)
+    + (port && window.MeridianPorts ? MeridianPorts.env(port) : '');
+}
+function smeEnv(tu) {
+  const s = tu ? smeMode(tu.sme) : "auto";
+  return s === "off" ? 'export GGML_KLEIDIAI_SME=0\n' : s === "auto" ? '[ "$GGML_KLEIDIAI_SME" = 1 ] && unset GGML_KLEIDIAI_SME\n' : 'export GGML_KLEIDIAI_SME=' + s + '\n';
+}
+function readPhone() {
+  const out = { cores: [] }, T = window.MeridianTelemetry, d = T ? T.now() : null;
+  if (!d) out.coreDown = true;
+  const v = d || {};
+  out.memTotal = v.memTotal || 0; out.memAvail = v.memAvail || 0; out.swapTotal = v.swapTotal || 0; out.swapFree = v.swapFree || 0;
+  const ck = d && T ? T.clocks() : { gpu: null, cpu: [] };
+  out.clusters = ck.cpu;
+  ck.cpu.forEach(function (c) { c.ids.forEach(function (i) { out.cores.push({ i: i, cur: c.now, max: c.hw }); }); });
+  out.cores.sort(function (a, b) { return a.i - b.i; });
+  if (ck.gpu) { out.gpu = ck.gpu; out.gpuMhz = ck.gpu.now; }
+  if (v.gpuBusy != null) out.gpuBusy = v.gpuBusy;
+  if (v.gpu != null) out.gpuC = v.gpu;
+  if (v.battery != null) out.battC = v.battery;
+  /* the local model is the mesh model loaded in Termux */
+  const lm = X.mesh ? meshModels().find(function (m) { return m.id === X.mesh.loaded; }) : null, ltu = lm ? meshTuneFor(lm) : meshTune();
+  out.model = lm ? lm.name : ""; out.modelFile = lm ? meshPath(lm.file) : ""; out.loaded = !!lm; out.loadedDesc = lm ? "llama-server in Termux" : "";
+  out.threads = ltu.threads; out.ctx = lm && lm.nctx ? lm.nctx : ltu.ctx; out.ctxSet = ltu.ctx;
+  return out;
+}
+
+function adapterBaseKey(file) { return String(file || "").replace(/^.*\//, "").replace(/\.gguf$/i, "").replace(/[-_.](i?q\d[\w]*|f16|bf16|f32)$/i, "").toLowerCase().replace(/^[a-z0-9-]+_(?=[a-z])/, "").replace(/[-_.]mtp$/, ""); }
+function meshAdapterSet(m) {
+  const all = meshAdapters(m); if (all.length <= ADAPTER_MAX) return all;
+  const rec = adapterRecency(), pin = m && m.adPin ? m.adPin : "";
+  const rank = function (a) { return a.slot === pin ? 3e15 : a.slot === "chat" ? 2e15 : (rec[a.slot] || 0); };
+  return all.slice().sort(function (a, b) { return rank(b) - rank(a); }).slice(0, ADAPTER_MAX).sort(function (a, b) { return a.file < b.file ? -1 : 1; });
+}
+function xclipse() { return /xclipse/i.test(gpuName()); }
+/* 3.0.00 SME2: llama.cpp reads GGML_KLEIDIAI_SME as a thread cap (unset = auto-detect, 0 = off, N = at most N threads).
+   The old switch wrote 1, which held SME2 to one thread: Auto leaves it unset (and drops a stale 1 from Drivers' env). */
+function smeMode(v) { v = String(v == null ? "" : v); return v === "off" ? "off" : /^[1-8]$/.test(v) ? v : "auto"; }
+function portTune(tu, m, port) {
+  const big = xclipse() && (Number(navigator.hardwareConcurrency) || 0) >= 10;
+  const r = window.MeridianPorts && MeridianPorts.role ? MeridianPorts.role(port, (m && m.tune) || {}, big) : {};
+  return Object.keys(r).length ? Object.assign({}, tu, r) : tu;
+}
+
+const ADV_KEYS = ["mlock", "mmap", "ncmoe", "moe", "prio", "poll", "cpustrict", "cram", "slots", "slotcap", "temp", "topk", "topp", "minp",
+  "tb", "ropes", "spec", "dmax"];
+const SPEC_KEYS = ["spec", "dmax"], MEM_KEYS = ["cram", "slots", "slotcap", "moe"];
+const ADV_FLAGS = {
+  /* mlock and mmap are one flag upstream now (-lm/--load-mode, common/arg.cpp); meshOpts builds it (loadMode) */
+  mlock: [/^on$/, function () { return ""; }], mmap: [/^off$/, function () { return ""; }],
+  ncmoe: [/^\d{1,3}$/, function (v) { return "--n-cpu-moe " + v; }], prio: [/^[0-3]$/, function (v) { return "--prio " + v; }],
+  poll: [/^\d{1,3}$/, function (v) { return "--poll " + Math.min(100, Number(v)); }], cpustrict: [/^on$/, function () { return "--cpu-strict 1"; }],
+  temp: [/^\d(\.\d{1,2})?$/, function (v) { return "--temp " + v; }], topk: [/^\d{1,3}$/, function (v) { return "--top-k " + v; }],
+  topp: [/^(0(\.\d{1,3})?|1(\.0+)?)$/, function (v) { return "--top-p " + v; }], minp: [/^(0(\.\d{1,3})?|1(\.0+)?)$/, function (v) { return "--min-p " + v; }],
+  /* upstream renamed --draft-max to --spec-draft-n-max (the old name now stops the server); specOpts builds both */
+  dmax: [/^\d{1,2}$/, function (v) { return "--spec-draft-n-max " + v; }], spec: [/^(auto|mtp|ngram|draft|off)$/, function (v) { return v; }],
+  cram: [/^-?\d{1,5}$/, function (v) { return "--cache-ram " + v; }], slots: [/^(on|off)$/, function (v) { return v; }],
+  slotcap: [/^\d{2,5}$/, function (v) { return v; }], moe: [/^(auto|off)$/, function (v) { return v; }],
+  tb: [/^\d{1,2}$/, function (v) { return "-tb " + v; }],
+  /* Longer context: YaRN stretches the model's trained context 2 or 4 times */
+  ropes: [/^[24]$/, function (v) { return "--rope-scaling yarn --rope-scale " + v; }]
+};
+const ADV_GONE = ["creuse", "nkvo", "rep", "pres", "freq", "seed", "miro", "typ", "xtc", "dry", "thttp", "dev", "nopoff", "ot", "kvu", "swafull", "ropefb", "ropefs", "ngn", "ngm", "draft", "cpumask"];
+/* 3.0.00 the draft model's own settings (docs/speculative.md, common/arg.cpp): it runs where the main model runs (all
+   layers on the GPU with it, none on CPU only: -ngld), on the same threads and cores (-td, -tbd, -Cd), with the same KV
+   cache type (-ctkd/-ctvd, never lower), and stops a draft at the first token it is less than 75% sure of
+   (--spec-draft-p-min 0.75, llama.cpp's own default in common/common.h, e.g. b6000, before the refactor in PR #22397;
+   upstream's default is now 0, which drafts the full --spec-draft-n-max every step and wastes CPU on a phone). */
+const DRAFT_PMIN = "0.75";
+/* 3.0.00 the thinking flags of the start script, newest first; the script steps down only when the server names the flag.
+   Off: -rea off (the current switch), else --reasoning-budget 0 (immediate end), else the template switch. On: a budget,
+   so a thinking turn ends (llama-server: --reasoning-budget N, N>0 is a token budget); an older build gets no flag (the
+   request's max_tokens still caps it). tools/server/README.md and common/arg.cpp, llama.cpp (MIT). */
+const THINK_BUDGET = 1024;
+
 function meshTuneFor(m) {
   const d = meshTune(), t = tuneMigrate((m && m.tune) || {});
   const v = function (k, def) { return t[k] === undefined || t[k] === "" ? def : t[k]; };
@@ -36,11 +152,6 @@ function meshSplit(m, tu) {
 function meshTs(tu) {
   if (!tu.cores) return 'TS=""\n';
   return 'TS=""; if command -v taskset >/dev/null 2>&1; then TS="taskset -c ' + tu.cores + '"; else echo "NOTE taskset is missing (pkg install util-linux); running on all cores"; fi\n';
-}
-function meshTune() {
-  const t = X.mesh.tune || {};
-  return { threads: Number(t.threads) || 2, ngl: t.ngl == null || t.ngl === "" ? 99 : Number(t.ngl), ctx: Number(t.ctx) || 8192, think: !!t.think, freeRam: t.freeRam !== false, auto: t.auto !== false,
-    n: /^\d+$/.test(String(t.n)) ? String(t.n) : "", heatC: Number(t.heatC) >= 30 ? Number(t.heatC) : 0 };   /* 0 = off until the owner sets it */
 }
 function tuneMigrate(t) {
   if (!t || t.v37) return t;

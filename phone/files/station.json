@@ -9,6 +9,10 @@
  "after": [
   "phone/termux-jobs"
  ],
+ "web_after": [
+  "front/chat-kit",
+  "kernel/text"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

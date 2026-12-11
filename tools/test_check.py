@@ -14,6 +14,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# the copy has no node_modules (not tracked): the page analysis (tools/jsgraph.js) takes this repository's
+os.environ.setdefault("MERIDIAN_NODE_MODULES", os.path.join(ROOT, "tools", "node_modules"))
 
 
 def sh(args, cwd, check=True):
@@ -67,10 +69,17 @@ def cases(root):
         ("missing run script", lambda: os.remove(os.path.join(root, b, "run")), "run missing"),
         ("a page ships a found/ copy", lambda: edit_json(os.path.join(root, "front", "core", "web", "assets.json"),
                                                           lambda d: d["www"].update({"old.js": "library/pack/found/old.js"})), "ships a found/ reference copy"),
-        ("a page calls another station undeclared", lambda: open(os.path.join(root, "kernel", "text", "web", "zz-undeclared.js"), "w").write("function zzProbe() { return paintLive(); }\n") if os.path.isdir(os.path.join(root, "kernel", "text", "web")) else None, "without it in after"),
+        ("a page needs a name nothing defines", lambda: open(os.path.join(root, KT), "a").write("\nfunction zzProbe() { return zzNoSuchName(); }\n"), "which nothing in the page defines"),
+        ("a page reaches up into its app", lambda: open(os.path.join(root, KT), "a").write("\nfunction zzUp() { return paintPage(); }\n"), "which is wrong (upward)"),
+        ("a page dependency is not declared", lambda: edit_json(os.path.join(root, "engine", "fit", "station.json"), lambda d: d.update(web_after=d["web_after"][1:])), "not in web_after"),
+        ("web_after names what the page does not need", lambda: edit_json(os.path.join(root, "hardware", "cpu-clusters", "station.json"), lambda d: d.update(web_after=["kernel/json"])), "which its page does not need"),
+        ("a page stops at start-up", lambda: open(os.path.join(root, KT), "a").write("\nthrow new Error('zz start-up');\n"), "stops at start-up"),
         ("a dependency points up the layers", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d["after"].append("front/shell")), "a higher layer"),
         ("stray file in a station", lambda: open(os.path.join(root, b, "notes.txt"), "w").write("x"), "not allowed in a station folder"),
     ]
+
+
+KT = os.path.join("kernel", "text", "web", "chat-kernel-text.js")   # a script every Chat page loads
 
 
 def main():

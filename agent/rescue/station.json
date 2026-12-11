@@ -6,7 +6,11 @@
  "kind": "service",
  "state": "planned",
  "purpose": "When the answering model fails a job, a stronger teacher model is asked to rescue it; the rescue is logged as a lesson.",
- "after": [
+ "after": [],
+ "web_after": [
+  "actions",
+  "cloud/platforms",
+  "front/chat-kit",
   "library/learn-export",
   "phone/termux-jobs"
  ],

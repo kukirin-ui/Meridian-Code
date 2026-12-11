@@ -7,6 +7,9 @@
  "state": "planned",
  "purpose": "Aurora: ears.",
  "after": [],
+ "web_after": [
+  "front/chat-kit"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

@@ -9,8 +9,7 @@
  "after": [
   "bus/ports",
   "core/settings",
-  "care/survival",
-  "library/learn-gate"
+  "care/survival"
  ],
  "found": [
   {

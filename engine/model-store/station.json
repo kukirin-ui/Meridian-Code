@@ -7,7 +7,10 @@
  "state": "built",
  "purpose": "the model ports: model store.",
  "after": [
-  "kernel/json",
+  "kernel/json"
+ ],
+ "web_after": [
+  "front/chat-kit",
   "kernel/text",
   "phone/termux-jobs"
  ],

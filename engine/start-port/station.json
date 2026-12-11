@@ -7,8 +7,12 @@
  "state": "built",
  "purpose": "Starts one port's llama-server from that port's own preset (its build, model, flags, environment) and says how it went.",
  "after": [
-  "port-preset",
+  "port-preset"
+ ],
+ "web_after": [
+  "front/chat-kit",
   "kernel/text",
+  "phone/elevation",
   "phone/termux-jobs"
  ],
  "found": [

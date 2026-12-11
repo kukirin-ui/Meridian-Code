@@ -1,13 +1,6 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-
-
-function uid(){ return "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
-function toast(m){ const el=document.getElementById("toast"); if(el){ el.textContent=m; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),2400);} }
-function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
 function toastEl(){ return '<div id="toast" class="toast pill hidden"></div>'; }
-function svg(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ic[n] || "") + '</svg>'; }
-function haptic() { try { if (prefs.haptics !== false) MeridianPhone.haptic(); } catch (e) {} }
 
 /* ---------- light markdown for answers ---------- */
 function md(text) {
@@ -22,7 +15,3 @@ function md(text) {
       .replace(/^[-*] (.*)$/gm, "<li>$1</li>").replace(/\n/g, "<br>");
   }).join("");
 }
-/* 3.0.32: what the family status shows (meridian-watch.js) */
-function watchSay(what, level) { try { if (window.MeridianWatch) MeridianWatch.say(what, level); } catch (e) { } }
-/* 3.0.37 Guard › Quiet the phone: when it is on, the apps a model does not need stop before any model loads */
-function quietFirst() { return window.PhoneFocus && PhoneFocus.auto() ? PhoneFocus.run().then(function (r) { if (r && r.ok && r.msg) toast(r.msg); }, function () { }) : Promise.resolve(); }

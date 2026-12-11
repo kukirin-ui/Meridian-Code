@@ -8,7 +8,7 @@
 |---|---|---|
 | `docs/INVENTORY.md`, the counts block in each area's `CONTEXT.md` | `tools/genstations.py` | `tools/check.py --check` |
 | `docs/FOUND.md`: every harvested file and its disposition | `tools/genstations.py` | `tools/check.py --check` |
-| `docs/JS_COUPLING.md`: undeclared page-to-page calls | `tools/jsdeps.py` | `tools/check.py --check`; the list may only shrink |
+| `docs/JS_COUPLING.md`: the pages' dependencies between stations | `tools/jsdeps.py` (from `tools/jsgraph.js`) | `tools/check.py --check`: 0 wrong, every one declared in `web_after` |
 | `tools/layers.json`: who may depend on whom | by hand, each exception with a reason | `tools/check.py --check` |
 | `docs/OWNERSHIP.md`: one owner per capability | by hand | the tests it names |
 | `docs/DUPLICATES.md`: overlaps, decisions, next steps | by hand | the tests it names |
@@ -32,7 +32,7 @@
 | | work | done here | open |
 |---|---|---|---|
 | A | baseline | branch relation recorded; `work` merged so nothing on it can be lost; checks and CI IDs recorded; two local-only test failures explained (one fixed) | `third/qrcodegen` fails `-Werror` on JDK 20+ (vendored upstream code) |
-| B | ownership | `docs/OWNERSHIP.md`; one layer file enforced on every `after` and every page call; 60 hidden dependencies declared | 121 undeclared page calls listed: 73 upward, 10 loops, 38 into unbuilt stations; the MASTER corrections still open are listed in OWNERSHIP |
+| B | ownership | `docs/OWNERSHIP.md`; one layer file enforced on every `after`, `web_after` and page use; the page graph read by a scope analysis; 228 declarations moved to their owners, upward and looping uses replaced by a redraw slot, events and slots (`front/chat-kit`) | the MASTER corrections still open are listed in OWNERSHIP |
 | C | six overlaps | C3 resolved and tested; C2 decided as intentionally separate; Parallel's second read-only guard removed | C1, C4, C5, C6: decided, each with the exact next step and why it waits (C1 and C6 change what the phone does) |
 | D | contracts, integrated | contracts written for the boundaries changed here: `fixer.readonly`, the `engine.memory` consumer test; "connected" in the engine's CONTEXT now says only what code calls | no `integrated` state: the inventory's "used by" is structural only, and a station counts as integrated when a test shows the call (stated in `tools/genstations.py`) |
 | E | Kernel | Kernel's direction enforced by layers (kernel depends only on kernel) | `library/search`'s hand-written BM25, the Mind's in-page BM25, the pages' own Beta sampling: recorded in DUPLICATES with next steps |
@@ -52,3 +52,15 @@
    - Without Core every command goes to review.
 2. **The MoE master's fit:** it now uses Core's one memory estimate, which keeps a working set of experts in RAM. A MoE model at the edge of the 6 GB budget may now say "does not fit" where it said "fits" before.
 3. **Error fingerprints:** the same error in another folder now groups with the first one. Fixes recorded under the old fingerprint of such an error are found again only after it happens once more.
+4. **Fixed bugs the old checks could not see:**
+   - **Chat › Tweaks thread sweep:** a finished llama-bench sweep called `mSet`, a name local to the model list. It threw before keeping the threads and batch it found; now it keeps them.
+   - **Parallel › Model fit:** the page called `loadModelFiles`, which an earlier rewrite (dd7d8be) had removed with the KV-cache selector's listener. The model list and the selector work again.
+   - **Parallel's doctor:** it now recognises an error message pasted as a command. The check used `D.`, a name nothing defined, so it never ran.
+5. **Doctor steps:**
+   - A read step whose command contains `"$(…)"` or a value the shell fills in is now judged properly. A step that only reads but used to be sent to review now runs as a check.
+   - When Core did not answer, the step says so and asks again before it runs.
+6. **Chat:** nothing should look or act differently. The same page loads; only who owns each piece changed. Test on the phone:
+   - a chat turn;
+   - Tweaks › a model's settings;
+   - a model download finishing (it joins the list);
+   - Ports (the start scripts are written again after a change).

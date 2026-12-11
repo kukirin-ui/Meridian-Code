@@ -170,7 +170,8 @@
     var shellBuiltin = /^(?:cd|echo|printf|export|unset|source|alias|eval|exec|read|set|shift|trap|umask|wait|jobs|fg|bg|exit|return|break|continue|test|true|false)(?:\s|$)/.test(t);
     if (!known && !explicitPath && !shellBuiltin) return "";
     if (/^[a-z]+(?:\s+[a-z]+){2,}[.!?]$/i.test(t) && !explicitPath) return "";
-    try { if (D.classify(D.snapshot({ cmd: "", out: t, exitKnown: false }, { getItem: function () { return 0; }, setItem: function () {} })).primary !== "unknown") return ""; } catch (e) {}
+    /* an error message pasted as a command: the classifier knows it (this used D., a name nothing defined, so the check never ran) */
+    try { if (classify(snapshot({ cmd: "", out: t, exitKnown: false }, { getItem: function () { return 0; }, setItem: function () {} })).primary !== "unknown") return ""; } catch (e) {}
     return t.replace(/\n/g, " ");
   }
   /* ---------- classification ---------- */
@@ -228,16 +229,30 @@
 
   /* ---------- finding and ladder ---------- */
   /* whether a command only reads: Core's one guard decides (fixer/checks ReadOnlyGuard, asked as fixer.readonly), so the
-     doctor and Core never disagree. No answer (no Core, an error) counts as not read-only: the command is then shown for
-     review before it runs, never run as a check. */
-  function readOnlyCommand(script) {
+     doctor and Core never disagree. Three answers: true (it only reads), false (Core says it changes something) and null
+     (Core did not answer: not installed, still starting, busy past its deadline). Until Core says true, the command is shown
+     for review before it runs, never run as a check; a null is asked again (recheck) before the step runs. */
+  function readOnlyVerdict(script) {
     if (!String(script || "").trim()) return true;
     try {
       var d = window.MeridianData;
       var s = d && typeof d.call === "function" ? d.call("fixer.readonly", JSON.stringify({ script: String(script) })) : null;
       var o = s ? JSON.parse(s) : null;
-      return !!(o && o.ok !== false && o.readOnly === true);
-    } catch (e) { return false; }
+      if (!o || o.ok === false) return null;
+      return o.readOnly === true;
+    } catch (e) { return null; }
+  }
+  function readOnlyCommand(script) { return readOnlyVerdict(script) === true; }
+  var NOT_READ_ONLY = "This command is not on the read-only allowlist; review the command before running it.";
+  var NO_ANSWER = "Meridian Core did not answer, so it is not known yet whether this command only reads. Core is asked again before the step runs.";
+  /* a step whose command Core could not judge (guard "unknown"): ask again. Read-only now: it is a check again, as it was
+     written. Returns the step's guard after the question: "" (read-only), "changes" or "unknown". */
+  function recheck(f) {
+    if (!f || f.guard !== "unknown") return f && f.guard || "";
+    var v = readOnlyVerdict(f.cmd);
+    if (v === true) { f.level = "inspect"; f.changes = f.asWritten.changes; f.risk = f.asWritten.risk; delete f.guard; delete f.asWritten; return ""; }
+    if (v === false) { f.guard = "changes"; f.changes = NOT_READ_ONLY; return "changes"; }
+    return "unknown";
   }
 
   var CONF = { high: 0, medium: 1, low: 2 };
@@ -272,7 +287,8 @@
     function add(f) { if (!f || !f.title) return; var k = f.cmd || f.title; if (fseen[k]) return; fseen[k] = 1; if (LEVELS.indexOf(f.level) < 0) f.level = "inspect";
       f.id = snap.id + "-F" + (fixes.length + 1);
       /* an undo that is one plain command can be run from the ladder; anything else stays a written instruction */
-      if (f.level === "inspect" && f.cmd && !readOnlyCommand(f.cmd)) { f.level = "repair"; f.changes = "This command is not on the read-only allowlist; review the command before running it."; if (!f.risk || f.risk === "none") f.risk = "low"; }
+      if (f.level === "inspect" && f.cmd) { var ro = readOnlyVerdict(f.cmd);
+        if (ro !== true) { f.asWritten = { changes: f.changes, risk: f.risk }; f.level = "repair"; f.guard = ro === false ? "changes" : "unknown"; f.changes = ro === false ? NOT_READ_ONLY : NO_ANSWER; if (!f.risk || f.risk === "none") f.risk = "low"; } }
       if (f.undo && UNDO_CMD.test(f.undo) && !/[()]/.test(f.undo)) f.undoCmd = f.undo; if (f.verify == null) f.verify = f.level === "inspect" ? "" : (snap.cmd || ""); fixes.push(f); }
     causes.forEach(function (c) { var fam = BY_ID[c.family]; if (fam && fam.fixes) (fam.fixes(ctx, c) || []).forEach(add); });
     if (extra && extra.legacy) add(extra.legacy);                       /* the rule the Console already knew, as one rung */
@@ -302,6 +318,6 @@
 
   W.MeridianDiag = { version: V, LEVELS: LEVELS, register: register, families: function () { return FAMILIES.slice(); }, family: function (id) { return BY_ID[id] || null; },
     redact: redact, readError: readError, snapshot: snapshot, classify: classify, planChecks: planChecks, probeScript: probeScript, parseProbe: parseProbe,
-    applyEvidence: applyEvidence, judgeChecks: judgeChecks, analyse: analyse, history: { load: histLoad, save: histSave }, caseOf: caseOf,
+    applyEvidence: applyEvidence, judgeChecks: judgeChecks, analyse: analyse, recheck: recheck, history: { load: histLoad, save: histSave }, caseOf: caseOf,
     util: { q: q, bodyOf: bodyOf, exitOf: exitOf, mb: mb, first: first, toolOk: toolOk, safePath: safePath, num: num, readOnlyCommand: readOnlyCommand, looksLikeCommand: looksLikeCommand } };
 })(typeof window !== "undefined" ? window : globalThis);

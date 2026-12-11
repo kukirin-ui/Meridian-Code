@@ -11,6 +11,10 @@
   "core/settings",
   "bus/ports"
  ],
+ "web_after": [
+  "front/chat-kit",
+  "phone/termux-jobs"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

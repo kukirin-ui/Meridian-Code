@@ -6,8 +6,13 @@
  "kind": "service",
  "state": "built",
  "purpose": "NullCloud's work: fetch page.",
- "after": [
-  "lang/translate"
+ "after": [],
+ "web_after": [
+  "front/chat-kit",
+  "kernel/text",
+  "lang/translate",
+  "library/learn-gate",
+  "library/search"
  ],
  "found": [
   {

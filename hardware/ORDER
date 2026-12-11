@@ -7,5 +7,5 @@ memory-guard                       built     kernel/json, bus/ports, core/work, 
 net-speed                          planned   -
 network                            planned   -
 profiles                           built     engine/router, bus/ports
-system                             built     engine/port-preset
-task-killer                        built     kernel/json, system
+system                             built     -
+task-killer                        built     kernel/json

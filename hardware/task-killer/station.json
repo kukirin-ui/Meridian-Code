@@ -7,8 +7,7 @@
  "state": "built",
  "purpose": "Gaming's task killer: which apps may be stopped (never Termux, Core, the home screen, keyboards, system UI ...) and stopping them on the owner's tap.",
  "after": [
-  "kernel/json",
-  "system"
+  "kernel/json"
  ],
  "found": [
   {

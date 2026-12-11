@@ -25,7 +25,7 @@
    Sandbox failed) are read from the library before the ladder and written to it after; Core decides what it keeps (a fix
    for the same change retires its lessons). The template ranking stays on the phone (meridian-repair.js says why).
    The card says which step made it: tools.repair = "template:<pattern>" or "model:<model>".
-   Up to two cycles run side by side (the Sandbox's own limit of 2 sessions; 1 without Meridian Core, the Sandbox queues the
+   Up to two cycles run side by side (the Sandbox runs up to 4 sessions at once, 1 without Meridian Core, and queues the
    rest); the models take one case at a time. A card is written only for a fix verify() passed: stdout byte-for-byte the
    clean program's, exit 0.
    API (window.MeridianAutoFeed): start({ langs, size, files, faults, intervalS, cycles }), stop(), status(), on(event, fn)

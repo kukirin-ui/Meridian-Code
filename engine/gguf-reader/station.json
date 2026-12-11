@@ -8,7 +8,10 @@
  "purpose": "Reads a model file's header: architecture, layers, experts, context length, vocabulary, size.",
  "after": [
   "kernel/json",
-  "kernel/jscompat",
+  "kernel/jscompat"
+ ],
+ "web_after": [
+  "front/chat-kit",
   "kernel/text",
   "phone/termux-jobs"
  ],

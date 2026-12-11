@@ -7,8 +7,14 @@
  "state": "built",
  "purpose": "What a library card is (fix or lesson, size limits per field, ICM lines), which cards are the same, how two merge.",
  "after": [
-  "kernel/json",
-  "search"
+  "kernel/json"
+ ],
+ "web_after": [
+  "front/chat-kit",
+  "kernel/text",
+  "learn-gate",
+  "search",
+  "phone/termux-jobs"
  ],
  "found": [],
  "from": {

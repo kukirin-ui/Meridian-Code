@@ -15,6 +15,14 @@
    3,
    "the apps' bridge to Core (Data, Port, CoreLink): it uses Core's services, so it sits above them"
   ],
+  "core/settings": [
+   1,
+   "the family preferences' shape, used by bus and lang"
+  ],
+  "front/chat-kit": [
+   1,
+   "Chat's page ground: the state and the page tools every part of the Chat page shares; it needs nothing above the kernel, so every part may use it"
+  ],
   "lang/translate": [
    2,
    "Core's translation service (Bergamot, the language packs), not a primitive"
@@ -27,9 +35,9 @@
    2,
    "Core's refresh after a start or an update: it drives upkeep and survival"
   ],
-  "core/settings": [
+  "phone/termux-jobs": [
    1,
-   "the family preferences' shape, used by bus and lang"
+   "the one way a page runs a command in Termux (through Core's work service): a primitive, so the library may run its scripts with it"
   ]
  },
  "exceptions": {

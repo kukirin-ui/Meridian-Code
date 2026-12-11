@@ -3,25 +3,16 @@
 /* The phone as Core read it last (MeridianTelemetry, tlm.phone): memory, clusters and their clocks, the GPU, temperatures.
    Chat reads nothing itself; without a reading from Core (Core not installed, its helper off) coreDown is set and the
    numbers are missing. */
-function readPhone() {
-  const out = { cores: [] }, T = window.MeridianTelemetry, d = T ? T.now() : null;
-  if (!d) out.coreDown = true;
-  const v = d || {};
-  out.memTotal = v.memTotal || 0; out.memAvail = v.memAvail || 0; out.swapTotal = v.swapTotal || 0; out.swapFree = v.swapFree || 0;
-  const ck = d && T ? T.clocks() : { gpu: null, cpu: [] };
-  out.clusters = ck.cpu;
-  ck.cpu.forEach(function (c) { c.ids.forEach(function (i) { out.cores.push({ i: i, cur: c.now, max: c.hw }); }); });
-  out.cores.sort(function (a, b) { return a.i - b.i; });
-  if (ck.gpu) { out.gpu = ck.gpu; out.gpuMhz = ck.gpu.now; }
-  if (v.gpuBusy != null) out.gpuBusy = v.gpuBusy;
-  if (v.gpu != null) out.gpuC = v.gpu;
-  if (v.battery != null) out.battC = v.battery;
-  /* the local model is the mesh model loaded in Termux */
-  const lm = X.mesh ? meshModels().find(function (m) { return m.id === X.mesh.loaded; }) : null, ltu = lm ? meshTuneFor(lm) : meshTune();
-  out.model = lm ? lm.name : ""; out.modelFile = lm ? meshPath(lm.file) : ""; out.loaded = !!lm; out.loadedDesc = lm ? "llama-server in Termux" : "";
-  out.threads = ltu.threads; out.ctx = lm && lm.nctx ? lm.nctx : ltu.ctx; out.ctxSet = ltu.ctx;
-  return out;
-}
+
+/* 3.0.32 the owner's measured S26 set (github.com/kukirin-ui/s26-llamacpp-tuning, RESULTS.md sections 5, 6, 7 and 10): on
+   an Xclipse GPU (Samsung's Vulkan driver) flash attention cuts prompt reading about ten times once the chat holds 4K
+   tokens (two small models measured: ~80 vs ~800 tok/s), whatever the ubatch, threads, llama.cpp version or KV place;
+   with it off generation is about 24 % lower at 4K and the same with an empty chat. So on Xclipse, with the GPU in use, a
+   model that has no flash attention setting of its own starts with it off, and its KV cache stays f16 (a quantized V cache
+   needs flash attention; a quantized K alone was 3 to 6 times slower there). GPU layers, threads and cores are the
+   owner's own and are never set from here. Any phone's GPU name: the speed test's vulkaninfo, else the WebView's WebGL. */
+let GPU_NAME = null;
+
 function gb(kbv) { return (kbv / 1048576).toFixed(1) + " GB"; }
 function phoneFacts(r) {
   const on = r.cores.filter(function (c) { return !c.off; });

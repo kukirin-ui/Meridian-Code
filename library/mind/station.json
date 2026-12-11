@@ -11,8 +11,7 @@
   "kernel/text",
   "kernel/bandit",
   "kernel/json",
-  "kernel/db",
-  "search"
+  "kernel/db"
  ],
  "found": [
   {
