@@ -68,6 +68,7 @@
   "img/meridian-emblem.webp": "front/theme/web/img/meridian-emblem.webp",
   "img/meridian-logo.webp": "front/theme/web/img/meridian-logo.webp",
   "index.html": "front/chat/web/index.html",
+  "kt-qa.js": "library/pack/web/kt-qa.js",
   "live-gadget.js": "front/chat/web/live-gadget.js",
   "meridian-adapters.js": "engine/adapter-manager/web/meridian-adapters.js",
   "meridian-aurora.js": "voice/aurora/web/meridian-aurora.js",
@@ -514,6 +515,9 @@
   "storage-page.js": "engine/model-catalog/web/storage-page.js",
   "tweaks-llama.js": "engine/build-manager/web/tweaks-llama.js",
   "tweaks-pro.js": "engine/build-manager/web/tweaks-pro.js"
+ },
+ "lazy": {
+  "kt-qa.js": "chat-library-search.js"
  },
  "include": {
   "meridian-page.js": "kernel/page/web/meridian-page.js",

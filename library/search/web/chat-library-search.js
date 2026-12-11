@@ -41,6 +41,67 @@ function pickSkills(text, max) {
   const top = scored.length ? scored[0].sc : 0;
   return scored.filter(function (x) { return x.sc >= top * 0.5; }).slice(0, max || 2).map(function (x) { return x.d.id; });
 }
+/* ---------- the Knowledge Tree's questions and answers (kt-qa.js, loaded on first need) ----------
+   Every parent card has 5 sub-cards with 3 questions each. None of it is cut: all of it is searched, and only the few best
+   questions go into the prompt, each with its parent and both trust labels (the parent's evidence letter, and that an
+   answer here is authored and not assessed). No match, no kt-qa.js, or a tiny model: nothing is added and the page works as before. */
+let KTP = null, KTIDX = null;
+function ensureKT() {
+  if (window.KT_QA) return Promise.resolve(true);
+  if (KTP) return KTP;
+  KTP = new Promise(function (res) {
+    let done = false; const end = function () { if (!done) { done = true; if (!window.KT_QA) KTP = null; res(!!window.KT_QA); } };
+    try { const sc = document.createElement("script"); sc.src = "kt-qa.js"; sc.onload = end; sc.onerror = end; setTimeout(end, 4000); document.head.appendChild(sc); } catch (e) { end(); }
+  });
+  return KTP;
+}
+function ktIndex() {
+  if (KTIDX && KTIDX.src === window.KT_QA) return KTIDX;
+  const docs = [], df = {}, cards = window.SKILL_CARDS || {};
+  Object.keys(window.KT_QA || {}).forEach(function (pid) {
+    const pt = (cards[pid] || {}).title || "";
+    window.KT_QA[pid].forEach(function (sub) {
+      sub[2].forEach(function (it) {
+        const tf = {};
+        toks(it[0]).forEach(function (w) { tf[w] = (tf[w] || 0) + 4; });
+        toks(sub[1] + " " + pt).forEach(function (w) { tf[w] = (tf[w] || 0) + 2; });
+        toks(it[1]).forEach(function (w) { tf[w] = (tf[w] || 0) + 1; });
+        Object.keys(tf).forEach(function (w) { df[w] = (df[w] || 0) + 1; });
+        docs.push({ pid: pid, sid: sub[0], st: sub[1], q: it[0], a: it[1], tf: tf });
+      });
+    });
+  });
+  KTIDX = { src: window.KT_QA, docs: docs, df: df, n: docs.length || 1 };
+  return KTIDX;
+}
+/* the best questions for a message: the same scoring as pickSkills, a bonus when the parent is a card already chosen, and
+   nothing whose answer is already in the prompt (have = the text of the prompt so far) */
+function pickTreeQA(text, max, chosen, have) {
+  if (!window.KT_QA) return [];
+  const ix = ktIndex(), q = toks(text), ask = String(text).toUpperCase(), uq = q.filter(function (w, i) { return q.indexOf(w) === i; }).length;
+  if (!q.length) return [];
+  const scored = ix.docs.filter(function (d) { return X.skills[cardBranch(d.pid)] !== false; }).map(function (d) {
+    let sc = (chosen || []).indexOf(d.pid) >= 0 ? 6 : 0;
+    const named = new RegExp("\\b" + d.sid.replace(/\./g, "\\.") + "\\b").test(ask);   /* a sub-card named by its id (N-08.2) is asked for */
+    if (named || ask.indexOf(d.pid) >= 0) sc += 30;
+    let hit = 0, rare = 0, qs = {};
+    q.forEach(function (w) { const f = d.tf[w]; if (f && !qs[w]) { qs[w] = 1; hit++; if (ix.df[w] <= ix.n * 0.03) rare++; } if (f) sc += Math.min(f, 6) * Math.log(1 + ix.n / ix.df[w]); });
+    /* one common word is not a match: two different words of the message must be in it, and one of them a rare one */
+    if (!named && (hit < Math.min(2, uq) || !rare)) sc = 0;
+    return { d: d, sc: sc };
+  }).filter(function (x) { return x.sc >= 8 && String(have || "").indexOf(x.d.a.slice(0, 60)) < 0; }).sort(function (a, b) { return b.sc - a.sc; });
+  const top = scored.length ? scored[0].sc : 0;
+  return scored.filter(function (x) { return x.sc >= top * 0.6; }).slice(0, max || 3).map(function (x) { return x.d; });
+}
+function treeQAText(items, cap) {
+  const cards = window.SKILL_CARDS || {}; let left = cap || 1500, out = [];
+  items.forEach(function (d) {
+    const ev = (/\*\*Evidence ([A-Z]):\s*([^*]+)\*\*/.exec((cards[d.pid] || {}).body || "") || [])[0];
+    const t = "- [" + d.sid + " " + d.st + "; parent " + d.pid + (ev ? ", " + ev.replace(/\*/g, "") : "") + "; this answer: authored, not assessed] Q: " + d.q + " A: " + d.a;
+    if (t.length <= left) { out.push(t); left -= t.length; }
+  });
+  return out.join("\n");
+}
 function libIndex() {
   if (LIBIDX) return LIBIDX;
   const docs = []; const df = {};
