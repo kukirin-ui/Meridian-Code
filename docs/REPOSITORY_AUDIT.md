@@ -1,0 +1,54 @@
+# Repository audit — integration-audited (MASTER.md workstreams A–L)
+
+**Branch:** `integration-audited`. **Base:** `30631f7`, recorded in `docs/BASELINE.md`. Each section says what is done, what was found, and what is still open. Nothing here claims behaviour on a phone: that is tested only on the phone.
+
+## Where the evidence lives
+
+| document | written by | checked by |
+|---|---|---|
+| `docs/INVENTORY.md`, the counts block in each area's `CONTEXT.md` | `tools/genstations.py` | `tools/check.py --check` |
+| `docs/FOUND.md`: every harvested file and its disposition | `tools/genstations.py` | `tools/check.py --check` |
+| `docs/JS_COUPLING.md`: undeclared page-to-page calls | `tools/jsdeps.py` | `tools/check.py --check`; the list may only shrink |
+| `tools/layers.json`: who may depend on whom | by hand, each exception with a reason | `tools/check.py --check` |
+| `docs/OWNERSHIP.md`: one owner per capability | by hand | the tests it names |
+| `docs/DUPLICATES.md`: overlaps, decisions, next steps | by hand | the tests it names |
+| `docs/BASELINE.md`: the starting point | by hand | — |
+
+## What the repository checks on every push
+
+**Workflow `check`:**
+- **Stations:**
+  - `python3 tools/check.py --check`: station metadata, unknown fields, `merged` targets, loops across areas, layers, the generated registry, ports, secrets, the Termux bundle, the inventory, the page coupling, and `found/` kept out of the apps;
+  - `python3 tools/test_check.py`: 17 negative cases, each breaking one rule and expecting the checker to fail with that rule's message.
+- **Code:** `gradle test`.
+  - That includes the Library parity test `SameAsOldEngineTest`: 1,347 recorded questions, the same cards in the same order, scores to 1e-9, all five model sizes; the fixture is versioned in git.
+  - It includes the contract tests listed in `docs/OWNERSHIP.md`.
+- **App builds:** `chat`, `core`, `gaming`, `parallel` and `nullcloud` build their APKs from the stations' `after` closure.
+
+**What CI does not prove:** behaviour on the phone, whether two differently named pieces of code do the same thing, or code quality.
+
+## Workstream by workstream
+
+| | work | done here | open |
+|---|---|---|---|
+| A | baseline | branch relation recorded; `work` merged so nothing on it can be lost; checks and CI IDs recorded; two local-only test failures explained (one fixed) | `third/qrcodegen` fails `-Werror` on JDK 20+ (vendored upstream code) |
+| B | ownership | `docs/OWNERSHIP.md`; one layer file enforced on every `after` and every page call; 60 hidden dependencies declared | 121 undeclared page calls listed: 73 upward, 10 loops, 38 into unbuilt stations; the MASTER corrections still open are listed in OWNERSHIP |
+| C | six overlaps | C3 resolved and tested; C2 decided as intentionally separate; Parallel's second read-only guard removed | C1, C4, C5, C6: decided, each with the exact next step and why it waits (C1 and C6 change what the phone does) |
+| D | contracts, integrated | contracts written for the boundaries changed here: `fixer.readonly`, the `engine.memory` consumer test; "connected" in the engine's CONTEXT now says only what code calls | no `integrated` state: the inventory's "used by" is structural only, and a station counts as integrated when a test shows the call (stated in `tools/genstations.py`) |
+| E | Kernel | Kernel's direction enforced by layers (kernel depends only on kernel) | `library/search`'s hand-written BM25, the Mind's in-page BM25, the pages' own Beta sampling: recorded in DUPLICATES with next steps |
+| F | Library | parity test runs in CI, fixture versioned, the old engines only in `found/` | `meridian-mind.js`'s in-page ranking needs the owner's decision |
+| G | Fixer | inventory generated (28 stations, not the typed "12"); read-only guard: 48 adversarial cases closed, 31 reads kept, Parallel asks it; fingerprints no longer split by folder | the proposed and planned Fixer stations stay as they are until their contracts are accepted |
+| H | duplicates | no page global is defined in two stations; no Java class is in two places (both enforced) | a semantic duplicate search beyond these rules (AST comparison) is not done |
+| I | CI layers | negative tests for the checker; the coupling and layer rules run with it | contract and integration tests have no job of their own; they run in `gradle test` |
+| J | docs | the counts are generated and checked; stale typed counts and "nothing is connected" replaced | — |
+| K | legacy | `docs/FOUND.md`: 262 files in 74 stations, each a reference, none built into an app (enforced) | — |
+| L | this audit | — | sign-off per area is the owner's |
+
+## What changed in behaviour (to check on the phone)
+
+1. **Parallel's doctor:** whether a command only reads is now decided by Core's guard.
+   - Commands that were wrongly allowed before now go to review instead of running as a check (`2>file`, `if … then rm`, `sort -o` …).
+   - `./gradlew` now goes to review.
+   - Without Core every command goes to review.
+2. **The MoE master's fit:** it now uses Core's one memory estimate, which keeps a working set of experts in RAM. A MoE model at the edge of the 6 GB budget may now say "does not fit" where it said "fits" before.
+3. **Error fingerprints:** the same error in another folder now groups with the first one. Fixes recorded under the old fingerprint of such an error are found again only after it happens once more.

@@ -103,3 +103,18 @@ Each entry was compared at source level. The register records:
   - Sources: GTFOBins' file-write and command entries, and the OpenClaw safe-bins advisory (GHSA-4685-c5cp-vp95).
 - **Error fingerprint — fixed.** `dir/file.c:12:5:` left its directory behind as a path, so the same missing header in two folders made two fingerprints. The whole position now normalises.
 - **Hidden page coupling.** See `docs/OWNERSHIP.md` and `docs/JS_COUPLING.md`. No page global is defined in two stations.
+
+## Kernel primitives copied above Kernel (workstream E) — recorded, not migrated
+
+A search for BM25, JSON parsing and Beta/Thompson sampling outside `kernel/` found:
+
+- **Not copies (no change needed):**
+  - `library/fixes`, `library/mind`, `library/episodes` and `library/learned` rank with SQLite FTS5's own `bm25()` inside their queries.
+  - `bus/ports` `PortRules.parse` calls `kernel/json` `Json.parse`.
+- **`library/search` `Search`:** writes BM25 out by hand (k1 1.2, b 0.75, per field) instead of calling `kernel/text` `Text.bm25`. It is the same formula, applied per word group and field.
+  - `SameAsOldEngineTest` pins its output to the old engine: 1,347 questions, the same cards in the same order, scores to 1e-9.
+  - **Next step:** call `Text.bm25` per field and keep the test green. Not done now: the parity test runs 84 s, and a rounding change would show in it.
+- **`library/mind/web/meridian-mind.js`:** keeps an in-process BM25 over the mirror, on purpose (no IPC per keystroke). That is a second retrieval ranking next to Core's FTS5.
+  - **Decision needed from the owner:** keep it as a display-speed cache whose results are always confirmed by `mind.query` before a model sees them, or drop it.
+- **`agent/turn/web/cognitive.js` and `front/nullcloud/web/nullcloud-studio.js`:** sample Beta arms in the page (NullCloud with its own Marsaglia–Tsang). `kernel/bandit` is the Java owner.
+  - **Next step:** the page asks Core for the arm to pull (`engine.*` or `mind.*`), and Core samples with `kernel/bandit`. The pages then keep only the display.
