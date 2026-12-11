@@ -19,6 +19,9 @@ public final class RegistryTest {
 
     @Test public void coreKnowsWhereEachRunsWhatItNeedsAndWhoNeedsIt() {
         assertEquals("core", R.node("engine/fit").home); assertEquals("parallel", R.node("fixer/sbfl").home);
+        assertEquals("processor", R.node("engine/router").category);
+        assertTrue(R.category("processor").stream().anyMatch(n -> n.id.equals("engine/router")));
+        assertTrue(R.category("storage").stream().anyMatch(n -> n.id.equals("library/mind")));
         boolean corePort = false, chatPort = false;
         for (Registry.Node n : R.all()) {
             if (!n.id.startsWith("ports/")) continue;
@@ -31,5 +34,6 @@ public final class RegistryTest {
         assertTrue(R.usedBy("library/mind").stream().anyMatch(n -> n.id.equals("engine/bench-runner")));
         assertNull("the tune path is built end to end", R.blockedBy("engine/proven-settings"));
         assertEquals("library/heal", R.blockedBy("library/heal"));
+        assertEquals("", new Registry(new String[][] { row("a/x", "") }).node("a/x").category);
     }
 }
