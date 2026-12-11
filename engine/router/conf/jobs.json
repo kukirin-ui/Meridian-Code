@@ -18,11 +18,12 @@
    "what": "the Fixer's line 1, Code on request, the Forge's build: Seat 2 (the worker, with its adapters), else Seat 1"
   },
   "helper": {
-   "kind": "seat",
+   "kind": "chain",
    "ports": [
+    8080,
     8081
    ],
-   "what": "the Fixer's line 2, Recipes' undo"
+   "what": "the Fixer's line 2, Recipes' undo: the main model (the MoE) looks at the problem anew after line 1's small patches failed, else Seat 2"
   },
   "judge": {
    "kind": "seat",

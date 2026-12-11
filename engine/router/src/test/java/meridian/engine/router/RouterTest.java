@@ -278,6 +278,10 @@ public final class RouterTest {
         assertEquals(2, t.job("chat").ports.length);
         assertEquals(t.job("chat").ports[1], t.job("fix").ports[0]);
         assertEquals(t.job("chat").ports[0], t.job("fix").ports[1]);
+        /* the Fixer's line 2 is the main model (the MoE) when line 1's small patches failed: 8080 first, Seat 2 as the fallback */
+        assertTrue(t.job("helper").chain());
+        assertEquals(t.job("chat").ports[0], t.job("helper").ports[0]);
+        assertEquals(t.job("chat").ports[1], t.job("helper").ports[1]);
         int reranks = 0; for (Table.Server s : t.servers) if ("rerank".equals(s.role)) reranks++;
         assertEquals(1, reranks);
         assertNotNull(t.server(search));

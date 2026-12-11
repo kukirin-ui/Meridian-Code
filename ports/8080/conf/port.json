@@ -5,5 +5,5 @@
  "name": "main",
  "keep": "demand",
  "idle": 0,
- "what": "Main model, seat 1: Chat's answers first; with 8081 it carries the Fixer, Android Lab and research"
+ "what": "Main model, seat 1: Chat's answers first, the Fixer's line 2 (it looks at what line 1's small patches could not fix), long writing and research; with 8081 it carries Android Lab"
 }
