@@ -170,7 +170,7 @@
     var top = res.length ? res[0].rel : 0;
     return res.filter(function (r) { return r.rel >= (o.min || THRESH) && (r.hits >= need || r.rel >= 1) && r.rel >= top * REL_TOP; }).slice(0, o.k || 1);
   }
-  function idsIn(text) { var o = {}; (String(text || "").match(/\b[LGURM]-\d{2}\b/gi) || []).forEach(function (x) { o[x.toUpperCase()] = 1; }); return o; }
+  function idsIn(text) { var o = {}; (String(text || "").match(/\b[LGURMN]-\d{2}\b/gi) || []).forEach(function (x) { o[x.toUpperCase()] = 1; }); return o; }
 
   /* ---------- card bodies: loaded one at a time, only for cards that were picked ---------- */
   var bodies = {}, injecting = null;
