@@ -20,3 +20,7 @@ tools/node_modules/
 
 # Local GGUF/model payloads are runtime data, never repository source.
 /models/
+
+# model files live on the phone, never in git
+/models/
+*.gguf

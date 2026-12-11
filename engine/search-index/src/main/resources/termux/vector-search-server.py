@@ -46,7 +46,7 @@ class Index:
         if len(ids) != len(known): raise ValueError("vector index is incomplete")
         self.ids, self.rows, self.scales, self.dim = ids, rows, scales, h["dim"]
     def embed(self, query):
-        payload = json.dumps({"model": "Qwen3-Embedding-0.6B-Q8_0.gguf", "input": ["Instruct: Given a question, retrieve the library card that answers it\nQuery: " + query]}).encode()
+        payload = json.dumps({"model": "embedding", "input": ["Instruct: Given a question, retrieve the library card that answers it\nQuery: " + query]}).encode()
         req = urllib.request.Request(EMBED_URL + "/v1/embeddings", data=payload, headers={"Content-Type":"application/json"})
         with urllib.request.urlopen(req, timeout=1.35) as res: obj = json.loads(res.read())
         vec = obj["data"][0]["embedding"]

@@ -10,7 +10,6 @@ ROOT = Path(__file__).resolve().parent
 INDEX = ROOT / "card-index.json"
 CARDS = ROOT / "meridian-cards"
 DEFAULT_MODEL = "Qwen3-Embedding-0.6B-Q8_0.gguf"
-INSTRUCTION = "Instruct: Retrieve the Meridian fix card that answers the question. Prefer exact command or error matches.\nQuery: "
 
 
 def pack_hash(cards):
