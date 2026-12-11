@@ -1,7 +1,7 @@
 # Library
 
 <!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
-22 stations: 20 built, 2 planned. The full list with evidence is in docs/INVENTORY.md.
+22 stations: 20 built, 1 planned, 1 merged. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 The knowledge: the pack of 3559 cards and its search, what a model gets with a question, the vector store, and the fix

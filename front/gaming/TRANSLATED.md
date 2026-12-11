@@ -31,7 +31,7 @@ The screen is `front/shell`'s `com.meridian.shell.MainActivity`. Gaming adds `Ga
 | `O` | `ACTION_SEND`. `GamingPhone.share` |
 | `M` `W` `p` | settings fallback, write-settings / DND, `game_profiles`. `GamingPhone` profiles methods and `ProfileWatchService` |
 | `Y` `X` | kill list and its comparator. Covered by `hardware/task-killer`. Not copied |
-| `g` `e` `f` `b` | elevation bind, service connection, the result holder, rish / Termux bash / su. `GamingShellRun` once. `b` also held device-fact strings; those are `GamingRead.deviceFacts` |
+| `g` `e` `f` `b` | elevation bind, service connection, the result holder, rish / Termux bash / su. `ShellRun` once. `b` also held device-fact strings; those are `GamingRead.deviceFacts` |
 | `d` `c` `D` `E` | bench engine, worker, heat, the error runnable that the caller discards. `GamingBench` and `GamingPhone.benchNativeStart` |
 | `F` `z` `l` | create-document, write the card, `onBenchSaved`. `GamingPhone.saveBenchCard` / `result`. `l` also carried the bubble's gfxinfo probe; that part is `GameBubbleService` |
 | `K` `L` | GitHub release page count and `onDownloads`. `GamingPhone.loadDownloads` |

@@ -23,6 +23,10 @@
    1,
    "Chat's page ground: the state and the page tools every part of the Chat page shares; it needs nothing above the kernel, so every part may use it"
   ],
+  "front/workspace-selector": [
+   2,
+   "the port the owner works in, a marker in Chat's corner that engine pages read (Tweaks); it reads the port list (engine/port-preset), so it sits with the engine"
+  ],
   "lang/translate": [
    2,
    "Core's translation service (Bergamot, the language packs), not a primitive"

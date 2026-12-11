@@ -4,12 +4,13 @@
  "id": "core-hub",
  "name": "Core hub",
  "kind": "service",
- "state": "planned",
+ "state": "merged",
  "purpose": "the apps: core hub.",
  "after": [],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the apps: core hub."
+ "manual": "the apps: core hub.",
+ "into": "front/core"
 }

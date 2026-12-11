@@ -71,6 +71,9 @@ def main():
     # the page's SoC presets are what hardware/cpu-clusters/conf/soc-presets.json gives (tools/gensoc.py)
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "gensoc.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # every old smali class's constants are held by the new code, or the class is listed as not carried over with why (tools/smalimap.py)
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "smalimap.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # the doctor's read-only steps, as ReadOnlyGuardTest reads them, are what the doctor's code gives today
     r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "doctor_steps.js"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())

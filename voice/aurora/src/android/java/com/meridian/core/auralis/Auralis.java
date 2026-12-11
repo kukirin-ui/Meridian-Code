@@ -104,7 +104,7 @@ public final class Auralis {
                     case "learnplay": return AuralisVoice.playHeard(a.optString("id")) ? ok() : no("that sound is gone: learn the word again");
                     case "keep": return res(AuralisVoice.keep(c, a.optString("word"), a.optString("ipa")));
                     case "soundsof": { String ipa = AuralisVoice.soundsOf(c, a.optString("how")); return ipa == null ? no("no sounds found for that") : ok().put("ipa", ipa); }
-                    case "wake": AuralisWake.set(c, a.has("on") ? a.optBoolean("on") : null, a.has("high") ? a.optBoolean("high") : null); return ok();
+                    case "wake": { AuralisWake.set(c, a.has("on") ? a.optBoolean("on") : null, a.has("high") ? a.optBoolean("high") : null); AuralisService sv = AuralisService.self; if (sv != null && sv.wake != null) sv.wake.reload(); return ok(); }
                     case "bargein": AuralisVoice.setInterrupts(c, a.optBoolean("on", true)); return ok();
                     case "voicechanged": AuralisVoice.changed(); return ok();
                     case "download": return !"core".equals(app) ? no("only in Core") : res(AuralisModels.download(c, a.optString("id", "ears")));

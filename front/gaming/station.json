@@ -13,7 +13,11 @@
   "hardware/task-killer",
   "hardware/system",
   "hardware/battery",
-  "third/qrcodegen"
+  "third/qrcodegen",
+  "hardware/bench",
+  "hardware/net-speed",
+  "hardware/game-bubble",
+  "hardware/network"
  ],
  "web_after": [
   "theme",

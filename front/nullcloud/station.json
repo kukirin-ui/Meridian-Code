@@ -9,7 +9,10 @@
  "after": [
   "front/shell",
   "phone/apps",
-  "phone/device-actions"
+  "phone/device-actions",
+  "fetch/download",
+  "fetch/pdf",
+  "fetch/studio"
  ],
  "web_after": [
   "fixer/flow",

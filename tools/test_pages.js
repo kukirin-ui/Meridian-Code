@@ -127,6 +127,23 @@ test("Bench card: the page's id, body and Data line are Java's BuildCard", async
   assert.deepStrictEqual(JSON.parse(JSON.stringify(C.fromPreset("ROLE='chat'\nPORT='8083'\nMODEL='/x/m.gguf'\nCTX='4096'\nTHREADS='3'\nCORES='6-8'\nNGL='99'\nARGS='-fa on'\nBUILD='gpu'"))),
     { port: "8083", role: "chat", model: "m.gguf", build: "gpu", ctx: "4096", threads: "3", cores: "6-8", ngl: "99", args: "-fa on" });
 });
+test("Bench card: the cards Core keeps read back as the run that made them, filtered by model, method and result", async function () {
+  const puts = [];
+  const g = { console, JSON, Math, Object, Array, String, Number, Promise, TextEncoder, Uint8Array, crypto: require("crypto").webcrypto, navigator: { userAgent: "x; SM-S942B Build/x" },
+    MeridianMind: { available: () => true, put: r => { puts.push(r); return { ok: true }; }, outcome: () => ({ ok: true }),
+      cards: () => ({ ok: true, cards: puts.slice().reverse().map((p, i) => ({ id: p.id, body: p.body, at: 1000 - i })) }) } };
+  g.window = g; vm.createContext(g);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "engine/bench-runner/web/bench-card.js"), "utf8"), g);
+  const C = g.MeridianBenchCard, base = { port: "8080", role: "chat", model: "a.gguf", build: "package", ctx: "4096", threads: "3", cores: "6-8", ngl: "99", args: "" };
+  await C.put(Object.assign({ method: "server", ok: true, pp: 100, tg: 10, rssMb: 900 }, base));
+  await C.put(Object.assign({ method: "llama-bench", ok: true, pp: 300, tg: 30, rssMb: 0 }, base));
+  await C.put(Object.assign({ method: "server", ok: false, why: "no RAM reading", pp: 0, tg: 0, rssMb: 0 }, base, { threads: "4" }));
+  const all = C.read("8080");
+  assert.strictEqual(all.length, 3); assert.strictEqual(all[0].ok, false, "newest first");
+  const best = C.read("8080", { model: "a.gguf", method: "server", ok: true });
+  assert.strictEqual(best.length, 1); assert.strictEqual(best[0].tg, 10); assert.strictEqual(best[0].rssMb, 900);
+  assert.strictEqual(C.read("8080", { model: "b.gguf" }).length, 0);
+});
 /* 4. C6: without Core nothing starts a model; the answer says Core does it */
 test("Start: without Meridian Core the start says Core starts the model servers", async function () {
   const g = { console, JSON, Math, Object, Array, String, Number, Promise, btoa, unescape, encodeURIComponent, MeridianEngineSetup: { install: () => Promise.resolve() } };
@@ -134,5 +151,32 @@ test("Start: without Meridian Core the start says Core starts the model servers"
   vm.runInContext(fs.readFileSync(path.join(ROOT, "engine/start-port/web/engine-start.js"), "utf8"), g);
   const r = await g.MeridianEngine.start(8080, "PORT='8080'");
   assert.strictEqual(r.ok, false); assert.match(r.out, /^NOCORE/); assert.match(r.end, /^NOCORE/);
+});
+/* 5. library/heal: the ICM heal (the old tests/icmheal.py), run with bash in a temporary HOME */
+test("ICM heal: cards get the six fields, skills their contract, a tree its bibliography, an old mesh.json the model list; a second run changes nothing", function () {
+  const os = require("os"), cp = require("child_process");
+  const g = { }; g.window = g; vm.createContext(g);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "library/heal/web/meridian-icm-heal.js"), "utf8"), g);
+  const script = g.MeridianIcmHeal.script;
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), "icm-")), sk = path.join(h, "meridian-sandbox/skills-workspace/branch-5/gguf");
+  fs.mkdirSync(path.join(sk, "references"), { recursive: true }); fs.mkdirSync(path.join(h, "meridian-mesh-v2"));
+  fs.writeFileSync(path.join(sk, "references/M-09.md"), "# M-09 Quant choice\n## Why it matters\nSize vs quality.\n");
+  fs.writeFileSync(path.join(h, "meridian-mesh-v2/mesh.json"), JSON.stringify({ models_dir: "~/models", roles: { scout: { model: "cpu_scout_0b5.gguf" }, lead: { model: "gpu_lead_7B.gguf" } } }));
+  fs.symlinkSync("/etc", path.join(h, "meridian-sandbox/skills-workspace/link"));
+  const f = path.join(h, "s.sh"); fs.writeFileSync(f, script);
+  const run = () => cp.spawnSync("bash", [f], { env: Object.assign({}, process.env, { HOME: h }), encoding: "utf8", timeout: 60000 }).stdout;
+  const out = run();
+  const card = fs.readFileSync(path.join(sk, "references/M-09.md"), "utf8");
+  assert.ok(["How it works", "What you can change", "How it is learned", "Proof of mastery", "Sources"].every(k => card.includes(k)) && card.split("Why it").length === 2, "a card gets the missing fields and keeps its own");
+  const ctx = fs.readFileSync(path.join(sk, "CONTEXT.md"), "utf8");
+  assert.ok(["## Inputs", "## Process", "## Outputs"].every(k => ctx.includes(k)) && fs.statSync(path.join(sk, "output")).isDirectory(), "the skill gets its contract and output/");
+  assert.ok(fs.existsSync(path.join(h, "meridian-sandbox/skills-workspace/bibliography.md")), "the tree gets a bibliography");
+  const m = JSON.parse(fs.readFileSync(path.join(h, "meridian-mesh-v2/mesh.json"), "utf8"));
+  assert.deepStrictEqual(m.models.map(x => [x.file.split("/").pop(), x.level]), [["cpu_scout_0b5.gguf", 1], ["gpu_lead_7B.gguf", 4]]); assert.strictEqual(m.jobs.plan, 4);
+  assert.ok(out.includes("MERIDIAN_ICM_HEAL_END") && /Fixes: [1-9]/.test(out), "the first run reports its fixes");
+  assert.ok(run().includes("Fixes: 0."), "a second run changes nothing");
+  assert.ok(!/\b(Scout|Scribe|Set B|set-b|Qwen roster)\b/.test(script), "no role names or fixed model sets in the script");
+  assert.ok(!fs.existsSync("/etc/CONTEXT.md") && !fs.existsSync("/etc/output") && !fs.existsSync("/etc/bibliography.md"), "the link out of the tree was not followed");
+  fs.rmSync(h, { recursive: true, force: true });
 });
 (async function () { for (const t of later) await t(); console.log(n + " page tests passed"); })().catch(e => { console.error(e); process.exit(1); });

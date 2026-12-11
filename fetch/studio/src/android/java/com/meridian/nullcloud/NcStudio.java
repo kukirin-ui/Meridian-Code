@@ -20,13 +20,9 @@ import android.widget.TextView;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.io.Reader;
-import java.io.Writer;
 import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
@@ -61,10 +57,9 @@ public final class NcStudio {
     static final long RESERVE = 512L * 1024 * 1024;     /* free storage kept for Android and the suite (Survival Mode floor) */
     static final String UA = "Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
     static final Pattern NAME = Pattern.compile("[A-Za-z0-9-]{1,64}");
-    static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,64}");
 
     private final WeakReference<WebView> web;
-    private final File dir;
+    private final meridian.fetch.cache.PartStore store;   /* the fetched bodies, in parts (fetch/cache) */
     private final android.content.Context app;
     private final ExecutorService pool = Executors.newFixedThreadPool(Math.max(2, Runtime.getRuntime().availableProcessors() / 2));
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -74,9 +69,8 @@ public final class NcStudio {
 
     private NcStudio(WebView w) {
         web = new WeakReference<WebView>(w);
-        dir = new File(w.getContext().getCacheDir(), "studio");
+        store = new meridian.fetch.cache.PartStore(new File(w.getContext().getCacheDir(), "studio"), PART, RESERVE);
         app = w.getContext().getApplicationContext();
-        dir.mkdirs();
     }
 
     public static void attach(WebView w) {
@@ -105,7 +99,7 @@ public final class NcStudio {
 
     @JavascriptInterface
     public void get(final String id, final String url, final String headers) {
-        if (id == null || !ID.matcher(id).matches()) return;
+        if (!meridian.fetch.cache.PartStore.validId(id)) return;
         pool.execute(new Runnable() { public void run() {
             JSONObject o = new JSONObject();
             long t0 = System.currentTimeMillis();
@@ -167,9 +161,8 @@ public final class NcStudio {
                     while (got < PART && (n = r.read(buf, got, PART - got)) > 0) got += n;
                     if (got == 0) break;
                     if (cancelled.remove(id)) { o.put("error", "Stopped."); break; }
-                    if (dir.getUsableSpace() < RESERVE) { o.put("error", "Storage is nearly full: the page was stopped at " + chars + " characters."); break; }
-                    Writer wr = new OutputStreamWriter(new FileOutputStream(new File(dir, id + "." + parts)), "UTF-8");
-                    try { wr.write(buf, 0, got); } finally { wr.close(); }
+                    if (store.nearlyFull()) { o.put("error", "Storage is nearly full: the page was stopped at " + chars + " characters."); break; }
+                    store.write(id, parts, buf, got);
                     parts++;
                     chars += got;
                     if (got < PART) break;
@@ -192,54 +185,28 @@ public final class NcStudio {
     }
 
     @JavascriptInterface
-    public String part(String id, int k) {
-        if (id == null || !ID.matcher(id).matches() || k < 0) return "";
-        File f = new File(dir, id + "." + k);
-        if (!f.isFile()) return "";
-        try {
-            Reader r = new InputStreamReader(new FileInputStream(f), "UTF-8");
-            StringBuilder s = new StringBuilder((int) Math.min(f.length(), PART * 2L));
-            char[] b = new char[16384];
-            int n;
-            try { while ((n = r.read(b)) > 0) s.append(b, 0, n); } finally { r.close(); }
-            return s.toString();
-        } catch (Throwable t) {
-            return "";
-        }
-    }
+    public String part(String id, int k) { return store.part(id, k); }
 
     @JavascriptInterface
     public void cancel(String id) {
-        if (id == null || !ID.matcher(id).matches()) return;
+        if (!meridian.fetch.cache.PartStore.validId(id)) return;
         cancelled.add(id);
         final HttpURLConnection c = live.remove(id);
         if (c != null) pool.execute(new Runnable() { public void run() { try { c.disconnect(); } catch (Throwable ignored) { } } });
     }
 
     @JavascriptInterface
-    public void drop(String id) {
-        if (id == null || !ID.matcher(id).matches()) return;
-        File[] fs = dir.listFiles();
-        if (fs != null) for (File f : fs) if (f.getName().startsWith(id + ".")) f.delete();
-    }
+    public void drop(String id) { store.drop(id); }
 
     @JavascriptInterface
     public String cache() {
-        long bytes = 0;
-        int files = 0;
-        File[] fs = dir.listFiles();
-        if (fs != null) for (File f : fs) { bytes += f.length(); files++; }
-        try { return new JSONObject().put("files", files).put("bytes", bytes).put("free", dir.getUsableSpace()).put("reserve", RESERVE).toString(); }
+        long[] st = store.stats();
+        try { return new JSONObject().put("files", st[0]).put("bytes", st[1]).put("free", st[2]).put("reserve", RESERVE).toString(); }
         catch (Throwable t) { return "{}"; }
     }
 
     @JavascriptInterface
-    public String clear() {
-        long bytes = 0;
-        File[] fs = dir.listFiles();
-        if (fs != null) for (File f : fs) { bytes += f.length(); f.delete(); }
-        return String.valueOf(bytes);
-    }
+    public String clear() { return String.valueOf(store.clear()); }
 
     /* ---------------------------------------------------------------- the web, unchanged, in a pane */
 

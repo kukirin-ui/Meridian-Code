@@ -5,7 +5,7 @@
  "name": "Lab",
  "kind": "service",
  "state": "planned",
- "purpose": "Android Lab: lab.",
+ "purpose": "Labs: one place for testing on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Recipe and Repro pages) (meridian-lab*.js, meridian-android-gen.js, meridian-android-map.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [
   "bus/ports",
@@ -25,5 +25,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Android Lab: lab."
+ "manual": "Labs: one place for testing on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Recipe and Repro pages) (meridian-lab*.js, meridian-android-gen.js, meridian-android-map.js). Moved from Parallel's page unchanged."
 }

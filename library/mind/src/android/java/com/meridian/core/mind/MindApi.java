@@ -101,6 +101,7 @@ public final class MindApi {
         add("mind.query", (c, in, who) -> query(c, in));
         add("mind.outcome", (c, in, who) -> mind(c).outcome(in, who));
         add("mind.stats", (c, in, who) -> mind(c).stats());
+        add("mind.cards", (c, in, who) -> mind(c).family(in));
     }
 
     @SuppressWarnings("unchecked")

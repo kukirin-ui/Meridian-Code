@@ -247,6 +247,22 @@ public final class Mind {
         return db.rows("SELECT id, title, body, trust, hits, at FROM doc WHERE kind='card' AND substr(id, 1, ?)=? ORDER BY at DESC", (long) prefix.length(), prefix);
     }
 
+    /** a card family for a page (route mind.cards): {prefix, limit (50; at most 200)} -> {ok, cards: [{id, title, body,
+        trust, at}]}, newest first. Read only; the same family Proven and Tune read in Java (a page's Model Lab shows the
+        build cards it and Core wrote, DUPLICATES.md C5). */
+    public Map<String, Object> family(Map<String, Object> in) {
+        int limit = (int) Math.max(1, Math.min(200, num(in, "limit", 50)));
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : cards(str(in, "prefix", ""))) {
+            if (out.size() >= limit) break;
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("id", r.get("id")); c.put("title", r.get("title")); c.put("body", r.get("body")); c.put("trust", r.get("trust")); c.put("at", r.get("at"));
+            out.add(c);
+        }
+        Map<String, Object> res = new LinkedHashMap<>(); res.put("ok", true); res.put("cards", out);
+        return res;
+    }
+
     /* ---------------------------------------------------------------- the mirror's rows */
 
     /** the Mind's hot knowledge for the mirror (section cards): cards, skills and context, strongest evidence and most used first */

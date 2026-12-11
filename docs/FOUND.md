@@ -22,19 +22,19 @@ refuses an `assets.json` entry inside `found/`. A station's `found/` is the old 
 | `core/secrets` | built | 3 | replaced: reference only |
 | `core/settings` | built | 2 | replaced: reference only |
 | `core/work` | built | 6 | replaced: reference only |
-| `engine/adapter-manager` | found | 2 | awaiting rewrite: reference only |
-| `engine/backup-chain` | found | 2 | awaiting rewrite: reference only |
+| `engine/adapter-manager` | planned | 2 | awaiting rewrite: reference only |
+| `engine/backup-chain` | merged | 2 | awaiting rewrite: reference only |
 | `engine/bench-runner` | built | 3 | replaced: reference only |
-| `engine/build-manager` | found | 2 | awaiting rewrite: reference only |
+| `engine/build-manager` | planned | 2 | awaiting rewrite: reference only |
 | `engine/fit` | built | 1 | replaced: reference only |
 | `engine/gguf-reader` | built | 1 | replaced: reference only |
-| `engine/model-catalog` | proposed | 1 | awaiting rewrite: reference only |
+| `engine/model-catalog` | planned | 1 | awaiting rewrite: reference only |
 | `engine/model-store` | built | 8 | replaced: reference only |
 | `engine/port-preset` | built | 5 | replaced: reference only |
 | `engine/proven-settings` | built | 2 | replaced: reference only |
 | `engine/residency-manager` | built | 3 | replaced: reference only |
 | `engine/router` | built | 2 | replaced: reference only |
-| `engine/search-index` | found | 1 | awaiting rewrite: reference only |
+| `engine/search-index` | planned | 1 | awaiting rewrite: reference only |
 | `engine/speed-predictor` | built | 1 | replaced: reference only |
 | `engine/start-port` | built | 2 | replaced: reference only |
 | `fetch/fetch-page` | built | 3 | replaced: reference only |
@@ -48,7 +48,7 @@ refuses an `assets.json` entry inside `found/`. A station's `found/` is the old 
 | `fixer/model-record` | built | 1 | replaced: reference only |
 | `fixer/model-repair` | built | 1 | replaced: reference only |
 | `front/shell` | planned | 5 | awaiting rewrite: reference only |
-| `front/workspace-selector` | found | 1 | awaiting rewrite: reference only |
+| `front/workspace-selector` | planned | 1 | awaiting rewrite: reference only |
 | `hardware/battery` | planned | 2 | awaiting rewrite: reference only |
 | `hardware/cpu-clusters` | planned | 1 | awaiting rewrite: reference only |
 | `hardware/memory-guard` | built | 3 | replaced: reference only |

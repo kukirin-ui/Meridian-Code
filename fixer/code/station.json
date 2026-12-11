@@ -5,7 +5,7 @@
  "name": "Code",
  "kind": "service",
  "state": "planned",
- "purpose": "Parallel's fixer workflow: code.",
+ "purpose": "Code on request and the production line: codegen, its checks, saving the output to Termux, Forge, multi-program projects (meridian-codegen*.js, meridian-code-engine.js, meridian-forge.js, meridian-project.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [
   "bus/ports",
@@ -22,5 +22,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Parallel's fixer workflow: code."
+ "manual": "Code on request and the production line: codegen, its checks, saving the output to Termux, Forge, multi-program projects (meridian-codegen*.js, meridian-code-engine.js, meridian-forge.js, meridian-project.js). Moved from Parallel's page unchanged."
 }

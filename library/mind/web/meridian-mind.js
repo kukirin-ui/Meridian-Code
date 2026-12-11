@@ -176,6 +176,8 @@
     query: function (q, o) { o = o || {}; return ask("query", { q: String(q || "").slice(0, 2000), limit: o.limit || 8, kinds: o.kinds }); },
     put: function (rec) { return ask("put", rec || {}); },
     outcome: function (o) { return ask("outcome", o || {}); },
+    /* a card family by the start of its ids, newest first (Core's mind.cards; read only): {ok, cards: [{id, title, body, trust, at}]} */
+    cards: function (prefix, limit) { return ask("cards", { prefix: String(prefix || ""), limit: limit || 50 }); },
     episode: function (e) { return ask("episode", e || {}); },
     episodes: function (o) { return ask("episodes", o || {}); },
     /* 3.0.00 worked examples for any model before a task (ExpeL's recall of successful trajectories): the most similar work

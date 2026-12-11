@@ -24,9 +24,10 @@ import java.util.concurrent.Executors;
 
 /**
  * The wake word, "Aurora" (sherpa-onnx's keyword spotter, on the phone). It only marks which of your sentences are said to
- * her (AuralisAddress decides). Measured off the phone on Kokoro speech: 6 of 8 wake words found, none of 8 look-alikes; in
+ * her (voice/aurora's AuralisAddress decides). Measured off the phone on Kokoro speech: 6 of 8 wake words found, none of 8 look-alikes; in
  * 4.3 minutes of other speech it woke once by mistake, which is not acted on: the recognizer's text must hold a word close to
- * "aurora" too. She answers her name with a short tone and a buzz (a muted phone is silent). The old AuralisWake.kt.
+ * "aurora" too. She answers her name with a short tone and a buzz (a muted phone is silent). The old AuralisWake.kt; what it
+ * needs from Aurora (her model pack, whether she is speaking, where a wake is recorded) she hands in as a Host.
  */
 public final class AuralisWake {
     private final Context ctx;
@@ -37,11 +38,25 @@ public final class AuralisWake {
     /** capture-lane time (ms) of the last wake word heard; -1 none */
     public volatile long lastAt = -1L;
     private ToneGenerator tone;
-    private final AuralisService.FrameListener onFrame;
+    private final Host host;
 
-    public AuralisWake(Context ctx) {
-        this.ctx = ctx;
-        onFrame = (x, f, speaking) -> { if (kws != null && on(ctx)) { final float[] c = x.clone(); final long at = f.atMs; lane.execute(() -> frame(c, at)); } };
+    /** What the wake word needs from Aurora (voice/aurora hands it in; this station does not reach up into her). */
+    public interface Host {
+        /** the wake model pack is on the phone */
+        boolean ready();
+        /** the path of one file of the wake model pack */
+        String file(String name);
+        /** Aurora is speaking now: her own voice saying her name is not a wake */
+        boolean speaking();
+        /** the wake word was heard (wall-clock ms) */
+        void woke(long wallMs);
+    }
+
+    public AuralisWake(Context ctx, Host host) { this.ctx = ctx; this.host = host; }
+
+    /** one capture frame (16 kHz floats) and its capture-lane time; Aurora's capture loop calls this for every frame */
+    public void feed(float[] x, long atMs) {
+        if (kws != null && on(ctx)) { final float[] c = x.clone(); lane.execute(() -> frame(c, atMs)); }
     }
 
     static android.content.SharedPreferences prefs(Context c) { return c.getSharedPreferences("auralis", Context.MODE_PRIVATE); }
@@ -51,18 +66,17 @@ public final class AuralisWake {
         android.content.SharedPreferences.Editor e = prefs(c).edit();
         if (on != null) e.putBoolean("wake", on); if (high != null) e.putBoolean("wakeHigh", high);
         e.apply();
-        AuralisService s = AuralisService.self;
-        if (s != null && s.wake != null) { s.wake.unload(); s.wake.load(); }
     }
+    /** after set(): the spotter loads again with the new sensitivity */
+    public void reload() { unload(); load(); }
 
-    public void attach() { AuralisService.frameListeners.add(onFrame); load(); }
-    public void detach() { AuralisService.frameListeners.remove(onFrame); unload(); lane.shutdown(); try { if (tone != null) tone.release(); } catch (Throwable ignored) { } }
+    public void attach() { load(); }
+    public void detach() { unload(); lane.shutdown(); try { if (tone != null) tone.release(); } catch (Throwable ignored) { } }
 
     public void load() {
         lane.execute(() -> {
             if (kws != null) return;
-            AuralisModels.Pack p = AuralisModels.WAKE;
-            if (!AuralisModels.ready(ctx, p)) { status = "missing"; return; }
+            if (!host.ready()) { status = "missing"; return; }
             try {
                 String sfx = "-epoch-12-avg-2-chunk-16-left-64.int8.onnx";
                 File kw = new File(new File(ctx.getFilesDir(), "auralis"), "keywords.txt");
@@ -70,8 +84,8 @@ public final class AuralisWake {
                 boolean high = high(ctx);
                 OnlineModelConfig m = new OnlineModelConfig();
                 m.transducer = new OnlineTransducerModelConfig();
-                m.transducer.encoder = f(p, "encoder" + sfx); m.transducer.decoder = f(p, "decoder" + sfx); m.transducer.joiner = f(p, "joiner" + sfx);
-                m.tokens = f(p, "tokens.txt"); m.numThreads = 1;
+                m.transducer.encoder = host.file("encoder" + sfx); m.transducer.decoder = host.file("decoder" + sfx); m.transducer.joiner = host.file("joiner" + sfx);
+                m.tokens = host.file("tokens.txt"); m.numThreads = 1;
                 KeywordSpotterConfig c = new KeywordSpotterConfig();
                 c.featConfig = new FeatureConfig(); c.featConfig.sampleRate = 16000; c.featConfig.featureDim = 80;
                 c.modelConfig = m; c.keywordsFile = kw.getPath(); c.keywordsScore = high ? 4.0f : 3.0f; c.keywordsThreshold = high ? 0.05f : 0.08f; c.numTrailingBlanks = 1;
@@ -81,7 +95,6 @@ public final class AuralisWake {
             } catch (Throwable t) { status = "failed"; Log.w("Auralis", "wake: " + t); unloadNow(); }
         });
     }
-    private String f(AuralisModels.Pack p, String n) { return AuralisModels.file(ctx, p, n).getAbsolutePath(); }
 
     public void unload() { lane.execute(() -> { unloadNow(); status = "off"; }); }
     private void unloadNow() {
@@ -91,13 +104,13 @@ public final class AuralisWake {
 
     private void frame(float[] x, long at) {
         KeywordSpotter k = kws; OnlineStream s = stream;
-        if (k == null || s == null || AuralisService.speaking) return;   /* her own voice saying her name is not a wake */
+        if (k == null || s == null || host.speaking()) return;   /* her own voice saying her name is not a wake */
         s.acceptWaveform(x, 16000);
         while (k.isReady(s)) {
             k.decode(s);
             if (!k.getResult(s).keyword.isEmpty()) {
                 k.reset(s); lastAt = at;
-                Auralis.put(ctx, "wake", Long.toString(System.currentTimeMillis()));
+                host.woke(System.currentTimeMillis());
                 try { if (tone == null) tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 35); tone.startTone(ToneGenerator.TONE_PROP_ACK, 120); } catch (Throwable ignored) { }
                 try {
                     Vibrator v = Build.VERSION.SDK_INT >= 31 ? ctx.getSystemService(VibratorManager.class).getDefaultVibrator() : (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);

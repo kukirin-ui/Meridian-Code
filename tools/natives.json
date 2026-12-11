@@ -4,7 +4,7 @@
     "version": "2.0.3",
     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android.tar.bz2",
     "sha256": "2a30b222abae6d5cf544df4a1c27944279449c25dbb9c755097189cb45db1df0",
-    "station": "voice/aurora",
+    "station": "third/sherpa-onnx",
     "libs": {
       "libonnxruntime.so": "jniLibs/arm64-v8a/libonnxruntime.so",
       "libsherpa-onnx-jni.so": "jniLibs/arm64-v8a/libsherpa-onnx-jni.so"

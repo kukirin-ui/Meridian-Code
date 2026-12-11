@@ -23,3 +23,7 @@ a job
 ## Outputs
 
 the ports in order
+
+## Merged into `engine/router`
+
+The chains are the jobs' port orders in bus/ports' ports.json; engine/router's Router walks them and its Breaker skips a failed port. Chat's own retry is gone (DUPLICATES.md C1), so one place decides fallback.

@@ -5,11 +5,11 @@
  "name": "Pdf",
  "kind": "service",
  "state": "planned",
- "purpose": "NullCloud's work: pdf.",
+ "purpose": "PDF text on the phone with Android's own PDF reader (NcPdf). Moved from front/nullcloud unchanged.",
  "after": [],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "NullCloud's work: pdf."
+ "manual": "PDF text on the phone with Android's own PDF reader (NcPdf). Moved from front/nullcloud unchanged."
 }

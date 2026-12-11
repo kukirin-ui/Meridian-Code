@@ -1,14 +1,5 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-/* the port parcel the owner works in, in the top bar's corner: a marker the owner switches by hand (Seat 1, Seat 2,
-   the CPU build, the embedding model). Nothing changes it by itself; a backup answer does not. Tweaks › Ports
-   marks that port. */
-function workPort() {
-  const P = (window.MeridianPorts && MeridianPorts.syncExtra && MeridianPorts.syncExtra()) || (window.MeridianPorts && MeridianPorts.PORTS) || [];
-  if (P.some(function (x) { return x.port === Number(X.workPort); })) return Number(X.workPort);
-  const main = window.MeridianBus && MeridianBus.named ? MeridianBus.named("main") : 0;
-  return main || (P[0] && P[0].port) || 0;
-}
 /* each entry: English and Croatian [title, text]; cores: add this phone's core layout; layers: add the model's layer count */
 const HELP = {
   backend: { en: ["Backend", '<p><b>GPU</b>: all layers on the GPU (Vulkan). Usually fastest for small models.</p><p><b>CPU only</b>: no GPU (-ngl 0). Safe when Vulkan crashes.</p><p><b>CPU + GPU</b>: whole layers split. The last N layers (your <b>GPU layers</b>) run on the GPU, the first ones on the CPU. The card says how many of the model&#39;s layers go where.</p><p><b>GPU + CPU (feed-forward on CPU)</b>: every layer runs on the GPU, but each layer&#39;s feed-forward weights (most of the file) stay on the CPU (<code>-ot ffn_=CPU</code>). The GPU does attention, the part that grows with a long chat.</p><p><b>GPU + CPU (attention on CPU)</b>: the reverse (<code>-ot attn_=CPU</code>): feed-forward on the GPU, attention on the CPU. Try both with Speed test: which wins depends on the model and the phone.</p><p><b>Auto</b>: tries GPU, falls back to CPU if it fails. For beginners.</p>'] },

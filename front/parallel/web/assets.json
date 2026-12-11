@@ -48,6 +48,7 @@
   "meridian-project.js": "fixer/code/web/meridian-project.js",
   "meridian-android-gen.js": "lab/lab/web/meridian-android-gen.js",
   "meridian-debug.js": "fixer/trace-debug/web/meridian-debug.js",
+  "meridian-icm-heal.js": "library/heal/web/meridian-icm-heal.js",
   "meridian-fix-audit.js": "fixer/audit/web/meridian-fix-audit.js",
   "meridian-diag-fix.js": "fixer/flow/web/meridian-diag-fix.js",
   "meridian-struct.js": "library/search/web/meridian-struct.js",

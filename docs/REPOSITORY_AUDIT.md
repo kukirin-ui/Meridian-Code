@@ -33,7 +33,7 @@
 |---|---|---|---|
 | A | baseline | branch relation recorded; `work` merged so nothing on it can be lost; checks and CI IDs recorded; two local-only test failures explained (one fixed) | `third/qrcodegen` fails `-Werror` on JDK 20+ (vendored upstream code) |
 | B | ownership | `docs/OWNERSHIP.md`; one layer file enforced on every `after`, `web_after` and page use; the page graph read by a scope analysis; 228 declarations moved to their owners, upward and looping uses replaced by a redraw slot, events and slots (`front/chat-kit`); the 143 guarded upward uses ("optional hooks") are gone: data moved down to its owner, and where a lower part needs a higher one the higher part hands it in through `kernel/page` (60 named capabilities, each with its owner, checked) | the MASTER corrections still open are listed in OWNERSHIP |
-| C | six overlaps | C1, C3, C4, C6 resolved and tested; C2 decided as intentionally separate; C5: one result shape written by both methods; Parallel's second read-only guard removed | C5: Model Lab's own result list does not read from the Mind yet |
+| C | six overlaps | C1, C3, C4, C5, C6 resolved and tested; C2 decided as intentionally separate; Parallel's second read-only guard removed | — |
 | D | contracts, integrated | contracts written for the boundaries changed here: `fixer.readonly`, the `engine.memory` consumer test; "connected" in the engine's CONTEXT now says only what code calls | no `integrated` state: the inventory's "used by" is structural only, and a station counts as integrated when a test shows the call (stated in `tools/genstations.py`) |
 | E | Kernel | Kernel's direction enforced by layers (kernel depends only on kernel) | `library/search`'s hand-written BM25, the Mind's in-page BM25, the pages' own Beta sampling: recorded in DUPLICATES with next steps |
 | F | Library | parity test runs in CI, fixture versioned, the old engines only in `found/` | `meridian-mind.js`'s in-page ranking needs the owner's decision |
@@ -70,3 +70,9 @@
    - Tweaks › a model's settings;
    - a model download finishing (it joins the list);
    - Ports (the start scripts are written again after a change).
+13. **Model Lab (C5):** after a speed test, Core keeps a build card with the server's real RAM; a model tested before shows Core's newest card when the page has no result of its own.
+14. **Code moved into its own station, behaviour unchanged** (the same classes and page files, in the station that owns them):
+   - Gaming: the bench and its signed card (`hardware/bench`), the speed test (`hardware/net-speed`), the bubble over a game (`hardware/game-bubble`; it now opens the app through its launcher), the network readings on the deck (`hardware/network`).
+   - NullCloud: web fetch (`fetch/download`), PDF text (`fetch/pdf`), the Studio and the Morning Radar (`fetch/studio`); the Studio's saved pages now go through `fetch/cache`'s part store (tested off the phone): open a long page, page through it, clear the cache.
+   - Aurora: the wake word (`voice/wake`) now gets her model pack, her speaking state and where a wake is kept from her. Say "Aurora" with the wake word on; change its sensitivity in her settings.
+   - Parallel: Diagnose, the doctor, the model-based engine, repair, the Sandbox, the Auto feed, Code, Forge, Recipes, traces and the debugger, Labs and Repro Lab moved into `fixer/*` and `lab/*`; the fix audit chain is `fixer/audit`'s; Tools › ICM heal is `library/heal`'s. Open each screen once; open a Lab from Labs (the tab follows).

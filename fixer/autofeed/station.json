@@ -5,7 +5,7 @@
  "name": "Autofeed",
  "kind": "service",
  "state": "planned",
- "purpose": "Parallel's fixer workflow: autofeed.",
+ "purpose": "The Auto feed (the generator feeds Diagnose and every proven fix becomes a card) and the error generator (meridian-autofeed.js, meridian-gen.js, meridian-gen-data.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [
   "bus/ports",
@@ -22,5 +22,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Parallel's fixer workflow: autofeed."
+ "manual": "The Auto feed (the generator feeds Diagnose and every proven fix becomes a card) and the error generator (meridian-autofeed.js, meridian-gen.js, meridian-gen-data.js). Moved from Parallel's page unchanged."
 }

@@ -36,6 +36,7 @@
   "engine/stop-port",
   "fixer/flow",
   "chat-kit",
+  "workspace-selector",
   "hardware/memory-guard",
   "hardware/task-killer",
   "kernel/page",

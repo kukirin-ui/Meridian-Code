@@ -80,7 +80,7 @@ function load(app) {
   })`, ctx)([...names].sort());
   const rec = JSON.parse(probe);
   for (const k in rec) if (rec[k].digest != null) rec[k].digest = crypto.createHash("sha1").update(rec[k].digest).digest("hex").slice(0, 12);
-  return { errors, globals: rec, ctx };
+  return Object.defineProperty({ errors, globals: rec }, "ctx", { value: ctx, enumerable: false });   /* ctx: the page, for a caller that runs more in it */
 }
 
 if (require.main === module) {
