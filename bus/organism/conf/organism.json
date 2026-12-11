@@ -11,10 +11,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "What Chat does on the owner's word: Termux commands, file jobs, builds and NullCloud commands, each held for a yes and logged.",
-   "depends": [
-    "library/learn-export",
-    "phone/termux-jobs"
-   ],
+   "depends": [],
    "category": "processor"
   },
   {
@@ -27,10 +24,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "When the answering model fails a job, a stronger teacher model is asked to rescue it; the rescue is logged as a lesson.",
-   "depends": [
-    "library/learn-export",
-    "phone/termux-jobs"
-   ],
+   "depends": [],
    "category": "processor"
   },
   {
@@ -45,10 +39,7 @@
    "purpose": "a model's turn with tools (Chat's agent): turn.",
    "depends": [
     "front/shell",
-    "phone/net-switch",
-    "fetch/fetch-page",
-    "library/card",
-    "library/learn-export"
+    "phone/net-switch"
    ],
    "category": "processor"
   },
@@ -237,8 +228,7 @@
    "repair": "",
    "purpose": "online models, only when the owner sets them up and the internet switch allows: platforms.",
    "depends": [
-    "kernel/json",
-    "engine/model-store"
+    "kernel/json"
    ],
    "category": "network"
   },
@@ -374,10 +364,7 @@
    "repair": "",
    "purpose": "LoRA adapters per base model: which files belong to a model, which adapter a request uses, their ids on the server.",
    "depends": [
-    "engine/gguf-reader",
-    "engine/start-port",
-    "library/learn-export",
-    "phone/termux-jobs"
+    "engine/gguf-reader"
    ],
    "category": "processor"
   },
@@ -408,11 +395,7 @@
     "engine/start-port",
     "engine/fit",
     "engine/port-preset",
-    "library/mind",
-    "engine/stop-port",
-    "hardware/system",
-    "phone/files",
-    "phone/termux-jobs"
+    "library/mind"
    ],
    "category": "processor"
   },
@@ -426,13 +409,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "One build per preset, built once, copied into each world that uses it; never two builds at a time.",
-   "depends": [
-    "engine/port-preset",
-    "hardware/system",
-    "phone/termux-jobs",
-    "engine/bench-runner",
-    "engine/residency-manager"
-   ],
+   "depends": [],
    "category": "processor"
   },
   {
@@ -447,10 +424,7 @@
    "purpose": "The one Fit: does a model, with these settings, fit this phone now? One answer (FIT, TIGHT, NO_FIT, UNKNOWN) for the screen and for the wake alike.",
    "depends": [
     "engine/gguf-reader",
-    "kernel/jscompat",
-    "engine/port-preset",
-    "engine/start-port",
-    "hardware/system"
+    "kernel/jscompat"
    ],
    "category": "processor"
   },
@@ -466,9 +440,7 @@
    "purpose": "Reads a model file's header: architecture, layers, experts, context length, vocabulary, size.",
    "depends": [
     "kernel/json",
-    "kernel/jscompat",
-    "kernel/text",
-    "phone/termux-jobs"
+    "kernel/jscompat"
    ],
    "category": "processor"
   },
@@ -483,15 +455,7 @@
    "repair": "",
    "purpose": "The model files on the phone: found, added, moved, sized; embedding and reranker files kept apart.",
    "depends": [
-    "engine/gguf-reader",
-    "engine/model-store",
-    "engine/port-preset",
-    "hardware/system",
-    "kernel/text",
-    "phone/termux-jobs",
-    "engine/bench-runner",
-    "engine/fit",
-    "engine/router"
+    "engine/gguf-reader"
    ],
    "category": "processor"
   },
@@ -506,9 +470,7 @@
    "repair": "",
    "purpose": "the model ports: model store.",
    "depends": [
-    "kernel/json",
-    "kernel/text",
-    "phone/termux-jobs"
+    "kernel/json"
    ],
    "category": "processor"
   },
@@ -538,10 +500,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Every port's preset (role, build, model, flags) in one format: kept, checked and changed here, the same way for every port.",
-   "depends": [
-    "kernel/text",
-    "phone/termux-jobs"
-   ],
+   "depends": [],
    "category": "processor"
   },
   {
@@ -580,9 +539,7 @@
     "engine/fit",
     "engine/start-port",
     "engine/port-preset",
-    "engine/gguf-reader",
-    "engine/stop-port",
-    "phone/termux-jobs"
+    "engine/gguf-reader"
    ],
    "category": "processor"
   },
@@ -603,10 +560,7 @@
     "library/learn-gate",
     "engine/speed-predictor",
     "engine/fit",
-    "care/pulse",
-    "engine/stop-port",
-    "lang/translate",
-    "phone/files"
+    "care/pulse"
    ],
    "category": "processor"
   },
@@ -652,9 +606,7 @@
    "repair": "",
    "purpose": "Starts one port's llama-server from that port's own preset (its build, model, flags, environment) and says how it went.",
    "depends": [
-    "engine/port-preset",
-    "kernel/text",
-    "phone/termux-jobs"
+    "engine/port-preset"
    ],
    "category": "processor"
   },
@@ -668,10 +620,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Stops what runs on one port and nothing else (TERM, 10 s, KILL).",
-   "depends": [
-    "engine/port-preset",
-    "phone/termux-jobs"
-   ],
+   "depends": [],
    "category": "processor"
   },
   {
@@ -710,9 +659,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "NullCloud's work: fetch page.",
-   "depends": [
-    "lang/translate"
-   ],
+   "depends": [],
    "category": "network"
   },
   {
@@ -913,9 +860,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Parallel's fixer workflow: flow.",
-   "depends": [
-    "library/learn-gate"
-   ],
+   "depends": [],
    "category": "processor"
   },
   {
@@ -1178,6 +1123,19 @@
    "category": "processor"
   },
   {
+   "id": "front/chat-kit",
+   "name": "Chat page kit",
+   "kind": "store",
+   "state": "planned",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Chat's page ground: the saved state every part of the Chat page shares (prefs, cfg, chats, X, the files store), the redraw request the app fills, and the small page tools (toast, haptic, icons, status line).",
+   "depends": [],
+   "category": "case"
+  },
+  {
    "id": "front/chat",
    "name": "Chat",
    "kind": "service",
@@ -1205,12 +1163,7 @@
     "phone/net-switch",
     "phone/termux-jobs",
     "update/setup",
-    "voice/ears",
-    "engine/stop-port",
-    "hardware/memory-guard",
-    "library/card",
-    "library/learn-export",
-    "peer/mesh"
+    "voice/ears"
    ],
    "category": "case"
   },
@@ -1360,8 +1313,7 @@
    "depends": [
     "bus/link",
     "care/health",
-    "phone/termux-jobs",
-    "fetch/fetch-page"
+    "phone/termux-jobs"
    ],
    "category": "case"
   },
@@ -1375,9 +1327,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "the apps: theme.",
-   "depends": [
-    "phone/files"
-   ],
+   "depends": [],
    "category": "case"
   },
   {
@@ -1515,9 +1465,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Core's reading of the phone for the tlm.phone port: temperatures (Android's thermal service: CPU, GPU, battery), memory, network bytes. The one reader; apps read it from Core.",
-   "depends": [
-    "engine/port-preset"
-   ],
+   "depends": [],
    "category": "sensors"
   },
   {
@@ -1531,8 +1479,7 @@
    "repair": "",
    "purpose": "Gaming's task killer: which apps may be stopped (never Termux, Core, the home screen, keyboards, system UI ...) and stopping them on the owner's tap.",
    "depends": [
-    "kernel/json",
-    "hardware/system"
+    "kernel/json"
    ],
    "category": "sensors"
   },
@@ -1804,8 +1751,7 @@
    "repair": "",
    "purpose": "What a library card is (fix or lesson, size limits per field, ICM lines), which cards are the same, how two merge.",
    "depends": [
-    "kernel/json",
-    "library/search"
+    "kernel/json"
    ],
    "category": "storage"
   },
@@ -1963,8 +1909,7 @@
     "kernel/text",
     "kernel/bandit",
     "kernel/json",
-    "kernel/db",
-    "library/search"
+    "kernel/db"
    ],
    "category": "storage"
   },
@@ -2397,8 +2342,7 @@
    "depends": [
     "bus/ports",
     "core/settings",
-    "care/survival",
-    "library/learn-gate"
+    "care/survival"
    ],
    "category": "sensors"
   },
@@ -2444,40 +2388,12 @@
  ],
  "edges": [
   [
-   "agent/actions",
-   "library/learn-export"
-  ],
-  [
-   "agent/actions",
-   "phone/termux-jobs"
-  ],
-  [
-   "agent/rescue",
-   "library/learn-export"
-  ],
-  [
-   "agent/rescue",
-   "phone/termux-jobs"
-  ],
-  [
    "agent/turn",
    "front/shell"
   ],
   [
    "agent/turn",
    "phone/net-switch"
-  ],
-  [
-   "agent/turn",
-   "fetch/fetch-page"
-  ],
-  [
-   "agent/turn",
-   "library/card"
-  ],
-  [
-   "agent/turn",
-   "library/learn-export"
   ],
   [
    "bus/link",
@@ -2632,10 +2548,6 @@
    "kernel/json"
   ],
   [
-   "cloud/platforms",
-   "engine/model-store"
-  ],
-  [
    "core/constitution",
    "kernel/json"
   ],
@@ -2736,18 +2648,6 @@
    "engine/gguf-reader"
   ],
   [
-   "engine/adapter-manager",
-   "engine/start-port"
-  ],
-  [
-   "engine/adapter-manager",
-   "library/learn-export"
-  ],
-  [
-   "engine/adapter-manager",
-   "phone/termux-jobs"
-  ],
-  [
    "engine/bench-runner",
    "engine/start-port"
   ],
@@ -2764,60 +2664,12 @@
    "library/mind"
   ],
   [
-   "engine/bench-runner",
-   "engine/stop-port"
-  ],
-  [
-   "engine/bench-runner",
-   "hardware/system"
-  ],
-  [
-   "engine/bench-runner",
-   "phone/files"
-  ],
-  [
-   "engine/bench-runner",
-   "phone/termux-jobs"
-  ],
-  [
-   "engine/build-manager",
-   "engine/port-preset"
-  ],
-  [
-   "engine/build-manager",
-   "hardware/system"
-  ],
-  [
-   "engine/build-manager",
-   "phone/termux-jobs"
-  ],
-  [
-   "engine/build-manager",
-   "engine/bench-runner"
-  ],
-  [
-   "engine/build-manager",
-   "engine/residency-manager"
-  ],
-  [
    "engine/fit",
    "engine/gguf-reader"
   ],
   [
    "engine/fit",
    "kernel/jscompat"
-  ],
-  [
-   "engine/fit",
-   "engine/port-preset"
-  ],
-  [
-   "engine/fit",
-   "engine/start-port"
-  ],
-  [
-   "engine/fit",
-   "hardware/system"
   ],
   [
    "engine/gguf-reader",
@@ -2828,60 +2680,12 @@
    "kernel/jscompat"
   ],
   [
-   "engine/gguf-reader",
-   "kernel/text"
-  ],
-  [
-   "engine/gguf-reader",
-   "phone/termux-jobs"
-  ],
-  [
    "engine/model-catalog",
    "engine/gguf-reader"
   ],
   [
-   "engine/model-catalog",
-   "engine/model-store"
-  ],
-  [
-   "engine/model-catalog",
-   "engine/port-preset"
-  ],
-  [
-   "engine/model-catalog",
-   "hardware/system"
-  ],
-  [
-   "engine/model-catalog",
-   "kernel/text"
-  ],
-  [
-   "engine/model-catalog",
-   "phone/termux-jobs"
-  ],
-  [
-   "engine/model-catalog",
-   "engine/bench-runner"
-  ],
-  [
-   "engine/model-catalog",
-   "engine/fit"
-  ],
-  [
-   "engine/model-catalog",
-   "engine/router"
-  ],
-  [
    "engine/model-store",
    "kernel/json"
-  ],
-  [
-   "engine/model-store",
-   "kernel/text"
-  ],
-  [
-   "engine/model-store",
-   "phone/termux-jobs"
   ],
   [
    "engine/port-health",
@@ -2890,14 +2694,6 @@
   [
    "engine/port-health",
    "kernel/json"
-  ],
-  [
-   "engine/port-preset",
-   "kernel/text"
-  ],
-  [
-   "engine/port-preset",
-   "phone/termux-jobs"
   ],
   [
    "engine/proven-settings",
@@ -2948,14 +2744,6 @@
    "engine/gguf-reader"
   ],
   [
-   "engine/residency-manager",
-   "engine/stop-port"
-  ],
-  [
-   "engine/residency-manager",
-   "phone/termux-jobs"
-  ],
-  [
    "engine/router",
    "engine/backup-chain"
   ],
@@ -2984,18 +2772,6 @@
    "care/pulse"
   ],
   [
-   "engine/router",
-   "engine/stop-port"
-  ],
-  [
-   "engine/router",
-   "lang/translate"
-  ],
-  [
-   "engine/router",
-   "phone/files"
-  ],
-  [
    "engine/speed-predictor",
    "engine/gguf-reader"
   ],
@@ -3014,26 +2790,6 @@
   [
    "engine/start-port",
    "engine/port-preset"
-  ],
-  [
-   "engine/start-port",
-   "kernel/text"
-  ],
-  [
-   "engine/start-port",
-   "phone/termux-jobs"
-  ],
-  [
-   "engine/stop-port",
-   "engine/port-preset"
-  ],
-  [
-   "engine/stop-port",
-   "phone/termux-jobs"
-  ],
-  [
-   "fetch/fetch-page",
-   "lang/translate"
   ],
   [
    "fixer/audit",
@@ -3082,10 +2838,6 @@
   [
    "fixer/fingerprint",
    "kernel/text"
-  ],
-  [
-   "fixer/flow",
-   "library/learn-gate"
   ],
   [
    "fixer/isisnot",
@@ -3316,26 +3068,6 @@
    "voice/ears"
   ],
   [
-   "front/chat",
-   "engine/stop-port"
-  ],
-  [
-   "front/chat",
-   "hardware/memory-guard"
-  ],
-  [
-   "front/chat",
-   "library/card"
-  ],
-  [
-   "front/chat",
-   "library/learn-export"
-  ],
-  [
-   "front/chat",
-   "peer/mesh"
-  ],
-  [
    "front/core",
    "core/work"
   ],
@@ -3552,14 +3284,6 @@
    "phone/termux-jobs"
   ],
   [
-   "front/shell",
-   "fetch/fetch-page"
-  ],
-  [
-   "front/theme",
-   "phone/files"
-  ],
-  [
    "hardware/memory-guard",
    "kernel/json"
   ],
@@ -3584,16 +3308,8 @@
    "bus/ports"
   ],
   [
-   "hardware/system",
-   "engine/port-preset"
-  ],
-  [
    "hardware/task-killer",
    "kernel/json"
-  ],
-  [
-   "hardware/task-killer",
-   "hardware/system"
   ],
   [
    "kernel/care",
@@ -3622,10 +3338,6 @@
   [
    "library/card",
    "kernel/json"
-  ],
-  [
-   "library/card",
-   "library/search"
   ],
   [
    "library/episodes",
@@ -3758,10 +3470,6 @@
   [
    "library/mind",
    "kernel/db"
-  ],
-  [
-   "library/mind",
-   "library/search"
   ],
   [
    "library/mirror",
@@ -3950,10 +3658,6 @@
   [
    "voice/aurora",
    "care/survival"
-  ],
-  [
-   "voice/aurora",
-   "library/learn-gate"
   ]
  ]
 }

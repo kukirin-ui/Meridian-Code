@@ -3,6 +3,9 @@
 /* the folder row of a model card, shown after Move to… or Copy to… */
 /* ---------- 2.4.5: Hugging Face search. Files download into Termux (where the mesh runs), not into the app ---------- */
 /* the Hugging Face connector's token, for gated and private models (only hf_ followed by letters and digits is used) */
+
+const hfUi = { q:"", repos:null, repo:"", files:null, msg:"", busy:false };
+
 function hfAuth() { const t = String((X.conn && X.conn.hf && X.conn.hf.token) || ""); return /^hf_[A-Za-z0-9]+$/.test(t) ? "-H " + sq("Authorization: Bearer " + t) + " " : ""; }
 function hfUrl(repo, path) { return "https://huggingface.co/" + repo + "/resolve/main/" + String(path).split("/").map(encodeURIComponent).join("/"); }
 function hfParts(path) {   /* a split GGUF (name-00001-of-00003.gguf) is all of its parts */
@@ -24,7 +27,7 @@ function hfCheck() {
   termuxRun("tail -c 400 ~/.meridian/hf-dl.log 2>/dev/null | tr '\\r' '\\n' | grep -v '^\\s*$' | tail -n 2", 60).then(function (r) {
     const out = String(r.out || "");
     let done = "";
-    if (/\bDONE\b/.test(out)) { X.mesh.hfdl = null; const path = hfDir() + "/" + d.file; if (!meshModels().some(function (m) { return meshPath(m.file) === path; })) addModel(path, "", d.bytes); done = "Downloaded and added: " + d.name; }
+    if (/\bDONE\b/.test(out)) { X.mesh.hfdl = null; const path = hfDir() + "/" + d.file; if (!meshModels().some(function (m) { return meshPath(m.file) === path; })) chatFire("model-file", { path: path, mmproj: "", bytes: d.bytes }); done = "Downloaded and added: " + d.name; }
     else if (/\bFAIL\b/.test(out)) { d.msg = "The download stopped: " + out.split("\n").pop().slice(0, 120); }
     else d.msg = out.trim() ? "Still downloading: " + out.trim().split("\n").pop().replace(/\s+/g, " ").slice(0, 80) : "Still downloading.";
     saveX(); paint(); if (done) toast(done);

@@ -5,10 +5,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: The page analysis's tools (acorn, eslint-scope, globals)
+        run: npm ci --prefix tools
       - name: Every station is complete and the order is current
         run: python3 tools/check.py --check
       - name: The checker catches every broken rule (negative tests)
         run: python3 tools/test_check.py
+      - name: The pages' own behaviour (the doctor and Core's read-only guard)
+        run: node tools/test_pages.js
   code:
     runs-on: ubuntu-latest
     steps:

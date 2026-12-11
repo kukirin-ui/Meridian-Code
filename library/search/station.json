@@ -10,6 +10,10 @@
   "index",
   "query"
  ],
+ "web_after": [
+  "front/chat-kit",
+  "phone/termux-jobs"
+ ],
  "found": [],
  "from": {
   "repo": "clean-meridian",

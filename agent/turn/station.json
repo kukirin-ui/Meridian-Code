@@ -8,10 +8,19 @@
  "purpose": "a model's turn with tools (Chat's agent): turn.",
  "after": [
   "front/shell",
-  "phone/net-switch",
+  "phone/net-switch"
+ ],
+ "web_after": [
+  "actions",
+  "rescue",
+  "engine/adapter-manager",
+  "engine/model-catalog",
+  "engine/stop-port",
   "fetch/fetch-page",
+  "front/chat-kit",
   "library/card",
-  "library/learn-export"
+  "library/learn-export",
+  "voice/ears"
  ],
  "found": [
   {

@@ -3,26 +3,9 @@
 /* 3.0.00: an uploader's prefix is dropped too (an <org>_ before the model name marks the same base as the file without it),
    so the same adapters load whichever copy of the base is picked */
 /* 3.0.00: an "-MTP" in the name (the same base with its multi-token-prediction head kept) is the same base too */
-function adapterBaseKey(file) { return String(file || "").replace(/^.*\//, "").replace(/\.gguf$/i, "").replace(/[-_.](i?q\d[\w]*|f16|bf16|f32)$/i, "").toLowerCase().replace(/^[a-z0-9-]+_(?=[a-z])/, "").replace(/[-_.]mtp$/, ""); }
-/* the base part of an adapter file: <base>.<slot>.lora.gguf -> <base> */
-function adapterOwner(file) { return String(file || "").replace(/^.*\//, "").replace(/\.[a-z][a-z-]*\.lora\.gguf$/i, ""); }
-/* the adapters found by the last full scan for this base, in a fixed order (the order the server gets them) */
-function meshAdapters(m) {
-  const key = adapterBaseKey(m && m.file); if (!key) return [];
-  return (X.mesh.adapters || []).filter(function (a) { return a.file && adapterBaseKey(a.base || adapterOwner(a.file)) === key; })
-    .sort(function (a, b) { return a.file < b.file ? -1 : 1; });
-}
-function adapterRecency() {
-  const r = Object.assign({}, X.mesh.adUse || {});
-  try { (window.MeridianBus ? MeridianBus.inbox("evr.adapter") : []).forEach(function (e) { const d = e && e.data; if (d && d.slot && (d.kind === "used" || d.kind === "missing" || d.kind === "pass" || d.kind === "fail")) r[d.slot] = Math.max(r[d.slot] || 0, Number(d.at || e.at) || 0); }); } catch (e) { }
-  return r;
-}
-function meshAdapterSet(m) {
-  const all = meshAdapters(m); if (all.length <= ADAPTER_MAX) return all;
-  const rec = adapterRecency(), pin = m && m.adPin ? m.adPin : "";
-  const rank = function (a) { return a.slot === pin ? 3e15 : a.slot === "chat" ? 2e15 : (rec[a.slot] || 0); };
-  return all.slice().sort(function (a, b) { return rank(b) - rank(a); }).slice(0, ADAPTER_MAX).sort(function (a, b) { return a.file < b.file ? -1 : 1; });
-}
+
+let adSwapAt = 0;
+
 function adapterSwapLater(m, slot) {
   if (Date.now() - adSwapAt < 15000) return;
   adSwapAt = Date.now();

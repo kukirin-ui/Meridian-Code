@@ -1,5 +1,9 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+/* training data: every answer with its job and, for commands and files, how it ended (pass = exit 0 or check passed).
+   Last 500 kept; Instructions › Export training data writes them as chat-format JSONL per job to Download/meridian-train. */
+const TRAIN_KEY = "meridian-train";
+
 function trainAll() { try { return JSON.parse(localStorage.getItem(TRAIN_KEY) || "[]"); } catch (e) { return []; } }
 function trainLog(row) { try { const a = trainAll(); a.push(row); localStorage.setItem(TRAIN_KEY, JSON.stringify(a.slice(-500))); } catch (e) { } trainSync(); }
 /* the outcome goes to the answer that holds the job (its command's first line or the file's path), newest of the last 20,

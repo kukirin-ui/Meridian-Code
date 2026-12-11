@@ -9,6 +9,11 @@
  "after": [
   "bus/ports"
  ],
+ "web_after": [
+  "cloud/platforms",
+  "front/chat-kit",
+  "kernel/text"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

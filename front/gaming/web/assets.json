@@ -7,7 +7,7 @@
     "meridian-watch.js": "front/shell/web/meridian-watch.js",
     "meridian-priv.js": "phone/elevation/web/meridian-priv.js",
     "mshell.js": "front/shell/web/mshell.js",
-    "mclock.js": "front/theme/web/mclock.js",
+    "mclock.js": "hardware/system/web/mclock.js",
     "motion.js": "front/theme/web/motion.js",
     "mfx-gl.js": "front/theme/web/mfx-gl.js",
     "meridian-report.js": "care/health/web/meridian-report.js",

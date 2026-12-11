@@ -2,6 +2,74 @@
    /* at most 6 commands run one after another before the owner speaks again */
 /* Me mode: the first ```termux block of an answer to the owner's own message. Not when web results or attached files
    were in that turn: text from a page or a file must never start a command by itself. */
+
+function jobPassed(code, out) { return String(code) === "0" && !/CHECK FAILED/.test(String(out || "")); }
+/* what the answer that proposed a job holds of it: a file's path, or a command's first line */
+function jobTrace(J) {
+  const w = String(J && J.label || "").match(/^write (\S+)/);
+  return w ? w[1] : String(J && J.cmd || "").trim().split("\n")[0].slice(0, 80);
+}
+
+let meChain = 0;
+let meFromRun = false;
+let meTainted = false;
+/* 3.0.00: a command that reads the internet brings in text nobody checked; the command the model writes after it waits for a tap */
+const ME_NET = /\b(curl|wget|git\s+(clone|pull|fetch)|pip3?\s+(install|download)|npm\s+(i|install)|pkg\s+(install|upgrade)|apt(-get)?\s+(install|upgrade)|lynx|w3m|aria2c|ssh|scp|nc)\b/i;
+/* 3.0.00: files that hold keys, the shell's start-up, Termux's settings and the daily push script wait for a tap */
+const ME_SENSITIVE = /(^|\/)\.[^\/]+(\/|$)|key|token|secret|passw|credential|learn_daily\.sh$/i;
+/* 3.0.00 a ```file block: written to ~/.meridian/sandbox/<time>/, checked by its type, and copied over the target only if
+   the check passes, after the old file is copied to ~/.meridian/backup/<time>/ (that copy is the undo). The content goes as
+   base64, so no quoting in it can break the shell. A target outside the home folder waits for the owner's tap. */
+const ME_CHECKS = {
+  py: 'python3 -m py_compile "$F"', sh: 'bash -n "$F" && { command -v shellcheck >/dev/null 2>&1 && shellcheck -S error "$F" || true; }', bash: 'bash -n "$F"',
+  js: 'node --check "$F"', mjs: 'node --check "$F"', json: 'python3 -m json.tool "$F" >/dev/null',
+  c: 'clang -fsyntax-only "$F"', cpp: 'clang++ -fsyntax-only "$F"', kt: '', html: '', md: '', txt: ''
+};
+let xShown = null;
+/* 3.0.00 Me mode: the owner's message is the owner's permission. A ```termux block runs without a tap, except what
+   cannot be undone (deleting, flashing, wiping, rebooting, force or main pushes, piping a download into a shell). */
+const ME_HOLD = /(^|\n|[;&|(]|\b(then|do|else|xargs|exec|sudo|su\s+-c)\s)\s*(rm|rmdir|unlink|shred|truncate)(\s|$)|\bfind\b[^\n]*\s-(delete|exec\s+rm)\b|\bmv\b[^\n]*\/dev\/null|\bgit\s+(push|reset\s+--hard|clean\s+-\w*f)\b|\b(mkfs|fastboot|flash\w*|wipe|reboot|shutdown|poweroff)\b|\bdd\s+\S*of=|>\s*\/dev\/(block|sd)|\bgit\s+push\b[^\n]*(\s-f\b|--force|\bmain\b|\bmaster\b)|\b(curl|wget)\b[^|\n]*\|\s*(ba|z)?sh\b|\bchmod\s+-R\s+777\s+\/|\bpm\s+(uninstall|clear)\b|\bsu\b/i;
+/* 3.0.32 Me mode runs by itself only commands that read: every simple command of the line must be on this list (with
+   its own limits), and the line may not write anywhere (no > or >> except to /dev/null, no tee, no $( ) or backticks,
+   no subshells). Anything else, including what the old hold list missed (\rm, /system/bin/rm, env rm, busybox rm,
+   python -c, : > file, rsync --delete, git checkout -- .), waits for one tap. A denylist can never be complete. */
+const ME_READ = { ls: 1, cat: 1, head: 1, tail: 1, wc: 1, grep: 1, egrep: 1, fgrep: 1, rg: 1, echo: 1, printf: 1, pwd: 1, cd: 1, which: 1, type: 1,
+  file: 1, stat: 1, du: 1, df: 1, free: 1, uptime: 1, uname: 1, date: 1, whoami: 1, id: 1, ps: 1, pgrep: 1, nproc: 1, lscpu: 1,
+  getprop: 1, sort: 1, uniq: 1, cut: 1, tr: 1, jq: 1, tree: 1, realpath: 1, readlink: 1, dirname: 1, basename: 1, md5sum: 1,
+  sha1sum: 1, sha256sum: 1, cmp: 1, diff: 1, seq: 1, true: 1, sleep: 1, test: 1, "[": 1, mkdir: 1, ping: 1, nslookup: 1,
+  "termux-info": 1, "termux-battery-status": 1, "termux-wifi-connectioninfo": 1, find: 1, git: 1, pkg: 1, apt: 1,
+  dpkg: 1, pip: 1, pip3: 1, npm: 1, curl: 1, ip: 1, ss: 1, netstat: 1 };
+const ME_SUB = {
+  find: function (a) { return !a.some(function (x) { return /^-(delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/.test(x); }); },
+  git: function (a) { return /^(status|log|diff|show|rev-parse|ls-files|blame|describe|shortlog|reflog)$/.test(a[0] || "") || (a[0] === "branch" && a.slice(1).every(function (x) { return /^(-a|-r|-v|-vv|--list|--show-current)$/.test(x); })) || (a[0] === "remote" && /^(-v)?$/.test(a.slice(1).join(" "))); },
+  pkg: function (a) { return /^(list-installed|list-all|show|search|files)$/.test(a[0] || ""); },
+  apt: function (a) { return /^(list|show|search|policy)$/.test(a[0] || ""); },
+  dpkg: function (a) { return /^(-l|-L|-s|--list|--listfiles|--status)$/.test(a[0] || ""); },
+  pip: function (a) { return /^(list|show|freeze|--version|-V)$/.test(a[0] || ""); },
+  pip3: function (a) { return /^(list|show|freeze|--version|-V)$/.test(a[0] || ""); },
+  npm: function (a) { return /^(ls|list|view|-v|--version)$/.test(a[0] || ""); },
+  curl: function (a) { return !a.some(function (x) { return /^(-[a-zA-Z]*[oOTdFKu][a-zA-Z]*|--output|--remote-name\S*|--upload-file|--data\S*|--form\S*|--json|--config|--user|-X|--request)$/.test(x) || /^--?(output|data|form|upload|json|config)=/.test(x); }); },
+  ip: function (a) { return /^(a|addr|address|r|route|link|-br|-4|-6)$/.test(a[0] || "") && !a.some(function (x) { return /^(add|del|delete|set|flush|change|replace)$/.test(x); }); },
+  mkdir: function (a) { return a.length > 0; },
+  ping: function (a) { return a.indexOf("-c") >= 0; },
+  sleep: function (a) { return a.length === 1 && Number(a[0]) <= 30; }
+};
+/* ---------- 3.0.00 builds: a ```build <language> block asks Parallel to write, test and deliver a program, through Core ----------
+   Any model (local or online) writes the block; Chat sends {kind: "codegen"} to Parallel's cmd port with MeridianBus.work
+   (Core opens Parallel; the apps stay closed to keep memory free). Parallel answers on Chat's cmd port: codegen-progress as
+   it moves, codegen-result with wake (Core brings Chat back) and release (Core closes Parallel again). The result comes back
+   to the model like a command's output, and the answer that asked for the build gets its outcome (pass when the Sandbox ran
+   the tests with exit 0). Me mode: the owner's message is the permission; otherwise the owner confirms. */
+const BUILD_LANG = { python: "python", py: "python", bash: "bash", sh: "bash", shell: "bash", javascript: "javascript", js: "javascript", node: "javascript",
+  typescript: "typescript", ts: "typescript", c: "c", cpp: "cpp", "c++": "cpp", go: "go", golang: "go", rust: "rust", rs: "rust", lua: "lua", ruby: "ruby", web: "web", webapp: "web", html: "web", app: "web" };
+const BUILDS_KEY = "meridian-chat-builds";
+/* "open NullCloud", "otvori nullcloud", "nullcloud recept https://…", "spoji me s NullCloudom" … */
+const NC_ACTIONS = [
+  ["recipe", /recep|recipe/i], ["bullets", /bullet|natuknic/i], ["keypoints", /key ?points?|klju[čc]n/i],
+  ["howto", /how.?to|upute|korak/i], ["facts", /fact|[čc]injenic|knowledge|znanj/i], ["about", /what.{0,10}about|o [čc]emu/i],
+  ["translate", /translat|prevedi|prijevod/i], ["eli5", /eli5|simple|jednostavn/i], ["claims", /claim|tvrdnj/i], ["summary", /summar|sa[žz]m|sa[žz]etak/i]
+];
+
 function meAutoCmd(reply, ctx, att) {
   if (!X.me || (ctx && ctx.web) || (att && att.length)) return null;
   const bj = buildJob(reply); if (bj) return bj;
@@ -105,10 +173,10 @@ function runTermux(job, auto) {
         draft = "Output of `" + label + "` (exit " + code + "):\n```\n" + out + "\n```\nContinue with this output.";
         meFromRun = true; meTainted = meTainted || (!J.label && ME_NET.test(cmd));   /* a file job's own text is Meridian's, not the internet's */
         xShown = "Ran in Termux: " + label + " (exit " + code + ")" + (note ? " · teacher: " + note : "");
-        doSend();
+        chatCall("send");
       };
       /* Teacher on failure: only in Me mode (its fix runs without a tap, under the same holds) and for an answer that is a row */
-      if (!passed && row && X.me && X.teacher && teacherSeat()) teacherRescue(row, label, out, code).then(function (r) { if (!r || !r.ok) normal(r && r.why); });
+      if (!passed && row && X.me && X.teacher && teacherSeat()) chatCall("rescue", row, label, out, code).then(function (r) { if (!r || !r.ok) normal(r && r.why); });
       else normal("");
     }, 500);
   });
@@ -168,7 +236,7 @@ function buildInbox() {
   const cur = curChat();
   if (go && cur && cur.id === go.chat && !busy && X.me && go.auto) {
     if (++meChain > 6) { toast("Me mode: 6 steps in a row, tap Send to go on"); return; }
-    draft = go.text; meFromRun = true; xShown = "Built in Parallel: " + go.label; doSend();
+    draft = go.text; meFromRun = true; xShown = "Built in Parallel: " + go.label; chatCall("send");
   }
 }
 function nullcloudCommand(text) {

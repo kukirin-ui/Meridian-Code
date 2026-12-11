@@ -12,6 +12,10 @@
   "core/work",
   "care/survival"
  ],
+ "web_after": [
+  "front/chat-kit",
+  "phone/elevation"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

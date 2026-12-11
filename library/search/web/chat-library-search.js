@@ -1,5 +1,20 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+/* ---------- skill retrieval: the right cards go with each message ---------- */
+
+/* legacy card ID -> branch number of the One Knowledge Tree */
+let CARDBR = null;
+
+function cardBranch(id) {
+  if (!CARDBR) { CARDBR = {}; ((window.ONE_TREE || {}).branches || []).forEach(function (b) { b.subs.forEach(function (sb) { sb.cards.forEach(function (c) { CARDBR[c] = String(b.n); }); }); }); }
+  return CARDBR[id] || "13";
+}
+
+const STOP = new Set("the and for with that this from what how why who are you your can could would should will about into have has had was were not but all any its our out use using just like make made get got does did done want need please give tell show also than then them they there their here when where which while more most some such very only over under after before again been being one two".split(" "));
+let SKIDX = null;
+/* ---------- shared library: recipes made by the online builder ---------- */
+let LIB = { manifest: null, items: [] }, LIBIDX = null, libBusy = "";
+
 function toks(t) { return String(t || "").toLowerCase().replace(/[^a-z0-9+#\- ]+/g, " ").split(/\s+/).filter(function (w) { return w.length > 2 && !STOP.has(w); }).map(function (w) { return w.length > 5 ? w.replace(/(ing|ies|es|s)$/, "") : w; }); }
 function skillIndex() {
   if (SKIDX) return SKIDX;

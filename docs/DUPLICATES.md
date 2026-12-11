@@ -90,6 +90,12 @@ Each entry was compared at source level. The register records:
 - **Read-only guard — resolved.**
   - `front/parallel/web/meridian-diag.js` kept its own copy of the read-only allowlist. It was the older one, with the holes `fixer/checks` `ReadOnlyGuard` had already closed, and it is the guard that decided which diagnostics Parallel runs as checks.
   - It now asks Core (`fixer.readonly` through `MeridianData.call`), and fails closed when Core does not answer.
+  - Third round of the guard (`ReadOnlyGuard.expand`):
+    - A command substitution inside double quotes was not looked at, so `echo "$(rm -rf ~/x)"` counted as read-only. It is now judged as a script of its own; a backtick and a process substitution are refused.
+    - A value the shell fills in (`f=-delete; find . $f`) is taken by a program with writing options only after `--`.
+    - Arithmetic may only use variables the script sets to numbers.
+  - `ReadOnlyGuardTest.theDoctorsOwnReadStepsRunAsChecks` runs every read step the doctor can offer (`doctor-read-steps.txt`, generated). All of them run as checks except 8 that run a program, each listed with why.
+  - The doctor now keeps "Core says it changes something" and "Core did not answer" apart. The second is asked again before the step runs and when the report is shown (`MeridianDiag.recheck`; `tools/test_pages.js`).
   - Two behaviours moved into the one guard: the fixed Python location probe, which is allowed; and `./gradlew`, which is refused because it runs the project's code.
   - `ReadOnlyGuardTest` checks that the page keeps no allowlist of its own.
 - **Read-only guard holes — fixed.** These forms were allowed though each writes, changes the phone or runs another program:

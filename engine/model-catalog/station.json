@@ -7,15 +7,19 @@
  "state": "proposed",
  "purpose": "The model files on the phone: found, added, moved, sized; embedding and reranker files kept apart.",
  "after": [
-  "gguf-reader",
-  "model-store",
-  "port-preset",
-  "hardware/system",
-  "kernel/text",
-  "phone/termux-jobs",
+  "gguf-reader"
+ ],
+ "web_after": [
   "bench-runner",
   "fit",
-  "router"
+  "model-store",
+  "port-preset",
+  "router",
+  "start-port",
+  "front/chat-kit",
+  "kernel/text",
+  "lang/translate",
+  "phone/termux-jobs"
  ],
  "found": [
   {

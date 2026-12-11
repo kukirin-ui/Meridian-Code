@@ -1,5 +1,70 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
+function seatName(id){
+  const s=(cfg.seats||[]).find(function(x){ return x.id===id; });
+  return s ? s.name : "Seat 1";
+}
+function tickTimer() { const t = document.getElementById("xtimer"); if (t && turnStart) t.textContent = " · " + Math.round((Date.now() - turnStart) / 1000) + " s"; }
+/* send: a family answer, a NullCloud request, or a message for the model.
+   Gaming's settings are Gaming's: Chat keeps no copy of its tweaks (a change from Chat will be a request on cmd.gaming). */
+function sayHere(text, reply) {
+  const c0 = curChat(); draft = "";
+  if (c0) { c0.messages.push({ role: "user", content: text, shown: text, ts: Date.now() }); c0.messages.push({ role: "assistant", ts: Date.now(), seat: "Meridian", content: reply }); c0.updated = Date.now(); saveChats(chats); }
+  paint();
+}
+let turnSteps = [], turnStart = 0, turnTimer = 0;
+/* Optional small-role protocols: 8081 classifies routing hints; 8082 formats only when the user explicitly requests a format.
+   Deterministic routing remains authoritative and both roles are fail-open. */
+const ROLE_CLASSIFY_TIMEOUT_MS = 2500, ROLE_FORMAT_TIMEOUT_MS = 12000, ROLE_CALL_MAX_CHARS = 1800;
+const CLASSIFY_SYSTEM = "Classify the user's message for routing only. Return strict JSON: {\"intent\":\"smalltalk|question|task|code|diagnose|creative|research\",\"needs_card\":boolean,\"needs_web\":boolean,\"format\":\"none|steps|code|table|json\"}. Do not answer the user, invent details, or include markdown.";
+const FORMAT_SYSTEM = "Reformat the supplied response only into the format explicitly requested by the user. Preserve all facts, caveats, commands, and uncertainty. Do not add, remove, correct, or invent content. Return only the reformatted response.";
+const EXPLICIT_FORMAT_RX = /\b(format|formatted|formatting|as json|json format|as a table|in a table|bullet points|checklist|step[- ]by[- ]step|in steps|u tablicu|tablica|u json|u koracima|kao popis|lista)\b/i;
+let webBusy = false;
+const NEED_RX = /^\s*\**NEED_WEB\**\s*:\s*(.+)$/m, NEED_ALL = /^\s*\**NEED_WEB\**\s*:.*$/gm;
+const NEED_HINT = "[If you need facts from the internet to answer, reply with only one line: NEED_WEB: <search words>]";
+/* 3.0.00 a phone-sized model: 8B or less (budgets for cards, learned cards, the router, Core's knowledge and examples) */
+const SMALL_B = 8;
+let meAuto = null;
+let buildAsk = null;
+/* 3.0.00: "Ask a model" under a knowledge answer sends the same question once more, to a model this time */
+let xForceModel = false;
+let turnPayload = null; // {images:[dataURL], text:""} for the newest user message only
+let meshTurnLevel = 0;
+/* ---------- 2.5.0: a local answer runs in Meridian Core's work service ----------
+   The same OpenAI-style request to llama-server, sent by Core (MeridianWork http), so closing Chat never kills it. The answer
+   comes back through Core's shared data (work.chat), at once by change notice. Chat keeps a list of answers it is waiting for;
+   one that finishes while Chat is closed is added to its chat when Chat is opened again. */
+const coreWaits = {};
+const CORE_PENDING = "m-core-pending";
+/* 3.0.00 which local models get Meridian's tools as real tool calls: those that picked the right tool with exact arguments in
+   at least 80% of the Model Lab's tool test with 10 tools (Meridian's list has 3). Unmeasured or weaker models keep writing the
+   blocks (```termux, ```file, ```build), which run the same way. */
+const TOOLS_MIN = 80;
+/* 3.0.00 this turn's route (the Intelligence Router) and whether the owner pressed Stop */
+var turnRoute = null, userStop = false;   /* var: read by coreResult, which can run before this line during start-up */
+/* 3.0.00 a maths or logic problem in words (numbers and a question of quantity, or "solve", "prove") thinks too: model cards
+   recommend thinking mode for reasoning tasks, and a word problem is where a small model guesses without it */
+const THINK_MATH_RX = /\b(solve|prove|equation|probability|how many|how much|how long|how far|average|ratio|percent(age)?|riješi|dokaži|jednadžb|vjerojatnost|koliko|prosjek|omjer|postot)/i;
+/* 3.0.33 Seat 2 is Seat 1's backup (docs/ports.json models: chat is a chain 8080 -> 8081): when the Master on 8080 does
+   not take the connection, the same turn goes once to Seat 2's model on 8081 with that model's own adapters and settings,
+   and Chat says so. A server that answered with an error, or a turn the owner stopped, is not retried. */
+const SEAT1_DOWN = /refused|failed to connect|couldn.t connect|unable to connect|no route to host|connection reset|ECONNREFUSED|not reachable/i;
+/* Meridian model servers (docs/ports.json models, 3.0.30): 8080 primary Seat (Chat's main model); 8081 helper (classify and
+   help); 8082 judge (format and judge); 8083 NullCloud's own model. Every server takes a model of any size (the owner's
+   choice). The primary Seat on 8080 is model-agnostic and remains optional; 8081/8082 stay optional as well.
+   Other apps never name these ports: they send a job and Core's ModelGate picks the server.
+   The local pipeline routing: line 1 (primary on 8080) answers, line 2 (8081) handles its existing auxiliary turn.
+   Hard-turn text: code, long or step-by-step messages and files (meshNeed 3
+   or more). Line 2 is started once and stays up beside line 1, so a hard turn never swaps a model in and out of 8080 (a
+   reload costs seconds to minutes). No line 2 picked, or line 2 not bigger than line 1: everything stays on line 1, as before.
+   No line 3 in Chat. */
+let turnLine2 = null, turnLine1 = null;
+let curRole = "chat";
+let lastFit = null, lastBrief = "";
+const TPL_RX = /roles must alternate|system role|system message|raise_exception|conversation roles|chat template|jinja/i;
+/* ---------- how Chat answers: chosen by you on the Phone page (phone-page.js), nothing loads before ---------- */
+let pickSend = false;
+let pendingFacts = "";
 
 function contentBlocked(text){
   if(BUILD.private) return null;
@@ -14,9 +79,6 @@ function contentBlocked(text){
 }
 
 function visibleText(s){ return String(s||"").replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/g,"").replace(/<\/?tool_call>/g,"").trim(); }
-
-
-
 
 function formatResult(res){
   if(!res.ok) return null;
@@ -358,8 +420,6 @@ function startTurn(history, seat) {
   return new Promise(function (resolve) { pending[id] = { resolve: resolve }; });
 }
 function corePending(list) { if (list) { try { localStorage.setItem(CORE_PENDING, JSON.stringify(list)); } catch (e) {} return list; } try { return JSON.parse(localStorage.getItem(CORE_PENDING) || "[]"); } catch (e) { return []; } }
-/* Core's work for Chat: the tlm.work.chat port, one entry per job id (docs/ports.json) */
-function coreRecord(id) { try { const e = MeridianBus.read("tlm.work.chat", id); return e ? e.data : null; } catch (e) { return null; } }
 function coreResult(rec) {
   if (!rec) return { ok: false, message: "No answer from Meridian Core." };
   if (rec.state === "cancelled") return { ok: false, stopped: true, message: userStop ? "Stopped by you." : "Stopped." };
@@ -488,9 +548,6 @@ function coreAdd(p, res) {
   c.messages.push({ role: "assistant", ts: Date.now(), seat: p.model, content: "_Finished while Chat was closed (" + p.model + ")._\n\n" + res.content });
   c.updated = Date.now(); saveChats(chats); paint();
 }
-function jobHint(j) { return (JOB_HINT[uiLang()] || JOB_HINT.en)[j]; }
-/* where a model's size came from (stored in English, shown in the page's language) */
-function srcName(s) { return (s); }
 /* which adapter this turn wants: a file written in the sandbox → its language's code adapter; other command output →
    fixer-shell when it failed, worker-shell when it ran; a message → its subject (code language, android, llm, net) or chat */
 function turnRole(text) {
@@ -901,3 +958,6 @@ async function doSend() {
   }
   draft = ""; paint();
 }
+/* the lower parts (agent/actions, agent/rescue) send and read the room's brief through the kit's slots */
+chatSlot("send", doSend);
+chatSlot("brief", roomBrief);

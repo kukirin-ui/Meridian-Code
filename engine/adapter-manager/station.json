@@ -7,9 +7,12 @@
  "state": "found",
  "purpose": "LoRA adapters per base model: which files belong to a model, which adapter a request uses, their ids on the server.",
  "after": [
-  "gguf-reader",
+  "gguf-reader"
+ ],
+ "web_after": [
+  "port-preset",
   "start-port",
-  "library/learn-export",
+  "front/chat-kit",
   "phone/termux-jobs"
  ],
  "found": [

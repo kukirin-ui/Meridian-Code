@@ -15,6 +15,9 @@
   "hardware/battery",
   "third/qrcodegen"
  ],
+ "web_after": [
+  "phone/elevation"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

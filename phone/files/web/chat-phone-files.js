@@ -1,7 +1,11 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-
 /* ---------- attachments ---------- */
+
+let attBusy = false;
+const TEXT_EXT = /\.(txt|md|markdown|json|jsonl|yaml|yml|toml|ini|cfg|conf|log|csv|tsv|xml|html?|css|js|mjs|cjs|ts|tsx|jsx|py|kt|kts|java|c|cc|cpp|h|hpp|rs|go|rb|php|sh|bash|zsh|fish|sql|gradle|properties|swift|dart|lua|r|m|cs|vue|svelte|env|gitignore|dockerfile|makefile|cmake|bat|ps1|smali|aidl|pro)$/i;
+let xattachTarget = "";
+
 function b64ToBytes(b64) { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 function looksText(u8) { const n = Math.min(u8.length, 4096); let bad = 0; for (let i = 0; i < n; i++) { const c = u8[i]; if (c === 0) return false; if (c < 9 || (c > 13 && c < 32)) bad++; } return bad < n * 0.02; }
 async function inflateRaw(u8) {

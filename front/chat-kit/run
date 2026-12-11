@@ -1,0 +1,4 @@
+#!/bin/sh
+# chat-kit run
+echo "NOTBUILT chat-kit"
+exit 3

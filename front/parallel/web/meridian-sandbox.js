@@ -1,7 +1,8 @@
 /* Meridian Sandbox: runs generated programs in Termux for the generator, Diagnose and Code on request.
    No native bridge of its own: every step is a quiet job through Parallel's existing job runner in index.html
    (jobOpen / jobPoll / jobCancel). With Meridian Core that runner gives one Core job per command (MeridianWork termux), so
-   two sessions can run side by side; without Core it is Parallel's one Termux slot, so only one session runs at a time.
+   up to LIMIT (4) sessions run side by side; without Core it is Parallel's one Termux slot, so only one session runs at a
+   time. The rest wait in order. There is no memory check before a session starts: each one is held to its own memMB.
 
    A session:
      1. upload  files go to ~/meridian-sandbox/gen/run-<id>/in as base64, in jobs of at most CHUNK characters
@@ -24,7 +25,7 @@
      verify(caseObj, fixedFiles) -> Promise<{ pass, out, err, ms, diff, exit, timedOut, error? }>
      keep(caseObj, fixedFiles)   -> Promise<{ ok, path, error? }>   copies clean, broken, fixed and case.json to proven/<id>/
      sessions() -> { running, queued, limit }      installed() -> Promise<{ python: bool, ... }>
-     tools() -> Promise<{ <tool>: "<version line>" }>   setLimit(n) (1 or 2; the premium switch uses it)
+     tools() -> Promise<{ <tool>: "<version line>" }>   setLimit(n) (1, or anything else for LIMIT; the premium switch uses it)
      timeouts(lang, lines) -> { build, run }        the size-scaled defaults run() uses
      job(cmd, maxMs) -> Promise<{ out, code }>      one job through Parallel's runner (no session slot; for short reads) */
 (function (W) {

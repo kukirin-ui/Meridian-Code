@@ -6,7 +6,9 @@
  "kind": "service",
  "state": "planned",
  "purpose": "What Chat does on the owner's word: Termux commands, file jobs, builds and NullCloud commands, each held for a yes and logged.",
- "after": [
+ "after": [],
+ "web_after": [
+  "front/chat-kit",
   "library/learn-export",
   "phone/termux-jobs"
  ],

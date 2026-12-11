@@ -6,7 +6,11 @@
  "kind": "store",
  "state": "built",
  "purpose": "Every port's preset (role, build, model, flags) in one format: kept, checked and changed here, the same way for every port.",
- "after": [
+ "after": [],
+ "web_after": [
+  "front/chat-kit",
+  "hardware/cpu-clusters",
+  "hardware/system",
   "kernel/text",
   "phone/termux-jobs"
  ],

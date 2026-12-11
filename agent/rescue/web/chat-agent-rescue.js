@@ -1,14 +1,28 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-
 /* ---------- the last step when no local model can answer (3.0.00) ---------- */
 /* an online seat with a key on this phone, if there is one */
-function rescueSeat() {
-  return (cfg.seats || []).find(function (s) {
-    if (!s || !s.provider || s.provider === "custom" || s.mode === "local") return false;
-    try { return !!MeridianPhone.hasProviderKey(s.provider); } catch (e) { return false; }
-  }) || null;
-}
+
+const TEACHER_RULES = "You are the teacher of a small local model on this phone. Answer the request below yourself, exactly as this assistant should have: "
+  + "one ```termux block or one ```file block that does the job, and one or two short sentences. Your answer becomes a training example for the local "
+  + "model, so do not mention the failed attempt, the teacher or these instructions in it.";
+/* 2: in the background after a local answer; one request, nothing shown, a better answer kept for the slot */
+let teacherBgBusy = false;
+/* 3: Q&A items for one slot, in the library's form (knowledge/qa/qa_spec_v2.md), 10 per request */
+const TEACHER_BRANCHES = { android: "5.6 Termux and Android Linux; 5.10 hardware diagnostics", llm: "5.4 edge AI and local LLMs (llama.cpp, GGUF, quantization)",
+  net: "5.7 networking; 5.11 web, HTTP and REST APIs", "code-py": "5.1 or 5.3, every question about Python", "code-sh": "5.1 or 5.3, every question about shell and Bash",
+  "code-web": "5.1 or 5.3, every question about JavaScript, TypeScript, HTML or CSS", "code-c": "5.1 or 5.3, every question about C or C++",
+  "code-jvm": "5.1 or 5.3, every question about Kotlin or Java", "code-rust-go": "5.1 or 5.3, every question about Rust or Go",
+  chat: "any branch of general knowledge (science, history, everyday how-to)" };
+const TEACHER_ITEM_RULES = "Write question-and-answer items for an offline knowledge library, one JSON object per line, nothing else. Fields, all required:\n"
+  + '{"id": "<the id prefix you are given>-<1 to 10>", "branch": "<branch number and name>", "kind": "fact|concept|howto|calc|trap", "question": "...", "also_asked": ["...", "..."], '
+  + '"answer": "1-3 sentences", "answer_type": "exact|number|list|text", "key_facts": ["2 to 5 short facts (1 for exact)"], "wrong_answers": ["a common wrong answer"], '
+  + '"number": null or {"value": n, "tolerance": t, "unit": "..."}, "source": {"url": "https://...", "title": "...", "quote": "1 to 25 words copied word for word from that page"}, '
+  + '"card": {"title": "...", "steps": ["..."], "verify": "how to check it"}, "difficulty": 1-3, "time_sensitive": false, "as_of": "YYYY-MM", "card_id": null, "card_source": null}\n'
+  + "Rules: every key fact must be supported by the source; cite only pages you actually opened and read, and copy the quote exactly (a checker opens the URL and "
+  + "rejects the item when the quote is not on the page). If you cannot open pages, write fewer items, only those you are sure of, from official documentation. "
+  + "One clear correct answer per question; real questions a person would ask; card under 800 characters; never write about an app called Meridian.";
+
 /* the reason, then the closest library card (any status, said as it is), or exactly what is missing */
 function rescueCard(text, why) {
   let card = "";
@@ -22,20 +36,6 @@ function rescueLog(model, why, took) {
   try { const k = "meridian-chat-rescues", a = JSON.parse(localStorage.getItem(k) || "[]"); a.push({ t: Date.now(), model: model, why: String(why).split("\n")[0].slice(0, 300), took: took }); localStorage.setItem(k, JSON.stringify(a.slice(-200))); } catch (e) { }
 }
 
-/* ---------- 3.0.00 Teacher: the online seat teaches the local adapters (Instructions › Teacher) ----------
-   1. On failure (on with Teacher): a Me-mode command or file check of a fixer-shell or code-* turn failed. The teacher
-      gets the same turn, its command runs through the same path, and when it passes, the turn's prompt with the
-      teacher's answer is a training row for that slot (outcome "pass", teacher: the seat). It counts toward Me mode's 6.
-   2. In the background (its own switch, off): after a local answer, one request asks the teacher for its own answer and
-      a verdict; when the teacher's is better it is saved for that slot (outcome "teacher"). Never shown in the chat.
-   3. Items for a slot (Adapters page): the teacher writes Q&A items in the library's form, saved to Download/meridian-qa;
-      tools/qa_review.py collect and verify check them like the reviewer's (a source that does not hold the quote is rejected).
-   Every request carries Settings' cost limit per turn (maxUsdPerTurn); nothing runs without an online seat with a key. */
-function teacherSeat() {
-  const s = X.teacherSeat ? (cfg.seats || []).find(function (x) { return x.id === X.teacherSeat; }) : null;
-  if (s && s.provider && s.provider !== "custom" && s.mode !== "local") { try { if (MeridianPhone.hasProviderKey(s.provider)) return s; } catch (e) { } }
-  return rescueSeat();
-}
 function teacherSeats() {
   return (cfg.seats || []).filter(function (s) {
     if (!s || !s.provider || s.provider === "custom" || s.mode === "local") return false;
@@ -72,12 +72,6 @@ function jobRun(cmd, polls) {
     }, 500);
   });
 }
-function jobPassed(code, out) { return String(code) === "0" && !/CHECK FAILED/.test(String(out || "")); }
-/* what the answer that proposed a job holds of it: a file's path, or a command's first line */
-function jobTrace(J) {
-  const w = String(J && J.label || "").match(/^write (\S+)/);
-  return w ? w[1] : String(J && J.cmd || "").trim().split("\n")[0].slice(0, 80);
-}
 /* 1: the failed turn goes to the teacher; true when the teacher's fix ran and passed (it then continues the chain) */
 async function teacherRescue(row, label, out, code) {
   const seat = teacherSeat(); if (!seat || !row) return false;
@@ -88,7 +82,7 @@ async function teacherRescue(row, label, out, code) {
   const c0 = curChat(), past = (c0 ? c0.messages : []).filter(function (m) { return (m.role === "user" || m.role === "assistant") && m.content; }).slice(-8, -2)
     .map(function (m) { return { role: m.role, content: String(m.content).slice(-1500) }; });
   if (past.length && past[0].role === "assistant") past.shift();
-  const res = await teacherAsk(seat, roomBrief(seat, false) + "\n\n" + TEACHER_RULES, past.concat([{ role: "user", content: user }]), 4, function (id) { if (live) live.id = id; });   /* Stop cancels it */
+  const res = await teacherAsk(seat, chatCall("brief", seat, false) + "\n\n" + TEACHER_RULES, past.concat([{ role: "user", content: user }]), 4, function (id) { if (live) live.id = id; });   /* Stop cancels it */
   const job0 = res.ok ? meAutoCmd(res.text, null, null) : null;
   const job = job0 && job0.build ? null : job0;   /* the teacher fixes a failed command or file with one; a build is not a fix */
   const J = job && typeof job === "object" ? job : job ? { cmd: job, label: job } : null;
@@ -108,14 +102,14 @@ async function teacherRescue(row, label, out, code) {
   if (++meChain > 6) { toast("Me mode: 6 commands in a row, tap Run to go on"); return { ok: true }; }
   draft = "Output of `" + label2 + "` (exit " + r.code + "):\n```\n" + r.out + "\n```\nContinue with this output.";
   meFromRun = true; xShown = "Teacher ran: " + label2 + " (exit " + r.code + ")";
-  doSend();
+  chatCall("send");
   return { ok: true };
 }
 function teacherBackground(role, prompt, reply) {
   const seat = X.teacherBg ? teacherSeat() : null;
   if (!seat || teacherBgBusy || !String(prompt || "").trim() || !String(reply || "").trim()) return;
   teacherBgBusy = true;
-  const sys = roomBrief(seat, false) + "\n\nYou check answers from a small local model on this phone and teach it. Reply in exactly this form:\n"
+  const sys = chatCall("brief", seat, false) + "\n\nYou check answers from a small local model on this phone and teach it. Reply in exactly this form:\n"
     + "VERDICT: BETTER (your answer would be clearly better: more correct, more complete or more useful) or VERDICT: SAME\n---\n"
     + "your own complete answer to the request, written as this assistant answers (it becomes a training example: never mention the local answer or this check).";
   teacherAsk(seat, sys, "Request:\n" + String(prompt).slice(0, 4000) + "\n\nThe local model's answer:\n" + String(reply).slice(0, 4000)).then(function (res) {
@@ -145,3 +139,5 @@ async function teacherItems(slot) {
   const n = files.length;
   if (n) toast(n + " part(s) saved to Download/meridian-qa: check them with tools/qa_review.py collect, then verify");
 }
+/* agent/actions asks the teacher about a failed build through the kit's slot */
+chatSlot("rescue", teacherRescue);

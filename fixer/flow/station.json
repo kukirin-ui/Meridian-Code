@@ -6,8 +6,10 @@
  "kind": "service",
  "state": "planned",
  "purpose": "Parallel's fixer workflow: flow.",
- "after": [
-  "library/learn-gate"
+ "after": [],
+ "web_after": [
+  "front/chat-kit",
+  "kernel/text"
  ],
  "found": [],
  "runs": "on-demand",

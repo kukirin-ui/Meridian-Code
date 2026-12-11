@@ -3076,6 +3076,27 @@ function modelFitCard(p) {
   const box = (T ? '<div id="modelfit">' : '<article class="plate" id="modelfit">') + modelFitInner(p) + (T ? '</div>' : '</article>');
   return box + how;
 }
+/* the model files in Termux's ~/models, read once a minute at most (restored: dd7d8be removed it with the old fit card,
+   and the Model fit page then called a function that no longer existed) */
+function loadModelFiles(force) {
+  if (!force && Date.now() - modelFiles.at < 60000) return;
+  if (bond !== "termux") { modelFiles.off = true; return; }
+  modelFiles.at = Date.now();
+  probeJob(MODEL_FIT_LIST, function (out) {
+    if (!/\bEND\b/.test(out)) { modelFiles.off = true; modelFiles.at = 0; return; }
+    const list = [];
+    String(out).split("\n").forEach(function (l) {
+      const f = l.split("|");
+      if (f[0] === "F" && f[1]) list.push({ name: f[1], size: Number(f[2]) || 0 });
+    });
+    modelFiles.list = list;
+    modelFiles.off = false;
+    const box = document.getElementById("modelfit");
+    if (box) box.innerHTML = modelFitInner(live());
+  });
+}
+/* the KV cache the estimate assumes: kept, and the estimate redrawn */
+document.addEventListener("change", function (e) { if (e.target && e.target.id === "fitctk") { try { localStorage.setItem("m-fit-ctk", e.target.value); } catch (er) {} const box = document.getElementById("modelfit"); if (box) box.innerHTML = modelFitInner(live()); } });
 function modelFitPage() {
   setTimeout(function () { loadModelFiles(false); }, 120);
   const body = modelFitCard(live());
@@ -8023,7 +8044,15 @@ familyRunCheck();
     (sc === doc.scrollingElement || sc === doc.documentElement ? window : sc).addEventListener("scroll", gone, { passive: true });
     setTimeout(function () { if (c.parentNode) c.remove(); }, 15000);
   }
-  function dgPaint() { var el = doc.getElementById("dgres"); if (!el) return; var sc = dgScroller(el), top = sc ? sc.scrollTop : 0, h0 = el.offsetHeight, wasWaiting = dg.phase === "collecting" || el.querySelector(".dgwait");
+  /* steps Core could not judge are asked again once the report is done, at most every 5 s: when Core is free again they
+     turn back into checks by themselves */
+  var dgRecheckAt = 0;
+  function dgRecheck() {
+    var rec = dg.rec; if (!rec || dg.phase || !MD.recheck || Date.now() - dgRecheckAt < 5000) return;
+    if (!rec.fixes.some(function (f) { return f.guard === "unknown"; })) return;
+    dgRecheckAt = Date.now(); rec.fixes.forEach(function (f) { if (f.guard === "unknown") MD.recheck(f); });
+  }
+  function dgPaint() { dgRecheck(); var el = doc.getElementById("dgres"); if (!el) return; var sc = dgScroller(el), top = sc ? sc.scrollTop : 0, h0 = el.offsetHeight, wasWaiting = dg.phase === "collecting" || el.querySelector(".dgwait");
     var t = doc.createElement("div"); t.innerHTML = dgReportHtml(); var nu = t.firstChild; if (dg.phase) nu.style.minHeight = h0 + "px"; el.replaceWith(nu);
     var hi = doc.querySelector(".pmdiag .dghist"), nh = dgHistHtml(); if (hi) { var d = doc.createElement("div"); d.innerHTML = nh; if (d.firstChild) hi.replaceWith(d.firstChild); } else if (nh) { var card = doc.querySelector(".pmdiag .pmcard"); if (card) card.insertAdjacentHTML("beforeend", nh); }
     var go = doc.getElementById("dggo"); if (go) go.disabled = !!dg.phase;
@@ -8036,6 +8065,8 @@ familyRunCheck();
     var rec = dg.rec, f = rec && rec.fixes[i], box = doc.querySelector('textarea[data-dgcmd="' + i + '"]');
     if (!f || !box || dg.busyFix >= 0 || dg.replay || (rec.verdict && !rec.verdict.ok)) return;
     if (dgBusy()) return;                                   /* a busy Console is not a failed fix */
+    /* Core did not answer when the report was made: asked again now, so a read-only check runs as a check (no fix verdict) */
+    if (f.guard === "unknown" && MD.recheck) MD.recheck(f);
     var verify = String(f.verify || "").trim(), repeatVerify = f.status === "verified" && !!verify;
     var script = repeatVerify ? verify : String(box.value || "").trim(); if (!script) return;
     var orig = String(rec.snapshot.cmd || "").trim();

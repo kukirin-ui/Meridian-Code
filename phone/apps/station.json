@@ -9,6 +9,9 @@
  "after": [
   "front/shell"
  ],
+ "web_after": [
+  "front/chat-kit"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

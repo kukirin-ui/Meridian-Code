@@ -51,7 +51,7 @@
  "shared/web/meridian-aurora.js": "voice/aurora",
  "shared/web/meridian-links.js": "front/shell",
  "shared/web/meridian-sandbox-run.js": "fixer/sandbox",
- "shared/web/mclock.js": "front/theme",
+ "shared/web/mclock.js": "hardware/system",
  "shared/web/meridian-bus.js": "bus/ports",
  "shared/web/meridian-fx.js": "front/theme",
  "shared/web/meridian-net.js": "phone/net-switch",

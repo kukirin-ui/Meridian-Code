@@ -9,8 +9,7 @@
  "after": [
   "bus/link",
   "care/health",
-  "phone/termux-jobs",
-  "fetch/fetch-page"
+  "phone/termux-jobs"
  ],
  "found": [
   {

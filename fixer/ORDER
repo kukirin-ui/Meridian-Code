@@ -8,7 +8,7 @@ families                           built     evidence
 checks                             built     families, bus/ports
 causes                             built     checks
 fingerprint                        built     evidence, kernel/text
-flow                               planned   library/learn-gate
+flow                               planned   -
 hitting-sets                       built     -
 isisnot                            built     evidence
 ladder                             built     causes, checks, kernel/proof

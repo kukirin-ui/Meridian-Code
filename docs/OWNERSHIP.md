@@ -3,7 +3,7 @@
 Each row names the station that decides, how others reach it, and where a copy must not exist. "Reach" is the public contract.
 - **Java callers** go through the station's classes and its `"after"` (Gradle refuses an undeclared Java dependency).
 - **Pages** go through Core's provider: `MeridianData.call("engine.…" | "fixer.…")`, `MeridianJobs`, and the family's `mind.*`, `lib.*`, `lang.*`, `auralis.*` and `peer.*` routes.
-- **Page-to-page calls** are checked by `tools/jsdeps.py`. A new undeclared one fails `tools/check.py`; the existing ones are listed in `docs/JS_COUPLING.md`, which may only shrink.
+- **Page-to-page dependencies** are read from the pages themselves (`tools/jsgraph.js`, a scope analysis of each app's document) and declared in each station's `"web_after"` (the page graph; `"after"` stays the Java graph). `tools/check.py` fails on an undeclared, upward or looping one, on a stale `web_after`, on a name nothing defines and on a page whose start-up throws (`docs/JS_COUPLING.md`).
 
 ## Layers
 
@@ -57,11 +57,12 @@ Core (`front/core` `CoreApp`) is the one composition root: the only class that k
 
 ## Hidden coupling found by this work
 
-`tools/jsdeps.py` found 181 calls from one station's page code to another's that were not declared in `"after"`.
-- **Declared:** 60 that were safe to declare, in the right direction, without a loop and to a built station.
-- **Left, and listed in `docs/JS_COUPLING.md`:** 121.
-  - **73 upward:** mostly page modules calling Chat's own `paint`, `saveX` and `curChat`, or the shell's `toast` and `esc`, from below. Each needs an interface the page hands in, not a dependency.
-  - **10 loops:** stations that call each other, e.g. `agent/actions` ↔ `agent/turn` ↔ `agent/rescue`. They need one owner.
-  - **38 unbuilt:** calls into a station whose state is not built. Declaring these would mark the stations above them blocked in the registry.
+The first count (181 calls, 121 left) came from a regex over function calls. It missed shared state (`X`, `busy`, `cfg`), writes into another station's variables and local names, so it was both too low and wrong in places. `tools/jsgraph.js` replaces it: acorn parses every script an app loads, eslint-scope (ESLint's analyser) finds each script's free names, and each name is resolved against the scripts of the same document.
 
-`tools/check.py` fails on any new one and on a stale list, so the number can only go down.
+What it found in Chat: 337 links between stations, 94 of them wrong (72 upward, 22 loops), and 3 names a page used that nothing defined. All are fixed:
+- **Ownership moved, code unchanged.** 228 declarations moved to the station that uses them (`tools/jsmove.js`: statements moved byte for byte). Chat's state, its saving, the model list's views and the page tools went to the new `front/chat-kit` (layer 1). Constants and flags used by one part went into that part.
+- **Handed in, not reached for.** The redraw (`paint`: the app fills it with `paintWith`), events (`chatFire`/`chatOn`: `cfg`, `engine`, `ports`, `model-file`) and slots (`chatSlot`/`chatCall`: `send`, `brief`, `rescue`) replace the calls that went up or round in a loop.
+- **Moved to its owner.** `mclock.js` moved from `front/theme` to `hardware/system`, which reads the clocks. `phone/termux-jobs` sits on layer 1: it is the one way to run a command in Termux.
+- **Proven the same.** `tools/pageload.js` loads each app's page before and after in a stand-in browser. Every global and its value after start-up is the same, except the functions changed on purpose.
+
+Now: 0 wrong, 0 undeclared, 0 undefined names. The 142 optional hooks (a guarded `typeof X` or `window.X` use of a higher station) are listed in `docs/JS_COUPLING.md`; they degrade, never break. The host contract (`mfConfirm`, `MERIDIAN_APP` …, defined by every app's own `index.html`) is used like a browser built-in.

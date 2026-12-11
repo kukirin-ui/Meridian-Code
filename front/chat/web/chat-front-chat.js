@@ -1,20 +1,5 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-function loadPrefs(){ try{ return Object.assign({}, defaultPrefs, JSON.parse(localStorage.getItem(PREFS_KEY)||"{}")); }catch(e){ return Object.assign({}, defaultPrefs); } }
-function savePrefs(p, fromFamily){
-  try{ localStorage.setItem(PREFS_KEY, JSON.stringify(p)); }catch(e){}
-  if (fromFamily || !window.MeridianFamily) return;   /* shared keys follow the newest change; accent stays per app */
-  const o = {};
-  FAMILY_SYNC_KEYS.forEach(function (k) { if (p[k] !== undefined) o[k] = p[k]; });
-  o.vpnOnly = !!cfg.vpnOnly;   // shared with Meridian Core
-  try { MeridianFamily.put(JSON.stringify(o)); } catch (e) {}
-}
-function loadCfg(){ let c; try{ c = Object.assign({}, defaultCfg, JSON.parse(localStorage.getItem(CFG_KEY)||"{}")); }catch(e){ c = Object.assign({}, defaultCfg); }
-  if (c.provider && RETIRED_PROV[c.provider]) c.provider = RETIRED_PROV[c.provider];
-  if (c.models) { Object.keys(RETIRED_PROV).forEach(function (k) { delete c.models[k]; }); if (/^google\//.test(c.models.openrouter || "")) delete c.models.openrouter; }
-  return c; }
-function saveCfg(c){ try{ localStorage.setItem(CFG_KEY, JSON.stringify(c)); }catch(e){} publishSeat(c); }   /* the family start size */
-
 function applyChrome(){
   document.documentElement.style.setProperty("--ui", String(prefs.uiScale||1));
   document.documentElement.setAttribute("data-theme", prefs.theme||"oled");
@@ -25,12 +10,6 @@ function applyChrome(){
   if(motion==="full") motion="on";
   document.documentElement.setAttribute("data-motion", motion==="on"?"full":motion);
 }
-
-function loadChats(){ try{ return JSON.parse(localStorage.getItem(CHAT_KEY)||"[]"); }catch(e){ return []; } }
-function saveChats(c){ try{ localStorage.setItem(CHAT_KEY, JSON.stringify(c)); }catch(e){} }
-
-
-
 
 function openNewChat(){
   if(busy){ toast("This reply is still running."); return; }
@@ -45,15 +24,6 @@ function openNewChat(){
   const ta=document.getElementById("draft");
   if(ta){ try{ ta.focus(); }catch(e){} }
 }
-/* the port parcel the owner works in, in the top bar's corner: a marker the owner switches by hand (Seat 1, Seat 2,
-   the CPU build, the embedding model). Nothing changes it by itself; a backup answer does not. Tweaks › Ports
-   marks that port. */
-function workPort() {
-  const P = (window.MeridianPorts && MeridianPorts.syncExtra && MeridianPorts.syncExtra()) || (window.MeridianPorts && MeridianPorts.PORTS) || [];
-  if (P.some(function (x) { return x.port === Number(X.workPort); })) return Number(X.workPort);
-  const main = window.MeridianBus && MeridianBus.named ? MeridianBus.named("main") : 0;
-  return main || (P[0] && P[0].port) || 0;
-}
 function portChip() {
   const P = (window.MeridianPorts && MeridianPorts.syncExtra && MeridianPorts.syncExtra()) || (window.MeridianPorts && MeridianPorts.PORTS) || []; if (!P.length) return "";
   const w = workPort(), short = function (x) { return x.t.replace(/^Seat \d+ · /, "").replace(/ and backup$/, ""); };
@@ -63,22 +33,6 @@ function portChip() {
 function roomTitle(){
   const c = chats.find(function(x){ return x.id===view.id; });
   return c ? c.title : "New chat";
-}
-function seatCards(){
-  const current = activeSeat();
-  return (cfg.seats||[]).map(function(s){
-    const here = current && s.id===current.id, online = s.mode!=="local";
-    const head = '<div class="x-cardh"><b>'+esc(s.name)+(here?' · chosen':'')+'</b><label class="x-mini">In <input type="checkbox" data-stay="'+esc(s.id)+'"'+(s.stay?" checked":"")+'></label></div>';
-    if(here) return '<div class="x-card on" data-seat-card="'+esc(s.id)+'">'+head+'<p class="x-muted">'+esc(online ? (s.provider||cfg.provider)+" · "+(s.model||provModel(s.provider||cfg.provider)) : "Local models")+'</p></div>';
-    return '<div class="x-card" data-seat-card="'+esc(s.id)+'">'+head
-      + '<div class="x-seg"><button type="button" data-smode="online" data-sid="'+esc(s.id)+'" class="'+(online?"on":"")+'">Online</button><button type="button" data-smode="local" data-sid="'+esc(s.id)+'" class="'+(online?"":"on")+'">Local</button></div>'
-      + (online ? seatProvSelect(s)+'<input data-smodel="'+esc(s.id)+'" value="'+esc(s.model||"")+'" placeholder="model id" autocapitalize="off">' : '<p class="x-muted">Answers with your local models.</p>')
-      + '</div>';
-  }).join("");
-}
-function seatName(id){
-  const s=(cfg.seats||[]).find(function(x){ return x.id===id; });
-  return s ? s.name : "Seat 1";
 }
 function seatBar(){
   return '<div class="seats">'+(cfg.seats||[]).map(function(s){
@@ -99,8 +53,6 @@ function aboutOwnBody(){
     + '<div class="x-card"><p class="x-muted">Meridian Chat. All rights reserved.</p><p class="x-muted">llama.cpp is MIT, copyright 2023–2026 The ggml authors, commit 33d6135. kryzz-ai is MIT, copyright 2026 Kristofers Kemers, agent loop adapted from commit 867773f. Their licence files ship beside those projects in the source tree.</p><p class="x-muted">The software is provided as is, without warranty.</p></div>'
     + '<div class="x-btns"><button type="button" class="x-btn ghost" id="supportmail">Support: kalyx.solutions@proton.me</button></div>';
 }
-
-
 
 /* 2.4.5: a redraw keeps your place: the scroll of every scrolled box and of the page, open sections, and the control
    you used (with its cursor). The messages follow the newest one only when you were at the bottom or opened a chat. */
@@ -150,7 +102,8 @@ function uiRestore(root, s){
   if(s.win[0] || s.win[1]) scrollTo(s.win[0], s.win[1]);
   if(s.focus){ let el=null; try{ el=root.querySelector(s.focus.k); }catch(e){} if(el && el.focus){ try{ el.focus({preventScroll:true}); if(s.focus.a!=null && el.setSelectionRange && /^(text|search|url|tel|password|)$/.test(el.type||"")) el.setSelectionRange(s.focus.a, s.focus.b); }catch(e){} } }
 }
-function paint(){
+/* the whole page, drawn from state: the kit's paint() calls it */
+function paintPage(){
   applyChrome();
   const root = document.getElementById("app");
   const keep = uiSnap(root);
@@ -159,24 +112,8 @@ function paint(){
   bind();
   uiRestore(root, keep);
 }
-function saveX() { try { localStorage.setItem(X_KEY, JSON.stringify(Object.assign({}, X, { drawer: false }))); } catch (e) { toast("Storage is full. Delete some files in Files."); } }
-function idb() {
-  return new Promise(function (res) {
-    if (DB.db) return res(DB.db);
-    try {
-      const r = indexedDB.open("mchat-files", 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore("f"); };
-      r.onsuccess = function () { DB.db = r.result; res(DB.db); };
-      r.onerror = function () { res(null); };
-    } catch (e) { res(null); }
-  });
-}
-function fput(id, v) { return idb().then(function (d) { if (!d) return; return new Promise(function (r) { const t = d.transaction("f", "readwrite"); t.objectStore("f").put(v, id); t.oncomplete = r; t.onerror = r; }); }); }
-function fget(id) { return idb().then(function (d) { if (!d) return null; return new Promise(function (r) { const q = d.transaction("f").objectStore("f").get(id); q.onsuccess = function () { r(q.result || null); }; q.onerror = function () { r(null); }; }); }); }
-function fdel(id) { return idb().then(function (d) { if (!d) return; d.transaction("f", "readwrite").objectStore("f").delete(id); }); }
+paintWith(paintPage);
 function fmtSize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " B"; }
-function proj() { return X.projects.find(function (p) { return p.id === X.activeProject; }) || null; }
-function curChat() { return chats.find(function (c) { return c.id === view.id; }) || null; }
 
 /* ---------- context ribbon ---------- */
 function ribbon() {
@@ -240,7 +177,6 @@ function paintLive() {
   const sp = document.getElementById("xsteps"); if (sp) sp.innerHTML = stepsHtml();
   const msgs = document.getElementById("msgs"); if (msgs) msgs.scrollTop = msgs.scrollHeight;
 }
-function tickTimer() { const t = document.getElementById("xtimer"); if (t && turnStart) t.textContent = " · " + Math.round((Date.now() - turnStart) / 1000) + " s"; }
 /* ---------- shell: glass header, no bottom bar, drawer ---------- */
 function renderShell() {
   const body = renderRoom(), title = roomTitle();
@@ -410,11 +346,6 @@ function xsheetHtml() {
   if (xsheet === "gh" && window.MeridianConnectors) return sheetWrap("GitHub", MeridianConnectors.ghBody());
   if (xsheet === "hf" && window.MeridianConnectors) return sheetWrap("Hugging Face", MeridianConnectors.hfBody());
   return "";
-}
-function brName(br) {
-  const T = window.ONE_TREE || {}, top = String(br).split(".")[0];
-  const b = (T.branches || []).find(function (x) { return String(x.n) === top; }); if (!b) return "Branch " + br;
-  const sb = b.subs.find(function (x) { return x.id === br; }); return br + " " + (sb ? sb.name : b.name);
 }
 
 function askInbox() {
@@ -780,16 +711,7 @@ function bind() {
   const tuneSet = function (k, v) { X.mesh.tune = Object.assign({}, X.mesh.tune || {}, (function () { const o = {}; o[k] = v; return o; })()); saveX(); };
   const ma = $("xmauto"); if (ma) ma.onchange = function () { tuneSet("auto", ma.checked); };
   const mf = $("xmfree"); if (mf) mf.onchange = function () { tuneSet("freeRam", mf.checked); };
-  const mSet = function (i, k, v) {
-    const m = X.mesh.models[i]; if (!m) return;
-    if (k === "name") { m.name = String(v).slice(0, 40) || m.name; }
-    else if (k === "params") { const n = Number(String(v).replace(",", ".")); m.params = n > 0 ? n : undefined; m.paramsManual = n > 0; m.paramSrc = n > 0 ? "set by you" : ""; if (!(n > 0)) { m.meta = null; setTimeout(autoSizeNext, 300); } }
-    else if (k === "mmproj") { m.mmproj = String(v).trim(); }
-    else { m.tune = Object.assign({}, m.tune || {}); m.tune[k] = v; }
-    if (X.mesh.loaded === m.id && k !== "name" && k !== "params") m.dirty = true;
-    saveX();
-    if (k === "ctx") { ctxRestart(m); return true; }
-  };
+  const mSet = meshSet;
   document.querySelectorAll("[data-xmt]").forEach(function (el) { el.onchange = function () { const v = el.getAttribute("data-xmt").split("|"); if (v[1] === "cores") { const cv = el.value.replace(/\s+/g, ""), nC = (readPhone().cores || []).length, nums = cv.match(/\d+/g) || [];
       if (cv && !/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(cv)) { toast("Write cores like 6-8 or 4,5,6"); return; }
       if (nC && nums.some(function (n) { return Number(n) >= nC; })) { toast("This phone has cores 0-" + (nC - 1) + "."); return; }
@@ -822,11 +744,4 @@ function bind() {
   document.querySelectorAll("[data-xskill]").forEach(function (c) { c.onchange = function () { X.skills[c.getAttribute("data-xskill")] = c.checked; saveX(); }; });
   // composer: autosize, Enter is a new line (phone keyboards)
   if (ta) { const fit = function () { ta.style.height = "auto"; ta.style.height = Math.min(160, ta.scrollHeight) + "px"; }; ta.addEventListener("input", fit); fit(); }
-}
-/* send: a family answer, a NullCloud request, or a message for the model.
-   Gaming's settings are Gaming's: Chat keeps no copy of its tweaks (a change from Chat will be a request on cmd.gaming). */
-function sayHere(text, reply) {
-  const c0 = curChat(); draft = "";
-  if (c0) { c0.messages.push({ role: "user", content: text, shown: text, ts: Date.now() }); c0.messages.push({ role: "assistant", ts: Date.now(), seat: "Meridian", content: reply }); c0.updated = Date.now(); saveChats(chats); }
-  paint();
 }

@@ -7,6 +7,9 @@
  "state": "planned",
  "purpose": "Aurora: speak.",
  "after": [],
+ "web_after": [
+  "front/chat-kit"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
