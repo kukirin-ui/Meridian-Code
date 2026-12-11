@@ -1,12 +1,17 @@
 # Engine
 
+<!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
+17 stations: 12 built, 1 proposed, 4 found. The full list with evidence is in docs/INVENTORY.md.
+<!-- INVENTORY-END -->
+
 Everything around running models: the worlds (one llama-server per port), how each starts, its build, its settings, which
 job goes where, when a world is kept, started or put to sleep, and the measurements. llama.cpp itself is not here; it
 stays upstream's.
 
-31 stations: 24 found in the old code, 3 planned, 3 proposed (recognized in the old code but missing from the map) and
-1 merged. By kind: 9 endpoints (worlds), 6 services, 6 converters, 4 scripts, 4 stores, 1 rule, 1 UI choice. The order
-they come in is ORDER (generated: each station needs only the ones above it).
+The counts above are generated from the stations (tools/genstations.py) and checked on every push; they replace the
+hand-typed "31 stations: 24 found, 3 planned, 3 proposed, 1 merged", written when the model worlds were still engine
+stations (they are now ports/8080…8086). The order they come in is ORDER (generated: each station needs only the ones
+above it).
 
 ## A station
 
@@ -22,9 +27,12 @@ needs first is written down, never implied by where it happens to sit.
     conf/ data/ log/
     found/         the old code it recognized, copied untouched with where it came from (tools/harvest.py)
 
-Nothing in a station is connected yet. The stations get their contracts (what goes in, what comes out) next; after that
-each one is written anew against its contract, with found/ as the reference, and the old code it replaces is deleted
-from Clean-Meridian in the same step.
+What is connected, as of this note (docs/INVENTORY.md has every station's evidence; docs/OWNERSHIP.md who owns what):
+engine/router's `Ask` answers the pages' `engine.*` questions on Core's provider (`EngineApi`, installed by CoreApp):
+engine.speed (engine/speed-predictor), engine.fit and engine.memory (engine/fit, engine/gguf-reader), engine.tokens,
+engine.pulse, engine.learn and engine.pack (the last three are library and care rules that Ask only forwards). The
+other engine stations are called by their own pages or by other stations through "after", or not yet at all; a station
+counts as connected only when another station's code calls it and a test shows the call, never because it is listed.
 
 ## Recognized in the engine code but owned by other areas
 

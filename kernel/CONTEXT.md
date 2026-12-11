@@ -1,5 +1,9 @@
 # Kernel
 
+<!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
+13 stations: 13 built. The full list with evidence is in docs/INVENTORY.md.
+<!-- INVENTORY-END -->
+
 The suite's shared learning and decision primitives, written once and used by every other area: trust and its scope,
 which action to try (Beta-Bernoulli bandit, Thompson sampling), whether a metric moved (EWMA + CUSUM), text to numbers
 (PATH abstraction, BM25, TF-IDF cosine, SimHash), the phone's week (rest window), whether upkeep runs now, proof before an

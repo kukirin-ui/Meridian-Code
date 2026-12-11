@@ -1,11 +1,15 @@
 # Fixer
 
+<!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
+28 stations: 21 built, 6 planned, 1 proposed. The full list with evidence is in docs/INVENTORY.md.
+<!-- INVENTORY-END -->
+
 Finds why something failed and offers fixes, smallest first, the way a technician works: evidence, what kind of failure
 it is, read-only checks, causes ranked by what the checks proved, a ladder of fixes, and proof before a fix becomes a
 recipe. It never guesses a fix from one matching line, and nothing runs by itself.
 
-12 stations: 8 built (clean Java, tested), 4 proposed (recognized in Parallel's code, still to be written). ORDER lists
-them by what each needs first.
+The counts above are generated from the stations (tools/genstations.py) and checked on every push; they replace the
+hand-typed "12 stations: 8 built, 4 proposed", which had gone stale. ORDER lists the stations by what each needs first.
 
 ## Methods it is built on
 

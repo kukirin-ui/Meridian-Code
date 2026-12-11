@@ -18,13 +18,17 @@ everything it needs; a loop is an error, because then no order exists.
     python3 tools/check.py           check, and rewrite <area>/ORDER
     python3 tools/check.py --check   check only; fail if an ORDER is out of date (CI)
 """
-import json
+import glob, json, re
 import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KINDS = {"service", "script", "converter", "store", "endpoint", "rule", "ui", "app"}
 STATES = {"found", "planned", "proposed", "merged", "built"}
+# every field a station.json may have; a new field is added here on purpose, so a typo ("aftre") is never silently ignored
+FIELDS = {"station", "area", "id", "name", "kind", "state", "purpose", "after", "found", "runs", "every_min", "repair", "manual",
+          "from", "test_with", "jvm_only", "android", "offers", "commands", "readings", "events", "parameters", "apk", "uses", "home",
+          "termux_bundle", "into"}
 RUNS = ("always", "on-demand", "daily", "weekly", "core-open", "dormant")
 # the only names a station folder may hold (build/ is Gradle's output and is not tracked)
 ALLOWED = {"script", "web", "station.json", "CONTEXT.md", "RULES.md", "TASK.md", "run", "check", "conf", "data", "log", "found", "src", "build",
@@ -33,7 +37,7 @@ AREA_FILES = ("AGENTS.md", "RULES.md", "ROADMAP.md", "ORDER")
 
 
 def areas():
-    ignored = {"tools", "gradle", "atlas", "models"}
+    ignored = {"tools", "gradle", "atlas", "models", "docs", "build"}   # build: Gradle's own output at the root, never an area
     for a in sorted(os.listdir(ROOT)):
         p = os.path.join(ROOT, a)
         if os.path.isdir(p) and not a.startswith(".") and a not in ignored:
@@ -53,10 +57,45 @@ def main():
     # the secret shapes (core/secrets/conf/secret-rules.json) must match the page's and Core's generated copies
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "gensecrets.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # an app's page never ships a harvested reference copy: no assets.json entry may point into a found/ folder
+    for aj in sorted(glob.glob(os.path.join(ROOT, "*", "*", "web", "assets.json"))):
+        try:
+            txt = open(aj, encoding="utf-8").read()
+        except Exception:
+            continue
+        for mm in re.finditer(r'"([^"]*/found/[^"]*)"', txt):
+            errs.append(os.path.relpath(aj, ROOT) + ": ships a found/ reference copy: " + mm.group(1))
+    # the station inventory (docs/INVENTORY.md, the counts in each area's CONTEXT.md) is generated from the stations
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "genstations.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # Core's Termux bundle: the manifest names every file, and the archive it builds lists exactly those
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "termux_bundle.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     everywhere = {a + "/" + n for a, ap in areas() for n in os.listdir(ap) if os.path.isfile(os.path.join(ap, n, "station.json"))}
+    # a loop that crosses areas (core/x after library/y after core/x) is found here; one inside an area also by its ORDER below
+    graph = {}
+    for full in everywhere:
+        try:
+            m = json.load(open(os.path.join(ROOT, full, "station.json")))
+        except Exception:
+            continue
+        a0 = full.split("/")[0]
+        graph[full] = [x if "/" in x else a0 + "/" + x for x in m.get("after", []) if isinstance(x, str)]
+    state, loops = {}, set()
+    def visit(n, path):
+        state[n] = 1; path.append(n)
+        for x in graph.get(n, []):
+            if x not in graph: continue
+            if state.get(x) == 1:
+                loops.add(" -> ".join(path[path.index(x):] + [x]))
+            elif not state.get(x):
+                visit(x, path)
+        path.pop(); state[n] = 2
+    sys.setrecursionlimit(10000)
+    for n in sorted(graph):
+        if not state.get(n): visit(n, [])
+    for l in sorted(loops):
+        errs.append("a loop in 'after': " + l)
     for area, ap in areas():
         st = {}
         for f in AREA_FILES[:3]:
@@ -91,6 +130,15 @@ def main():
                     errs.append(where + ": " + k + " must be text (\"\" when none)")
             if m.get("state") not in STATES:
                 errs.append(where + ": state must be one of " + ", ".join(sorted(STATES)))
+            unknown = sorted(set(m) - FIELDS)
+            if unknown:
+                errs.append(where + ": unknown field(s) in station.json: " + ", ".join(unknown) + " (a new field goes into FIELDS in tools/check.py)")
+            if not isinstance(m.get("after", []), list) or not all(isinstance(a, str) for a in m.get("after", [])):
+                errs.append(where + ": after must be a list of station names")
+            if m.get("state") == "merged":
+                into = m.get("into")
+                if not isinstance(into, str) or not os.path.isfile(os.path.join(ROOT, into, "station.json")):
+                    errs.append(where + ": state merged needs \"into\": the area/id of the station it was folded into")
             extra = sorted(set(os.listdir(d)) - ALLOWED)
             if extra:
                 errs.append(where + ": not allowed in a station folder: " + ", ".join(extra))

@@ -46,7 +46,8 @@ public final class Words {
         return w;
     }
 
-    /* "Wi-Fi" and "wifi", "e-mail" and "email" are one word: a short hyphenated pair is joined */
+    /* "Wi-Fi" and "wifi" are one word: a hyphenated pair whose halves are both at most 3 letters is joined; "e-mail" stays as
+       written (its second half is 4 letters), exactly as the old knowledge engine did */
     private static final Pattern PAIR = Pattern.compile("(^|[^a-z0-9])([a-z]{1,3})-([a-z]{1,3})(?![a-z0-9])");
     private static final Pattern NOT_WORD = Pattern.compile("[^a-z0-9.+#_-]+"), SPACES = Js.re("\\s+"), ENDS = Pattern.compile("^[.\\-_]+|[.\\-_]+$");
     public static List<String> words(String s) {

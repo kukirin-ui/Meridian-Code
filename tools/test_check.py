@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Negative tests for tools/check.py: each case breaks one rule in a throwaway copy of the repository and expects
+check.py --check to fail with that rule's message. A checker that never fails proves nothing.
+
+  python3 tools/test_check.py      exit 0 when every case is caught (CI runs it)
+
+The copy is a git worktree of HEAD plus the working tree's tracked changes, so the cases run against what is being committed.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def sh(args, cwd, check=True):
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, check=check)
+
+
+def edit_json(path, change):
+    d = json.load(open(path))
+    change(d)
+    json.dump(d, open(path, "w"), indent=1, ensure_ascii=False)
+
+
+def first_built(root, area):
+    for n in sorted(os.listdir(os.path.join(root, area))):
+        p = os.path.join(root, area, n, "station.json")
+        if os.path.isfile(p) and json.load(open(p)).get("state") == "built":
+            return area + "/" + n
+    raise SystemExit("no built station in " + area)
+
+
+def cases(root):
+    a = first_built(root, "kernel")          # a station that others need
+    b = first_built(root, "library")
+    a_id, b_id = a.split("/")[1], b.split("/")[1]
+
+    def dup_class():
+        src = None
+        for dp, _, fn in os.walk(os.path.join(root, a, "src", "main", "java")):
+            for f in fn:
+                if f.endswith(".java"):
+                    src = os.path.join(dp, f); break
+            if src: break
+        rel = os.path.relpath(src, os.path.join(root, a, "src", "main", "java"))
+        dst = os.path.join(root, b, "src", "main", "java", rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(src, dst)
+
+    return [
+        ("unknown state", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(state="finished")), "state must be one of"),
+        ("unknown kind", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(kind="thing")), "kind must be one of"),
+        ("unknown field", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(aftre=[])), "unknown field(s) in station.json: aftre"),
+        ("after names nothing", lambda: edit_json(os.path.join(root, b, "station.json"), lambda d: d["after"].append("kernel/no-such")), "which is not a station"),
+        ("after is not a list", lambda: edit_json(os.path.join(root, b, "station.json"), lambda d: d.update(after="kernel/json")), "after must be a list"),
+        ("loop across areas", lambda: (edit_json(os.path.join(root, a, "station.json"), lambda d: d["after"].append(b)),
+                                       edit_json(os.path.join(root, b, "station.json"), lambda d: d["after"].append(a))), "a loop in 'after'"),
+        ("merged without into", lambda: edit_json(os.path.join(root, b, "station.json"), lambda d: d.update(state="merged")), "state merged needs"),
+        ("merged into nothing", lambda: edit_json(os.path.join(root, b, "station.json"), lambda d: d.update(state="merged", into="library/no-such")), "state merged needs"),
+        ("id is not the folder", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(id=a_id + "-x")), "id is not the folder name"),
+        ("class in two places", dup_class, "is in two places"),
+        ("stale ORDER", lambda: open(os.path.join(root, "kernel", "ORDER"), "a").write("x\n"), "ORDER is out of date"),
+        ("stale inventory", lambda: edit_json(os.path.join(root, b, "station.json"), lambda d: d.update(state="planned")), "inventory: out of date"),
+        ("missing run script", lambda: os.remove(os.path.join(root, b, "run")), "run missing"),
+        ("a page ships a found/ copy", lambda: edit_json(os.path.join(root, "front", "core", "web", "assets.json"),
+                                                          lambda d: d["www"].update({"old.js": "library/pack/found/old.js"})), "ships a found/ reference copy"),
+        ("stray file in a station", lambda: open(os.path.join(root, b, "notes.txt"), "w").write("x"), "not allowed in a station folder"),
+    ]
+
+
+def main():
+    tmp = tempfile.mkdtemp(prefix="meridian-check-")
+    wt = os.path.join(tmp, "repo")
+    try:
+        sh(["git", "worktree", "add", "--detach", wt, "HEAD"], ROOT)
+        diff = sh(["git", "diff", "HEAD", "--binary"], ROOT).stdout
+        untracked = [x for x in sh(["git", "ls-files", "--others", "--exclude-standard"], ROOT).stdout.split("\n") if x]
+
+        def sync():
+            """the copy = HEAD + the working tree's tracked changes + its new files"""
+            if diff:
+                p = subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=wt, input=diff, text=True, capture_output=True)
+                if p.returncode != 0: raise SystemExit("could not copy the working tree's changes: " + p.stderr)
+            for f in untracked:
+                os.makedirs(os.path.dirname(os.path.join(wt, f)), exist_ok=True)
+                shutil.copy2(os.path.join(ROOT, f), os.path.join(wt, f))
+        sync()
+        check = [sys.executable, os.path.join(wt, "tools", "check.py"), "--check"]
+        base = subprocess.run(check, cwd=wt, capture_output=True, text=True)
+        if base.returncode != 0:
+            raise SystemExit("the unbroken copy already fails, so no case can be judged:\n" + base.stdout + base.stderr)
+        bad = 0
+        for name, breakit, want in cases(wt):
+            breakit()
+            r = subprocess.run(check, cwd=wt, capture_output=True, text=True)
+            out = r.stdout + r.stderr
+            ok = r.returncode != 0 and want in out
+            print(("caught  " if ok else "MISSED  ") + name + ("" if ok else "  (exit %d, wanted %r)\n%s" % (r.returncode, want, out[-600:])))
+            bad += not ok
+            sh(["git", "checkout", "--", "."], wt); sh(["git", "clean", "-fdq"], wt)
+            sync()
+        print("%d case(s) missed" % bad if bad else "every case caught")
+        sys.exit(1 if bad else 0)
+    finally:
+        subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=ROOT, capture_output=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

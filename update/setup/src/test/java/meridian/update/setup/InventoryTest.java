@@ -262,6 +262,8 @@ public class InventoryTest {
     /** ?mock=1 renders every section and sub-tab in the shared scheme, with no card inside a card. */
     @Test public void corePageRendersEverySectionInTheScheme() throws Exception {
         Path root = Files.isRegularFile(Path.of("../../front/core/web/core-page.js")) ? Path.of("../..") : Path.of(".");
+        /* the script goes to node on the command line, which is encoded in the platform charset (ASCII on a C locale):
+           non-ASCII text in it is written as \\u escapes so the test means the same on every machine */
         String js = "const fs=require('fs'),vm=require('vm'),path=require('path');"
             + "const root=" + org.json.JSONObject.quote(root.toAbsolutePath().toString()) + ";"
             + "const pageEl={innerHTML:''};"
@@ -273,7 +275,7 @@ public class InventoryTest {
             + "function html(){return pageEl.innerHTML;}"
             + "function need(s){if(html().indexOf(s)<0){console.error('missing '+s+'\\n'+html().slice(0,500));process.exit(2);}}"
             + "function ban(s){if(html().indexOf(s)>=0){console.error('banned '+s);process.exit(3);}}"
-            + "need('Meridian Core');need('MEM 20%');need('BAT 31°');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Old leftovers');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
+            + "need('Meridian Core');need('MEM 20%');need('BAT 31\\u00b0');need('Termux');need('Packages');need('Models');need('Ports');need('Search');need('Old leftovers');need('Run setup');need('Look again');need('tw-opt');need('cpu build');ban('class=\"card\"');ban('<article');"
             + "const views={health:['tw-stat','tw-seg','Leave it','Survival','FAIL','tw-find','>Repair<','Trust Ledger again before'],apps:['tw-dot up','in step'],survival:['Details','state'],care:['Run upkeep','Details'],learn:['Export','Details'],net:['wifi','Details'],about:['4.0.0','Details']};"
             + "Object.keys(views).forEach(function(id){c.coreView(id);views[id].forEach(need);ban('class=\"card\"');if((html().match(/class=\"tw-page\"/g)||[]).length!==1)process.exit(4);});"
             + "c.coreView('health');"
