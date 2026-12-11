@@ -11,7 +11,7 @@
   var D = W.document, KEY = "m-labs";
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function $(id) { return D.getElementById(id); }
-  function say(m) { try { W.toast(m); } catch (e) { } }
+  function say(m) { try { MeridianPage.need("app.toast")(m); } catch (e) { } }
   function load() { try { return JSON.parse(W.localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
   var S = load();
   S.items = S.items || []; S.set = S.set || {}; S.env = S.env || null;
@@ -86,13 +86,13 @@
     ["material", "Material", "Bring your own kernel source, vendor files, system images, repositories, configs and patches into the sandbox. The original is only read; the Lab works on the copy.", ["Point to it", "Check size", "Copy in", "Inspect, test, replace"]],
     ["library", "Library", "Where the material comes from: official sources first, each with its maintainer, branch, license and the date it was looked at. Unclear licenses are kept apart.", ["Find a source", "Check the license", "Fetch into the sandbox", "Record its hash"]]
   ];
-  /* "more" is the page's own top-level let: other scripts see it by name, not on window */
-  function cur() { try { var m = typeof more !== "undefined" ? more : ""; for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === m) return m; } catch (e) { } return S.tab && TABS.some(function (t) { return t[0] === S.tab; }) ? S.tab : "test"; }
+  /* "more" is the page's own top-level let: Parallel hands it in (app.more, parallel.setMore) */
+  function cur() { try { var m = typeof MeridianPage.need("app.more") !== "undefined" ? MeridianPage.need("app.more") : ""; for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === m) return m; } catch (e) { } return S.tab && TABS.some(function (t) { return t[0] === S.tab; }) ? S.tab : "test"; }
   function stages(t) { return '<ol class="lbx-stages">' + t[3].map(function (s, i) { return '<li><span>' + (i + 1) + '</span>' + E(s) + '</li>'; }).join("") + '</ol>'; }
   function html() {
     var c = cur(), t = TABS.filter(function (x) { return x[0] === c; })[0];
     S.tab = c; save();
-    try { if (typeof more !== "undefined" && more !== c) more = c; } catch (e) { }   /* the page's tab is the Lab you see */
+    try { var setMore = MeridianPage.need("parallel.setMore"); if (typeof setMore === "function" && MeridianPage.need("app.more") !== c) setMore(c); } catch (e) { }   /* the page's tab is the Lab you see */
     setTimeout(after, 0);
     return '<div class="stack lbx">'
       + '<section class="lbx-head"><p class="pmkick">Parallel · Labs</p><h2>Labs</h2><p class="lbx-lede">Test on this phone, inside a sandbox. Pick what you want to do; the target bar always says what is being tested.</p></section>'
@@ -114,7 +114,7 @@
   function after() {
     var c = cur();
     if (c === "repro" && W.ParallelLab) { try { var st = W.ParallelLab.state(); if (st) st.page = "repro"; W.ParallelLab.bind(); } catch (e) { } }
-    if (c === "engine" && typeof W.mountEngine === "function") W.mountEngine();
+    if (c === "engine" && typeof MeridianPage.need("parallel.mountEngine") === "function") MeridianPage.need("parallel.mountEngine")();
     if (!S.env || Date.now() - S.env.at > 6 * 3600 * 1000) readEnv(false);
   }
 
@@ -123,8 +123,8 @@
   var M = { src: "", kind: "kernel", check: null, busy: "", out: "", sel: null, fail: null };
   /* A Lab that needs a repair hands the failed command and what it printed to the Fixer; the screen moves to the Fixer page */
   function fixer(cmd, out) {
-    if (typeof W.pmDiagnose !== "function") { say("The Fixer is not in this build."); return false; }
-    W.pmDiagnose({ cmd: String(cmd || ""), out: String(out || ""), cwd: "~/.meridian/labs/" + sid() });
+    if (typeof MeridianPage.need("parallel.pmDiagnose") !== "function") { say("The Fixer is not in this build."); return false; }
+    MeridianPage.need("parallel.pmDiagnose")({ cmd: String(cmd || ""), out: String(out || ""), cwd: "~/.meridian/labs/" + sid() });
     return true;
   }
   function size(b) { b = Number(b) || 0; return b >= 1073741824 ? (b / 1073741824).toFixed(2) + " GB" : b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : b >= 1024 ? Math.round(b / 1024) + " KB" : b + " B"; }
@@ -223,7 +223,7 @@
   /* ---------------- wiring ---------------- */
   D.addEventListener("click", function (ev) {
     if (!ev.target.closest || !ev.target.closest(".lbx")) return;
-    var tb = ev.target.closest("[data-lbxtab]"); if (tb) { ev.preventDefault(); if (W.goNav) W.goNav({ view: "labs", more: tb.getAttribute("data-lbxtab"), openCmd: "" }, { replace: true }); return; }
+    var tb = ev.target.closest("[data-lbxtab]"); if (tb) { ev.preventDefault(); if (MeridianPage.need("parallel.goNav")) MeridianPage.need("parallel.goNav")({ view: "labs", more: tb.getAttribute("data-lbxtab"), openCmd: "" }, { replace: true }); return; }
     var b = ev.target.closest("[data-lbx]");
     if (b) {
       var a = b.getAttribute("data-lbx");

@@ -70,8 +70,8 @@ public class ReadOnlyGuardTest {
         assertFalse(ReadOnlyGuard.readOnly("python -c 'import os; os.remove(\"x\")'"));
         assertFalse("a project's build script runs the project's code", ReadOnlyGuard.readOnly("./gradlew tasks"));
         java.nio.file.Path root = java.nio.file.Paths.get("").toAbsolutePath();
-        while (root != null && !root.resolve("front/parallel/web/meridian-diag.js").toFile().isFile()) root = root.getParent();
-        String diag = new String(java.nio.file.Files.readAllBytes(root.resolve("front/parallel/web/meridian-diag.js")), java.nio.charset.StandardCharsets.UTF_8);
+        while (root != null && !root.resolve("fixer/flow/web/meridian-diag.js").toFile().isFile()) root = root.getParent();
+        String diag = new String(java.nio.file.Files.readAllBytes(root.resolve("fixer/flow/web/meridian-diag.js")), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue("the doctor asks Core", diag.contains("d.call(\"fixer.readonly\""));
         assertFalse("the doctor keeps no allowlist of its own", diag.contains("var allowed = /^(?:ls|cat"));
     }

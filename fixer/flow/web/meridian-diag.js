@@ -22,7 +22,7 @@
      Fix      { id, level ("inspect"|"repair"|"reconfigure"|"advanced"), title, changes, why, risk, perms, cmd, verify, undo, undoCmd, manual }
      Case     { id (snapshot id), at, fixId, cmd, verified (true|false|null), device { arch, os, sdk, termux }, level "local" } */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
-MeridianPage.provide("parallel.diag", function () { return window.MeridianDiag; });
+MeridianPage.provide("diag", function () { return window.MeridianDiag; });
 (function (W) {
   "use strict";
   var V = 1, CHECK_TIMEOUT = 5, TOTAL_TIMEOUT = 20, OUT_CAP = 1500;

@@ -24,7 +24,7 @@
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function $(id) { return D.getElementById(id); }
   function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-  function say(m) { try { W.toast(m); } catch (e) { } }
+  function say(m) { try { MeridianPage.need("app.toast")(m); } catch (e) { } }
   function now() { return Date.now(); }
   function lines(t) { return String(t == null ? "" : t).replace(/\r\n?/g, "\n").split("\n"); }
   function pick(a, r) { return a[Math.floor(r() * a.length) % a.length]; }
@@ -562,12 +562,12 @@
     else if (a === "owncheck") { readOwn(); var fs = M.ownRows.filter(function (r) { return r.path && r.text; }).map(function (r) { return { path: r.path.replace(/^\/+/, ""), text: r.text }; }); if (!fs.length) { say("A path and its contents, please."); return; } M.own = own(fs); paint(); }
     else if (a === "ownapply" && M.own) { M.ownRows = M.own.files.map(function (f) { return { path: f.path, text: f.text }; }); M.own = own(M.own.files); paint(); }
     else if (a === "ownfixer" && M.own) { try { W.MeridianLabs.fixer("android check: " + M.own.files.map(function (f) { return f.path; }).join(" "), M.own.after.findings.map(function (x) { return x.file + ":" + x.line + ": " + x.level + ": " + x.msg; }).join("\n") + "\n\n" + M.own.files.map(function (f) { return "=== " + f.path + "\n" + f.text; }).join("\n")); } catch (e) { } }
-    else if (a === "test") { try { if (W.MeridianLabsEngine) W.MeridianLabsEngine.discover("item:" + v); goNav({ view: "labs", more: "test", openCmd: "" }); } catch (e) { } }
+    else if (a === "test") { try { if (W.MeridianLabsEngine) W.MeridianLabsEngine.discover("item:" + v); MeridianPage.need("parallel.goNav")({ view: "labs", more: "test", openCmd: "" }); } catch (e) { } }
     else if (a === "selast") { var lr = W.MeridianLabsEngine && W.MeridianLabsEngine.runs().filter(function (x) { return x.target === "phone"; }).slice(-1)[0], dn = lr && lr.results.filter(function (x) { return x.id === "sel.denials"; })[0]; SE.text = dn && dn.log ? dn.log : ""; if (!SE.text) say("No denials in the last Test run of this phone."); SE.res = SE.text ? denialRules(SE.text) : null; paint(); }
     else if (a === "serules") { var ta = $("agse-text"); SE.text = ta ? ta.value : SE.text; SE.res = denialRules(SE.text); paint(); }
     else if (a === "sesearch") { D.querySelectorAll("[data-agse]").forEach(function (el) { SE.q[el.getAttribute("data-agse")] = el.value.trim(); }); SE.why = "Reading the .te files…"; SE.hits = null; paint(); loadTe().then(function (fs) { SE.files = fs; SE.why = fs.length ? "" : "No .te files in the chosen material or the session."; SE.hits = fs.length ? policySearch(fs, SE.q) : null; paint(); }); }
     else if (a === "mapmake") { if (/^(hal:|drv-)/.test(v)) { M.mk.comp = v; S.kind = "make"; } else { S.comps = [v]; S.kind = "practice"; } save(); paint(); }
-    else if (a === "mapfind") { try { if (W.MeridianLabsLibrary && W.MeridianLabsLibrary.find) W.MeridianLabsLibrary.find(v); goNav({ view: "labs", more: "library", openCmd: "" }); } catch (e) { } }
+    else if (a === "mapfind") { try { if (W.MeridianLabsLibrary && W.MeridianLabsLibrary.find) W.MeridianLabsLibrary.find(v); MeridianPage.need("parallel.goNav")({ view: "labs", more: "library", openCmd: "" }); } catch (e) { } }
   });
   function readMk() { var g = function (id) { var el = $(id); return el ? (el.type === "checkbox" ? el.checked : el.value.trim()) : null; }; var c = g("agmk-comp"); if (c) M.mk.comp = c; var t = g("agmk-tag"); if (t != null) M.mk.tag = t.replace(/[^\w.-]/g, "") || "meridian"; var l = g("agmk-lazy"); if (l != null) M.mk.lazy = l; var n = g("agmk-name"); if (n != null) M.mk.name = n.replace(/\W/g, "_"); var ad = g("agmk-addr"); if (ad != null) M.mk.addr = ad.replace(/[^0-9a-fA-F]/g, "") || "39"; }
   function readOwn() { D.querySelectorAll("[data-agown]").forEach(function (el) { var i = Number(el.getAttribute("data-i")), k = el.getAttribute("data-agown"); if (M.ownRows[i]) M.ownRows[i][k] = el.value; }); }

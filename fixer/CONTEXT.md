@@ -1,7 +1,7 @@
 # Fixer
 
 <!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
-28 stations: 21 built, 6 planned, 1 proposed. The full list with evidence is in docs/INVENTORY.md.
+28 stations: 21 built, 7 planned. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 Finds why something failed and offers fixes, smallest first, the way a technician works: evidence, what kind of failure

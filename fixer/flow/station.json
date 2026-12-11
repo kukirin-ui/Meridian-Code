@@ -9,6 +9,9 @@
  "after": [],
  "web_after": [
   "bus/ports",
+  "audit",
+  "template-repair",
+  "trace-debug",
   "front/chat-kit",
   "kernel/page",
   "kernel/text",

@@ -10,7 +10,7 @@
   var D = W.document, KEY = "m-labs-runner";
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-  function say(m) { try { W.toast(m); } catch (e) { } }
+  function say(m) { try { MeridianPage.need("app.toast")(m); } catch (e) { } }
   function load() { try { return JSON.parse(W.localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
   var S = load(); S.repo = S.repo || "kukirin-ui/Clean-Meridian"; S.runs = S.runs || []; S.api = S.api || "36"; S.branch = S.branch || "";
   function save() { try { S.runs = S.runs.slice(-20); W.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }

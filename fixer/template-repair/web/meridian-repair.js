@@ -35,7 +35,7 @@
    only nearer the expected one orders equal progress, it never makes progress. Budget: 40 Sandbox runs, fewer for slow
    compiles. */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
-MeridianPage.provide("parallel.repair", function () { return window.MeridianRepair; });
+MeridianPage.provide("repair", function () { return window.MeridianRepair; });
 (function (W) {
   "use strict";
 

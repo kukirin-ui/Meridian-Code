@@ -405,8 +405,8 @@ node tools/duplicates.js <app> writes atlas/DUPLICATES-<app>.txt for chat, gamin
 Every named function the five pages load was compared as well (comments ignored, the name ignored, 180 characters or more). Three groups have the same body. Each stays:
 
 - busyNow in front/theme/web/mfx-sound.js and front/theme/web/mfx-gl.js. Chat loads the sound and not the GL. The GL is often inlined into the page and the sound is its own script, so they do not share a scope. The function reads the page (a thinking node, Parallel's busy flag, NullCloud's own state). It is not a second rule. A third script on every page, or a load order between the two effects, would be a new dependency for eight lines. It stays in both files.
-- careBusy in front/parallel/web/meridian-repro.js, front/parallel/web/meridian-autofeed.js and front/nullcloud/web/nullcloud-studio.js. One read of the bus row the caretaker already published. Each script is private. The decision is that row, not this line. It stays.
-- The call of MeridianRepro.sh in front/parallel/web/meridian-labs.js (run), meridian-labs-runner.js (termux) and meridian-android-gen.js (termux). Repro is the runner. The three lines are the call. meridian-repro.js has a different termux (its own RUN) and is not this group. It stays.
+- careBusy in lab/repro/web/meridian-repro.js, fixer/autofeed/web/meridian-autofeed.js and front/nullcloud/web/nullcloud-studio.js. One read of the bus row the caretaker already published. Each script is private. The decision is that row, not this line. It stays.
+- The call of MeridianRepro.sh in lab/lab/web/meridian-labs.js (run), meridian-labs-runner.js (termux) and meridian-android-gen.js (termux). Repro is the runner. The three lines are the call. meridian-repro.js has a different termux (its own RUN) and is not this group. It stays.
 
 ## Two that look alike and are not the same function
 

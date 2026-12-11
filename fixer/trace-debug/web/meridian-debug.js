@@ -29,7 +29,7 @@
                evals [ { expr, value } ], output, cut }
      Action  { n, kind, script, shown [debugger commands, for the bubble], purpose } */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
-MeridianPage.provide("parallel.debug", function () { return window.MeridianDebug; });
+MeridianPage.provide("debug", function () { return window.MeridianDebug; });
 (function (W) {
   "use strict";
 

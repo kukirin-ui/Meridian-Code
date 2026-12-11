@@ -10,6 +10,8 @@
                                         a job gets Termux commands, one per line).
      FamilyCloud.move()                 once: the API platforms Parallel saved before 3.0.00 move into Chat, then Parallel's
                                         file is emptied. Chat's own key for a provider wins. { moved, kept, failed, none } */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("parallel.cloud", function () { return window.FamilyCloud; });
 (function () {
   "use strict";
   var W = window;

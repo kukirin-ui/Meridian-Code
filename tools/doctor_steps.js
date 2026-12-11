@@ -11,7 +11,7 @@ const ROOT = path.dirname(__dirname);
 const NM = process.env.MERIDIAN_NODE_MODULES || path.join(__dirname, "node_modules");
 const acorn = require(path.join(NM, "acorn"));
 const OUT = path.join(ROOT, "fixer", "checks", "src", "test", "resources", "doctor-read-steps.txt");
-const FILES = ["front/parallel/web/meridian-diag-methods.js", "front/parallel/web/meridian-diag.js"];
+const FILES = ["fixer/flow/web/meridian-diag-methods.js", "fixer/flow/web/meridian-diag.js"];
 
 /* a value that stands for anything the doctor fills in: "xyz" in a string, itself when called or read, true when tested */
 function any() {

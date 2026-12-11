@@ -1315,7 +1315,7 @@
   function fix(id, o) {
     o = o || {};
     var t = getTask(id); if (!t) return Promise.resolve({ ok: false, why: "No such task." });
-    var fixer = o.fixer || (MeridianPage.need("parallel.diag") && typeof MeridianPage.need("parallel.diag").fixCase === "function" ? function (c, opt) { return MeridianPage.need("parallel.diag").fixCase(c, opt); } : null);
+    var fixer = o.fixer || (MeridianPage.need("diag") && typeof MeridianPage.need("diag").fixCase === "function" ? function (c, opt) { return MeridianPage.need("diag").fixCase(c, opt); } : null);
     if (!fixer) return Promise.resolve({ ok: false, why: "Parallel's Fixer (MeridianDiag.fixCase) is not on this page. No change was made.", code: "FIXER_MISSING" });
     var sw = helperSwitch(); if (sw === false && !o.owner) return Promise.resolve({ ok: false, why: "Parallel's helper is off (Core › Settings › Helpers): the Fixer is not asked on its own. The owner can still ask it.", code: "HELPER_OFF" });
     var lastRun = t.runs.slice(-1)[0], lastCheck = t.checks.slice(-1)[0];
@@ -1343,7 +1343,7 @@
   }
 
   /* ---------------------------------------------------------------- 11. builds and tests through Repro Lab */
-  function reproOf(o) { return (o && o.repro) || MeridianPage.need("parallel.repro") || null; }
+  function reproOf(o) { return (o && o.repro) || MeridianPage.need("repro") || null; }
   var REPRO_STATE = { passing: "PASS", failing: "FAIL", "no-failure": "PASS", unresolved: "UNRESOLVED" };
   function build(id, o) {
     o = o || {};

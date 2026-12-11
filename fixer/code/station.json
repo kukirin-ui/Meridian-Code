@@ -7,6 +7,17 @@
  "state": "planned",
  "purpose": "Parallel's fixer workflow: code.",
  "after": [],
+ "web_after": [
+  "bus/ports",
+  "autofeed",
+  "flow",
+  "sandbox",
+  "template-repair",
+  "kernel/page",
+  "library/mind",
+  "library/search",
+  "phone/termux-jobs"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

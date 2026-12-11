@@ -39,7 +39,7 @@
      timeouts(lang, lines) -> { build, run }        the size-scaled defaults run() uses
      job(cmd, maxMs) -> Promise<{ out, code }>      one job through Parallel's runner (no session slot; for short reads) */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
-MeridianPage.provide("parallel.sandbox", function () { return window.MeridianSandbox; });
+MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
 (function (W) {
   "use strict";
 
@@ -89,8 +89,8 @@ MeridianPage.provide("parallel.sandbox", function () { return window.MeridianSan
 
   /* ---------- Parallel's job runner (index.html). Looked up on each call: the page defines it after this file loads. ---------- */
   function host() {
-    if (typeof W.jobOpen !== "function" || typeof W.jobPoll !== "function") return null;
-    return { open: W.jobOpen, poll: W.jobPoll, cancel: W.jobCancel, core: typeof W.pjCore === "function" ? W.pjCore : function () { return false; } };
+    if (typeof MeridianPage.need("parallel.jobOpen") !== "function" || typeof MeridianPage.need("parallel.jobPoll") !== "function") return null;
+    return { open: MeridianPage.need("parallel.jobOpen"), poll: MeridianPage.need("parallel.jobPoll"), cancel: MeridianPage.need("parallel.jobCancel"), core: typeof MeridianPage.need("parallel.core") === "function" ? MeridianPage.need("parallel.core") : function () { return false; } };
   }
   function coreOn() { var h = host(); try { return !!(h && h.core()); } catch (e) { return false; } }
   var REASONS = { busy: "Termux is busy with another command.", full: "Too many commands are running.", missing: "Termux is not installed.",
@@ -207,7 +207,7 @@ MeridianPage.provide("parallel.sandbox", function () { return window.MeridianSan
   function fail(msg, ms) { return { ok: false, exit: null, out: "", err: String(msg), ms: ms || 0, timedOut: false, phase: "build", cut: false, error: String(msg) }; }
   function auditEvent(event) {
     try {
-      var fn = W.MeridianDiag && W.MeridianDiag.fix && W.MeridianDiag.fix.recordAudit;
+      var fn = W.MeridianFixAudit && W.MeridianFixAudit.record;
       if (typeof fn !== "function") return Promise.resolve({ ok: false, error: "The repair audit service is unavailable." });
       return Promise.resolve(fn(event)).then(function (r) {
         return r && r.ok === true ? r : { ok: false, error: r && r.error || "The audit event was not persisted." };
@@ -395,4 +395,6 @@ MeridianPage.provide("parallel.sandbox", function () { return window.MeridianSan
     _runSh: RUN_SH, _shortDiff: shortDiff,   /* for the integrator's smoke test */
     _session: session, _ceiling: ceiling     /* for tools/test_pages.js: the queue and the ceiling without a Termux job */
   };
+  /* the fix audit's oldest rows go to Termux through this runner (fixer/audit keeps no runner of its own) */
+  if (W.MeridianFixAudit) W.MeridianFixAudit.archiveWith(function (cmd, maxMs) { return runJob(cmd, maxMs).catch(function () { return null; }); });
 })(typeof window !== "undefined" ? window : globalThis);

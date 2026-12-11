@@ -48,7 +48,7 @@
   function addFound(full) {
     var r = GH.items.filter(function (x) { return x.full === full; })[0]; if (!r) return;
     var e = env(), id = "gh-" + full.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    if (L.own.some(function (x) { return x.id === id; })) { try { W.toast("Already in the Library."); } catch (e2) { } return; }
+    if (L.own.some(function (x) { return x.id === id; })) { try { MeridianPage.need("app.toast")("Already in the Library."); } catch (e2) { } return; }
     L.own.push({ id: id, own: true, gh: true, name: full, url: r.url, who: full.split("/")[0], branch: r.branch || "default", lic: r.lic || "Not stated", seen: new Date().toISOString().slice(0, 10), reuse: r.lic && LICOK.test(r.lic) ? "ok" : "check", git: true,
       kind: GH.kind, android: e.android ? "Android " + String(e.android).split("/")[0] : "", device: e.model ? e.model + (e.device ? " (" + e.device + ")" : "") : "", soc: e.soc || "", found: GH.q, stars: r.stars, pushed: r.pushed,
       fits: (KINDS[GH.kind] || "Source") + " found on GitHub for \"" + GH.q + "\"" + (r.desc ? ": " + r.desc.slice(0, 160) : "") });
@@ -124,12 +124,12 @@
     else if (a === "ghsearch") { var qv = (D.getElementById("lblghq") || {}).value || "", kv = (D.getElementById("lblghkind") || {}).value || "any"; if (qv.trim()) search(qv.trim(), kv); }
     else if (a === "ghpreset") search(b.getAttribute("data-q"), b.getAttribute("data-k"));
     else if (a === "ghadd") addFound(id);
-    else if (a === "test") { if (W.MeridianLabsEngine) W.MeridianLabsEngine.discover("lib:" + id); try { goNav({ view: "labs", more: "test", openCmd: "" }); } catch (e) { } }
+    else if (a === "test") { if (W.MeridianLabsEngine) W.MeridianLabsEngine.discover("lib:" + id); try { MeridianPage.need("parallel.goNav")({ view: "labs", more: "test", openCmd: "" }); } catch (e) { } }
     else if (a === "open") { try { if (W.MeridianPhone && MeridianPhone.open) MeridianPhone.open(b.getAttribute("data-url")); else W.open(b.getAttribute("data-url"), "_blank"); } catch (e) { } }
     else if (a === "del") { L.own = L.own.filter(function (x) { return x.id !== id; }); save(); paint(); }
     else if (a === "add") {
       var v = function (i) { var el = D.getElementById(i); return el ? el.value.trim() : ""; }, url = v("lblurl"), lic = v("lbllic");
-      if (!v("lblname") || !/^https?:\/\/\S+$/.test(url)) { try { W.toast("A name and an https:// address, please."); } catch (e) { } return; }
+      if (!v("lblname") || !/^https?:\/\/\S+$/.test(url)) { try { MeridianPage.need("app.toast")("A name and an https:// address, please."); } catch (e) { } return; }
       L.own.push({ id: "own" + Date.now().toString(36), own: true, name: v("lblname"), url: url, who: v("lblwho") || "not stated", branch: v("lblbr") || "default", lic: lic || "Not stated", seen: new Date().toISOString().slice(0, 10), reuse: lic && lic !== "Per package" ? "ok" : "check", git: /\.git$|github\.com|gitlab|googlesource|codeberg/.test(url), fits: "Added by you" });
       save(); paint();
     }

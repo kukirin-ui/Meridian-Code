@@ -7,6 +7,10 @@
  "state": "planned",
  "purpose": "Parallel's fixer workflow: trace debug.",
  "after": [],
+ "web_after": [
+  "sandbox",
+  "kernel/page"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

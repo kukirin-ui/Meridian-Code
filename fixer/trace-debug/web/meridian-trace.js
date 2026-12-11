@@ -46,7 +46,7 @@
   var ASSIGN = /((?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|bearer)["']?\s*[:=]\s*["']?|Bearer\s+)([^"'\s,;]{6,})/gi;
   /* 3.0.1.4: the family's one sanitizer (shared/web/meridian-secrets.js) when it is loaded; this list stays as the fallback */
   function mask(t) {
-    try { var S = W.MeridianSecrets; if (S && typeof S.count === "function") return S.count(t); } catch (e) { }
+    try { var S = MeridianPage.need("secrets"); if (S && typeof S.count === "function") return S.count(t); } catch (e) { }
     var s = String(t == null ? "" : t), n = 0;
     SECRETS.forEach(function (re) { s = s.replace(re, function () { n++; return "<SECRET>"; }); });
     s = s.replace(ASSIGN, function (m, a, b) { if (b === "<SECRET>") return m; n++; return a + "<SECRET>"; });

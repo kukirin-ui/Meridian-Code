@@ -65,7 +65,7 @@
     /([\w.\/-]+\.(?:sh|bash)): line (\d+)/g            /* bash */
   ];
   /* 3.0.32: what the family status shows (meridian-watch.js) */
-  function watchSay(what, level) { try { if (window.MeridianWatch) MeridianWatch.say(what, level); } catch (e) { } }
+  function watchSay(what, level) { try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(what, level); } catch (e) { } }
   function locations(text, files) {
     var out = [], seen = {};
     LOC.forEach(function (re) {
@@ -502,76 +502,8 @@
   
   /* 2.6.39: reject replies that are instructions or placeholders, not real code */
   
-  /* 2.6.45: tamper-evident local audit chain. This is NOT immutable storage:
-     local users/devtools can rewrite localStorage; verification detects accidental/partial edits.
-     No source code, prompts, credentials, or raw model output are recorded. */
-  var AUDIT_KEY = "md-audit-v2";
-  function auditDigest(s) {
-    if (W.crypto && W.crypto.subtle && W.TextEncoder) return W.crypto.subtle.digest("SHA-256", new W.TextEncoder().encode(s)).then(function (b) {
-      return Array.prototype.map.call(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, "0"); }).join("");
-    });
-    return Promise.resolve("");
-  }
-  function auditRead() {
-    try { var a = JSON.parse(localStorage.getItem(AUDIT_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
-  }
-  /* 3.0.32 the chain grew without end in the page's storage and, once full, stopped every Sandbox run ("exceeded the quota").
-     Now the page keeps the newest AUDIT_KEEP rows; the base (the seq and hash just before the first kept row) lets the
-     chain still be verified, and the rows that leave go to Termux (~/.meridian/audit/md-audit-v2.jsonl), best effort. */
-  var AUDIT_BASE = AUDIT_KEY + "-base", AUDIT_KEEP = 400;
-  function auditBase() { try { var b = JSON.parse(localStorage.getItem(AUDIT_BASE) || "null"); return b && b.seq >= 0 && b.hash ? b : { seq: 0, hash: "GENESIS" }; } catch (e) { return { seq: 0, hash: "GENESIS" }; } }
-  function auditArchive(rows) {
-    try {
-      var SB = W.MeridianSandbox; if (!rows.length || !SB || typeof SB.job !== "function") return;
-      var b64 = btoa(unescape(encodeURIComponent(rows.map(function (r) { return JSON.stringify(r); }).join("\n") + "\n")));
-      SB.job("mkdir -p $HOME/.meridian/audit && printf %s '" + b64 + "' | base64 -d >> $HOME/.meridian/audit/md-audit-v2.jsonl && echo OK", 30000);
-    } catch (e) { }
-  }
-  /* write the rows, dropping the oldest (to Termux) when the page's storage is full or the list is long */
-  function auditSave(a) {
-    var keep = a.length > AUDIT_KEEP ? AUDIT_KEEP : a.length, err = "";
-    while (keep >= 1) {
-      var cut = a.length - keep, gone = a.slice(0, cut), rest = a.slice(cut);
-      try {
-        if (cut > 0) { var last = gone[gone.length - 1]; localStorage.setItem(AUDIT_BASE, JSON.stringify({ seq: last.seq, hash: String(last.hash || "") })); }
-        localStorage.setItem(AUDIT_KEY, JSON.stringify(rest));
-        if (cut > 0) auditArchive(gone);
-        return { ok: true };
-      } catch (e) { err = String(e && e.message || e); keep = Math.floor(keep / 2); }
-    }
-    return { ok: false, error: err };
-  }
-  var auditTail = Promise.resolve();
-  function audit(ev) {
-    var task = auditTail.then(function () {
-      var a = auditRead(), base = auditBase(), prev = a.length ? String(a[a.length - 1].hash || "") : base.hash;
-      var body = Object.assign({ seq: (a.length ? Number(a[a.length - 1].seq) : base.seq) + 1, t: Date.now(), prev: prev }, ev || {});
-      delete body.hash;
-      return auditDigest(JSON.stringify(body)).then(function (hash) {
-        body.hash = hash || "UNSEALED";
-        body.integrity = hash ? "sha256-chain" : "unsealed-no-webcrypto";
-        a.push(body);
-        var sv = auditSave(a);
-        return sv.ok ? { ok: true, seq: body.seq, sealed: !!hash } : { ok: false, seq: body.seq, sealed: false, error: sv.error };
-      });
-    });
-    auditTail = task.catch(function () { return null; });
-    return task;
-  }
-  function verifyAudit() {
-    var a = auditRead(), base = auditBase(), prev = base.hash, i = 0;
-    function step() {
-      if (i >= a.length) return Promise.resolve({ ok: true, count: a.length, lastHash: prev, from: base.seq + 1 });
-      var row = a[i++], hash = row && row.hash, body = Object.assign({}, row);
-      delete body.hash; delete body.integrity;
-      if (!row || row.seq !== base.seq + i || row.prev !== prev || !hash || hash === "UNSEALED") return Promise.resolve({ ok: false, index: i - 1, reason: "sequence-or-link", count: a.length });
-      return auditDigest(JSON.stringify(body)).then(function (actual) {
-        if (!actual || actual !== hash) return { ok: false, index: i - 1, reason: "hash-mismatch", count: a.length };
-        prev = hash; return step();
-      });
-    }
-    return step();
-  }
+  /* the audit chain of every fix attempt is fixer/audit's (MeridianFixAudit) */
+  function audit(ev) { return W.MeridianFixAudit ? W.MeridianFixAudit.record(ev) : Promise.resolve({ ok: false, error: "The repair audit service is unavailable." }); }
   function isGarbage(reply) {
     var t = String(reply || "");
     if (/<the corrected|<what is wrong|<one sentence>|<file name>|<its number>/i.test(t)) return true;
@@ -712,7 +644,7 @@
       cache_prompt: true, chat_template_kwargs: { enable_thinking: !!p.think }, messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }] };
     if (p.grammar) body.grammar = p.grammar;
     /* 3.0.00: the fixer adapter on Chat's server when there is one; none = the plain base (eng.url only keys its list) */
-    var lora = W.MeridianAdapters ? W.MeridianAdapters.lora(String(eng.url), (p.lang && W.MeridianAdapters.codeSlot(p.lang)) || (p.file && W.MeridianAdapters.codeSlot(p.file)) || "fixer-shell", coreGetFx(job)) : Promise.resolve(null);
+    var lora = MeridianPage.need("adapters") ? MeridianPage.need("adapters").lora(String(eng.url), (p.lang && MeridianPage.need("adapters").codeSlot(p.lang)) || (p.file && MeridianPage.need("adapters").codeSlot(p.file)) || "fixer-shell", coreGetFx(job)) : Promise.resolve(null);
     return lora.then(function (l) { if (l) body.lora = l; }, function () { }).then(function () { return coreStart("http", id, JSON.stringify({ job: job, path: "/v1/chat/completions", body: JSON.stringify(body) })); }).then(function () {
       lim = until(p);   /* the wait for Core is not the model's time, but the case's deadline still holds */
       return new Promise(function (resolve, reject) {
@@ -740,9 +672,9 @@
   }
   /* 3.0.00: the online model is Chat's online seat, asked through Chat (meridian-cloud.js): the system and user parts go as
      they are, the text comes back as it is. Parallel holds no key. No grammar here. */
-  function onlineReady() { try { return !!(W.FamilyCloud && W.FamilyCloud.seat().ok); } catch (e) { return false; } }
+  function onlineReady() { try { return !!(MeridianPage.need("parallel.cloud") && MeridianPage.need("parallel.cloud").seat().ok); } catch (e) { return false; } }
   function askOnline(p) {
-    return W.FamilyCloud.chat([{ role: "system", content: p.system }, { role: "user", content: p.user }], { temperature: 0.2, timeoutMs: 120000 }).then(function (r) {
+    return MeridianPage.need("parallel.cloud").chat([{ role: "system", content: p.system }, { role: "user", content: p.user }], { temperature: 0.2, timeoutMs: 120000 }).then(function (r) {
       if (!r.ok) throw new Error(r.err || "The online model did not answer.");
       return stripThink(r.text);
     });
@@ -864,7 +796,7 @@
   /* rd: the reader's answer or null. With one, its kind and symbols go into the error the router matches on (the router
      reads error.text's key lines plus error.signature), so recipes and proven fixes for that kind of error rank first. */
   function knowledgeFor(c, files, sl, rd, role) {
-    var R = W.MeridianRouter, none = { text: "", used: [] };
+    var R = MeridianPage.need("router"), none = { text: "", used: [] };
     if (!R || typeof R.route !== "function") return Promise.resolve(none);
     var shown = sl.segs.map(function (s) { var f = fileOf(files, s.file); return f ? f.L.slice(s.a - 1, s.b).join("\n") : ""; }).join("\n");
     /* the more the library holds, the more a step may take: the fixer up to 3 proven fixes, the helper and judge 5 */
@@ -1041,8 +973,6 @@
             roles: roles, seatsWhy: seatsWhy, line: line, lineDone: lineDone, coreWait: coreWait, coreNeed: CORE_NEED,
             modelIntelligence: { recommend: recommendModels, complexity: taskComplexity, calibration: calibration, recordOutcome: recordModelOutcome,
               contextBudget: function (p, role) { var e = roleEngine(role || "fixer"); return fitModelContext(p || {}, e, role || "fixer"); } },
-            audit: function () { return auditRead().slice(); }, verifyAudit: verifyAudit,
-            recordAudit: function (event) { return audit(event); },
             /* file:line places an error names, innermost first for a Python traceback; files: [{ path }] */
             locate: function (text, files) { return locations(String(text || ""), (files || []).map(function (f) { return { path: String(f.path) }; })); } };
 })(typeof window !== "undefined" ? window : globalThis);
