@@ -157,7 +157,7 @@
     { id: "mem-free", area: "memory", kind: "fix", via: "core", risk: "low", title: "Release RAM",
       intent: "Stop background apps, never the Meridian apps, Termux or the keyboard (the same as Release RAM in Gaming and Chat).",
       /* the family's one way to stop apps (hardware/task-killer, meridian-stop-apps.js); the checks after it read Core's memory */
-      script: window.MeridianStopApps ? MeridianStopApps.script({ how: "kill", running: false }) : 'echo "Release RAM is not part of this page"; exit 1' },
+      script: MeridianPage.need("taskkiller.stopApps") ? MeridianPage.need("taskkiller.stopApps").script({ how: "kill", running: false }) : 'echo "Release RAM is not part of this page"; exit 1' },
     /* Termux kept alive */
     { id: "termux-phantom-off", area: "termux", kind: "fix", via: "core", risk: "medium", title: "Stop Android killing Termux's processes",
       intent: "Android 12+ kills child processes over 32 (the phantom process killer); long builds and servers die with signal 9.",
@@ -443,7 +443,7 @@
   }
 
   /* ------------------------------------------------------------------ Parallel's page: areas, diagnosis, the fix ladder */
-  function sfx(n) { try { if (window.MfxSound) MfxSound.play(n); } catch (e) {} }   /* Meridian sound: Approve, Fixed, Failed */
+  function sfx(n) { try { if (MeridianPage.need("theme.sound")) MeridianPage.need("theme.sound").play(n); } catch (e) {} }   /* Meridian sound: Approve, Fixed, Failed */
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var RISK = { read: "Read-only: changes nothing", low: "Low risk: easy to undo", medium: "Medium risk: changes a system setting (kept so it can be undone)", high: "High risk: cannot be undone by the app" };
   var VIA = { core: "through Meridian Core (no root)", termux: "in Termux", open: "opens an app" };

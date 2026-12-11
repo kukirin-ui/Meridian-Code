@@ -106,25 +106,25 @@
   function pick(o) { var r = {}; KEYS.forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
   function adoptExternal() {
     var p = readPrefs(), snap = JSON.stringify(pick(p));
-    try { if (typeof prefs !== 'undefined' && prefs && p.level) prefs.level = p.level; } catch (e) { }   /* the motion level: an app that saves its whole prefs keeps the newest */
+    try { if (typeof MeridianPage.need("app.prefs") !== 'undefined' && MeridianPage.need("app.prefs") && p.level) MeridianPage.need("app.prefs").level = p.level; } catch (e) { }   /* the motion level: an app that saves its whole prefs keeps the newest */
     if (snap === lastSeen) return; lastSeen = snap;
     try {
-      if (typeof prefs === 'undefined' || !prefs) { look(); return; }
+      if (typeof MeridianPage.need("app.prefs") === 'undefined' || !MeridianPage.need("app.prefs")) { look(); return; }
       var changed = [];
       KEYS.forEach(function (k) {
         if (p[k] === undefined) return;
         var v = p[k];
         if (k === 'motion' && NAME === 'chat') v = v === 'full' ? 'on' : v === 'reduce' ? 'off' : v;
-        if (String(prefs[k]) !== String(v)) changed.push([k, v]);
+        if (String(MeridianPage.need("app.prefs")[k]) !== String(v)) changed.push([k, v]);
       });
       if (!changed.length) { look(); return; }
-      if (typeof applyPref === 'function') {                                                  /* Gaming, Parallel: applied, not sent back */
-        changed.forEach(function (c) { applyPref(c[0], (c[0] === 'haptics' || c[0] === 'notices') ? String(c[1]) : c[1], true); });
+      if (typeof MeridianPage.need("app.applyPref") === 'function') {                                                  /* Gaming, Parallel: applied, not sent back */
+        changed.forEach(function (c) { MeridianPage.need("app.applyPref")(c[0], (c[0] === 'haptics' || c[0] === 'notices') ? String(c[1]) : c[1], true); });
       } else {
-        changed.forEach(function (c) { prefs[c[0]] = c[1]; });
-        if (typeof applySkin === 'function') applySkin();                                     /* NullCloud */
-        if (typeof applyChrome === 'function') applyChrome();                                 /* Chat */
-        if (typeof render === 'function') render(); else if (typeof paint === 'function') paint();
+        changed.forEach(function (c) { MeridianPage.need("app.prefs")[c[0]] = c[1]; });
+        if (typeof MeridianPage.need("app.applySkin") === 'function') MeridianPage.need("app.applySkin")();                                     /* NullCloud */
+        if (typeof MeridianPage.need("app.applyChrome") === 'function') MeridianPage.need("app.applyChrome")();                                 /* Chat */
+        if (typeof MeridianPage.need("app.render") === 'function') MeridianPage.need("app.render")(); else if (typeof paint === 'function') paint();
       }
     } catch (e) { }
     look();
@@ -334,7 +334,7 @@
     function nebula(dt) {
       var L = col.light, S = Math.min(w, h), CX = w * .5 + tx * w * .12, CY = h * .5 + ty * h * .1, R0 = S * .44 * (1 + .03 * Math.sin(t * .9));
       stars(tx * .6, ty * .6);
-      var busyNC = false; try { busyNC = typeof state !== 'undefined' && state && (state.running || state.fetching || state.busy); } catch (e) { }
+      var busyNC = false; try { busyNC = typeof MeridianPage.need("app.state") !== 'undefined' && MeridianPage.need("app.state") && (MeridianPage.need("app.state").running || MeridianPage.need("app.state").fetching || MeridianPage.need("app.state").busy); } catch (e) { }
       var yaw = t * .12 + tx * .9, pitch = .35 + ty * .6, cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
       cx.globalCompositeOperation = L ? 'source-over' : 'lighter';
       /* soft core glow */
@@ -411,7 +411,7 @@
         dot('#ffffff', x, y, 3, .7 * bright);
       }
       /* a command runs: the console module fires a beam to the core */
-      var runningCmd = false; try { runningCmd = typeof busy !== 'undefined' && !!busy; } catch (e2) { }
+      var runningCmd = false; try { runningCmd = typeof MeridianPage.need("app.busy") !== 'undefined' && !!MeridianPage.need("app.busy"); } catch (e2) { }
       if (runningCmd) beam = 1; else if (dt) beam = Math.max(0, beam - dt * .8);
       if (beam > 0) { cx.strokeStyle = A('#ffffff', beam * .6 * (.6 + .4 * Math.sin(t * 20))); cx.lineWidth = 2; cx.beginPath(); cx.moveTo(mods[2].x, mods[2].y); cx.lineTo(hub.x, hub.y); cx.stroke(); }
       cx.globalCompositeOperation = 'source-over';
@@ -456,7 +456,7 @@
       if (col.motion === 'reduce') draw(0);
     }
     function mount() {
-      if (cv || !D.body || W.MFX_STILL) return;   /* 3.0.38 an app with a still background (Chat): no field, no veil */
+      if (cv || !D.body || MeridianPage.need("app.still")) return;   /* 3.0.38 an app with a still background (Chat): no field, no veil */
       cv = D.createElement('canvas'); cv.id = 'mfx-field'; cv.setAttribute('aria-hidden', 'true');
       var veil = D.createElement('div'); veil.id = 'mfx-veil'; veil.setAttribute('aria-hidden', 'true');
       D.body.insertBefore(veil, D.body.firstChild);
@@ -490,11 +490,11 @@
     try {
       if (temp() >= 42) return 'hot';
       if (NAME === 'chat') {
-        var lv = (typeof live !== 'undefined') ? live : null;
+        var lv = (typeof MeridianPage.need("app.live") !== 'undefined') ? MeridianPage.need("app.live") : null;
         if (lv && /load|freeing|starting/i.test(String(lv.status || ''))) return 'loading';
-        if (typeof busy !== 'undefined' && busy) return 'thinking';
+        if (typeof MeridianPage.need("app.busy") !== 'undefined' && MeridianPage.need("app.busy")) return 'thinking';
       } else if (NAME === 'nullcloud') {
-        var s2 = (typeof state !== 'undefined') ? state : null;
+        var s2 = (typeof MeridianPage.need("app.state") !== 'undefined') ? MeridianPage.need("app.state") : null;
         if (s2 && (s2.engine === 'starting' || s2.engine === 'loading')) return 'loading';
         if (s2 && s2.running) return 'thinking';
       }
@@ -516,10 +516,10 @@
   /* ================= 5. blur zoom: screens zoom in when you open them, out when you leave ================= */
   function sig() {
     var a = [];
-    try { a.push(typeof view === 'undefined' ? '' : (view && typeof view === 'object' ? view.name + ':' + (view.id || '') : view)); } catch (e) { a.push(''); }
-    try { a.push(typeof more === 'undefined' ? '' : more); } catch (e) { a.push(''); }
+    try { a.push(typeof MeridianPage.need("app.view") === 'undefined' ? '' : (MeridianPage.need("app.view") && typeof MeridianPage.need("app.view") === 'object' ? MeridianPage.need("app.view").name + ':' + (MeridianPage.need("app.view").id || '') : MeridianPage.need("app.view"))); } catch (e) { a.push(''); }
+    try { a.push(typeof MeridianPage.need("app.more") === 'undefined' ? '' : MeridianPage.need("app.more")); } catch (e) { a.push(''); }
     try { a.push(typeof page === 'undefined' ? '' : page); } catch (e) { a.push(''); }
-    try { a.push(typeof state !== 'undefined' && state && state.view ? state.view : ''); } catch (e) { a.push(''); }
+    try { a.push(typeof MeridianPage.need("app.state") !== 'undefined' && MeridianPage.need("app.state") && MeridianPage.need("app.state").view ? MeridianPage.need("app.state").view : ''); } catch (e) { a.push(''); }
     try { a.push(typeof libTab === 'undefined' ? '' : libTab); } catch (e) { a.push(''); }
     return a.join('|');
   }
@@ -570,7 +570,7 @@
     var b = e.target && e.target.closest ? e.target.closest('[data-mfx-level]') : null; if (!b) return;
     var v = b.getAttribute('data-mfx-level');
     try { var o = JSON.parse(lsGet('m-prefs') || '{}') || {}; o.level = v; o._t = Date.now(); lsSet('m-prefs', JSON.stringify(o)); } catch (er) { }
-    try { if (typeof prefs !== 'undefined' && prefs) prefs.level = v; } catch (er) { }
+    try { if (typeof MeridianPage.need("app.prefs") !== 'undefined' && MeridianPage.need("app.prefs")) MeridianPage.need("app.prefs").level = v; } catch (er) { }
     Array.prototype.forEach.call(D.querySelectorAll('[data-mfx-level]'), function (x) { x.classList.toggle('on', x.getAttribute('data-mfx-level') === v); });
     if (W.MfxGL && W.MfxGL.refresh) W.MfxGL.refresh();
   });
@@ -779,7 +779,7 @@
   function start() {
     field.mount(); look(); beat();
     /* each app arrives its own way */
-    if (col.motion !== 'reduce' && D.body.animate && !W.MFX_STILL) {
+    if (col.motion !== 'reduce' && D.body.animate && !MeridianPage.need("app.still")) {
       var IN = {
         chat: [[{ opacity: 0, transform: 'scale(.35) rotate(-14deg)', filter: 'blur(18px)' }, { opacity: 1, transform: 'scale(1.02) rotate(1deg)', filter: 'blur(0)', offset: .75 }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], 760],
         gaming: [[{ opacity: 0, transform: 'scale(1.6)', filter: 'blur(22px) brightness(2)' }, { opacity: 1, transform: 'none', filter: 'blur(0) brightness(1)' }], 620],

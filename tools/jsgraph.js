@@ -132,8 +132,10 @@ function analyse(u) {
   const callees = new Set();
   /* free names */
   const typeofIds = new Set(), viaWindow = new Set(), weak = new Set();
-  (function walk(node, parent) {
+  (function walk(node, parent, lazy) {
     if (!node || typeof node.type !== "string") return;
+    /* inside a function that does not run while the script loads (not an IIFE): what it assigns is a write, not a definition */
+    if (/Function/.test(node.type) && !(parent && parent.type === "CallExpression" && parent.callee === node)) lazy = true;
     if (node.type === "UnaryExpression" && node.operator === "typeof" && node.argument.type === "Identifier") typeofIds.add(node.argument);
     if ((node.type === "CallExpression" || node.type === "NewExpression") && node.callee.type === "Identifier") callees.add(node.callee);
     /* Object.defineProperty(window, "name", ...) */
@@ -142,11 +144,13 @@ function analyse(u) {
         node.arguments[1] && node.arguments[1].type === "Literal" && typeof node.arguments[1].value === "string") defines.add(node.arguments[1].value);
     if (node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier" && isGlobalObj(node.object)) {
       const assigned = parent && parent.type === "AssignmentExpression" && parent.left === node;
-      if (assigned) weak.add(node.property.name); else { use(node.property.name, false, node.loc.start.line, parent && parent.type === "CallExpression" && parent.callee === node ? "call" : "read"); viaWindow.add(node.property.name); }
+      if (assigned && !lazy) weak.add(node.property.name);
+      else if (assigned) use(node.property.name, false, node.loc.start.line, "write");
+      else { use(node.property.name, false, node.loc.start.line, parent && parent.type === "CallExpression" && parent.callee === node ? "call" : "read"); viaWindow.add(node.property.name); }
     }
     for (const k in node) { const c = node[k];
-      if (Array.isArray(c)) c.forEach(x => x && typeof x.type === "string" && walk(x, node)); else if (c && typeof c.type === "string") walk(c, node); }
-  })(ast, null);
+      if (Array.isArray(c)) c.forEach(x => x && typeof x.type === "string" && walk(x, node, lazy)); else if (c && typeof c.type === "string") walk(c, node, lazy); }
+  })(ast, null, false);
   /* uses inside try { } cannot break the page when the name is missing, nor can a name the script tests with typeof */
   const tried = [];
   (function walk(node) {
@@ -180,6 +184,9 @@ function graph(only) {
     const { units: us, missing } = units(app);
     const owner = new Map(), twice = [];
     const parsed = us.map(u => Object.assign(u, analyse(u)));
+    /* a native bridge (addJavascriptInterface) is the app's Java, never a page's: a script that keeps it under its name
+       (const NC = window.NC) or a test that swaps it does not own it */
+    for (const u of parsed) if (!u.error) for (const n of natives) { u.defines.delete(n); u.weak.delete(n); }
     for (const u of parsed) {
       if (u.error) continue;
       for (const d of u.defines) {

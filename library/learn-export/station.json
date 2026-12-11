@@ -13,7 +13,8 @@
   "bus/ports"
  ],
  "web_after": [
-  "front/chat-kit"
+  "front/chat-kit",
+  "kernel/page"
  ],
  "found": [
   {

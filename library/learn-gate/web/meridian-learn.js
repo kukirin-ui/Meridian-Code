@@ -66,7 +66,7 @@ window.MeridianLearn = (function () {
      (Library.gateLearn, the same rules), and a card Core refused is held here with Core's reason, not retried until it
      changes. Returns how many secrets were masked. */
   function clean(c) {
-    var S = typeof window !== "undefined" ? window.MeridianSecrets : null;
+    var S = typeof window !== "undefined" ? MeridianPage.need("secrets") : null;
     if (!S || typeof S.count !== "function") return -1;
     var n = 0;
     ["title", "intent", "context", "method"].forEach(function (f) { if (typeof c[f] === "string") { var r = S.count(c[f]); n += r.masked; c[f] = r.text; } });

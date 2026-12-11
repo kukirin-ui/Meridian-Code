@@ -17,7 +17,9 @@
   "engine/model-catalog",
   "engine/stop-port",
   "fetch/fetch-page",
+  "fixer/flow",
   "front/chat-kit",
+  "kernel/page",
   "library/card",
   "library/learn-export",
   "voice/ears"

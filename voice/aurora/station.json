@@ -11,6 +11,11 @@
   "core/settings",
   "care/survival"
  ],
+ "web_after": [
+  "kernel/page",
+  "library/learn-gate",
+  "speak"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

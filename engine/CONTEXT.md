@@ -58,7 +58,7 @@ The same job is done in two places today; each station's CONTEXT.md says which:
 - fallback: Core's chains (ModelGate) and Chat's own 8080 to 8081 retry (coreAnswerNow)
 - routing: Core by job (ModelGate) and Chat by difficulty (meshRoute)
 - memory estimate: the Fit check (fitEstimate) and the MoE fit (moe.js fit)
-- configuration base: soc-presets.js and tweaks-pro.js BUILTIN
+- configuration base: hardware/cpu-clusters soc-presets.js (device facts) and tweaks-pro.js BUILTIN
 - benches: Chat's speed test, Auto-tweak's grid and the port window's quick ask
 - starting a world: meshLoadNow (8080), roleStart (8081, 8082) and extraStart (added ports)
 

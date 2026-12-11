@@ -7,6 +7,8 @@
    them off (it looks again every 30 minutes, and On here starts them at once).
    Auto-tweak: llama-bench -embd 1 -p 512 -n 0 on each core cluster (all its cores and half), on the GPU, then batch sizes on
    the best; every result is a choice with Use this, nothing is applied by itself. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("search.model", function () { return window.MeridianSearchModel; });
 (function (W) {
   "use strict";
   var MODEL = "$HOME/models/Qwen3-Embedding-0.6B-Q8_0.gguf";
@@ -58,11 +60,11 @@
         : /^READY /m.test(o) ? "Running with your settings: " + c.threads + " threads on cores " + c.cores + ", context " + c.ctx + (c.ngl ? ", " + c.ngl + " GPU layers" : ", CPU") + "."
         : /^UNRESOLVED/m.test(o) ? "Started, still loading. Check again in a minute."
         : "It did not start: " + ((o.match(/^(FAILED|KILLED) (.*)$/m) || [])[2] || o.split("\n").filter(Boolean).pop() || "no answer from Termux");
-      if (W.MeridianWatch) MeridianWatch.say("Search model: " + ST.msg.split(".")[0], /^(Running|Off)/.test(ST.msg) ? "info" : "warn");
+      if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say("Search model: " + ST.msg.split(".")[0], /^(Running|Off)/.test(ST.msg) ? "info" : "warn");
       repaint();
     }).catch(function (err) {
       ST.busy = ""; ST.msg = "The starter script could not be read: " + (err && err.message ? err.message : err);
-      if (W.MeridianWatch) MeridianWatch.say("Search model: " + ST.msg, "warn");
+      if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say("Search model: " + ST.msg, "warn");
       repaint();
     });
   }
@@ -82,7 +84,7 @@
   function bench(s) { return "-embd 1 -p 512 -n 0 -r 2 -t " + s.threads + " -ngl " + s.ngl + " -b " + s.batch + " -ub " + s.ubatch + (s.mask ? " -C " + s.mask : ""); }
   function tune(repaint) {
     if (ST.busy) return;
-    var AT = W.MeridianAutoTune; if (!AT) return;
+    var AT = MeridianPage.need("bench.autotune"); if (!AT) return;
     ST.busy = "Reading this phone…"; ST.tests = []; ST.msg = ""; repaint();
     run(AT.DETECT + "\n", 60).then(function (r) {
       var d = AT.parseDetect(r.out), cl = AT.clusters(d).slice().sort(function (a, b) { return Math.min.apply(null, a.ids) - Math.min.apply(null, b.ids); }), T = [];
@@ -93,7 +95,7 @@
         });
       });
       if (d.hasGpu || !d.devs.length) T.push({ label: "GPU · all layers · 2 threads", s: { threads: 2, cores: "0-5", mask: "", ngl: 99, batch: 2048, ubatch: 2048 } });
-      ST.tests = T; if (W.MeridianLive) MeridianLive.open({ title: "Auto-tweak · search model", model: "Qwen3-Embedding-0.6B" });
+      ST.tests = T; if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").open({ title: "Auto-tweak · search model", model: "Qwen3-Embedding-0.6B" });
       var i = 0, step = function () {
         if (i >= ST.tests.length) {
           var best = rank()[0];
@@ -102,17 +104,17 @@
             best.more = true; return step();
           }
           ST.busy = ""; ST.msg = ST.tests.some(function (t) { return t.pp; }) ? "Done. Pick one with Use this; ★ is the fastest." : "No test ran: " + (ST.tests[0] && ST.tests[0].err || "llama-bench did not answer");
-          if (W.MeridianLive) MeridianLive.done(ST.msg); repaint(); return;
+          if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").done(ST.msg); repaint(); return;
         }
         var t = ST.tests[i++]; ST.busy = "Test " + i + " of " + ST.tests.length + ": " + t.label; repaint();
-        if (W.MeridianLive) MeridianLive.test({ label: t.label, n: i, tot: ST.tests.length, side: t.s.ngl ? "GPU" : "CPU", stage: "Search model" });
+        if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").test({ label: t.label, n: i, tot: ST.tests.length, side: t.s.ngl ? "GPU" : "CPU", stage: "Search model" });
         var sc = 'F="' + MODEL + '"\n[ -f "$F" ] || { echo "MISSING"; exit 3; }\nLB=$(command -v llama-bench)\n[ -n "$LB" ] || { echo NOBENCH; exit 4; }\n'
           + 'timeout 240 "$LB" -m "$F" ' + bench(t.s) + ' -o jsonl 2>/tmp/sm.err | while IFS= read -r l; do case "$l" in "{"*) echo "$l";; esac; done\ngrep -iE "error|fail|unknown" /tmp/sm.err | tail -n 1 | sed "s/^/ERR|/"';
-        var go = W.MeridianLive ? MeridianLive.run(sc, { max: 300, cmd: "llama-bench -m Qwen3-Embedding-0.6B " + bench(t.s) }) : run(sc, 600);
+        var go = MeridianPage.need("chat.live") ? MeridianPage.need("chat.live").run(sc, { max: 300, cmd: "llama-bench -m Qwen3-Embedding-0.6B " + bench(t.s) }) : run(sc, 600);
         go.then(function (r) {
           var o = String(r.out || ""), j = null; o.split("\n").forEach(function (l) { if (l.charAt(0) === "{") try { j = JSON.parse(l); } catch (x) { } });
           t.pp = j ? Number(j.avg_ts) || 0 : 0; t.err = t.pp ? "" : /MISSING/.test(o) ? "the 0.6B model is not in ~/models" : /NOBENCH/.test(o) ? "llama-bench is not installed" : ((o.match(/^ERR\|(.*)$/m) || [])[1] || "no result");
-          if (W.MeridianLive && t.pp) MeridianLive.result({ label: t.label, tg: 0, pp: t.pp });
+          if (MeridianPage.need("chat.live") && t.pp) MeridianPage.need("chat.live").result({ label: t.label, tg: 0, pp: t.pp });
           repaint(); step();
         });
       };

@@ -102,6 +102,7 @@ public class WorkService extends Service {
         else if ("shell".equals(kind)) shell(app, id, str(in, "cmd"));
         else if ("termux".equals(kind)) { if (in.getBooleanExtra("stream", false)) termuxStream(app, id, str(in, "script")); else termux(app, id, str(in, "script")); }
         else if ("wake".equals(kind)) wake(app, id, str(in, "job"));
+        else if ("route".equals(kind)) route(app, verified, id, str(in, "job"));
         done();
         return START_NOT_STICKY;
     }
@@ -470,6 +471,29 @@ public class WorkService extends Service {
 
     /* ---------------------------------------------------------------- starting model servers (engine/residency) */
     private static final Wake WAKE = new Wake();
+
+    /**
+     * a "route" job (DUPLICATES.md C1): where a model request for this job would go now, without sending it or holding it.
+     * The router's own answer (Router.resolve with Core's probe and breaker), so a caller that builds its request for the
+     * model on that port (Chat: adapters, sampling and thinking are per model) sends it to the port the router chose. A
+     * dead connection there cools the port in the breaker; asked again, the router answers the next server of the chain.
+     * text: the port ("0": none); route: { job, port, why, tried }.
+     */
+    private void route(final String app, final boolean verified, final String id, final String job) {
+        final Router router = Topology.router(this);
+        begin(app, id, label(app) + " route");
+        POOL.execute(new Runnable() { public void run() {
+            long t0 = System.currentTimeMillis();
+            try {
+                Router.Route r = router.resolve(job, app, verified, PROBE, Topology.BREAKER, t0);
+                put(WorkService.this, app, id, r.none() ? "error" : "done", "route", String.valueOf(r.port), 0, r.none() ? "no-model: " + r.why : "",
+                    System.currentTimeMillis() - t0, null, WorkRecord.route(job, r.port, r.why, r.tried));
+            } catch (Throwable t) {
+                put(WorkService.this, app, id, "error", "route", "0", 0, "Core could not route the job: " + t, System.currentTimeMillis() - t0);
+            }
+            end(app, id);
+        } });
+    }
 
     /** a "wake" job: start one server (a port, or a job's first port Core may start); the script's output is the result */
     private void wake(final String app, final String id, String jobOrPort) {

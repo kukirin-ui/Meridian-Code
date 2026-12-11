@@ -1379,7 +1379,9 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): cpu clusters.",
-   "depends": [],
+   "depends": [
+    "kernel/json"
+   ],
    "category": "sensors"
   },
   {
@@ -1586,6 +1588,19 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "JSON for every station: a strict reader (RFC 8259) and a writer it reads back the same.",
+   "depends": [],
+   "category": "board"
+  },
+  {
+   "id": "kernel/page",
+   "name": "Page capabilities",
+   "kind": "rule",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "How a lower part of an app's page reaches a higher one without depending on it: the higher part hands a named capability in (provide), the lower part asks for it (need); every name and the station that hands it in are in one table (CAPS), checked by tools/jsdeps.py.",
    "depends": [],
    "category": "board"
   },
@@ -3282,6 +3297,10 @@
   [
    "front/shell",
    "phone/termux-jobs"
+  ],
+  [
+   "hardware/cpu-clusters",
+   "kernel/json"
   ],
   [
    "hardware/memory-guard",

@@ -12,6 +12,7 @@
  "web_after": [
   "cloud/platforms",
   "front/chat-kit",
+  "kernel/page",
   "kernel/text"
  ],
  "found": [

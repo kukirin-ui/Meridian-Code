@@ -10,7 +10,10 @@
   "port-preset"
  ],
  "web_after": [
+  "bus/ports",
   "front/chat-kit",
+  "hardware/task-killer",
+  "kernel/page",
   "kernel/text",
   "phone/elevation",
   "phone/termux-jobs"

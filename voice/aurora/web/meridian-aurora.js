@@ -84,7 +84,7 @@
     for (var i = 0; i < hs.length && !title; i++) if (!mine(hs[i]) && shown(hs[i])) { var t = hs[i].textContent.replace(/\s+/g, " ").trim(); if (t.length > 2 && t.length < 60) title = t; }
     var ps = D.querySelectorAll("p,.muted,small");
     for (var j = 0; j < ps.length && !words; j++) if (!mine(ps[j]) && shown(ps[j])) { var w = ps[j].textContent.replace(/\s+/g, " ").trim(); if (w.length > 40) words = w.split(/(?<=[.!?])\s/)[0].slice(0, 220); }
-    var controls = []; try { controls = (W.MeridianDeck && MeridianDeck.discover ? MeridianDeck.discover() : []).map(function (a) { return a.label; }).slice(0, 30); } catch (e) { }
+    var controls = []; try { controls = (MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").discover ? MeridianPage.need("shell.deck").discover() : []).map(function (a) { return a.label; }).slice(0, 30); } catch (e) { }
     return { app: APP, page: page, title: title, words: words, controls: controls };
   }
   /* a control on the screen by its words (a button, a tab, a field) */
@@ -102,13 +102,13 @@
   function setup() { try { var s = W.HubNative && HubNative.setup ? J(HubNative.setup("state", "{}")) : null; if (s) return s; } catch (e) { } var d = data(); return d ? J(d.get("setup", "state")) : null; }
   function health() { var d = data(); try { return d ? J(d.get("health", "maint")) : null; } catch (e) { return null; } }
   /* look-alike pairs only (the Deck's "waiting" count also has new crashes) */
-  function waitingCards() { try { return W.MeridianDeck && MeridianDeck.waiting ? (MeridianDeck.waiting().pairs || 0) : 0; } catch (e) { return 0; } }
+  function waitingCards() { try { return MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").waiting ? (MeridianPage.need("shell.deck").waiting().pairs || 0) : 0; } catch (e) { return 0; } }
   /* a benchmark running: Gaming's own (its Abort button shows while it runs), or a family job that says so */
   function benching() {
     var ab = D.getElementById("benchabort"); if (ab && !ab.hidden && shown(ab)) return true;
     return false;   /* 3.0.11: not five job lists from Core; Gaming's own Abort button says it */
   }
-  function jobs() { try { return W.MeridianDeck && MeridianDeck.jobs ? MeridianDeck.jobs() : []; } catch (e) { return []; } }
+  function jobs() { try { return MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").jobs ? MeridianPage.need("shell.deck").jobs() : []; } catch (e) { return []; } }
   function missingSetup(s) {
     return ((s && s.steps) || []).filter(function (x) { return x.state !== "done" && x.state !== "optional"; });
   }
@@ -305,7 +305,7 @@
      (meridian-deck-cover) and when the orb moves. */
   /* 3.0.17: her button lives in the Deck's dock (one drawer on the right edge): it never moves, never dodges and never
      lifts the orb; her card keeps clear of the dock */
-  function docked() { try { if (btn && W.MeridianDeck && MeridianDeck.adopt) { if (!btn.closest("#m-dock")) MeridianDeck.adopt(btn); return !!btn.closest("#m-dock"); } } catch (e) { } return false; }
+  function docked() { try { if (btn && MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").adopt) { if (!btn.closest("#m-dock")) MeridianPage.need("shell.deck").adopt(btn); return !!btn.closest("#m-dock"); } } catch (e) { } return false; }
   D.addEventListener("meridian-dock", function () { if (box) layout(); });
   function layout() {
     if (docked()) {
@@ -419,7 +419,7 @@
   }
   /* the orb up by px above its own place (0: back), and her button with it */
   function raise(px) {
-    try { if (W.MeridianDeck && MeridianDeck.lift) MeridianDeck.lift(px); } catch (e) { }
+    try { if (MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").lift) MeridianPage.need("shell.deck").lift(px); } catch (e) { }
     var v = px ? -px + "px" : "";
     if (btn && btn.style.getPropertyValue("--mau-lift") !== v) { if (v) btn.style.setProperty("--mau-lift", v); else btn.style.removeProperty("--mau-lift"); }
   }
@@ -479,8 +479,8 @@
      of the deck is open; her own panel and tour stay */
   function leaveDeck() {
     for (var i = 0; i < 6 && D.querySelector(".mdk-veil,.mdk-gv"); i++) {
-      var done = false; try { done = W.MeridianDeck && MeridianDeck.back ? MeridianDeck.back() : false; } catch (e) { }
-      if (!done) { try { MeridianDeck.close(); } catch (e) { } if (D.querySelector(".mdk-veil,.mdk-gv")) break; }
+      var done = false; try { done = MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").back ? MeridianPage.need("shell.deck").back() : false; } catch (e) { }
+      if (!done) { try { MeridianPage.need("shell.deck").close(); } catch (e) { } if (D.querySelector(".mdk-veil,.mdk-gv")) break; }
     }
   }
   function openSettings() { leaveDeck(); var g = D.getElementById("gear"), p = D.getElementById("prefs"); if (g && p && !p.classList.contains("on")) g.click(); }
@@ -536,7 +536,7 @@
   function appTour() {
     var s = load();
     if (!s.shown["app." + APP]) { s.shown["app." + APP] = Date.now(); save(s); return say(ABOUT[APP] + " Let me show you its pages.", [C("Show me", function () { appTour(); }, true), C("I'll look myself", function () { alone(); })]); }
-    var pages = []; try { pages = (MeridianDeck.discover() || []).filter(function (a) { return a.hint === "Go to"; }).map(function (a) { return a.label; }); } catch (e) { }
+    var pages = []; try { pages = (MeridianPage.need("shell.deck").discover() || []).filter(function (a) { return a.hint === "Go to"; }).map(function (a) { return a.label; }); } catch (e) { }
     var todo = pages.filter(function (p) { return !s.shown[APP + ":" + p]; }).slice(0, 6);
     if (!todo.length) { s.done["app." + APP] = Date.now(); save(s); return step(true); }
     var pg = todo[0], el = control(new RegExp("^" + pg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$", "i"));
@@ -576,7 +576,7 @@
     var s = load(), m = core() ? missingSetup(setup()) : [], h = health() || {}, wc = waitingCards();
     if (m.length) return say("Finish the setup first: " + m[0].title + ". " + m[0].why, [C("Show me", function () { step(true); }, true)]);
     if (h.needYou) return say("Health has something that needs you: " + ((h.items || [])[0] || {}).title, [C("Show me", function () { showHealth(); }, true)]);
-    if (wc) return say(wc + (wc === 1 ? " pair" : " pairs") + " of look-alike cards wait for a look. Merging them keeps the knowledge clean.", [C("Show me", function () { try { MeridianDeck.review(); } catch (e) { } close(); }, true)]);
+    if (wc) return say(wc + (wc === 1 ? " pair" : " pairs") + " of look-alike cards wait for a look. Merging them keeps the knowledge clean.", [C("Show me", function () { try { MeridianPage.need("shell.deck").review(); } catch (e) { } close(); }, true)]);
     var next = GOALS.filter(function (g) { return (g.app === "*" || g.app === APP) && !g.done(s); })[0];
     if (next) return say("Next I'd show you " + ({ "core.orb": "the orb", "core.find": "how to find a card", "core.health": "Health", "core.voice": "the Voice studio", apps: "the other apps", "core.setup": "the setup" }[next.id] || "the next part") + ".", [C("Go", function () { step(true); }, true)]);
     say("Everything is set up and you have seen the main parts. Ask me anything, or tell me what you want to do.");
@@ -661,7 +661,7 @@
     /* 3.0.32 a question about a part of Meridian: the organism and its pulse answer it, before the Deck reads it as a command */
     if (partFor(text)) { answer(text); return true; }
     /* the Deck's commands (open an app or a page, find a card, the phone, small talk) */
-    try { if (W.MeridianDeck && MeridianDeck.command) { var r = MeridianDeck.command(text, { quiet: true }); if (r && r.what !== "ask") { if (r.text) say(r.text); else if (r.done) close(); return true; } } } catch (e) { }
+    try { if (MeridianPage.need("shell.deck") && MeridianPage.need("shell.deck").command) { var r = MeridianPage.need("shell.deck").command(text, { quiet: true }); if (r && r.what !== "ask") { if (r.text) say(r.text); else if (r.done) close(); return true; } } } catch (e) { }
     answer(text);
     return true;
   }
@@ -705,9 +705,9 @@
     if (hit) { var c = hit.card, am = String(c.body || "").match(/Answer:\s*([^\n]+)/), a = (am ? am[1] : "") || c.problem || ""; cardLine = (c.title || "") + (a ? ": " + String(a).split(/(?<=[.!?])\s/)[0] : ""); }
     say("Let me think…", [], { quiet: true, stay: true });
     model(q, hit, function (txt, why) {
-      if (txt) return say(txt, hit && !hit.doc ? [C("Open the card", function () { try { MeridianDeck.card(hit.card.id); } catch (e) { } }, false)] : []);
+      if (txt) return say(txt, hit && !hit.doc ? [C("Open the card", function () { try { MeridianPage.need("shell.deck").card(hit.card.id); } catch (e) { } }, false)] : []);
       if (hit && hit.doc) return say((hit.manual ? "From Meridian's manual: " : "From Meridian's release notes: ") + firstWords(hit.card.body, hit.manual ? 4 : 3), [], { note: why || "" });
-      if (hit) return say("From the family's cards: " + cardLine, [C("Open the card", function () { try { MeridianDeck.card(hit.card.id); } catch (e) { } }, true)], { note: why || "" });
+      if (hit) return say("From the family's cards: " + cardLine, [C("Open the card", function () { try { MeridianPage.need("shell.deck").card(hit.card.id); } catch (e) { } }, true)], { note: why || "" });
       say("I can't answer that on my own: open questions need a model running on this phone (Chat's, or another one Core can use)" + (why ? " (" + why + ")" : "") + ". Without it I can show you around, open apps and pages, find cards and tell you how the phone is.",
         [C("Show me around", function () { step(true); }), C("What should I do?", function () { suggest(); })]);
     });
@@ -782,7 +782,7 @@
     var now = Date.now(); if (now - (s.lastNotice || 0) < 3 * 60000) return;
     var tell = function (key, text, cs) { if (s.told[key] && now - s.told[key] < 6 * 3600000) return false; s.told[key] = now; s.lastNotice = now; save(s); say(text, cs); return true; };
     var wc = waitingCards();
-    if (wc && tell("merge:" + wc, (name() ? name() + ", " : "") + wc + (wc === 1 ? " pair" : " pairs") + " of look-alike cards could be merged. Want to go through them with me?", [C("Show me", function () { try { MeridianDeck.review(); } catch (e) { } close(); }, true), C("Later", close)])) return;
+    if (wc && tell("merge:" + wc, (name() ? name() + ", " : "") + wc + (wc === 1 ? " pair" : " pairs") + " of look-alike cards could be merged. Want to go through them with me?", [C("Show me", function () { try { MeridianPage.need("shell.deck").review(); } catch (e) { } close(); }, true), C("Later", close)])) return;
     var h = health(); if (h && h.needYou && (h.items || [])[0] && tell("health:" + h.items[0].id, "Is everything okay? Health has something that needs you: " + h.items[0].title, [C("Show me", function () { showHealth(); }, true), C("Later", close)])) return;
     if (benching() && tell("bench:" + Math.floor(now / 3600000), "You're running a benchmark. Want me to watch the temperature and tell you when the phone starts to get hot?", [C("Yes, watch it", function () { watchHeat(); }, true), C("No thanks", close)])) return;
   }

@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "page",
+ "name": "Page capabilities",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "How a lower part of an app's page reaches a higher one without depending on it: the higher part hands a named capability in (provide), the lower part asks for it (need); every name and the station that hands it in are in one table (CAPS), checked by tools/jsdeps.py.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "How a lower part of an app's page reaches a higher one without depending on it: the higher part hands a named capability in (provide), the lower part asks for it (need); every name and the station that hands it in are in one table (CAPS), checked by tools/jsdeps.py."
+}

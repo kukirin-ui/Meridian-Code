@@ -15,6 +15,8 @@
    events = the app's moments only, full = events and the ambient bed), taps = off | on (default off),
    vol = low | mid | high (default mid). Android plays it at the media volume. Nothing starts before the first tap
    (Android's rule), nothing plays while the app is hidden, no sound but the ambient bed lasts longer than about a second. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("theme.sound", function () { return window.MfxSound; });
 (function () {
   'use strict';
   if (window.MfxSound) return;
@@ -111,8 +113,8 @@
   function busyNow() {
     try {
       if (NAME === 'chat') return W.__turnLocal !== undefined && D.querySelector('.x-live,.x-thinking,.x-typing') ? 1 : 0;
-      if (NAME === 'parallel') return typeof busy !== 'undefined' && busy ? 1 : 0;
-      if (NAME === 'nullcloud') return typeof state !== 'undefined' && state && (state.running || state.fetching || state.busy) ? 1 : 0;
+      if (NAME === 'parallel') return typeof MeridianPage.need("app.busy") !== 'undefined' && MeridianPage.need("app.busy") ? 1 : 0;
+      if (NAME === 'nullcloud') return typeof MeridianPage.need("app.state") !== 'undefined' && MeridianPage.need("app.state") && (MeridianPage.need("app.state").running || MeridianPage.need("app.state").fetching || MeridianPage.need("app.state").busy) ? 1 : 0;
     } catch (e) { }
     return 0;
   }
@@ -121,7 +123,7 @@
   function tick() {
     var b = busyNow();
     if (b && !wasBusy) { if (NAME === 'chat') play('think'); }
-    if (!b && wasBusy) { if (NAME === 'chat') play('done'); else if (NAME === 'nullcloud') { var out = ''; try { out = typeof state !== 'undefined' && state ? state.output || '' : ''; } catch (e) { } if (out) play('ready'); } }
+    if (!b && wasBusy) { if (NAME === 'chat') play('done'); else if (NAME === 'nullcloud') { var out = ''; try { out = typeof MeridianPage.need("app.state") !== 'undefined' && MeridianPage.need("app.state") ? MeridianPage.need("app.state").output || '' : ''; } catch (e) { } if (out) play('ready'); } }
     wasBusy = b;
     var want = ambientWanted();
     if (want) ambientBuild();

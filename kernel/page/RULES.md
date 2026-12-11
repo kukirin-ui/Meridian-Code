@@ -1,0 +1,27 @@
+# Page capabilities: rules
+
+What this station must always and never do, and what checks each rule.
+
+## For every station
+
+1. Uses only the stations named in `after` in station.json.  
+   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check.py (import scan, not written yet).
+2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
+   Checked by: tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
+3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
+   Checked by: tools/coverage.py and this station's tests.
+4. Changes only through a decision record.  
+   Checked by: review (no tool).
+
+## Its own
+
+Written when the station is built: each rule with the test that checks it.
+
+1. A name asked for or handed in is in CAPS (`web/meridian-page.js`).
+   Checked by: `tools/jsdeps.py --check` (literal names) and `MeridianPage` itself (it throws on an unknown name).
+2. Only the station CAPS names hands a capability in (`app` = each app's own page or `front/chat-kit`).
+   Checked by: `tools/jsdeps.py --check`.
+3. Every capability asked for is handed in by at least one app.
+   Checked by: `tools/jsdeps.py --check`.
+4. It is loaded first in every app.
+   Checked by: `tools/pageload.js --check` (a page that asks before it is loaded throws at start-up).

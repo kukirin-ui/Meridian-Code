@@ -155,7 +155,7 @@
     return r || { ok: false, why: "no answer" };
   }
   function mods_() {
-    var M = W.MeridianModules, out = [];
+    var M = MeridianPage.need("lab.modules"), out = [];
     if (!M || typeof M !== "object") return out;
     Object.keys(M).sort().forEach(function (id) { var v = String(M[id] || ""); if (/^[a-z0-9-]{1,32}$/.test(id) && /^[0-9][0-9A-Za-z.-]{0,15}$/.test(v) && out.length < 8) out.push(id + "@" + v); });
     return out;

@@ -10,6 +10,9 @@
   "bus/ports",
   "core/work"
  ],
+ "web_after": [
+  "kernel/page"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

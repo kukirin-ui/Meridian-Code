@@ -20,6 +20,8 @@
    (once a day, nothing new means nothing) runs where the learned library is. Motion off keeps everything still.
 
    MeridianDeck: open, tray, close, back, card, branch, tree, find, pages, evidence, daily, waiting, review, merged, graph, view */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
 (function (W) {
   "use strict";
   if (W.MeridianDeck) return;
@@ -1720,7 +1722,7 @@
      not renewed for three minutes), let go when it stops. The Auto feed itself is not touched: its public status is read. */
   var leased = false, leaseAt = 0;
   function leaseWatch() {
-    var A = W.MeridianAutoFeed, K = W.MeridianWork, st = null;
+    var A = MeridianPage.need("parallel.autofeed"), K = W.MeridianWork, st = null;
     if (!A || !A.status || !K || !K.lease) return;
     try { st = A.status(); } catch (e) { return; }
     var on = !!(st && st.running), now = Date.now();

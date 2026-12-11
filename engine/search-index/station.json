@@ -8,7 +8,10 @@
  "purpose": "The vectors of every card, and the cosine search over them.",
  "after": [],
  "web_after": [
-  "front/chat-kit"
+  "bus/ports",
+  "front/chat-kit",
+  "kernel/page",
+  "phone/termux-jobs"
  ],
  "found": [
   {

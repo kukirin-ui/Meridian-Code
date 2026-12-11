@@ -18,7 +18,9 @@
  "web_after": [
   "stop-port",
   "front/chat-kit",
-  "lang/translate"
+  "kernel/page",
+  "lang/translate",
+  "library/tree-link"
  ],
  "found": [
   {

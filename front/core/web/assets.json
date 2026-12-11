@@ -4,6 +4,7 @@
   "index.html": "front/core/web/index.html",
   "core-page.js": "front/core/web/core-page.js",
   "mock-core.js": "front/core/web/mock-core.js",
+  "meridian-page.js": "kernel/page/web/meridian-page.js",
   "meridian-secrets.js": "core/secrets/web/meridian-secrets.js",
   "meridian-watch.js": "front/shell/web/meridian-watch.js",
   "meridian-theme.js": "front/theme/web/meridian-theme.js",

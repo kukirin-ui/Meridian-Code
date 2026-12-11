@@ -7,6 +7,13 @@
  "state": "planned",
  "purpose": "the apps: theme.",
  "after": [],
+ "web_after": [
+  "bus/ports",
+  "care/health",
+  "chat-kit",
+  "kernel/page",
+  "phone/net-switch"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

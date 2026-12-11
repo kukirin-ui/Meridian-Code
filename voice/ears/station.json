@@ -8,7 +8,8 @@
  "purpose": "Aurora: ears.",
  "after": [],
  "web_after": [
-  "front/chat-kit"
+  "front/chat-kit",
+  "speak"
  ],
  "found": [
   {

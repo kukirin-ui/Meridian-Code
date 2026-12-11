@@ -31,6 +31,8 @@
            (model file, GPU, date) and a report to copy, so anyone can run the same tests on the same model.
 
    window.ModelLab: body(), wire(), badge(name), score helpers for the tests (scoreTool, checkFollow, checkJson, sse). */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
 (function () {
   "use strict";
   if (window.ModelLab) return;
@@ -68,7 +70,7 @@
     if (!m) return Promise.resolve({ ok: false, why: "Add a local model first." });
     if (!W.MeridianWork || !W.MeridianBus) return Promise.resolve({ ok: false, why: "The tests need Meridian Core (they run through its work service)." });
     /* 3.0.37 the Framework: the Lab runs alone, so the other on-demand ports stop first (Core starts them again when a job needs them) */
-    var alone = typeof W.fwAlone === "function" ? W.fwAlone() : Promise.resolve();
+    var alone = typeof MeridianPage.need("residency.alone") === "function" ? MeridianPage.need("residency.alone")() : Promise.resolve();
     var gx = gX(); if (gx.mesh && gx.mesh.loaded === m.id) return alone.then(function () { return { ok: true }; });
     if (typeof W.meshLoad !== "function") return Promise.resolve({ ok: false, why: "Load the model in Tweaks first." });
     run.note = "Loading " + m.name + "…"; repaint();
@@ -99,8 +101,8 @@
       try { var j = JSON.parse(r.text), msg = ((j.choices || [])[0] || {}).message || {};
         var tm = j.timings || {};
         if (meter) { meter.calls++; meter.out += Number((j.usage || {}).completion_tokens) || 0; meter.ms += r.ms || 0; if (tm.predicted_per_second) meter.tps.push(tm.predicted_per_second); if (tm.prompt_ms) meter.ttft.push(tm.prompt_ms); }
-        if (W.MeridianLive && tm.predicted_per_second) { var lv = MeridianLive.state().tok || {}, hs = (lv.hist || []).concat([tm.predicted_per_second]).slice(-40);
-          MeridianLive.tokens({ tps: tm.predicted_per_second, pps: tm.prompt_per_second || 0, ttft: tm.prompt_ms || 0, hist: hs }); }   /* 3.0.32 llama.cpp's own timings, per answer */
+        if (MeridianPage.need("chat.live") && tm.predicted_per_second) { var lv = MeridianPage.need("chat.live").state().tok || {}, hs = (lv.hist || []).concat([tm.predicted_per_second]).slice(-40);
+          MeridianPage.need("chat.live").tokens({ tps: tm.predicted_per_second, pps: tm.prompt_per_second || 0, ttft: tm.prompt_ms || 0, hist: hs }); }   /* 3.0.32 llama.cpp's own timings, per answer */
         return { ok: true, msg: msg, text: String(msg.content || ""), out: Number((j.usage || {}).completion_tokens) || 0, ms: r.ms }; }
       catch (e) { return { ok: false, why: "not an answer", ms: r.ms }; }
     });
@@ -120,7 +122,7 @@
     });
     return out;
   }
-  function temps() { try { return W.PhonePage && PhonePage.temps ? PhonePage.temps() : {}; } catch (e) { return {}; } }
+  function temps() { try { return MeridianPage.need("chat.phonepage") && MeridianPage.need("chat.phonepage").temps ? MeridianPage.need("chat.phonepage").temps() : {}; } catch (e) { return {}; } }
   function speed(m) {
     var N = 192, L = lab(), t0 = Date.now(), first = 0, hist = [];
     run.live = { phase: "Reading the prompt", tokens: 0, n: N, tps: 0, hist: hist };
@@ -131,7 +133,7 @@
       var tps = first && now > first ? (p.tokens - 1) / ((now - first) / 1000) : 0;
       if (tps > 0) hist.push(tps); if (hist.length > 60) hist.shift();
       run.live = { phase: p.tokens ? "Generating" : "Reading the prompt", tokens: p.tokens, n: N, tps: tps, hist: hist, prefill: first ? first - t0 : now - t0 };
-      if (W.MeridianLive) MeridianLive.tokens({ phase: "Speed · " + run.live.phase, k: p.tokens, n: N, tps: tps, ttft: first ? first - t0 : 0, hist: hist.slice() });
+      if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").tokens({ phase: "Speed · " + run.live.phase, k: p.tokens, n: N, tps: tps, ttft: first ? first - t0 : 0, hist: hist.slice() });
       paintLive();
     }).then(function (r) {
       var p = sse(r.text), tm = p.timings;
@@ -388,7 +390,7 @@
       + 'sh "$S" run ' + id + ' ' + key + ' 0 20 512 768 22000 2400';
     return W.termuxRun(sc, 70).then(function (o) {
       var t = String(o.out || "");
-      if (/^SANDBOX_INSTALLED/m.test(t) && !SB.said) { SB.said = true; try { if (W.MeridianWatch) MeridianWatch.say("Chat installed the Meridian Sandbox in Termux (~/.meridian/sandbox/run.sh): programs now run there with its limits", "info"); } catch (x) { } }
+      if (/^SANDBOX_INSTALLED/m.test(t) && !SB.said) { SB.said = true; try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say("Chat installed the Meridian Sandbox in Termux (~/.meridian/sandbox/run.sh): programs now run there with its limits", "info"); } catch (x) { } }
       if (/could not install run\.sh/.test(t)) return { out: "The Sandbox could not be installed in Termux: " + t.split("\n").filter(Boolean).slice(-1)[0], via: "" };
       var i = t.lastIndexOf(B + "BEGIN__"), j = t.lastIndexOf(B + "END__");
       if (i >= 0 && j > i) {
@@ -512,12 +514,12 @@
     var out = { model: m.name, file: String(m.file || "").split("/").pop(), gpu: gpu(), at: new Date().toISOString().slice(0, 10), cats: {} }, k = 0;
     var total = TOOL_CASES.length + CODE_CASES.length + JSON_CASES.length + FOLLOW_CASES.length + 5 + MATH_CASES.length;
     meter = { calls: 0, out: 0, ms: 0, tps: [], ttft: [], t0: Date.now(), peak: 0 };
-    var heat = function () { var t = 0; try { var lt = W.MeridianLive && MeridianLive.state().temp; if (lt && lt.length) t = Math.max.apply(null, lt); var pt = W.PhonePage && PhonePage.temps ? PhonePage.temps().cpu : 0; if (pt > t) t = pt; } catch (er) { } if (t > meter.peak) meter.peak = t; };
+    var heat = function () { var t = 0; try { var lt = MeridianPage.need("chat.live") && MeridianPage.need("chat.live").state().temp; if (lt && lt.length) t = Math.max.apply(null, lt); var pt = MeridianPage.need("chat.phonepage") && MeridianPage.need("chat.phonepage").temps ? MeridianPage.need("chat.phonepage").temps().cpu : 0; if (pt > t) t = pt; } catch (er) { } if (t > meter.peak) meter.peak = t; };
     return ICATS.reduce(function (p, c) {
       return p.then(function () {
         if (!run.on) return;
-        return indexCat(c[0], function () { heat(); run.live = { phase: "Meridian Index · " + c[1], tokens: ++k, n: total, tps: 0, hist: [] }; if (W.MeridianLive) MeridianLive.tokens({ phase: "Index · " + c[1], k: k, n: total }); paintLive(); }).then(function (r) {
-          out.cats[c[0]] = r; if (W.MeridianLive && r && !r.skip) MeridianLive.tokens({ pass: ICATS.filter(function (x) { return out.cats[x[0]] && !out.cats[x[0]].skip; }).map(function (x) { return x[1] + " " + out.cats[x[0]].bare + "→" + out.cats[x[0]].meridian; }).join(" · ") }); });
+        return indexCat(c[0], function () { heat(); run.live = { phase: "Meridian Index · " + c[1], tokens: ++k, n: total, tps: 0, hist: [] }; if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").tokens({ phase: "Index · " + c[1], k: k, n: total }); paintLive(); }).then(function (r) {
+          out.cats[c[0]] = r; if (MeridianPage.need("chat.live") && r && !r.skip) MeridianPage.need("chat.live").tokens({ pass: ICATS.filter(function (x) { return out.cats[x[0]] && !out.cats[x[0]].skip; }).map(function (x) { return x[1] + " " + out.cats[x[0]].bare + "→" + out.cats[x[0]].meridian; }).join(" · ") }); });
       });
     }, Promise.resolve()).then(function () {
       if (!run.on) return { ok: false };
@@ -633,7 +635,7 @@
     ready(m).then(function (rd) {
       if (!rd.ok) { run.on = false; run.note = rd.why; run.live = null; repaint(); return; }
       /* 3.0.32 the live window: llama.cpp's own speeds per answer, and the phone (clocks, heat, memory) while it works */
-      if (W.MeridianLive) { MeridianLive.open({ title: cats.length === 1 && cats[0] === "index" ? "Meridian Index" : cats.length === 1 && cats[0] === "speed" ? "Speed test" : "Model Lab", model: m.name, mode: "tokens" }); MeridianLive.sensors(true); }
+      if (MeridianPage.need("chat.live")) { MeridianPage.need("chat.live").open({ title: cats.length === 1 && cats[0] === "index" ? "Meridian Index" : cats.length === 1 && cats[0] === "speed" ? "Speed test" : "Model Lab", model: m.name, mode: "tokens" }); MeridianPage.need("chat.live").sensors(true); }
       return cats.reduce(function (p, cat) {
         return p.then(function () {
           if (!run.on) return;
@@ -649,12 +651,12 @@
         });
       }, Promise.resolve()).then(function () {
         run.on = false; run.live = null; run.cat = "";
-        if (W.MeridianLive) { var ix = lab().index && lab().index[m.name]; MeridianLive.done(run.note || (cats.indexOf("index") >= 0 && ix ? "Meridian Index: " + ix.bare + " alone · " + ix.meridian + " with Meridian" : "Finished.")); }
+        if (MeridianPage.need("chat.live")) { var ix = lab().index && lab().index[m.name]; MeridianPage.need("chat.live").done(run.note || (cats.indexOf("index") >= 0 && ix ? "Meridian Index: " + ix.bare + " alone · " + ix.meridian + " with Meridian" : "Finished.")); }
         repaint();
       });
     });
   }
-  function stop() { run.on = false; try { if (run.stop) run.stop(); } catch (e) { } run.note = "Stopped."; if (W.MeridianLive) MeridianLive.done("Stopped."); repaint(); }
+  function stop() { run.on = false; try { if (run.stop) run.stop(); } catch (e) { } run.note = "Stopped."; if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").done("Stopped."); repaint(); }
 
   /* ---------------------------------------------------------------- scorecard and best for */
   function val(r, cat) {
@@ -726,7 +728,7 @@
     } else {
       var bests = CATS.map(function (c) { var b = best(c[0]); return b ? '<span class="x-chip p">' + esc(c[1]) + ": " + esc(b.k) + "</span>" : ""; }).join("");
       h += (bests ? '<p class="x-sec2">Best on this phone</p><div class="mlab-chips">' + bests + "</div>" : "")
-        + (typeof W.hfBody === "function" ? W.hfBody() : '<p class="x-muted">The Hugging Face search is not in this build.</p>');
+        + (typeof MeridianPage.need("store.hfBody") === "function" ? MeridianPage.need("store.hfBody")() : '<p class="x-muted">The Hugging Face search is not in this build.</p>');
     }
     return h + "</div>";
   }
@@ -749,7 +751,7 @@
       saveFile(slug(x) + "." + (k === "md" ? "md" : k), data).then(function (path) { try { if (W.toast) W.toast(path ? "Saved: " + path : "Termux did not save it"); } catch (e) { } });
     }; });
     var sel = D.getElementById("mlab-model"); if (sel) sel.onchange = function () { lab().pick = sel.value; save(); repaint(); };
-    if (lab().tab === "store" && typeof W.wireHf === "function") W.wireHf();
+    if (lab().tab === "store" && typeof MeridianPage.need("store.wireHf") === "function") MeridianPage.need("store.wireHf")();
   }
 
   if (!D.getElementById("mlab-css")) {

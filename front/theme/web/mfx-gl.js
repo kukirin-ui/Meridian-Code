@@ -16,6 +16,8 @@
    ways and twist). Level (m-prefs.level, 3.0.16): High = every effect at 60 frames a second, Mid = fewer particles and
    strands, softer glow, at 60, Low = the same picture as Mid at 30 frames a second. System follows Android's
    "Remove animations" (then it is still). Nothing is drawn while the app is hidden. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
 (function () {
   'use strict';
   if (window.MfxGL) return;
@@ -312,8 +314,8 @@
   function busyNow() {
     try {
       if (NAME === 'chat') return W.__turnLocal !== undefined && D.querySelector('.x-live,.x-thinking,.x-typing') ? 1 : 0;
-      if (NAME === 'parallel') return typeof busy !== 'undefined' && busy ? 1 : 0;
-      if (NAME === 'nullcloud') return typeof state !== 'undefined' && state && (state.running || state.fetching || state.busy) ? 1 : 0;
+      if (NAME === 'parallel') return typeof MeridianPage.need("app.busy") !== 'undefined' && MeridianPage.need("app.busy") ? 1 : 0;
+      if (NAME === 'nullcloud') return typeof MeridianPage.need("app.state") !== 'undefined' && MeridianPage.need("app.state") && (MeridianPage.need("app.state").running || MeridianPage.need("app.state").fetching || MeridianPage.need("app.state").busy) ? 1 : 0;
     } catch (e) { }
     return 0;
   }

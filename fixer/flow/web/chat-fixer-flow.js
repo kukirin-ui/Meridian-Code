@@ -13,7 +13,7 @@ function doctorBtn(m, i) {
 function openBtns(m) {
   try {
     if (!(m.open || []).length || !window.MeridianLearn) return "";
-    const R = window.MeridianRoster, here = R ? m.open.filter(function (id) { return R.has(id); }) : m.open, gone = R ? m.open.filter(function (id) { return !R.has(id); }) : [];
+    const R = MeridianPage.need("shell.roster"), here = R ? m.open.filter(function (id) { return R.has(id); }) : m.open, gone = R ? m.open.filter(function (id) { return !R.has(id); }) : [];
     const names = gone.map(function (id) { const a = (R.apps || []).find(function (x) { return x.id === id; }); return a ? a.name : id; });
     return (here.length ? MeridianLearn.chipsHtml(here, { cls: "x-btn ghost", wrap: "x-btns" }) : "")
       + (names.length ? '<p class="x-muted">' + esc(names.join(", ") + " " + (names.length > 1 ? "are not installed on this phone." : "is not installed on this phone.")) + '</p>' : "");

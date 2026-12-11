@@ -8,6 +8,8 @@
        opts.extras   true: also the preinstalled extras below (Bixby, Samsung Health, YouTube, ...)
        opts.what     the word for the message ("Focus", "Release RAM")
    Never stopped: Meridian's apps, Termux, the keyboard in use, the home screen, and the system parts in KEEP. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("taskkiller.stopApps", function () { return window.MeridianStopApps; });
 (function (W) {
   "use strict";
   if (W.MeridianStopApps) return;

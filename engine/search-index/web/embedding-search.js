@@ -1,4 +1,6 @@
 /* Meridian Chat: optional local semantic card search. Keyword search remains the fallback. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("search.embedding", function () { return window.MeridianEmbeddingSearch; });
 (function (W) {
   "use strict";
   var KEY = "meridian-search-embeddings-enabled-v1", enabled = true, state = { ready: false, index: false, embedding: false, dim: 0, count: 0, pack: "", reason: "" };

@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="oled" data-family="chat" data-motion="system" data-accent="violet">
 <head>
+<script>/* the page's capabilities first: a lower part asks, a higher part hands in (kernel/page) */
+/*#include meridian-page.js#*/
+</script>
 <script>/* Meridian port (kit/port/port.js, verbatim) */
 /*#include port.js#*/
 </script>
@@ -324,7 +327,10 @@ html[data-family="chat"] .tabs button { flex: 1 1 auto; min-width: 0; padding: 0
 /*#include mclock.js#*/
 </script>
 <script>/* 3.0.38 Chat's background is still: CSS only (below), no WebGL scene, no moving field */
-window.MFX_STILL = true;</script>
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("app.still", function () { return window.MFX_STILL; });
+window.MFX_STILL = true;
+</script>
 <script>/* Meridian FX: motion engine + scenes */
 /*#include motion.js#*/
 
@@ -575,10 +581,11 @@ window.MFX_STILL = true;</script>
 <script src="engine-install.js"></script>
 <script src="preset-from-page.js"></script>
 <script src="engine-start.js"></script>
+<script src="bench-card.js"></script>
 <script src="engine-bench.js"></script>
 <script src="chat-main.js"></script>
-<script src="tweaks-pro.js"></script>
 <script src="soc-presets.js"></script>
+<script src="tweaks-pro.js"></script>
 <script src="live-gadget.js"></script>
 <script src="autotune.js"></script>
 <script src="search-model.js"></script>

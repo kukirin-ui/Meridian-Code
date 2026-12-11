@@ -9,6 +9,12 @@
  "after": [
   "card"
  ],
+ "web_after": [
+  "kernel/page",
+  "learn-gate",
+  "mind",
+  "phone/termux-jobs"
+ ],
  "found": [],
  "from": {
   "repo": "clean-meridian",

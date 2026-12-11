@@ -20,7 +20,7 @@ function fwOf(port) {
   const t = fwTable(), s = (t && t.servers[String(port)]) || {}, own = (X.framework || {})[String(port)] || {};
   const keep = /^(always|demand|manual)$/.test(own.keep) ? own.keep : /^(always|demand|manual)$/.test(s.keep) ? s.keep : "manual";
   let idle = /^\d{1,3}$/.test(String(own.idle)) ? Number(own.idle) : Number(s.idle) || 0;
-  if (rerankPort() && Number(port) === rerankPort() && window.MeridianPortWin) idle = Number(MeridianPortWin.semCfg(port).idle) || 0;   /* the search index puts the reranker to sleep */
+  if (rerankPort() && Number(port) === rerankPort() && MeridianPage.need("chat.portwin")) idle = Number(MeridianPage.need("chat.portwin").semCfg(port).idle) || 0;   /* the search index puts the reranker to sleep */
   return { keep: keep, idle: keep === "demand" ? Math.min(720, idle) : 0 };
 }
 function fwState() { const o = {}; fwPorts().forEach(function (p) { o[p] = fwOf(p); }); return o; }
@@ -47,14 +47,14 @@ const IDLE_WATCH = '#!/data/data/com.termux/files/usr/bin/sh\n'
   + 'done\n'
   + 'rm -f "$D/watch.pid"\n';
 /* what every job writes first: the idle watcher and each port's minutes (small). The start scripts are written per port,
-   by the start itself (startDetached) and after a change (fwSyncSoon): writing all of them into every job made a load
+   by the start itself (Core's wake, from the port's preset) and after a change (fwSyncSoon): writing all of them into every job made a load
    longer than the 100,000 characters Termux takes (3.0.38: "That command is too long to run from here"). */
 function wakeWrite() {
   const D = "$HOME/.meridian/ports";
   return 'mkdir -p "' + D + '"; printf %s ' + sq(btoa(unescape(encodeURIComponent(IDLE_WATCH)))) + ' | base64 -d > "' + D + '/idle-watch.sh"\n' + fwIdleScript();
 }
 /* 3.0.37 Guard › Quiet the phone: when it is on, the apps a model does not need stop before any model loads */
-function quietFirst() { return window.PhoneFocus && PhoneFocus.auto() ? PhoneFocus.run().then(function (r) { if (r && r.ok && r.msg) toast(r.msg); }, function () { }) : Promise.resolve(); }
+function quietFirst() { return MeridianPage.need("chat.phonefocus") && MeridianPage.need("chat.phonefocus").auto() ? MeridianPage.need("chat.phonefocus").run().then(function (r) { if (r && r.ok && r.msg) toast(r.msg); }, function () { }) : Promise.resolve(); }
 
 const OLD_BUILTIN = ["q4", "q9", "g4"];
 
@@ -77,36 +77,9 @@ function meshLoadNow(m) {
       X.mesh.loaded = ""; saveX();
       if (/MISSING/.test(out) && OLD_BUILTIN.indexOf(m.id) >= 0) { X.mesh.models = X.mesh.models.filter(function (x) { return x !== m; }); saveX(); resolve({ ok: false, missing: true, msg: m.name + " was a built-in example and its file is not on the phone, so it was removed from the list." }); }
       else if (/MISSING/.test(out)) { m.missing = true; saveX(); resolve({ ok: false, missing: true, msg: m.name + (": the file is not on the phone (" + meshPath(m.file) + "). Fix the path in Models, or remove it.") }); }
+      else if (/^NOCORE/m.test(out)) { watchSay(m.name + " did not start: Meridian Core is not running", "error"); resolve({ ok: false, msg: m.name + " did not start. Meridian Core starts the model servers: install or open Meridian Core, then load the model again." }); }
       else if (/ARCH_UNKNOWN/.test(out)) { const a = out.match(/ARCH_UNKNOWN (\S+) ?(\S*)/) || []; resolve({ ok: false, msg: m.name + ": the llama.cpp that would run it (" + (a[2] || "llama-server") + ") does not know its architecture, " + (a[1] || "?") + ". In Tweaks › Ports give this port a build preset (GPU or CPU build) and press Build now: a build from today's llama.cpp knows it." }); }
-      else { watchSay(m.name + " did not start", "error"); if (window.MeridianMoE) MeridianMoE.failed(m.id); resolve({ ok: false, msg: m.name + " did not start." + "\n```\n" + (out || "(no answer from the start script)").slice(-1500) + "\n```" }); }
-    });
-  });
-}
-function startDetached(port, sc, maxSec) {
-  const D = '"$HOME/.meridian/ports/' + port + '"';
-  /* the start runs detached in Termux (run.sh: this start's own lines), so the page reads its output while it loads */
-  const launch = wakeWrite() + 'mkdir -p ' + D + '; printf %s ' + sq(btoa(unescape(encodeURIComponent(sc + "\n")))) + ' | base64 -d > ' + D + '/run.sh\n'
-    + 'cd ' + D + ' && rm -f start.out start.end && (setsid nohup sh -c \'sh run.sh > start.out 2>&1; echo "EXIT $?" > start.end\' > /dev/null 2>&1 < /dev/null &) && echo STARTED';
-  return termuxRun(launch, 60).then(function (r) {
-    if (!/STARTED/.test(String(r.out || ""))) { const why = String(r.out || "").trim() || "Termux did not take the start"; return { ok: false, out: why, why: why }; }
-    startReads++;
-    const t0 = Date.now(), max = (maxSec || 900) * 1000, me = { port: port, t0: t0 };
-    starting.push(me); jobShow();
-    let shown = 0;
-    return new Promise(function (resolve) {
-      const end = function (res) { startReads = Math.max(0, startReads - 1); const k = starting.indexOf(me); if (k >= 0) starting.splice(k, 1); jobShow(); resolve(res); };
-      const step = function () {
-        termuxRun('cd ' + D + ' 2>/dev/null || exit 0; cat start.end 2>/dev/null; echo ---OUT; tail -c 60000 start.out 2>/dev/null', 40, 0, true).then(function (q) {
-          const t = String(q.out || ""), k = t.indexOf("---OUT\n"), st = k >= 0 ? t.slice(0, k).trim() : "", out = k >= 0 ? t.slice(k + 7) : "";
-          const lines = out.split("\n"); if (/[^\n]$/.test(out) && !/^EXIT/.test(st)) lines.pop();
-          if (lines.length > shown && window.MeridianPortWin && MeridianPortWin.say) MeridianPortWin.say(port, lines.slice(shown).filter(Boolean).join("\n"));
-          shown = Math.max(shown, lines.length);
-          if (/^EXIT/.test(st)) { end({ ok: true, out: out + "\n" + st.toLowerCase() }); return; }
-          if (Date.now() - t0 > max) { end({ ok: false, out: out + "\nstill starting after " + Math.round(max / 1000) + " s" }); return; }
-          setTimeout(step, 2000);
-        });
-      };
-      setTimeout(step, 800);
+      else { watchSay(m.name + " did not start", "error"); if (MeridianPage.need("catalog.moe")) MeridianPage.need("catalog.moe").failed(m.id); resolve({ ok: false, msg: m.name + " did not start." + "\n```\n" + (out || "(no answer from the start script)").slice(-1500) + "\n```" }); }
     });
   });
 }

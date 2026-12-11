@@ -13,6 +13,8 @@
                (none picked, its file missing, it does not fit, or it failed to start in the last 10 minutes) the model on
                line 1 answers, as before, and the family status says so once.
    Nothing here sets threads, cores or GPU layers: they stay the owner's (Tweaks › llama.cpp). */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("catalog.moe", function () { return window.MeridianMoE; });
 (function (W) {
   "use strict";
   var REAL_BUDGET_MB = 6144, TIER_BIG = 50, TIER_SMALL = 20, FAIL_MS = 10 * 60000;
@@ -82,7 +84,7 @@
     if (a.on && inList) { saidOff = ""; return { m: inList, why: "Master", need: 0 }; }
     var l1 = typeof fixerModel === "function" ? fixerModel() : null, l1on = l1 && (on || []).find(function (x) { return x.id === l1.id; });
     var why = a.why || m.name + " is not usable now";
-    if (saidOff !== why) { saidOff = why; try { if (W.MeridianWatch) MeridianWatch.say("Master is off (" + why + "); " + (l1on ? l1on.name + " on line 1 answers" : "the usual models answer"), "warn"); } catch (x) { } }
+    if (saidOff !== why) { saidOff = why; try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say("Master is off (" + why + "); " + (l1on ? l1on.name + " on line 1 answers" : "the usual models answer"), "warn"); } catch (x) { } }
     return l1on ? { m: l1on, why: "line 1 · Master is off", need: 0 } : null;
   }
   function failed(id) { failedAt[id] = Date.now(); }

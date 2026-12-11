@@ -14,6 +14,11 @@
    3. Items for a slot (Adapters page): the teacher writes Q&A items in the library's form, saved to Download/meridian-qa;
       tools/qa_review.py collect and verify check them like the reviewer's (a source that does not hold the quote is rejected).
    Every request carries Settings' cost limit per turn (maxUsdPerTurn); nothing runs without an online seat with a key. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("app.busy", function () { return busy; });
+MeridianPage.provide("app.live", function () { return live; });
+MeridianPage.provide("app.prefs", function () { return prefs; });
+MeridianPage.provide("app.view", function () { return view; });
 
 function rescueSeat() {
   return (cfg.seats || []).find(function (s) {
@@ -109,7 +114,7 @@ function toast(m){ const el=document.getElementById("toast"); if(el){ el.textCon
 function svg(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ic[n] || "") + '</svg>'; }
 function haptic() { try { if (prefs.haptics !== false) MeridianPhone.haptic(); } catch (e) {} }
 /* 3.0.32: what the family status shows (meridian-watch.js) */
-function watchSay(what, level) { try { if (window.MeridianWatch) MeridianWatch.say(what, level); } catch (e) { } }
+function watchSay(what, level) { try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(what, level); } catch (e) { } }
 /* Meridian Chat: the whole app in one script (index.html holds the kit, the family shell and the markup root).
    State: prefs (m-prefs), cfg (m-chat-cfg: online provider and seats), chats (m-chat-threads),
    X (mchat-v17: projects, instructions, memory, files, prompts, skills, the local mesh).

@@ -11,6 +11,14 @@
   "care/health",
   "phone/termux-jobs"
  ],
+ "web_after": [
+  "theme",
+  "kernel/page",
+  "library/card-search",
+  "peer/mesh",
+  "phone/elevation",
+  "voice/speak"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

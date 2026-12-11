@@ -10,6 +10,7 @@
   "gguf-reader"
  ],
  "web_after": [
+  "bus/ports",
   "bench-runner",
   "fit",
   "model-store",
@@ -17,8 +18,10 @@
   "router",
   "start-port",
   "front/chat-kit",
+  "kernel/page",
   "kernel/text",
   "lang/translate",
+  "phone/files",
   "phone/termux-jobs"
  ],
  "found": [

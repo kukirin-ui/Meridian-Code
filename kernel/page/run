@@ -1,0 +1,4 @@
+#!/bin/sh
+# page run
+echo "NOTBUILT page"
+exit 3

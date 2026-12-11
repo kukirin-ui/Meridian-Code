@@ -8,6 +8,8 @@
    The server's own list (GET /lora-adapters) gives the ids, so they are right whatever Chat loaded; it is asked once a
    minute per server. A failed read uses the last list that server gave (kept across page loads); null only when the
    server never listed any adapter. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("adapters", function () { return window.MeridianAdapters; });
 (function (W) {
   "use strict";
   /* one job or one or two subjects each; the file is <base>.<slot>.lora.gguf */

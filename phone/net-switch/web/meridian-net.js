@@ -11,6 +11,8 @@
    MeridianNetState()        {app, master, online, hard}
    MeridianNetSet(on)        this app's own switch
    MeridianNetProbe()        one real connection attempt to the internet, not through this gate: {reached, ms, why} */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("net.offline", function () { return window.MeridianOffline; });
 (function () {
   "use strict";
   var W = window;

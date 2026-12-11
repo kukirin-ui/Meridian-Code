@@ -3,6 +3,8 @@
                                   an older build opens it in the browser (MeridianPhone.open / NC.openUrl / Phone.openUrl)
    MeridianLinks.row(group)       HTML: a row of link chips for "models", "code" or "help" (or "all")
    Any element with data-mlink="<url>" opens that url when tapped (one listener for the whole page). */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("shell.links", function () { return window.MeridianLinks; });
 (function (W) {
   "use strict";
   var NETS = {
@@ -38,7 +40,7 @@
     try { if (W.MeridianWeb && String(W.MeridianWeb.has()) === "1") return String(W.MeridianWeb.open(u)); } catch (e) { }
     try { if (W.MeridianPhone && W.MeridianPhone.open) { W.MeridianPhone.open(u); return "browser"; } } catch (e) { }
     try { if (W.NC && W.NC.openUrl) { W.NC.openUrl(u); return "browser"; } } catch (e) { }
-    try { if (W.Phone && W.Phone.openUrl) { W.Phone.openUrl(u); return "browser"; } } catch (e) { }
+    try { if (MeridianPage.need("app.phone") && MeridianPage.need("app.phone").openUrl) { MeridianPage.need("app.phone").openUrl(u); return "browser"; } } catch (e) { }
     try { if (W.MeridianStudio && W.MeridianStudio.browse) { W.MeridianStudio.browse(u); return "pane"; } } catch (e) { }   /* NullCloud's own web pane */
     return "none";
   }

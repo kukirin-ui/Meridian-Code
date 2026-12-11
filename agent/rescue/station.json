@@ -10,8 +10,11 @@
  "web_after": [
   "actions",
   "cloud/platforms",
+  "engine/adapter-manager",
   "front/chat-kit",
+  "kernel/page",
   "library/learn-export",
+  "phone/net-switch",
   "phone/termux-jobs"
  ],
  "found": [],

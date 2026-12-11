@@ -22,6 +22,8 @@
    the serialized line is scanned again, and a record that still holds a secret is rejected.
    Dedup: record_id is the SHA-256 of the card id, the failure signature and the repair (kind, reference, diff), so the
    same proven repair exports once, however often it was re-proven; one export writes each record_id once. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("parallel.reproTrain", function () { return window.MeridianReproTrain; });
 (function (W) {
   "use strict";
   if (W.MeridianReproTrain) return;

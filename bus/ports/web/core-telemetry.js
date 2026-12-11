@@ -48,7 +48,7 @@
       var end = function (d) { if (done) return; done = true; clearInterval(iv); fn(d); };
       var iv = setInterval(function () { var d = latest(); if (d && d.at > t0) end(d); else if (Date.now() - t0 > 8000) end(null); }, 400);
     },
-    clocks: function () { var d = latest(); return d && d.clk && W.MClock ? MClock.parse(d.clk) : { gpu: null, cpu: [] }; },
+    clocks: function () { var d = latest(); return d && d.clk && MeridianPage.need("system.clock") ? MeridianPage.need("system.clock").parse(d.clk) : { gpu: null, cpu: [] }; },
     props: function () { latest(); return facts.props; },
     features: function () { latest(); return facts.features; }
   };

@@ -17,6 +17,8 @@
       context only grows, to the largest that fits free RAM.
    Method from llama.cpp's llama-bench (MIT; -o jsonl, -C masks), thread rules seen in Ollama (performance cores, PR
    #6264) and PocketPal (src/utils/deviceCapabilities.ts). */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoTune; });
 (function (W) {
   "use strict";
   var COOL_C = 42, COOL_MAX = 60;
@@ -144,8 +146,8 @@
     return new Promise(function (done) {
       var look = function () {
         var d = T.fresh(), c = d && d.cpu != null ? d.cpu : null, waited = Math.round((Date.now() - t0) / 1000);
-        if (ST.stop || c == null || c <= coolTo || waited >= COOL_MAX) { if (W.MeridianLive) MeridianLive.cooling(null); T.want(false, "autotune"); done(c == null ? null : { t: c, waited: waited }); return; }
-        if (W.MeridianLive) MeridianLive.cooling(c, Math.round(coolTo));
+        if (ST.stop || c == null || c <= coolTo || waited >= COOL_MAX) { if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").cooling(null); T.want(false, "autotune"); done(c == null ? null : { t: c, waited: waited }); return; }
+        if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").cooling(c, Math.round(coolTo));
         setTimeout(look, 5000);
       };
       look();
@@ -257,11 +259,11 @@
   function key(m, t) { return args(m, t.s) + "|" + (t.s.sme || "") + "|" + (t.s.bin || "") + "|" + JSON.stringify(t.env || {}); }
 
   /* ---------------------------------------------------------------- run */
-  function say(msg, repaint) { ST.msg = msg; if (!ST.run && ST.live && W.MeridianLive) { ST.live = false; MeridianLive.done(msg); } if (repaint) repaint(); }
+  function say(msg, repaint) { ST.msg = msg; if (!ST.run && ST.live && MeridianPage.need("chat.live")) { ST.live = false; MeridianPage.need("chat.live").done(msg); } if (repaint) repaint(); }
   function job(sc, polls, live, cmd) {
     var w = (typeof wakeWrite === "function" ? wakeWrite() : "") + sc;
     /* 3.0.32 a test runs detached so the live window can read it while it runs; its command line shows in the window's terminal */
-    return live && W.MeridianLive ? MeridianLive.run(w, { max: Math.round((polls || 1200) / 2), cmd: cmd }) : termuxRun(w, polls || 1200);
+    return live && MeridianPage.need("chat.live") ? MeridianPage.need("chat.live").run(w, { max: Math.round((polls || 1200) / 2), cmd: cmd }) : termuxRun(w, polls || 1200);
   }
   function sideOf(s) { return s.backend === "cpu" ? "CPU" : s.backend === "hybrid" ? "CPU+GPU" : "GPU"; }
   function stopped(repaint) { if (!ST.stop) return false; ST.run = false; ST.cur = -1; say("Stopped. Nothing was changed by this run.", repaint); return true; }
@@ -274,13 +276,13 @@
   function write(m, set, env) {
     m.tune = Object.assign({}, m.tune || {}); Object.keys(set).forEach(function (k) { m.tune[k] = set[k] === undefined || set[k] === null ? "" : String(set[k]); });
     var ch = Object.keys(env || {}).length;
-    if (ch && W.TweaksPro) { var b = TweaksPro.cfg(); Object.keys(env).forEach(function (k) { b.env[k] = env[k]; }); }
+    if (ch && MeridianPage.need("build.tweakspro")) { var b = MeridianPage.need("build.tweakspro").cfg(); Object.keys(env).forEach(function (k) { b.env[k] = env[k]; }); }
     saveX();
-    if (ch && W.TweaksPro) termuxRun(TweaksPro.envScript(TweaksPro.cfg()), 60);
+    if (ch && MeridianPage.need("build.tweakspro")) termuxRun(MeridianPage.need("build.tweakspro").envScript(MeridianPage.need("build.tweakspro").cfg()), 60);
   }
   function undo(m, repaint) {
     var a = store(), u = a.undo[m.id]; if (!u) return false;
-    m.tune = u.tune; if (X.build) { X.build.env = u.env; if (W.TweaksPro) termuxRun(TweaksPro.envScript(TweaksPro.cfg()), 60); }
+    m.tune = u.tune; if (X.build) { X.build.env = u.env; if (MeridianPage.need("build.tweakspro")) termuxRun(MeridianPage.need("build.tweakspro").envScript(MeridianPage.need("build.tweakspro").cfg()), 60); }
     delete a.undo[m.id]; delete a.last[m.id]; saveX(); say("Undone: " + m.name + " has its earlier settings again.", repaint); return true;
   }
   function stop(repaint) {
@@ -304,7 +306,7 @@
       if (i >= list.length) return Promise.resolve(true);
       var t = list[i++]; ST.cur = ST.tests.indexOf(t); t.state = "run"; t.at = Date.now(); if (repaint) repaint();
       var stg = { A: "Step 1 of 3 · where to run", B: "Step 2 of 3 · fine tuning", C: "Step 3 of 3 · confirming" }[t.stage] || "";
-      if (W.MeridianLive) MeridianLive.test({ label: t.label.replace(/^Confirm: /, ""), side: sideOf(t.s), bin: binName(t.s.bin), n: ST.tests.filter(function (x) { return x.r; }).length + 1, tot: ST.tests.length, eta: eta(), stage: stg });
+      if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").test({ label: t.label.replace(/^Confirm: /, ""), side: sideOf(t.s), bin: binName(t.s.bin), n: ST.tests.filter(function (x) { return x.r; }).length + 1, tot: ST.tests.length, eta: eta(), stage: stg });
       var cooled = null;
       return coolDown(ST.coolTo, repaint).then(function (c) { cooled = c; return job(script(m, d, t, reps), 1200, true, (t.s.bin ? binName(t.s.bin) + ": " : "") + "llama-bench -m " + String(m.file || "").split("/").pop() + " " + args(m, t.s) + " " + BENCH + " -r " + (reps || 1)); }).then(function (res) {
         return capNow(d).then(function (cap) { res.cap = cap; return res; });
@@ -317,7 +319,7 @@
         t.r = r; t.state = r.err && !(r.pp > 0) ? "fail" : "done"; ST.cur = -1;
         if (!r.err || r.pp > 0) { ST.done.push(r.secs || 0); }
         markBest();
-        if (W.MeridianLive) MeridianLive.result({ label: t.label.replace(/^Confirm: /, ""), side: sideOf(t.s), bin: binName(t.s.bin), pp: r.pp || 0, tg: r.tg || 0, pp2: r.pp2 || 0, tg2: r.tg2 || 0, err: r.err && !(r.pp > 0) ? r.err : "" });
+        if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").result({ label: t.label.replace(/^Confirm: /, ""), side: sideOf(t.s), bin: binName(t.s.bin), pp: r.pp || 0, tg: r.tg || 0, pp2: r.pp2 || 0, tg2: r.tg2 || 0, err: r.err && !(r.pp > 0) ? r.err : "" });
         if (repaint) repaint();
         return next();
       });
@@ -330,7 +332,7 @@
     m = m || picked(); if (!m) { toast("Add a model in Models first"); return; }
     ST = fresh(); ST.run = true; ST.full = !!full; ST.modelId = m.id; ST.done = [];
     if (typeof X.mesh === "object") X.mesh.loaded = ""; if (typeof rolesDown === "function") rolesDown(); saveX();
-    if (W.MeridianLive) { MeridianLive.open({ title: "Auto-tweak", model: m.name }); ST.live = true; }
+    if (MeridianPage.need("chat.live")) { MeridianPage.need("chat.live").open({ title: "Auto-tweak", model: m.name }); ST.live = true; }
     say("Reading this phone…", repaint);
     job(llamaEnv(meshTuneFor(m)) + DETECT + "\n", 120).then(function (r) {
       if (stopped(repaint)) return;
@@ -383,8 +385,20 @@
     });
   }
   function firstErr(L) { var t = L.filter(function (x) { return x.r && x.r.err; })[0]; return t ? " First error: " + t.r.err : ""; }
+  /* each confirmed setup becomes the Mind's build card (BuildCard, method "llama-bench": the kernels at fixed sizes, not
+     comparable with a server's timings, so its own card; DUPLICATES.md C5). Context: llama-bench's own (-p 512). */
+  function keepCards(m, C) {
+    var K = W.MeridianBenchCard; if (!K) return;
+    C.forEach(function (t) {
+      if (!t.r) return;
+      K.put({ method: "llama-bench", port: MAIN_PORT, role: "chat", model: String(m.file || m.name || "").replace(/^.*\//, ""), modelBytes: m.bytes || 0,
+        build: t.s.bin || "current", ctx: "512", threads: String(t.s.threads || 4), cores: t.s.cpumask ? maskCores(t.s.cpumask) : "",
+        ngl: String(nglOf(m, t.s)), args: args(m, t.s), ok: !t.r.err && t.r.pp > 0 && t.r.tg > 0, why: t.r.err || "", pp: t.r.pp, tg: t.r.tg, rssMb: 0 });
+    });
+  }
   function decide(m, d, C, repaint) {
     ST.cur = -1;
+    keepCards(m, C);
     var nowC = C.filter(function (t) { return t.tag === "cnow"; })[0], cand = rank(C.filter(function (t) { return t.tag !== "cnow"; }));
     var best = cand[0];
     if (!best) { ST.run = false; say("The confirm runs did not finish: nothing changed." + firstErr(C), repaint); return; }

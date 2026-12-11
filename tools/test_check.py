@@ -71,6 +71,7 @@ def cases(root):
                                                           lambda d: d["www"].update({"old.js": "library/pack/found/old.js"})), "ships a found/ reference copy"),
         ("a page needs a name nothing defines", lambda: open(os.path.join(root, KT), "a").write("\nfunction zzProbe() { return zzNoSuchName(); }\n"), "which nothing in the page defines"),
         ("a page reaches up into its app", lambda: open(os.path.join(root, KT), "a").write("\nfunction zzUp() { return paintPage(); }\n"), "which is wrong (upward)"),
+        ("a page asks for a capability nobody hands in", lambda: open(os.path.join(root, KT), "a").write('\nfunction zzAsk() { return MeridianPage.need("app.go") && MeridianPage.need("zz.nothing"); }\n'), "not a capability in kernel/page CAPS"),
         ("a page dependency is not declared", lambda: edit_json(os.path.join(root, "engine", "fit", "station.json"), lambda d: d.update(web_after=d["web_after"][1:])), "not in web_after"),
         ("web_after names what the page does not need", lambda: edit_json(os.path.join(root, "hardware", "cpu-clusters", "station.json"), lambda d: d.update(web_after=["kernel/json"])), "which its page does not need"),
         ("a page stops at start-up", lambda: open(os.path.join(root, KT), "a").write("\nthrow new Error('zz start-up');\n"), "stops at start-up"),

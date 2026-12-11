@@ -10,6 +10,8 @@
    Presets every setting of the model in focus, the build, the drivers, Heat Guard and Focus, saved under a name and loaded
            in one tap; built-in starting points; export and import as text.
    Upstream names checked against llama.cpp's build docs and ggml/CMakeLists.txt (2026-11). */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; });
 (function () {
   "use strict";
   var W = window;
@@ -239,10 +241,10 @@
   /* ---------------------------------------------------------------- presets */
   var RUN_KEYS = ["backend", "threads", "ngl", "ctx", "b", "ub", "fa", "ctk", "n", "think", "extra", "cores", "sme"].concat(typeof ADV_KEYS !== "undefined" ? ADV_KEYS : []);
   var BUILTIN = [
-    /* 3.0.32 the owner's own set, measured on his Galaxy S26 (github.com/kukirin-ui/s26-llamacpp-tuning, RESULTS.md and
-       scripts/llama-max.sh). GPU layers, threads and cores are not in it: those stay his. */
-    { name: "Alen S26 (measured)", line: "Measured on this S26: flash attention off and f16 chat memory read long prompts 10× faster on the Xclipse.", builtin: true, run: { fa: "off", ctk: "f16" }, build: { arch: "armv8.6-a+fp16", native: false, kleidi: false, vulkan: true, btype: "Release", shared: false },
-      note: "Flash attention off and KV f16: at 4K of chat the Xclipse GPU reads the prompt about 10× faster that way. The build is armv8.6-a+fp16 with Vulkan, no SVE2 (−31…41 % prompt on the CPU), no KleidiAI (no gain on Q8_0): on the CPU it read the prompt 2.9× faster than Termux's package; on the GPU Termux's package was faster, so keep the build for CPU chats. GPU layers, threads and cores stay yours." },
+    /* a preset measured on one SoC lives with that SoC's facts (engine/proven-settings/conf/soc-presets.json, DUPLICATES.md
+       C4): here only its id; its name, run, build and note are filled in below. 3.0.32: the owner's own set, measured on his
+       Galaxy S26 (github.com/kukirin-ui/s26-llamacpp-tuning). GPU layers, threads and cores are not in it: those stay his. */
+    { soc: "exynos2600", builtin: true },
     { name: "GPU, all in (Vulkan)", line: "Every layer on the GPU through Vulkan, with half-size chat memory and high priority.", builtin: true, run: { backend: "gpu", ngl: 99, fa: "on", ctk: "q8_0", ub: "512", prio: "2", poll: "50", mlock: "on" }, build: { vulkan: true, opencl: false } },
     { name: "CPU, KleidiAI + SME2", line: "CPU only, with Arm's KleidiAI kernels; they use SME2 by themselves where the CPU has it.", builtin: true, run: { backend: "cpu", sme: "", fa: "on", ctk: "q8_0", prio: "2" }, build: { kleidi: true, native: false, arch: "armv8.6-a+fp16", vulkan: false } },
     { name: "Adreno OpenCL", line: "Qualcomm's OpenCL backend instead of Vulkan, for Adreno GPUs.", builtin: true, run: { backend: "gpu", ngl: 99 }, build: { opencl: true, adreno: true, vulkan: false }, env: { OCL_VENDOR: "1" } },
@@ -250,13 +252,25 @@
     { name: "Long context", line: "32K of chat, kept in a quarter-size chat memory.", builtin: true, run: { ctx: 32768, fa: "on", ctk: "q4_0" } },
     { name: "Cool and quiet", line: "Four threads, 4K of chat and an earlier heat pause.", builtin: true, run: { threads: 4, prio: "0", poll: "0", ctx: 4096 }, guard: { heat: { on: true, batt: 40, cpu: 75, gpu: 70, ap: 65 }, safe: { on: true, batt: 35, cpu: 62, gpu: 58, ap: 55 } } }
   ];
+  /* the SoC-measured sets, from the SoC's entry: [value, how] pairs give their value; one whose SoC is not in the list is dropped */
+  (function () {
+    var L = (W.SOC_PRESETS && W.SOC_PRESETS.list) || [], v = function (p) { return Array.isArray(p) ? p[0] : p; };
+    for (var i = BUILTIN.length - 1; i >= 0; i--) {
+      var b = BUILTIN[i]; if (!b.soc) continue;
+      var e = L.filter(function (x) { return x.id === b.soc; })[0];
+      if (!e || !e.preset) { BUILTIN.splice(i, 1); continue; }
+      var run = {}; ["fa", "ctk"].forEach(function (k) { if (e[k]) run[k] = v(e[k]); });
+      var build = Object.assign({}, e.build || {}); delete build.src;
+      BUILTIN[i] = { name: e.preset.name, line: e.preset.line, note: e.preset.note, builtin: true, soc: b.soc, run: run, build: build };
+    }
+  })();
   function saved() { if (!Array.isArray(X.tweakPresets)) X.tweakPresets = []; return X.tweakPresets; }
   function capture(m, parts) {
     var p = { name: "", at: Date.now() };
     if (parts.run && m) { p.run = {}; RUN_KEYS.forEach(function (k) { var v = (m.tune || {})[k]; if (v !== undefined && v !== "") p.run[k] = v; }); }
     if (parts.build) { var b = cfg(); p.build = JSON.parse(JSON.stringify(b)); delete p.build.env; delete p.build.driver; }
     if (parts.drivers) { p.env = JSON.parse(JSON.stringify(cfg().env)); p.driver = cfg().driver; }
-    if (parts.guard && window.PhonePage) p.guard = PhonePage.guard();
+    if (parts.guard && MeridianPage.need("chat.phonepage")) p.guard = MeridianPage.need("chat.phonepage").guard();
     if (parts.focus && X.focus) p.focus = JSON.parse(JSON.stringify(X.focus));
     return p;
   }
@@ -266,7 +280,7 @@
     if (p.run && m) { var r = {}; RUN_KEYS.forEach(function (k) { if (p.run[k] !== undefined) r[k] = p.run[k]; }); m.tune = Object.assign({}, m.tune || {}, r);   /* 3.0.37 only the options that still exist */ if (X.mesh.loaded === m.id) m.dirty = true; did.push("the settings of " + m.name); }
     if (p.build) { Object.assign(cfg(), p.build); did.push("the build"); }
     if (p.env || p.driver) { var b = cfg(); if (p.env) b.env = Object.assign({}, b.env, p.env); if (p.driver) b.driver = p.driver; b.envDirty = true; did.push("the drivers"); }
-    if (p.guard) { if (window.PhonePage && PhonePage.guardPut({ heat: p.guard.heat, safe: p.guard.safe })) did.push("Heat Guard"); else did.push("not Heat Guard (its limits live in Meridian Core, which did not answer)"); }
+    if (p.guard) { if (MeridianPage.need("chat.phonepage") && MeridianPage.need("chat.phonepage").guardPut({ heat: p.guard.heat, safe: p.guard.safe })) did.push("Heat Guard"); else did.push("not Heat Guard (its limits live in Meridian Core, which did not answer)"); }
     if (p.focus) { X.focus = JSON.parse(JSON.stringify(p.focus)); did.push("Focus"); }
     saveX();
     return did;
@@ -349,7 +363,7 @@
     if (typeof termuxFree === "function" && !termuxFree()) { if (repaint) repaint(); return; }
     termuxRun(STATUS, 20).then(function (r) { ui.st = parse(r.out); if (repaint) repaint(); if (ui.st.state === "running") schedule(repaint); });
   }
-  function schedule(repaint) { clearTimeout(ui.poll); ui.poll = setTimeout(function () { if (typeof xsheet !== "undefined" && xsheet === "phone" && PhonePage.section() === "build" && !document.hidden) refresh(repaint); }, 15000); }
+  function schedule(repaint) { clearTimeout(ui.poll); ui.poll = setTimeout(function () { if (typeof xsheet !== "undefined" && xsheet === "phone" && MeridianPage.need("chat.phonepage").section() === "build" && !document.hidden) refresh(repaint); }, 15000); }
   function wire(sec, repaint, m) {
     var $ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }, b = cfg();
     $("details[data-tpopen]").forEach(function (d) { d.addEventListener("toggle", function () { ui.open = ui.open || {}; ui.open[d.getAttribute("data-tpopen")] = d.open; }); });

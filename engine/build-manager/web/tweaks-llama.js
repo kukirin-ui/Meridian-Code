@@ -15,7 +15,7 @@
   function e(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function TP() { return W.TweaksPro; }
   function MP() { return W.MeridianPorts; }
-  function PW() { return W.MeridianPortWin; }
+  function PW() { return MeridianPage.need("chat.portwin"); }
   function ports() { return MP() ? MP().syncExtra() : [{ port: MAIN_PORT, t: "Seat 1 · Master" }]; }
   function port() { var p = Number(X.llamaPort); return ports().some(function (x) { return x.port === p; }) ? p : (typeof workPort === "function" ? workPort() : MAIN_PORT); }
   function isSearch(p) { var x = ports().find(function (y) { return y.port === p; }); return !!(x && x.role === "embed"); }
@@ -122,7 +122,7 @@
       h += title("Drafting") + '<div class="tw-g2">' + opt("spec", "Method", "", ctrlFor(i, "spec", "sel", a.spec || "", "", [["", "Auto · MTP, n-gram"], ["mtp", "MTP only"], ["ngram", "N-gram only"], ["draft", "Draft model"], ["off", "Off"]]))
         + opt("dmax", "Words ahead", "", ctrlFor(i, "dmax", "num", a.dmax, "3")) + '</div>'
         + opt("extra", "Extra flags", "", ctrlFor(i, "extra", "text", raw.extra, "any llama-server flag", null, true), "extra|" + i);
-      if (m.specTest) h += '<p class="tw-note">' + e(m.specTest.err || (typeof specVerdict === "function" ? specVerdict(m.specTest) : "")) + '</p>';
+      if (m.specTest) h += '<p class="tw-note">' + e(m.specTest.err || (typeof MeridianPage.need("bench.specVerdict") === "function" ? MeridianPage.need("bench.specVerdict")(m.specTest) : "")) + '</p>';
       if (m.mtp === 0 && /qwen[_-]?3\.?5/i.test(String(m.file || ""))) h += '<p class="tw-note">This file has no MTP head; a build made with llama.cpp b9180 or newer has one.</p>';
       h += '</div>';
     }
@@ -137,7 +137,7 @@
       + '<div class="tw-fpb2">' + body + '</div></div>';
   }
   function searchPage() {
-    var SM = W.MeridianSearchModel, ES = W.MeridianEmbeddingSearch, st = ES ? ES.state() : null;
+    var SM = MeridianPage.need("search.model"), ES = MeridianPage.need("search.embedding"), st = ES ? ES.state() : null;
     return (SM ? '<div class="tw-legacy">' + SM.card() + '</div>' : '')
       + (st ? '<div class="tw-stat' + (st.ready ? "" : " off") + '">Search index: ' + e(st.ready ? st.count + " cards, " + st.dim + " dimensions" : st.reason || "not ready") + '</div>'
         + '<div class="tw-acts"><button type="button" class="tw-b" data-embaction="start">Start</button><button type="button" class="tw-b" data-embaction="build">Build index</button><button type="button" class="tw-b" data-embaction="stop">Stop</button></div>' : '');
@@ -231,7 +231,7 @@
   }
   function repaint() { paint(); }
   function wire() {
-    if (W.MeridianSearchModel && isSearch(port()) && seg() === "run") MeridianSearchModel.wire(repaint);
+    if (MeridianPage.need("search.model") && isSearch(port()) && seg() === "run") MeridianPage.need("search.model").wire(repaint);
     if (!L.read && MP() && typeof termuxFree === "function" && termuxFree()) { L.read = true; termuxRun(MP().statusScript(), 20).then(function (r) { MP().take(r.out); if (xsheet === "phone") paint(); }); }
   }
   /* the backends' switches are written to ~/.meridian/env a moment after the last change (one Termux job) */
@@ -239,18 +239,18 @@
     clearTimeout(L.envT);
     L.envT = setTimeout(function () {
       var T = TP(), b = T.cfg(); if (typeof termuxFree === "function" && !termuxFree()) { envSoon(); return; }
-      try { if (W.MeridianWatch) MeridianWatch.quiet(); } catch (x) { }
+      try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").quiet(); } catch (x) { }
       termuxRun(T.envScript(b), 120).then(function () { b.envDirty = false; saveX(); if (xsheet === "phone" && seg() === "drivers") paint(); });
     }, 1500);
   }
   function on(ev, sel2, fn) { D.addEventListener(ev, function (x) { var t = x.target && x.target.closest && x.target.closest(sel2); if (t && t.closest(".tw-page,.tw-fp")) fn(t, x); }, true); }
-  on("click", "[data-tlport]", function (t) { X.llamaPort = Number(t.getAttribute("data-tlport")); var m = modelOf(X.llamaPort); if (m && W.PhonePage) PhonePage.llamaFor(m.id); L.fp = ""; saveX(); paint(); });
+  on("click", "[data-tlport]", function (t) { X.llamaPort = Number(t.getAttribute("data-tlport")); var m = modelOf(X.llamaPort); if (m && MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").llamaFor(m.id); L.fp = ""; saveX(); paint(); });
   on("click", "[data-tlseg]", function (t) { X.llamaSeg = t.getAttribute("data-tlseg"); L.fp = ""; saveX(); paint(); });
   on("click", "[data-tlfp]", function (t) { L.fp = t.getAttribute("data-tlfp"); L.g = ""; paint(); });
   on("click", "[data-tlfpg]", function (t) { L.g = t.getAttribute("data-tlfpg"); paint(); });
   on("click", "[data-tlfpx]", function () { L.fp = ""; paint(); });
   /* 3.0.37 the merged options: one control writes the llama-server options it stands for */
-  function setTune(i, patch, k) { var m = X.mesh.models[Number(i)]; if (!m) return; m.tune = Object.assign({}, m.tune || {}, patch); if (X.mesh.loaded === m.id) m.dirty = true; saveX(); if (typeof fwSyncSoon === "function") fwSyncSoon(); L.flash = { k: k, at: Date.now() }; paint(); }
+  function setTune(i, patch, k) { var m = X.mesh.models[Number(i)]; if (!m) return; m.tune = Object.assign({}, m.tune || {}, patch); if (X.mesh.loaded === m.id) m.dirty = true; saveX(); if (typeof MeridianPage.need("residency.syncSoon") === "function") MeridianPage.need("residency.syncSoon")(); L.flash = { k: k, at: Date.now() }; paint(); }
   on("click", "[data-tlrun]", function (t) { X.llamaRun = t.getAttribute("data-tlrun"); saveX(); paint(); });
   on("change", "[data-tlload]", function (t) { var v = t.value; setTune(t.getAttribute("data-tlload"), { mlock: v === "lock" || v === "both" ? "on" : "", mmap: v === "read" || v === "both" ? "off" : "" }, "load"); });
   on("change", "[data-tlmoe]", function (t) { var v = t.value; setTune(t.getAttribute("data-tlmoe"), { moe: v === "off" ? "off" : "", ncmoe: /^n:/.test(v) ? v.slice(2) : "" }, "moe"); });

@@ -1,4 +1,6 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("bench.specVerdict", function () { return specVerdict; });
 
 let specBusy = false;
 let sweepBusy = false;
@@ -53,7 +55,7 @@ function benchRun(m, tu, role) {
   tu = tu || meshTuneFor(m); benchBusy = m.id;
   X.mesh.loaded = ""; rolesDown(); saveX();
   const side = tu.backend === "cpu" ? "CPU" : tu.backend === "hybrid" ? "CPU+GPU" : "GPU", bin = tu.bin === "build" ? "your build" : tu.bin === "package" ? "Termux's package" : "";
-  const lv = window.MeridianLive;
+  const lv = MeridianPage.need("chat.live");
   if (lv) { lv.open({ title: "Speed test", model: m.name }); lv.test({ label: (role === "reader" ? "Reader · " : "") + "llama-bench pp128 / tg32 · " + tu.threads + " threads", side: side, bin: bin, n: 1, tot: 1 }); }
   return (lv ? lv.run(wakeWrite() + benchScript(m, tu), { max: 450 }) : termuxRun(wakeWrite() + benchScript(m, tu), 900)).then(function (r) {
     benchBusy = "";

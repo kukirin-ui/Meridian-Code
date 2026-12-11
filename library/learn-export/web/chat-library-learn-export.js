@@ -2,6 +2,8 @@
 
 /* training data: every answer with its job and, for commands and files, how it ended (pass = exit 0 or check passed).
    Last 500 kept; Instructions › Export training data writes them as chat-format JSONL per job to Download/meridian-train. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("learn.trainAll", function () { return trainAll; });
 const TRAIN_KEY = "meridian-train";
 
 function trainAll() { try { return JSON.parse(localStorage.getItem(TRAIN_KEY) || "[]"); } catch (e) { return []; } }
@@ -16,7 +18,7 @@ function trainOutcome(pass, err, hint, evidence) {
       if (r.outcome != null && r.outcome !== "unknown") continue;
       if (h ? String(r.reply || "").indexOf(h) < 0 : r.outcome != null) continue;
       r.outcome = pass ? "pass" : "fail"; if (evidence) r.ev = String(evidence).slice(0, 200);
-      if (window.MeridianAdapters) MeridianAdapters.outcome(r.role, pass, "chat", err);
+      if (MeridianPage.need("adapters")) MeridianPage.need("adapters").outcome(r.role, pass, "chat", err);
       localStorage.setItem(TRAIN_KEY, JSON.stringify(a));
       trainSync();
       return r;

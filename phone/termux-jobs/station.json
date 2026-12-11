@@ -8,7 +8,9 @@
  "purpose": "Every Termux job by number: queued by priority, started when a slot is free, its answer routed back to that job only, stopped only by its owner or its own time limit. No caller ever waits on, reads or stops another caller's job.",
  "after": [],
  "web_after": [
+  "bus/ports",
   "front/chat-kit",
+  "kernel/page",
   "kernel/text"
  ],
  "found": [

@@ -16,6 +16,8 @@
   "third/qrcodegen"
  ],
  "web_after": [
+  "theme",
+  "kernel/page",
   "phone/elevation"
  ],
  "found": [],

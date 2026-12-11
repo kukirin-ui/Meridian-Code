@@ -16,7 +16,7 @@ function meshRoute(text, hasImg, hasFiles, minLevel, skip) {
   if (!on.length) return null;
   if (X.mesh.lock) { const lk = on.find(function (m) { return m.id === X.mesh.lock; }); if (lk) return { m: lk, why: "locked", need: 0 }; }
   /* 3.0.32 the Master (moe.js): it answers while active; when it is off, the model on line 1 does */
-  if (window.MeridianMoE) { const ms = MeridianMoE.route(on); if (ms) return ms; }
+  if (MeridianPage.need("catalog.moe")) { const ms = MeridianPage.need("catalog.moe").route(on); if (ms) return ms; }
   const need = Math.min(4, Math.max(minLevel || 0, meshNeed(text, hasImg, hasFiles)));
   const sorted = on.slice().sort(bySize);
   const fit = sorted.filter(function (m) { return jobsOf(m).indexOf(need) >= 0; });

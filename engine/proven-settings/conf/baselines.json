@@ -6,7 +6,7 @@
   { "match": "0.6b",       "THREADS": 4, "NGL": 99, "CTX": 4096, "KV": "q8_0", "source": "owner's table: small, full offload ok" },
   { "match": "0.8b",       "THREADS": 4, "NGL": 99, "CTX": 4096, "KV": "q8_0", "source": "owner's table: small, full offload ok" },
   { "match": "1b",         "THREADS": 4, "NGL": 99, "CTX": 4096, "KV": "q8_0", "source": "owner's table: small, full offload ok" },
-  { "match": "1.2b",       "THREADS": 3, "NGL": 99, "CTX": 4096, "KV": "f16",  "source": "S26 (Exynos 2600, Vulkan): all layers on the GPU, 3 threads on cores 6-8, 45-48 t/s (Chat's SoC presets)" },
+  { "match": "1.2b",       "THREADS": 4, "NGL": 99, "CTX": 4096, "KV": "q8_0", "source": "owner's table: small, full offload ok (what a phone measured is a device fact: conf/soc-presets.json)" },
   { "match": "qwen2.5-3b", "THREADS": 4, "NGL": 24, "CTX": 4096, "KV": "q8_0", "source": "owner's table: good mobile default" },
   { "match": "qwen2.5-4b", "THREADS": 4, "NGL": 24, "CTX": 4096, "KV": "q8_0", "source": "owner's table: good mobile default" },
   { "match": "qwen2.5-7b", "THREADS": 4, "NGL": 16, "CTX": 4096, "KV": "q8_0", "source": "owner's table: partial offload" },

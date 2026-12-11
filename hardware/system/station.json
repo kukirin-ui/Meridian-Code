@@ -7,6 +7,9 @@
  "state": "built",
  "purpose": "Core's reading of the phone for the tlm.phone port: temperatures (Android's thermal service: CPU, GPU, battery), memory, network bytes. The one reader; apps read it from Core.",
  "after": [],
+ "web_after": [
+  "kernel/page"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

@@ -8,7 +8,9 @@
  "purpose": "What Chat does on the owner's word: Termux commands, file jobs, builds and NullCloud commands, each held for a yes and logged.",
  "after": [],
  "web_after": [
+  "bus/ports",
   "front/chat-kit",
+  "kernel/json",
   "library/learn-export",
   "phone/termux-jobs"
  ],

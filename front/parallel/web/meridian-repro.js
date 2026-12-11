@@ -55,6 +55,8 @@
                 (meridian.repro.training.v1); writeTraining writes that file through the same Termux mask (fail closed).
      workflow   workflow(id), recheck(id), stateOf(verdict): Card, Replay, Recheck, Minimize, Prove, Evidence, Export with
                 Repro's own prerequisites, and one PASS / FAIL / UNRESOLVED word a verdict, for Android Lab's Repro pane. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("parallel.repro", function () { return window.MeridianRepro; });
 (function (W) {
   "use strict";
   if (W.MeridianRepro) return;

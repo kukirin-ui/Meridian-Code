@@ -64,7 +64,7 @@
         M.restoreViewportImages();
         Object.keys(M.canvasRecovery).forEach(function (k) { try { M.canvasRecovery[k](state); } catch (e) { } });
       }
-      try { if (W.MfxGL && typeof W.MfxGL.memory === 'function') W.MfxGL.memory(state); } catch (e) { }
+      try { if (MeridianPage.need("theme.gl") && typeof MeridianPage.need("theme.gl").memory === 'function') MeridianPage.need("theme.gl").memory(state); } catch (e) { }
       M.listeners.slice().forEach(function (fn) { try { fn(state, prev, meta); } catch (e) { console.error('[MeridianMem] listener failed:', e); } });
     },
 
