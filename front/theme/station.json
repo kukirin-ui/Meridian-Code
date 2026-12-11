@@ -6,7 +6,9 @@
  "kind": "service",
  "state": "planned",
  "purpose": "the apps: theme.",
- "after": [],
+ "after": [
+  "phone/files"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

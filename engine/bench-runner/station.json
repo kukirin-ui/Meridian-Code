@@ -10,7 +10,11 @@
   "start-port",
   "fit",
   "port-preset",
-  "library/mind"
+  "library/mind",
+  "stop-port",
+  "hardware/system",
+  "phone/files",
+  "phone/termux-jobs"
  ],
  "found": [
   {

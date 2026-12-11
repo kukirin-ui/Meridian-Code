@@ -28,7 +28,9 @@ public final class Fingerprint {
 
     /* what Kernel's PATH abstraction (kernel/text) does not cover, applied before it: a compiler's "file.c:12:5:" position,
        versions (before the numbers in them become <N>), commit-like hex without 0x, and backtick or curly quotes */
-    private static final Pattern POSITION = Pattern.compile("[\\w.+-]+\\.\\w+:\\d+(?::\\d+)?:?");
+    /* the whole "dir/sub/file.c:12:5:" (relative or absolute), so the directory part does not stay behind as a path and
+       split one failure by where the file lives */
+    private static final Pattern POSITION = Pattern.compile("(?:[~.]?/)?(?:[\\w.@+-]+/)*[\\w.@+-]+\\.\\w+:\\d+(?::\\d+)?:?");
     private static final Pattern VERSION = Pattern.compile("\\bv?\\d+(?:\\.\\d+){1,3}\\b");
     private static final Pattern HASH = Pattern.compile("\\b[0-9a-f]{7,40}\\b");
     private static final Pattern OTHER_QUOTES = Pattern.compile("`[^`\\n]{0,200}`|\u2018[^\u2019\\n]{0,200}\u2019");

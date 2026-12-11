@@ -8,7 +8,10 @@
  "purpose": "The one Fit: does a model, with these settings, fit this phone now? One answer (FIT, TIGHT, NO_FIT, UNKNOWN) for the screen and for the wake alike.",
  "after": [
   "gguf-reader",
-  "kernel/jscompat"
+  "kernel/jscompat",
+  "port-preset",
+  "start-port",
+  "hardware/system"
  ],
  "found": [
   {

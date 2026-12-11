@@ -6,7 +6,9 @@
  "kind": "service",
  "state": "planned",
  "purpose": "Parallel's fixer workflow: flow.",
- "after": [],
+ "after": [
+  "library/learn-gate"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

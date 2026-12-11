@@ -201,8 +201,9 @@ public final class Data {
 
     /** One ask for a rule Core already decides. method is "engine.<name>". "" when Core did not answer. */
     @JavascriptInterface public String call(String method, String json) {
-        if (method == null || !method.matches("engine\\.[a-z]{1,16}")) return "{\"ok\":false,\"why\":\"unknown method\"}";
-        Bundle b = call(method, "engine", null, json == null ? "{}" : json);
+        /* engine.* (the engine's rules) and fixer.* (the read-only guard): the page asks Core, Core's station answers */
+        if (method == null || !method.matches("(engine|fixer)\\.[a-z]{1,16}")) return "{\"ok\":false,\"why\":\"unknown method\"}";
+        Bundle b = call(method, method.substring(0, method.indexOf('.')), null, json == null ? "{}" : json);
         return b == null || b.getString("v") == null ? "" : b.getString("v");
     }
 

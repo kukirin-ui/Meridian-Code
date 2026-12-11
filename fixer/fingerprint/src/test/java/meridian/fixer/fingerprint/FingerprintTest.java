@@ -22,6 +22,18 @@ public class FingerprintTest {
         assertEquals(s1.id, s2.id);                     /* line numbers moved, same place in the code */
         assertEquals("exception", Fingerprint.of("python", Collections.emptyList(), "KeyError", "x").basis);
     }
+    /** MASTER G6: a missing header or symbol is one failure wherever and at whatever position it shows up */
+    @Test public void positionsAndDirectoriesDoNotSplitOneFailure() {
+        String[] same = {
+            "src/net/http.c:12:5: fatal error: 'curl/curl.h' file not found",
+            "/data/data/com.termux/files/home/proj/lib/x.c:3:1: fatal error: 'curl/curl.h' file not found",
+        };
+        String id = Fingerprint.of("clang", null, "", same[0]).id;
+        for (String m : same) assertEquals(m, id, Fingerprint.of("clang", null, "", m).id);
+        assertEquals(Fingerprint.of("javac", null, "", "Foo.java:12: error: cannot find symbol").id,
+                     Fingerprint.of("javac", null, "", "app/src/Bar.java:300: error: cannot find symbol").id);
+    }
+
     @Test public void normalizeRemovesParameters() {
         assertEquals("cannot open <p> version <ver> at <h>, <n> bytes", Fingerprint.normalize("Cannot open /data/x/y.so version 3.10.2 at 0x7ffd12, 4096 bytes"));
     }

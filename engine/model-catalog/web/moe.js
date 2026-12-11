@@ -33,12 +33,16 @@
     return { experts: E, used: used, layers: L, totalB: Math.round(totalB * 10) / 10, activeB: Math.round((totalB - expAll + expUsed) * 10) / 10,
       fileGB: gb(bytes), expertGB: gb(bytes * share), restGB: gb(bytes * (1 - share)), share: share };
   }
-  /* the KV cache and recurrent state at the owner's context, in MB: engine/fit's estimate (fitEstimate), the one formula */
-  function kvMB(m) {
+  /* what must stay in real RAM, in MB, at the owner's context: engine/fit's estimate (fitEstimate -> Core's engine.memory),
+     the one formula. For a MoE model llama.cpp maps from storage, that is its resident part ("stream": the shared weights,
+     a working set of experts, the KV cache, recurrent state and work buffers); otherwise the whole model ("need").
+     0 when there is no estimate (Core did not answer): then the fit says so instead of guessing with a second formula. */
+  function residentMB(m) {
     var tu = typeof meshTuneFor === "function" ? meshTuneFor(m) : { ctx: 8192, ctk: "f16" };
     if (typeof fitEstimate !== "function") return 0;
     var f = fitEstimate(m, tu.ctx || 8192, tu.ctk || "f16");
-    return Math.round((f.kv + f.rec) / 1048576);
+    var b = f && isFinite(f.stream) && f.stream > 0 ? f.stream : f && isFinite(f.need) ? f.need : 0;
+    return b > 0 ? Math.round(b / 1048576) : 0;
   }
 
   /* real RAM, RAM Plus (swap) and free storage are Core's reading (MeridianTelemetry, tlm.phone); nothing is read here */
@@ -54,7 +58,8 @@
   function tier(p) { p = p || st().probe; if (!p) return TIER_SMALL; return p.ramMB >= 11000 && p.diskGB >= TIER_BIG + 10 ? TIER_BIG : TIER_SMALL; }
   function fit(m, p) {
     var i = info(m); if (!i) return { ok: false, why: "not a MoE model" };
-    p = p || st().probe; var t = tier(p), needMB = Math.round(i.restGB * 1024 + kvMB(m) + 400);
+    p = p || st().probe; var t = tier(p), needMB = residentMB(m);
+    if (!needMB) return { ok: false, tier: t, needMB: 0, why: "Meridian Core gave no memory estimate for this model, so its fit is not known" };
     if (i.fileGB > t) return { ok: false, tier: t, needMB: needMB, why: "the file is " + i.fileGB + " GB, over the " + t + " GB MoE tier" + (t === TIER_SMALL ? " this phone gets (50 GB needs 11 GB RAM and 60 GB free storage)" : "") };
     if (needMB > REAL_BUDGET_MB) return { ok: false, tier: t, needMB: needMB, why: "about " + needMB + " MB must stay in real RAM (attention, shared weights, KV cache), over the " + REAL_BUDGET_MB + " MB budget; RAM Plus does not count" };
     if (p && p.availMB && needMB > p.availMB + 1024) return { ok: true, tier: t, needMB: needMB, tight: true, why: "fits the budget, but only " + p.availMB + " MB is free now: Release RAM first" };

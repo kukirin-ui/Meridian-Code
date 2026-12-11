@@ -227,56 +227,19 @@
   }
 
   /* ---------- finding and ladder ---------- */
+  /* whether a command only reads: Core's one guard decides (fixer/checks ReadOnlyGuard, asked as fixer.readonly), so the
+     doctor and Core never disagree. No answer (no Core, an error) counts as not read-only: the command is then shown for
+     review before it runs, never run as a check. */
   function readOnlyCommand(script) {
     if (!String(script || "").trim()) return true;
-    var text = String(script).replace(/\r/g, "");
-    var executableText = text.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, "");
-    if (/\b(?:pkg\s+(?:install|uninstall|upgrade|update|remove)|apt(?:-get)?\s+(?:install|upgrade|remove|purge)|pip(?:3)?\s+install|npm\s+(?:install|uninstall)|chmod|chown|rm|mv|cp|touch|kill|pkill|termux-wake-lock|termux-wake-unlock|settings\s+put|device_config\s+(?:put|delete)|git\s+(?:push|pull|reset|checkout|switch|commit|stash))\b/i.test(executableText)) return false;
-    if (/\bfind\b[^\n]*(?:-delete|-exec|-ok)\b/i.test(text)) return false;
-    var allowed = /^(?:ls|cat|head|tail|pwd|id|type|command|find|grep|git|ip|ping|getprop|df|free|ps|uname|date|file|du|awk|sed|cut|tr|wc|which|ss|netstat|whoami|env|printenv|strings|od|hexdump|echo|printf|mount|logcat|dmesg|node|npm|pip|gh|pkg|apt|apt-cache|dpkg|vulkaninfo|gradlew|test|true|false)$/i;
-    function segments(line) {
-      var out = [], part = "", quote = "", escaped = false;
-      for (var k = 0; k < line.length; k++) {
-        var ch = line[k], next = line[k + 1];
-        if (escaped) { part += ch; escaped = false; continue; }
-        if (ch === "\\" && quote !== "'") { part += ch; escaped = true; continue; }
-        if (quote) { part += ch; if (ch === quote) quote = ""; continue; }
-        if (ch === "'" || ch === '"') { quote = ch; part += ch; continue; }
-        if (ch === "|" || ch === ";" || (ch === "&" && next === "&")) {
-          if (part.trim()) out.push(part.trim()); part = "";
-          if (ch === "&") k++;
-          continue;
-        }
-        part += ch;
-      }
-      if (part.trim()) out.push(part.trim());
-      return out;
-    }
-    var lines = text.split(/\n/);
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i].replace(/#.*$/, "").trim(); if (!line) continue;
-      if (/^(?:for\b|while\b|until\b|if\b|then\b|else\b|elif\b|fi\b|do\b|done\b|case\b|esac\b|\{|\}|[A-Za-z_][A-Za-z0-9_]*=)/.test(line)) continue;
-      if (/^python -c 'import sys; print\(sys\.executable\); print\(sys\.prefix\)'$/.test(line)) continue;
-      var parts = segments(line);
-      for (var j = 0; j < parts.length; j++) {
-        var part = parts[j].trim().replace(/^!\s*/, "").replace(/^\(+/, "").trim(); if (!part) continue;
-        var words = part.split(/\s+/), first = words[0].replace(/^["']|["']$/g, "");
-        if (first === "command" && words[1] === "-v") continue;
-        if (!allowed.test(first) && first !== "./gradlew") return false;
-        if (/^python3?$/.test(first) && !/^python3?\s+-c\s+[\'"]?import sys; print\(sys\.executable\); print\(sys\.prefix\)[\'"]?$/.test(part)) return false;
-        if (first === "git" && !/^(?:status|log|remote|diff)\b/.test(words[1] || "") && !(words[1] === "config" && words[2] === "--get")) return false;
-        if (first === "node" && words[1] !== "--version" && words[1] !== "-v") return false;
-        if (first === "npm" && words[1] !== "--version" && words[1] !== "-v" && words[1] !== "ls") return false;
-        if (first === "pip" && words[1] !== "check" && words[1] !== "--version") return false;
-        if (first === "gh" && !(words[1] === "auth" && words[2] === "status")) return false;
-        if (first === "pkg" && !/^(?:search|show)\b/.test(words[1] || "")) return false;
-        if (first === "apt" && !/^list\b/.test(words[1] || "")) return false;
-        if (first === "apt-cache" && !/^(?:show|search)\b/.test(words[1] || "")) return false;
-        if (first === "dpkg" && !/^-s$/.test(words[1] || "")) return false;
-      }
-    }
-    return true;
+    try {
+      var d = window.MeridianData;
+      var s = d && typeof d.call === "function" ? d.call("fixer.readonly", JSON.stringify({ script: String(script) })) : null;
+      var o = s ? JSON.parse(s) : null;
+      return !!(o && o.ok !== false && o.readOnly === true);
+    } catch (e) { return false; }
   }
+
   var CONF = { high: 0, medium: 1, low: 2 };
   var UNDO_CMD = /^(?:pkg uninstall -y |python -m pip uninstall -y |npm uninstall |chmod [-+]x |rm ~\/bin\/|rm ~\/\.ssh\/id_ed25519|mv |git stash pop$|git config --global --unset|proot-distro remove |gh auth logout$|rm -r ~\/\.venv$)/;
   function analyse(snap, cls, checks, extra) {

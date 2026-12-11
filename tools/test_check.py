@@ -67,6 +67,7 @@ def cases(root):
         ("missing run script", lambda: os.remove(os.path.join(root, b, "run")), "run missing"),
         ("a page ships a found/ copy", lambda: edit_json(os.path.join(root, "front", "core", "web", "assets.json"),
                                                           lambda d: d["www"].update({"old.js": "library/pack/found/old.js"})), "ships a found/ reference copy"),
+        ("a page calls another station undeclared", lambda: open(os.path.join(root, "kernel", "text", "web", "zz-undeclared.js"), "w").write("function zzProbe() { return paintLive(); }\n") if os.path.isdir(os.path.join(root, "kernel", "text", "web")) else None, "without it in after"),
         ("stray file in a station", lambda: open(os.path.join(root, b, "notes.txt"), "w").write("x"), "not allowed in a station folder"),
     ]
 

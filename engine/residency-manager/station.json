@@ -12,7 +12,9 @@
   "fit",
   "start-port",
   "port-preset",
-  "gguf-reader"
+  "gguf-reader",
+  "stop-port",
+  "phone/termux-jobs"
  ],
  "found": [
   {
