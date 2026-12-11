@@ -75,6 +75,24 @@ def main():
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "termux_bundle.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     everywhere = {a + "/" + n for a, ap in areas() for n in os.listdir(ap) if os.path.isfile(os.path.join(ap, n, "station.json"))}
+    # layers (tools/layers.json): no station needs a station of a higher layer, except the listed, explained ones
+    LAY = json.load(open(os.path.join(ROOT, "tools", "layers.json"), encoding="utf-8"))
+    def lay(st): return LAY["stations"][st][0] if st in LAY["stations"] else LAY["areas"].get(st.split("/")[0], LAY["default"])
+    seen_exc = set()
+    for full in sorted(everywhere):
+        try:
+            m = json.load(open(os.path.join(ROOT, full, "station.json")))
+        except Exception:
+            continue
+        for x in m.get("after", []) if isinstance(m.get("after", []), list) else []:
+            if not isinstance(x, str): continue
+            dep = x if "/" in x else full.split("/")[0] + "/" + x
+            if dep in everywhere and lay(dep) > lay(full):
+                key = full + " -> " + dep
+                if key in LAY["exceptions"]: seen_exc.add(key)
+                else: errs.append("%s needs %s, a higher layer (%d > %d, tools/layers.json): the higher side hands in an interface instead" % (full, dep, lay(dep), lay(full)))
+    for key in sorted(set(LAY["exceptions"]) - seen_exc):
+        errs.append("tools/layers.json lists the exception %s, which no longer exists: remove it" % key)
     # a loop that crosses areas (core/x after library/y after core/x) is found here; one inside an area also by its ORDER below
     graph = {}
     for full in everywhere:

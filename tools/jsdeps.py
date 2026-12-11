@@ -12,8 +12,7 @@ A pair (user -> owner) is one of:
   declare   safe to write into the user's "after": the owner is not an app page (front/chat ...), it does not make a
             loop, and a lower layer does not reach up (kernel uses only kernel). --declare does exactly these.
   upward    the user calls into an app's own page code (paint, saveX, curChat ... in front/chat), or a station calls a
-            higher layer (LAYER below: kernel < library, fixer, lang, bus < device and service areas < agent < front):
-            the call has to go through an interface the higher side hands in, not a dependency; kept in the baseline
+            higher layer (tools/layers.json): the call has to go through an interface the higher side hands in; kept in the baseline
   loop      declaring it would make a loop in "after": the two stations call each other and need one owner; baseline
   unbuilt   the owner's state is not built (its page code was moved from the old app, its own rewrite is still to come):
             declaring it would mark every station above it blocked in the registry, so it stays visible here instead
@@ -33,11 +32,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "docs", "JS_COUPLING.md")
 BASE = os.path.join(ROOT, "tools", "jsdeps-baseline.txt")
 APPS = {"front/chat", "front/core", "front/gaming", "front/parallel", "front/nullcloud"}
-# who may depend on whom: a station may use its own layer or lower ones. kernel is the shared primitives; library,
-# fixer, lang and bus are the knowledge, diagnosis and messaging layers built on them; the device and service areas sit
-# above those; agent orchestrates them; front (the pages) is on top and nothing below may reach into it.
-LAYER = {"kernel": 0, "library": 1, "fixer": 1, "lang": 1, "bus": 1, "agent": 3, "front": 4}
-def layer(st): return LAYER.get(st.split("/")[0], 2)
+# who may depend on whom: tools/layers.json (the same rule tools/check.py applies to every "after")
+LAYERS = json.load(open(os.path.join(ROOT, "tools", "layers.json"), encoding="utf-8"))
+def layer(st):
+    if st in LAYERS["stations"]: return LAYERS["stations"][st][0]
+    return LAYERS["areas"].get(st.split("/")[0], LAYERS["default"])
 DEF = re.compile(r"^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|^(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=|"
                  r"(?:window|self|globalThis)\.(Meridian[A-Z]\w*)\s*=(?!=)", re.M)
 STRIP = re.compile(r"//[^\n]*|/\*.*?\*/|`(?:\\.|[^`\\])*`|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
