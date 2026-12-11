@@ -40,9 +40,9 @@ def build(root=ROOT):
         if nid in ids: raise SystemExit("two stations are " + nid)
         ids.add(nid)
         deps = [(a if "/" in a else area + "/" + a) for a in d.get("after", [])]
-        nodes.append({"id": nid, "name": d.get("name", sid), "kind": d.get("kind", ""), "state": d.get("state", ""), "home": home(area, sid, d, root), "category": category_by_area[area],
+        nodes.append({"id": nid, "name": d.get("name", sid), "kind": d.get("kind", ""), "state": d.get("state", ""), "home": home(area, sid, d, root),
                       "runs": d.get("runs", "on-demand"), "everyMin": d.get("every_min", 0), "repair": d.get("repair", ""),
-                      "purpose": d.get("purpose", ""), "depends": deps})
+                      "purpose": d.get("purpose", ""), "depends": deps, "category": category_by_area[area]})
         for x in deps: edges.append([nid, x])
     for a, b in edges:
         if b not in ids: raise SystemExit(a + " depends on " + b + ", which is no station")
