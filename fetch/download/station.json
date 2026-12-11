@@ -5,11 +5,13 @@
  "name": "Download",
  "kind": "service",
  "state": "planned",
- "purpose": "NullCloud's work: download.",
- "after": [],
+ "purpose": "NullCloud's web fetch: a public http(s) page or PDF, redirects checked, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged.",
+ "after": [
+  "phone/net-switch"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "NullCloud's work: download."
+ "manual": "NullCloud's web fetch: a public http(s) page or PDF, redirects checked, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged."
 }

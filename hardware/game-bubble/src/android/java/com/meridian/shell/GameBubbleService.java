@@ -26,7 +26,7 @@ import org.json.JSONObject;
 /**
  * Gaming's overlay bubble, from GameBubbleService.smali plus the touch (n), click (o), tick (m case 0)
  * and fps probe (l cases 1 and 0). Shell text is b.d: Core's elevation binder first (g.c code 2), then rish, then su.
- * Run kill list does not pick packages; it only starts MainActivity.
+ * Run kill list does not pick packages; it only starts the app's launcher activity (Gaming's MainActivity).
  */
 public final class GameBubbleService extends Service {
     private static final Pattern PKG = Pattern.compile("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$");
@@ -72,7 +72,7 @@ public final class GameBubbleService extends Service {
         TextView fpsView = (TextView) box.findViewById(0x50);
         if (fpsView != null) {
             String text;
-            if (fpsText.length() == 0) text = GamingShellRun.ready() ? "FPS \u2026" : "FPS needs Core or Shizuku";
+            if (fpsText.length() == 0) text = ShellRun.ready() ? "FPS \u2026" : "FPS needs Core or Shizuku";
             else text = fpsText;
             fpsView.setText(text);
         }
@@ -124,7 +124,7 @@ public final class GameBubbleService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        GamingShellRun.attach(getApplicationContext());
+        ShellRun.attach(getApplicationContext());
         if (intent == null) return START_NOT_STICKY;
         if ("com.meridian.shell.gaming.BUBBLE_HIDE".equals(intent.getAction())) {
             hideBubble();
@@ -243,7 +243,8 @@ public final class GameBubbleService extends Service {
 
     /** o case 2. The extra is not read anywhere in the old tree; this does not call KillerAndroid. */
     private void runKillList() {
-        Intent i = new Intent(this, MainActivity.class);
+        Intent i = getPackageManager().getLaunchIntentForPackage(getPackageName());   /* the app's launcher (Gaming: MainActivity) */
+        if (i == null) return;
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         i.putExtra("run_kill_list", pkg);
         startActivity(i);
@@ -252,9 +253,9 @@ public final class GameBubbleService extends Service {
     /** l case 1, then post l case 0. */
     private void probe(String target) {
         String text;
-        if (GamingShellRun.ready()) {
+        if (ShellRun.ready()) {
             Double fps = null;
-            if (target != null && PKG.matcher(target).matches() && GamingShellRun.ready()) {
+            if (target != null && PKG.matcher(target).matches() && ShellRun.ready()) {
                 fps = frameStats(target);
                 if (fps == null) fps = gfxInfo(target);
                 if (fps == null) fps = surfaceFlinger(target);
@@ -297,7 +298,7 @@ public final class GameBubbleService extends Service {
 
     /** Last min(n, 120) FrameCompleted stamps (column 12), (count-1) / seconds. */
     private static Double frameStats(String target) {
-        String out = GamingShellRun.run(4, "dumpsys gfxinfo " + target + " framestats");
+        String out = ShellRun.run(4, "dumpsys gfxinfo " + target + " framestats");
         if (out == null || out.length() == 0) return null;
         int at = out.indexOf("---PROFILEDATA---");
         if (at < 0) return null;
@@ -323,7 +324,7 @@ public final class GameBubbleService extends Service {
     }
 
     private static Double gfxInfo(String target) {
-        String out = GamingShellRun.run(4, "dumpsys gfxinfo ".concat(target));
+        String out = ShellRun.run(4, "dumpsys gfxinfo ".concat(target));
         if (out == null) return null;
         Matcher m = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*frames/s").matcher(out);
         if (!m.find()) return null;
@@ -332,7 +333,7 @@ public final class GameBubbleService extends Service {
     }
 
     private static Double surfaceFlinger(String target) {
-        String out = GamingShellRun.run(5, "dumpsys SurfaceFlinger --timestats");
+        String out = ShellRun.run(5, "dumpsys SurfaceFlinger --timestats");
         if (out == null) return null;
         int i = out.indexOf(target);
         if (i < 0) i = 0;

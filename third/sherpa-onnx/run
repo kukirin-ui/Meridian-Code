@@ -1,0 +1,4 @@
+#!/bin/sh
+# sherpa-onnx run
+echo "NOTBUILT sherpa-onnx"
+exit 3

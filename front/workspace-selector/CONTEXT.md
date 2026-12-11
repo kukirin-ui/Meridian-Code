@@ -21,3 +21,9 @@ the owner's choice
 ## Outputs
 
 the world in focus
+
+## Files
+
+The port the owner works in (workPort): the marker in Chat's corner. Moved from engine/build-manager's page file unchanged.
+
+- `web/chat-workspace-selector.js`

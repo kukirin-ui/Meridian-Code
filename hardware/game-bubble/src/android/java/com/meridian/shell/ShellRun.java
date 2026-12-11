@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
  * Profile watch and the game bubble both call this. Core's transact 2 is tried first; a null answer falls through
  * to rish, then Termux bash, then su. A process that starts and prints nothing returns "" and is not retried.
  */
-public final class GamingShellRun {
+public final class ShellRun {
     private static final String ELEV_DESC = "com.meridian.core.elevation.IElevationService";
     private static final String ELEV_BIND = "com.meridian.core.elevation.BIND";
     private static final String CORE_PKG = "com.meridian.core";
@@ -36,7 +36,7 @@ public final class GamingShellRun {
         @Override public void onServiceDisconnected(ComponentName name) { binder = null; latch = new CountDownLatch(1); }
     };
 
-    private GamingShellRun() { }
+    private ShellRun() { }
 
     /** g.a, once a service has a context. */
     public static void attach(Context c) {

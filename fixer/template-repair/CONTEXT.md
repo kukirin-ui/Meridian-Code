@@ -18,3 +18,7 @@ apps/parallel/web/meridian-repair.js (repair, budgetFor, errorFrom, reach, progr
 
 - The 60% rule (a level that found progress leaves 40% of the budget): none of the 81 recorded loops reached it, so the test cannot tell it from 70%. A multi-fault case with progress is needed in the golden file.
 - The old engine could run 2 candidates at once; this one runs them one at a time (the old answers were recorded that way).
+
+## Page
+
+- `web/meridian-repair.js: the page side (template repair proven in the Sandbox), moved from Parallel's page unchanged.

@@ -49,15 +49,16 @@ Each entry was compared at source level. The register records:
   3. The `baselines.json` small-model row is a generic starting point; it no longer repeats the phone's measurement.
 - **Test:** `hardware/cpu-clusters` `SocPresetsTest` (every value has a source; the phone is matched by SoC or GPU; a device fact is in one file only).
 
-## C5. Benchmarking — one result shape; Model Lab's own list still to move
+## C5. Benchmarking — resolved
 
 - **Candidates:** Model Lab's speed test (llama-server `/completion`, the server's own timings), Auto-tweak (`llama-bench -p 512 -n 64`), Java `Bench` (`bench.sh` → `BuildCard`). `port-windows.js` `speed` only displays.
 - **Decision:** both methods stay (the serving path and the kernels are different measurements; their numbers are not compared).
 - **What was done:**
   1. `BuildCard` has `method` (`server` or `llama-bench`). The id carries the method only when it is not `server` (old ids stay). A server card needs the real RAM; a llama-bench card may have none. `Proven` and `Tune` rank only server cards.
   2. The page writes the same card: `engine/bench-runner/web/bench-card.js` (same id, body and Data line as Java). Every benchmark run writes a server card; Auto-tweak writes a llama-bench card for each setup it confirms.
-- **Not done:** Model Lab's own result list (`L.results`) does not read from the Mind yet, and its streamed speed test writes no card (it has no RAM reading).
-- **Test:** `library/mind` `BuildCardTest`; `tools/test_pages.js` "Bench card" (the page's id, body and Data line are Java's).
+  3. Model Lab's streamed speed test writes a server card too: the configuration is the port's preset, the RAM is the running server's RssAnon read right after the run (`engine/port-health`'s `health.sh`, as `bench.sh` reads it). Without a RAM reading the card records that the run did not count.
+  4. Core's Mind has a read-only `mind.cards` route (`Mind.family`: a card family by the start of its ids, newest first); `MeridianBenchCard.read(port, {model, method, ok})` reads the cards back, and Model Lab shows Core's newest server card for the model when the page has no result of its own.
+- **Test:** `library/mind` `BuildCardTest`, `MindTest.aPageReadsACardFamilyNewestFirstAndOnlyByItsStart`; `tools/test_pages.js` "Bench card" (the page's id, body and Data line are Java's; the cards read back filtered).
 
 ## C6. Starting a model server — resolved
 

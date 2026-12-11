@@ -5,11 +5,11 @@
  "name": "Net speed",
  "kind": "service",
  "state": "planned",
- "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): net speed.",
+ "purpose": "Gaming's speed test: ping (the lowest of three small downloads), down (2 MB) and up (256 KiB to Cloudflare) (GamingSpeed). Moved from front/gaming unchanged.",
  "after": [],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): net speed."
+ "manual": "Gaming's speed test: ping (the lowest of three small downloads), down (2 MB) and up (256 KiB to Cloudflare) (GamingSpeed). Moved from front/gaming unchanged."
 }

@@ -5,7 +5,7 @@
  "name": "Flow",
  "kind": "service",
  "state": "planned",
- "purpose": "Parallel's fixer workflow: flow.",
+ "purpose": "Diagnose: the diagnostic engine and its methods, the code check, the bridge to the model-based engine, the code-fix step, and the doctor (meridian-diag*.js, meridian-doctor.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [
   "bus/ports",
@@ -21,5 +21,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Parallel's fixer workflow: flow."
+ "manual": "Diagnose: the diagnostic engine and its methods, the code check, the bridge to the model-based engine, the code-fix step, and the doctor (meridian-diag*.js, meridian-doctor.js). Moved from Parallel's page unchanged."
 }

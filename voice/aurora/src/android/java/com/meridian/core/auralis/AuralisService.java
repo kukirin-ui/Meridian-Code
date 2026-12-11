@@ -55,6 +55,8 @@ public class AuralisService extends Service {
     public static final CopyOnWriteArrayList<FrameListener> frameListeners = new CopyOnWriteArrayList<>();
     /** set while Aurora speaks: turns heard then are marked (echo) and not learned from */
     public static volatile boolean speaking;
+    /** the wake word's share of the capture frames (voice/wake: AuralisWake.feed) */
+    private FrameListener wakeFrames;
 
     private volatile boolean on;
     private Thread thread;
@@ -75,7 +77,16 @@ public class AuralisService extends Service {
         super.onCreate(); self = this;
         AuralisStore.load(this, learner); applyLearned(); learning = prefs().getBoolean("learning", true);
         ears = new AuralisEars(this); ears.attach();
-        wake = new AuralisWake(this); wake.attach();
+        final Context me = this;
+        wake = new AuralisWake(this, new AuralisWake.Host() {
+            @Override public boolean ready() { return AuralisModels.ready(me, AuralisModels.WAKE); }
+            @Override public String file(String name) { return AuralisModels.file(me, AuralisModels.WAKE, name).getAbsolutePath(); }
+            @Override public boolean speaking() { return speaking; }
+            @Override public void woke(long wallMs) { Auralis.put(me, "wake", Long.toString(wallMs)); }
+        });
+        final AuralisWake w = wake;
+        frameListeners.add(wakeFrames = (x, f, sp) -> w.feed(x, f.atMs));
+        wake.attach();
     }
 
     android.content.SharedPreferences prefs() { return getSharedPreferences("auralis", Context.MODE_PRIVATE); }
@@ -95,7 +106,7 @@ public class AuralisService extends Service {
     @Override public void onDestroy() {
         on = false;
         try { if (thread != null) thread.join(500); } catch (InterruptedException ignored) { }
-        if (ears != null) ears.detach(); ears = null; if (wake != null) wake.detach(); wake = null;
+        if (ears != null) ears.detach(); ears = null; if (wakeFrames != null) frameListeners.remove(wakeFrames); wakeFrames = null; if (wake != null) wake.detach(); wake = null;
         finishSession(); work.shutdown(); self = null; publish(true); super.onDestroy();
     }
 

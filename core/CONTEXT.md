@@ -1,7 +1,7 @@
 # Core
 
 <!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
-7 stations: 6 built, 1 planned. The full list with evidence is in docs/INVENTORY.md.
+7 stations: 6 built, 1 merged. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 Learning and storage for the whole family: the one Knowledge Tree (Mind), what each learner did and how it went, the Trust

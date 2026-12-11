@@ -254,7 +254,7 @@
    "id": "core/hub",
    "name": "Hub",
    "kind": "service",
-   "state": "planned",
+   "state": "merged",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -357,7 +357,7 @@
    "id": "engine/adapter-manager",
    "name": "Adapter manager",
    "kind": "service",
-   "state": "found",
+   "state": "planned",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -372,7 +372,7 @@
    "id": "engine/backup-chain",
    "name": "Backup chain",
    "kind": "rule",
-   "state": "found",
+   "state": "merged",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -403,7 +403,7 @@
    "id": "engine/build-manager",
    "name": "Build manager",
    "kind": "service",
-   "state": "found",
+   "state": "planned",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -448,7 +448,7 @@
    "id": "engine/model-catalog",
    "name": "Model catalog",
    "kind": "store",
-   "state": "proposed",
+   "state": "planned",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -554,7 +554,6 @@
    "repair": "",
    "purpose": "Picks the world for each job by the table, health and load; apps never pick a port.",
    "depends": [
-    "engine/backup-chain",
     "kernel/json",
     "library/model-context",
     "library/learn-gate",
@@ -568,7 +567,7 @@
    "id": "engine/search-index",
    "name": "Search index",
    "kind": "store",
-   "state": "found",
+   "state": "planned",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -632,7 +631,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "NullCloud's work: cache.",
+   "purpose": "NullCloud's fetched pages kept in parts on the phone (PartStore): write, read a part, drop, stats, clear; ids name no path; full below the storage floor. Taken out of the Studio, with JVM tests.",
    "depends": [],
    "category": "network"
   },
@@ -645,8 +644,10 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "NullCloud's work: download.",
-   "depends": [],
+   "purpose": "NullCloud's web fetch: a public http(s) page or PDF, redirects checked, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged.",
+   "depends": [
+    "phone/net-switch"
+   ],
    "category": "network"
   },
   {
@@ -671,7 +672,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "NullCloud's work: pdf.",
+   "purpose": "PDF text on the phone with Android's own PDF reader (NcPdf). Moved from front/nullcloud unchanged.",
    "depends": [],
    "category": "network"
   },
@@ -684,8 +685,12 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "NullCloud's work: studio.",
-   "depends": [],
+   "purpose": "NullCloud's Studio bridge (window.MeridianStudio: fetch, parts, the web pane) and the Morning Radar (NcStudio, NcRadar). Moved from front/nullcloud; the fetched bodies are fetch/cache's.",
+   "depends": [
+    "fetch/download",
+    "fetch/cache",
+    "phone/net-switch"
+   ],
    "category": "network"
   },
   {
@@ -712,7 +717,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Parallel's fixer workflow: autofeed.",
+   "purpose": "The Auto feed (the generator feeds Diagnose and every proven fix becomes a card) and the error generator (meridian-autofeed.js, meridian-gen.js, meridian-gen-data.js). Moved from Parallel's page unchanged.",
    "depends": [],
    "category": "processor"
   },
@@ -773,7 +778,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Parallel's fixer workflow: code.",
+   "purpose": "Code on request and the production line: codegen, its checks, saving the output to Termux, Forge, multi-program projects (meridian-codegen*.js, meridian-code-engine.js, meridian-forge.js, meridian-project.js). Moved from Parallel's page unchanged.",
    "depends": [],
    "category": "processor"
   },
@@ -859,7 +864,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Parallel's fixer workflow: flow.",
+   "purpose": "Diagnose: the diagnostic engine and its methods, the code check, the bridge to the model-based engine, the code-fix step, and the doctor (meridian-diag*.js, meridian-doctor.js). Moved from Parallel's page unchanged.",
    "depends": [],
    "category": "processor"
   },
@@ -1004,7 +1009,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Parallel's fixer workflow: recipes.",
+   "purpose": "The Recipe Compiler: from \"it worked once\" to a recipe safe to run again (meridian-recipes.js). Moved from Parallel's page unchanged.",
    "depends": [],
    "category": "processor"
   },
@@ -1017,7 +1022,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Parallel's fixer workflow: sandbox.",
+   "purpose": "The Sandbox: generated programs run in Termux, queued by memory (meridian-sandbox.js, meridian-sandbox-run.js). Moved from Parallel's page unchanged.",
    "depends": [],
    "category": "processor"
   },
@@ -1118,7 +1123,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Parallel's fixer workflow: trace debug.",
+   "purpose": "Training traces for the owner's models (off by default) and the debugger engine (meridian-trace.js, meridian-debug.js). Moved from Parallel's page unchanged.",
    "depends": [],
    "category": "processor"
   },
@@ -1171,7 +1176,7 @@
    "id": "front/core-hub",
    "name": "Core hub",
    "kind": "service",
-   "state": "planned",
+   "state": "merged",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -1184,7 +1189,7 @@
    "id": "front/core-page",
    "name": "Core page",
    "kind": "service",
-   "state": "planned",
+   "state": "merged",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -1257,7 +1262,11 @@
     "hardware/task-killer",
     "hardware/system",
     "hardware/battery",
-    "third/qrcodegen"
+    "third/qrcodegen",
+    "hardware/bench",
+    "hardware/net-speed",
+    "hardware/game-bubble",
+    "hardware/network"
    ],
    "category": "case"
   },
@@ -1274,7 +1283,10 @@
    "depends": [
     "front/shell",
     "phone/apps",
-    "phone/device-actions"
+    "phone/device-actions",
+    "fetch/download",
+    "fetch/pdf",
+    "fetch/studio"
    ],
    "category": "case"
   },
@@ -1334,7 +1346,7 @@
    "id": "front/workspace-selector",
    "name": "Workspace selector",
    "kind": "ui",
-   "state": "found",
+   "state": "planned",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -1365,7 +1377,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): bench.",
+   "purpose": "Gaming's bench: the CPU, GPU and memory runs with the heat stop (GamingBench), and the bench card's signature in the Android key store (BenchKey). Moved from front/gaming unchanged.",
    "depends": [],
    "category": "sensors"
   },
@@ -1393,7 +1405,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): game bubble.",
+   "purpose": "Gaming's overlay bubble over a game (GameBubbleService: FPS, the kill list, the refresh guide) and the shell runner it and the profile watch use (ShellRun: Core's elevation first, then rish, Termux, su). Moved from front/gaming; the bubble now opens the app's own launcher instead of naming Gaming's MainActivity.",
    "depends": [],
    "category": "sensors"
   },
@@ -1424,7 +1436,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): net speed.",
+   "purpose": "Gaming's speed test: ping (the lowest of three small downloads), down (2 MB) and up (256 KiB to Cloudflare) (GamingSpeed). Moved from front/gaming unchanged.",
    "depends": [],
    "category": "sensors"
   },
@@ -1437,7 +1449,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): network.",
+   "purpose": "The phone's network as Gaming shows it: transport and signal bars, the network's name, its posture (VPN, links, DNS, addresses, listening ports) (NetRead). Taken out of Gaming's GamingRead unchanged; GamingRead asks it.",
    "depends": [],
    "category": "sensors"
   },
@@ -1693,7 +1705,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Android Lab: lab.",
+   "purpose": "Labs: one place for testing on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Recipe and Repro pages) (meridian-lab*.js, meridian-android-gen.js, meridian-android-map.js). Moved from Parallel's page unchanged.",
    "depends": [],
    "category": "processor"
   },
@@ -1706,7 +1718,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Android Lab: repro.",
+   "purpose": "Repro Lab and its training adapter (meridian-repro.js, meridian-repro-train.js). Moved from Parallel's page unchanged.",
    "depends": [],
    "category": "processor"
   },
@@ -1731,7 +1743,7 @@
    "id": "library/card-outcomes",
    "name": "Card outcomes",
    "kind": "service",
-   "state": "planned",
+   "state": "merged",
    "home": "core",
    "runs": "on-demand",
    "everyMin": 0,
@@ -1819,7 +1831,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Repairs cards before the library pass: ICM lines put back in order, broken fields mended or the card set aside with the reason, never a card dropped silently.",
+   "purpose": "The ICM heal: one bash script that puts the Interpretable Context Methodology layout back in every knowledge folder (missing card fields, a skill's contract and output/, a tree's bibliography, an old mesh.json as the model list), never deleting a card or following a link out; a second run changes nothing. Moved from Parallel's page (MeridianIcmHeal.script).",
    "depends": [],
    "category": "storage"
   },
@@ -2313,6 +2325,19 @@
    "category": "board"
   },
   {
+   "id": "third/sherpa-onnx",
+   "name": "sherpa-onnx",
+   "kind": "converter",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "The sherpa-onnx Java bindings (k2-fsa, Apache-2.0), vendored unchanged: keyword spotting, streaming recognition and offline speech for Aurora. The native libraries are fetched at build time (tools/natives.json).",
+   "depends": [],
+   "category": "board"
+  },
+  {
    "id": "update/release",
    "name": "Release",
    "kind": "service",
@@ -2357,7 +2382,9 @@
    "depends": [
     "bus/ports",
     "core/settings",
-    "care/survival"
+    "care/survival",
+    "voice/wake",
+    "third/sherpa-onnx"
    ],
    "category": "sensors"
   },
@@ -2396,8 +2423,10 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Aurora: wake.",
-   "depends": [],
+   "purpose": "Aurora's wake word: sherpa-onnx's keyword spotter listening for \"Aurora\" in her capture frames, a tone and a buzz when heard (AuralisWake). Moved from voice/aurora; what it needs from her (the model pack, whether she speaks, where a wake is recorded) she hands in as a Host.",
+   "depends": [
+    "third/sherpa-onnx"
+   ],
    "category": "sensors"
   }
  ],
@@ -2760,10 +2789,6 @@
   ],
   [
    "engine/router",
-   "engine/backup-chain"
-  ],
-  [
-   "engine/router",
    "kernel/json"
   ],
   [
@@ -2805,6 +2830,22 @@
   [
    "engine/start-port",
    "engine/port-preset"
+  ],
+  [
+   "fetch/download",
+   "phone/net-switch"
+  ],
+  [
+   "fetch/studio",
+   "fetch/download"
+  ],
+  [
+   "fetch/studio",
+   "fetch/cache"
+  ],
+  [
+   "fetch/studio",
+   "phone/net-switch"
   ],
   [
    "fixer/audit",
@@ -3243,6 +3284,22 @@
    "third/qrcodegen"
   ],
   [
+   "front/gaming",
+   "hardware/bench"
+  ],
+  [
+   "front/gaming",
+   "hardware/net-speed"
+  ],
+  [
+   "front/gaming",
+   "hardware/game-bubble"
+  ],
+  [
+   "front/gaming",
+   "hardware/network"
+  ],
+  [
    "front/nullcloud",
    "front/shell"
   ],
@@ -3253,6 +3310,18 @@
   [
    "front/nullcloud",
    "phone/device-actions"
+  ],
+  [
+   "front/nullcloud",
+   "fetch/download"
+  ],
+  [
+   "front/nullcloud",
+   "fetch/pdf"
+  ],
+  [
+   "front/nullcloud",
+   "fetch/studio"
   ],
   [
    "front/parallel",
@@ -3677,6 +3746,18 @@
   [
    "voice/aurora",
    "care/survival"
+  ],
+  [
+   "voice/aurora",
+   "voice/wake"
+  ],
+  [
+   "voice/aurora",
+   "third/sherpa-onnx"
+  ],
+  [
+   "voice/wake",
+   "third/sherpa-onnx"
   ]
  ]
 }

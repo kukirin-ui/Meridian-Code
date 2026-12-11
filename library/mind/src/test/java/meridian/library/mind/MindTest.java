@@ -107,4 +107,17 @@ public final class MindTest {
         c = run("99"); c.port = null;
         try { c.put(); fail("no port"); } catch (IllegalArgumentException expected) { }
     }
+
+    @Test public void aPageReadsACardFamilyNewestFirstAndOnlyByItsStart() {
+        run("99").write(mind, "core"); run("20").write(mind, "core");
+        java.util.Map<String, Object> in = new java.util.HashMap<>(); in.put("prefix", "build-8083-"); in.put("limit", 1);
+        java.util.Map<String, Object> r = mind.family(in);
+        assertEquals(true, r.get("ok"));
+        java.util.List<?> cards = (java.util.List<?>) r.get("cards");
+        assertEquals("the limit holds", 1, cards.size());
+        assertEquals("newest first", mind.cards("build-8083-").get(0).get("id"), ((java.util.Map<?, ?>) cards.get(0)).get("id"));
+        assertTrue(((String) ((java.util.Map<?, ?>) cards.get(0)).get("body")).contains("Data: "));
+        in.put("prefix", "x'; --");
+        try { mind.family(in); fail(); } catch (IllegalArgumentException expected) { }
+    }
 }

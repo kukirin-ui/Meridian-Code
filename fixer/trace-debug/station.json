@@ -5,7 +5,7 @@
  "name": "Trace debug",
  "kind": "service",
  "state": "planned",
- "purpose": "Parallel's fixer workflow: trace debug.",
+ "purpose": "Training traces for the owner's models (off by default) and the debugger engine (meridian-trace.js, meridian-debug.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [
   "sandbox",
@@ -15,5 +15,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Parallel's fixer workflow: trace debug."
+ "manual": "Training traces for the owner's models (off by default) and the debugger engine (meridian-trace.js, meridian-debug.js). Moved from Parallel's page unchanged."
 }

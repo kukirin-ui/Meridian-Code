@@ -141,8 +141,37 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
       var res = { pp: tm.prompt_per_second, tg: tm.predicted_per_second, ppN: tm.prompt_n, tgN: tm.predicted_n, ppMs: tm.prompt_ms, tgMs: tm.predicted_ms, at: new Date().toISOString().slice(0, 10) };
       var R = L.results[m.name] = L.results[m.name] || {}; R.speed = res; delete R.imported; save();
       outcome("speed", m.name, Math.min(1, res.tg / 100));
+      keepCard(res);
       return { ok: true, res: res };
     });
+  }
+  /* the run as Core's build card too (BuildCard, method "server": DUPLICATES.md C5): the port's preset is the configuration,
+     and its real RAM is read from the running server right after the run (engine/port-health's health.sh: RssAnon, the RAM
+     Android counts, as bench.sh reads it). Without a RAM reading the card says the run did not count. Best effort: the
+     page's own result above is kept either way. */
+  var PORT = BASE.replace(/^.*:/, "");
+  function keepCard(res) {
+    var C = W.MeridianBenchCard, J = W.MeridianJobs, S = W.MeridianEngineSetup;
+    if (!C || !J || typeof J.available !== "function" || !J.available() || !S) return;
+    var sc = 'cat "$HOME/.meridian/ports/' + PORT + '/preset.env" 2>/dev/null; echo "@@HEALTH"; sh "$HOME/.meridian/engine/port-health/script/health.sh" ' + PORT;
+    S.install().then(function () { return J.run("termux", { script: sc }, { timeoutMs: 20000 }); }).then(function (r) {
+      var t = String((r && r.text) || ""), i = t.indexOf("@@HEALTH"); if (i < 0) return;
+      var conf = C.fromPreset(t.slice(0, i)), anon = Number((/\banon=(\d+)/.exec(t.slice(i)) || [])[1]) || 0, bytes = 0;
+      if (!conf.port) return;
+      models().forEach(function (x) { if (x && String(x.file || "").replace(/^.*\//, "") === conf.model) bytes = x.bytes || 0; });
+      return C.put(Object.assign(conf, { method: "server", modelBytes: bytes, ok: anon > 0, why: anon > 0 ? "" : "no RAM reading of the server after the run",
+        pp: res.pp, tg: res.tg, rssMb: anon }));
+    }).catch(function () { return null; });
+  }
+  /* what Core keeps for this model on the port: the newest server card that ran (shown when this page has no result of its own) */
+  function coreSpeed(m) {
+    var C = W.MeridianBenchCard; if (!C || typeof C.read !== "function" || !m) return null;
+    try { return C.read(PORT, { model: String(m.file || "").replace(/^.*\//, ""), method: "server", ok: true })[0] || null; } catch (e) { return null; }
+  }
+  function coreCard(x) {
+    return '<div class="x-card"><div class="mlab-nums"><div><span>Prompt</span><b>' + Math.round(x.pp) + '</b><small>tok/s</small></div><div><span>Generation</span><b>' + x.tg.toFixed(1)
+      + '</b><small>tok/s</small></div></div><p class="x-muted">From Core\'s build cards (the port\'s own timings' + (x.rssMb ? ", real RAM " + x.rssMb + " MB" : "") + ")"
+      + (x.at ? ", measured " + esc(new Date(x.at).toISOString().slice(0, 10)) : "") + ".</p></div>";
   }
   function spark(h) {
     if (!h || h.length < 2) return "";
@@ -714,7 +743,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
       var r = m && L.results[m.name];
       h += '<div class="x-btns">' + (run.on ? '<button type="button" class="x-btn ghost" data-mlab-stop>Stop</button>' : '<button type="button" class="x-btn" data-mlab-run="speed"' + (m ? "" : " disabled") + ">Run the live speed test</button>") + "</div>"
         + '<p class="x-muted">192 tokens from a long prompt, streamed live. The model in focus loads first if it is not running. Your Heat Guard limits colour the temperatures.</p>'
-        + (r && r.speed ? speedCard(r.speed) : "");
+        + (r && r.speed ? speedCard(r.speed) : (function () { var x = coreSpeed(m); return x ? coreCard(x) : ""; })());
     } else if (tab === "tests") {
       h += '<div class="x-btns">' + (run.on ? '<button type="button" class="x-btn ghost" data-mlab-stop>Stop</button>' : '<button type="button" class="x-btn" data-mlab-run="tools,code,json,follow,context"' + (m ? "" : " disabled") + ">Run every test</button>"
         + CATS.filter(function (c) { return c[0] !== "speed"; }).map(function (c) { return '<button type="button" class="x-btn ghost" data-mlab-run="' + c[0] + '"' + (m ? "" : " disabled") + ">" + c[1] + "</button>"; }).join("")) + "</div>"

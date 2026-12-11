@@ -4,7 +4,7 @@
  "id": "model-catalog",
  "name": "Model catalog",
  "kind": "store",
- "state": "proposed",
+ "state": "planned",
  "purpose": "The model files on the phone: found, added, moved, sized; embedding and reranker files kept apart.",
  "after": [
   "gguf-reader"

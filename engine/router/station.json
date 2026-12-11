@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "Picks the world for each job by the table, health and load; apps never pick a port.",
  "after": [
-  "backup-chain",
   "kernel/json",
   "library/model-context",
   "library/learn-gate",

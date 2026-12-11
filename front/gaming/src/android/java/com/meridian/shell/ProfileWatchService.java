@@ -64,7 +64,7 @@ public final class ProfileWatchService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        GamingShellRun.attach(getApplicationContext());
+        ShellRun.attach(getApplicationContext());
         Context c = this;
         try {
             Context app = getApplicationContext();
@@ -188,13 +188,13 @@ public final class ProfileWatchService extends Service {
             if (prof.optBoolean("dnd", false) && nm != null && nm.isNotificationPolicyAccessGranted()) {
                 nm.setInterruptionFilter(2);
             }
-            if (Build.VERSION.SDK_INT >= 31 && GamingShellRun.ready() && PKG.matcher(pkg).matches()) {
-                String listed = GamingShellRun.run(3, "cmd game list-modes " + pkg);
+            if (Build.VERSION.SDK_INT >= 31 && ShellRun.ready() && PKG.matcher(pkg).matches()) {
+                String listed = ShellRun.run(3, "cmd game list-modes " + pkg);
                 if (listed != null && listed.length() > 0
                         && !listed.toLowerCase().contains("unknown command")
                         && !listed.toLowerCase().contains("not found")
                         && !listed.contains("Error:")) {
-                    String set = GamingShellRun.run(3, "cmd game mode 2 " + pkg);
+                    String set = ShellRun.run(3, "cmd game mode 2 " + pkg);
                     if (set != null && !set.toLowerCase().contains("unknown") && !set.toLowerCase().contains("error")) {
                         prev.put("gameModeSet", true);
                         prefs().edit().putString(KEY_PREV, prev.toString()).apply();
@@ -233,9 +233,9 @@ public final class ProfileWatchService extends Service {
             if (nm != null && nm.isNotificationPolicyAccessGranted() && prev.has("dnd")) {
                 nm.setInterruptionFilter(prev.optInt("dnd", 1));
             }
-            if (prev.optBoolean("gameModeSet", false) && Build.VERSION.SDK_INT >= 31 && GamingShellRun.ready()) {
+            if (prev.optBoolean("gameModeSet", false) && Build.VERSION.SDK_INT >= 31 && ShellRun.ready()) {
                 String active = prefs().getString(KEY_ACTIVE, "");
-                if (active != null && PKG.matcher(active).matches()) GamingShellRun.run(3, "cmd game mode 1 ".concat(active));
+                if (active != null && PKG.matcher(active).matches()) ShellRun.run(3, "cmd game mode 1 ".concat(active));
             }
             prefs().edit().remove(KEY_PREV).remove(KEY_ACTIVE).apply();
         } catch (Exception ignored) { }

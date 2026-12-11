@@ -11,6 +11,7 @@
   "chat-cloud-platforms.js": "cloud/platforms/web/chat-cloud-platforms.js",
   "chat-engine-adapter-manager.js": "engine/adapter-manager/web/chat-engine-adapter-manager.js",
   "chat-engine-bench-runner.js": "engine/bench-runner/web/chat-engine-bench-runner.js",
+  "chat-workspace-selector.js": "front/workspace-selector/web/chat-workspace-selector.js",
   "chat-engine-build-manager.js": "engine/build-manager/web/chat-engine-build-manager.js",
   "chat-engine-fit.js": "engine/fit/web/chat-engine-fit.js",
   "chat-engine-gguf-reader.js": "engine/gguf-reader/web/chat-engine-gguf-reader.js",

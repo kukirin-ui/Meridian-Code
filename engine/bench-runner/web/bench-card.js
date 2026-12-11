@@ -7,6 +7,7 @@
           args, ok, why?, pp, tg, rssMb (the server's real RAM; 0 for llama-bench: not measured), fitNeedMb?, tempC? }
    MeridianBenchCard.device()  the phone's model as Android names it (Build.MODEL, from the WebView's user agent)
    MeridianBenchCard.fromPreset(text) the configuration fields of a port's preset.env text
+   MeridianBenchCard.read(port, {model, method, ok}) the cards Core keeps for a port, newest first (what Model Lab shows)
 
    method "server": llama-server's own timings, the whole serving path (MeridianEngine.bench: bench.sh, with the server's
    RAM). method "llama-bench": the kernels at fixed sizes (Auto-tweak). The numbers are not comparable: a llama-bench card
@@ -65,5 +66,23 @@
       return { ok: true, id: cid };
     }, function (e) { return { ok: false, why: String(e && e.message || e) }; });
   }
-  W.MeridianBenchCard = { put: put, device: device, fromPreset: fromPreset };
+  /* the build cards of one port that Core keeps (route mind.cards), as { method, ok, pp, tg, rssMb, model, at, id }, newest
+     first; o: { model (file name), method, ok } filter */
+  function read(port, o) {
+    o = o || {};
+    var M = W.MeridianMind; if (!M || typeof M.cards !== "function") return [];
+    var r = M.cards("build-" + String(port) + "-", 100), out = [];
+    (r && r.ok && Array.isArray(r.cards) ? r.cards : []).forEach(function (c) {
+      var i = String(c.body || "").lastIndexOf("\nData: "), d = null;
+      try { d = i >= 0 ? JSON.parse(String(c.body).slice(i + 7)) : null; } catch (e) { d = null; }
+      if (!d) return;
+      var x = { id: c.id, method: d.method || "server", ok: !!d.ok, pp: Number(d.pp) || 0, tg: Number(d.tg) || 0, rssMb: Number(d.rssMb) || 0, model: String(d.model || ""), at: Number(c.at) || 0 };
+      if (o.model && x.model !== o.model) return;
+      if (o.method && x.method !== o.method) return;
+      if (o.ok != null && x.ok !== !!o.ok) return;
+      out.push(x);
+    });
+    return out;
+  }
+  W.MeridianBenchCard = { put: put, read: read, device: device, fromPreset: fromPreset };
 })(typeof window === "undefined" ? globalThis : window);

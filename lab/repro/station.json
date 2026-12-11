@@ -5,7 +5,7 @@
  "name": "Repro",
  "kind": "service",
  "state": "planned",
- "purpose": "Android Lab: repro.",
+ "purpose": "Repro Lab and its training adapter (meridian-repro.js, meridian-repro-train.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [
   "bus/ports",
@@ -23,5 +23,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Android Lab: repro."
+ "manual": "Repro Lab and its training adapter (meridian-repro.js, meridian-repro-train.js). Moved from Parallel's page unchanged."
 }

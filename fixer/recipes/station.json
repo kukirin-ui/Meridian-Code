@@ -5,7 +5,7 @@
  "name": "Recipes",
  "kind": "service",
  "state": "planned",
- "purpose": "Parallel's fixer workflow: recipes.",
+ "purpose": "The Recipe Compiler: from \"it worked once\" to a recipe safe to run again (meridian-recipes.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [
   "code",
@@ -15,5 +15,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Parallel's fixer workflow: recipes."
+ "manual": "The Recipe Compiler: from \"it worked once\" to a recipe safe to run again (meridian-recipes.js). Moved from Parallel's page unchanged."
 }

@@ -9,7 +9,9 @@
  "after": [
   "bus/ports",
   "core/settings",
-  "care/survival"
+  "care/survival",
+  "voice/wake",
+  "third/sherpa-onnx"
  ],
  "web_after": [
   "kernel/page",
