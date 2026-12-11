@@ -31,7 +31,7 @@ function skillIndex() {
 }
 function pickSkills(text, max) {
   const ix = skillIndex(); const q = toks(text);
-  const ids = (String(text).match(/\b[LGURM]-\d{2}\b/gi) || []).map(function (x) { return x.toUpperCase(); });
+  const ids = (String(text).match(/\b[LGURMN]-\d{2}\b/gi) || []).map(function (x) { return x.toUpperCase(); });
   if (!q.length && !ids.length) return [];
   const scored = ix.docs.filter(function (d) { return X.skills[cardBranch(d.id)] !== false; }).map(function (d) {
     let sc = ids.indexOf(d.id) >= 0 ? 100 : 0;
@@ -58,7 +58,7 @@ function libIndex() {
 function pickRecipes(text, max) {
   if (!LIB.items.length) return [];
   const ix = libIndex(); const q = toks(text);
-  const ids = (String(text).match(/\b[LGURM]-\d{2}\b/gi) || []).map(function (x) { return x.toUpperCase(); });
+  const ids = (String(text).match(/\b[LGURMN]-\d{2}\b/gi) || []).map(function (x) { return x.toUpperCase(); });
   return ix.docs.map(function (d) {
     let sc = ids.indexOf(d.r.id) >= 0 ? 100 : 0;
     q.forEach(function (w) { const f = d.tf[w]; if (f) sc += Math.min(f, 8) * Math.log(1 + ix.n / ix.df[w]); });
