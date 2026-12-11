@@ -24,7 +24,7 @@ function meshAdapterSet(m) {
   return all.slice().sort(function (a, b) { return rank(b) - rank(a); }).slice(0, ADAPTER_MAX).sort(function (a, b) { return a.file < b.file ? -1 : 1; });
 }
 function adapterSwapLater(m, slot) {
-  if (Date.now() - adSwapAt < 120000) return;
+  if (Date.now() - adSwapAt < 15000) return;
   adSwapAt = Date.now();
   const go = function (tries) {
     if (X.mesh.loaded !== m.id || (m.loraIds && Object.keys(m.loraIds).some(function (f) { return adapterOwner(f) && f.indexOf("." + slot + ".lora.gguf") > 0; }))) return;
