@@ -55,16 +55,20 @@
       quiet(); termuxRun('mkdir -p ' + P + '; ' + MeridianEngine.writePreset(port, semPreset(port)) + 'echo ' + (parseInt(c.idle, 10) >= 0 ? parseInt(c.idle, 10) : 10) + ' > ' + P + '/idle; echo OK', 20);
     }, 1500);
   }
+  /* one reading of a closed port's start answer, for the reranker and the other ports alike (it was two copies of the same lines) */
+  function startOutcome(port, m, r, path, setMissing) {
+    var out = String(r.out || ""), up = pmap("portUp");
+    if (/READY/.test(out)) { up[port] = m.id; setMissing(false); saveX(); return { ok: true, note: (out.match(/NOTE ([^\n]*)/) || [])[1] || "" }; }
+    delete up[port];
+    if (/MISSING/.test(out)) { setMissing(true); saveX(); return { ok: false, msg: m.name + ": the file is not on the phone (" + path + ")." }; }
+    saveX();
+    if (/NOBUILD/.test(out)) return { ok: false, msg: "Port " + port + " runs only its own build, and it is not ready yet: llama.cpp › " + port + " › Build › Build now." };
+    if (/ARCH_UNKNOWN/.test(out)) { var a = out.match(/ARCH_UNKNOWN (\S+)/) || []; return { ok: false, msg: m.name + ": this port's llama-server does not know its architecture, " + (a[1] || "?") + ". Build › GPU or CPU build › Build now." }; }
+    return { ok: false, msg: m.name + " did not start on " + port + ".\n" + (out || "(no answer from Termux)").slice(-1200) };
+  }
   function semStart(port) {
     var c = semCfg(port), m = semModel(port);
-    return MeridianEngine.start(port, semPreset(port), 300).then(function (r) {
-      var out = String(r.out || ""), up = pmap("portUp");
-      if (/READY/.test(out)) { up[port] = m.id; c.missing = false; saveX(); return { ok: true }; }
-      delete up[port];
-      if (/MISSING/.test(out)) { c.missing = true; saveX(); return { ok: false, msg: m.name + ": the file is not on the phone (" + c.file + ")." }; }
-      if (/NOBUILD/.test(out)) { saveX(); return { ok: false, msg: "Port " + port + " runs only its own build, and it is not ready yet: llama.cpp › " + port + " › Build › Build now." }; }
-      saveX(); return { ok: false, msg: m.name + " did not start on " + port + ".\n" + (out || "(no answer from Termux)").slice(-1200) };
-    });
+    return MeridianEngine.start(port, semPreset(port), 300).then(function (r) { return startOutcome(port, m, r, c.file, function (v) { c.missing = v; }); });
   }
   /* the reranker's settings, the same rows in the port window and in Tweaks › llama.cpp */
   function semRows(port) {
@@ -140,14 +144,8 @@
   /* a port Chat has no seat for: the same start as 8080 (meshScript), on that port, its own log, stopping only that port */
   function extraStart(port, m) {
     var I = info(port), tu = portTune(meshTuneFor(m), m, port);
-    return MeridianEngine.start(port, MeridianPreset.forModel(port, m, tu, I.role === "reranker" ? "rerank" : I.role === "embed" ? "embedding" : "chat")).then(function (r) {   /* 3.0.39 detached: the window reads the log live while it loads */
-      var out = String(r.out || ""), up = pmap("portUp");
-      if (/READY/.test(out)) { up[port] = m.id; saveX(); return { ok: true, note: (out.match(/NOTE ([^\n]*)/) || [])[1] || "" }; }
-      delete up[port]; saveX();
-      if (/MISSING/.test(out)) { m.missing = true; saveX(); return { ok: false, msg: m.name + ": the file is not on the phone (" + meshPath(m.file) + ")." }; }
-      if (/ARCH_UNKNOWN/.test(out)) { var a = out.match(/ARCH_UNKNOWN (\S+)/) || []; return { ok: false, msg: m.name + ": this port's llama-server does not know its architecture, " + (a[1] || "?") + ". Build › GPU or CPU build › Build now." }; }
-      return { ok: false, msg: m.name + " did not start on " + port + ".\n" + (out || r.out || "(no answer from Termux)").slice(-1200) };
-    });
+    /* 3.0.39 detached: the window reads the log live while it starts */
+    return MeridianEngine.start(port, MeridianPreset.forModel(port, m, tu, I.role === "reranker" ? "rerank" : I.role === "embed" ? "embedding" : "chat")).then(function (r) { return startOutcome(port, m, r, meshPath(m.file), function (v) { m.missing = v; }); });
   }
   function load(port) {
     port = Number(port); var m = modelOf(port), s = seatOf(port);
