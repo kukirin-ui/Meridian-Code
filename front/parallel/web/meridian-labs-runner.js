@@ -14,8 +14,6 @@
   function load() { try { return JSON.parse(W.localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
   var S = load(); S.repo = S.repo || "kukirin-ui/Clean-Meridian"; S.runs = S.runs || []; S.api = S.api || "36"; S.branch = S.branch || "";
   function save() { try { S.runs = S.runs.slice(-20); W.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
-  function termux(sh) { return new Promise(function (res) { var X = W.MeridianRepro; if (!X || !X.sh) { res(null); return; } X.sh(sh).then(function (o) { res(o == null ? null : String(o)); }, function () { res(null); }); }); }
-  function sandbox() { try { return W.MeridianLabs.target().sandbox.replace(/^~\//, ""); } catch (e) { return ".meridian/labs/lab"; } }
   function ack() { try { var k = (W.MeridianLabs.target().env || {}).kernel || ""; var m = k.match(/^(\d+)\.(\d+)\.\d+-(android\d+)/); return m ? m[3] + "-" + m[1] + "." + m[2] : "android16-6.12"; } catch (e) { return "android16-6.12"; } }
   var JOBS = { emulator: { name: "Virtual phone", what: "Boots Android on GitHub's KVM runner and tests it: boot time, services, SELinux, crashes, ANRs, init, packages, an app start, a second boot. About 15 minutes." },
     kernel: { name: "Kernel build", what: "Builds the Android Common Kernel for this phone's branch (gki_defconfig, Image and modules) with clang. About 30 to 60 minutes." } };
@@ -24,7 +22,7 @@
     if (busy) return Promise.resolve(null);
     var id = job.slice(0, 3) + Date.now().toString(36), br = S.branch || ack();
     busy = "Starting " + JOBS[job].name + " on " + S.repo + "…"; note = ""; paint();
-    return termux('command -v gh >/dev/null || { echo __NOGH; exit 0; }\ngh auth status >/dev/null 2>&1 || { echo __NOAUTH; exit 0; }\ngh workflow run labs-runner.yml -R ' + q(S.repo) + ' -f job=' + job + ' -f id=' + id + ' -f api=' + q(S.api) + ' -f branch=' + q(br) + ' 2>&1; echo "__RC=$?"').then(function (o) {
+    return W.MeridianLabs.sh('command -v gh >/dev/null || { echo __NOGH; exit 0; }\ngh auth status >/dev/null 2>&1 || { echo __NOAUTH; exit 0; }\ngh workflow run labs-runner.yml -R ' + q(S.repo) + ' -f job=' + job + ' -f id=' + id + ' -f api=' + q(S.api) + ' -f branch=' + q(br) + ' 2>&1; echo "__RC=$?"').then(function (o) {
       busy = "";
       if (o == null) note = "Termux did not answer.";
       else if (/__NOGH/.test(o)) note = "gh is not installed in Termux: pkg install gh, then gh auth login.";
@@ -38,7 +36,7 @@
   function poll() {
     var open = S.runs.filter(function (r) { return r.state !== "done" && r.state !== "failed"; }); if (!open.length || polling) return Promise.resolve();
     polling = true;
-    return termux('gh run list -R ' + q(S.repo) + ' --workflow labs-runner.yml --limit 30 --json databaseId,displayTitle,status,conclusion,url 2>&1').then(function (o) {
+    return W.MeridianLabs.sh('gh run list -R ' + q(S.repo) + ' --workflow labs-runner.yml --limit 30 --json databaseId,displayTitle,status,conclusion,url 2>&1').then(function (o) {
       polling = false; var list = null; try { list = JSON.parse(String(o || "").slice(String(o || "").indexOf("["))); } catch (e) { }
       if (!list) return;
       var chain = Promise.resolve();
@@ -49,8 +47,8 @@
     });
   }
   function fetchRun(r, conclusion) {
-    var dir = '"$HOME/' + sandbox() + '/runner/' + r.id + '"';
-    return termux('rm -rf ' + dir + ' && mkdir -p ' + dir + ' && gh run download ' + r.gid + ' -R ' + q(S.repo) + ' -n labs-' + r.id + ' -D ' + dir + ' 2>&1; cat ' + dir + '/results.json 2>/dev/null | head -c 400000').then(function (o) {
+    var dir = '"$HOME/' + W.MeridianLabs.box() + '/runner/' + r.id + '"';
+    return W.MeridianLabs.sh('rm -rf ' + dir + ' && mkdir -p ' + dir + ' && gh run download ' + r.gid + ' -R ' + q(S.repo) + ' -n labs-' + r.id + ' -D ' + dir + ' 2>&1; cat ' + dir + '/results.json 2>/dev/null | head -c 400000').then(function (o) {
       var j = null; try { j = JSON.parse(String(o || "").slice(String(o || "").indexOf("{"))); } catch (e) { }
       if (j && Array.isArray(j.results)) { r.results = j.results.map(function (x) { return { id: x.id, name: x.name, status: x.status, evidence: x.evidence, detail: x.detail, log: String(x.log || "").slice(-4000) }; }); r.state = "done"; r.done = Date.now(); r.conclusion = conclusion; }
       else { r.state = "failed"; r.why = "The run ended (" + conclusion + ") without results: " + String(o || "").slice(-300); }

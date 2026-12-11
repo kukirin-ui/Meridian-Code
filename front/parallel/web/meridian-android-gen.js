@@ -318,17 +318,15 @@
   }
 
   /* ================= the shell: dtc, the sandbox ================= */
-  function termux(sh) { return new Promise(function (res) { var X = W.MeridianRepro; if (!X || !X.sh) { res(null); return; } X.sh(sh).then(function (o) { res(o == null ? null : String(o)); }, function () { res(null); }); }); }
-  function sandbox() { try { return W.MeridianLabs.target().sandbox.replace(/^~\//, ""); } catch (e) { return ".meridian/labs/lab"; } }
   function b64(s) { try { return W.btoa(unescape(encodeURIComponent(s))); } catch (e) { return ""; } }
   function writeFiles(dir, files) {
-    var sh = 'set -e\nB="$HOME/' + sandbox() + '/' + dir + '"\nmkdir -p "$B"\n' + files.map(function (f) { return 'mkdir -p "$B/$(dirname ' + q(f.path) + ')"\nprintf %s ' + q(b64(f.text)) + ' | base64 -d > "$B/"' + q(f.path); }).join("\n") + '\necho "__W $B"';
-    return termux(sh).then(function (o) { return o && /__W /.test(o) ? o.match(/__W (.*)/)[1].trim() : ""; });
+    var sh = 'set -e\nB="$HOME/' + W.MeridianLabs.box() + '/' + dir + '"\nmkdir -p "$B"\n' + files.map(function (f) { return 'mkdir -p "$B/$(dirname ' + q(f.path) + ')"\nprintf %s ' + q(b64(f.text)) + ' | base64 -d > "$B/"' + q(f.path); }).join("\n") + '\necho "__W $B"';
+    return W.MeridianLabs.sh(sh).then(function (o) { return o && /__W /.test(o) ? o.match(/__W (.*)/)[1].trim() : ""; });
   }
   /* dtc on every device tree of the case: the real compiler's verdict (HOST evidence) */
   function dtc(dir, files) {
     var dts = files.filter(function (f) { return /\.dts$/.test(f.path); }); if (!dts.length) return Promise.resolve({ ran: false, why: "no device tree" });
-    return termux('command -v dtc >/dev/null || { echo __NODTC; exit 0; }\ncd "$HOME/' + sandbox() + '/' + dir + '"\n' + dts.map(function (f) { return 'echo "__D ' + f.path + '"; dtc -q -I dts -O dtb -o /dev/null ' + q(f.path) + ' 2>&1; echo "__RC=$?"'; }).join("\n")).then(function (o) {
+    return W.MeridianLabs.sh('command -v dtc >/dev/null || { echo __NODTC; exit 0; }\ncd "$HOME/' + W.MeridianLabs.box() + '/' + dir + '"\n' + dts.map(function (f) { return 'echo "__D ' + f.path + '"; dtc -q -I dts -O dtb -o /dev/null ' + q(f.path) + ' 2>&1; echo "__RC=$?"'; }).join("\n")).then(function (o) {
       if (o == null) return { ran: false, why: "Termux did not answer" };
       if (/__NODTC/.test(o)) return { ran: false, why: "dtc is not installed in Termux (pkg install dtc)" };
       var bad = o.split("__D ").slice(1).filter(function (b) { return !/__RC=0/.test(b); });
@@ -337,7 +335,7 @@
   }
   /* a kernel module, built against the fetched common kernel once modules_prepare has run there */
   function kbuild(dir) {
-    return termux('K="$HOME/' + sandbox() + '/library/ack"\n[ -f "$K/Makefile" ] || { echo __NOK; exit 0; }\n[ -f "$K/include/generated/autoconf.h" ] || { echo __NOPREP; exit 0; }\ncd "$HOME/' + sandbox() + '/' + dir + '/drivers/meridian" || { echo __NODIR; exit 0; }\ntimeout 1800 make -C "$K" M="$PWD" ARCH=arm64 LLVM=1 modules 2>&1 | tail -n 40; echo "__RC=$?"; ls *.ko 2>/dev/null | sed "s/^/__KO /"').then(function (o) {
+    return W.MeridianLabs.sh('K="$HOME/' + W.MeridianLabs.box() + '/library/ack"\n[ -f "$K/Makefile" ] || { echo __NOK; exit 0; }\n[ -f "$K/include/generated/autoconf.h" ] || { echo __NOPREP; exit 0; }\ncd "$HOME/' + W.MeridianLabs.box() + '/' + dir + '/drivers/meridian" || { echo __NODIR; exit 0; }\ntimeout 1800 make -C "$K" M="$PWD" ARCH=arm64 LLVM=1 modules 2>&1 | tail -n 40; echo "__RC=$?"; ls *.ko 2>/dev/null | sed "s/^/__KO /"').then(function (o) {
       if (o == null) return { ran: false, why: "Termux did not answer" };
       if (/__NOK/.test(o)) return { ran: false, why: "the Android Common Kernel is not fetched (Labs › Library)" };
       if (/__NOPREP/.test(o)) return { ran: false, why: "the common kernel is not prepared for module builds yet (Prepare it below; it runs gki_defconfig and modules_prepare once)" };
@@ -347,7 +345,7 @@
     });
   }
   function prepareKernel(onOut) {
-    return termux('K="$HOME/' + sandbox() + '/library/ack"\n[ -f "$K/Makefile" ] || { echo __NOK; exit 0; }\nfor t in make clang ld.lld bison flex bc perl python3; do command -v $t >/dev/null || echo "__MISS $t"; done\ncd "$K" && timeout 3600 make ARCH=arm64 LLVM=1 gki_defconfig 2>&1 | tail -n 5 && timeout 3600 make ARCH=arm64 LLVM=1 -j"$(nproc)" modules_prepare 2>&1 | tail -n 20; echo "__RC=$?"; [ -f include/generated/autoconf.h ] && echo __READY');
+    return W.MeridianLabs.sh('K="$HOME/' + W.MeridianLabs.box() + '/library/ack"\n[ -f "$K/Makefile" ] || { echo __NOK; exit 0; }\nfor t in make clang ld.lld bison flex bc perl python3; do command -v $t >/dev/null || echo "__MISS $t"; done\ncd "$K" && timeout 3600 make ARCH=arm64 LLVM=1 gki_defconfig 2>&1 | tail -n 5 && timeout 3600 make ARCH=arm64 LLVM=1 -j"$(nproc)" modules_prepare 2>&1 | tail -n 20; echo "__RC=$?"; [ -f include/generated/autoconf.h ] && echo __READY');
   }
 
   /* ================= cases and the Auto feed ================= */
@@ -471,8 +469,8 @@
   }
   function loadTe() {
     var it = null; try { it = W.MeridianLabs.target().component; } catch (e) { }
-    var base = it ? '"$HOME/' + sandbox() + '/import/' + it.kind + '/' + it.name + '"' : '"$HOME/' + sandbox() + '"';
-    return termux('U="$HOME/' + sandbox() + '/unpacked/' + (it ? it.kind + "/" + it.name : "") + '"; B=' + base + '; [ -d "$U" ] && B="$U"\ncd "$B" 2>/dev/null || { echo __NODIR; exit 0; }\nfind . -type f -name "*.te" -size -96k 2>/dev/null | head -n 120 | while IFS= read -r f; do echo "__F ${f#./}"; base64 -w0 "$f"; echo; done').then(function (o) {
+    var base = it ? '"$HOME/' + W.MeridianLabs.box() + '/import/' + it.kind + '/' + it.name + '"' : '"$HOME/' + W.MeridianLabs.box() + '"';
+    return W.MeridianLabs.sh('U="$HOME/' + W.MeridianLabs.box() + '/unpacked/' + (it ? it.kind + "/" + it.name : "") + '"; B=' + base + '; [ -d "$U" ] && B="$U"\ncd "$B" 2>/dev/null || { echo __NODIR; exit 0; }\nfind . -type f -name "*.te" -size -96k 2>/dev/null | head -n 120 | while IFS= read -r f; do echo "__F ${f#./}"; base64 -w0 "$f"; echo; done').then(function (o) {
       if (o == null || /__NODIR/.test(o)) return [];
       return o.split("__F ").slice(1).map(function (b) { var nl = b.indexOf("\n"); try { return { path: b.slice(0, nl).trim(), text: decodeURIComponent(escape(W.atob(b.slice(nl + 1).split("\n")[0].trim()))) }; } catch (e) { return null; } }).filter(Boolean);
     });

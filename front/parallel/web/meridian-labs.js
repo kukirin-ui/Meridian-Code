@@ -32,6 +32,8 @@
       X.sh(sh).then(function (o) { res(o == null ? null : String(o)); }, function () { res(null); });
     });
   }
+  /* the Labs sandbox folder relative to $HOME: the one answer for every Labs file that writes there */
+  function box() { return ("~/.meridian/labs/" + sid()).replace(/^~\//, ""); }
   function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
   /* a path you typed, for the shell: ~ becomes $HOME (outside the quotes, so it expands); the rest is quoted */
   function qp(p) { p = String(p).trim(); if (/^~(\/|$)/.test(p)) return '"$HOME"' + (p.length > 1 ? q(p.slice(1)) : ""); return q(p); }
@@ -276,7 +278,7 @@
     + ".lbl-tag{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--pm-ok);color:var(--pm-ok)}.lbl-src.check .lbl-tag{border-color:var(--pm-warn);color:var(--pm-warn)}.lbl-apart{border-color:color-mix(in srgb,var(--pm-warn) 40%,var(--pm-edge))}"
     + ".lbx .rphero .rpart,.lbx .rphero .rpcopy>small,.lbx .rphero h2,.lbx .rphero .rpcopy>p{display:none}.lbx .rphero{padding:10px 14px;min-height:0}";
   (function () { var st = D.createElement("style"); st.id = "lbx-css"; st.textContent = CSS; (D.head || D.documentElement).appendChild(st); })();
-  W.MeridianLabs = { html: html, tab: cur, fixer: fixer, target: function () { return { env: S.env, sandbox: "~/.meridian/labs/" + sid(), component: active() }; }, readEnv: readEnv,
+  W.MeridianLabs = { sh: run, box: box, html: html, tab: cur, fixer: fixer, target: function () { return { env: S.env, sandbox: "~/.meridian/labs/" + sid(), component: active() }; }, readEnv: readEnv,
     /* for the test engine: the material in this session (kind folder and name as copied) and the settings */
     items: function () { return S.items.filter(function (x) { return x.at && x.name && x.kind && (!x.sid || x.sid === sid()); }).map(function (x) { return { id: x.id, kind: x.kind, kindName: KIND[x.kind] || x.kind, name: x.name, sha: x.sha || "" }; }); },
     settings: function () { return { cap: set("cap"), secs: set("secs"), lines: set("lines") }; },
