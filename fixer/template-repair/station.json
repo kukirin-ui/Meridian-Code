@@ -12,6 +12,11 @@
   "program",
   "kernel/jscompat"
  ],
+ "web_after": [
+  "sandbox",
+  "kernel/page",
+  "library/search"
+ ],
  "found": [],
  "from": {
   "repo": "clean-meridian",

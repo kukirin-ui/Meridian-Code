@@ -16,7 +16,7 @@ function doctor(answer) {
     MeridianData: { call: (m, json) => answer(m, JSON.parse(json)) } };
   g.window = g; g.self = g;
   vm.createContext(g);
-  for (const f of ["kernel/page/web/meridian-page.js", "front/parallel/web/meridian-diag.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f });
+  for (const f of ["kernel/page/web/meridian-page.js", "fixer/flow/web/meridian-diag.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f });
   return g.MeridianDiag;
 }
 /* a failure no method knows: the doctor's one step is the read-only "Show the state around the error" */
@@ -66,7 +66,10 @@ function sandbox(read) {
     jobOpen() { }, jobPoll() { }, jobCancel() { }, pjCore: () => true };
   g.window = g; g.self = g; g.crypto = { getRandomValues: a => a };
   vm.createContext(g);
-  for (const f of ["kernel/page/web/meridian-page.js", "fixer/sandbox/web/meridian-sandbox-run.js", "front/parallel/web/meridian-sandbox.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "kernel/page/web/meridian-page.js"), "utf8"), g);
+  /* Parallel hands its job runner in (kernel/page) */
+  for (const [cap, name] of [["parallel.jobOpen", "jobOpen"], ["parallel.jobPoll", "jobPoll"], ["parallel.jobCancel", "jobCancel"], ["parallel.core", "pjCore"]]) g.MeridianPage.provide(cap, () => g[name]);
+  for (const f of ["fixer/sandbox/web/meridian-sandbox-run.js", "fixer/sandbox/web/meridian-sandbox.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f });
   return g;
 }
 const GB = 1024 * 1024;   /* kB */

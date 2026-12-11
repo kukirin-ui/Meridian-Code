@@ -22,6 +22,8 @@
    two matching words (one when the query has one word), and within REL_TOP of the best card. Proven fixes are matched on
    their error signature, learned cards and recipes by their own engines' fail-closed thresholds. Nothing above the bar:
    empty: true, no policy, no text. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("router", function () { return window.MeridianRouter; });
 (function (W) {
   "use strict";
   if (W.MeridianRouter) return;
@@ -422,7 +424,7 @@
   function emit(ev, x) { (listeners[ev] || []).forEach(function (f) { try { f(x); } catch (e) { } }); }
   function key() { var s = ""; for (var i = 0; i < 5; i++) s += Math.floor(Math.random() * 16).toString(16); return s + fnv(Date.now()).slice(0, 3); }
   /* the Sandbox's own job runner (Parallel's jobOpen / jobPoll through MeridianSandbox.job), so reading follows its rules */
-  function job(cmd, ms) { var S = MeridianPage.need("parallel.sandbox"); return S && typeof S.job === "function" ? S.job(cmd, ms || 60000) : Promise.reject(new Error("The Sandbox job runner is not in this app.")); }
+  function job(cmd, ms) { var S = MeridianPage.need("sandbox"); return S && typeof S.job === "function" ? S.job(cmd, ms || 60000) : Promise.reject(new Error("The Sandbox job runner is not in this app.")); }
   var PROVEN_DIR = "\"$HOME/meridian-sandbox/gen/proven\"";
   function okId(id) { return /^[A-Za-z0-9_.-]{1,64}$/.test(String(id || "")); }
   function okRel(p) { p = String(p || ""); return p.length > 0 && p.length < 240 && p.charAt(0) !== "/" && p.indexOf("..") < 0 && /^[A-Za-z0-9._\/-]+$/.test(p); }
@@ -464,7 +466,7 @@
       if (!cards.length) return null;   /* made with the current version already, or the id matched by chance */
       var paths = (meta.files || []).filter(okRel), fixed = [];
       return paths.reduce(function (p, path) { return p.then(function () { return readProven(cid, "fixed/" + path).then(function (x) { fixed.push({ path: path, text: x }); }); }); }, Promise.resolve()).then(function () {
-        var S = MeridianPage.need("parallel.sandbox"), c = {}; Object.keys(meta).forEach(function (k) { c[k] = meta[k]; });
+        var S = MeridianPage.need("sandbox"), c = {}; Object.keys(meta).forEach(function (k) { c[k] = meta[k]; });
         c.files = fixed.map(function (f) { return { path: f.path, clean: "", broken: f.text }; });
         var used = cards.map(function (x) { return x.id + " " + x.version + " -> " + (now[x.id] || "gone"); });
         if (meta.source === "code") {
@@ -482,7 +484,7 @@
     opt = opt || {};
     if (checking) return checking;
     var ids = (changedIds || []).map(function (x) { return typeof x === "object" && x ? x.id : x; }).filter(okId);
-    var max = Math.max(1, Math.min(20, Number(opt.max) || RECHECK_MAX)), S = MeridianPage.need("parallel.sandbox");
+    var max = Math.max(1, Math.min(20, Number(opt.max) || RECHECK_MAX)), S = MeridianPage.need("sandbox");
     var rep = { ok: false, ids: ids, checked: 0, passed: 0, failed: 0, results: [], at: new Date().toISOString(), error: "" };
     if (!ids.length) { rep.ok = true; return Promise.resolve(rep); }
     if (!S || typeof S.verify !== "function" || typeof S.job !== "function") { rep.error = "The Sandbox is not in this app."; return Promise.resolve(rep); }
@@ -509,7 +511,7 @@
   /* Parallel (where the Sandbox lives): once per start, when the app has settled, changed cards get their quick sanity
      check; the new versions are accepted only after the check ran, so a missing Termux means it is tried again next time */
   function autoCheck() {
-    if (!MeridianPage.need("parallel.sandbox") || typeof MeridianPage.need("parallel.sandbox").job !== "function" || !Object.keys(seen()).length) return;
+    if (!MeridianPage.need("sandbox") || typeof MeridianPage.need("sandbox").job !== "function" || !Object.keys(seen()).length) return;
     changed().then(function (ch) {
       if (!ch.length) return;
       var ids = ch.map(function (x) { return x.id; });

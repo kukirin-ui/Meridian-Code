@@ -1722,7 +1722,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
      not renewed for three minutes), let go when it stops. The Auto feed itself is not touched: its public status is read. */
   var leased = false, leaseAt = 0;
   function leaseWatch() {
-    var A = MeridianPage.need("parallel.autofeed"), K = W.MeridianWork, st = null;
+    var A = MeridianPage.need("autofeed"), K = W.MeridianWork, st = null;
     if (!A || !A.status || !K || !K.lease) return;
     try { st = A.status(); } catch (e) { return; }
     var on = !!(st && st.running), now = Date.now();

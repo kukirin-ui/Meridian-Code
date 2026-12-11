@@ -92,7 +92,7 @@
   function timeoutFor(lang) { return /^(rust|go|cpp|typescript|java|kotlin)$/.test(lang) ? 300 : 120; }
 
   /* ---------- premium: the gates from the contract when Core's switch is off ---------- */
-  function premium() { try { return W.MeridianPremium ? W.MeridianPremium.on() : true; } catch (e) { return true; } }
+  function premium() { try { return MeridianPage.need("parallel.premium") ? MeridianPage.need("parallel.premium").on() : true; } catch (e) { return true; } }
   function capLines(n) { n = Math.max(1, Math.round(Number(n)) || 250); return premium() ? n : Math.min(n, 100); }   /* from 1 line: a real bug is often 1-3 lines */
 
   /* ---------- the model ---------- */
@@ -101,7 +101,7 @@
     return null;
   }
   function platform() {   /* 3.0.00: Chat's online seat { name, model }, asked through Chat (meridian-cloud.js), or null */
-    try { var st = W.FamilyCloud ? W.FamilyCloud.seat() : null; return st && st.ok ? st : null; } catch (e) { return null; }
+    try { var st = MeridianPage.need("parallel.cloud") ? MeridianPage.need("parallel.cloud").seat() : null; return st && st.ok ? st : null; } catch (e) { return null; }
   }
   function core() { try { return !!(W.MeridianWork && W.MeridianBus && String(MeridianWork.available()) === "1"); } catch (e) { return false; } }
   function sources() {
@@ -114,7 +114,7 @@
   var writeActive = false;
   /* one request through Core's work service; resolves { ok, text, code, err, ms } */
   /* 3.0.00: the code adapter for this language (code-py, code-c ...); a language without one gets worker-shell's base */
-  function codeSlotOf(lang) { return (W.MeridianAdapters && W.MeridianAdapters.codeSlot(lang)) || "worker-shell"; }
+  function codeSlotOf(lang) { return (MeridianPage.need("adapters") && MeridianPage.need("adapters").codeSlot(lang)) || "worker-shell"; }
   /* 3.0.30: a model request names a job (docs/ports.json models: fix, helper, judge); Core's ModelGate picks the server.
      The answer is { ok, text, code, err, ms, route }; err "no-model: ..." = no server for this job now. */
   function jobCall(job, path, body, watch) {
@@ -138,8 +138,8 @@
     return function (u) { var m = String(u || "").match(/^https?:\/\/[^\/]+(\/.*)$/); return jobCall(job, m ? m[1] : "/lora-adapters", null).then(function (r) { return { ok: r.ok, text: r.text }; }); };
   }
   function withLora(base, slot, b, job) {
-    if (!W.MeridianAdapters) return Promise.resolve(b);
-    return W.MeridianAdapters.lora(base, slot, jobGet(job || "fix")).then(function (l) { if (l) b.lora = l; return b; }, function () { return b; });
+    if (!MeridianPage.need("adapters")) return Promise.resolve(b);
+    return MeridianPage.need("adapters").lora(base, slot, jobGet(job || "fix")).then(function (l) { if (l) b.lora = l; return b; }, function () { return b; });
   }
   /* ask(messages, { via: "local"|"online", maxTokens, temperature, json }) -> { ok, text, err, tps, model }
      json (online, OpenAI-style providers): response_format json_object; a provider that refuses it (HTTP 4xx) is asked
@@ -157,7 +157,7 @@
       live[id] = "cloud";
       var opts = { id: id, temperature: temp, max_tokens: o.maxTokens || 4096 };
       if (o.jsonOn) opts.response_format = { type: "json_object" };
-      return W.FamilyCloud.chat(messages, opts).then(function (r) {
+      return MeridianPage.need("parallel.cloud").chat(messages, opts).then(function (r) {
         delete live[id];
         if (!r.ok) return { ok: false, err: r.err || "The model did not answer.", model: p.model, code: r.code || 0 };
         var text = String(r.text || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, ""), ms = r.ms || (Date.now() - t0);
@@ -505,7 +505,7 @@
   /* ---------- the ICM router: one focused skill card (a strict contract) per part, or none ---------- */
   var ROUTE_MS = 2500;
   function contract(prompt, lang, part) {
-    var R = W.MeridianRouter, none = { text: "", used: [] };
+    var R = MeridianPage.need("router"), none = { text: "", used: [] };
     if (!R || typeof R.route !== "function") return Promise.resolve(none);
     var late = new Promise(function (res) { setTimeout(function () { res(null); }, ROUTE_MS); });   /* never holds the run back */
     return Promise.race([Promise.resolve(R.route(prompt, { kind: "code", lang: lang, part: part || null })), late])
@@ -551,7 +551,7 @@
       if (!best) return null;
       return { kind: "fix", tier: "proven", lang: lang, error: { signature: signature(p.error), text: tail(p.error, 1200) }, wrong: best.wrong.slice(0, 4000), fixed: best.fixed.slice(0, 4000),
         file: best.file, line: best.line, lines: best.fixed.split("\n").length, test: { cmd: (c.build ? c.build + " && " : "") + c.cmd, hash: hash(testText) },
-        tools: W.MeridianRouter && p.cards ? W.MeridianRouter.toolsOf(p.cards) : {}, source: "code", app: "parallel", at: Date.now() };   /* "card:<id>": version of the part's contract */
+        tools: MeridianPage.need("router") && p.cards ? MeridianPage.need("router").toolsOf(p.cards) : {}, source: "code", app: "parallel", at: Date.now() };   /* "card:<id>": version of the part's contract */
     }).filter(Boolean);
   }
   function putCards(cards) {
@@ -1107,11 +1107,11 @@
       writeActive = false; liveFn = null;
       /* 3.0.00: how the language's adapter did on this task (the Adapters page in Chat) */
       try { var lg = (r && r.report && r.report.lang) || (o && o.lang) || "", fl = r && r.report && r.report.failures || [];
-        if (W.MeridianAdapters && lg) W.MeridianAdapters.outcome(codeSlotOf(lg), !!(r && r.ok), "parallel code", fl.length ? String(fl[fl.length - 1]) : ""); } catch (x) { }
+        if (MeridianPage.need("adapters") && lg) MeridianPage.need("adapters").outcome(codeSlotOf(lg), !!(r && r.ok), "parallel code", fl.length ? String(fl[fl.length - 1]) : ""); } catch (x) { }
       return r;
     }, function (e) { writeActive = false; throw e; });
   }
-  function cancel() { stopped = true; Object.keys(live).forEach(function (id) { try { if (live[id] === "cloud") W.FamilyCloud.cancel(id); else MeridianWork.cancel(id); } catch (e) { } }); }
+  function cancel() { stopped = true; Object.keys(live).forEach(function (id) { try { if (live[id] === "cloud") MeridianPage.need("parallel.cloud").cancel(id); else MeridianWork.cancel(id); } catch (e) { } }); }
 
   /* 3.0.30: one model by job (fix = Chat's main model, helper, judge), the same way through Core as ask(). The Forge's
      diagnosis panel and plan review and Recipes use it; Core's ModelGate picks the server and holds the request while it is

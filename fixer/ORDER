@@ -12,7 +12,7 @@ flow                               planned   -
 hitting-sets                       built     -
 isisnot                            built     evidence
 ladder                             built     causes, checks, kernel/proof
-audit                              proposed  ladder
+audit                              planned   ladder
 program                            built     kernel/jscompat
 error-facts                        built     program, kernel/jscompat
 recipes                            planned   -

@@ -37,7 +37,7 @@
    Counters (cases, fixed, byTemplate, byModel = byFixer + byHelper + byJudge, failed, errors, by language, and per language
    and fault kind for the generator's steering) and the last failures are kept in localStorage. */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
-MeridianPage.provide("parallel.autofeed", function () { return window.MeridianAutoFeed; });
+MeridianPage.provide("autofeed", function () { return window.MeridianAutoFeed; });
 (function (W) {
   "use strict";
 
@@ -151,7 +151,7 @@ MeridianPage.provide("parallel.autofeed", function () { return window.MeridianAu
   /* the router cards the fix was made with, as "card:<id>": version (Core keeps tools, not unknown fields), so a card
      change can be traced to the fixes that relied on it */
   function withCards(tools, cards) {
-    var R = W.MeridianRouter, more = R && typeof R.toolsOf === "function" ? R.toolsOf(cards) : {};
+    var R = MeridianPage.need("router"), more = R && typeof R.toolsOf === "function" ? R.toolsOf(cards) : {};
     Object.keys(more).forEach(function (k) { if (Object.keys(tools).length < 32) tools[k] = more[k]; });
     return tools;
   }
@@ -815,7 +815,7 @@ MeridianPage.provide("parallel.autofeed", function () { return window.MeridianAu
         /* every decision goes to Core: the route and its verdict are one episode of the Fixer's work */
         try {
           if (W.MeridianMind && typeof MeridianMind.episode === "function") {
-            var slot = (W.MeridianAdapters && W.MeridianAdapters.codeSlot && W.MeridianAdapters.codeSlot(c.lang)) || "fixer-shell";
+            var slot = (MeridianPage.need("adapters") && MeridianPage.need("adapters").codeSlot && MeridianPage.need("adapters").codeSlot(c.lang)) || "fixer-shell";
             MeridianMind.episode({ slot: slot, prompt: "Repair (" + (trace.from || "fixer") + ", " + c.lang + "): " + String((c.error && c.error.text) || "").slice(0, 1500),
               reply: JSON.stringify({ route: trace, fix: res.fix ? { by: res.fix.by, pattern: res.fix.pattern, model: res.fix.model } : null }).slice(0, 6000),
               model: res.fix ? (res.fix.by === "template" ? "template:" + res.fix.pattern : res.fix.model || "model") : "none", reward: pass ? 1 : 0, evidence: pass ? "sandbox: verify passed" : "sandbox: not fixed" });

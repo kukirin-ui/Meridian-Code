@@ -7,6 +7,17 @@
  "state": "planned",
  "purpose": "Parallel's fixer workflow: autofeed.",
  "after": [],
+ "web_after": [
+  "bus/ports",
+  "flow",
+  "sandbox",
+  "template-repair",
+  "trace-debug",
+  "kernel/page",
+  "library/mind",
+  "library/search",
+  "library/tree-link"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

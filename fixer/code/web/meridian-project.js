@@ -17,7 +17,7 @@
   function fresh() { return { step: "idle", prompt: "", own: [], plan: null, err: "", cur: -1, res: {}, integ: null, live: null, t0: 0, stop: false, via: "", saved: "", inst: null, dropAsk: -1 }; }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function CG() { return W.MeridianCodegen || null; }
-  function say(m) { try { if (W.toast) W.toast(m); } catch (e) { } }
+  function say(m) { try { if (MeridianPage.need("app.toast")) MeridianPage.need("app.toast")(m); } catch (e) { } }
   function via() { var c = CG(), s = c ? c.sources() : {}; return S.via === "online" && s.online ? "online" : s.local ? "local" : s.online ? "online" : ""; }
   function fence(t) { var m = String(t || "").match(/```[\w+-]*\n([\s\S]*?)```/); return m ? m[1] : String(t || ""); }
 
@@ -78,7 +78,7 @@
       .then(function () { return MeridianSandbox.installed(true); }).then(function (o) {
         S.inst = o; var okd = o && o[lang];
         S.installing = ""; S.err = okd ? "" : lang + " is still not installed: " + (S.instOut.split("\n").filter(Boolean).slice(-2).join(" ") || "Termux gave no answer");
-        try { if (W.MeridianWatch) MeridianWatch.say(okd ? lang + " installed in Termux" : lang + " did not install", okd ? "info" : "warn"); } catch (x) { }
+        try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").say(okd ? lang + " installed in Termux" : lang + " did not install", okd ? "info" : "warn"); } catch (x) { }
         paint();
       });
   }

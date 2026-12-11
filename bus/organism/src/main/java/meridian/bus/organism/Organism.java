@@ -48,7 +48,7 @@ public final class Organism {
         { "fetch/fetch-page", "Fetch page", "service", "built", "nullcloud", "on-demand", "0", "", "", "NullCloud's work: fetch page.", "network" },
         { "fetch/pdf", "Pdf", "service", "planned", "nullcloud", "on-demand", "0", "", "", "NullCloud's work: pdf.", "network" },
         { "fetch/studio", "Studio", "service", "planned", "nullcloud", "on-demand", "0", "", "", "NullCloud's work: studio.", "network" },
-        { "fixer/audit", "Fix audit", "store", "proposed", "parallel", "on-demand", "0", "", "fixer/ladder", "Every fix attempt kept with its evidence, so a replay shows what was tried and why.", "processor" },
+        { "fixer/audit", "Fix audit", "store", "planned", "parallel", "on-demand", "0", "", "fixer/ladder", "Every fix attempt kept with its evidence, so a replay shows what was tried and why.", "processor" },
         { "fixer/autofeed", "Autofeed", "service", "planned", "parallel", "on-demand", "0", "", "", "Parallel's fixer workflow: autofeed.", "processor" },
         { "fixer/causes", "Causes", "converter", "built", "parallel", "on-demand", "0", "", "fixer/checks", "From the causes the families proposed to the ones shown: the evidence guard, strongest first, at most three.", "processor" },
         { "fixer/checks", "Checks", "rule", "built", "parallel", "on-demand", "0", "", "fixer/families,bus/ports", "Read-only checks of an investigation and the guard that decides what is read-only.", "processor" },

@@ -692,7 +692,7 @@
    "id": "fixer/audit",
    "name": "Fix audit",
    "kind": "store",
-   "state": "proposed",
+   "state": "planned",
    "home": "parallel",
    "runs": "on-demand",
    "everyMin": 0,

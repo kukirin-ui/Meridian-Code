@@ -17,14 +17,16 @@
   "hardware/battery"
  ],
  "web_after": [
-  "engine/adapter-manager",
+  "fixer/code",
   "fixer/flow",
+  "fixer/mbd",
   "fixer/sandbox",
+  "fixer/trace-debug",
   "theme",
   "kernel/page",
   "lab/android",
-  "library/card-search",
-  "library/tree-link",
+  "lab/lab",
+  "lab/repro",
   "phone/elevation"
  ],
  "found": [],

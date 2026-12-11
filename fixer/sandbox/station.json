@@ -7,6 +7,12 @@
  "state": "planned",
  "purpose": "Parallel's fixer workflow: sandbox.",
  "after": [],
+ "web_after": [
+  "bus/ports",
+  "audit",
+  "kernel/page",
+  "library/mind"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

@@ -30,7 +30,7 @@
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function $(id) { return D.getElementById(id); }
   function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-  function say(m) { try { W.toast(m); } catch (e) { } }
+  function say(m) { try { MeridianPage.need("app.toast")(m); } catch (e) { } }
   function now() { return Date.now(); }
   function cut(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n) + "\n… (" + (s.length - n) + " more characters)" : s; }
   var ST = { PASS: "PASS", FAIL: "FAIL", BLOCKED: "BLOCKED", NOT: "NOT TESTED", UNK: "UNKNOWN" };

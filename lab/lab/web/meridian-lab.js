@@ -13,7 +13,7 @@
   function EM(s) { var X = W.MeridianRepro; try { return E(X && X.clean ? X.clean(s) : s); } catch (e) { return E(s); } }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function $(id) { return D.getElementById(id); }
-  function hist() { try { return (W.cmdHistory || JSON.parse(W.localStorage.getItem("m-history") || "[]")).slice().reverse(); } catch (e) { return []; } }
+  function hist() { try { return (MeridianPage.need("parallel.cmdHistory") || JSON.parse(W.localStorage.getItem("m-history") || "[]")).slice().reverse(); } catch (e) { return []; } }
   var L = { tab: "console", draft: null, log: [], busy: "", review: null,
     rp: { busy: "", log: [], recheck: null, rc: null, mins: {}, busyFor: {}, sel: null, tab: "overview", cap: false, q: "", find: "", form: null, checked: null, browse: null, full: null, asked: false, texts: null } };
   function repaint() { var el = $("plab"); if (el) { el.outerHTML = L.page === "repro" ? reproHtml() : recipesHtml(); bind(); } }
@@ -59,7 +59,7 @@
     if (saved.length) h += '<article class="plate"><b>Recipes</b>' + saved.map(function (r) { return '<div class="lbrow"><span><b>' + E(r.title) + '</b><small>' + E(r.status) + ' · ' + r.steps.length + ' steps · ' + r.proofs.ok + '✓ ' + r.proofs.fail + '✗</small></span><span><button class="ghost" type="button" data-labopen="' + E(r.id) + '">Open</button><button class="ghost" type="button" data-labdel="' + E(r.id) + '">Delete</button></span></div>'; }).join("") + '</article>';
     return h + '</div>';
   }
-  function runner() { return typeof W.doctorRun === "function" ? W.doctorRun() : null; }
+  function runner() { return typeof MeridianPage.need("parallel.doctorRun") === "function" ? MeridianPage.need("parallel.doctorRun")() : null; }
   function recompile(extraPost) {
     var r = L.draft, t = $("lbtitle"); if (!r) return;
     var post = r.post.map(function (p) { return p; }).concat(String(extraPost || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean));
@@ -322,7 +322,7 @@
     var b = P.sel ? list.filter(function (x) { return x.id === P.sel; })[0] : null, nf = list.filter(function (x) { return x.status === "failing" || x.status === "changed"; }).length;
     var h = '<div class="stack plab rplab" id="plab"><section class="rphero"><div class="rpart" aria-hidden="true"><i></i><i></i><b>R</b></div><div class="rpcopy"><small>Parallel · Engineering</small><h2>Repro Lab</h2>'
       + '<p>Evidence · Replay · Reduction · Verification. Every problem as a package that runs again: its files, its exact commands, what came out and the environment.</p>'
-      + '<div class="rpchips"><span>' + list.length + ' kept</span>' + (nf ? '<span class="bad">' + nf + ' failing</span>' : '') + '<span class="' + (typeof W.doctorRun === "function" ? "good" : "bad") + '">' + (typeof W.doctorRun === "function" ? "Termux linked" : "No Termux runner") + '</span><span>Runs only when you tap</span></div></div></section>'
+      + '<div class="rpchips"><span>' + list.length + ' kept</span>' + (nf ? '<span class="bad">' + nf + ' failing</span>' : '') + '<span class="' + (typeof MeridianPage.need("parallel.doctorRun") === "function" ? "good" : "bad") + '">' + (typeof MeridianPage.need("parallel.doctorRun") === "function" ? "Termux linked" : "No Termux runner") + '</span><span>Runs only when you tap</span></div></div></section>'
       + recheckHtml();
     if (P.cap || !list.length) h += captureHtml();
     h += '<div class="rpwb">' + libraryHtml(list, V, P.sel) + (b ? detailHtml(b) + railHtml(b) : '') + '</div>';
@@ -436,7 +436,7 @@
     if (a === "fix") {
       var b = X.get(rid); if (!b || !Rc()) return;
       L.fixFor = rid; L.page = "recipes"; L.tab = "words"; L.draft = null; L.log = [];
-      if (W.goNav) W.goNav({ view: "tools", more: "recipes", openCmd: "" });
+      if (MeridianPage.need("parallel.goNav")) MeridianPage.need("parallel.goNav")({ view: "tools", more: "recipes", openCmd: "" });
       setTimeout(function () { var w = $("lbwords"); if (w) w.value = "Fix this problem: " + b.title + ". Failure: " + b.sig + ". Commands: " + b.cmds.join(" ; ") + (b.hypothesis ? ". Likely cause: " + b.hypothesis.text : "") + (b.minimized ? "\nSmallest case:\n" + b.minimized.excerpt : ""); }, 60);
       return;
     }
@@ -450,12 +450,12 @@
   /* Forge's "Keep as a problem" and anything else that kept one: show it */
   function openProblem(rid) {
     L.rp.sel = rid; L.rp.tab = "output"; L.rp.cap = false; L.page = "repro";
-    if (W.goNav) W.goNav({ view: "labs", more: "repro", openCmd: "" }); else repaint();   /* 3.0.17: Repro Lab lives in Labs */
+    if (MeridianPage.need("parallel.goNav")) MeridianPage.need("parallel.goNav")({ view: "labs", more: "repro", openCmd: "" }); else repaint();   /* 3.0.17: Repro Lab lives in Labs */
   }
 
   /* ---------------------------------------------------------------- wiring */
   function bind() {
-    if (Rp() && typeof W.doctorRun === "function") Rp().use(W.doctorRun());
+    if (Rp() && typeof MeridianPage.need("parallel.doctorRun") === "function") Rp().use(MeridianPage.need("parallel.doctorRun")());
     if (L.page === "repro") order();
     if (L.page === "repro" && Rp() && !L.rp.asked) { L.rp.asked = true; Rp().needsRecheck().then(function (n) { if (n.list.length) { L.rp.recheck = n; repaint(); } }); }
   }

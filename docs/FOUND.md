@@ -38,7 +38,7 @@ refuses an `assets.json` entry inside `found/`. A station's `found/` is the old 
 | `engine/speed-predictor` | built | 1 | replaced: reference only |
 | `engine/start-port` | built | 2 | replaced: reference only |
 | `fetch/fetch-page` | built | 3 | replaced: reference only |
-| `fixer/audit` | proposed | 1 | awaiting rewrite: reference only |
+| `fixer/audit` | planned | 1 | awaiting rewrite: reference only |
 | `fixer/causes` | built | 1 | replaced: reference only |
 | `fixer/checks` | built | 1 | replaced: reference only |
 | `fixer/code-slice` | built | 1 | replaced: reference only |
