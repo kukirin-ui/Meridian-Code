@@ -1,5 +1,9 @@
 # Library
 
+<!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
+22 stations: 20 built, 2 planned. The full list with evidence is in docs/INVENTORY.md.
+<!-- INVENTORY-END -->
+
 The knowledge: the pack of 3559 cards and its search, what a model gets with a question, the vector store, and the fix
 library's own cards (what a card is, which cards are the same, how they merge, how they rank, what they become in the
 Knowledge Tree).
