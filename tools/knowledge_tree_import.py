@@ -108,7 +108,7 @@ def parse_card(path):
 
 Q_PATTERNS = [re.compile(p) for p in (r"^\*\*Q\d*[.:]\s*(.+?)(?:\*\*)?\s*$", r"^#{3} Q\d+[.:]\s*(.+?)\s*$", r"^\d+\.\s+\*\*Q:\s*(.+?)\*\*\s*$",
                                                                  r"^\*\*Question \d+:\*\*\s*(.+?)\s*$")]
-CHILD = re.compile(r"^#{2,3} (?:[A-Z]-\d{2}\.[\w.-]+|\d+\.)\s*[—.-]?\s*(.+)$")
+CHILD = re.compile(r"^#{2,3} ([A-Z]-\d{2}\.[\w.-]+|\d+\.)\s*[—.-]?\s*(.+)$")
 STOP = re.compile(r"^(#{2,3} (?!Q\d)|\*\*(Evidence boundary|Practice evidence|Source|Operating method|Diagnosis|Mastery|Purpose)|---)")
 
 
@@ -118,7 +118,7 @@ def parse_subtree(path):
     for line in open(path, encoding="utf-8").read().split("\n"):
         h = CHILD.match(line)
         if h and not re.match(r"^#{2,3} (Parent|Operating model|Source|Subtree|Branches|Evidence|Inputs)", line):
-            cur = {"title": h.group(1).strip(), "qa": []}; kids.append(cur); qa = None; continue
+            cur = {"id": h.group(1), "title": h.group(2).strip(), "qa": []}; kids.append(cur); qa = None; continue
         q = next((p.match(line) for p in Q_PATTERNS if p.match(line)), None)
         if q and cur is not None:
             qa = [q.group(1).strip(), ""]; cur["qa"].append(qa); continue
@@ -128,13 +128,27 @@ def parse_subtree(path):
     return {"children": kids}
 
 
+ADDITIONS = os.path.join(ROOT, "library", "pack", "data", "kt-subtree-additions.md")
+
+
+def load_additions():
+    """the questions added where the package had too few: {sub-card id: [(q, a)]}"""
+    if not os.path.isfile(ADDITIONS): return {}
+    return {k["id"]: k["qa"] for k in parse_subtree(ADDITIONS)["children"]}
+
+
 def check_subtrees(pkg, known):
     """every subtree: its parent exists, it has children, every child has questions with answers"""
     rows, problems = [], []
+    extra = load_additions()
+    used = set()
     for f in sorted(glob.glob(os.path.join(pkg, "subtrees", "*_SUBTREE.md"))):
         pid = os.path.basename(f).split("_")[0]
         t = parse_subtree(f)
         kids = t["children"]
+        for k in kids:
+            if k["id"] in extra and k["id"] not in used:
+                k["qa"] += extra[k["id"]]; used.add(k["id"])
         qn = sum(len(k["qa"]) for k in kids)
         rows.append((pid, len(kids), qn))
         if pid not in known: problems.append((pid, "parent card is not in the registries"))
@@ -143,6 +157,7 @@ def check_subtrees(pkg, known):
             if not k["qa"]: problems.append((pid, "sub-card without questions: " + k["title"][:50]))
             for q, a in k["qa"]:
                 if not a: problems.append((pid, "question without an answer: " + q[:50]))
+    for k in sorted(set(extra) - used): problems.append((k, "an added question set has no sub-card with this id"))
     return rows, problems
 
 
