@@ -14,10 +14,10 @@ import java.util.Map;
 public final class Registry {
     /** one function of the system */
     public static final class Node {
-        public final String id, name, kind, state, home, runs, repair, purpose; public final int everyMin; public final List<String> depends;
+        public final String id, name, kind, state, home, runs, repair, purpose, category; public final int everyMin; public final List<String> depends;
         Node(String[] r) {
             id = r[0]; name = r[1]; kind = r[2]; state = r[3]; home = r[4]; runs = r[5]; everyMin = Integer.parseInt(r[6]); repair = r[7];
-            depends = r[8].isEmpty() ? List.of() : List.of(r[8].split(",")); purpose = r[9];
+            depends = r[8].isEmpty() ? List.of() : List.of(r[8].split(",")); purpose = r[9]; category = r.length > 10 ? r[10] : "";
         }
         public boolean built() { return "built".equals(state); }
     }
@@ -34,6 +34,8 @@ public final class Registry {
     public List<Node> all() { return new ArrayList<>(nodes.values()); }
     /** the functions an area (module) holds, e.g. engine */
     public List<Node> area(String area) { List<Node> o = new ArrayList<>(); for (Node n : nodes.values()) if (n.id.startsWith(area + "/")) o.add(n); return o; }
+    /** functions grouped under one system category from atlas/system.json */
+    public List<Node> category(String category) { List<Node> o = new ArrayList<>(); for (Node n : nodes.values()) if (n.category.equals(category)) o.add(n); return o; }
     /** the functions that run in an app (core, chat, gaming, parallel, nullcloud) */
     public List<Node> home(String app) { List<Node> o = new ArrayList<>(); for (Node n : nodes.values()) if (n.home.equals(app)) o.add(n); return o; }
     /** who needs this function directly */
