@@ -8,7 +8,10 @@
  "purpose": "a model's turn with tools (Chat's agent): turn.",
  "after": [
   "front/shell",
-  "phone/net-switch"
+  "phone/net-switch",
+  "fetch/fetch-page",
+  "library/card",
+  "library/learn-export"
  ],
  "found": [
   {

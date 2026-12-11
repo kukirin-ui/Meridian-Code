@@ -24,7 +24,12 @@
   "phone/net-switch",
   "phone/termux-jobs",
   "update/setup",
-  "voice/ears"
+  "voice/ears",
+  "engine/stop-port",
+  "hardware/memory-guard",
+  "library/card",
+  "library/learn-export",
+  "peer/mesh"
  ],
  "found": [],
  "runs": "on-demand",

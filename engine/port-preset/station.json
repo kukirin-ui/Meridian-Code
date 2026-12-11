@@ -6,7 +6,10 @@
  "kind": "store",
  "state": "built",
  "purpose": "Every port's preset (role, build, model, flags) in one format: kept, checked and changed here, the same way for every port.",
- "after": [],
+ "after": [
+  "kernel/text",
+  "phone/termux-jobs"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

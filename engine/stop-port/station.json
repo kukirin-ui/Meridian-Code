@@ -6,7 +6,10 @@
  "kind": "script",
  "state": "built",
  "purpose": "Stops what runs on one port and nothing else (TERM, 10 s, KILL).",
- "after": [],
+ "after": [
+  "port-preset",
+  "phone/termux-jobs"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

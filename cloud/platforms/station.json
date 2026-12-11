@@ -7,7 +7,8 @@
  "state": "planned",
  "purpose": "online models, only when the owner sets them up and the internet switch allows: platforms.",
  "after": [
-  "kernel/json"
+  "kernel/json",
+  "engine/model-store"
  ],
  "found": [
   {

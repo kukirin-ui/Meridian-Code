@@ -6,7 +6,9 @@
  "kind": "service",
  "state": "built",
  "purpose": "NullCloud's work: fetch page.",
- "after": [],
+ "after": [
+  "lang/translate"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

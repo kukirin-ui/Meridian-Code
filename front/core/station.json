@@ -38,7 +38,8 @@
   "hardware/memory-guard",
   "hardware/battery",
   "library/learn-export",
-  "update/setup"
+  "update/setup",
+  "fixer/checks"
  ],
  "found": [],
  "runs": "on-demand",

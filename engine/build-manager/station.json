@@ -6,7 +6,13 @@
  "kind": "service",
  "state": "found",
  "purpose": "One build per preset, built once, copied into each world that uses it; never two builds at a time.",
- "after": [],
+ "after": [
+  "port-preset",
+  "hardware/system",
+  "phone/termux-jobs",
+  "bench-runner",
+  "residency-manager"
+ ],
  "found": [
   {
    "repo": "clean-meridian",

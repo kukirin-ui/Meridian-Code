@@ -65,6 +65,9 @@ def main():
             continue
         for mm in re.finditer(r'"([^"]*/found/[^"]*)"', txt):
             errs.append(os.path.relpath(aj, ROOT) + ": ships a found/ reference copy: " + mm.group(1))
+    # the pages' hidden coupling (docs/JS_COUPLING.md): no new undeclared call between stations' page code, and the list only shrinks
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "jsdeps.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # the station inventory (docs/INVENTORY.md, the counts in each area's CONTEXT.md) is generated from the stations
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "genstations.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
