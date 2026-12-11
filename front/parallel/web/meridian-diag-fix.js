@@ -37,8 +37,8 @@
                limit: each line's model is whatever is picked in Chat; only the phone's free memory decides.
      4. apply  regions go back into the whole file, bottom-up, only inside the lines the model was shown.
    The fix ladder, driven by meridian-autofeed.js:  x program, e error, V Sandbox verdict, D debugger view, T failed tries
-     f_k = F(x, e, D(x), T)                 line 1, the fixer (8080): up to 12 small patches;  V(f_k) = 1 -> fixed
-     h   = H(x, e, T, D(f*))                line 2, the helper (8081): the problem seen anew;   V(h) = 1 -> fixed
+     f_k = F(x, e, D(x), T)                 line 1, the fixer (the job's first server: Seat 2 with its adapters, 8081): up to 12 small patches;  V(f_k) = 1 -> fixed
+     h   = H(x, e, T, D(f*))                line 2, the helper (the main model, the MoE, 8080; 8081 only when it is down): the problem seen anew;   V(h) = 1 -> fixed
      j   = J(x, e, T, D(h))                 line 3, the judge (8082);                         V(j) = 1 -> fixed, else not fixed
    T holds every distinct attempt that failed, from every line, and Core's lessons for the error: a reply that repeats one
    is not run again. fixCase(c, { role: "helper", history, debug, lessons }) asks one line; roles() says which Chat publishes.
@@ -748,7 +748,7 @@
     });
   }
   /* ---------- the model lines (3.0.37: the Framework) ----------
-     Chat runs each line on its own llama-server (1 fixer 8080, 2 helper 8081, 3 judge 8082) and writes how it starts each
+     Chat runs each line on its own llama-server (1 fixer: 8081 with its adapters, 2 helper: the main model 8080, 3 judge 8082) and writes how it starts each
      one to ~/.meridian/ports/<port>/start.sh. Core starts a line: a job that finds its server down gets it started by Core
      (docs/ports.json models, keep and idle), and line(role) asks Core for it at once (a "wake" job). Core keeps this line
      if it already answers; else, only when the phone lacks the real RAM its model needs, it stops the other on-demand
@@ -760,8 +760,8 @@
   function portOf(url) { var m = /:(\d+)(?:\/|$)/.exec(String(url || "")); return m ? Number(m[1]) : 0; }
   function roleEngine(role) { var e = engine(); return role === "fixer" || !role ? e : e && e[role] && e[role].url ? e[role] : null; }
   /* Core's "wake" job for this line's port; resolves { out } with the start's own words (READY, UP, STOPPED, NOMEM, NOWAKE) */
-  function coreWake(role) {
-    var e = roleEngine(role), port = e ? portOf(e.url) : 0, id = "fw" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function coreWake(role, asRole) {
+    var e = roleEngine(asRole || role), port = e ? portOf(e.url) : 0, id = "fw" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (!port) return Promise.resolve({ out: "NOWAKE" });
     return coreStart("wake", id, JSON.stringify({ job: String(port) })).then(function () {
       return new Promise(function (resolve) {
@@ -781,7 +781,10 @@
     if (!coreInstalled()) return Promise.resolve(online ? { ok: true, online: true } : { ok: false, why: CORE_NEED + " It is not installed, or Parallel may not use it yet (open Core once)" });
     if (lineBusy[role]) return lineBusy[role];
     if (lineFail[role] && Date.now() - lineFail[role].at < LINE_PAUSE_MS) return Promise.resolve({ ok: false, why: lineFail[role].why });
-    var pr = coreWake(role).then(function (r) {
+    /* 3.0.39 line 2 is the main model first (the router's helper job: 8080, else Seat 2): wake Chat's main engine, and Chat's helper only
+       when the main one cannot start (online or custom engine, no file, no memory) */
+    var wakeIt = role !== "helper" ? coreWake(role) : coreWake(role, "fixer").then(function (r) { return /READY/.test(String(r.out || "")) ? r : coreWake(role); });
+    var pr = wakeIt.then(function (r) {
       var out = String(r.out || ""), nm = /NOMEM (\d+) (\d+)(?: (\d+))?/.exec(out);
       if (/READY/.test(out)) {
         var rp = /RAMPLUS (\d+) (\d+) (\d+)/.exec(out);

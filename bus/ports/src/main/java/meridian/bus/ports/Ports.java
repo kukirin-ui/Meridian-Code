@@ -5,7 +5,7 @@ package meridian.bus.ports;
 public final class Ports {
     private Ports() { }
     /** the topology's fingerprint (tools/genports.py topo()): the same string is in meridian-bus.js */
-    public static final String TOPO = "8bcd7c2607e7";
+    public static final String TOPO = "a8a61c124d62";
     public static final String[][] APPS = {
         { "core", "com.meridian.core" },
         { "chat", "com.meridian.chat" },
