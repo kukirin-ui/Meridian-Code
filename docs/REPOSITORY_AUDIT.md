@@ -19,7 +19,7 @@
 **Workflow `check`:**
 - **Stations:**
   - `python3 tools/check.py --check`: station metadata, unknown fields, `merged` targets, loops across areas, layers, the generated registry, ports, secrets, the Termux bundle, the inventory, the page coupling, and `found/` kept out of the apps;
-  - `python3 tools/test_check.py`: 17 negative cases, each breaking one rule and expecting the checker to fail with that rule's message.
+  - `python3 tools/test_check.py`: 22 negative cases, each breaking one rule and expecting the checker to fail with that rule's message.
 - **Code:** `gradle test`.
   - That includes the Library parity test `SameAsOldEngineTest`: 1,347 recorded questions, the same cards in the same order, scores to 1e-9, all five model sizes; the fixture is versioned in git.
   - It includes the contract tests listed in `docs/OWNERSHIP.md`.
@@ -32,8 +32,8 @@
 | | work | done here | open |
 |---|---|---|---|
 | A | baseline | branch relation recorded; `work` merged so nothing on it can be lost; checks and CI IDs recorded; two local-only test failures explained (one fixed) | `third/qrcodegen` fails `-Werror` on JDK 20+ (vendored upstream code) |
-| B | ownership | `docs/OWNERSHIP.md`; one layer file enforced on every `after`, `web_after` and page use; the page graph read by a scope analysis; 228 declarations moved to their owners, upward and looping uses replaced by a redraw slot, events and slots (`front/chat-kit`) | the MASTER corrections still open are listed in OWNERSHIP |
-| C | six overlaps | C3 resolved and tested; C2 decided as intentionally separate; Parallel's second read-only guard removed | C1, C4, C5, C6: decided, each with the exact next step and why it waits (C1 and C6 change what the phone does) |
+| B | ownership | `docs/OWNERSHIP.md`; one layer file enforced on every `after`, `web_after` and page use; the page graph read by a scope analysis; 228 declarations moved to their owners, upward and looping uses replaced by a redraw slot, events and slots (`front/chat-kit`); the 143 guarded upward uses ("optional hooks") are gone: data moved down to its owner, and where a lower part needs a higher one the higher part hands it in through `kernel/page` (60 named capabilities, each with its owner, checked) | the MASTER corrections still open are listed in OWNERSHIP |
+| C | six overlaps | C1, C3, C4, C6 resolved and tested; C2 decided as intentionally separate; C5: one result shape written by both methods; Parallel's second read-only guard removed | C5: Model Lab's own result list does not read from the Mind yet |
 | D | contracts, integrated | contracts written for the boundaries changed here: `fixer.readonly`, the `engine.memory` consumer test; "connected" in the engine's CONTEXT now says only what code calls | no `integrated` state: the inventory's "used by" is structural only, and a station counts as integrated when a test shows the call (stated in `tools/genstations.py`) |
 | E | Kernel | Kernel's direction enforced by layers (kernel depends only on kernel) | `library/search`'s hand-written BM25, the Mind's in-page BM25, the pages' own Beta sampling: recorded in DUPLICATES with next steps |
 | F | Library | parity test runs in CI, fixture versioned, the old engines only in `found/` | `meridian-mind.js`'s in-page ranking needs the owner's decision |
@@ -59,7 +59,13 @@
 5. **Doctor steps:**
    - A read step whose command contains `"$(…)"` or a value the shell fills in is now judged properly. A step that only reads but used to be sent to review now runs as a check.
    - When Core did not answer, the step says so and asks again before it runs.
-6. **Chat:** nothing should look or act differently. The same page loads; only who owns each piece changed. Test on the phone:
+6. **Sandbox memory (Parallel):** the Sandbox's budget is 85 % of the free real RAM (a loaded 8080 model is already not free). Settings › Parallel › "RAM Plus for the Sandbox" (off by default) adds the free RAM Plus. A session waits in the queue until its memory fits; a heavy task may use up to the whole budget.
+7. **Chat's model fallback (C1):** before each answer Chat asks Core which seat answers; when 8080 fails mid-answer, Core answers 8081 and Chat sends it there with 8081's model settings. One call to Core before each turn.
+8. **Starting a model needs Core (C6):** without Meridian Core, Chat no longer starts a model server itself; it says "Meridian Core starts the model servers".
+9. **Auto-tweak on the Exynos 2600 (C4):** it now starts from the measured set: flash attention off, K cache f16.
+10. **Benchmarks are kept (C5):** every benchmark run and every setup Auto-tweak confirms is written to the Mind as a build card.
+11. **Hooks between the parts of a page:** the theme, the shell and the engine's pages now ask for what an app hands in (`kernel/page`). A hook that tested `window.X` for a name declared with `let`/`const` never fired before and fires now. The Android Lab's self-check runs to the end in Parallel (it stopped with a TypeError before).
+12. **Chat, apart from 7–10:** nothing should look or act differently. The same page loads; only who owns each piece changed. Test on the phone:
    - a chat turn;
    - Tweaks › a model's settings;
    - a model download finishing (it joins the list);

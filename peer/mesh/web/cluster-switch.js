@@ -228,7 +228,7 @@
       if (u === "down") downs.push(all[i]);
     }
     var unk = all.filter(function (n) { return downs.indexOf(n) < 0; });
-    var hereOk = false; try { hereOk = !!(appId && window.MeridianRoster && MeridianRoster.has(appId)); } catch (e) {}
+    var hereOk = false; try { hereOk = !!(appId && MeridianPage.need("shell.roster") && MeridianPage.need("shell.roster").has(appId)); } catch (e) {}
     return { where: hereOk ? "local" : "none", candidates: unk, down: downs, app: appId, live: live(r) };
   }
   function readStateSafe() { try { return readState(); } catch (e) { return { err: String(e) }; } }

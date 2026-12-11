@@ -37,7 +37,8 @@ public final class Proven {
         List<Ranked> r = new ArrayList<>();
         for (Map<String, Object> row : mind.cards("build-" + port + "-")) {
             BuildCard c = BuildCard.of((String) row.get("body")); Trust t = Trust.of((String) row.get("trust"));
-            if (c != null && c.ok && t.ordinal() >= Trust.OBSERVED.ordinal()) r.add(new Ranked((String) row.get("id"), c, t));
+            /* only what the serving path measured: llama-bench's kernel numbers are not comparable (BuildCard, C5) */
+            if (c != null && c.ok && BuildCard.SERVER.equals(c.method) && t.ordinal() >= Trust.OBSERVED.ordinal()) r.add(new Ranked((String) row.get("id"), c, t));
         }
         r.sort(Comparator.comparingDouble((Ranked x) -> -x.card.tgTps).thenComparingDouble(x -> -x.card.ppTps).thenComparingLong(x -> x.card.rssMb));
         return r.subList(0, Math.min(n, r.size()));

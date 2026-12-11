@@ -1,4 +1,8 @@
 /* The page's state, data and start-up; loaded last (moved from the old apps/chat/web/chat.js; edited here from now on). */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("app.settings", function () { return window.mshellSettings; });
+MeridianPage.provide("chat.teacherItemSlots", function () { return window.teacherItemSlots; });
+MeridianPage.provide("chat.teacherReady", function () { return window.teacherReady; });
 
 if(!Array.isArray(cfg.seats) || !cfg.seats.length) cfg.seats = defaultCfg.seats.map(function(s){ return Object.assign({}, s); });
 cfg.seats = cfg.seats.map(function(s){ return normalizeSeat(s); });

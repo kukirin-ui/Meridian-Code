@@ -14,6 +14,8 @@
    2. The status. What started, stopped or failed anywhere in the family, as it happens: MeridianWatch.say(what, level)
       writes the family's event log (evr.log); every app shows a new warning or error from any app for a few seconds at the
       top, and a tab on the left edge opens the list (newest first, which app, when) with the memory state from Core. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; });
 (function () {
   "use strict";
   var W = window, D = document;

@@ -128,7 +128,7 @@
   /* the CMake settings of a preset: Tweaks › Build's defaults (or the owner's own, "mine"), always static and without the
      comparison, so a pod needs nothing outside its folder */
   function buildCfg(v) {
-    var TP = W.TweaksPro; if (!TP || v === "package") return null;
+    var TP = MeridianPage.need("build.tweakspro"); if (!TP || v === "package") return null;
     var b = {};
     if (v === "mine") b = JSON.parse(JSON.stringify(TP.cfg()));
     else TP.cats.forEach(function (c) { c.items.forEach(function (it) { b[it.k] = Array.isArray(it.def) ? it.def.slice() : it.def; }); });
@@ -141,7 +141,7 @@
     return b;
   }
   function key(b) {
-    var t = JSON.stringify([b.repo, b.ref, W.TweaksPro.cmakeArgs(b), b.targets.slice().sort(), b.cflags || ""]), h = 5381;
+    var t = JSON.stringify([b.repo, b.ref, MeridianPage.need("build.tweakspro").cmakeArgs(b), b.targets.slice().sort(), b.cflags || ""]), h = 5381;
     for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
     return ("0000000" + h.toString(16)).slice(-8);
   }
@@ -152,7 +152,7 @@
     var v = profile(port), P = dir(port), b = buildCfg(v), N = Number(port);
     if (!b) return '# port ' + N + ': ' + label(v) + '\nP=' + P + '\nrm -rf "${P:?}/bin" "${P:?}/build.json"; echo "OK port ' + N + ': ' + label(v) + '"\n';
     var K = key(b), S = "$HOME/.meridian/builds/" + K;
-    var run = W.TweaksPro.script(b, null, { out: S + "/bin.new", bdir: "build-" + K });
+    var run = MeridianPage.need("build.tweakspro").script(b, null, { out: S + "/bin.new", bdir: "build-" + K });
     /* one build at a time (they share the source folder); bin.new becomes bin only when the build is done */
     var go = 'S=' + S + '\ncd "${S:?}" || exit 1\necho $$ > pid\nwhile ! mkdir $HOME/.meridian/builds/.lock 2>/dev/null; do echo "RUNNING $(date +%s) waiting" > state; sleep 20; done\n'
       + 'termux-wake-lock 2>/dev/null\necho "RUNNING $(date +%s)" > state\nrm -rf "${S:?}/bin.new"\nsh run.sh > log 2>&1; c=$?\n'

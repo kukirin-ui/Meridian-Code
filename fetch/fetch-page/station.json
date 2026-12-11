@@ -12,7 +12,8 @@
   "kernel/text",
   "lang/translate",
   "library/learn-gate",
-  "library/search"
+  "library/search",
+  "phone/net-switch"
  ],
  "found": [
   {

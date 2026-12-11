@@ -10,9 +10,12 @@
   "gguf-reader"
  ],
  "web_after": [
+  "bus/ports",
   "port-preset",
   "start-port",
   "front/chat-kit",
+  "kernel/page",
+  "kernel/text",
   "phone/termux-jobs"
  ],
  "found": [

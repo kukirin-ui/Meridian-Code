@@ -17,6 +17,7 @@
  "web_after": [
   "stop-port",
   "front/chat-kit",
+  "kernel/page",
   "phone/termux-jobs"
  ],
  "found": [

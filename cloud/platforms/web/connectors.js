@@ -35,7 +35,7 @@
 
   function ghBody() {
     var c = conn("gh"), L = gh.tree ? gh.tree.filter(function (f) { return !gh.filter || f.path.toLowerCase().indexOf(gh.filter.toLowerCase()) >= 0; }) : [];
-    var h = (window.MeridianLinks ? '<p class="x-sec2">Open on GitHub</p>' + window.MeridianLinks.row("code") : '') + '<div class="x-card"><div class="x-cardh"><b>Account</b><span class="' + (c.token ? "ok" : "") + '">' + (c.token ? (c.user ? "@" + esc(c.user) : "Token saved") : "No token") + '</span></div>'
+    var h = (MeridianPage.need("shell.links") ? '<p class="x-sec2">Open on GitHub</p>' + MeridianPage.need("shell.links").row("code") : '') + '<div class="x-card"><div class="x-cardh"><b>Account</b><span class="' + (c.token ? "ok" : "") + '">' + (c.token ? (c.user ? "@" + esc(c.user) : "Token saved") : "No token") + '</span></div>'
       + '<p class="x-muted">' + (c.token ? "Private repositories you can read, and a higher rate limit." : "Public repositories work without a token. A fine-grained token with read access adds private ones.") + '</p>'
       + '<input id="cghtok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (c.token ? "Saved · paste a new token to replace it" : "github_pat_… or ghp_…") + '">'
       + '<div class="x-btns"><button type="button" class="x-btn" id="cghsave"' + (gh.busy ? " disabled" : "") + '>' + (gh.busy === "tok" ? "Checking…" : "Save token") + '</button>' + (c.token ? '<button type="button" class="x-btn ghost danger" id="cghrm">Remove token</button>' : '') + '</div></div>'
@@ -83,7 +83,7 @@
 
   function hfBody() {
     var c = conn("hf");
-    return (window.MeridianLinks ? '<p class="x-sec2">Open on huggingface.co</p>' + window.MeridianLinks.row("models") : '') + '<div class="x-card"><div class="x-cardh"><b>Account</b><span class="' + (c.token ? "ok" : "") + '">' + (c.token ? (c.user ? esc(c.user) : "Token saved") : "No token") + '</span></div>'
+    return (MeridianPage.need("shell.links") ? '<p class="x-sec2">Open on huggingface.co</p>' + MeridianPage.need("shell.links").row("models") : '') + '<div class="x-card"><div class="x-cardh"><b>Account</b><span class="' + (c.token ? "ok" : "") + '">' + (c.token ? (c.user ? esc(c.user) : "Token saved") : "No token") + '</span></div>'
       + '<p class="x-muted">Public models download without a token. A read token adds gated models (after you accept their terms on huggingface.co) and your private ones. Local models sends it with each download.</p>'
       + '<input id="chftok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (c.token ? "Saved · paste a new token to replace it" : "hf_…") + '">'
       + '<div class="x-btns"><button type="button" class="x-btn" id="chfsave"' + (hf.busy ? " disabled" : "") + '>' + (hf.busy ? "Checking…" : "Save token") + '</button>' + (c.token ? '<button type="button" class="x-btn ghost danger" id="chfrm">Remove token</button>' : '') + '<button type="button" class="x-btn ghost" data-xgo="mesh">Download models</button></div>'

@@ -8,6 +8,8 @@
    - promptLine(size): the live roster and the commands for the model, so it only offers apps that are installed.
    - proposals(reply): RUN_COMMAND: lines a model wrote → buttons the person taps (and confirms); the model never runs them.
    Changing anything still goes through the person's tap and Core; Termux/agent commands keep their own yes. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("shell.roster", function () { return window.MeridianRoster; });
 (function () {
   "use strict";
   if (window.MeridianRoster) return;

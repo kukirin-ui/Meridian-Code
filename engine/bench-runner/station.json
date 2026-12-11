@@ -13,9 +13,13 @@
   "library/mind"
  ],
  "web_after": [
+  "bus/ports",
   "stop-port",
+  "fixer/sandbox",
   "front/chat-kit",
   "hardware/cpu-clusters",
+  "hardware/system",
+  "kernel/page",
   "phone/termux-jobs"
  ],
  "found": [

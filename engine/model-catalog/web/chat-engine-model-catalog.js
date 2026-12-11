@@ -14,7 +14,7 @@ function jobHint(j) { return (JOB_HINT[uiLang()] || JOB_HINT.en)[j]; }
 /* where a model's size came from (stored in English, shown in the page's language) */
 function srcName(s) { return (s); }
 
-const ADAPTER_SLOTS = (window.MeridianAdapters && MeridianAdapters.SLOTS) || {};
+const ADAPTER_SLOTS = (MeridianPage.need("adapters") && MeridianPage.need("adapters").SLOTS) || {};
 let meshTileOpen = "";
 
 function meshName(id) { const m = meshModels().find(function (x) { return x.id === id; }); return m ? m.name : id; }

@@ -8,23 +8,19 @@ Each entry was compared at source level. The register records:
 
 "Resolved" means one implementation decides and a test pins the caller to it.
 
-## C1. Model fallback — decided, not yet migrated
+## C1. Model fallback — resolved
 
 - **Candidates:**
-  - `engine/router` `Router.resolve` (chain jobs: the first server of the job's order that is up and not cooling down; `Breaker` cools a failed port for 60 s), run by `core/work` `WorkService` `http` with a `job`.
-  - `agent/turn` `coreAnswerNow`: Chat sends a direct `url` for 8080. When the answer matches `SEAT1_DOWN` (connection refused …), it retries once on the helper seat with that seat's model.
-- **How they differ:**
-  - The router also handles busy and loading servers, holds another app's job on Chat's seat, wakes a server and records the route.
-  - Chat's retry only reacts to a dead connection.
-  - Chat computes the request body for seat 1's model before it knows where the request goes: adapters (`lora`), sampling and thinking are per model.
+  - `engine/router` `Router.resolve` (chain jobs: the first server of the job's order that is up and not cooling down; `Breaker` cools a failed port for 60 s), run by `core/work` `WorkService`.
+  - `agent/turn` `coreAnswerNow`: Chat sent a direct `url` for 8080 and, when the answer matched `SEAT1_DOWN` (connection refused …), retried once on the helper seat.
 - **Canonical owner:** `engine/router` (fallback is a routing decision; Core is the final authority over servers).
-- **Why it is not migrated yet:** sending `{job:"chat"}` instead of a `url` would let Core route a body built for seat 1's model to 8081, whose adapters are numbered differently.
-- **Next step:**
-  1. Add a read-only `route` kind to `WorkService`, which answers `Router.resolve` without holding.
-  2. Chat asks where the request goes, builds the body for that port's model, and sends it there.
-  3. On a dead connection it asks `route` again: the `Breaker` now cools 8080, so the router answers 8081.
-  4. `coreAnswerNow`'s own `SEAT1_DOWN` decision is then deleted.
-- **Test:** a JVM test of `route`, and a phone test of seat 1 stopped mid-answer.
+- **What was done:**
+  1. `WorkService` has a read-only `route` kind: it answers `Router.resolve(job)` (the port, and a route record) without holding a server.
+  2. Before each answer Chat asks `route` for `{job:"chat"}` and builds the body for that port's model (adapters, sampling and thinking are per model), so a body made for 8080's model never goes to 8081.
+  3. After a failed answer (not stopped by the user) Chat asks `route` again; the `Breaker` now cools 8080 and Core answers 8081.
+  4. `SEAT1_DOWN` and Chat's own retry are deleted.
+- **Test:** `engine/router` `RouterTest.aRouteAfterADeadSeat1IsSeat2`. On the phone: stop 8080 in the middle of an answer.
+- **Cost:** one call to Core before each Chat turn (a few milliseconds through the work bridge; 8 s timeout, then 0 = no route).
 
 ## C2. Model routing — intentionally separate, boundary written down
 
@@ -43,47 +39,32 @@ Each entry was compared at source level. The register records:
   - The tier and the 6 GB budget stay in `moe.js`: they are the MoE master's policy, not an estimate.
 - **Test:** `engine/fit` `MoeFitContractTest`: resident part only, whole model without streaming, no estimate means not known.
 
-## C4. Configuration presets — decided, not yet migrated
+## C4. Configuration presets — resolved
 
-- **Candidates:**
-  - `engine/proven-settings/web/soc-presets.js`: per-SoC starting points with sources.
-  - `engine/proven-settings/conf/baselines.json`: per-model starting points, read by Java `Tune`.
-  - `engine/build-manager/web/tweaks-pro.js` `BUILTIN`: named one-tap run sets.
-  - `ports/<PORT>/conf/preset.env`: what a port runs now.
-- **How they differ:** each answers a different question (the device, the model, a named bundle, the port's current run). But the S26 numbers appear three times:
-  - `soc-presets.js`'s `exynos2600`;
-  - the `BUILTIN` "Alen S26 (measured)" set;
-  - a `baselines.json` row that says it is "the measurement in Chat's SoC presets".
-- **Canonical owner:** `engine/proven-settings`, for measured device facts.
-- **Next step:**
-  1. Move `soc-presets.js`'s list into `engine/proven-settings/conf/soc-presets.json`, read by both the page and `Tune`.
-  2. `BUILTIN` names refer to an entry by id instead of repeating numbers.
-  3. The `baselines.json` S26 row refers to the same id.
-- **Test:** a schema test, plus a test that no device value appears in two files.
+- **Candidates:** the per-SoC list in the page (`soc-presets.js`), the per-model table `engine/proven-settings/conf/baselines.json` (read by Java `Tune`), Tweaks' one-tap sets `BUILTIN` (`engine/build-manager/web/tweaks-pro.js`), and `ports/<PORT>/conf/preset.env` (what a port runs now). The S26 numbers were in three of them.
+- **Canonical owner:** `hardware/cpu-clusters` for device facts (moved there from `engine/proven-settings`: a fact about the phone's SoC belongs with the phone's readings, and the engine's page code may use it without reaching upwards).
+- **What was done:**
+  1. One file: `hardware/cpu-clusters/conf/soc-presets.json` (every value `[value, how]`, `how` = a listed source or a stated rule). The page's `soc-presets.js` is generated from it (`tools/gensoc.py`; `check.py` fails when it is stale). Java reads it with `SocPresets`.
+  2. Tweaks' `BUILTIN` names the S26 set by id (`{ soc: "exynos2600", builtin: true }`), filled at load from the SoC list.
+  3. The `baselines.json` small-model row is a generic starting point; it no longer repeats the phone's measurement.
+- **Test:** `hardware/cpu-clusters` `SocPresetsTest` (every value has a source; the phone is matched by SoC or GPU; a device fact is in one file only).
 
-## C5. Benchmarking — two methods kept, one result schema still to come
+## C5. Benchmarking — one result shape; Model Lab's own list still to move
 
-- **Candidates:**
-  - `engine/bench-runner/web/model-lab.js` `speed`: llama-server `/completion`, 192 tokens, the server's own timings.
-  - `autotune.js`: llama-bench `-p 512 -n 64 -o jsonl`, a grid of placements.
-  - Java `Bench`: `bench.sh` → `Measured` → a `BuildCard` in the Mind.
-  - `front/chat/web/port-windows.js` `speed` **only displays** stored results; it is not a third benchmark.
-- **How they differ:** server timings measure the whole serving path; llama-bench measures the kernels at fixed sizes. Both are legitimate, and their numbers are not comparable.
-- **Decision:** both methods stay.
-- **Next step:**
-  1. Both write one result shape (the `BuildCard` fields plus a `method: "server" | "llama-bench"` field) through Core.
-  2. The page's own result store (`L.results`) reads from there.
+- **Candidates:** Model Lab's speed test (llama-server `/completion`, the server's own timings), Auto-tweak (`llama-bench -p 512 -n 64`), Java `Bench` (`bench.sh` → `BuildCard`). `port-windows.js` `speed` only displays.
+- **Decision:** both methods stay (the serving path and the kernels are different measurements; their numbers are not compared).
+- **What was done:**
+  1. `BuildCard` has `method` (`server` or `llama-bench`). The id carries the method only when it is not `server` (old ids stay). A server card needs the real RAM; a llama-bench card may have none. `Proven` and `Tune` rank only server cards.
+  2. The page writes the same card: `engine/bench-runner/web/bench-card.js` (same id, body and Data line as Java). Every benchmark run writes a server card; Auto-tweak writes a llama-bench card for each setup it confirms.
+- **Not done:** Model Lab's own result list (`L.results`) does not read from the Mind yet, and its streamed speed test writes no card (it has no RAM reading).
+- **Test:** `library/mind` `BuildCardTest`; `tools/test_pages.js` "Bench card" (the page's id, body and Data line are Java's).
 
-## C6. Starting a model server — one script, one owner; one transport left
+## C6. Starting a model server — resolved
 
-- **Candidates:** `meshLoadNow` (8080), `roleStart` (role seats) and `extraStart` (other ports) all call one function, `MeridianEngine.start(port, preset)` in `engine/start-port/web/engine-start.js`. It writes the preset and asks Core to `wake` the port (`WorkService` → `Wake` → `start.sh`).
-- **How they differ:** the three are callers for different roles, not three start paths. They are already one.
-- **Left:** when Core's work bridge is not available, `engine-start.js` runs the same `start.sh` itself, through `startDetached`. That second transport skips Core's fit check, leases and arbitration.
-- **Decision:** Core owns starting.
-- **Next step:**
-  1. Without Core, `start` answers "Meridian Core starts the model servers".
-  2. `startDetached` and its progress bookkeeping are then deleted from `chat-engine-start-port.js`.
-- **Why it is not applied yet:** Chat without Core then cannot start a model, which needs to be seen on the phone first.
+- **Candidates:** `meshLoadNow` (8080), `roleStart` (role seats) and `extraStart` (other ports) all call `MeridianEngine.start(port, preset)` (`engine/start-port/web/engine-start.js`), which writes the preset and asks Core to `wake` the port. When Core's work bridge was missing, `startDetached` ran `start.sh` itself, skipping Core's fit check, leases and arbitration.
+- **Canonical owner:** Core.
+- **What was done:** without Core, `start` answers `NOCORE` ("Meridian Core starts the model servers") and Chat says so. `startDetached` and its progress bookkeeping are deleted.
+- **Test:** `tools/test_pages.js` "Start: without Meridian Core …". On the phone: Chat without Core cannot start a model and says why.
 
 ## Found by this work
 

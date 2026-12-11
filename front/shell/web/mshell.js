@@ -6,6 +6,8 @@
    - Top-right, every app: the settings button and the Termux button (Connect / Connected). One tap connects; Core's state is in the drawer.
    - The apps are standalone: no family list on any page and no "built in" text; the drawer is the only place.
    window.MeridianFamilyUi: open(), close(), status(pkg), head(), plate() / rowHtml() (empty: the old lists are gone). */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("shell.familyui", function () { return window.MeridianFamilyUi; });
 (function () {
   "use strict";
   if (window.MeridianFamilyUi && window.MeridianFamilyUi.shell) return;
@@ -257,13 +259,13 @@
       return;
     }
     if (t.closest("[data-mshell-conn]")) { ev.preventDefault(); ev.stopPropagation(); haptic(); var st = txState(); if (st === "busy") return; if (st === "on") txVerify(true); else txConnect(); return; }
-    if (t.closest("[data-mshell-set]")) { ev.preventDefault(); ev.stopPropagation(); haptic(); if (typeof window.mshellSettings === "function") window.mshellSettings(); return; }
+    if (t.closest("[data-mshell-set]")) { ev.preventDefault(); ev.stopPropagation(); haptic(); if (typeof MeridianPage.need("app.settings") === "function") MeridianPage.need("app.settings")(); return; }
   }, true);
   /* Back on an inner page: the app's own back step */
   D.addEventListener("click", function (ev) {
     if (!ev.target || !ev.target.closest || !ev.target.closest("[data-winback]")) return;
     ev.preventDefault();
-    try { if (typeof navBack === "function") navBack(); else if (typeof go === "function") go("home"); } catch (e) {}
+    try { if (typeof MeridianPage.need("app.back") === "function") MeridianPage.need("app.back")(); else if (typeof MeridianPage.need("app.go") === "function") MeridianPage.need("app.go")("home"); } catch (e) {}
   });
   D.addEventListener("keydown", function (ev) { if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.hasAttribute && ev.target.hasAttribute("data-mshell-logo")) { ev.preventDefault(); open(); } if (ev.key === "Escape") close(); });
   D.addEventListener("visibilitychange", function () { if (!D.hidden) { checkIn(); refresh(); } });

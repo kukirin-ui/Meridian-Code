@@ -12,6 +12,8 @@
    A sub-page has a back arrow and stays in the same window. Nothing here is estimated: a number that was not read says so.
    Termux takes one job at a time: the live reads are short jobs that run only when Termux is free, and a job that meets one
    waits for it (chat.js jobReading). The windows live outside Chat's page (#pw-layer), so a repaint never closes them. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin; });
 (function (W) {
   "use strict";
   var D = document, POLL = 2500;

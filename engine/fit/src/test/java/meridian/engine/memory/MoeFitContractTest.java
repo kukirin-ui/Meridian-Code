@@ -21,6 +21,7 @@ public class MoeFitContractTest {
             + "const c={X:{}, saveX(){}, meshTuneFor(){return {ctx:8192,ctk:'f16'};}, paramsOf(){return 30;}, console};"
             + fitEstimateJs
             + "c.window=c;vm.createContext(c);"
+            + "vm.runInContext(fs.readFileSync(" + "'" + root.resolve("kernel/page/web/meridian-page.js").toString().replace("\\", "/").replace("'", "\\'") + "'" + ",'utf8'),c);"
             + "vm.runInContext(fs.readFileSync(" + "'" + root.resolve("engine/model-catalog/web/moe.js").toString().replace("\\", "/").replace("'", "\\'") + "'" + ",'utf8'),c);"
             + "const m={name:'moe',bytes:18e9,meta:{experts:128,expertsUsed:8,layers:48,nEmb:2048,expFfn:768}};"
             + "const f=c.MeridianMoE.fit(m,{ramMB:12000,availMB:9000,diskGB:100});"

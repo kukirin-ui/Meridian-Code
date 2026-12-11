@@ -11,6 +11,7 @@
  ],
  "web_after": [
   "front/chat-kit",
+  "kernel/page",
   "kernel/text"
  ],
  "found": [

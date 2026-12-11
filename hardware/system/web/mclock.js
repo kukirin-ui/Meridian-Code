@@ -7,6 +7,8 @@
    "Cluster 0-2"; the kernel's own facts (CPU part from /proc/cpuinfo, cpu_capacity) are shown as they are.
    No reasons are guessed.
    MClock.parse(rows)  Core's GN|GL|GT|C|P rows as { gpu, cpu:[clusters] }   MClock.text(c) / MClock.src(c)  display */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("system.clock", function () { return window.MClock; });
 (function (W) {
   'use strict';
 

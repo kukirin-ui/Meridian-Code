@@ -45,10 +45,11 @@ var turnRoute = null, userStop = false;   /* var: read by coreResult, which can 
 /* 3.0.00 a maths or logic problem in words (numbers and a question of quantity, or "solve", "prove") thinks too: model cards
    recommend thinking mode for reasoning tasks, and a word problem is where a small model guesses without it */
 const THINK_MATH_RX = /\b(solve|prove|equation|probability|how many|how much|how long|how far|average|ratio|percent(age)?|riješi|dokaži|jednadžb|vjerojatnost|koliko|prosjek|omjer|postot)/i;
-/* 3.0.33 Seat 2 is Seat 1's backup (docs/ports.json models: chat is a chain 8080 -> 8081): when the Master on 8080 does
-   not take the connection, the same turn goes once to Seat 2's model on 8081 with that model's own adapters and settings,
-   and Chat says so. A server that answered with an error, or a turn the owner stopped, is not retried. */
-const SEAT1_DOWN = /refused|failed to connect|couldn.t connect|unable to connect|no route to host|connection reset|ECONNREFUSED|not reachable/i;
+/* Seat 2 is Seat 1's backup (docs/ports.json models: chat is a chain 8080 -> 8081), and Core decides which one answers
+   (engine/router, DUPLICATES.md C1): Chat asks Core where the turn goes (WorkService "route"), builds the request for that
+   port's model (its adapters, sampling and thinking) and sends it there. When the answer fails, Chat asks again: a Seat 1
+   that does not take the connection is down for Core's probe and cooled by its breaker, so Core answers Seat 2, and the
+   same turn goes once to Seat 2's model, and Chat says so. A turn the owner stopped is not retried. */
 /* Meridian model servers (docs/ports.json models, 3.0.30): 8080 primary Seat (Chat's main model); 8081 helper (classify and
    help); 8082 judge (format and judge); 8083 NullCloud's own model. Every server takes a model of any size (the owner's
    choice). The primary Seat on 8080 is model-agnostic and remains optional; 8081/8082 stay optional as well.
@@ -111,7 +112,7 @@ function agentLine(size) {
   try { if (K && K.agent) return K.agent({ app: "chat", size: size }); } catch (e) {}
   return "You are Meridian, the user's assistant in Meridian Chat. Reply in the language of the user's last message (Croatian or English).";
 }
-function familyLine(size) { try { return window.MeridianRoster ? MeridianRoster.promptLine(size) : ""; } catch (e) { return ""; } }
+function familyLine(size) { try { return MeridianPage.need("shell.roster") ? MeridianPage.need("shell.roster").promptLine(size) : ""; } catch (e) { return ""; } }
 function roomBrief(seat, small) {
   const lines = [];
   const local = !!(seat && (seat.provider === "custom" || seat.mode === "local"));
@@ -332,7 +333,7 @@ function coreSays() {
   return (hl.state === "ONLINE" ? "online" : String(hl.state || "").replace("_", " ").toLowerCase()) + (n ? " · " + n + " known" : "");
 }
 function shortcuts() {
-  const PW = window.MeridianPortWin, m = PW ? PW.modelOf(MAIN_PORT) : null, up = !!(PW && m && PW.state(MAIN_PORT).k === "up"), pj = proj();
+  const PW = MeridianPage.need("chat.portwin"), m = PW ? PW.modelOf(MAIN_PORT) : null, up = !!(PW && m && PW.state(MAIN_PORT).k === "up"), pj = proj();
   const model = X.choice === "online" ? "online · " + seatName(cfg.activeSeat) : m ? m.name + (up ? " · running" : " · stopped") : "none on " + MAIN_PORT;
   const tile = function (go, name, line, on) { return '<button type="button" class="x-go' + (on ? " on" : "") + '" data-xshort="' + go + '"><b>' + esc(name) + '</b><span>' + esc(line) + '</span></button>'; };
   return '<div class="x-gos">' + tile("models", "Model", model, up || X.choice === "online") + tile("llama", "llama.cpp", "how " + MAIN_PORT + " runs") + tile("pipe", "Core", coreSays(), /^online/.test(coreSays()))
@@ -488,14 +489,29 @@ function samplingFor(lm, think) {
   Object.keys(want).forEach(function (k) { const v = a[own[k]]; if (v === undefined || v === null || String(v).trim() === "") out[k] = want[k]; });
   return out;
 }
+/* where Core sends Chat's turn now: its port, or 0 when Core has no answer (no route kind, no Core) */
+function chatRoute() {
+  if (!window.MeridianJobs || !MeridianJobs.available()) return Promise.resolve(0);
+  return MeridianJobs.run("route", { job: "chat" }, { timeoutMs: 8000, prefix: "route" }).then(function (r) { return r && r.ok ? Number(r.text) || 0 : 0; }, function () { return 0; });
+}
 function coreAnswerNow(req, who, cfg, lm) {
-  return coreAnswerOnce(req, who, cfg, lm).then(function (res) {
-    const base = String(req.baseUrl || "http://127.0.0.1:8080/v1");
-    if (res.ok || res.stopped || req.noBackup || !/^http:\/\/(127\.0\.0\.1|localhost):8080\b/.test(base) || !SEAT1_DOWN.test(String(res.message || ""))) return res;
-    const h = roleModel("helper"); if (!h || !pipeState().up.helper) return res;
+  const base = String(req.baseUrl || "http://127.0.0.1:" + MAIN_PORT + "/v1");
+  /* a turn for another seat (line 2, a role) or one already moved: sent as it is */
+  if (req.noBackup || !new RegExp("^http://(127\\.0\\.0\\.1|localhost):" + MAIN_PORT + "\\b").test(base)) return coreAnswerOnce(req, who, cfg, lm);
+  /* the same turn on another seat Core chose: that seat's model, with its own settings */
+  const onSeat = function (port, failed) {
+    const h = port === ROLES.helper.port ? roleModel("helper") : null;
+    if (!h) return failed || { ok: false, message: "Meridian Core sends this turn to " + port + ", and Chat has no model there." };
     toast("Seat 1 is not answering; Seat 2 (" + h.name + ") answers.");
-    return coreAnswerOnce(Object.assign({}, req, { baseUrl: "http://127.0.0.1:" + ROLES.helper.port + "/v1", model: h.name, noBackup: true }), who, cfg, h).then(function (r2) {
+    return coreAnswerOnce(Object.assign({}, req, { baseUrl: "http://127.0.0.1:" + port + "/v1", model: h.name, noBackup: true }), who, cfg, h).then(function (r2) {
       if (r2.ok) r2.backup = h.name; return r2;
+    });
+  };
+  return chatRoute().then(function (port) {
+    if (port && port !== MAIN_PORT) return onSeat(port, null);
+    return coreAnswerOnce(req, who, cfg, lm).then(function (res) {
+      if (res.ok || res.stopped) return res;
+      return chatRoute().then(function (p2) { return p2 && p2 !== MAIN_PORT ? onSeat(p2, res) : res; });
     });
   });
 }
@@ -733,7 +749,7 @@ async function sendMessage() {
   /* Heat Guard (Phone page): while a local model answers, Core's readings are checked every 5 s; at a limit the model
      pauses (or stops, with Safeguard off) and resumes once every reading is at or below Safeguard. */
   let heat = null;
-  if (meshPick && window.PhonePage) PhonePage.guardStart(function (info) { heat = info; if (live && live.id) cancelTurn(live.id); }, function (msg) { if (live) { live.status = msg; paint(); } });
+  if (meshPick && MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").guardStart(function (info) { heat = info; if (live && live.id) cancelTurn(live.id); }, function (msg) { if (live) { live.status = msg; paint(); } });
   let failed = false;
   /* one answer from a seat; an error comes back as text with failed = true; repeated rules are taken out */
   let dead = false;
@@ -896,7 +912,7 @@ async function sendMessage() {
     if (lr) shownReply = lr.clean || shownReply;
     /* 2026-11-13: RUN_COMMAND: <app>: <command> from the model → a Run button (the person taps and confirms); missing apps said plainly */
     let runCmds = [];
-    if (!outBlock && window.MeridianRoster) { try { const pr = MeridianRoster.proposals(shownReply); runCmds = pr.cmds; if (pr.cmds.length || pr.refused.length) shownReply = (pr.clean || shownReply) + (pr.refused.length ? "\n\n_" + "Not offered" + ": " + pr.refused.join("; ") + "._" : ""); } catch (e) {} }
+    if (!outBlock && MeridianPage.need("shell.roster")) { try { const pr = MeridianPage.need("shell.roster").proposals(shownReply); runCmds = pr.cmds; if (pr.cmds.length || pr.refused.length) shownReply = (pr.clean || shownReply) + (pr.refused.length ? "\n\n_" + "Not offered" + ": " + pr.refused.join("; ") + "._" : ""); } catch (e) {} }
     let enReply = null;
     if (langFrom && i === 0 && !failed && !outBlock && window.MeridianLang) {
       live = { id: "", text: "", status: "Translating the answer…", seat: seat.name }; paint();
@@ -918,7 +934,7 @@ async function sendMessage() {
     /* Teacher in the background: a local answer to the owner's own question (runs judge commands, so not those) */
     if (i === 0 && !failed && !outBlock && !heat && !meAuto && !/^Output of `/.test(askText) && (meshPick || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
   }
-  if (window.PhonePage) PhonePage.guardStop();
+  if (MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").guardStop();
   turnPayload = null; clearInterval(turnTimer); turnStart = 0;
   busy = false; haptic(); paint();
   if (meAuto) { const m = meAuto; meAuto = null; if (++meChain <= 6) (m.build ? runBuild(m, true) : runTermux(m, true)); else { meLog(m.label || m, "stopped after 6 in a row"); toast("Me mode: 6 commands in a row, tap Run to go on"); } }
@@ -934,10 +950,10 @@ async function runProposed(cmd) {
 async function doSend() {
   const text = (draft || "").trim();
   /* 2026-11-13: family: apps / family: commands / core: status, and plain "not installed" / "not commandable yet" answers */
-  const fam = (!busy && !pendingAtt.length && text && window.MeridianRoster) ? (function () { try { return MeridianRoster.answer(text); } catch (e) { return null; } })() : null;
+  const fam = (!busy && !pendingAtt.length && text && MeridianPage.need("shell.roster")) ? (function () { try { return MeridianPage.need("shell.roster").answer(text); } catch (e) { return null; } })() : null;
   if (fam) { sayHere(text, fam); return; }
   const cmd = (!busy && !pendingAtt.length) ? nullcloudCommand(text) : null;
-  if (cmd && window.MeridianRoster && !MeridianRoster.has("nullcloud")) { sayHere(text, "NullCloud is not installed on this phone, so nothing was sent."); return; }
+  if (cmd && MeridianPage.need("shell.roster") && !MeridianPage.need("shell.roster").has("nullcloud")) { sayHere(text, "NullCloud is not installed on this phone, so nothing was sent."); return; }
   if (!cmd || !(window.MeridianData || window.MeridianBrain)) return sendMessage();
   brainSync();
   let r = "missing";

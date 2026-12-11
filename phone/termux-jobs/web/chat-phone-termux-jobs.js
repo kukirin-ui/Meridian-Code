@@ -10,16 +10,10 @@ let tc = { line: "", step: "", poll: 0 };
    wrapped once (like the Watch does) so that every start is counted, whoever makes it; a job's answer is kept by its
    number from the moment it ends until its caller reads it. */
 const JOBS = { seq: 0, cur: 0, done: {}, label: {}, t0: {}, quiet: {} };
-/* the models loading in the background now: {port, t0} (the pill shows them) */
-const starting = [];
 /* the pill: what Termux is doing now and for how long, so a tap that has to wait is never silent */
 let jobPillT = 0;
 /* read the real size of models that were not read yet, one at a time, when Termux is free */
 let autoSizing = false;
-/* 3.0.39 a model starts detached: start.sh runs in the background and writes start.out, so the one Termux job slot stays
-   free and the port's window reads the server's log live while the model loads (like a build). Short reads follow
-   start.out until the script ends; the result is the script's whole output, as a job's was. */
-let startReads = 0;
 let roleBusy = "";
 /* ---- speed test run: one at a time (llama-bench needs the whole phone, so every llama-server stops first, the reader
    too). tu: the settings to test with, role "reader" when the reader's own settings are tested. Resolves when stored. */
@@ -96,7 +90,7 @@ function termuxBody(){
 /* Chat opens like any app; the Connect Termux sheet comes up the first time something needs Termux and it is not there */
 function needTermux() { if (xsheet === "tconnect" || document.hidden) return; tc.step = ""; xsheet = "tconnect"; paint(); }
 /* connected = Termux really answered a job (the shared shell measures it); the old "linked" flag alone says nothing */
-function tcLinked() { try { return window.MeridianFamilyUi && MeridianFamilyUi.termux ? MeridianFamilyUi.termux() === "on" : String(MeridianPhone.termuxLinked()) === "1"; } catch (e) { return false; } }
+function tcLinked() { try { return MeridianPage.need("shell.familyui") && MeridianPage.need("shell.familyui").termux ? MeridianPage.need("shell.familyui").termux() === "on" : String(MeridianPhone.termuxLinked()) === "1"; } catch (e) { return false; } }
 function tcDone() {
   if (tc.poll) { clearInterval(tc.poll); tc.poll = 0; }
   tc.step = "done";
@@ -117,7 +111,7 @@ function termuxWhy(r) {
   return "Termux did not take the job (" + (r || "no answer") + ").";
 }
 /* 3.0.34 a short read job is in flight (the live window, a port window): a job that meets it waits for it */
-function jobReading() { return startReads > 0 || !!((window.MeridianLive && MeridianLive.polling()) || (window.MeridianPortWin && MeridianPortWin.polling())); }
+function jobReading() { return !!((MeridianPage.need("chat.live") && MeridianPage.need("chat.live").polling()) || (MeridianPage.need("chat.portwin") && MeridianPage.need("chat.portwin").polling())); }
 function jobKeep(id, st) { if (!id || JOBS.done[id]) return; JOBS.done[id] = st; const ks = Object.keys(JOBS.done); if (ks.length > 40) delete JOBS.done[ks[0]]; jobShow(); }
 function jobPeek() {
   if (JOBS.live && JOBS.live[JOBS.cur]) return null;   /* the slot's answer is not a Core job's */
@@ -191,7 +185,7 @@ function jobLabel(sc) {
 function jobShow() {
   let el = document.getElementById("mjobpill");
   const id = JOBS.cur, running = id && !JOBS.done[id], label = running && !JOBS.quiet[id] ? JOBS.label[id] : "";
-  if (!label && !starting.length) { if (el) el.style.display = "none"; clearInterval(jobPillT); jobPillT = 0; return; }
+  if (!label) { if (el) el.style.display = "none"; clearInterval(jobPillT); jobPillT = 0; return; }
   if (!el) {
     el = document.createElement("div"); el.id = "mjobpill"; el.setAttribute("role", "status");
     el.style.cssText = "position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);transform:translateX(-50%);z-index:9998;"
@@ -201,11 +195,8 @@ function jobShow() {
   }
   const paintPill = function () {
     const i = JOBS.cur, run = i && !JOBS.done[i] && !JOBS.quiet[i] && JOBS.label[i];
-    if (!run && !starting.length) { jobShow(); return; }
-    /* a model that loads in the background (startDetached) is shown for as long as it loads, not only while its launch runs */
-    const s0 = starting[0];
-    el.textContent = run ? "Termux: " + JOBS.label[i] + " · " + Math.round((Date.now() - JOBS.t0[i]) / 1000) + " s"
-      : "Loading the model on " + s0.port + " · " + Math.round((Date.now() - s0.t0) / 1000) + " s" + (starting.length > 1 ? " (+" + (starting.length - 1) + ")" : "");
+    if (!run) { jobShow(); return; }
+    el.textContent = "Termux: " + JOBS.label[i] + " · " + Math.round((Date.now() - JOBS.t0[i]) / 1000) + " s";
     el.style.display = "";
   };
   paintPill(); if (!jobPillT) jobPillT = setInterval(paintPill, 1000);

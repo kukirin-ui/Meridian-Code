@@ -27,6 +27,8 @@
                    (trust SOURCE until reused and verified), the report as a document in Core's Mind.
    Saving the product into Termux is a consequential action (Constitution C4): it goes through Core's Proof Engine with all
    eight parts, writes into a new folder only (any size, in chunks), and is verified by sha256sum -c afterwards. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("parallel.forge", function () { return window.MeridianForge; });
 (function (W) {
   "use strict";
   if (W.MeridianForge) return;

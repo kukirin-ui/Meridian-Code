@@ -66,7 +66,7 @@ public final class Tune {
             BuildCard best = null;
             for (Map<String, Object> row : mind.cards("build-" + port.get("PORT") + "-")) {
                 BuildCard c = BuildCard.of((String) row.get("body"));
-                if (c == null || !c.ok || Trust.of((String) row.get("trust")).ordinal() < Trust.OBSERVED.ordinal()) continue;
+                if (c == null || !c.ok || !BuildCard.SERVER.equals(c.method) || Trust.of((String) row.get("trust")).ordinal() < Trust.OBSERVED.ordinal()) continue;
                 if (!c.device.equals(device) || !port.get("MODEL").endsWith(c.model)) continue;
                 if (best == null || c.tgTps > best.tgTps) best = c;
             }

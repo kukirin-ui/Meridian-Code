@@ -17,10 +17,6 @@
  "found": [
   {
    "repo": "clean-meridian",
-   "path": "apps/chat/web/soc-presets.js"
-  },
-  {
-   "repo": "clean-meridian",
    "path": "apps/chat/web/autotune.js",
    "symbols": [
     "parseDetect",

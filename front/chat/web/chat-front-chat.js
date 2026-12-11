@@ -1,4 +1,6 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("app.applyChrome", function () { return applyChrome; });
 
 function applyChrome(){
   document.documentElement.style.setProperty("--ui", String(prefs.uiScale||1));

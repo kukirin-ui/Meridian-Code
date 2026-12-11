@@ -16,6 +16,8 @@
    name = value assignments whose name says secret. Like gitleaks without entropy, it prefers masking too much to too
    little. Every rule's source is written in the part of regex syntax JavaScript and POSIX ERE share (\s is turned into
    [[:space:]] for sed), so the browser and Termux run the same rules. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("secrets", function () { return window.MeridianSecrets; });
 (function (W) {
   "use strict";
   if (W.MeridianSecrets) return;

@@ -11,6 +11,11 @@
   "phone/apps",
   "phone/device-actions"
  ],
+ "web_after": [
+  "fixer/flow",
+  "theme",
+  "kernel/page"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

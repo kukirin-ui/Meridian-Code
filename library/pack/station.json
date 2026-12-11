@@ -10,7 +10,8 @@
   "kernel/json"
  ],
  "web_after": [
-  "front/chat-kit"
+  "front/chat-kit",
+  "learn-gate"
  ],
  "found": [],
  "from": {

@@ -77,7 +77,7 @@
     var A = W.MeridianAdapters; if (!A) return '<p class="x-muted">meridian-adapters.js is missing.</p>';
     if (!V.knowAsked) knowLoad();
     var ev = fold(), S = stats(ev), F = files(), K = V.know || {}, tr = {};
-    try { (W.trainAll ? trainAll() : []).forEach(function (r) { tr[r.role] = (tr[r.role] || 0) + (r.outcome === "fail" || r.outcome == null ? 0 : 1); }); } catch (e) { }
+    try { (MeridianPage.need("learn.trainAll") ? MeridianPage.need("learn.trainAll")() : []).forEach(function (r) { tr[r.role] = (tr[r.role] || 0) + (r.outcome === "fail" || r.outcome == null ? 0 : 1); }); } catch (e) { }
     var slots = Object.keys(A.SLOTS), trained = slots.filter(function (s) { return F.have[s]; }).length, loaded = slots.filter(function (s) { return F.loaded[s]; }).length;
     var tot = slots.reduce(function (a, s) { a.u += S[s].used + S[s].missing; a.p += S[s].pass; a.f += S[s].fail; return a; }, { u: 0, p: 0, f: 0 });
     var h = '<div class="ad-top">'
@@ -92,8 +92,8 @@
       + (other ? ' <b>Loaded now: ' + W.esc(F.model) + ', so no adapter is in use.</b>' : '') + '</p>';
     /* the teacher (Chat › Instructions › Teacher) writes 50 Q&A items for the weakest slot that learns from items:
        the lowest pass rate, then the fewest training rows; qa_review.py collect and verify check them before training */
-    var tslots = (W.teacherItemSlots || []).filter(function (s) { return A.SLOTS[s]; }), weak = "";
-    if (tslots.length && W.teacherReady && W.teacherReady()) weak = tslots.slice().sort(function (a, b) {
+    var tslots = (MeridianPage.need("chat.teacherItemSlots") || []).filter(function (s) { return A.SLOTS[s]; }), weak = "";
+    if (tslots.length && MeridianPage.need("chat.teacherReady") && MeridianPage.need("chat.teacherReady")()) weak = tslots.slice().sort(function (a, b) {
       var ra = S[a].rate == null ? 1 : S[a].rate, rb = S[b].rate == null ? 1 : S[b].rate;
       return ra !== rb ? ra - rb : ((K[a] || {}).rows || 0) - ((K[b] || {}).rows || 0);
     })[0];
@@ -120,7 +120,7 @@
             + Object.keys(k.branches || {}).map(function (b) { var n = k.branches[b], w = Math.round(n / k.rows * 100); return '<div class="ad-br"><span>' + W.esc(b) + '</span><i style="width:' + w + '%"></i><em>' + n + '</em></div>'; }).join("")
             : '<p class="x-muted">No training data summary yet (tools/qa_to_train.py writes Download/meridian-train/knowledge_' + W.esc(s) + '.json).</p>')
           + '<p class="x-muted">From Chat\'s own use, ready to export: ' + (tr[s] || 0) + ' answers.</p>'
-          + (tslots.indexOf(s) >= 0 && W.teacherReady && W.teacherReady() ? '<div class="ad-sort"><button type="button" class="st-chip" data-adteach="' + W.esc(s) + '"' + (V.teach ? " disabled" : "") + '>' + (V.teach === s ? "Teacher writing…" : "Ask the teacher for 50 items") + '</button></div>' : "")
+          + (tslots.indexOf(s) >= 0 && MeridianPage.need("chat.teacherReady") && MeridianPage.need("chat.teacherReady")() ? '<div class="ad-sort"><button type="button" class="st-chip" data-adteach="' + W.esc(s) + '"' + (V.teach ? " disabled" : "") + '>' + (V.teach === s ? "Teacher writing…" : "Ask the teacher for 50 items") + '</button></div>' : "")
           + (F.have[s] ? '<p class="x-muted" style="word-break:break-all">' + W.esc(F.have[s].join(", ")) + '</p>' : '<p class="x-muted">Put <i>&lt;base&gt;.' + W.esc(s) + '.lora.gguf</i> in the models folder and scan.</p>')
           + '</div>';
       }
@@ -134,9 +134,9 @@
     var r = document.getElementById("ad-ref"); if (r) r.onclick = function (e) { e.stopPropagation(); knowLoad(); W.paint(); };
     document.querySelectorAll("[data-adteach]").forEach(function (b) {
       b.onclick = function (e) {
-        e.stopPropagation(); if (V.teach || !W.teacherItems) return;
+        e.stopPropagation(); if (V.teach || !MeridianPage.need("rescue.teacherItems")) return;
         V.teach = b.getAttribute("data-adteach"); W.paint();
-        Promise.resolve(W.teacherItems(V.teach)).catch(function () { }).then(function () { V.teach = ""; W.paint(); });
+        Promise.resolve(MeridianPage.need("rescue.teacherItems")(V.teach)).catch(function () { }).then(function () { V.teach = ""; W.paint(); });
       };
     });
   }

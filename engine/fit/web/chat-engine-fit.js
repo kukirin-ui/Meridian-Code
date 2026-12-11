@@ -1,5 +1,7 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on).
    The fit numbers are Core's. meshNeed stays here: Core does not decide it. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("fit.store", function () { return fitStore; });
 
 function bySize(a, b) { return paramsOf(a) - paramsOf(b); }
 
@@ -73,7 +75,7 @@ function fitEstimate(m, ctx, ctk) {
   let draft = null;
   if (sp === "draft") { const d = draftFor(m, tu); if (d) draft = { bytes: d.bytes || 0, params: typeof paramsOf === "function" ? Number(paramsOf(d)) || 0 : 0, meta: d.meta || null }; }
   let per = null;
-  if (m && m.meta && m.meta.experts > 1 && m.meta.expertsUsed > 0 && !mmapOff && !mlockOn && window.MeridianSpeed) per = MeridianSpeed.bytesPerToken(m);
+  if (m && m.meta && m.meta.experts > 1 && m.meta.expertsUsed > 0 && !mmapOff && !mlockOn && MeridianPage.need("speed.predictor")) per = MeridianPage.need("speed.predictor").bytesPerToken(m);
   const r = engineAsk("engine.memory", {
     bytes: (m && m.bytes) || 0, params: typeof paramsOf === "function" ? Number(paramsOf(m)) || 0 : 0,
     mtp: m && typeof m.mtp === "number" ? m.mtp : null, meta: (m && m.meta) || null,

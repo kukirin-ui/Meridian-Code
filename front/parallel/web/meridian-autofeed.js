@@ -36,6 +36,8 @@
    "meridian-autofeed".
    Counters (cases, fixed, byTemplate, byModel = byFixer + byHelper + byJudge, failed, errors, by language, and per language
    and fault kind for the generator's steering) and the last failures are kept in localStorage. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("parallel.autofeed", function () { return window.MeridianAutoFeed; });
 (function (W) {
   "use strict";
 

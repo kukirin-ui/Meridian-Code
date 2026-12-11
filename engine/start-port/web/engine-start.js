@@ -1,6 +1,7 @@
 /* engine/start-port: the page's one way to start a port. Core manages the ports: with Core, the page hands it the port's
    preset (Core writes ~/.meridian/ports/PORT/preset.env) and asks it to wake the port (Core's WorkService "wake": the Fit,
-   then engine/start-port's start.sh from that preset). Without Core the page runs the same start in Termux itself.
+   then engine/start-port's start.sh from that preset). Core owns starting (its fit check, leases and arbitration), so
+   without Core nothing starts: the answer says Meridian Core starts the model servers (DUPLICATES.md C6).
    The output is given back with the lines the page's callers already read: READY PORT N also says NCTX N. */
 (function (W) {
   "use strict";
@@ -11,7 +12,7 @@
     var out = String(res.out != null ? res.out : res.text || ""), r = out.match(/^READY \d+ (\d+|\?)$/m);
     if (r && r[1] !== "?") out += "\nNCTX " + r[1];
     if (/^UP \d+$/m.test(out)) out += "\nREADY";   /* already running with this very preset */
-    var bad = out.match(/^(BADPRESET|BADFLAG|NOBUILD|BADMODEL|ARCH_UNKNOWN|SLOW|FAIL|NOFIT|TIGHT|UNKNOWN|NOWAKE)( .*)?$/m);
+    var bad = out.match(/^(BADPRESET|BADFLAG|NOBUILD|BADMODEL|ARCH_UNKNOWN|SLOW|FAIL|NOFIT|TIGHT|UNKNOWN|NOWAKE|NOCORE)( .*)?$/m);
     return Object.assign({}, res, { out: out, ok: /^READY/m.test(out), end: bad ? bad[0] : "", why: res.why || (res.ok === false && res.err) || "" });
   }
   function start(port, preset, maxSec) {
@@ -25,9 +26,8 @@
         return J.run("wake", { job: String(port) }, { timeoutMs: (maxSec || 900) * 1000 }).then(function (r) { return lines({ ok: r.ok, out: r.text, err: r.err }); });
       }, function (e) { return lines({ ok: false, out: "", err: String(e.message || e) }); });
     }
-    var P = '"$HOME/.meridian/ports/' + port + '/preset.env"';
-    return W.MeridianEngineSetup.install().then(function () { return startDetached(port, writePreset(port, preset) + 'sh "$HOME/.meridian/engine/start-port/script/start.sh" ' + P, maxSec); },
-      function (e) { return { ok: false, out: String(e.message || e), why: String(e.message || e) }; }).then(lines);
+    var why = "Meridian Core starts the model servers: install or open Meridian Core, then start the model again.";
+    return Promise.resolve(lines({ ok: false, out: "NOCORE " + why, why: why }));
   }
   W.MeridianEngine = Object.assign(W.MeridianEngine || {}, { start: start, writePreset: writePreset });
 })(window);

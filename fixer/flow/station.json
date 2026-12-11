@@ -8,8 +8,11 @@
  "purpose": "Parallel's fixer workflow: flow.",
  "after": [],
  "web_after": [
+  "bus/ports",
   "front/chat-kit",
-  "kernel/text"
+  "kernel/page",
+  "kernel/text",
+  "library/learn-gate"
  ],
  "found": [],
  "runs": "on-demand",

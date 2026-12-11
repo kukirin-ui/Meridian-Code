@@ -1,6 +1,9 @@
 <!doctype html>
 <html data-family="nullcloud" lang="en" data-theme="oled" data-accent="meridian">
 <head>
+<script>/* the page's capabilities first: a lower part asks, a higher part hands in (kernel/page) */
+/*#include meridian-page.js#*/
+</script>
 <script>/* Meridian port (kit/port/port.js, verbatim) */
 /*#include port.js#*/
 </script>
@@ -565,6 +568,14 @@ html:root #clock { white-space: nowrap; }
 })();
 </script>
 <script>
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("app.applySkin", function () { return applySkin; });
+MeridianPage.provide("app.go", function () { return go; });
+MeridianPage.provide("app.phone", function () { return Phone; });
+MeridianPage.provide("app.prefs", function () { return prefs; });
+MeridianPage.provide("app.render", function () { return render; });
+MeridianPage.provide("app.settings", function () { return window.mshellSettings; });
+MeridianPage.provide("app.state", function () { return state; });
 "use strict";
 /* NullCloud v16. Offline reading assistant.
    Standalone: NullCloud runs its own model (llama-server on 127.0.0.1:8083 in Termux).

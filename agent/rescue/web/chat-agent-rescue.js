@@ -2,6 +2,8 @@
 
 /* ---------- the last step when no local model can answer (3.0.00) ---------- */
 /* an online seat with a key on this phone, if there is one */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("rescue.teacherItems", function () { return teacherItems; });
 
 const TEACHER_RULES = "You are the teacher of a small local model on this phone. Answer the request below yourself, exactly as this assistant should have: "
   + "one ```termux block or one ```file block that does the job, and one or two short sentences. Your answer becomes a training example for the local "

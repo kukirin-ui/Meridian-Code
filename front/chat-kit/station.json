@@ -7,6 +7,10 @@
  "state": "planned",
  "purpose": "Chat's page ground: the saved state every part of the Chat page shares (prefs, cfg, chats, X, the files store), the redraw request the app fills, and the small page tools (toast, haptic, icons, status line).",
  "after": [],
+ "web_after": [
+  "bus/ports",
+  "kernel/page"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

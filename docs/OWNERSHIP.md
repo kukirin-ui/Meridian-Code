@@ -21,16 +21,18 @@ Core (`front/core` `CoreApp`) is the one composition root: the only class that k
 
 ## Capabilities
 
+A page's lower part that needs a higher one (an engine page and Chat's port windows, the theme and an app's own screen) asks `kernel/page` (`MeridianPage.need(cap)`); the higher part hands it in (`MeridianPage.provide`). The table of names and owners is `kernel/page/web/meridian-page.js` CAPS, listed in `docs/JS_COUPLING.md`.
+
 | capability | owner | reach (contract) | must not be copied in | side effects | tests |
 |---|---|---|---|---|---|
 | Port and model topology | `bus/ports` (`ports.json`) + `ports/<PORT>/conf/port.json` | generated `Ports`/`Table` (Java), `TOPOLOGY.models` in `meridian-bus.js` | any typed port number (`genports --check`) | none | `genports --check`, `PortRules`, `RegistryTest` |
-| Which server answers a job; fallback along a chain | `engine/router` `Router` + `Breaker`, run by `core/work` `WorkService` | WorkService `http` with `job` | page code (C1 in `docs/DUPLICATES.md`: Chat's 8080→helper retry is still a second policy) | network to loopback | `ResidencyTest`, router tests |
+| Which server answers a job; fallback along a chain | `engine/router` `Router` + `Breaker`, run by `core/work` `WorkService` | WorkService `http` with `job`; `route` (read-only: which port answers a job) | page code (C1 resolved: Chat asks `route` before each answer and again after a failed one) | network calls; a route record | `ResidencyTest`, `RouterTest` (incl. `aRouteAfterADeadSeat1IsSeat2`) |
 | Memory and fit estimate | `engine/fit` `Memory`/`Fit` | `engine.memory`, `engine.fit` (Ask) | `moe.js` (resolved, C3) | none | `MemoryTest`, `FitTest`, `MoeFitContractTest` |
 | Speed prediction | `engine/speed-predictor` `Speed` | `engine.speed` | — | none | speed tests |
-| Starting and stopping a model server | `engine/start-port` script, woken by Core (`core/work` wake → `engine/residency-manager` `Wake`) | `MeridianEngine.start` → Core `wake` | page code (C6: one transport left without Core) | starts processes | `ResidencyTest` |
+| Starting and stopping a model server | `engine/start-port` script, woken by Core (`core/work` wake → `engine/residency-manager` `Wake`) | `MeridianEngine.start` → Core `wake` | page code (C6 resolved: without Core the page answers `NOCORE`, it starts nothing itself) | starts processes | `ResidencyTest`, `tools/test_pages.js` |
 | Per-port presets | `engine/port-preset` `Preset` + `ports/<PORT>/conf/preset.env` | `MeridianPreset` (page), `Preset` (Java) | — | writes `~/.meridian/ports/<PORT>/preset.env` | port-preset tests |
-| Starting points by SoC and by model | `engine/proven-settings` (`soc-presets.js`, `conf/baselines.json`) | `SOC_PRESETS`, `Tune` | `tweaks-pro.js` BUILTIN (C4, open) | none | `ProvenTest` |
-| Measuring speed | `engine/bench-runner` (`Bench`, `bench.sh`, `autotune.js`, `model-lab.js`) | — | C5: two methods (llama-bench and server timings), one result schema still to come | runs llama-bench | bench tests |
+| Starting points by SoC and by model | `hardware/cpu-clusters` (`conf/soc-presets.json`, generated `soc-presets.js`, `SocPresets`); `engine/proven-settings` (`conf/baselines.json`, `Tune`) | `SOC_PRESETS`, `SocPresets`, `Tune` | `tweaks-pro.js` BUILTIN names the S26 set by id (C4 resolved) | none | `SocPresetsTest`, `ProvenTest` |
+| Measuring speed | `engine/bench-runner` (`Bench`, `bench.sh`, `autotune.js`, `model-lab.js`); the result is a `library/mind` `BuildCard` | `MeridianBenchCard.put` (page), `BuildCard` (Java) | C5: two methods kept, one result shape (`method`); Model Lab's own list still separate | runs llama-bench; writes build cards | `BuildCardTest`, `tools/test_pages.js` |
 | Termux job execution | `phone/termux-jobs` (`MeridianJobs`, `termuxRun`, `jobStart`), executed by `core/work` `WorkService` | `MeridianJobs.run(kind, …)` | `front/chat/web/port-windows.js` still builds its own shell scripts (`shellScript`, `pollScript`); runs them through termux-jobs | runs shell commands | termux-jobs tests |
 | Is a command read-only | `fixer/checks` `ReadOnlyGuard` | Java; pages: `fixer.readonly` | `front/parallel/web/meridian-diag.js` (resolved: it asks Core, 49 lines of its own guard deleted) | none | `ReadOnlyGuardTest`: 25 first-round refusals, 48 second-round adversarial cases, 31 reads that must stay allowed |
 | Error fingerprint | `fixer/fingerprint` `Fingerprint` | Java | — | none | `FingerprintTest` |

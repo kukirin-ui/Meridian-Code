@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* Tests of page behaviour that has no Java twin, run in Node's vm with a stand-in browser (CI: the check workflow).
+   2. The Sandbox's memory budget and its queue (below).
 
    1. Parallel's doctor and Core's read-only guard: a command Core judged read-only runs as a check; one Core says changes
       something is shown for review; when Core did not answer, the step is shown for review and asked again before it runs
@@ -15,7 +16,7 @@ function doctor(answer) {
     MeridianData: { call: (m, json) => answer(m, JSON.parse(json)) } };
   g.window = g; g.self = g;
   vm.createContext(g);
-  for (const f of ["front/parallel/web/meridian-diag.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f });
+  for (const f of ["kernel/page/web/meridian-page.js", "front/parallel/web/meridian-diag.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f });
   return g.MeridianDiag;
 }
 /* a failure no method knows: the doctor's one step is the read-only "Show the state around the error" */
@@ -25,7 +26,8 @@ function report(MD) {
   return MD.analyse(snap, cls, [], {});
 }
 let n = 0;
-function test(name, fn) { fn(); n++; console.log("ok  " + name); }
+const later = [];
+function test(name, fn) { later.push(async function () { await fn(); n++; console.log("ok  " + name); }); }
 
 test("Core says read-only: the step is a check", function () {
   const MD = doctor(() => JSON.stringify({ ok: true, readOnly: true }));
@@ -53,4 +55,81 @@ test("Core answers with an error: the same as no answer", function () {
   const MD = doctor(() => JSON.stringify({ ok: false, why: "could not read the request" }));
   assert.strictEqual(report(MD).fixes[0].guard, "unknown");
 });
-console.log(n + " page tests passed");
+/* 2. The Sandbox's memory: Core's free RAM reading is the budget (85%), RAM Plus only with the owner's switch; a session
+      waits while its memory does not fit next to the ones running, one alone always starts, and its ceiling is the budget */
+function sandbox(read) {
+  const store = new Map();
+  const g = { console, JSON, Math, Date, Object, Array, String, Number, Boolean, RegExp, Error, Promise, Map, Set, Uint8Array, TextEncoder, btoa, atob, unescape, escape, encodeURIComponent, decodeURIComponent,
+    setTimeout: (f, ms) => { g.timers.push(f); return g.timers.length; }, clearTimeout() { }, timers: [],
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    MeridianTelemetry: { fresh: () => read(), latest: () => read() },
+    jobOpen() { }, jobPoll() { }, jobCancel() { }, pjCore: () => true };
+  g.window = g; g.self = g; g.crypto = { getRandomValues: a => a };
+  vm.createContext(g);
+  for (const f of ["kernel/page/web/meridian-page.js", "fixer/sandbox/web/meridian-sandbox-run.js", "front/parallel/web/meridian-sandbox.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), g, { filename: f });
+  return g;
+}
+const GB = 1024 * 1024;   /* kB */
+test("Sandbox: the budget is 85% of free real RAM; RAM Plus counts only when switched on", function () {
+  const g = sandbox(() => ({ at: Date.now(), memAvail: 4 * GB, swapFree: 6 * GB }));
+  const S = g.MeridianSandbox;
+  let m = S.memory();
+  assert.strictEqual(m.budgetMB, Math.floor(4096 * 0.85)); assert.strictEqual(m.ramPlus, false);
+  S.ramPlus(true); m = S.memory();
+  assert.strictEqual(m.budgetMB, Math.floor((4096 + 6144) * 0.85)); assert.strictEqual(m.ramPlus, true);
+  S.ramPlus(false); assert.strictEqual(S.memory().ramPlus, false);
+});
+test("Sandbox: a session waits until its memory fits, one alone always starts, and its ceiling is the budget", async function () {
+  const g = sandbox(() => ({ at: Date.now(), memAvail: 2 * GB, swapFree: 0 }));
+  const S = g.MeridianSandbox, budget = Math.floor(2048 * 0.85);
+  assert.strictEqual(S._ceiling(512), budget);
+  const started = [], ends = {};
+  const job = (name, mem) => S._session(() => { started.push(name); return new Promise(r => { ends[name] = r; }); }, mem);
+  job("big", 3000);                 /* more than the whole budget: alone, it still starts */
+  job("a", 1000);
+  await new Promise(r => setImmediate(r));
+  assert.deepStrictEqual(started, ["big"]);
+  ends.big(); await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r));
+  assert.deepStrictEqual(started, ["big", "a"]);
+  job("b", 1000);                   /* 1000 + 1000 > 1740: waits for a */
+  await new Promise(r => setImmediate(r));
+  assert.deepStrictEqual(started, ["big", "a"]);
+  job("c", 300);                    /* in order: c waits behind b */
+  ends.a(); for (let i = 0; i < 4; i++) await new Promise(r => setImmediate(r));
+  assert.deepStrictEqual(started, ["big", "a", "b", "c"]);
+});
+test("Sandbox: without a reading each session gets what it asked for", function () {
+  const S = sandbox(() => null).MeridianSandbox;
+  assert.strictEqual(S.memory().budgetMB, null); assert.strictEqual(S._ceiling(768), 768);
+});
+/* 3. A benchmark's build card from the page is the card Java makes for the same configuration (BuildCardTest's ids) */
+test("Bench card: the page's id, body and Data line are Java's BuildCard", async function () {
+  const puts = [], outs = [];
+  const g = { console, JSON, Math, Object, Array, String, Number, Promise, TextEncoder, Uint8Array, crypto: require("crypto").webcrypto,
+    navigator: { userAgent: "Mozilla/5.0 (Linux; Android 16; SM-S942B Build/BP2A; wv) AppleWebKit/537.36" },
+    MeridianMind: { available: () => true, put: r => { puts.push(r); return { ok: true }; }, outcome: o => { outs.push(o); return { ok: true }; } } };
+  g.window = g; vm.createContext(g);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "engine/bench-runner/web/bench-card.js"), "utf8"), g);
+  const C = g.MeridianBenchCard, conf = { port: "8080", role: "chat", model: "Qwen3.5-2B-Q4_K_M.gguf", modelBytes: 1300000000, build: "package", ctx: "4096", threads: "3", cores: "6-8", ngl: "99", args: "-fa off",
+    ok: true, pp: 412.5, tg: 21.25, rssMb: 1800 };
+  assert.strictEqual(C.device(), "SM-S942B");
+  let r = await C.put(Object.assign({ method: "server" }, conf));
+  assert.strictEqual(r.id, "build-8080-12950fa1db133cd1");
+  r = await C.put(Object.assign({ method: "llama-bench" }, conf, { rssMb: 0 }));
+  assert.strictEqual(r.id, "build-8080-1365f335121eb6d0");
+  const data = JSON.parse(puts[1].body.split("\nData: ")[1]);
+  assert.strictEqual(data.method, "llama-bench"); assert.match(puts[1].body, /real RAM not measured/);
+  assert.strictEqual(outs[0].scope, "measured"); assert.strictEqual(outs[0].reward, 1);
+  assert.strictEqual((await C.put(Object.assign({ method: "server" }, conf, { rssMb: 0 }))).ok, false);   /* a server run without its RAM */
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(C.fromPreset("ROLE='chat'\nPORT='8083'\nMODEL='/x/m.gguf'\nCTX='4096'\nTHREADS='3'\nCORES='6-8'\nNGL='99'\nARGS='-fa on'\nBUILD='gpu'"))),
+    { port: "8083", role: "chat", model: "m.gguf", build: "gpu", ctx: "4096", threads: "3", cores: "6-8", ngl: "99", args: "-fa on" });
+});
+/* 4. C6: without Core nothing starts a model; the answer says Core does it */
+test("Start: without Meridian Core the start says Core starts the model servers", async function () {
+  const g = { console, JSON, Math, Object, Array, String, Number, Promise, btoa, unescape, encodeURIComponent, MeridianEngineSetup: { install: () => Promise.resolve() } };
+  g.window = g; vm.createContext(g);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "engine/start-port/web/engine-start.js"), "utf8"), g);
+  const r = await g.MeridianEngine.start(8080, "PORT='8080'");
+  assert.strictEqual(r.ok, false); assert.match(r.out, /^NOCORE/); assert.match(r.end, /^NOCORE/);
+});
+(async function () { for (const t of later) await t(); console.log(n + " page tests passed"); })().catch(e => { console.error(e); process.exit(1); });

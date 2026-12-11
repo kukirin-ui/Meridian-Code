@@ -15,6 +15,8 @@
      MeridianLive.sensors(on)                                         Core's readings in the window (on by itself while it is open)
      MeridianLive.cooling(now, to)                                    waiting for a cool phone (now °C, starts at to °C); cooling(null) ends it
      MeridianLive.polling()                                           a read job is in flight (termuxRun waits for it) */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
 (function (W) {
   "use strict";
   var D = document, POLL = 1500, LIVE = "$HOME/.meridian/live";

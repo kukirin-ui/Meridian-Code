@@ -2,7 +2,15 @@
    No native bridge of its own: every step is a quiet job through Parallel's existing job runner in index.html
    (jobOpen / jobPoll / jobCancel). With Meridian Core that runner gives one Core job per command (MeridianWork termux), so
    up to LIMIT (4) sessions run side by side; without Core it is Parallel's one Termux slot, so only one session runs at a
-   time. The rest wait in order. There is no memory check before a session starts: each one is held to its own memMB.
+   time. The rest wait in order.
+
+   Memory (memory()): the budget is 85% of the phone's free real RAM now (Core's reading, MeridianTelemetry). Free RAM
+   already leaves out what is in use, so a model loaded on 8080 counts against it and a model not loaded does not. With
+   the owner's switch "RAM Plus for the Sandbox" (ramPlus(true), kept in m-sandbox-ramplus) the free RAM Plus the phone
+   has (Settings > Device care > Memory) counts too; it is off by default, RAM Plus is storage and slow. A session waits
+   until its memMB (what it expects to use, 512 MB unless the caller says) fits in what the budget has left after the
+   sessions running, and a session alone always starts. Its own ceiling (ulimit) is the whole budget, so a heavier task
+   than expected is not killed for it. Without a reading (no Core) it is as before: memMB itself, at most 4096.
 
    A session:
      1. upload  files go to ~/meridian-sandbox/gen/run-<id>/in as base64, in jobs of at most CHUNK characters
@@ -26,8 +34,12 @@
      keep(caseObj, fixedFiles)   -> Promise<{ ok, path, error? }>   copies clean, broken, fixed and case.json to proven/<id>/
      sessions() -> { running, queued, limit }      installed() -> Promise<{ python: bool, ... }>
      tools() -> Promise<{ <tool>: "<version line>" }>   setLimit(n) (1, or anything else for LIMIT; the premium switch uses it)
+     memory() -> { budgetMB, realMB, plusMB, ramPlus, reservedMB } or { budgetMB: null } with no reading
+     ramPlus(on?) -> whether free RAM Plus counts in the budget (on: true/false sets it)
      timeouts(lang, lines) -> { build, run }        the size-scaled defaults run() uses
      job(cmd, maxMs) -> Promise<{ out, code }>      one job through Parallel's runner (no session slot; for short reads) */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("parallel.sandbox", function () { return window.MeridianSandbox; });
 (function (W) {
   "use strict";
 
@@ -103,16 +115,48 @@
     });
   }
 
-  /* ---------- sessions: at most LIMIT at once (1 without Core), the rest wait in order ---------- */
-  var running = 0, queue = [], cap = LIMIT;
-  function limit() { return Math.min(cap, coreOn() ? LIMIT : 1); }
-  function pump() {
-    while (queue.length && running < limit()) {
-      var t = queue.shift(); running++;
-      Promise.resolve().then(t.fn).then(t.resolve, t.reject).then(function () { running--; pump(); }, function () { running--; pump(); });
-    }
+  /* ---------- memory: the budget from Core's reading, the owner's RAM Plus switch ---------- */
+  var RAM_SHARE = 0.85, RAMPLUS_KEY = "m-sandbox-ramplus";
+  function ramPlus(on) {
+    try {
+      if (on === true || on === false) { localStorage.setItem(RAMPLUS_KEY, on ? "1" : "0"); pump(); }
+      return localStorage.getItem(RAMPLUS_KEY) === "1";
+    } catch (e) { return false; }
   }
-  function session(fn) { return new Promise(function (resolve, reject) { queue.push({ fn: fn, resolve: resolve, reject: reject }); pump(); }); }
+  function reading() {
+    var T = W.MeridianTelemetry; if (!T) return null;
+    try { var d = (T.fresh && T.fresh()) || (T.latest && T.latest()); return d && d.memAvail > 0 && Date.now() - (d.at || 0) < 60000 ? d : null; } catch (e) { return null; }
+  }
+  var reserved = 0;           /* memMB of the sessions running now */
+  function memory() {
+    var d = reading();
+    if (!d) return { budgetMB: null, ramPlus: ramPlus(), reservedMB: reserved };
+    var realMB = Math.floor(d.memAvail / 1024), plusMB = Math.floor((d.swapFree || 0) / 1024), on = ramPlus();
+    return { budgetMB: Math.floor((realMB + (on ? plusMB : 0)) * RAM_SHARE), realMB: realMB, plusMB: plusMB, ramPlus: on, reservedMB: reserved };
+  }
+
+  /* ---------- sessions: at most LIMIT at once (1 without Core), and only while their memory fits; the rest wait in order ---------- */
+  var running = 0, queue = [], cap = LIMIT, retry = 0;
+  function limit() { return Math.min(cap, coreOn() ? LIMIT : 1); }
+  /* free memory already leaves out the sessions running, but a reading is up to a few seconds old: their memMB stays
+     reserved, so two sessions started together do not count the same free RAM twice */
+  function fits(t) {
+    if (!running) return true;
+    var m = memory();
+    return m.budgetMB == null || t.memMB <= m.budgetMB - reserved;
+  }
+  function pump() {
+    while (queue.length && running < limit() && fits(queue[0])) {
+      var t = queue.shift(), mem = t.memMB; running++; reserved += mem;
+      var done = function () { running--; reserved -= mem; pump(); };
+      Promise.resolve().then(t.fn).then(t.resolve, t.reject).then(done, done);
+    }
+    /* waiting for memory: asked again every 3 s (a reading changes without a session ending) */
+    if (queue.length && running < limit() && !retry) retry = setTimeout(function () { retry = 0; pump(); }, 3000);
+  }
+  function session(fn, memMB) { return new Promise(function (resolve, reject) { queue.push({ fn: fn, memMB: memMB || 512, resolve: resolve, reject: reject }); pump(); }); }
+  /* the ceiling one session runs under: the whole budget now (never below what it asked for); without a reading, what it asked */
+  function ceiling(memMB) { var m = memory(); return m.budgetMB == null ? memMB : Math.max(memMB, Math.min(m.budgetMB, 65536)); }
 
   /* ---------- the jobs of one session ---------- */
   var INSTALL_CHECK = SR.install;
@@ -197,7 +241,7 @@
     var cmd = String(o.cmd || "").trim(); if (!cmd) return Promise.resolve(fail("No run command."));
     var build = String(o.build || "").trim(), lines = lineCount(nf.files), dt = timeouts(o.lang, lines);
     var rt = clampInt(o.timeoutS, 1, 600, dt.run), bt = clampInt(o.buildTimeoutS, 5, 1200, dt.build);
-    var mem = clampInt(o.memMB, 32, 4096, 512), bmem = Math.max(mem, BUILD_MEM[o.lang] || 768);
+    var mem = clampInt(o.memMB, 32, 4096, 512);   /* what the session expects to use: it waits until this much is free */
     var auditId = "sandbox-" + Date.now().toString(36) + "-" + randomKey().slice(0, 8);
     return Promise.all([sha256Hex(cmd), build ? sha256Hex(build) : Promise.resolve("")]).then(function (hashes) {
       return auditEvent({ kind: "sandbox-start", runId: auditId, language: o.lang, fileCount: nf.files.length, lines: lines,
@@ -206,8 +250,9 @@
       if (!saved.ok) return fail("Sandbox was not started because its audit event could not be persisted: " + (saved.error || "unknown audit error"), Date.now() - t0);
       return session(function () {
         var id = newId(), key = randomKey(), jobMax = (bt + rt + 90) * 1000;
+        var lim = ceiling(mem), bmem = Math.max(lim, BUILD_MEM[o.lang] || 768);   /* its ceiling: the budget, so a heavier task is not killed for it */
         var runCmd = INSTALL_CHECK + "d=" + inDir(id) + "\nmkdir -p \"$d\" && printf %s '" + b64(build) + "' > \"$d/build\" && printf %s '" + b64(cmd) + "' > \"$d/cmd\" || exit 3\n" +
-          "sh \"$S\" run " + id + " " + key + " " + (build ? bt : 0) + " " + rt + " " + mem + " " + bmem + " " + OUT_CAP + " " + ERR_CAP + "\n";
+          "sh \"$S\" run " + id + " " + key + " " + (build ? bt : 0) + " " + rt + " " + lim + " " + bmem + " " + OUT_CAP + " " + ERR_CAP + "\n";
         return upload(id, key, nf.files, 120000)
           .then(function () { return runJob(runCmd, jobMax); })
           .then(function (r) {
@@ -216,7 +261,7 @@
             p.ok = p.phase === "run" && p.exit === 0 && !p.timedOut;
             return p;
           }, function (e) { wipe(id); return fail(e && e.message || e, Date.now() - t0); });
-      }).then(function (result) { return result; }, function (e) { return fail(e && e.message || e, Date.now() - t0); })
+      }, mem).then(function (result) { return result; }, function (e) { return fail(e && e.message || e, Date.now() - t0); })
         .then(function (result) {
           return sha256Hex(result.error || result.err || "").catch(function () { return ""; }).then(function (errorHash) {
             return auditEvent({ kind: "sandbox-finish", runId: auditId, language: o.lang, ok: !!result.ok, phase: result.phase || "unknown",
@@ -343,9 +388,11 @@
     run: run, verify: verify, keep: keep, installed: installed, tools: tools, timeouts: timeouts,
     /* 3.0.00: proven work to Core (episode(lang, prompt, reply, evidence, model) -> Core's {ok, id, trust} or {ok:false, why}); fenced(files, lang) */
     episode: episode, fenced: fenced,
-    sessions: function () { return { running: running, queued: queue.length, limit: limit() }; },
+    sessions: function () { return { running: running, queued: queue.length, limit: limit(), reservedMB: reserved }; },
+    memory: memory, ramPlus: ramPlus,
     setLimit: function (n) { cap = n === 1 ? 1 : LIMIT; pump(); return cap; },
     job: runJob,   /* one quiet job through the same runner, for modules that read proven/ back (meridian-router.js recheck) */
-    _runSh: RUN_SH, _shortDiff: shortDiff   /* for the integrator's smoke test */
+    _runSh: RUN_SH, _shortDiff: shortDiff,   /* for the integrator's smoke test */
+    _session: session, _ceiling: ceiling     /* for tools/test_pages.js: the queue and the ceiling without a Termux job */
   };
 })(typeof window !== "undefined" ? window : globalThis);

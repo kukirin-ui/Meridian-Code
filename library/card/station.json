@@ -13,6 +13,7 @@
   "front/chat-kit",
   "kernel/text",
   "learn-gate",
+  "pack",
   "search",
   "phone/termux-jobs"
  ],

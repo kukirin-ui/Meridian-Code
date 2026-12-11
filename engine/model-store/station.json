@@ -11,7 +11,9 @@
  ],
  "web_after": [
   "front/chat-kit",
+  "kernel/page",
   "kernel/text",
+  "phone/net-switch",
   "phone/termux-jobs"
  ],
  "found": [

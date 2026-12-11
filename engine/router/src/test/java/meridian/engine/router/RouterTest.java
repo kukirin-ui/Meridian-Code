@@ -419,4 +419,24 @@ public final class RouterTest {
     }
     static List<Integer> ints(List<Object> l) { List<Integer> o = new ArrayList<>(); for (Object x : l) o.add(num(x)); return o; }
     static List<Integer> list(int[] a) { List<Integer> o = new ArrayList<>(); for (int x : a) o.add(x); return o; }
+
+    /**
+     * C1: Chat asks Core where its answer goes (WorkService "route", which is this resolve), builds the request for that
+     * port's model and sends it there. When Seat 1 then refuses the connection, asking again gives Seat 2: the probe sees
+     * 8080 down and the breaker keeps it skipped for its cool-down, so a third ask does not try 8080 again.
+     */
+    @Test public void aRouteAfterADeadSeat1IsSeat2() {
+        Breaker b = new Breaker();
+        java.util.Map<Integer, Router.Health> m = new java.util.HashMap<>();
+        m.put(8080, Router.Health.UP); m.put(8081, Router.Health.UP);
+        assertEquals(8080, R.resolve("chat", "chat", true, phone(m), b, 0).port);
+        m.put(8080, Router.Health.DOWN);
+        Router.Route r = R.resolve("chat", "chat", true, phone(m), b, 1000);
+        assertEquals(8081, r.port);
+        assertTrue(String.join(",", r.tried), r.tried.get(0).startsWith("8080 down"));
+        m.put(8080, Router.Health.UP);
+        r = R.resolve("chat", "chat", true, phone(m), b, 2000);
+        assertEquals("cooled for its breaker time, 8080 is skipped though it answers again", 8081, r.port);
+        assertTrue(String.join(",", r.tried), r.tried.get(0).startsWith("8080 failed"));
+    }
 }

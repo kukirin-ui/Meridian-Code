@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html data-family="gaming" lang="en" data-theme="oled" data-accent="meridian">
 <head>
+<script>/* the page's capabilities first: a lower part asks, a higher part hands in (kernel/page) */
+/*#include meridian-page.js#*/
+</script>
 <script>/* Meridian port (kit/port/port.js, verbatim) */
 /*#include port.js#*/
 </script>
@@ -805,6 +808,15 @@ html:root body .ftab small { display: block; opacity: .65; font-size: .72rem; li
 <script src="meridian-mem.js"></script>
 <script src="meridian-aurora.js"></script>
 <script>
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("app.applyPref", function () { return applyPref; });
+MeridianPage.provide("app.applySkin", function () { return applySkin; });
+MeridianPage.provide("app.back", function () { return navBack; });
+MeridianPage.provide("app.live", function () { return live; });
+MeridianPage.provide("app.more", function () { return more; });
+MeridianPage.provide("app.prefs", function () { return prefs; });
+MeridianPage.provide("app.render", function () { return render; });
+MeridianPage.provide("app.view", function () { return view; });
 let view = "home";
 const PREFS_KEY = "m-prefs";
 function hydrateSharedPrefs(p){ try{ const s=JSON.parse(localStorage.getItem(PREFS_KEY)||"null"); if(s&&typeof s==="object"){ ["theme","accent","refresh","haptics","motion","lang","notices"].forEach(function(k){ if(s[k]!==undefined) p[k]=s[k]; }); } }catch(e){} return p; }

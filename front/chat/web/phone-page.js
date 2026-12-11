@@ -9,6 +9,9 @@
    - Framework (3.0.37): how each port is kept (always, on demand, by hand) and the processes that use them (chat.js);
    - Speed test of the model in focus and of every ladder model, with the last result next to it.
    It uses Chat's own state and helpers (chat.js); it adds no second store. */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("chat.phonefocus", function () { return window.PhoneFocus; });
+MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; });
 (function () {
   "use strict";
   var pg = { core: null, busy: false, at: 0, timer: 0, open: {} };

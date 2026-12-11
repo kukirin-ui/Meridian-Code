@@ -9,13 +9,16 @@
 
 /* after a seat or a setting changed: each port's start.sh is written again (one short job per port, when Termux is free),
    so Core wakes it with what the owner set now */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("residency.alone", function () { return fwAlone; });
+MeridianPage.provide("residency.syncSoon", function () { return fwSyncSoon; });
 let fwSyncT = 0;
 
 function fwSet(port, k, v) {
   if (!X.framework || typeof X.framework !== "object") X.framework = {};
   const o = X.framework[String(port)] = Object.assign({}, X.framework[String(port)]);
   if (k === "keep" && /^(always|demand|manual)$/.test(v)) o.keep = v;
-  if (k === "idle" && /^\d{1,3}$/.test(String(v))) { o.idle = Math.min(720, Number(v)); if (rerankPort() && Number(port) === rerankPort() && window.MeridianPortWin) MeridianPortWin.semCfg(port).idle = String(o.idle); }
+  if (k === "idle" && /^\d{1,3}$/.test(String(v))) { o.idle = Math.min(720, Number(v)); if (rerankPort() && Number(port) === rerankPort() && MeridianPage.need("chat.portwin")) MeridianPage.need("chat.portwin").semCfg(port).idle = String(o.idle); }
   saveX(); chatFire("engine");
   if (termuxFree()) termuxRun(fwIdleScript() + "echo OK", 40);
 }

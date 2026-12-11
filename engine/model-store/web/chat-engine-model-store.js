@@ -3,6 +3,9 @@
 /* the folder row of a model card, shown after Move to… or Copy to… */
 /* ---------- 2.4.5: Hugging Face search. Files download into Termux (where the mesh runs), not into the app ---------- */
 /* the Hugging Face connector's token, for gated and private models (only hf_ followed by letters and digits is used) */
+/* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
+MeridianPage.provide("store.hfBody", function () { return hfBody; });
+MeridianPage.provide("store.wireHf", function () { return wireHf; });
 
 const hfUi = { q:"", repos:null, repo:"", files:null, msg:"", busy:false };
 
@@ -35,7 +38,7 @@ function hfCheck() {
 }
 function hfBody() {
   const vpnTxt = cfg.vpnOnly ? " VPN-only is on: the search needs an active VPN." : "";
-  let h = (window.MeridianLinks ? '<p class="x-sec2">Browse</p>' + MeridianLinks.row("models") : '') + '<p class="x-sec2">Get a model from Hugging Face</p>'
+  let h = (MeridianPage.need("shell.links") ? '<p class="x-sec2">Browse</p>' + MeridianPage.need("shell.links").row("models") : '') + '<p class="x-sec2">Get a model from Hugging Face</p>'
     + '<p class="x-muted">Search here, pick a file, it downloads straight into ' + esc(hfDir().replace(TERMUX_HOME, "~")) + ' and joins your list. A huggingface.co link pasted in the box works too.' + esc(vpnTxt) + '</p>'
     + '<div class="x-pathrow"><input class="field" id="hf-q" placeholder="e.g. 1b instruct, or a huggingface.co link" autocapitalize="off" value="' + esc(hfUi.q) + '"><button type="button" class="x-btn ghost" id="hf-search"' + (hfUi.busy ? " disabled" : "") + '>' + (hfUi.busy ? "Searching…" : "Search") + '</button></div>';
   const d = X.mesh.hfdl;
@@ -47,7 +50,7 @@ function hfBody() {
     if (!hfUi.files.length) h += '<p class="x-muted">No GGUF files in this repository.</p>';
     hfUi.files.forEach(function (f, i) {
       h += '<div class="x-card"><div class="x-cardh"><b style="word-break:break-all">' + esc(f.name) + '</b><span>' + (f.bytes ? (f.bytes / 1073741824).toFixed(1) + " GB" : "") + '</span></div>'
-        + '<p class="x-muted">' + esc([f.quant, f.fit === "too_big" ? "too big for this phone" : f.fit === "tight" ? "tight: may be slow" : f.fit === "fits" ? "fits this phone" : "", f.split ? hfParts(f.path).length + " parts" : "", window.ModelLab ? ModelLab.badge(f.name) : ""].filter(Boolean).join(" · ")) + '</p>'
+        + '<p class="x-muted">' + esc([f.quant, f.fit === "too_big" ? "too big for this phone" : f.fit === "tight" ? "tight: may be slow" : f.fit === "fits" ? "fits this phone" : "", f.split ? hfParts(f.path).length + " parts" : "", MeridianPage.need("bench.modellab") ? MeridianPage.need("bench.modellab").badge(f.name) : ""].filter(Boolean).join(" · ")) + '</p>'
         + '<div class="x-btns"><button type="button" class="x-btn ghost" data-hfget="' + i + '"' + (d ? " disabled" : "") + '>Download to Termux</button><button type="button" class="x-btn ghost" data-hfcopy="' + i + '">Copy command</button></div></div>';
     });
   } else if (hfUi.repos) {
@@ -55,7 +58,7 @@ function hfBody() {
     hfUi.repos.forEach(function (r, i) {
       h += '<div class="x-card"><div class="x-cardh"><b style="word-break:break-all">' + esc(r.id) + '</b><span>' + Number(r.downloads || 0).toLocaleString() + '</span></div>'
         + (r.gated ? '<p class="x-muted">Gated: download it in the browser, then Look here: /sdcard/Download.</p>' : '')
-        + (window.ModelLab && ModelLab.badge(r.id) ? '<p class="x-muted">' + esc(ModelLab.badge(r.id)) + '</p>' : '')
+        + (MeridianPage.need("bench.modellab") && MeridianPage.need("bench.modellab").badge(r.id) ? '<p class="x-muted">' + esc(MeridianPage.need("bench.modellab").badge(r.id)) + '</p>' : '')
         + '<div class="x-btns"><button type="button" class="x-btn ghost" data-hfrepo="' + i + '">Show files</button></div></div>';
     });
   }

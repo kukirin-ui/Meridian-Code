@@ -257,7 +257,7 @@
     var c = card(id); if (!c) return refuse("No such card");
     var e = edits(id).filter(function (x) { return x.edit === "correct" && (x.sources || []).length; }).pop();
     if (!e) return refuse("This card has no correction with a source link");
-    var url = e.sources[0], off = W.MeridianOffline ? MeridianOffline(url) : "";
+    var url = e.sources[0], off = MeridianPage.need("net.offline") ? MeridianPage.need("net.offline")(url) : "";
     if (off) return refuse("Not checked: " + off);
     /* 3.0.30: an app without its own page reader (Parallel, NullCloud) opens the page through Core's WorkService; the
        answer then comes as a Promise of the same result */
