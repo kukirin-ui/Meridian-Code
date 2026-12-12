@@ -5,6 +5,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 globalThis.window = globalThis;
+require(path.join(__dirname, "..", "..", "..", "library", "search", "web", "meridian-struct.js"));   /* the family's Ochiai */
 require(path.join(__dirname, "..", "web", "meridian-coder.js"));
 const C = globalThis.MeridianCoder;
 let fails = 0;
@@ -27,13 +28,14 @@ function fresh() {
   fs.rmSync(proj, { recursive: true, force: true }); fs.mkdirSync(proj, { recursive: true });
   fs.writeFileSync(path.join(proj, "calc.py"), "def add(a, b):\n    return a - b\n\n\ndef mul(a, b):\n    return a * b\n");
   fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 -c \"import calc; assert calc.add(2, 3) == 5 and calc.mul(2, 3) == 6\" && echo PASS\n");
+  fs.writeFileSync(path.join(proj, "test_calc.py"), "import calc\n\ndef test_add():\n    assert calc.add(2, 3) == 5\n\ndef test_mul():\n    assert calc.mul(2, 3) == 6\n\ndef test_add_zero():\n    assert calc.add(0, 4) == 4\n");
 }
 fs.writeFileSync(path.join(home, "secret.txt"), "not for the model\n");
 const ran = [];
 function env(replies, extra) {
-  const asked = [], records = [];
+  const asked = [], records = [], learned = [];
   return {
-    asked: asked, records: records,
+    asked: asked, records: records, learned: learned,
     job: function (cmd) {
       ran.push(cmd);
       try { return Promise.resolve({ out: cp.execSync(cmd, { shell: "/bin/sh", env: Object.assign({}, process.env, { HOME: home }), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), code: 0 }); }
@@ -48,7 +50,11 @@ function env(replies, extra) {
       return Promise.resolve(r === undefined ? { ok: true, text: "TOOL: finish\nSUMMARY: out of script" } : { ok: true, text: r });
     },
     cards: function () { return Promise.resolve("CARD c1 [VERIFIED] add returns the sum"); },
-    record: function (port, data) { records.push({ port: port, data: data }); }
+    ctx: function () { return (extra && extra.ctx) || 32768; },
+    answer: function (n) { return Math.min(Math.max(1, n), 65536); },
+    rank: function (f, p, t) { return globalThis.MeridianStruct.ochiai(f, p, t); },
+    outcome: function (o) { records.push({ port: "evr.outcome", data: o }); },
+    learn: function (card) { learned.push(card); return { card: { id: "L-" + learned.length } }; }
   };
 }
 const ROOT = "~/projects/calc";
@@ -66,7 +72,7 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   const msgs = s._msgs(), all = msgs.map((m) => m.content).join("\n");
   ok(st.status === "done" && /add adds/.test(st.note), "the run ends done, with the model's summary", st.note);
   ok(fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a + b"), "the file is fixed");
-  ok(/PROJECT NOTES \(MERIDIAN\.md\)/.test(msgs[1].content) && /calc\.py \(\d+ lines\)/.test(msgs[1].content) && /1: def add/.test(msgs[1].content) && /FILES THE TASK POINTS AT: calc\.py/.test(msgs[1].content) && /CARD c1/.test(msgs[1].content), "gathered without a model: notes, the map with definitions, the files the task points at, the cards", msgs[1].content.slice(0, 900));
+  ok(/PROJECT NOTES \(MERIDIAN\.md\)/.test(msgs[1].content) && /calc\.py \(\d+ lines\)/.test(msgs[1].content) && /1: def add/.test(msgs[1].content) && /FILES THE TASK POINTS AT: [^\n]*\bcalc\.py/.test(msgs[1].content) && /CARD c1/.test(msgs[1].content), "gathered without a model: notes, the map with definitions, the files the task points at, the cards", msgs[1].content.slice(0, 900));
   ok(/CHECK NOW \(before your changes\): fails/.test(msgs[1].content), "the check ran before any change, and failed");
   ok(st.plan.length === 3 && st.plan[1].done && !st.plan[0].done, "the plan is the task list; tick marks a step", st.plan);
   ok(/outside the project folder: \.\.\/\.\.\/secret\.txt/.test(all) && !/not for the model/.test(all), "nothing outside the project folder is read");
@@ -77,6 +83,10 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(e.asked.some((a) => a.job === "judge") && st.review === "OK", "a second model (judge) reviewed the diff");
   ok(e.asked.filter((a) => a.job === "agent").length >= 2 && e.asked.every((a) => a.job === "agent" || a.job === "judge"), "only jobs are named: agent plans and edits, judge reviews");
   ok(e.records.length === 1 && e.records[0].port === "evr.outcome" && e.records[0].data.reward === 1 && e.records[0].data.learner === "parallel", "the outcome goes to Core", e.records);
+  ok(/WHERE THE FAILING TESTS POINT:\nOchiai, from 2 failing and 1 passing tests[\s\S]*\ncalc\.py:2  1\.00  return a - b/.test(msgs[1].content) && /Failing: test_calc\.py::test_add, test_calc\.py::test_add_zero/.test(msgs[1].content), "the check failed, so each test ran alone and the faulty line came first (Ochiai), before the model read anything", (msgs[1].content.match(/WHERE[\s\S]{0,400}/) || [""])[0]);
+  ok(e.learned.length === 1 && e.learned[0].category === "code" && /-    return a - b/.test(e.learned[0].method) && /check passed/.test(e.learned[0].evidence) && st.card === "L-1", "the check passed after the change, so it is a proven card", e.learned);
+  const turnAsk = e.asked.filter((a) => a.job === "agent" && a.body.messages.length > 2)[0].body;
+  ok(turnAsk.max_tokens > 20000 && turnAsk.max_tokens <= 65536 && e.asked.filter((a) => a.job === "judge")[0].body.max_tokens === 120, "a turn may answer what the model's 32k context leaves (under the 64k ceiling); the review stays short", turnAsk.max_tokens);
   await s.undoAll();
   ok(fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a - b"), "Undo all puts the file back");
 
@@ -112,6 +122,20 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   fresh();
   st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, env(["I think we should fix it", "Sure!", "Let me look"])).start();
   ok(st.status === "failed" && /three replies that were not a tool call/.test(st.note) && st.outcome === undefined, "three replies outside the form stop the run", st.note);
+
+  /* 5b no check in the notes: done, but no card (nothing proves the change) */
+  fresh(); fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\n");
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
+  st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
+  ok(st.status === "done" && !e.learned.length && st.log.some((l) => /No card: the project has no check/.test(l.title)), "with no check there is no card, and it says why");
+
+  /* 5c the model asks where the fault is; a small model's context keeps the conversation small */
+  fresh();
+  e = env(["TOOL: locate", READ, FIX, "TOOL: locate", "TOOL: finish\nSUMMARY: ok"], { ctx: 4096 });
+  s = C.session({ root: ROOT, task: "fix add", mode: "all" }, e); st = await s.start();
+  const all5 = JSON.stringify(s._msgs());
+  ok(/RESULT of locate:\\nOchiai/.test(all5) && /all 3 tests pass; nothing to rank/.test(all5), "locate on request: ranked lines, then nothing to rank once fixed", all5.slice(0, 300));
+  ok(e.asked.filter((a) => a.job === "agent" && a.body.messages.length > 2).every((a) => a.body.max_tokens <= 4096), "a 4k model is never asked for more than its context");
 
   /* 6 the page: two tabs, Code on request in Write new */
   const h = C.html({ writeNew: '<section id="gncode">CG</section>' });

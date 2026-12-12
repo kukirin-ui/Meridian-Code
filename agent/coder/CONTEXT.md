@@ -12,6 +12,11 @@ changes a project folder in Termux the way a coding agent does.
    line, a map of the source files with their definitions, the files the task's words point at, Core's knowledge cards
    for the task (MeridianKnowledge.forModelAsync), and the check's result before anything changes.
 2. Plan: the router's agent job writes 2 to 6 steps; they are the task list (tick marks one done).
+2b. Where it fails: when the check fails at the start, each test runs alone and the lines the failing tests run are
+   ranked with Ochiai (MeridianStruct.ochiai, the family's one formula, library/search). Python tests: test_* functions
+   and TestCase methods in test_*.py or *_test.py, traced with sys.settrace. JavaScript tests: each *.test.js file (or a
+   file under test/), with V8's own coverage (NODE_V8_COVERAGE). The model gets the ranked lines before it reads
+   anything, and can ask again with locate. A ranked line is where to look, not proof of the cause.
 3. Work: one tool call per turn in a plain text form (TOOL: name, fields; an edit is a SEARCH/REPLACE block). Tools: map,
    list, read, search, find, edit, write, run, check, tick, ask, finish.
 4. Check: finish is accepted only when the check passes after the last change; else the result goes back to the model.
@@ -34,7 +39,9 @@ changes a project folder in Termux the way a coding agent does.
 ## Models
 
 agent: 8080 (the main model, the MoE) first, else 8081; plans and edits. judge: 8082; reviews. The page names jobs, never
-ports (bus/ports/web/meridian-ask.js asks Core). A big model and a second big one do not fit in 12 GB together; Core's
+ports; Core is asked through meridian-jobs.js (phone/termux-jobs), the family's one way. A turn may answer up to what the
+model's context leaves, at most MeridianJobs.ANSWER (65536 tokens, the family ceiling); the conversation is kept to about
+60 % of the context Chat's engine record declares (prm.engine ctx), at most 64k. A big model and a second big one do not fit in 12 GB together; Core's
 Fit and Residency decide what runs.
 
 ## Files
@@ -49,8 +56,14 @@ Commands run with PYTHONDONTWRITEBYTECODE, so a check never runs stale bytecode 
 Ask before every change (default): edits and commands wait for Allow with the diff or the command shown. Edits
 automatic: commands still wait. All automatic: nothing waits. Reading never waits. Every change can be undone.
 
+## Learning
+
+Every run's outcome goes to Core (MeridianMind.outcome, learner parallel, action coder:run). A run that changed something
+and then passed the project's own check is saved as a proven card (MeridianLearn.save: the task, the summary and the
+diff, the check as evidence, the second model's review). A run with no check, or with nothing changed, saves no card and
+says why. These are the same two paths Media and the Fixer use.
+
 ## Not done
 
-- No fault localization by test coverage (Ochiai) yet: the check's output is what the model gets.
-- No proven card is written from a finished run; the outcome is reported, the Fixer's cards are untouched.
+- No coverage-based localization for languages other than Python and JavaScript (the check's output still goes to the model).
 - Not run on the phone: tested with a real shell and a scripted model (codertest.js).

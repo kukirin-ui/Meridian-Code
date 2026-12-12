@@ -29,3 +29,9 @@ What this station must always and never do, and what checks each rule.
    Checked by: codertest.js (only jobs are named, the review, the outcome)
 7. A reply outside the form is never guessed: three in a row, or the same call five times, stop the run.  
    Checked by: codertest.js (three replies outside the form)
+8. When the check fails, each test runs alone and the failing tests' lines are ranked with the family's Ochiai before the model reads anything; with no tests or no failing test it says so.  
+   Checked by: codertest.js (the faulty line came first; locate on request)
+9. A proven card only when the project's check passed after a change; otherwise no card, and why.  
+   Checked by: codertest.js (a proven card; with no check there is no card)
+10. A turn's answer never asks for more than the model's context leaves, and never more than MeridianJobs.ANSWER (65536).  
+   Checked by: codertest.js (32k and 4k contexts)

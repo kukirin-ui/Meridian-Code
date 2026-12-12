@@ -862,7 +862,7 @@
       ctx.p.grammar = grammarFor(c.lang, mode, targets(ctx));
       ctx.p.think_grammar = grammarFor(c.lang, mode, targets(ctx), true);
       if (o.deadline) ctx.p.deadline = o.deadline;
-      ctx.p.maxTokens = Math.max(512, Math.min(6144, lines * 12 + 300));
+      ctx.p.maxTokens = Math.max(512, W.MeridianJobs && W.MeridianJobs.cap ? W.MeridianJobs.cap(lines * 12 + 300) : Math.min(65536, lines * 12 + 300));   /* up to the family ceiling (meridian-jobs.js); fitModelContext still keeps it inside the model's context */
       if (o.minimal) ctx.p.user += "\n\nChange as little as possible: the bug is almost always one line or one expression (an operator, a comparison, a number, a name, the order of arguments). Leave every other line exactly as it is.";
       /* cards: [{ id, version, src }] of the router cards the model got; AutoFeed keeps them in case.json and the library card */
       return ctx;

@@ -30,7 +30,7 @@
   "use strict";
   if (window.MeridianCodegen) return;
   var W = window;
-  var MAX_ROUNDS = 5, ONE_GO = 1000, MAX_LINES = Infinity, TOK_PER_LINE = 10, TINY = 50, ANSWER = 65536;
+  var MAX_ROUNDS = 5, ONE_GO = 1000, MAX_LINES = Infinity, TOK_PER_LINE = 10, TINY = 50, ANSWER = (W.MeridianJobs && W.MeridianJobs.ANSWER) || 65536;   /* the ceiling lives in meridian-jobs.js */
   function cap(n) { n = Number(n) || 0; if (n < 1) n = ANSWER; return n > ANSWER ? ANSWER : n; }
   var CANDIDATES = 2, SLOW_FIX_MS = 180000, TEST_REPAIRS = 2;
   var SPEED_KEY = "pm-codegen-tps";
