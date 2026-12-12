@@ -1,6 +1,6 @@
 # Index
 
-The index over the cards: token counts and lengths per field, document frequency, average lengths, cards by id and short id, a card id named in a question.
+The index over the cards: counts of tokens and lengths per field, document frequency, average lengths, cards by id and short id, a card id named in a question.
 
 - Kind: store · state: built · after: words
 

@@ -2146,6 +2146,21 @@
    "category": "storage"
   },
   {
+   "id": "media/diagram",
+   "name": "Diagram",
+   "kind": "service",
+   "state": "built",
+   "home": "parallel",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "A diagram of facts a station already has. Six layouts. The media painter draws it when it fits. A missing fact stays missing.",
+   "depends": [
+    "media/render"
+   ],
+   "category": "processor"
+  },
+  {
    "id": "media/render",
    "name": "Media render",
    "kind": "service",
@@ -3756,6 +3771,10 @@
   [
    "library/words",
    "kernel/jscompat"
+  ],
+  [
+   "media/diagram",
+   "media/render"
   ],
   [
    "peer/mesh",

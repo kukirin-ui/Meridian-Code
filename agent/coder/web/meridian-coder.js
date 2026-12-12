@@ -181,6 +181,19 @@ def op_notes(a):
             out({"ok": True, "file": n, "text": t[:6000], "check": m.group(1).strip() if m else ""})
     out({"ok": True, "file": "", "text": "", "check": ""})
 
+def import_spec(s):
+    """an import this line actually writes, or None. The same four shapes as media/diagram (meridian-diagram.js)."""
+    s = s.strip()
+    m = re.match(r"import\s+.*?from\s+['\"]([^'\"]+)['\"]", s)
+    if m: return m.group(1)
+    m = re.match(r"(?:const|let|var)\s+\w+\s*=\s*require\(\s*['\"]([^'\"]+)['\"]\s*\)", s)
+    if m: return m.group(1)
+    m = re.match(r"from\s+(\S+)\s+import\b", s)
+    if m: return m.group(1)
+    m = re.match(r"import\s+([A-Za-z_][\w.]*(?:\s*,\s*[A-Za-z_][\w.]*)*)\s*(?:#.*)?$", s)
+    if m: return m.group(1)
+    return None
+
 def op_map(a):
     """a short map of the project: each source file and its top-level definitions (what a coding agent reads first)"""
     root = root_of(a); lines = []; n = 0
@@ -192,9 +205,12 @@ def op_map(a):
             try: t = text_of(full)
             except SystemExit: continue
             defs = []
+            imps = []
             for ln, s in enumerate(t.splitlines()[:4000], 1):
                 if DEFS.match(s) and len(defs) < 10: defs.append("  %d: %s" % (ln, s.strip()[:100]))
-            lines.append(rel(root, full) + " (%d lines)" % (t.count("\n") + 1)); lines.extend(defs)
+                spec = import_spec(s)
+                if spec and len(imps) < 15: imps.append("  import %d: %s" % (ln, spec[:80]))
+            lines.append(rel(root, full) + " (%d lines)" % (t.count("\n") + 1)); lines.extend(defs); lines.extend(imps)
     out({"ok": True, "map": "\n".join(lines) or "(no source files yet)"})
 
 def op_list(a):
@@ -1170,7 +1186,7 @@ if __name__ == "__main__":
     opts = opts || {}; env = env || pageEnv();
     var S = {
       status: "idle", root: String(opts.root || "").trim(), task: String(opts.task || "").trim(), mode: opts.mode || "ask",
-      plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null,
+      plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null, map: "",
       lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0
     };
     var ctxTok = env.ctx ? env.ctx() : 8192;
@@ -1245,6 +1261,7 @@ if __name__ == "__main__":
         return Promise.all([op("map", {}), op("find", { words: words }), env.cards(S.task).catch(function () { return ""; })]);
       }).then(function (got) {
         var map = got[0].ok ? got[0].map : "", files = got[1].ok ? got[1].files : [], cards = String(got[2] || "").slice(0, 3000);
+        S.map = map;
         say("gather", "Gathered", (S.notes.file ? "notes: " + S.notes.file + (S.check ? " · check: " + S.check : "") + "\n" : "no notes file (MERIDIAN.md)\n") + "files the task points at: " + (files.join(", ") || "none") + (cards ? "\ncards: found" : "\ncards: none"));
         var ctx = "TASK: " + S.task + "\n\nPROJECT FOLDER: " + S.root;
         if (S.notes.text) ctx += "\n\nPROJECT NOTES (" + S.notes.file + "):\n" + S.notes.text;
@@ -1450,6 +1467,7 @@ if __name__ == "__main__":
     h += '<label class="muted" for="cdtask">What to do</label><textarea id="cdtask" data-cd-in="task" rows="3" spellcheck="false" placeholder="e.g. add a --json option to the report command and a test for it"' + (run ? " disabled" : "") + ">" + E(P.task) + "</textarea>";
     h += '<div class="tools" role="group" aria-label="Asks before">' + [["ask", "Ask before every change"], ["edits", "Edits automatic"], ["all", "All automatic"]].map(function (m) { return '<button type="button" class="' + (P.mode === m[0] ? "btn" : "ghost") + '" data-cd-mode="' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>";
     h += '<div class="tools">' + (run ? '<button type="button" class="ghost" data-cd-stop="1">Stop</button>' : '<button type="button" class="btn" data-cd-start="1">Start</button>')
+      + '<button type="button" class="ghost" data-cd-diagram="1">Diagram</button>'
       + (st && st.turns.length && !run ? '<button type="button" class="ghost" data-cd-undo="1">Undo last change</button><button type="button" class="ghost" data-cd-undoall="1">Undo all (' + st.turns.length + ")</button>" : "") + "</div>";
     if (!st) return h;
     h += '<p><b>' + E(WORD[st.status] || st.status) + "</b>" + (st.note ? " · " + E(st.note) : "") + "</p>";
@@ -1497,6 +1515,13 @@ if __name__ == "__main__":
       if (g("data-cd-tab")) { P.tab = g("data-cd-tab"); keep(); var pj = root.querySelector("#cdproject"), nw = root.querySelector("#cdnew"); if (pj) pj.hidden = P.tab !== "project"; if (nw) nw.hidden = P.tab !== "new"; Array.prototype.forEach.call(root.querySelectorAll("[data-cd-tab]"), function (x) { x.className = x.getAttribute("data-cd-tab") === P.tab ? "btn" : "ghost"; }); return; }
       if (g("data-cd-mode")) { P.mode = g("data-cd-mode"); if (P.s && busy(P.s)) P.s.state.mode = P.mode; keep(); paint(); return; }
       if (g("data-cd-start")) { startRun(); return; }
+      if (g("data-cd-diagram")) {
+        var Dg = W.MeridianDiagram;
+        if (!Dg || !Dg.open) return;
+        var mp = P.s && P.s.state && P.s.state.map;
+        Dg.open(mp ? Dg.fromMap(mp) : null);
+        return;
+      }
       if (g("data-cd-stop")) { if (P.s) P.s.stop(); paint(); return; }
       if (g("data-cd-allow") && P.s) { var v = g("data-cd-allow"); P.s.allow(v !== "0", v === "always"); return; }
       if (g("data-cd-answer") && P.s) { P.s.answer(P.answer); P.answer = ""; return; }

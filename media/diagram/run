@@ -1,0 +1,4 @@
+#!/bin/sh
+# diagram run
+echo "PAGE diagram: page code, it runs inside the apps that load it"
+exit 0

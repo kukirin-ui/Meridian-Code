@@ -48,6 +48,7 @@
  "shared/web/meridian-pulse.js": "care/pulse",
  "shared/web/meridian-deck.js": "front/shell",
  "shared/web/meridian-mem.js": "hardware/memory-guard",
+ "shared/web/meridian-room.js": "voice/aurora",
  "shared/web/meridian-aurora.js": "voice/aurora",
  "shared/web/meridian-links.js": "front/shell",
  "shared/web/meridian-sandbox-run.js": "fixer/sandbox",

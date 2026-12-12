@@ -8,7 +8,7 @@ A failure to a snapshot: what ran, what it printed, how it ended, facts about th
 
 src/main/java/meridian/fixer/evidence, tested in src/test/java (CI: gradle test).
 
-- Snapshot (immutable, builder), Redactor (known key and token shapes, secret-named variables), ErrorReader (the earliest real error; Python at its exception line, Node at its XxxError line; signals from 128+n or the shell's words).
+- Snapshot (immutable, builder), Redactor (known shapes of keys and of tokens, secret-named variables), ErrorReader (the earliest real error; Python at its exception line, Node at its XxxError line; signals from 128+n or the shell's words).
 
 ## Where it was before
 

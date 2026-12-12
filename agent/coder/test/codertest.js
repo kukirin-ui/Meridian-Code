@@ -73,6 +73,7 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   ok(st.status === "done" && /add adds/.test(st.note), "the run ends done, with the model's summary", st.note);
   ok(fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a + b"), "the file is fixed");
   ok(/PROJECT NOTES \(MERIDIAN\.md\)/.test(msgs[1].content) && /calc\.py \(\d+ lines\)/.test(msgs[1].content) && /1: def add/.test(msgs[1].content) && /FILES THE TASK POINTS AT: [^\n]*\bcalc\.py/.test(msgs[1].content) && /CARD c1/.test(msgs[1].content), "gathered without a model: notes, the map with definitions, the files the task points at, the cards", msgs[1].content.slice(0, 900));
+  ok(/import 1: calc/.test(msgs[1].content), "the map records the import that is really on line 1 of test_calc.py");
   ok(/CHECK NOW \(before your changes\): fails/.test(msgs[1].content), "the check ran before any change, and failed");
   ok(st.plan.length === 3 && st.plan[1].done && !st.plan[0].done, "the plan is the task list; tick marks a step", st.plan);
   ok(/outside the project folder: \.\.\/\.\.\/secret\.txt/.test(all) && !/not for the model/.test(all), "nothing outside the project folder is read");
