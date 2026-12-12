@@ -15,10 +15,9 @@
     8080,
     8081,
     8082,
-    8083,
-    8087
+    8083
    ],
-   "what": "Aurora's open questions"
+   "what": "Aurora's open questions: 8080 first, else 8081, else 8082, else 8083 when that server is up"
   },
   "chat": {
    "kind": "chain",

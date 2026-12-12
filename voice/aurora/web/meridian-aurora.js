@@ -191,7 +191,7 @@
     if (box) return box; style(); button();
     box = D.createElement("div"); box.id = "mau"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Aurora");
     if (still()) box.classList.add("still");
-    box.innerHTML = '<div class="mau-card"><div class="mau-h"><i class="mau-av">' + LOTUS + '</i><b>Aurora<small>Guide · Core</small></b>'
+    box.innerHTML = '<div class="mau-card"><div class="mau-h"><i class="mau-av">' + LOTUS + '</i><b>Aurora<small>— MI ASSISTANT —</small></b>'
       + '<button type="button" class="mau-w mau-min" aria-label="Minimize">–</button><button type="button" class="mau-w mau-max" aria-label="Taller">□</button><button type="button" class="mau-x" aria-label="Close">×</button></div>'
       + '<div class="mau-s"><div class="mau-row"><i class="mau-orb">' + LOTUS + '</i><div class="mau-t" aria-live="polite"></div></div><div class="mau-c"></div></div></div>'
       + '<div class="mau-in"><button type="button" class="mau-mic" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>'
@@ -245,7 +245,7 @@
     });
     box.addEventListener("click", function (e) { if (Date.now() - dragEnd < 150) { e.stopPropagation(); e.preventDefault(); } }, true);
     pos = placed();
-    box.querySelector(".mau-c").onclick = function (e) { var b = e.target.closest("button[data-i]"); if (b) { var c = chips[+b.getAttribute("data-i")]; if (c) { if (c.say !== false) history.push({ r: "user", t: c.t }); c.run(); } } };
+    box.querySelector(".mau-c").onclick = function (e) { var b = e.target.closest("button[data-i]"); if (b) { var c = chips[+b.getAttribute("data-i")]; if (c) { if (c.say !== false) { history.push({ r: "user", t: c.t }); publishTalk(); } c.run(); } } };
     var inp = box.querySelector("input");
     var send = function () { var v = inp.value.trim(); if (!v) return; inp.value = ""; hear(v, true); };
     box.querySelector(".mau-go").onclick = send;
@@ -298,6 +298,7 @@
     box.querySelector(".mau-t").innerHTML = esc(text) + (opt.note ? "<small>" + esc(opt.note) + "</small>" : "");
     box.querySelector(".mau-c").innerHTML = chips.map(function (c, i) { return '<button type="button" data-i="' + i + '"' + (c.go ? ' class="go"' : "") + ">" + (CHIPICON[c.t] || "") + esc(c.t) + "</button>"; }).join("");
     history.push({ r: "aurora", t: text }); if (history.length > 12) history.splice(0, history.length - 12);
+    publishTalk();
     layout();
     var ms = opt.quiet === true ? 0 : speak(text);
     /* the conversation ended (nothing asked of you, only a reply that closes her, no tour, nothing shown or waited for,
@@ -629,7 +630,7 @@
   /* what you say or write to her; true when she took it */
   function hear(raw, typed) {
     var text = String(raw || "").replace(/^\s*(hey\s+|ok\s+)?aurora[\s,.:!]*/i, "").trim(), low = text.toLowerCase().replace(/[.!?]+$/, "");
-    if (typed) history.push({ r: "user", t: text });
+    if (typed) { history.push({ r: "user", t: text }); publishTalk(); }
     var s = load();
     /* her name only: she listens */
     if (!low) { say("Yes" + you() + "?", [C("Show me around", function () { step(true); }, true), C("What should I do?", function () { suggest(); })]); return true; }
@@ -719,30 +720,89 @@
         [C("Show me around", function () { step(true); }), C("What should I do?", function () { suggest(); })]);
     });
   }
-  /* a model through Core (job "aurora", Core's ModelGate picks it): the screen, what is done and the best card go with it */
-  function model(q, hit, done) {
-    var J2 = W.MeridianJobs; if (!J2 || !J2.available()) return done(null, "no Core here");
-    var sc = screen(), s = load();
-    var sys = "You are Aurora, the assistant of Meridian Family, five Android apps on this phone (Core, Chat, Gaming, Parallel, NullCloud). "
-      + "Answer in two or three short sentences, plainly, in the language of the question. Say what to tap when it helps. Never invent features. "
-      + "Screen now: " + NAMES[APP] + (sc.page ? " > " + sc.page : "") + (sc.title ? "; title: " + sc.title : "") + (sc.words ? "; it says: " + sc.words : "") + ". "
-      + "Controls on screen: " + sc.controls.slice(0, 15).join(", ") + ". " + (name() ? "The user's name is " + name() + ". " : "")
-      + manualFor(q) + cardsFor(q, hit);
-    /* the knowledge tree's own selection for a 4B model: up to 2 whole cards, each with its status (proven, tested, unchecked) */
-    function cardsFor(q, hit) {
-      try { var f = W.MeridianKnowledge && MeridianKnowledge.forModel ? MeridianKnowledge.forModel(q, 4, { app: APP }) : null; if (f && f.text && !f.noCard) return "Cards from the family's knowledge, with their status (trust proven and tested ones; an unchecked one is a guess): " + String(f.text).slice(0, 2400); } catch (e) { }
-      return hit ? "A card from the family's knowledge that may answer it: " + hit.card.title + ". " + String(hit.card.body || "").slice(0, 900) : "";
-    }
-    var msgs = [{ role: "system", content: sys }].concat(history.slice(-6).map(function (h) { return { role: h.r === "aurora" ? "assistant" : "user", content: h.t }; }));
-    if (!msgs.length || msgs[msgs.length - 1].content !== q) msgs.push({ role: "user", content: q });
-    /* 3.0.30: job "aurora" (docs/ports.json models): Core takes Chat's main model, else the first free of 8081, 8082, 8083;
-       with none free she answers from the cards (her own words, no model). One helper waits for Core: MeridianJobs.
-       1024 tokens leave a thinking model room to finish; her answer itself stays two or three sentences. */
-    J2.model("aurora", "/v1/chat/completions", { messages: msgs, max_tokens: J2.cap(1024), temperature: 0.4, stream: false }, { timeoutMs: 90000, prefix: "aurora" }).then(function (r) {
-      if (!r.ok) return done(null, /^no-model:|no model|refused|connect|Failed to connect|ECONNREFUSED/i.test(r.err || "") ? "no model is running" : /^No answer in/.test(r.err || "") ? "Chat's model is busy" : String(r.err || "Core did not take it").slice(0, 80));
-      var txt = J2.words(r.text);
-      done(txt || null, txt ? "" : "the model gave no answer");
+  /* a model through Core (job "aurora": 8080, else 8081, else 8082, else 8083 when that server is up).
+     MeridianJobs waits. Cards are sized to the model on the port Core actually routes, never assumed to be 4B.
+     Chat's recent turns come with the question, and hers go back to Chat. */
+  function clipTurn(t) {
+    t = String(t || "").replace(/<think>[\s\S]*?<\/think>/g, " ").replace(/\s+/g, " ").trim();
+    return t.length > 800 ? t.slice(0, 799) + "…" : t;
+  }
+  function talkNow() { return history.slice(-12).map(function (h) { return { r: h.r === "aurora" ? "aurora" : "user", t: clipTurn(h.t) }; }); }
+  function publishTalk() {
+    var d = data(); if (!d || !d.put || !history.length) return;
+    try { d.put("aurora", "talk", JSON.stringify({ at: Date.now(), app: APP, turns: talkNow() })); } catch (e) { }
+  }
+  function chatSide() {
+    var turns = [];
+    try { var s = J(data() && data().get("chat", "talk")); if (s && s.turns) turns = s.turns.slice(-12); } catch (e2) { }
+    if (!turns.length) return "";
+    var block = turns.map(function (h) { return (h.r === "chat" ? "Chat" : "User") + ": " + clipTurn(h.t); }).join("\n");
+    if (block.length > 7200) block = block.slice(block.length - 7200);
+    return "Recent talk in Chat (the other side, the last turns as they were said, not a one-line summary; use it when this question continues that talk, and do not repeat it): " + block + " ";
+  }
+  function billions(name) {
+    var g = String(name || "").match(/(?:^|[^a-z0-9])(\d+(?:[._]\d+)?)\s*b(?![a-z0-9])/i);
+    if (!g) return 0;
+    var n = Number(g[1].replace("_", "."));
+    return n > 0 && n < 1000 ? n : 0;
+  }
+  function engineNow() {
+    try { var e = W.MeridianBus && MeridianBus.read("prm.engine"); return e && e.data ? e.data : null; } catch (x) { return null; }
+  }
+  /* 0 means unknown: the pack then gives the full set of cards, it does not pretend the model is 4B */
+  function sizeOfPort(port, eng) {
+    eng = eng || {};
+    var name = "";
+    if (port === 8080) name = (eng.name || "") + " " + (eng.file || "");
+    else if (port === 8081) name = (eng.helper && eng.helper.name) || "";
+    else if (port === 8082) name = (eng.judge && eng.judge.name) || "";
+    return billions(name);
+  }
+  function seatFor(J) {
+    if (!J || typeof J.run !== "function") return Promise.resolve(0);
+    return J.run("route", { job: "aurora" }, { timeoutMs: 8000, prefix: "aur" }).then(function (r) {
+      var port = r && r.ok ? (Number(r.text) || (r.route && Number(r.route.port)) || 0) : 0;
+      return port ? sizeOfPort(port, engineNow()) : 0;
     });
+  }
+  function cardsFor(q, hit, b) {
+    try {
+      var f = W.MeridianKnowledge && MeridianKnowledge.forModel ? MeridianKnowledge.forModel(q, b || 0, { app: APP }) : null;
+      if (f && f.text && !f.noCard) return "Cards from the family's knowledge, with their status (trust proven and tested ones; an unchecked one is a guess): " + f.text;
+    } catch (e) { }
+    return hit ? "A card from the family's knowledge that may answer it: " + hit.card.title + ". " + String(hit.card.body || "").slice(0, 900) : "";
+  }
+  function model(q, hit, done) {
+    var Jobs = W.MeridianJobs;
+    if (!Jobs || typeof Jobs.model !== "function" || (typeof Jobs.available === "function" && !Jobs.available())) return done(null, "no Core here");
+    seatFor(Jobs).then(function (b) {
+      var sc = screen();
+      var sys = "You are Aurora, the Meridian Intelligence assistant of Meridian Family, five Android apps on this phone (Core, Chat, Gaming, Parallel, NullCloud). "
+        + "Answer in two or three short sentences, plainly, in the language of the question. Say what to tap when it helps. Never invent features. "
+        + "Screen now: " + NAMES[APP] + (sc.page ? " > " + sc.page : "") + (sc.title ? "; title: " + sc.title : "") + (sc.words ? "; it says: " + sc.words : "") + ". "
+        + "Controls on screen: " + sc.controls.slice(0, 15).join(", ") + ". " + (name() ? "The user's name is " + name() + ". " : "")
+        + chatSide() + manualFor(q) + cardsFor(q, hit, b);
+      var msgs = [{ role: "system", content: sys }].concat(history.slice(-10).map(function (h) { return { role: h.r === "aurora" ? "assistant" : "user", content: h.t }; }));
+      if (!msgs.length || msgs[msgs.length - 1].content !== q) msgs.push({ role: "user", content: q });
+      /* 1024 tokens leave a thinking model room to finish; her answer itself stays two or three sentences */
+      return Jobs.model("aurora", "/v1/chat/completions", { messages: msgs, max_tokens: Jobs.cap ? Jobs.cap(1024) : 1024, temperature: 0.4, stream: false }, { timeoutMs: 90000, prefix: "aurora" });
+    }).then(function (r) {
+      if (!r) return;
+      if (!r.ok) {
+        var err = String(r.err || "");
+        if (/^No answer in \d+ s\.$/.test(err)) return done(null, "Chat's model is busy");
+        if (/^no-model:|refused|connect|Failed to connect|ECONNREFUSED/i.test(err)) return done(null, "no model is running");
+        if (err === "Meridian Core did not take the request.") return done(null, "Core did not take it");
+        if (/Core is needed/.test(err)) return done(null, "no Core here");
+        return done(null, err.slice(0, 80) || "no model is running");
+      }
+      var txt = Jobs.words ? Jobs.words(r.text) : "";
+      if (!txt) {
+        var o = J(r.text); txt = o && o.choices && o.choices[0] && o.choices[0].message ? String(o.choices[0].message.content || "") : "";
+        txt = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+      }
+      return done(txt || null, txt ? "" : "the model gave no answer");
+    }).catch(function () { done(null, "Core did not take it"); });
   }
 
   /* ---------------------------------------------------------------- what she tells Chat's model (3.0.10) */
@@ -800,9 +860,9 @@
     var s = load(); if (s.met) { if (s.tour && !core()) setTimeout(appTour, 1500); return; }
     if (!intro()) return;
     var n = name();
-    if (n) { s.met = Date.now(); save(s); return say("Hi " + n + ", I'm Aurora, Meridian's assistant. Shall I show you around, or would you rather explore on your own?", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]); }
+    if (n) { s.met = Date.now(); save(s); return say("Hi " + n + ", I'm Aurora, the Meridian Intelligence assistant. Shall I show you around, or would you rather explore on your own?", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]); }
     s.asking = "name"; save(s);
-    say("Hi, I'm Aurora. I live in Meridian Core and help you with all five apps, on this phone, with the internet off if you like. What should I call you?", [C("Skip", function () { var s2 = load(); s2.asking = ""; s2.met = Date.now(); save(s2); say("Okay. Shall I show you around, or would you rather explore on your own?", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]); })]);
+    say("Hi, I'm Aurora, the Meridian Intelligence assistant. I live in Meridian Core and help you with all five apps, on this phone, with the internet off if you like. What should I call you?", [C("Skip", function () { var s2 = load(); s2.asking = ""; s2.met = Date.now(); save(s2); say("Okay. Shall I show you around, or would you rather explore on your own?", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]); })]);
     setTimeout(function () { var i = box && box.querySelector("input"); if (i) i.placeholder = "Your name"; }, 0);
   }
 
@@ -840,5 +900,5 @@
 
   W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })]); },
     close: close, hear: function (t) { return enabled() ? hear(t) : false; }, say: function (t, c) { if (enabled()) say(t, c); },
-    tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts };
+    tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, talk: talkNow };
 })(window);
