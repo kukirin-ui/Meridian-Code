@@ -598,9 +598,10 @@
    }
   },
   "media": {
-   "what": "The media engine: one page. The knowledge tree gives the model the card text, then one job named media through MeridianJobs. The answer may be 65536 tokens. JavaScript is loaded and run by Code's Sandbox, and a failure is repaired there. A pass is saved. The stage draws only words it knows.",
+   "what": "The media engine: one page, and the painter. The knowledge tree, then one job named media. A scene is painted: shapes, text, a lit solid, frames, an SVG and a WAV. Without a scene the stage draws only words it knows. JavaScript is run by Code's Sandbox.",
    "functions": {
-    "stage": {}
+    "stage": {},
+    "render": {}
    }
   },
   "library": {

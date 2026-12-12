@@ -1,0 +1,84 @@
+/* The renderer paints a scene and nothing else. The same scene is the same picture.
+   node tools/test_stations.js media/render */
+"use strict";
+const zlib = require("zlib");
+const path = require("path");
+globalThis.window = globalThis;
+require(path.join(__dirname, "..", "web", "meridian-render.js"));
+const R = globalThis.MeridianRender;
+let fails = 0;
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (x ? "  | " + x : "")); if (!c) fails++; };
+
+function pixels(b64) {
+  const buf = Buffer.from(b64, "base64");
+  ok(buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71, "a real PNG");
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+  let i = 8, idat = null;
+  while (i < buf.length) {
+    const n = buf.readUInt32BE(i), typ = buf.slice(i + 4, i + 8).toString("ascii");
+    if (typ === "IDAT") idat = buf.slice(i + 8, i + 8 + n);
+    i += 12 + n;
+  }
+  const raw = zlib.inflateSync(idat);
+  function at(x, y) { const o = y * (w * 4 + 1) + 1 + x * 4; return [raw[o], raw[o + 1], raw[o + 2]]; }
+  return { w: w, h: h, at: at };
+}
+
+const disc = R.render({ w: 48, h: 48, bg: [12, 12, 14], ops: [{ op: "disc", x: 24, y: 24, r: 8, fill: [220, 60, 50] }] });
+ok(disc.ok, "a disc renders");
+const dpx = pixels(disc.png);
+ok(dpx.at(24, 24)[0] > 180 && dpx.at(24, 24)[1] < 90, "the disc centre is red", dpx.at(24, 24).join(","));
+ok(dpx.at(0, 0)[0] < 30, "the corner stays the background");
+
+const g = R.render({ w: 32, h: 32, ops: [{ op: "grad", from: [220, 0, 0], to: [0, 0, 220] }] });
+const gpx = pixels(g.png);
+ok(gpx.at(0, 0)[0] > 180 && gpx.at(0, 31)[2] > 180, "a gradient goes from red to blue", gpx.at(0, 0).join(",") + " -> " + gpx.at(0, 31).join(","));
+
+const tx = R.render({ w: 32, h: 16, bg: [0, 0, 0], ops: [{ op: "text", x: 2, y: 2, text: "A", fill: [255, 255, 255] }] });
+const tpx = pixels(tx.png);
+ok(tpx.at(3, 2)[0] > 200 && tpx.at(2, 2)[0] === 0, "the letter A is drawn from the font, not a blob", tpx.at(3, 2).join(",") + " / " + tpx.at(2, 2).join(","));
+
+const poly = R.render({ w: 48, h: 48, bg: [0, 0, 0], ops: [{ op: "poly", pts: [[8, 40], [24, 8], [40, 40]], fill: [40, 180, 90] }] });
+const ppx = pixels(poly.png);
+ok(ppx.at(24, 24)[1] > 140 && ppx.at(2, 2)[1] === 0, "a polygon fills its inside only");
+
+const solid = R.render({ w: 64, h: 64, bg: [0, 0, 0], frames: 2, ops: [{ op: "box3d", fill: [224, 138, 60], spin: [0, 0.25] }] });
+const s0 = pixels(solid.frames[0]), s1 = pixels(solid.frames[1]);
+ok(s0.at(32, 32)[0] > 40 && solid.frames[0] !== solid.frames[1], "a lit solid is painted, and a turn changes the frame", s0.at(32, 32).join(","));
+
+const depth = R.render({ w: 48, h: 48, bg: [0, 0, 0], ops: [
+  { op: "mesh", fill: [0, 0, 220], verts: [[-2, -2, 2], [2, -2, 2], [2, 2, 2], [-2, 2, 2]], faces: [[0, 1, 2], [0, 2, 3]] },
+  { op: "mesh", fill: [220, 0, 0], verts: [[-2, -2, 0], [2, -2, 0], [2, 2, 0], [-2, 2, 0]], faces: [[0, 1, 2], [0, 2, 3]] }
+] });
+const zpx = pixels(depth.png);
+ok(zpx.at(24, 24)[0] > zpx.at(24, 24)[2], "the nearer face covers the farther one", zpx.at(24, 24).join(","));
+
+const mov = R.render({ w: 80, h: 24, bg: [0, 0, 0], frames: 4, ops: [{ op: "disc", x: [8, 70], y: 12, r: 4, fill: [255, 255, 255] }] });
+ok(mov.frames.length === 4 && mov.frames[0] !== mov.frames[3], "a video is four frames and the disc moves");
+ok(pixels(mov.frames[0]).at(8, 12)[0] > 200 && pixels(mov.frames[3]).at(70, 12)[0] > 200, "the disc is where the scene put it");
+
+const snd = R.render({ w: 32, h: 16, ops: [], audio: { seconds: 0.1, tracks: [{ wave: "sine", hz: 220, gain: 0.8 }] } });
+ok(snd.ok && snd.hz === 220 && snd.wav, "a tone is a WAV, not a comment");
+const wav = Buffer.from(snd.wav, "base64");
+ok(wav.slice(0, 4).toString() === "RIFF" && wav.slice(8, 12).toString() === "WAVE", "the WAV header is real");
+let peak = 0, i;
+for (i = 44; i < wav.length; i += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(i)));
+ok(peak > 1000, "the sine is not silence", String(peak));
+
+const svg = R.render({ w: 40, h: 40, ops: [{ op: "disc", x: 20, y: 20, r: 6, fill: [1, 2, 3] }] });
+ok(/<circle /.test(svg.svg) && !/<script/i.test(svg.svg) && (svg.svg.match(/<svg/gi) || []).length === 1, "an SVG is one picture and has no script");
+
+const skip = R.render({ w: 16, h: 16, ops: [{ op: "camera" }, { op: "disc", x: 8, y: 8, r: 3, fill: [255, 0, 0] }] });
+ok(skip.ok && /Skipped: camera/.test(skip.note) && pixels(skip.png).at(8, 8)[0] > 200, "an unknown operation is named and not drawn");
+
+const wide = R.render({ w: 9999, h: 8, ops: [{ op: "rect", x: 0, y: 0, w: 4, h: 4, fill: [1, 1, 1] }] });
+ok(pixels(wide.png).w === 160, "a picture wider than 160 is cut down");
+
+ok(R.render({ ops: [] }).ok === false, "a scene with nothing to paint is refused");
+ok(R.sceneOf("hello") === null, "prose is not a scene");
+ok(R.sceneOf("SCENE: {").bad, "a broken scene is refused");
+const again = R.render({ w: 24, h: 24, ops: [{ op: "rect", x: 2, y: 2, w: 8, h: 8, fill: [9, 8, 7] }] });
+ok(again.png === R.render({ w: 24, h: 24, ops: [{ op: "rect", x: 2, y: 2, w: 8, h: 8, fill: [9, 8, 7] }] }).png, "the same scene is the same picture");
+
+if (fails) process.exit(1);
+console.log("all passed");
