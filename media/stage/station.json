@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "media",
+ "id": "stage",
+ "name": "Media stage",
+ "kind": "service",
+ "state": "built",
+ "purpose": "The media engine: one page, like the Fixer and Lab. It shows the code for an image, a video, a sound, a graphic or a 3D view, and it draws the picture or the frames itself. It does not ask a model and it does not run the code it shows.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The media engine: one page, like the Fixer and Lab. It shows the code for an image, a video, a sound, a graphic or a 3D view, and it draws the picture or the frames itself. It does not ask a model and it does not run the code it shows."
+}

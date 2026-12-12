@@ -1,0 +1,62 @@
+/* The media engine draws the picture itself and shows the code. It does not ask a model and it does not run the code.
+   node tools/test_stations.js media/stage */
+"use strict";
+const zlib = require("zlib");
+const fs = require("fs");
+const path = require("path");
+globalThis.window = globalThis;
+require(path.join(__dirname, "..", "web", "meridian-media.js"));
+const M = globalThis.MeridianMedia;
+let fails = 0;
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (x ? "  | " + x : "")); if (!c) fails++; };
+
+function pixels(b64) {
+  const buf = Buffer.from(b64, "base64");
+  ok(buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71, "a real PNG");
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+  let i = 8, idat = null;
+  while (i < buf.length) {
+    const n = buf.readUInt32BE(i), typ = buf.slice(i + 4, i + 8).toString("ascii");
+    if (typ === "IDAT") idat = buf.slice(i + 8, i + 8 + n);
+    i += 12 + n;
+  }
+  const raw = zlib.inflateSync(idat);
+  function at(x, y) { const o = y * (w * 4 + 1) + 1 + x * 4; return [raw[o], raw[o + 1], raw[o + 2]]; }
+  return { w: w, h: h, at: at };
+}
+
+const img = M.make("image", "red circle");
+ok(img.ok && /fillCircle/.test(img.code) && /220, 60, 50/.test(img.code), "image: the code is the red disc");
+const px = pixels(img.png);
+ok(px.at(24, 24)[0] > 180 && px.at(24, 24)[1] < 100, "image: the centre pixel is that red", px.at(24, 24).join(","));
+ok(px.at(0, 0)[0] < 30 && px.at(0, 0)[1] < 30, "image: the corner stays dark");
+
+const vid = M.make("video", "blue circle");
+ok(vid.frames.length === 4 && vid.frames[0] !== vid.frames[3], "video: four frames, and the disc moves");
+ok(/t \* 24/.test(vid.code), "video: the code names the same motion");
+
+const snd = M.make("audio", "low sine");
+ok(/220/.test(snd.code) && /AudioContext/.test(snd.code), "sound: the code is a 220 Hz tone, not a file");
+ok(pixels(snd.png).at(24, 24)[1] > 100, "sound: the stage draws the wave");
+
+const g = M.make("graphics", "green square");
+ok(g.svg.indexOf("<svg") === 0 && /rect /.test(g.svg) && /40, 180, 90/.test(g.svg), "graphic: the code is the SVG");
+ok(pixels(g.png).at(20, 20)[1] > 140, "graphic: the stage paints that square");
+
+const d = M.make("scene3d", "spinning box");
+ok(/project\(/.test(d.code) && d.frames.length === 4 && d.frames[0] !== d.frames[2], "3D: wireframe code, and the box turns");
+let lit = 0, x, y, q = pixels(d.png);
+for (y = 0; y < 48; y++) for (x = 0; x < 48; x++) if (q.at(x, y)[0] > 100) lit++;
+ok(lit > 20 && lit < 400, "3D: edges, not a filled square", String(lit));
+
+ok(M.make("image", "red circle").png === img.png, "the same words give the same picture");
+const odd = M.make("image", "a cathedral at dusk");
+ok(odd.ok && /not drawn/.test(odd.note) && /fillCircle/.test(odd.code), "a sentence it does not know is not invented");
+ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
+
+const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
+ok(!/8080|llama-server|\.gguf|eval\(/.test(src), "no port, no model file, and the shown code is not run");
+ok(/data-media-stage/.test(M.html()), "the page has a stage");
+
+console.log(fails ? fails + " failed" : "all passed");
+process.exit(fails ? 1 : 0);

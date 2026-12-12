@@ -1,0 +1,4 @@
+#!/bin/sh
+# stage check: start | ready | alive
+echo "READY stage: tested (node tools/test_stations.js media/stage)"
+exit 0

@@ -8,7 +8,7 @@ declared twice). Run after any station.json changes; tools/check.py fails while 
 import glob, json, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HOME = {"fetch": "nullcloud", "fixer": "parallel", "lab": "parallel", "agent": "parallel"}   # every other area runs in Core
+HOME = {"fetch": "nullcloud", "fixer": "parallel", "lab": "parallel", "media": "parallel", "agent": "parallel"}   # every other area runs in Core
 
 def categories(root):
     system = json.load(open(os.path.join(root, "atlas/system.json")))
