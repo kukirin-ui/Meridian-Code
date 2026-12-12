@@ -191,7 +191,7 @@
     if (box) return box; style(); button();
     box = D.createElement("div"); box.id = "mau"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Aurora");
     if (still()) box.classList.add("still");
-    box.innerHTML = '<div class="mau-card"><div class="mau-h"><i class="mau-av">' + LOTUS + '</i><b>Aurora<small>AI assistant · Core</small></b>'
+    box.innerHTML = '<div class="mau-card"><div class="mau-h"><i class="mau-av">' + LOTUS + '</i><b>Aurora<small>Guide · Core</small></b>'
       + '<button type="button" class="mau-w mau-min" aria-label="Minimize">–</button><button type="button" class="mau-w mau-max" aria-label="Taller">□</button><button type="button" class="mau-x" aria-label="Close">×</button></div>'
       + '<div class="mau-s"><div class="mau-row"><i class="mau-orb">' + LOTUS + '</i><div class="mau-t" aria-live="polite"></div></div><div class="mau-c"></div></div></div>'
       + '<div class="mau-in"><button type="button" class="mau-mic" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>'
@@ -721,7 +721,7 @@
   }
   /* a model through Core (job "aurora", Core's ModelGate picks it): the screen, what is done and the best card go with it */
   function model(q, hit, done) {
-    var M = W.MeridianWork; if (!M || !M.start || String(M.available ? M.available() : "1") !== "1") return done(null, "no Core here");
+    var J2 = W.MeridianJobs; if (!J2 || !J2.available()) return done(null, "no Core here");
     var sc = screen(), s = load();
     var sys = "You are Aurora, the assistant of Meridian Family, five Android apps on this phone (Core, Chat, Gaming, Parallel, NullCloud). "
       + "Answer in two or three short sentences, plainly, in the language of the question. Say what to tap when it helps. Never invent features. "
@@ -735,24 +735,14 @@
     }
     var msgs = [{ role: "system", content: sys }].concat(history.slice(-6).map(function (h) { return { role: h.r === "aurora" ? "assistant" : "user", content: h.t }; }));
     if (!msgs.length || msgs[msgs.length - 1].content !== q) msgs.push({ role: "user", content: q });
-    var id = "aurora-" + Date.now();
     /* 3.0.30: job "aurora" (docs/ports.json models): Core takes Chat's main model, else the first free of 8081, 8082, 8083;
-       with none free she answers from the cards (her own words, no model) */
-    try { M.start("http", id, JSON.stringify({ job: "aurora", path: "/v1/chat/completions", body: JSON.stringify({ messages: msgs, max_tokens: 220, temperature: 0.4, stream: false }), headers: "{\"Content-Type\":\"application/json\"}" })); }
-    catch (e) { return done(null, "Core did not take it"); }
-    var t0 = Date.now(), d = data();
-    var iv = setInterval(function () {
-      var env = null; try { env = d ? J(d.get("port.tlm.work." + APP, id)) : null; } catch (e) { }
-      var r = env && env.data;
-      if (r && r.state && r.state !== "running") {
-        clearInterval(iv);
-        if (r.state !== "done") return done(null, /^no-model:|refused|connect|Failed to connect|ECONNREFUSED/i.test(r.err || "") ? "no model is running" : String(r.err || r.state).slice(0, 80));
-        var o = J(r.text), txt = o && o.choices && o.choices[0] && o.choices[0].message ? String(o.choices[0].message.content || "") : "";
-        txt = txt.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-        return done(txt || null, txt ? "" : "the model gave no answer");
-      }
-      if (Date.now() - t0 > 60000) { clearInterval(iv); done(null, "Chat's model is busy"); }
-    }, 700);
+       with none free she answers from the cards (her own words, no model). One helper waits for Core: MeridianJobs.
+       1024 tokens leave a thinking model room to finish; her answer itself stays two or three sentences. */
+    J2.model("aurora", "/v1/chat/completions", { messages: msgs, max_tokens: J2.cap(1024), temperature: 0.4, stream: false }, { timeoutMs: 90000, prefix: "aurora" }).then(function (r) {
+      if (!r.ok) return done(null, /^no-model:|no model|refused|connect|Failed to connect|ECONNREFUSED/i.test(r.err || "") ? "no model is running" : /^No answer in/.test(r.err || "") ? "Chat's model is busy" : String(r.err || "Core did not take it").slice(0, 80));
+      var txt = J2.words(r.text);
+      done(txt || null, txt ? "" : "the model gave no answer");
+    });
   }
 
   /* ---------------------------------------------------------------- what she tells Chat's model (3.0.10) */
