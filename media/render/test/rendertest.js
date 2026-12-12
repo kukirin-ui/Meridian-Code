@@ -72,13 +72,44 @@ const skip = R.render({ w: 16, h: 16, ops: [{ op: "camera" }, { op: "disc", x: 8
 ok(skip.ok && /Skipped: camera/.test(skip.note) && pixels(skip.png).at(8, 8)[0] > 200, "an unknown operation is named and not drawn");
 
 const wide = R.render({ w: 9999, h: 8, ops: [{ op: "rect", x: 0, y: 0, w: 4, h: 4, fill: [1, 1, 1] }] });
-ok(pixels(wide.png).w === 160, "a picture wider than 160 is cut down");
+ok(pixels(wide.png).w === 320, "a picture wider than 320 is cut down");
 
 ok(R.render({ ops: [] }).ok === false, "a scene with nothing to paint is refused");
 ok(R.sceneOf("hello") === null, "prose is not a scene");
 ok(R.sceneOf("SCENE: {").bad, "a broken scene is refused");
 const again = R.render({ w: 24, h: 24, ops: [{ op: "rect", x: 2, y: 2, w: 8, h: 8, fill: [9, 8, 7] }] });
 ok(again.png === R.render({ w: 24, h: 24, ops: [{ op: "rect", x: 2, y: 2, w: 8, h: 8, fill: [9, 8, 7] }] }).png, "the same scene is the same picture");
+
+const many = R.render({ w: 8, h: 8, frames: 12, ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [9, 9, 9] }] });
+ok(many.frames.length === 12, "twelve frames are kept");
+const big = R.render({ w: 160, h: 160, frames: 200, bg: [1, 1, 1], ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [2, 2, 2] }] });
+ok(big.frames.length === 48 && /memory/.test(big.note), "a long picture is cut for memory, not after a few seconds", String(big.frames.length));
+
+const long = R.render({ w: 8, h: 8, ops: [], audio: { seconds: 3, tracks: [{ wave: "sine", hz: 110, gain: 0.2 }] } });
+const wb = Buffer.from(long.wav, "base64");
+ok(wb.length > 44 + 22050 * 2 * 2, "three seconds of sound is not cut to two", String(wb.length));
+const heard = R.openFile("tone.wav", new Uint8Array(wb));
+ok(heard.kind === "audio" && heard.seconds > 2.5 && heard.seconds < 3.5, "a WAV opens as sound", String(heard.seconds));
+
+const rgba = Buffer.alloc(8 * 8 * 4);
+for (let p = 0; p < 64; p++) { rgba[p * 4 + 1] = 180; rgba[p * 4 + 3] = 255; }
+const photo = R.render({ w: 8, h: 8, photo: { w: 8, h: 8, rgba: rgba.toString("base64") }, ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [220, 0, 0] }] });
+const pp = pixels(photo.png);
+ok(pp.at(0, 0)[0] > 180 && pp.at(6, 6)[1] > 140, "a photograph stays, and a shape is painted on it", pp.at(0, 0).join(",") + " / " + pp.at(6, 6).join(","));
+
+const mesh = R.openFile("tri.obj", new TextEncoder().encode("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"));
+ok(mesh.kind === "mesh" && mesh.scene.ops[0].faces.length === 1 && R.render(mesh.scene).ok, "an OBJ mesh from an export is read and painted");
+const blend = new Uint8Array(12); Buffer.from("BLENDER-test").copy(blend);
+ok(/Export Wavefront/.test(R.openFile("shot.blend", blend).why), "a Blender file is refused and the export is named");
+
+function be(n) { const b = Buffer.alloc(4); b.writeUInt32BE(n >>> 0); return b; }
+function box(type, payload) { return Buffer.concat([be(8 + payload.length), Buffer.from(type), payload]); }
+const mv = Buffer.alloc(20); mv.writeUInt32BE(1000, 12); mv.writeUInt32BE(5000, 16);
+const hv = Buffer.alloc(12); hv.write("vide", 8);
+const hs = Buffer.alloc(12); hs.write("soun", 8);
+const movie = Buffer.concat([box("ftyp", Buffer.from("isom")), box("moov", Buffer.concat([box("mvhd", mv), box("trak", box("mdia", box("hdlr", hv))), box("trak", box("mdia", box("hdlr", hs)))]))]);
+const opened = R.openFile("clip.mp4", new Uint8Array(movie));
+ok(opened.kind === "video" && opened.seconds === 5 && opened.picture && opened.sound, "an mp4 is opened: length, picture, sound", JSON.stringify({ s: opened.seconds, p: opened.picture, a: opened.sound }));
 
 if (fails) process.exit(1);
 console.log("all passed");

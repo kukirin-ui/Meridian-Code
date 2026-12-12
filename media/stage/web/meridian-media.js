@@ -247,7 +247,7 @@
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
     var capN = (W.MeridianCodegen && MeridianCodegen.limits && MeridianCodegen.limits.answer) || 65536;
     var body = { model: "local", stream: false, temperature: 0.2, max_tokens: capN, messages: [
-      { role: "system", content: "You are Meridian's media engine. Reply in three parts.\nSCENE:\n<one JSON object, or {}>\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nThe renderer paints only the scene. It does not invent the rest.\nScene: {\"w\":96,\"h\":96,\"bg\":[12,12,14],\"frames\":1,\"ops\":[],\"audio\":{\"seconds\":0.4,\"tracks\":[{\"wave\":\"sine\",\"hz\":220,\"gain\":0.4}]}}\nOps: rect {op,x,y,w,h,fill} disc {op,x,y,r,fill} line {op,x,y,x2,y2,stroke} poly {op,pts:[[x,y]],fill} text {op,x,y,text,fill} grad {op,from,to} box3d {op,fill,spin} mesh {op,verts:[[x,y,z]],faces:[[a,b,c]],fill}.\nfill, from, to and bg are [r,g,b]. w and h are 8 to 160. frames is 1 to 8. A number may be [from, to] and moves across the frames. wave is sine, square, saw or noise.\nDRAW words, only when SCENE is {}: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf you cannot name the task with those ops, SCENE is {} and DRAW is NONE." },
+      { role: "system", content: "You are Meridian's media engine. Reply in three parts.\nSCENE:\n<one JSON object, or {}>\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nThe renderer paints only the scene. It does not invent the rest.\nScene: {\"w\":96,\"h\":96,\"bg\":[12,12,14],\"frames\":1,\"ops\":[],\"audio\":{\"seconds\":0.4,\"tracks\":[{\"wave\":\"sine\",\"hz\":220,\"gain\":0.4}]}}\nOps: rect {op,x,y,w,h,fill} disc {op,x,y,r,fill} line {op,x,y,x2,y2,stroke} poly {op,pts:[[x,y]],fill} text {op,x,y,text,fill} grad {op,from,to} box3d {op,fill,spin} mesh {op,verts:[[x,y,z]],faces:[[a,b,c]],fill}.\nfill, from, to and bg are [r,g,b]. w and h are 8 to 320. frames is 1 to 240, cut only when the picture would not fit in memory. A number may be [from, to] and moves across the frames. audio seconds is up to 600. wave is sine, square, saw or noise.\nDRAW words, only when SCENE is {}: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf you cannot name the task with those ops, SCENE is {} and DRAW is NONE." },
       { role: "user", content: String(user || "") }
     ]};
     return J.model("media", "/v1/chat/completions", body, { prefix: "md" }).then(function (r) {
@@ -269,6 +269,7 @@
   function checkCode(code, hooks, ask) {
     var kind = classify(code);
     if (!String(code || "").trim()) return Promise.resolve({ ran: false, why: "No model code to check." });
+    if (/(?:\bfetch\s*\(|XMLHttpRequest|WebSocket|\bnet\.connect\b|\bhttp\.request\b)/.test(code)) return Promise.resolve({ ran: true, ok: false, kind: "javascript", net: true, why: "It asks the network. There is no wall, so it was not run." });
     if (!kind) return Promise.resolve({ ran: false, why: "Not JavaScript or SVG, so it was not checked." });
     if (kind === "svg-bad") return Promise.resolve({ ran: true, ok: false, kind: "svg", why: "The SVG has a script or more than one picture." });
     if (hooks && hooks.check) {
@@ -363,17 +364,23 @@
         else if (sceneWrap && sceneWrap.missing) drawn.note = "A scene was given, and the renderer is not on this page. " + drawn.note;
         if (drawnAsk !== String(ask || "") && !(sceneWrap && sceneWrap.scene)) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
         steps.push({ name: "Stage", note: drawn.note });
+        desk(drawn);
         return drawn;
       });
     });
   }
 
-  var timer = 0;
+  function desk(drawn) {
+    var A = W.MeridianFixAudit;
+    if (!A || typeof A.record !== "function" || !W.localStorage) return;
+    try { A.record({ kind: "media", ok: !!(drawn && (drawn.rendered || drawn.ok)), sound: !!(drawn && drawn.wav), frames: drawn && drawn.frames ? drawn.frames.length : 0 }); } catch (e) { }
+  }
+  var timer = 0, clip = null;
   function html() {
     var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">One task: the knowledge tree, one model through Core, then the code. A scene is painted here: shapes, text, a lit solid, frames and a WAV. JavaScript is loaded in the Sandbox and repaired if it fails. Without a scene, the stage draws only the words it knows.</p>';
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
     h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
-    h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button></div>';
+    h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj,.blend" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
     h += '<ol data-media-steps></ol>';
     h += '<div data-media-stage style="min-height:96px;background:#0c0c0e;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden"></div>';
     h += '<pre data-media-code style="white-space:pre-wrap"></pre><p class="muted" data-media-note></p></article>';
@@ -382,6 +389,7 @@
   function show(root, r) {
     var stage = root.querySelector("[data-media-stage]"), code = root.querySelector("[data-media-code]"), note = root.querySelector("[data-media-note]");
     if (timer) { clearInterval(timer); timer = 0; }
+    if (clip) { try { clip.pause(); } catch (e0) { } clip = null; }
     if (!r || !r.ok) { if (note) note.textContent = r && r.why ? r.why : "nothing shown"; return; }
     if (code) code.textContent = r.code;
     if (note) note.textContent = r.note;
@@ -392,13 +400,70 @@
     }
     root.__media = r;
     if (!stage) return;
+    if (r.videoUrl) {
+      var vid = document.createElement("video"); vid.controls = true; vid.loop = true; vid.muted = !root.__join; vid.src = r.videoUrl; vid.style.maxWidth = "100%";
+      stage.innerHTML = ""; stage.appendChild(vid); if (root.__join) { try { vid.play(); } catch (e1) { } }
+      return;
+    }
     if (r.svg && !r.rendered) { stage.innerHTML = r.svg; return; }
+    if (!r.png) { stage.textContent = ""; return; }
     var img = document.createElement("img"); img.alt = r.kind; img.width = 144; img.height = 144; img.style.imageRendering = "pixelated";
     img.src = "data:image/png;base64," + r.png; stage.innerHTML = ""; stage.appendChild(img);
-    if (r.frames.length > 1) {
-      var f = 0;
-      timer = setInterval(function () { f = (f + 1) % r.frames.length; img.src = "data:image/png;base64," + r.frames[f]; }, 180);
+    if (r.frames && r.frames.length > 1) {
+      var f = 0, gap = 180;
+      if (root.__join && r.wav && typeof W.Audio === "function") {
+        try { clip = new W.Audio("data:audio/wav;base64," + r.wav); clip.play(); if (clip.duration && isFinite(clip.duration)) gap = Math.max(40, (clip.duration * 1000) / r.frames.length); } catch (e2) { }
+      }
+      timer = setInterval(function () { f = (f + 1) % r.frames.length; img.src = "data:image/png;base64," + r.frames[f]; }, gap);
     }
+  }
+  function b64bytes(bytes) {
+    var s = "", i, n = 4096, k, row;
+    for (i = 0; i < bytes.length; i += n) { row = ""; for (k = i; k < bytes.length && k < i + n; k++) row += String.fromCharCode(bytes[k]); s += row; }
+    return W.btoa(s);
+  }
+  function decodePhoto(file, done) {
+    if (typeof document === "undefined" || typeof W.Image !== "function") { done(null); return; }
+    var url = (W.URL || W.webkitURL).createObjectURL(file), img = new W.Image();
+    img.onload = function () {
+      var w = Math.max(8, Math.min(320, img.naturalWidth || img.width || 8)), h = Math.max(8, Math.min(320, img.naturalHeight || img.height || 8));
+      var c = document.createElement("canvas"); c.width = w; c.height = h;
+      var g = c.getContext && c.getContext("2d");
+      if (!g) { done(null); return; }
+      g.drawImage(img, 0, 0, w, h);
+      try { (W.URL || W.webkitURL).revokeObjectURL(url); } catch (e) { }
+      var d = g.getImageData(0, 0, w, h).data;
+      done({ w: w, h: h, rgba: b64bytes(d) });
+    };
+    img.onerror = function () { done(null); };
+    img.src = url;
+  }
+  function openBytes(box, file, bytes) {
+    var R = W.MeridianRender, note = box.querySelector("[data-media-note]");
+    if (!R || typeof R.openFile !== "function") { if (note) note.textContent = "The renderer is not on this page."; return; }
+    var opened = R.openFile(file.name, bytes) || {};
+    if (opened.kind === "mesh" && opened.scene) {
+      var pic = R.render(opened.scene); pic.kind = "scene3d"; pic.rendered = true; pic.note = (pic.note || "") + " From " + file.name + "."; show(box, pic); return;
+    }
+    if (opened.kind === "audio" && opened.ok) {
+      show(box, { ok: true, kind: "audio", code: "/* " + file.name + " */\n", png: "", frames: [], wav: opened.wav, hz: opened.hz || 440, rendered: true, note: "Opened a WAV, " + (Math.round((opened.seconds || 0) * 10) / 10) + " s." });
+      return;
+    }
+    if (opened.kind === "video" && opened.ok && (W.URL || W.webkitURL)) {
+      var url = (W.URL || W.webkitURL).createObjectURL(file);
+      show(box, { ok: true, kind: "video", code: "/* " + file.name + " */\n", png: "", frames: [], videoUrl: url, wav: "", rendered: true, note: "Opened a movie" + (opened.seconds ? ", " + (Math.round(opened.seconds * 10) / 10) + " s" : "") + (opened.sound ? ", with a sound track" : ", no sound track found") + ". With sound plays the picture and the sound together. No new movie file is written." });
+      return;
+    }
+    if (opened.kind === "photo") {
+      decodePhoto(file, function (photo) {
+        if (!photo) { show(box, { ok: false, why: "The photograph could not be read on this page." }); return; }
+        var painted = R.render({ w: photo.w, h: photo.h, photo: photo, ops: [] });
+        painted.kind = "image"; painted.rendered = true; painted.note = (painted.note || "") + " From " + file.name + ".";
+        show(box, painted);
+      });
+      return;
+    }
+    show(box, { ok: false, why: opened.why || "The file was not opened." });
   }
   function wire(root) {
     if (!root || !root.querySelector) return;
@@ -418,11 +483,21 @@
     if (play) play.onclick = function () {
       var r = box.__media, AC = W.AudioContext || W.webkitAudioContext;
       if (!r || !r.ok) { show(box, make("audio", (box.querySelector("[data-media-ask]") || {}).value || "")); r = box.__media; }
-      if (r.wav && typeof W.Audio === "function") { try { var clip = new W.Audio("data:audio/wav;base64," + r.wav); clip.play(); return; } catch (e0) { } }
+      if (box.__join && ((r.frames && r.frames.length > 1) || r.videoUrl)) { show(box, r); return; }
+      if (r.wav && typeof W.Audio === "function") { try { var alone = new W.Audio("data:audio/wav;base64," + r.wav); alone.play(); return; } catch (e0) { } }
       try {
         var ctx = new AC(), o = ctx.createOscillator();
         o.frequency.value = r.hz || 440; o.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.4);
       } catch (e) { }
+    };
+    var join = box.querySelector("[data-media-join]");
+    if (join) join.onclick = function () { box.__join = !box.__join; join.setAttribute("aria-pressed", box.__join ? "true" : "false"); if (box.__media) show(box, box.__media); };
+    var file = box.querySelector("[data-media-file]");
+    if (file) file.onchange = function () {
+      var f = file.files && file.files[0]; if (!f) return;
+      var reader = new W.FileReader();
+      reader.onload = function () { openBytes(box, f, new Uint8Array(reader.result)); };
+      reader.readAsArrayBuffer(f);
     };
   }
 
