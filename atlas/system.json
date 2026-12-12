@@ -598,7 +598,7 @@
    }
   },
   "media": {
-   "what": "The media engine: one page. The knowledge tree gives the model the card text, then one job named media through MeridianJobs. JavaScript is syntax-checked and a clean SVG is checked in the Sandbox. A pass is an outcome and a learned card. The stage draws only words it knows and does not execute the code.",
+   "what": "The media engine: one page. The knowledge tree gives the model the card text, then one job named media through MeridianJobs. The answer may be 65536 tokens. JavaScript is loaded and run by Code's Sandbox, and a failure is repaired there. A pass is saved. The stage draws only words it knows.",
    "functions": {
     "stage": {}
    }

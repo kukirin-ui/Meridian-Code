@@ -30,7 +30,8 @@
   "use strict";
   if (window.MeridianCodegen) return;
   var W = window;
-  var MAX_ROUNDS = 5, ONE_GO = 1000, MAX_LINES = Infinity, TOK_PER_LINE = 10, TINY = 50;
+  var MAX_ROUNDS = 5, ONE_GO = 1000, MAX_LINES = Infinity, TOK_PER_LINE = 10, TINY = 50, ANSWER = 65536;
+  function cap(n) { n = Number(n) || 0; if (n < 1) n = ANSWER; return n > ANSWER ? ANSWER : n; }
   var CANDIDATES = 2, SLOW_FIX_MS = 180000, TEST_REPAIRS = 2;
   var SPEED_KEY = "pm-codegen-tps";
 
@@ -155,7 +156,7 @@
       var p = platform(); if (!p) return Promise.resolve({ ok: false, err: "No online model: set one up in Chat (Settings, Online)." });
       var id = "cg" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t0 = Date.now();
       live[id] = "cloud";
-      var opts = { id: id, temperature: temp, max_tokens: o.maxTokens || 4096 };
+      var opts = { id: id, temperature: temp, max_tokens: o.maxTokens || ANSWER };
       if (o.jsonOn) opts.response_format = { type: "json_object" };
       return MeridianPage.need("parallel.cloud").chat(messages, opts).then(function (r) {
         delete live[id];
@@ -167,7 +168,7 @@
     }
     var e = engine(); if (!e) return Promise.resolve({ ok: false, err: "Chat's model is not shared yet: open Chat and load a model." });
     var url = String(e.url).replace(/\/+$/, ""); if (!/\/v1$/.test(url)) url += "/v1";
-    var b = { model: e.name || "local", messages: messages, stream: !!liveFn, temperature: temp, max_tokens: o.maxTokens || 2048, cache_prompt: true, chat_template_kwargs: { enable_thinking: false } };
+    var b = { model: e.name || "local", messages: messages, stream: !!liveFn, temperature: temp, max_tokens: o.maxTokens || ANSWER, cache_prompt: true, chat_template_kwargs: { enable_thinking: false } };
     /* 3.0.00: the worker adapter on Chat's server when there is one (MeridianAdapters); none = the plain base.
        3.0.30: job "fix" (Chat's main model); Core picks the server, the engine record only names the model
        3.0.32: while the live screen watches (onLive), the answer streams: each new piece of text goes to it as it comes */
@@ -418,7 +419,7 @@
       /* Diagnose not loaded: the same model gets the error and the files (said so in the report) */
       return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: "Task: " + prompt + "\n\nThe tests fail. " + o.goal + " Only these files may change: " + o.editable.join(", ") + ".\n\nError:\n" + errText(r) + "\n\nFiles:\n"
         + files.map(function (f) { return "### FILE: " + f.path + "\n```" + lang + "\n" + f.text + "```"; }).join("\n") + "\n\nWrite only the files you change, in full." }],
-        { slot: codeSlotOf(lang), via: via, temperature: [0.2, 0.6, 0.9][o.sample || 0], maxTokens: Math.min(8192, lineCount(files) * 12 + 600) }).then(function (m) {
+        { slot: codeSlotOf(lang), via: via, temperature: [0.2, 0.6, 0.9][o.sample || 0], maxTokens: cap(lineCount(files) * 12 + 600) }).then(function (m) {
           var got = m.ok ? filesOf(m.text) : [];
           return { files: got, by: "the model (Diagnose was not available)", note: !m.ok ? m.err : got.length ? "" : "The model's reply had no files in the asked form. " + preview(m.text) };
         });
@@ -700,7 +701,7 @@
         end(s2, "PASS", et.used + " spec examples became checks (each keeps its line); " + et.kept + " stayed examples. No model: there is no stub to fail on, so these checks are the specification as written. Locked.");
         return drafts();
       }
-      return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: testsPrompt(ctx.prompt, spec, lang, ctx.lines) }], Object.assign({ maxTokens: Math.min(8192, testLines(ctx.lines) * 18 + 900) }, opts)).then(function testsFrom(m) {
+      return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: testsPrompt(ctx.prompt, spec, lang, ctx.lines) }], Object.assign({ maxTokens: cap(testLines(ctx.lines) * 18 + 900) }, opts)).then(function testsFrom(m) {
         if (!m.ok) { end(s2, "FAIL", m.err); return quit(m.err); }
         var got = filesOf(m.text), bad = validateFiles(got, lang);
         if (bad) { end(s2, "FAIL", bad, m.text); return quit(bad + " " + preview(m.text)); }
@@ -711,7 +712,7 @@
           return sandboxRun(lang, files).then(function (r) {
             if (r.missing) { end(s2, "BLOCKED", r.err); return null; }
             if (r.ok) {   /* the tests pass on a stub that does nothing: they check nothing */
-              if (vacuous++ < 1) return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: testsPrompt(ctx.prompt, spec, lang, ctx.lines) + "\n\nA first try was refused: its tests PASSED on the stub, so they checked nothing. Every check must compare an exact result the stub cannot give." }], Object.assign({ maxTokens: Math.min(8192, testLines(ctx.lines) * 18 + 900) }, opts)).then(testsFrom);
+              if (vacuous++ < 1) return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: testsPrompt(ctx.prompt, spec, lang, ctx.lines) + "\n\nA first try was refused: its tests PASSED on the stub, so they checked nothing. Every check must compare an exact result the stub cannot give." }], Object.assign({ maxTokens: cap(testLines(ctx.lines) * 18 + 900) }, opts)).then(testsFrom);
               end(s2, "FAIL", "The tests pass on a stub that does nothing, so they check nothing."); return quit("The tests could not be made to check anything.");
             }
             var build = r.phase === "build" || (lang !== "python" && BUILD_ERR.test(errText(r))), tf = testFault(lang, files, r);
@@ -777,7 +778,7 @@
         var t0 = Date.now(), temp = temps[k]; k++;
         emit({ step: "write", part: "draft " + k + " of " + CE.DRAFTS });
         return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: draftPrompt(ctx.prompt, spec, lang, ctx.lines, locked) + (ctx.kn || "") + (ctx.extra || "") }],
-          Object.assign({ temperature: temp, maxTokens: Math.max(800, Math.min(16384, ctx.lines * 14 + 600)) }, opts)).then(function (m) {
+          Object.assign({ temperature: temp, maxTokens: cap(Math.max(800, ctx.lines * 14 + 600)) }, opts)).then(function (m) {
           var slow = Date.now() - t0 > SLOW_FIX_MS * 1.5;
           var got = m.ok ? filesOf(m.text).filter(function (f) { return !c.isTest.test(f.path); }) : [];
           if (!got.length) { report.drafts.push({ k: k, ok: false, note: m.ok ? "no program files in the reply" : m.err }); return slow ? null : nextDraft(); }
@@ -840,7 +841,7 @@
     function edge() {
       if (stopped) return Promise.resolve(quit("Stopped."));
       var s = begin("edge");
-      return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: edgePrompt(ctx.prompt, spec, lang, P, files) }], Object.assign({ maxTokens: 4096 }, opts)).then(function (m) {
+      return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: edgePrompt(ctx.prompt, spec, lang, P, files) }], Object.assign({ maxTokens: ANSWER }, opts)).then(function (m) {
         var e = m.ok ? one(m.text, P.edge) : null;
         if (!e) { end(s, "BLOCKED", m.ok ? "The model wrote no " + P.edge + "." : m.err, m.ok ? m.text : ""); return null; }
         var before = files, mode = { cmd: P.anchors, isTest: P.isTest, label: "the locked tests and the edge tests" };
@@ -868,7 +869,7 @@
         if (ctx.noModel) { end(s, "BLOCKED", txt + "; " + CE2.COVER_MIN + "% are needed, and with no model nothing can write tests for the missed lines.", CE2.missedText(cv, files)); return null; }
         rounds++; emit({ step: "write", part: "tests for the lines no test runs (" + cv.pct + "%)" });
         var old = files.filter(function (f) { return f.path === P.edge; })[0];
-        return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: coverPrompt(ctx.prompt, spec, lang, P, files, cv) }], Object.assign({ maxTokens: 6144 }, opts)).then(function (m) {
+        return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: coverPrompt(ctx.prompt, spec, lang, P, files, cv) }], Object.assign({ maxTokens: ANSWER }, opts)).then(function (m) {
           var e = m.ok ? one(m.text, P.edge) : null;
           if (!e || (old && CE2.checks(e.text) < CE2.checks(old.text))) { end(s, "FAIL", txt + "; " + CE2.COVER_MIN + "% are needed, and the new tests " + (e ? "dropped checks" : "did not come") + ".", CE2.missedText(cv, files)); return quit("Coverage is under " + CE2.COVER_MIN + "%."); }
           return prove(lang, merge(files, [e]), via, ctx.prompt, "coverage", emit, ctx.st, locked.map(function (f) { return f.path; }), { cmd: P.anchors, isTest: P.isTest, label: "the locked tests and the edge tests" }).then(function (p) {
@@ -901,7 +902,7 @@
           return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: "Request: " + ctx.prompt + (spec ? "\n\nSpecification:\n" + spec : "") + "\n\nThe program:\n" + programView(files.filter(function (f) { return !P.isTest.test(f.path); }), lang)
             + "\n\nThe tests do not notice these changes to the program (each line as it was changed); each one still passes every test:\n" + ev
             + (old ? "\n\nThe edge tests now:\n" + fence([old], lang) + "\n\nRewrite " + P.edge + " in full: keep every check, and add checks" : "\n\nWrite " + P.edge + " in the same style as " + L[lang].test + ", with checks")
-            + " that fail on each changed program and pass on the real one, each checking what the specification asks for. Write only " + P.edge + "." }], { slot: codeSlotOf(lang), via: via, maxTokens: 6144 }).then(function (m) {
+            + " that fail on each changed program and pass on the real one, each checking what the specification asks for. Write only " + P.edge + "." }], { slot: codeSlotOf(lang), via: via, maxTokens: ANSWER }).then(function (m) {
             var e = m.ok ? one(m.text, P.edge) : null;
             if (!e || (old && CE3.checks(e.text) < CE3.checks(old.text))) { end(s, "FAIL", txt + "; the new tests " + (e ? "dropped checks" : "did not come") + ".", ev); return quit("The tests do not catch enough changes to the program."); }
             return prove(lang, merge(files, [e]), via, ctx.prompt, "mutation", emit, ctx.st, locked.map(function (f) { return f.path; }), { cmd: P.anchors, isTest: P.isTest, label: "the locked tests and the edge tests" }).then(function (p) {
@@ -920,7 +921,7 @@
       return sandboxRun(lang, files, { cmd: P.fuzz.probe, label: "libFuzzer probe" }).then(function (r) {
         var fs = W.MeridianCodeEngine.fuzzState(r);
         if (fs.blocked || !fs.ready) { end(s, "BLOCKED", fs.blocked || "The fuzzer probe did not answer.", errText(r)); return null; }
-        return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: fuzzPrompt(ctx.prompt, spec, lang, P, files) }], Object.assign({ maxTokens: 3072 }, opts)).then(function (m) {
+        return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: fuzzPrompt(ctx.prompt, spec, lang, P, files) }], Object.assign({ maxTokens: ANSWER }, opts)).then(function (m) {
           var h = m.ok ? one(m.text, P.fuzz.path) : null;
           if (!h) { end(s, "BLOCKED", m.ok ? "The model wrote no " + P.fuzz.path + "." : m.err); return null; }
           var mode = { cmd: P.fuzz.cmd, isTest: P.isTest, label: P.fuzz.label, timeoutS: W.MeridianCodeEngine.FUZZ_S + 150, rounds: 3,
@@ -978,7 +979,7 @@
     var DF = W.MeridianDiag && W.MeridianDiag.fix, plugged = false;
     if (via === "online" && DF && typeof DF.setModel === "function") {
       DF.setModel(function (p) {
-        return ask([{ role: "system", content: p.system }, { role: "user", content: p.user }], { via: "online", maxTokens: Math.max(4096, p.maxTokens || 0), temperature: p.temperature, json: true })
+        return ask([{ role: "system", content: p.system }, { role: "user", content: p.user }], { via: "online", maxTokens: cap(p.maxTokens || ANSWER), temperature: p.temperature, json: true })
           .then(function (a) { if (!a.ok) throw new Error(a.err); return a.text; });
       });
       plugged = true;
@@ -1027,7 +1028,7 @@
       var kn0 = null, ask0 = writePrompt(prompt, lang, lines);
       return contract(prompt, lang, null).then(function (kn) {
         kn0 = kn; report.contracts.push({ part: "", cards: kn.used });
-        return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: ask0 + kn.text + extra }], { slot: codeSlotOf(lang), via: via, maxTokens: Math.max(800, Math.min(16384, (lines + testLines(lines)) * 14 + 400)) });
+        return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: ask0 + kn.text + extra }], { slot: codeSlotOf(lang), via: via, maxTokens: cap(Math.max(800, (lines + testLines(lines)) * 14 + 400)) });
       }).then(function (m) {
           return oneRun(m);
         }).then(unplug, function (e) { unplug(); throw e; });
@@ -1071,7 +1072,7 @@
         return contract(prompt, lang, { path: plan[k].path, what: plan[k].what, k: k, of: plan.length }).then(function (x) {
           kn = x; report.parts[k].cards = x.used; report.contracts.push({ part: plan[k].path, cards: x.used });
           return ask([{ role: "system", content: sysPrompt(lang) }, { role: "user", content: askK + x.text + extra }],
-            { slot: codeSlotOf(lang), via: via, maxTokens: Math.min(16384, (plan[k].lines + testLines(plan[k].lines)) * 14 + 400) });
+            { slot: codeSlotOf(lang), via: via, maxTokens: cap((plan[k].lines + testLines(plan[k].lines)) * 14 + 400) });
         }).then(function (a) {
           if (a && a.ok) gotPaths = filesOf(a.text).map(function (f) { return f.path; });
           if (!a.ok) return fin(false, files, "Part " + plan[k].path + ": " + a.err);
@@ -1120,10 +1121,31 @@
     o = o || {};
     if (!job) return Promise.resolve({ ok: false, err: "no job" });
     var e = engine(), base = String(o.base || (e && e.url) || "http://127.0.0.1:8080").replace(/\/+$/, ""); if (!/\/v1$/.test(base)) base += "/v1";
-    var b = { model: name || "local", messages: messages, stream: false, temperature: o.temperature != null ? o.temperature : 0.2, max_tokens: o.maxTokens || 2048, cache_prompt: true, chat_template_kwargs: { enable_thinking: false } };
+    var b = { model: name || "local", messages: messages, stream: false, temperature: o.temperature != null ? o.temperature : 0.2, max_tokens: o.maxTokens || ANSWER, cache_prompt: true, chat_template_kwargs: { enable_thinking: false } };
     return withLora(base, o.slot || "fixer-shell", b, job).then(function (b2) { return jobCall(job, "/v1/chat/completions", b2); }).then(function (r) { return parse(r, name || "model"); });
   }
-  W.MeridianCodegen = { write: write, sseJoin: sseJoin, estimate: estimate, sources: sources, cancel: cancel, langs: function () { return Object.keys(L); },
+  /* A program the caller already has. The Sandbox loads it and runs it. A failure goes to the Fixer, which writes what
+     is wrong, repairs, and runs again. A pass is an episode. A repair is also a library card. A fail is an outcome and
+     no card. mode is prove's mode (cmd, rounds, goal). */
+  function runCode(lang, files, prompt, mode) {
+    if (!L[lang] || !files || !files.length) return Promise.resolve({ ok: false, why: "nothing to run", files: [], attempts: 0, saved: "", by: "" });
+    return prove(lang, files, "local", String(prompt || ""), String(files[0].path || "main"), function () {}, { cands: 1 }, [], mode || null).then(function (r) {
+      r = r || {};
+      var last = (r.attempts || []).slice(-1)[0] || {};
+      var why = r.ok ? "" : String(r.note || last.err || last.out || "it failed").replace(/\s+/g, " ").trim().slice(0, 400);
+      function done(saved) {
+        try { if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome({ learner: "parallel", action: "code:run", ctx: lang, reward: r.ok ? 1 : 0, evidence: (r.ok ? "sandbox passed" + (saved ? " " + saved : "") : why).slice(0, 200) }); } catch (e) { }
+        return { ok: !!r.ok, files: r.files || [], why: why, attempts: (r.attempts || []).length, saved: saved || "", by: last.fixedBy || "" };
+      }
+      if (!r.ok) return done("");
+      var ep = {}; try { ep = provenEpisode(lang, String(prompt || ""), r.files, r, "local", null) || {}; } catch (e2) { ep = {}; }
+      var cards = []; try { cards = cardsOf(lang, r.proven || [], r.files) || []; } catch (e3) { cards = []; }
+      var ids = ep.id ? [ep.id] : [];
+      if (!cards.length) return done(ids.join(", "));
+      return putCards(cards).then(function (more) { return done(ids.concat(more || []).join(", ")); }, function () { return done(ids.join(", ")); });
+    });
+  }
+  W.MeridianCodegen = { write: write, runCode: runCode, sseJoin: sseJoin, estimate: estimate, sources: sources, cancel: cancel, langs: function () { return Object.keys(L); },
     validateFiles: validateFiles, parseFiles: filesOf, parsePlan: planOf, ask: ask, askJob: askJob, engine: engine, layout: function (lang) { return L[lang] || null; }, extraFiles: function (lang) { return (EXTRA_FILES[lang] || []).slice(); },
-    limits: { oneGo: ONE_GO, max: MAX_LINES, rounds: MAX_ROUNDS, tokPerLine: TOK_PER_LINE } };
+    limits: { oneGo: ONE_GO, max: MAX_LINES, rounds: MAX_ROUNDS, tokPerLine: TOK_PER_LINE, answer: ANSWER } };
 })();

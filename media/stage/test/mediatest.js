@@ -56,7 +56,7 @@ ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
 ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
-ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /max_tokens: 4096/.test(src) && /node --check/.test(src), "the model job, the card text and the check are the ones the family already has");
+ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src), "the model job, the card text, the 64k cap and Code's run are the ones the family already has");
 ok(/data-media-stage/.test(M.html()) && /data-media-steps/.test(M.html()), "the page has a stage and the steps");
 
 function solveTests() {

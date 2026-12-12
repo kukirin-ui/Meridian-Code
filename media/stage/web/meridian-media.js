@@ -1,8 +1,8 @@
 /* MEDIA_STAGE  meridian-media.js: the media engine's page, the same kind of page the Fixer and Lab have.
    One stage. A task asks the knowledge tree for the card text (MeridianKnowledge.forModelAsync, then learned cards),
-   then one model job named media through MeridianJobs. Core picks the server. JavaScript is syntax-checked in the
-   Sandbox and not executed. A clean SVG is checked there and shown. A pass is an outcome and a learned card.
-   It never names a port, a model file or a setting. A word it does not know is not drawn.
+   then one model job named media through MeridianJobs. The answer may be 65536 tokens and stops sooner when it is done.
+   Core picks the server. JavaScript is loaded and run by Code's Sandbox. A failure is the Fixer's: it writes what is
+   wrong, repairs, and a pass is saved. A clean SVG is checked and shown. It never names a port, a model file or a setting.
      MeridianMedia.make(kind, ask) -> { ok, kind, code, png, frames, svg, hz, note, why }
      MeridianMedia.solve(kind, ask, hooks) -> Promise of that, plus steps and cards.
      MeridianMedia.html()          the page
@@ -245,7 +245,8 @@
   function coreAsk(user) {
     var J = W.MeridianJobs;
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
-    var body = { model: "local", stream: false, temperature: 0.2, max_tokens: 4096, messages: [
+    var capN = (W.MeridianCodegen && MeridianCodegen.limits && MeridianCodegen.limits.answer) || 65536;
+    var body = { model: "local", stream: false, temperature: 0.2, max_tokens: capN, messages: [
       { role: "system", content: "You are Meridian's media engine. Reply in exactly two parts.\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nKnown words: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf the task is not one of those pictures, DRAW is NONE. Do not claim a file was rendered." },
       { role: "user", content: String(user || "") }
     ]};
@@ -265,7 +266,7 @@
     if (/^(?:function |const |let |var |class |import |export )\b/m.test(t) || /=>/.test(t)) return "javascript";
     return "";
   }
-  function checkCode(code, hooks) {
+  function checkCode(code, hooks, ask) {
     var kind = classify(code);
     if (!String(code || "").trim()) return Promise.resolve({ ran: false, why: "No model code to check." });
     if (!kind) return Promise.resolve({ ran: false, why: "Not JavaScript or SVG, so it was not checked." });
@@ -274,17 +275,24 @@
       try { return Promise.resolve(hooks.check(code, kind)).then(function (r) { return r && r.ok != null ? { ran: true, ok: !!r.ok, kind: kind, why: r.why || "" } : { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }, function () { return { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }); }
       catch (e) { return Promise.resolve({ ran: true, ok: false, kind: kind, why: "The check did not answer." }); }
     }
+    if (kind === "javascript") {
+      var CG = W.MeridianCodegen;
+      if (!CG || typeof CG.runCode !== "function") return Promise.resolve({ ran: false, kind: kind, why: "The code engine is not on this page, so it was not run." });
+      return Promise.resolve(CG.runCode("javascript", [{ path: "main.js", text: code }], String(ask || ""), { cmd: "node main.js", timeoutS: 15, rounds: 3, isTest: /$^/, goal: "It must run to the end. Change only main.js." })).then(function (r) {
+        r = r || {};
+        var file = (r.files || []).filter(function (f) { return f.path === "main.js"; })[0];
+        return { ran: true, ok: !!r.ok, kind: kind, why: r.why || "", saved: r.saved || "", code: file && file.text ? file.text : code, attempts: r.attempts || 0, by: r.by || "", engine: true };
+      }, function () { return { ran: true, ok: false, kind: kind, why: "The code engine did not answer.", engine: true }; });
+    }
     var S = W.MeridianSandbox;
     if (!S || typeof S.run !== "function") return Promise.resolve({ ran: false, kind: kind, why: "The Sandbox is not on this page." });
-    var files = kind === "svg" ? [{ path: "main.js", text: SVG_CHECK }, { path: "pic.svg", text: code }] : [{ path: "main.js", text: code }];
-    var cmd = kind === "svg" ? "node main.js" : "node --check main.js";
-    return Promise.resolve(S.run({ lang: "javascript", files: files, build: "", cmd: cmd, timeoutS: 15, memMB: 256 })).then(function (r) {
+    return Promise.resolve(S.run({ lang: "javascript", files: [{ path: "main.js", text: SVG_CHECK }, { path: "pic.svg", text: code }], build: "", cmd: "node main.js", timeoutS: 15, memMB: 256 })).then(function (r) {
       var ok = !!(r && r.ok && r.exit === 0);
       return { ran: true, ok: ok, kind: kind, why: ok ? "" : String((r && (r.err || r.error)) || "the check failed").slice(0, 160) };
     }, function () { return { ran: true, ok: false, kind: kind, why: "The Sandbox did not answer." }; });
   }
   function remember(pass, kind, code, ask, why, hooks) {
-    var evidence = (pass ? (kind === "javascript" ? "sandbox: node --check passed, not executed" : "sandbox: SVG checked, no script") : "sandbox check failed: " + (why || "")).slice(0, 200);
+    var evidence = (pass ? "sandbox: SVG checked, no script" : "sandbox check failed: " + (why || "")).slice(0, 200);
     var out = { learner: "parallel", action: "media:check", ctx: kind, reward: pass ? 1 : 0, evidence: evidence };
     try { if (hooks.outcome) hooks.outcome(out); else if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome(out); } catch (e) { }
     if (!pass) return "";
@@ -301,8 +309,12 @@
   }
   function checkNote(c, saved) {
     if (!c.ran) return c.why;
+    if (c.engine) {
+      if (!c.ok) return "Loaded in the Sandbox. It failed" + (c.attempts ? " (" + c.attempts + " runs)" : "") + ": " + (c.why || "no detail") + " No card was saved.";
+      return "Loaded in the Sandbox. It ran" + (c.by ? " after a repair (" + c.by + ")" : "") + "." + (saved ? " Saved " + saved + "." : "");
+    }
     if (!c.ok) return (c.why || "The check failed.") + " No card was saved.";
-    var what = c.kind === "javascript" ? "JavaScript was syntax-checked in the Sandbox. It was not executed." : "The SVG was checked in the Sandbox (one picture, no script) and shown.";
+    var what = c.kind === "svg" ? "The SVG was checked in the Sandbox (one picture, no script) and shown." : "Checked.";
     return saved ? what + " Saved " + saved + "." : what;
   }
   function solve(kind, ask, hooks) {
@@ -322,15 +334,16 @@
       if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered. The code is shown." });
       else steps.push({ name: "Model", note: ans.why || "No model answered. The stage draws on its own." });
       var code = reply && reply.code ? reply.code : "";
-      return checkCode(code, hooks).then(function (c) {
-        var saved = c.ran ? remember(!!c.ok, c.kind, code, ask, c.why, hooks) : "";
+      return checkCode(code, hooks, ask).then(function (c) {
+        var shown = c.code || code;
+        var saved = c.engine ? (c.saved || "") : (c.ran ? remember(!!c.ok, c.kind, shown, ask, c.why, hooks) : "");
         steps.push({ name: "Check", note: checkNote(c, saved) });
         var drawnAsk = String(ask || "");
         if (reply && reply.draw && !reply.none && !parse(kind, reply.draw).partial) drawnAsk = reply.draw;
         var drawn = make(kind, drawnAsk);
         drawn.steps = steps; drawn.cards = got.cards;
-        if (code) { drawn.code = code; drawn.note = "The code is the model's. " + drawn.note; }
-        if (c.ok && c.kind === "svg" && classify(code) === "svg") { drawn.svg = code; drawn.note = "The picture is the checked SVG. " + drawn.note; }
+        if (shown) { drawn.code = shown; drawn.note = "The code is the model's" + (c.by ? ", after the repair" : "") + ". " + drawn.note; }
+        if (c.ok && c.kind === "svg" && classify(shown) === "svg") { drawn.svg = shown; drawn.note = "The picture is the checked SVG. " + drawn.note; }
         if (drawnAsk !== String(ask || "")) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
         steps.push({ name: "Stage", note: drawn.note });
         return drawn;
@@ -340,7 +353,7 @@
 
   var timer = 0;
   function html() {
-    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">One task: the knowledge tree, one model through Core, a Sandbox check of JavaScript or SVG, then the picture. The stage draws only the words it knows. It does not execute the code.</p>';
+    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">One task: the knowledge tree, one model through Core, then the code. JavaScript is loaded in the Sandbox. If it fails, the Fixer writes what is wrong and repairs it. A pass is saved. The stage draws only the words it knows.</p>';
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
     h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
     h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button></div>';

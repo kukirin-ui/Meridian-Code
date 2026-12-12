@@ -17,7 +17,7 @@ What this station must always and never do, and what checks each rule.
 
 1. An image, a video, a sound, a graphic and a 3D view each come back as code plus the picture the stage shows, and a sentence it does not know is not drawn.  
    Checked by: node tools/test_stations.js media/stage (mediatest.js)
-2. It asks Core through MeridianJobs by the job name media, never by a port or a model file. JavaScript is syntax-checked in the Sandbox and not executed. A clean SVG is checked there and may be shown.  
+2. It asks Core through MeridianJobs by the job name media, never by a port or a model file. JavaScript is loaded and run by Code's Sandbox. A failure is repaired there. A clean SVG is checked and may be shown.  
    Checked by: node tools/test_stations.js media/stage (mediatest.js)
 3. The knowledge tree gives the model the card text, sized for the model. A check that passes is an outcome and a learned card. A check that fails is an outcome and no card.  
    Checked by: node tools/test_stations.js media/stage (mediatest.js)
