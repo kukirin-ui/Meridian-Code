@@ -27,3 +27,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: StartPortTest.aPortStartsFromItsPreset, howItEndsWhenItCannotStart
 10. Any model works: the role adds its own flag, and a MoE on the GPU (its *_exps tensors in the file) is mapped with its experts on the CPU unless the owner placed them himself  
    Checked by: StartPortTest.aMoeIsSeenInItsFileAndMapped, aRolesFlagIsTheRolesNotThePresets, anEmbeddingPortIsReadyOnlyWhenItGivesAVector
+11. A LiteRT-LM port (BUILD litert) starts from its own launcher and runtime (NOBUILD without them), loads its .litertlm on the first backend that takes it (the NPU only with a dispatch library), says which (BACKEND), answers like a chat port, is UP when the same preset already runs and starts again when it changes; when no backend loads, FAILED with each backend's reason in the log  
+   Checked by: StartPortTest.aLitertPortRunsALitertlmModelOnTheBackendThatLoadsIt, aLitertPortWithoutItsRuntimeOrWithNoBackendDoesNotStart

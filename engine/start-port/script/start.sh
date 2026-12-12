@@ -11,6 +11,10 @@
 #   NOBUILD <port> (5: the port's own build is not there; another port's or Termux's is never used instead)
 #   BADMODEL <port> <why> (6: the server runs but cannot do the port's job, e.g. a reranker GGUF without its rank head; it is stopped)
 #   ARCH_UNKNOWN <arch> (7: this port's build does not know the file's architecture; the old Chat's check, 3.0.33)
+# BUILD='litert': the port runs a .litertlm model with LiteRT-LM (script/litert-server.py, through the port's own
+# ~/.meridian/ports/PORT/bin/litert-server and its runtime in lib/python): NPU, GPU or CPU as ARGS --backends says
+# (auto: the NPU when ~/.meridian/ports/PORT/dispatch holds a dispatch library, then GPU, then CPU); same lines, and
+# BACKEND npu|gpu|cpu before READY is the backend that loaded the model.
 # Before READY (chat): BACKEND gpu|cpu, MTP 0|1 (the file has an MTP head), LORA_IDS <the server's adapter list>, and
 # LORA_ABSENT <file> for an adapter of LORA that is not on the phone (it is left out, the rest load).
 P="$1"
@@ -21,13 +25,17 @@ get() { sed -n "s/^$1='\([^']*\)'.*$/\1/p" "$P" | head -n 1; }
 ROLE=$(get ROLE); PORT=$(get PORT); BUILD=$(get BUILD); MODEL=$(get MODEL); CTX=$(get CTX); THREADS=$(get THREADS); CORES=$(get CORES); NGL=$(get NGL); ARGS=$(get ARGS); WAIT=$(get WAIT); LORA=$(get LORA); SPEC=$(get SPEC)
 D="${MERIDIAN_PORTS:-$HOME/.meridian/ports}/$PORT"; mkdir -p "$D"; L="$D/server.log"
 [ -f "$MODEL" ] || { echo "MISSING $MODEL"; exit 3; }
-BIN="$D/bin/llama-server"
+BIN="$D/bin/llama-server"; [ "$BUILD" = litert ] && BIN="$D/bin/litert-server"
 [ -x "$BIN" ] || { echo "NOBUILD $PORT"; exit 5; }
 [ -f "$D/env" ] && . "$D/env"
 # Source builds carry only their own shared libraries in ../lib. Package builds resolve Termux libraries normally.
 if [ -d "$D/lib" ]; then
   export LD_LIBRARY_PATH="$D/lib:$D/bin:${LD_LIBRARY_PATH:-}"
 fi
+RF=""; MOE=""; LF=""; SF=""; MTPN=0; SPECT=""
+if [ "$BUILD" = litert ]; then
+  X=$(set -f; echo --model "$MODEL" --ctx "$CTX" --threads "$THREADS" --dispatch "$D/dispatch" --cache "$D/cache" $ARGS --host 127.0.0.1 --port "$PORT")
+else
 # the build must know the file's architecture (general.architecture in its header): one that does not ends at once with
 # "unknown model architecture" (the old Chat's check, 3.0.33: the name is looked for in the binary and its libllama)
 ARCH=$(head -c 1048576 "$MODEL" 2>/dev/null | tr -c "a-z0-9_." "\n" | awk 'f&&NF{print;exit} $0=="general.architecture"{f=1}')
@@ -47,13 +55,15 @@ MOE=""; if [ "$ROLE" = chat ] && [ "$NGL" != 0 ] && head -c 64000000 "$MODEL" 2>
   case " $ARGS " in *" -lm "*|*" --load-mode "*|*" --cpu-moe "*|*" --n-cpu-moe "*|*" -cmoe "*|*" -ncmoe "*|*" --no-mmap "*|*" --mlock "*) ;; *) MOE="-lm mmap --cpu-moe"; echo "NOTE a MoE: mapped from its file, experts on the CPU (-lm mmap --cpu-moe)";; esac
 fi
 X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $ARGS --host 127.0.0.1 --port "$PORT")
-OLD=""; for p in $(pgrep -x llama-server); do C=$(tr "\0" " " < /proc/$p/cmdline 2>/dev/null); case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X ") curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac; done
+fi
+# a model server is a process named llama-server or litert-server (litert-server.py names itself)
+OLD=""; for p in $(pgrep -x 'llama-server|litert-server'); do C=$(tr "\0" " " < /proc/$p/cmdline 2>/dev/null); case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X ") curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac; done
 for p in $OLD; do kill "$p" 2>/dev/null; done
 for p in $OLD; do i=0; while kill -0 "$p" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done; kill -9 "$p" 2>/dev/null; done
 TS=""; [ -n "$CORES" ] && command -v taskset >/dev/null 2>&1 && TS="taskset -c $CORES"
 termux-wake-lock 2>/dev/null
 set -f
-setsid nohup $TS "$BIN" -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $ARGS --host 127.0.0.1 --port "$PORT" > "$L" 2>&1 < /dev/null &
+setsid nohup $TS "$BIN" $X > "$L" 2>&1 < /dev/null &
 S=$!
 i=0
 while [ $i -lt "$WAIT" ]; do
@@ -68,7 +78,9 @@ while [ $i -lt "$WAIT" ]; do
         | tr '{' '\n' | awk '{ if (!match($0, /"index": *[0-9]+/)) next; i = substr($0, RSTART, RLENGTH); sub(/.*: */, "", i); if (!match($0, /"relevance_score": *[-0-9.eE+]+/)) next; v = substr($0, RSTART, RLENGTH); sub(/.*: */, "", v); s[i] = v + 0; n++ } END { if (n >= 2 && s[1] > s[0] && s[1] >= 0.5) print "ok"; else printf "scores %s %s\n", s[0], s[1] }')
       [ "$O" = ok ] || { kill "$S" 2>/dev/null; echo "BADMODEL $PORT the test pair was not ordered (${O:-no answer from /v1/rerank})"; exit 6; }
     fi
-    if [ "$ROLE" = chat ]; then
+    if [ "$BUILD" = litert ]; then
+      echo "BACKEND $(curl -s -m 3 "http://127.0.0.1:$PORT/props" 2>/dev/null | grep -o '"backend": *"[a-z]*"' | grep -o '[a-z]*"$' | tr -d '"')"
+    elif [ "$ROLE" = chat ]; then
       # every adapter at scale 0 right after the start: some builds ignore --lora-init-without-apply (the old Chat's zl)
       if [ -n "$LF" ]; then n=$(echo "$LL" | tr ',' '\n' | grep -c .); J=""; k=0; while [ $k -lt $n ]; do J="${J:+$J,}{\"id\":$k,\"scale\":0}"; k=$((k+1)); done
         curl -s -m 3 -X POST -H "Content-Type: application/json" -d "[$J]" "http://127.0.0.1:$PORT/lora-adapters" >/dev/null 2>&1

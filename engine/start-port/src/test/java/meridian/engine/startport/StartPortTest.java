@@ -52,6 +52,76 @@ public final class StartPortTest {
     void set(String file, String text) throws Exception { Files.writeString(fake.resolve(file), text); }
     String lastArgs() throws Exception { List<String> a = Files.readAllLines(fake.resolve("args")); return a.get(a.size() - 1); }
 
+    /** a LiteRT-LM port's own build as setup installs it: the launcher bin/litert-server and the runtime in lib/python
+     *  (here the stand-in litert_lm of src/test/resources/fake-litert); the server is the real script/litert-server.py */
+    void litertBuild(int p) throws Exception {
+        Path d = ports.resolve(String.valueOf(p));
+        Path pkg = Files.createDirectories(d.resolve("lib/python/litert_lm"));
+        try (var in = getClass().getResourceAsStream("/fake-litert/litert_lm/__init__.py")) { Files.write(pkg.resolve("__init__.py"), in.readAllBytes()); }
+        Path b = Files.createDirectories(d.resolve("bin")).resolve("litert-server");
+        Files.writeString(b, "#!/bin/sh\nD=$(cd \"$(dirname \"$0\")/..\" && pwd)\nE=\"${MERIDIAN_ENGINE:-$HOME/.meridian/engine}\"\n"
+            + "PYTHONPATH=\"$D/lib/python${PYTHONPATH:+:$PYTHONPATH}\" exec python3 \"$E/start-port/script/litert-server.py\" \"$@\" & echo $! >> " + fake.resolve("pids") + "; wait\n");
+        b.toFile().setExecutable(true);
+    }
+    String litertPreset(int p, String model, String args) {
+        return "ROLE='chat'\nPORT='" + p + "'\nBUILD='litert'\nMODEL='" + home.resolve(model) + "'\nCTX='2048'\nTHREADS='2'\nCORES=''\nNGL='0'\nARGS='" + args + "'\nWAIT='20'\nLORA=''\nSPEC=''\n";
+    }
+    static String http(String method, String url, String body) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        c.setRequestMethod(method); c.setConnectTimeout(3000); c.setReadTimeout(10000);
+        if (body != null) { c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); c.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8)); }
+        return new String((c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream()).readAllBytes(), StandardCharsets.UTF_8);
+    }
+
+    @Test public void aLitertPortRunsALitertlmModelOnTheBackendThatLoadsIt() throws Exception {
+        Files.writeString(home.resolve("q.litertlm"), "LITERTLM"); litertBuild(port);
+        Files.createDirectories(ports.resolve(port + "/dispatch")); Files.writeString(ports.resolve(port + "/dispatch/libLiteRtDispatch_Qualcomm.so"), "so");
+        Path log = fake.resolve("litert.log");
+        ProcessBuilder pb = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), home.resolve("p.env").toString()).redirectErrorStream(true);
+        Files.writeString(home.resolve("p.env"), litertPreset(port, "q.litertlm", "--backends auto"));
+        pb.environment().put("HOME", home.toString()); pb.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString());
+        pb.environment().put("FAKE_LOG", log.toString()); pb.environment().put("FAKE_FAIL", "npu");
+        Process pr = pb.start(); String out = new String(pr.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(pr.waitFor(60, TimeUnit.SECONDS));
+        String[] lines = out.trim().split("\n");
+        assertEquals(out, 0, pr.exitValue()); assertEquals(out, "READY " + port + " 2048", lines[lines.length - 1]);
+        assertTrue("the NPU refused, the GPU loaded it: " + out, out.contains("BACKEND gpu"));
+        String srv = Files.readString(ports.resolve(port + "/server.log"));
+        assertTrue(srv, srv.contains("NOBACKEND npu") && srv.contains("BACKEND gpu"));
+        String models = http("GET", "http://127.0.0.1:" + port + "/v1/models", null);
+        assertTrue(models, models.contains("q.litertlm") && models.contains("\"gpu\""));
+        String chat = http("POST", "http://127.0.0.1:" + port + "/v1/chat/completions",
+            "{\"model\":\"anything\",\"temperature\":0.2,\"max_tokens\":64,\"messages\":[{\"role\":\"system\",\"content\":\"Be brief.\"},{\"role\":\"user\",\"content\":\"Hi\"},{\"role\":\"assistant\",\"content\":\"Hello\"},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Capital of France?\"}]}]}");
+        assertTrue(chat, chat.contains("\"Paris is the capital.\"") && chat.contains("\"chat.completion\"") && chat.contains("completion_tokens"));
+        String stream = http("POST", "http://127.0.0.1:" + port + "/v1/chat/completions", "{\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"Capital?\"}]}");
+        assertTrue(stream, stream.contains("\"role\": \"assistant\"") && stream.contains("\"content\": \"Paris \"") && stream.contains("\"finish_reason\": \"stop\"") && stream.trim().endsWith("data: [DONE]"));
+        String rec = Files.readString(log);
+        assertTrue(rec, rec.contains("\"ctx\": 2048") && rec.contains("\"system\": \"Be brief.\"") && rec.contains("\"max\": 64") && rec.contains("\"temperature\": 0.2"));
+        assertTrue("the earlier turns are the context, the last user turn is sent: " + rec, rec.contains("\"context\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"Hi\"}]}, {\"role\": \"assistant\""));
+        String bad = http("POST", "http://127.0.0.1:" + port + "/v1/chat/completions", "{\"messages\":[{\"role\":\"assistant\",\"content\":\"x\"}]}");
+        assertTrue(bad, bad.contains("invalid_request_error"));
+        // the same preset again is UP (found by its own name, litert-server); another backend order is a new start
+        Files.writeString(home.resolve("p.env"), litertPreset(port, "q.litertlm", "--backends auto"));
+        Process again = pb.start(); String o2 = new String(again.getInputStream().readAllBytes(), StandardCharsets.UTF_8); again.waitFor(60, TimeUnit.SECONDS);
+        assertEquals(o2, "UP " + port, o2.trim().substring(o2.trim().lastIndexOf('\n') + 1));
+        Files.writeString(home.resolve("p.env"), litertPreset(port, "q.litertlm", "--backends cpu"));
+        Process third = pb.start(); String o3 = new String(third.getInputStream().readAllBytes(), StandardCharsets.UTF_8); third.waitFor(60, TimeUnit.SECONDS);
+        assertTrue(o3, o3.contains("BACKEND cpu") && o3.trim().endsWith("READY " + port + " 2048"));
+    }
+
+    @Test public void aLitertPortWithoutItsRuntimeOrWithNoBackendDoesNotStart() throws Exception {
+        Files.writeString(home.resolve("q.litertlm"), "LITERTLM");
+        Run r = start(litertPreset(port, "q.litertlm", "--backends gpu"));
+        assertEquals(r.out, "NOBUILD " + port, r.last()); assertEquals(5, r.code);
+        litertBuild(port);
+        Path f = home.resolve("preset.env"); Files.writeString(f, litertPreset(port, "q.litertlm", "--backends npu,gpu"));
+        ProcessBuilder b = new ProcessBuilder("sh", Paths.get("script/start.sh").toAbsolutePath().toString(), f.toString()).redirectErrorStream(true);
+        b.environment().put("HOME", home.toString()); b.environment().put("MERIDIAN_ENGINE", Paths.get("..").toAbsolutePath().normalize().toString()); b.environment().put("FAKE_FAIL", "gpu");
+        Process p = b.start(); String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8); assertTrue(p.waitFor(60, TimeUnit.SECONDS));
+        assertTrue("no dispatch library: the NPU is not tried; the GPU refused; nothing else was asked for: " + out, out.contains("NOBACKEND npu no dispatch library") && out.contains("NOBACKEND gpu") && out.contains("FAILED no backend loaded the model"));
+        assertEquals(out, 1, p.exitValue());
+        assertEquals("a .gguf is not a LiteRT-LM model", "BADPRESET MODEL", start(litertPreset(port, "model.gguf", "--backends gpu")).last());
+    }
+
     @Test public void aPortStartsFromItsPreset() throws Exception {
         Run r = start(preset(port, "model.gguf", "-np 1 --jinja -lm mmap --cpu-moe", "gpu"));
         assertEquals(r.out, 0, r.code); assertEquals("READY " + port + " 4096", r.last());

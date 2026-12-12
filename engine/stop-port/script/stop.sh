@@ -6,14 +6,14 @@
 #   all: every llama-server on the phone (a llama-bench run measures the phone alone): STOPPED all, NONE all
 P="$1"
 if [ "$P" = all ]; then
-  OLD=$(pgrep -x llama-server); [ -n "$OLD" ] || { echo "NONE all"; exit 0; }
+  OLD=$(pgrep -x 'llama-server|litert-server'); [ -n "$OLD" ] || { echo "NONE all"; exit 0; }
   for p in $OLD; do kill "$p" 2>/dev/null; done
   for p in $OLD; do i=0; while kill -0 "$p" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done; kill -9 "$p" 2>/dev/null; done
   echo "STOPPED all"; exit 0
 fi
 case "$P" in ''|*[!0-9]*) echo "BADPORT"; exit 2;; esac
 [ "$P" -gt 1024 ] && [ "$P" -lt 65536 ] || { echo "BADPORT"; exit 2; }
-OLD=""; for p in $(pgrep -x llama-server); do tr "\0" " " < /proc/$p/cmdline 2>/dev/null | grep -q -- "--port $P " && OLD="$OLD $p"; done
+OLD=""; for p in $(pgrep -x 'llama-server|litert-server'); do tr "\0" " " < /proc/$p/cmdline 2>/dev/null | grep -q -- "--port $P " && OLD="$OLD $p"; done
 [ -n "$OLD" ] || { echo "NONE $P"; exit 0; }
 for p in $OLD; do kill "$p" 2>/dev/null; done
 for p in $OLD; do i=0; while kill -0 "$p" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done; kill -9 "$p" 2>/dev/null; done

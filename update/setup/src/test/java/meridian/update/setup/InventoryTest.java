@@ -294,7 +294,7 @@ public class InventoryTest {
         try {
             Path home = tmp.resolve("home"), bin = tmp.resolve("bin"), stub = tmp.resolve("build-stub"), log = tmp.resolve("build.log"), want = tmp.resolve("want");
             Files.createDirectories(home); Files.createDirectories(bin);
-            Files.writeString(stub, "#!/bin/sh\nport=$1; sha=$2; shift 2; mode=$1\nout=\"${MERIDIAN_BUILD_OUT:?}\"\nmkdir -p \"$out/bin\" \"$out/lib\"\nprintf '%s\\n' \"$*\" > \"$out/bin/llama-server\"\nchmod +x \"$out/bin/llama-server\"\nif [ \"$mode\" = source ]; then printf 'lib-%s\\n' \"$port\" > \"$out/lib/libllama.so\"; fi\nprintf '%s %s\\n' \"$port\" \"$*\" >> \"${MERIDIAN_BUILD_LOG:?}\"\n");
+            Files.writeString(stub, "#!/bin/sh\nport=$1; sha=$2; shift 2; mode=$1\nout=\"${MERIDIAN_BUILD_OUT:?}\"\nmkdir -p \"$out/bin\" \"$out/lib\"\nf=llama-server; [ \"$mode\" = litert ] && f=litert-server\nprintf '%s\\n' \"$*\" > \"$out/bin/$f\"\nchmod +x \"$out/bin/$f\"\nif [ \"$mode\" = source ]; then printf 'lib-%s\\n' \"$port\" > \"$out/lib/libllama.so\"; fi\nprintf '%s %s\\n' \"$port\" \"$*\" >> \"${MERIDIAN_BUILD_LOG:?}\"\n");
             stub.toFile().setExecutable(true);
             Files.writeString(bin.resolve("curl"), "#!/bin/sh\nexit 1\n");
             bin.resolve("curl").toFile().setExecutable(true);
@@ -327,9 +327,17 @@ public class InventoryTest {
                     assertFalse("package build does not claim copied source libraries: " + p, bins.getJSONObject(p).has("libs"));
                 }
             }
+            /* the LiteRT-LM port (BUILD litert): its build is the launcher bin/litert-server, recorded the same way */
+            String lit = String.valueOf(Ports.named("litert"));
+            assertEquals("litert 0.20.1", recipeText(Integer.parseInt(lit)));
+            assertTrue(logged, logged.contains(lit + " litert 0.20.1"));
+            assertEquals(Inventory.recipeSha("litert 0.20.1"), bins.getJSONObject(lit).getString("recipe"));
+            assertEquals(sha(home.resolve(".meridian/ports/" + lit + "/bin/litert-server")), bins.getJSONObject(lit).getString("file"));
+            assertFalse(bins.getJSONObject(lit).has("libs"));
             Inventory inv = Inventory.fromOutput(run(home, bin, List.of("bash", SCRIPT, "--check", want.toString()), null, null));
             assertEquals(0, lastCode);
             for (String p : PORTS) assertEquals(p, "ok", inv.item("bin:" + p).state);
+            assertEquals("the LiteRT-LM port's build is found by its launcher", "ok", inv.item("bin:" + lit).state);
             String other = Inventory.sha256(gpuText);
             assertNotEquals(other, Inventory.sha256(cpuText));
             Files.writeString(want, w.replace("bin " + cpu + " " + Inventory.sha256(cpuText) + "\n", "bin " + cpu + " " + other + "\n"));

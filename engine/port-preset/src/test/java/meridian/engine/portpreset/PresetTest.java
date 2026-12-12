@@ -81,6 +81,28 @@ public final class PresetTest {
         }
     }
 
+    /** a LiteRT-LM port: a chat model in a .litertlm file, no adapters or speculative decoding, ARGS only --backends;
+     *  500 changed presets, the script and the Java name the same problem */
+    @Test public void aLitertPresetIsAChatModelInALitertlmFileWithItsBackends() throws Exception {
+        Preset ok = Preset.read(Files.readString(presetWithRole("chat"))).with("BUILD", "litert").with("MODEL", "/m/Qwen3-0.6B.litertlm").with("ARGS", "--backends auto").with("LORA", "").with("SPEC", "");
+        assertNull(ok.problem());
+        assertEquals("MODEL", ok.with("MODEL", "/m/q.gguf").problem());
+        assertEquals("ROLE", ok.with("ROLE", "embedding").problem());
+        assertEquals("ARGS", ok.with("ARGS", "-np 1").problem());
+        assertNull(ok.with("ARGS", "--backends npu,gpu,cpu").problem());
+        String[][] vals = { { "ROLE", "chat", "embedding", "rerank" }, { "MODEL", "/m/a.litertlm", "/m/a.gguf", "a.litertlm", "/m/a.litertlm.part" },
+            { "ARGS", "", "--backends auto", "--backends npu", "--backends gpu,cpu", "--backends npu,gpu,cpu", "--backends", "--backends tpu", "--backends gpu,", "--backends gpu,,cpu", "-np 1", "--backends gpu --backends cpu", "--backends GPU" },
+            { "LORA", "", "/a.gguf" }, { "SPEC", "", "off", "auto" }, { "BUILD", "litert", "cpu" } };
+        Random r = new Random(11); Path f = Files.createTempFile("preset", ".env");
+        for (int i = 0; i < 500; i++) {
+            Preset p = ok;
+            for (int n = 0; n < 1 + r.nextInt(2); n++) { String[] v = vals[r.nextInt(vals.length)]; p = p.with(v[0], v[1 + r.nextInt(v.length - 1)]); }
+            Files.writeString(f, p.text());
+            String got = sh("sh", script("check.sh"), f.toString())[0], want = p.problem() == null ? "OK " + p.get("PORT") + " " + p.role() : "BADPRESET " + p.problem();
+            assertEquals(p.text(), want, got);
+        }
+    }
+
     @Test public void setChangesOneKeyAndRefusesWhatWouldBreakThePreset() throws Exception {
         Path f = Files.createTempFile("preset", ".env"); Files.copy(presetWithRole("rerank"), f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         String before = Files.readString(f);

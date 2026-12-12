@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * One port's preset, the same format for every port (ports/PORT/conf/preset.env; on the phone ~/.meridian/ports/PORT/preset.env):
- * its role (chat, embedding, rerank), port, build, model (any GGUF the owner picks for the role), context, threads, cores, GPU layers, llama-server options and how
+ * its role (chat, embedding, rerank), port, build (gpu, cpu, package: llama-server; litert: LiteRT-LM), model (any GGUF the owner picks for the role), context, threads, cores, GPU layers, llama-server options and how
  * long a start may take. Lines KEY='value'; # starts a comment; the first value of a key counts.
  * The checks are script/check.sh's, in the same order, so Core refuses a preset before it reaches the phone (PresetTest
  * runs both on the same presets).
@@ -38,7 +38,7 @@ public final class Preset {
         for (String k : List.of("PORT", "CTX", "THREADS", "NGL", "WAIT")) if (!DIGITS.matcher(get(k)).matches()) return k;
         if (get("PORT").length() > 5 || Integer.parseInt(get("PORT")) <= 1024 || Integer.parseInt(get("PORT")) >= 65536) return "PORT";
         if (!ROLES.contains(role())) return "ROLE";
-        if (!List.of("gpu", "cpu", "package").contains(get("BUILD"))) return "BUILD";
+        if (!List.of("gpu", "cpu", "package", "litert").contains(get("BUILD"))) return "BUILD";
         if (!get("MODEL").startsWith("/")) return "MODEL";
         if (!CORES.matcher(get("CORES")).matches()) return "CORES";
         if (!ARGS.matcher(get("ARGS")).matches()) return "ARGS";
@@ -51,6 +51,23 @@ public final class Preset {
         if (!(sp.isEmpty() || "off".equals(sp)) && !(List.of("auto", "mtp", "ngram").contains(sp) && "chat".equals(role()))) return "SPEC";
         String a = " " + get("ARGS") + " ";   // the role's own flag comes from ROLE, never from ARGS
         for (String f : List.of(" --embedding ", " --embeddings ", " --reranking ", " --rerank ")) if (a.contains(f)) return "ARGS";
+        if ("litert".equals(get("BUILD"))) return litert();
+        return null;
+    }
+
+    /** a LiteRT-LM port (engine/start-port's litert-server.py): a chat model in a .litertlm file, no adapters, no speculative
+     *  decoding, and ARGS only --backends (auto, or npu, gpu, cpu in an order) */
+    private String litert() {
+        if (!"chat".equals(role())) return "ROLE";
+        if (!get("MODEL").endsWith(".litertlm")) return "MODEL";
+        if (!get("LORA").isEmpty()) return "LORA";
+        if (!(get("SPEC").isEmpty() || "off".equals(get("SPEC")))) return "SPEC";
+        String[] w = get("ARGS").trim().isEmpty() ? new String[0] : get("ARGS").trim().split("\\s+");
+        for (int i = 0; i < w.length; i += 2) {
+            if (!"--backends".equals(w[i]) || i + 1 >= w.length) return "ARGS";
+            String v = w[i + 1];
+            if (!"auto".equals(v)) for (String b : v.split(",", -1)) if (!List.of("npu", "gpu", "cpu").contains(b)) return "ARGS";
+        }
         return null;
     }
 

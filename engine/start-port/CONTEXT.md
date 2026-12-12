@@ -1,6 +1,6 @@
 # Start a port
 
-Starts one port's llama-server from that port's own preset (its build, model, flags, environment) and says how it went.
+Starts one port's server from that port's own preset (its build, model, flags, environment) and says how it went: llama-server, or for a preset with BUILD='litert' the port's LiteRT-LM server.
 
 - Kind: script · state: built · built the new way (RULES.md at the top of the repo): everything for it is in this folder.
 
@@ -14,7 +14,18 @@ What is here:
   /v1/embeddings; a rerank port scores "Paris is the capital of France." above "Bananas are yellow." for the capital
   of France (at least 0.5). A server that runs but cannot do its job is stopped: BADMODEL.
 - UP only when exactly this preset (model and every setting) already runs on the port; otherwise it starts again.
-- src/test: StartPortTest runs start.sh in sh against a stand-in llama-server (src/test/resources/fake-llama-server).
+- script/litert-server.py: a LiteRT-LM port's server (BUILD='litert'). The port's own launcher (bin/litert-server,
+  written by update/setup with the runtime in lib/python) runs it. It loads the preset's .litertlm on the first backend
+  of --backends that takes it (auto: NPU when the port's dispatch folder holds a dispatch library, then GPU, then CPU),
+  names itself litert-server, and answers /health, /props (n_ctx, backend), /v1/models, /v1/chat/completions (streamed
+  or whole) and /tokenize, so the router, the wake job, port health, idle sleep and Stop treat it as any chat port. The
+  start adds --dispatch and --cache (the port's folders) and prints BACKEND before READY.
+- A model server is a process named llama-server or litert-server: start, stop, health, idle-watch, the wake job and the
+  game posture all look for both names.
+- src/test: StartPortTest runs start.sh in sh against a stand-in llama-server (src/test/resources/fake-llama-server) and,
+  for LiteRT-LM, the real litert-server.py over a stand-in litert_lm package (src/test/resources/fake-litert).
+- src/main/java holds only package-info.java: the build takes a station as a project only when it has Java code, and
+  StartPortTest had silently stopped running when Preset.java moved to engine/port-preset.
 
 Decisions:
 - No step-down ladder. The old start dropped refused flags one by one and fell back to the CPU; with one pinned build per
