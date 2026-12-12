@@ -85,3 +85,5 @@
    - **Repro Lab:** a Python traceback is grouped by its exception line, not by the "Traceback" header (the old code grouped every Python crash together).
    - **Ports 8080–8085:** their run script no longer starts a model by itself (that would skip the RAM check); Core starts them through the residency manager. `check alive` asks `/health`.
    - **Gap for the look phase:** Core's new page has no playbook card (Parallel's playbooks work; the old Core hub card's test was removed with it).
+16. **The Career Library (30 profession families) is in the Knowledge Tree.** `tools/career_library_import.py` made 30 cards (P-01..P-30, "Evidence U: unassessed") in their tree slots, and 271 workflow steps, questions and scenarios that Chat's Knowledge Tree search finds. About 85 % of the package is one template repeated in every family; that part was not imported. Ask Chat, for example, "how is a clinical handover done" or "what is accrual accounting".
+

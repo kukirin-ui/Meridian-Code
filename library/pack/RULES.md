@@ -17,3 +17,7 @@ What this station must always and never do, and what checks each rule.
 
 1. Loads the real card pack whole, as the old engine did.  
    Checked by: gradle :library:model-context:test (SameAsOldEngineTest load)
+2. The Career Library's 30 profession cards (P-01..P-30) are unassessed, each linked into one ONE_TREE slot; only each family's own content is imported, never the package's repeated template; a rerun changes nothing.  
+   Checked by: node tools/test_stations.js library/pack (careertest.js); tools/career_library_import.py (reads back what it wrote).
+3. Chat's Knowledge Tree search finds a family's workflows and questions, and the prompt says they are authored, not assessed.  
+   Checked by: node tools/test_stations.js library/pack (careertest.js).

@@ -248,6 +248,13 @@ def main():
     for r in odd[:12]: rep.append("  not 5x3: %s has %d sub-cards, %d Q&A" % r)
     if len(odd) > 12: rep.append("  ... %d more" % (len(odd) - 12))
     qa_all = build_qa(pkg)
+    # questions another package imported (tools/career_library_import.py: cards whose src is not this package's) stay;
+    # this package rewrites only its own parents
+    if os.path.isfile(QA_JS):
+        _, have_qa, _ = read_registry(QA_JS, "KT_QA")
+        for k, v in have_qa.items():
+            src = sk.get(k, {}).get("src", "")
+            if k not in qa_all and src and not src.startswith("mkt-"): qa_all[k] = v
     qa_new = qa_text(qa_all, pid)
     have = open(QA_JS, encoding="utf-8").read() if os.path.isfile(QA_JS) else ""
     rep.append("kt-qa.js: %d parents, %d questions, %d KB; %s" % (len(qa_all), sum(len(i[2]) for v in qa_all.values() for i in v), len(qa_new.encode("utf-8")) // 1024, "unchanged" if have == qa_new else "would change"))
