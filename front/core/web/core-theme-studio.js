@@ -45,8 +45,8 @@
   }
 
   /* ---------------------------------------------------------------- the parts */
-  function seg(st, path, opts) {
-    var v = get(st, path);
+  function seg(st, path, opts, def) {
+    var v = get(st, path); if (v === undefined && def !== undefined) v = def;
     return '<div class="tw-seg">' + opts.map(function (o) { return '<button type="button" data-ts-set="' + path + '" data-ts-v="' + esc(JSON.stringify(o[0])) + '" class="' + (JSON.stringify(v) === JSON.stringify(o[0]) ? "on" : "") + '">' + esc(o[1]) + "</button>"; }).join("") + "</div>";
   }
   function rng(st, path, a, b, step, def, unit) {
@@ -130,6 +130,7 @@
         h += title("Travelling light round windows") + seg(st, "shape.rim", [[true, "On"], [false, "Off"]]);
         h += title("Glass blur") + rng(st, "glass.blur", 0, 40, 1, 20, " px") + title("Glass strength") + rng(st, "glass.alpha", 0, 1, 0.05, 0.55, "");
         h += title("Spacing") + seg(st, "space", [["compact", "Compact"], ["regular", "Regular"], ["roomy", "Roomy"]]);
+        h += title("Window frame") + seg(st, "frame", [["uefi", "UEFI (each app its own)"], ["classic", "Classic"]], "uefi") + note("UEFI: Chat a console, Gaming a HUD, Parallel a workbench, NullCloud a vault, all in Core's thin lines. Classic: the apps' earlier look.");
         break;
       case "type":
         h += title("Typeface") + seg(st, "type.family", [["system", "System"], ["condensed", "Condensed"], ["serif", "Serif"], ["mono", "Mono"]]);

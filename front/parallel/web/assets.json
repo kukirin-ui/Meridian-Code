@@ -81,6 +81,8 @@
   "mfx-sound.js": "front/theme/web/mfx-sound.js",
   "meridian-icons.js": "front/theme/web/meridian-icons.js",
   "meridian-theme.js": "front/theme/web/meridian-theme.js",
+  "meridian-frame.js": "front/theme/web/meridian-frame.js",
+  "meridian-frame.css": "front/theme/web/meridian-frame.css",
   "meridian-tw.css": "front/theme/web/meridian-tw.css",
   "meridian-tw.js": "front/theme/web/meridian-tw.js",
   "core-telemetry.js": "bus/ports/web/core-telemetry.js",

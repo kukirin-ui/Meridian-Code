@@ -95,6 +95,8 @@
   "meridian-schema-runtime.js": "kernel/json/web/meridian-schema-runtime.js",
   "meridian-stop-apps.js": "hardware/task-killer/web/meridian-stop-apps.js",
   "meridian-theme.js": "front/theme/web/meridian-theme.js",
+  "meridian-frame.js": "front/theme/web/meridian-frame.js",
+  "meridian-frame.css": "front/theme/web/meridian-frame.css",
   "meridian-tools.js": "agent/actions/web/meridian-tools.js",
   "meridian-tw.css": "front/theme/web/meridian-tw.css",
   "meridian-tw.js": "front/theme/web/meridian-tw.js",

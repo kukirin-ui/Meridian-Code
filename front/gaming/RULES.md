@@ -19,3 +19,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: tools/pageload.js --check gaming
 2. Gaming builds into its APK with its stations (bench, speed, bubble, network)  
    Checked by: CI: the gaming job
+3. Gaming reads the phone from Core first: the chip and GPU from Core's profile, memory, swap and the GPU clock from Core's readings while fresh; its own reader only for what Core does not publish and when Core is not there. Each value says where it came from.  
+   Checked by: node tools/test_stations.js front/gaming (corefirsttest.js)

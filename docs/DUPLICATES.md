@@ -107,7 +107,7 @@ A search for BM25, JSON parsing and Beta/Thompson sampling outside `kernel/` fou
 - **`agent/turn/web/cognitive.js` and `front/nullcloud/web/nullcloud-studio.js`:** sample Beta arms in the page (NullCloud with its own Marsaglia–Tsang). `kernel/bandit` is the Java owner.
   - **Next step:** the page asks Core for the arm to pull (`engine.*` or `mind.*`), and Core samples with `kernel/bandit`. The pages then keep only the display.
 
-## C7. Reading the hardware — partly resolved
+## C7. Reading the hardware — resolved for the pages; Gaming's own reader kept as fallback
 
 `hardware/platform` is the one builder of what the phone is and can do (the profile, prm.platform); `hardware/system` reads
 what changes (tlm.phone). Before, the device's names and the CPU's features rode on every tlm.phone reading.
@@ -120,8 +120,11 @@ what changes (tlm.phone). Before, the device's names and the CPU's features rode
 - **Not duplicates:** the Vulkan probes in Termux (`engine/build-manager` Tweaks Pro, `engine/port-preset` Ports,
   `engine/bench-runner` Auto-tweak) ask the Vulkan llama.cpp sees in Termux, which can load another driver (vk_icd); the
   profile records the driver's answers to Android. Diagnose's `vulkaninfo` steps check the tool itself.
-- **Open:**
-  - `front/gaming` `GamingRead.facts()`/`probe()` still read the device (getprop, GL, storage class from a model table) and its
-    live values (load, clocks, memory, zram, thermal zones) in Gaming's own process. **Next step:** Gaming's Deck reads
-    `MeridianPlatform` and `MeridianTelemetry`; done with Gaming's new look, so its screens change once.
+- **Resolved for Gaming's page:** Gaming reads Core first. The chip and GPU come from the profile (`MeridianPlatform.caps()`),
+  memory, swap and the GPU clock from `MeridianTelemetry` while it is fresh, temperatures already did (front/gaming
+  `coreFacts`/`coreLive`, test corefirsttest.js). Each value says where it came from (`from`: core, core-profile, gaming).
+- **Open (needs your consent to remove):** `front/gaming` `GamingRead.facts()`/`probe()` stay as the reader for what Core does
+  not publish (CPU load, network rates, RAM Plus, zram, battery current, display) and as the fallback when Core is not
+  installed (each app works on its own). Removing them means Core first publishes those values in tlm.phone and Gaming
+  without Core shows less; not done without your yes.
 
