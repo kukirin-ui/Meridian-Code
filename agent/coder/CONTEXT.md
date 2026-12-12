@@ -13,10 +13,13 @@ changes a project folder in Termux the way a coding agent does.
    for the task (MeridianKnowledge.forModelAsync), and the check's result before anything changes.
 2. Plan: the router's agent job writes 2 to 6 steps; they are the task list (tick marks one done).
 2b. Where it fails: when the check fails at the start, each test runs alone and the lines the failing tests run are
-   ranked with Ochiai (MeridianStruct.ochiai, the family's one formula, library/search). Python tests: test_* functions
-   and TestCase methods in test_*.py or *_test.py, traced with sys.settrace. JavaScript tests: each *.test.js file (or a
-   file under test/), with V8's own coverage (NODE_V8_COVERAGE). The model gets the ranked lines before it reads
-   anything, and can ask again with locate. A ranked line is where to look, not proof of the cause.
+   ranked with Ochiai (MeridianStruct.ochiai, the family's one formula, library/search). Python: test_* functions and
+   TestCase methods in test_*.py or *_test.py, traced with sys.settrace. JavaScript: each *.test.js file (or a file under
+   test/), with V8's own coverage. The same ranking when that language's own tool is installed: TypeScript (node runs the
+   test and V8 records the lines), C and C++ (gcov), Java (the JDK debugger, one line at a time, a *Test.java with a main),
+   shell (bash -x), Go (go test -coverprofile), Ruby (Coverage), Lua (debug.sethook). A missing tool adds no line and is
+   not a fault. The model gets the ranked lines before it reads anything, and can ask again with locate. A ranked line is
+   where to look, not proof of the cause.
 3. Work: one tool call per turn in a plain text form (TOOL: name, fields; an edit is a SEARCH/REPLACE block). Tools: map,
    list, read, search, find, edit, write, run, check, tick, ask, finish.
 4. Check: finish is accepted only when the check passes after the last change; else the result goes back to the model.
@@ -67,5 +70,6 @@ says why. These are the same two paths Media and the Fixer use.
 
 ## Not done
 
-- No coverage-based localization for languages other than Python and JavaScript (the check's output still goes to the model).
+- No coverage ranking for Rust (its profile needs llvm-cov, which is not assumed), Kotlin, PHP, or a test that is not
+  named the way locate looks. For those the check's output still goes to the model. A missing tool is not a fault.
 - Not run on the phone: tested with a real shell and a scripted model (codertest.js).
