@@ -1345,6 +1345,19 @@
    "category": "case"
   },
   {
+   "id": "front/steps",
+   "name": "Work steps",
+   "kind": "ui",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "One sheet for the whole family: what an engine (Fixer, Lab, Code on request, Coder, Media) is doing, step by step, as it does it; opened from a pill while the work runs.",
+   "depends": [],
+   "category": "case"
+  },
+  {
    "id": "front/theme",
    "name": "Theme",
    "kind": "service",

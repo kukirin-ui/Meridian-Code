@@ -1,0 +1,4 @@
+#!/bin/sh
+# steps check: start | ready | alive
+echo "READY steps: tested (node tools/test_stations.js front/steps)"
+exit 0

@@ -1,0 +1,200 @@
+/* MERIDIAN_STEPS  meridian-steps.js: what an engine is doing, as it does it, in one sheet for the whole family.
+
+   The Fixer, the Lab, Code on request, the Coder and Media each say their steps here. Every call to Core or a model
+   that goes through MeridianJobs while a run is open is a step of that run by itself (Jobs says it, not the engine).
+   A small pill shows while a run works and for a while after it ends; a tap opens the sheet: one row per step, what it
+   is (model, tool, check, file, search, Core, note), how long it took, what failed and why. Tap a row for its words.
+
+   window.MeridianSteps
+     begin(engine, title) -> run         a run starts; run.step(kind, title, detail) -> id, run.done(id, ok, detail),
+                                         run.note(title, detail, ok) (an instant step), run.end(ok, summary), run.id
+     current()                            the run that is working when exactly one is; null otherwise (Jobs uses it)
+     runs()                               the last runs, newest first (copies)
+     open(runId?) / close()               the sheet (the newest run when no id)
+     html(run)                            the sheet's rows for a run (a string; tests and other pages use it)
+     KINDS                                the step kinds
+
+   Nothing is kept on the phone and nothing is sent anywhere: the steps live in this page while it is open. */
+(function (W) {
+  "use strict";
+  if (W.MeridianSteps) return;
+  var D = W.document || null;
+  var KINDS = ["model", "tool", "check", "file", "search", "core", "note"];
+  var MAX_RUNS = 12, MAX_STEPS = 400, LINGER = 30000, STALE = 10 * 60000;
+  var runs = [], seq = 0, openId = "", pillEl = null, sheetEl = null, styled = false, tick = 0, paintT = 0, expanded = {};
+
+  function now() { return Date.now(); }
+  function str(x, n) { return x == null ? "" : String(x).slice(0, n || 4000); }
+  function find(r, id) { for (var i = r.steps.length - 1; i >= 0; i--) if (r.steps[i].id === id) return r.steps[i]; return null; }
+  function byId(id) { for (var i = 0; i < runs.length; i++) if (runs[i].id === id) return runs[i]; return null; }
+  /* a run that has said nothing for ten minutes and never ended stopped reporting (its page went away or it threw) */
+  function live(r) { return !r.end && now() - r.last < STALE; }
+
+  function begin(engine, title) {
+    var r = { id: "run-" + (++seq), engine: str(engine, 40) || "Work", title: str(title, 200), t0: now(), last: now(), end: 0, ok: null, summary: "", steps: [] };
+    runs.unshift(r); if (runs.length > MAX_RUNS) runs.pop();
+    changed();
+    return handle(r);
+  }
+  function handle(r) {
+    var h = {
+      id: r.id,
+      step: function (kind, title, detail) {
+        if (r.end) return "";
+        var s = { id: r.id + "-" + (++r.n || (r.n = 1)), kind: KINDS.indexOf(kind) >= 0 ? kind : "note", title: str(title, 200), detail: str(detail), t0: now(), end: 0, ok: null };
+        r.steps.push(s); if (r.steps.length > MAX_STEPS) r.steps.shift();
+        r.last = s.t0; changed(); return s.id;
+      },
+      done: function (id, ok, detail) {
+        var s = find(r, id); if (!s || s.end) return;
+        s.end = now(); s.ok = ok !== false; r.last = s.end;
+        if (detail != null && detail !== "") s.detail = s.detail ? s.detail + "\n" + str(detail) : str(detail);
+        changed();
+      },
+      note: function (title, detail, ok, kind) { var id = h.step(kind || "note", title, detail); h.done(id, ok); return id; },
+      end: function (ok, summary) {
+        if (r.end) return;
+        r.end = now(); r.ok = ok !== false; r.summary = str(summary, 600);
+        r.steps.forEach(function (s) { if (!s.end) { s.end = r.end; s.ok = null; s.cut = true; } });
+        changed();
+      },
+      running: function () { return !r.end; }
+    };
+    return h;
+  }
+  function current() { var a = runs.filter(live); return a.length === 1 ? handle(a[0]) : null; }
+  function copy(r) { return JSON.parse(JSON.stringify(r)); }
+
+  /* ---------------------------------------------------------------- the sheet's words */
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function secs(ms) { ms = Math.max(0, ms); return ms < 1000 ? ms + " ms" : ms < 60000 ? (Math.round(ms / 100) / 10) + " s" : Math.floor(ms / 60000) + " min " + Math.round((ms % 60000) / 1000) + " s"; }
+  var ICON = {
+    model: '<path d="M12 3l2.2 4.6L19 9l-3.6 3.4.9 5L12 15l-4.3 2.4.9-5L5 9l4.8-1.4z"/>',
+    tool: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8 7.2 20l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/>',
+    check: '<path d="M4 12.5l5 5L20 6.5"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    core: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/>',
+    note: '<path d="M5 6h14M5 12h14M5 18h9"/>'
+  };
+  function icon(kind) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[kind] || ICON.note) + "</svg>"; }
+  function state(r) { return !r.end ? (live(r) ? "working" : "stopped reporting") : r.ok ? "done" : "failed"; }
+  function html(r) {
+    if (!r) return '<p class="mst-empty">Nothing has run on this page yet.</p>';
+    var t = now();
+    var rows = r.steps.map(function (s) {
+      var st = !s.end ? "run" : s.cut ? "cut" : s.ok ? "ok" : "bad";
+      var took = s.end ? secs(s.end - s.t0) : secs(t - s.t0) + "…";
+      var why = st === "cut" ? "Did not finish: the run ended first." : "";
+      return '<li class="mst-row ' + st + (expanded[s.id] ? " open" : "") + '" data-mst="' + esc(s.id) + '">'
+        + '<i class="mst-ic">' + icon(s.kind) + "</i>"
+        + '<div class="mst-tx"><b>' + esc(s.title || s.kind) + '</b><small>' + esc(s.kind) + " · " + took + (st === "bad" ? " · failed" : "") + "</small>"
+        + (s.detail || why ? '<pre class="mst-d">' + esc((why ? why + "\n" : "") + s.detail) + "</pre>" : "") + "</div></li>";
+    }).join("");
+    var head = '<div class="mst-sum ' + state(r).replace(/\s+/g, "-") + '"><span class="mst-dot"></span>' + esc(state(r)) + " · " + r.steps.length + (r.steps.length === 1 ? " step" : " steps") + " · " + secs((r.end || t) - r.t0) + "</div>"
+      + (r.summary ? '<p class="mst-end">' + esc(r.summary) + "</p>" : "");
+    return head + (rows ? '<ol class="mst-list">' + rows + "</ol>" : '<p class="mst-empty">No steps yet.</p>');
+  }
+
+  /* ---------------------------------------------------------------- the page: pill and sheet */
+  var CSS = ".mst{--st-a:var(--u-a,var(--mf-a,var(--th-accent,#4fd1ff)));--st-bg:var(--u-bg,var(--mf-bg,var(--th-bg,#04060b)));--st-fg:var(--u-fg,var(--th-text,#d6e2f2));"
+    + "--st-mut:var(--u-mut,var(--mf-mut,var(--th-muted,#7b88a1)));--st-line:var(--u-line,var(--mf-line,rgba(110,170,255,.17)));--st-line2:var(--u-line2,var(--mf-line2,rgba(110,170,255,.32)));"
+    + "--st-bad:var(--u-bad,var(--mf-bad,#ff6b6b));--st-ok:var(--u-ok,var(--mf-ok,#5ee6a8));font-family:inherit;color:var(--st-fg)}"
+    + ".mst-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:2147482500;display:flex;align-items:center;gap:8px;max-width:86vw;padding:8px 14px;border-radius:999px;"
+    + "background:color-mix(in srgb,var(--st-bg) 88%,transparent);border:1px solid var(--st-line2);box-shadow:0 6px 24px rgba(0,0,0,.45);backdrop-filter:blur(10px);font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent}"
+    + ".mst-pill b{font-weight:600}.mst-pill span{color:var(--st-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
+    + ".mst-dot{width:8px;height:8px;border-radius:50%;background:var(--st-a);flex:none;display:inline-block}"
+    + ".working .mst-dot,.mst-pill.working .mst-dot{animation:mstp 1.2s ease-in-out infinite}.done .mst-dot{background:var(--st-ok)}.failed .mst-dot,.stopped-reporting .mst-dot{background:var(--st-bad)}"
+    + "@keyframes mstp{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}"
+    + ".mst-veil{position:fixed;inset:0;z-index:2147482700;background:rgba(0,0,0,.45)}"
+    + ".mst-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147482701;max-height:82vh;display:flex;flex-direction:column;background:var(--st-bg);border:1px solid var(--st-line2);border-bottom:0;border-radius:22px 22px 0 0;"
+    + "box-shadow:0 -12px 40px rgba(0,0,0,.5);padding:8px 16px calc(14px + env(safe-area-inset-bottom,0px));animation:mstu .22s ease-out}"
+    + "@keyframes mstu{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}"
+    + ".mst-grip{width:44px;height:5px;border-radius:3px;background:var(--st-line2);margin:2px auto 8px}"
+    + ".mst-top{display:flex;align-items:center;gap:10px}.mst-top h3{flex:1;margin:0;font-size:17px;font-weight:600;text-align:center}"
+    + ".mst-x{width:34px;height:34px;border-radius:50%;border:1px solid var(--st-line);background:transparent;color:var(--st-fg);font-size:18px;line-height:1}"
+    + ".mst-runs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px}.mst-runs button{flex:none;border:1px solid var(--st-line);background:transparent;color:var(--st-mut);border-radius:999px;padding:4px 10px;font-size:12px}"
+    + ".mst-runs button.on{color:var(--st-fg);border-color:var(--st-a)}"
+    + ".mst-title{color:var(--st-mut);font-size:12.5px;margin:6px 0 2px;overflow-wrap:anywhere}"
+    + ".mst-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}"
+    + ".mst-sum{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--st-mut);margin:8px 0}.mst-end{margin:0 0 8px;font-size:13px}"
+    + ".mst-list{list-style:none;margin:0;padding:0}.mst-row{position:relative;display:flex;gap:12px;padding:10px 0 10px 0}"
+    + ".mst-row::before{content:'';position:absolute;left:15px;top:0;bottom:0;width:1px;background:var(--st-line)}.mst-row:first-child::before{top:18px}.mst-row:last-child::before{bottom:calc(100% - 18px)}"
+    + ".mst-ic{position:relative;flex:none;width:31px;height:31px;border-radius:50%;display:grid;place-items:center;background:var(--st-bg);border:1px solid var(--st-line2)}"
+    + ".mst-ic svg{width:16px;height:16px;fill:none;stroke:var(--st-fg);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}"
+    + ".mst-row.run .mst-ic{border-color:var(--st-a);animation:mstp 1.2s ease-in-out infinite}.mst-row.bad .mst-ic{border-color:var(--st-bad)}.mst-row.bad .mst-ic svg{stroke:var(--st-bad)}.mst-row.cut .mst-ic{opacity:.55}"
+    + ".mst-tx{min-width:0;flex:1}.mst-tx b{display:block;font-size:14.5px;font-weight:500;overflow-wrap:anywhere}.mst-tx small{color:var(--st-mut);font-size:12px}"
+    + ".mst-d{display:none;margin:6px 0 0;padding:8px 10px;border-radius:10px;border:1px solid var(--st-line);white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,'JetBrains Mono','Roboto Mono',monospace;color:var(--st-fg);max-height:40vh;overflow:auto}"
+    + ".mst-row.open .mst-d{display:block}.mst-empty{color:var(--st-mut);font-size:13px}";
+
+  function style() {
+    if (styled || !D) return; styled = true;
+    var s = D.createElement("style"); s.id = "meridian-steps-css"; s.textContent = CSS; (D.head || D.documentElement).appendChild(s);
+  }
+  function newest() { return runs[0] || null; }
+  function showPill() {
+    var r = runs.filter(live)[0] || newest();
+    return r && (live(r) || (r.end && now() - r.end < LINGER) || (!r.end && !live(r) && now() - r.last < STALE + LINGER)) ? r : null;
+  }
+  function paint() {
+    paintT = 0;
+    if (!D || !D.body) return;
+    style();
+    var r = showPill();
+    if (r && !sheetEl) {
+      if (!pillEl) {
+        pillEl = D.createElement("div"); pillEl.className = "mst mst-pill"; pillEl.setAttribute("role", "button"); pillEl.setAttribute("aria-label", "Open the work steps");
+        pillEl.addEventListener("click", function () { open(pillEl.getAttribute("data-run")); });
+        D.body.appendChild(pillEl);
+      }
+      var st = state(r), last = r.steps[r.steps.length - 1];
+      pillEl.className = "mst mst-pill " + st.replace(/\s+/g, "-");
+      pillEl.setAttribute("data-run", r.id);
+      pillEl.innerHTML = '<i class="mst-dot"></i><b>' + esc(r.engine) + "</b><span>" + esc(st === "working" && last ? last.title : st + " · " + r.steps.length + (r.steps.length === 1 ? " step" : " steps")) + "</span>";
+    } else if (pillEl) { pillEl.remove(); pillEl = null; }
+    if (sheetEl) {
+      var cur = byId(openId) || newest(), body = sheetEl.querySelector(".mst-body"), keep = body ? body.scrollTop : 0, atEnd = body && body.scrollTop + body.clientHeight >= body.scrollHeight - 8;
+      sheetEl.querySelector("h3").textContent = cur ? cur.engine : "Work steps";
+      sheetEl.querySelector(".mst-title").textContent = cur ? cur.title : "";
+      sheetEl.querySelector(".mst-runs").innerHTML = runs.length > 1 ? runs.map(function (x) { return '<button type="button" data-mrun="' + esc(x.id) + '"' + (cur && x.id === cur.id ? ' class="on"' : "") + ">" + esc(x.engine) + " · " + esc(state(x)) + "</button>"; }).join("") : "";
+      body.innerHTML = html(cur);
+      body.scrollTop = atEnd && cur && !cur.end ? body.scrollHeight : keep;
+    }
+    var working = runs.some(live);
+    if (working && !tick) tick = setInterval(changed, 1000);
+    else if (!working && tick && !sheetEl) { clearInterval(tick); tick = 0; }
+    if (!working && pillEl && !tick) setTimeout(changed, LINGER + 50);
+  }
+  function changed() { if (!paintT && D) paintT = (W.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(paint); }
+
+  function open(id) {
+    if (!D || !D.body) return;
+    style();
+    openId = id || (newest() ? newest().id : "");
+    if (!sheetEl) {
+      var veil = D.createElement("div"); veil.className = "mst-veil";
+      sheetEl = D.createElement("div"); sheetEl.className = "mst mst-sheet"; sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-label", "Work steps");
+      sheetEl.innerHTML = '<div class="mst-grip"></div><div class="mst-top"><button type="button" class="mst-x" aria-label="Close">×</button><h3></h3><span style="width:34px"></span></div>'
+        + '<div class="mst-runs"></div><div class="mst-title"></div><div class="mst-body"></div>';
+      sheetEl._veil = veil;
+      veil.addEventListener("click", close);
+      sheetEl.querySelector(".mst-x").addEventListener("click", close);
+      sheetEl.addEventListener("click", function (e) {
+        var b = e.target.closest && e.target.closest("[data-mrun]"); if (b) { openId = b.getAttribute("data-mrun"); paint(); return; }
+        var row = e.target.closest && e.target.closest("[data-mst]"); if (row && !(e.target.closest("pre"))) { var k = row.getAttribute("data-mst"); expanded[k] = !expanded[k]; row.classList.toggle("open", !!expanded[k]); }
+      });
+      D.body.appendChild(veil); D.body.appendChild(sheetEl);
+      if (!tick) tick = setInterval(changed, 1000);
+    }
+    paint();
+  }
+  function close() {
+    if (sheetEl) { if (sheetEl._veil) sheetEl._veil.remove(); sheetEl.remove(); sheetEl = null; }
+    openId = ""; changed();
+  }
+
+  /* handed down to the engines and MeridianJobs under "steps.sheet" (kernel/page CAPS): they sit below the front */
+  W.MeridianSteps = { begin: begin, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, html: function (r) { return html(r); }, KINDS: KINDS.slice() };
+  if (W.MeridianPage) W.MeridianPage.provide("steps.sheet", function () { return W.MeridianSteps; });
+  if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianSteps;
+})(typeof window !== "undefined" ? window : globalThis);

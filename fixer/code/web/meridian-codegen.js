@@ -1101,16 +1101,33 @@
       parts: [], cards: [], contracts: [], tests: [], note: "Another CodeGen task is already running. Wait for it to finish or stop it first."
     } });
     writeActive = true;
+    /* the task is one run in the family's steps sheet (MeridianSteps): its stages, writes and sandbox runs are its steps */
+    var st = null; try { st = MeridianPage.need("steps.sheet") ? MeridianPage.need("steps.sheet").begin("Code on request", String(prompt || "").slice(0, 160)) : null; } catch (e) { st = null; }
+    if (st) {
+      var user = o && o.onProgress, stage = {}, run = "";
+      o = Object.assign({}, o || {}, { onProgress: function (x) {
+        try {
+          if (x && x.step === "stage") stage[x.stage] = st.step("check", x.name || x.stage, "");
+          else if (x && x.step === "stage-done") st.done(stage[x.stage], x.status === "PASS", x.status);
+          else if (x && (x.step === "write" || x.step === "sandbox" || x.step === "fix" || x.step === "fix-tests" || x.step === "plan")) {
+            if (run) st.done(run, true);
+            run = st.step(x.step === "sandbox" ? "tool" : x.step === "plan" ? "note" : "file", { write: "Write", sandbox: "Sandbox", fix: "Fix", "fix-tests": "Fix the tests", plan: "Plan" }[x.step] + (x.part ? ": " + x.part : "") + (x.round ? " (round " + x.round + ")" : ""), "");
+          } else if (x && x.step === "result" && run) { var a = x.attempt || {}; st.done(run, !!a.ok, (a.ok ? "Passed" : a.timedOut ? "Timed out" : "Exit " + a.exit) + " in " + Math.round((a.ms || 0) / 100) / 10 + " s." + (!a.ok && (a.err || a.out) ? "\n" + String(a.err || a.out).slice(-600) : "")); run = ""; }
+        } catch (e) { }
+        if (typeof user === "function") user(x);
+      } });
+    }
     var result;
     try { result = writeRun(prompt, o); }
-    catch (e) { writeActive = false; liveFn = null; throw e; }
+    catch (e) { writeActive = false; liveFn = null; if (st) st.end(false, String(e && e.message || e)); throw e; }
     return Promise.resolve(result).then(function (r) {
       writeActive = false; liveFn = null;
+      if (st) { try { st.end(!!(r && r.ok), (r && r.report && r.report.note) || (r && r.ok ? "Done: the checks passed." : "Not done.")); } catch (x) { } }
       /* 3.0.00: how the language's adapter did on this task (the Adapters page in Chat) */
       try { var lg = (r && r.report && r.report.lang) || (o && o.lang) || "", fl = r && r.report && r.report.failures || [];
         if (MeridianPage.need("adapters") && lg) MeridianPage.need("adapters").outcome(codeSlotOf(lg), !!(r && r.ok), "parallel code", fl.length ? String(fl[fl.length - 1]) : ""); } catch (x) { }
       return r;
-    }, function (e) { writeActive = false; throw e; });
+    }, function (e) { writeActive = false; if (st) st.end(false, String(e && e.message || e)); throw e; });
   }
   function cancel() { stopped = true; Object.keys(live).forEach(function (id) { try { if (live[id] === "cloud") MeridianPage.need("parallel.cloud").cancel(id); else MeridianWork.cancel(id); } catch (e) { } }); }
 

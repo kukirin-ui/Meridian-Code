@@ -248,7 +248,7 @@
     var q = String(question || "").trim(), skill = skillFor(q, { unknown: true });
     if (!q) return Promise.resolve({ ok: false, why: "Nothing was asked.", skill: null, work: [] });
     hooks = hooks || {};
-    var wk = workStart(hooks);
+    var wk = workStart(hooks, q);
     wk.tell(20, skill && skill.unknown ? "No named card matched. " + skill.id + " " + skill.title + " is the card for a kind this list does not name." : skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + "." : skill ? "Graphics card " + skill.id + " matched. Its text is not on this page." : "No graphics card matched this question.");
     wk.tell(40, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
     var asked;
@@ -256,13 +256,13 @@
     catch (e) { asked = { ok: false, why: "No model answered" }; }
     return Promise.resolve(asked).then(function (ans) {
       ans = ans || {};
-      if (!ans.ok) { wk.tell(100, ans.why || "No answer."); return { ok: false, why: ans.why || "No answer.", skill: skill, work: wk.log }; }
+      if (!ans.ok) { wk.tell(100, ans.why || "No answer.", false); return { ok: false, why: ans.why || "No answer.", skill: skill, work: wk.log }; }
       var text = String(ans.text || "");
       if (text.charAt(0) === "{") { var t = textOf(text); if (t) text = t; }
       text = text.trim();
-      wk.tell(100, text ? "Answered." : "The model sent an empty answer.");
+      wk.tell(100, text ? "Answered." : "The model sent an empty answer.", !!text);
       return text ? { ok: true, answer: text, skill: skill, work: wk.log } : { ok: false, why: "The model sent an empty answer", skill: skill, work: wk.log };
-    }, function () { wk.tell(100, "No model answered."); return { ok: false, why: "No model answered", skill: skill, work: wk.log }; });
+    }, function () { wk.tell(100, "No model answered.", false); return { ok: false, why: "No model answered", skill: skill, work: wk.log }; });
   }
   var SVG_CHECK = "var fs=require(\"fs\");var t=fs.readFileSync(\"pic.svg\",\"utf8\");"
     + "function bad(s){if(!/^(\\s*<\\?xml[^>]*>\\s*)?<svg[\\s>]/i.test(s))return 1;if(/<script|foreignObject|javascript:|on[a-z]+\\s*=/i.test(s))return 1;return (s.match(/<svg/gi)||[]).length!==1;}"
@@ -342,11 +342,14 @@
     var what = c.kind === "svg" ? "The SVG was checked in the Sandbox (one picture, no script) and shown." : "Checked.";
     return saved ? what + " Saved " + saved + "." : what;
   }
-  function workStart(hooks) {
-    var log = [];
-    function tell(pct, line) {
+  /* each line is also a step in the family's steps sheet (MeridianSteps); 100 ends the run there, ok unless told otherwise */
+  function workStart(hooks, title) {
+    var log = [], st = null;
+    try { st = W.MeridianPage && MeridianPage.need("steps.sheet") ? MeridianPage.need("steps.sheet").begin("Media", title || "") : null; } catch (e) { st = null; }
+    function tell(pct, line, ok) {
       log.push({ pct: pct, line: line });
       if (hooks && hooks.work) { try { hooks.work(log[log.length - 1], log); } catch (e) { } }
+      if (st) { try { if (pct >= 100) st.end(ok !== false, line); else st.note(line, "", true, /^Tool:/.test(line) ? "tool" : /^Waiting on Core/.test(line) ? "core" : "note"); } catch (e) { } }
     }
     return { log: log, tell: tell };
   }
@@ -358,7 +361,7 @@
   function solve(kind, ask, hooks) {
     if (KINDS.indexOf(kind) < 0) return Promise.resolve({ ok: false, why: "not a media kind" });
     hooks = hooks || {};
-    var wk = workStart(hooks);
+    var wk = workStart(hooks, (NAMES[kind] || kind) + ": " + String(ask || "").slice(0, 120));
     var sc = parse(kind, ask), steps = [{ name: "Task", note: sc.partial
       ? "The stage does not know this sentence. It draws only a word it knows. The model is asked for the source."
       : "Kind " + NAMES[kind] + ". The stage can draw the words it was given." }];

@@ -661,16 +661,22 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
   function start(cats) {
     var m = pick(); if (run.on || !m) return;
     run.on = true; run.m = m; run.note = ""; repaint();
+    /* the run in the family's steps sheet (MeridianSteps): each category is a step; the live window keeps the phone's numbers */
+    var st = null; try { st = MeridianPage.need("steps.sheet") ? MeridianPage.need("steps.sheet").begin("Lab", m.name + ": " + cats.join(", ")) : null; } catch (e) { st = null; }
+    var rdy = st ? st.step("model", "Load " + m.name, "") : "";
     ready(m).then(function (rd) {
-      if (!rd.ok) { run.on = false; run.note = rd.why; run.live = null; repaint(); return; }
+      if (st) st.done(rdy, rd.ok, rd.ok ? "" : rd.why);
+      if (!rd.ok) { run.on = false; run.note = rd.why; run.live = null; if (st) st.end(false, rd.why); repaint(); return; }
       /* 3.0.32 the live window: llama.cpp's own speeds per answer, and the phone (clocks, heat, memory) while it works */
       if (MeridianPage.need("chat.live")) { MeridianPage.need("chat.live").open({ title: cats.length === 1 && cats[0] === "index" ? "Meridian Index" : cats.length === 1 && cats[0] === "speed" ? "Speed test" : "Model Lab", model: m.name, mode: "tokens" }); MeridianPage.need("chat.live").sensors(true); }
       return cats.reduce(function (p, cat) {
         return p.then(function () {
           if (!run.on) return;
           run.cat = cat;
+          var sid = st ? st.step("check", cat === "index" ? "Meridian Index" : cat === "speed" ? "Speed test" : "Test: " + cat, "") : "";
           var job = cat === "speed" ? speed(m) : cat === "index" ? indexRun(m) : cat === "tools" ? tools(m) : cat === "code" ? code(m) : simple(cat, m);
           return job.then(function (o) {
+            if (st) st.done(sid, !!o.ok, o.ok ? (o.res && o.res.score != null ? "Score " + o.res.score : o.res && o.res.s40 != null ? "Score " + o.res.s40 : "") : o.why || "");
             if (cat === "index") { if (!o.ok && o.why) run.note = o.why; return; }
             if (cat === "speed") { if (!o.ok) run.note = o.why; return; }
             if (!o.ok) { if (o.why) run.note = o.why; return; }
@@ -679,6 +685,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
           });
         });
       }, Promise.resolve()).then(function () {
+        if (st) st.end(!run.note || run.note === "", run.note || "Finished.");
         run.on = false; run.live = null; run.cat = "";
         if (MeridianPage.need("chat.live")) { var ix = lab().index && lab().index[m.name]; MeridianPage.need("chat.live").done(run.note || (cats.indexOf("index") >= 0 && ix ? "Meridian Index: " + ix.bare + " alone · " + ix.meridian + " with Meridian" : "Finished.")); }
         repaint();

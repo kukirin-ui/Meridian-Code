@@ -11,7 +11,8 @@
                                             for the job (docs/ports.json "jobs"); the app never names a model port;
                                       plus body (object, string or null = GET), headers (object), stream (bool)
                                       o: { timeoutMs (default 15 min), onProgress(record), onStart(id), onEnd(id),
-                                           prefix (job id prefix) }
+                                           prefix (job id prefix), steps (a MeridianSteps run, or false) }
+                                      while one run of MeridianSteps works on the page, each call is one of its steps
                                       resolves { ok, text, code, err, ms, route } and never rejects; route is Core's
                                       routing record for a model job ({ job, port, tried, why }) or null
      model(job, path, body, o)        http({ job, path, body }, o)
@@ -38,6 +39,8 @@
     try { var M = work(); if (M && M.app) { var a = String(M.app()); if (a) return a; } } catch (e) { }
     try { return W.MeridianBus && MeridianBus.me ? String(MeridianBus.me() || "") : ""; } catch (e) { return ""; }
   }
+  /* the family's work steps (front/steps hands them down under "steps.sheet"); none on a page without them */
+  function sheet() { try { return W.MeridianPage ? W.MeridianPage.need("steps.sheet") : null; } catch (e) { return null; } }
   function record(a, id) { try { var e = MeridianBus.read("tlm.work." + a, id); return e ? e.data : null; } catch (x) { return null; } }
 
   function http(spec, o) {
@@ -58,8 +61,10 @@
       if (!available()) { resolve({ ok: false, text: "", code: 0, err: "Meridian Core is needed for this (install or open Core).", ms: 0, route: null }); return; }
       var a = app(), id = (o.prefix || a || "job") + "-" + Date.now().toString(36) + "-" + (++seq).toString(36), t0 = Date.now();
       var done = false, tick = 0, unsub = null, limit = o.timeoutMs || 900000;
+      var st = null, sid = "";
       function finish(r) {
         if (done) return; done = true; delete live[id]; clearInterval(tick); if (unsub) { try { unsub(); } catch (e) { } }
+        if (st) { try { st.done(sid, r.ok, stepWords(r)); } catch (e) { } }
         if (o.onEnd) { try { o.onEnd(id); } catch (e) { } }
         resolve(r);
       }
@@ -78,10 +83,24 @@
       try { started = String(work().start(kind, id, JSON.stringify(req))); } catch (e) { started = ""; }
       if (started !== "ok") { finish({ ok: false, text: "", code: 0, err: "Meridian Core did not take the request.", ms: 0, route: null }); return; }
       live[id] = true;
+      /* the run that is working on this page (MeridianSteps) gets this call as one of its steps; o.steps: false keeps it out */
+      try { st = o.steps === false ? null : o.steps || (sheet() ? sheet().current() : null); if (st) sid = st.step(req.job ? "model" : "core", stepTitle(kind, req), ""); } catch (e) { st = null; }
       if (o.onStart) { try { o.onStart(id); } catch (e) { } }
       try { unsub = MeridianBus.subscribe("tlm.work." + a, check); } catch (e) { }
       tick = setInterval(check, 1000);   /* change notices can be missed while the WebView sleeps */
     });
+  }
+  /* what a Core call is, in the steps sheet's words */
+  function stepTitle(kind, req) {
+    if (kind === "http" && req.job) return "Model: Core's job " + req.job;
+    if (kind === "http") { var m = /^\w+:\/\/([^/]+)/.exec(req.url || ""); return "Fetch " + (m ? m[1] : "a page"); }
+    if (kind === "wake") return "Wake " + (req.job || "a model");
+    if (kind === "termux") return "Termux job";
+    return "Core: " + kind;
+  }
+  function stepWords(r) {
+    var rt = r.route, where = rt && rt.port ? "Port " + rt.port + (rt.tried && rt.tried.length > 1 ? " (tried " + rt.tried.join(", ") + ")" : "") + (rt.why ? ": " + rt.why : "") + ". " : "";
+    return where + (r.ok ? "Answered in " + Math.round((r.ms || 0) / 100) / 10 + " s." : String(r.err || "No answer."));
   }
   function model(job, path, body, o) { return http({ job: job, path: path, body: body }, o); }
   var ANSWER = 65536;

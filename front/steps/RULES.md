@@ -1,0 +1,27 @@
+# Work steps: rules
+
+What this station must always and never do, and what checks each rule.
+
+## For every station
+
+1. Uses only the stations named in `after` in station.json.  
+   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check.py (import scan, not written yet).
+2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
+   Checked by: tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
+3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
+   Checked by: tools/coverage.py and this station's tests.
+4. Shows readings and sends commands; holds no logic of its own.  
+   Checked by: review (no tool).
+
+## Its own
+
+1. A run has steps; each step has a kind (model, tool, check, file, search, Core, note), a start, an end and its words. A run's end closes a step still open as "did not finish", never as passed.  
+   Checked by: node tools/test_stations.js front/steps (stepstest.js)
+2. A call through MeridianJobs is a step of the run that is working on the page only when exactly one run works, so a call never lands in the wrong run; `steps: false` keeps a call out.  
+   Checked by: node tools/test_stations.js front/steps (stepstest.js)
+3. A model step names Core's job, the port Core chose and why, and the time; a failed call says Core's reason.  
+   Checked by: node tools/test_stations.js front/steps (stepstest.js)
+4. The sheet shows what happened and invents nothing: words are escaped, a page with no run says so, and the steps stay in the page (nothing kept on the phone, nothing sent).  
+   Checked by: node tools/test_stations.js front/steps (stepstest.js)
+5. One sheet for the family: the Fixer, the Lab, Code on request, the Coder and Media say their steps here and draw no window of their own for it. Colours come only from the theme's variables.  
+   Checked by: review; node tools/pageload.js chat --check and parallel --check (the sheet loads in both)
