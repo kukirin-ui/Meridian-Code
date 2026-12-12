@@ -66,6 +66,88 @@ const TPL_RX = /roles must alternate|system role|system message|raise_exception|
 /* ---------- how Chat answers: chosen by you on the Phone page (phone-page.js), nothing loads before ---------- */
 let pickSend = false;
 let pendingFacts = "";
+let turnMedia = null;
+
+function mediaFold(s) {
+  return String(s || "").toLowerCase().replace(/[čć]/g, "c").replace(/š/g, "s").replace(/ž/g, "z").replace(/đ/g, "dj");
+}
+/* A question about a picture stays a question. A request to make or change one is the only thing that draws. */
+function mediaDrawAsk(text, hasImage) {
+  const s = " " + mediaFold(text) + " ";
+  const drawVerb = /\b(draw|paint|generate|sketch|nacrtaj)\b/.test(s);
+  const changeVerb = /\b(make|create|design|napravi|change|edit|promijeni|izmijeni)\b/.test(s);
+  const askWord = /\b(what|which|describe|fix|colou?rs?|boje|boja|sto je|sta je|koje|opisi|popravi|why)\b/.test(s);
+  if (askWord && !drawVerb && !changeVerb) return false;
+  if (drawVerb) return true;
+  if (changeVerb && /\b(picture|image|photo|icon|logo|slik\w*|circle|square|disc|box|cube|graphic|video|sound|tone|krug|kvadrat|boj\w*|colou?r\w*)\b/.test(s)) return true;
+  if (changeVerb && hasImage && /\b(it|this|that)\b/.test(s)) return true;
+  return false;
+}
+function mediaKind(text) {
+  const s = mediaFold(text);
+  if (/\b(3d|cube|kock)\b/.test(s) || /\bbox\b/.test(s)) return "scene3d";
+  if (/\b(svg|logo|graphic|grafik)\b/.test(s)) return "graphics";
+  if (/\b(\d{2,4}\s*hz|tone|beep|sine|sound|audio|zvuk)\b/.test(s)) return "audio";
+  if (/\b(video|movie|animat|film)\b/.test(s)) return "video";
+  return "image";
+}
+function mediaBytes(dataUrl) {
+  try {
+    const i = String(dataUrl).indexOf(",");
+    const raw = atob(String(dataUrl).slice(i + 1));
+    const u = new Uint8Array(raw.length);
+    for (let k = 0; k < raw.length; k++) u[k] = raw.charCodeAt(k) & 255;
+    return u;
+  } catch (e) { return new Uint8Array(0); }
+}
+function mediaName(name) {
+  const n = String(name || "photo.jpg");
+  if (/\.(png|jpe?g|webp|gif)$/i.test(n)) return n;
+  const dot = n.lastIndexOf(".");
+  return (dot > 0 ? n.slice(0, dot) : n) + ".jpg";
+}
+function mediaReport(r) {
+  if (!r) return "Media did not finish.";
+  const steps = (r.steps || []).map(function (step) { return step.name + ": " + step.note; }).join("\n");
+  const tail = r.ok ? (r.note || "") : (r.why || r.note || "Nothing was drawn.");
+  return [steps, tail].filter(Boolean).join("\n");
+}
+function stampMedia(c) {
+  const pic = turnMedia;
+  turnMedia = null;
+  if (!pic || !c || !c.messages.length) return false;
+  const last = c.messages[c.messages.length - 1];
+  if (!last || last.role !== "assistant" || last.media) return false;
+  last.media = pic;
+  return true;
+}
+async function chatMedia(text, images, names, drawing) {
+  const M = window.MeridianMedia;
+  turnMedia = null;
+  if (!M) {
+    if (images.length || drawing) pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + "The media engine is not on this page, so the picture was not opened.";
+    return;
+  }
+  const lines = [];
+  if (typeof M.openFile === "function") {
+    for (let i = 0; i < images.length; i++) {
+      const name = names[i] || "photo.jpg";
+      const got = await M.openFile(mediaName(name), mediaBytes(images[i]), images[i]);
+      if (got && got.line) lines.push(got.line + "From " + name + ".");
+      else lines.push((got && got.why) ? got.why : "The picture was not opened.");
+    }
+  }
+  if (lines.length) pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + lines.join("\n");
+  if (!drawing) return;
+  const kind = mediaKind(text);
+  let drawn = typeof M.make === "function" ? M.make(kind, text) : { ok: false, why: "Media has no make." };
+  const known = drawn && drawn.ok && !/not drawn|Nothing was named/.test(drawn.note || "");
+  if (!known && typeof M.solve === "function" && !(drawn && !drawn.ok && /renderer \(meridian-render\.js\) is not/.test(drawn.why || ""))) drawn = await M.solve(kind, text);
+  const report = mediaReport(drawn);
+  turnMedia = { png: drawn && drawn.png ? drawn.png : "", report: report };
+  const brief = report.length > 2000 ? report.slice(0, 2000) + "…" : report;
+  pendingFacts = (pendingFacts ? pendingFacts + "\n\n" : "") + "Media already ran. Its picture and the full report are shown with your answer. Answer the user. Do not repeat the report.\n" + brief;
+}
 
 function contentBlocked(text){
   if(BUILD.private) return null;
@@ -656,6 +738,8 @@ function errShort(er) {
 
 /* ---------- send ---------- */
 async function sendMessage() {
+  let mediaRoom = null;
+  try {
   if (busy) return;
   if (!X.choice) { pickSend = true; xsheet = "phone"; paint(); toast("Choose a model first"); return; }
   if (X.choice === "local" && !meshUsable().length) { toast("Add a model first (Local models)."); xsheet = "mesh"; paint(); return; }
@@ -665,6 +749,7 @@ async function sendMessage() {
     chats.unshift(c0); view = { name: "room", id: c0.id };
   }
   const c = curChat(); if (!c) return;
+  mediaRoom = c;
   const text = (draft || "").trim();
   if (!text && !pendingAtt.length) return;
   if (!meFromRun) { meChain = 0; meTainted = false; } meFromRun = false;
@@ -674,12 +759,19 @@ async function sendMessage() {
   // Project files ride along with every message in that project.
   const p = proj();
   const projFiles = p ? (p.files || []).map(function (fid) { return X.files.find(function (f) { return f.id === fid; }); }).filter(Boolean) : [];
-  const images = [], texts = [];
+  const images = [], texts = [], imageNames = [];
   for (const a of att.concat(projFiles.filter(function (f) { return !att.some(function (x) { return x.id === f.id; }); }))) {
     const body = await fget(a.id);
     if (!body) continue;
-    if (a.kind === "image") images.push(body);
+    if (a.kind === "image") { images.push(body); imageNames.push(a.name || "photo.jpg"); }
     else texts.push(body);
+  }
+  const drawing = !blocked && mediaDrawAsk(text, images.length > 0);
+  if ((images.length || drawing) && !blocked) {
+    live = { id: "", text: "", status: drawing ? "Media is drawing." : "Opening the picture.", seat: seatName(cfg.activeSeat) };
+    busy = true; paint();
+    try { await chatMedia(text, images, imageNames, drawing); }
+    catch (e) { pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + "Media did not finish: " + (e && e.message ? e.message : e); }
   }
   turnPayload = { images: images, text: (pendingFacts ? pendingFacts + (texts.length ? "\n\n" : "") : "") + (texts.length ? "Attached files:\n" + texts.join("\n\n").slice(0, 400000) : "") };
   pendingFacts = "";
@@ -975,6 +1067,9 @@ async function sendMessage() {
   busy = false; haptic(); paint();
   if (meAuto) { const m = meAuto; meAuto = null; if (++meChain <= 6) (m.build ? runBuild(m, true) : runTermux(m, true)); else { meLog(m.label || m, "stopped after 6 in a row"); toast("Me mode: 6 commands in a row, tap Run to go on"); } }
   else if (buildAsk) { const bq = buildAsk; buildAsk = null; runBuild(bq, false); }
+  } finally {
+    if (stampMedia(mediaRoom)) { mediaRoom.updated = Date.now(); saveChats(chats); paint(); }
+  }
 }
 /* a Run button under a reply: show what will run, wait for yes, then the same path as typing it */
 async function runProposed(cmd) {

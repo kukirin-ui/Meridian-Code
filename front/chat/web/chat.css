@@ -328,6 +328,13 @@ html[data-theme="light"] .x-top .x-mark.flat,html.mfx-light .x-top .x-mark.flat{
 .x-attchip b{font-weight:500;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
 .x-attchip button{flex:none;width:28px;height:28px;min-height:0;border-radius:8px;border:0;background:rgba(255,255,255,.08);color:inherit;font-size:16px;line-height:1;padding:0}
 .x-attchip.busy{padding-right:10px}
+.x-composer .x-pics{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 8px}
+.x-pic{position:relative;width:min(168px,46vw);flex:none}
+.x-pic img{display:block;width:100%;height:auto;max-height:210px;object-fit:cover;border-radius:18px;background:#111}
+.x-pic button{position:absolute;top:8px;right:8px;width:32px;height:32px;min-height:0;border-radius:50%;border:0;background:#fff;color:#111;font-size:18px;line-height:1;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.x-media{margin:8px 0 0}
+.x-media img.x-made{display:block;width:min(240px,100%);height:auto;border-radius:16px;background:#0c0c0e;image-rendering:pixelated}
+.x-mediarep{margin:6px 0 0;font-size:12px;line-height:1.4;opacity:.72;white-space:pre-wrap}
 /* 2.5.0 Settings sheet: family fields */
 .x-sheet .x-lbl{display:block;font-size:12px;opacity:.7;margin:10px 0 6px}
 .x-sheet .x-lbl:first-child{margin-top:0}

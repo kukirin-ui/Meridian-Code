@@ -164,6 +164,12 @@ function solveTests() {
 }
 
 solveTests().then(function () {
+  return M.openFile("shot.blend", new Uint8Array(0));
+}).then(function (r) {
+  ok(r && !r.ok && /Export Wavefront/.test(r.why), "openFile is the renderer's opener: a Blender file is refused");
+  return M.openFile("photo.png", new Uint8Array([1, 2, 3]));
+}).then(function (r) {
+  ok(r && r.kind === "photo" && !r.ok && /could not be read/.test(r.why), "a photograph is named, and without the page reader nothing is invented");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 }, function (e) { console.log("FAIL solve threw  | " + (e && e.stack || e)); process.exit(1); });

@@ -129,6 +129,13 @@ function ribbon() {
 }
 
 /* ---------- room ---------- */
+function mediaBlock(m) {
+  const g = m && m.media;
+  if (!g || (!g.png && !g.report)) return "";
+  const img = g.png ? '<img class="x-made" alt="" src="data:image/png;base64,' + g.png + '">' : "";
+  const rep = g.report ? '<p class="x-mediarep">' + esc(g.report).replace(/\n/g, "<br>") + '</p>' : "";
+  return '<div class="x-media">' + img + rep + '</div>';
+}
 function renderRoom() {
   const c = curChat();
   const msgs = c ? c.messages : [];
@@ -144,7 +151,7 @@ function renderRoom() {
       const att = (m.att || []).map(function (a) { return a.thumb ? '<img class="x-thumb" src="' + a.thumb + '" alt="">' : '<span class="x-file">' + svg(a.kind === "zip" ? "zip" : "file") + '<span><b>' + esc(a.name) + '</b><small>' + (a.count ? a.count + " files · " : "") + fmtSize(a.size) + '</small></span></span>'; }).join("");
       h += '<div class="x-me' + (m.tool ? " tool" : "") + '">' + (att ? '<div class="x-att">' + att + '</div>' : "") + esc(m.shown != null ? m.shown : m.content).replace(/\n/g, "<br>") + '</div>' + copyBtn(i, " me");
     } else {
-      h += '<div class="x-ai"><div class="x-who"><span class="x-dot"></span>' + esc(m.seat || seatName(cfg.activeSeat)) + '</div><div class="x-body">' + md(m.showEn && m.en ? m.en : m.content) + '</div>' + (m.en ? '<div class="x-meta"><button type="button" class="x-chip p" data-xorig="' + i + '"><i></i>' + (m.showEn ? "Show the translation" : "Translated by Core · Show original") + '</button></div>' : '') + doctorBtn(m, i) + openBtns(m) + cmdBtns(m)
+      h += '<div class="x-ai"><div class="x-who"><span class="x-dot"></span>' + esc(m.seat || seatName(cfg.activeSeat)) + '</div><div class="x-body">' + md(m.showEn && m.en ? m.en : m.content) + '</div>' + mediaBlock(m) + (m.en ? '<div class="x-meta"><button type="button" class="x-chip p" data-xorig="' + i + '"><i></i>' + (m.showEn ? "Show the translation" : "Translated by Core · Show original") + '</button></div>' : '') + doctorBtn(m, i) + openBtns(m) + cmdBtns(m)
         + ((m.aurora || []).length ? '<details class="x-aur"><summary>Aurora checked: ' + esc(m.aurora.map(function (a) { return a.what; }).join(", ")) + '</summary><div>' + m.aurora.map(function (a) { return esc(a.text); }).join("<br>") + '</div></details>' : '')
         + ((m.mesh || m.route || (m.skills || []).length || (m.web || []).length || (m.recipes || []).length) ? '<div class="x-meta">' + (window.ChatMind ? ChatMind.chips(m, i) : '') + (m.mesh ? '<span class="x-chip p"><i></i>' + esc(m.mesh) + '</span>' : '') + (m.recipes || []).map(function (id) { const r = LIB.items.find(function (x) { return x.id === id; }); return '<span class="x-chip p"><i></i>Recipe ' + esc(id + (r ? " " + r.title : "")) + '</span>'; }).join("") + (m.skills || []).map(function (id) { const c = (window.SKILL_CARDS || {})[id] || (/^L-/.test(id) ? learnedAll().find(function (x) { return x.id === id; }) : null); return '<span class="x-chip s"><i></i>' + esc(id + (c ? " " + c.title : "")) + '</span>'; }).join("") + (m.web || []).map(function (w, i) { return '<button type="button" class="x-chip f" data-xurl="' + esc(w.u) + '"><i></i>[' + (i + 1) + '] ' + esc(String(w.t || w.u).slice(0, 40)) + '</button>'; }).join("") + '</div>' : '')
         + copyBtn(i, "") + '</div>';
@@ -156,10 +163,16 @@ function renderRoom() {
       + '<div class="x-steps" id="xsteps">' + stepsHtml() + '</div><div class="x-body" id="livebubble">' + esc(visibleText(live.text)) + '</div></div>';
   }
   h += '</div>';
-  /* 2.5.0: what you attach sits in the composer, in the family chip style (a picture shows as a thumbnail) */
-  const atts = pendingAtt.map(function (a, i) { return '<span class="x-attchip">' + (a.thumb ? '<img src="' + a.thumb + '" alt="">' : svg(a.kind === "zip" ? "zip" : a.kind === "image" ? "img" : "file")) + '<b>' + esc(a.name) + (a.count ? " · " + a.count + " files" : "") + '</b><button type="button" data-xrm="' + i + '" aria-label="Remove">×</button></span>'; }).join("")
-    + (attBusy ? '<span class="x-attchip busy"><i class="spin"></i><b>Reading file…</b></span>' : "");
-  h += '<div class="x-composer">' + (atts ? '<div class="x-atts">' + atts + '</div>' : '') + '<textarea id="draft" rows="1" placeholder="' + (listening ? "Listening…" : "Ask anything…") + '">' + esc(draft) + '</textarea>'
+  /* A picture sits large, with a round remove. A zip or a document stays a chip. */
+  const pics = [], chips = [];
+  pendingAtt.forEach(function (a, i) {
+    const x = '<button type="button" data-xrm="' + i + '" aria-label="Remove">×</button>';
+    if (a.kind === "image" && a.thumb) pics.push('<span class="x-pic"><img src="' + a.thumb + '" alt="">' + x + '</span>');
+    else chips.push('<span class="x-attchip">' + (a.thumb ? '<img src="' + a.thumb + '" alt="">' : svg(a.kind === "zip" ? "zip" : a.kind === "image" ? "img" : "file")) + '<b>' + esc(a.name) + (a.count ? " · " + a.count + " files" : "") + '</b>' + x + '</span>');
+  });
+  if (attBusy) chips.push('<span class="x-attchip busy"><i class="spin"></i><b>Reading file…</b></span>');
+  const attRow = (pics.length ? '<div class="x-pics">' + pics.join("") + '</div>' : "") + (chips.length ? '<div class="x-atts">' + chips.join("") + '</div>' : "");
+  h += '<div class="x-composer">' + attRow + '<textarea id="draft" rows="1" placeholder="' + (listening ? "Listening…" : "Ask anything…") + '">' + esc(draft) + '</textarea>'
     + '<div class="x-row"><button type="button" class="x-round" id="xplus" aria-label="Add">' + svg("plus") + '</button>'
     + (proj() ? '<button type="button" class="x-pill" id="xtools">' + esc(proj().name) + '</button>' : '')
     + '<div class="x-wave' + (listening ? " on" : "") + '" id="xwave">' + Array.from({ length: 24 }, function (_, i) { return '<i style="--d:' + (i * 53 % 700) + 'ms"></i>'; }).join("") + '</div>'
