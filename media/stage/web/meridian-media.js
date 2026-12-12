@@ -244,7 +244,7 @@
     ["pattern ornament texture", "G-14"],
     ["composition hierarchy", "G-15"],
     ["illustration illustrate", "G-16"],
-    ["photo photograph composite compositing", "G-17"],
+    ["photo photograph composite compositing exposure lens camera", "G-17"],
     ["diagram infographic chart", "G-18"],
     ["storyboard concept", "G-19"],
     ["print editorial", "G-20"],
@@ -253,8 +253,8 @@
     ["brand identity", "G-23"],
     ["slide presentation", "G-24"],
     ["poster advert campaign", "G-25"],
-    ["motion animation animate", "G-26"],
-    ["video movie clip edit", "G-27"],
+    ["motion animation animate easing keyframe", "G-26"],
+    ["video movie clip edit sound audio sync loudness mix voice grade grading codec fps caption subtitle timeline aspect colour color", "G-27"],
     ["3d mesh blender sculpt model", "G-28"],
     ["render shader lighting", "G-29"],
     ["game realtime", "G-30"],
@@ -265,21 +265,25 @@
     ["copyright originality reference", "G-35"]
   ];
   var STOP = { the: 1, and: 1, with: 1, from: 1, that: 1, this: 1, into: 1, your: 1, for: 1 };
-  function skillFor(ask) {
+  function skillFor(ask, opt) {
     var cards = W.SKILL_CARDS || {}, s = String(ask || "").toLowerCase(), best = "", score = 0, i, words, n, id, title;
     function hit(words, id) {
       var n = 0, w;
-      for (w = 0; w < words.length; w++) if (words[w] && s.indexOf(words[w]) >= 0) n++;
+      for (w = 0; w < words.length; w++) if (words[w] && s.indexOf(words[w]) >= 0) n += words[w].indexOf(" ") >= 0 ? 2 : 1;
       if (n > score) { score = n; best = id; }
     }
     for (i = 0; i < HINTS.length; i++) hit(HINTS[i][0].split(" "), HINTS[i][1]);
     for (id in cards) if (/^G-\d\d$/.test(id) && cards[id] && cards[id].title) hit(String(cards[id].title).toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 3 && !STOP[w]; }), id);
-    if (!best || score < 1) return null;
+    if (!best || score < 1) {
+      var unk = opt && opt.unknown && cards["G-36"] && cards["G-36"].body;
+      if (!unk) return null;
+      return { id: "G-36", title: cards["G-36"].title || "Entering an unknown visual category", body: String(cards["G-36"].body), unknown: true };
+    }
     title = (cards[best] && cards[best].title) || best;
     return { id: best, title: title, body: cards[best] && cards[best].body ? String(cards[best].body) : "" };
   }
-  function skillBlock(ask) {
-    var s = skillFor(ask);
+  function skillBlock(ask, skill) {
+    var s = skill || skillFor(ask);
     if (!s) return "";
     return "\n\nGraphics card " + s.id + " " + s.title + "." + (s.body ? "\n" + s.body.slice(0, 1800) : "\nThe card text is not on this page.");
   }
@@ -320,14 +324,14 @@
     }, function () { return { ok: false, why: "The model did not answer" }; });
   }
   function ask(question, hooks) {
-    var q = String(question || "").trim(), skill = skillFor(q);
+    var q = String(question || "").trim(), skill = skillFor(q, { unknown: true });
     if (!q) return Promise.resolve({ ok: false, why: "Nothing was asked.", skill: null, work: [] });
     hooks = hooks || {};
     var wk = workStart(hooks);
-    wk.tell(20, skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + "." : skill ? "Graphics card " + skill.id + " matched. Its text is not on this page." : "No graphics card matched this question.");
+    wk.tell(20, skill && skill.unknown ? "No named card matched. " + skill.id + " " + skill.title + " is the card for a kind this list does not name." : skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + "." : skill ? "Graphics card " + skill.id + " matched. Its text is not on this page." : "No graphics card matched this question.");
     wk.tell(40, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
     var asked;
-    try { asked = hooks.model ? hooks.model(q, skill) : coreAsk(q + skillBlock(q), "Answer in plain words. If a graphics card is attached, use it and name its id. Do not claim a file or a picture was made. If you do not know, say so.", function () { wk.tell(40, "Core's media job is running. No text yet."); }); }
+    try { asked = hooks.model ? hooks.model(q, skill) : coreAsk(q + skillBlock(q, skill), "Answer in plain words. If a graphics card is attached, use it and name its id. Do not claim a file or a picture was made. If you do not know, say so.", function () { wk.tell(40, "Core's media job is running. No text yet."); }); }
     catch (e) { asked = { ok: false, why: "No model answered" }; }
     return Promise.resolve(asked).then(function (ans) {
       ans = ans || {};
@@ -433,6 +437,7 @@
       steps.push({ name: "Knowledge tree", note: treeNote(got) });
       wk.tell(35, treeNote(got));
       var skill = skillFor(ask);
+      if (skill && !got.cards.length && !(got.cards && got.cards.text)) steps[steps.length - 1].note = treeNote(got) + " Graphics card " + skill.id + " " + skill.title + " is used with the task.";
       wk.tell(45, skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + ". Its text goes with the task." : skill ? "Graphics card " + skill.id + " matched, but its text is not on this page." : "No graphics card matched this task.");
       wk.tell(50, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
       var asked;
