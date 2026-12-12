@@ -25,3 +25,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: PresetTest.theScriptAndTheJavaAgree (1,000 changed presets)
 5. Every port is changed the same way, one key at a time; a change that would break the preset leaves it as it was  
    Checked by: PresetTest.setChangesOneKeyAndRefusesWhatWouldBreakThePreset
+
+- A preset with BUILD litert (LiteRT-LM) is a chat model in a .litertlm file, without adapters or speculative decoding, and its ARGS hold only --backends (auto, or npu, gpu, cpu in an order); check.sh and Preset.java agree.  
+  Checked by: PresetTest.aLitertPresetIsAChatModelInALitertlmFileWithItsBackends

@@ -243,11 +243,11 @@ public final class Platform {
                 if (k.equals("Vulkan integer dot")) { if ("yes".equals(v)) cap = "Quantized matrix products can use integer dot instructions on the GPU."; else lim = "No integer dot product: quantized GPU kernels are slower."; }
                 if (k.equals("Vulkan matrix cores")) { if (v.startsWith("yes")) cap = "ggml-vulkan can use the cooperative-matrix path."; else lim = "No cooperative-matrix path for ggml-vulkan."; }
                 if (k.startsWith("Vulkan") && !v.isEmpty()) lim = (lim == null ? "" : lim + " ") + "The driver's answer to Android; a run of the GPU build proves it.";
-                if (k.equals("NPU")) lim = "Meridian has no NPU path: its engine is llama.cpp on the CPU and the GPU.";
+                if (k.equals("NPU")) lim = "llama.cpp runs on the CPU and the GPU; the NPU is reached only by LiteRT-LM (port 8087), with the vendor's dispatch libraries and a model compiled for the chip.";
             } else if (sec.equals("apis") && k.equals("Vulkan (declared)") && !v.isEmpty()) {
                 cap = "The engine's GPU build may run here."; lim = "Declared by the phone, not measured; Measured by Meridian shows a real run.";
             } else if (sec.equals("npu") && k.equals("NPU") && !v.isEmpty() && !v.equals("none found")) {
-                lim = "Present, not used by Meridian.";
+                lim = "Present; used only through LiteRT-LM (port 8087) once its dispatch libraries and a model for this chip are on the phone.";
             } else if (sec.equals("memory") && k.equals("RAM type")) {
                 lim = "Android does not tell apps the RAM type.";
             } else if (sec.equals("measured")) {
@@ -567,7 +567,10 @@ public final class Platform {
         else if (l.contains("libneuron") || l.contains("libapunn") || l.contains("libapusys")) { vendor = "MediaTek APU (NeuroPilot)"; runtime = "Neuron"; }
         else if (l.contains("libedgetpu")) { vendor = "Google TPU"; runtime = "EdgeTPU"; }
         boolean read = libs != null && "shell".equals(libs.src);
-        if (vendor.startsWith("Qualcomm")) use = "Not used: llama.cpp has an experimental Hexagon backend, Meridian's builds do not include it.";
+        /* LiteRT-LM (port 8087, engine/start-port's litert-server.py) opens Qualcomm's and MediaTek's NPUs through their
+           dispatch libraries, with a model compiled for the chip; neither ships with Meridian, so "usable" stays false */
+        if (vendor.startsWith("Qualcomm")) use = "Not used yet: LiteRT-LM (port 8087) can run on it with Qualcomm's QAIRT dispatch libraries and a model compiled for this chip; Meridian ships neither. llama.cpp's Hexagon backend is not in Meridian's builds.";
+        else if (vendor.startsWith("MediaTek")) use = "Not used yet: LiteRT-LM (port 8087) can run on it with MediaTek's dispatch library and a model compiled for this chip; Meridian ships neither.";
         else if (vendor.startsWith("Samsung")) use = "Not used: this NPU is reached through Samsung's runtime (LiteRT with Exynos AI LiteCore, or ENN), not llama.cpp.";
         else if (vendor.isEmpty()) use = read ? "No NPU library was found." : "";
         else use = "Not used: Meridian's engine is llama.cpp (CPU and Vulkan).";

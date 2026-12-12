@@ -261,7 +261,9 @@ public final class RouterTest {
     @Test
     public void theTableIsThePortsFoldersAndTheJobs() {
         Table t = now();
-        assertEquals(7, t.servers.size());
+        assertEquals(8, t.servers.size());
+        int lit = 8087;   /* LiteRT-LM (BUILD litert): a chat port Core owns, started on demand, last in the writing, reading and Aurora chains */
+        assertEquals("litert", t.server(lit).name); assertEquals("chat", t.server(lit).role); assertEquals("demand", t.server(lit).keep);
         int embed = t.byRole("embedding"), rerank = t.byRole("rerank"), search = t.byRole("search"), chat = t.byRole("chat");
         assertTrue(embed > 0 && rerank > 0 && search > 0 && chat > 0);
         assertEquals("embedding", t.server(embed).name);

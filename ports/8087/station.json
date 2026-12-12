@@ -1,0 +1,18 @@
+{
+ "station": 1,
+ "area": "ports",
+ "id": "8087",
+ "name": "Port 8087, LiteRT-LM",
+ "kind": "endpoint",
+ "state": "built",
+ "purpose": "Port 8087, LiteRT-LM: a .litertlm chat model on the NPU, GPU or CPU, as the phone allows; everything for this port in one place.",
+ "after": [
+  "engine/port-preset",
+  "engine/start-port"
+ ],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Port 8087, LiteRT-LM: a .litertlm chat model on the NPU, GPU or CPU, as the phone allows; everything for this port in one place."
+}

@@ -2329,6 +2329,22 @@
    "category": "processor"
   },
   {
+   "id": "ports/8087",
+   "name": "Port 8087, LiteRT-LM",
+   "kind": "endpoint",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Port 8087, LiteRT-LM: a .litertlm chat model on the NPU, GPU or CPU, as the phone allows; everything for this port in one place.",
+   "depends": [
+    "engine/port-preset",
+    "engine/start-port"
+   ],
+   "category": "processor"
+  },
+  {
    "id": "third/qrcodegen",
    "name": "QR code",
    "kind": "converter",
@@ -3755,6 +3771,14 @@
   ],
   [
    "ports/8085",
+   "engine/start-port"
+  ],
+  [
+   "ports/8087",
+   "engine/port-preset"
+  ],
+  [
+   "ports/8087",
    "engine/start-port"
   ],
   [

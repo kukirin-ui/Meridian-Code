@@ -97,11 +97,13 @@ p.c.coreView("monitor");
 ok(/CPU clocks/.test(p.html()) && /data-graph="temps"/.test(p.html()) && /data-graph="clk"/.test(p.html()), "Monitor: live temperatures, clocks, memory and GPU load as graphs");
 
 p.c.coreView("boot");
-ok(/8080 · main/.test(p.html()) && /2 of 3 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8081"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
+ok(/8080 · main/.test(p.html()) && /2 of 4 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8081"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
 p.c.click("data-port-start", "8081");
 ok(/Core starts 8081 if it fits in RAM/.test(p.html()), "Start goes through Core's wake job (RAM first)");
 p.c.click("data-port-stop", "8080");
 ok(/Tap again to stop/.test(p.html()), "Stop asks for a second tap");
+p.c.coreView("boot");
+ok(/8087 · litert/.test(p.html()) && /NPU present, not usable/.test(p.html()) && /→ GPU → CPU/.test(p.html()), "Boot: the LiteRT-LM port says what the profile knows of the NPU and the order it tries", (p.html().match(/8087[\s\S]{0,600}/) || [""])[0]);
 p.c.coreView("knowledge");
 ok(/The Mind/.test(p.html()) && /Proven fixes/.test(p.html()) && /OBSERVED/.test(p.html()) && /425 cards and skills/.test(p.html()), "Knowledge: the Mind by kind and trust, what upkeep would find, the fix library");
 p.c.coreView("theme");

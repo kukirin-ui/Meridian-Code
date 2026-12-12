@@ -265,6 +265,13 @@
 
   /* ---------------------------------------------------------------- Boot: the model ports */
   var KEEP = { always: "kept running", demand: "started when a job needs it", manual: "only when started here" };
+  /* a LiteRT-LM port tries the NPU, then the GPU, then the CPU (engine/start-port/script/litert-server.py); what Core's
+     profile knows of the NPU is said here, and the start's BACKEND line says which one loaded the model */
+  function litertBackends() {
+    var pr = call("platform.profile", {}), np = pr && pr.caps && pr.caps.npu;
+    var npu = !np ? "NPU: not read yet" : np.usable ? "NPU usable" + (np.vendor ? " (" + np.vendor + ")" : "") : np.present ? "NPU present, not usable" + (np.why ? ": " + np.why : "") : "no NPU";
+    return npu + " → GPU → CPU. The NPU also needs its dispatch libraries in the port's dispatch folder and a model compiled for this chip.";
+  }
   function drawBoot() {
     if (!bridge()) return disconnected();
     var s = call("ports.state", {});
@@ -277,6 +284,7 @@
       var d = dm[p.port], hl = p.health || "DOWN", cls = hl === "UP" ? "ok" : hl === "DOWN" ? "" : "warn";
       var rows = [["State", hl + (p.paused ? " · paused for a game" : "")], ["Starts", KEEP[p.keep] || p.keep], ["Sleeps after", p.idle ? p.idle + " min idle" : ""],
         ["Model (preset)", p.model || ""], ["Build", p.build || ""], ["Context (preset)", p.ctx || ""], ["Owner", p.owner || ""]];
+      if (p.build === "litert") rows.push(["Backends", litertBackends()]);
       if (d) rows.push(["Running", d.pid > 0 ? "pid " + d.pid + " · ctx " + d.ctx + " · " + d.anonMb + " MB RAM" + (d.model ? " · " + d.model : "") : d.foreign ? "another program holds the port" : "nothing"]);
       var acts = hl === "DOWN" ? '<button type="button" class="tw-b pri" data-port-start="' + p.port + '">Start</button>' : "";
       if (hl !== "DOWN") acts += '<button type="button" class="tw-b" data-port-stop="' + p.port + '">' + (stopArm === p.port ? "Tap again to stop" : "Stop") + "</button>";

@@ -13,6 +13,9 @@
 #   bin PORT [RECIPE]          RECIPE is the checksum of that port's build recipe, not of the binary
 # Every port is installed at ~/.meridian/ports/PORT/bin/llama-server, matching engine/start-port and search-up.
 # Source builds also install that port's shared libraries at ~/.meridian/ports/PORT/lib.
+# A litert recipe (`litert VERSION`) installs LiteRT-LM's runtime instead: its Android arm64 wheel (litert-lm-api) in
+# ~/.meridian/ports/PORT/lib/python and the launcher ~/.meridian/ports/PORT/bin/litert-server, which runs
+# engine/start-port/script/litert-server.py with that runtime.
 #   cmake PORT RECIPE MODE [FLAGS...]
 #   search CARDS PORT
 #   retired PORT
@@ -92,6 +95,7 @@ runtime_lib_sha() {
 # missing: no executable. old: the binary, recipe or recorded source-runtime libraries changed.
 bin_state() {
   local port=$1 sha=${2:-} path="$M/ports/$1/bin/llama-server" got rec recipe file libsha
+  [ -x "$M/ports/$1/bin/litert-server" ] && path="$M/ports/$1/bin/litert-server"
   [ "$sha" = "-" ] && sha=""
   if [ ! -x "$path" ]; then printf missing; return 0; fi
   got=$(sha256sum "$path" | cut -c1-64)
@@ -250,6 +254,7 @@ build_one() {
   state=$(bin_state "$port" "$sha")
   [ "$state" = ok ] && return 0
   portdir="$M/ports/$port"; stage="$portdir/.stage"; destdir="$stage/bin"; dest="$destdir/llama-server"
+  [ "$mode" = litert ] && dest="$destdir/litert-server"
   libdir="$stage/lib"; builddir="$M/build/$port"
   mkdir -p "$M/built" "$portdir"
   rm -rf "$stage"; mkdir -p "$destdir" "$libdir"
@@ -260,6 +265,26 @@ build_one() {
     # CMake flags are not meaningful for package mode; the recipe is simply `package`.
     command -v llama-server >/dev/null 2>&1 || { echo "FAILED llama-server package is missing"; rm -rf "$stage"; return 1; }
     cp "$(command -v llama-server)" "$dest" || { rm -rf "$stage"; return 1; }
+  elif [ "$mode" = litert ]; then
+    # LiteRT-LM's runtime, the version the recipe pins: the Android arm64 wheel (bionic, as Termux), installed under a
+    # neutral tag because pip in Termux reports linux_aarch64. It needs only Python's standard library and Android's libraries.
+    local ver=${flags%% *} wh="$stage/wheels" w
+    case "$ver" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "FAILED litert recipe without a version"; rm -rf "$stage"; return 1;; esac
+    command -v python3 >/dev/null 2>&1 || { echo "FAILED python3 is required for LiteRT-LM"; rm -rf "$stage"; return 1; }
+    mkdir -p "$wh" "$libdir/python"
+    python3 -m pip download -q --no-deps --only-binary=:all: --platform android_24_arm64_v8a -d "$wh" "litert-lm-api==$ver" || { echo "FAILED LiteRT-LM $ver did not download"; rm -rf "$stage"; return 1; }
+    w=$(ls "$wh"/litert_lm_api-"$ver"-*.whl 2>/dev/null | head -n 1); [ -n "$w" ] || { echo "FAILED no LiteRT-LM $ver wheel for Android arm64"; rm -rf "$stage"; return 1; }
+    mv "$w" "$wh/litert_lm_api-$ver-py3-none-any.whl" || { rm -rf "$stage"; return 1; }
+    python3 -m pip install -q --no-deps --no-compile --target "$libdir/python" "$wh/litert_lm_api-$ver-py3-none-any.whl" || { echo "FAILED LiteRT-LM $ver did not install"; rm -rf "$stage"; return 1; }
+    rm -rf "$wh"
+    [ -f "$libdir/python/litert_lm/liblitert-lm.so" ] || { echo "FAILED LiteRT-LM's library is not in the wheel"; rm -rf "$stage"; return 1; }
+    cat > "$dest" <<'LAUNCH'
+#!/data/data/com.termux/files/usr/bin/sh
+# This port's LiteRT-LM server: its own runtime (../lib/python) and Meridian's server (engine/start-port/script/litert-server.py).
+D=$(cd "$(dirname "$0")/.." && pwd)
+E="${MERIDIAN_ENGINE:-$HOME/.meridian/engine}"
+PYTHONPATH="$D/lib/python${PYTHONPATH:+:$PYTHONPATH}" exec python3 "$E/start-port/script/litert-server.py" "$@"
+LAUNCH
   elif [ "$mode" = source ]; then
     ensure_llama_source || { rm -rf "$stage"; return 1; }
     command -v cmake >/dev/null 2>&1 || { echo "FAILED cmake is required for a source build"; rm -rf "$stage"; return 1; }

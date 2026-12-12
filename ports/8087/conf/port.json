@@ -1,0 +1,9 @@
+{
+ "port": 8087,
+ "role": "chat",
+ "owner": "core",
+ "name": "litert",
+ "keep": "demand",
+ "idle": 3,
+ "what": "LiteRT-LM: a small .litertlm model on the NPU, GPU or CPU, whichever loads it first"
+}

@@ -5,7 +5,7 @@ package meridian.bus.ports;
 public final class Ports {
     private Ports() { }
     /** the topology's fingerprint (tools/genports.py topo()): the same string is in meridian-bus.js */
-    public static final String TOPO = "2f4b7b9a80ac";
+    public static final String TOPO = "7bd846302e0d";
     public static final String[][] APPS = {
         { "core", "com.meridian.core" },
         { "chat", "com.meridian.chat" },
@@ -61,6 +61,7 @@ public final class Ports {
         { "8084", "embedding", "core", "embedding", "always" },
         { "8085", "rerank", "core", "reranker", "demand" },
         { "8086", "search", "core", "search", "always" },
+        { "8087", "chat", "core", "litert", "demand" },
     };
     /** the first server of this role, or -1. chat is the lowest numbered seat. */
     public static int model(String role) {

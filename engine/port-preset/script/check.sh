@@ -8,7 +8,7 @@ ROLE=$(get ROLE); PORT=$(get PORT); BUILD=$(get BUILD); MODEL=$(get MODEL); CORE
 for k in PORT CTX THREADS NGL WAIT; do v=$(get $k); case "$v" in ''|*[!0-9]*) echo "BADPRESET $k"; exit 4;; esac; done
 [ ${#PORT} -le 5 ] && [ "$PORT" -gt 1024 ] && [ "$PORT" -lt 65536 ] || { echo "BADPRESET PORT"; exit 4; }
 case "$ROLE" in chat|embedding|rerank) ;; *) echo "BADPRESET ROLE"; exit 4;; esac
-case "$BUILD" in gpu|cpu|package) ;; *) echo "BADPRESET BUILD"; exit 4;; esac
+case "$BUILD" in gpu|cpu|package|litert) ;; *) echo "BADPRESET BUILD"; exit 4;; esac
 case "$MODEL" in /*) ;; *) echo "BADPRESET MODEL"; exit 4;; esac
 case "$CORES" in *[!0-9,-]*) echo "BADPRESET CORES"; exit 4;; esac
 # ARGS: flags and values, also regex patterns (-ot) and JSON (--chat-template-kwargs); never a quote, $, `, ;, &, |, <, >, \
@@ -20,4 +20,17 @@ case "$SPEC" in ''|off) ;; auto|mtp|ngram) [ "$ROLE" = chat ] || { echo "BADPRES
 # the role's own flag (--embedding, --reranking) is added by the start from ROLE, for whatever model the owner picks;
 # ARGS holds only the owner's tuning, so it may not set or contradict the role
 case " $ARGS " in *" --embedding "*|*" --embeddings "*|*" --reranking "*|*" --rerank "*) echo "BADPRESET ARGS"; exit 4;; esac
+# litert (LiteRT-LM, engine/start-port/script/litert-server.py): a chat model in a .litertlm file, no adapters, no
+# speculative decoding; ARGS holds only the backends to try (--backends auto, or npu,gpu,cpu in any order)
+if [ "$BUILD" = litert ]; then
+  [ "$ROLE" = chat ] || { echo "BADPRESET ROLE"; exit 4; }
+  case "$MODEL" in *.litertlm) ;; *) echo "BADPRESET MODEL"; exit 4;; esac
+  [ -z "$LORA" ] || { echo "BADPRESET LORA"; exit 4; }
+  case "$SPEC" in ''|off) ;; *) echo "BADPRESET SPEC"; exit 4;; esac
+  set -f; set -- $ARGS; set +f
+  while [ $# -gt 0 ]; do
+    case "$1" in --backends) case "${2:-}" in auto|npu|gpu|cpu|npu,*|gpu,*|cpu,*) case "$2" in *[!a-z,]*|*,,*|*,) echo "BADPRESET ARGS"; exit 4;; esac; [ "$2" = auto ] || for b in $(echo "$2" | tr ',' ' '); do case "$b" in npu|gpu|cpu) ;; *) echo "BADPRESET ARGS"; exit 4;; esac; done; shift 2;; *) echo "BADPRESET ARGS"; exit 4;; esac;;
+      *) echo "BADPRESET ARGS"; exit 4;; esac
+  done
+fi
 echo "OK $PORT $ROLE"

@@ -153,7 +153,8 @@
     else if (method === "ports.state") r = { ok: true, ports: [
       { port: 8080, name: "main", role: "chat", owner: "chat", what: "Main model, seat 1: Chat's answers first, the Fixer's line 2.", keep: "demand", idle: 20, model: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", build: "gpu", ctx: "8192", health: "UP", paused: false },
       { port: 8081, name: "helper", role: "chat", owner: "chat", what: "Small helper: titles, routing, short answers.", keep: "demand", idle: 10, model: "Qwen3-1.7B-Q4_K_M.gguf", build: "cpu", ctx: "4096", health: "DOWN", paused: false },
-      { port: 8084, name: "embedding", role: "embed", owner: "core", what: "The embedding model for Core's one search.", keep: "always", idle: 0, model: "embeddinggemma-300m-Q8_0.gguf", build: "cpu", ctx: "2048", health: "UP", paused: false } ] };
+      { port: 8084, name: "embedding", role: "embed", owner: "core", what: "The embedding model for Core's one search.", keep: "always", idle: 0, model: "embeddinggemma-300m-Q8_0.gguf", build: "cpu", ctx: "2048", health: "UP", paused: false },
+      { port: 8087, name: "litert", role: "chat", owner: "core", what: "LiteRT-LM: a small .litertlm model on the NPU, GPU or CPU, whichever loads it first", keep: "demand", idle: 3, model: "Qwen3-0.6B.litertlm", build: "litert", ctx: "4096", health: "DOWN", paused: false } ] };
     else if (method === "ports.start") r = { ok: true, id: "boot-" + a.port + "-1", note: "Core starts " + a.port + " if it fits in RAM" };
     else if (method === "ports.result") r = { ok: true, state: "waiting" };
     else if (method === "tlm.phone") r = mockTlm();

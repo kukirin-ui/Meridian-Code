@@ -5,7 +5,7 @@ P="$1"; L="$2"; D="$HOME/.meridian/ports/$P"; mkdir -p "$D"
 O=$(cat "$D/watch.pid" 2>/dev/null); [ -n "$O" ] && [ "$O" != "$$" ] && kill -0 "$O" 2>/dev/null && exit 0
 echo $$ > "$D/watch.pid"; last=-1; quiet=0
 while sleep "${MERIDIAN_WATCH_S:-60}"; do
-  S=""; for p in $(pgrep -x llama-server); do tr "\0" " " < /proc/$p/cmdline 2>/dev/null | grep -q -- "--port $P " && S=$p; done
+  S=""; for p in $(pgrep -x 'llama-server|litert-server'); do tr "\0" " " < /proc/$p/cmdline 2>/dev/null | grep -q -- "--port $P " && S=$p; done
   [ -z "$S" ] && break
   I=$(cat "$D/idle" 2>/dev/null); case "$I" in ""|*[!0-9]*) I=0;; esac
   n=$(grep -c "POST /" "$L" 2>/dev/null); [ -n "$n" ] || n=0

@@ -39,6 +39,10 @@
       "from": "ports/8085/conf/build.env"
     },
     {
+      "name": "build-8087.env",
+      "from": "ports/8087/conf/build.env"
+    },
+    {
       "name": "meridian-diagnostics.sh",
       "from": "care/health/src/main/resources/termux/meridian-diagnostics.sh"
     }
