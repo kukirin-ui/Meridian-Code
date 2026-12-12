@@ -128,6 +128,12 @@ public class CoreActivity extends Activity {
                 case "platform.profile": { String pr = com.meridian.core.work.PlatformKeeper.profile(c); return pr != null ? pr : no("Core has not built the profile yet"); }
                 case "platform.ensure": return com.meridian.core.work.PlatformKeeper.ensure(c, false);
                 case "platform.rebuild": return com.meridian.core.work.PlatformKeeper.ensure(c, true);
+                /* the model ports (Boot tab): what they are and whether they answer; in Termux, what runs there; start through the wake job, stop */
+                case "ports.state": return com.meridian.core.work.CorePorts.state(c);
+                case "ports.deep": return com.meridian.core.work.CorePorts.deep(c);
+                case "ports.start": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.start(c, pt); }
+                case "ports.stop": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.stop(c, pt); }
+                case "ports.result": return com.meridian.core.work.CorePorts.result(c, a.optString("id"));
                 /* the live readings, leased like an app's (tlm.phone) */
                 case "tlm.phone": { String ph = com.meridian.core.work.CoreReadings.phone(c); return ph != null ? ph : no("no reading yet"); }
                 /* wireless debugging (phone/elevation): what the shell-level profile and the live readings need */
@@ -147,6 +153,23 @@ public class CoreActivity extends Activity {
                     return new JSONObject().put("ok", okk[0]).put("note", got[0]).toString();
                 }
                 case "elev.reconnect": com.meridian.core.elevation.Elevation.get(c).reconnect(); return "{\"ok\":true}";
+                /* the suite's theme (prm.theme): Core's page is its only publisher (front/theme meridian-theme.js publishes through data.pub) */
+                case "theme.current": { String th = com.meridian.core.data.FamilyDataProvider.portData(c, "prm.theme", null); return th == null ? "null" : th; }
+                case "data.pub": {
+                    if (!"prm.theme".equals(a.optString("port"))) return no("Core's page publishes only the theme here");
+                    String v = a.optString("v");
+                    if (v.length() > 65536) return no("the theme is too large");
+                    new JSONObject(v);
+                    android.os.Bundle r = com.meridian.core.data.FamilyDataProvider.publish(c, "prm.theme", v);
+                    return r != null && r.getString("err") != null ? no(r.getString("err")) : "{\"ok\":true}";
+                }
+                /* what Core knows: the Mind (records by kind and trust, what upkeep would find) and the fix library */
+                case "knowledge.state": {
+                    meridian.library.mind.Mind md = com.meridian.core.mind.MindApi.mind(c);
+                    JSONObject o = new JSONObject().put("ok", true).put("mind", new JSONObject(md.stats())).put("trust", new JSONObject(md.trusts())).put("look", new JSONObject(md.look()));
+                    try { o.put("fixes", new JSONObject(com.meridian.core.fixes.LibApi.lib(c).stats())); } catch (Throwable t) { o.put("fixes", new JSONObject().put("ok", false).put("why", String.valueOf(t.getMessage()))); }
+                    return o.toString();
+                }
                 /* the engineering playbooks Parallel keeps in the Mind (kind skill, pb-), and the owner's check: Parallel runs the drills */
                 case "playbooks.state": {
                     org.json.JSONArray arr = new org.json.JSONArray();
@@ -171,7 +194,7 @@ public class CoreActivity extends Activity {
     }
 
     static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m)
-        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m); }
+        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m); }
 
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {

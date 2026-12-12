@@ -29,4 +29,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js front/core (uefitest.js)
 7. The moving lights stop when the owner says so, or (auto) when the phone is hot, throttling or low and not charging; a page not on screen draws nothing (CoreActivity pauses it).  
    Checked by: on the phone (Look tab; a game in front).
+8. Boot shows every model port as Core routes it (how it starts, whether it answers, what runs there on request); Start goes through Core's wake job (RAM first), Stop asks twice.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js)
+9. Knowledge shows the Mind by kind and trust, what upkeep would find and the fix library; Theme publishes one look for the whole suite on Save & Exit (prm.theme), and Core's page publishes nothing else.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js)
 

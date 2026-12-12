@@ -9,7 +9,7 @@
   var LOOK_KEY = "meridian-core-uefi";
   var DEF = { style: "neon", scale: 85, motion: "auto", lights: "on" };
   var STYLES = [["neon", "Neon"], ["classic", "Classic"], ["amber", "Amber"], ["matrix", "Matrix"], ["light", "Light"]];
-  var mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "";
+  var mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -18,8 +18,11 @@
     ["main", "Main", [["main", "Overview"], ["look", "Look"], ["about", "About"]]],
     ["platform", "Platform", [["platform", "Platform"]]],
     ["monitor", "Monitor", [["monitor", "Monitor"]]],
+    ["boot", "Boot", [["boot", "Model ports"]]],
     ["health", "Health", [["health", "Health"], ["survival", "Survival"]]],
+    ["knowledge", "Knowledge", [["knowledge", "Knowledge"]]],
     ["apps", "Apps", [["apps", "Apps"]]],
+    ["theme", "Theme", [["theme", "Suite theme"]]],
     ["setup", "Setup", [["setup", "Setup"]]],
     ["upkeep", "Upkeep", [["care", "Upkeep"], ["learn", "Learning export"]]],
     ["network", "Network", [["net", "Network"]]],
@@ -32,8 +35,11 @@
     about: "Core's version, uptime and memory, as Core reports them.",
     platform: "The Hardware Capability Profile: what this phone is and can do, built once by Core. Each row says where its value came from.",
     monitor: "Live readings from Core (every 2 s while this screen is open). They are not stored here.",
+    boot: "The model servers Core routes to, in port order: how each starts, whether it answers, and what runs there. Start checks RAM first.",
     health: "What Core found, and what it can repair. Read mode only reports; Write mode lets Core repair.",
     survival: "Core's state from what it can check, and which writes the Mind takes now.",
+    knowledge: "What Core knows: the Mind's records by kind and trust, what upkeep would find, and the fixes the apps proved.",
+    theme: "One theme for the whole suite: every app applies it at once. Core's own screen keeps this UEFI look. It changes on Save & Exit.",
     apps: "The family apps Core has seen, and whether they are in step with this Core.",
     setup: "What this phone needs for Meridian, and what Core installs.",
     care: "The Caretaker's last upkeep run.",
@@ -235,6 +241,87 @@
     return h;
   }
 
+  /* ---------------------------------------------------------------- Boot: the model ports */
+  var KEEP = { always: "kept running", demand: "started when a job needs it", manual: "only when started here" };
+  function drawBoot() {
+    if (!bridge()) return disconnected();
+    var s = call("ports.state", {});
+    if (!s || !s.ports) return TW().empty("No answer", (s && s.why) || "");
+    var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
+    var up = s.ports.filter(function (p) { return p.health !== "DOWN"; }).length;
+    var h = box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. Start goes through Core's wake job: it checks the model fits in RAM before anything starts.</div>"
+      + TW().acts('<button type="button" class="tw-b" data-ports="refresh">Look again</button><button type="button" class="tw-b" data-ports="deep">Read processes</button>'), deep ? "processes read" : "");
+    s.ports.forEach(function (p) {
+      var d = dm[p.port], hl = p.health || "DOWN", cls = hl === "UP" ? "ok" : hl === "DOWN" ? "" : "warn";
+      var rows = [["State", hl + (p.paused ? " · paused for a game" : "")], ["Starts", KEEP[p.keep] || p.keep], ["Sleeps after", p.idle ? p.idle + " min idle" : ""],
+        ["Model (preset)", p.model || ""], ["Build", p.build || ""], ["Context (preset)", p.ctx || ""], ["Owner", p.owner || ""]];
+      if (d) rows.push(["Running", d.pid > 0 ? "pid " + d.pid + " · ctx " + d.ctx + " · " + d.anonMb + " MB RAM" + (d.model ? " · " + d.model : "") : d.foreign ? "another program holds the port" : "nothing"]);
+      var acts = hl === "DOWN" ? '<button type="button" class="tw-b pri" data-port-start="' + p.port + '">Start</button>' : "";
+      if (hl !== "DOWN") acts += '<button type="button" class="tw-b" data-port-stop="' + p.port + '">' + (stopArm === p.port ? "Tap again to stop" : "Stop") + "</button>";
+      h += box(p.port + " · " + (p.name || p.role), '<div class="u-note"><span class="u-dot ' + cls + '"></span> ' + esc(p.what || "") + "</div>" + kv(rows) + TW().acts(acts), p.role || "");
+    });
+    if (note) h += TW().pre(note);
+    return h;
+  }
+
+  /* ---------------------------------------------------------------- Knowledge */
+  function num(v) { return Number(v) || 0; }
+  function drawKnowledge() {
+    if (!bridge()) return disconnected();
+    var k = call("knowledge.state", {});
+    if (!k || !k.ok) return TW().empty("No answer", (k && k.why) || "");
+    var m = k.mind || {}, t = k.trust || {}, lk = k.look || {}, f = k.fixes || {};
+    var h = box("The Mind", kv([["Cards", String(num(m.card))], ["Skills", String(num(m.skill))], ["Contexts", String(num(m.ctx))], ["Documents", String(num(m.doc))], ["Outcomes kept", String(num(m.outcomes))], ["Retired", String(num(m.retired))]]), "Core's one store");
+    var labels = ["VERIFIED", "OBSERVED", "SOURCE", "UNVERIFIED", "FAILED"], all = 0;
+    Object.keys(t).forEach(function (x) { all += num(t[x]); });
+    h += box("Trust", labels.concat(Object.keys(t).filter(function (x) { return labels.indexOf(x) < 0; })).filter(function (x) { return t[x] != null; }).map(function (x) {
+      return kv([[x, String(num(t[x]))]]) + bar(all ? num(t[x]) / all * 100 : 0);
+    }).join("") || '<div class="u-note">No cards yet.</div>', all + " cards and skills");
+    h += box("Upkeep would find", kv([["Failing cards", String(num(lk.failing))], ["Outcomes older than 30 days", String(num(lk.oldOutcomes))], ["Free space in the store", (num(lk.freeShare) * 100).toFixed(1) + " %"], ["Retired over 90 days", String(num(lk.oldRetired))]])
+      + TW().acts('<button type="button" class="tw-b" data-go="care">Upkeep</button>'));
+    if (f.ok === false) h += box("Fix library", '<div class="u-note">Not read: ' + esc(f.why || "") + "</div>");
+    else {
+      var by = f.byLang || {}, src = f.bySource || {};
+      h += box("Fix library", kv([["Proven fixes", String(num(f.total))]].concat(Object.keys(by).map(function (l) { return [l, String(num(by[l]))]; })).concat(Object.keys(src).map(function (x) { return ["from " + x, String(num(src[x]))]; })))
+        + '<div class="u-note">The apps add them by themselves (the generator, Diagnose, Code on request); Plan and Diagnose look in them.</div>');
+    }
+    return h;
+  }
+
+  /* ---------------------------------------------------------------- Theme: the suite's theme */
+  function looks() {
+    var L = W.MERIDIAN_LOOKS || { own: [], scene: [] }, out = [];
+    (L.own || []).forEach(function (t) { out.push({ g: "Meridian's own", t: t }); });
+    (L.scene || []).forEach(function (t) { out.push({ g: "Meridian's scene, with effects", t: t }); });
+    (W.MERIDIAN_THEME_PRESETS || []).forEach(function (t) { out.push({ g: "Open-project palettes", t: t }); });
+    return out;
+  }
+  function ratio(a, b) {
+    var T = W.MeridianTheme;
+    if (T && typeof T.contrast === "function") { try { return T.contrast(a, b); } catch (e) { return 0; } }
+    return 0;
+  }
+  function drawTheme() {
+    if (!bridge()) return disconnected();
+    var cur = call("theme.current", {}), curName = cur && cur.name && !cur.reset ? cur.name : "Meridian";
+    var want = pend.hasOwnProperty("theme") ? pend.theme : null, all = looks(), g = "", h;
+    h = box("Suite theme", kv([["Now", curName], ["After Save", want ? want.name : ""]]) + '<div class="u-note">Every app applies it at once and again when it opens. Core\'s own screen keeps this UEFI look (Look, in Main).</div>', all.length + " looks");
+    var inner = "";
+    all.forEach(function (x, i) {
+      if (x.g !== g) { if (inner) h += box(g, '<div class="u-menu">' + inner + "</div>"); g = x.g; inner = ""; }
+      var t = x.t, c = t.colors || {}, sw = t.meridian || !t.colors ? ["#48d8ff", "#b45cff", "#6d28d9", "#000000"] : [c.bg, c.accent, c.accent2, c.text];
+      var cr = c.text && c.bg ? ratio(c.text, c.bg) : 0;
+      var meta = t.meridian ? "default · each app's gyro scene" : t.credit ? t.credit.project + " · " + String(t.credit.licence).split(" ")[0] : t.fx && !t.colors ? "Meridian's scene" : (t.mode || "");
+      var on = (want ? want.name : curName) === t.name;
+      inner += '<button type="button" data-look="' + i + '"' + (on ? ' aria-current="true"' : "") + '><b>' + (on ? "● " : "") + esc(t.name) + '</b><span>' + sw.map(function (x2) { return '<i style="display:inline-block;width:10px;height:10px;margin-left:2px;background:' + esc(x2 || "#222") + '"></i>'; }).join("")
+        + " " + esc(meta) + (cr ? " · " + (cr >= 4.5 ? "AA" : "low contrast") : "") + "</span></button>";
+    });
+    if (inner) h += box(g, '<div class="u-menu">' + inner + "</div>");
+    h += '<div class="u-note">The palettes of open projects are read from each project\'s own files, each with its licence (third/themes).</div>';
+    if (note) h += TW().pre(note);
+    return h;
+  }
+
   /* ---------------------------------------------------------------- Health, Apps, Setup (as before, in the frame) */
   function healthRow(it, parked) {
     var why = it.why || "";
@@ -349,12 +436,12 @@
     h += box("What it gives Core", '<div class="u-note">Shell rights without root: the full Platform profile (drivers, Vulkan, NPU, storage), the live readings (temperatures, clocks) and app control for Gaming. Every command goes through Core\'s guard and its log.</div>');
     return h;
   }
-  var NAMES = { "look.style": "Style", "look.scale": "Scale", "look.lights": "Moving lights", "look.motion": "When they move", "health.mode": "Health mode" };
+  var NAMES = { "look.style": "Style", "look.scale": "Scale", "look.lights": "Moving lights", "look.motion": "When they move", "health.mode": "Health mode", theme: "Suite theme" };
   function drawExit() {
     var keys = Object.keys(pend);
     var h = box("Changes waiting", keys.length ? keys.map(function (k) {
-      var was = k.indexOf("look.") === 0 ? look[k.slice(5)] : "now";
-      return '<div class="u-chg"><b>' + esc(NAMES[k] || k) + "</b><span>" + esc(String(was)) + " → " + esc(String(pend[k])) + "</span></div>";
+      var was = k.indexOf("look.") === 0 ? look[k.slice(5)] : "now", to = k === "theme" ? pend[k].name : pend[k];
+      return '<div class="u-chg"><b>' + esc(NAMES[k] || k) + "</b><span>" + esc(String(was)) + " → " + esc(String(to)) + "</span></div>";
     }).join("") : '<div class="u-note">Nothing changed.</div>', keys.length + " change" + (keys.length === 1 ? "" : "s"));
     h += TW().acts('<button type="button" class="tw-b pri" data-save="1"' + (keys.length ? "" : " disabled") + '>Save changes</button><button type="button" class="tw-b" data-discard="1"' + (keys.length ? "" : " disabled") + '>Discard</button><button type="button" class="tw-b" data-defaults="1">Look defaults</button>');
     if (note) h += TW().pre(note);
@@ -369,9 +456,12 @@
     if (panel === "about") return drawValues("core.info");
     if (panel === "platform") return drawPlatform();
     if (panel === "monitor") return drawMonitor();
+    if (panel === "boot") return drawBoot();
     if (panel === "health") return drawHealth();
     if (panel === "survival") return drawValues("survival");
     if (panel === "apps") return drawApps();
+    if (panel === "knowledge") return drawKnowledge();
+    if (panel === "theme") return drawTheme();
     if (panel === "setup") return drawSetup();
     if (panel === "care") return drawValues("care.last", "care.run");
     if (panel === "learn") return drawValues("learn.state", "learn.run");
@@ -500,7 +590,7 @@
   function firstPanel(state) {
     return state && state.ready === true ? "main" : "setup";
   }
-  function show(id) { mode = "adv"; panel = id; note = ""; platSec = ""; stopWatch(); draw(); }
+  function show(id) { mode = "adv"; panel = id; note = ""; platSec = ""; stopArm = 0; stopWatch(); draw(); }
   function stage(k, v) {
     var cur = k.indexOf("look.") === 0 ? look[k.slice(5)] : null;
     if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
@@ -526,15 +616,37 @@
     if (b.hasAttribute("data-look-lights")) { stage("look.lights", at("data-look-lights")); return; }
     if (b.hasAttribute("data-look-motion")) { stage("look.motion", at("data-look-motion")); return; }
     if (b.hasAttribute("data-mode")) { pend["health.mode"] = at("data-mode"); draw(); return; }
-    if (b.hasAttribute("data-save")) {
+    if (b.hasAttribute("data-look")) { var lx = looks()[Number(at("data-look"))]; if (lx) { pend.theme = JSON.parse(JSON.stringify(lx.t)); draw(); } return; }
+    if (b.hasAttribute("data-save")) { note = "";
       Object.keys(pend).forEach(function (key) {
         if (key.indexOf("look.") === 0) look[key.slice(5)] = pend[key];
         else if (key === "health.mode") call("health.mode", { mode: pend[key] });
+        else if (key === "theme") {
+          var t = pend[key], T = W.MeridianTheme, pr = T && typeof T.publish === "function" ? T.publish(t.meridian ? null : t) : { ok: false, why: "the theme module is not loaded" };
+          if (!pr || !pr.ok) note = "The theme was not published: " + ((pr && pr.why) || "no answer");
+        }
       });
-      pend = {}; saveLook(); applyLook(); note = "Saved."; draw(); return;
+      pend = {}; saveLook(); applyLook(); if (!note) note = "Saved."; draw(); return;
     }
     if (b.hasAttribute("data-discard")) { pend = {}; applyLook(); note = "Discarded."; draw(); return; }
     if (b.hasAttribute("data-defaults")) { Object.keys(DEF).forEach(function (key) { if (String(look[key]) !== String(DEF[key])) pend["look." + key] = DEF[key]; else delete pend["look." + key]; }); applyLook(); draw(); return; }
+    if (b.hasAttribute("data-ports")) {
+      if (at("data-ports") === "refresh") { note = ""; draw(); return; }
+      note = "reading in Termux…"; draw();
+      start("ports.deep", {}, function (r) { deep = r && r.ports ? r : null; note = r && r.ports ? "" : "Not read: " + ((r && r.why) || "no answer"); draw(); });
+      return;
+    }
+    if (b.hasAttribute("data-port-start")) {
+      var sp = Number(at("data-port-start")), sr = call("ports.start", { port: sp });
+      note = sr && sr.ok ? sr.note + " (job " + sr.id + ")." : "Not started: " + ((sr && sr.why) || "no answer"); draw(); return;
+    }
+    if (b.hasAttribute("data-port-stop")) {
+      var tp = Number(at("data-port-stop"));
+      if (stopArm !== tp) { stopArm = tp; draw(); return; }
+      stopArm = 0; note = "stopping " + tp + "…"; draw();
+      start("ports.stop", { port: tp }, function (r) { note = r && r.ok ? r.note : "Not stopped: " + ((r && r.why) || "no answer"); deep = null; draw(); });
+      return;
+    }
     if (b.hasAttribute("data-platsec")) { platSec = at("data-platsec"); draw(); return; }
     if (b.hasAttribute("data-plat")) {
       if (at("data-plat") === "back") { platSec = ""; draw(); return; }
@@ -593,7 +705,13 @@
     else if (ev.key === "ArrowLeft") show(TABS[(i + TABS.length - 1) % TABS.length][2][0][0]);
     else if (ev.key === "F10") show("exit");
   }
+  /* the theme module publishes through MeridianData.pub; on Core's page that is Core's own bridge, for prm.theme only */
+  function dataShim() {
+    if (W.MeridianData || !bridge()) return;
+    W.MeridianData = { pub: function (port, json) { return MeridianCore.call("data.pub", JSON.stringify({ port: port, v: json })); } };
+  }
   function boot() {
+    dataShim();
     var first = firstPanel(call("setup.state", {}));
     if (first === "setup") { mode = "adv"; panel = "setup"; } else { mode = "ez"; panel = "main"; }
     applyLook();

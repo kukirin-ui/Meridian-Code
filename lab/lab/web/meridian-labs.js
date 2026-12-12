@@ -42,22 +42,25 @@
   function root() { return '"$HOME/.meridian/labs/' + sid() + '"'; }
   function tmo() { return "timeout " + set("secs") + " "; }
 
-  /* ---------------- the target: this phone, read from Android ---------------- */
-  var ENV_SH = [
-    'echo "model=$(getprop ro.product.model)"', 'echo "maker=$(getprop ro.product.manufacturer)"', 'echo "device=$(getprop ro.product.device)"',
-    'echo "android=$(getprop ro.build.version.release)/$(getprop ro.build.version.sdk)"', 'echo "kernel=$(uname -r)"', 'echo "abi=$(getprop ro.product.cpu.abi)"',
-    'echo "soc=$(getprop ro.soc.model)"', 'echo "vendor=$(getprop ro.vendor.build.fingerprint)"', 'echo "patch=$(getprop ro.build.version.security_patch)"',
-    'echo "termux=${TERMUX_VERSION:-}"', 'echo "free=$(df -k "$HOME" 2>/dev/null | awk \'NR==2{print $4}\')"'
-  ].join("\n");
+  /* ---------------- the target: this phone, from Core's profile; Termux's own version and free space from Termux ---------------- */
+  var ENV_SH = ['echo "termux=${TERMUX_VERSION:-}"', 'echo "free=$(df -k "$HOME" 2>/dev/null | awk \'NR==2{print $4}\')"'].join("\n");
   var reading = false;
+  function fromProfile() {
+    var P = W.MeridianPlatform, pr = P && P.profile ? P.profile() : null; if (!pr) return null;
+    var p = pr.props || {}, c = pr.caps || {}, k = pr.kernel || {};
+    return { model: p["ro.product.model"] || c.model || "", maker: p["ro.product.manufacturer"] || "", device: p["ro.product.device"] || "",
+      android: (p["ro.build.version.release"] || "") + "/" + (p["ro.build.version.sdk"] || ""), kernel: k.release || "", abi: c.abi || p["ro.product.cpu.abi"] || "",
+      soc: c.soc || "", vendor: p["ro.vendor.build.fingerprint"] || "", patch: p["ro.build.version.security_patch"] || "" };
+  }
   function readEnv(paint) {
     if (reading) return; reading = true;
+    var e = fromProfile() || {}; e.at = Date.now();
     run("echo __E\n" + ENV_SH + "\necho __Z").then(function (o) {
       reading = false;
       var i = o ? o.indexOf("__E") : -1, j = o ? o.indexOf("__Z") : -1;
-      if (i < 0 || j < 0) { if (paint) say("Termux did not answer; the target bar shows the last reading."); return; }
-      var e = { at: Date.now() };
-      o.slice(i + 3, j).split("\n").forEach(function (l) { var m = l.match(/^(\w+)=(.*)$/); if (m) e[m[1]] = m[2].trim(); });
+      if (i >= 0 && j >= 0) o.slice(i + 3, j).split("\n").forEach(function (l) { var m = l.match(/^(\w+)=(.*)$/); if (m) e[m[1]] = m[2].trim(); });
+      else if (paint) say("Termux did not answer: its version and free space are not read.");
+      if (!fromProfile() && paint) say("Meridian Core has not built the phone's profile yet: open Meridian Core once.");
       S.env = e; save(); repaintBar();
     });
   }
@@ -73,7 +76,7 @@
       + '<dt>Vendor</dt><dd class="lbx-mono">' + k(e.vendor) + '</dd><dt>Termux</dt><dd>' + k(e.termux) + '</dd>'
       + '<dt>Sandbox</dt><dd class="lbx-mono">~/.meridian/labs/' + E(sid()) + ' <button type="button" class="lbx-mini" data-lbx="newsess">New session</button></dd>'
       + '<dt>Component</dt><dd>' + (a ? E(KIND[a.kind] + " · " + a.name) + ' <span class="lbx-mono">sha ' + E((a.sha || "—").slice(0, 12)) + '</span>' : '<i class="lbx-un">none chosen: Labs test this phone itself</i>') + '</dd></dl>'
-      + (e.at ? '<p class="lbx-fine">Read from Android ' + E(ago(e.at)) + '.</p>' : '') + '</section>';
+      + (e.at ? '<p class="lbx-fine">From Meridian Core\'s profile, ' + E(ago(e.at)) + '.</p>' : '') + '</section>';
   }
   function repaintBar() { var b = $("lbxbar"); if (b) b.outerHTML = barHtml(); }
 

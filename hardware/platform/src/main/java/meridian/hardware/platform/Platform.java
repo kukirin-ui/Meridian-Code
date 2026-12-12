@@ -98,7 +98,7 @@ public final class Platform {
 
     private static final Pattern PROP = Pattern.compile("^\\[([^\\]]+)\\]: \\[(.*)\\]$");
     /** the system properties the profile keeps: names and versions, never an identifier of this one phone */
-    private static final Pattern KEEP = Pattern.compile("^ro\\.(product\\.|soc\\.|hardware|board\\.|build\\.|vendor\\.build\\.|boot\\.(verifiedbootstate|flash\\.locked|vbmeta\\.device_state)$|gfx\\.|crypto\\.(state|type)$|config\\.marketing_name$|opengles\\.version$|vulkan\\.|chipname$|arch$)");
+    private static final Pattern KEEP = Pattern.compile("^ro\\.(product\\.|soc\\.|hardware|board\\.|build\\.|vendor\\.build\\.|boot\\.(verifiedbootstate|flash\\.locked|vbmeta\\.device_state)$|gfx\\.|crypto\\.(state|type)$|config\\.marketing_name$|opengles\\.version$|vulkan\\.|chipname$|arch$|vendor\\.api_level$|treble\\.enabled$|debuggable$|boot\\.hypervisor\\.)");
     private static final Pattern PRIVATE = Pattern.compile("(?i)serial|imei|meid|iccid|mac|uuid|bt\\.addr|wifi\\.addr|android_id");
 
     static Map<String, String> props(Sec s) {
@@ -169,10 +169,22 @@ public final class Platform {
         out.put("v", FORMAT); out.put("at", at); out.put("key", key == null ? "" : key); out.put("level", shell ? "shell" : "app");
         out.put("sections", secs); out.put("caps", caps); out.put("props", new LinkedHashMap<String, Object>(pr));
         out.put("features", cpu.featureLine);
+        out.put("kernel", kernel(s.get("KERNEL")));
         return out;
     }
 
     public static String json(Map<String, Object> profile) { return Json.json(profile); }
+
+    /** /proc/version as uname gives it: {release (uname -r), version (uname -v)} */
+    static Map<String, Object> kernel(Sec k) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        String t = k == null ? "" : k.text.trim();
+        Matcher r = Pattern.compile("Linux version (\\S+)").matcher(t);
+        m.put("release", r.find() ? r.group(1) : "");
+        int h = t.indexOf(" #");
+        m.put("version", h >= 0 ? t.substring(h + 1).trim() : "");
+        return m;
+    }
 
     /* ---------------------------------------------------------------- rows */
 

@@ -1,0 +1,22 @@
+/* third/themes: every palette is complete and credited, and every licence it needs is shipped.   node tools/test_stations.js third/themes */
+"use strict";
+const fs = require("fs"), path = require("path"), vm = require("vm");
+let fails = 0;
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
+const here = path.join(__dirname, "..");
+const c = { window: {} }; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(here, "web/theme-presets.js"), "utf8"), c);
+const P = c.window.MERIDIAN_THEME_PRESETS, idx = JSON.parse(fs.readFileSync(path.join(here, "data/licenses/index.json"), "utf8"));
+const KEYS = ["bg", "surface", "text", "muted", "accent", "accent2", "ok", "warn", "bad"];
+ok(Array.isArray(P) && P.length === 18, "18 palettes", P && P.length);
+const bad = P.filter(p => !(p.mode === "dark" || p.mode === "light") || KEYS.some(k => !/^#[0-9a-f]{6}$/i.test((p.colors || {})[k] || "")));
+ok(bad.length === 0, "each has a mode and the nine colours as #rrggbb", bad.map(p => p.name).join(", "));
+const nocredit = P.filter(p => !p.credit || !p.credit.project || !/^https:\/\//.test(p.credit.url) || !p.credit.licence || !p.credit.from);
+ok(nocredit.length === 0, "each credits its project, URL, licence and file", nocredit.map(p => p.name).join(", "));
+const shipped = new Set(idx.map(r => r[0]));
+const missing = [...new Set(P.map(p => p.credit.project))].filter(n => !shipped.has(n) && !/no licence file/.test(P.find(p => p.credit.project === n).credit.licence));
+ok(missing.length === 0, "every project's licence is shipped (or the credit says it has no licence file)", missing.join(", "));
+ok(["Lucide", "Tabler Icons", "Phosphor"].every(n => shipped.has(n)), "the icon sets' licences are shipped");
+const gone = idx.filter(r => !fs.existsSync(path.join(here, "../..", r[2])));
+ok(gone.length === 0, "every listed licence file is there", gone.map(r => r[2]).join(", "));
+console.log(fails ? fails + " failed" : "all passed");
+process.exit(fails ? 1 : 0);

@@ -113,7 +113,9 @@ A search for BM25, JSON parsing and Beta/Thompson sampling outside `kernel/` fou
 what changes (tlm.phone). Before, the device's names and the CPU's features rode on every tlm.phone reading.
 
 - **Resolved:** `PhoneTlm` no longer reads the names and features; `MeridianTelemetry.props()`/`features()` are gone; Chat's
-  phone page and Auto-tweak read `MeridianPlatform`. Core's page reads only the profile and the readings (tested: it holds
+  phone page and Auto-tweak read `MeridianPlatform`. The Labs read the phone's properties and kernel release from the
+  profile too (it now keeps the Treble, API-level, debuggable and hypervisor properties); their own getprop is gone,
+  except the live service states (init.svc.*). Core's page reads only the profile and the readings (tested: it holds
   no getprop, /proc, /sys, vulkaninfo or dumpsys).
 - **Not duplicates:** the Vulkan probes in Termux (`engine/build-manager` Tweaks Pro, `engine/port-preset` Ports,
   `engine/bench-runner` Auto-tweak) ask the Vulkan llama.cpp sees in Termux, which can load another driver (vk_icd); the
@@ -122,6 +124,4 @@ what changes (tlm.phone). Before, the device's names and the CPU's features rode
   - `front/gaming` `GamingRead.facts()`/`probe()` still read the device (getprop, GL, storage class from a model table) and its
     live values (load, clocks, memory, zram, thermal zones) in Gaming's own process. **Next step:** Gaming's Deck reads
     `MeridianPlatform` and `MeridianTelemetry`; done with Gaming's new look, so its screens change once.
-  - `lab/lab` `meridian-labs-engine.js` reads its own system properties for a lab report (hypervisor, Treble, API levels).
-    **Next step:** keep those properties in the profile and read them from there.
 

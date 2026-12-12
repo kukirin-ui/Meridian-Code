@@ -39,3 +39,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :library:mind:test (MindTest aPageReadsACardFamilyNewestFirstAndOnlyByItsStart)
 5. Near duplicates merge into the stronger card; immune cards are kept.  
    Checked by: gradle :library:mind:test (MindCareTest)
+15. Core's page reads records of one kind by id start (the playbooks: skill, pb-) and the count of each trust label.  
+   Checked by: gradle :library:mind:test (MindTest aKindIsReadByItsIdStart)
+

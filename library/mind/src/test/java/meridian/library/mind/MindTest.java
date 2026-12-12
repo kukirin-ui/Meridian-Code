@@ -130,5 +130,7 @@ public final class MindTest {
         assertEquals("pb-test-first-repair", s.get(0).get("id"));
         assertEquals("an app writes UNVERIFIED unless it says more", "UNVERIFIED", s.get(0).get("trust"));
         try { mind.docs("thing", "pb-"); fail(); } catch (IllegalArgumentException expected) { }
+        Map<String, Object> t = mind.trusts();
+        assertEquals(2L, ((Number) t.get("UNVERIFIED")).longValue());
     }
 }

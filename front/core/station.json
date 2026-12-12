@@ -41,6 +41,9 @@
   "update/setup",
   "fixer/checks"
  ],
+ "web_after": [
+  "third/themes"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
