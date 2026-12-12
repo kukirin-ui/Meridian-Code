@@ -1,0 +1,48 @@
+==SRC shell
+==PROPS
+[ro.boot.flash.locked]: [1]
+[ro.boot.serialno]: [R5CX0000000]
+[ro.boot.verifiedbootstate]: [green]
+[ro.board.platform]: [s5e9965]
+[ro.build.date]: [Mon Nov 10 12:00:00 KST 2026]
+[ro.build.fingerprint]: [samsung/m1sxeea/m1s:16/BP2A.250605.031.A3/S942BXXU1AYA1:user/release-keys]
+[ro.build.version.oneui]: [80500]
+[ro.build.version.release]: [16]
+[ro.build.version.sdk]: [36]
+[ro.build.version.security_patch]: [2026-11-01]
+[ro.crypto.state]: [encrypted]
+[ro.crypto.type]: [file]
+[ro.hardware]: [s5e9965]
+[ro.hardware.egl]: [mali]
+[ro.hardware.vulkan]: [samsung]
+[ro.product.manufacturer]: [samsung]
+[ro.product.marketname]: [Galaxy S26]
+[ro.product.model]: [SM-S942B]
+[ro.serialno]: [R5CX0000000]
+[ro.soc.manufacturer]: [Samsung]
+[ro.soc.model]: [s5e9965]
+[ro.vendor.build.security_patch]: [2026-11-01]
+[persist.sys.timezone]: [Europe/Zagreb]
+==ZRAM
+8589934592|lzo-rle [lz4] zstd
+==BLOCK
+BLK|sda|487587840|KLUFG8RHGB-B0E1|0400|SAMSUNG
+UFS|0x0410
+==MOUNT
+/dev/block/dm-50 /data f2fs rw,lazytime,seclabel 0 0
+==DF
+/dev/block/dm-50 233000000 50000000 183000000 22% /data
+==SELINUX
+Enforcing
+==GLES
+GLES: Samsung Electronics Co., Ltd., Samsung Xclipse 960, OpenGL ES 3.2 ANGLE git hash: 0123456789ab
+==NN
+42	android.hardware.neuralnetworks.IDevice/eden-drv: [android.hardware.neuralnetworks.IDevice]
+==LIBS
+libOpenCL.so
+libeden_nn_on_system.so
+libenn_engine.so
+vulkan.samsung.so
+==VKJSON
+{"apiVersion":4210688,"devices":[{"properties":{"apiVersion":4206898,"driverVersion":8388611,"vendorID":5197,"deviceID":12345,"deviceType":1,"deviceName":"Samsung Xclipse 960","limits":{"maxComputeSharedMemorySize":65536}},"subgroupProperties":{"subgroupSize":64},"core12":{"properties":{"driverName":"Samsung Xclipse","driverInfo":"Driver 2.0.3"},"features":{"shaderFloat16":1,"shaderInt8":1}},"memory":{"memoryHeaps":[{"size":5905580032,"flags":1}]},"extensions":[{"extensionName":"VK_KHR_shader_integer_dot_product","specVersion":1},{"extensionName":"VK_KHR_shader_float16_int8","specVersion":1}]}]}
+==END

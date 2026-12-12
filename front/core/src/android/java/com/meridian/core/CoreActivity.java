@@ -64,8 +64,15 @@ public class CoreActivity extends Activity {
         work.execute(() -> Maintenance.keepSearch(getApplicationContext()));
     }
 
+    /* a page not on screen draws nothing: its lights, graphs and timers stop (a game in front, the screen off) */
+    @Override protected void onPause() {
+        if (web != null) { web.onPause(); web.pauseTimers(); }
+        super.onPause();
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        if (web != null) { web.onResume(); web.resumeTimers(); }
         if (web != null) SystemBars.attach(this, web);
         work.execute(() -> Maintenance.keepSearch(getApplicationContext()));   /* at most every 5 minutes, by its own rule */
     }
@@ -117,6 +124,42 @@ public class CoreActivity extends Activity {
                 case "learn.run": return json(LearnExport.run(c));
                 case "survival": return json(Survival.publish(c));
                 case "net.probe": return json(CoreVpn.probe());
+                /* the platform profile (hardware/platform via core/work PlatformKeeper): read is quick, build runs on the worker */
+                case "platform.profile": { String pr = com.meridian.core.work.PlatformKeeper.profile(c); return pr != null ? pr : no("Core has not built the profile yet"); }
+                case "platform.ensure": return com.meridian.core.work.PlatformKeeper.ensure(c, false);
+                case "platform.rebuild": return com.meridian.core.work.PlatformKeeper.ensure(c, true);
+                /* the live readings, leased like an app's (tlm.phone) */
+                case "tlm.phone": { String ph = com.meridian.core.work.CoreReadings.phone(c); return ph != null ? ph : no("no reading yet"); }
+                /* wireless debugging (phone/elevation): what the shell-level profile and the live readings need */
+                case "elev.state": {
+                    com.meridian.core.elevation.Elevation e = com.meridian.core.elevation.Elevation.get(c);
+                    int st = e.liveState();
+                    return new JSONObject().put("ok", true).put("state", st).put("paired", e.paired()).put("endpoint", e.endpoint() == null ? "" : e.endpoint())
+                        .put("words", st == 2 ? "running: Core reads with shell rights" : st == 1 ? "connected" : st == 0 ? "paired, not connected" : st == -2 ? "not supported on this phone" : "not paired").toString();
+                }
+                case "elev.pair": {
+                    String code = a.optString("code").replaceAll("\\D", "");
+                    if (code.length() != 6) return no("the pairing code has six digits");
+                    final java.util.concurrent.CountDownLatch l = new java.util.concurrent.CountDownLatch(1);
+                    final String[] got = { "no answer in 45 s" }; final boolean[] okk = { false };
+                    com.meridian.core.elevation.Elevation.get(c).pair(code, (ok, detail) -> { okk[0] = ok; got[0] = detail == null ? "" : detail; l.countDown(); });
+                    l.await(45, java.util.concurrent.TimeUnit.SECONDS);
+                    return new JSONObject().put("ok", okk[0]).put("note", got[0]).toString();
+                }
+                case "elev.reconnect": com.meridian.core.elevation.Elevation.get(c).reconnect(); return "{\"ok\":true}";
+                /* the engineering playbooks Parallel keeps in the Mind (kind skill, pb-), and the owner's check: Parallel runs the drills */
+                case "playbooks.state": {
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    for (java.util.Map<String, Object> r : com.meridian.core.mind.MindApi.mind(c).docs("skill", "pb-"))
+                        arr.put(new JSONObject().put("id", r.get("id")).put("title", r.get("title")).put("trust", r.get("trust")));
+                    return new JSONObject().put("ok", true).put("playbooks", arr).toString();
+                }
+                case "playbooks.check": {
+                    android.os.Bundle x = new android.os.Bundle();
+                    x.putString("v", new JSONObject().put("kind", "playbook-check").put("from", "core").put("wake", true).put("ts", System.currentTimeMillis()).toString());
+                    android.os.Bundle r = com.meridian.core.data.FamilyDataProvider.handle(c, "send", "port.cmd.parallel", x);
+                    return r != null && r.getString("err") != null ? no(r.getString("err")) : "{\"ok\":true,\"note\":\"sent to Parallel\"}";
+                }
                 case "core.info": {
                     PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
                     return new JSONObject().put("version", p.versionName).put("code", p.getLongVersionCode()).put("package", getPackageName())
@@ -127,7 +170,8 @@ public class CoreActivity extends Activity {
         } catch (Throwable t) { return no(String.valueOf(t.getMessage())); }
     }
 
-    static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m); }
+    static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m)
+        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m); }
 
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {

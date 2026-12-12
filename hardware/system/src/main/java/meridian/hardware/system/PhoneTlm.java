@@ -7,22 +7,18 @@ import java.util.regex.Pattern;
 
 /**
  * Core's reading of the phone for the tlm.phone port: the suite's one reader of the phone's sensors and facts. Core runs
- * {@link #cmd(boolean)} through its helper every 2 s while an app wants readings and publishes {@link #json(String, long)};
+ * {@link #cmd()} through its helper every 2 s while an app wants readings and publishes {@link #json(String, long)};
  * every page (Chat, Gaming, the bench, the Deck) reads tlm.phone through core-telemetry.js and reads nothing itself.
  *
  * tlm.phone: { at, zones:[{n,t,type}], cpu, gpu, battery, status, memTotal, memAvail, swapTotal, swapFree (kB),
  *              batt:{level,status,health}, net:{rxBytes,txBytes,rxPackets,txPackets}, clk (MClock rows), gpuBusy,
- *              disk:{dataTotal,dataFree,sharedTotal,sharedFree} (kB: /data holds the apps and Termux's home, the other is shared storage),
- *              props:{ro.*}, features }   (props and features only on the first reading: cmd(true))
+ *              disk:{dataTotal,dataFree,sharedTotal,sharedFree} (kB: /data holds the apps and Termux's home, the other is shared storage) }
+ * Only what changes is here. What does not (the device's names, the chip, the CPU's features) is the profile on prm.platform
+ * (hardware/platform Platform), built once.
  * Plain Java: the JVM tests run it.
  */
 public final class PhoneTlm {
     private PhoneTlm() { }
-
-    /** the device's names and chip: read once (cmd(true)), kept by Core and sent with every reading after */
-    public static final String[] PROPS = { "ro.product.marketname", "ro.product.vendor.marketname", "ro.config.marketing_name",
-        "ro.product.manufacturer", "ro.product.model", "ro.soc.manufacturer", "ro.soc.model", "ro.hardware", "ro.hardware.chipname",
-        "ro.board.platform", "ro.build.version.release" };
 
     /** GPU and CPU clocks (rows GN|GL|GT|C|P, parsed on the page by MClock.parse), and the GPU's busy share (GB|) */
     static final String CLOCKS = String.join("\n",
@@ -41,8 +37,8 @@ public final class PhoneTlm {
         "for f in gpu_busy gpu_utilization; do [ -r /sys/kernel/gpu/$f ] && echo \"GB|$(head -c 40 /sys/kernel/gpu/$f 2>/dev/null)\" && break; done");
 
     /** the helper's command: Android's thermal service (live HAL readings and the throttling status), memory and swap,
-     *  the battery service, network bytes, the clocks; with once, the device's names and the CPU's features too */
-    public static String cmd(boolean once) {
+     *  the battery service, network bytes, the clocks */
+    public static String cmd() {
         StringBuilder b = new StringBuilder();
         b.append("dumpsys thermalservice 2>/dev/null | sed -n '/Current temperatures from HAL/,/Current cooling devices/p'\n");
         b.append("echo \"TS|$(dumpsys thermalservice 2>/dev/null | grep -m1 -i 'Thermal Status' | grep -oE '[0-9]+' | head -n 1)\"\n");
@@ -50,10 +46,6 @@ public final class PhoneTlm {
         b.append("echo BATT; dumpsys battery 2>/dev/null | grep -E '^  (level|status|health|temperature):'\n");
         b.append(CLOCKS).append('\n');
         b.append("df -k /data /storage/emulated/0 2>/dev/null | awk 'NR>1{print \"DF|\" $NF \"|\" $2 \"|\" $4}'\n");
-        if (once) {
-            for (String p : PROPS) b.append("echo \"PROP|").append(p).append("|$(getprop ").append(p).append(")\"\n");
-            b.append("echo \"FEAT|$(grep -m1 -E '^Features' /proc/cpuinfo 2>/dev/null | sed 's/^[^:]*: *//')\"\n");
-        }
         b.append("echo NETDEV; cat /proc/net/dev");
         return b.toString();
     }
@@ -124,13 +116,9 @@ public final class PhoneTlm {
         }
         StringBuilder clk = new StringBuilder();
         String gb = null;
-        Map<String, String> props = new LinkedHashMap<String, String>();
-        String feat = null;
         for (String l : out.split("\n")) {
             if (l.startsWith("GN|") || l.startsWith("GL|") || l.startsWith("GT|") || l.startsWith("C|") || l.startsWith("P|")) clk.append(l).append('\n');
             else if (l.startsWith("GB|")) gb = l.substring(3).trim();
-            else if (l.startsWith("PROP|")) { String[] f = l.split("\\|", 3); if (f.length == 3 && f[2].trim().length() > 0) props.put(f[1], f[2].trim()); }
-            else if (l.startsWith("FEAT|")) feat = l.substring(5).trim();
         }
         if (clk.length() > 0) sb.append(",\"clk\":\"").append(esc(clk.toString())).append('"');
         if (gb != null) { Matcher g = Pattern.compile("(\\d+(?:\\.\\d+)?)").matcher(gb); if (g.find()) sb.append(",\"gpuBusy\":").append(Double.parseDouble(g.group(1))); }
@@ -146,12 +134,6 @@ public final class PhoneTlm {
             for (int i = 0; i < 4; i++) if (disk[i] >= 0) { if (!f) sb.append(','); f = false; sb.append('"').append(dn[i]).append("\":").append(disk[i]); }
             sb.append('}');
         }
-        if (!props.isEmpty()) {
-            sb.append(",\"props\":{"); boolean f = true;
-            for (Map.Entry<String, String> e : props.entrySet()) { if (!f) sb.append(','); f = false; sb.append('"').append(esc(e.getKey())).append("\":\"").append(esc(e.getValue())).append('"'); }
-            sb.append('}');
-        }
-        if (feat != null && feat.length() > 0) sb.append(",\"features\":\"").append(esc(feat)).append('"');
         return sb.append('}').toString();
     }
 

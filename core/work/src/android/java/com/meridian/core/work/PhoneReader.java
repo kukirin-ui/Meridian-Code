@@ -16,8 +16,8 @@ import meridian.hardware.system.PhoneTlm;
 /**
  * tlm.phone: the family's one reader of the phone. An app that shows readings asks with kind "phone" (on) and renews every
  * 10 s; each ask is a lease of 30 s. While a lease is alive Core reads through its own helper every 2 s
- * (hardware/system PhoneTlm.cmd) and publishes tlm.phone. The device's names and the CPU's features are read on the
- * first reading and sent with every reading after. Core's own users (the game watch's battery guard, the wake's free
+ * (hardware/system PhoneTlm.cmd) and publishes tlm.phone: only what changes. The device's names, the chip and the CPU's
+ * features are the profile (PlatformKeeper, prm.platform). Core's own users (the game watch's battery guard, the wake's free
  * memory) take a lease too and read latest(). The old WorkService's phone part.
  */
 final class PhoneReader {
@@ -26,7 +26,6 @@ final class PhoneReader {
     static final Map<String, Long> LEASE = new ConcurrentHashMap<>();
     private static HandlerThread thread; private static Handler h;
     private static volatile JSONObject last;
-    private static JSONObject facts;   /* props and features, from the first reading */
 
     static boolean on() { long now = System.currentTimeMillis(); for (Long t : LEASE.values()) if (t > now) return true; return false; }
 
@@ -54,13 +53,10 @@ final class PhoneReader {
     }
 
     private static void read(Context c) throws Exception {
-        boolean once = facts == null;
-        Elev.Result r = Elev.run(c, PhoneTlm.cmd(once));
+        Elev.Result r = Elev.run(c, PhoneTlm.cmd());
         String json = PhoneTlm.json(r.out == null ? "" : r.out, System.currentTimeMillis());
         if (json == null) return;
         JSONObject j = new JSONObject(json);
-        if (once && (j.has("props") || j.has("features"))) { facts = new JSONObject(); if (j.has("props")) facts.put("props", j.get("props")); if (j.has("features")) facts.put("features", j.get("features")); }
-        if (!once && facts != null) { if (facts.has("props")) j.put("props", facts.get("props")); if (facts.has("features")) j.put("features", facts.get("features")); }
         last = j;
         FamilyDataProvider.publish(c, "tlm.phone", j.toString());
     }

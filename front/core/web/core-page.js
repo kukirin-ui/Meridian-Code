@@ -1,17 +1,76 @@
-/* Core's page, in the one Tweaks scheme (MeridianTW). Java is reached only through MeridianCore.call and MeridianCore.start. */
+/* Core's page in a UEFI frame (core-uefi.css): a header with Core's name, the clock, the readings and the mode; EZ mode (one
+   screen of the phone and Core) and Advanced mode (tabs across the top, sub-tabs, item help and keys at the bottom). What
+   the owner changes here waits in a list and is applied on Save & Exit, like firmware setup. Inside, the Tweaks scheme's
+   parts (MeridianTW) draw the rows. Java is reached only through MeridianCore.call and MeridianCore.start. This page shows
+   what Core built and reads; it reads no hardware itself (the profile is hardware/platform's, the readings tlm.phone's). */
 (function (W) {
   "use strict";
   var TW = function () { return W.MeridianTW; };
-  var panel = "health";
-  var note = "";
-  var cbN = 0;
-  var watch = 0;
-  var SECS = [["health", "Health"], ["apps", "Apps"], ["setup", "Setup"], ["upkeep", "Upkeep"], ["system", "System"]];
-  var TABS = {
-    health: [["health", "Health"], ["survival", "Survival"]],
-    upkeep: [["care", "Upkeep"], ["learn", "Learning export"]],
-    system: [["net", "Network"], ["about", "About"]]
+  var LOOK_KEY = "meridian-core-uefi";
+  var DEF = { style: "neon", scale: 85, motion: "auto", lights: "on" };
+  var STYLES = [["neon", "Neon"], ["classic", "Classic"], ["amber", "Amber"], ["matrix", "Matrix"], ["light", "Light"]];
+  var mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "";
+  var look = loadLook(), pend = {};
+  var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
+
+  /* the Advanced tabs: id, label, its sub-tabs ([id, label]); the first sub-tab is where the tab opens */
+  var TABS = [
+    ["main", "Main", [["main", "Overview"], ["look", "Look"], ["about", "About"]]],
+    ["platform", "Platform", [["platform", "Platform"]]],
+    ["monitor", "Monitor", [["monitor", "Monitor"]]],
+    ["health", "Health", [["health", "Health"], ["survival", "Survival"]]],
+    ["apps", "Apps", [["apps", "Apps"]]],
+    ["setup", "Setup", [["setup", "Setup"]]],
+    ["upkeep", "Upkeep", [["care", "Upkeep"], ["learn", "Learning export"]]],
+    ["network", "Network", [["net", "Network"]]],
+    ["security", "Security", [["security", "Wireless debugging"]]],
+    ["exit", "Save & Exit", [["exit", "Save & Exit"]]]
+  ];
+  var HELP = {
+    main: "The phone and Core at a glance, and the engineering playbooks Parallel keeps.",
+    look: "How this screen looks. Every change waits for Save & Exit.",
+    about: "Core's version, uptime and memory, as Core reports them.",
+    platform: "The Hardware Capability Profile: what this phone is and can do, built once by Core. Each row says where its value came from.",
+    monitor: "Live readings from Core (every 2 s while this screen is open). They are not stored here.",
+    health: "What Core found, and what it can repair. Read mode only reports; Write mode lets Core repair.",
+    survival: "Core's state from what it can check, and which writes the Mind takes now.",
+    apps: "The family apps Core has seen, and whether they are in step with this Core.",
+    setup: "What this phone needs for Meridian, and what Core installs.",
+    care: "The Caretaker's last upkeep run.",
+    learn: "Training rows exported from verified work.",
+    net: "Core's network probe.",
+    security: "Wireless debugging gives Core shell rights without root: the full profile and the live readings need it.",
+    exit: "The changes waiting to be applied. Save applies all of them; Discard drops them; Defaults sets the look back."
   };
+
+  function loadLook() {
+    var o = {}; try { o = JSON.parse(W.localStorage.getItem(LOOK_KEY) || "{}") || {}; } catch (e) { o = {}; }
+    return { style: o.style || DEF.style, scale: Number(o.scale) || DEF.scale, motion: o.motion || DEF.motion, lights: o.lights || DEF.lights };
+  }
+  function saveLook() { try { W.localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (e) { } }
+  function eff(k) { return pend.hasOwnProperty("look." + k) ? pend["look." + k] : look[k]; }
+  function applyLook() {
+    var R = W.document && W.document.documentElement;
+    if (!R || !R.setAttribute) return;
+    R.setAttribute("data-uefi", "1");
+    R.setAttribute("data-uefi-style", eff("style"));
+    if (R.style && R.style.setProperty) R.style.setProperty("--z", String(Math.max(70, Math.min(100, eff("scale"))) / 100));
+    if (R.classList) { R.classList.toggle("u-nolights", eff("lights") === "off"); }
+    if (eff("motion") === "auto") R.setAttribute("data-motion-auto", "1"); else if (R.removeAttribute) R.removeAttribute("data-motion-auto");
+    still();
+  }
+  /* the lights stop when the owner says so, or (auto) when the phone is hot, low on battery or throttling; a screen not in
+     front (a game) draws nothing at all: Core pauses the page then */
+  function still() {
+    var R = W.document && W.document.documentElement; if (!R || !R.classList) return;
+    var m = eff("motion"), r = lastR, s = m === "off";
+    if (m === "auto" && r) {
+      var lvl = r.batt ? r.batt.level : 100, charging = r.batt && (r.batt.status === 2 || r.batt.status === 5);
+      if ((r.battery || 0) >= 42 || (r.cpu || 0) >= 80 || (r.status || 0) >= 3 || (lvl <= 15 && !charging)) s = true;
+    }
+    R.classList.toggle("u-still", s);
+  }
+
   function bridge() { return W.MeridianCore && typeof MeridianCore.call === "function"; }
   function call(method, args) {
     if (!bridge()) return null;
@@ -24,14 +83,15 @@
     W[name] = function (json) { try { delete W[name]; } catch (e) {} var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
     MeridianCore.start(method, JSON.stringify(args || {}), name);
   }
+  function esc(t) { return TW().esc(t); }
   function disconnected() { return TW().empty("Not connected", "Open this page with ?mock=1 to try it, or from Core once the methods are wired."); }
-  function secOf(id) {
-    if (id === "survival") return "health";
-    if (id === "care" || id === "learn") return "upkeep";
-    if (id === "net" || id === "about") return "system";
-    if (id === "apps" || id === "setup") return id;
-    return "health";
-  }
+  function tabOf(id) { for (var i = 0; i < TABS.length; i++) for (var j = 0; j < TABS[i][2].length; j++) if (TABS[i][2][j][0] === id) return TABS[i]; return TABS[0]; }
+  function box(title, inner, aside, cls) { return '<div class="u-box' + (cls ? " " + cls : "") + '">' + (title ? "<h3>" + esc(title) + (aside ? "<span>" + esc(aside) + "</span>" : "") + "</h3>" : "") + inner + "</div>"; }
+  function kv(pairs) { return '<dl class="u-kv">' + pairs.filter(function (p) { return p[1] !== "" && p[1] != null; }).map(function (p) { return "<dt>" + esc(p[0]) + "</dt><dd" + (p[2] ? ' data-live="' + p[2] + '"' : "") + ">" + esc(p[1]) + "</dd>"; }).join("") + "</dl>"; }
+  function bar(pct, live) { pct = Math.max(0, Math.min(100, Number(pct) || 0)); return '<div class="u-bar"' + (live ? ' data-bar="' + live + '"' : "") + '><i style="width:' + pct.toFixed(1) + '%"></i></div>'; }
+  function graph(id, tall) { return '<canvas class="u-graph' + (tall ? " tall" : "") + '" data-graph="' + id + '"></canvas>'; }
+
+  /* ---------------------------------------------------------------- readings */
   function outcomeKind(o) {
     if (o === "PASS") return "ok";
     if (o === "UNRESOLVED") return "busy";
@@ -53,6 +113,13 @@
     if (!info || info.battery == null || info.battery === -1000) return "BAT —";
     return "BAT " + Math.round(Number(info.battery) / 10) + "°";
   }
+  function deg(v) { return v == null || v <= -999 ? "—" : Number(v).toFixed(1) + " °C"; }
+  function memPct(r) { return r && r.memTotal ? (r.memTotal - (r.memAvail || 0)) / r.memTotal * 100 : null; }
+  /* the clock rows of a reading: one current MHz per CPU cluster (C|path|cpus|cur|max|hw|min|capacity) */
+  function clusters(r) {
+    var out = []; String(r && r.clk || "").split("\n").forEach(function (l) { var f = l.split("|"); if (f[0] === "C" && f.length >= 5) out.push({ cpus: f[2], cur: Math.round((Number(f[3]) || 0) / 1000), max: Math.round((Number(f[5] || f[4]) || 0) / 1000) }); });
+    return out;
+  }
   function details(obj) {
     return TW().acts('<button type="button" class="tw-b" data-details="1">Details</button>')
       + '<div class="tw-fold" hidden>' + TW().pre(JSON.stringify(obj, null, 2)) + "</div>";
@@ -68,15 +135,116 @@
     });
     return h + details(obj);
   }
+
+  /* ---------------------------------------------------------------- EZ mode */
+  function caps() { var p = call("platform.profile", {}); return p && p.caps ? p : null; }
+  function drawEz() {
+    if (!bridge()) return disconnected();
+    var info = call("core.info", {}) || {}, prof = caps(), c = prof ? prof.caps : {}, r = call("tlm.phone", {});
+    if (r && r.at) take(r); else r = lastR;
+    var hs = call("health.state", {}) || {}, el = call("elev.state", {}) || {};
+    var cl = (c.clusters || []).map(function (x) { return x.n + "×" + (x.maxMHz ? (x.maxMHz / 1000).toFixed(2) + " GHz" : "?"); }).join(" + ");
+    var h = '<div class="u-grid">';
+    h += box("System", kv([["Phone", c.name || c.model || ""], ["SoC", (c.socMaker ? c.socMaker + " " : "") + (c.soc || "")], ["Core", info.version || ""], ["Profile", prof ? prof.level === "shell" ? "full (shell)" : "app level" : "not built"]]), "", "wide");
+    h += box("CPU", '<div class="u-big" data-live="cpu">' + esc(deg(r && r.cpu)) + "</div>" + kv([["Cores", c.cores ? c.cores + (cl ? " · " + cl : "") : ""]]) + graph("cpu"), "temperature");
+    h += box("GPU", '<div class="u-big" data-live="gpu">' + esc(deg(r && r.gpu)) + "</div>" + kv([["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""]]) + graph("gpu"), "temperature");
+    var mp = memPct(r);
+    h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used</small></div>" + bar(mp, "mem") + kv([["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""]]) + graph("mem"), "");
+    var dk = r && r.disk, du = dk && dk.dataTotal ? (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100 : null;
+    h += box("Storage", '<div class="u-big">' + (du == null ? "—" : du.toFixed(0)) + "<small>% used</small></div>" + bar(du) + kv([["Type", c.storage || ""], ["/data free", dk && dk.dataFree ? (dk.dataFree / 1048576).toFixed(1) + " GB" : ""]]), "");
+    h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || "No answer") + "</div>"
+      + TW().acts('<button type="button" class="tw-b" data-go="health">Open Health</button>'), "", "");
+    h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + "%" : ""]]) + graph("bat"), "temperature");
+    h += box("Wireless debugging", '<div><span class="u-dot ' + (el.state === 2 ? "ok" : el.paired ? "warn" : "") + '"></span> ' + esc(el.words || "unknown") + "</div>"
+      + TW().acts('<button type="button" class="tw-b" data-go="security">Security</button>'), "", "wide");
+    h += playbookBox();
+    h += "</div>";
+    return h;
+  }
+
+  /* ---------------------------------------------------------------- Main */
+  function playbookBox() {
+    var s = call("playbooks.state", {});
+    if (!s) return "";
+    var list = s.playbooks || [], seen = list.filter(function (p) { return p.trust === "OBSERVED" || p.trust === "VERIFIED"; }).length;
+    var words = list.length ? list.length + " kept in the Mind · " + seen + " observed by a Sandbox drill" : "Parallel has not stored them yet: open Parallel once.";
+    return box("Engineering playbooks", '<div class="u-note">' + esc(words) + "</div>"
+      + TW().acts('<button type="button" class="tw-b pri" data-pb="check"' + (list.length ? "" : " disabled") + ">Check the playbooks</button>"), "", "wide");
+  }
+  function drawMain() {
+    if (!bridge()) return disconnected();
+    var prof = call("platform.profile", {}), c = prof && prof.caps ? prof.caps : {}, info = call("core.info", {}) || {};
+    var h = box("This phone", kv([["Name", c.name || ""], ["Model", c.model || ""], ["SoC", c.soc || ""], ["CPU", c.cores ? c.cores + " cores" : ""], ["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""], ["RAM", c.ramMb ? c.ramMb + " MB" : ""], ["Storage", c.storage || ""]]) + (prof && prof.caps ? "" : '<div class="u-note">Core has not built the profile yet.</div>'), prof && prof.level ? prof.level + " level" : "");
+    h += box("Core", kv([["Version", info.version || ""], ["Up", info.upMs ? Math.round(info.upMs / 60000) + " min" : ""], ["Memory", info.memory || ""]]));
+    h += playbookBox();
+    if (note) h += TW().pre(note);
+    return h;
+  }
+  function drawLook() {
+    var h = TW().title("Style") + TW().seg(STYLES, eff("style"), "data-look-style");
+    h += TW().title("Scale", eff("scale") + " %") + TW().seg([[70, "70%"], [80, "80%"], [85, "85%"], [90, "90%"], [100, "100%"]], eff("scale"), "data-look-scale");
+    h += TW().title("Moving lights") + TW().seg([["on", "On"], ["off", "Off"]], eff("lights"), "data-look-lights");
+    h += TW().title("When they move") + TW().seg([["auto", "Auto"], ["on", "Always"], ["off", "Never"]], eff("motion"), "data-look-motion");
+    h += '<div class="u-note">Auto stops them when the phone is hot, throttling, or low on battery and not charging, and when the system asks for less motion.</div>';
+    return h;
+  }
+
+  /* ---------------------------------------------------------------- Platform */
+  function srcTag(r) {
+    if (r.need === "shell") return "";
+    var s = r.src || "none", t = { app: "APP", prop: "PROP", sys: "SYS", shell: "SHELL", derived: "DERIVED" }[s];
+    return t ? '<i class="u-src ' + esc(s) + '">' + t + "</i>" : "";
+  }
+  function drawPlatform() {
+    if (!bridge()) return disconnected();
+    var p = call("platform.profile", {});
+    if (!p || !p.sections) return TW().empty("No profile yet", "Core builds it at its start.") + TW().acts('<button type="button" class="tw-b pri" data-plat="build">Build it now</button>') + (note ? TW().pre(note) : "");
+    var when = p.at ? new Date(p.at).toISOString().slice(0, 16).replace("T", " ") : "";
+    var lvl = p.level === "shell" ? "Read with wireless debugging: every row Core can read." : "App level: rows marked \"needs wireless debugging\" fill in once it is paired (Security).";
+    if (platSec) {
+      var sec = (p.sections || []).filter(function (s) { return s.id === platSec; })[0];
+      if (sec) {
+        var rows = (sec.rows || []).map(function (r) {
+          var v = r.v === "" ? (r.need === "shell" ? "needs wireless debugging" : "unknown") : r.v;
+          return "<tr><th>" + esc(r.k) + '</th><td class="' + (r.v === "" ? "need" : "") + '">' + esc(v) + '</td><td class="s">' + srcTag(r) + "</td></tr>";
+        }).join("");
+        return TW().acts('<button type="button" class="tw-b" data-plat="back">◀ Platform</button>') + box(sec.title, '<table class="u-tbl">' + rows + "</table>", (sec.rows || []).length + " items");
+      }
+      platSec = "";
+    }
+    var menu = (p.sections || []).map(function (s) {
+      var known = (s.rows || []).filter(function (r) { return r.v !== ""; }).length;
+      return '<button type="button" data-platsec="' + esc(s.id) + '"><b>' + esc(s.title) + "</b><span>" + known + "/" + (s.rows || []).length + "</span></button>";
+    }).join("");
+    return box("Platform", '<div class="u-note">' + esc(lvl) + "</div>", when) + box("", '<div class="u-menu">' + menu + "</div>")
+      + TW().acts('<button type="button" class="tw-b" data-plat="build">Build again</button>') + (note ? TW().pre(note) : "");
+  }
+
+  /* ---------------------------------------------------------------- Monitor */
+  function drawMonitor() {
+    if (!bridge()) return disconnected();
+    var r = call("tlm.phone", {}); if (r && r.at) take(r); else r = lastR;
+    if (!r) return TW().empty("No reading yet", "Core reads through wireless debugging; the first reading comes in a few seconds.") + box("", graph("cpu", true));
+    var cl = clusters(r), h = "";
+    h += box("Temperatures", kv([["CPU", deg(r.cpu), "cpu"], ["GPU", deg(r.gpu), "gpu"], ["Battery", deg(r.battery), "bat"], ["Thermal status", r.status == null ? "" : String(r.status)]]) + graph("temps", true)
+      + '<div class="u-legend"><span><i style="background:var(--u-a)"></i>CPU</span><span><i style="background:var(--u-b)"></i>GPU</span><span><i style="background:var(--u-warn)"></i>Battery</span></div>', "°C");
+    h += box("CPU clocks", kv(cl.map(function (c, i) { return ["cpus " + c.cpus, c.cur + " / " + c.max + " MHz", "c" + i]; })) + graph("clk", true), "MHz");
+    var mp = memPct(r);
+    h += box("Memory", kv([["Used", mp == null ? "" : mp.toFixed(1) + " %", "mem"], ["Available", r.memAvail ? Math.round(r.memAvail / 1024) + " MB" : ""], ["Swap free", r.swapTotal ? Math.round(r.swapFree / 1024) + " / " + Math.round(r.swapTotal / 1024) + " MB" : ""]]) + bar(mp, "mem") + graph("mem", true), "%");
+    if (r.gpuBusy != null) h += box("GPU load", kv([["Busy", r.gpuBusy + " %", "busy"]]) + graph("busy", true), "%");
+    return h;
+  }
+
+  /* ---------------------------------------------------------------- Health, Apps, Setup (as before, in the frame) */
   function healthRow(it, parked) {
     var why = it.why || "";
     var fix = it.fix == null ? "" : String(it.fix);
     var sentence = why;
     if (fix && sentence.indexOf(fix) < 0) sentence = sentence ? sentence + " " + fix : fix;
     var acts = "";
-    if (!parked && it.fix != null) acts += '<button type="button" class="tw-b pri" data-repair="' + TW().esc(it.id) + '">Repair</button>';
-    if (!parked && it.where === "setup") acts += '<button type="button" class="tw-b" data-sec="setup">Setup</button>';
-    if (!parked) acts += '<button type="button" class="tw-b" data-leave="' + TW().esc(it.id) + '">Leave it</button>';
+    if (!parked && it.fix != null) acts += '<button type="button" class="tw-b pri" data-repair="' + esc(it.id) + '">Repair</button>';
+    if (!parked && it.where === "setup") acts += '<button type="button" class="tw-b" data-go="setup">Setup</button>';
+    if (!parked) acts += '<button type="button" class="tw-b" data-leave="' + esc(it.id) + '">Leave it</button>';
     var h = TW().finding(it.title || it.id, sentence, acts);
     if (it.busy) h += TW().stat("working · " + (it.busy.step || ""), "busy");
     if (it.last && it.last.outcome) h += TW().stat(it.last.outcome + (it.last.note ? " · " + it.last.note : ""), outcomeKind(it.last.outcome));
@@ -87,7 +255,9 @@
     if (!s) return disconnected();
     var h = TW().stat(s.summary || "");
     h += TW().acts('<button type="button" class="tw-b pri" data-start="diagnostics.run">Run full check &amp; export log</button>');
-    h += TW().seg([["read", "Read"], ["write", "Write"]], s.mode, "data-mode");
+    var m = pend.hasOwnProperty("health.mode") ? pend["health.mode"] : s.mode;
+    h += TW().seg([["read", "Read"], ["write", "Write"]], m, "data-mode");
+    if (pend.hasOwnProperty("health.mode")) h += '<div class="u-note">Mode changes to ' + esc(m) + " on Save &amp; Exit.</div>";
     var items = s.items || [];
     if (!items.length) h += TW().empty("Nothing in the list", "");
     items.forEach(function (it) { h += healthRow(it, false); });
@@ -107,7 +277,7 @@
       var a = apps[id] || {};
       var on = a.status === "in step";
       var dot = '<span class="tw-dot' + (on ? " up" : "") + '"></span>';
-      var ver = a.version ? '<span class="tw-note">' + TW().esc(a.version) + "</span>" : "";
+      var ver = a.version ? '<span class="tw-note">' + esc(a.version) + "</span>" : "";
       return TW().row(id, [a.status, a.why].filter(Boolean).join(" · "), dot + ver);
     }).join("");
   }
@@ -122,10 +292,10 @@
   }
   function gateRow(g) {
     var ctl = "";
-    if (g.link) ctl += '<a class="tw-b" href="' + TW().esc(g.link) + '">' + TW().esc(g.linkName || "Open") + "</a>";
-    if (g.link2) ctl += '<a class="tw-b" href="' + TW().esc(g.link2) + '">' + TW().esc(g.link2Name || "Open") + "</a>";
+    if (g.link) ctl += '<a class="tw-b" href="' + esc(g.link) + '">' + esc(g.linkName || "Open") + "</a>";
+    if (g.link2) ctl += '<a class="tw-b" href="' + esc(g.link2) + '">' + esc(g.link2Name || "Open") + "</a>";
     if (g.id === "permission") ctl += '<button type="button" class="tw-b pri" data-permit="1">Allow</button>';
-    if (g.copy) ctl += '<button type="button" class="tw-b" data-copy="' + TW().esc(g.copy) + '">Copy</button>';
+    if (g.copy) ctl += '<button type="button" class="tw-b" data-copy="' + esc(g.copy) + '">Copy</button>';
     var h = TW().title("Termux") + TW().row(g.title || "Termux", g.words || "", ctl);
     if (g.copy) h += TW().pre(g.copy);
     return h;
@@ -152,7 +322,7 @@
     var old = s.old || [];
     h += TW().title("Old leftovers", old.length ? "" : "none");
     old.forEach(function (o) {
-      h += TW().row(o.path, sizeOf(o.bytes) + (o.what ? " · " + o.what : ""), '<button type="button" class="tw-b" data-remove="' + TW().esc(o.path) + '">Remove</button>');
+      h += TW().row(o.path, sizeOf(o.bytes) + (o.what ? " · " + o.what : ""), '<button type="button" class="tw-b" data-remove="' + esc(o.path) + '">Remove</button>');
     });
     if (note) h += TW().pre(note);
     h += TW().acts('<button type="button" class="tw-b pri" data-start="setup.run">Run setup</button><button type="button" class="tw-b" data-check="1">Look again</button>');
@@ -162,11 +332,43 @@
     if (!bridge()) return disconnected();
     var s = call(method, {});
     var h = s == null ? TW().empty("No answer", "") : valueRows(s);
-    if (action) h += TW().acts('<button type="button" class="tw-b pri" data-start="' + action + '">' + TW().esc(action === "care.run" ? "Run upkeep" : "Export") + "</button>");
+    if (action) h += TW().acts('<button type="button" class="tw-b pri" data-start="' + action + '">' + esc(action === "care.run" ? "Run upkeep" : "Export") + "</button>");
     if (note) h += TW().pre(note);
     return h;
   }
+
+  /* ---------------------------------------------------------------- Security, Save & Exit */
+  function drawSecurity() {
+    if (!bridge()) return disconnected();
+    var e = call("elev.state", {}) || {};
+    var h = box("Wireless debugging", kv([["State", e.words || "unknown"], ["Paired", e.paired ? "yes" : "no"], ["Last address", e.endpoint || ""]])
+      + '<div class="u-note">To pair: Settings › Developer options › Wireless debugging › Pair device with pairing code, then type the six digits here.</div>'
+      + '<div class="u-field"><input type="text" inputmode="numeric" maxlength="6" placeholder="000000" data-code="1" aria-label="Pairing code"/><button type="button" class="tw-b pri" data-pair="1">Pair</button></div>'
+      + TW().acts('<button type="button" class="tw-b" data-reconnect="1">Reconnect</button>')
+      + (pairNote ? '<div class="u-note">' + esc(pairNote) + "</div>" : ""), e.state === 2 ? "running" : "");
+    h += box("What it gives Core", '<div class="u-note">Shell rights without root: the full Platform profile (drivers, Vulkan, NPU, storage), the live readings (temperatures, clocks) and app control for Gaming. Every command goes through Core\'s guard and its log.</div>');
+    return h;
+  }
+  var NAMES = { "look.style": "Style", "look.scale": "Scale", "look.lights": "Moving lights", "look.motion": "When they move", "health.mode": "Health mode" };
+  function drawExit() {
+    var keys = Object.keys(pend);
+    var h = box("Changes waiting", keys.length ? keys.map(function (k) {
+      var was = k.indexOf("look.") === 0 ? look[k.slice(5)] : "now";
+      return '<div class="u-chg"><b>' + esc(NAMES[k] || k) + "</b><span>" + esc(String(was)) + " → " + esc(String(pend[k])) + "</span></div>";
+    }).join("") : '<div class="u-note">Nothing changed.</div>', keys.length + " change" + (keys.length === 1 ? "" : "s"));
+    h += TW().acts('<button type="button" class="tw-b pri" data-save="1"' + (keys.length ? "" : " disabled") + '>Save changes</button><button type="button" class="tw-b" data-discard="1"' + (keys.length ? "" : " disabled") + '>Discard</button><button type="button" class="tw-b" data-defaults="1">Look defaults</button>');
+    if (note) h += TW().pre(note);
+    return h;
+  }
+
+  /* ---------------------------------------------------------------- the frame */
   function body() {
+    if (mode === "ez") return drawEz();
+    if (panel === "main") return drawMain();
+    if (panel === "look") return drawLook();
+    if (panel === "about") return drawValues("core.info");
+    if (panel === "platform") return drawPlatform();
+    if (panel === "monitor") return drawMonitor();
     if (panel === "health") return drawHealth();
     if (panel === "survival") return drawValues("survival");
     if (panel === "apps") return drawApps();
@@ -174,24 +376,106 @@
     if (panel === "care") return drawValues("care.last", "care.run");
     if (panel === "learn") return drawValues("learn.state", "learn.run");
     if (panel === "net") return drawValues("net.probe");
-    if (panel === "about") return drawValues("core.info");
+    if (panel === "security") return drawSecurity();
+    if (panel === "exit") return drawExit();
     return disconnected();
+  }
+  function clockHtml() {
+    var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return "<b>" + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + "</b>" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   }
   function frame(inner) {
     var info = call("core.info", {}) || {};
-    var strip = '<span class="pg-t">' + TW().esc(memText(info)) + '</span><span class="pg-t">' + TW().esc(batText(info)) + "</span>";
-    var sec = secOf(panel);
-    var html = TW().head("Meridian Core", strip);
-    html += TW().nav(SECS, sec, "data-sec", "Core");
-    if (TABS[sec]) html += TW().tabs(TABS[sec], panel, "data-tab");
-    html += '<div class="tw-page">' + inner + "</div>";
-    return html;
+    var n = Object.keys(pend).length;
+    var h = '<header class="u-hd"><i class="u-run"></i><div class="u-brand"><b>' + esc("Meridian Core") + " <i>UEFI</i></b><span>"
+      + esc((info.version ? "v" + info.version + " · " : "") + (mode === "ez" ? "EZ Mode" : "Advanced Mode")) + "</span></div>"
+      + '<div class="u-side">' + (n ? '<button type="button" class="u-pend" data-go="exit">● ' + n + "</button>" : "")
+      + '<div class="u-chips"><span class="pg-t">' + esc(memText(info)) + '</span><span class="pg-t">' + esc(batText(info)) + "</span></div>"
+      + '<div class="u-clock" data-live="clock">' + clockHtml() + "</div>"
+      + '<div class="u-mode"><button type="button" data-mode-ui="ez" class="' + (mode === "ez" ? "on" : "") + '">EZ</button><button type="button" data-mode-ui="adv" class="' + (mode === "adv" ? "on" : "") + '">ADV</button></div></div></header>';
+    var t = tabOf(panel);
+    if (mode === "adv") {
+      h += '<nav class="u-tabs" role="tablist" aria-label="Core">' + TABS.map(function (x) { return '<button type="button" role="tab" data-tab-ui="' + x[0] + '" class="' + (x === t ? "on" : "") + '" aria-selected="' + (x === t) + '">' + esc(x[1]) + "</button>"; }).join("") + "</nav>";
+    }
+    h += '<main class="u-main">';
+    if (mode === "adv" && t[2].length > 1) h += TW().tabs(t[2], panel, "data-tab");
+    h += '<div class="tw-page">' + inner + "</div></main>";
+    var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t[1]) + ".</b> " + esc(HELP[panel] || "");
+    h += '<footer class="u-ft"><div class="u-help">' + help + '</div><div class="u-keys">'
+      + '<button type="button" data-key="back"><kbd>◀</kbd>Back</button>'
+      + '<button type="button" data-key="mode"><kbd>F7</kbd>' + (mode === "ez" ? "Advanced" : "EZ Mode") + "</button>"
+      + '<button type="button" data-key="exit"><kbd>F10</kbd>Save &amp; Exit</button></div></footer>';
+    return h;
   }
   function draw() {
-    var root = document.getElementById("page");
+    var root = W.document && W.document.getElementById ? W.document.getElementById("page") : null;
     if (!root || !W.MeridianTW) return;
     root.innerHTML = frame(body());
+    paint();
   }
+
+  /* ---------------------------------------------------------------- live: the clock, the readings, the graphs */
+  function take(r) {
+    if (!r || !r.at || (lastR && lastR.at === r.at)) { if (r && r.at) lastR = r; return; }
+    lastR = r;
+    function push(k, v) { if (v == null || isNaN(v)) return; hist[k].push(v); if (hist[k].length > HMAX) hist[k].shift(); }
+    push("cpu", r.cpu); push("gpu", r.gpu); push("bat", r.battery); push("mem", memPct(r)); push("busy", r.gpuBusy);
+    clusters(r).slice(0, 3).forEach(function (c, i) { push("c" + i, c.cur); });
+    still();
+  }
+  function css(name, fb) {
+    try { var v = W.getComputedStyle(W.document.documentElement).getPropertyValue(name); return (v && v.trim()) || fb; } catch (e) { return fb; }
+  }
+  /* span: the least range the y axis shows, so a steady reading stays a calm line and not a cliff */
+  function lines(cv, series, span) {
+    if (!cv || !cv.getContext) return;
+    var dpr = W.devicePixelRatio || 1, w = cv.clientWidth || 300, h = cv.clientHeight || 64;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    var all = []; series.forEach(function (s) { all = all.concat(s.v); });
+    if (!all.length) return;
+    var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), want = span || 1;
+    if (hi - lo < want) { var mid = (hi + lo) / 2; lo = mid - want / 2; hi = mid + want / 2; }
+    var pad = (hi - lo) * .12; lo -= pad; hi += pad;
+    g.strokeStyle = css("--u-line", "rgba(110,170,255,.17)"); g.lineWidth = 1;
+    for (var i = 1; i < 4; i++) { var y = Math.round(h * i / 4) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    series.forEach(function (s) {
+      if (s.v.length < 2) return;
+      var step = w / (HMAX - 1), x0 = w - (s.v.length - 1) * step;
+      g.beginPath();
+      s.v.forEach(function (v, k) { var x = x0 + k * step, y = h - (v - lo) / (hi - lo) * h; if (k) g.lineTo(x, y); else g.moveTo(x, y); });
+      g.strokeStyle = s.c; g.lineWidth = 1.4; g.shadowColor = s.c; g.shadowBlur = 6; g.stroke(); g.shadowBlur = 0;
+      if (series.length === 1) {
+        g.lineTo(w, h); g.lineTo(x0, h); g.closePath();
+        var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, s.c); gr.addColorStop(1, "transparent");
+        g.globalAlpha = .16; g.fillStyle = gr; g.fill(); g.globalAlpha = 1;
+      }
+    });
+  }
+  function paint() {
+    var D = W.document; if (!D || !D.querySelectorAll) return;
+    var a = css("--u-a", "#4fd1ff"), b = css("--u-b", "#a78bfa"), wn = css("--u-warn", "#ffcf5a");
+    var map = { cpu: [{ v: hist.cpu, c: a }], gpu: [{ v: hist.gpu, c: b }], bat: [{ v: hist.bat, c: wn }], mem: [{ v: hist.mem, c: a }], busy: [{ v: hist.busy, c: b }],
+      temps: [{ v: hist.cpu, c: a }, { v: hist.gpu, c: b }, { v: hist.bat, c: wn }], clk: [{ v: hist.c0, c: a }, { v: hist.c1, c: b }, { v: hist.c2, c: wn }] };
+    var spans = { cpu: 10, gpu: 10, bat: 6, mem: 10, busy: 20, temps: 12, clk: 600 };
+    Array.prototype.forEach.call(D.querySelectorAll("canvas[data-graph]"), function (cv) { var k = cv.getAttribute("data-graph"); lines(cv, map[k] || [], spans[k]); });
+  }
+  function live() {
+    var D = W.document; if (!D || !D.querySelectorAll) return;
+    var ck = D.querySelector('[data-live="clock"]'); if (ck) ck.innerHTML = clockHtml();
+    if (!(mode === "ez" || panel === "monitor")) return;
+    var r = call("tlm.phone", {}); if (!r || !r.at) return;
+    take(r);
+    var set = function (k, t) { Array.prototype.forEach.call(D.querySelectorAll('[data-live="' + k + '"]'), function (el) { el.textContent = t; }); };
+    set("cpu", deg(r.cpu)); set("gpu", deg(r.gpu)); set("bat", deg(r.battery));
+    var mp = memPct(r); if (mp != null) { set("mem", mode === "ez" ? mp.toFixed(0) : mp.toFixed(1) + " %"); Array.prototype.forEach.call(D.querySelectorAll('[data-bar="mem"] i'), function (el) { el.style.width = mp.toFixed(1) + "%"; }); }
+    if (r.gpuBusy != null) set("busy", r.gpuBusy + " %");
+    clusters(r).forEach(function (c, i) { set("c" + i, c.cur + " / " + c.max + " MHz"); });
+    paint();
+  }
+  function startLive() { if (tick || typeof setInterval !== "function" || !W.document || !W.document.querySelector) return; tick = setInterval(function () { if (!W.document.hidden) live(); }, 2000); }
+
+  /* ---------------------------------------------------------------- setup's watch (as before) */
   function stopWatch() { if (watch) { clearInterval(watch); watch = 0; } }
   function gateId(s) { return s && s.gate && s.gate.id ? s.gate.id : ""; }
   function stepRunning(s) {
@@ -212,44 +496,87 @@
       else if (n > 45) stopWatch();
     }, 1200);
   }
-  /** Setup until this Core's inventory is ready; otherwise Health. No answer yet is Setup. */
+  /** Setup until this Core's inventory is ready; otherwise EZ Mode. No answer yet is Setup. */
   function firstPanel(state) {
-    return state && state.ready === true ? "health" : "setup";
+    return state && state.ready === true ? "main" : "setup";
   }
-  function show(id) { panel = id; note = ""; stopWatch(); draw(); }
+  function show(id) { mode = "adv"; panel = id; note = ""; platSec = ""; stopWatch(); draw(); }
+  function stage(k, v) {
+    var cur = k.indexOf("look.") === 0 ? look[k.slice(5)] : null;
+    if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
+    applyLook(); draw();
+  }
   function onClick(ev) {
     var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-    if (!b) return;
-    if (b.hasAttribute("data-sec")) {
-      var sec = b.getAttribute("data-sec");
-      show(sec === "upkeep" ? "care" : sec === "system" ? "net" : sec);
+    if (!b || b.disabled) return;
+    var at = function (n) { return b.getAttribute(n); };
+    if (b.hasAttribute("data-mode-ui")) { mode = at("data-mode-ui"); note = ""; draw(); return; }
+    if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) show(t[2][0][0]); return; }
+    if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }
+    if (b.hasAttribute("data-go")) { show(at("data-go")); return; }
+    if (b.hasAttribute("data-key")) {
+      var k = at("data-key");
+      if (k === "mode") { mode = mode === "ez" ? "adv" : "ez"; draw(); }
+      else if (k === "exit") show("exit");
+      else if (k === "back") { if (platSec) { platSec = ""; draw(); } else if (mode === "adv") { mode = "ez"; draw(); } }
       return;
     }
-    if (b.hasAttribute("data-tab")) { show(b.getAttribute("data-tab")); return; }
+    if (b.hasAttribute("data-look-style")) { stage("look.style", at("data-look-style")); return; }
+    if (b.hasAttribute("data-look-scale")) { stage("look.scale", Number(at("data-look-scale"))); return; }
+    if (b.hasAttribute("data-look-lights")) { stage("look.lights", at("data-look-lights")); return; }
+    if (b.hasAttribute("data-look-motion")) { stage("look.motion", at("data-look-motion")); return; }
+    if (b.hasAttribute("data-mode")) { pend["health.mode"] = at("data-mode"); draw(); return; }
+    if (b.hasAttribute("data-save")) {
+      Object.keys(pend).forEach(function (key) {
+        if (key.indexOf("look.") === 0) look[key.slice(5)] = pend[key];
+        else if (key === "health.mode") call("health.mode", { mode: pend[key] });
+      });
+      pend = {}; saveLook(); applyLook(); note = "Saved."; draw(); return;
+    }
+    if (b.hasAttribute("data-discard")) { pend = {}; applyLook(); note = "Discarded."; draw(); return; }
+    if (b.hasAttribute("data-defaults")) { Object.keys(DEF).forEach(function (key) { if (String(look[key]) !== String(DEF[key])) pend["look." + key] = DEF[key]; else delete pend["look." + key]; }); applyLook(); draw(); return; }
+    if (b.hasAttribute("data-platsec")) { platSec = at("data-platsec"); draw(); return; }
+    if (b.hasAttribute("data-plat")) {
+      if (at("data-plat") === "back") { platSec = ""; draw(); return; }
+      note = "building…"; draw();
+      start("platform.rebuild", {}, function (r) { note = r && r.sections ? "Built (" + r.level + " level)." : JSON.stringify(r); draw(); });
+      return;
+    }
+    if (b.hasAttribute("data-pb")) { var pr = call("playbooks.check", {}); note = pr && pr.ok ? "Sent to Parallel: it opens and runs the four drills in its Sandbox." : (pr && pr.why) || "not sent"; if (mode === "ez") show("main"); else draw(); return; }
+    if (b.hasAttribute("data-pair")) {
+      var inp = W.document.querySelector ? W.document.querySelector("[data-code]") : null, code = inp ? String(inp.value || "") : "";
+      pairNote = "pairing…"; draw();
+      start("elev.pair", { code: code }, function (r) {
+        pairNote = r && r.ok ? "Paired. Core builds the full profile now." : "Not paired: " + ((r && (r.note || r.why)) || "no answer");
+        draw();
+        if (r && r.ok) start("platform.ensure", {}, function () { });
+      });
+      return;
+    }
+    if (b.hasAttribute("data-reconnect")) { call("elev.reconnect", {}); pairNote = "reconnecting…"; draw(); return; }
     if (b.hasAttribute("data-details")) {
       var fold = b.parentElement && b.parentElement.nextElementSibling;
       if (fold) fold.hidden = !fold.hidden;
       return;
     }
     if (b.hasAttribute("data-repair")) {
-      var id = b.getAttribute("data-repair");
+      var id = at("data-repair");
       b.disabled = true;
       start("health.repair", { id: id }, function (r) { note = JSON.stringify(r); draw(); });
       return;
     }
-    if (b.hasAttribute("data-leave")) { call("health.leave", { id: b.getAttribute("data-leave") }); draw(); return; }
-    if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: b.getAttribute("data-remove") }); draw(); return; }
+    if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
+    if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: at("data-remove") }); draw(); return; }
     if (b.hasAttribute("data-check")) { note = ""; call("setup.check", {}); draw(); return; }
     if (b.hasAttribute("data-permit")) { call("setup.permit", {}); watchSetup(); return; }
     if (b.hasAttribute("data-copy")) {
-      var line = b.getAttribute("data-copy");
+      var line = at("data-copy");
       try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(line); } catch (e) {}
       b.textContent = "Copied";
       return;
     }
-    if (b.hasAttribute("data-mode")) { call("health.mode", { mode: b.getAttribute("data-mode") }); draw(); return; }
     if (b.hasAttribute("data-start")) {
-      var method = b.getAttribute("data-start");
+      var method = at("data-start");
       note = "working…";
       draw();
       start(method, {}, function (r) {
@@ -259,13 +586,24 @@
       });
     }
   }
+  function onKey(ev) {
+    if (mode !== "adv") return;
+    var i = TABS.indexOf(tabOf(panel));
+    if (ev.key === "ArrowRight") show(TABS[(i + 1) % TABS.length][2][0][0]);
+    else if (ev.key === "ArrowLeft") show(TABS[(i + TABS.length - 1) % TABS.length][2][0][0]);
+    else if (ev.key === "F10") show("exit");
+  }
   function boot() {
-    panel = firstPanel(call("setup.state", {}));
-    document.addEventListener("click", onClick);
+    var first = firstPanel(call("setup.state", {}));
+    if (first === "setup") { mode = "adv"; panel = "setup"; } else { mode = "ez"; panel = "main"; }
+    applyLook();
+    if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); }
     draw();
+    startLive();
   }
   W.firstPanel = firstPanel;
   W.coreView = show;
+  W.coreMode = function (m) { mode = m === "adv" ? "adv" : "ez"; draw(); };
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
     else boot();

@@ -21,5 +21,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :update:setup:test (InventoryTest aChangedBinaryIsOldAndALeftoverIsOnlyListed, aChangedPresetMakesOnlyThatPortOld)
 3. The recorded inventory becomes setup steps; the build follows the recipe and records it.  
    Checked by: gradle :update:setup:test (InventoryTest theRecordedInventoryBecomesSetupSteps, theBuildFollowsTheRecipeAndRecordsIt)
-4. A fresh install opens setup; a finished setup opens health.  
-   Checked by: gradle :update:setup:test (InventoryTest aFreshInstallOpensSetupAndAFinishedSetupOpensHealth)
+4. A fresh install opens setup; a finished setup opens Core in EZ Mode.  
+   Checked by: gradle :update:setup:test (InventoryTest aFreshInstallOpensSetupAndAFinishedSetupOpensEzMode)

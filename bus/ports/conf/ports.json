@@ -566,6 +566,55 @@
     }
    }
   },
+  "prm.platform": {
+   "type": "prm",
+   "owner": "core",
+   "maxBytes": 262144,
+   "desc": "The phone's Hardware Capability Profile (hardware/platform Platform): identity, firmware, SoC, CPU clusters and features, GPU and drivers, Vulkan features, NPU, memory, storage, display, APIs, and what the AI engine can use. Core builds it once and again only when the firmware, the patch or the read level (app or shell) changes; every app reads it here and probes nothing itself. Live readings are on tlm.phone.",
+   "schema": {
+    "type": "object",
+    "required": [
+     "v",
+     "at",
+     "key",
+     "level",
+     "sections",
+     "caps"
+    ],
+    "properties": {
+     "v": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "at": {
+      "type": "number"
+     },
+     "key": {
+      "type": "string",
+      "maxLength": 600
+     },
+     "level": {
+      "enum": [
+       "app",
+       "shell"
+      ]
+     },
+     "sections": {
+      "type": "array"
+     },
+     "caps": {
+      "type": "object"
+     },
+     "props": {
+      "type": "object"
+     },
+     "features": {
+      "type": "string",
+      "maxLength": 2000
+     }
+    }
+   }
+  },
   "prm.doctor": {
    "type": "prm",
    "owner": "parallel",
@@ -577,7 +626,7 @@
   "tlm.phone": {
    "type": "tlm",
    "owner": "core",
-   "desc": "The phone's live readings, read only by Core for the whole family (hardware/system PhoneTlm): Chat, Gaming, Parallel and NullCloud read them here and never read the phone themselves. Core reads every 2 s while an app asks (a lease); props and features come with the first reading and are kept.",
+   "desc": "The phone's live readings, read only by Core for the whole family (hardware/system PhoneTlm): Chat, Gaming, Parallel and NullCloud read them here and never read the phone themselves. Core reads every 2 s while an app asks (a lease). What does not change (the device's names, the chip, the CPU's features) is not here: it is the profile on prm.platform.",
    "schema": {
     "type": "object",
     "required": [
@@ -684,13 +733,6 @@
      "clk": {
       "type": "string",
       "maxLength": 8000
-     },
-     "features": {
-      "type": "string",
-      "maxLength": 2000
-     },
-     "props": {
-      "type": "object"
      }
     }
    }

@@ -6,6 +6,7 @@ game-bubble                        built     -
 memory-guard                       built     kernel/json, bus/ports, core/work, care/survival
 net-speed                          built     -
 network                            built     -
+platform                           built     kernel/json
 profiles                           built     engine/router, bus/ports
 system                             built     -
 task-killer                        built     kernel/json

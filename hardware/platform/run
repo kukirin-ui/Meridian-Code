@@ -1,0 +1,4 @@
+#!/bin/sh
+# platform run
+echo "LIBRARY platform: Core builds the profile (core/work PlatformKeeper), nothing to run alone"
+exit 0

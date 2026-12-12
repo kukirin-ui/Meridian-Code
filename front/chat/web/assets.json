@@ -50,6 +50,7 @@
   "connectors.js": "cloud/platforms/web/connectors.js",
   "core-link.js": "bus/link/web/core-link.js",
   "core-telemetry.js": "bus/ports/web/core-telemetry.js",
+  "meridian-platform.js": "hardware/platform/web/meridian-platform.js",
   "embedding-search.js": "engine/search-index/web/embedding-search.js",
   "engine-bench.js": "engine/bench-runner/web/engine-bench.js",
   "engine-install.js": "engine/start-port/web/engine-install.js",

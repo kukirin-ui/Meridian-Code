@@ -1,0 +1,58 @@
+==SRC app
+==APP
+model=SM-S942B
+manufacturer=samsung
+brand=samsung
+device=m1s
+product=m1sxeea
+board=s5e9965
+hardware=s5e9965
+bootloader=S942BXXU1AYA1
+radio=S942BXXU1AYA1
+display=BP2A.250605.031.A3.S942BXXU1AYA1
+fingerprint=samsung/m1sxeea/m1s:16/BP2A.250605.031.A3/S942BXXU1AYA1:user/release-keys
+type=user
+release=16
+sdk=36
+patch=2026-11-01
+socMaker=Samsung
+socModel=s5e9965
+abis=arm64-v8a
+cores=10
+glEs=0x30002
+vkVersion=0x403000
+vkLevel=1
+vkCompute=0
+lowRam=no
+ramTotal=11811160064
+memClass=256
+largeMemClass=512
+mpc=35
+screen=1080 x 2340
+dpi=420
+refresh=60, 120
+hdr=HDR10, HDR10+, HLG
+==CPUINFO
+processor	: 0
+CPU implementer	: 0x41
+CPU part	: 0xd8e
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes i8mm bf16 bti sme sme2
+processor	: 9
+CPU implementer	: 0x41
+CPU part	: 0xd85
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes i8mm bf16 bti sme sme2
+==POLICY
+/sys/devices/system/cpu/cpufreq/policy0|0 1 2 3 4 5|400000|2750000|schedutil|512
+/sys/devices/system/cpu/cpufreq/policy6|6 7 8|600000|3250000|schedutil|870
+/sys/devices/system/cpu/cpufreq/policy9|9|700000|3800000|schedutil|1024
+==MEM
+MemTotal:       11534336 kB
+SwapTotal:       8388604 kB
+==KERNEL
+Linux version 6.6.50-android15-8-31998796-abS942BXXU1AYA1 (kleaf@build-host) #1 SMP PREEMPT
+==CODECS
+c2.exynos.h264.decoder|video/avc|dec|hw
+c2.exynos.hevc.decoder|video/hevc|dec|hw
+c2.exynos.av1.decoder|video/av01|dec|hw
+c2.exynos.h264.encoder|video/avc|enc|hw
+c2.android.vp9.decoder|video/x-vnd.on2.vp9|dec|sw

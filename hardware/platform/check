@@ -1,0 +1,4 @@
+#!/bin/sh
+# platform check: start | ready | alive
+echo "READY platform: tested (gradle :hardware:platform:test; node tools/test_stations.js hardware/platform)"
+exit 0

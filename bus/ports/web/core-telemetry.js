@@ -7,13 +7,12 @@
      MeridianTelemetry.fresh()            latest() when it is under 10 s old, else null (old Core, helper off)
      MeridianTelemetry.on(fn)             fn(data) on every new reading
      MeridianTelemetry.clocks()           MClock.parse of the newest reading's clock rows: { gpu, cpu:[clusters] } (empty without Core)
-     MeridianTelemetry.props()            the device's names and chip (getprop, Core reads them once), {} until Core has sent them
      MeridianTelemetry.now()              a reading for a one-off use: fresh(), else one under a minute old; asks Core to read for
                                           30 s so the next call is fresh (null without Core)
      MeridianTelemetry.next(fn)           fn(reading) with the first reading Core makes after this call (fn(null) after 8 s without one)
-     MeridianTelemetry.features()         the CPU's feature flags ("fp asimd ... i8mm"), "" until Core has sent them
    The fields: { at, zones:[{n,t,type}], cpu, gpu, battery, status, memTotal, memAvail, swapTotal, swapFree, batt:{level,status,
-   health}, net, clk, gpuBusy, disk:{dataTotal,dataFree,sharedTotal,sharedFree}, props, features } (hardware/system PhoneTlm.java writes them; memory in kB, temperatures in °C). */
+   health}, net, clk, gpuBusy, disk:{dataTotal,dataFree,sharedTotal,sharedFree} } (hardware/system PhoneTlm.java writes them; memory in kB, temperatures in °C).
+   What does not change (the device's names, the chip, the CPU's features) is not a reading: it is MeridianPlatform's (prm.platform). */
 (function () {
   "use strict";
   if (window.MeridianTelemetry) return;
@@ -21,11 +20,9 @@
   function ask(on) { try { if (W.MeridianWork && String(MeridianWork.available()) === "1") MeridianWork.start("phone", "tlm", JSON.stringify({ on: on })); } catch (e) { } }
   function hook() {
     if (hooked || !W.MeridianBus) return; hooked = true;
-    MeridianBus.subscribe("tlm.phone", function (d) { last = keep(d); subs.slice().forEach(function (f) { try { f(d); } catch (e) { } }); });
+    MeridianBus.subscribe("tlm.phone", function (d) { last = d; subs.slice().forEach(function (f) { try { f(d); } catch (e) { } }); });
   }
-  var facts = { props: {}, features: "" };
-  function keep(d) { if (d && d.props) facts.props = d.props; if (d && d.features) facts.features = d.features; return d; }
-  function latest() { if (W.MeridianBus) { var e = MeridianBus.read("tlm.phone"); if (e && e.data && (!last || (e.data.at || 0) >= (last.at || 0))) last = keep(e.data); } return last; }
+  function latest() { if (W.MeridianBus) { var e = MeridianBus.read("tlm.phone"); if (e && e.data && (!last || (e.data.at || 0) >= (last.at || 0))) last = e.data; } return last; }
   var nudgeT = 0;
   function nudge() { W.MeridianTelemetry.want(true, "once"); clearTimeout(nudgeT); nudgeT = setTimeout(function () { W.MeridianTelemetry.want(false, "once"); }, 30000); }
   W.MeridianTelemetry = {
@@ -48,9 +45,7 @@
       var end = function (d) { if (done) return; done = true; clearInterval(iv); fn(d); };
       var iv = setInterval(function () { var d = latest(); if (d && d.at > t0) end(d); else if (Date.now() - t0 > 8000) end(null); }, 400);
     },
-    clocks: function () { var d = latest(); return d && d.clk && MeridianPage.need("system.clock") ? MeridianPage.need("system.clock").parse(d.clk) : { gpu: null, cpu: [] }; },
-    props: function () { latest(); return facts.props; },
-    features: function () { latest(); return facts.features; }
+    clocks: function () { var d = latest(); return d && d.clk && MeridianPage.need("system.clock") ? MeridianPage.need("system.clock").parse(d.clk) : { gpu: null, cpu: [] }; }
   };
   document.addEventListener("visibilitychange", function () { if (wanted && !document.hidden) ask(true); });
 })();
