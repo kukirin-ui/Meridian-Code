@@ -15,6 +15,7 @@
   "library/learn-gate",
   "library/mind",
   "library/pack",
+  "diagram",
   "render",
   "phone/termux-jobs"
  ],

@@ -59,7 +59,8 @@ const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js
 ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
 ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
 const page = M.html();
-ok(/data-media-stage/.test(page) && /data-media-join/.test(page) && /data-media-q/.test(page), "the page has a stage, a join button, and a box to ask");
+ok(/data-media-stage/.test(page) && /data-media-join/.test(page) && /data-media-q/.test(page) && /data-media-diagram/.test(page), "the page has a stage, a join button, a box to ask, and a diagram of the work already written");
+ok(/fromWork/.test(src), "Diagram uses the work lines already written, and adds none");
 ok(/phbar/.test(page) && /data-media-work/.test(page), "the page uses the same bar as the phone clock");
 const disc = M.ready()[0];
 const ready = globalThis.MeridianRender.render(disc.scene);

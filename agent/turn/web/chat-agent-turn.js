@@ -71,8 +71,47 @@ let turnMedia = null;
 function mediaFold(s) {
   return String(s || "").toLowerCase().replace(/[čć]/g, "c").replace(/š/g, "s").replace(/ž/g, "z").replace(/đ/g, "dj");
 }
-/* A question about a picture stays a question. A request to make or change one is the only thing that draws. */
+function foldAsk(text) { return mediaFold(text).replace(/[.!?]+$/g, "").trim(); }
+function diagramShapeAsk(text) {
+  return /\b(class|klase|klasa|erd|dataflow|lifecycle|zivotni)\b/.test(" " + foldAsk(text) + " ");
+}
+/* the whole question, not "sto radi fixer". A picture request stays a picture. */
+function diagramRunAsk(text) {
+  if (diagramShapeAsk(text)) return false;
+  const low = foldAsk(text);
+  if (/^(?:what(?:'s| is) running|sto (?:sad )?radi|diagram|dijagram)$/.test(low)) return true;
+  return /^(?:please |molim )?(?:show|open|draw|nacrtaj|prikazi) (?:me )?(?:a |the |mi )?(?:diagram|dijagram)$/.test(low);
+}
+function diagramAsk(text) {
+  const s = " " + foldAsk(text) + " ";
+  if (/\b(picture|image|photo|icon|logo|slik\w*|graphic|video|sound|krug|kvadrat)\b/.test(s)) return false;
+  return diagramShapeAsk(text) || diagramRunAsk(text);
+}
+function openAskedDiagram(text) {
+  const Dg = window.MeridianDiagram;
+  function add(line) { pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + line; }
+  if (!Dg || typeof Dg.open !== "function") { add("The diagram is not on this page. Nothing was drawn."); return; }
+  if (diagramShapeAsk(text)) {
+    Dg.open(null);
+    add("Nothing was invented. A class, an ERD, a data flow or a lifecycle is drawn only from lines or fields already in hand, and this message has none.");
+    return;
+  }
+  let runs = [];
+  try {
+    const sheet = window.MeridianPage && MeridianPage.need ? MeridianPage.need("steps.sheet") : null;
+    runs = sheet && typeof sheet.runs === "function" ? sheet.runs() : [];
+  } catch (e) { runs = []; }
+  if (runs.length && typeof Dg.fromRun === "function") {
+    Dg.open(Dg.fromRun(runs[0], Date.now()));
+    add("The work-steps sheet was drawn from the steps already recorded. Nothing was invented.");
+    return;
+  }
+  Dg.open(null);
+  add("Nothing has run on this page yet. Nothing was invented.");
+}
+/* A question about a picture stays a question. A request to make or change one is the only thing that draws. A diagram is not a picture. */
 function mediaDrawAsk(text, hasImage) {
+  if (diagramAsk(text)) return false;
   const s = " " + mediaFold(text) + " ";
   const drawVerb = /\b(draw|paint|generate|sketch|nacrtaj)\b/.test(s);
   const changeVerb = /\b(make|create|design|napravi|change|edit|promijeni|izmijeni)\b/.test(s);
@@ -767,6 +806,7 @@ async function sendMessage() {
     else texts.push(body);
   }
   const drawing = !blocked && mediaDrawAsk(text, images.length > 0);
+  if (!blocked && !drawing && diagramAsk(text)) openAskedDiagram(text);
   if ((images.length || drawing) && !blocked) {
     live = { id: "", text: "", status: drawing ? "Media is drawing." : "Opening the picture.", seat: seatName(cfg.activeSeat) };
     busy = true; paint();

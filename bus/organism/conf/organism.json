@@ -1353,7 +1353,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "One sheet for the whole family: what an engine (Fixer, Lab, Code on request, Coder, Media) is doing, step by step, as it does it; opened from a pill while the work runs.",
+   "purpose": "One sheet for the whole family: what an engine (Fixer, Lab, Code on request, Coder, Media) is doing, step by step, as it does it; opened from a pill while the work runs. Its Diagram button draws that same run.",
    "depends": [],
    "category": "case"
   },
@@ -2154,7 +2154,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "A diagram of facts a station already has. Six layouts. The media painter draws it when it fits. A missing fact stays missing.",
+   "purpose": "A diagram of facts a station already has. Ten layouts. The media painter draws it when it fits. A missing fact stays missing.",
    "depends": [
     "media/render"
    ],

@@ -23,5 +23,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js front/steps (stepstest.js)
 4. The sheet shows what happened and invents nothing: words are escaped, a page with no run says so, and the steps stay in the page (nothing kept on the phone, nothing sent).  
    Checked by: node tools/test_stations.js front/steps (stepstest.js)
-5. One sheet for the family: the Fixer, the Lab, Code on request, the Coder and Media say their steps here and draw no window of their own for it. Colours come only from the theme's variables.  
-   Checked by: review; node tools/pageload.js chat --check and parallel --check (the sheet loads in both)
+5. One sheet for the family: the Fixer, the Lab, Code on request, the Coder and Media say their steps here and draw no window of their own for it. The Diagram button on this sheet draws the run already listed and invents no end time. Colours come only from the theme's variables.  
+   Checked by: review; node tools/test_stations.js front/steps (stepstest.js); node tools/pageload.js chat --check and parallel --check (the sheet loads in both)

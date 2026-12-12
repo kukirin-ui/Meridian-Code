@@ -5,14 +5,15 @@
  "name": "Work steps",
  "kind": "ui",
  "state": "built",
- "purpose": "One sheet for the whole family: what an engine (Fixer, Lab, Code on request, Coder, Media) is doing, step by step, as it does it; opened from a pill while the work runs.",
+ "purpose": "One sheet for the whole family: what an engine (Fixer, Lab, Code on request, Coder, Media) is doing, step by step, as it does it; opened from a pill while the work runs. Its Diagram button draws that same run.",
  "after": [],
  "web_after": [
-  "kernel/page"
+  "kernel/page",
+  "media/diagram"
  ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Work steps: while the Fixer, the Lab, Code on request, the Coder or Media works, a pill shows at the bottom; tap it for every step, how long it took and what failed."
+ "manual": "Work steps: while the Fixer, the Lab, Code on request, the Coder or Media works, a pill shows at the bottom; tap it for every step, how long it took and what failed. Diagram draws that same run and invents no step."
 }

@@ -4,19 +4,21 @@ What Meridian already knows, drawn. Not a sixth app and not a second painter.
 
 Reused, unchanged:
 
-- `media/render` (`MeridianRender.render`) paints pixels, frames and an SVG from a scene. A diagram becomes a scene only when it fits that painter: at most 64 marks, at most 320 pixels on a side, letters A to Z. If it does not fit, the page still shows the diagram and the note says why no picture was made.
-- The Coder's `map` already walks a project and lists each file and its definitions. It now also writes an import line when that line is really in the file. This station reads that map. It does not walk the disk itself and it does not run the project.
-- `library/search` (`MeridianStruct`) ranks code cards and computes Ochiai. It does not place boxes. Layout is new, and it stays here.
+- `media/render` paints the picture only when it fits: at most 64 marks, 320 pixels, letters A to Z. If it does not fit, the page still shows the diagram and why there is no picture.
+- The Coder's map already lists each file, its definitions, and an import line when that line is really in the file. This station reads that map.
+- `library/search` (`MeridianStruct`) ranks code cards and computes Ochiai. It does not place boxes.
 
 New, in this station:
 
-- One JSON shape (`schemaVersion` 1): entities, relations, evidence. Evidence is `source` (a file and a line that were read) or `authored` (someone wrote it, including a model). A check that fails does not add the missing piece.
-- Six layouts, each its own placement: architecture, workflow, sequence, timeline, waterfall, tree. A sequence message with no order is not given one. A bar with no times is not drawn. A node with two parents is not forced into a tree.
-- `fromSources` reads JavaScript `import` / `require` and Python `import` / `from` in text the caller already holds. A name that is not one of those files is listed as unresolved and is not an arrow.
-- `fromMap` reads the Coder's map text. Arrows exist only for import lines the map recorded and that name a file in the same map.
-- A cycle and a hub (three or more files import it) are findings labelled "from the source", never "it failed at runtime".
-- The page in Parallel: pan, zoom, and a tap shows the file and the line. Colours are the theme's (`--th-*`, `--mf-*`).
-
-Not done: dataflow, lifecycle, ERD and class; Chat and Aurora answering with a diagram; the Fixer, the Lab and Media emitting their own diagrams; the shared "what is running" window. A timeline can already show steps that have times and a state (running, done, failed, waiting), so that window can use it later.
+- One JSON shape (`schemaVersion` 1): entities, relations, evidence. Evidence is `source` (a file and a line that were read) or `authored` (someone wrote it).
+- Ten layouts: architecture, workflow, sequence, timeline, waterfall, tree, dataflow, lifecycle, ERD and class. A sequence message with no order is not given one. A bar with no times is not drawn. A node with two parents is not forced into a tree. A data flow draws only a relation whose kind is already `flows`. A lifecycle places an entity only when it already has an order. An ERD draws a field only when the caller listed it, and a relation with no kind is not drawn. A class diagram draws `extends` and `implements` only.
+- `fromSources` reads JavaScript `import` / `require` and Python `import` / `from` in text the caller already holds. A name that is not one of those files is not an arrow.
+- `fromMap` reads the Coder's map. Arrows exist only for import lines the map recorded that name a file in the same map.
+- A cycle and a hub (three or more files import it) are findings from the source, never a runtime failure.
+- The page in Parallel and in Chat: pan, zoom, and a tap shows the file and the line. The sheet sits above the work-steps sheet.
+- `fromClasses` and `classesFromMap` read class lines already in the text (Python, JavaScript or Java). A comment is not a class. A base is an arrow only when exactly one class of that name is in those files. Two classes with the same name are not joined. A base that is not a single name is not linked.
+- `fromRun` draws one run from the work-steps sheet. A step with no start is not drawn. A step that has not ended is running only when the caller passes the time now. This station does not read the clock. `fromWork` draws lines already written, in that order, and adds no times.
+- Chat and Aurora open that run when the whole question is a diagram, or what is running. A question that names another station is not that. A class, an ERD, a data flow or a lifecycle with no lines in hand is an empty sheet: nothing was invented.
+- The Fixer and the Lab do not grow a second analyser. Their steps are already on the shared sheet, and that sheet's Diagram button draws them. Media's Diagram button draws the work lines it already shows. The Coder's Classes button reads class lines from the map it already built.
 
 On the phone, artifacts of a run are not stored here. Nothing is written under `~/.meridian`.

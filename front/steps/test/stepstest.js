@@ -2,6 +2,7 @@
    node tools/test_stations.js front/steps */
 "use strict";
 const path = require("path");
+const fs = require("fs");
 globalThis.window = globalThis;
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + JSON.stringify(x) : "")); if (!c) fails++; };
@@ -33,6 +34,9 @@ const h = S.html(S.runs().find((x) => x.id === a.id));
 ok(/failed · 2 steps/.test(h) && /mst-row ok/.test(h) && /mst-row cut/.test(h) && /Did not finish: the run ended first\./.test(h), "the sheet says failed, the step count, which step passed and which did not finish", h.slice(0, 400));
 ok(!/<b>\s*tag/.test(h) && S.html(S.runs().find((x) => x.id === a.id)).indexOf("fix the <b>") < 0, "words are escaped");
 ok(/Nothing has run/.test(S.html(null)), "no run: the sheet says so");
+const stepsSrc = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-steps.js"), "utf8");
+ok(/data-mst-diagram/.test(stepsSrc) && /fromRun/.test(stepsSrc) && /The diagram is not on this page\. Nothing was drawn\./.test(stepsSrc), "the sheet can draw the run it already shows");
+ok(S.html(S.runs()[0]).indexOf("data-mst-diagram") < 0, "the diagram button is the sheet's, not a row of the run");
 ok(globalThis.MeridianPage.need("steps.sheet") === S, "handed down under steps.sheet (kernel/page), so the engines below the front reach it");
 ok(JSON.stringify(S.KINDS) === JSON.stringify(["model", "tool", "check", "file", "search", "core", "note"]), "the step kinds");
 for (let i = 0; i < 14; i++) S.begin("Lab", "run " + i).end(true, "");
