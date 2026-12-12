@@ -58,10 +58,10 @@ ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
 ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
 ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
-ok(/data-media-stage/.test(M.html()) && /data-media-steps/.test(M.html()), "the page has a stage and the steps");
+ok(/data-media-stage/.test(M.html()) && /data-media-steps/.test(M.html()) && /data-media-join/.test(M.html()) && /data-media-file/.test(M.html()), "the page has a stage, the steps, a join button and a file opener");
 
 function solveTests() {
-  var saved = [];
+  var saved = [], ran = false;
   return M.solve("image", "red circle", {
     tree: function () { return [{ id: "c1", title: "Colour" }]; },
     model: function (ask, cards) { ok(cards[0] && cards[0].title === "Colour", "the model is handed the card"); return { ok: true, text: "CODE:\nfillCircle(24, 24, 10);\nDRAW:\nred circle\n" }; }
@@ -115,6 +115,13 @@ function solveTests() {
   }).then(function (r) {
     var lamp = pixels(r.png);
     ok(/Painted here/.test(r.note) && lamp.at(12, 24)[0] > 180 && lamp.at(40, 24)[0] < 30, "the model's scene is painted, and the rest of the task is not invented", lamp.at(12, 24).join(",") + " / " + lamp.at(40, 24).join(","));
+    return M.solve("image", "grab the page", {
+      tree: function () { return []; },
+      model: function () { return { ok: true, text: "CODE:\nfetch('https://example.test')\nDRAW:\nNONE\n" }; },
+      check: function () { ran = true; return { ok: true }; }
+    });
+  }).then(function (r) {
+    ok(!ran && /no wall/.test(r.steps[3].note), "code that asks the network is not run");
     return M.solve("pdf", "x");
   }).then(function (r) { ok(!r.ok, "solve refuses an unknown kind"); });
 }

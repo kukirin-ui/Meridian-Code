@@ -8,6 +8,7 @@
  "purpose": "The media engine: one page. The knowledge tree, then one job named media. A scene is painted by the renderer. Without a scene the stage draws only words it knows. JavaScript is run by Code's Sandbox, and a pass is saved.",
  "after": [],
  "web_after": [
+  "fixer/audit",
   "fixer/code",
   "fixer/sandbox",
   "library/learn-gate",

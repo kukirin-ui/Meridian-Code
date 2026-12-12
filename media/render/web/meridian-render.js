@@ -214,6 +214,7 @@
     var px = u8(w * h * 4), zb = new Float64Array(w * h), i;
     for (i = 0; i < zb.length; i++) zb[i] = 1e9;
     fill(px, bg);
+    if (scene.photo && scene.photo.rgba) underlay(px, w, h, scene.photo);
     for (i = 0; i < ops.length; i++) {
       var o = ops[i] || {}, name = String(o.op || "");
       if (!OPS[name]) { skipped.push(name || "unnamed"); continue; }
@@ -260,7 +261,7 @@
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '"><rect width="' + w + '" height="' + h + '" fill="rgb(' + bg[0] + "," + bg[1] + "," + bg[2] + ')"/>' + body + "</svg>";
   }
   function wav(tracks) {
-    var rate = 22050, seconds = Math.max(0.05, Math.min(2, Number(tracks.seconds) || 0.4)), n = (rate * seconds) | 0;
+    var rate = 22050, seconds = Math.max(0.05, Math.min(600, Number(tracks.seconds) || 0.4)), n = (rate * seconds) | 0;
     var pcm = new Int16Array(n), seed = 1, i, k, s, env, sum;
     function rnd() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
     var list = (tracks.tracks || []).slice(0, 4);
@@ -306,13 +307,16 @@
   }
   function render(scene) {
     if (!scene || typeof scene !== "object") return { ok: false, why: "nothing to render" };
-    var w = clamp(scene.w, 8, 160, 96), h = clamp(scene.h, 8, 160, 96), framesN = clamp(scene.frames, 1, 8, 1);
-    var bg = rgb(scene.bg) || [12, 12, 14], ops = Array.isArray(scene.ops) ? scene.ops.slice(0, 64) : [];
     var audio = scene.audio && Array.isArray(scene.audio.tracks) ? scene.audio : null;
-    if (!ops.length && !audio) return { ok: false, why: "The scene names nothing to paint." };
+    var photo = scene.photo && scene.photo.rgba ? scene.photo : null;
+    var w = clamp(scene.w, 8, 320, 96), h = clamp(scene.h, 8, 320, 96);
+    var asked = clamp(scene.frames, 1, 240, 1), room = Math.max(1, Math.floor((160 * 160 * 48) / (w * h)));
+    var framesN = asked > room ? room : asked, cut = asked > room;
+    var bg = rgb(scene.bg) || [12, 12, 14], ops = Array.isArray(scene.ops) ? scene.ops.slice(0, 64) : [];
+    if (!ops.length && !audio && !photo) return { ok: false, why: "The scene names nothing to paint." };
     var skipped = [], frames = [], i, t;
     for (i = 0; i < framesN; i++) { t = framesN === 1 ? 0 : i / (framesN - 1); frames.push(png(paint(scene, w, h, bg, ops, t, i === 0 ? skipped : []), w, h)); }
-    if (!ops.length && audio) {
+    if (!ops.length && audio && !photo) {
       var tone = u8(w * h * 4); fill(tone, bg); wave(tone, w, h, Number(audio.tracks[0].hz) || 440, rgb(audio.tracks[0].fill) || [224, 138, 60]);
       frames = [png(tone, w, h)];
     }
@@ -322,8 +326,83 @@
     var note = "Painted here" + (names.length ? ": " + names.join(", ") : "") + ".";
     if (skipped.length) note += " Skipped: " + skipped.filter(function (s, k) { return skipped.indexOf(s) === k; }).join(", ") + ".";
     if (sound) note += " A WAV was written.";
+    if (cut) note += " Cut to " + framesN + " frames so it fits in memory.";
+    if (photo) note += " The photograph is underneath.";
     var code = "/* scene " + w + "x" + h + (framesN > 1 ? ", " + framesN + " frames" : "") + (sound ? ", " + sound.hz + " Hz wav" : "") + " */\n" + JSON.stringify(scene);
     return { ok: true, png: frames[0], frames: frames, svg: svgOf(scene, w, h, bg, ops), wav: sound ? sound.b64 : "", hz: sound ? sound.hz : 0, code: code, note: note, why: "" };
   }
-  W.MeridianRender = { sceneOf: sceneOf, render: render };
+  function bytesOf(b64) {
+    var s = W.atob(String(b64 || "")), a = u8(s.length), i;
+    for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255;
+    return a;
+  }
+  function underlay(px, w, h, photo) {
+    var raw, pw = photo.w | 0, ph = photo.h | 0, y, x, sx, sy, o, p;
+    try { raw = bytesOf(photo.rgba); } catch (e) { return; }
+    if (!pw || !ph || raw.length < pw * ph * 4) return;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      sx = Math.min(pw - 1, (x * pw / w) | 0); sy = Math.min(ph - 1, (y * ph / h) | 0); o = (sy * pw + sx) * 4; p = (y * w + x) * 4;
+      px[p] = raw[o]; px[p + 1] = raw[o + 1]; px[p + 2] = raw[o + 2]; px[p + 3] = 255;
+    }
+  }
+  function asBytes(b) {
+    if (b && b.length != null && typeof b !== "string") return b;
+    b = String(b || ""); var a = u8(b.length), i; for (i = 0; i < b.length; i++) a[i] = b.charCodeAt(i) & 255; return a;
+  }
+  function u32(b, i) { return ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0; }
+  function four(b, i) { return String.fromCharCode(b[i] || 0, b[i + 1] || 0, b[i + 2] || 0, b[i + 3] || 0); }
+  function walk(b, from, to, hit) {
+    var i = from;
+    while (i + 8 <= to) {
+      var n = u32(b, i), typ = four(b, i + 4);
+      if (n < 8 || i + n > to) break;
+      hit(typ, i + 8, i + n);
+      if (typ === "moov" || typ === "trak" || typ === "mdia" || typ === "minf" || typ === "stbl") walk(b, i + 8, i + n, hit);
+      i += n;
+    }
+  }
+  function objScene(text) {
+    var verts = [], faces = [], i, p, ix, k;
+    String(text || "").split(/\n/).forEach(function (line) {
+      p = line.trim().split(/\s+/);
+      if (p[0] === "v" && p.length >= 4) verts.push([Number(p[1]), Number(p[2]), Number(p[3])]);
+      if (p[0] === "f" && p.length >= 4 && faces.length < 400) {
+        ix = p.slice(1, 8).map(function (t) { return (parseInt(t, 10) || 1) - 1; });
+        for (k = 1; k + 1 < ix.length; k++) faces.push([ix[0], ix[k], ix[k + 1]]);
+      }
+    });
+    if (verts.length < 3 || !faces.length) return { ok: false, kind: "mesh", why: "The OBJ has no mesh." };
+    return { ok: true, kind: "mesh", scene: { w: 160, h: 160, bg: [12, 12, 14], ops: [{ op: "mesh", verts: verts.slice(0, 800), faces: faces, fill: [224, 138, 60] }] } };
+  }
+  function openFile(name, bytes) {
+    var b = asBytes(bytes), nm = String(name || "").toLowerCase();
+    if (nm.endsWith(".blend") || four(b, 0) === "BLEN") return { ok: false, kind: "blend", why: "A Blender file is not read. Export Wavefront (.obj) and open that. The mesh is painted here." };
+    if (nm.endsWith(".obj") || (b[0] === 118 && b[1] === 32)) return objScene(Array.prototype.map.call(b, function (c) { return String.fromCharCode(c); }).join(""));
+    if (four(b, 0) === "RIFF" && four(b, 8) === "WAVE") {
+      var rate = 22050, channels = 1, data = 0, i = 12;
+      while (i + 8 <= b.length) {
+        var typ = four(b, i), n = b[i + 4] | (b[i + 5] << 8) | (b[i + 6] << 16) | (b[i + 7] << 24);
+        if (typ === "fmt " && i + 16 < b.length) { channels = b[i + 10] | (b[i + 11] << 8); rate = b[i + 12] | (b[i + 13] << 8) | (b[i + 14] << 16) | (b[i + 15] << 24); }
+        if (typ === "data") data = n;
+        if (n < 0) break; i += 8 + n + (n & 1);
+      }
+      var sec = rate && channels ? data / (rate * channels * 2) : 0;
+      return { ok: true, kind: "audio", seconds: sec, hz: rate, wav: b64(b) };
+    }
+    if (four(b, 4) === "ftyp") {
+      var scale = 0, dur = 0, sound = false, picture = false;
+      walk(b, 0, b.length, function (typ, a, z) {
+        if (typ === "mvhd" && z - a >= 20) {
+          var ver = b[a];
+          if (ver === 0) { scale = u32(b, a + 12); dur = u32(b, a + 16); }
+          else if (z - a >= 32) { scale = u32(b, a + 20); dur = u32(b, a + 28); }
+        }
+        if (typ === "hdlr" && z - a >= 12) { var h = four(b, a + 8); if (h === "soun") sound = true; if (h === "vide") picture = true; }
+      });
+      return { ok: true, kind: "video", seconds: scale ? dur / scale : 0, sound: sound, picture: picture, why: picture ? "" : "The file is a movie container. This page plays it. It does not decode the pictures itself." };
+    }
+    if (/\.(png|jpe?g|webp|gif)$/.test(nm)) return { ok: true, kind: "photo", why: "The page reads the photograph." };
+    return { ok: false, kind: "", why: "This file is not a photograph, a movie, a WAV or an OBJ mesh." };
+  }
+  W.MeridianRender = { sceneOf: sceneOf, render: render, openFile: openFile };
 })(typeof window === "undefined" ? globalThis : window);
