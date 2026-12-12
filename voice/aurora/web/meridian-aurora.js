@@ -118,6 +118,7 @@
      (opacity, visibility, transform), styles written only when they change; nothing runs until you tap her or say "Aurora",
      and a conversation that ended closes by itself 3 s after her last word */
   var box = null, btn = null, ring = null, ringOn = null, ringRaf = 0, chips = [], wait = null, history = [], endT = 0, orbSeen = null;
+  var utter = null, held = "";   /* what she is saying now, and the tail not yet spoken when the voice was cut */
   var pos = null, tx = 0, ty = 0, drag = null, tapAt = 0, dragEnd = 0;   /* where you put her card (see place) */
   var sheetSeen = null, sheetObs = null;   /* the deck's open sheet, watched while it is open (it grows, the keyboard moves it) */
   /* her look is the system's (Core's UEFI screen and the family frame): a dark panel, thin accent lines, square corners
@@ -261,6 +262,7 @@
     };
     mic.onclick = function () {
       try {
+        arm();
         clearTimeout(endT);
         if (!W.MeridianVoice || !MeridianVoice.listen) return say("My ears are in Meridian Core: install it and I hear you in every app.");
         var st = MeridianVoice.listen(function (text, err) {
@@ -300,7 +302,7 @@
     history.push({ r: "aurora", t: text }); if (history.length > 12) history.splice(0, history.length - 12);
     publishTalk();
     layout();
-    var ms = opt.quiet === true ? 0 : speak(text);
+    var ms = opt.quiet === true ? 0 : speak(text, opt);
     /* the conversation ended (nothing asked of you, only a reply that closes her, no tour, nothing shown or waited for,
        nothing written): she closes 3 s after her last word */
     clearTimeout(endT);
@@ -447,15 +449,70 @@
     return best;
   }
   D.addEventListener("meridian-deck-cover", layout);
-  /* out loud: how long she speaks, in ms (0 when her voice is not on the phone) */
-  function speak(text) {
+  /* out loud. Core's voice keeps only the first 1500 characters, so a long script is spoken in pieces.
+     Where a cut lands is a timing estimate (900 ms, then 60 ms a character). Core does not report the word. */
+  function chunkSpeech(text) {
+    var t = String(text || "").trim(), out = [], i = 0;
+    if (!t) return out;
+    while (i < t.length) {
+      if (t.length - i <= 1400) { out.push({ s: i, t: t.slice(i) }); break; }
+      var win = t.slice(i, i + 700), cut = win.lastIndexOf(". ");
+      if (cut < 240) cut = win.lastIndexOf(" ");
+      if (cut < 80) cut = 700; else cut = cut + 1;
+      out.push({ s: i, t: t.slice(i, i + cut) });
+      i += cut;
+      while (t.charAt(i) === " ") i++;
+    }
+    return out;
+  }
+  function dropUtter() { if (!utter) return; clearTimeout(utter.timer); utter = null; if (box) box.classList.remove("talk"); }
+  function cutSpeech() {
+    if (!utter) return;
+    var ch = utter.chunks[utter.i], elapsed = Date.now() - utter.chunkAt, n = elapsed <= 900 ? 0 : Math.floor((elapsed - 900) / 60);
+    if (n < 0) n = 0;
+    if (n > ch.t.length) n = ch.t.length;
+    var rest = utter.text.slice(ch.s + n).replace(/^\s+/, "");
+    clearTimeout(utter.timer);
+    utter = null;
+    if (box) box.classList.remove("talk");
+    try { if (W.MeridianVoice && MeridianVoice.stop) MeridianVoice.stop(); } catch (e) { }
+    if (rest) held = rest;
+  }
+  function voiceChunk() {
+    if (!utter) return;
+    var piece = utter.chunks[utter.i];
+    if (!piece || !piece.t) { dropUtter(); return; }
+    utter.chunkAt = Date.now();
+    if (box) box.classList.add("talk");
+    try { MeridianVoice.say(piece.t); } catch (e) { dropUtter(); return; }
+    var ms = 900 + piece.t.length * 60, last = utter.i >= utter.chunks.length - 1, u = utter;
+    clearTimeout(u.timer);
+    u.timer = setTimeout(function () {
+      if (utter !== u) return;
+      if (last) { if (box) box.classList.remove("talk"); utter = null; }
+      else { utter.i++; voiceChunk(); }
+    }, ms);
+  }
+  function speak(text, opt) {
     try {
+      dropUtter();
       if (!W.MeridianVoice || !MeridianVoice.ready || !MeridianVoice.ready()) return 0;
-      var ms = Math.min(15000, 900 + text.length * 60);
-      if (box) box.classList.add("talk"); MeridianVoice.say(text);
-      clearTimeout(speak.t); speak.t = setTimeout(function () { if (box) box.classList.remove("talk"); }, ms);
-      return ms;
+      var parts = chunkSpeech(text);
+      if (!parts.length) return 0;
+      if (opt && opt.aside) { MeridianVoice.say(parts[0].t); return Math.min(15000, 900 + parts[0].t.length * 60); }
+      utter = { text: String(text), chunks: parts, i: 0, chunkAt: 0, timer: 0 };
+      voiceChunk();
+      return Math.min(600000, 900 + String(text).length * 60);
     } catch (e) { return 0; }
+  }
+  /* any microphone (hers, the Deck's) hushes her first: remember the unspoken tail before that */
+  function arm() {
+    var V = W.MeridianVoice;
+    if (!V || typeof V.listen !== "function" || V.listen._au) return;
+    var orig = V.listen;
+    function wrapped(cb) { cutSpeech(); return orig(cb); }
+    wrapped._au = 1;
+    V.listen = wrapped;
   }
   /* the ring: follows a control on the screen (it scrolls, the sheet moves), without blocking the tap on it; it runs only
      while she shows you something, and writes only what moved */
@@ -608,8 +665,8 @@
   };
   /* 3.0.15: Meridian's own release history, which Core puts into its Mind on every update (Refresh: context cards
      meridian-rel-<version> and meridian-whats-new, trust SOURCE): asked of Core each time, never kept here.
-     3.0.31: and Aurora's manual (meridian-man-*: every part, page and control of the five apps and an answer for every problem
-     Health can show; docs/manual, tools/manual.py). For a question the manual comes first, the release notes after it. */
+     3.0.31: and Aurora's manual (meridian-man-*: every part, page and control of the five apps, an answer for every problem
+     Health can show, and one card per station from that station's CONTEXT.md; docs/manual, tools/manual.py). For a question the manual comes first, the release notes after it. */
   function meridianHits(q, news) {
     var d = data(); if (!d || typeof d.mind !== "function") return [];
     try {
@@ -621,17 +678,19 @@
   }
   function meridianDocs(q, news) { return meridianHits(q, news)[0] || null; }
   function isManual(h) { return !!h && /^meridian-man-/.test(String(h.id)); }
-  /* the manual's best two sections for the model: the project's own words, so it does not invent features */
+  /* every manual section that matches, in full. Together with the station script and the talk this stays within 65536 characters. */
   function manualFor(q) {
-    var hs = meridianHits(q, false).filter(isManual).slice(0, 2);
-    return hs.length ? "From Meridian's manual (the project's own documentation: prefer it to guessing): " + hs.map(function (h) { return h.title + ". " + String(h.text || "").slice(0, 1200); }).join(" | ") + " " : "";
+    var hs = meridianHits(q, false).filter(isManual);
+    return hs.length ? "From Meridian's manual (the project's own documentation: prefer it to guessing): " + hs.map(function (h) { return h.title + ". " + String(h.text || ""); }).join(" | ") + " " : "";
   }
   function firstWords(t, n) { return String(t || "").split(/(?<=[.!?])\s+/).slice(0, n || 2).join(" "); }
   /* what you say or write to her; true when she took it */
   function hear(raw, typed) {
+    if (utter) cutSpeech();
     var text = String(raw || "").replace(/^\s*(hey\s+|ok\s+)?aurora[\s,.:!]*/i, "").trim(), low = text.toLowerCase().replace(/[.!?]+$/, "");
     if (typed) { history.push({ r: "user", t: text }); publishTalk(); }
     var s = load();
+    var R = W.MeridianRoom || null;
     /* her name only: she listens */
     if (!low) { say("Yes" + you() + "?", [C("Show me around", function () { step(true); }, true), C("What should I do?", function () { suggest(); })]); return true; }
     /* your name, when she asked for it */
@@ -639,6 +698,13 @@
       var m = low.match(/^(my name is|i'?m|i am|call me|it'?s|name'?s)\s+(.+)$/), n = setName(m ? text.slice(text.length - m[2].length) : text.split(/\s+/).slice(0, 3).join(" "));
       s.asking = ""; s.met = Date.now(); save(s);
       say("Nice to meet you, " + n + ". Would you like me to show you around, or would you rather explore on your own? Either way, I'm here.", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]);
+      return true;
+    }
+    /* a guest's name, after "I want you to meet someone" */
+    if (s.asking === "guest") {
+      s.asking = ""; save(s);
+      var gw = String(text || "").replace(/^(?:my name is|i am|i'm|this is|it's|it is|ovo je|ja sam)\s+/i, "").replace(/[.!?]+$/g, "").trim();
+      say(R && R.welcome ? R.welcome(gw, R.hr(text), name()) : ("Hello, " + gw + "."));
       return true;
     }
     if (/\b(call me|my name is)\s+\S/.test(low)) { var nn = setName(text.replace(/^.*?\b(call me|my name is)\s+/i, "")); say("Okay, " + nn + "."); return true; }
@@ -654,8 +720,26 @@
       } catch (e) { say("I could not save that: Meridian's knowledge did not take it."); }
       return true;
     }
+    /* she was cut off: "nastavi", or "nema veze, oprosti, nastavi". "continue" still means the tour when nothing was cut. */
+    if (R && R.resumePhrase && R.resumePhrase(text)) {
+      if (held) {
+        var rest = held; held = "";
+        say(rest, [], { note: R.hr(text) ? "Procjena po vremenu, ne po izgovorenoj riječi: koja riječ se može ponoviti ili preskočiti." : "A timing estimate, not a word pointer: a few words may repeat or be skipped." });
+        return true;
+      }
+      if (!R.tourWord(text)) { say(R.hr(text) ? "Tu sam završila." : "I had finished.", [], { aside: true }); return true; }
+    }
     if (RX.yes.test(low)) { var g = chips.filter(function (c) { return c.go; })[0]; if (g) { g.run(); return true; } }
     if (RX.later.test(low) && (s.tour || wait)) { pause(); return true; }
+    if (R && R.cue) { var cu = R.cue(text); if (cu) { if (cu.line) say(cu.line, [], { aside: true }); return true; } }
+    if (R && R.meet) {
+      var mt = R.meet(text);
+      if (mt) {
+        if (!mt.who) { s.asking = "guest"; save(s); say(mt.hr ? "Koga da pozdravim?" : "Who should I greet?", [], { aside: true }); }
+        else say(R.welcome(mt.who, mt.hr, name()));
+        return true;
+      }
+    }
     if (RX.repeat.test(low)) { var last = history.filter(function (x) { return x.r === "aurora"; }).pop(); if (last) say(last.t, chips); return true; }
     if (RX.what.test(low)) { explain(); return true; }
     if (RX.first.test(low)) { suggest(); return true; }
@@ -705,6 +789,9 @@
   function answer(q) {
     var part = partFor(q);
     if (part) return say(part.text, part.bad ? [C(part.repair ? "Open Health (it has a repair)" : "Open Health", function () { showHealth(); }, true), C("Okay", close)] : [C("Okay", close, true)]);
+    var scripted = null;
+    try { scripted = W.MeridianRoom && MeridianRoom.about ? MeridianRoom.about(q) : null; } catch (e3) { scripted = null; }
+    if (scripted && scripted.text) return say(scripted.text, [C("Okay", close, true)], { note: scripted.note || "" });
     var hit = null;
     try { var hs = W.MeridianKnowledge ? MeridianKnowledge.search(q) : []; if (hs.length && hs[0].score > 6) hit = hs[0]; } catch (e) { }
     /* about Meridian itself the manual comes before the family's cards; otherwise a card first, the manual when none fits */
@@ -737,7 +824,6 @@
     try { var s = J(data() && data().get("chat", "talk")); if (s && s.turns) turns = s.turns.slice(-12); } catch (e2) { }
     if (!turns.length) return "";
     var block = turns.map(function (h) { return (h.r === "chat" ? "Chat" : "User") + ": " + clipTurn(h.t); }).join("\n");
-    if (block.length > 7200) block = block.slice(block.length - 7200);
     return "Recent talk in Chat (the other side, the last turns as they were said, not a one-line summary; use it when this question continues that talk, and do not repeat it): " + block + " ";
   }
   function billions(name) {
@@ -760,7 +846,7 @@
   }
   function seatFor(J) {
     if (!J || typeof J.run !== "function") return Promise.resolve(0);
-    return J.run("route", { job: "aurora" }, { timeoutMs: 8000, prefix: "aur" }).then(function (r) {
+    return J.run("route", { job: "aurora" }, { timeoutMs: 8000, prefix: "aur", steps: false }).then(function (r) {
       var port = r && r.ok ? (Number(r.text) || (r.route && Number(r.route.port)) || 0) : 0;
       return port ? sizeOfPort(port, engineNow()) : 0;
     });
@@ -772,20 +858,35 @@
     } catch (e) { }
     return hit ? "A card from the family's knowledge that may answer it: " + hit.card.title + ". " + String(hit.card.body || "").slice(0, 900) : "";
   }
+  /* manual + station script + talk + cards, at most 65536 characters. This is not the model server's context. */
+  var CTX = 65536;
+  function within(parts) {
+    var left = CTX, out = "", i, s;
+    for (i = 0; i < parts.length; i++) {
+      s = parts[i] || "";
+      if (!s || left <= 0) continue;
+      if (s.length <= left) { out += s; left -= s.length; }
+      else { out += s.slice(0, Math.max(0, left - 1)).trim() + "…"; left = 0; }
+    }
+    return out;
+  }
+  function scriptFor(q) { try { return W.MeridianRoom && MeridianRoom.forModel ? (MeridianRoom.forModel(q) || "") : ""; } catch (e) { return ""; } }
   function model(q, hit, done) {
     var Jobs = W.MeridianJobs;
     if (!Jobs || typeof Jobs.model !== "function" || (typeof Jobs.available === "function" && !Jobs.available())) return done(null, "no Core here");
     seatFor(Jobs).then(function (b) {
       var sc = screen();
+      var extra = within([manualFor(q), scriptFor(q), chatSide(), cardsFor(q, hit, b)]);
       var sys = "You are Aurora, the Meridian Intelligence assistant of Meridian Family, five Android apps on this phone (Core, Chat, Gaming, Parallel, NullCloud). "
-        + "Answer in two or three short sentences, plainly, in the language of the question. Say what to tap when it helps. Never invent features. "
+        + "Answer in two or three short sentences, plainly, in the language of the question, unless the question needs the detail; then answer fully, and only from what you were given. Say what to tap when it helps. Never invent features. "
         + "Screen now: " + NAMES[APP] + (sc.page ? " > " + sc.page : "") + (sc.title ? "; title: " + sc.title : "") + (sc.words ? "; it says: " + sc.words : "") + ". "
         + "Controls on screen: " + sc.controls.slice(0, 15).join(", ") + ". " + (name() ? "The user's name is " + name() + ". " : "")
-        + chatSide() + manualFor(q) + cardsFor(q, hit, b);
-      var msgs = [{ role: "system", content: sys }].concat(history.slice(-10).map(function (h) { return { role: h.r === "aurora" ? "assistant" : "user", content: h.t }; }));
+        + extra;
+      var msgs = [{ role: "system", content: sys }].concat(history.slice(-10).map(function (h) { return { role: h.r === "aurora" ? "assistant" : "user", content: clipTurn(h.t) }; }));
       if (!msgs.length || msgs[msgs.length - 1].content !== q) msgs.push({ role: "user", content: q });
-      /* 1024 tokens leave a thinking model room to finish; her answer itself stays two or three sentences */
-      return Jobs.model("aurora", "/v1/chat/completions", { messages: msgs, max_tokens: Jobs.cap ? Jobs.cap(1024) : 1024, temperature: 0.4, stream: false }, { timeoutMs: 90000, prefix: "aurora" });
+      /* 16384 is the answer she asks for. The model server's own context is not changed; a refusal falls back to the manual.
+         steps: false — her answer is not a line on whatever engine already has the steps sheet open. */
+      return Jobs.model("aurora", "/v1/chat/completions", { messages: msgs, max_tokens: Jobs.cap ? Jobs.cap(16384) : 16384, temperature: 0.4, stream: false }, { timeoutMs: 90000, prefix: "aurora", steps: false });
     }).then(function (r) {
       if (!r) return;
       if (!r.ok) {
@@ -900,5 +1001,6 @@
 
   W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })]); },
     close: close, hear: function (t) { return enabled() ? hear(t) : false; }, say: function (t, c) { if (enabled()) say(t, c); },
-    tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, talk: talkNow };
+    tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, talk: talkNow, hold: function () { cutSpeech(); } };
+  arm();
 })(window);

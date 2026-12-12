@@ -1,0 +1,205 @@
+# www_gaming
+  view:battery | H: Advanced settings
+     B: Connected · Back · Open Advanced · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  view:hardware | H: Advanced settings
+     B: Connected · Back · SHARE HARDWARE REPORT · ZRAM · Copy as Markdown · Open Advanced · Open Isolate · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  view:home | H: 63% · 2.0 GB · 2.10 GHz · 12%
+     B: Connected · Back · Hold · Test network speed · Device care · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  view:security | H: Network posture
+     B: Connected · Back · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  view:settings | H: LOOK · FEEL · INTERNET · Gaming
+     C: slider: Window
+     B: Connected · Back · System · Dark · Light · OLED · On · Off · High · Mid · Low · Check the connection · Licenses · Report a problem · Battery-saver 2s · Normal 1s · Live 250ms · Help · Keyboard shortcuts · Home · Hardware · Battery · Security · Tools · ‹ · ✦
+  view:setup | H: 63% · 2.0 GB · —
+     B: Connected · Back · Hold · Test network speed · Device care · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  view:support | H: Support
+     B: Connected · Back · Get support · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  view:system | H: Advanced settings
+     B: Connected · Back · Open Advanced · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  view:tools | H:
+     B: Connected · Back · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:about | H: i About Meridian Gaming · Gaming and monitoring · Offline on this phone Local only · About Meridian
+     B: Connected · Back · Contact Support · Website · Documentation · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:bench | H: Benchmark
+     B: Connected · Back · CPU single · CPU multi · GPU · RAM · Run all · History · Verify result · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:docs | H: Advanced tuning CPU, GPU, thermal and memory · Task killer Stop apps you are not using
+     B: Connected · Back · Open Tuning · Open Task killer · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:helper | H: The least power that still holds the game.
+     B: Connected · Back · Silicon Fingerprint not measured yet · Task lists 0 never · 0 ask · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:killer | H:
+     C: search: Tick the app (or apps) you want to use. Everything else that is runnin ; toggle: Keep Play services A system service most games use for login, cloud sa ; toggle: Also stop Samsung and system extras Bixby, Samsung Free, Tips, Samsung ; toggle: Keep it isolated while the app is open Core checks every 15 s and stop
+     B: Connected · Back · Isolate now · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:links | H: Links · Android How Android is built, the official developer docs, and open systems and tools for your phone. 7 · GPU and graphics Graphics and compute APIs, the group that defines them, and tools to see what your GPU supports. 12 · Hardware, overclocking and gaming Reviews, benchmarks and overclocking communities, plus the main hubs for PC and mobile games. 14
+     B: Connected · Back · GOGA PC game store with DRM-free games. · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:parallel | H: Parallel
+     B: Connected · Back · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:privacy | H: Your data is your own · 1. Zero servers and accounts · 2. Meridian Core · 3. Usage access · 4. Support mail
+     B: Connected · Back · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:profiles | H: Game profiles · Detected games
+     C: toggle: Auto-add new games (a game you install gets a profile by itself)
+     B: Connected · Back · Start watching · Add profile · Allow write settings · Allow Do Not Disturb access · Allow overlay bubble · Add any app · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:support | H: Support
+     B: Connected · Back · Get support · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+  more:tuning | H: Mesh heat stop
+     C: number: Stop at battery temperature (C) ; slider: Stop at battery temperature (C)
+     B: Connected · Back · − · + · Save heat stop · Scanning the phone... · Home · Hardware · System · Battery · Security · Tools · ‹ · ✦
+# www_parallel
+  view:apis | H: Put Termux to work.
+     B: Connected · Back · TERMUX Connected Ready for commands · Fixer · Plan · Console · Files · Labs · Scheduler · Fix recipes · Extensions · Home · Tools · ‹ · ✦
+  view:build | H: Care 7 · Languages 9 · Build tools 5 · Files 8 · Run 8 · Systems 2
+     B: Connected · Back · Node2 stepsRun JavaScript with Node.js. · Rust2 stepsThe Rust compiler. · Go2 stepsThe Go compiler. · Ruby2 stepsRuby. · PHP2 stepsPHP. · Lua2 stepsLua. · Java2 stepsA Java compiler. · Clang2 stepsThe C and C++ compiler. · jq2 stepsRead and filter JSON. · Tree2 stepsShow a folder as a tree. · Unzip1 stepOpen and make zip files. · Rsync2 stepsCopy folders. · Disk1 stepHow full the storage is. · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:console | H:
+     C: text: Type a command
+     B: Connected · ☰ Session 1 ▾ · Open Termux · Storage · Battery · Run · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:debug | H:
+     C: text: Debug a program
+     B: Connected · Back · Open file · Find source files · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:diagnose | H: Specification · optional, the engine writes it when this is empty · CURRENT CASE · COUNTERS · LAST PROVEN FIXES · TRAINING TRACES
+     C: text: Paste the error ; text: Describe a program. The engine writes its specification, then the test ; text: Specification · optional, the engine writes it when this is empty ; slider: Size 250 lines ; number: OR ANY SIZE, IN LINES (NO LIMIT; ABOVE ONE GO IT IS WRITTEN AND PROVEN ; slider: Program size 250 lines ; slider: Files (project mode above 1) 1 file ; slider: Faults per case 1 ; slider: Pause between cycles 10 s ; slider: Cycles until stopped
+     B: Connected · Back · Diagnose · Use last failed command · New · Clear history · Local · none · Online · none · Write it · Practice cases · A program you describe · Your code in the Sandbox · Auto feed · Off · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:files | H:
+     B: Connected · Back · Home · Downloads · Shared · DCIM · Models · Projects · Notes · Logs · Bin · Meridian · home · Up · Select · New project · New folder · New file · Reload · meridian-library · models · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:home | H: Put Termux to work.
+     B: Connected · Back · TERMUX Connected Ready for commands · Fixer · Plan · Console · Files · Labs · Scheduler · Fix recipes · Extensions · Home · Tools · ‹ · ✦
+  view:key | H: Put Termux to work.
+     B: Connected · Back · TERMUX Connected Ready for commands · Fixer · Plan · Console · Files · Labs · Scheduler · Fix recipes · Extensions · Home · Tools · ‹ · ✦
+  view:labs | H: Labs
+     C: select: Target This phone · read through Meridian Core's helper or Termux Andr ; slider: Pause between cycles ; slider: Cycles ; text: Repository (its Actions minutes pay) ; number: Virtual phone: Android API level ; text: Kernel branch
+     B: Connected · Back · Read again · New session · Test · Build · Reproduce · Engineer · Material · Library · Discover tests · Run all (22) · Auto feed · Start virtual phone · Start kernel build · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:plan | H: For this phone 6 · Termux basics 16 · AI on this phone 19 · Web and servers 23 · Developer tools 22 · Languages and builds 26 · Files and media 35 · Phone and system 43 · Linux desktop 7 · Care 7 · Languages 9 · Build tools 5 · Files 8 · Run 8 · Systems 2
+     C: text: Describe the job ; search: Search 191 plans and commands
+     B: Connected · Back · Write the steps · Node2 stepsRun JavaScript with Node.js. · Rust2 stepsThe Rust compiler. · Go2 stepsThe Go compiler. · Ruby2 stepsRuby. · PHP2 stepsPHP. · Lua2 stepsLua. · Java2 stepsA Java compiler. · Clang2 stepsThe C and C++ compiler. · Node.js+NPM3 stepsNode.js and npm. · Git+Curl3 stepsGit and curl. · Java JDK2 stepsOpenJDK 21. · jq2 stepsRead and filter JSON. · Tree2 stepsShow a folder as a tree. · Rsync2 stepsCopy folders. · Unzip1 stepOpen and make zip files. · Disk1 stepHow full the storage is. · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:settings | H: LOOK · FEEL · INTERNET · Parallel
+     C: slider: Window
+     B: Connected · Back · System · Dark · Light · OLED · On · Off · High · Mid · Low · Check the connection · Licenses · Report a problem · A− · A+ · Help · Keyboard shortcuts · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:setup | H: 1. Termux connection
+     B: Connected · Back · Check again · F-Droid · Termux:API · Update · Storage · Reload settings · Wake lock · Compilers · llama.cpp · Python · Node · Git · GPU · Readout · Download · SSH · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:support | H: Support
+     B: Connected · Back · Get support · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  view:tools | H:
+     B: Connected · Back · Installed · Update · Upgrade · Search · Show package · Apt cache · Repair · Reinstall core · Format · Python+Pip · Node.js+NPM · Rust · Go · Ruby · PHP · Lua · Java JDK · Clang · CMake · Make · C/C++ build-essential · Git · Docker CLI · Folders · Storage · Home files · Find · Disk use · Vim · Neovim · Micro · Ripgrep · jq · Tree · Unzip · Rsync · Curl · Wget · Local model · On-device AI · llama server · GPU compute · Python job · Node service · Web page · Media box · Remote shell · Debian · Ubuntu · Termux API · Fastfetch · btop · htop · tmux · Zsh · FFmpeg · SQLite · Nmap
+  more:about | H: i About Parallel · Deep Termux integration · Offline on this phone Local only · Local key security · Links · About Meridian
+     B: Connected · Back · Contact Support · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · GitHub ↗ · Your repositories ↗ · llama.cpp ↗ · llama.cpp releases ↗ · Termux packages ↗ · Termux on F-Droid ↗ · r/LocalLLaMA ↗ · r/termux ↗ · XDA Forums ↗ · Termux wiki ↗ · Stack Overflow ↗ · Website · Documentation · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  more:clients | H: Client mode · Add client
+     C: text: Client name ; text: Contact (optional)
+     B: Connected · Back · Add client · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  more:commands | H:
+     B: Connected · Back · Installed · Update · Upgrade · Search · Show package · Apt cache · Repair · Reinstall core · Format · Python+Pip · Node.js+NPM · Rust · Go · Ruby · PHP · Lua · Java JDK · Clang · CMake · Make · C/C++ build-essential · Git · Docker CLI · Folders · Storage · Home files · Find · Disk use · Vim · Neovim · Micro · Ripgrep · jq · Tree · Unzip · Rsync · Curl · Wget · Local model · On-device AI · llama server · GPU compute · Python job · Node service · Web page · Media box · Remote shell · Debian · Ubuntu · Termux API · Fastfetch · btop · htop · tmux · Zsh · FFmpeg · SQLite · Nmap
+  more:desk | H: Scheduler · Automatic tasks · Show command
+     C: select: What to run ; select: How often
+     B: Connected · Back · Schedule · Refresh · Stop all · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  more:docs | H: Getting Started How to bond with Termux · Troubleshooting Reading logs and solving errors · Online models Set up in Chat · Termux setup guide Prerequisites and commands
+     B: Connected · Back · Open Setup · Open Doctor · Open Chat · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  more:doctor | H:
+     B: Connected · Back · ICM heal · Network · Storage · Memory · Heat · Battery · Termux · Packages · Local model · Meridian Core · Permissions · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  more:fixes | H:
+     B: Connected · Back · Phantom processes · Android 14 checklist · Termux battery page · CPU and GPU · System check · Vulkan repair · Package lock · Broken install · Missing files · Core tools · Shebang · Repo check · Repo refresh · Package lists · Change mirror · Keyring · Certificates · X11 repo · Audit · API check · Phone report · Command cache · Reload Termux · Storage link · Clean cache · Temp folder · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  more:mesh | H:
+     B: Connected · Back · Installed · Update · Upgrade · Search · Show package · Apt cache · Repair · Reinstall core · Format · Python+Pip · Node.js+NPM · Rust · Go · Ruby · PHP · Lua · Java JDK · Clang · CMake · Make · C/C++ build-essential · Git · Docker CLI · Folders · Storage · Home files · Find · Disk use · Vim · Neovim · Micro · Ripgrep · jq · Tree · Unzip · Rsync · Curl · Wget · Local model · On-device AI · llama server · GPU compute · Python job · Node service · Web page · Media box · Remote shell · Debian · Ubuntu · Termux API · Fastfetch · btop · htop · tmux · Zsh · FFmpeg · SQLite · Nmap
+  more:pc | H: Debian or Ubuntu in Termux
+     B: Connected · Back · Check proot-distro · Install Debian · Open Debian · Install Ubuntu · Open Ubuntu · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  more:phone | H: Live monitor · Throttling now · Fixed performance mode · Enhanced CPU responsiveness · Heat guard · Game auto temperature control · Restricted device performance · Samsung Game Optimizing Service (GOS) · Phantom process killer · Stop Samsung game services now · Restore everything to factory · Highest-clock core · Lock all CPU clusters to max · Cap CPU 2 steps below max · Lock GPU to max · Cap GPU 2 steps below max · GPU driver and Vulkan · Termux adb (when Wireless debugging is on)
+     C: select: Now: — ; select: Now: — ; select: Now: — ; number: CPU limit °C ; number: GPU limit °C ; number: Battery limit °C ; select: When hot ; select: Now: — ; select: Now: — ; select: Now: — ; select: Now: — ; select: Now: —
+     B: Connected · Back · Read · Apply · Copy · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+  more:privacy | H: Your data is your own · 1. Zero servers and accounts · 2. Termux bonding · 3. Keys stay in Chat · 4. Support mail
+     B: Connected · Back · Home · Fixer · Plan · Console · Labs · Tools · ‹ · ✦
+# www_nullcloud
+  view:home | H: What should we write, learn or scrape today? · Any page, the way you need it.
+     C: text:
+     B: Connect · Go · Learn · Write · Scrape · MODEL Not running None yet · MODE Standalone Uses its own model · Open Model · Read a link · PDF · Paste text · Library · Home · Read · Model · ‹ · ✦
+  view:library | H: Your reads land here
+     B: Connect · Back · Read something · Home · Read · Library · Model · ‹ · ✦
+  view:read | H:
+     C: text: SOURCE ; text: Answer language (optional)
+     B: Connect · Back · Paste · PDF · Clear · Summarize · Bullet points · Key points · What it's about · Knowledge & facts · Recipe · How-to steps · Claims check · Simple words · Translate · Ask · Run on this phone · Home · Read · Library · Model · ‹ · ✦
+  view:settings | H: LOOK · FEEL · INTERNET
+     C: slider: Window ; text: Brave Search key ; text: SearXNG address
+     B: Connect · Back · System · Dark · Light · OLED · On · Off · High · Mid · Low · Check the connection · Licenses · Report a problem · Active · Manual only · Save · Clear fetch cache · Clear research list · Home · Read · Library · Model · ‹ · ✦
+  view:tools | H: Not right? Enter your phone · Or choose a file · Advanced
+     C: text: Phone name ; select: RAM2 GB3 GB4 GB6 GB8 GB10 GB12 GB16 GB18 GB24 GB ; text: Chip ; number: Threads ; number: GPU layers ; number: Context
+     B: Connect · Back · Always standalone · Save · Auto · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · LFM Open License · Download · 1.1 GB · Download · 1.6 GB · Apache 2.0 · Download · 5.3 GB · Find models on this phone · Choose model file (.gguf) · Start model · Install engine · Home · Read · Library · Model · ‹ · ✦
+# www
+  view:home | H:
+     C: text:
+     B: Connect · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦
+  sheet:about | H: ICM answers · QUESTIONS · LEGAL · About Meridian
+     C: text:
+     B: Connect · Explain like a senior engineer · Review this code · Summarise the files · Support: kalyx.solutions@proton.me · Website · Documentation · ‹ · ✦
+  sheet:adapters | H:
+     C: text:
+     B: Connect · Explain like a senior engineer · Review this code · Summarise the files · Weakest first · Strongest first · By name · Refresh · ‹ · ✦
+  sheet:cluster | H:
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦
+  sheet:family | H:
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦
+  sheet:files | H:
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦
+  sheet:fit | H: This phone now · Qwen3.5-4B
+     C: text:  ; select: KV cache for the estimate Each model's own setting f16 q8_0 q4_0
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Test · Read model details · ‹ · ✦
+  sheet:gh | H: OPEN ON GITHUB · Account · ADD A FILE TO YOUR MESSAGE
+     C: text:  ; text: Public repositories work without a token. A fine-grained token with re ; text: ADD A FILE TO YOUR MESSAGE
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · GitHub ↗ · Your repositories ↗ · llama.cpp ↗ · llama.cpp releases ↗ · Termux packages ↗ · Termux on F-Droid ↗ · Save token · Show files · ‹ · ✦
+  sheet:hf | H: OPEN ON HUGGINGFACE.CO · Account
+     C: text:  ; text: Public models download without a token. A read token adds gated models
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · Save token · Download models · ‹ · ✦
+  sheet:instructions | H:
+     C: text:  ; text: Sent with every message in every chat. Projects can add their own. ; select: Tone ; toggle: Me mode Your message is your permission: termux commands in the answer ; toggle: Online when local fails Off: your messages never leave this phone. On: ; toggle: Teacher Needs an online seat with a key (Settings › Seats). ; toggle: ICM headings Answer under Inputs, Process, Outputs
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Export training data (0) · Save · ‹ · ✦
+  sheet:kpack | H:
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦
+  sheet:lab | H:
+     C: text:  ; select: Model Qwen3.5-4B
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Speed · Tests · Store · Run the live speed test · ‹ · ✦
+  sheet:lessons | H: English dictionary · KEPT LESSONS · 0 · LESSONS BY BRANCH
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Install (about 30 MB) · Read the library · ‹ · ✦
+  sheet:memory | H:
+     C: text:  ; text: Add
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Add · ‹ · ✦
+  sheet:mesh | H: Model files rename, move, download, models per chat · Qwen3.5-4B · Name and size · ADD A MODEL · Add one file by its path · BROWSE · GET A MODEL FROM HUGGING FACE
+     C: text:  ; toggle:  ; toggle:  ; toggle:  ; toggle: In mesh ; text: NAME ; number: SIZE (BILLIONS) ; text: Look here ; text: Add one file by its path ; text: DEFAULT MODELS FOLDER (USED FOR FILE NAMES WITHOUT A PATH) ; text: Search
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Models · llama.cpp · Build · Drivers · Presets · Pipeline · Focus · Heat Guard · CPU · Memory · Phone · 1 — empty · 2 — empty · 3 — empty · Qwen3.5-4B Q4_K_M · 4.5B ~/models · 1 · 2 · 3 · × · Find models · Fit check · Start search services · Build / resume index · Stop · Refresh status · Talk · ✓ Quick questions · ✓ Code and reasoning · Hard thinking · Load now · Speed test · Remove · Move to… · Copy to… · Find models on this phone · Look here · Add this file · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · Search · ‹ · ✦
+  sheet:online | H: Provider · ANSWERS · PRIVACY · SEATS · Seat 1 · chosen · Seat 2 · Seat 3
+     C: text:  ; toggle: Answer online Off. Nothing is sent online until you switch this on. ; select: Online provider ; text: Model id ; text: API key ; select: Quality ; number: Step budget (tool rounds) ; number: Cost cap per answer (USD, 0 = off) ; toggle: ICM answers Inputs, Process, Outputs; unknowns labelled. ; toggle: Block online without a VPN No VPN is running now. ; text: Your VPN config ; toggle: In ; toggle: In ; select: Provider for Seat 2 ; text: Groq OpenRouter Mistral Cerebras NVIDIA NIM OpenAI Grok (xAI) Custom ; toggle: In ; select: Provider for Seat 3 ; text: Groq OpenRouter Mistral Cerebras NVIDIA NIM OpenAI Grok (xAI) Custom ; text: Add
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Get a key · Official limits · Save · Save to Termux home · Android VPN settings · Online · Local · Add · ‹ · ✦
+  sheet:phone | H: Model files rename, move, download, models per chat · Qwen3.5-4B · Name and size · ADD A MODEL · Add one file by its path · BROWSE · GET A MODEL FROM HUGGING FACE
+     C: text:  ; toggle:  ; toggle:  ; toggle:  ; toggle: In mesh ; text: NAME ; number: SIZE (BILLIONS) ; text: Look here ; text: Add one file by its path ; text: DEFAULT MODELS FOLDER (USED FOR FILE NAMES WITHOUT A PATH) ; text: Search
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Models · llama.cpp · Build · Drivers · Presets · Pipeline · Focus · Heat Guard · CPU · Memory · Phone · 1 — empty · 2 — empty · 3 — empty · Qwen3.5-4B Q4_K_M · 4.5B ~/models · 1 · 2 · 3 · × · Looking… · Fit check · Start search services · Build / resume index · Stop · Refresh status · Talk · ✓ Quick questions · ✓ Code and reasoning · Hard thinking · Load now · Speed test · Remove · Move to… · Copy to… · Look here · Add this file · Hugging Face · GGUF trending ↗ · ggml-org (llama.cpp's own) ↗ · Unsloth GGUF ↗ · bartowski GGUF ↗ · ModelScope ↗ · Ollama library ↗ · Hugging Face · your account ↗ · Search · ‹ · ✦
+  sheet:pick | H:
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦
+  sheet:plus | H:
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Image · File or .zip · From Files · Prompt · Search the web · Web settings · From GitHub · ‹ · ✦
+  sheet:projects | H:
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · New project · ‹ · ✦
+  sheet:prompts | H:
+     C: text:  ; text: Summarise the files Summarise every attached file in 3 bullet points e ; text: Summarise the files Summarise every attached file in 3 bullet points e
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Use · × · Save prompt · ‹ · ✦
+  sheet:recipes | H: BUILD RECIPES (ONLINE AGENT, IN TERMUX)
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Sync library · Open Termux · Browse the recipe pack (0 cards) · Copy · ‹ · ✦
+  sheet:settings | H: LOOK · FEEL · INTERNET · MODELS · Local models · DATA
+     C: text:  ; slider: Window
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · System · Dark · Light · OLED · On · Off · High · Mid · Low · Check the connection · Licenses · Report a problem · Local models · Online (BYOK) · Fit check · Delete all chats · ‹ · ✦
+  sheet:skills | H: Sub-branches
+     C: text:  ; toggle: 1. Foundations of Knowledge 4 sub-branches · 6 skill cards ; toggle: 2. Natural and Formal Sciences 6 sub-branches · 11 skill cards ; toggle: 3. Life and Health Sciences 6 sub-branches · 6 skill cards ; toggle: 4. Engineering and Technology 7 sub-branches · 3 skill cards ; toggle: 5. Computing and Artificial Intelligence 10 sub-branches · 39 skill ca ; toggle: 6. Human and Social Sciences 7 sub-branches · 5 skill cards ; toggle: 7. Humanities and Languages 5 sub-branches · 6 skill cards ; toggle: 8. Arts, Design and Creative Practice 5 sub-branches · 35 skill cards ; toggle: 9. Business, Economics and Finance 3 sub-branches · 18 skill cards ; toggle: 10. Law, Governance and Ethics 3 sub-branches · 4 skill cards ; toggle: 11. Practical, Industrial and Vocational Skills 3 sub-branches · 4 ski ; toggle: 12. Emerging and Interdisciplinary Knowledge 2 sub-branches · 2 skill  ; toggle: 13. Universal Operating Principles 6 sub-branches · 7 skill cards
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦
+  sheet:tconnect | H: The setup line
+     C: text:  ; text: It turns on allow-external-apps in ~/.termux/termux.properties, reload
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Check the link · ‹ · ✦
+  sheet:termux | H:
+     C: text:
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · ‹ · ✦
+  sheet:tfiles | H:
+     C: text:  ; text: Find
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Home · Download · Models · Meridian · Phone · Camera · Documents · Trash · Big files · Recent · Refresh · Find · ‹ · ✦
+  sheet:web | H:
+     C: text:  ; select: When ; select: Search engine ; text: Brave Search API key (optional)
+     B: Connected · Explain like a senior engineer · Review this code · Summarise the files · Save · Import from Termux keys.env · ‹ · ✦

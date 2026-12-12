@@ -1,7 +1,7 @@
 # Media
 
-The media engine. Two stations: the page, and the painter. Parallel shows the page. It does not own models, files or the conversation.
+The media engine. Three stations: the page, the painter, and the diagram. Parallel shows the page. The diagram is facts a station already has, drawn by the same painter when they fit. It does not own models, files or the conversation.
 
 <!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
-2 stations: 2 built. The full list with evidence is in docs/INVENTORY.md.
+3 stations: 3 built. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->

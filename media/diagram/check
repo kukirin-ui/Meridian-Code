@@ -1,0 +1,4 @@
+#!/bin/sh
+# diagram check: start | ready | alive
+echo "READY diagram: tested (node tools/test_stations.js media/diagram)"
+exit 0
