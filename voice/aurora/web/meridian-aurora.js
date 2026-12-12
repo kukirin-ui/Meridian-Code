@@ -819,11 +819,29 @@
   /* 3.0.12: at start her button and one look (first meeting, a tour going on); then nothing until you tap her or say her name */
   /* 3.0.32 Aurora speaks in every app, not only in Core: what she says is in Core's shared state (aurora/state "told"), so
      a thing said in one app is not said again in another for 6 hours; Gaming's benchmark offer works again (its own page) */
-  function start() { button(); setTimeout(function () { layout(); meet(); }, core() ? 2500 : 1800); setInterval(function () { idle(notice); }, core() ? 60000 : 90000); }
+  /* her master switch (Core › Aurora, Core data auralis/enabled): off means no button, no meeting, nothing that speaks up,
+     in every app; looked at again whenever the page comes back to the front */
+  function enabled() { var d = data(); try { return !d || String(d.get("auralis", "enabled") || "1") !== "0"; } catch (e) { return true; } }
+  var started = false, timer = 0;
+  function start() {
+    if (!enabled()) { off(); return; }
+    if (started) return; started = true;
+    button(); setTimeout(function () { if (enabled()) { layout(); meet(); } }, core() ? 2500 : 1800);
+    timer = setInterval(function () { if (enabled()) idle(notice); else off(); }, core() ? 60000 : 90000);
+  }
+  function off() {
+    if (!started) return; started = false;
+    try { close(); } catch (e) { }
+    if (timer) { clearInterval(timer); timer = 0; }
+    ["mau", "mau-btn", "mau-ring"].forEach(function (id) { var e = D.getElementById(id); if (e && e.parentNode) e.parentNode.removeChild(e); });
+    box = btn = ring = null;
+  }
+  D.addEventListener("visibilitychange", function () { if (D.hidden) return; dataAt = 0; if (enabled()) start(); else off(); });
   /* 3.0.12: she starts once the page has drawn its first frame and is idle: nothing of hers asks Core before the screen shows */
   function afterPaint(f) { if (W.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(function () { idle(f); }, 0); }); else idle(f); }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", function () { afterPaint(start); }); else afterPaint(start);
 
-  W.MeridianAurora = { open: function () { var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })]); },
-    close: close, hear: hear, say: say, tour: function () { step(true); }, state: load, screen: screen, check: notice, facts: facts };
+  W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })]); },
+    close: close, hear: function (t) { return enabled() ? hear(t) : false; }, say: function (t, c) { if (enabled()) say(t, c); },
+    tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts };
 })(window);

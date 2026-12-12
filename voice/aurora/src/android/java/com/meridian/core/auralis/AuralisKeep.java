@@ -27,6 +27,22 @@ public final class AuralisKeep {
     public static void setWanted(Context c, boolean on) { prefs(c).edit().putBoolean("listen", on).apply(); if (on) cancelNote(c); }
     public static boolean permission(Context c) { return c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
 
+    /** Aurora's master switch (meridian.voice.aurora.AuroraPower): on unless you turned her off in Core › Aurora */
+    public static boolean enabled(Context c) { return prefs(c).getBoolean("enabled", true); }
+    /** off: listening stops and is no longer wanted, her voice is hushed, the restore notice goes; the apps read auralis/enabled
+     *  and hide her button. What she learned and her settings stay. On: nothing starts by itself; you start listening. */
+    public static void setEnabled(Context c, boolean on) {
+        prefs(c).edit().putBoolean("enabled", on).apply();
+        if (!on) {
+            setWanted(c, false);
+            AuralisService s = AuralisService.self;
+            if (s != null) s.stopAll();
+            try { AuralisVoice.hush(); } catch (Throwable ignored) { }
+            cancelNote(c);
+        }
+        try { com.meridian.core.data.FamilyDataProvider.write(c, Auralis.NS, "enabled", on ? "1" : "0"); } catch (Throwable ignored) { }
+    }
+
     /** the service started with op "resume" (a tap on the notification, another family app's PendingIntent) */
     public static PendingIntent pending(Context c) {
         return PendingIntent.getForegroundService(c.getApplicationContext(), 3, new Intent(c.getApplicationContext(), AuralisService.class).putExtra("op", "resume"),
@@ -35,7 +51,7 @@ public final class AuralisKeep {
 
     /** what to do now; visible: Core has a screen in front. Returns the act done. */
     public static EarsKeep.Act resume(Context c, boolean visible, String why) {
-        EarsKeep.Act act = EarsKeep.decide(wanted(c), AuralisService.running(), permission(c), visible);
+        EarsKeep.Act act = meridian.voice.aurora.AuroraPower.decide(enabled(c), wanted(c), AuralisService.running(), permission(c), visible);
         if (act == EarsKeep.Act.START) {
             try { c.startForegroundService(new Intent(c, AuralisService.class).putExtra("op", "resume")); }
             catch (Throwable t) { Log.w("Auralis", "ears not started again (" + why + "): " + t); note(c); }

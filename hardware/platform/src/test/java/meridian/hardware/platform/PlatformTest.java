@@ -137,4 +137,29 @@ public final class PlatformTest {
         assertEquals("6.6.50-android15-8-31998796-abS942BXXU1AYA1", k.get("release"));
         assertEquals("#1 SMP PREEMPT", k.get("version"));
     }
+
+    /** every row: when, how far it is proven, and what follows from it; a measured run is the only "verified" */
+    @SuppressWarnings("unchecked")
+    @Test public void everyRowSaysHowFarItIsProvenAndWhatFollows() throws Exception {
+        String meas = "==SRC app\n==MEASURED\nB|8080|chat|MiniCPM5-15B.gguf|gpu|server|true|412.0|18.5|2310|1765000000000|OBSERVED\nB|8081|chat|Qwen3-1.7B.gguf|cpu|server|false|0|0|0|1765000000000|SOURCE\n";
+        Map<String, Object> p = Platform.build(res("app-read.txt") + res("shell-read.txt") + meas, 2000L, "k");
+        Map<String, Object> m = row(p, "measured", "Port 8080 · gpu build");
+        assertEquals("verified", m.get("verification"));
+        assertEquals(1765000000000L, ((Number) m.get("at")).longValue());
+        assertEquals("MiniCPM5-15B.gguf · reading 412.0 t/s · writing 18.5 t/s · 2310 MB RAM", m.get("v"));
+        assertTrue(String.valueOf(m.get("limitation")).contains("real use has not confirmed"));
+        Map<String, Object> caps = (Map<String, Object>) ((Map<String, Object>) p.get("caps")).get("measured");
+        assertEquals(true, caps.get("gpuRan")); assertEquals(false, caps.get("cpuRan"));
+        Map<String, Object> gpu = row(p, "gpu", "GPU");
+        assertEquals("observed", gpu.get("verification")); assertEquals(2000L, ((Number) gpu.get("at")).longValue());
+        Map<String, Object> fp = row(p, "engine", "Vulkan fp16");
+        assertEquals("inferred", fp.get("verification"));
+        assertEquals("ggml-vulkan can run fp16 shaders.", fp.get("capability"));
+        assertTrue(String.valueOf(fp.get("limitation")).contains("a run of the GPU build proves it"));
+        assertTrue(String.valueOf(row(p, "engine", "Vulkan matrix cores").get("limitation")).startsWith("No cooperative-matrix path"));
+        assertEquals("Android does not tell apps the RAM type.", row(p, "memory", "RAM type").get("limitation"));
+        assertEquals("", row(p, "memory", "RAM type").get("verification"));
+        Map<String, Object> app = Platform.build(res("app-read.txt"), 1L, "k");
+        assertTrue(String.valueOf(row(app, "gpu", "GPU").get("limitation")).startsWith("Needs wireless debugging"));
+    }
 }

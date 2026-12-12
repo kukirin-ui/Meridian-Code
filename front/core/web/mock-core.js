@@ -86,11 +86,14 @@
     sections: [
       { id: "identity", title: "Device Identity", rows: [{ k: "Marketing name", v: "Galaxy S26", src: "prop" }, { k: "Model", v: "SM-S942B", src: "prop" }, { k: "Device", v: "m1s", src: "app" }] },
       { id: "soc", title: "SoC Information", rows: [{ k: "SoC", v: "s5e9965", src: "prop" }, { k: "SoC maker", v: "Samsung", src: "prop" }, { k: "Chip name", v: "", src: "none", need: "shell" }] },
-      { id: "gpu", title: "GPU Architecture", rows: [{ k: "GPU", v: "Samsung Xclipse 960", src: "shell" }, { k: "Subgroup size", v: "64", src: "shell" }, { k: "Vendor", v: "Samsung", src: "derived" }] },
+      { id: "gpu", title: "GPU Architecture", rows: [{ k: "GPU", v: "Samsung Xclipse 960", src: "shell", verification: "observed" }, { k: "Subgroup size", v: "64", src: "shell", verification: "observed" }, { k: "Vendor", v: "Samsung", src: "derived", verification: "inferred" }] },
+      { id: "engine", title: "For the AI Engine", rows: [{ k: "Vulkan fp16", v: "yes", src: "derived", verification: "inferred", capability: "ggml-vulkan can run fp16 shaders.", limitation: "The driver's answer to Android; a run of the GPU build proves it." }, { k: "Vulkan matrix cores", v: "no", src: "derived", verification: "inferred", limitation: "No cooperative-matrix path for ggml-vulkan." }] },
+      { id: "measured", title: "Measured by Meridian", rows: [{ k: "Port 8080 · gpu build", v: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf · reading 412.0 t/s · writing 18.5 t/s · 2310 MB RAM", src: "measured", verification: "verified", at: Date.now() - 86400000, capability: "This build ran on this phone with these numbers.", limitation: "Measured by a benchmark; real use has not confirmed it yet." }] },
       { id: "npu", title: "NPU & AI Acceleration", rows: [{ k: "NPU", v: "Samsung NPU (Exynos AI)", src: "shell" }, { k: "Used by Meridian", v: "Not used: reached through Samsung's runtime, not llama.cpp.", src: "derived" }] },
       { id: "memory", title: "Memory Architecture", rows: [{ k: "RAM (the kernel's total)", v: "11,264 MB", src: "sys" }, { k: "RAM type", v: "", src: "none" }] }
     ], props: { "ro.soc.model": "s5e9965", "ro.product.model": "SM-S942B" }, features: "fp asimd asimddp i8mm bf16 sve2 sme2" };
-  var mockT0 = Date.now(), mockTheme = null;
+  var mockT0 = Date.now(), mockTheme = null, mockAu = { enabled: true, on: false, permission: true, wake: { on: true, high: false, status: "off" }, voice: { ready: true, speaking: false, bargeIn: true }, learning: true, revision: 4, pending: 2,
+    models: { ears: { title: "Her ears (speech to text)", ready: true, mb: 70 }, wake: { title: "Wake word", ready: true, mb: 4 }, voice: { title: "Her voice", ready: false, mb: 64 } } };
   function mockTlm() {
     var t = (Date.now() - mockT0) / 1000, w = function (a, b, p) { return Math.round((a + b * Math.sin(t / p)) * 10) / 10; };
     return { at: Date.now(), zones: [], cpu: w(41, 4, 9), gpu: w(37, 3, 13), battery: w(31, 1, 30), status: 0, memTotal: 11534336, memAvail: Math.round(4300000 + 600000 * Math.sin(t / 17)),
@@ -133,6 +136,17 @@
     else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000, memory: "NORMAL, 2310 of 11400 MB free (20.3%), Core 212 MB", battery: 312 };
     else if (method === "platform.profile") r = mockPlat;
     else if (method === "theme.current") r = mockTheme;
+    else if (method === "aurora") {
+      var aop = a.op, aa = a.args || {};
+      if (!mockAu.enabled && ["power", "state", "models", "profile", "proposals", "ledger", "stop", "hush"].indexOf(aop) < 0) r = { ok: false, off: true, why: "Aurora is off. Turn her on in Core › Aurora." };
+      else if (aop === "power") { mockAu.enabled = !!aa.on; if (!aa.on) mockAu.on = false; r = Object.assign({ ok: true }, mockAu); }
+      else if (aop === "state") r = Object.assign({ ok: true }, mockAu);
+      else if (aop === "start") { mockAu.on = true; r = { ok: true }; }
+      else if (aop === "stop") { mockAu.on = false; r = { ok: true }; }
+      else if (aop === "wake") { if (aa.on != null) mockAu.wake.on = aa.on; if (aa.high != null) mockAu.wake.high = aa.high; r = { ok: true }; }
+      else if (aop === "proposals") r = { ok: true, proposals: [{ key: "endSilenceMs", value: 700, current: 900 }] };
+      else r = { ok: true };
+    }
     else if (method === "data.pub") { if (a.port === "prm.theme") { mockTheme = JSON.parse(a.v); r = { ok: true }; } else r = { ok: false, why: "Core's page publishes only the theme here" }; }
     else if (method === "knowledge.state") r = { ok: true, mind: { ok: true, card: 412, ctx: 30, skill: 13, outcomes: 905, retired: 17 }, trust: { OBSERVED: 61, SOURCE: 140, UNVERIFIED: 220, VERIFIED: 4 },
       look: { oldOutcomes: 120, freeShare: 0.04, cards: 425, failing: 3, oldRetired: 2 }, fixes: { ok: true, total: 57, byLang: { python: 31, bash: 14, c: 12 }, bySource: { generator: 40, diagnose: 17 } } };

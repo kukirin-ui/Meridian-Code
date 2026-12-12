@@ -21,3 +21,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :voice:aurora:test (AuralisLogicTest numbersBecomeWords, whichSentencesAreForHer, pitchOnKnownTonesAndSilenceIsNoSpeech)
 3. Learning applies only what the owner approves, and can go back.  
    Checked by: gradle :voice:aurora:test (AuralisLogicTest learningAppliesOnlyWhatYouApproveAndGoesBack)
+8. Her master switch (Core › Aurora): off means no listening, no wake word, no voice, no learning and no button in any app; the microphone is released and nothing starts again after an update or a restart; reads stay allowed and what she learned is kept.  
+   Checked by: gradle :voice:aurora:test (AuroraPowerTest); node tools/test_stations.js voice/aurora (aurorapowertest.js); node tools/test_stations.js front/core (uefitest.js)
+

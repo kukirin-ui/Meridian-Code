@@ -44,6 +44,11 @@ ok(/data-platsec="identity"/.test(p.html()) && /Device Identity/.test(p.html()) 
 p.c.click("data-platsec", "gpu");
 ok(/<table class="u-tbl">/.test(p.html()) && /u-src shell">SHELL/.test(p.html()) && /u-src derived">DERIVED/.test(p.html()), "a section is a table, each value with where it came from");
 
+p.c.click("data-plat", "back"); p.c.click("data-platsec", "measured");
+ok(/u-ver verified">VERIFIED/.test(p.html()) && /✓ This build ran on this phone/.test(p.html()) && /✕ Measured by a benchmark/.test(p.html()) && /u-at/.test(p.html()), "a row shows how far it is proven, what follows from it, what is not proven, and when it was measured");
+p.c.click("data-plat", "back");
+ok(/1 verified \(Meridian measured them\)/.test(p.html()), "the Platform tab counts verified, observed and inferred rows", (p.html().match(/Rows:[^<]*/) || [""])[0]);
+
 const a = page("?mock=1&ready=1&level=app");
 a.c.coreView("platform"); a.c.click("data-platsec", "soc");
 ok(/needs wireless debugging/.test(a.html()), "at app level a row only the shell reads says it needs wireless debugging");
@@ -85,6 +90,16 @@ ok(/Suite theme/.test(p.html()) && /now → Dracula/.test(p.html()), "a chosen t
 p.c.click("data-save", "1");
 const th = JSON.parse(p.c.MeridianCore.call("theme.current", "{}"));
 ok(th && th.name === "Dracula" && th.v === 1, "Save publishes it for the suite (prm.theme)", JSON.stringify(th));
+p.c.coreView("aurora");
+ok(/data-au-power="off"/.test(p.html()) && /Start listening/.test(p.html()) && /Wake word/.test(p.html()) && /Her voice/.test(p.html()), "Aurora: her master switch, listening, wake word, voice, learning and what is on the phone");
+p.c.click("data-au", "start");
+ok(/She is listening/.test(p.html()) && /Stop listening/.test(p.html()), "listening starts from Core");
+p.c.click("data-au-power", "off");
+ok(/Off in all five apps/.test(p.html()) && !/Start listening/.test(p.html()) && !/Stop listening/.test(p.html()), "Off: nothing of hers is offered, and listening stopped");
+const st2 = JSON.parse(p.c.MeridianCore.call("aurora", JSON.stringify({ op: "start" })));
+ok(st2.ok === false && st2.off === true, "while she is off, Core refuses to start her");
+p.c.click("data-au-power", "on");
+ok(/Start listening/.test(p.html()), "On again: she is where she was, nothing starts by itself");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
 console.log(fails ? fails + " failed" : "all passed");

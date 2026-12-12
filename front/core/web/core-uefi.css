@@ -94,6 +94,12 @@ canvas.u-graph { display: block; width: 100%; height: 64px; margin-top: 6px; }
 .u-src { font: 700 8.5px/1 var(--u-sans); letter-spacing: .1em; padding: 2px 4px; border: 1px solid var(--u-line2); color: var(--u-mut); font-style: normal; }
 .u-src.shell { color: var(--u-a); border-color: color-mix(in srgb, var(--u-a) 55%, transparent); }
 .u-src.derived { color: var(--u-b); border-color: color-mix(in srgb, var(--u-b) 55%, transparent); }
+.u-ver { font: 700 8.5px/1 var(--u-sans); letter-spacing: .1em; padding: 2px 4px; margin-right: 4px; font-style: normal; border: 1px solid var(--u-line2); color: var(--u-mut); }
+.u-ver.verified { color: var(--u-ok); border-color: color-mix(in srgb, var(--u-ok) 55%, transparent); }
+.u-ver.inferred { color: var(--u-b); border-color: color-mix(in srgb, var(--u-b) 50%, transparent); }
+.u-cap, .u-lim, .u-at { font: 11px/1.35 var(--u-sans); margin-top: 3px; }
+.u-cap { color: var(--u-ok); } .u-lim { color: var(--u-warn); } .u-at { color: var(--u-dim); font-family: var(--u-mono); }
+.u-tbl td.s { line-height: 1.9; }
 .u-menu { display: flex; flex-direction: column; }
 .u-menu button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 6px; border-bottom: 1px solid var(--u-line); }
 .u-menu button::before { content: "▸"; color: var(--u-a); font-size: 11px; }

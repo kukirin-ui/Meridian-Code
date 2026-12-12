@@ -14,6 +14,7 @@ import android.os.Bundle;
 public class AuralisStart extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (!AuralisKeep.enabled(this)) { finish(); overridePendingTransition(0, 0); return; }   /* Aurora is off: nothing starts */
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) go();
         else requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 44);
     }
