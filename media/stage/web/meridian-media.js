@@ -5,6 +5,7 @@
    wrong, repairs, and a pass is saved. A clean SVG is checked and shown. It never names a port, a model file or a setting.
      MeridianMedia.make(kind, ask) -> { ok, kind, code, png, frames, svg, hz, note, why }
      MeridianMedia.solve(kind, ask, hooks) -> Promise of that, plus steps and cards.
+     MeridianMedia.openFile(name, bytes, file) -> Promise. The file opener. A photograph comes back with its size and average colour.
      MeridianMedia.html()          the page
      MeridianMedia.wire(root)      its buttons, after the page is drawn */
 (function (W) {
@@ -523,66 +524,84 @@
     return W.btoa(s);
   }
   function decodePhoto(file, done) {
-    if (typeof document === "undefined" || typeof W.Image !== "function") { done(null); return; }
-    var url = (W.URL || W.webkitURL).createObjectURL(file), img = new W.Image();
+    if (typeof document === "undefined" || typeof W.Image !== "function" || file == null || file === "") { done(null); return; }
+    var url, own = false;
+    if (typeof file === "string") url = file;
+    else {
+      try { url = (W.URL || W.webkitURL).createObjectURL(file); own = true; }
+      catch (e0) { done(null); return; }
+    }
+    var img = new W.Image();
     img.onload = function () {
       var w = Math.max(8, Math.min(320, img.naturalWidth || img.width || 8)), h = Math.max(8, Math.min(320, img.naturalHeight || img.height || 8));
       var c = document.createElement("canvas"); c.width = w; c.height = h;
       var g = c.getContext && c.getContext("2d");
       if (!g) { done(null); return; }
       g.drawImage(img, 0, 0, w, h);
-      try { (W.URL || W.webkitURL).revokeObjectURL(url); } catch (e) { }
+      if (own) { try { (W.URL || W.webkitURL).revokeObjectURL(url); } catch (e1) { } }
       var d = g.getImageData(0, 0, w, h).data;
       done({ w: w, h: h, rgba: b64bytes(d), avg: colourOf(d, 32) });
     };
-    img.onerror = function () { done(null); };
+    img.onerror = function () { if (own) { try { (W.URL || W.webkitURL).revokeObjectURL(url); } catch (e2) { } } done(null); };
     img.src = url;
+  }
+  /* One opener. The page paints what this returns. Chat asks it for the facts and does not paint a second time. */
+  function openFile(name, bytes, file) {
+    return new Promise(function (resolve) {
+      var R = W.MeridianRender;
+      if (!R || typeof R.openFile !== "function") { resolve({ ok: false, why: "The renderer is not on this page." }); return; }
+      var opened = R.openFile(name, bytes) || {};
+      if (opened.kind !== "photo") { resolve(opened); return; }
+      decodePhoto(file, function (photo) {
+        if (!photo) { resolve({ ok: false, kind: "photo", why: "The photograph could not be read on this page." }); return; }
+        resolve({ ok: true, kind: "photo", w: photo.w, h: photo.h, avg: photo.avg, rgba: photo.rgba, line: photoLine(photo) });
+      });
+    });
   }
   function openBytes(box, file, bytes) {
     var R = W.MeridianRender, log = [{ pct: 10, line: "Read " + file.name + "." }];
-    function add(pct, line) { log.push({ pct: pct, line: line }); showWork(box, log); return log.slice(); }
-    if (!R || typeof R.openFile !== "function") { add(10, "The renderer is not on this page."); show(box, { ok: false, why: "The renderer is not on this page.", work: log }); return; }
-    var opened = R.openFile(file.name, bytes) || {};
-    if (opened.kind === "blend" || (!opened.ok && opened.kind !== "photo" && opened.kind !== "mesh" && opened.kind !== "audio" && opened.kind !== "video")) {
-      add(30, "Tool: MeridianRender.openFile. " + (opened.why || "The file was not opened."));
-      show(box, { ok: false, why: opened.why || "The file was not opened.", work: log });
-      return;
-    }
-    if (opened.kind === "mesh" && opened.scene) {
-      add(40, "Tool: MeridianRender.openFile. An OBJ mesh.");
-      add(70, "Painting the mesh. Tool: MeridianRender.");
-      var pic = R.render(opened.scene); pic.kind = "scene3d"; pic.rendered = !!pic.ok; pic.note = (pic.note || "") + " From " + file.name + ".";
-      add(pic.ok ? 100 : 70, pic.ok ? "Painted." : (pic.why || "Nothing was painted."));
-      pic.work = log; show(box, pic); return;
-    }
-    if (opened.kind === "audio" && opened.ok) {
-      add(100, "Tool: MeridianRender.openFile. A WAV, " + (Math.round((opened.seconds || 0) * 10) / 10) + " s.");
-      show(box, { ok: true, kind: "audio", code: "/* " + file.name + " */\n", png: "", frames: [], wav: opened.wav, hz: opened.hz || 440, rendered: true, work: log, note: "Opened a WAV, " + (Math.round((opened.seconds || 0) * 10) / 10) + " s." });
-      return;
-    }
-    if (opened.kind === "video" && opened.ok && (W.URL || W.webkitURL)) {
-      add(100, "Tool: MeridianRender.openFile. A movie container" + (opened.seconds ? ", " + (Math.round(opened.seconds * 10) / 10) + " s" : "") + (opened.sound ? ", with a sound track" : ", no sound track found") + ". The page plays it. The pictures were not decoded here.");
-      var url = (W.URL || W.webkitURL).createObjectURL(file);
-      show(box, { ok: true, kind: "video", code: "/* " + file.name + " */\n", png: "", frames: [], videoUrl: url, wav: "", rendered: true, work: log, note: "Opened a movie" + (opened.seconds ? ", " + (Math.round(opened.seconds * 10) / 10) + " s" : "") + (opened.sound ? ", with a sound track" : ", no sound track found") + ". With sound plays the picture and the sound together. No new movie file is written." });
-      return;
-    }
-    if (opened.kind === "photo") {
-      add(40, "Tool: MeridianRender.openFile. Named as a photograph. Decoding with the page image reader.");
-      decodePhoto(file, function (photo) {
-        if (!photo) { add(40, "The photograph could not be read on this page."); show(box, { ok: false, why: "The photograph could not be read on this page.", work: log }); return; }
-        add(70, "Measured. " + photoLine(photo) + "Tool: colourOf.");
+    function add(pct, line) { log.push({ pct: pct, line: line }); showWork(box, log); }
+    openFile(file.name, bytes, file).then(function (opened) {
+      opened = opened || {};
+      if (opened.kind === "blend" || (!opened.ok && opened.kind !== "photo" && opened.kind !== "mesh" && opened.kind !== "audio" && opened.kind !== "video")) {
+        add(30, "Tool: MeridianRender.openFile. " + (opened.why || "The file was not opened."));
+        show(box, { ok: false, why: opened.why || "The file was not opened.", work: log });
+        return;
+      }
+      if (opened.kind === "mesh" && opened.scene) {
+        add(40, "Tool: MeridianRender.openFile. An OBJ mesh.");
+        add(70, "Painting the mesh. Tool: MeridianRender.");
+        var pic = R.render(opened.scene); pic.kind = "scene3d"; pic.rendered = !!pic.ok; pic.note = (pic.note || "") + " From " + file.name + ".";
+        add(pic.ok ? 100 : 70, pic.ok ? "Painted." : (pic.why || "Nothing was painted."));
+        pic.work = log; show(box, pic); return;
+      }
+      if (opened.kind === "audio" && opened.ok) {
+        add(100, "Tool: MeridianRender.openFile. A WAV, " + (Math.round((opened.seconds || 0) * 10) / 10) + " s.");
+        show(box, { ok: true, kind: "audio", code: "/* " + file.name + " */\n", png: "", frames: [], wav: opened.wav, hz: opened.hz || 440, rendered: true, work: log, note: "Opened a WAV, " + (Math.round((opened.seconds || 0) * 10) / 10) + " s." });
+        return;
+      }
+      if (opened.kind === "video" && opened.ok && (W.URL || W.webkitURL)) {
+        add(100, "Tool: MeridianRender.openFile. A movie container" + (opened.seconds ? ", " + (Math.round(opened.seconds * 10) / 10) + " s" : "") + (opened.sound ? ", with a sound track" : ", no sound track found") + ". The page plays it. The pictures were not decoded here.");
+        var url = (W.URL || W.webkitURL).createObjectURL(file);
+        show(box, { ok: true, kind: "video", code: "/* " + file.name + " */\n", png: "", frames: [], videoUrl: url, wav: "", rendered: true, work: log, note: "Opened a movie" + (opened.seconds ? ", " + (Math.round(opened.seconds * 10) / 10) + " s" : "") + (opened.sound ? ", with a sound track" : ", no sound track found") + ". With sound plays the picture and the sound together. No new movie file is written." });
+        return;
+      }
+      if (opened.kind === "photo") {
+        add(40, "Tool: MeridianRender.openFile. Named as a photograph. Decoding with the page image reader.");
+        if (!opened.ok) { add(40, "The photograph could not be read on this page."); show(box, { ok: false, why: "The photograph could not be read on this page.", work: log }); return; }
+        add(70, "Measured. " + (opened.line || "") + "Tool: colourOf.");
         add(85, "Painting. Tool: MeridianRender. The photograph is underneath.");
-        var painted = R.render({ w: photo.w, h: photo.h, photo: photo, ops: [] });
-        painted.kind = "image"; painted.rendered = !!painted.ok; painted.photo = true; painted.note = (painted.note || "") + " " + photoLine(photo) + "From " + file.name + ".";
+        var painted = R.render({ w: opened.w, h: opened.h, photo: opened, ops: [] });
+        painted.kind = "image"; painted.rendered = !!painted.ok; painted.photo = true; painted.note = (painted.note || "") + " " + (opened.line || "") + "From " + file.name + ".";
         add(painted.ok ? 100 : 85, painted.ok ? "Shown." : (painted.why || "Nothing was painted."));
-        box.__photo = { w: photo.w, h: photo.h, avg: photo.avg };
+        box.__photo = { w: opened.w, h: opened.h, avg: opened.avg };
         painted.work = log;
         show(box, painted);
-      });
-      return;
-    }
-    add(30, opened.why || "The file was not opened.");
-    show(box, { ok: false, why: opened.why || "The file was not opened.", work: log });
+        return;
+      }
+      add(30, opened.why || "The file was not opened.");
+      show(box, { ok: false, why: opened.why || "The file was not opened.", work: log });
+    });
   }
   function wire(root) {
     if (!root || !root.querySelector) return;
@@ -649,5 +668,5 @@
     };
   }
 
-  W.MeridianMedia = { make: make, solve: solve, ask: ask, skillFor: skillFor, ready: function () { return DEMOS; }, colourOf: colourOf, photoLine: photoLine, html: html, wire: wire, KINDS: KINDS };
+  W.MeridianMedia = { make: make, solve: solve, ask: ask, skillFor: skillFor, ready: function () { return DEMOS; }, colourOf: colourOf, photoLine: photoLine, openFile: openFile, html: html, wire: wire, KINDS: KINDS };
 })(typeof window === "undefined" ? globalThis : window);
