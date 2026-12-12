@@ -444,16 +444,34 @@
     if (!A || typeof A.record !== "function" || !W.localStorage) return;
     try { A.record({ kind: "media", ok: !!(drawn && (drawn.rendered || drawn.ok)), sound: !!(drawn && drawn.wav), frames: drawn && drawn.frames ? drawn.frames.length : 0 }); } catch (e) { }
   }
+  var DEMOS = [
+    { name: "Disc", kind: "image", scene: { w: 96, h: 96, bg: [12, 12, 14], ops: [{ op: "disc", x: 48, y: 48, r: 28, fill: [220, 60, 50] }] } },
+    { name: "Move + tone", kind: "video", scene: { w: 96, h: 48, frames: 8, bg: [8, 8, 10], ops: [{ op: "disc", x: [12, 84], y: 24, r: 8, fill: [244, 239, 232] }], audio: { seconds: 0.8, tracks: [{ wave: "sine", hz: 220, gain: 0.4 }] } } },
+    { name: "Cube", kind: "scene3d", scene: { w: 96, h: 96, frames: 6, bg: [12, 12, 14], ops: [{ op: "box3d", fill: [224, 138, 60], spin: [0, 1.2] }] } },
+    { name: "Title", kind: "graphic", scene: { w: 160, h: 48, bg: [16, 14, 12], ops: [{ op: "text", x: 8, y: 18, text: "MEDIA", fill: [244, 239, 232] }] } }
+  ];
+  function colourOf(bytes, step) {
+    var rs = 0, gs = 0, bs = 0, n = 0, i;
+    step = step || 16;
+    for (i = 0; i + 2 < bytes.length; i += 4 * step) { rs += bytes[i]; gs += bytes[i + 1]; bs += bytes[i + 2]; n++; }
+    return n ? [rs / n | 0, gs / n | 0, bs / n | 0] : null;
+  }
+  function photoLine(photo) {
+    if (!photo || !photo.w) return "";
+    return "Open photograph: " + photo.w + "x" + photo.h + (photo.avg ? ", average colour " + photo.avg.join(",") : "") + ". ";
+  }
   var timer = 0, clip = null;
   function html() {
-    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">One task: the knowledge tree, one model through Core, then the code. A scene is painted here: shapes, text, a lit solid, frames and a WAV. JavaScript is loaded in the Sandbox and repaired if it fails. Without a scene, the stage draws only the words it knows.</p>';
+    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">Tap a ready picture, or write the task. Ask is a question about what is open.</p>';
+    h += '<div class="tools" data-media-demos>' + DEMOS.map(function (d) { return '<button type="button" class="ghost" data-media-demo="' + d.name + '">' + d.name + "</button>"; }).join("") + "</div>";
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
     h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
     h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj,.blend" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
     h += '<textarea data-media-q rows="2" placeholder="Ask about the picture, the light, the edit" aria-label="A question"></textarea>';
     h += '<div class="tools"><button type="button" class="ghost" data-media-question="1">Ask</button></div><p data-media-answer></p>';
     h += '<ol data-media-steps></ol>';
-    h += '<div data-media-stage style="min-height:96px;background:#0c0c0e;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden"></div>';
+    h += '<div data-media-stage style="min-height:180px;background:#0c0c0e;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden"></div>';
+    h += '<div data-media-frames style="display:flex;gap:4px;overflow:auto"></div>';
     h += '<pre data-media-code style="white-space:pre-wrap"></pre><p class="muted" data-media-note></p></article>';
     return h;
   }
@@ -478,8 +496,16 @@
     }
     if (r.svg && !r.rendered) { stage.innerHTML = r.svg; return; }
     if (!r.png) { stage.textContent = ""; return; }
-    var img = document.createElement("img"); img.alt = r.kind; img.width = 144; img.height = 144; img.style.imageRendering = "pixelated";
+    var img = document.createElement("img"); img.alt = r.kind; img.style.width = "240px"; img.style.height = "auto"; img.style.imageRendering = r.photo ? "auto" : "pixelated";
     img.src = "data:image/png;base64," + r.png; stage.innerHTML = ""; stage.appendChild(img);
+    var strip = root.querySelector("[data-media-frames]");
+    if (strip) {
+      strip.textContent = "";
+      if (r.frames && r.frames.length > 1) r.frames.forEach(function (fr, i) {
+        var thumb = document.createElement("img"); thumb.alt = "frame " + (i + 1); thumb.width = 48; thumb.height = 48; thumb.style.imageRendering = "pixelated";
+        thumb.src = "data:image/png;base64," + fr; strip.appendChild(thumb);
+      });
+    }
     if (r.frames && r.frames.length > 1) {
       var f = 0, gap = 180;
       if (root.__join && r.wav && typeof W.Audio === "function") {
@@ -504,7 +530,7 @@
       g.drawImage(img, 0, 0, w, h);
       try { (W.URL || W.webkitURL).revokeObjectURL(url); } catch (e) { }
       var d = g.getImageData(0, 0, w, h).data;
-      done({ w: w, h: h, rgba: b64bytes(d) });
+      done({ w: w, h: h, rgba: b64bytes(d), avg: colourOf(d, 32) });
     };
     img.onerror = function () { done(null); };
     img.src = url;
@@ -529,7 +555,8 @@
       decodePhoto(file, function (photo) {
         if (!photo) { show(box, { ok: false, why: "The photograph could not be read on this page." }); return; }
         var painted = R.render({ w: photo.w, h: photo.h, photo: photo, ops: [] });
-        painted.kind = "image"; painted.rendered = true; painted.note = (painted.note || "") + " From " + file.name + ".";
+        painted.kind = "image"; painted.rendered = true; painted.photo = true; painted.note = (painted.note || "") + " " + photoLine(photo) + "From " + file.name + ".";
+        box.__photo = { w: photo.w, h: photo.h, avg: photo.avg };
         show(box, painted);
       });
       return;
@@ -542,6 +569,20 @@
     var kind = "image";
     Array.prototype.forEach.call(box.querySelectorAll("[data-media-kind]"), function (b) {
       b.onclick = function () { kind = b.getAttribute("data-media-kind"); };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-media-demo]"), function (b) {
+      b.onclick = function () {
+        var name = b.getAttribute("data-media-demo"), d = null, i, R = W.MeridianRender, join = box.querySelector("[data-media-join]");
+        for (i = 0; i < DEMOS.length; i++) if (DEMOS[i].name === name) d = DEMOS[i];
+        if (!d || !R || typeof R.render !== "function") return;
+        kind = d.kind;
+        box.__join = !!(d.scene && d.scene.audio);
+        if (join) join.setAttribute("aria-pressed", box.__join ? "true" : "false");
+        var pic = R.render(d.scene);
+        pic.kind = d.kind; pic.rendered = true;
+        pic.steps = [{ name: "Ready", note: "Painted here from a stored scene. No model was asked." }];
+        show(box, pic);
+      };
     });
     var seq = 0;
     var go = box.querySelector("[data-media-go]");
@@ -574,7 +615,7 @@
     if (question) question.onclick = function () {
       var q = (box.querySelector("[data-media-q]") || {}).value || "", ans = box.querySelector("[data-media-answer]");
       if (ans) ans.textContent = "Asking.";
-      ask(q).then(function (r) {
+      ask(photoLine(box.__photo) + q).then(function (r) {
         if (!ans) return;
         if (!r || !r.ok) { ans.textContent = r && r.why ? r.why : "No answer."; return; }
         ans.textContent = (r.skill ? r.skill.id + " · " + r.skill.title + "\n" : "") + r.answer;
@@ -582,5 +623,5 @@
     };
   }
 
-  W.MeridianMedia = { make: make, solve: solve, ask: ask, skillFor: skillFor, html: html, wire: wire, KINDS: KINDS };
+  W.MeridianMedia = { make: make, solve: solve, ask: ask, skillFor: skillFor, ready: function () { return DEMOS; }, colourOf: colourOf, photoLine: photoLine, html: html, wire: wire, KINDS: KINDS };
 })(typeof window === "undefined" ? globalThis : window);

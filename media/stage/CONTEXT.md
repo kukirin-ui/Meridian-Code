@@ -10,7 +10,7 @@ A task runs in the open:
 4. The check. JavaScript is handed to Code (`MeridianCodegen.runCode`). The Sandbox loads it and runs `node main.js`. If it fails, the Fixer writes what is wrong, repairs, and runs again (three rounds). A pass is an episode, and a repair is a library card. A fail is an outcome and no card. SVG is a checker this station owns: one svg, no script, and a clean one is shown. Anything else is not checked, and that is said. The Sandbox still has no network wall. That is the same limit Code already has. This page does not add a second runner.
 5. A SCENE in the answer, or a scene pasted as the task, goes to the renderer. The picture, the frames and the WAV are that scene. What the scene does not name is not drawn. With no scene, the stage draws from the words it knows, or from the model's DRAW line when that line is only those words, or it shows the SVG the check passed. The same words always give the same picture.
 
-Ask is a separate box. The question is matched to one Graphics Master card (G-01 to G-36, the cards the pack already has) and that card's text goes to the same media job. The answer is words. It is not a second chat, and it does not paint unless Solve is used.
+Four ready pictures are on the page: Disc, Move + tone, Cube, Title. Tapping one paints it at once and says that no model was asked. Frames of a moving picture sit in a strip under the stage. An opened photograph is measured (size and average colour) and that line is given to Ask.
 
 A scene may name up to 240 frames and 10 minutes of sound, cut only when it would not fit in memory. With sound plays them together. Open reads a photograph, a WAV, an mp4 and an OBJ mesh. A Blender file is not read. Code that asks the network is not run.
 
