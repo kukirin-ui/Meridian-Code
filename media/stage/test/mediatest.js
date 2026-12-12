@@ -74,6 +74,9 @@ globalThis.SKILL_CARDS = { "G-17": { title: "Photo editing, compositing and phot
 const sk = M.skillFor("the composite must match the light");
 ok(sk && sk.id === "G-17" && /Match light/.test(sk.body), "a picture question picks the photo card", sk && sk.id);
 ok(M.skillFor("red circle") === null, "a plain mark is not forced onto a graphics card");
+ok(M.skillFor("the sound should sit with the picture").id === "G-27", "sound, grade and captions use the video card, which already covers them");
+globalThis.SKILL_CARDS["G-36"] = { title: "Entering an unknown visual category", body: "Name what the medium is made of before inventing a method." };
+ok(M.skillFor("what is a hologram") === null && M.skillFor("what is a hologram", { unknown: true }).id === "G-36", "a question with no named card uses G-36");
 
 function solveTests() {
   var saved = [], ran = false, worked = [];
