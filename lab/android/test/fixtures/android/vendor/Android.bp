@@ -1,0 +1,20 @@
+// Acme light HAL service
+cc_defaults {
+    name: "acme_light_defaults",
+    cflags: ["-Wall", "-Werror"],
+}
+
+cc_binary {
+    name: "android.hardware.light-service.acme",
+    defaults: ["acme_light_defaults"],
+    relative_install_path: "hw",
+    init_rc: ["android.hardware.light-service.acme.rc"],
+    vintf_fragments: ["android.hardware.light-service.acme.xml"],
+    vendor: true,
+    srcs: ["service.cpp"],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "android.hardware.light-V2-ndk",
+    ],
+}

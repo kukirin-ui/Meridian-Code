@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: RepairSameAsOldTest.java (gradle :fixer:model-repair:test).
+1. Asks in the fixed block form and reads the samples as the old code did; the Sandbox decides.  
+   Checked by: gradle :fixer:model-repair:test (RepairSameAsOldTest)

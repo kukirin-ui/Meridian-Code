@@ -1,0 +1,23 @@
+menu "Acme drivers"
+
+config ACME_GPIO
+	bool "Acme GPIO controller"
+	depends on OF
+	help
+	  GPIO controller on Acme SoCs.
+
+config ACME_UART
+	tristate "Acme UART"
+	select ACME_GPIO
+	help
+	  The UART.
+
+config ACME_BUF_SIZE
+	int "Buffer size"
+	default 4096
+
+config ACME_NAME
+	string "Board name"
+	default "acme"
+
+endmenu

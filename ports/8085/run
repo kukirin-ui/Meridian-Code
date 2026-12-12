@@ -1,4 +1,6 @@
 #!/bin/sh
-# reranker-8089 run: starts the station's work
-echo "NOTBUILT reranker-8089: the station is set up, its program is not written yet"
-exit 3
+# 8085 run: Core starts this port, never this script on its own: engine/residency-manager fits it in RAM first,
+# then engine/start-port starts it from ~/.meridian/ports/8085/preset.env. A start here would skip the RAM check.
+curl -fsS -m 2 http://127.0.0.1:8085/health >/dev/null 2>&1 && { echo "UP 8085"; exit 0; }
+echo "NOTSTARTED 8085: Core starts it when it is needed (RAM is checked first)"
+exit 1

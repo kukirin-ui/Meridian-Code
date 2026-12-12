@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Chat's page starts without an error  
+   Checked by: tools/pageload.js --check chat (tools/check.py)
+2. Chat's Java and page build into Chat's APK  
+   Checked by: CI: the chat job

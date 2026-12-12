@@ -1,4 +1,4 @@
 #!/bin/sh
 # code run
-echo "NOTBUILT code"
-exit 3
+echo "PAGE code: page code, it runs inside the apps that load it"
+exit 0

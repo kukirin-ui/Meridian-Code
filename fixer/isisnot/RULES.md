@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: ProblemAnalysisTest.java (gradle :fixer:isisnot:test).
+1. Only the distinction between failing and similar passing cases survives.  
+   Checked by: gradle :fixer:isisnot:test (ProblemAnalysisTest onlyTheDistinctionSurvives)

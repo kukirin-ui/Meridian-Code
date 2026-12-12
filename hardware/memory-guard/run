@@ -1,4 +1,4 @@
 #!/bin/sh
 # memory-guard run
-echo "NOTBUILT memory-guard"
-exit 3
+echo "LIBRARY memory-guard: used inside the system, nothing to run alone"
+exit 0

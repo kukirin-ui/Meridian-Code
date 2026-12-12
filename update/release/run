@@ -1,4 +1,4 @@
 #!/bin/sh
 # release run
-echo "NOTBUILT release"
-exit 3
+echo "LIBRARY release: used inside the system, nothing to run alone"
+exit 0

@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: TextTest.java (gradle :kernel:text:test).
+1. PATH abstraction turns strings, paths, hex and numbers into slots; near duplicates are found.  
+   Checked by: gradle :kernel:text:test (TextTest abstractionAndNearDuplicates)

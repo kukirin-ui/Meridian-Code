@@ -4,7 +4,7 @@
  "id": "8086",
  "name": "Port 8086",
  "kind": "endpoint",
- "state": "planned",
+ "state": "built",
  "purpose": "Port 8086, the search index server (vectors, then the reranker): everything for this port in one place.",
  "after": [],
  "found": [],

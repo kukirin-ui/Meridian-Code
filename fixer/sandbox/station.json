@@ -4,7 +4,7 @@
  "id": "sandbox",
  "name": "Sandbox",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "The Sandbox: generated programs run in Termux, queued by memory (meridian-sandbox.js, meridian-sandbox-run.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [

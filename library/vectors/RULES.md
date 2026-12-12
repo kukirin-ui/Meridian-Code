@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: VectorsTest.java (gradle :library:vectors:test).
+1. The closest fix cards come first; a damaged store is refused.  
+   Checked by: gradle :library:vectors:test (VectorsTest)

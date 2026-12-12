@@ -1,4 +1,4 @@
 #!/bin/sh
 # bench run
-echo "NOTBUILT bench"
-exit 3
+echo "ANDROID bench: Android code, it runs inside gaming"
+exit 0

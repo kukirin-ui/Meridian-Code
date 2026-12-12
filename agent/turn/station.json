@@ -4,7 +4,7 @@
  "id": "turn",
  "name": "Turn",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "a model's turn with tools (Chat's agent): turn.",
  "after": [
   "front/shell",

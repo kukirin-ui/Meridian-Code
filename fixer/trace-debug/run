@@ -1,4 +1,4 @@
 #!/bin/sh
 # trace-debug run
-echo "NOTBUILT trace-debug"
-exit 3
+echo "PAGE trace-debug: page code, it runs inside the apps that load it"
+exit 0

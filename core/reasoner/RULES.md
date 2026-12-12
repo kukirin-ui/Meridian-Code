@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: ReasonerSameAsOldTest.java, ReasonerTest.java (gradle :core:reasoner:test).
+1. Gives the three likeliest explanations with probabilities and the one check that best tells them apart, and never asks the same check twice.  
+   Checked by: gradle :core:reasoner:test (ReasonerTest explainsChecksAndNeverRepeats)
+2. Recombines partial fixes and learns which strategy pays.  
+   Checked by: gradle :core:reasoner:test (ReasonerTest recombinesPartialFixesAndLearnsWhichStrategyPays; AdapterTest solveAndLearn)
+3. Answers as the old reasoner did.  
+   Checked by: gradle :core:reasoner:test (ReasonerSameAsOldTest)

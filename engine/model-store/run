@@ -1,4 +1,4 @@
 #!/bin/sh
 # model-store run
-echo "NOTBUILT model-store"
-exit 3
+echo "LIBRARY model-store: used inside the system, nothing to run alone"
+exit 0

@@ -4,7 +4,7 @@
  "id": "adapter-manager",
  "name": "Adapter manager",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "LoRA adapters per base model: which files belong to a model, which adapter a request uses, their ids on the server.",
  "after": [
   "gguf-reader"

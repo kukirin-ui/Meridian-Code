@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Diagnose finds the family and the cause of a failure as the old engine did, on the 240-case corpus and held-out cases  
+   Checked by: node tools/test_stations.js fixer/flow (corpustest.js, diagenginetest.js, mbdtreetest.js)
+2. Every step Diagnose labels a check is read-only by Core's one guard (fixer.readonly); a step that runs project code is not a check  
+   Checked by: node tools/test_stations.js fixer/flow (diagenginetest.js, judged by ReadOnlyGuard); fixer/checks ReadOnlyGuardTest
+3. The fix ladder: templates first, then the seats; a repeated change is not run again; no step overruns its time  
+   Checked by: node tools/test_stations.js fixer/flow (fixlooptest.js, diagtimeoutguard.js, modelintelligencetest.js)

@@ -1,4 +1,4 @@
 #!/bin/sh
 # qrcodegen run
-echo "NOTBUILT qrcodegen"
-exit 3
+echo "LIBRARY qrcodegen: used inside the system, nothing to run alone"
+exit 0

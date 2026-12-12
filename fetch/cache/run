@@ -1,4 +1,4 @@
 #!/bin/sh
 # cache run
-echo "NOTBUILT cache"
-exit 3
+echo "LIBRARY cache: used inside the system, nothing to run alone"
+exit 0

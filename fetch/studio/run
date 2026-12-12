@@ -1,4 +1,4 @@
 #!/bin/sh
 # studio run
-echo "NOTBUILT studio"
-exit 3
+echo "ANDROID studio: Android code, it runs inside nullcloud"
+exit 0

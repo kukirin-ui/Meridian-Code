@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The debugger runs real tools in a throwaway HOME and reads every answer back; a missing tool is SKIP, never a pass  
+   Checked by: node tools/test_stations.js fixer/trace-debug (debugtest.js, debugtoolhealthtest.js)
+2. Training traces are off by default, masked, and a failed write keeps the queue  
+   Checked by: node tools/test_stations.js fixer/trace-debug (tracetest.js)

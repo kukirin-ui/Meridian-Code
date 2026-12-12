@@ -4,7 +4,7 @@ card-outcomes                      merged    -
 card-search                        built     card
 episodes                           built     kernel/json, kernel/text, kernel/trust, library/mind, kernel/db
 fixes                              built     library/card, library/card-search, library/mind, kernel/json, kernel/text, kernel/trust, kernel/db
-heal                               planned   -
+heal                               built     -
 learn-dups                         built     kernel/json
 learn-export                       built     kernel/json, library/episodes, core/work, bus/ports
 learn-gate                         built     kernel/json

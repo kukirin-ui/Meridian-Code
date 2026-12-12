@@ -1,4 +1,4 @@
 #!/bin/sh
 # refresh run
-echo "NOTBUILT refresh"
-exit 3
+echo "LIBRARY refresh: used inside the system, nothing to run alone"
+exit 0

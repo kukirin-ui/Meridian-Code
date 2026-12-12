@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: CodeSliceSameAsOldTest.java, CodeSliceTest.java (gradle :fixer:code-slice:test).
+1. A short program is shown whole; a long one is cut to the failing function and what it calls.  
+   Checked by: gradle :fixer:code-slice:test (CodeSliceTest aShortProgramIsShownWhole, aLongProgramIsCutToTheFailingFunctionAndWhatItCalls)
+2. A traceback points at its last frame; a locked test file rewrites what it calls.  
+   Checked by: gradle :fixer:code-slice:test (CodeSliceTest aTracebackPointsAtItsLastFrame, aLockedTestFileRewritesWhatItCalls)
+3. Slices as the old code did.  
+   Checked by: gradle :fixer:code-slice:test (CodeSliceSameAsOldTest)

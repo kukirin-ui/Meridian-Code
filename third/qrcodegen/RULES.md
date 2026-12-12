@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A short text is a version 1 code with its finder patterns; longer text and higher error correction need a larger version; too much data is refused  
+   Checked by: QrCodeTest

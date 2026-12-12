@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A fetched page is kept in parts and read back part by part; an id names no path  
+   Checked by: PartStoreTest.aBodyIsWrittenAndReadBackPartByPart, anIdNamesNoPath
+2. Drop takes one body, clear takes all; the store is full below the storage floor  
+   Checked by: PartStoreTest.dropTakesOneBodyClearTakesAll, fullWhenFreeSpaceIsBelowTheReserve

@@ -1,0 +1,7 @@
+/dts-v1/;
+/ {
+	model = "x";
+	n {
+		phandle-user = <&missing_label>;
+	};
+};

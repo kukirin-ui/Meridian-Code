@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The bindings are vendored unchanged (Apache-2.0) and compile into every app that uses them.  
+   Checked by: CI: chat, core, gaming, nullcloud, parallel builds
+2. The native libraries are fetched at build time, pinned by checksum.  
+   Checked by: tools/natives.json (CI fetch step)

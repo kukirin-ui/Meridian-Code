@@ -1,4 +1,4 @@
 #!/bin/sh
 # sherpa-onnx run
-echo "NOTBUILT sherpa-onnx"
-exit 3
+echo "ANDROID sherpa-onnx: Android code, it runs inside chat, core, gaming, nullcloud, parallel"
+exit 0

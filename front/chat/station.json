@@ -3,8 +3,8 @@
  "area": "front",
  "id": "chat",
  "name": "Chat",
- "kind": "service",
- "state": "planned",
+ "kind": "app",
+ "state": "built",
  "purpose": "the apps: chat.",
  "after": [
   "agent/turn",

@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: BanditTest.java (gradle :kernel:bandit:test).
+1. Thompson sampling settles on the better arm.  
+   Checked by: gradle :kernel:bandit:test (BanditTest thompsonSettlesOnTheBetterArm)

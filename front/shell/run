@@ -1,4 +1,4 @@
 #!/bin/sh
 # shell run
-echo "NOTBUILT shell"
-exit 3
+echo "LIBRARY shell: used inside the system, nothing to run alone"
+exit 0

@@ -15,4 +15,11 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Core's state (ONLINE, DEGRADED, STORAGE_CRITICAL, RECOVERY) comes only from what it can check, with the reason.  
+   Checked by: gradle :kernel:health:test (HealthTest survivalStates)
+2. In STORAGE_CRITICAL only small writes pass; in RECOVERY no write passes.  
+   Checked by: gradle :kernel:health:test (HealthTest survivalStates)
+3. Each change of state is sealed in the Trust Ledger.  
+   Checked by: gradle :core:ledger:test (LedgerTest)
+4. Core's page shows the state and its details.  
+   Checked by: gradle :update:setup:test (InventoryTest corePageRendersEverySectionInTheScheme)

@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Only the family's seven settings keys are shared, from the one list  
+   Checked by: FamilyPrefsRulesTest.theKeysAreTheOneList, onlyTheSevenKeysPass
+2. The newest copy wins, Core's first; an unchanged write is not made  
+   Checked by: FamilyPrefsRulesTest.theNewestCopyWinsAndCoreFirst, anUnchangedWriteIsNotMade

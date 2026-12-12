@@ -1,4 +1,4 @@
 #!/bin/sh
 # network run
-echo "NOTBUILT network"
-exit 3
+echo "ANDROID network: Android code, it runs inside gaming"
+exit 0

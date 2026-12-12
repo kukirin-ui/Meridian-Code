@@ -1,4 +1,4 @@
 #!/bin/sh
 # recipes run
-echo "NOTBUILT recipes"
-exit 3
+echo "PAGE recipes: page code, it runs inside the apps that load it"
+exit 0

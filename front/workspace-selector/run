@@ -1,4 +1,4 @@
 #!/bin/sh
-# workspace-selector run: starts the station's work
-echo "NOTBUILT workspace-selector: the station is set up, its program is not written yet"
-exit 3
+# workspace-selector run
+echo "PAGE workspace-selector: page code, it runs inside the apps that load it"
+exit 0

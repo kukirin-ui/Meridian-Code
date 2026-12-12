@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The system description gives the same diagnoses, probabilities and next check as the old meridian-mbd.js over 663 states.  
+   Checked by: gradle :fixer:mbd:test (MbdSameAsOldTest)

@@ -1,4 +1,4 @@
 #!/bin/sh
 # setup run
-echo "NOTBUILT setup"
-exit 3
+echo "LIBRARY setup: used inside the system, nothing to run alone"
+exit 0

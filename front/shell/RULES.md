@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Navigation guards answer as the old ones; Chat opens only its sites and the support mail  
+   Checked by: LinksTest.theOldNavGuardCasesAllPass, chatOpensOnlyItsSitesAndTheSupportMail
+2. Bars keep their space; the keyboard replaces the navigation bar  
+   Checked by: PageInsetTest.barsKeepTheirSpace, theKeyboardReplacesTheNavigationBar

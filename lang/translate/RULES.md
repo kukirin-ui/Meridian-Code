@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Every pack file is pinned (checksum) for both directions, unpacked whole, and a failed source is explained.  
+   Checked by: gradle :lang:translate:test (LangPackTest)
+2. Code, commands, paths and cards never reach the engine; the glossary is exact both ways.  
+   Checked by: gradle :lang:translate:test (LangTextTest codeCommandsPathsAndCardsNeverReachTheEngine, glossaryIsExactBothWays, learnCardBlockStaysWhole)
+3. A lost or doubled placeholder is reported; parts keep whole sentences and never exceed the limit.  
+   Checked by: gradle :lang:translate:test (LangTextTest aLostOrDoubledPlaceholderIsReported, partsKeepSentencesAndNeverExceedTheLimit)

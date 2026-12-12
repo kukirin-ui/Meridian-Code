@@ -1,4 +1,4 @@
 #!/bin/sh
 # settings run
-echo "NOTBUILT settings"
-exit 3
+echo "LIBRARY settings: used inside the system, nothing to run alone"
+exit 0

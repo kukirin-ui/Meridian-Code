@@ -4,7 +4,7 @@
  "id": "autofeed",
  "name": "Autofeed",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "The Auto feed (the generator feeds Diagnose and every proven fix becomes a card) and the error generator (meridian-autofeed.js, meridian-gen.js, meridian-gen-data.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [

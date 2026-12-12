@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Cards are refreshed only when the version changed; ids are stable and valid.  
+   Checked by: gradle :library:refresh:test (RefreshCardsTest dueOnlyWhenTheVersionChanged, idsAreStableAndValid)
+2. The shipped history becomes one card per release; a changed release changes only its fingerprint.  
+   Checked by: gradle :library:refresh:test (RefreshCardsTest theShippedHistoryBecomesOneCardPerReleaseAndWhatsNew, aChangedReleaseChangesOnlyItsFingerprint)
+3. The shipped manual becomes cards; bad, empty, duplicate and gone entries do not.  
+   Checked by: gradle :library:refresh:test (RefreshCardsTest theShippedManualBecomesCardsAndBadEntriesAreNot, duplicatesEmptyNewestAndGone)

@@ -15,4 +15,11 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The system and each process change memory state only past a gap (no flapping), and the worst state wins.  
+   Checked by: gradle :hardware:memory-guard:test (MemRulesTest systemHysteresisDoesNotFlap, processHysteresis, worstWins)
+2. /proc/meminfo is read strictly and a percent outside 0..100 is refused.  
+   Checked by: gradle :hardware:memory-guard:test (MemRulesTest meminfoParsing, percentIsChecked)
+3. The trim level and the shown state follow the memory state.  
+   Checked by: gradle :hardware:memory-guard:test (MemRulesTest trimLevels, rendererFollowsTheState)
+4. The biggest processes come first (PSS, else RSS); nothing readable is nothing, not zero.  
+   Checked by: gradle :hardware:memory-guard:test (MemTopTest)

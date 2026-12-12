@@ -1,4 +1,4 @@
 #!/bin/sh
 # test-db run
-echo "NOTBUILT test-db"
-exit 3
+echo "LIBRARY test-db: used inside the system, nothing to run alone"
+exit 0

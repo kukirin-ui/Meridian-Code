@@ -1,4 +1,4 @@
 #!/bin/sh
 # audit run
-echo "NOTBUILT audit"
-exit 3
+echo "PAGE audit: page code, it runs inside the apps that load it"
+exit 0

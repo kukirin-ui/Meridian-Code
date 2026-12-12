@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Its configuration (conf/port.json, conf/preset.env) matches the port topology.  
+   Checked by: tools/genports.py --check (tools/check.py)
+2. Core starts it only through engine/residency-manager (it fits it in RAM first) and engine/start-port, from its own preset and its own build.  
+   Checked by: gradle :engine:residency-manager:test, :engine:start-port:test (StartPortTest)
+3. When it runs, a chat port answers /health.  
+   Checked by: ports/8081/check alive (on the phone)

@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Fingerprints, the RPC envelope and framing are strict; an oversize or zero frame is refused; a replayed or future ack is refused.  
+   Checked by: gradle :peer:mesh:test (PeerMeshProtocolTest)
+2. The election is stable and failover is local.  
+   Checked by: gradle :peer:mesh:test (PeerMeshProtocolTest electionIsStableAndFailoverIsLocal)
+3. Only a local, non-streaming completion without auth headers and within size is passed to a model.  
+   Checked by: gradle :peer:mesh:test (PeerModelTaskPolicyTest)

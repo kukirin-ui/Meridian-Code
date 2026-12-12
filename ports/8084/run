@@ -1,4 +1,6 @@
 #!/bin/sh
-# search-world-8085 run: starts the station's work
-echo "NOTBUILT search-world-8085: the station is set up, its program is not written yet"
-exit 3
+# 8084 run: Core starts this port, never this script on its own: engine/residency-manager fits it in RAM first,
+# then engine/start-port starts it from ~/.meridian/ports/8084/preset.env. A start here would skip the RAM check.
+curl -fsS -m 2 http://127.0.0.1:8084/health >/dev/null 2>&1 && { echo "UP 8084"; exit 0; }
+echo "NOTSTARTED 8084: Core starts it when it is needed (RAM is checked first)"
+exit 1

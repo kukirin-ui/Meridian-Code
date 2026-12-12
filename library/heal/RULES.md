@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The ICM heal adds what a card, a skill or a tree lacks, never deletes a card, follows no link out, and a second run changes nothing  
+   Checked by: node tools/test_stations.js library/heal (icmhealtest.js, real bash)

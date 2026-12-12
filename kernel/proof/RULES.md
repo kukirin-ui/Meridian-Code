@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: ProofTest.java (gradle :kernel:proof:test).
+1. An action runs only with all eight parts of a transaction; a recipe is proven only by necessity, a negative and the goal.  
+   Checked by: gradle :kernel:proof:test (ProofTest)

@@ -1,4 +1,4 @@
 #!/bin/sh
 # work run
-echo "NOTBUILT work"
-exit 3
+echo "LIBRARY work: used inside the system, nothing to run alone"
+exit 0

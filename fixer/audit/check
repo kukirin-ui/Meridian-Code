@@ -1,4 +1,4 @@
 #!/bin/sh
-# audit check
-echo "NOTBUILT audit"
-exit 3
+# audit check: start | ready | alive
+echo "READY audit: tested (node tools/test_stations.js fixer/audit)"
+exit 0

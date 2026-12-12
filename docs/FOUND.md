@@ -6,39 +6,39 @@ refuses an `assets.json` entry inside `found/`. A station's `found/` is the old 
 
 | station | state | files | disposition |
 |---|---|---:|---|
-| `agent/turn` | planned | 32 | awaiting rewrite: reference only |
-| `bus/link` | planned | 13 | awaiting rewrite: reference only |
+| `agent/turn` | built | 32 | replaced: reference only |
+| `bus/link` | built | 13 | replaced: reference only |
 | `bus/organism` | built | 1 | replaced: reference only |
 | `bus/ports` | built | 3 | replaced: reference only |
 | `care/health` | built | 6 | replaced: reference only |
 | `care/maintenance` | built | 4 | replaced: reference only |
 | `care/pulse` | built | 2 | replaced: reference only |
 | `care/survival` | built | 1 | replaced: reference only |
-| `cloud/complete` | planned | 3 | awaiting rewrite: reference only |
-| `cloud/platforms` | planned | 3 | awaiting rewrite: reference only |
+| `cloud/complete` | built | 3 | replaced: reference only |
+| `cloud/platforms` | built | 3 | replaced: reference only |
 | `core/constitution` | built | 3 | replaced: reference only |
 | `core/ledger` | built | 1 | replaced: reference only |
 | `core/reasoner` | built | 1 | replaced: reference only |
 | `core/secrets` | built | 3 | replaced: reference only |
 | `core/settings` | built | 2 | replaced: reference only |
 | `core/work` | built | 6 | replaced: reference only |
-| `engine/adapter-manager` | planned | 2 | awaiting rewrite: reference only |
+| `engine/adapter-manager` | built | 2 | replaced: reference only |
 | `engine/backup-chain` | merged | 2 | awaiting rewrite: reference only |
 | `engine/bench-runner` | built | 3 | replaced: reference only |
-| `engine/build-manager` | planned | 2 | awaiting rewrite: reference only |
+| `engine/build-manager` | built | 2 | replaced: reference only |
 | `engine/fit` | built | 1 | replaced: reference only |
 | `engine/gguf-reader` | built | 1 | replaced: reference only |
-| `engine/model-catalog` | planned | 1 | awaiting rewrite: reference only |
+| `engine/model-catalog` | built | 1 | replaced: reference only |
 | `engine/model-store` | built | 8 | replaced: reference only |
 | `engine/port-preset` | built | 5 | replaced: reference only |
 | `engine/proven-settings` | built | 2 | replaced: reference only |
 | `engine/residency-manager` | built | 3 | replaced: reference only |
 | `engine/router` | built | 2 | replaced: reference only |
-| `engine/search-index` | planned | 1 | awaiting rewrite: reference only |
+| `engine/search-index` | built | 1 | replaced: reference only |
 | `engine/speed-predictor` | built | 1 | replaced: reference only |
 | `engine/start-port` | built | 2 | replaced: reference only |
 | `fetch/fetch-page` | built | 3 | replaced: reference only |
-| `fixer/audit` | planned | 1 | awaiting rewrite: reference only |
+| `fixer/audit` | built | 1 | replaced: reference only |
 | `fixer/causes` | built | 1 | replaced: reference only |
 | `fixer/checks` | built | 1 | replaced: reference only |
 | `fixer/code-slice` | built | 1 | replaced: reference only |
@@ -47,10 +47,10 @@ refuses an `assets.json` entry inside `found/`. A station's `found/` is the old 
 | `fixer/ladder` | built | 1 | replaced: reference only |
 | `fixer/model-record` | built | 1 | replaced: reference only |
 | `fixer/model-repair` | built | 1 | replaced: reference only |
-| `front/shell` | planned | 5 | awaiting rewrite: reference only |
-| `front/workspace-selector` | planned | 1 | awaiting rewrite: reference only |
-| `hardware/battery` | planned | 2 | awaiting rewrite: reference only |
-| `hardware/cpu-clusters` | planned | 1 | awaiting rewrite: reference only |
+| `front/shell` | built | 5 | replaced: reference only |
+| `front/workspace-selector` | built | 1 | replaced: reference only |
+| `hardware/battery` | built | 2 | replaced: reference only |
+| `hardware/cpu-clusters` | built | 1 | replaced: reference only |
 | `hardware/memory-guard` | built | 3 | replaced: reference only |
 | `hardware/profiles` | built | 2 | replaced: reference only |
 | `hardware/system` | built | 5 | replaced: reference only |
@@ -66,11 +66,11 @@ refuses an `assets.json` entry inside `found/`. A station's `found/` is the old 
 | `library/mirror` | built | 2 | replaced: reference only |
 | `library/refresh` | built | 4 | replaced: reference only |
 | `peer/mesh` | built | 6 | replaced: reference only |
-| `phone/apps` | planned | 4 | awaiting rewrite: reference only |
-| `phone/device-actions` | planned | 3 | awaiting rewrite: reference only |
+| `phone/apps` | built | 4 | replaced: reference only |
+| `phone/device-actions` | built | 3 | replaced: reference only |
 | `phone/elevation` | built | 3 | replaced: reference only |
 | `phone/files` | built | 4 | replaced: reference only |
-| `phone/net-switch` | planned | 3 | awaiting rewrite: reference only |
+| `phone/net-switch` | built | 3 | replaced: reference only |
 | `phone/termux-jobs` | built | 6 | replaced: reference only |
 | `ports/8080` | built | 1 | replaced: reference only |
 | `ports/8081` | built | 1 | replaced: reference only |
@@ -80,4 +80,4 @@ refuses an `assets.json` entry inside `found/`. A station's `found/` is the old 
 | `update/release` | built | 1 | replaced: reference only |
 | `update/setup` | built | 4 | replaced: reference only |
 | `voice/aurora` | built | 32 | replaced: reference only |
-| `voice/ears` | planned | 5 | awaiting rewrite: reference only |
+| `voice/ears` | built | 5 | replaced: reference only |

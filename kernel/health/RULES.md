@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: HealthTest.java (gradle :kernel:health:test).
+1. The state comes only from what Core can check; STORAGE_CRITICAL lets only small writes through, RECOVERY none.  
+   Checked by: gradle :kernel:health:test (HealthTest survivalStates)

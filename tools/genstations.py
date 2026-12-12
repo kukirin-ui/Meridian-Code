@@ -13,6 +13,8 @@ What a station's state means (tools/check.py STATES):
 
 Evidence, strongest first (a station gets the first that applies):
   tests                  its own tests (src/test/java, or golden/run.sh)
+  page tests             its own page tests (test/*.js: the old repository's tests carried over, or new ones), run by CI
+                         (tools/test_stations.js) against its page files in the real app page or a stand-in
   covered by A, B        no own tests, but the tests of stations A, B use its classes
   interface (impl: X)    only an interface; what proves it is the tests of the classes that implement it
   config (genports)      a model port's configuration (conf/port.json); tools/genports.py --check validates it against the
@@ -77,6 +79,8 @@ def evidence(all_st):
     for st, d in all_st:
         if own_tests(st):
             ev[st] = "tests"; continue
+        if glob.glob(os.path.join(ROOT, st, "test", "*.js")):
+            ev[st] = "page tests"; continue
         cls = java_classes(st, ["main", "android"])
         impl = implementers(st, cls, all_st)
         if impl:

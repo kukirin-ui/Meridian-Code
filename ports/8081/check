@@ -1,4 +1,7 @@
 #!/bin/sh
-# gpu-world-8081 check: says whether the station is ready (0) or not
-echo "NOTBUILT gpu-world-8081"
-exit 3
+# 8081 check: start | ready | alive
+case "${1:-ready}" in
+  start) [ -f "$HOME/.meridian/ports/8081/preset.env" ] && echo "START 8081: its preset is there" && exit 0; echo "NOTREADY 8081: no preset"; exit 1;;
+  ready|alive) curl -fsS -m 3 http://127.0.0.1:8081/health >/dev/null 2>&1 && echo "ALIVE 8081" && exit 0; echo "DOWN 8081: /health does not answer"; exit 1;;
+  *) echo "usage: check start|ready|alive"; exit 2;;
+esac

@@ -1,4 +1,4 @@
 #!/bin/sh
 # link run
-echo "NOTBUILT link"
-exit 3
+echo "LIBRARY link: used inside the system, nothing to run alone"
+exit 0

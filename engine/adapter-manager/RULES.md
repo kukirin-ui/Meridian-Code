@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A request names every adapter the server lists: the job's at 1, all others at 0; never none, so none runs at 1 by accident  
+   Checked by: node tools/test_stations.js engine/adapter-manager (adapterstest.js)
+2. A failed read uses the last list that server gave; a server not on this phone is never asked  
+   Checked by: node tools/test_stations.js engine/adapter-manager (adapterstest.js)
+3. The adapters fit Qwen3.5-4B only; a language, a file name or a question gets its adapter (llama.cpp is a project, not a C++ file)  
+   Checked by: node tools/test_stations.js engine/adapter-manager (adapterstest.js)

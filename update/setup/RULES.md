@@ -15,4 +15,11 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A fresh phone is unchanged and nothing is installed without setup; checking twice on a finished phone is the same and all OK.  
+   Checked by: gradle :update:setup:test (InventoryTest aFreshPhoneIsUnchangedAndNothingIsInstalled, checkTwiceOnAFinishedPhoneIsTheSameAndAllOk)
+2. A changed binary is old and a leftover is only listed; a changed preset makes only that port old.  
+   Checked by: gradle :update:setup:test (InventoryTest aChangedBinaryIsOldAndALeftoverIsOnlyListed, aChangedPresetMakesOnlyThatPortOld)
+3. The recorded inventory becomes setup steps; the build follows the recipe and records it.  
+   Checked by: gradle :update:setup:test (InventoryTest theRecordedInventoryBecomesSetupSteps, theBuildFollowsTheRecipeAndRecordsIt)
+4. A fresh install opens setup; a finished setup opens health.  
+   Checked by: gradle :update:setup:test (InventoryTest aFreshInstallOpensSetupAndAFinishedSetupOpensHealth)

@@ -1,4 +1,4 @@
 #!/bin/sh
 # chat-kit run
-echo "NOTBUILT chat-kit"
-exit 3
+echo "PAGE chat-kit: page code, it runs inside the apps that load it"
+exit 0

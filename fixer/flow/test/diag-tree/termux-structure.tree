@@ -1,0 +1,363 @@
+# FIXTURE, not captured on a phone. The structure of a HEALTHY Termux install (aarch64), written in the marker
+# format meridian-mbd-tree.js prints, from the Termux package build recipes (TERMUX_PKG_DEPENDS) and the libraries the
+# binaries link. Used by tests/mbdheldout.js --tree as model structure only: no file is marked missing or changed here,
+# so whether something is broken still comes from the checks. Replace with a real capture: see tests/diag-tree/CAPTURE.
+@@T-LINKER readelf
+@@T-CMD rsync /data/data/com.termux/files/usr/bin/rsync
+@@T-OWN rsync rsync: /data/data/com.termux/files/usr/bin/rsync
+@@T-LIB rsync libiconv.so /data/data/com.termux/files/usr/lib/libiconv.so
+@@T-LOWN libiconv.so libiconv: /data/data/com.termux/files/usr/lib/libiconv.so
+@@T-LIB rsync liblz4.so.1 /data/data/com.termux/files/usr/lib/liblz4.so.1
+@@T-LOWN liblz4.so.1 liblz4: /data/data/com.termux/files/usr/lib/liblz4.so.1
+@@T-LIB rsync libpopt.so.0 /data/data/com.termux/files/usr/lib/libpopt.so.0
+@@T-LOWN libpopt.so.0 popt: /data/data/com.termux/files/usr/lib/libpopt.so.0
+@@T-LIB rsync libcrypto.so.3 /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LOWN libcrypto.so.3 openssl: /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LIB rsync libxxhash.so.0 /data/data/com.termux/files/usr/lib/libxxhash.so.0
+@@T-LOWN libxxhash.so.0 xxhash: /data/data/com.termux/files/usr/lib/libxxhash.so.0
+@@T-LIB rsync libzstd.so.1 /data/data/com.termux/files/usr/lib/libzstd.so.1
+@@T-LOWN libzstd.so.1 zstd: /data/data/com.termux/files/usr/lib/libzstd.so.1
+@@T-LIB rsync libz.so.1 /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LOWN libz.so.1 zlib: /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LIB rsync libc.so /system/lib64/libc.so
+@@T-LIB rsync libdl.so /system/lib64/libdl.so
+@@T-LIB rsync libm.so /system/lib64/libm.so
+@@T-CMD ffmpeg /data/data/com.termux/files/usr/bin/ffmpeg
+@@T-OWN ffmpeg ffmpeg: /data/data/com.termux/files/usr/bin/ffmpeg
+@@T-LIB ffmpeg libavdevice.so.61 /data/data/com.termux/files/usr/lib/libavdevice.so.61
+@@T-LOWN libavdevice.so.61 ffmpeg: /data/data/com.termux/files/usr/lib/libavdevice.so.61
+@@T-LIB ffmpeg libavfilter.so.10 /data/data/com.termux/files/usr/lib/libavfilter.so.10
+@@T-LOWN libavfilter.so.10 ffmpeg: /data/data/com.termux/files/usr/lib/libavfilter.so.10
+@@T-LIB ffmpeg libavformat.so.61 /data/data/com.termux/files/usr/lib/libavformat.so.61
+@@T-LOWN libavformat.so.61 ffmpeg: /data/data/com.termux/files/usr/lib/libavformat.so.61
+@@T-LIB ffmpeg libavcodec.so.61 /data/data/com.termux/files/usr/lib/libavcodec.so.61
+@@T-LOWN libavcodec.so.61 ffmpeg: /data/data/com.termux/files/usr/lib/libavcodec.so.61
+@@T-LIB ffmpeg libswresample.so.5 /data/data/com.termux/files/usr/lib/libswresample.so.5
+@@T-LOWN libswresample.so.5 ffmpeg: /data/data/com.termux/files/usr/lib/libswresample.so.5
+@@T-LIB ffmpeg libswscale.so.8 /data/data/com.termux/files/usr/lib/libswscale.so.8
+@@T-LOWN libswscale.so.8 ffmpeg: /data/data/com.termux/files/usr/lib/libswscale.so.8
+@@T-LIB ffmpeg libavutil.so.59 /data/data/com.termux/files/usr/lib/libavutil.so.59
+@@T-LOWN libavutil.so.59 ffmpeg: /data/data/com.termux/files/usr/lib/libavutil.so.59
+@@T-VIA libdav1d.so.7 libavcodec.so.61
+@@T-LIB ffmpeg libdav1d.so.7 /data/data/com.termux/files/usr/lib/libdav1d.so.7
+@@T-LOWN libdav1d.so.7 libdav1d: /data/data/com.termux/files/usr/lib/libdav1d.so.7
+@@T-VIA libx264.so.164 libavcodec.so.61
+@@T-LIB ffmpeg libx264.so.164 /data/data/com.termux/files/usr/lib/libx264.so.164
+@@T-LOWN libx264.so.164 libx264: /data/data/com.termux/files/usr/lib/libx264.so.164
+@@T-VIA libx265.so.209 libavcodec.so.61
+@@T-LIB ffmpeg libx265.so.209 /data/data/com.termux/files/usr/lib/libx265.so.209
+@@T-LOWN libx265.so.209 libx265: /data/data/com.termux/files/usr/lib/libx265.so.209
+@@T-VIA libvpx.so.9 libavcodec.so.61
+@@T-LIB ffmpeg libvpx.so.9 /data/data/com.termux/files/usr/lib/libvpx.so.9
+@@T-LOWN libvpx.so.9 libvpx: /data/data/com.termux/files/usr/lib/libvpx.so.9
+@@T-VIA libopus.so.0 libavcodec.so.61
+@@T-LIB ffmpeg libopus.so.0 /data/data/com.termux/files/usr/lib/libopus.so.0
+@@T-LOWN libopus.so.0 libopus: /data/data/com.termux/files/usr/lib/libopus.so.0
+@@T-VIA libmp3lame.so.0 libavcodec.so.61
+@@T-LIB ffmpeg libmp3lame.so.0 /data/data/com.termux/files/usr/lib/libmp3lame.so.0
+@@T-LOWN libmp3lame.so.0 libmp3lame: /data/data/com.termux/files/usr/lib/libmp3lame.so.0
+@@T-VIA libvorbis.so.0 libavcodec.so.61
+@@T-LIB ffmpeg libvorbis.so.0 /data/data/com.termux/files/usr/lib/libvorbis.so.0
+@@T-LOWN libvorbis.so.0 libvorbis: /data/data/com.termux/files/usr/lib/libvorbis.so.0
+@@T-VIA libass.so.9 libavfilter.so.10
+@@T-LIB ffmpeg libass.so.9 /data/data/com.termux/files/usr/lib/libass.so.9
+@@T-LOWN libass.so.9 libass: /data/data/com.termux/files/usr/lib/libass.so.9
+@@T-VIA libfreetype.so libavfilter.so.10
+@@T-LIB ffmpeg libfreetype.so /data/data/com.termux/files/usr/lib/libfreetype.so
+@@T-LOWN libfreetype.so freetype: /data/data/com.termux/files/usr/lib/libfreetype.so
+@@T-VIA libxml2.so.2 libavformat.so.61
+@@T-LIB ffmpeg libxml2.so.2 /data/data/com.termux/files/usr/lib/libxml2.so.2
+@@T-LOWN libxml2.so.2 libxml2: /data/data/com.termux/files/usr/lib/libxml2.so.2
+@@T-VIA libssl.so.3 libavformat.so.61
+@@T-LIB ffmpeg libssl.so.3 /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-LOWN libssl.so.3 openssl: /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-VIA libcrypto.so.3 libavformat.so.61
+@@T-LIB ffmpeg libcrypto.so.3 /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LOWN libcrypto.so.3 openssl: /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-VIA libz.so.1 libavcodec.so.61
+@@T-LIB ffmpeg libz.so.1 /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LOWN libz.so.1 zlib: /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-VIA libc++_shared.so libx265.so.209
+@@T-LIB ffmpeg libc++_shared.so /data/data/com.termux/files/usr/lib/libc++_shared.so
+@@T-LOWN libc++_shared.so libc++: /data/data/com.termux/files/usr/lib/libc++_shared.so
+@@T-LIB ffmpeg libc.so /system/lib64/libc.so
+@@T-LIB ffmpeg libdl.so /system/lib64/libdl.so
+@@T-LIB ffmpeg libm.so /system/lib64/libm.so
+@@T-CMD git /data/data/com.termux/files/usr/bin/git
+@@T-OWN git git: /data/data/com.termux/files/usr/bin/git
+@@T-LIB git libpcre2-8.so /data/data/com.termux/files/usr/lib/libpcre2-8.so
+@@T-LOWN libpcre2-8.so pcre2: /data/data/com.termux/files/usr/lib/libpcre2-8.so
+@@T-LIB git libz.so.1 /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LOWN libz.so.1 zlib: /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LIB git libiconv.so /data/data/com.termux/files/usr/lib/libiconv.so
+@@T-LOWN libiconv.so libiconv: /data/data/com.termux/files/usr/lib/libiconv.so
+@@T-LIB git libc.so /system/lib64/libc.so
+@@T-LIB git libdl.so /system/lib64/libdl.so
+@@T-LIB git libm.so /system/lib64/libm.so
+@@T-CMD git-remote-https /data/data/com.termux/files/usr/libexec/git-core/git-remote-https
+@@T-OWN git-remote-https git: /data/data/com.termux/files/usr/libexec/git-core/git-remote-https
+@@T-LIB git-remote-https libcurl.so /data/data/com.termux/files/usr/lib/libcurl.so
+@@T-LOWN libcurl.so libcurl: /data/data/com.termux/files/usr/lib/libcurl.so
+@@T-LIB git-remote-https libexpat.so.1 /data/data/com.termux/files/usr/lib/libexpat.so.1
+@@T-LOWN libexpat.so.1 libexpat: /data/data/com.termux/files/usr/lib/libexpat.so.1
+@@T-LIB git-remote-https libz.so.1 /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LOWN libz.so.1 zlib: /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LIB git-remote-https libiconv.so /data/data/com.termux/files/usr/lib/libiconv.so
+@@T-LOWN libiconv.so libiconv: /data/data/com.termux/files/usr/lib/libiconv.so
+@@T-VIA libnghttp2.so libcurl.so
+@@T-LIB git-remote-https libnghttp2.so /data/data/com.termux/files/usr/lib/libnghttp2.so
+@@T-LOWN libnghttp2.so libnghttp2: /data/data/com.termux/files/usr/lib/libnghttp2.so
+@@T-VIA libnghttp3.so libcurl.so
+@@T-LIB git-remote-https libnghttp3.so /data/data/com.termux/files/usr/lib/libnghttp3.so
+@@T-LOWN libnghttp3.so libnghttp3: /data/data/com.termux/files/usr/lib/libnghttp3.so
+@@T-VIA libssh2.so libcurl.so
+@@T-LIB git-remote-https libssh2.so /data/data/com.termux/files/usr/lib/libssh2.so
+@@T-LOWN libssh2.so libssh2: /data/data/com.termux/files/usr/lib/libssh2.so
+@@T-VIA libssl.so.3 libcurl.so
+@@T-LIB git-remote-https libssl.so.3 /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-LOWN libssl.so.3 openssl: /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-VIA libcrypto.so.3 libcurl.so
+@@T-LIB git-remote-https libcrypto.so.3 /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LOWN libcrypto.so.3 openssl: /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LIB git-remote-https libc.so /system/lib64/libc.so
+@@T-LIB git-remote-https libdl.so /system/lib64/libdl.so
+@@T-LIB git-remote-https libm.so /system/lib64/libm.so
+@@T-CMD curl /data/data/com.termux/files/usr/bin/curl
+@@T-OWN curl curl: /data/data/com.termux/files/usr/bin/curl
+@@T-LIB curl libcurl.so /data/data/com.termux/files/usr/lib/libcurl.so
+@@T-LOWN libcurl.so libcurl: /data/data/com.termux/files/usr/lib/libcurl.so
+@@T-LIB curl libz.so.1 /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LOWN libz.so.1 zlib: /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-VIA libnghttp2.so libcurl.so
+@@T-LIB curl libnghttp2.so /data/data/com.termux/files/usr/lib/libnghttp2.so
+@@T-LOWN libnghttp2.so libnghttp2: /data/data/com.termux/files/usr/lib/libnghttp2.so
+@@T-VIA libnghttp3.so libcurl.so
+@@T-LIB curl libnghttp3.so /data/data/com.termux/files/usr/lib/libnghttp3.so
+@@T-LOWN libnghttp3.so libnghttp3: /data/data/com.termux/files/usr/lib/libnghttp3.so
+@@T-VIA libssh2.so libcurl.so
+@@T-LIB curl libssh2.so /data/data/com.termux/files/usr/lib/libssh2.so
+@@T-LOWN libssh2.so libssh2: /data/data/com.termux/files/usr/lib/libssh2.so
+@@T-VIA libssl.so.3 libcurl.so
+@@T-LIB curl libssl.so.3 /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-LOWN libssl.so.3 openssl: /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-VIA libcrypto.so.3 libcurl.so
+@@T-LIB curl libcrypto.so.3 /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LOWN libcrypto.so.3 openssl: /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LIB curl libc.so /system/lib64/libc.so
+@@T-LIB curl libdl.so /system/lib64/libdl.so
+@@T-LIB curl libm.so /system/lib64/libm.so
+@@T-CMD python3 /data/data/com.termux/files/usr/bin/python3.12
+@@T-OWN python3 python: /data/data/com.termux/files/usr/bin/python3.12
+@@T-LIB python3 libpython3.12.so.1.0 /data/data/com.termux/files/usr/lib/libpython3.12.so.1.0
+@@T-LOWN libpython3.12.so.1.0 python: /data/data/com.termux/files/usr/lib/libpython3.12.so.1.0
+@@T-VIA libandroid-support.so libpython3.12.so.1.0
+@@T-LIB python3 libandroid-support.so /data/data/com.termux/files/usr/lib/libandroid-support.so
+@@T-LOWN libandroid-support.so libandroid-support: /data/data/com.termux/files/usr/lib/libandroid-support.so
+@@T-LIB python3 libc.so /system/lib64/libc.so
+@@T-LIB python3 libdl.so /system/lib64/libdl.so
+@@T-LIB python3 libm.so /system/lib64/libm.so
+@@T-CMD python /data/data/com.termux/files/usr/bin/python3.12
+@@T-OWN python python: /data/data/com.termux/files/usr/bin/python3.12
+@@T-LIB python libpython3.12.so.1.0 /data/data/com.termux/files/usr/lib/libpython3.12.so.1.0
+@@T-LOWN libpython3.12.so.1.0 python: /data/data/com.termux/files/usr/lib/libpython3.12.so.1.0
+@@T-VIA libandroid-support.so libpython3.12.so.1.0
+@@T-LIB python libandroid-support.so /data/data/com.termux/files/usr/lib/libandroid-support.so
+@@T-LOWN libandroid-support.so libandroid-support: /data/data/com.termux/files/usr/lib/libandroid-support.so
+@@T-LIB python libc.so /system/lib64/libc.so
+@@T-LIB python libdl.so /system/lib64/libdl.so
+@@T-LIB python libm.so /system/lib64/libm.so
+@@T-CMD node /data/data/com.termux/files/usr/bin/node
+@@T-OWN node nodejs: /data/data/com.termux/files/usr/bin/node
+@@T-LIB node libz.so.1 /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LOWN libz.so.1 zlib: /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LIB node libcares.so /data/data/com.termux/files/usr/lib/libcares.so
+@@T-LOWN libcares.so c-ares: /data/data/com.termux/files/usr/lib/libcares.so
+@@T-LIB node libsqlite3.so /data/data/com.termux/files/usr/lib/libsqlite3.so
+@@T-LOWN libsqlite3.so libsqlite: /data/data/com.termux/files/usr/lib/libsqlite3.so
+@@T-LIB node libssl.so.3 /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-LOWN libssl.so.3 openssl: /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-LIB node libcrypto.so.3 /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LOWN libcrypto.so.3 openssl: /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LIB node libicui18n.so.76 /data/data/com.termux/files/usr/lib/libicui18n.so.76
+@@T-LOWN libicui18n.so.76 libicu: /data/data/com.termux/files/usr/lib/libicui18n.so.76
+@@T-LIB node libicuuc.so.76 /data/data/com.termux/files/usr/lib/libicuuc.so.76
+@@T-LOWN libicuuc.so.76 libicu: /data/data/com.termux/files/usr/lib/libicuuc.so.76
+@@T-LIB node libc++_shared.so /data/data/com.termux/files/usr/lib/libc++_shared.so
+@@T-LOWN libc++_shared.so libc++: /data/data/com.termux/files/usr/lib/libc++_shared.so
+@@T-LIB node libc.so /system/lib64/libc.so
+@@T-LIB node libdl.so /system/lib64/libdl.so
+@@T-LIB node libm.so /system/lib64/libm.so
+@@T-CMD llama-cli /data/data/com.termux/files/usr/bin/llama-cli
+@@T-OWN llama-cli llama-cpp: /data/data/com.termux/files/usr/bin/llama-cli
+@@T-LIB llama-cli libllama.so /data/data/com.termux/files/usr/lib/libllama.so
+@@T-LOWN libllama.so llama-cpp: /data/data/com.termux/files/usr/lib/libllama.so
+@@T-LIB llama-cli libggml.so /data/data/com.termux/files/usr/lib/libggml.so
+@@T-LOWN libggml.so llama-cpp: /data/data/com.termux/files/usr/lib/libggml.so
+@@T-VIA libggml-base.so libggml.so
+@@T-LIB llama-cli libggml-base.so /data/data/com.termux/files/usr/lib/libggml-base.so
+@@T-LOWN libggml-base.so llama-cpp: /data/data/com.termux/files/usr/lib/libggml-base.so
+@@T-LIB llama-cli libc++_shared.so /data/data/com.termux/files/usr/lib/libc++_shared.so
+@@T-LOWN libc++_shared.so libc++: /data/data/com.termux/files/usr/lib/libc++_shared.so
+@@T-LIB llama-cli libc.so /system/lib64/libc.so
+@@T-LIB llama-cli libdl.so /system/lib64/libdl.so
+@@T-LIB llama-cli libm.so /system/lib64/libm.so
+@@T-CMD llama-server /data/data/com.termux/files/usr/bin/llama-server
+@@T-OWN llama-server llama-cpp: /data/data/com.termux/files/usr/bin/llama-server
+@@T-LIB llama-server libllama.so /data/data/com.termux/files/usr/lib/libllama.so
+@@T-LOWN libllama.so llama-cpp: /data/data/com.termux/files/usr/lib/libllama.so
+@@T-LIB llama-server libggml.so /data/data/com.termux/files/usr/lib/libggml.so
+@@T-LOWN libggml.so llama-cpp: /data/data/com.termux/files/usr/lib/libggml.so
+@@T-VIA libggml-base.so libggml.so
+@@T-LIB llama-server libggml-base.so /data/data/com.termux/files/usr/lib/libggml-base.so
+@@T-LOWN libggml-base.so llama-cpp: /data/data/com.termux/files/usr/lib/libggml-base.so
+@@T-LIB llama-server libssl.so.3 /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-LOWN libssl.so.3 openssl: /data/data/com.termux/files/usr/lib/libssl.so.3
+@@T-LIB llama-server libcrypto.so.3 /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LOWN libcrypto.so.3 openssl: /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LIB llama-server libc++_shared.so /data/data/com.termux/files/usr/lib/libc++_shared.so
+@@T-LOWN libc++_shared.so libc++: /data/data/com.termux/files/usr/lib/libc++_shared.so
+@@T-LIB llama-server libc.so /system/lib64/libc.so
+@@T-LIB llama-server libdl.so /system/lib64/libdl.so
+@@T-LIB llama-server libm.so /system/lib64/libm.so
+@@T-NAMED libxml2.so.2 /data/data/com.termux/files/usr/lib/libxml2.so.2
+@@T-LOWN libxml2.so.2 libxml2: /data/data/com.termux/files/usr/lib/libxml2.so.2
+@@T-NAMED libicuuc.so.76 /data/data/com.termux/files/usr/lib/libicuuc.so.76
+@@T-LOWN libicuuc.so.76 libicu: /data/data/com.termux/files/usr/lib/libicuuc.so.76
+@@T-DEPTH 4
+@@T-PKG rsync 1
+@@T-F rsync Status: install ok installed
+@@T-F rsync Depends: libiconv, liblz4, openssl, popt, xxhash, zlib, zstd
+@@T-VDONE rsync
+@@T-PKG ffmpeg 1
+@@T-F ffmpeg Status: install ok installed
+@@T-F ffmpeg Depends: fontconfig, freetype, game-music-emu, harfbuzz, libandroid-glob, libaom, libass, libbluray, libbz2, libdav1d, libgnutls, libiconv, liblzma, libmp3lame, libopencore-amr, libopenmpt, libopus, librav1e, libsoxr, libsrt, libssh, libtheora, libv4l, libvidstab, libvmaf, libvo-amrwbenc, libvorbis, libvpx, libwebp, libx264, libx265, libxml2, libzimg, libzmq, littlecms, ocl-icd, rubberband, svt-av1, xvidcore, zlib
+@@T-VDONE ffmpeg
+@@T-PKG git 1
+@@T-F git Status: install ok installed
+@@T-F git Depends: libcurl, libexpat, libiconv, less, openssl, pcre2, zlib
+@@T-VDONE git
+@@T-PKG libcurl 1
+@@T-F libcurl Status: install ok installed
+@@T-F libcurl Depends: libnghttp2, libnghttp3, libssh2, openssl (>= 3.0.3), zlib
+@@T-VDONE libcurl
+@@T-PKG curl 1
+@@T-F curl Status: install ok installed
+@@T-F curl Depends: libcurl (= 8.11.1), libnghttp2, libnghttp3, libssh2, openssl, zlib
+@@T-VDONE curl
+@@T-PKG python 1
+@@T-F python Status: install ok installed
+@@T-F python Depends: gdbm, libandroid-posix-semaphore, libandroid-support, libbz2, libcrypt, libexpat, libffi, liblzma, libsqlite, ncurses, ncurses-ui-libs, openssl, readline, zlib
+@@T-VDONE python
+@@T-PKG python-lxml 1
+@@T-F python-lxml Status: install ok installed
+@@T-F python-lxml Depends: libxml2, libxslt, python
+@@T-VDONE python-lxml
+@@T-PKG libxml2 1
+@@T-F libxml2 Status: install ok installed
+@@T-F libxml2 Depends: libiconv, liblzma, zlib, libicu
+@@T-VDONE libxml2
+@@T-PKG libxslt 1
+@@T-F libxslt Status: install ok installed
+@@T-F libxslt Depends: libgcrypt, libxml2
+@@T-VDONE libxslt
+@@T-PKG nodejs 1
+@@T-F nodejs Status: install ok installed
+@@T-F nodejs Depends: c-ares, libc++, libicu, libsqlite, openssl, zlib
+@@T-VDONE nodejs
+@@T-PKG llama-cpp 1
+@@T-F llama-cpp Status: install ok installed
+@@T-F llama-cpp Depends: libc++
+@@T-VDONE llama-cpp
+@@T-PKG libicu 1
+@@T-F libicu Status: install ok installed
+@@T-F libicu Depends: libc++
+@@T-VDONE libicu
+@@T-PKG libssh2 1
+@@T-F libssh2 Status: install ok installed
+@@T-F libssh2 Depends: openssl, zlib
+@@T-VDONE libssh2
+@@T-PKG libnghttp2 1
+@@T-F libnghttp2 Status: install ok installed
+@@T-VDONE libnghttp2
+@@T-PKG libnghttp3 1
+@@T-F libnghttp3 Status: install ok installed
+@@T-VDONE libnghttp3
+@@T-PKG openssl 1
+@@T-F openssl Status: install ok installed
+@@T-F openssl Depends: ca-certificates, zlib
+@@T-VDONE openssl
+@@T-PKG zlib 1
+@@T-F zlib Status: install ok installed
+@@T-VDONE zlib
+@@T-PKG xxhash 1
+@@T-F xxhash Status: install ok installed
+@@T-VDONE xxhash
+@@T-PKG popt 1
+@@T-F popt Status: install ok installed
+@@T-VDONE popt
+@@T-PKG liblz4 1
+@@T-F liblz4 Status: install ok installed
+@@T-VDONE liblz4
+@@T-PKG zstd 1
+@@T-F zstd Status: install ok installed
+@@T-VDONE zstd
+@@T-PKG libiconv 1
+@@T-F libiconv Status: install ok installed
+@@T-VDONE libiconv
+@@T-PKG pcre2 1
+@@T-F pcre2 Status: install ok installed
+@@T-VDONE pcre2
+@@T-PKG libexpat 1
+@@T-F libexpat Status: install ok installed
+@@T-VDONE libexpat
+@@T-PKG libdav1d 1
+@@T-F libdav1d Status: install ok installed
+@@T-VDONE libdav1d
+@@T-PKG libx264 1
+@@T-F libx264 Status: install ok installed
+@@T-VDONE libx264
+@@T-PKG libx265 1
+@@T-F libx265 Status: install ok installed
+@@T-F libx265 Depends: libc++
+@@T-VDONE libx265
+@@T-PKG libvpx 1
+@@T-F libvpx Status: install ok installed
+@@T-VDONE libvpx
+@@T-PKG libopus 1
+@@T-F libopus Status: install ok installed
+@@T-VDONE libopus
+@@T-PKG libmp3lame 1
+@@T-F libmp3lame Status: install ok installed
+@@T-VDONE libmp3lame
+@@T-PKG libvorbis 1
+@@T-F libvorbis Status: install ok installed
+@@T-F libvorbis Depends: libogg
+@@T-VDONE libvorbis
+@@T-PKG libass 1
+@@T-F libass Status: install ok installed
+@@T-F libass Depends: fontconfig, freetype, fribidi, harfbuzz, libiconv
+@@T-VDONE libass
+@@T-PKG freetype 1
+@@T-F freetype Status: install ok installed
+@@T-F freetype Depends: brotli, libbz2, libpng, zlib
+@@T-VDONE freetype
+@@T-PKG libc++ 1
+@@T-F libc++ Status: install ok installed
+@@T-VDONE libc++
+@@T-PKG c-ares 1
+@@T-F c-ares Status: install ok installed
+@@T-VDONE c-ares
+@@T-PKG libsqlite 1
+@@T-F libsqlite Status: install ok installed
+@@T-F libsqlite Depends: zlib
+@@T-VDONE libsqlite
+@@T-PKG ca-certificates 1
+@@T-F ca-certificates Status: install ok installed
+@@T-VDONE ca-certificates
+@@T-PKG libandroid-support 1
+@@T-F libandroid-support Status: install ok installed
+@@T-VDONE libandroid-support
+@@T-PKG resolv-conf 1
+@@T-F resolv-conf Status: install ok installed
+@@T-VDONE resolv-conf
+@@T-END

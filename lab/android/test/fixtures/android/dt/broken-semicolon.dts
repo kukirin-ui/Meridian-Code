@@ -1,0 +1,8 @@
+/dts-v1/;
+/ {
+	model = "x";
+	node@0 {
+		reg = <0>;
+		status = "okay"
+	};
+};

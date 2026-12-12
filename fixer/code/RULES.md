@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Code on request writes the tests first, locks them, and a draft passes them and the strict checks before it is kept  
+   Checked by: node tools/test_stations.js fixer/code (codeenginetest.js, codegenlifecycletest.js)
+2. Worked examples come from Core, this language's slot first; saving goes to Termux; projects build several programs  
+   Checked by: node tools/test_stations.js fixer/code (codegenexamplestest.js, codegensavetest.js, projecttest.js)
+3. The plan stays within its budget; the request and its contract are as before  
+   Checked by: node tools/test_stations.js fixer/code (codegenplanbudgettest.js, codegencontracttest.js, codegenwebtest.js)

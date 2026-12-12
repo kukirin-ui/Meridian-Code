@@ -1,4 +1,4 @@
 #!/bin/sh
 # theme run
-echo "NOTBUILT theme"
-exit 3
+echo "PAGE theme: page code, it runs inside the apps that load it"
+exit 0

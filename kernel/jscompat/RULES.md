@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: JsTest.java (gradle :kernel:jscompat:test).
+1. Text and values come out as JavaScript makes and reads them.  
+   Checked by: gradle :kernel:jscompat:test (JsTest)

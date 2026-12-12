@@ -4,7 +4,7 @@
  "id": "chat-kit",
  "name": "Chat page kit",
  "kind": "store",
- "state": "planned",
+ "state": "built",
  "purpose": "Chat's page ground: the saved state every part of the Chat page shares (prefs, cfg, chats, X, the files store), the redraw request the app fills, and the small page tools (toast, haptic, icons, status line).",
  "after": [],
  "web_after": [

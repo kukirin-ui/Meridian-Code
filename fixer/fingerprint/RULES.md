@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: FingerprintTest.java (gradle :fixer:fingerprint:test).
+1. The same failure with other values, positions or directories gets one id; a stack wins over the message; parameters are removed.  
+   Checked by: gradle :fixer:fingerprint:test (FingerprintTest)

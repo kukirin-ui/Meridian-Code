@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A fix is stored once, merged, found and counted.  
+   Checked by: gradle :library:fixes:test (FixLibraryTest storedOnceMergedFoundCounted)
+2. A proven fix retires the lesson it contradicts and refuses it later; it is written to the knowledge tree once and linked.  
+   Checked by: gradle :library:fixes:test (FixLibraryTest aProvenFixRetiresTheLessonItContradictsAndRefusesItLater, aProvenFixIsWrittenToTheKnowledgeTreeOnceAndLinked)
+3. Below the cap, a write in STORAGE_CRITICAL removes nothing.  
+   Checked by: gradle :library:fixes:test (FixLibraryTest belowTheCapACriticalStorageWriteRemovesNothing)

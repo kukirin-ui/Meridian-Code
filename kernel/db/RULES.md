@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. One SQLite interface: every store is written against it and the same SQL runs on the phone and in tests (a real SQLite with FTS5).  
+   Checked by: the tests of its implementations: gradle :bus:ports:test, :library:mind:test, :library:test-db:test

@@ -4,7 +4,7 @@
  "id": "recipes",
  "name": "Recipes",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "The Recipe Compiler: from \"it worked once\" to a recipe safe to run again (meridian-recipes.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [

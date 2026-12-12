@@ -1,2 +1,4 @@
 #!/bin/sh
-exec sh "$(dirname "$0")/../../tools/app-station.sh" run chat
+# chat run
+echo "ANDROID chat: Android code, it runs inside chat"
+exit 0

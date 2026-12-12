@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Parallel's page starts without an error and the Android Lab's self-check passes in it  
+   Checked by: tools/pageload.js --check parallel; node tools/test_stations.js lab/android (selfchecktest.js)
+2. The engineering playbooks: four drills run in the Sandbox, a failed one stays SOURCE and is an outcome  
+   Checked by: node tools/test_stations.js front/parallel (playbookstest.js)
+3. Parallel builds into its APK  
+   Checked by: CI: the parallel job

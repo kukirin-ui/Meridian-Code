@@ -4,7 +4,7 @@
  "id": "trace-debug",
  "name": "Trace debug",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "Training traces for the owner's models (off by default) and the debugger engine (meridian-trace.js, meridian-debug.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [

@@ -1,7 +1,7 @@
 # Engine
 
 <!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
-17 stations: 12 built, 4 planned, 1 merged. The full list with evidence is in docs/INVENTORY.md.
+17 stations: 16 built, 1 merged. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 Everything around running models: the worlds (one llama-server per port), how each starts, its build, its settings, which

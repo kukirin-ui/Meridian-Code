@@ -1,4 +1,4 @@
 #!/bin/sh
 # download run
-echo "NOTBUILT download"
-exit 3
+echo "ANDROID download: Android code, it runs inside nullcloud"
+exit 0

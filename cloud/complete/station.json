@@ -4,7 +4,7 @@
  "id": "complete",
  "name": "Complete",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "online models, only when the owner sets them up and the internet switch allows: complete.",
  "after": [
   "cloud/platforms",

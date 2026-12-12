@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Gives the same minimal hitting sets as the old meridian-mbd.js for 300 random conflict collections.  
+   Checked by: gradle :fixer:mbd:test (MbdSameAsOldTest, golden-mbd.json)

@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. When no local model answers: the reason, then the closest library card, or exactly what is missing  
+   Checked by: node tools/test_stations.js agent/rescue (rescuetest.js)
+2. Only an online seat with a key on this phone teaches; never a local or custom seat; with online models off nothing goes out and the answer says why  
+   Checked by: node tools/test_stations.js agent/rescue (rescuetest.js)
+3. The rescue log keeps the last 200, the first line of each reason only  
+   Checked by: node tools/test_stations.js agent/rescue (rescuetest.js)

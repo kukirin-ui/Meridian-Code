@@ -1,7 +1,6 @@
 # Parallel's doctor: every read-only step it can offer (tools/doctor_steps.js); ␤ between lines, xyz a value it fills in
 (ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | head -n 15
 (xyz --help 2>&1 || xyz -h 2>&1) | head -n 40
-./gradlew app:dependencies 2>&1 | head -n 80
 awk -v n=7 'NR>=n-4 && NR<=n+4 { printf "%s%5d  %s\n", (NR==n ? ">" : " "), NR, $0 }' xyz
 cat /proc/sys/fs/inotify/max_user_watches
 cat ~/.ssh/id_*.pub ␤ ssh -o BatchMode=yes -T git@github.com 2>&1 | head -n 2
@@ -21,12 +20,11 @@ find "$HOME" -maxdepth 4 -name package.json -not -path '*/node_modules/*' -type 
 find "$HOME" -maxdepth 4 -name xyz -type f -print 2>/dev/null | head -n 10
 find "$PREFIX/include" -path xyz | head -n 3 ␤ echo "CPATH=${CPATH:-not set}"
 for f in "$PREFIX"/lib/*.so; do nm -D --defined-only "$f" 2>/dev/null | grep -q xyz && echo "$f"; done | head -n 5
-for t in python node java cmake clang llama-server; do command -v $t >/dev/null && { printf '%s: ' $t; ($t --version 2>&1 || $t -version 2>&1) | head -n 1; }; done; true
 free -h 2>/dev/null || grep -E 'MemTotal|MemAvailable|SwapFree' /proc/meminfo ␤ ps -eo pid,rss,comm --sort=-rss 2>/dev/null | head -n 8
 git branch -a 2>&1 | head -n 20 ␤ git log --oneline -n 1 2>&1
 git diff --name-only --diff-filter=U ␤ git diff --diff-filter=U | grep -n -m 10 -E '^[+ ]*(<<<<<<<|>>>>>>>)'
 git remote -v | sed 's#://[^@/]*@#://[redacted]@#' ␤ git config --get user.name; git config --get credential.helper || echo 'no credential helper' ␤ command -v gh >/dev/null && gh auth status 2>&1 | head -n 4
-grep -m1 -i 'Features' /proc/cpuinfo ␤ p=$(command -v xyz); dpkg -S "$p" 2>/dev/null || echo "$p is not from a Termux package: rebuild it on this phone without -march=native"
+grep -m1 -i 'Features' /proc/cpuinfo ␤ p=$(command -v xyz); dpkg -S -- "$p" 2>/dev/null || echo "$p is not from a Termux package: rebuild it on this phone without -march=native"
 head -n 1 xyz
 i=0; while pgrep -x apt >/dev/null || pgrep -x dpkg >/dev/null; do i=$((i+1)); [ $i -gt 60 ] && { echo 'still running'; exit 1; }; sleep 2; done; echo 'no install is running now'
 ip -4 -br addr 2>/dev/null | grep -v '^lo' ␤ ping -c 2 -W 3 1.1.1.1 ␤ ping -c 2 -W 3 example.com
@@ -36,7 +34,7 @@ ls -ld xyz ␤ id ␤ ls -ld ~/storage 2>/dev/null || echo 'Shared storage is no
 ls -lh ~/models 2>/dev/null || echo 'No ~/models folder.' ␤ find "$HOME" -maxdepth 4 -name '*.gguf' -size +1M 2>/dev/null | head -n 20
 n=7; f=xyz; sed -n "$((n>3?n-3:1)),$((n+3))p" -- "$f" | cat -n
 npm ls --all 2>&1 | grep -iE 'invalid|peer|ERESOLVE|UNMET' | head -n 20
-p=$(command -v xyz || echo xyz); ldd "$p" 2>&1 | grep -E 'not found|=>' | head -n 20
+p=$(command -v xyz || echo xyz); readelf -d -- "$p" 2>&1 | grep -E 'NEEDED|RUNPATH|RPATH' | head -n 20
 pkg search xyz 2>/dev/null | head -n 10
 pkg search xyz 2>/dev/null | head -n 15
 pkg search xyz 2>/dev/null | head -n 20

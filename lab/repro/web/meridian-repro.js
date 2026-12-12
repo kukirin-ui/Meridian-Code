@@ -128,6 +128,12 @@ MeridianPage.provide("repro", function () { return window.MeridianRepro; });
   /* the line a signature is made from: the first error line, else the last line (masked, not normalized) */
   function errorLine(out) {
     var lines = clean(out).split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+    /* a Python traceback names the error on its last line ("ZeroDivisionError: division by zero"); its first line
+       ("Traceback (most recent call last):") is the same for every crash, so it is no fingerprint */
+    if (lines.some(function (l) { return /^Traceback \(most recent call last\):?$/.test(l); })) {
+      var ex = lines.filter(function (l) { return /^[A-Za-z_][\w.]*(Error|Exception|Exit|Interrupt|Warning)\b(:|$)/.test(l); });
+      if (ex.length) return ex[ex.length - 1];
+    }
     return lines.filter(function (l) { return ERR.test(l); })[0] || lines[lines.length - 1] || "";
   }
   function signature(code, out) { return String(code) + "|" + norm(errorLine(out)); }

@@ -33,7 +33,7 @@ public final class ReadOnlyGuard {
         "ls|cat|head|tail|pwd|id|type|find|grep|git|ip|ping|getprop|df|free|ps|uname|date|file|du|awk|sed|cut|tr|wc|which|ss|"
         + "netstat|whoami|printenv|env|strings|od|hexdump|echo|printf|mount|logcat|dmesg|node|npm|pip|gh|pkg|apt|apt-cache|dpkg|"
         + "vulkaninfo|test|true|false|command|sort|uniq|stat|readlink|basename|dirname|nproc|getconf|python|python3|"
-        + "pgrep|nm|sleep|exit|\\[|:|adb");
+        + "pgrep|nm|sleep|exit|\\[|:|adb|readelf|java|javac|cmake|clang|clang\\+\\+|gcc|g\\+\\+|go|rustc|cargo|llama-server|llama-cli");
     /** programs whose options can write a file or run another program: a value the shell fills in only after "--" */
     private static final Pattern OPTION_SENSITIVE = Pattern.compile(
         "sed|awk|find|sort|uniq|git|logcat|vulkaninfo|ip|mount|date|dmesg|node|npm|pip|python|python3|gh|pkg|apt|apt-cache|dpkg|"
@@ -301,6 +301,12 @@ public final class ReadOnlyGuard {
             case "apt-cache": return a1.matches("show|search|policy");
             case "dpkg": return a1.matches("-s|-l|-L|-S|--audit|--search|--listfiles|--status|--list");
             case "adb": return w.length == 2 && "version".equals(a1);             /* devices starts adb's server */
+            /* a toolchain's own version, and nothing else: the program runs, but only to print what it is (Diagnose's
+               "Show the installed versions"); java and javac also answer the old single-dash form */
+            case "java": case "javac": return w.length == 2 && a1.matches("-version|--version");
+            case "cmake": case "clang": case "clang++": case "gcc": case "g++": case "go": case "rustc": case "cargo": case "llama-server": case "llama-cli":
+                return w.length == 2 && a1.matches("--version|version") && ("go".equals(w[0]) == "version".equals(a1));
+            case "readelf": return true;   /* a static ELF reader: it writes nothing and runs nothing */
             case "[": return "]".equals(w[w.length - 1]);
             case "exit": return w.length <= 2;
             default: return true;

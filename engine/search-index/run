@@ -1,4 +1,4 @@
 #!/bin/sh
-# search-index run: starts the station's work
-echo "NOTBUILT search-index: the station is set up, its program is not written yet"
-exit 3
+# search-index run
+echo "PAGE search-index: page code, it runs inside the apps that load it"
+exit 0

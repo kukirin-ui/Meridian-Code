@@ -1,4 +1,4 @@
 #!/bin/sh
 # learned run
-echo "NOTBUILT learned"
-exit 3
+echo "LIBRARY learned: used inside the system, nothing to run alone"
+exit 0

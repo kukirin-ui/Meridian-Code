@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Every SoC value says where it came from; the phone is matched by its SoC or GPU; a device fact is in one file only  
+   Checked by: SocPresetsTest.everyValueSaysWhereItCameFrom, thePhoneIsMatchedByItsSocOrGpu, aDeviceFactIsInOneFileOnly
+2. The page's soc-presets.js is generated from conf/soc-presets.json  
+   Checked by: tools/gensoc.py --check (tools/check.py)

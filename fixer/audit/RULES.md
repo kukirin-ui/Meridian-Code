@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Every fix attempt is kept in a tamper-evident chain; a changed row is found  
+   Checked by: node tools/test_stations.js fixer/audit (auditquotatest.js)
+2. A full page storage drops the oldest rows to Termux instead of refusing a run  
+   Checked by: node tools/test_stations.js fixer/audit (auditquotatest.js)
+3. No repair is sent and no Sandbox run starts without the audit  
+   Checked by: node tools/test_stations.js fixer/sandbox (sandboxauditcontracttest.js), fixer/flow (fixlooptest.js)

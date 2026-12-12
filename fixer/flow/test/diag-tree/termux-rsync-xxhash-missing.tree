@@ -1,0 +1,44 @@
+# FIXTURE, not captured on a phone: what meridian-mbd-tree.js's script would print on Termux when xxhash's library was
+# deleted (rsync package intact). Written by hand in the real marker format; the dpkg/readelf line formats inside are the
+# real formats (see debian-real-curl-python.tree, captured with real dpkg and readelf on a Debian machine).
+@@T-LINKER readelf
+@@T-CMD rsync /data/data/com.termux/files/usr/bin/rsync
+@@T-OWN rsync rsync: /data/data/com.termux/files/usr/bin/rsync
+@@T-LIB rsync libiconv.so /data/data/com.termux/files/usr/lib/libiconv.so
+@@T-LOWN libiconv.so libiconv: /data/data/com.termux/files/usr/lib/libiconv.so
+@@T-LIB rsync liblz4.so.1 /data/data/com.termux/files/usr/lib/liblz4.so.1
+@@T-LOWN liblz4.so.1 liblz4: /data/data/com.termux/files/usr/lib/liblz4.so.1
+@@T-LIB rsync libpopt.so.0 /data/data/com.termux/files/usr/lib/libpopt.so.0
+@@T-LOWN libpopt.so.0 popt: /data/data/com.termux/files/usr/lib/libpopt.so.0
+@@T-LIB rsync libcrypto.so.3 /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LOWN libcrypto.so.3 openssl: /data/data/com.termux/files/usr/lib/libcrypto.so.3
+@@T-LIB rsync libxxhash.so.0 MISSING
+@@T-LOWN libxxhash.so.0 xxhash: /data/data/com.termux/files/usr/lib/libxxhash.so.0
+@@T-LIB rsync libzstd.so.1 /data/data/com.termux/files/usr/lib/libzstd.so.1
+@@T-LOWN libzstd.so.1 zstd: /data/data/com.termux/files/usr/lib/libzstd.so.1
+@@T-LIB rsync libz.so.1 /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LOWN libz.so.1 zlib: /data/data/com.termux/files/usr/lib/libz.so.1
+@@T-LIB rsync libc.so /system/lib64/libc.so
+@@T-LIB rsync libdl.so /system/lib64/libdl.so
+@@T-NAMED libxxhash.so.0 MISSING
+@@T-LOWN libxxhash.so.0 xxhash: /data/data/com.termux/files/usr/lib/libxxhash.so.0
+@@T-DEPTH 4
+@@T-PKG rsync 0
+@@T-F rsync Status: install ok installed
+@@T-F rsync Version: 3.3.0-1
+@@T-F rsync Depends: libiconv, liblz4, openssl, popt, xxhash, zlib, zstd
+@@T-VDONE rsync
+@@T-PKG xxhash 0
+@@T-F xxhash Status: install ok installed
+@@T-F xxhash Version: 0.8.2
+@@T-V xxhash missing     /data/data/com.termux/files/usr/lib/libxxhash.so.0
+@@T-V xxhash missing     /data/data/com.termux/files/usr/lib/libxxhash.so.0.8.2
+@@T-VDONE xxhash
+@@T-PKG openssl 1
+@@T-F openssl Status: install ok installed
+@@T-F openssl Depends: ca-certificates, zlib
+@@T-VDONE openssl
+@@T-PKG zlib 1
+@@T-F zlib Status: install ok installed
+@@T-VDONE zlib
+@@T-END

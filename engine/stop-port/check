@@ -1,5 +1,8 @@
 #!/bin/sh
-# stop-port check: start | ready | alive
-case "${1:-ready}" in start|ready|alive) ;; *) echo "usage: check start|ready|alive"; exit 2;; esac
-echo "NOTBUILT stop-port ($1)"
-exit 3
+# stop-port check: start | ready | alive. Its script parses, refuses a missing port, and on a port where nothing runs stops nothing.
+S="$(dirname "$0")/script/stop.sh"
+sh -n "$S" || { echo "BROKEN stop-port: $S does not parse"; exit 1; }
+[ "$(sh "$S" 2>/dev/null)" = BADPORT ] || { echo "BROKEN stop-port: a missing port is not refused"; exit 1; }
+[ "$(sh "$S" 59999 2>/dev/null)" = "NONE 59999" ] || { echo "BROKEN stop-port: an unused port did not answer NONE"; exit 1; }
+echo "READY stop-port"
+exit 0

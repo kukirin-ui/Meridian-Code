@@ -1,4 +1,4 @@
 #!/bin/sh
 # net-switch run
-echo "NOTBUILT net-switch"
-exit 3
+echo "ANDROID net-switch: Android code, it runs inside chat, core, gaming, nullcloud, parallel"
+exit 0

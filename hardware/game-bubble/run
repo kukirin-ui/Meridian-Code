@@ -1,4 +1,4 @@
 #!/bin/sh
 # game-bubble run
-echo "NOTBUILT game-bubble"
-exit 3
+echo "ANDROID game-bubble: Android code, it runs inside gaming"
+exit 0

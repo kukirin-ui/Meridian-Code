@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A MoE model fits by the part that must stay in real RAM (engine/fit's estimate), within the 6 GB budget; RAM Plus never counts  
+   Checked by: node tools/test_stations.js engine/model-catalog (moetest.js)
+2. Without Core's estimate the fit says it is not known; there is no second formula  
+   Checked by: node tools/test_stations.js engine/model-catalog (moetest.js)
+3. 50 GB of MoE files needs 11 GB RAM and 60 GB free storage; else the 20 GB tier  
+   Checked by: node tools/test_stations.js engine/model-catalog (moetest.js)

@@ -4,7 +4,7 @@
  "id": "net-switch",
  "name": "Net switch",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "what Android and Termux give: net switch.",
  "after": [
   "bus/ports"

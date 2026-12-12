@@ -4,7 +4,7 @@
  "id": "platforms",
  "name": "Platforms",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "online models, only when the owner sets them up and the internet switch allows: platforms.",
  "after": [
   "kernel/json"

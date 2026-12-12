@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The Studio bridge and the Morning Radar: Android code compiled into NullCloud; its fetched pages are fetch/cache's (tested)  
+   Checked by: CI: the nullcloud job; fetch/cache PartStoreTest; phone check: docs/REPOSITORY_AUDIT.md item 14

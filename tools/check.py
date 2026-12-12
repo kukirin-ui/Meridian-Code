@@ -32,7 +32,7 @@ FIELDS = {"station", "area", "id", "name", "kind", "state", "purpose", "after", 
 RUNS = ("always", "on-demand", "daily", "weekly", "core-open", "dormant")
 # the only names a station folder may hold (build/ is Gradle's output and is not tracked)
 ALLOWED = {"script", "web", "station.json", "CONTEXT.md", "RULES.md", "TASK.md", "run", "check", "conf", "data", "log", "found", "src", "build",
-           "golden", "golden.js", "golden.py", "TRANSLATED.md"}
+           "golden", "golden.js", "golden.py", "TRANSLATED.md", "test"}
 AREA_FILES = ("AGENTS.md", "RULES.md", "ROADMAP.md", "ORDER")
 
 
@@ -186,6 +186,20 @@ def main():
                 p = os.path.join(d, f)
                 if os.path.isfile(p) and not os.access(p, os.X_OK):
                     errs.append(where + ": " + f + " is not executable")
+            # built means done: no open-work file, its own rules written, run and check that say what it is
+            if m.get("state") == "built":
+                if os.path.isfile(os.path.join(d, "TASK.md")):
+                    errs.append(where + ": built, but TASK.md (its open work) is still there")
+                rp = os.path.join(d, "RULES.md")
+                if os.path.isfile(rp):
+                    rt = open(rp, encoding="utf-8").read()
+                    own = rt.split("## Its own", 1)[1] if "## Its own" in rt else ""
+                    if "Written when the station is built" in rt or not re.search(r"Checked by:", own):
+                        errs.append(where + ": built, but RULES.md has no rules of its own, each with what checks it")
+                for f in ("run", "check"):
+                    p = os.path.join(d, f)
+                    if os.path.isfile(p) and "NOTBUILT" in open(p, encoding="utf-8", errors="replace").read():
+                        errs.append(where + ": built, but its " + f + " script still says NOTBUILT")
             for sub in ("conf", "data", "log"):
                 if not os.path.isdir(os.path.join(d, sub)):
                     errs.append(where + ": " + sub + "/ missing")

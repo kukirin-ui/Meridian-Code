@@ -1,4 +1,4 @@
 #!/bin/sh
 # wake run
-echo "NOTBUILT wake"
-exit 3
+echo "ANDROID wake: Android code, it runs inside chat, core, gaming, nullcloud, parallel"
+exit 0

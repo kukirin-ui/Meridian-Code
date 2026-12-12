@@ -1,4 +1,4 @@
 #!/bin/sh
 # ears run
-echo "NOTBUILT ears"
-exit 3
+echo "LIBRARY ears: used inside the system, nothing to run alone"
+exit 0

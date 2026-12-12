@@ -1,4 +1,4 @@
 #!/bin/sh
 # translate run
-echo "NOTBUILT translate"
-exit 3
+echo "LIBRARY translate: used inside the system, nothing to run alone"
+exit 0

@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: ReadOnlyGuardTest.java (gradle :fixer:checks:test).
+1. Reads pass; writes, hidden programs, and allowed programs with writing or running options are refused; what the shell expands is judged.  
+   Checked by: gradle :fixer:checks:test (ReadOnlyGuardTest readsPass, writesAndHiddenProgramsAreRefused, allowedProgramsWithWritingOrRunningOptionsAreRefused, whatTheShellExpandsIsJudged)
+2. Toolchains only with a version-only option; readelf as the static ELF reader.  
+   Checked by: gradle :fixer:checks:test (ReadOnlyGuardTest aToolchainsVersionOnlyAndAStaticElfReader, readingFormsOfTheHardenedToolsStayAllowed)
+3. A check must be read-only; Parallel's doctor asks this guard (no copy) and its own read steps run as checks.  
+   Checked by: gradle :fixer:checks:test (ReadOnlyGuardTest aCheckMustBeReadOnly, parallelsDoctorAsksThisGuardAndHasNoCopy, theDoctorsOwnReadStepsRunAsChecks)

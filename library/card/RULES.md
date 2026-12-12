@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: CardRulesTest.java (gradle :library:card:test).
+1. A malformed card or lesson is refused; Core sets id, app and count; stored JSON reads back.  
+   Checked by: gradle :library:card:test (CardRulesTest malformedCardsAreRefused, lessonsAreCheckedLikeCards, coreSetsIdAppAndCount, storedJsonReadsBack)
+2. The same language, signature and fixed text is one card; a merge counts, keeps the newest text and the knowledge link; three independent solutions stay three.  
+   Checked by: gradle :library:card:test (CardRulesTest sameLangSignatureAndFixedTextIsTheSameCard, mergeCountsAndKeepsTheNewestText, mergeKeepsTheKnowledgeLink, threeIndependentProvenSolutionsForOneErrorRemainThreeCards)
+3. A sandbox pass never becomes phone-verified; a generator cannot promote a fix to verified.  
+   Checked by: gradle :library:card:test (CardKnowledgeTest)

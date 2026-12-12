@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The wake word: Android code compiled into the apps that carry Aurora; what it needs from her is handed in  
+   Checked by: CI: the app builds; phone check: docs/REPOSITORY_AUDIT.md item 14

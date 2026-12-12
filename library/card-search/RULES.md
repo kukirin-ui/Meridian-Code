@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: CardSearchTest.java (gradle :library:card-search:test).
+1. Queries carry no search syntax; a signature hit outranks a code hit.  
+   Checked by: gradle :library:card-search:test (CardSearchTest)

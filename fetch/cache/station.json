@@ -4,7 +4,7 @@
  "id": "cache",
  "name": "Cache",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "NullCloud's fetched pages kept in parts on the phone (PartStore): write, read a part, drop, stats, clear; ids name no path; full below the storage floor. Taken out of the Studio, with JVM tests.",
  "after": [],
  "found": [],

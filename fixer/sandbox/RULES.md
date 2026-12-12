@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The Sandbox refuses to run without the audit service and records the start before it runs  
+   Checked by: node tools/test_stations.js fixer/sandbox (sandboxauditcontracttest.js)
+2. Sessions wait until their memory fits the budget (85 % of free real RAM, RAM Plus only when switched on)  
+   Checked by: tools/test_pages.js (Sandbox memory)

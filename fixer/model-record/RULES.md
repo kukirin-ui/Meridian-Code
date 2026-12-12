@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: RecordSameAsOldTest.java (gradle :fixer:model-record:test).
+1. Records outcomes per model and task size as the old code did, so the right line is asked first.  
+   Checked by: gradle :fixer:model-record:test (RecordSameAsOldTest)

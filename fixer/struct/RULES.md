@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: StructSameAsOldTest.java (gradle :fixer:struct:test).
+1. Finds the most similar proven fix (code shape, TF-IDF cosine, BM25) as the old code did.  
+   Checked by: gradle :fixer:struct:test (StructSameAsOldTest)

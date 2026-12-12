@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Each upkeep step is scored in the moment (heat, battery, charging, a game in front) and the plan says which run now.  
+   Checked by: gradle :care:maintenance:test (CareRunTest stepsInTheMoment, binsAndPlan)
+2. A file is removed only when the owner allows it, only an old one, and only with a proof Termux answers.  
+   Checked by: gradle :care:maintenance:test (CareRunTest onlyOldFilesGo, proofsAndTermuxAnswer)
+3. The script it fetches is the maintenance script and nothing else.  
+   Checked by: gradle :care:maintenance:test (SearchStarterTest theFetchedFileIsTheMaintenanceScript)
