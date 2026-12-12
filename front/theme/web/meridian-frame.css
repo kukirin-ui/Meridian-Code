@@ -4,7 +4,7 @@
    Each app keeps an identity of its own:
      Chat · CONSOLE       the conversation as a terminal session: a prompt line, messages as ruled entries
      Gaming · HUD         readings in bracketed gauges, a scan line over the window's title
-     Parallel · WORKBENCH blueprint paper under the work, every part on a grid
+     Parallel · WORKBENCH the work on a clean dark bench, code in ruled boxes
      NullCloud · VAULT    a double rule round the window, quiet, nothing moving but the light
    On: html[data-mframe] (meridian-frame.js sets it unless the suite theme says frame "classic"). The app's accent is
    --mf-app; the suite theme's accent (--th-accent) wins over it. html.mf-still stops every light (reduced motion, the app's
@@ -96,8 +96,11 @@ html[data-mframe="hud"][data-mframe][data-mframe]:root body .wintop { background
 html[data-mframe="hud"][data-mframe][data-mframe]:root body :is(.tile b, .plate b, .gauge b, .big) { font-family: var(--mf-mono) !important; font-variant-numeric: tabular-nums !important; }
 
 /* ---------- Parallel · WORKBENCH ---------- */
-html[data-mframe="workbench"][data-mframe][data-mframe]:root body .winbody { background-image: linear-gradient(var(--mf-line) 1px, transparent 1px), linear-gradient(90deg, var(--mf-line) 1px, transparent 1px) !important;
-  background-size: 24px 24px !important; background-position: -1px -1px !important; }
+/* no squared paper anywhere: with the frame on, the pages' own grid backdrops go (Parallel's drifting grid keeps only its
+   light, Chat's floor goes); a plain dark field with the accent's glow at the top instead */
+html[data-mframe][data-mframe][data-mframe]:root body .ambient-scan { background-image: none !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .x-floor { display: none !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .winbody { background-image: radial-gradient(120% 50% at 50% -10%, color-mix(in srgb, var(--mf-a) 7%, transparent), transparent 60%) !important; }
 html[data-mframe="workbench"][data-mframe][data-mframe]:root body .win pre { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line) !important; }
 
 /* ---------- NullCloud · VAULT ---------- */

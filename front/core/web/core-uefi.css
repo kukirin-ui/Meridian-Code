@@ -24,9 +24,7 @@ html[data-uefi] #page { height: 100%; display: flex; flex-direction: column; min
   background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--u-a) 9%, transparent), transparent 60%),
               linear-gradient(var(--u-bg2), var(--u-bg));
   background-attachment: fixed; }
-html[data-uefi] #page::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5;
-  background-image: linear-gradient(var(--u-line) 1px, transparent 1px), linear-gradient(90deg, var(--u-line) 1px, transparent 1px);
-  background-size: 28px 28px; -webkit-mask: radial-gradient(90% 70% at 50% 30%, #000, transparent); mask: radial-gradient(90% 70% at 50% 30%, #000, transparent); }
+/* no squared paper: the field is the dark gradient above with the accent's glow at the top */
 
 /* ---------- the header: name, clock, readings, mode ---------- */
 .u-hd { position: relative; flex: none; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 9px; }
