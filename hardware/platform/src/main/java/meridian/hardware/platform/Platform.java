@@ -29,14 +29,23 @@ import meridian.kernel.json.Json;
  * file), shell, derived (worked out from other rows) or none; a row the app level cannot read says need: "shell". Nothing is
  * guessed: an unknown value stays empty and says so.
  *
+ * Every row also says how far it can be trusted and what follows from it:
+ *   at            when it was read (the profile's time; a measurement keeps its own)
+ *   verification  verified (Meridian measured it on this phone: a model port's run, from the Mind's build cards),
+ *                 observed (Android, the kernel or the driver said so), inferred (worked out from other rows); none when unknown
+ *   capability    what Meridian may conclude from it ("ggml-vulkan can use fp16 shaders"), only where that follows
+ *   limitation    what is not supported or not proven yet ("needs wireless debugging", "declared, not measured")
+ * There is no confidence number: a made-up 0.87 would look precise without being measured. The verification level is the
+ * confidence, as everywhere in Meridian.
+ *
  * The profile is rebuilt only when {@link #key} changes: the build fingerprint, the security patch, the read level or this
- * format. Plain Java: the JVM tests run it.
+ * format. Measurements (==MEASURED) are added again whenever they change, from the kept read. Plain Java: the JVM tests run it.
  */
 public final class Platform {
     private Platform() { }
 
     /** the profile's format; a new format rebuilds every kept profile */
-    public static final int FORMAT = 1;
+    public static final int FORMAT = 2;
 
     /** what the profile rests on: a change rebuilds it. level: "app" or "shell" */
     public static String key(String fingerprint, String patch, String level) {
@@ -144,6 +153,10 @@ public final class Platform {
         secs.add(c.section("display", "Display", display(c)));
         secs.add(c.section("apis", "Supported APIs & Capabilities", apis(c, vk)));
         secs.add(c.section("engine", "For the AI Engine", engine(c, cpu, vk, npu)));
+        List<Object> meas = measured(s.get("MEASURED"));
+        Map<String, Object> measCaps = measuredCaps(meas);
+        if (!meas.isEmpty()) secs.add(c.section("measured", "Measured by Meridian", meas));
+        for (Object o : secs) { @SuppressWarnings("unchecked") Map<String, Object> sec = (Map<String, Object>) o; annotate(c, String.valueOf(sec.get("id")), sec, at, vk); }
 
         Map<String, Object> caps = new LinkedHashMap<>();
         caps.put("model", first(pr.get("ro.product.model"), app.get("model")));
@@ -164,6 +177,7 @@ public final class Platform {
         caps.put("ramMb", ramMb(c));
         caps.put("storage", st.get("type") == null ? "" : st.get("type"));
         caps.put("npu", npu.caps);
+        caps.put("measured", measCaps);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("v", FORMAT); out.put("at", at); out.put("key", key == null ? "" : key); out.put("level", shell ? "shell" : "app");
@@ -184,6 +198,66 @@ public final class Platform {
         int h = t.indexOf(" #");
         m.put("version", h >= 0 ? t.substring(h + 1).trim() : "");
         return m;
+    }
+
+    /* ---------------------------------------------------------------- what Meridian measured, and what each row means */
+
+    /** ==MEASURED, written by Core from the Mind's build cards that ran: B|port|role|model|build|method|ok|pp|tg|rssMb|at|trust */
+    static List<Object> measured(Sec s) {
+        List<Object> r = new ArrayList<>();
+        if (s == null) return r;
+        for (String l : s.text.split("\n")) {
+            String[] f = l.split("\\|", -1);
+            if (f.length < 12 || !"B".equals(f[0]) || !"true".equals(f[6])) continue;
+            Map<String, Object> m = row("Port " + f[1] + " · " + f[4] + " build",
+                f[3] + " · reading " + f[7] + " t/s · writing " + f[8] + " t/s" + (num(f[9]) > 0 ? " · " + f[9] + " MB RAM" : "") + ("llama-bench".equals(f[5]) ? " (llama-bench)" : ""), "measured");
+            m.put("at", (long) num(f[10])); m.put("port", f[1]); m.put("build", f[4]); m.put("tg", num(f[8])); m.put("trust", f[11]);
+            r.add(m);
+        }
+        return r;
+    }
+    static Map<String, Object> measuredCaps(List<Object> meas) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        boolean gpu = false, cpu = false; double best = 0;
+        for (Object o : meas) { @SuppressWarnings("unchecked") Map<String, Object> r = (Map<String, Object>) o;
+            if ("gpu".equals(r.get("build"))) gpu = true; else cpu = true; best = Math.max(best, dbl(r.get("tg"))); }
+        m.put("gpuRan", gpu); m.put("cpuRan", cpu); m.put("bestWriteTps", best);
+        return m;
+    }
+
+    /** verification and time for every row; capability and limitation where they follow from the value */
+    @SuppressWarnings("unchecked")
+    static void annotate(Ctx c, String sec, Map<String, Object> s, long at, Vk vk) {
+        for (Object o : (List<Object>) s.get("rows")) {
+            Map<String, Object> r = (Map<String, Object>) o;
+            String src = String.valueOf(r.get("src")), k = String.valueOf(r.get("k")), v = String.valueOf(r.get("v"));
+            r.put("verification", "measured".equals(src) ? "verified" : "derived".equals(src) ? "inferred" : "none".equals(src) ? "" : "observed");
+            if (!r.containsKey("at")) r.put("at", at);
+            if ("shell".equals(r.get("need"))) r.put("limitation", "Needs wireless debugging (Core › Security) to be read.");
+            String cap = null, lim = null;
+            if (sec.equals("cpu") && k.equals("AI features") && !v.isEmpty()) {
+                cap = v.contains("i8mm") ? "llama.cpp's CPU kernels can use int8 matrix instructions (i8mm)." : v.contains("asimddp") ? "llama.cpp's CPU kernels can use dot-product instructions." : null;
+                if (!v.contains("i8mm")) lim = "No int8 matrix instructions: CPU decoding is slower than on cores that have them.";
+            } else if (sec.equals("engine")) {
+                if (k.equals("Vulkan fp16")) { if ("yes".equals(v)) cap = "ggml-vulkan can run fp16 shaders."; else lim = "No fp16 in shaders: the GPU build runs at fp32 and slower."; }
+                if (k.equals("Vulkan integer dot")) { if ("yes".equals(v)) cap = "Quantized matrix products can use integer dot instructions on the GPU."; else lim = "No integer dot product: quantized GPU kernels are slower."; }
+                if (k.equals("Vulkan matrix cores")) { if (v.startsWith("yes")) cap = "ggml-vulkan can use the cooperative-matrix path."; else lim = "No cooperative-matrix path for ggml-vulkan."; }
+                if (k.startsWith("Vulkan") && !v.isEmpty()) lim = (lim == null ? "" : lim + " ") + "The driver's answer to Android; a run of the GPU build proves it.";
+                if (k.equals("NPU")) lim = "Meridian has no NPU path: its engine is llama.cpp on the CPU and the GPU.";
+            } else if (sec.equals("apis") && k.equals("Vulkan (declared)") && !v.isEmpty()) {
+                cap = "The engine's GPU build may run here."; lim = "Declared by the phone, not measured; Measured by Meridian shows a real run.";
+            } else if (sec.equals("npu") && k.equals("NPU") && !v.isEmpty() && !v.equals("none found")) {
+                lim = "Present, not used by Meridian.";
+            } else if (sec.equals("memory") && k.equals("RAM type")) {
+                lim = "Android does not tell apps the RAM type.";
+            } else if (sec.equals("measured")) {
+                cap = "This build ran on this phone with these numbers.";
+                if (!"VERIFIED".equals(r.get("trust"))) lim = "Measured by a benchmark; real use has not confirmed it yet.";
+                r.remove("trust"); r.remove("tg"); r.remove("port"); r.remove("build");
+            }
+            if (cap != null) r.put("capability", cap);
+            if (lim != null) r.put("limitation", r.containsKey("limitation") ? r.get("limitation") + " " + lim : lim);
+        }
     }
 
     /* ---------------------------------------------------------------- rows */

@@ -27,3 +27,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :hardware:platform:test (PlatformTest theShellCommandOnlyReads)
 6. A page reads the profile through MeridianPlatform: empty without Core, never an older profile over a newer one.  
    Checked by: node tools/test_stations.js hardware/platform (platformpagetest.js)
+7. Every row says when it was read, how far it is proven (verified: Meridian measured it; observed: the phone said so; inferred: worked out), and, where it follows, what Meridian may conclude and what is not supported or not proven. No made-up confidence numbers.  
+   Checked by: gradle :hardware:platform:test (PlatformTest everyRowSaysHowFarItIsProvenAndWhatFollows)
+

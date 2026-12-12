@@ -93,6 +93,7 @@ public class AuralisService extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (i != null && "stop".equals(i.getStringExtra("op"))) { stopAll(); return START_NOT_STICKY; }
+        if (!AuralisKeep.enabled(this)) { Log.i("Auralis", "Aurora is off (Core › Aurora): nothing starts"); stopSelf(); return START_NOT_STICKY; }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { Log.w("Auralis", "no microphone permission"); stopSelf(); return START_NOT_STICKY; }
         try { startForeground(NOTE, note("Aurora is listening"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE); }
         catch (Throwable t) { Log.w("Auralis", "foreground refused: " + t); stopSelf(); return START_NOT_STICKY; }

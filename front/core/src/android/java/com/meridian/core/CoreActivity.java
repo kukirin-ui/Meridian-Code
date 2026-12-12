@@ -153,6 +153,13 @@ public class CoreActivity extends Activity {
                     return new JSONObject().put("ok", okk[0]).put("note", got[0]).toString();
                 }
                 case "elev.reconnect": com.meridian.core.elevation.Elevation.get(c).reconnect(); return "{\"ok\":true}";
+                /* Aurora (voice/aurora Auralis): Core's page asks as Core; "permit" asks Android for the microphone */
+                case "aurora": {
+                    String op = a.optString("op");
+                    if ("permit".equals(op)) { runOnUiThread(() -> requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 45)); return "{\"ok\":true}"; }
+                    JSONObject args = a.optJSONObject("args");
+                    return com.meridian.core.auralis.Auralis.handle(c, op, args == null ? "{}" : args.toString(), "core").toString();
+                }
                 /* the suite's theme (prm.theme): Core's page is its only publisher (front/theme meridian-theme.js publishes through data.pub) */
                 case "theme.current": { String th = com.meridian.core.data.FamilyDataProvider.portData(c, "prm.theme", null); return th == null ? "null" : th; }
                 case "data.pub": {

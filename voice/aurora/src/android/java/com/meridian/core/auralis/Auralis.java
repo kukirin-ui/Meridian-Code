@@ -35,7 +35,7 @@ import meridian.voice.aurora.Learning;
 public final class Auralis {
     private Auralis() { }
     static final String NS = "auralis";
-    static final Set<String> CORE_ONLY = new HashSet<>(Arrays.asList("approve", "rollback", "reset", "learning", "download", "unmodel", "bargein", "wake"));
+    static final Set<String> CORE_ONLY = new HashSet<>(Arrays.asList("approve", "rollback", "reset", "learning", "download", "unmodel", "bargein", "wake", "power"));
 
     public static void put(Context c, String k, String v) { FamilyDataProvider.write(c, NS, k, v); }
 
@@ -61,7 +61,7 @@ public final class Auralis {
             AuralisService s = AuralisService.self;
             if (s != null) {
                 String why = EarsKeep.why(true, true, true, s.wake != null && "ready".equals(s.wake.status), s.ears != null && "ready".equals(s.ears.status));
-                return s.stateJson().put("models", AuralisModels.state(c)).put("voice", AuralisVoice.state(c)).put("permission", true).put("why", why == null ? JSONObject.NULL : why);
+                return s.stateJson().put("models", AuralisModels.state(c)).put("voice", AuralisVoice.state(c)).put("permission", true).put("why", why == null ? JSONObject.NULL : why).put("enabled", AuralisKeep.enabled(c));
             }
             Learning.Learner L = learner(c);
             boolean perm = c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
@@ -69,7 +69,7 @@ public final class Auralis {
             return new JSONObject().put("on", false).put("learning", c.getSharedPreferences("auralis", Context.MODE_PRIVATE).getBoolean("learning", true))
                 .put("revision", L.profile().revision).put("models", AuralisModels.state(c)).put("voice", AuralisVoice.state(c))
                 .put("wake", new JSONObject().put("status", "off").put("on", AuralisWake.on(c)).put("high", AuralisWake.high(c))).put("permission", perm)
-                .put("wanted", AuralisKeep.wanted(c)).put("why", why == null ? JSONObject.NULL : why);
+                .put("wanted", AuralisKeep.wanted(c)).put("why", AuralisKeep.enabled(c) ? (why == null ? JSONObject.NULL : why) : meridian.voice.aurora.AuroraPower.OFF).put("enabled", AuralisKeep.enabled(c));
         } catch (Exception e) { return no(String.valueOf(e.getMessage())); }
     }
 
@@ -77,10 +77,12 @@ public final class Auralis {
         JSONObject a;
         try { a = new JSONObject(json == null ? "{}" : json); } catch (Exception e) { a = new JSONObject(); }
         long now = System.currentTimeMillis();
+        if (!meridian.voice.aurora.AuroraPower.allows(op, AuralisKeep.enabled(c))) return no(meridian.voice.aurora.AuroraPower.OFF).put("off", true);
         Learning.Learner L = learner(c);
         try {
             synchronized (L) {
                 switch (op) {
+                    case "power": AuralisKeep.setEnabled(c, a.optBoolean("on", true)); return state(c).put("ok", true);
                     case "state": return state(c).put("ok", true);
                     case "start":
                         if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return no("permission").put("need", "microphone");
@@ -144,7 +146,7 @@ public final class Auralis {
         /* a family app in front asks for Core's PendingIntent and sends it itself while it is visible (Android's exemption for a
            while-in-use foreground service); only when you wanted listening and it is off */
         if ("resume".equals(op)) {
-            EarsKeep.Act act = EarsKeep.decide(AuralisKeep.wanted(c), AuralisService.running(), AuralisKeep.permission(c), true);
+            EarsKeep.Act act = meridian.voice.aurora.AuroraPower.decide(AuralisKeep.enabled(c), AuralisKeep.wanted(c), AuralisService.running(), AuralisKeep.permission(c), true);
             if (act == EarsKeep.Act.START) out.putParcelable("pi", AuralisKeep.pending(c));
             try { out.putString("v", ok().put("act", act.name()).toString()); } catch (Exception ignored) { }
             return out;

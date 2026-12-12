@@ -100,6 +100,18 @@ public final class CoreApp extends Application {
             @Override public void started(Context ctx) {
                 Refresh.onStart(ctx);
                 background("meridian-start", () -> Maintenance.keepSearch(app));
+                /* the profile's verified rows: the Mind's build cards whose run worked (engine/bench-runner, proven-settings) */
+                com.meridian.core.work.PlatformKeeper.measures(c -> {
+                    StringBuilder b = new StringBuilder();
+                    for (java.util.Map<String, Object> r : com.meridian.core.mind.MindApi.mind(c).cards("build-")) {
+                        meridian.library.mind.BuildCard bc = meridian.library.mind.BuildCard.of(String.valueOf(r.get("body")));
+                        if (bc == null || !bc.ok) continue;
+                        b.append(String.join("|", "B", bc.port, bc.role, bc.model.replace('|', '/'), bc.build, bc.method, "true",
+                            String.format(java.util.Locale.ROOT, "%.1f", bc.ppTps), String.format(java.util.Locale.ROOT, "%.1f", bc.tgTps),
+                            String.valueOf(bc.rssMb), String.valueOf(r.get("at")), String.valueOf(r.get("trust")))).append('\n');
+                    }
+                    return b.toString();
+                });
                 background("meridian-platform", () -> com.meridian.core.work.PlatformKeeper.ensure(app, false));   /* the profile: built only when its key changed */
             }
             /* work sent to an app wakes it (wake: true); release: true lets Core close the sender again if Core opened it */

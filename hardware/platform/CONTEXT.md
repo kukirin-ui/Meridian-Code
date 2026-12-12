@@ -16,6 +16,14 @@ system properties, SurfaceFlinger's GLES line, `cmd gpu vkjson`, the NPU's libra
 SELinux. A shell section replaces the app's. Every row carries where its value came from; a row the app level cannot read
 says `need: "shell"`. Identifiers of this one phone (serial numbers, IMEI, MAC addresses) are never kept.
 
+## Each row: value, source, time, verification, capability, limitation
+
+`verified` only from Meridian's own measurements: the Mind's build cards whose run worked (Core hands them in as
+`==MEASURED`; section "Measured by Meridian", `caps.measured`). `observed` is what Android, the kernel or the driver said;
+`inferred` is worked out from other rows. There is no confidence number: the verification level is the confidence, as
+everywhere in Meridian. When the measurements change, Core makes the profile again from the kept read (`platform.raw`)
+without reading the phone again.
+
 ## What the AI engine reads from it
 
 `caps.vk` (fp16, int8, integer dot, cooperative matrix, bf16, subgroup, shared memory: the features ggml-vulkan uses),

@@ -23,6 +23,7 @@
     ["knowledge", "Knowledge", [["knowledge", "Knowledge"]]],
     ["apps", "Apps", [["apps", "Apps"]]],
     ["theme", "Theme", [["theme", "Suite theme"]]],
+    ["aurora", "Aurora", [["aurora", "Aurora"]]],
     ["setup", "Setup", [["setup", "Setup"]]],
     ["upkeep", "Upkeep", [["care", "Upkeep"], ["learn", "Learning export"]]],
     ["network", "Network", [["net", "Network"]]],
@@ -40,6 +41,7 @@
     survival: "Core's state from what it can check, and which writes the Mind takes now.",
     knowledge: "What Core knows: the Mind's records by kind and trust, what upkeep would find, and the fixes the apps proved.",
     theme: "One theme for the whole suite: every app applies it at once. Core's own screen keeps this UEFI look. It changes on Save & Exit.",
+    aurora: "Aurora, the voice of all five apps. The master switch turns her off everywhere at once: the microphone is released and nothing listens. Her switches act at once.",
     apps: "The family apps Core has seen, and whether they are in step with this Core.",
     setup: "What this phone needs for Meridian, and what Core installs.",
     care: "The Caretaker's last upkeep run.",
@@ -163,6 +165,9 @@
     h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + "%" : ""]]) + graph("bat"), "temperature");
     h += box("Wireless debugging", '<div><span class="u-dot ' + (el.state === 2 ? "ok" : el.paired ? "warn" : "") + '"></span> ' + esc(el.words || "unknown") + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="security">Security</button>'), "", "wide");
+    var aus = call("aurora", { op: "state", args: {} }) || {};
+    h += box("Aurora", '<div><span class="u-dot ' + (aus.enabled === false ? "" : aus.on ? "ok" : "warn") + '"></span> ' + esc(aus.enabled === false ? "off in all five apps" : aus.on ? "listening" : "on, not listening") + "</div>"
+      + TW().acts('<button type="button" class="tw-b" data-go="aurora">Aurora</button>'), "", "wide");
     h += playbookBox();
     h += "</div>";
     return h;
@@ -198,22 +203,39 @@
   /* ---------------------------------------------------------------- Platform */
   function srcTag(r) {
     if (r.need === "shell") return "";
-    var s = r.src || "none", t = { app: "APP", prop: "PROP", sys: "SYS", shell: "SHELL", derived: "DERIVED" }[s];
+    var s = r.src || "none", t = { app: "APP", prop: "PROP", sys: "SYS", shell: "SHELL", derived: "DERIVED", measured: "MEASURED" }[s];
     return t ? '<i class="u-src ' + esc(s) + '">' + t + "</i>" : "";
   }
+  /* how far a row is proven: verified (Meridian measured it), observed (the phone said so), inferred (worked out) */
+  function verTag(r) {
+    var v = r.verification;
+    return v ? '<i class="u-ver ' + esc(v) + '">' + esc(v.toUpperCase()) + "</i>" : "";
+  }
+  function when(ms) { var d = new Date(Number(ms) || 0), p = function (n) { return (n < 10 ? "0" : "") + n; }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
+  function rowHtml(r, profAt) {
+    var v = r.v === "" ? (r.need === "shell" ? "needs wireless debugging" : "unknown") : r.v;
+    var more = "";
+    if (r.capability) more += '<div class="u-cap">✓ ' + esc(r.capability) + "</div>";
+    if (r.limitation) more += '<div class="u-lim">✕ ' + esc(r.limitation) + "</div>";
+    if (r.at && profAt && Number(r.at) !== Number(profAt)) more += '<div class="u-at">' + esc(when(r.at)) + "</div>";
+    return "<tr><th>" + esc(r.k) + '</th><td class="' + (r.v === "" ? "need" : "") + '">' + esc(v) + more + '</td><td class="s">' + verTag(r) + srcTag(r) + "</td></tr>";
+  }
+  var platAsked = false;
   function drawPlatform() {
     if (!bridge()) return disconnected();
+    /* once a page visit: Core adds new measurements and rebuilds if the phone changed (cheap when nothing did) */
+    if (!platAsked && W.MeridianCore && typeof MeridianCore.start === "function") { platAsked = true; start("platform.ensure", {}, function (r) { if (r && r.sections && panel === "platform") draw(); }); }
     var p = call("platform.profile", {});
     if (!p || !p.sections) return TW().empty("No profile yet", "Core builds it at its start.") + TW().acts('<button type="button" class="tw-b pri" data-plat="build">Build it now</button>') + (note ? TW().pre(note) : "");
     var when = p.at ? new Date(p.at).toISOString().slice(0, 16).replace("T", " ") : "";
     var lvl = p.level === "shell" ? "Read with wireless debugging: every row Core can read." : "App level: rows marked \"needs wireless debugging\" fill in once it is paired (Security).";
+    var cnt = { verified: 0, observed: 0, inferred: 0 };
+    (p.sections || []).forEach(function (s2) { (s2.rows || []).forEach(function (r) { if (cnt.hasOwnProperty(r.verification)) cnt[r.verification]++; }); });
+    lvl += " Rows: " + cnt.verified + " verified (Meridian measured them), " + cnt.observed + " observed (the phone said so), " + cnt.inferred + " inferred.";
     if (platSec) {
       var sec = (p.sections || []).filter(function (s) { return s.id === platSec; })[0];
       if (sec) {
-        var rows = (sec.rows || []).map(function (r) {
-          var v = r.v === "" ? (r.need === "shell" ? "needs wireless debugging" : "unknown") : r.v;
-          return "<tr><th>" + esc(r.k) + '</th><td class="' + (r.v === "" ? "need" : "") + '">' + esc(v) + '</td><td class="s">' + srcTag(r) + "</td></tr>";
-        }).join("");
+        var rows = (sec.rows || []).map(function (r) { return rowHtml(r, p.at); }).join("");
         return TW().acts('<button type="button" class="tw-b" data-plat="back">◀ Platform</button>') + box(sec.title, '<table class="u-tbl">' + rows + "</table>", (sec.rows || []).length + " items");
       }
       platSec = "";
@@ -319,6 +341,40 @@
     if (inner) h += box(g, '<div class="u-menu">' + inner + "</div>");
     h += '<div class="u-note">The palettes of open projects are read from each project\'s own files, each with its licence (third/themes).</div>';
     if (note) h += TW().pre(note);
+    return h;
+  }
+
+  /* ---------------------------------------------------------------- Aurora */
+  var auNote = "";
+  function au(op, args) { return call("aurora", { op: op, args: args || {} }); }
+  function drawAurora() {
+    if (!bridge()) return disconnected();
+    var st = au("state");
+    if (!st || st.ok === false && !st.off) return TW().empty("No answer", (st && st.why) || "");
+    var on = st.enabled !== false, h = "";
+    h += box("Aurora", TW().seg([["on", "On"], ["off", "Off"]], on ? "on" : "off", "data-au-power")
+      + '<div class="u-note">' + (on ? "On: she can listen, speak and help in all five apps." : "Off in all five apps: no listening, no wake word, no voice, no button. What she learned and her settings are kept.") + "</div>", on ? "on" : "off");
+    if (on) {
+      var listening = !!st.on, w = st.wake || {}, v = st.voice || {}, m = st.models || {};
+      h += box("Listening", kv([["Now", listening ? (st.hearing ? "hearing you" : "listening") : "off"], ["Microphone", st.permission ? "allowed" : "not allowed"]])
+        + (st.why ? '<div class="u-note">' + esc(st.why) + "</div>" : "")
+        + TW().acts(listening ? '<button type="button" class="tw-b" data-au="stop">Stop listening</button>'
+          : st.permission ? '<button type="button" class="tw-b pri" data-au="start">Start listening</button>' : '<button type="button" class="tw-b pri" data-au="permit">Allow the microphone</button>'), "");
+      h += box("Wake word \u201cAurora\u201d", TW().seg([["on", "On"], ["off", "Off"]], w.on ? "on" : "off", "data-au-wake")
+        + TW().title("Sensitivity") + TW().seg([["normal", "Normal"], ["high", "High"]], w.high ? "high" : "normal", "data-au-high")
+        + '<div class="u-note">Status: ' + esc(w.status || "off") + "</div>");
+      h += box("Voice", kv([["Her voice", v.ready ? "on the phone" : "not downloaded"], ["Speaking", v.speaking ? "yes" : "no"]])
+        + TW().title("Interrupt her by speaking") + TW().seg([["on", "On"], ["off", "Off"]], v.bargeIn === false ? "off" : "on", "data-au-barge"));
+      h += box("Learning", kv([["Revision", String(st.revision == null ? "" : st.revision)], ["Waiting to be judged", st.pending == null ? "" : String(st.pending)]])
+        + TW().seg([["on", "Learns"], ["off", "Paused"]], st.learning === false ? "off" : "on", "data-au-learn")
+        + TW().acts('<button type="button" class="tw-b" data-au="proposals">What she wants to change</button>'));
+      var packs = Object.keys(m).filter(function (k) { return m[k] && m[k].title; });
+      if (packs.length) h += box("On the phone", packs.map(function (k) {
+        var p = m[k];
+        return TW().row(p.title, p.ready ? "ready" : p.busy ? "downloading " + Math.round((p.progress || 0) * 100) + " %" : p.mb + " MB", p.ready || p.busy ? "" : '<button type="button" class="tw-b" data-au-dl="' + esc(k) + '">Download</button>');
+      }).join(""), "");
+    }
+    if (auNote) h += TW().pre(auNote);
     return h;
   }
 
@@ -462,6 +518,7 @@
     if (panel === "apps") return drawApps();
     if (panel === "knowledge") return drawKnowledge();
     if (panel === "theme") return drawTheme();
+    if (panel === "aurora") return drawAurora();
     if (panel === "setup") return drawSetup();
     if (panel === "care") return drawValues("care.last", "care.run");
     if (panel === "learn") return drawValues("learn.state", "learn.run");
@@ -590,7 +647,7 @@
   function firstPanel(state) {
     return state && state.ready === true ? "main" : "setup";
   }
-  function show(id) { mode = "adv"; panel = id; note = ""; platSec = ""; stopArm = 0; stopWatch(); draw(); }
+  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); draw(); }
   function stage(k, v) {
     var cur = k.indexOf("look.") === 0 ? look[k.slice(5)] : null;
     if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
@@ -616,6 +673,25 @@
     if (b.hasAttribute("data-look-lights")) { stage("look.lights", at("data-look-lights")); return; }
     if (b.hasAttribute("data-look-motion")) { stage("look.motion", at("data-look-motion")); return; }
     if (b.hasAttribute("data-mode")) { pend["health.mode"] = at("data-mode"); draw(); return; }
+    if (b.hasAttribute("data-au-power")) { var pr2 = au("power", { on: at("data-au-power") === "on" }); auNote = pr2 && pr2.ok ? (at("data-au-power") === "on" ? "Aurora is on." : "Aurora is off in all five apps.") : (pr2 && pr2.why) || "no answer"; draw(); return; }
+    if (b.hasAttribute("data-au-wake")) { au("wake", { on: at("data-au-wake") === "on" }); draw(); return; }
+    if (b.hasAttribute("data-au-high")) { au("wake", { high: at("data-au-high") === "high" }); draw(); return; }
+    if (b.hasAttribute("data-au-barge")) { au("bargein", { on: at("data-au-barge") === "on" }); draw(); return; }
+    if (b.hasAttribute("data-au-learn")) { au("learning", { on: at("data-au-learn") === "on" }); draw(); return; }
+    if (b.hasAttribute("data-au-dl")) { var dr = au("download", { id: at("data-au-dl") }); auNote = dr && dr.ok ? "Downloading." : (dr && dr.why) || "no answer"; draw(); return; }
+    if (b.hasAttribute("data-au-ok")) { var ar = au("approve", { key: at("data-au-ok"), value: Number(at("data-au-v")) }); auNote = ar && ar.ok ? "Approved." : (ar && ar.why) || "no answer"; draw(); return; }
+    if (b.hasAttribute("data-au")) {
+      var aop = at("data-au");
+      if (aop === "permit") { au("permit"); auNote = "Android asks you now; then tap Start listening."; draw(); return; }
+      if (aop === "proposals") {
+        var pp = au("proposals"), list = (pp && pp.proposals) || [];
+        auNote = ""; draw();
+        var root = W.document.getElementById("page"), extra = list.length ? list.map(function (x) { return TW().row(x.key, (x.current == null ? "—" : x.current) + " → " + x.value, '<button type="button" class="tw-b" data-au-ok="' + esc(x.key) + '" data-au-v="' + esc(x.value) + '">Approve</button>'); }).join("") : TW().empty("Nothing to judge", "She has no change waiting.");
+        if (root) { root.innerHTML = root.innerHTML.replace("</div></main>", box("What she wants to change", extra) + "</div></main>"); }
+        return;
+      }
+      var rr = au(aop); auNote = rr && rr.ok ? (aop === "start" ? "She is listening." : "Stopped.") : (rr && rr.why) || "no answer"; draw(); return;
+    }
     if (b.hasAttribute("data-look")) { var lx = looks()[Number(at("data-look"))]; if (lx) { pend.theme = JSON.parse(JSON.stringify(lx.t)); draw(); } return; }
     if (b.hasAttribute("data-save")) { note = "";
       Object.keys(pend).forEach(function (key) {
