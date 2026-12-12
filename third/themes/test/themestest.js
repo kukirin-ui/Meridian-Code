@@ -5,7 +5,7 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const here = path.join(__dirname, "..");
 const c = { window: {} }; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(here, "web/theme-presets.js"), "utf8"), c);
-const P = c.window.MERIDIAN_THEME_PRESETS, idx = JSON.parse(fs.readFileSync(path.join(here, "data/licenses/index.json"), "utf8"));
+const P = c.window.MERIDIAN_THEME_PRESETS, idx = JSON.parse(fs.readFileSync(path.join(here, "conf/licenses/index.json"), "utf8"));
 const KEYS = ["bg", "surface", "text", "muted", "accent", "accent2", "ok", "warn", "bad"];
 ok(Array.isArray(P) && P.length === 18, "18 palettes", P && P.length);
 const bad = P.filter(p => !(p.mode === "dark" || p.mode === "light") || KEYS.some(k => !/^#[0-9a-f]{6}$/i.test((p.colors || {})[k] || "")));
