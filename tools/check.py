@@ -74,6 +74,9 @@ def main():
     # every old smali class's constants are held by the new code, or the class is listed as not carried over with why (tools/smalimap.py)
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "smalimap.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # Aurora's manual and her list of every station are what the stations and docs/manual give today (tools/manual.py)
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "manual.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # the doctor's read-only steps, as ReadOnlyGuardTest reads them, are what the doctor's code gives today
     r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "doctor_steps.js"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())

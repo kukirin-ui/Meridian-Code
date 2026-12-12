@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Aurora's manual: docs/manual/*.md, docs/SUITE-INVENTORY.txt and every station's CONTEXT.md -> docs/manual/manual.json.
+"""Aurora's manual: docs/manual/*.md, docs/SUITE-INVENTORY.txt and every station's CONTEXT.md -> docs/manual/manual.json,
+and her list of every station (name + manual from station.json) -> PARTS in voice/aurora/web/meridian-room.js.
 
 Every "## " section of a manual file is one card; every page of the inventory (what each screen shows and every control on
 it) is one card; every station's CONTEXT.md is one card (the station's own words, so a question about that part can be
@@ -7,7 +8,7 @@ answered in detail). Core ships the same file as meridian-docs/manual.json and p
 update (Refresh.java: kind ctx, owner aurora, trust SOURCE, ids meridian-man-*). Aurora asks Core's Mind for them.
 
   python3 tools/manual.py          write docs/manual/manual.json and the copy Core ships
-  python3 tools/manual.py --check  exit 1 when either file is not what the sources give
+  python3 tools/manual.py --check  exit 1 when any of the three is not what the sources give (tools/check.py runs this)
 """
 import glob, hashlib, json, os, re, sys
 
@@ -22,6 +23,8 @@ NAMES = {"suite": "Meridian Family", "core": "Meridian Core", "chat": "Meridian 
 INV_APPS = {"www_gaming": "gaming", "www_parallel": "parallel", "www_nullcloud": "nullcloud", "www": "chat"}
 MAX_BODY = 3000
 PREFIX = "meridian-man-"
+ROOM = os.path.join(ROOT, "voice", "aurora", "web", "meridian-room.js")
+ROOM_LINE = re.compile(r"^(  var PARTS = ).*;$", re.M)
 WHAT = "Aurora's manual: written by tools/manual.py from docs/manual/*.md, docs/SUITE-INVENTORY.txt and each station's CONTEXT.md; do not edit"
 
 
@@ -133,24 +136,40 @@ def build():
     return {"what": WHAT, "cards": cards}
 
 
+def room():
+    """meridian-room.js with PARTS as station.json gives it today: every station's id, name and manual, in id order"""
+    parts = []
+    for p in sorted(glob.glob(os.path.join(ROOT, "*", "*", "station.json"))):
+        meta = json.load(open(p, encoding="utf-8"))
+        parts.append({"id": meta["area"] + "/" + meta["id"], "name": meta.get("name", ""), "manual": meta.get("manual", "")})
+    parts.sort(key=lambda x: x["id"])
+    cur = open(ROOM, encoding="utf-8").read()
+    if not ROOM_LINE.search(cur):
+        raise SystemExit("manual: no '  var PARTS = [...];' line in " + os.path.relpath(ROOM, ROOT))
+    line = json.dumps(parts, ensure_ascii=False, separators=(",", ":"))
+    return ROOM_LINE.sub(lambda m: m.group(1) + line + ";", cur, count=1), len(parts)
+
+
 def main():
     doc = build()
     text = json.dumps(doc, ensure_ascii=False, indent=1) + "\n"
+    rtext, nparts = room()
     nst = sum(1 for c in doc["cards"] if c["url"].startswith("meridian:station/"))
     if "--check" in sys.argv:
         bad = []
-        for p in (OUT, SHIP):
+        for p, want in ((OUT, text), (SHIP, text), (ROOM, rtext)):
             cur = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
-            if cur != text:
+            if cur != want:
                 bad.append(os.path.relpath(p, ROOT))
         if bad:
             print("out of date: " + ", ".join(bad) + " (run python3 tools/manual.py)")
             sys.exit(1)
-        print("manual ok (%d cards, %d stations)" % (len(doc["cards"]), nst))
+        print("manual ok (%d cards, %d stations; Aurora's list: %d stations)" % (len(doc["cards"]), nst, nparts))
         return
     for p in (OUT, SHIP):
         open(p, "w", encoding="utf-8").write(text)
-    print("manual.json: %d cards, %d from station CONTEXT.md" % (len(doc["cards"]), nst))
+    open(ROOM, "w", encoding="utf-8").write(rtext)
+    print("manual.json: %d cards, %d from station CONTEXT.md; meridian-room.js: %d stations" % (len(doc["cards"]), nst, nparts))
 
 
 if __name__ == "__main__":
