@@ -60,7 +60,7 @@ ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, n
 ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
 const page = M.html();
 ok(/data-media-stage/.test(page) && /data-media-join/.test(page) && /data-media-q/.test(page), "the page has a stage, a join button, and a box to ask");
-ok(/data-media-demos/.test(page) && /Move \+ tone/.test(page) && /data-media-frames/.test(page), "ready pictures and a frame strip are on the page");
+ok(/phbar/.test(page) && /data-media-work/.test(page), "the page uses the same bar as the phone clock");
 const disc = M.ready()[0];
 const ready = globalThis.MeridianRender.render(disc.scene);
 ok(ready.ok && pixels(ready.png).at(48, 48)[0] > 180, "the ready disc is red in the centre");
@@ -76,11 +76,14 @@ ok(sk && sk.id === "G-17" && /Match light/.test(sk.body), "a picture question pi
 ok(M.skillFor("red circle") === null, "a plain mark is not forced onto a graphics card");
 
 function solveTests() {
-  var saved = [], ran = false;
+  var saved = [], ran = false, worked = [];
   return M.solve("image", "red circle", {
     tree: function () { return [{ id: "c1", title: "Colour" }]; },
-    model: function (ask, cards) { ok(cards[0] && cards[0].title === "Colour", "the model is handed the card"); return { ok: true, text: "CODE:\nfillCircle(24, 24, 10);\nDRAW:\nred circle\n" }; }
+    model: function (ask, cards) { ok(cards[0] && cards[0].title === "Colour", "the model is handed the card"); return { ok: true, text: "CODE:\nfillCircle(24, 24, 10);\nDRAW:\nred circle\n" }; },
+    work: function (row, log) { worked = log; }
   }).then(function (r) {
+    var lines = worked.map(function (w) { return w.line; }).join("\n");
+    ok(worked.length && worked[worked.length - 1].pct === 100 && /Colour/.test(lines) && /caller is providing/.test(lines) && !/MeridianJobs/.test(lines), "the bar ends at 100, names the card, and does not name a tool that was not used");
     ok(r.ok && r.steps.map(function (s) { return s.name; }).join(",") === "Task,Knowledge tree,Model,Check,Stage", "five steps, in order");
     ok(/Colour/.test(r.steps[1].note) && /media job/.test(r.steps[2].note), "the tree and the model are named in their steps");
     ok(r.code.indexOf("fillCircle(24, 24, 10);") === 0, "the shown code is the model's");

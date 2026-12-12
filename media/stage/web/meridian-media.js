@@ -295,7 +295,16 @@
     catch (e) { text = String(raw || ""); }
     return text;
   }
-  function coreAsk(user, system) {
+  function checkTool(code, hooks) {
+    var kind = classify(code);
+    if (!String(code || "").trim()) return "Nothing to check.";
+    if (/(?:\bfetch\s*\(|XMLHttpRequest|WebSocket|\bnet\.connect\b|\bhttp\.request\b)/.test(code)) return "Not run. It asks the network, and there is no wall.";
+    if (hooks && hooks.check) return "The caller is checking the " + (kind || "text") + ".";
+    if (kind === "javascript") return "Tool: MeridianCodegen.runCode. The Sandbox loads main.js.";
+    if (kind === "svg" || kind === "svg-bad") return "Tool: MeridianSandbox.run. The checker looks for one svg and no script.";
+    return "Not JavaScript or SVG, so it was not checked.";
+  }
+  function coreAsk(user, system, onRunning) {
     var J = W.MeridianJobs;
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
     var capN = (W.MeridianCodegen && MeridianCodegen.limits && MeridianCodegen.limits.answer) || 65536;
@@ -303,7 +312,8 @@
       { role: "system", content: system || "You are Meridian's media engine. Reply in three parts.\nSCENE:\n<one JSON object, or {}>\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nThe renderer paints only the scene. It does not invent the rest.\nScene: {\"w\":96,\"h\":96,\"bg\":[12,12,14],\"frames\":1,\"ops\":[],\"audio\":{\"seconds\":0.4,\"tracks\":[{\"wave\":\"sine\",\"hz\":220,\"gain\":0.4}]}}\nOps: rect {op,x,y,w,h,fill} disc {op,x,y,r,fill} line {op,x,y,x2,y2,stroke} poly {op,pts:[[x,y]],fill} text {op,x,y,text,fill} grad {op,from,to} box3d {op,fill,spin} mesh {op,verts:[[x,y,z]],faces:[[a,b,c]],fill}.\nfill, from, to and bg are [r,g,b]. w and h are 8 to 320. frames is 1 to 240, cut only when the picture would not fit in memory. A number may be [from, to] and moves across the frames. audio seconds is up to 600. wave is sine, square, saw or noise.\nDRAW words, only when SCENE is {}: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf you cannot name the task with those ops, SCENE is {} and DRAW is NONE." },
       { role: "user", content: String(user || "") }
     ]};
-    return J.model("media", "/v1/chat/completions", body, { prefix: "md" }).then(function (r) {
+    var told = false;
+    return J.model("media", "/v1/chat/completions", body, { prefix: "md", onProgress: function () { if (told || !onRunning) return; told = true; onRunning(); } }).then(function (r) {
       if (!r || !r.ok) return { ok: false, why: String((r && r.err) || "The model did not answer").slice(0, 200) };
       var text = textOf(r.text);
       return text.trim() ? { ok: true, text: text } : { ok: false, why: "The model sent an empty answer" };
@@ -311,19 +321,23 @@
   }
   function ask(question, hooks) {
     var q = String(question || "").trim(), skill = skillFor(q);
-    if (!q) return Promise.resolve({ ok: false, why: "Nothing was asked.", skill: null });
+    if (!q) return Promise.resolve({ ok: false, why: "Nothing was asked.", skill: null, work: [] });
     hooks = hooks || {};
+    var wk = workStart(hooks);
+    wk.tell(20, skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + "." : skill ? "Graphics card " + skill.id + " matched. Its text is not on this page." : "No graphics card matched this question.");
+    wk.tell(40, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
     var asked;
-    try { asked = hooks.model ? hooks.model(q, skill) : coreAsk(q + skillBlock(q), "Answer in plain words. If a graphics card is attached, use it and name its id. Do not claim a file or a picture was made. If you do not know, say so."); }
+    try { asked = hooks.model ? hooks.model(q, skill) : coreAsk(q + skillBlock(q), "Answer in plain words. If a graphics card is attached, use it and name its id. Do not claim a file or a picture was made. If you do not know, say so.", function () { wk.tell(40, "Core's media job is running. No text yet."); }); }
     catch (e) { asked = { ok: false, why: "No model answered" }; }
     return Promise.resolve(asked).then(function (ans) {
       ans = ans || {};
-      if (!ans.ok) return { ok: false, why: ans.why || "No answer.", skill: skill };
+      if (!ans.ok) { wk.tell(100, ans.why || "No answer."); return { ok: false, why: ans.why || "No answer.", skill: skill, work: wk.log }; }
       var text = String(ans.text || "");
       if (text.charAt(0) === "{") { var t = textOf(text); if (t) text = t; }
       text = text.trim();
-      return text ? { ok: true, answer: text, skill: skill } : { ok: false, why: "The model sent an empty answer", skill: skill };
-    }, function () { return { ok: false, why: "No model answered", skill: skill }; });
+      wk.tell(100, text ? "Answered." : "The model sent an empty answer.");
+      return text ? { ok: true, answer: text, skill: skill, work: wk.log } : { ok: false, why: "The model sent an empty answer", skill: skill, work: wk.log };
+    }, function () { wk.tell(100, "No model answered."); return { ok: false, why: "No model answered", skill: skill, work: wk.log }; });
   }
   var SVG_CHECK = "var fs=require(\"fs\");var t=fs.readFileSync(\"pic.svg\",\"utf8\");"
     + "function bad(s){if(!/^(\\s*<\\?xml[^>]*>\\s*)?<svg[\\s>]/i.test(s))return 1;if(/<script|foreignObject|javascript:|on[a-z]+\\s*=/i.test(s))return 1;return (s.match(/<svg/gi)||[]).length!==1;}"
@@ -393,27 +407,50 @@
     var what = c.kind === "svg" ? "The SVG was checked in the Sandbox (one picture, no script) and shown." : "Checked.";
     return saved ? what + " Saved " + saved + "." : what;
   }
+  function workStart(hooks) {
+    var log = [];
+    function tell(pct, line) {
+      log.push({ pct: pct, line: line });
+      if (hooks && hooks.work) { try { hooks.work(log[log.length - 1], log); } catch (e) { } }
+    }
+    return { log: log, tell: tell };
+  }
+  function treeTool(hooks) {
+    if (hooks && hooks.tree) return "The caller is providing the cards. MeridianKnowledge was not asked.";
+    var KN = W.MeridianKnowledge, name = KN && typeof KN.forModelAsync === "function" ? "MeridianKnowledge.forModelAsync" : "MeridianKnowledge.forModel";
+    return "Tool: " + name + ". Learned cards, if any: MeridianLearn.forModel.";
+  }
   function solve(kind, ask, hooks) {
     if (KINDS.indexOf(kind) < 0) return Promise.resolve({ ok: false, why: "not a media kind" });
     hooks = hooks || {};
+    var wk = workStart(hooks);
     var sc = parse(kind, ask), steps = [{ name: "Task", note: sc.partial
       ? "The stage does not know this sentence. It draws only a word it knows. The model is asked for the source."
       : "Kind " + NAMES[kind] + ". The stage can draw the words it was given." }];
+    wk.tell(15, "Task. Kind " + (NAMES[kind] || kind) + ".");
+    wk.tell(20, "Looking up cards. " + treeTool(hooks));
     return packOf(ask, hooks).then(function (got) {
       steps.push({ name: "Knowledge tree", note: treeNote(got) });
+      wk.tell(35, treeNote(got));
+      var skill = skillFor(ask);
+      wk.tell(45, skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + ". Its text goes with the task." : skill ? "Graphics card " + skill.id + " matched, but its text is not on this page." : "No graphics card matched this task.");
+      wk.tell(50, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
       var asked;
-      try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards)); }
+      try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards), "", function () { wk.tell(50, "Core's media job is running. No text yet."); }); }
       catch (e) { asked = { ok: false, why: "No model answered" }; }
       return Promise.resolve(asked).then(function (ans) { return { cards: got.cards, ans: ans || { ok: false, why: "No model answered" } }; }, function () { return { cards: got.cards, ans: { ok: false, why: "No model answered" } }; });
     }).then(function (got) {
       var ans = got.ans || {}, reply = ans.ok ? splitReply(ans.text) : null;
+      wk.tell(65, ans.ok ? "The answer came back." : (ans.why || "No answer."));
       if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered." + (skillFor(ask) ? " Graphics card " + skillFor(ask).id + "." : "") + " The code is shown." });
       else steps.push({ name: "Model", note: ans.why || "No model answered. The stage draws on its own." });
       var code = reply && reply.code ? reply.code : "";
+      wk.tell(70, checkTool(code, hooks));
       return checkCode(code, hooks, ask).then(function (c) {
         var shown = c.code || code;
         var saved = c.engine ? (c.saved || "") : (c.ran ? remember(!!c.ok, c.kind, shown, ask, c.why, hooks) : "");
         steps.push({ name: "Check", note: checkNote(c, saved) });
+        wk.tell(85, checkNote(c, saved));
         var drawnAsk = String(ask || "");
         if (reply && reply.draw && !reply.none && !parse(kind, reply.draw).partial) drawnAsk = reply.draw;
         var drawn = make(kind, drawnAsk);
@@ -433,6 +470,10 @@
         else if (sceneWrap && sceneWrap.missing) drawn.note = "A scene was given, and the renderer is not on this page. " + drawn.note;
         if (drawnAsk !== String(ask || "") && !(sceneWrap && sceneWrap.scene)) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
         steps.push({ name: "Stage", note: drawn.note });
+        if (drawn.rendered) wk.tell(100, "Painted. Tool: MeridianRender.");
+        else if (drawn.svg) wk.tell(100, "The checked SVG is on the stage. MeridianRender was not used.");
+        else wk.tell(100, "Drawn from the words this stage knows. MeridianRender was not used.");
+        drawn.work = wk.log;
         desk(drawn);
         return drawn;
       });
@@ -469,16 +510,26 @@
     h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj,.blend" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
     h += '<textarea data-media-q rows="2" placeholder="Ask about the picture, the light, the edit" aria-label="A question"></textarea>';
     h += '<div class="tools"><button type="button" class="ghost" data-media-question="1">Ask</button></div><p data-media-answer></p>';
+    h += '<i class="phbar" data-media-bar style="height:4px;border-radius:2px;background:rgba(127,127,127,.25);overflow:hidden;display:block;margin:8px 0"><b data-media-pct style="display:block;height:100%;width:0%;background:currentColor;opacity:.6"></b></i>';
+    h += '<p class="muted" data-media-work style="white-space:pre-wrap"></p>';
     h += '<ol data-media-steps></ol>';
     h += '<div data-media-stage style="min-height:180px;background:#0c0c0e;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden"></div>';
     h += '<div data-media-frames style="display:flex;gap:4px;overflow:auto"></div>';
     h += '<pre data-media-code style="white-space:pre-wrap"></pre><p class="muted" data-media-note></p></article>';
     return h;
   }
+  function showWork(root, log) {
+    if (!root || !root.querySelector) return;
+    var t = root.querySelector("[data-media-work]"), b = root.querySelector("[data-media-pct]");
+    if (!log || !log.length) { if (t) t.textContent = ""; if (b) b.style.width = "0%"; return; }
+    if (t) t.textContent = log.map(function (row) { return row.pct + "%  " + row.line; }).join("\n");
+    if (b) b.style.width = Math.max(0, Math.min(100, log[log.length - 1].pct || 0)) + "%";
+  }
   function show(root, r) {
     var stage = root.querySelector("[data-media-stage]"), code = root.querySelector("[data-media-code]"), note = root.querySelector("[data-media-note]");
     if (timer) { clearInterval(timer); timer = 0; }
     if (clip) { try { clip.pause(); } catch (e0) { } clip = null; }
+    showWork(root, r && r.work);
     if (!r || !r.ok) { if (note) note.textContent = r && r.why ? r.why : "nothing shown"; return; }
     if (code) code.textContent = r.code;
     if (note) note.textContent = r.note;
@@ -536,32 +587,50 @@
     img.src = url;
   }
   function openBytes(box, file, bytes) {
-    var R = W.MeridianRender, note = box.querySelector("[data-media-note]");
-    if (!R || typeof R.openFile !== "function") { if (note) note.textContent = "The renderer is not on this page."; return; }
+    var R = W.MeridianRender, log = [{ pct: 10, line: "Read " + file.name + "." }];
+    function add(pct, line) { log.push({ pct: pct, line: line }); showWork(box, log); return log.slice(); }
+    if (!R || typeof R.openFile !== "function") { add(10, "The renderer is not on this page."); show(box, { ok: false, why: "The renderer is not on this page.", work: log }); return; }
     var opened = R.openFile(file.name, bytes) || {};
+    if (opened.kind === "blend" || (!opened.ok && opened.kind !== "photo" && opened.kind !== "mesh" && opened.kind !== "audio" && opened.kind !== "video")) {
+      add(30, "Tool: MeridianRender.openFile. " + (opened.why || "The file was not opened."));
+      show(box, { ok: false, why: opened.why || "The file was not opened.", work: log });
+      return;
+    }
     if (opened.kind === "mesh" && opened.scene) {
-      var pic = R.render(opened.scene); pic.kind = "scene3d"; pic.rendered = true; pic.note = (pic.note || "") + " From " + file.name + "."; show(box, pic); return;
+      add(40, "Tool: MeridianRender.openFile. An OBJ mesh.");
+      add(70, "Painting the mesh. Tool: MeridianRender.");
+      var pic = R.render(opened.scene); pic.kind = "scene3d"; pic.rendered = !!pic.ok; pic.note = (pic.note || "") + " From " + file.name + ".";
+      add(pic.ok ? 100 : 70, pic.ok ? "Painted." : (pic.why || "Nothing was painted."));
+      pic.work = log; show(box, pic); return;
     }
     if (opened.kind === "audio" && opened.ok) {
-      show(box, { ok: true, kind: "audio", code: "/* " + file.name + " */\n", png: "", frames: [], wav: opened.wav, hz: opened.hz || 440, rendered: true, note: "Opened a WAV, " + (Math.round((opened.seconds || 0) * 10) / 10) + " s." });
+      add(100, "Tool: MeridianRender.openFile. A WAV, " + (Math.round((opened.seconds || 0) * 10) / 10) + " s.");
+      show(box, { ok: true, kind: "audio", code: "/* " + file.name + " */\n", png: "", frames: [], wav: opened.wav, hz: opened.hz || 440, rendered: true, work: log, note: "Opened a WAV, " + (Math.round((opened.seconds || 0) * 10) / 10) + " s." });
       return;
     }
     if (opened.kind === "video" && opened.ok && (W.URL || W.webkitURL)) {
+      add(100, "Tool: MeridianRender.openFile. A movie container" + (opened.seconds ? ", " + (Math.round(opened.seconds * 10) / 10) + " s" : "") + (opened.sound ? ", with a sound track" : ", no sound track found") + ". The page plays it. The pictures were not decoded here.");
       var url = (W.URL || W.webkitURL).createObjectURL(file);
-      show(box, { ok: true, kind: "video", code: "/* " + file.name + " */\n", png: "", frames: [], videoUrl: url, wav: "", rendered: true, note: "Opened a movie" + (opened.seconds ? ", " + (Math.round(opened.seconds * 10) / 10) + " s" : "") + (opened.sound ? ", with a sound track" : ", no sound track found") + ". With sound plays the picture and the sound together. No new movie file is written." });
+      show(box, { ok: true, kind: "video", code: "/* " + file.name + " */\n", png: "", frames: [], videoUrl: url, wav: "", rendered: true, work: log, note: "Opened a movie" + (opened.seconds ? ", " + (Math.round(opened.seconds * 10) / 10) + " s" : "") + (opened.sound ? ", with a sound track" : ", no sound track found") + ". With sound plays the picture and the sound together. No new movie file is written." });
       return;
     }
     if (opened.kind === "photo") {
+      add(40, "Tool: MeridianRender.openFile. Named as a photograph. Decoding with the page image reader.");
       decodePhoto(file, function (photo) {
-        if (!photo) { show(box, { ok: false, why: "The photograph could not be read on this page." }); return; }
+        if (!photo) { add(40, "The photograph could not be read on this page."); show(box, { ok: false, why: "The photograph could not be read on this page.", work: log }); return; }
+        add(70, "Measured. " + photoLine(photo) + "Tool: colourOf.");
+        add(85, "Painting. Tool: MeridianRender. The photograph is underneath.");
         var painted = R.render({ w: photo.w, h: photo.h, photo: photo, ops: [] });
-        painted.kind = "image"; painted.rendered = true; painted.photo = true; painted.note = (painted.note || "") + " " + photoLine(photo) + "From " + file.name + ".";
+        painted.kind = "image"; painted.rendered = !!painted.ok; painted.photo = true; painted.note = (painted.note || "") + " " + photoLine(photo) + "From " + file.name + ".";
+        add(painted.ok ? 100 : 85, painted.ok ? "Shown." : (painted.why || "Nothing was painted."));
         box.__photo = { w: photo.w, h: photo.h, avg: photo.avg };
+        painted.work = log;
         show(box, painted);
       });
       return;
     }
-    show(box, { ok: false, why: opened.why || "The file was not opened." });
+    add(30, opened.why || "The file was not opened.");
+    show(box, { ok: false, why: opened.why || "The file was not opened.", work: log });
   }
   function wire(root) {
     if (!root || !root.querySelector) return;
@@ -575,11 +644,14 @@
         var name = b.getAttribute("data-media-demo"), d = null, i, R = W.MeridianRender, join = box.querySelector("[data-media-join]");
         for (i = 0; i < DEMOS.length; i++) if (DEMOS[i].name === name) d = DEMOS[i];
         if (!d || !R || typeof R.render !== "function") return;
+        var log = [{ pct: 30, line: "Ready picture " + d.name + ". No model was asked." }, { pct: 70, line: "Painting. Tool: MeridianRender." }];
+        showWork(box, log);
         kind = d.kind;
         box.__join = !!(d.scene && d.scene.audio);
         if (join) join.setAttribute("aria-pressed", box.__join ? "true" : "false");
         var pic = R.render(d.scene);
-        pic.kind = d.kind; pic.rendered = true;
+        log.push({ pct: pic.ok ? 100 : 70, line: pic.ok ? "Painted" + (pic.frames && pic.frames.length > 1 ? ", " + pic.frames.length + " frames" : "") + (pic.wav ? ", and a WAV" : "") + "." : (pic.why || "Nothing was painted.") });
+        pic.kind = d.kind; pic.rendered = !!pic.ok; pic.work = log;
         pic.steps = [{ name: "Ready", note: "Painted here from a stored scene. No model was asked." }];
         show(box, pic);
       };
@@ -589,7 +661,8 @@
     if (go) go.onclick = function () {
       var n = ++seq, ask = (box.querySelector("[data-media-ask]") || {}).value || "", note = box.querySelector("[data-media-note]");
       if (note) note.textContent = "Working.";
-      solve(kind, ask).then(function (r) { if (n === seq) show(box, r); });
+      showWork(box, [{ pct: 15, line: "Task. Kind " + (NAMES[kind] || kind) + "." }]);
+      solve(kind, ask, { work: function (row, log) { showWork(box, log); } }).then(function (r) { if (n === seq) show(box, r); });
     };
     var play = box.querySelector("[data-media-play]");
     if (play) play.onclick = function () {
@@ -607,6 +680,7 @@
     var file = box.querySelector("[data-media-file]");
     if (file) file.onchange = function () {
       var f = file.files && file.files[0]; if (!f) return;
+      showWork(box, [{ pct: 10, line: "Reading " + f.name + "." }]);
       var reader = new W.FileReader();
       reader.onload = function () { openBytes(box, f, new Uint8Array(reader.result)); };
       reader.readAsArrayBuffer(f);
@@ -615,7 +689,7 @@
     if (question) question.onclick = function () {
       var q = (box.querySelector("[data-media-q]") || {}).value || "", ans = box.querySelector("[data-media-answer]");
       if (ans) ans.textContent = "Asking.";
-      ask(photoLine(box.__photo) + q).then(function (r) {
+      ask(photoLine(box.__photo) + q, { work: function (row, log) { showWork(box, log); } }).then(function (r) {
         if (!ans) return;
         if (!r || !r.ok) { ans.textContent = r && r.why ? r.why : "No answer."; return; }
         ans.textContent = (r.skill ? r.skill.id + " · " + r.skill.title + "\n" : "") + r.answer;
