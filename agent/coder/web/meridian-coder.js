@@ -20,9 +20,12 @@
      5 Review   a second model (the router's judge job) reads the diff and says OK or its concern; the outcome goes to
                 Core (evr.outcome) so the family learns which work held.
 
-   Where it fails: when the check fails, each test runs alone (Python: tracing; JavaScript: V8 coverage) and the lines the
-   failing tests run are ranked with the family's Ochiai (MeridianStruct.ochiai); the model gets them before it reads
-   anything, and can ask again (locate). A ranked line is where to look, not proof of the cause.
+   Where it fails: when the check fails, each test runs alone and the lines the failing tests run are ranked with the
+   family's Ochiai (MeridianStruct.ochiai). Python is traced, JavaScript and TypeScript use V8's own coverage (TypeScript
+   only when this node can run it), C and C++ use gcov, Java uses the JDK debugger, shell uses bash -x, Go uses go test's
+   cover profile, Ruby uses Coverage, Lua uses debug.sethook. A tool that is not installed adds no lines and is not a fault.
+   The model gets the ranked lines before it reads anything, and can ask again (locate). A ranked line is where to look,
+   not proof of the cause.
 
    Models: the router's agent job (8080, the main model, first; else 8081) plans and edits; judge (8082) reviews. Core is
    asked through meridian-jobs.js, the family's one way. A turn may answer up to what the model's context leaves, at most
@@ -343,10 +346,10 @@ def op_syntax(a):
     out({"ok": True, "bad": bad})
 
 # ---------------------------------------------------------------- where the fault is: each test's lines (spectra)
-# Each test runs alone and the lines it runs in the project's own files (not the tests) are recorded. The page ranks
-# them with Ochiai (MeridianStruct.ochiai, the family's one formula). Python: a test is a test_* function, or a
-# test_* method of a TestCase class, in test_*.py or *_test.py. JavaScript: a test is one *.test.js file (or a file
-# under test/), run by node with V8's own coverage. Coverage suspicion only: a ranked line is where to look, not the cause.
+# Each test runs alone and the lines it runs in the project's own files (not the test file) are recorded. The page
+# ranks them with Ochiai (MeridianStruct.ochiai). Python: settrace. JavaScript and TypeScript: V8 coverage. C and C++:
+# gcov. Java: the JDK debugger. Shell: bash -x. Go: go test -coverprofile. Ruby: Coverage. Lua: debug.sethook.
+# A tool that is not installed is skipped. That is not a fault, and nothing is invented. A ranked line is where to look.
 PY_RUN = """
 import importlib.util, json, os, sys, traceback, unittest
 root, path, name, cls = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
@@ -436,6 +439,528 @@ def js_lines(root, cov_dir, testfile):
                 if hit[ln] > 0 and src and src not in ("}", "};", "{", "})", "});"): seen.add((r, ln))
     return seen
 
+def _parent(relp):
+    relp = relp.replace("\\", "/")
+    parent = relp.rsplit("/", 1)[0] if "/" in relp else ""
+    return parent.rsplit("/", 1)[-1] if parent else ""
+
+def named_test(relp, exts):
+    """a file this page treats as one test: test_*, *_test.ext, or a source file under test/ or tests/"""
+    relp = relp.replace("\\", "/")
+    base = relp.rsplit("/", 1)[-1]
+    low = base.lower()
+    if not any(low.endswith(e) for e in exts): return False
+    if low.startswith("test_"): return True
+    for e in exts:
+        if low.endswith("_test" + e): return True
+    return _parent(relp) in ("test", "tests")
+
+def file_index(root):
+    out = []
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            out.append(rel(root, os.path.join(d, f)).replace("\\", "/"))
+    return out
+
+def match_rel(idx, raw):
+    raw = str(raw or "").replace("\\", "/").lstrip("./")
+    if not raw: return None
+    if raw in idx: return raw
+    ends = [h for h in idx if h.endswith("/" + raw)]
+    if len(ends) == 1: return ends[0]
+    base = raw.rsplit("/", 1)[-1]
+    bases = [h for h in idx if h.rsplit("/", 1)[-1] == base]
+    return bases[0] if len(bases) == 1 else None
+
+def cc_for(ext):
+    if ext in (".cpp", ".cc", ".cxx"):
+        cxx = _bin("g++", "clang++")
+        if cxx: return cxx, []
+        cc = _bin("gcc", "clang")
+        return (cc, ["-x", "c++"]) if cc else (None, [])
+    return _bin("gcc", "clang"), []
+
+def native_tests(root):
+    found, exts = [], (".c", ".cpp", ".cc", ".cxx")
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            full = os.path.join(d, f)
+            if named_test(rel(root, full), exts): found.append(full)
+            if len(found) >= 40: return found
+    return found
+
+def native_sources(root, testfull):
+    ext = os.path.splitext(testfull)[1].lower()
+    exts = (".cpp", ".cc", ".cxx") if ext in (".cpp", ".cc", ".cxx") else (".c",)
+    out, testreal = [], os.path.realpath(testfull)
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            if not f.endswith(exts): continue
+            full = os.path.join(d, f)
+            if os.path.realpath(full) == testreal or named_test(rel(root, full), exts): continue
+            try: t = text_of(full)
+            except SystemExit: continue
+            if re.search(r"\bmain\s*\(", t): continue
+            out.append(full)
+            if len(out) >= 30: return out
+    return out
+
+def compile_native(cc, extra, files, scratch):
+    """object files are named like the source: gcov looks for bug.gcno next to bug.c's notes, not o0.gcno"""
+    objs, used = [], set()
+    for f in files:
+        base = os.path.splitext(os.path.basename(f))[0] or "src"
+        name = base
+        n = 2
+        while name in used:
+            name = base + str(n); n += 1
+        used.add(name)
+        obj = os.path.join(scratch, name + ".o")
+        p = subprocess.run([cc] + extra + ["-fprofile-arcs", "-ftest-coverage", "-g", "-O0", "-c", f, "-o", obj], capture_output=True, text=True, timeout=40)
+        if p.returncode != 0: return None
+        objs.append(obj)
+    binp = os.path.join(scratch, "t")
+    p = subprocess.run([cc] + objs + ["-o", binp, "-lgcov"], capture_output=True, text=True, timeout=40)
+    return binp if p.returncode == 0 else None
+
+def gcov_seen(scratch, root, sources, testfull):
+    seen, testreal = set(), os.path.realpath(testfull)
+    if not shutil.which("gcov"): return seen
+    for src in sources:
+        p = subprocess.run(["gcov", "-o", scratch, "-t", src], cwd=scratch, capture_output=True, text=True, timeout=20)
+        relp = None
+        for line in (p.stdout or "").splitlines():
+            if re.search(r":\s*0:Source:", line):
+                sp = line.split("Source:", 1)[1].strip()
+                rp = os.path.realpath(sp if os.path.isabs(sp) else os.path.join(os.path.dirname(src), sp))
+                relp = None if rp == testreal or not rp.startswith(root + os.sep) else os.path.relpath(rp, root).replace("\\", "/")
+                continue
+            m = re.match(r"\s*(\d+):\s*(\d+):", line)
+            if m and relp and int(m.group(1)) > 0: seen.add((relp, int(m.group(2))))
+    return seen
+
+def run_native(root, testfull):
+    """C or C++: compile with --coverage, run, read gcov. None when gcc/g++ or gcov is not installed."""
+    if not shutil.which("gcov"): return None
+    ext = os.path.splitext(testfull)[1].lower()
+    cc, extra = cc_for(ext)
+    if not cc: return None
+    scratch = tempfile.mkdtemp(prefix="coder-gcov-")
+    try:
+        srcs = native_sources(root, testfull)
+        files = [testfull] + srcs
+        binp = compile_native(cc, extra, files, scratch)
+        if not binp:
+            binp = compile_native(cc, extra, [testfull], scratch)
+            files = [testfull]
+        if not binp: return None
+        try: p = subprocess.run([binp], cwd=root, capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired: return {"ok": False, "err": "timed out", "lines": []}
+        err = "" if p.returncode == 0 else ((p.stderr or p.stdout or "").strip()[-400:] or "exit %d" % p.returncode)
+        return {"ok": p.returncode == 0, "err": err, "lines": sorted(gcov_seen(scratch, root, files, testfull))}
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+JAVA_COV = """
+import com.sun.jdi.*;
+import com.sun.jdi.connect.*;
+import com.sun.jdi.event.*;
+import com.sun.jdi.request.*;
+import java.io.*;
+import java.util.*;
+public class Cov {
+    static void drain(final InputStream in) {
+        Thread t = new Thread(new Runnable() { public void run() { try { byte[] b = new byte[4096]; while (in.read(b) >= 0) {} } catch (Exception e) {} } });
+        t.setDaemon(true); t.start();
+    }
+    public static void main(String[] args) throws Exception {
+        String cp = args[0], main = args[1];
+        LaunchingConnector c = null;
+        for (LaunchingConnector lc : Bootstrap.virtualMachineManager().launchingConnectors())
+            if ("com.sun.jdi.CommandLineLaunch".equals(lc.name())) c = lc;
+        if (c == null) { System.out.println("@@EXIT@@1"); return; }
+        Map<String, Connector.Argument> ca = c.defaultArguments();
+        ca.get("main").setValue(main);
+        ca.get("options").setValue("-cp " + cp);
+        VirtualMachine vm = null;
+        int code = 1;
+        try {
+            vm = c.launch(ca);
+            drain(vm.process().getInputStream()); drain(vm.process().getErrorStream());
+            EventRequestManager erm = vm.eventRequestManager();
+            ClassPrepareRequest cpr = erm.createClassPrepareRequest();
+            cpr.addClassFilter(main);
+            cpr.setSuspendPolicy(EventRequest.SUSPEND_EVENT_THREAD);
+            cpr.enable();
+            StepRequest step = null; boolean dead = false;
+            vm.resume();
+            EventQueue q = vm.eventQueue();
+            while (!dead) {
+                EventSet es = q.remove(12000);
+                if (es == null) break;
+                try {
+                    for (Event e : es) {
+                        if (e instanceof ClassPrepareEvent && step == null) {
+                            ThreadReference th = ((ClassPrepareEvent) e).thread();
+                            step = erm.createStepRequest(th, StepRequest.STEP_LINE, StepRequest.STEP_INTO);
+                            step.addClassExclusionFilter("java.*"); step.addClassExclusionFilter("jdk.*");
+                            step.addClassExclusionFilter("sun.*"); step.addClassExclusionFilter("com.sun.*");
+                            step.setSuspendPolicy(EventRequest.SUSPEND_EVENT_THREAD); step.enable();
+                        } else if (e instanceof StepEvent) {
+                            Location loc = ((StepEvent) e).location();
+                            String name = loc.declaringType().name();
+                            if (name.startsWith("java.") || name.startsWith("jdk.") || name.startsWith("sun.")) continue;
+                            String src = "";
+                            try { src = loc.sourcePath(); }
+                            catch (AbsentInformationException ex) { try { src = loc.sourceName(); } catch (AbsentInformationException ex2) { src = ""; } }
+                            if (src.length() > 0 && loc.lineNumber() > 0) System.out.println("@@L@@" + src + ":" + loc.lineNumber());
+                        } else if (e instanceof VMDeathEvent || e instanceof VMDisconnectEvent) dead = true;
+                    }
+                } catch (Throwable ex) { dead = true; }
+                try { es.resume(); } catch (Throwable ex) { dead = true; }
+            }
+        } catch (Throwable ex) {
+        } finally {
+            if (vm != null) {
+                try { code = vm.process().exitValue(); }
+                catch (Throwable alive) {
+                    try { vm.process().destroy(); code = vm.process().waitFor(); } catch (Throwable ex) {}
+                }
+                try { vm.dispose(); } catch (Throwable ex) {}
+            }
+            System.out.println("@@EXIT@@" + code);
+        }
+    }
+}
+"""
+_JDI = {"dir": "", "no": False}
+
+def java_tracer():
+    if _JDI["no"]: return None
+    if _JDI["dir"]: return _JDI["dir"]
+    if not shutil.which("javac") or not shutil.which("java"):
+        _JDI["no"] = True; return None
+    d = tempfile.mkdtemp(prefix="coder-jdi-")
+    open(os.path.join(d, "Cov.java"), "w", encoding="utf-8").write(JAVA_COV)
+    p = subprocess.run(["javac", "-encoding", "UTF-8", "-d", d, os.path.join(d, "Cov.java")], capture_output=True, text=True, timeout=40)
+    if p.returncode != 0:
+        shutil.rmtree(d, ignore_errors=True); _JDI["no"] = True; return None
+    _JDI["dir"] = d
+    return d
+
+def java_main(text, filename):
+    pkg = ""
+    m = re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", text)
+    if m: pkg = m.group(1) + "."
+    stem = os.path.splitext(os.path.basename(filename))[0]
+    if not re.search(r"(?m)^\s*(?:public\s+)?class\s+" + re.escape(stem) + r"\b", text): return ""
+    if not re.search(r"(?m)\bvoid\s+main\s*\(", text): return ""
+    return pkg + stem
+
+def _java_named(full, root):
+    f = os.path.basename(full).lower()
+    dname = os.path.basename(os.path.dirname(full)).lower()
+    return f.startswith("test_") or f.endswith("test.java") or f.endswith("_test.java") or dname in ("test", "tests")
+
+def java_tests(root):
+    found = []
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            if not f.endswith(".java"): continue
+            full = os.path.join(d, f)
+            if not _java_named(full, root): continue
+            try: t = text_of(full)
+            except SystemExit: continue
+            if java_main(t, full): found.append(full)
+            if len(found) >= 30: return found
+    return found
+
+def run_java(root, testfull):
+    """Java: compile and step every line with the JDK's own debugger. None when javac or java is missing, or the test does not compile."""
+    tracer = java_tracer()
+    if not tracer: return None
+    try: text = text_of(testfull)
+    except SystemExit: return None
+    main = java_main(text, testfull)
+    if not main: return None
+    scratch = tempfile.mkdtemp(prefix="coder-javac-")
+    try:
+        others, testreal = [], os.path.realpath(testfull)
+        for d, dirs, files in walk(root, root, 8):
+            for f in files:
+                if not f.endswith(".java"): continue
+                full = os.path.join(d, f)
+                if os.path.realpath(full) == testreal or _java_named(full, root): continue
+                others.append(full)
+                if len(others) >= 30: break
+        def javac(files):
+            p = subprocess.run(["javac", "-g", "-encoding", "UTF-8", "-d", scratch] + files, cwd=root, capture_output=True, text=True, timeout=40)
+            return p.returncode == 0
+        if not javac(others + [testfull]) and not javac([testfull]): return None
+        try: p = subprocess.run(["java", "-cp", tracer, "Cov", scratch, main], cwd=root, capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired: return {"ok": False, "err": "timed out", "lines": []}
+        code, lines, idx = None, [], file_index(root)
+        testrel = rel(root, testfull).replace("\\", "/")
+        for line in (p.stdout or "").splitlines():
+            if line.startswith("@@EXIT@@"):
+                try: code = int(line[8:].strip())
+                except ValueError: code = 1
+            elif line.startswith("@@L@@") and ":" in line[5:]:
+                raw, ln = line[5:].rsplit(":", 1)
+                try: n = int(ln)
+                except ValueError: continue
+                if os.path.isabs(raw):
+                    rp = os.path.realpath(raw)
+                    relp = os.path.relpath(rp, root).replace("\\", "/") if rp.startswith(root + os.sep) else None
+                else:
+                    relp = match_rel(idx, raw)
+                if relp and relp != testrel: lines.append((relp, n))
+        if code is None: return None
+        return {"ok": code == 0, "err": "" if code == 0 else "exit %d" % code, "lines": lines}
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+def sh_tests(root):
+    found = []
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            full = os.path.join(d, f)
+            if named_test(rel(root, full), (".sh", ".bash")): found.append(full)
+            if len(found) >= 30: return found
+    return found
+
+def run_sh(root, testfull):
+    """Shell: bash -x reports every command it runs, including inside a function. None when bash is not installed."""
+    if not shutil.which("bash"): return None
+    scratch = tempfile.mkdtemp(prefix="coder-sh-")
+    try:
+        ps4 = "+COV:" + "$" + "{BASH_SOURCE}:" + "$" + "{LINENO}:"
+        wrap = os.path.join(scratch, "w.sh")
+        open(wrap, "w", encoding="utf-8").write("PS4='%s'\nexport PS4\nset -x\nsource \"$1\"\n" % ps4)
+        try: p = subprocess.run(["bash", wrap, os.path.realpath(testfull)], cwd=root, capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired: return {"ok": False, "err": "timed out", "lines": []}
+        seen, testreal, wrapreal = set(), os.path.realpath(testfull), os.path.realpath(wrap)
+        for line in (p.stderr or "").splitlines():
+            i = line.find("COV:")
+            if i < 0: continue
+            m = re.match(r"(.+):(\d+):", line[i + 4:])
+            if not m: continue
+            raw = m.group(1)
+            path = raw if os.path.isabs(raw) else os.path.join(root, raw)
+            try: full = os.path.realpath(path)
+            except OSError: continue
+            if full == testreal or full == wrapreal or not full.startswith(root + os.sep): continue
+            seen.add((os.path.relpath(full, root).replace("\\", "/"), int(m.group(2))))
+        err = "" if p.returncode == 0 else ((p.stdout or "").strip()[-400:] or "exit %d" % p.returncode)
+        return {"ok": p.returncode == 0, "err": err, "lines": sorted(seen)}
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+_TS = {"v": None}
+
+def node_ts():
+    if _TS["v"] is None:
+        _TS["v"] = False
+        if shutil.which("node"):
+            try:
+                p = subprocess.run(["node", "--experimental-strip-types", "-e", "0"], capture_output=True, text=True, timeout=15)
+                _TS["v"] = p.returncode == 0
+            except Exception:
+                _TS["v"] = False
+    return _TS["v"]
+
+def ts_tests(root):
+    found = []
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            if not f.endswith(".ts") or f.endswith(".d.ts"): continue
+            full = os.path.join(d, f)
+            base, dname = f, os.path.basename(d)
+            if base.endswith(".test.ts") or base.endswith(".spec.ts") or (dname in ("test", "tests") and base.endswith(".ts")):
+                found.append(full)
+            if len(found) >= 30: return found
+    return found
+
+def run_ts(root, testfull, env):
+    """TypeScript: this node runs the file (its own type strip) and V8 records the lines. None when node cannot do that."""
+    if not node_ts(): return None
+    d = tempfile.mkdtemp(prefix="coder-ts-")
+    try:
+        try: p = subprocess.run(["node", "--experimental-strip-types", testfull], cwd=root, capture_output=True, text=True, timeout=30, env=dict(env, NODE_V8_COVERAGE=d), stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired: return {"ok": False, "err": "timed out", "lines": []}
+        err = "" if p.returncode == 0 else ((p.stderr or p.stdout or "").strip()[-400:] or "exit %d" % p.returncode)
+        return {"ok": p.returncode == 0, "err": err, "lines": sorted(js_lines(root, d, testfull))}
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+def go_tests(root):
+    found = []
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            if not f.endswith("_test.go"): continue
+            full = os.path.join(d, f)
+            try: t = text_of(full)
+            except SystemExit: continue
+            for m in re.finditer(r"(?m)^func\s+(Test\w+)\s*\(", t):
+                found.append((full, m.group(1)))
+                if len(found) >= 30: return found
+    return found
+
+def go_lines(profile, root):
+    seen = set()
+    if not os.path.isfile(profile): return seen
+    idx = [h for h in file_index(root) if h.endswith(".go") and not h.endswith("_test.go")]
+    for line in open(profile, encoding="utf-8", errors="replace"):
+        m = re.match(r"(.+):(\d+)\.\d+,(\d+)\.\d+\s+\d+\s+(\d+)\s*$", line.strip())
+        if not m or int(m.group(4)) <= 0: continue
+        raw, a, b = m.group(1).replace("\\", "/"), int(m.group(2)), int(m.group(3))
+        relp = None
+        if os.path.isabs(raw):
+            rp = os.path.realpath(raw)
+            if rp.startswith(root + os.sep): relp = os.path.relpath(rp, root).replace("\\", "/")
+        else:
+            relp = match_rel(idx, raw)
+        if not relp or relp.endswith("_test.go"): continue
+        for n in range(a, b + 1): seen.add((relp, n))
+    return seen
+
+def run_go(root, testfull, name):
+    """Go: one Test function, its cover profile. None when go is missing, or the folder is not a module go can test."""
+    if not shutil.which("go"): return None
+    scratch = tempfile.mkdtemp(prefix="coder-go-")
+    cov = os.path.join(scratch, "c.out")
+    try:
+        try: p = subprocess.run(["go", "test", "-count=1", "-coverprofile", cov, "-run", "^" + name + "$", "."], cwd=os.path.dirname(testfull), capture_output=True, text=True, timeout=40)
+        except subprocess.TimeoutExpired: return {"ok": False, "err": "timed out", "lines": []}
+        errt = (p.stderr or "") + (p.stdout or "")
+        if not os.path.isfile(cov): return None
+        if "go.mod file not found" in errt or "cannot find main module" in errt: return None
+        return {"ok": p.returncode == 0, "err": "" if p.returncode == 0 else errt.strip()[-400:], "lines": sorted(go_lines(cov, root))}
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+RUBY_RUN = r'''
+require "coverage"
+require "json"
+Coverage.start(lines: true)
+ok = true
+err = ""
+begin
+  load ARGV[0]
+rescue SystemExit => e
+  st = e.status
+  ok = st.nil? || st == true || st == 0
+rescue Exception => e
+  ok = false
+  err = e.message.to_s[-400, 400].to_s
+end
+rows = []
+Coverage.result.each do |file, data|
+  lines = data.is_a?(Hash) ? (data[:lines] || data["lines"]) : data
+  next unless lines.is_a?(Array)
+  lines.each_with_index do |n, i|
+    rows << [file, i + 1] if n.is_a?(Integer) && n > 0
+  end
+end
+print "@@SPECTRA@@"
+print({"ok" => ok, "err" => err, "lines" => rows}.to_json)
+'''
+
+def ruby_tests(root):
+    found = []
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            full = os.path.join(d, f)
+            low, dname = f.lower(), os.path.basename(d)
+            if low.startswith("test_") and low.endswith(".rb") or low.endswith("_test.rb") or low.endswith("_spec.rb") or (dname in ("test", "tests", "spec") and low.endswith(".rb")):
+                found.append(full)
+            if len(found) >= 30: return found
+    return found
+
+def _kept(root, raw, testfull):
+    try: full = os.path.realpath(raw if os.path.isabs(raw) else os.path.join(root, raw))
+    except OSError: return None
+    if full == os.path.realpath(testfull) or not full.startswith(root + os.sep): return None
+    return os.path.relpath(full, root).replace("\\", "/")
+
+def run_ruby(root, testfull):
+    if not shutil.which("ruby"): return None
+    scratch = tempfile.mkdtemp(prefix="coder-rb-")
+    try:
+        script = os.path.join(scratch, "cov.rb")
+        open(script, "w", encoding="utf-8").write(RUBY_RUN)
+        try: p = subprocess.run(["ruby", script, os.path.realpath(testfull)], cwd=root, capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired: return {"ok": False, "err": "timed out", "lines": []}
+        o = p.stdout or ""; i = o.rfind("@@SPECTRA@@")
+        if i < 0: return None
+        try: r = json.loads(o[i + 11:])
+        except Exception: return None
+        lines = []
+        for pair in r.get("lines") or []:
+            if isinstance(pair, list) and len(pair) >= 2:
+                relp = _kept(root, str(pair[0]), testfull)
+                if relp: lines.append((relp, int(pair[1])))
+        return {"ok": bool(r.get("ok")), "err": str(r.get("err") or "")[-400:], "lines": lines}
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+LUA_RUN = r'''
+local root, testf = arg[1], arg[2]
+local seen, code = {}, nil
+os.exit = function(c)
+  if c == true or c == nil then code = 0 elseif c == false then code = 1 else code = tonumber(c) or 1 end
+  error("@@EXIT@@", 0)
+end
+debug.sethook(function()
+  local i = debug.getinfo(2, "Sl")
+  if not i or not i.currentline or i.currentline < 1 then return end
+  local s = i.source or ""
+  if s:sub(1, 1) ~= "@" then return end
+  seen[s:sub(2) .. "\t" .. tostring(i.currentline)] = true
+end, "l")
+local ok, err = pcall(dofile, testf)
+debug.sethook()
+if code ~= nil then ok = (code == 0); err = "" end
+io.write(ok and "@@OK@@1\n" or "@@OK@@0\n")
+if not ok and err and code == nil then io.write("@@E@@" .. tostring(err):sub(-300) .. "\n") end
+local keys = {}
+for k in pairs(seen) do keys[#keys + 1] = k end
+table.sort(keys)
+for _, k in ipairs(keys) do io.write("@@L@@" .. k .. "\n") end
+'''
+
+def lua_tests(root):
+    found = []
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            full = os.path.join(d, f)
+            if named_test(rel(root, full), (".lua",)): found.append(full)
+            if len(found) >= 30: return found
+    return found
+
+def run_lua(root, testfull):
+    lua = _bin("lua", "lua5.4", "lua5.3", "lua54", "lua53")
+    if not lua: return None
+    scratch = tempfile.mkdtemp(prefix="coder-lua-")
+    try:
+        script = os.path.join(scratch, "cov.lua")
+        open(script, "w", encoding="utf-8").write(LUA_RUN)
+        try: p = subprocess.run([lua, script, root, os.path.realpath(testfull)], cwd=root, capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired: return {"ok": False, "err": "timed out", "lines": []}
+        ok, err, lines = None, "", []
+        for line in (p.stdout or "").splitlines():
+            if line.startswith("@@OK@@"): ok = line[6:].strip() == "1"
+            elif line.startswith("@@E@@"): err = line[5:][-400:]
+            elif line.startswith("@@L@@") and "\t" in line[5:]:
+                raw, ln = line[5:].rsplit("\t", 1)
+                relp = _kept(root, raw, testfull)
+                try: n = int(ln)
+                except ValueError: continue
+                if relp: lines.append((relp, n))
+        if ok is None: return None
+        return {"ok": ok, "err": err, "lines": lines}
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 def op_locate(a):
     root = root_of(a); runs = []; budget = int(a.get("seconds") or 120); import time, tempfile
     t0 = time.time(); env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
@@ -456,6 +981,34 @@ def op_locate(a):
                 runs.append({"test": rel(root, full), "ok": p.returncode == 0, "err": (p.stderr or p.stdout)[-400:] if p.returncode else "", "lines": sorted(js_lines(root, d, full))})
             except subprocess.TimeoutExpired: runs.append({"test": rel(root, full), "ok": False, "err": "timed out", "lines": []})
             finally: shutil.rmtree(d, ignore_errors=True)
+    def take(name, r):
+        if not r: return
+        runs.append({"test": name, "ok": bool(r.get("ok")), "err": r.get("err", ""), "lines": [tuple(x) for x in r.get("lines") or []]})
+    def attempt(fn):
+        try: return fn()
+        except SystemExit: return None
+        except Exception as e: return {"ok": False, "err": type(e).__name__ + ": " + str(e)[:300], "lines": []}
+    for full in native_tests(root):
+        if time.time() - t0 > budget: break
+        take(rel(root, full), attempt(lambda full=full: run_native(root, full)))
+    for full in java_tests(root):
+        if time.time() - t0 > budget: break
+        take(rel(root, full), attempt(lambda full=full: run_java(root, full)))
+    for full in sh_tests(root):
+        if time.time() - t0 > budget: break
+        take(rel(root, full), attempt(lambda full=full: run_sh(root, full)))
+    for full in ts_tests(root):
+        if time.time() - t0 > budget: break
+        take(rel(root, full), attempt(lambda full=full: run_ts(root, full, env)))
+    for full, name in go_tests(root):
+        if time.time() - t0 > budget: break
+        take(rel(root, full) + "::" + name, attempt(lambda full=full, name=name: run_go(root, full, name)))
+    for full in ruby_tests(root):
+        if time.time() - t0 > budget: break
+        take(rel(root, full), attempt(lambda full=full: run_ruby(root, full)))
+    for full in lua_tests(root):
+        if time.time() - t0 > budget: break
+        take(rel(root, full), attempt(lambda full=full: run_lua(root, full)))
     failed = [r for r in runs if not r["ok"]]
     spec = {}
     for r in runs:
@@ -715,7 +1268,7 @@ if __name__ == "__main__":
         S.status = "checking"; changed();
         return op("locate", { seconds: 120 }, 200000).then(function (r) {
           if (!r.ok) { say("locate", "Fault localization did not run", r.why, false); return { text: "locate failed: " + r.why }; }
-          if (!r.tests) { say("locate", "No tests to localize with", "Python: test_* functions or TestCase methods in test_*.py. JavaScript: *.test.js files.", false); return { text: "no tests found (Python test_* functions or TestCase methods in test_*.py files; JavaScript *.test.js files), so nothing can be ranked" }; }
+          if (!r.tests) { say("locate", "No tests to localize with", "Python test_* functions; JavaScript *.test.js; TypeScript *.test.ts; C and C++ test_*.c / test_*.cpp; Java *Test.java with a main; shell test_*.sh; Go Test* in *_test.go; Ruby test_*.rb; Lua test_*.lua. A tool that is not installed is skipped.", false); return { text: "no tests found, so nothing can be ranked" }; }
           if (!r.failed) { say("locate", "All " + r.tests + " tests pass: nothing to rank", ""); return { text: "all " + r.tests + " tests pass; nothing to rank" }; }
           var rows = Object.keys(r.lines).map(function (k) { var x = r.lines[k]; return { at: k, score: env.rank ? env.rank(x.failed, x.passed, r.failed) : null, code: x.code, f: x.failed, p: x.passed }; });
           if (rows.length && rows[0].score == null) { say("locate", "Lines found, but no ranking", "meridian-struct.js (the family's Ochiai) is not on this page.", false); return { text: "the failing tests ran these lines (not ranked): " + rows.slice(0, 12).map(function (x) { return x.at; }).join(", ") }; }

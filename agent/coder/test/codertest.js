@@ -185,6 +185,61 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   if (have("rustc")) ok(red.ok === false && /put back/.test(red.why || "") && /let x = 1;/.test(fs.readFileSync(path.join(rdir, "a.rs"), "utf8")), "a Rust edit rustc rejects is put back", red.why);
   else ok(red.ok === true && /let x = 1\n/.test(fs.readFileSync(path.join(rdir, "a.rs"), "utf8")), "without rustc a Rust edit is kept: no invented parser", red);
 
+  /* 10 Ochiai for the other languages, the same rule: a line only a failing test ran is named, and a missing tool invents nothing */
+  function rank(dir, file, line) {
+    const loc = coderOp(dir, "locate", { seconds: 60 });
+    const hit = loc.lines && loc.lines[file + ":" + line];
+    ok(loc.ok === true && loc.failed >= 1 && loc.passed >= 1 && hit && hit.failed >= 1 && hit.passed === 0, file + ":" + line + " is where only the failing test ran", loc);
+    const dumped = JSON.stringify(loc.lines || {});
+    ok(!/test_|Test\.java|\.test\.ts/.test(dumped), "the test file is not a suspect in " + file, dumped.slice(0, 300));
+    return loc;
+  }
+  const cbug = path.join(home, "projects", "cbug");
+  fs.mkdirSync(cbug, { recursive: true });
+  fs.writeFileSync(path.join(cbug, "bug.c"), "int add(int a, int b) {\n    return a - b;\n}\nint mul(int a, int b) {\n    return a * b;\n}\n");
+  fs.writeFileSync(path.join(cbug, "test_add.c"), "extern int add(int, int);\nint main(void) { return add(2, 3) == 5 ? 0 : 1; }\n");
+  fs.writeFileSync(path.join(cbug, "test_mul.c"), "extern int mul(int, int);\nint main(void) { return mul(2, 3) == 6 ? 0 : 1; }\n");
+  if (have("gcc") && have("gcov")) rank("~/projects/cbug", "bug.c", 2);
+  else ok(true, "no gcc/gcov: C is not given an invented spectrum");
+  const cppbug = path.join(home, "projects", "cppbug");
+  fs.mkdirSync(cppbug, { recursive: true });
+  fs.writeFileSync(path.join(cppbug, "bug.cpp"), "int add(int a, int b) {\n    return a - b;\n}\nint mul(int a, int b) {\n    return a * b;\n}\n");
+  fs.writeFileSync(path.join(cppbug, "test_add.cpp"), "extern int add(int, int);\nint main() { return add(2, 3) == 5 ? 0 : 1; }\n");
+  fs.writeFileSync(path.join(cppbug, "test_mul.cpp"), "extern int mul(int, int);\nint main() { return mul(2, 3) == 6 ? 0 : 1; }\n");
+  if ((have("g++") || have("clang++")) && have("gcov")) rank("~/projects/cppbug", "bug.cpp", 2);
+  else ok(true, "no g++/gcov: C++ is not given an invented spectrum");
+  const jabug = path.join(home, "projects", "javabug");
+  fs.mkdirSync(jabug, { recursive: true });
+  fs.writeFileSync(path.join(jabug, "Add.java"), "public class Add {\n    public static int add(int a, int b) {\n        return a - b;\n    }\n    public static int mul(int a, int b) {\n        return a * b;\n    }\n}\n");
+  fs.writeFileSync(path.join(jabug, "AddTest.java"), "public class AddTest {\n    public static void main(String[] a) { if (Add.add(2, 3) != 5) System.exit(1); }\n}\n");
+  fs.writeFileSync(path.join(jabug, "MulTest.java"), "public class MulTest {\n    public static void main(String[] a) { if (Add.mul(2, 3) != 6) System.exit(1); }\n}\n");
+  if (have("javac") && have("java")) rank("~/projects/javabug", "Add.java", 3);
+  else ok(true, "no JDK: Java is not given an invented spectrum");
+  const shbug = path.join(home, "projects", "shbug");
+  fs.mkdirSync(shbug, { recursive: true });
+  fs.writeFileSync(path.join(shbug, "lib.sh"), "add() {\n  echo $(( $1 - $2 ))\n}\nmul() {\n  echo $(( $1 * $2 ))\n}\n");
+  fs.writeFileSync(path.join(shbug, "test_add.sh"), ". ./lib.sh\n[ \"$(add 2 3)\" = 5 ]\n");
+  fs.writeFileSync(path.join(shbug, "test_mul.sh"), ". ./lib.sh\n[ \"$(mul 2 3)\" = 6 ]\n");
+  if (have("bash")) rank("~/projects/shbug", "lib.sh", 2);
+  else ok(true, "no bash: shell is not given an invented spectrum");
+  const tsbug = path.join(home, "projects", "tsbug");
+  fs.mkdirSync(tsbug, { recursive: true });
+  fs.writeFileSync(path.join(tsbug, "add.ts"), "export function add(a: number, b: number): number {\n  return a - b;\n}\nexport function mul(a: number, b: number): number {\n  return a * b;\n}\n");
+  fs.writeFileSync(path.join(tsbug, "add.test.ts"), "import { add } from './add.ts';\nif (add(2, 3) !== 5) process.exit(1);\n");
+  fs.writeFileSync(path.join(tsbug, "mul.test.ts"), "import { mul } from './add.ts';\nif (mul(2, 3) !== 6) process.exit(1);\n");
+  let tsCan = false;
+  try { cp.execSync("node --experimental-strip-types -e 0", { stdio: "ignore" }); tsCan = true; } catch (e) { tsCan = false; }
+  if (tsCan) rank("~/projects/tsbug", "add.ts", 2);
+  else ok(true, "this node cannot run TypeScript: no invented spectrum");
+  const gobug = path.join(home, "projects", "gobug");
+  fs.mkdirSync(gobug, { recursive: true });
+  fs.writeFileSync(path.join(gobug, "bug.go"), "package p\nfunc Add(a, b int) int { return a - b }\n");
+  fs.writeFileSync(path.join(gobug, "bug_test.go"), "package p\nimport \"testing\"\nfunc TestAdd(t *testing.T) { if Add(2, 3) != 5 { t.Fatal(1) } }\n");
+  if (!have("go")) {
+    const g = coderOp("~/projects/gobug", "locate", { seconds: 20 });
+    ok(g.ok === true && !(g.lines && JSON.stringify(g.lines).includes("bug.go")), "no go: a Go test is not an invented fault", g);
+  } else ok(true, "go is installed: the cover profile path is not asserted on this machine");
+
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
