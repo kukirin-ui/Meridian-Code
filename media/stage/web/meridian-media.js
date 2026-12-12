@@ -1,8 +1,9 @@
 /* MEDIA_STAGE  meridian-media.js: the media engine's page, the same kind of page the Fixer and Lab have.
-   One stage. It shows the code for an image, a video, a sound, a graphic or a 3D view, and it draws the picture
-   (or the video's frames) itself. It does not ask Core for a model: nothing here names a port, a model file or a
-   setting. It does not run the code it shows. A word it does not know is not drawn.
+   One stage. A task is four steps: the task, the knowledge tree, one model job named media (Core picks the server),
+   then the picture. It never names a port, a model file or a setting. It does not run the code it shows.
+   A word it does not know is not drawn.
      MeridianMedia.make(kind, ask) -> { ok, kind, code, png, frames, svg, hz, note, why }
+     MeridianMedia.solve(kind, ask, hooks) -> Promise of that, plus steps and cards. hooks.tree and hooks.model stand in for the page.
      MeridianMedia.html()          the page
      MeridianMedia.wire(root)      its buttons, after the page is drawn */
 (function (W) {
@@ -181,12 +182,106 @@
     return { ok: true, kind: kind, code: code, png: frames[0], frames: frames, svg: sc.kind === "graphics" ? code : "", hz: sc.hz, note: note };
   }
 
+  function cardLine(c) { return String((c && (c.title || c.id)) || "").replace(/\s+/g, " ").trim().slice(0, 80); }
+  function treeFind(ask) {
+    if (W.MeridianCards && typeof W.MeridianCards.find === "function") return W.MeridianCards.find(ask, 3);
+    if (W.MeridianKnowledge && typeof W.MeridianKnowledge.search === "function") {
+      var r = W.MeridianKnowledge.search(ask, { limit: 3, all: true }) || [];
+      return (Array.isArray(r) ? r : []).map(function (h) { return h.card || h; });
+    }
+    return null;
+  }
+  function cardsOf(ask, hooks) {
+    return new Promise(function (resolve) {
+      try {
+        var found = hooks && hooks.tree ? hooks.tree(ask) : treeFind(ask);
+        if (found == null && !(hooks && hooks.tree)) { resolve({ missing: true, cards: [] }); return; }
+        Promise.resolve(found).then(function (list) {
+          var cards = (Array.isArray(list) ? list : []).map(function (c) { return { id: String((c && c.id) || ""), title: cardLine(c) }; }).filter(function (c) { return c.title; }).slice(0, 3);
+          resolve({ cards: cards });
+        }, function () { resolve({ failed: true, cards: [] }); });
+      } catch (e) { resolve({ failed: true, cards: [] }); }
+    });
+  }
+  function splitReply(text) {
+    var t = String(text || "").replace(/\r/g, "");
+    var c = /CODE:\s*([\s\S]*?)(?:\nDRAW:|$)/i.exec(t);
+    var d = /DRAW:\s*([^\n]*)/i.exec(t);
+    var draw = d ? d[1].trim() : "";
+    return { code: c ? c[1].trim() : (d ? "" : t.trim()), draw: draw, none: /^none$/i.test(draw) };
+  }
+  function promptFor(kind, ask, cards) {
+    var s = "Kind: " + kind + "\nTask: " + String(ask || "").slice(0, 1600);
+    if (cards && cards.length) s += "\nKnowledge tree:\n" + cards.map(function (c) { return "- " + c.title; }).join("\n");
+    return s;
+  }
+  function coreAsk(user) {
+    var Bus = W.MeridianBus, Work = W.MeridianWork, Data = W.MeridianData;
+    if (!Bus || !Work || !Data || typeof Work.start !== "function" || typeof Bus.read !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
+    try { if (typeof Work.available === "function" && Work.available() !== "1") return Promise.resolve({ ok: false, why: "Core is not installed, or Parallel may not use it yet" }); }
+    catch (e) { return Promise.resolve({ ok: false, why: "Core is not installed, or Parallel may not use it yet" }); }
+    var id = "md" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var body = { model: "local", stream: false, temperature: 0.2, max_tokens: 700, messages: [
+      { role: "system", content: "You are Meridian's media engine. Reply in exactly two parts.\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nKnown words: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf the task is not one of those pictures, DRAW is NONE. Do not claim a file was rendered." },
+      { role: "user", content: String(user || "") }
+    ]};
+    var spec = JSON.stringify({ job: "media", path: "/v1/chat/completions", body: JSON.stringify(body) });
+    var started; try { started = Work.start("http", id, spec); } catch (e2) { started = ""; }
+    if (started !== "ok") return Promise.resolve({ ok: false, why: "Core did not take the job" });
+    return new Promise(function (resolve) {
+      var n = 0, t = setInterval(function () {
+        var rec = null; try { var e = Bus.read("tlm.work.parallel", id); rec = e ? e.data : null; } catch (e3) { rec = null; }
+        if (rec && rec.state && rec.state !== "running") {
+          clearInterval(t);
+          if (rec.state !== "done") { resolve({ ok: false, why: String(rec.err || "The model did not answer").slice(0, 200) }); return; }
+          var text = "";
+          try { var j = JSON.parse(rec.text || "{}"); var m = (((j.choices || [])[0] || {}).message) || {}; text = String(m.content || j.content || ""); }
+          catch (e4) { text = String(rec.text || ""); }
+          if (!text.trim()) { resolve({ ok: false, why: "The model sent an empty answer" }); return; }
+          resolve({ ok: true, text: text });
+          return;
+        }
+        if (++n > 60) { clearInterval(t); try { if (Work.cancel) Work.cancel(id); } catch (e5) { } resolve({ ok: false, why: "The model did not answer in time" }); }
+      }, 700);
+    });
+  }
+  function solve(kind, ask, hooks) {
+    if (KINDS.indexOf(kind) < 0) return Promise.resolve({ ok: false, why: "not a media kind" });
+    hooks = hooks || {};
+    var sc = parse(kind, ask), steps = [{ name: "Task", note: sc.partial
+      ? "The stage does not know this sentence. It draws only a word it knows. The model is asked for the source."
+      : "Kind " + NAMES[kind] + ". The stage can draw the words it was given." }];
+    return cardsOf(ask, hooks).then(function (got) {
+      if (got.missing) steps.push({ name: "Knowledge tree", note: "The knowledge tree is not on this page." });
+      else if (got.failed) steps.push({ name: "Knowledge tree", note: "The knowledge tree did not answer." });
+      else if (!got.cards.length) steps.push({ name: "Knowledge tree", note: "The tree has nothing on this task." });
+      else steps.push({ name: "Knowledge tree", note: got.cards.map(function (c) { return c.title; }).join("; ") });
+      var asked;
+      try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards)); }
+      catch (e) { asked = { ok: false, why: "No model answered" }; }
+      return Promise.resolve(asked).then(function (ans) { return { cards: got.cards, ans: ans || { ok: false, why: "No model answered" } }; }, function () { return { cards: got.cards, ans: { ok: false, why: "No model answered" } }; });
+    }).then(function (got) {
+      var ans = got.ans || {}, reply = ans.ok ? splitReply(ans.text) : null;
+      if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered. The code is shown. The stage does not run it." });
+      else steps.push({ name: "Model", note: ans.why || "No model answered. The stage draws on its own." });
+      var drawnAsk = String(ask || "");
+      if (reply && reply.draw && !reply.none && !parse(kind, reply.draw).partial) drawnAsk = reply.draw;
+      var drawn = make(kind, drawnAsk);
+      drawn.steps = steps; drawn.cards = got.cards;
+      if (reply && reply.code) { drawn.code = reply.code; drawn.note = "The code is the model's. The stage did not run it. " + drawn.note; }
+      if (drawnAsk !== String(ask || "")) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
+      steps.push({ name: "Stage", note: drawn.note });
+      return drawn;
+    });
+  }
+
   var timer = 0;
   function html() {
-    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">Code for a picture, a video, a sound, a graphic or a 3D view, and the picture itself. One stage. No second model.</p>';
+    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">One task, four steps: the task, the knowledge tree, one model through Core, then the picture. The stage draws only the words it knows. It does not run the code.</p>';
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
-    h += '<textarea data-media-ask rows="2" placeholder="red circle, or a spinning box, or 220 Hz" aria-label="What to show"></textarea>';
-    h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Show</button><button type="button" class="ghost" data-media-play="1">Play the tone</button></div>';
+    h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
+    h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button></div>';
+    h += '<ol data-media-steps></ol>';
     h += '<div data-media-stage style="min-height:96px;background:#0c0c0e;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden"></div>';
     h += '<pre data-media-code style="white-space:pre-wrap"></pre><p class="muted" data-media-note></p></article>';
     return h;
@@ -197,6 +292,11 @@
     if (!r || !r.ok) { if (note) note.textContent = r && r.why ? r.why : "nothing shown"; return; }
     if (code) code.textContent = r.code;
     if (note) note.textContent = r.note;
+    var list = root.querySelector("[data-media-steps]");
+    if (list) {
+      list.textContent = "";
+      (r.steps || []).forEach(function (s) { var li = document.createElement("li"); li.textContent = s.name + ": " + s.note; list.appendChild(li); });
+    }
     root.__media = r;
     if (!stage) return;
     if (r.svg) { stage.innerHTML = r.svg; return; }
@@ -214,10 +314,12 @@
     Array.prototype.forEach.call(box.querySelectorAll("[data-media-kind]"), function (b) {
       b.onclick = function () { kind = b.getAttribute("data-media-kind"); };
     });
+    var seq = 0;
     var go = box.querySelector("[data-media-go]");
     if (go) go.onclick = function () {
-      var ask = (box.querySelector("[data-media-ask]") || {}).value || "";
-      show(box, make(kind, ask));
+      var n = ++seq, ask = (box.querySelector("[data-media-ask]") || {}).value || "", note = box.querySelector("[data-media-note]");
+      if (note) note.textContent = "Working.";
+      solve(kind, ask).then(function (r) { if (n === seq) show(box, r); });
     };
     var play = box.querySelector("[data-media-play]");
     if (play) play.onclick = function () {
@@ -231,5 +333,5 @@
     };
   }
 
-  W.MeridianMedia = { make: make, html: html, wire: wire, KINDS: KINDS };
+  W.MeridianMedia = { make: make, solve: solve, html: html, wire: wire, KINDS: KINDS };
 })(typeof window === "undefined" ? globalThis : window);

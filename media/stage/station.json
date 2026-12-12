@@ -5,11 +5,15 @@
  "name": "Media stage",
  "kind": "service",
  "state": "built",
- "purpose": "The media engine: one page, like the Fixer and Lab. It shows the code for an image, a video, a sound, a graphic or a 3D view, and it draws the picture or the frames itself. It does not ask a model and it does not run the code it shows.",
+ "purpose": "The media engine: one page, like the Fixer and Lab. A task is four steps: the task, the knowledge tree, one model job named media (Core picks the server), then the stage. It draws only words it knows and it does not run the code it shows.",
  "after": [],
+ "web_after": [
+  "bus/ports",
+  "library/card-search"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "The media engine: one page, like the Fixer and Lab. It shows the code for an image, a video, a sound, a graphic or a 3D view, and it draws the picture or the frames itself. It does not ask a model and it does not run the code it shows."
+ "manual": "The media engine: one page, like the Fixer and Lab. A task is four steps: the task, the knowledge tree, one model job named media (Core picks the server), then the stage. It draws only words it knows and it does not run the code it shows."
 }
