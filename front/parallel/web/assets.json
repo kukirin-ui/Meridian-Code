@@ -35,6 +35,7 @@
   "meridian-autofeed.js": "fixer/autofeed/web/meridian-autofeed.js",
   "meridian-labs-knowledge.js": "lab/lab/web/meridian-labs-knowledge.js",
   "meridian-labs.js": "lab/lab/web/meridian-labs.js",
+  "meridian-media.js": "media/stage/web/meridian-media.js",
   "meridian-diag-bridge.js": "fixer/flow/web/meridian-diag-bridge.js",
   "meridian-android-map.js": "lab/lab/web/meridian-android-map.js",
   "meridian-labs-runner.js": "lab/lab/web/meridian-labs-runner.js",

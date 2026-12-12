@@ -597,6 +597,12 @@
     }
    }
   },
+  "media": {
+   "what": "The media engine: one page, like the Fixer and Lab. It shows the code for an image, a video, a sound, a graphic or a 3D view, and it draws the picture or the frames itself.",
+   "functions": {
+    "stage": {}
+   }
+  },
   "library": {
    "what": "Core's knowledge: cards, the tree, the index, search, learning, the mirror every app reads",
    "functions": {
@@ -1055,7 +1061,8 @@
     "ports",
     "agent",
     "fixer",
-    "lab"
+    "lab",
+    "media"
    ]
   },
   "storage": {

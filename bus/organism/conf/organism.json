@@ -2120,6 +2120,19 @@
    "category": "storage"
   },
   {
+   "id": "media/stage",
+   "name": "Media stage",
+   "kind": "service",
+   "state": "built",
+   "home": "parallel",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "The media engine: one page, like the Fixer and Lab. It shows the code for an image, a video, a sound, a graphic or a 3D view, and it draws the picture or the frames itself. It does not ask a model and it does not run the code it shows.",
+   "depends": [],
+   "category": "processor"
+  },
+  {
    "id": "peer/mesh",
    "name": "Mesh",
    "kind": "service",

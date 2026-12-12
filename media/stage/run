@@ -1,0 +1,4 @@
+#!/bin/sh
+# stage run
+echo "PAGE stage: page code, it runs inside the apps that load it"
+exit 0
