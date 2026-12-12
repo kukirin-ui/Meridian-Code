@@ -140,7 +140,6 @@ public class CoreActivity extends Activity {
                 case "ports.catalog": return com.meridian.core.work.CorePorts.catalog(c);
                 case "ports.progress": return com.meridian.core.work.CorePorts.progress();
                 case "search.state": return com.meridian.core.work.CorePorts.search(c);
-                case "search.fix": return com.meridian.core.work.CorePorts.searchFix(c, a.optString("fix"));
                 case "ports.change": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.change(c, pt, a.optString("key"), a.optString("value")); }
                 case "ports.undo": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.undo(c, pt); }
                 case "ports.shipped": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.shipped(c, pt); }
@@ -221,7 +220,7 @@ public class CoreActivity extends Activity {
     }
 
     static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m)
-        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "search.fix".equals(m) || "ports.fit".equals(m); }
+        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
 
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {

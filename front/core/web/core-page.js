@@ -316,7 +316,7 @@
       var f = b.getAttribute("data-srch-fix");
       if (f === "fresh" && srch.arm !== "fresh" && !(srch.r && srch.r.build && srch.r.build.fix === "fresh")) { srch.arm = "fresh"; draw(); return true; }
       srch.arm = ""; note = FIX[f] + "…"; draw();
-      start("search.fix", { fix: f }, function (r) { note = r && r.ok ? (r.note || "done") : "Not done: " + ((r && r.why) || "no answer"); srch.r = null; searchLook(); if (panel === "boot") draw(); });
+      start("health.repair", { id: "index:" + f }, function (r) {   /* the repair desk (care/maintenance) runs it and writes it to the ledger */ note = r && r.ok ? (r.note || "done") : "Not done: " + ((r && r.why) || "no answer"); srch.r = null; searchLook(); if (panel === "boot") draw(); });
       return true;
     }
     return false;

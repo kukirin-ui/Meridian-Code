@@ -310,7 +310,8 @@ public final class CorePorts {
         }
     }
 
-    /** a fix the search server named: resume or fresh (build again), start-embedding (start that port) */
+    /** a fix the search server named: resume or fresh (build again), start-embedding (start that port). Called only by the
+     *  repair desk (care/maintenance, finding index:FIX), which writes it to the Trust Ledger; Boot's buttons go there too */
     public static String searchFix(Context c, String fix) throws Exception {
         if ("start-embedding".equals(fix)) {
             int ep = portOf(c, "embedding");
