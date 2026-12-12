@@ -21,3 +21,12 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/pageload.js --check core; tools/jsdeps.py --check
 3. Core's page renders every section of its scheme.  
    Checked by: gradle :update:setup:test (InventoryTest corePageRendersEverySectionInTheScheme)
+4. Core's page is a UEFI frame: EZ Mode and Advanced Mode (tabs, item help, keys); a finished setup opens EZ Mode; dark (neon) at 85 % by default, five styles.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js); gradle :update:setup:test (InventoryTest corePageRendersEverySectionInTheScheme, aFreshInstallOpensSetupAndAFinishedSetupOpensEzMode)
+5. A change on the page (the look, the health mode) waits in a list and is applied only on Save & Exit; Discard drops it.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js)
+6. The page reads no hardware: the Platform tab is the profile (hardware/platform), Monitor the readings (tlm.phone); each value says where it came from.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js)
+7. The moving lights stop when the owner says so, or (auto) when the phone is hot, throttling or low and not charging; a page not on screen draws nothing (CoreActivity pauses it).  
+   Checked by: on the phone (Look tab; a game in front).
+

@@ -106,3 +106,22 @@ A search for BM25, JSON parsing and Beta/Thompson sampling outside `kernel/` fou
   - **Decision needed from the owner:** keep it as a display-speed cache whose results are always confirmed by `mind.query` before a model sees them, or drop it.
 - **`agent/turn/web/cognitive.js` and `front/nullcloud/web/nullcloud-studio.js`:** sample Beta arms in the page (NullCloud with its own Marsaglia–Tsang). `kernel/bandit` is the Java owner.
   - **Next step:** the page asks Core for the arm to pull (`engine.*` or `mind.*`), and Core samples with `kernel/bandit`. The pages then keep only the display.
+
+## C7. Reading the hardware — partly resolved
+
+`hardware/platform` is the one builder of what the phone is and can do (the profile, prm.platform); `hardware/system` reads
+what changes (tlm.phone). Before, the device's names and the CPU's features rode on every tlm.phone reading.
+
+- **Resolved:** `PhoneTlm` no longer reads the names and features; `MeridianTelemetry.props()`/`features()` are gone; Chat's
+  phone page and Auto-tweak read `MeridianPlatform`. Core's page reads only the profile and the readings (tested: it holds
+  no getprop, /proc, /sys, vulkaninfo or dumpsys).
+- **Not duplicates:** the Vulkan probes in Termux (`engine/build-manager` Tweaks Pro, `engine/port-preset` Ports,
+  `engine/bench-runner` Auto-tweak) ask the Vulkan llama.cpp sees in Termux, which can load another driver (vk_icd); the
+  profile records the driver's answers to Android. Diagnose's `vulkaninfo` steps check the tool itself.
+- **Open:**
+  - `front/gaming` `GamingRead.facts()`/`probe()` still read the device (getprop, GL, storage class from a model table) and its
+    live values (load, clocks, memory, zram, thermal zones) in Gaming's own process. **Next step:** Gaming's Deck reads
+    `MeridianPlatform` and `MeridianTelemetry`; done with Gaming's new look, so its screens change once.
+  - `lab/lab` `meridian-labs-engine.js` reads its own system properties for a lab report (hypervisor, Treble, API levels).
+    **Next step:** keep those properties in the profile and read them from there.
+

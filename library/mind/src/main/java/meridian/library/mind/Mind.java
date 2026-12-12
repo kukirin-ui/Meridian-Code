@@ -242,9 +242,13 @@ public final class Mind {
     }
 
     /** the cards whose id starts with prefix (a station's own family of cards, e.g. build-8083-), newest first */
-    public List<Map<String, Object>> cards(String prefix) {
+    public List<Map<String, Object>> cards(String prefix) { return docs("card", prefix); }
+
+    /** the records of one kind whose id starts with prefix, newest first (Core's page reads the playbooks, kind skill, pb-) */
+    public List<Map<String, Object>> docs(String kind, String prefix) {
+        if (!KINDS.contains(kind)) throw new IllegalArgumentException("kind must be doc, card, skill or ctx");
         if (prefix == null || !ID.matcher(prefix + "aa").matches()) throw new IllegalArgumentException("a card family is named by its id's start");
-        return db.rows("SELECT id, title, body, trust, hits, at FROM doc WHERE kind='card' AND substr(id, 1, ?)=? ORDER BY at DESC", (long) prefix.length(), prefix);
+        return db.rows("SELECT id, title, body, trust, hits, at FROM doc WHERE kind=? AND substr(id, 1, ?)=? ORDER BY at DESC", kind, (long) prefix.length(), prefix);
     }
 
     /** a card family for a page (route mind.cards): {prefix, limit (50; at most 200)} -> {ok, cards: [{id, title, body,

@@ -1,0 +1,20 @@
+{
+ "station": 1,
+ "area": "hardware",
+ "id": "platform",
+ "name": "Platform",
+ "kind": "store",
+ "state": "built",
+ "purpose": "Core's Hardware Capability Profile: what the phone is and can do (identity, firmware, SoC, CPU, GPU, drivers, NPU, memory, storage, display, APIs), built once from Android's own answers and, with wireless debugging, the shell's; rebuilt only when the firmware, the patch or the read level changes. Published on prm.platform; Core's PLATFORM screen and every app read it and never probe the hardware again. Live readings stay on tlm.phone (hardware/system).",
+ "after": [
+  "kernel/json"
+ ],
+ "web_after": [
+  "bus/ports"
+ ],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core's Hardware Capability Profile: what the phone is and can do (identity, firmware, SoC, CPU, GPU, drivers, NPU, memory, storage, display, APIs), built once from Android's own answers and, with wireless debugging, the shell's; rebuilt only when the firmware, the patch or the read level changes. Published on prm.platform; Core's PLATFORM screen and every app read it and never probe the hardware again. Live readings stay on tlm.phone (hardware/system)."
+}

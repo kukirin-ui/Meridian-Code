@@ -236,7 +236,7 @@ public class InventoryTest {
         } finally { delete(tmp); }
     }
 
-    @Test public void aFreshInstallOpensSetupAndAFinishedSetupOpensHealth() throws Exception {
+    @Test public void aFreshInstallOpensSetupAndAFinishedSetupOpensEzMode() throws Exception {
         Path page = Path.of("../../front/core/web/core-page.js");
         Path mock = Path.of("../../front/core/web/mock-core.js");
         if (!Files.isRegularFile(page)) {
@@ -248,7 +248,7 @@ public class InventoryTest {
             + "const page=load(" + org.json.JSONObject.quote(page.toAbsolutePath().toString()) + ");"
             + "const fp=page.firstPanel;"
             + "if(fp(null)!=='setup'||fp({ready:false})!=='setup'||fp({})!=='setup') process.exit(2);"
-            + "if(fp({ready:true})!=='health') process.exit(3);"
+            + "if(fp({ready:true})!=='main') process.exit(3);"
             + "function ready(search){const c=load(" + org.json.JSONObject.quote(mock.toAbsolutePath().toString()) + ",{location:{search}});return JSON.parse(c.MeridianCore.call('setup.state','{}')).ready;}"
             + "if(ready('?mock=1')!==false) process.exit(4);"
             + "if(ready('?mock=1&ready=1')!==true) process.exit(5);";

@@ -41,13 +41,14 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
     'timeout 20 llama-server --list-devices 2>&1 | grep -E "^ +[A-Za-z]+[0-9]*: " | sed "s/^ */DEV|/"',
     'command -v vulkaninfo >/dev/null 2>&1 && vulkaninfo --summary 2>/dev/null | grep -m1 deviceName | sed "s/.*= */GPU|/"'
   ].join("\n");
-  /* The phone (chip, cores and their clocks, CPU features, memory, temperature) is Core's reading (MeridianTelemetry);
+  /* The phone is Core's: what it is (chip, CPU features) is the profile (MeridianPlatform), what it does now (clocks,
+     memory, temperature) the readings (MeridianTelemetry);
      DETECT asks Termux only about llama.cpp: llama-bench, the two builds, the backends it lists, the Vulkan GPU name. */
   function phoneFacts(d) {
-    var T = W.MeridianTelemetry, now = T ? T.now() : null, p = T ? T.props() : {}, ck = T ? T.clocks() : { cpu: [] };
+    var T = W.MeridianTelemetry, P = W.MeridianPlatform, now = T ? T.now() : null, p = P ? P.props() : {}, ck = T ? T.clocks() : { cpu: [] };
     d.maker = p["ro.soc.manufacturer"] || ""; d.soc = p["ro.soc.model"] || ""; d.hw = p["ro.hardware"] || ""; d.plat = p["ro.board.platform"] || ""; d.model = p["ro.product.model"] || "";
     ck.cpu.forEach(function (c) { (c.ids || []).forEach(function (id) { d.cpus.push({ id: id, max: (c.hw || 0) * 1000, cap: (c.limit || 0) * 1000 }); if (c.part) d.parts[id] = c.part; }); });
-    d.feat = T ? T.features() : "";
+    d.feat = P ? P.features() : "";
     if (now) { d.memTotal = now.memTotal || 0; d.memAvail = now.memAvail || 0; d.tempC = now.cpu || 0; }
     d.fromCore = !!now;
     return d;

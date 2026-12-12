@@ -26,7 +26,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
   /* Core is the suite's one reader (tlm.phone, hardware/system PhoneTlm); this page asks it to read while it shows readings */
   function tlm() { return window.MeridianTelemetry ? MeridianTelemetry.fresh() : null; }
   function zonesNow() { var d = tlm(); return d && d.zones ? d.zones.map(function (z) { return [z.n, z.t, z.type]; }) : []; }
-  function props() { return window.MeridianTelemetry ? MeridianTelemetry.props() : {}; }
+  function props() { return window.MeridianPlatform ? MeridianPlatform.props() : {}; }
   /* 3.0.00: live readings follow the model. Off by default; while a model runs (or always, or only on this page, as the owner
      picks in Tweaks) Chat asks Core to read. */
   var LIVE = [["model", "While a model runs"], ["always", "Always"], ["page", "Only on this page"]];

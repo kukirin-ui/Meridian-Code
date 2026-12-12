@@ -15,7 +15,8 @@
   "engine/fit",
   "hardware/system",
   "hardware/profiles",
-  "phone/termux-jobs"
+  "phone/termux-jobs",
+  "hardware/platform"
  ],
  "found": [
   {

@@ -349,7 +349,8 @@
     "engine/fit",
     "hardware/system",
     "hardware/profiles",
-    "phone/termux-jobs"
+    "phone/termux-jobs",
+    "hardware/platform"
    ],
    "category": "board"
   },
@@ -1451,6 +1452,21 @@
    "repair": "",
    "purpose": "The phone's network as Gaming shows it: transport and signal bars, the network's name, its posture (VPN, links, DNS, addresses, listening ports) (NetRead). Taken out of Gaming's GamingRead unchanged; GamingRead asks it.",
    "depends": [],
+   "category": "sensors"
+  },
+  {
+   "id": "hardware/platform",
+   "name": "Platform",
+   "kind": "store",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Core's Hardware Capability Profile: what the phone is and can do (identity, firmware, SoC, CPU, GPU, drivers, NPU, memory, storage, display, APIs), built once from Android's own answers and, with wireless debugging, the shell's; rebuilt only when the firmware, the patch or the read level changes. Published on prm.platform; Core's PLATFORM screen and every app read it and never probe the hardware again. Live readings stay on tlm.phone (hardware/system).",
+   "depends": [
+    "kernel/json"
+   ],
    "category": "sensors"
   },
   {
@@ -2688,6 +2704,10 @@
    "phone/termux-jobs"
   ],
   [
+   "core/work",
+   "hardware/platform"
+  ],
+  [
    "engine/adapter-manager",
    "engine/gguf-reader"
   ],
@@ -3386,6 +3406,10 @@
   [
    "hardware/memory-guard",
    "care/survival"
+  ],
+  [
+   "hardware/platform",
+   "kernel/json"
   ],
   [
    "hardware/profiles",

@@ -100,6 +100,7 @@ public final class CoreApp extends Application {
             @Override public void started(Context ctx) {
                 Refresh.onStart(ctx);
                 background("meridian-start", () -> Maintenance.keepSearch(app));
+                background("meridian-platform", () -> com.meridian.core.work.PlatformKeeper.ensure(app, false));   /* the profile: built only when its key changed */
             }
             /* work sent to an app wakes it (wake: true); release: true lets Core close the sender again if Core opened it */
             @Override public void sent(Context ctx, String port, String from, String json) {

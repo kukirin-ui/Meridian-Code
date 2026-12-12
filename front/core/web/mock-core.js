@@ -76,6 +76,29 @@
       ready: qv("ready") === "1"
     };
   }
+  /* a sample profile in hardware/platform's shape (the values of its constructed test reads), and readings that move */
+  var mockPlat = { v: 1, at: Date.now() - 3600000, key: "1|sample|2026-11-01|shell", level: qv("level") === "app" ? "app" : "shell",
+    caps: { model: "SM-S942B", name: "Galaxy S26", soc: "s5e9965", socMaker: "Samsung", abi: "arm64-v8a", cores: 10,
+      clusters: [{ cpus: "0 1 2 3 4 5", n: 6, minMHz: 400, maxMHz: 2750 }, { cpus: "6 7 8", n: 3, minMHz: 600, maxMHz: 3250 }, { cpus: "9", n: 1, minMHz: 700, maxMHz: 3800 }],
+      cpuFlags: ["asimddp", "i8mm", "bf16", "sve2", "sme2"], gpu: "Samsung Xclipse 960", gpuVendor: "Samsung", gles: "3.2", vulkan: "1.3.306",
+      vk: { fp16: true, int8: true, intDot: true, coopmat: false, bf16: false, subgroup: 64, sharedMem: 65536 }, ramMb: 11264, storage: "UFS 4.1",
+      npu: { present: true, vendor: "Samsung NPU (Exynos AI)", usable: false, why: "Not used: this NPU is reached through Samsung's runtime, not llama.cpp.", read: true } },
+    sections: [
+      { id: "identity", title: "Device Identity", rows: [{ k: "Marketing name", v: "Galaxy S26", src: "prop" }, { k: "Model", v: "SM-S942B", src: "prop" }, { k: "Device", v: "m1s", src: "app" }] },
+      { id: "soc", title: "SoC Information", rows: [{ k: "SoC", v: "s5e9965", src: "prop" }, { k: "SoC maker", v: "Samsung", src: "prop" }, { k: "Chip name", v: "", src: "none", need: "shell" }] },
+      { id: "gpu", title: "GPU Architecture", rows: [{ k: "GPU", v: "Samsung Xclipse 960", src: "shell" }, { k: "Subgroup size", v: "64", src: "shell" }, { k: "Vendor", v: "Samsung", src: "derived" }] },
+      { id: "npu", title: "NPU & AI Acceleration", rows: [{ k: "NPU", v: "Samsung NPU (Exynos AI)", src: "shell" }, { k: "Used by Meridian", v: "Not used: reached through Samsung's runtime, not llama.cpp.", src: "derived" }] },
+      { id: "memory", title: "Memory Architecture", rows: [{ k: "RAM (the kernel's total)", v: "11,264 MB", src: "sys" }, { k: "RAM type", v: "", src: "none" }] }
+    ], props: { "ro.soc.model": "s5e9965", "ro.product.model": "SM-S942B" }, features: "fp asimd asimddp i8mm bf16 sve2 sme2" };
+  var mockT0 = Date.now();
+  function mockTlm() {
+    var t = (Date.now() - mockT0) / 1000, w = function (a, b, p) { return Math.round((a + b * Math.sin(t / p)) * 10) / 10; };
+    return { at: Date.now(), zones: [], cpu: w(41, 4, 9), gpu: w(37, 3, 13), battery: w(31, 1, 30), status: 0, memTotal: 11534336, memAvail: Math.round(4300000 + 600000 * Math.sin(t / 17)),
+      swapTotal: 8388604, swapFree: 7000000, batt: { level: 76, status: 3, health: 2 }, gpuBusy: Math.round(30 + 25 * Math.abs(Math.sin(t / 7))),
+      disk: { dataTotal: 233000000, dataFree: 183000000 },
+      clk: "C|/sys/devices/system/cpu/cpufreq/policy0|0 1 2 3 4 5|" + Math.round(1200000 + 800000 * Math.abs(Math.sin(t / 5))) + "|2750000|2750000|400000|512\nC|/sys/devices/system/cpu/cpufreq/policy6|6 7 8|" + Math.round(1500000 + 900000 * Math.abs(Math.sin(t / 8))) + "|3250000|3250000|600000|870\nC|/sys/devices/system/cpu/cpufreq/policy9|9|" + Math.round(2000000 + 1200000 * Math.abs(Math.sin(t / 11))) + "|3800000|3800000|700000|1024\n" };
+  }
+  var mockPb = [["pb-evidence-first-debugging", "Evidence-first debugging", "OBSERVED"], ["pb-test-first-repair", "Test-first repair", "OBSERVED"], ["pb-regression-guard", "Regression guard", "SOURCE"]];
   function call(method, argsJson) {
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var r;
@@ -108,6 +131,12 @@
     else if (method === "survival") r = { state: "ok", reasons: [], checked: Date.now() };
     else if (method === "net.probe") r = { wifi: true, dns: "127.0.0.1", note: "mock probe" };
     else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000, memory: "NORMAL, 2310 of 11400 MB free (20.3%), Core 212 MB", battery: 312 };
+    else if (method === "platform.profile") r = mockPlat;
+    else if (method === "tlm.phone") r = mockTlm();
+    else if (method === "elev.state") r = qv("level") === "app" ? { ok: true, state: -1, paired: false, endpoint: "", words: "not paired" } : { ok: true, state: 2, paired: true, endpoint: "192.168.1.20:37099", words: "running: Core reads with shell rights" };
+    else if (method === "elev.reconnect") r = { ok: true };
+    else if (method === "playbooks.state") r = { ok: true, playbooks: mockPb.map(function (p) { return { id: p[0], title: p[1], trust: p[2] }; }) };
+    else if (method === "playbooks.check") r = { ok: true, note: "sent to Parallel" };
     else r = { ok: false, why: "not connected" };
     return JSON.stringify(r);
   }
@@ -125,6 +154,8 @@
       } else if (method === "care.run") r = { ok: true, outcome: "PASS", note: "sample upkeep" };
       else if (method === "learn.run") r = { ok: true, outcome: "UNRESOLVED", why: "no cards in the mock" };
       else if (method === "setup.run") r = { ok: true, outcome: "PASS", note: "sample setup" };
+      else if (method === "platform.rebuild" || method === "platform.ensure") { mockPlat.at = Date.now(); r = mockPlat; }
+      else if (method === "elev.pair") r = String(a.code || "").length === 6 ? { ok: true, note: "paired" } : { ok: false, note: "the pairing code has six digits" };
       else r = { ok: false, why: "not connected" };
       if (typeof W[cb] === "function") W[cb](JSON.stringify(r));
     }, 350);

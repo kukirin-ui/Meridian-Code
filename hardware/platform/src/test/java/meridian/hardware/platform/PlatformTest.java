@@ -1,0 +1,124 @@
+package meridian.hardware.platform;
+
+import static org.junit.Assert.*;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.Test;
+
+import meridian.kernel.json.Json;
+
+/**
+ * The profile from an app-level read alone and from the app's read with the shell's. The two reads in src/test/resources
+ * are constructed, not recorded on a phone: each section is in the format Android prints (getprop, /proc/cpuinfo, cpufreq,
+ * SurfaceFlinger's GLES line, service list, cmd gpu vkjson); the phone check is the PLATFORM screen on the phone itself.
+ */
+public final class PlatformTest {
+    static String res(String n) throws Exception { return new String(PlatformTest.class.getResourceAsStream("/" + n).readAllBytes(), StandardCharsets.UTF_8); }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> row(Map<String, Object> p, String sec, String k) {
+        for (Object s : (List<Object>) p.get("sections")) {
+            Map<String, Object> m = (Map<String, Object>) s;
+            if (!sec.equals(m.get("id"))) continue;
+            for (Object r : (List<Object>) m.get("rows")) if (k.equals(((Map<String, Object>) r).get("k"))) return (Map<String, Object>) r;
+        }
+        fail("no row " + sec + "/" + k); return null;
+    }
+    static String v(Map<String, Object> p, String sec, String k) { return String.valueOf(row(p, sec, k).get("v")); }
+
+    @SuppressWarnings("unchecked")
+    @Test public void theAppAloneSaysWhatOnlyTheShellCanRead() throws Exception {
+        Map<String, Object> p = Platform.build(res("app-read.txt"), 1000L, "k");
+        assertEquals("app", p.get("level"));
+        assertEquals("SM-S942B", v(p, "identity", "Model"));
+        assertEquals("app", row(p, "identity", "Model").get("src"));
+        Map<String, Object> gpu = row(p, "gpu", "GPU");
+        assertEquals("", gpu.get("v")); assertEquals("none", gpu.get("src")); assertEquals("shell", gpu.get("need"));
+        assertEquals("3.2", v(p, "apis", "OpenGL ES"));
+        assertEquals("1.3 · level 1", v(p, "apis", "Vulkan (declared)"));
+        assertEquals("H.264 HEVC AV1", v(p, "apis", "Hardware video decode"));
+        assertEquals("H.264", v(p, "apis", "Hardware video encode"));
+        Map<String, Object> caps = (Map<String, Object>) p.get("caps");
+        assertEquals(10, ((Number) caps.get("cores")).intValue());
+        assertEquals("1.3", caps.get("vulkan"));
+        assertEquals("s5e9965", caps.get("soc"));
+        assertEquals(11264L, ((Number) caps.get("ramMb")).longValue());
+        assertEquals(false, ((Map<String, Object>) caps.get("npu")).get("read"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void theCpuIsItsClustersAndTheFeaturesTheEngineUses() throws Exception {
+        Map<String, Object> p = Platform.build(res("app-read.txt"), 1000L, "k");
+        assertEquals("6 × Arm part 0xd8e · 400–2750 MHz · capacity 512 · cpus 0 1 2 3 4 5", v(p, "cpu", "Cluster 1"));
+        assertEquals("1 × Cortex-X925 · 700–3800 MHz · capacity 1024 · cpus 9", v(p, "cpu", "Cluster 3"));
+        assertEquals("schedutil", v(p, "cpu", "Governor"));
+        assertEquals("asimddp i8mm bf16 sve2 sme sme2 fphp asimdhp", v(p, "cpu", "AI features"));
+        assertEquals("int8 matrix (i8mm) · SME2 · bf16", v(p, "engine", "CPU kernels"));
+        assertTrue(String.valueOf(p.get("features")).contains("i8mm"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void theShellFillsTheRestAndKeepsNoIdentifierOfThisPhone() throws Exception {
+        Map<String, Object> p = Platform.build(res("app-read.txt") + res("shell-read.txt"), 2000L, "k");
+        assertEquals("shell", p.get("level"));
+        assertEquals("Galaxy S26", v(p, "identity", "Marketing name"));
+        assertEquals("One UI 8.5", v(p, "oem", "OEM software"));
+        assertEquals("Enforcing", v(p, "android", "SELinux"));
+        assertEquals("locked", v(p, "android", "Bootloader lock"));
+        assertEquals("6.6.50-android15-8-31998796-abS942BXXU1AYA1", v(p, "android", "Kernel"));
+        assertEquals("Samsung Xclipse 960", v(p, "gpu", "GPU"));
+        assertEquals("Samsung", v(p, "gpu", "Vendor"));
+        assertEquals("64", v(p, "gpu", "Subgroup size"));
+        assertEquals("64 KB", v(p, "gpu", "Shared memory (compute)"));
+        assertEquals("1.3.306", v(p, "drivers", "Vulkan API"));
+        assertEquals("Driver 2.0.3", v(p, "drivers", "Vulkan driver info"));
+        assertEquals("Samsung Electronics Co., Ltd., Samsung Xclipse 960, OpenGL ES 3.2 ANGLE git hash: 0123456789ab", v(p, "drivers", "OpenGL ES driver"));
+        assertEquals("UFS 4.1", v(p, "storage", "Type"));
+        assertEquals("SAMSUNG KLUFG8RHGB-B0E1 (rev 0400)", v(p, "storage", "Device"));
+        assertEquals("f2fs", v(p, "storage", "/data file system"));
+        assertEquals("8192 MB · lz4", v(p, "memory", "zram"));
+        assertEquals("library present", v(p, "apis", "OpenCL"));
+        assertEquals("yes", v(p, "engine", "Vulkan fp16"));
+        assertEquals("yes", v(p, "engine", "Vulkan integer dot"));
+        assertEquals("no", v(p, "engine", "Vulkan matrix cores"));
+        Map<String, Object> caps = (Map<String, Object>) p.get("caps");
+        Map<String, Object> vk = (Map<String, Object>) caps.get("vk");
+        assertEquals(true, vk.get("fp16")); assertEquals(true, vk.get("intDot")); assertEquals(false, vk.get("coopmat"));
+        Map<String, Object> npu = (Map<String, Object>) caps.get("npu");
+        assertEquals("Samsung NPU (Exynos AI)", npu.get("vendor")); assertEquals(true, npu.get("present")); assertEquals(false, npu.get("usable"));
+        assertTrue(String.valueOf(npu.get("why")).startsWith("Not used"));
+        assertEquals("android.hardware.neuralnetworks.IDevice/eden-drv", v(p, "npu", "NNAPI services"));
+        String all = Json.json(p);
+        assertFalse("no serial number", all.contains("R5CX0000000"));
+        assertFalse("only the kept properties", all.contains("Europe/Zagreb"));
+        assertEquals("prop", row(p, "soc", "SoC").get("src"));
+    }
+
+    @Test public void nothingUnknownIsGuessed() throws Exception {
+        Map<String, Object> p = Platform.build("", 1L, "k");
+        assertEquals("", v(p, "identity", "Model"));
+        assertEquals("none", row(p, "memory", "RAM type").get("src"));
+        Map<String, Object> rt = row(p, "memory", "RAM type");
+        assertEquals("", rt.get("v"));
+        Map<String, Object> np = row(p, "npu", "NPU");
+        assertEquals("shell", np.get("need"));
+    }
+
+    @Test public void theKeyChangesWithTheFirmwareThePatchAndTheReadLevel() {
+        String a = Platform.key("fp1", "2026-11-01", "app");
+        assertEquals(a, Platform.key("fp1", "2026-11-01", "app"));
+        assertNotEquals(a, Platform.key("fp2", "2026-11-01", "app"));
+        assertNotEquals(a, Platform.key("fp1", "2026-12-01", "app"));
+        assertNotEquals(a, Platform.key("fp1", "2026-11-01", "shell"));
+        assertTrue(a.startsWith(Platform.FORMAT + "|"));
+    }
+
+    @Test public void theShellCommandOnlyReads() {
+        String c = Platform.cmd();
+        for (String w : new String[] { " rm ", " mv ", "setprop", "settings put", " > /", "dd ", "chmod" }) assertFalse(w, c.contains(w));
+        assertTrue(c.contains("cmd gpu vkjson") && c.contains("getprop") && c.endsWith("echo '==END'"));
+    }
+}

@@ -34,16 +34,15 @@ public final class PhoneTlmTest {
             && j.contains("\"batt\":{\"level\":81,\"status\":2,\"health\":2}") && j.contains("\"battery\":34.0")
             && j.contains("\"clk\":\"GN|/sys/kernel/gpu/gpu_clock|848000\\nC|/sys/devices/system/cpu/cpufreq/policy0|0 1 2 3|1300000|2000000|2000000|300000|400\\n\"")
             && j.contains("\"disk\":{\"dataTotal\":240000000,\"dataFree\":61000000,\"sharedTotal\":240000000,\"sharedFree\":60500000}")
-            && j.contains("\"gpuBusy\":37.0") && j.contains("\"props\":{\"ro.product.model\":\"SM-S938B\"}")
-            && j.contains("\"features\":\"fp asimd \\\"dotprod\\\" i8mm\""));
+            && j.contains("\"gpuBusy\":37.0") && !j.contains("\"props\"") && !j.contains("\"features\""));
     }
     @Test public void batteryServiceOnlyWhenTheThermalServiceHasNone() {
         String j = PhoneTlm.json("BATT\n  level: 50\n  temperature: 287\n", 1);
         assertTrue(j, j.contains("\"battery\":28.7") && j.contains("\"zones\":[]"));
     }
-    @Test public void readsOnceOnlyWhenAsked() {
-        assertTrue(PhoneTlm.cmd(true).contains("getprop ro.product.model") && PhoneTlm.cmd(true).contains("FEAT|"));
-        assertTrue(!PhoneTlm.cmd(false).contains("getprop") && PhoneTlm.cmd(false).contains("policy*") && PhoneTlm.cmd(false).contains("Thermal Status"));
+    /** what does not change is the profile's (hardware/platform), not a live reading's */
+    @Test public void onlyWhatChangesIsRead() {
+        assertTrue(!PhoneTlm.cmd().contains("getprop") && !PhoneTlm.cmd().contains("Features") && PhoneTlm.cmd().contains("policy*") && PhoneTlm.cmd().contains("Thermal Status"));
     }
     @Test public void nothingReadIsNothingPublished() { assertNull(PhoneTlm.json("no thermal service", 1)); }
 }

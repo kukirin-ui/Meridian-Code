@@ -120,4 +120,15 @@ public final class MindTest {
         in.put("prefix", "x'; --");
         try { mind.family(in); fail(); } catch (IllegalArgumentException expected) { }
     }
+
+    /** Core's page reads the playbooks Parallel keeps (kind skill, ids pb-): by kind and id start, never another kind */
+    @Test public void aKindIsReadByItsIdStart() {
+        mind.put(m("id", "pb-test-first-repair", "kind", "skill", "title", "Test-first repair", "body", "red, then green"), "parallel");
+        mind.put(m("id", "pb-notes", "kind", "card", "title", "a card", "body", "not a skill"), "parallel");
+        java.util.List<Map<String, Object>> s = mind.docs("skill", "pb-");
+        assertEquals(1, s.size());
+        assertEquals("pb-test-first-repair", s.get(0).get("id"));
+        assertEquals("an app writes UNVERIFIED unless it says more", "UNVERIFIED", s.get(0).get("trust"));
+        try { mind.docs("thing", "pb-"); fail(); } catch (IllegalArgumentException expected) { }
+    }
 }

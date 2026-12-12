@@ -18,6 +18,7 @@
   "fixer/sandbox",
   "front/chat-kit",
   "hardware/cpu-clusters",
+  "hardware/platform",
   "hardware/system",
   "kernel/page",
   "phone/termux-jobs"
