@@ -17,3 +17,5 @@ What this station must always and never do, and what checks each rule.
 
 1. The search port comes from the bus's table; the search is used only when its health says ready, and switching it off removes the hook  
    Checked by: node tools/test_stations.js engine/search-index (embeddingflowtest.js)
+2. The index follows the embedding model: each index names the model that built it; while the embedding port runs another model a search answers 503 rebuilding (never one model's question against another model's cards), a rebuild for the new model starts by itself (one build at a time), and the finished index is loaded without a restart. Questions and cards are written the way the index's model wants (build_vectors.prompts: EmbeddingGemma's task/title prefixes, Qwen3 Embedding's instruction).  
+   Checked by: node tools/test_stations.js engine/search-index (reindextest.js)

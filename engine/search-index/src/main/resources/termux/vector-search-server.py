@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
-"""Local semantic-search HTTP bridge: keeps int8 vectors in memory and proxies query embeddings."""
-import argparse, base64, json, math, os, subprocess, threading, time, urllib.request, urllib.error
+"""Local semantic-search HTTP bridge: keeps int8 vectors in memory and proxies query embeddings.
+
+The index follows the embedding model. Each index says which model built it; when the embedding port runs another model
+(Core › Boot changed it), a search answers 503 {"rebuilding": true} instead of comparing one model's question with
+another model's cards, a rebuild for the new model starts in the background (build_vectors.py, one at a time), and the
+finished index is loaded by itself (its file is replaced in one step, and this server watches its time stamp).
+A question is written the way the index's model wants (build_vectors.prompts)."""
+import argparse, base64, json, math, os, subprocess, sys, threading, time, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import build_vectors as pack
@@ -27,10 +33,12 @@ class Index:
         self.cards = pack.load_cards()
         self.pack_hash = pack.pack_hash(self.cards)
         self.index_path = Path.home() / ".meridian" / ("cards-" + self.pack_hash + ".vec")
-        self.ids, self.rows, self.scales, self.dim = [], [], [], 0
+        self.ids, self.rows, self.scales, self.dim, self.model, self.mtime = [], [], [], 0, "", 0.0
+        self.lock = threading.Lock()
         self.load()
     def load(self):
         if not self.index_path.is_file(): return
+        mtime = self.index_path.stat().st_mtime
         lines = self.index_path.read_text(encoding="utf-8").splitlines()
         if not lines: return
         h = json.loads(lines[0])
@@ -45,12 +53,36 @@ class Index:
             ids.append(fields[0]); rows.append(row); scales.append(scale)
         if len(ids) != len(known): raise ValueError("vector index is incomplete")
         self.ids, self.rows, self.scales, self.dim = ids, rows, scales, h["dim"]
+        self.model, self.mtime = str(h.get("model") or ""), mtime
+    def refresh(self):
+        """a rebuilt index (its time stamp changed) is loaded; a broken one leaves the loaded index serving"""
+        try: mtime = self.index_path.stat().st_mtime if self.index_path.is_file() else 0.0
+        except OSError: return
+        if not mtime or mtime == self.mtime: return
+        with self.lock:
+            if mtime == self.mtime: return
+            fresh = Index.__new__(Index)
+            fresh.cards, fresh.pack_hash, fresh.index_path = self.cards, self.pack_hash, self.index_path
+            fresh.ids, fresh.rows, fresh.scales, fresh.dim, fresh.model, fresh.mtime = [], [], [], 0, "", 0.0
+            try: fresh.load()
+            except Exception as e:
+                print("INDEX_ERROR", str(e), flush=True); self.mtime = mtime; return
+            if not fresh.rows: return
+            self.ids, self.rows, self.scales, self.dim, self.model, self.mtime = fresh.ids, fresh.rows, fresh.scales, fresh.dim, fresh.model, fresh.mtime
+            print("INDEX_RELOADED", self.model, self.dim, flush=True)
+    def stale(self):
+        """the embedding port runs another model than the one this index was built with: (index model, port model)"""
+        now = EMBEDDER.model()
+        if not now or not self.model: return None
+        if os.path.basename(now).lower() != os.path.basename(self.model).lower(): return (self.model, now)
+        return None
     def embed(self, query):
-        payload = json.dumps({"model": "embedding", "input": ["Instruct: Given a question, retrieve the library card that answers it\nQuery: " + query]}).encode()
+        payload = json.dumps({"model": "embedding", "input": [pack.prompts(self.model)[0] + query]}).encode()
         req = urllib.request.Request(EMBED_URL + "/v1/embeddings", data=payload, headers={"Content-Type":"application/json"})
         with urllib.request.urlopen(req, timeout=1.35) as res: obj = json.loads(res.read())
         vec = obj["data"][0]["embedding"]
-        if len(vec) != self.dim or any(not math.isfinite(float(x)) for x in vec): raise ValueError("query embedding invalid")
+        if len(vec) != self.dim: raise Rebuilding(self.model, EMBEDDER.model() or "another model")
+        if any(not math.isfinite(float(x)) for x in vec): raise ValueError("query embedding invalid")
         return vec
     def text(self, card_id):
         c = self.by_id.get(card_id) if hasattr(self, "by_id") else None
@@ -59,6 +91,8 @@ class Index:
         return (str(c.get("title", "")) + "\n" + str(c.get("problem", "")) + "\n" + str(c.get("body", "")))[:1500]
     def search(self, query, limit=10):
         if not self.rows: return []
+        st = self.stale()
+        if st: raise Rebuilding(*st)
         vec = self.embed(query); norm = math.sqrt(sum(float(x)*float(x) for x in vec))
         if not norm: return []
         n = max(1, min(10, int(limit))); scores=[]
@@ -70,6 +104,45 @@ class Index:
         ranked = RERANK.order(query, scores[:30], self.text)
         if ranked is not None: return ranked[:n]
         return [x for x in scores if x["cosine"] >= 0.55][:n]
+
+
+class Rebuilding(Exception):
+    """the index was built with another embedding model than the port runs now"""
+    def __init__(self, was, now):
+        super().__init__("the search index is being built again for " + os.path.basename(now))
+        self.was, self.now = was, now
+
+
+RECHECK = float(os.environ.get("MERIDIAN_EMBED_RECHECK", "10") or 10)   # seconds between two reads of the port's model
+
+
+class Embedder:
+    """which model the embedding port runs (llama-server's /v1/models), read at most every 10 s, and the rebuild for it"""
+    def __init__(self, url=EMBED_URL):
+        self.url, self.seen, self.name, self.started = url, 0.0, "", 0.0
+    def model(self):
+        now = time.time()
+        if now - self.seen < RECHECK: return self.name
+        self.seen = now
+        try:
+            with urllib.request.urlopen(self.url + "/v1/models", timeout=0.4) as res: obj = json.loads(res.read())
+            data = obj.get("data") or []
+            self.name = os.path.basename(str(data[0].get("id") or "")) if data else ""
+        except Exception: self.name = ""
+        return self.name
+    def rebuild(self, model):
+        """build the index for this model in the background (build_vectors.py takes a lock: one build at a time)"""
+        if not model or time.time() - self.started < 120: return False
+        self.started = time.time()
+        log = Path.home() / ".meridian" / "index-build.log"
+        try:
+            out = open(log, "a")
+            subprocess.Popen([sys.executable, str(Path(pack.__file__).resolve()), "--url", self.url, "--model", model, "--resume"],
+                             stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
+            return True
+        except OSError: return False
+
+EMBEDDER = Embedder()
 
 
 class Reranker:
@@ -149,13 +222,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204); self.send_header("Access-Control-Allow-Origin", "https://appassets.androidplatform.net"); self.send_header("Vary", "Origin"); self.send_header("Access-Control-Allow-Headers", "Content-Type"); self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS"); self.end_headers()
     def do_GET(self):
         if self.path != "/health": return self.send_json(404,{"error":"not found"})
+        if INDEX: INDEX.refresh()
+        st = INDEX.stale() if INDEX and INDEX.rows else None
+        if st: EMBEDDER.rebuild(st[1])
         embed_ok=False
         try:
             with urllib.request.urlopen(EMBED_URL+"/health",timeout=0.4): embed_ok=True
         except Exception: pass
-        self.send_json(200,{"ready": bool(INDEX and INDEX.rows and embed_ok), "index": bool(INDEX and INDEX.rows), "embedding":embed_ok, "rerank": RERANK.up(), "dim":INDEX.dim if INDEX else 0, "count":len(INDEX.ids) if INDEX else 0, "pack":INDEX.pack_hash if INDEX else ""})
+        self.send_json(200,{"ready": bool(INDEX and INDEX.rows and embed_ok and not st), "index": bool(INDEX and INDEX.rows), "embedding":embed_ok, "rerank": RERANK.up(), "dim":INDEX.dim if INDEX else 0, "count":len(INDEX.ids) if INDEX else 0, "pack":INDEX.pack_hash if INDEX else "",
+            "model": INDEX.model if INDEX else "", "embedding_model": EMBEDDER.name, "rebuilding": bool(st)})
     def do_POST(self):
         if self.path != "/search": return self.send_json(404,{"error":"not found"})
+        if INDEX: INDEX.refresh()
         if not INDEX or not INDEX.rows: return self.send_json(503,{"error":"index not loaded"})
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -163,6 +241,9 @@ class Handler(BaseHTTPRequestHandler):
             body=json.loads(self.rfile.read(length)); query=str(body.get("query",""))[:2000]
             if not query.strip(): return self.send_json(400,{"error":"empty query"})
             self.send_json(200,{"results":INDEX.search(query, body.get("limit",10))})
+        except Rebuilding as e:
+            EMBEDDER.rebuild(e.now)
+            self.send_json(503,{"error":str(e), "rebuilding":True, "index_model":e.was, "embedding_model":e.now})
         except urllib.error.URLError as e: self.send_json(503,{"error":"embedding service unavailable", "detail":str(e)[:160]})
         except Exception as e: self.send_json(500,{"error":"search failed", "detail":str(e)[:160]})
     def log_message(self, fmt, *args): pass
