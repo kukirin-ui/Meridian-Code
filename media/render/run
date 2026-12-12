@@ -1,0 +1,4 @@
+#!/bin/sh
+# render run
+echo "PAGE render: page code, it runs inside the apps that load it"
+exit 0

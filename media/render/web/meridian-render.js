@@ -1,0 +1,329 @@
+/* MEDIA_RENDER  meridian-render.js: the media engine's painter.
+   A scene in, a picture out. Image, frames, a lit solid, an SVG, and a WAV.
+   It paints only the operations the scene names. Anything else is skipped and said.
+   The same scene is the same picture. No clock, no network, no model.
+     MeridianRender.sceneOf(text) -> { scene } or { bad, why } or null
+     MeridianRender.render(scene) -> { ok, png, frames, svg, wav, hz, code, note, why } */
+(function (W) {
+  "use strict";
+  if (W.MeridianRender) return;
+  var OPS = { rect: 1, disc: 1, line: 1, poly: 1, text: 1, grad: 1, box3d: 1, mesh: 1 };
+  var FONT = {
+    A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+    C: ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
+    D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+    E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    F: ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+    G: ["01110", "10001", "10000", "10111", "10001", "10001", "01110"],
+    H: ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    I: ["01110", "00100", "00100", "00100", "00100", "00100", "01110"],
+    J: ["00111", "00010", "00010", "00010", "00010", "10010", "01100"],
+    K: ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+    L: ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+    M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+    N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+    O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    P: ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+    Q: ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
+    R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+    T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+    U: ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
+    V: ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
+    W: ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
+    X: ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
+    Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+    Z: ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+    "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+    "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+    "5": ["11111", "10000", "10000", "11110", "00001", "00001", "11110"],
+    "6": ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
+    "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+    "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
+    ".": ["00000", "00000", "00000", "00000", "00000", "01100", "01100"],
+    "-": ["00000", "00000", "00000", "01110", "00000", "00000", "00000"],
+    " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"]
+  };
+
+  function u8(n) { return new Uint8Array(n); }
+  function put32(a, i, n) { a[i] = (n >>> 24) & 255; a[i + 1] = (n >>> 16) & 255; a[i + 2] = (n >>> 8) & 255; a[i + 3] = n & 255; }
+  var CRC = (function () {
+    var t = new Uint32Array(256), n, k, c;
+    for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c; }
+    return function (bytes) { var x = 0xffffffff, i; for (i = 0; i < bytes.length; i++) x = t[(x ^ bytes[i]) & 255] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
+  })();
+  function adler(bytes) { var a = 1, b = 0, i; for (i = 0; i < bytes.length; i++) { a = (a + bytes[i]) % 65521; b = (b + a) % 65521; } return ((b << 16) | a) >>> 0; }
+  function zlibStore(raw) {
+    var out = [0x78, 0x01], i = 0, n, j, s;
+    while (i < raw.length || (i === 0 && raw.length === 0)) {
+      n = Math.min(65535, raw.length - i); var bfinal = i + n >= raw.length ? 1 : 0;
+      out.push(bfinal, n & 255, (n >> 8) & 255, (~n) & 255, ((~n) >> 8) & 255);
+      for (j = 0; j < n; j++) out.push(raw[i + j]);
+      i += n; if (raw.length === 0) break;
+    }
+    s = adler(raw); out.push((s >>> 24) & 255, (s >>> 16) & 255, (s >>> 8) & 255, s & 255);
+    return Uint8Array.from(out);
+  }
+  function chunk(type, data) {
+    var body = u8(4 + 4 + data.length + 4), i;
+    put32(body, 0, data.length);
+    for (i = 0; i < 4; i++) body[4 + i] = type.charCodeAt(i);
+    body.set(data, 8);
+    put32(body, 8 + data.length, CRC(body.subarray(4, 8 + data.length)));
+    return body;
+  }
+  function b64(bytes) {
+    var s = "", i, n = 4096;
+    for (i = 0; i < bytes.length; i += n) {
+      var part = bytes.subarray(i, Math.min(bytes.length, i + n)), k, row = "";
+      for (k = 0; k < part.length; k++) row += String.fromCharCode(part[k]);
+      s += row;
+    }
+    return W.btoa(s);
+  }
+  function png(px, w, h) {
+    var raw = u8((w * 4 + 1) * h), y, x, o = 0, p;
+    for (y = 0; y < h; y++) { raw[o++] = 0; for (x = 0; x < w; x++) { p = (y * w + x) * 4; raw[o++] = px[p]; raw[o++] = px[p + 1]; raw[o++] = px[p + 2]; raw[o++] = px[p + 3]; } }
+    var ihdr = u8(13); put32(ihdr, 0, w); put32(ihdr, 4, h); ihdr[8] = 8; ihdr[9] = 6;
+    var parts = [Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlibStore(raw)), chunk("IEND", u8(0))];
+    var len = 0, i; for (i = 0; i < parts.length; i++) len += parts[i].length;
+    var all = u8(len), at = 0;
+    for (i = 0; i < parts.length; i++) { all.set(parts[i], at); at += parts[i].length; }
+    return b64(all);
+  }
+  function clamp(n, lo, hi, dflt) { n = Number(n); if (n !== n) n = dflt; n = n | 0; return n < lo ? lo : n > hi ? hi : n; }
+  function rgb(c) {
+    if (!c || c.length < 3) return null;
+    var o = [], i, n;
+    for (i = 0; i < 3; i++) { n = Number(c[i]); if (n !== n) return null; o.push(Math.max(0, Math.min(255, n | 0))); }
+    return o;
+  }
+  function num(v, t) {
+    if (Array.isArray(v) && v.length === 2) { var a = Number(v[0]), b = Number(v[1]); if (a !== a || b !== b) return null; return a + (b - a) * t; }
+    var n = Number(v); return n === n ? n : null;
+  }
+  function dot(px, w, h, x, y, c) {
+    x = x | 0; y = y | 0; if (x < 0 || y < 0 || x >= w || y >= h) return;
+    var p = (y * w + x) * 4; px[p] = c[0]; px[p + 1] = c[1]; px[p + 2] = c[2]; px[p + 3] = 255;
+  }
+  function fill(px, c) { var i; for (i = 0; i < px.length; i += 4) { px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; } }
+  function disc(px, w, h, cx, cy, r, c) {
+    var y, x; r = Math.abs(r);
+    for (y = -r; y <= r; y++) for (x = -r; x <= r; x++) if (x * x + y * y <= r * r) dot(px, w, h, cx + x, cy + y, c);
+  }
+  function rect(px, w, h, x0, y0, rw, rh, c) { var y, x; for (y = 0; y < rh; y++) for (x = 0; x < rw; x++) dot(px, w, h, x0 + x, y0 + y, c); }
+  function line(px, w, h, x0, y0, x1, y1, c) {
+    x0 |= 0; y0 |= 0; x1 |= 0; y1 |= 0;
+    var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx - dy, n = 0;
+    while (n++ < w + h + 4) { dot(px, w, h, x0, y0, c); if (x0 === x1 && y0 === y1) break; var e2 = 2 * e; if (e2 > -dy) { e -= dy; x0 += sx; } if (e2 < dx) { e += dx; y0 += sy; } }
+  }
+  function poly(px, w, h, pts, c) {
+    if (pts.length < 3) return;
+    var minY = 1e9, maxY = -1e9, i, y, x;
+    for (i = 0; i < pts.length; i++) { if (pts[i][1] < minY) minY = pts[i][1]; if (pts[i][1] > maxY) maxY = pts[i][1]; }
+    minY = Math.max(0, Math.ceil(minY)); maxY = Math.min(h - 1, Math.floor(maxY));
+    for (y = minY; y <= maxY; y++) {
+      var xs = [];
+      for (i = 0; i < pts.length; i++) {
+        var p = pts[i], q = pts[(i + 1) % pts.length];
+        if (p[1] === q[1]) continue;
+        if ((y >= p[1] && y < q[1]) || (y >= q[1] && y < p[1])) xs.push(p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]));
+      }
+      xs.sort(function (a, b) { return a - b; });
+      for (i = 0; i + 1 < xs.length; i += 2) {
+        var x0 = Math.max(0, Math.ceil(xs[i])), x1 = Math.min(w - 1, Math.floor(xs[i + 1]));
+        for (x = x0; x <= x1; x++) dot(px, w, h, x, y, c);
+      }
+    }
+  }
+  function text(px, w, h, x, y, s, c) {
+    var i, row, col, g, ch;
+    s = String(s || "").toUpperCase().slice(0, 24);
+    for (i = 0; i < s.length; i++) {
+      ch = s.charAt(i); g = FONT[ch];
+      if (!g) continue;
+      for (row = 0; row < 7; row++) for (col = 0; col < 5; col++) if (g[row].charAt(col) === "1") dot(px, w, h, x + i * 6 + col, y + row, c);
+    }
+  }
+  function grad(px, w, h, c0, c1) {
+    var y, x, k, c, p;
+    for (y = 0; y < h; y++) {
+      k = h === 1 ? 0 : y / (h - 1);
+      c = [c0[0] + (c1[0] - c0[0]) * k | 0, c0[1] + (c1[1] - c0[1]) * k | 0, c0[2] + (c1[2] - c0[2]) * k | 0];
+      for (x = 0; x < w; x++) { p = (y * w + x) * 4; px[p] = c[0]; px[p + 1] = c[1]; px[p + 2] = c[2]; px[p + 3] = 255; }
+    }
+  }
+  function norm(a, b, c) {
+    var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    var x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1;
+    return [x / l, y / l, z / l];
+  }
+  function shade(col, nrm) {
+    var L = [0.3, 0.8, 0.4], ll = Math.sqrt(L[0] * L[0] + L[1] * L[1] + L[2] * L[2]);
+    var d = nrm[0] * L[0] / ll + nrm[1] * L[1] / ll + nrm[2] * L[2] / ll; if (d < 0) d = 0;
+    var k = 0.35 + 0.65 * d;
+    return [col[0] * k | 0, col[1] * k | 0, col[2] * k | 0];
+  }
+  function project(x, y, z, yaw, w, h) {
+    var c = Math.cos(yaw), s = Math.sin(yaw), xr = x * c + z * s, zr = -x * s + z * c, zc = zr + 3.4;
+    if (zc < 0.25) zc = 0.25;
+    var f = (Math.min(w, h) * 0.28) / zc;
+    return { x: w / 2 + xr * f, y: h / 2 - y * f, z: zc };
+  }
+  function tri(px, zb, w, h, a, b, c, col) {
+    var minX = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x))), maxX = Math.min(w - 1, Math.ceil(Math.max(a.x, b.x, c.x)));
+    var minY = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y))), maxY = Math.min(h - 1, Math.ceil(Math.max(a.y, b.y, c.y)));
+    var den = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+    if (Math.abs(den) < 1e-6) return;
+    var y, x;
+    for (y = minY; y <= maxY; y++) for (x = minX; x <= maxX; x++) {
+      var wa = ((b.y - c.y) * (x + 0.5 - c.x) + (c.x - b.x) * (y + 0.5 - c.y)) / den;
+      var wb = ((c.y - a.y) * (x + 0.5 - c.x) + (a.x - c.x) * (y + 0.5 - c.y)) / den, wc = 1 - wa - wb;
+      if (wa < 0 || wb < 0 || wc < 0) continue;
+      var z = wa * a.z + wb * b.z + wc * c.z, i = y * w + x;
+      if (z >= zb[i]) continue;
+      zb[i] = z; var p = i * 4; px[p] = col[0]; px[p + 1] = col[1]; px[p + 2] = col[2]; px[p + 3] = 255;
+    }
+  }
+  function faces(px, zb, w, h, verts, idx, col, yaw) {
+    var i, f, a, b, c, nrm, sh;
+    for (i = 0; i < idx.length; i++) {
+      f = idx[i]; if (!verts[f[0]] || !verts[f[1]] || !verts[f[2]]) continue;
+      nrm = norm(verts[f[0]], verts[f[1]], verts[f[2]]); sh = shade(col, nrm);
+      a = project(verts[f[0]][0], verts[f[0]][1], verts[f[0]][2], yaw, w, h);
+      b = project(verts[f[1]][0], verts[f[1]][1], verts[f[1]][2], yaw, w, h);
+      c = project(verts[f[2]][0], verts[f[2]][1], verts[f[2]][2], yaw, w, h);
+      tri(px, zb, w, h, a, b, c, sh);
+    }
+  }
+  var CUBE = [[-0.8, -0.8, -0.8], [0.8, -0.8, -0.8], [0.8, 0.8, -0.8], [-0.8, 0.8, -0.8], [-0.8, -0.8, 0.8], [0.8, -0.8, 0.8], [0.8, 0.8, 0.8], [-0.8, 0.8, 0.8]];
+  var CUBE_F = [[4, 5, 6], [4, 6, 7], [1, 0, 3], [1, 3, 2], [0, 4, 7], [0, 7, 3], [5, 1, 2], [5, 2, 6], [3, 7, 6], [3, 6, 2], [0, 1, 5], [0, 5, 4]];
+  function wave(px, w, h, hz, c) {
+    var prev = null, x, y, p;
+    for (x = 2; x < w - 1; x += 2) {
+      y = (h / 2 + Math.sin((x / w) * 6.283185 * Math.max(1, Math.min(8, hz / 110))) * (h * 0.25)) | 0;
+      p = [x, y]; if (prev) line(px, w, h, prev[0], prev[1], p[0], p[1], c); prev = p;
+    }
+  }
+  function paint(scene, w, h, bg, ops, t, skipped) {
+    var px = u8(w * h * 4), zb = new Float64Array(w * h), i;
+    for (i = 0; i < zb.length; i++) zb[i] = 1e9;
+    fill(px, bg);
+    for (i = 0; i < ops.length; i++) {
+      var o = ops[i] || {}, name = String(o.op || "");
+      if (!OPS[name]) { skipped.push(name || "unnamed"); continue; }
+      var col = rgb(o.fill || o.colour || o.stroke);
+      if (name === "grad") {
+        var c0 = rgb(o.from), c1 = rgb(o.to);
+        if (!c0 || !c1) { skipped.push("grad"); continue; }
+        grad(px, w, h, c0, c1); continue;
+      }
+      if (name === "box3d" || name === "mesh") {
+        if (!col) { skipped.push(name); continue; }
+        var yaw = num(o.spin, t); if (yaw == null) yaw = 0;
+        var verts = name === "box3d" ? CUBE : o.verts, idx = name === "box3d" ? CUBE_F : o.faces;
+        if (!verts || !idx) { skipped.push(name); continue; }
+        faces(px, zb, w, h, verts, idx, col, yaw * 6.283185); continue;
+      }
+      if (!col) { skipped.push(name); continue; }
+      if (name === "disc") { var cx = num(o.x, t), cy = num(o.y, t), r = num(o.r, t); if (cx == null || cy == null || r == null) { skipped.push("disc"); continue; } disc(px, w, h, cx, cy, r, col); }
+      else if (name === "rect") { var x = num(o.x, t), y = num(o.y, t), rw = num(o.w, t), rh = num(o.h, t); if (x == null || y == null || rw == null || rh == null) { skipped.push("rect"); continue; } rect(px, w, h, x | 0, y | 0, Math.abs(rw) | 0, Math.abs(rh) | 0, col); }
+      else if (name === "line") { var x0 = num(o.x, t), y0 = num(o.y, t), x1 = num(o.x2, t), y1 = num(o.y2, t); if (x0 == null || y0 == null || x1 == null || y1 == null) { skipped.push("line"); continue; } line(px, w, h, x0, y0, x1, y1, col); }
+      else if (name === "poly") {
+        var pts = [], k, bad = false;
+        for (k = 0; k < (o.pts || []).length && k < 12; k++) { var px0 = num(o.pts[k][0], t), py = num(o.pts[k][1], t); if (px0 == null || py == null) bad = true; else pts.push([px0, py]); }
+        if (bad || pts.length < 3) { skipped.push("poly"); continue; }
+        poly(px, w, h, pts, col);
+      } else if (name === "text") { var tx = num(o.x, t), ty = num(o.y, t); if (tx == null || ty == null) { skipped.push("text"); continue; } text(px, w, h, tx | 0, ty | 0, o.text, col); }
+    }
+    return px;
+  }
+  function esc(s) { var map = { "&": "amp", "<": "lt", ">": "gt", "\"": "quot" }; return String(s).replace(/[&<>"]/g, function (c) { return "&" + map[c] + ";"; }); }
+  function svgOf(scene, w, h, bg, ops) {
+    var body = "", i;
+    for (i = 0; i < ops.length; i++) {
+      var o = ops[i] || {}, col = rgb(o.fill || o.colour || o.stroke), f;
+      if (!col || o.op === "box3d" || o.op === "mesh" || o.op === "grad") continue;
+      f = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
+      if (o.op === "disc") body += '<circle cx="' + num(o.x, 0) + '" cy="' + num(o.y, 0) + '" r="' + Math.abs(num(o.r, 0)) + '" fill="' + f + '"/>';
+      else if (o.op === "rect") body += '<rect x="' + num(o.x, 0) + '" y="' + num(o.y, 0) + '" width="' + Math.abs(num(o.w, 0)) + '" height="' + Math.abs(num(o.h, 0)) + '" fill="' + f + '"/>';
+      else if (o.op === "line") body += '<line x1="' + num(o.x, 0) + '" y1="' + num(o.y, 0) + '" x2="' + num(o.x2, 0) + '" y2="' + num(o.y2, 0) + '" stroke="' + f + '"/>';
+      else if (o.op === "poly") body += '<polygon points="' + (o.pts || []).slice(0, 12).map(function (p) { return num(p[0], 0) + "," + num(p[1], 0); }).join(" ") + '" fill="' + f + '"/>';
+      else if (o.op === "text") body += '<text x="' + num(o.x, 0) + '" y="' + (num(o.y, 0) + 7) + '" fill="' + f + '" font-size="8">' + esc(String(o.text || "").slice(0, 24)) + "</text>";
+    }
+    if (!body) return "";
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '"><rect width="' + w + '" height="' + h + '" fill="rgb(' + bg[0] + "," + bg[1] + "," + bg[2] + ')"/>' + body + "</svg>";
+  }
+  function wav(tracks) {
+    var rate = 22050, seconds = Math.max(0.05, Math.min(2, Number(tracks.seconds) || 0.4)), n = (rate * seconds) | 0;
+    var pcm = new Int16Array(n), seed = 1, i, k, s, env, sum;
+    function rnd() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+    var list = (tracks.tracks || []).slice(0, 4);
+    for (i = 0; i < n; i++) {
+      env = 1; var p = i / n; if (p < 0.02) env = p / 0.02; else if (p > 0.9) env = (1 - p) / 0.1;
+      sum = 0;
+      for (k = 0; k < list.length; k++) {
+        var tr = list[k], hz = Math.max(20, Math.min(4000, Number(tr.hz) || 440)), g = Math.max(0, Math.min(1, Number(tr.gain == null ? 0.4 : tr.gain)));
+        var ph = (i * hz / rate) % 1, wave = String(tr.wave || "sine"), a = 0;
+        if (wave === "square") a = ph < 0.5 ? 1 : -1;
+        else if (wave === "saw") a = ph * 2 - 1;
+        else if (wave === "noise") a = rnd() * 2 - 1;
+        else a = Math.sin(ph * 6.283185);
+        sum += a * g * env;
+      }
+      if (sum > 1) sum = 1; if (sum < -1) sum = -1;
+      pcm[i] = sum * 32767;
+    }
+    var data = n * 2, all = u8(44 + data);
+    function str(at, t) { var j; for (j = 0; j < t.length; j++) all[at + j] = t.charCodeAt(j); }
+    str(0, "RIFF"); put32(all, 4, 36 + data); all[4] = (36 + data) & 255; all[5] = ((36 + data) >> 8) & 255; all[6] = ((36 + data) >> 16) & 255; all[7] = ((36 + data) >> 24) & 255;
+    str(8, "WAVE"); str(12, "fmt "); all[16] = 16; all[20] = 1; all[22] = 1;
+    all[24] = rate & 255; all[25] = (rate >> 8) & 255; all[26] = (rate >> 16) & 255; all[27] = (rate >> 24) & 255;
+    var br = rate * 2; all[28] = br & 255; all[29] = (br >> 8) & 255; all[30] = (br >> 16) & 255; all[31] = (br >> 24) & 255;
+    all[32] = 2; all[34] = 16; str(36, "data"); all[40] = data & 255; all[41] = (data >> 8) & 255; all[42] = (data >> 16) & 255; all[43] = (data >> 24) & 255;
+    for (i = 0; i < n; i++) { s = pcm[i]; all[44 + i * 2] = s & 255; all[45 + i * 2] = (s >> 8) & 255; }
+    return { b64: b64(all), hz: Number((list[0] && list[0].hz) || 440), samples: n };
+  }
+  function sceneOf(text) {
+    var t = String(text || ""), marked = /SCENE\s*:/i.test(t), whole = /^\s*\{/.test(t);
+    if (!marked && !whole) return null;
+    var s = marked ? t.slice(t.search(/SCENE\s*:/i)) : t, a = s.indexOf("{");
+    if (a < 0) return { bad: true, why: "The scene did not parse." };
+    var n = 0, q = false, j, ch;
+    for (j = a; j < s.length; j++) {
+      ch = s.charAt(j);
+      if (q) { if (ch === "\\") { j++; continue; } if (ch === "\"") q = false; continue; }
+      if (ch === "\"") q = true;
+      else if (ch === "{") n++;
+      else if (ch === "}" && --n === 0) { try { return { scene: JSON.parse(s.slice(a, j + 1)) }; } catch (e) { return { bad: true, why: "The scene did not parse." }; } }
+    }
+    return { bad: true, why: "The scene did not parse." };
+  }
+  function render(scene) {
+    if (!scene || typeof scene !== "object") return { ok: false, why: "nothing to render" };
+    var w = clamp(scene.w, 8, 160, 96), h = clamp(scene.h, 8, 160, 96), framesN = clamp(scene.frames, 1, 8, 1);
+    var bg = rgb(scene.bg) || [12, 12, 14], ops = Array.isArray(scene.ops) ? scene.ops.slice(0, 64) : [];
+    var audio = scene.audio && Array.isArray(scene.audio.tracks) ? scene.audio : null;
+    if (!ops.length && !audio) return { ok: false, why: "The scene names nothing to paint." };
+    var skipped = [], frames = [], i, t;
+    for (i = 0; i < framesN; i++) { t = framesN === 1 ? 0 : i / (framesN - 1); frames.push(png(paint(scene, w, h, bg, ops, t, i === 0 ? skipped : []), w, h)); }
+    if (!ops.length && audio) {
+      var tone = u8(w * h * 4); fill(tone, bg); wave(tone, w, h, Number(audio.tracks[0].hz) || 440, rgb(audio.tracks[0].fill) || [224, 138, 60]);
+      frames = [png(tone, w, h)];
+    }
+    var sound = audio ? wav(audio) : null;
+    var names = [];
+    ops.forEach(function (o) { if (o && OPS[o.op] && names.indexOf(o.op) < 0) names.push(o.op); });
+    var note = "Painted here" + (names.length ? ": " + names.join(", ") : "") + ".";
+    if (skipped.length) note += " Skipped: " + skipped.filter(function (s, k) { return skipped.indexOf(s) === k; }).join(", ") + ".";
+    if (sound) note += " A WAV was written.";
+    var code = "/* scene " + w + "x" + h + (framesN > 1 ? ", " + framesN + " frames" : "") + (sound ? ", " + sound.hz + " Hz wav" : "") + " */\n" + JSON.stringify(scene);
+    return { ok: true, png: frames[0], frames: frames, svg: svgOf(scene, w, h, bg, ops), wav: sound ? sound.b64 : "", hz: sound ? sound.hz : 0, code: code, note: note, why: "" };
+  }
+  W.MeridianRender = { sceneOf: sceneOf, render: render };
+})(typeof window === "undefined" ? globalThis : window);

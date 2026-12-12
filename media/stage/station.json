@@ -5,18 +5,19 @@
  "name": "Media stage",
  "kind": "service",
  "state": "built",
- "purpose": "The media engine: one page. The knowledge tree gives the model the card text, then one job named media through MeridianJobs. The answer may be 65536 tokens. JavaScript is loaded and run by Code's Sandbox, and a failure is repaired there. A pass is saved. The stage draws only words it knows.",
+ "purpose": "The media engine: one page. The knowledge tree, then one job named media. A scene is painted by the renderer. Without a scene the stage draws only words it knows. JavaScript is run by Code's Sandbox, and a pass is saved.",
  "after": [],
  "web_after": [
   "fixer/code",
   "fixer/sandbox",
   "library/learn-gate",
   "library/mind",
+  "render",
   "phone/termux-jobs"
  ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "The media engine: one page. The knowledge tree gives the model the card text, then one job named media through MeridianJobs. The answer may be 65536 tokens. JavaScript is loaded and run by Code's Sandbox, and a failure is repaired there. A pass is saved. The stage draws only words it knows."
+ "manual": "The media engine: one page. The knowledge tree, then one job named media. A scene is painted by the renderer. Without a scene the stage draws only words it knows. JavaScript is run by Code's Sandbox, and a pass is saved."
 }

@@ -8,8 +8,8 @@ A task runs in the open:
 2. The knowledge tree. MeridianKnowledge.forModelAsync gives the card text sized for the model, and uses search by meaning when that index is on. MeridianLearn.forModel adds learned cards. Nothing found is said.
 3. One model job named media, through MeridianJobs. Core's routing picks the server. The wait is MeridianJobs' own (15 minutes). The answer may be 65536 tokens, the same cap as Code, and it stops sooner when it is done. A short task is not padded. This station never names a port, a model file or a setting.
 4. The check. JavaScript is handed to Code (`MeridianCodegen.runCode`). The Sandbox loads it and runs `node main.js`. If it fails, the Fixer writes what is wrong, repairs, and runs again (three rounds). A pass is an episode, and a repair is a library card. A fail is an outcome and no card. SVG is a checker this station owns: one svg, no script, and a clean one is shown. Anything else is not checked, and that is said. The Sandbox still has no network wall. That is the same limit Code already has. This page does not add a second runner.
-5. The stage. It draws from the words it knows, or from the model's DRAW line when that line is only those words, or it shows the SVG the check passed. The same words always give the same picture.
+5. A SCENE in the answer, or a scene pasted as the task, goes to the renderer. The picture, the frames and the WAV are that scene. What the scene does not name is not drawn. With no scene, the stage draws from the words it knows, or from the model's DRAW line when that line is only those words, or it shows the SVG the check passed. The same words always give the same picture.
 
-A video is four frames. A sound is the oscillator code plus one drawn cycle; Play uses that frequency. It does not read the code back.
+A video from the stage's own words is four frames. A scene may name up to eight. A sound with no scene is the oscillator code plus one drawn cycle. A scene with tracks is a WAV, and Play plays that file. It does not read the code back.
 
 - Kind: service · state: built · after: -

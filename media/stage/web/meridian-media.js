@@ -247,7 +247,7 @@
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
     var capN = (W.MeridianCodegen && MeridianCodegen.limits && MeridianCodegen.limits.answer) || 65536;
     var body = { model: "local", stream: false, temperature: 0.2, max_tokens: capN, messages: [
-      { role: "system", content: "You are Meridian's media engine. Reply in exactly two parts.\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nKnown words: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf the task is not one of those pictures, DRAW is NONE. Do not claim a file was rendered." },
+      { role: "system", content: "You are Meridian's media engine. Reply in three parts.\nSCENE:\n<one JSON object, or {}>\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nThe renderer paints only the scene. It does not invent the rest.\nScene: {\"w\":96,\"h\":96,\"bg\":[12,12,14],\"frames\":1,\"ops\":[],\"audio\":{\"seconds\":0.4,\"tracks\":[{\"wave\":\"sine\",\"hz\":220,\"gain\":0.4}]}}\nOps: rect {op,x,y,w,h,fill} disc {op,x,y,r,fill} line {op,x,y,x2,y2,stroke} poly {op,pts:[[x,y]],fill} text {op,x,y,text,fill} grad {op,from,to} box3d {op,fill,spin} mesh {op,verts:[[x,y,z]],faces:[[a,b,c]],fill}.\nfill, from, to and bg are [r,g,b]. w and h are 8 to 160. frames is 1 to 8. A number may be [from, to] and moves across the frames. wave is sine, square, saw or noise.\nDRAW words, only when SCENE is {}: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf you cannot name the task with those ops, SCENE is {} and DRAW is NONE." },
       { role: "user", content: String(user || "") }
     ]};
     return J.model("media", "/v1/chat/completions", body, { prefix: "md" }).then(function (r) {
@@ -307,6 +307,12 @@
     }
     return saved;
   }
+  function takeScene(text) {
+    if (!/SCENE\s*:/i.test(String(text || "")) && !/^\s*\{/.test(String(text || ""))) return null;
+    var R = W.MeridianRender;
+    if (!R || typeof R.sceneOf !== "function" || typeof R.render !== "function") return { missing: true };
+    return R.sceneOf(text);
+  }
   function checkNote(c, saved) {
     if (!c.ran) return c.why;
     if (c.engine) {
@@ -344,7 +350,18 @@
         drawn.steps = steps; drawn.cards = got.cards;
         if (shown) { drawn.code = shown; drawn.note = "The code is the model's" + (c.by ? ", after the repair" : "") + ". " + drawn.note; }
         if (c.ok && c.kind === "svg" && classify(shown) === "svg") { drawn.svg = shown; drawn.note = "The picture is the checked SVG. " + drawn.note; }
-        if (drawnAsk !== String(ask || "")) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
+        var sceneWrap = (ans.ok && takeScene(ans.text)) || takeScene(String(ask || ""));
+        if (sceneWrap && sceneWrap.scene) {
+          var painted = W.MeridianRender.render(sceneWrap.scene);
+          if (painted.ok) {
+            drawn.png = painted.png; drawn.frames = painted.frames; drawn.wav = painted.wav || ""; drawn.rendered = true; drawn.svg = "";
+            if (painted.hz) drawn.hz = painted.hz;
+            if (!shown) drawn.code = painted.code;
+            drawn.note = painted.note + " The rest of the task was not invented. " + (shown ? "The code is the model's. " : "");
+          } else drawn.note = painted.why + " " + drawn.note;
+        } else if (sceneWrap && sceneWrap.bad) drawn.note = sceneWrap.why + " " + drawn.note;
+        else if (sceneWrap && sceneWrap.missing) drawn.note = "A scene was given, and the renderer is not on this page. " + drawn.note;
+        if (drawnAsk !== String(ask || "") && !(sceneWrap && sceneWrap.scene)) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
         steps.push({ name: "Stage", note: drawn.note });
         return drawn;
       });
@@ -353,7 +370,7 @@
 
   var timer = 0;
   function html() {
-    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">One task: the knowledge tree, one model through Core, then the code. JavaScript is loaded in the Sandbox. If it fails, the Fixer writes what is wrong and repairs it. A pass is saved. The stage draws only the words it knows.</p>';
+    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">One task: the knowledge tree, one model through Core, then the code. A scene is painted here: shapes, text, a lit solid, frames and a WAV. JavaScript is loaded in the Sandbox and repaired if it fails. Without a scene, the stage draws only the words it knows.</p>';
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
     h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
     h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button></div>';
@@ -375,7 +392,7 @@
     }
     root.__media = r;
     if (!stage) return;
-    if (r.svg) { stage.innerHTML = r.svg; return; }
+    if (r.svg && !r.rendered) { stage.innerHTML = r.svg; return; }
     var img = document.createElement("img"); img.alt = r.kind; img.width = 144; img.height = 144; img.style.imageRendering = "pixelated";
     img.src = "data:image/png;base64," + r.png; stage.innerHTML = ""; stage.appendChild(img);
     if (r.frames.length > 1) {
@@ -401,7 +418,7 @@
     if (play) play.onclick = function () {
       var r = box.__media, AC = W.AudioContext || W.webkitAudioContext;
       if (!r || !r.ok) { show(box, make("audio", (box.querySelector("[data-media-ask]") || {}).value || "")); r = box.__media; }
-      if (!AC) return;
+      if (r.wav && typeof W.Audio === "function") { try { var clip = new W.Audio("data:audio/wav;base64," + r.wav); clip.play(); return; } catch (e0) { } }
       try {
         var ctx = new AC(), o = ctx.createOscillator();
         o.frequency.value = r.hz || 440; o.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.4);

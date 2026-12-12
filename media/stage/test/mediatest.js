@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 globalThis.window = globalThis;
 require(path.join(__dirname, "..", "web", "meridian-media.js"));
+require(path.join(__dirname, "..", "..", "render", "web", "meridian-render.js"));
 const M = globalThis.MeridianMedia;
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (x ? "  | " + x : "")); if (!c) fails++; };
@@ -56,7 +57,7 @@ ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
 ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
-ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src), "the model job, the card text, the 64k cap and Code's run are the ones the family already has");
+ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
 ok(/data-media-stage/.test(M.html()) && /data-media-steps/.test(M.html()), "the page has a stage and the steps");
 
 function solveTests() {
@@ -107,6 +108,13 @@ function solveTests() {
     });
   }).then(function (r) {
     ok(/No card was saved/.test(r.steps[3].note) && saved.indexOf("learn") < 0 && saved.some(function (x) { return x.reward === 0; }), "a failed check is an outcome and not a card");
+    return M.solve("image", "a red lamp on the left", {
+      tree: function () { return []; },
+      model: function () { return { ok: true, text: "SCENE:\n{\"w\":48,\"h\":48,\"bg\":[0,0,0],\"ops\":[{\"op\":\"disc\",\"x\":12,\"y\":24,\"r\":6,\"fill\":[220,60,50]}]}\nCODE:\n/* lamp */\nDRAW:\nNONE\n" }; }
+    });
+  }).then(function (r) {
+    var lamp = pixels(r.png);
+    ok(/Painted here/.test(r.note) && lamp.at(12, 24)[0] > 180 && lamp.at(40, 24)[0] < 30, "the model's scene is painted, and the rest of the task is not invented", lamp.at(12, 24).join(",") + " / " + lamp.at(40, 24).join(","));
     return M.solve("pdf", "x");
   }).then(function (r) { ok(!r.ok, "solve refuses an unknown kind"); });
 }

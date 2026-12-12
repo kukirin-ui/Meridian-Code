@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "media",
+ "id": "render",
+ "name": "Media render",
+ "kind": "service",
+ "state": "built",
+ "purpose": "The media painter. A scene becomes a picture, frames, a lit solid, an SVG and a WAV. It paints only the operations the scene names. The same scene is the same picture.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The media painter. A scene becomes a picture, frames, a lit solid, an SVG and a WAV. It paints only the operations the scene names. The same scene is the same picture."
+}
