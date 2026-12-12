@@ -58,7 +58,17 @@ ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
 ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
 ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
-ok(/data-media-stage/.test(M.html()) && /data-media-join/.test(M.html()) && /data-media-q/.test(M.html()) && /data-media-answer/.test(M.html()), "the page has a stage, a join button, and a box to ask");
+const page = M.html();
+ok(/data-media-stage/.test(page) && /data-media-join/.test(page) && /data-media-q/.test(page), "the page has a stage, a join button, and a box to ask");
+ok(/data-media-demos/.test(page) && /Move \+ tone/.test(page) && /data-media-frames/.test(page), "ready pictures and a frame strip are on the page");
+const disc = M.ready()[0];
+const ready = globalThis.MeridianRender.render(disc.scene);
+ok(ready.ok && pixels(ready.png).at(48, 48)[0] > 180, "the ready disc is red in the centre");
+const tone = M.ready()[1];
+ok(tone.scene.audio && tone.scene.frames === 8, "the ready move has frames and a tone");
+const reds = new Uint8Array([200, 10, 10, 255, 200, 10, 10, 255]);
+ok(M.colourOf(reds, 1).join(",") === "200,10,10", "a photograph's average colour is read");
+ok(/Open photograph: 20x10, average colour 200,10,10/.test(M.photoLine({ w: 20, h: 10, avg: [200, 10, 10] })), "Ask is told about the open photograph");
 
 globalThis.SKILL_CARDS = { "G-17": { title: "Photo editing, compositing and photographic direction", body: "Match light direction when combining elements." } };
 const sk = M.skillFor("the composite must match the light");
