@@ -1177,7 +1177,13 @@ if __name__ == "__main__":
     var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || Math.floor(ctxTok * 0.6 * 3), stopped = false, waiter = null, installed = false, msgs = [];
     var onChange = opts.onChange || function () { };
     function changed() { try { onChange(S); } catch (e) { } }
-    function say(kind, title, body, ok) { S.log.push({ kind: kind, title: title, body: body == null ? "" : String(body), ok: ok !== false, at: Date.now() }); if (S.log.length > 200) S.log.shift(); changed(); }
+    /* the run in the family's steps sheet (MeridianSteps): every line of the log is one of its steps */
+    var steps = null, STEP_KIND = { read: "file", edit: "file", write: "file", undo: "file", list: "file", map: "search", search: "search", find: "search", locate: "search",
+      run: "tool", check: "check", review: "check", tick: "note", plan: "note", ask: "note", finish: "check", end: "check", note: "note" };
+    function say(kind, title, body, ok) {
+      S.log.push({ kind: kind, title: title, body: body == null ? "" : String(body), ok: ok !== false, at: Date.now() }); if (S.log.length > 200) S.log.shift(); changed();
+      if (steps && kind !== "end") { try { steps.note(title, body == null ? "" : String(body), ok !== false, STEP_KIND[kind] || "tool"); } catch (e) { } }
+    }
 
     function install() {
       if (installed) return Promise.resolve();
@@ -1379,6 +1385,7 @@ if __name__ == "__main__":
     }
     function end(status, note) {
       S.status = status; S.note = note; S.pending = null; S.question = "";
+      if (steps) { try { steps.end(status === "done", note); } catch (e) { } steps = null; }
       var proven = status === "done" && !!S.check && !!(S.lastCheck && S.lastCheck.ok) && S.turns.length > 0;
       if (status === "done" || status === "failed") {
         env.outcome({ learner: "parallel", action: "coder:run", ctx: "agent", reward: status === "done" ? 1 : 0,
@@ -1400,6 +1407,7 @@ if __name__ == "__main__":
       start: function () {
         if (!S.root || !S.task) { S.status = "failed"; S.note = !S.root ? "Name the project folder" : "Say what to do"; changed(); return Promise.resolve(S); }
         stopped = false;
+        try { steps = W.MeridianPage && MeridianPage.need("steps.sheet") ? MeridianPage.need("steps.sheet").begin("Coder", S.task) : null; } catch (e) { steps = null; }
         return gather().then(function (ctx) {
           return runCheck("before any change").then(function (c) {
             if (c && !c.none && !c.denied) ctx += "\nCHECK NOW (before your changes): " + (c.ok ? "passes" : "fails, exit " + c.exit + "\n" + String(c.out).slice(-2000));

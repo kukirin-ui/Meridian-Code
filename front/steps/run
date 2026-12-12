@@ -1,0 +1,4 @@
+#!/bin/sh
+# steps run
+echo "PAGE steps: page code, it runs inside the apps that load it"
+exit 0

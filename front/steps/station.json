@@ -1,0 +1,18 @@
+{
+ "station": 1,
+ "area": "front",
+ "id": "steps",
+ "name": "Work steps",
+ "kind": "ui",
+ "state": "built",
+ "purpose": "One sheet for the whole family: what an engine (Fixer, Lab, Code on request, Coder, Media) is doing, step by step, as it does it; opened from a pill while the work runs.",
+ "after": [],
+ "web_after": [
+  "kernel/page"
+ ],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Work steps: while the Fixer, the Lab, Code on request, the Coder or Media works, a pill shows at the bottom; tap it for every step, how long it took and what failed."
+}

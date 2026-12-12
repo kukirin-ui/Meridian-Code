@@ -939,7 +939,20 @@
     });
     return n;
   }
-  function fixCandidates(c, n, o) {
+  /* a fix is one run in the family's steps sheet (MeridianSteps); its model calls join it through MeridianJobs */
+  function caseName(c) { var f = (c && c.files || [])[0]; return String((c && (c.title || c.name)) || (f && f.path) || "a case").slice(0, 120); }
+  function tracked(c, p) {
+    var st = null; try { st = W.MeridianPage && MeridianPage.need("steps.sheet") ? MeridianPage.need("steps.sheet").begin("Fixer", "Fix " + caseName(c)) : null; } catch (e) { st = null; }
+    if (!st) return p(null);
+    return p(st).then(function (r) {
+      var list = Array.isArray(r) ? r : [r], hit = list.filter(function (x) { return x && x.changed; })[0];
+      st.end(!!hit, hit ? "A change is ready" + (list.length > 1 ? " (" + list.length + " candidates)" : "") + ". The tests judge it." : String((list[0] && (list[0].note || list[0].why)) || "No change was found."));
+      return r;
+    }, function (e) { st.end(false, String(e && e.message || e)); throw e; });
+  }
+  function candNote(st, k, t, r) { if (st) { try { st.note("Candidate " + (k + 1) + " at temperature " + t.toFixed(2) + ": " + (r.changed ? "a change" : "no change"), r.note || r.why || "", r.changed !== false, "model"); } catch (e) { } } }
+  function fixCandidates(c, n, o) { return tracked(c, function (st) { return candidates(c, n, o, st); }); }
+  function candidates(c, n, o, st) {
     o = o || {}; n = o.wide ? Math.max(1, Math.min(16, Math.round(Number(n)) || 1)) : clampN(n);
     return prepare(c, o).then(function (ctx) {
       if (ctx.done) return [ctx.done];
@@ -948,6 +961,7 @@
         if (k >= n) return list;
         var t = Math.min(1.2, TEMPS[k % TEMPS.length] + 0.15 * Math.floor(k / TEMPS.length));
         return sample(ctx, t).then(function (r) {
+          candNote(st, k, t, r);
           if (r.key && seen[r.key]) return next(k + 1);
           if (r.key) seen[r.key] = 1;
           if (r.changed && o.maxLines && changedLines(ctx, r) > o.maxLines) return next(k + 1);   /* a rewrite, not a fix */
@@ -966,7 +980,7 @@
       first.candidates = list; return first;
     });
     var t = TEMPS[Math.max(0, Math.min(TEMPS.length - 1, Math.round(Number(o.sample)) || 0))];
-    return prepare(c, o).then(function (ctx) { return ctx.done || sample(ctx, t); });
+    return tracked(c, function (st) { return prepare(c, o).then(function (ctx) { return ctx.done || sample(ctx, t).then(function (r) { candNote(st, 0, t, r); return r; }); }); });
   }
 
   D.fixCase = fixCase;

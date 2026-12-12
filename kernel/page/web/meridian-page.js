@@ -92,6 +92,7 @@
     "store.wireHf": ["engine/model-store", "wire the Hugging Face search page (was the global wireHf)"],
     "system.clock": ["hardware/system", "the phone's clock readings (was the global MClock)"],
     "taskkiller.stopApps": ["hardware/task-killer", "stop apps to free memory (was the global MeridianStopApps)"],
+    "steps.sheet": ["front/steps", "the family's work steps: what an engine does, step by step, in one sheet"],
     "theme.gl": ["front/theme", "the living background (was the global MfxGL)"],
     "theme.sound": ["front/theme", "the family's sounds (was the global MfxSound)"]
   };

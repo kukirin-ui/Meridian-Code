@@ -11,6 +11,7 @@
   "fixer/audit",
   "fixer/code",
   "fixer/sandbox",
+  "kernel/page",
   "library/learn-gate",
   "library/mind",
   "library/pack",
