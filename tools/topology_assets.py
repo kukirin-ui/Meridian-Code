@@ -5,7 +5,8 @@
     python3 tools/topology_assets.py --check
 
 ports/<PORT>/conf/port.json, preset.env and model.json (the last two only when that port has them) become
-assets/topology/ports/PORT/. engine/router/conf/jobs.json becomes assets/topology/jobs.json. Nothing is copied
+assets/topology/ports/PORT/. engine/router/conf/jobs.json becomes assets/topology/jobs.json, and
+engine/model-catalog/conf/catalog.json (the models Boot offers for download) assets/topology/catalog.json. Nothing is copied
 into a second place in the tree: the build writes these into the APK only.
 """
 import os, shutil, sys, tempfile
@@ -20,6 +21,10 @@ def sources():
     if not os.path.isfile(jobs):
         sys.exit("topology: missing engine/router/conf/jobs.json")
     out = {"jobs.json": jobs}
+    catalog = os.path.join(HERE, "engine", "model-catalog", "conf", "catalog.json")
+    if not os.path.isfile(catalog):
+        sys.exit("topology: missing engine/model-catalog/conf/catalog.json")
+    out["catalog.json"] = catalog
     if not os.path.isdir(ports):
         sys.exit("topology: no ports/")
     found = False
@@ -61,7 +66,7 @@ def main():
                 want = open(src, "rb").read()
                 if got != want:
                     sys.exit("topology: %s does not match %s" % (rel, src))
-            need = ("ports/8087/port.json", "ports/8087/preset.env", "ports/8087/model.json", "jobs.json")
+            need = ("ports/8087/port.json", "ports/8087/preset.env", "ports/8087/model.json", "jobs.json", "catalog.json")
             missing = [n for n in need if n not in spec]
             if missing:
                 sys.exit("topology: missing " + ", ".join(missing))

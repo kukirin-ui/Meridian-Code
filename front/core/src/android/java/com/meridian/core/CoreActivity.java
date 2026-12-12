@@ -135,6 +135,15 @@ public class CoreActivity extends Activity {
                 case "ports.stop": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.stop(c, pt); }
                 case "ports.result": return com.meridian.core.work.CorePorts.result(c, a.optString("id"));
                 case "ports.fetch": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.fetch(c, pt); }
+                /* any model on any port, every change undoable from here (engine/port-preset change.sh, model-catalog models.sh) */
+                case "ports.models": return com.meridian.core.work.CorePorts.models(c);
+                case "ports.catalog": return com.meridian.core.work.CorePorts.catalog(c);
+                case "ports.progress": return com.meridian.core.work.CorePorts.progress();
+                case "ports.change": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.change(c, pt, a.optString("key"), a.optString("value")); }
+                case "ports.undo": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.undo(c, pt); }
+                case "ports.shipped": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.shipped(c, pt); }
+                case "ports.get": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.get(c, pt, a.optString("id"), a.optString("link")); }
+                case "ports.files": return com.meridian.core.work.CorePorts.files(c, a.optString("op"), a.optString("name"));
                 /* the live readings, leased like an app's (tlm.phone) */
                 case "tlm.phone": { String ph = com.meridian.core.work.CoreReadings.phone(c); return ph != null ? ph : no("no reading yet"); }
                 /* wireless debugging (phone/elevation): what the shell-level profile and the live readings need */
@@ -202,7 +211,7 @@ public class CoreActivity extends Activity {
     }
 
     static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m)
-        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m); }
+        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m); }
 
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {

@@ -10,6 +10,9 @@ import org.json.JSONObject;
 
 import java.util.List;
 
+import meridian.core.work.HfLink;
+import meridian.core.work.ModelPin;
+import meridian.core.work.TermuxStream;
 import meridian.engine.porthealth.PortHealth;
 import meridian.engine.residency.Residency;
 import meridian.engine.router.Router;
@@ -104,5 +107,129 @@ public final class CorePorts {
         for (String l : s.text.split("\n")) { String t = l.trim(); if (!t.isEmpty()) last = t; }
         if (last.startsWith("OK ")) return new JSONObject().put("ok", true).put("note", last).toString();
         return new JSONObject().put("ok", false).put("why", last.isEmpty() ? "the download did not finish" : last).toString();
+    }
+
+    /* ---------------------------------------------------------------- models: any model on any port, every change undoable */
+
+    private static final String ENG = "\"${MERIDIAN_ENGINE:-$HOME/.meridian/engine}";
+    /** each port's download, while it runs: "got total" bytes, or the last line */
+    static final java.util.concurrent.ConcurrentHashMap<Integer, String> PROGRESS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static JSONObject no(String why) throws Exception { return new JSONObject().put("ok", false).put("why", why == null || why.isEmpty() ? "no answer" : why); }
+    private static String lastLine(String text) { String last = ""; for (String l : text.split("\n")) { String t = l.trim(); if (!t.isEmpty()) last = t; } return last; }
+    private static String sh(Context c, String cmd, TermuxStream.Listener l) throws Exception {
+        TermuxRunner.Streamed s = TermuxRunner.stream(c, null, cmd, l, 20000);
+        if (s.err.length() > 0) throw new IllegalStateException(s.err);
+        return s.text;
+    }
+    private static String q(String v) {   // one shell word: plain names and paths only
+        if (v == null || !v.matches("[A-Za-z0-9._,/ =:+-]{0,400}") || v.contains("'")) throw new IllegalArgumentException("not a usable value");
+        return "'" + v + "'";
+    }
+
+    /** the phone's model files, the stopped downloads, the trash, and each port's own preset (model-catalog/script/models.sh) */
+    public static String models(Context c) throws Exception {
+        String out;
+        try { out = sh(c, "sh " + ENG + "/model-catalog/script/models.sh\" list", null); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
+        JSONArray files = new JSONArray(), parts = new JSONArray(), trash = new JSONArray(); JSONObject presets = new JSONObject();
+        for (String l : out.split("\n")) {
+            String[] w = l.trim().split(" ");
+            if (w[0].equals("FILE") && w.length >= 4) {
+                JSONArray u = new JSONArray(); if (!w[3].equals("-")) for (String x : w[3].split(",")) u.put(Integer.parseInt(x));
+                files.put(new JSONObject().put("name", w[1]).put("size", Long.parseLong(w[2])).put("users", u));
+            } else if (w[0].equals("PART") && w.length >= 3) parts.put(new JSONObject().put("name", w[1]).put("size", Long.parseLong(w[2])));
+            else if (w[0].equals("TRASH") && w.length >= 3) trash.put(new JSONObject().put("name", w[1]).put("size", Long.parseLong(w[2])));
+            else if (w[0].equals("PRESET") && w.length >= 5)
+                presets.put(w[1], new JSONObject().put("model", w[2].equals("-") ? "" : w[2]).put("ctx", w[3].equals("-") ? "" : w[3]).put("undo", Integer.parseInt(w[4])));
+        }
+        return new JSONObject().put("ok", true).put("files", files).put("parts", parts).put("trash", trash).put("presets", presets).put("progress", new JSONObject(PROGRESS)).toString();
+    }
+
+    /** the downloads running now, port → "got total name" (no Termux call: cheap enough to poll) */
+    public static String progress() throws Exception { return new JSONObject().put("ok", true).put("progress", new JSONObject(PROGRESS)).toString(); }
+
+    /** the models Boot offers for download (engine/model-catalog/conf/catalog.json) */
+    public static String catalog(Context c) throws Exception {
+        String raw = Topology.text(c, "topology/catalog.json");
+        if (raw == null) return no("no catalog in this build").toString();
+        return new JSONObject().put("ok", true).put("models", new JSONObject(raw).optJSONArray("models")).toString();
+    }
+
+    /** one preset key (MODEL, CTX, THREADS, NGL, ARGS) through port-preset/script/change.sh; a running port is started
+     *  again with it (start.sh replaces a server whose preset changed) */
+    public static String change(Context c, int port, String key, String value) throws Exception {
+        if (!List.of("MODEL", "CTX", "THREADS", "NGL", "ARGS").contains(key)) return no("that cannot be changed here").toString();
+        return preset(c, port, q(key) + " " + q(value));
+    }
+    /** the change before, step by step */
+    public static String undo(Context c, int port) throws Exception { return preset(c, port, "--undo"); }
+    /** back to the preset Meridian shipped (itself undoable) */
+    public static String shipped(Context c, int port) throws Exception { return preset(c, port, "--shipped"); }
+
+    private static String preset(Context c, int port, String args) throws Exception {
+        String last;
+        try { last = lastLine(sh(c, "sh " + ENG + "/port-preset/script/change.sh\" " + port + " " + args, null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
+        if (!(last.startsWith("OK ") || last.startsWith("UNDONE ") || last.startsWith("SHIPPED ") || last.startsWith("NOTHING "))) return no(last).toString();
+        boolean restart = !last.startsWith("NOTHING ") && WorkService.PROBE.look(port) == Router.Health.UP;
+        if (restart) start(c, port);
+        return new JSONObject().put("ok", true).put("note", last + (restart ? " · started again with it" : "")).toString();
+    }
+
+    /** the model folder: trash NAME, restore NAME, empty, cancel NAME (a stopped download) */
+    public static String files(Context c, String op, String name) throws Exception {
+        if (!List.of("trash", "restore", "empty", "cancel").contains(op)) return no("unknown action").toString();
+        if (!op.equals("empty") && (name == null || !name.matches("[A-Za-z0-9._-]{1,180}"))) return no("which file?").toString();
+        String last;
+        try { last = lastLine(sh(c, "sh " + ENG + "/model-catalog/script/models.sh\" " + op + (op.equals("empty") ? "" : " " + q(name)), null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
+        boolean ok = last.startsWith("TRASHED ") || last.startsWith("RESTORED ") || last.startsWith("EMPTIED ") || last.startsWith("CANCELLED ");
+        return (ok ? new JSONObject().put("ok", true).put("note", last) : no(last)).toString();
+    }
+
+    /** download a model for a port and use it: a catalog entry (id) or any Hugging Face file (link), pinned by size and
+     *  SHA-256; when it is checked it becomes the port's MODEL (undoable) and the port starts with it. Blocks. */
+    public static String get(Context c, int port, String id, String link) throws Exception {
+        String name, url, sha; long size;
+        if (id != null && !id.isEmpty()) {
+            JSONObject m = null; JSONArray all = new JSONObject(catalog(c)).optJSONArray("models");
+            for (int i = 0; all != null && i < all.length(); i++) if (id.equals(all.getJSONObject(i).optString("id"))) m = all.getJSONObject(i);
+            if (m == null) return no("not in the catalog").toString();
+            name = m.optString("name"); url = m.optString("url"); sha = m.optString("sha"); size = m.optLong("size");
+        } else {
+            HfLink h;
+            try { h = HfLink.parse(link); } catch (IllegalArgumentException e) { return no(e.getMessage()).toString(); }
+            java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL(h.url).openConnection();
+            k.setRequestMethod("HEAD"); k.setInstanceFollowRedirects(false); k.setConnectTimeout(10000); k.setReadTimeout(15000);
+            java.util.Map<String, String> hd = new java.util.HashMap<>();
+            try {
+                int code = k.getResponseCode();
+                for (java.util.Map.Entry<String, List<String>> e : k.getHeaderFields().entrySet()) if (e.getKey() != null && !e.getValue().isEmpty()) hd.put(e.getKey(), e.getValue().get(0));
+                if (code == 401 || code == 403) return no("Hugging Face wants a sign-in for this model (a gated repository)").toString();
+                if (code == 404) return no("Hugging Face has no such file").toString();
+            } finally { k.disconnect(); }
+            long[] n = HfLink.sizeOf(hd); sha = HfLink.shaOf(hd);
+            if (n == null || sha == null) return no("Hugging Face did not give this file's size and checksum, so it is not downloaded").toString();
+            name = h.name; url = h.url; size = n[0];
+        }
+        String script;
+        try { script = ModelPin.script(name, url, sha, size); } catch (IllegalArgumentException e) { return no(e.getMessage()).toString(); }
+        PROGRESS.put(port, "0 " + size + " " + name);
+        final String file = name;
+        String last;
+        try {
+            last = lastLine(sh(c, script, new TermuxStream.Listener() {
+                public void pid(int pid) { }
+                public void text(String soFar) {
+                    String l = lastLine(soFar);
+                    if (l.startsWith("PROGRESS ")) PROGRESS.put(port, l.substring(9) + " " + file);
+                }
+            }));
+        } catch (IllegalStateException e) { PROGRESS.remove(port); return no(e.getMessage()).toString(); }
+        PROGRESS.remove(port);
+        if (!last.startsWith("OK ")) return no(last).toString();
+        String used = change(c, port, "MODEL", name);
+        JSONObject u = new JSONObject(used);
+        if (!u.optBoolean("ok")) return no("downloaded, but not set: " + u.optString("why")).toString();
+        if (WorkService.PROBE.look(port) != Router.Health.UP) start(c, port);
+        return new JSONObject().put("ok", true).put("note", last + " · now " + port + "'s model; Core starts it").toString();
     }
 }

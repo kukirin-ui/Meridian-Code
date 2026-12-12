@@ -10,6 +10,8 @@ for k in PORT CTX THREADS NGL WAIT; do v=$(get $k); case "$v" in ''|*[!0-9]*) ec
 case "$ROLE" in chat|embedding|rerank) ;; *) echo "BADPRESET ROLE"; exit 4;; esac
 case "$BUILD" in gpu|cpu|package|litert) ;; *) echo "BADPRESET BUILD"; exit 4;; esac
 case "$MODEL" in /*) ;; *) echo "BADPRESET MODEL"; exit 4;; esac
+# llama.cpp reads only .gguf; a LiteRT-LM port's .litertlm is checked below
+[ "$BUILD" = litert ] || case "$MODEL" in *.gguf) ;; *) echo "BADPRESET MODEL"; exit 4;; esac
 case "$CORES" in *[!0-9,-]*) echo "BADPRESET CORES"; exit 4;; esac
 # ARGS: flags and values, also regex patterns (-ot) and JSON (--chat-template-kwargs); never a quote, $, `, ;, &, |, <, >, \
 case "$ARGS" in *[!A-Za-z0-9_.,:=+/\ \(\)\[\]\*\?\^\{\}\"-]*) echo "BADPRESET ARGS"; exit 4;; esac

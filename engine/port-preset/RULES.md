@@ -28,3 +28,6 @@ What this station must always and never do, and what checks each rule.
 
 - A preset with BUILD litert (LiteRT-LM) is a chat model in a .litertlm file, without adapters or speculative decoding, and its ARGS hold only --backends (auto, or npu, gpu, cpu in an order); check.sh and Preset.java agree.  
   Checked by: PresetTest.aLitertPresetIsAChatModelInALitertlmFileWithItsBackends
+
+- change.sh changes a port's preset by its port number (MODEL, CTX, THREADS, NGL, ARGS; never ROLE, PORT or BUILD) through set.sh and check.sh, keeps every version, and takes each change back (--undo step by step, --shipped to Meridian's own preset, itself undoable); a model that is not on the phone or a preset that would be wrong changes nothing. A llama.cpp port's MODEL is a .gguf, a LiteRT-LM port's a .litertlm (check.sh and Preset.java).  
+  Checked by: node tools/test_stations.js engine/port-preset (changetest.js), PresetTest

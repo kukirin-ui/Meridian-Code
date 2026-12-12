@@ -155,3 +155,5 @@ html.u-still * { transition: none !important; }
 .u-icons { display: flex; gap: 14px; margin: 8px 0; color: var(--u-a); } .u-icons svg { width: 22px; height: 22px; }
 .u-bgprev { display: block; width: 100%; height: 120px; margin: 8px 0; border: 1px solid var(--u-line2); }
 .u-json { width: 100%; box-sizing: border-box; background: transparent; color: var(--u-fg); border: 1px solid var(--u-line2); font: 11px/1.4 var(--u-mono); padding: 8px; }
+/* Boot's model link field (core-models.js): an address reads better without the setup screen's letter spacing */
+.u-field input[type=url] { letter-spacing: 0; font-size: 12px; }

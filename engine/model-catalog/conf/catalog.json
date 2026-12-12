@@ -1,0 +1,125 @@
+{
+ "_doc": "Models Core › Boot offers for download, each pinned by size and SHA-256 (Hugging Face's Git LFS ids, read 2026-12-12 from each repository's file list). kind gguf goes to llama.cpp ports, litertlm to LiteRT-LM ports; role must match the port's. Download & use downloads the file, checks it, sets it as the port's MODEL (undoable) and starts the port. Any other model: paste its Hugging Face link in Boot.",
+ "models": [
+  {
+   "id": "gemma-4-e2b-litert",
+   "title": "Gemma 4 E2B (LiteRT-LM)",
+   "name": "gemma-4-E2B-it.litertlm",
+   "url": "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
+   "sha": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+   "size": 2588147712,
+   "kind": "litertlm",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "Google's small Gemma 4 for phones, made for LiteRT-LM; runs on the GPU. The best LiteRT pick for the 8087 port."
+  },
+  {
+   "id": "gemma-4-e4b-litert",
+   "title": "Gemma 4 E4B (LiteRT-LM)",
+   "name": "gemma-4-E4B-it.litertlm",
+   "url": "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm",
+   "sha": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0",
+   "size": 3659530240,
+   "kind": "litertlm",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "The larger Gemma 4 for phones: better answers than E2B, slower and more memory."
+  },
+  {
+   "id": "qwen3-0.6b-litert",
+   "title": "Qwen3 0.6B (LiteRT-LM)",
+   "name": "Qwen3-0.6B.litertlm",
+   "url": "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm",
+   "sha": "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108",
+   "size": 613722264,
+   "kind": "litertlm",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "The smallest LiteRT model: quick, for short answers. The port's shipped default."
+  },
+  {
+   "id": "qwen3.5-0.8b",
+   "title": "Qwen3.5 0.8B Q4_K_M",
+   "name": "Qwen3.5-0.8B-Q4_K_M.gguf",
+   "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
+   "sha": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+   "size": 532517120,
+   "kind": "gguf",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "Tiny and fast: titles, routing, short answers on the CPU ports."
+  },
+  {
+   "id": "qwen3.5-4b",
+   "title": "Qwen3.5 4B Q4_K_M",
+   "name": "Qwen3.5-4B-Q4_K_M.gguf",
+   "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
+   "sha": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+   "size": 2740937888,
+   "kind": "gguf",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "The strongest small all-rounder; the file Meridian's own adapters were trained on."
+  },
+  {
+   "id": "gemma-4-e4b-gguf",
+   "title": "Gemma 4 E4B Q4_K_M",
+   "name": "gemma-4-E4B-it-Q4_K_M.gguf",
+   "url": "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf",
+   "sha": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+   "size": 4977171584,
+   "kind": "gguf",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "Gemma 4 for llama.cpp: a second strong small model to compare with Qwen3.5 4B."
+  },
+  {
+   "id": "qwen3.5-9b",
+   "title": "Qwen3.5 9B Q4_K_M",
+   "name": "Qwen3.5-9B-Q4_K_M.gguf",
+   "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
+   "sha": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+   "size": 5680522464,
+   "kind": "gguf",
+   "role": "chat",
+   "licence": "Apache-2.0",
+   "why": "The biggest that suits a 12 GB phone: the best answers here, the slowest; for the main port."
+  },
+  {
+   "id": "qwen3-embedding-0.6b",
+   "title": "Qwen3 Embedding 0.6B Q8_0",
+   "name": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "url": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/main/Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "sha": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+   "size": 639150592,
+   "kind": "gguf",
+   "role": "embedding",
+   "licence": "Apache-2.0",
+   "why": "Core's search embeddings; the shipped one."
+  },
+  {
+   "id": "embeddinggemma-300m",
+   "title": "EmbeddingGemma 300M Q8_0",
+   "name": "embeddinggemma-300M-Q8_0.gguf",
+   "url": "https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/resolve/main/embeddinggemma-300M-Q8_0.gguf",
+   "sha": "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63",
+   "size": 333590944,
+   "kind": "gguf",
+   "role": "embedding",
+   "licence": "Gemma Terms of Use",
+   "why": "Half the size of Qwen3 Embedding. Changing the embedding model means the search index is built again."
+  },
+  {
+   "id": "qwen3-reranker-0.6b",
+   "title": "Qwen3 Reranker 0.6B Q8_0",
+   "name": "qwen3-reranker-0.6b-q8_0.gguf",
+   "url": "https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/resolve/main/qwen3-reranker-0.6b-q8_0.gguf",
+   "sha": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
+   "size": 639153184,
+   "kind": "gguf",
+   "role": "rerank",
+   "licence": "Apache-2.0",
+   "why": "Orders search results by how well they answer; for the reranker port."
+  }
+ ]
+}
