@@ -143,7 +143,7 @@ function roomBrief(seat, small) {
   lines.push("TREE PROTOCOL. Read: decide which branch of the One Knowledge Tree the task belongs to (for example 5.4 Edge AI, 7.4 Languages). Use: when skill cards or lessons from the shared library are attached, name the card ID, follow its method step by step and check the result against its proof line; a dictionary entry, when attached, is the source for word meanings. Save: only when the message asks for a lesson, end your answer with one line in this form: LESSON [branch]: the reusable rule in one sentence. Example: LESSON [5.4]: a q8_0 KV cache needs flash attention on.");
   lines.push("Tools: when tools are offered, use them (calculate for arithmetic, fetch_url only for links you were given, remember_fact and recall_memories for the user's facts, update_plan for multi-step work).");
   lines.push(X.me
-    ? "Phone commands (Me mode, the owner's own authority): a command alone in a ```termux code block runs on the phone at once, as the owner, and its output comes back to you in the next message. Use ```bash for examples you do not want run. Only commands that only read (ls, cat, grep, find without -delete, git status/log/diff, df, du, ps, pkg list-installed, curl without saving) run at once; anything that writes, deletes, installs, pushes or reboots waits for the owner's tap, so say exactly what it changes. To create or change a file, give its whole content in a ```file <path> block (one file per block): Chat writes it to a sandbox, checks it (Python compiles, shell parses, JavaScript and JSON parse), keeps a backup of the old file in ~/.meridian/backup, and writes it only when the check passes; a failed check comes back to you to fix. Then run its tests in a ```termux block. To get a whole program written, tested and delivered, say what it must do in a ```build <language> block (python, bash, javascript, typescript, c, cpp, go, rust, or web for an app with a screen): Meridian Core opens Parallel, which writes it with its tests, runs them in its Sandbox, repairs what fails, saves the working program in Termux and sends you the result."
+    ? "Phone commands (Me mode, the owner's own authority): a command alone in a ```termux code block runs on the phone at once, as the owner, and its output comes back to you in the next message. Use ```bash for examples you do not want run. Only commands that only read (ls, cat, grep, find without -delete, git status/log/diff, df, du, ps, pkg list-installed, curl without saving) run at once; anything that writes, deletes, installs, pushes or reboots waits for the owner's tap, so say exactly what it changes. To create or change a file, give its whole content in a ```file <path> block (one file per block): Chat writes it to a sandbox, checks it with that language's own tool when the phone has it (Python, JavaScript, JSON, shell, C, C++, Java, Go, Rust, Ruby, Lua, PHP, TypeScript, Kotlin), keeps a backup of the old file in ~/.meridian/backup, and writes it only when the check passes; if the tool is not installed the file is still written and the reply says it was not checked. A failed check comes back to you to fix. Then run its tests in a ```termux block. To get a whole program written, tested and delivered, say what it must do in a ```build <language> block (python, bash, javascript, typescript, c, cpp, go, rust, or web for an app with a screen): Meridian Core opens Parallel, which writes it with its tests, runs them in its Sandbox, repairs what fails, saves the working program in Termux and sends you the result."
     : "Phone commands: to run a shell command on the phone, put it alone in a ```termux code block. The user taps Run, and the output comes back to you in the next message. Never propose destructive commands (rm -rf, dd, mkfs, reboot) without saying exactly what they delete. A ```build <language> block that says what a program must do asks Parallel to write and test it (the user confirms first).");
   lines.push("Web: when web results are attached, answer from them and cite the URLs as [1], [2]. Without them, do not claim live information.");
   if (X.icm) lines.push("ICM: answer under the headings Inputs, Process, and Outputs.");
@@ -157,26 +157,13 @@ function roomBrief(seat, small) {
 function classifyRoleModel() { const m = roleModel("helper"); return m && pipeState().up.helper === m.id ? m : null; }
 function formatRoleModel() { const m = roleModel("judge"); return m && pipeState().up.judge === m.id ? m : null; }
 function roleCompletion(port, model, system, user, maxTokens, timeoutMs) {
-  if (!model || !window.MeridianWork || !window.MeridianBus) return Promise.resolve(null);
-  const id = "role" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  if (!model || !window.MeridianJobs) return Promise.resolve(null);
+  /* Chat owns these seats, so the address stays the one the caller already chose; MeridianJobs only starts and waits. */
   const url = "http://127.0.0.1:" + port + "/v1/chat/completions";
   const body = { model: model.name || "local", messages: [{ role: "system", content: system }, { role: "user", content: String(user || "").slice(0, ROLE_CALL_MAX_CHARS) }], stream: false, temperature: 0, max_tokens: maxTokens || 160, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } };
-  let started = "";
-  try { started = String(MeridianWork.start("http", id, JSON.stringify({ url: url, body: JSON.stringify(body) }))); } catch (e) { started = ""; }
-  if (started !== "ok") return Promise.resolve(null);
-  return new Promise(function (resolve) {
-    let elapsed = 0, finished = false;
-    const timer = setInterval(function () {
-      elapsed += 250; let ev = null; try { ev = MeridianBus.read("tlm.work.chat", id); } catch (e) {}
-      const rec = ev && ev.data;
-      if (rec && /^(done|error|cancelled)$/.test(String(rec.state || ""))) {
-        clearInterval(timer); if (finished) return; finished = true;
-        if (rec.state !== "done" || Number(rec.code || 200) >= 400) { resolve(null); return; }
-        try { const j = JSON.parse(rec.text || "{}"), msg = ((j.choices || [])[0] || {}).message || {}; const content = String(msg.content || "").trim(); resolve(content.slice(0, 4000) || null); } catch (e) { resolve(null); }
-      } else if (elapsed >= (timeoutMs || ROLE_FORMAT_TIMEOUT_MS)) {
-        clearInterval(timer); if (finished) return; finished = true; try { MeridianWork.cancel(id); } catch (e) {} resolve(null);
-      }
-    }, 250);
+  return MeridianJobs.http({ url: url, body: body }, { timeoutMs: timeoutMs || ROLE_FORMAT_TIMEOUT_MS, prefix: "role" }).then(function (r) {
+    if (!r || !r.ok) return null;
+    try { const j = JSON.parse(r.text || "{}"), msg = ((j.choices || [])[0] || {}).message || {}; const content = String(msg.content || "").trim(); return content.slice(0, 4000) || null; } catch (e) { return null; }
   });
 }
 async function classifySmallRole(text) {
@@ -239,6 +226,21 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
      read-only and current, so the model answers from facts, not guesses. Shown under the answer as "Aurora checked". */
   let aurora = [];
   try { const AU = window.MeridianAurora; if (AU && AU.facts && !smallTalk(text)) { const af = AU.facts(text); if (af.lines.length) { parts.push("What Aurora sees on this phone now (true now, read-only; use it, do not contradict it):\n" + af.lines.map(function (l) { return "- " + l; }).join("\n")); aurora = af.lines.map(function (l, k) { return { what: af.what[k], text: l }; }); } } } catch (e) {}
+  /* her recent turns, the same size she keeps (last 12, each as it was said). Live when she is on this page, else the copy she put in Core. */
+  try {
+    let talked = [];
+    const AU2 = window.MeridianAurora;
+    if (AU2 && AU2.talk && !smallTalk(text)) talked = AU2.talk() || [];
+    if (!talked.length && window.MeridianData && MeridianData.get && !smallTalk(text)) {
+      const saved = JSON.parse(MeridianData.get("aurora", "talk") || "null");
+      if (saved && saved.turns) talked = saved.turns;
+    }
+    if (talked.length) {
+      let block = talked.slice(-12).map(function (h) { return (h.r === "aurora" ? "Aurora" : "User") + ": " + String(h.t || "").replace(/\s+/g, " ").trim().slice(0, 800); }).join("\n");
+      if (block.length > 7200) block = block.slice(block.length - 7200);
+      parts.push("Recent talk with Aurora, the Meridian Intelligence assistant (the other side, the last turns as they were said, not a one-line summary; use it when this message continues that talk, and do not repeat it):\n" + block);
+    }
+  } catch (e) {}
   /* 2026-11-17: skill cards and shared-library recipes go through the ICM router (meridian-router.js, kind "chat"): only
      cards above its relevance bar are attached, and nothing for small talk (a small model made an answer up from loosely
      related recipe cards). Without the router file, the older pick below still works. */
@@ -453,6 +455,14 @@ function coreResult(rec) {
     return { ok: true, content: content, tokens: Number(u.total_tokens) || 0, promptTokens: Number(u.prompt_tokens) || 0, viaCore: true, ms: rec.ms };
   } catch (e) { return { ok: false, message: "Meridian Core returned something that is not an answer." }; }
 }
+/* MeridianJobs collapses Core's record; coreResult still wants state, text, code and err, so a finished job is rebuilt.
+   A turn that is still waiting after the shared helper's limit is stopped: Core would otherwise keep the only slot. */
+function jobRecord(r) {
+  if (!r) return null;
+  if (r.err === "Stopped.") return { state: "cancelled", text: "", code: 0, err: "", ms: r.ms || 0 };
+  if (r.ok) return { state: "done", text: r.text || "", code: r.code || 200, err: "", ms: r.ms || 0 };
+  return { state: "error", text: r.text || "", code: r.code || 0, err: r.err || "", ms: r.ms || 0 };
+}
 function coreCheck(id) {
   const w = coreWaits[id]; if (!w) return;
   const rec = coreRecord(id);
@@ -525,7 +535,6 @@ function coreAnswerNow(req, who, cfg, lm) {
   });
 }
 function coreAnswerOnce(req, who, cfg, lm) {
-  const id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const base = /^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(req.baseUrl || "") ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:8080/v1";
   const n = lm ? Number(meshTuneFor(lm).n) || 0 : 0;
   const body = { model: req.model || "local", messages: req.messages, stream: false, cache_prompt: true };
@@ -545,14 +554,32 @@ function coreAnswerOnce(req, who, cfg, lm) {
   Object.assign(body, samplingFor(lm, think));
   /* 3.0.00 Meridian's tools (meridian-tools.js) for a local model this phone measured as good with tools (Model Lab) */
   const tl = toolsFor(lm); if (tl) { body.tools = tl; body.tool_choice = "auto"; }
-  corePending(corePending().concat([{ id: id, chat: view.id, model: (lm && lm.name) || req.model || "Local model", ts: Date.now() }]).slice(-20));
-  if (MeridianWork.start("http", id, JSON.stringify({ url: base + "/chat/completions", body: JSON.stringify(body) })) !== "ok") {
-    corePending(corePending().filter(function (p) { return p.id !== id; }));
-    return Promise.resolve({ ok: false, message: "Meridian Core did not take the request." });
-  }
-  live = { id: id, text: "", status: "Answering through Meridian Core…", seat: who ? who.name : seatName(cfg.activeSeat) };
-  paint();
-  return new Promise(function (resolve) { coreWaits[id] = resolve; setTimeout(function () { coreCheck(id); }, 0); });
+  if (!window.MeridianJobs || !MeridianJobs.available()) return Promise.resolve({ ok: false, message: "Meridian Core did not take the request." });
+  let id = "", settled = false;
+  return new Promise(function (resolve) {
+    function settle(res) {
+      if (settled) return;
+      settled = true;
+      if (id) { delete coreWaits[id]; corePending(corePending().filter(function (p) { return p.id !== id; })); }
+      resolve(res);
+    }
+    /* coreWaits stays, so Stop still cancels this id and a job that finished while Chat was closed is not added twice.
+       The bus notice (chat-main) may deliver the raw record first; MeridianJobs is the wait that still runs if that notice is missed. */
+    MeridianJobs.http({ url: base + "/chat/completions", body: body }, {
+      prefix: "a", timeoutMs: 900000,
+      onStart: function (newId) {
+        id = newId;
+        corePending(corePending().concat([{ id: id, chat: view.id, model: (lm && lm.name) || req.model || "Local model", ts: Date.now() }]).slice(-20));
+        coreWaits[id] = settle;
+        live = { id: id, text: "", status: "Answering through Meridian Core…", seat: who ? who.name : seatName(cfg.activeSeat) };
+        paint();
+      }
+    }).then(function (r) {
+      if (settled) return;
+      if (!id) { settle({ ok: false, message: (r && r.err) || "Meridian Core did not take the request." }); return; }
+      settle(coreResult(jobRecord(r)));
+    });
+  });
 }
 /* Stop: a Core answer is cancelled in Core, a native one in the agent */
 function cancelTurn(id) { if (coreWaits[id]) { try { MeridianWork.cancel(id); } catch (e) {} } else { try { MeridianPhone.agentCancel(id); } catch (e) {} } }
@@ -986,3 +1013,28 @@ async function doSend() {
 /* the lower parts (agent/actions, agent/rescue) send and read the room's brief through the kit's slots */
 chatSlot("send", doSend);
 chatSlot("brief", roomBrief);
+/* Aurora reads this from Core (chat/talk): the last turns of the open chat, as they were said. */
+function publishChatTalk(list) {
+  try {
+    if (!window.MeridianData || String(MeridianData.available ? MeridianData.available() : "1") !== "1" || typeof MeridianData.put !== "function") return;
+    const arr = list || (typeof chats !== "undefined" ? chats : []);
+    let cur = null;
+    if (typeof view !== "undefined" && view && view.id) cur = arr.filter(function (c) { return c && c.id === view.id; })[0] || null;
+    if (!cur) arr.forEach(function (c) { if (c && (!cur || (c.updated || 0) >= (cur.updated || 0))) cur = c; });
+    if (!cur || !cur.messages) return;
+    const turns = [];
+    cur.messages.forEach(function (m) {
+      if (!m || (m.role !== "user" && m.role !== "assistant") || !m.content || m.tool) return;
+      let t = String(m.content).replace(/<think>[\s\S]*?<\/think>/g, " ").replace(/\s+/g, " ").trim();
+      if (!t || t.charAt(0) === "_") return;
+      if (t.length > 800) t = t.slice(0, 799) + "…";
+      turns.push({ r: m.role === "assistant" ? "chat" : "user", t: t });
+    });
+    MeridianData.put("chat", "talk", JSON.stringify({ at: Date.now(), turns: turns.slice(-12) }));
+  } catch (e) {}
+}
+if (typeof saveChats === "function" && !saveChats._sharedTalk) {
+  const saveChatsOnly = saveChats;
+  saveChats = function (c) { saveChatsOnly(c); publishChatTalk(c); };
+  saveChats._sharedTalk = true;
+}

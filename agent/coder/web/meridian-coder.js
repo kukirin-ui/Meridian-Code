@@ -48,10 +48,10 @@
   var TOOLS = ["map", "list", "read", "search", "find", "locate", "edit", "write", "run", "check", "tick", "ask", "finish"];
   var SCRIPT = String.raw`#!/usr/bin/env python3
 # coder.py: the Coder's hands in Termux (agent/coder). One call, one JSON answer on stdout.
-#   python3 coder.py OP B64JSON     OP: notes map list read search find edit write undo run syntax
+#   python3 coder.py OP B64JSON     OP: notes map list read search find edit write undo run syntax locate
 # Every path is inside the project folder (no "..", no link out of it). An edit must match one place; a change that
 # breaks the file's syntax is put back at once. Every changed file is first copied to the undo folder of its turn.
-import base64, difflib, hashlib, json, os, re, shutil, subprocess, sys
+import base64, difflib, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
 VERSION = "1"
 HOME = os.path.realpath(os.path.expanduser("~"))
@@ -101,21 +101,61 @@ def keep(root, full, turn):
     else:
         os.makedirs(os.path.dirname(mark), exist_ok=True); open(mark, "w").close()
 
+def _bin(*names):
+    for n in names:
+        if shutil.which(n): return n
+    return None
+
+def _check(cmd, scratch=None):
+    """the compiler's own words, or None when it accepts the file; a crash of the tool is not a fault"""
+    bad = None
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
+        if p.returncode != 0:
+            bad = ((p.stderr or p.stdout or "").strip() or "the compiler rejected the file")[-800:]
+    except Exception:
+        bad = None
+    if scratch: shutil.rmtree(scratch, ignore_errors=True)
+    return bad
+
 def syntax(full):
-    """None when fine (or no checker for this kind of file), else the checker's words"""
-    ext = os.path.splitext(full)[1].lower(); cmd = None
+    """None when the file is fine, or when this phone has no checker for it. Else the checker's own words.
+    A missing compiler is not a fault: the project's check is what the model gets then. No invented parser."""
+    ext = os.path.splitext(full)[1].lower()
     if ext == ".py":
         try: compile(open(full, encoding="utf-8").read(), full, "exec"); return None
         except SyntaxError as e: return "line %s: %s" % (e.lineno, e.msg)
-    if ext in (".js", ".mjs") and shutil.which("node"): cmd = ["node", "--check", full]
-    elif ext == ".sh": cmd = ["sh", "-n", full]
-    elif ext == ".json":
+    if ext == ".json":
         try: json.load(open(full, encoding="utf-8")); return None
         except Exception as e: return str(e)
-    if not cmd: return None
-    try: p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-    except Exception as e: return None
-    return None if p.returncode == 0 else (p.stderr or p.stdout).strip()[-800:]
+    scratch, cmd = None, None
+    if ext in (".js", ".mjs", ".cjs") and shutil.which("node"): cmd = ["node", "--check", full]
+    elif ext == ".sh": cmd = ["sh", "-n", full]
+    elif ext == ".bash" and shutil.which("bash"): cmd = ["bash", "-n", full]
+    elif ext == ".java" and shutil.which("javac"):
+        scratch = tempfile.mkdtemp(prefix="coder-javac-"); cmd = ["javac", "-encoding", "UTF-8", "-d", scratch, full]
+    elif ext == ".c":
+        cc = _bin("gcc", "clang")
+        if cc: cmd = [cc, "-fsyntax-only", full]
+    elif ext in (".cpp", ".cc", ".cxx"):
+        cxx = _bin("g++", "clang++", "gcc", "clang")
+        if cxx in ("gcc", "clang"): cmd = [cxx, "-fsyntax-only", "-x", "c++", full]
+        elif cxx: cmd = [cxx, "-fsyntax-only", full]
+    elif ext == ".go" and shutil.which("gofmt"): cmd = ["gofmt", "-e", full]
+    elif ext == ".rs" and shutil.which("rustc"):
+        scratch = tempfile.mkdtemp(prefix="coder-rustc-")
+        cmd = ["rustc", "--edition", "2021", "--crate-type", "lib", "--emit=metadata", "--out-dir", scratch, full]
+    elif ext == ".rb" and shutil.which("ruby"): cmd = ["ruby", "-c", full]
+    elif ext == ".lua" and shutil.which("luac"): cmd = ["luac", "-p", full]
+    elif ext == ".php" and shutil.which("php"): cmd = ["php", "-l", full]
+    elif ext in (".ts", ".tsx") and shutil.which("tsc"):
+        cmd = ["tsc", "--pretty", "false", "--noEmit", "--target", "ES2020", "--module", "commonjs", "--strict", "false", "--skipLibCheck", full]
+    elif ext == ".kt" and shutil.which("kotlinc"):
+        scratch = tempfile.mkdtemp(prefix="coder-kt-"); cmd = ["kotlinc", "-d", scratch, full]
+    if not cmd:
+        if scratch: shutil.rmtree(scratch, ignore_errors=True)
+        return None
+    return _check(cmd, scratch)
 
 def diff(a, b, name):
     d = list(difflib.unified_diff(a.splitlines(True), b.splitlines(True), "a/" + name, "b/" + name, n=2))

@@ -3,9 +3,9 @@
    (MeridianDiag.fixCase) and the fix is run again, at most 5 rounds. Code is called working only when the Sandbox ran
    its tests with exit 0; otherwise the last attempt comes back with its failures listed.
 
-   The model is Chat's, reached through Meridian Core like Chat and NullCloud do it: the engine's address from the
-   prm.engine port (Chat owns it), the request sent by Core's work service (MeridianWork "http"), the answer read from
-   the tlm.work.parallel port. Online (3.0.00): Chat's online seat, asked through Chat (meridian-cloud.js); Parallel holds no key.
+   The model is Chat's, reached through Meridian Core the way the rest of the family does it: MeridianJobs.model names a
+   job (fix, helper, judge) and Core picks the server. This file does not keep its own wait on the work port.
+   Online (3.0.00): Chat's online seat, asked through Chat (meridian-cloud.js); Parallel holds no key.
 
    Size: up to 1000 lines in one go. Above that (or when the local model's context is too small for one go) the model
    first lists the parts (one module/file each), then writes one part at a time; each part is tested in the Sandbox

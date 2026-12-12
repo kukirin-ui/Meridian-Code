@@ -149,6 +149,42 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
   ok(fs.readFileSync(path.join(proj, "big.py"), "utf8") === big && ran.every((c) => c.length < 100000), "a file larger than one job goes in parts, every job under the runner's limit");
 
+  /* 8 other languages: the real compiler's fault puts the edit back; a missing compiler is not an invented fault */
+  const pyFile = path.join(home, "coder.py");
+  fs.writeFileSync(pyFile, C.SCRIPT);
+  function have(bin) { try { cp.execSync("command -v " + bin, { shell: "/bin/sh", stdio: "ignore" }); return true; } catch (e) { return false; } }
+  function coderOp(root, op, obj) {
+    const b64 = Buffer.from(JSON.stringify(Object.assign({ root: root }, obj))).toString("base64");
+    let out = "";
+    try { out = cp.execSync("python3 " + JSON.stringify(pyFile) + " " + op + " " + b64, { env: Object.assign({}, process.env, { HOME: home }), encoding: "utf8" }); }
+    catch (e) { out = String(e.stdout || ""); }
+    try { return JSON.parse(out); } catch (e2) { return { ok: false, why: out || String(e2.message || e2) }; }
+  }
+  const jdir = path.join(home, "projects", "j");
+  fs.mkdirSync(jdir, { recursive: true });
+  const javaOk = "public class A {\n    public static void main(String[] a) { System.out.println(1); }\n}\n";
+  fs.writeFileSync(path.join(jdir, "A.java"), javaOk);
+  if (have("javac")) {
+    let syn = coderOp("~/projects/j", "syntax", { paths: ["A.java"] });
+    ok(syn.ok === true && !syn.bad["A.java"], "javac accepts a sound Java file", syn);
+    let ed = coderOp("~/projects/j", "edit", { path: "A.java", search: "System.out.println(1);", replace: "System.out.println(1", turn: 9 });
+    ok(ed.ok === false && /put back/.test(ed.why || "") && fs.readFileSync(path.join(jdir, "A.java"), "utf8") === javaOk, "a Java edit javac rejects is put back, with javac's own words", ed.why);
+  } else ok(true, "javac is not on this machine: Java is not given an invented fault");
+  const cdir = path.join(home, "projects", "c");
+  fs.mkdirSync(cdir, { recursive: true });
+  const cOk = "int add(int a, int b) { return a + b; }\n";
+  fs.writeFileSync(path.join(cdir, "add.c"), cOk);
+  if (have("gcc") || have("clang")) {
+    let ed = coderOp("~/projects/c", "edit", { path: "add.c", search: "return a + b;", replace: "return a + b", turn: 9 });
+    ok(ed.ok === false && /put back/.test(ed.why || "") && fs.readFileSync(path.join(cdir, "add.c"), "utf8") === cOk, "a C edit the C compiler rejects is put back", ed.why);
+  } else ok(true, "no C compiler on this machine: C is not given an invented fault");
+  const rdir = path.join(home, "projects", "r");
+  fs.mkdirSync(rdir, { recursive: true });
+  fs.writeFileSync(path.join(rdir, "a.rs"), "fn main() { let x = 1; }\n");
+  let red = coderOp("~/projects/r", "edit", { path: "a.rs", search: "let x = 1;", replace: "let x = 1", turn: 9 });
+  if (have("rustc")) ok(red.ok === false && /put back/.test(red.why || "") && /let x = 1;/.test(fs.readFileSync(path.join(rdir, "a.rs"), "utf8")), "a Rust edit rustc rejects is put back", red.why);
+  else ok(red.ok === true && /let x = 1\n/.test(fs.readFileSync(path.join(rdir, "a.rs"), "utf8")), "without rustc a Rust edit is kept: no invented parser", red);
+
   fs.rmSync(home, { recursive: true, force: true });
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
