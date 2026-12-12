@@ -420,6 +420,13 @@ public final class Mind {
 
     /* ---------------------------------------------------------------- stats */
 
+    /** how many cards and skills hold each trust label (Core's page, Knowledge tab) */
+    public Map<String, Object> trusts() {
+        Map<String, Object> res = new LinkedHashMap<>();
+        for (Map<String, Object> r : db.rows("SELECT trust, COUNT(*) AS n FROM doc WHERE kind<>'doc' GROUP BY trust ORDER BY trust")) res.put(String.valueOf(r.get("trust")), r.get("n"));
+        return res;
+    }
+
     public Map<String, Object> stats() {
         Map<String, Object> res = new LinkedHashMap<>(); res.put("ok", true);
         for (Map<String, Object> r : db.rows("SELECT kind, COUNT(*) AS n FROM doc GROUP BY kind ORDER BY kind")) res.put((String) r.get("kind"), r.get("n"));

@@ -84,6 +84,7 @@
   "meridian-tw.css": "front/theme/web/meridian-tw.css",
   "meridian-tw.js": "front/theme/web/meridian-tw.js",
   "core-telemetry.js": "bus/ports/web/core-telemetry.js",
+  "meridian-platform.js": "hardware/platform/web/meridian-platform.js",
   "meridian-voice.js": "voice/speak/web/meridian-voice.js",
   "meridian-voice-studio.js": "voice/speak/web/meridian-voice-studio.js",
   "meridian-pulse.js": "care/pulse/web/meridian-pulse.js",

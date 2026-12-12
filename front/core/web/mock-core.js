@@ -90,7 +90,7 @@
       { id: "npu", title: "NPU & AI Acceleration", rows: [{ k: "NPU", v: "Samsung NPU (Exynos AI)", src: "shell" }, { k: "Used by Meridian", v: "Not used: reached through Samsung's runtime, not llama.cpp.", src: "derived" }] },
       { id: "memory", title: "Memory Architecture", rows: [{ k: "RAM (the kernel's total)", v: "11,264 MB", src: "sys" }, { k: "RAM type", v: "", src: "none" }] }
     ], props: { "ro.soc.model": "s5e9965", "ro.product.model": "SM-S942B" }, features: "fp asimd asimddp i8mm bf16 sve2 sme2" };
-  var mockT0 = Date.now();
+  var mockT0 = Date.now(), mockTheme = null;
   function mockTlm() {
     var t = (Date.now() - mockT0) / 1000, w = function (a, b, p) { return Math.round((a + b * Math.sin(t / p)) * 10) / 10; };
     return { at: Date.now(), zones: [], cpu: w(41, 4, 9), gpu: w(37, 3, 13), battery: w(31, 1, 30), status: 0, memTotal: 11534336, memAvail: Math.round(4300000 + 600000 * Math.sin(t / 17)),
@@ -132,6 +132,16 @@
     else if (method === "net.probe") r = { wifi: true, dns: "127.0.0.1", note: "mock probe" };
     else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000, memory: "NORMAL, 2310 of 11400 MB free (20.3%), Core 212 MB", battery: 312 };
     else if (method === "platform.profile") r = mockPlat;
+    else if (method === "theme.current") r = mockTheme;
+    else if (method === "data.pub") { if (a.port === "prm.theme") { mockTheme = JSON.parse(a.v); r = { ok: true }; } else r = { ok: false, why: "Core's page publishes only the theme here" }; }
+    else if (method === "knowledge.state") r = { ok: true, mind: { ok: true, card: 412, ctx: 30, skill: 13, outcomes: 905, retired: 17 }, trust: { OBSERVED: 61, SOURCE: 140, UNVERIFIED: 220, VERIFIED: 4 },
+      look: { oldOutcomes: 120, freeShare: 0.04, cards: 425, failing: 3, oldRetired: 2 }, fixes: { ok: true, total: 57, byLang: { python: 31, bash: 14, c: 12 }, bySource: { generator: 40, diagnose: 17 } } };
+    else if (method === "ports.state") r = { ok: true, ports: [
+      { port: 8080, name: "main", role: "chat", owner: "chat", what: "Main model, seat 1: Chat's answers first, the Fixer's line 2.", keep: "demand", idle: 20, model: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", build: "gpu", ctx: "8192", health: "UP", paused: false },
+      { port: 8081, name: "helper", role: "chat", owner: "chat", what: "Small helper: titles, routing, short answers.", keep: "demand", idle: 10, model: "Qwen3-1.7B-Q4_K_M.gguf", build: "cpu", ctx: "4096", health: "DOWN", paused: false },
+      { port: 8084, name: "embedding", role: "embed", owner: "core", what: "The embedding model for Core's one search.", keep: "always", idle: 0, model: "embeddinggemma-300m-Q8_0.gguf", build: "cpu", ctx: "2048", health: "UP", paused: false } ] };
+    else if (method === "ports.start") r = { ok: true, id: "boot-" + a.port + "-1", note: "Core starts " + a.port + " if it fits in RAM" };
+    else if (method === "ports.result") r = { ok: true, state: "waiting" };
     else if (method === "tlm.phone") r = mockTlm();
     else if (method === "elev.state") r = qv("level") === "app" ? { ok: true, state: -1, paired: false, endpoint: "", words: "not paired" } : { ok: true, state: 2, paired: true, endpoint: "192.168.1.20:37099", words: "running: Core reads with shell rights" };
     else if (method === "elev.reconnect") r = { ok: true };
@@ -155,6 +165,8 @@
       else if (method === "learn.run") r = { ok: true, outcome: "UNRESOLVED", why: "no cards in the mock" };
       else if (method === "setup.run") r = { ok: true, outcome: "PASS", note: "sample setup" };
       else if (method === "platform.rebuild" || method === "platform.ensure") { mockPlat.at = Date.now(); r = mockPlat; }
+      else if (method === "ports.deep") r = { ok: true, ports: [{ port: 8080, health: "UP", pid: 12345, ctx: 8192, anonMb: 2310, fileMb: 8900, model: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", foreign: false }, { port: 8081, health: "DOWN", pid: -1, ctx: 0, anonMb: 0, fileMb: 0, model: "", foreign: false }, { port: 8084, health: "UP", pid: 12399, ctx: 2048, anonMb: 380, fileMb: 330, model: "embeddinggemma-300m-Q8_0.gguf", foreign: false }] };
+      else if (method === "ports.stop") r = { ok: true, note: "stop sent to " + a.port };
       else if (method === "elev.pair") r = String(a.code || "").length === 6 ? { ok: true, note: "paired" } : { ok: false, note: "the pairing code has six digits" };
       else r = { ok: false, why: "not connected" };
       if (typeof W[cb] === "function") W[cb](JSON.stringify(r));

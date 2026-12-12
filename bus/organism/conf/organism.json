@@ -350,7 +350,8 @@
     "hardware/system",
     "hardware/profiles",
     "phone/termux-jobs",
-    "hardware/platform"
+    "hardware/platform",
+    "engine/port-health"
    ],
    "category": "board"
   },
@@ -2354,6 +2355,19 @@
    "category": "board"
   },
   {
+   "id": "third/themes",
+   "name": "Theme palettes",
+   "kind": "store",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "The credited colour palettes of Core's Theme tab (Catppuccin, Dracula, Nord, Rosé Pine, Everforest, Kanagawa, Gruvbox, Tokyo Night, Solarized, One Dark), each read from the project's own files by tools/themepresets.py, with each licence as the project ships it; and the licences of the icon sets in front/theme (Lucide, Tabler, Phosphor).",
+   "depends": [],
+   "category": "board"
+  },
+  {
    "id": "update/release",
    "name": "Release",
    "kind": "service",
@@ -2706,6 +2720,10 @@
   [
    "core/work",
    "hardware/platform"
+  ],
+  [
+   "core/work",
+   "engine/port-health"
   ],
   [
    "engine/adapter-manager",

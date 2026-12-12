@@ -16,7 +16,8 @@
   "hardware/system",
   "hardware/profiles",
   "phone/termux-jobs",
-  "hardware/platform"
+  "hardware/platform",
+  "engine/port-health"
  ],
  "found": [
   {

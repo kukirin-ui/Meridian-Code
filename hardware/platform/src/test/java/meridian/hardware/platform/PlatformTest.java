@@ -121,4 +121,20 @@ public final class PlatformTest {
         for (String w : new String[] { " rm ", " mv ", "setprop", "settings put", " > /", "dd ", "chmod" }) assertFalse(w, c.contains(w));
         assertTrue(c.contains("cmd gpu vkjson") && c.contains("getprop") && c.endsWith("echo '==END'"));
     }
+
+    /** an app may read the build's properties itself (getprop as the app): they count, and the read level stays app */
+    @SuppressWarnings("unchecked")
+    @Test public void theAppsOwnGetpropCountsAndTheKernelIsUnamesTwoParts() throws Exception {
+        String props = "==PROPS\n[ro.product.marketname]: [Galaxy S26]\n[ro.treble.enabled]: [true]\n[ro.boot.hypervisor.vm.supported]: [1]\n[ro.product.first_api_level]: [36]\n[ro.serialno]: [R5CX0000000]\n";
+        String raw = res("app-read.txt") + props;
+        Map<String, Object> p = Platform.build(raw, 1L, "k");
+        assertEquals("app", p.get("level"));
+        assertEquals("Galaxy S26", v(p, "identity", "Marketing name"));
+        Map<String, Object> pr = (Map<String, Object>) p.get("props");
+        assertEquals("true", pr.get("ro.treble.enabled")); assertEquals("1", pr.get("ro.boot.hypervisor.vm.supported")); assertEquals("36", pr.get("ro.product.first_api_level"));
+        assertFalse(pr.containsKey("ro.serialno"));
+        Map<String, Object> k = (Map<String, Object>) p.get("kernel");
+        assertEquals("6.6.50-android15-8-31998796-abS942BXXU1AYA1", k.get("release"));
+        assertEquals("#1 SMP PREEMPT", k.get("version"));
+    }
 }

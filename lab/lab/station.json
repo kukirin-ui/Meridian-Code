@@ -13,6 +13,7 @@
   "fixer/recipes",
   "fixer/sandbox",
   "fixer/trace-debug",
+  "hardware/platform",
   "kernel/page",
   "android",
   "repro",

@@ -20,7 +20,8 @@ import java.util.Set;
 
 /**
  * The app-level read for {@link Platform#build}: Android's own answers and the kernel files any app may open, in the same
- * tagged sections the shell's read uses. Nothing here needs a permission or the shell. Core calls it; no other app does.
+ * tagged sections the shell's read uses, getprop included (the properties an app may read). Nothing here needs a
+ * permission or the shell. Core calls it; no other app does.
  */
 public final class PlatformApp {
     private PlatformApp() { }
@@ -61,12 +62,26 @@ public final class PlatformApp {
             }
         } catch (Throwable t) { }
         display(b, c);
+        props(b);
         file(b, "CPUINFO", "/proc/cpuinfo", "^(processor|CPU implementer|CPU part|CPU variant|Features|Hardware).*");
         policies(b);
         file(b, "MEM", "/proc/meminfo", "^(MemTotal|SwapTotal):.*");
         file(b, "KERNEL", "/proc/version", null);
         codecs(b);
         return b.append("==END\n").toString();
+    }
+
+    /** getprop as this app: the build's names and versions are readable without the shell (Platform keeps only its list) */
+    private static void props(StringBuilder b) {
+        try {
+            Process p = new ProcessBuilder("/system/bin/getprop").redirectErrorStream(true).start();
+            StringBuilder s = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                String l; int n = 0; while ((l = r.readLine()) != null && n++ < 4000) if (l.startsWith("[ro.")) s.append(l).append('\n');
+            }
+            if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroy();
+            if (s.length() > 0) b.append("==PROPS\n").append(s);
+        } catch (Throwable t) { }
     }
 
     private static void kv(StringBuilder b, String k, String v) {

@@ -5,7 +5,7 @@
      the phone, privileged      MeridianExec (meridian-priv.js): Core's helper as the shell user (uid 2000, like adb), or
                                 through su when Core proved root. The access level is MeridianCap's (Core's own record);
                                 Labs never asks the owner and never runs su to find out.
-     the phone, as an app       Termux (MeridianRepro.sh) for what any app may read (getprop, uname, the lib folders)
+     the phone, as an app       Termux (MeridianRepro.sh) for what any app may read (the lib folders, service states); the phone's properties and kernel are Core's profile (MeridianPlatform)
      readings                   MeridianTelemetry (core-telemetry.js): CPU, GPU and battery temperature, RAM. Core is the
                                 one reader; Labs asks for it only while the Test tab is open.
      Android file checks        MeridianAndroidEng.check (Android Lab's parsers: init .rc, SELinux .te and contexts, VINTF,
@@ -82,13 +82,18 @@
     "ro.build.version.security_patch", "ro.vendor.build.security_patch", "ro.product.first_api_level", "ro.board.api_level", "ro.vendor.api_level", "ro.treble.enabled",
     "ro.boot.verifiedbootstate", "ro.build.type", "ro.debuggable", "ro.product.cpu.abilist", "ro.boot.flash.locked",
     "ro.boot.hypervisor.vm.supported", "ro.boot.hypervisor.protected_vm.supported", "ro.boot.hypervisor.version"];
+  /* the phone's properties and kernel are Core's profile (MeridianPlatform, hardware/platform): Labs read nothing themselves */
   function props(ctx) {
     if (ctx.props) return Promise.resolve(ctx.props);
-    return dev(PROPS.map(function (p) { return 'echo "' + p + '=$(getprop ' + p + ')"'; }).join("\n") + '\necho "uname=$(uname -r)"\necho "unamev=$(uname -v)"', "app").then(function (r) {
-      var o = {}; String(r.out || "").split("\n").forEach(function (l) { var m = l.match(/^([\w.]+)=(.*)$/); if (m) o[m[1]] = m[2].trim(); });
-      o._via = via(r); o._ok = !!(o["ro.build.fingerprint"] || o.uname); o._raw = r.out || r.why || "";
-      ctx.props = o; return o;
-    });
+    var P = W.MeridianPlatform, pr = P && P.profile ? P.profile() : null, o = {};
+    if (pr) {
+      var pp = pr.props || {}, k = pr.kernel || {};
+      PROPS.forEach(function (n) { if (pp[n] != null) o[n] = String(pp[n]); });
+      o.uname = k.release || ""; o.unamev = k.version || "";
+      o._via = "Meridian Core's profile (" + (pr.level === "shell" ? "read with wireless debugging" : "app level") + ")";
+      o._ok = !!(o["ro.build.fingerprint"] || o.uname); o._raw = "";
+    } else { o._via = "nothing"; o._ok = false; o._raw = "Meridian Core has not built the phone's profile yet: open Meridian Core once."; }
+    ctx.props = o; return Promise.resolve(o);
   }
   var TOOLS = ["git", "clang", "make", "llvm-readelf", "readelf", "gpg", "qemu-system-aarch64", "dtc", "python3", "file", "modinfo", "diff", "unzip", "tar", "xz", "zstd", "base64"];
   function tools(ctx) {
@@ -123,7 +128,7 @@
   def({ id: "dev.identity", area: "Phone and build", name: "Identity and build fingerprint", env: "device", needs: "app", on: isPhone,
     why: "What exactly is being tested: maker, model, Android, the system and vendor builds and their patch levels.",
     run: function (ctx) { return props(ctx).then(function (p) {
-      if (!p._ok) return blocked("Neither Meridian Core's helper nor Termux answered.", p._raw);
+      if (!p._ok) return blocked("Meridian Core has not built the phone's profile yet.", p._raw);
       var g = function (k) { return p[k] || "?"; };
       var d = [g("ro.product.manufacturer") + " " + g("ro.product.model") + " (" + g("ro.product.device") + ")", "Android " + g("ro.build.version.release") + " / API " + g("ro.build.version.sdk") + " · " + g("ro.build.type"),
         "System patch " + (p["ro.build.version.security_patch"] || "?") + " · vendor patch " + (p["ro.vendor.build.security_patch"] || "?"), "Kernel " + (p.uname || "?")];
@@ -149,7 +154,7 @@
   def({ id: "k.version", area: "Kernel and drivers", name: "Kernel release and its common-kernel branch", env: "device", needs: "app", on: isPhone,
     why: "A GKI kernel names its branch (android16-6.12); that branch is the official source to compare with.",
     run: function (ctx) { return props(ctx).then(function (p) {
-      if (!p.uname) return blocked("uname did not answer.", p._raw);
+      if (!p.uname) return blocked("The kernel release is not in Core's profile yet.", p._raw);
       var m = p.uname.match(/^(\d+)\.(\d+)\.(\d+)-(android\d+)-(\d+)/);
       return m ? res(ST.PASS, EV.DEV, p.uname + " is a GKI kernel on " + m[4] + "-" + m[1] + "." + m[2] + " (Linux " + m[1] + "." + m[2] + "." + m[3] + ")", "uname -r=" + p.uname + "\nuname -v=" + p.unamev, { ack: m[4] + "-" + m[1] + "." + m[2] })
         : res(ST.UNK, EV.DEV, p.uname + ": not in the GKI form, so no common-kernel branch can be named from it", "uname -r=" + p.uname); }); } });

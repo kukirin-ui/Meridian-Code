@@ -1,0 +1,4 @@
+#!/bin/sh
+# themes run
+echo "DATA themes: palettes and licences, read by Core's Theme tab"
+exit 0

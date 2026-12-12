@@ -17,7 +17,9 @@ function page(search) {
   const document = { readyState: "complete", documentElement: root, addEventListener(t, f) { if (t === "click") clicks = f; }, getElementById(id) { return id === "page" ? pageEl : null; } };
   const c = { console, document, location: { search }, navigator: {}, localStorage: { getItem(k) { return k in store ? store[k] : null; }, setItem(k, v) { store[k] = String(v); } }, setTimeout, clearTimeout };
   c.window = c; c.globalThis = c; vm.createContext(c);
-  for (const f of ["meridian-tw.js", "mock-core.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  /* the theme module itself needs a real page; this stand-in publishes through the same MeridianData.pub the page hands it */
+  c.MeridianTheme = { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, contrast() { return 7; } };
+  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "mock-core.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   /* a click on the first button whose attribute matches, as the page's own delegated handler sees it */
   c.click = function (attr, val) {
     const re = new RegExp("<button[^>]*" + attr + '="' + (val || '[^"]*') + '"[^>]*>');
@@ -66,6 +68,23 @@ ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
 p.c.coreView("monitor");
 ok(/CPU clocks/.test(p.html()) && /data-graph="temps"/.test(p.html()) && /data-graph="clk"/.test(p.html()), "Monitor: live temperatures, clocks, memory and GPU load as graphs");
 
+p.c.coreView("boot");
+ok(/8080 · main/.test(p.html()) && /2 of 3 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8081"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
+p.c.click("data-port-start", "8081");
+ok(/Core starts 8081 if it fits in RAM/.test(p.html()), "Start goes through Core's wake job (RAM first)");
+p.c.click("data-port-stop", "8080");
+ok(/Tap again to stop/.test(p.html()), "Stop asks for a second tap");
+p.c.coreView("knowledge");
+ok(/The Mind/.test(p.html()) && /Proven fixes/.test(p.html()) && /OBSERVED/.test(p.html()) && /425 cards and skills/.test(p.html()), "Knowledge: the Mind by kind and trust, what upkeep would find, the fix library");
+p.c.coreView("theme");
+ok(/Meridian's own/.test(p.html()) && /Open-project palettes/.test(p.html()) && /Dracula/.test(p.html()) && /MIT/.test(p.html()), "Theme: Meridian's looks and the credited palettes with their licence");
+const di = (p.html().match(/data-look="(\d+)"[^>]*><b>[^<]*Dracula/) || [])[1];
+p.c.click("data-look", di);
+p.c.coreView("exit");
+ok(/Suite theme/.test(p.html()) && /now → Dracula/.test(p.html()), "a chosen theme waits for Save & Exit");
+p.c.click("data-save", "1");
+const th = JSON.parse(p.c.MeridianCore.call("theme.current", "{}"));
+ok(th && th.name === "Dracula" && th.v === 1, "Save publishes it for the suite (prm.theme)", JSON.stringify(th));
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
 console.log(fails ? fails + " failed" : "all passed");
