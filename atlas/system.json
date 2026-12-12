@@ -598,7 +598,7 @@
    }
   },
   "media": {
-   "what": "The media engine: one page, like the Fixer and Lab. A task is four steps: the task, the knowledge tree, one model job named media (Core picks the server), then the stage. It draws only words it knows and it does not run the code it shows.",
+   "what": "The media engine: one page. The knowledge tree gives the model the card text, then one job named media through MeridianJobs. JavaScript is syntax-checked and a clean SVG is checked in the Sandbox. A pass is an outcome and a learned card. The stage draws only words it knows and does not execute the code.",
    "functions": {
     "stage": {}
    }
