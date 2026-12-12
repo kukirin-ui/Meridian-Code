@@ -11,18 +11,50 @@
                                           30 s so the next call is fresh (null without Core)
      MeridianTelemetry.next(fn)           fn(reading) with the first reading Core makes after this call (fn(null) after 8 s without one)
    The fields: { at, zones:[{n,t,type}], cpu, gpu, battery, status, memTotal, memAvail, swapTotal, swapFree, batt:{level,status,
-   health}, net, clk, gpuBusy, disk:{dataTotal,dataFree,sharedTotal,sharedFree} } (hardware/system PhoneTlm.java writes them; memory in kB, temperatures in °C).
+   health}, net, load1, stat:{total,idle}, clk, gpuBusy, disk:{dataTotal,dataFree,sharedTotal,sharedFree} } (hardware/system PhoneTlm.java writes them; memory in kB, temperatures in °C, cpu is a temperature).
+   cpuPct (0–100, from stat) and rx/tx (bytes per second, from net) are added here once two readings exist. They are not sensors.
    What does not change (the device's names, the chip, the CPU's features) is not a reading: it is MeridianPlatform's (prm.platform). */
 (function () {
   "use strict";
   if (window.MeridianTelemetry) return;
-  var W = window, wanted = false, timer = 0, subs = [], last = null, hooked = false, owners = {};
+  var W = window, wanted = false, timer = 0, subs = [], last = null, hooked = false, owners = {}, base = null;
   function ask(on) { try { if (W.MeridianWork && String(MeridianWork.available()) === "1") MeridianWork.start("phone", "tlm", JSON.stringify({ on: on })); } catch (e) { } }
+  function rates(prev, d) {
+    var o = {};
+    if (!prev || !d || !prev.at || !d.at || d.at <= prev.at) return o;
+    var dt = (d.at - prev.at) / 1000;
+    if (dt >= 0.04 && dt < 30 && prev.net && d.net && d.net.rxBytes >= prev.net.rxBytes && d.net.txBytes >= prev.net.txBytes) {
+      var rxB = (d.net.rxBytes - prev.net.rxBytes) / dt, txB = (d.net.txBytes - prev.net.txBytes) / dt;
+      if (rxB < 5e8 && txB < 5e8) { o.rx = rxB; o.tx = txB; }
+    }
+    if (prev.stat && d.stat && d.stat.total > prev.stat.total) {
+      var dtot = d.stat.total - prev.stat.total, didle = (d.stat.idle - prev.stat.idle);
+      if (dtot > 0) {
+        var pct = Math.round((dtot - didle) * 100 / dtot);
+        if (pct < 0) pct = 0; if (pct > 100) pct = 100;
+        o.cpuPct = pct;
+      }
+    }
+    return o;
+  }
+  function snap(d) {
+    return { at: d.at, net: d.net ? { rxBytes: +d.net.rxBytes, txBytes: +d.net.txBytes } : null, stat: d.stat ? { total: +d.stat.total, idle: +d.stat.idle } : null };
+  }
+  function stamp(d) {
+    if (!d || !d.at) return d;
+    if (base && d.at > base.at) {
+      var r = rates(base, d);
+      if (r.cpuPct != null) d.cpuPct = r.cpuPct;
+      if (r.rx != null) { d.rx = r.rx; d.tx = r.tx; }
+    }
+    if (!base || d.at >= base.at) base = snap(d);
+    return d;
+  }
   function hook() {
     if (hooked || !W.MeridianBus) return; hooked = true;
-    MeridianBus.subscribe("tlm.phone", function (d) { last = d; subs.slice().forEach(function (f) { try { f(d); } catch (e) { } }); });
+    MeridianBus.subscribe("tlm.phone", function (d) { last = stamp(d); subs.slice().forEach(function (f) { try { f(d); } catch (e) { } }); });
   }
-  function latest() { if (W.MeridianBus) { var e = MeridianBus.read("tlm.phone"); if (e && e.data && (!last || (e.data.at || 0) >= (last.at || 0))) last = e.data; } return last; }
+  function latest() { if (W.MeridianBus) { var e = MeridianBus.read("tlm.phone"); if (e && e.data && (!last || (e.data.at || 0) >= (last.at || 0))) last = stamp(e.data); } return last; }
   var nudgeT = 0;
   function nudge() { W.MeridianTelemetry.want(true, "once"); clearTimeout(nudgeT); nudgeT = setTimeout(function () { W.MeridianTelemetry.want(false, "once"); }, 30000); }
   W.MeridianTelemetry = {
@@ -35,6 +67,7 @@
     },
     latest: latest,
     fresh: function () { var d = latest(); return d && d.at && Date.now() - d.at < 10000 ? d : null; },
+    rates: rates,
     on: function (fn) { hook(); subs.push(fn); },
     now: function () {
       nudge(); var d = latest();

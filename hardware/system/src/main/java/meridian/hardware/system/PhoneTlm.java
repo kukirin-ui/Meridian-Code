@@ -11,9 +11,11 @@ import java.util.regex.Pattern;
  * every page (Chat, Gaming, the bench, the Deck) reads tlm.phone through core-telemetry.js and reads nothing itself.
  *
  * tlm.phone: { at, zones:[{n,t,type}], cpu, gpu, battery, status, memTotal, memAvail, swapTotal, swapFree (kB),
- *              batt:{level,status,health}, net:{rxBytes,txBytes,rxPackets,txPackets}, clk (MClock rows), gpuBusy,
+ *              batt:{level,status,health}, net:{rxBytes,txBytes,rxPackets,txPackets}, load1 (the 1-minute load),
+ *              stat:{total,idle} (jiffies from the first line of /proc/stat), clk (MClock rows), gpuBusy,
  *              disk:{dataTotal,dataFree,sharedTotal,sharedFree} (kB: /data holds the apps and Termux's home, the other is shared storage) }
- * Only what changes is here. What does not (the device's names, the chip, the CPU's features) is the profile on prm.platform
+ * cpu is a temperature in °C, not a load. A percent (cpuPct) and byte rates (rx, tx) need two readings; core-telemetry.js
+ * computes them. Only what changes is here. What does not (the device's names, the chip, the CPU's features) is the profile on prm.platform
  * (hardware/platform Platform), built once.
  * Plain Java: the JVM tests run it.
  */
@@ -46,7 +48,9 @@ public final class PhoneTlm {
         b.append("echo BATT; dumpsys battery 2>/dev/null | grep -E '^  (level|status|health|temperature):'\n");
         b.append(CLOCKS).append('\n');
         b.append("df -k /data /storage/emulated/0 2>/dev/null | awk 'NR>1{print \"DF|\" $NF \"|\" $2 \"|\" $4}'\n");
-        b.append("echo NETDEV; cat /proc/net/dev");
+        b.append("echo NETDEV; cat /proc/net/dev\n");
+        b.append("echo \"LOAD|$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)\"\n");
+        b.append("echo \"STAT|$(head -n 1 /proc/stat 2>/dev/null)\"");
         return b.toString();
     }
 
@@ -133,6 +137,22 @@ public final class PhoneTlm {
             sb.append(",\"disk\":{"); boolean f = true; String[] dn = { "dataTotal", "dataFree", "sharedTotal", "sharedFree" };
             for (int i = 0; i < 4; i++) if (disk[i] >= 0) { if (!f) sb.append(','); f = false; sb.append('"').append(dn[i]).append("\":").append(disk[i]); }
             sb.append('}');
+        }
+        String load = row(out, "LOAD|");
+        if (load != null && load.matches("[0-9]+(\\.[0-9]+)?")) sb.append(",\"load1\":").append(load);
+        String stat = row(out, "STAT|");
+        if (stat != null) {
+            String[] f = stat.trim().split("\\s+");
+            if (f.length >= 5 && "cpu".equals(f[0])) {
+                try {
+                    long total = 0;
+                    int n = Math.min(8, f.length - 1);
+                    for (int i = 1; i <= n; i++) total += Long.parseLong(f[i]);
+                    long idle = Long.parseLong(f[4]);
+                    if (f.length > 5) idle += Long.parseLong(f[5]);
+                    sb.append(",\"stat\":{\"total\":").append(total).append(",\"idle\":").append(idle).append('}');
+                } catch (NumberFormatException e) { }
+            }
         }
         return sb.append('}').toString();
     }

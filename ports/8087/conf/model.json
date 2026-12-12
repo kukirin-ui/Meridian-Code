@@ -1,5 +1,5 @@
 {
- "_doc": "The model this port's preset names, and where it comes from. Pinned by size and SHA-256 (the Git LFS pointer of the file on Hugging Face's main branch, read 2026-12-12); a file that does not match is not used.",
+ "_doc": "The model this port's preset names, and where it comes from. Pinned by size and SHA-256 (the Git LFS pointer of the file on Hugging Face's main branch; read 2026-12-12 and checked again the same day, x-linked-etag and x-linked-size unchanged). A file that does not match is not used.",
  "name": "Qwen3-0.6B.litertlm",
  "url": "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm",
  "sha": "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108",

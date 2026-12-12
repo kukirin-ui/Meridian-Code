@@ -18,7 +18,8 @@ import meridian.engine.router.Router;
  * Core's page, Boot tab: the model ports as Core routes them. What each is (the topology Core carries: port.json and the
  * shipped preset), how it starts (keep and idle, with Chat's own choices on prm.engine: engine/residency-manager), whether it
  * answers now (Core's own probe), and, read in Termux on request, what runs there (engine/port-health). Start goes through
- * Core's wake job (Fit first: it starts nothing that does not fit in RAM); Stop through engine/stop-port.
+ * Core's wake job (Fit first: it starts nothing that does not fit in RAM); Stop through engine/stop-port. A port that
+ * carries model.json can download that pinned file (engine/start-port/script/fetch-model.sh, the same check setup uses).
  */
 public final class CorePorts {
     private CorePorts() { }
@@ -46,6 +47,7 @@ public final class CorePorts {
             }
             Router.Health h = WorkService.PROBE.look(port);
             o.put("health", h == null ? "DOWN" : h.name()).put("paused", WorkService.PAUSED.contains(port));
+            if (Topology.text(c, "topology/ports/" + d + "/model.json") != null) o.put("pinned", true);
             out.put(o);
         }
         return new JSONObject().put("ok", true).put("ports", out).toString();
@@ -83,5 +85,24 @@ public final class CorePorts {
     public static String result(Context c, String id) {
         String v = FamilyDataProvider.portData(c, "tlm.work.core", id);
         return v == null ? "{\"ok\":true,\"state\":\"waiting\"}" : v;
+    }
+
+    /** downloads the port's pinned model into Termux's ~/models (size and SHA-256; a mismatch is not kept). Blocks. */
+    public static String fetch(Context c, int port) throws Exception {
+        String raw = Topology.text(c, "topology/ports/" + port + "/model.json");
+        if (raw == null) return new JSONObject().put("ok", false).put("why", "this port has no pinned model").toString();
+        JSONObject m = new JSONObject(raw);
+        String script;
+        try {
+            script = meridian.core.work.ModelPin.script(m.optString("name"), m.optString("url"), m.optString("sha"), m.optLong("size"));
+        } catch (IllegalArgumentException e) {
+            return new JSONObject().put("ok", false).put("why", e.getMessage()).toString();
+        }
+        TermuxRunner.Streamed s = TermuxRunner.stream(c, null, script, null, 20000);
+        if (s.err.length() > 0) return new JSONObject().put("ok", false).put("why", s.err).toString();
+        String last = "";
+        for (String l : s.text.split("\n")) { String t = l.trim(); if (!t.isEmpty()) last = t; }
+        if (last.startsWith("OK ")) return new JSONObject().put("ok", true).put("note", last).toString();
+        return new JSONObject().put("ok", false).put("why", last.isEmpty() ? "the download did not finish" : last).toString();
     }
 }

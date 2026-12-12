@@ -83,6 +83,62 @@
     {
       "path": "shared/web/knowledge-pack.json",
       "from": "library/pack/src/main/resources/knowledge-pack.json"
+    },
+    {
+      "path": "engine/start-port/script/start.sh",
+      "from": "engine/start-port/script/start.sh"
+    },
+    {
+      "path": "engine/start-port/script/litert-server.py",
+      "from": "engine/start-port/script/litert-server.py"
+    },
+    {
+      "path": "engine/start-port/script/fetch-model.sh",
+      "from": "engine/start-port/script/fetch-model.sh"
+    },
+    {
+      "path": "engine/stop-port/script/stop.sh",
+      "from": "engine/stop-port/script/stop.sh"
+    },
+    {
+      "path": "engine/port-health/script/health.sh",
+      "from": "engine/port-health/script/health.sh"
+    },
+    {
+      "path": "engine/fit/script/decide.sh",
+      "from": "engine/fit/script/decide.sh"
+    },
+    {
+      "path": "engine/port-preset/script/check.sh",
+      "from": "engine/port-preset/script/check.sh"
+    },
+    {
+      "path": "ports/8080/preset.env",
+      "from": "ports/8080/conf/preset.env"
+    },
+    {
+      "path": "ports/8081/preset.env",
+      "from": "ports/8081/conf/preset.env"
+    },
+    {
+      "path": "ports/8082/preset.env",
+      "from": "ports/8082/conf/preset.env"
+    },
+    {
+      "path": "ports/8083/preset.env",
+      "from": "ports/8083/conf/preset.env"
+    },
+    {
+      "path": "ports/8084/preset.env",
+      "from": "ports/8084/conf/preset.env"
+    },
+    {
+      "path": "ports/8085/preset.env",
+      "from": "ports/8085/conf/preset.env"
+    },
+    {
+      "path": "ports/8087/preset.env",
+      "from": "ports/8087/conf/preset.env"
     }
   ]
 }

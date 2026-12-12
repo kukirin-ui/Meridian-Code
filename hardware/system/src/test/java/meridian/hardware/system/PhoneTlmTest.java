@@ -42,7 +42,12 @@ public final class PhoneTlmTest {
     }
     /** what does not change is the profile's (hardware/platform), not a live reading's */
     @Test public void onlyWhatChangesIsRead() {
-        assertTrue(!PhoneTlm.cmd().contains("getprop") && !PhoneTlm.cmd().contains("Features") && PhoneTlm.cmd().contains("policy*") && PhoneTlm.cmd().contains("Thermal Status"));
+        assertTrue(!PhoneTlm.cmd().contains("getprop") && !PhoneTlm.cmd().contains("Features") && PhoneTlm.cmd().contains("policy*") && PhoneTlm.cmd().contains("Thermal Status")
+            && PhoneTlm.cmd().contains("/proc/loadavg") && PhoneTlm.cmd().contains("/proc/stat"));
+    }
+    @Test public void loadAndStatJiffiesArePublishedBesideTheTemperature() {
+        String j = PhoneTlm.json(OUT + "LOAD|0.37\nSTAT|cpu  100 0 50 800 50 0 0 0\n", 9);
+        assertTrue(j, j.contains("\"cpu\":49.3") && j.contains("\"load1\":0.37") && j.contains("\"stat\":{\"total\":1000,\"idle\":850}"));
     }
     @Test public void nothingReadIsNothingPublished() { assertNull(PhoneTlm.json("no thermal service", 1)); }
 }
