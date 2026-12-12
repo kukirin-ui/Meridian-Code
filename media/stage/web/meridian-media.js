@@ -230,11 +230,64 @@
     var draw = d ? d[1].trim() : "";
     return { code: c ? c[1].trim() : (d ? "" : t.trim()), draw: draw, none: /^none$/i.test(draw) };
   }
+  var HINTS = [
+    ["pixel resolution bit depth", "G-04"],
+    ["colour color palette", "G-05"],
+    ["shadow form", "G-06"],
+    ["raster retouch", "G-07"],
+    ["vector bezier", "G-08"],
+    ["jpeg compression export format", "G-09"],
+    ["sketch drawing mark", "G-10"],
+    ["typography font lettering", "G-11"],
+    ["icon symbol", "G-12"],
+    ["logo", "G-13"],
+    ["pattern ornament texture", "G-14"],
+    ["composition hierarchy", "G-15"],
+    ["illustration illustrate", "G-16"],
+    ["photo photograph composite compositing", "G-17"],
+    ["diagram infographic chart", "G-18"],
+    ["storyboard concept", "G-19"],
+    ["print editorial", "G-20"],
+    ["interface button screen", "G-21"],
+    ["design token", "G-22"],
+    ["brand identity", "G-23"],
+    ["slide presentation", "G-24"],
+    ["poster advert campaign", "G-25"],
+    ["motion animation animate", "G-26"],
+    ["video movie clip edit", "G-27"],
+    ["3d mesh blender sculpt model", "G-28"],
+    ["render shader lighting", "G-29"],
+    ["game realtime", "G-30"],
+    ["generative", "G-31"],
+    ["vr ar spatial", "G-32"],
+    ["generation generate", "G-33"],
+    ["pipeline", "G-34"],
+    ["copyright originality reference", "G-35"]
+  ];
+  var STOP = { the: 1, and: 1, with: 1, from: 1, that: 1, this: 1, into: 1, your: 1, for: 1 };
+  function skillFor(ask) {
+    var cards = W.SKILL_CARDS || {}, s = String(ask || "").toLowerCase(), best = "", score = 0, i, words, n, id, title;
+    function hit(words, id) {
+      var n = 0, w;
+      for (w = 0; w < words.length; w++) if (words[w] && s.indexOf(words[w]) >= 0) n++;
+      if (n > score) { score = n; best = id; }
+    }
+    for (i = 0; i < HINTS.length; i++) hit(HINTS[i][0].split(" "), HINTS[i][1]);
+    for (id in cards) if (/^G-\d\d$/.test(id) && cards[id] && cards[id].title) hit(String(cards[id].title).toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 3 && !STOP[w]; }), id);
+    if (!best || score < 1) return null;
+    title = (cards[best] && cards[best].title) || best;
+    return { id: best, title: title, body: cards[best] && cards[best].body ? String(cards[best].body) : "" };
+  }
+  function skillBlock(ask) {
+    var s = skillFor(ask);
+    if (!s) return "";
+    return "\n\nGraphics card " + s.id + " " + s.title + "." + (s.body ? "\n" + s.body.slice(0, 1800) : "\nThe card text is not on this page.");
+  }
   function promptFor(kind, ask, cards) {
     var s = "Kind: " + kind + "\nTask: " + String(ask || "").slice(0, 1600);
     if (cards && cards.text) s += "\n\n" + String(cards.text).slice(0, 8000);
     else if (cards && cards.length) s += "\nKnowledge tree:\n" + cards.map(function (c) { return "- " + c.title; }).join("\n");
-    return s;
+    return s + skillBlock(ask);
   }
   function textOf(raw) {
     var text = "";
@@ -242,12 +295,12 @@
     catch (e) { text = String(raw || ""); }
     return text;
   }
-  function coreAsk(user) {
+  function coreAsk(user, system) {
     var J = W.MeridianJobs;
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
     var capN = (W.MeridianCodegen && MeridianCodegen.limits && MeridianCodegen.limits.answer) || 65536;
     var body = { model: "local", stream: false, temperature: 0.2, max_tokens: capN, messages: [
-      { role: "system", content: "You are Meridian's media engine. Reply in three parts.\nSCENE:\n<one JSON object, or {}>\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nThe renderer paints only the scene. It does not invent the rest.\nScene: {\"w\":96,\"h\":96,\"bg\":[12,12,14],\"frames\":1,\"ops\":[],\"audio\":{\"seconds\":0.4,\"tracks\":[{\"wave\":\"sine\",\"hz\":220,\"gain\":0.4}]}}\nOps: rect {op,x,y,w,h,fill} disc {op,x,y,r,fill} line {op,x,y,x2,y2,stroke} poly {op,pts:[[x,y]],fill} text {op,x,y,text,fill} grad {op,from,to} box3d {op,fill,spin} mesh {op,verts:[[x,y,z]],faces:[[a,b,c]],fill}.\nfill, from, to and bg are [r,g,b]. w and h are 8 to 320. frames is 1 to 240, cut only when the picture would not fit in memory. A number may be [from, to] and moves across the frames. audio seconds is up to 600. wave is sine, square, saw or noise.\nDRAW words, only when SCENE is {}: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf you cannot name the task with those ops, SCENE is {} and DRAW is NONE." },
+      { role: "system", content: system || "You are Meridian's media engine. Reply in three parts.\nSCENE:\n<one JSON object, or {}>\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nThe renderer paints only the scene. It does not invent the rest.\nScene: {\"w\":96,\"h\":96,\"bg\":[12,12,14],\"frames\":1,\"ops\":[],\"audio\":{\"seconds\":0.4,\"tracks\":[{\"wave\":\"sine\",\"hz\":220,\"gain\":0.4}]}}\nOps: rect {op,x,y,w,h,fill} disc {op,x,y,r,fill} line {op,x,y,x2,y2,stroke} poly {op,pts:[[x,y]],fill} text {op,x,y,text,fill} grad {op,from,to} box3d {op,fill,spin} mesh {op,verts:[[x,y,z]],faces:[[a,b,c]],fill}.\nfill, from, to and bg are [r,g,b]. w and h are 8 to 320. frames is 1 to 240, cut only when the picture would not fit in memory. A number may be [from, to] and moves across the frames. audio seconds is up to 600. wave is sine, square, saw or noise.\nDRAW words, only when SCENE is {}: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf you cannot name the task with those ops, SCENE is {} and DRAW is NONE." },
       { role: "user", content: String(user || "") }
     ]};
     return J.model("media", "/v1/chat/completions", body, { prefix: "md" }).then(function (r) {
@@ -255,6 +308,22 @@
       var text = textOf(r.text);
       return text.trim() ? { ok: true, text: text } : { ok: false, why: "The model sent an empty answer" };
     }, function () { return { ok: false, why: "The model did not answer" }; });
+  }
+  function ask(question, hooks) {
+    var q = String(question || "").trim(), skill = skillFor(q);
+    if (!q) return Promise.resolve({ ok: false, why: "Nothing was asked.", skill: null });
+    hooks = hooks || {};
+    var asked;
+    try { asked = hooks.model ? hooks.model(q, skill) : coreAsk(q + skillBlock(q), "Answer in plain words. If a graphics card is attached, use it and name its id. Do not claim a file or a picture was made. If you do not know, say so."); }
+    catch (e) { asked = { ok: false, why: "No model answered" }; }
+    return Promise.resolve(asked).then(function (ans) {
+      ans = ans || {};
+      if (!ans.ok) return { ok: false, why: ans.why || "No answer.", skill: skill };
+      var text = String(ans.text || "");
+      if (text.charAt(0) === "{") { var t = textOf(text); if (t) text = t; }
+      text = text.trim();
+      return text ? { ok: true, answer: text, skill: skill } : { ok: false, why: "The model sent an empty answer", skill: skill };
+    }, function () { return { ok: false, why: "No model answered", skill: skill }; });
   }
   var SVG_CHECK = "var fs=require(\"fs\");var t=fs.readFileSync(\"pic.svg\",\"utf8\");"
     + "function bad(s){if(!/^(\\s*<\\?xml[^>]*>\\s*)?<svg[\\s>]/i.test(s))return 1;if(/<script|foreignObject|javascript:|on[a-z]+\\s*=/i.test(s))return 1;return (s.match(/<svg/gi)||[]).length!==1;}"
@@ -338,7 +407,7 @@
       return Promise.resolve(asked).then(function (ans) { return { cards: got.cards, ans: ans || { ok: false, why: "No model answered" } }; }, function () { return { cards: got.cards, ans: { ok: false, why: "No model answered" } }; });
     }).then(function (got) {
       var ans = got.ans || {}, reply = ans.ok ? splitReply(ans.text) : null;
-      if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered. The code is shown." });
+      if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered." + (skillFor(ask) ? " Graphics card " + skillFor(ask).id + "." : "") + " The code is shown." });
       else steps.push({ name: "Model", note: ans.why || "No model answered. The stage draws on its own." });
       var code = reply && reply.code ? reply.code : "";
       return checkCode(code, hooks, ask).then(function (c) {
@@ -381,6 +450,8 @@
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
     h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
     h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj,.blend" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
+    h += '<textarea data-media-q rows="2" placeholder="Ask about the picture, the light, the edit" aria-label="A question"></textarea>';
+    h += '<div class="tools"><button type="button" class="ghost" data-media-question="1">Ask</button></div><p data-media-answer></p>';
     h += '<ol data-media-steps></ol>';
     h += '<div data-media-stage style="min-height:96px;background:#0c0c0e;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden"></div>';
     h += '<pre data-media-code style="white-space:pre-wrap"></pre><p class="muted" data-media-note></p></article>';
@@ -499,7 +570,17 @@
       reader.onload = function () { openBytes(box, f, new Uint8Array(reader.result)); };
       reader.readAsArrayBuffer(f);
     };
+    var question = box.querySelector("[data-media-question]");
+    if (question) question.onclick = function () {
+      var q = (box.querySelector("[data-media-q]") || {}).value || "", ans = box.querySelector("[data-media-answer]");
+      if (ans) ans.textContent = "Asking.";
+      ask(q).then(function (r) {
+        if (!ans) return;
+        if (!r || !r.ok) { ans.textContent = r && r.why ? r.why : "No answer."; return; }
+        ans.textContent = (r.skill ? r.skill.id + " · " + r.skill.title + "\n" : "") + r.answer;
+      });
+    };
   }
 
-  W.MeridianMedia = { make: make, solve: solve, html: html, wire: wire, KINDS: KINDS };
+  W.MeridianMedia = { make: make, solve: solve, ask: ask, skillFor: skillFor, html: html, wire: wire, KINDS: KINDS };
 })(typeof window === "undefined" ? globalThis : window);
