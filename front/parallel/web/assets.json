@@ -71,6 +71,7 @@
   "modules/android-lab/meridian-android-eng.js": "lab/android/web/modules/android-lab/meridian-android-eng.js",
   "meridian-jobs.js": "phone/termux-jobs/web/meridian-jobs.js",
   "meridian-knowledge.js": "library/pack/web/meridian-knowledge.js",
+  "skill-cards.js": "library/pack/web/skill-cards.js",
   "meridian-secrets.js": "core/secrets/web/meridian-secrets.js",
   "meridian-learn.js": "library/learn-gate/web/meridian-learn.js",
   "meridian-cards.js": "library/card-search/web/meridian-cards.js",

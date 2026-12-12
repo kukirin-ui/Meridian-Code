@@ -13,6 +13,7 @@
   "fixer/sandbox",
   "library/learn-gate",
   "library/mind",
+  "library/pack",
   "render",
   "phone/termux-jobs"
  ],

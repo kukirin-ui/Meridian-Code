@@ -58,7 +58,12 @@ ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
 ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
 ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
-ok(/data-media-stage/.test(M.html()) && /data-media-steps/.test(M.html()) && /data-media-join/.test(M.html()) && /data-media-file/.test(M.html()), "the page has a stage, the steps, a join button and a file opener");
+ok(/data-media-stage/.test(M.html()) && /data-media-join/.test(M.html()) && /data-media-q/.test(M.html()) && /data-media-answer/.test(M.html()), "the page has a stage, a join button, and a box to ask");
+
+globalThis.SKILL_CARDS = { "G-17": { title: "Photo editing, compositing and photographic direction", body: "Match light direction when combining elements." } };
+const sk = M.skillFor("the composite must match the light");
+ok(sk && sk.id === "G-17" && /Match light/.test(sk.body), "a picture question picks the photo card", sk && sk.id);
+ok(M.skillFor("red circle") === null, "a plain mark is not forced onto a graphics card");
 
 function solveTests() {
   var saved = [], ran = false;
@@ -122,6 +127,9 @@ function solveTests() {
     });
   }).then(function (r) {
     ok(!ran && /no wall/.test(r.steps[3].note), "code that asks the network is not run");
+    return M.ask("the composite must match the light", { model: function (q, skill) { ok(skill && skill.id === "G-17" && /Match light/.test(skill.body), "the question is handed the photo card"); return { ok: true, text: "Match the light, and say that it is a composite." }; } });
+  }).then(function (r) {
+    ok(r.ok && r.answer.indexOf("Match the light") === 0 && r.skill.id === "G-17", "Ask returns the answer, not a picture");
     return M.solve("pdf", "x");
   }).then(function (r) { ok(!r.ok, "solve refuses an unknown kind"); });
 }
