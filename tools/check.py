@@ -87,6 +87,9 @@ def main():
     # Core's Termux bundle: the manifest names every file, and the archive it builds lists exactly those
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "termux_bundle.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # Core's Boot list: the same port.json, preset.env, model.json and jobs.json the stations own
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "topology_assets.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     everywhere = {a + "/" + n for a, ap in areas() for n in os.listdir(ap) if os.path.isfile(os.path.join(ap, n, "station.json"))}
     # layers (tools/layers.json): no station needs a station of a higher layer, except the listed, explained ones
     LAY = json.load(open(os.path.join(ROOT, "tools", "layers.json"), encoding="utf-8"))

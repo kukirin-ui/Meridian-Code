@@ -121,10 +121,11 @@ what changes (tlm.phone). Before, the device's names and the CPU's features rode
   `engine/bench-runner` Auto-tweak) ask the Vulkan llama.cpp sees in Termux, which can load another driver (vk_icd); the
   profile records the driver's answers to Android. Diagnose's `vulkaninfo` steps check the tool itself.
 - **Resolved for Gaming's page:** Gaming reads Core first. The chip and GPU come from the profile (`MeridianPlatform.caps()`),
-  memory, swap and the GPU clock from `MeridianTelemetry` while it is fresh, temperatures already did (front/gaming
-  `coreFacts`/`coreLive`, test corefirsttest.js). Each value says where it came from (`from`: core, core-profile, gaming).
-- **Open (needs your consent to remove):** `front/gaming` `GamingRead.facts()`/`probe()` stay as the reader for what Core does
-  not publish (CPU load, network rates, RAM Plus, zram, battery current, display) and as the fallback when Core is not
-  installed (each app works on its own). Removing them means Core first publishes those values in tlm.phone and Gaming
-  without Core shows less; not done without your yes.
+  memory, swap and the GPU clock from `MeridianTelemetry` while it is fresh, and CPU load (`cpuPct`, `load1`) and network
+  rates (`rx`, `tx`) when that reading published them (front/gaming `coreFacts`/`coreLive`, test corefirsttest.js).
+  `cpuPct` and the rates are computed in `core-telemetry.js` from two `tlm.phone` readings (`stat` jiffies and `net` counters).
+  The `cpu` field stays a temperature. Each value says where it came from (`from`: core, core-profile, gaming).
+- **Still the fallback (not removed):** `front/gaming` `GamingRead.facts()`/`probe()` stay for what Core does not publish
+  (RAM Plus, zram, battery current, display) and for everything when Core is not installed. Removing them would make
+  Gaming without Core show less. Not done.
 

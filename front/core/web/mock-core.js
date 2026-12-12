@@ -154,7 +154,7 @@
       { port: 8080, name: "main", role: "chat", owner: "chat", what: "Main model, seat 1: Chat's answers first, the Fixer's line 2.", keep: "demand", idle: 20, model: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", build: "gpu", ctx: "8192", health: "UP", paused: false },
       { port: 8081, name: "helper", role: "chat", owner: "chat", what: "Small helper: titles, routing, short answers.", keep: "demand", idle: 10, model: "Qwen3-1.7B-Q4_K_M.gguf", build: "cpu", ctx: "4096", health: "DOWN", paused: false },
       { port: 8084, name: "embedding", role: "embed", owner: "core", what: "The embedding model for Core's one search.", keep: "always", idle: 0, model: "embeddinggemma-300m-Q8_0.gguf", build: "cpu", ctx: "2048", health: "UP", paused: false },
-      { port: 8087, name: "litert", role: "chat", owner: "core", what: "LiteRT-LM: a small .litertlm model on the NPU, GPU or CPU, whichever loads it first", keep: "demand", idle: 3, model: "Qwen3-0.6B.litertlm", build: "litert", ctx: "4096", health: "DOWN", paused: false } ] };
+      { port: 8087, name: "litert", role: "chat", owner: "core", what: "LiteRT-LM: a small .litertlm model on the NPU, GPU or CPU, whichever loads it first", keep: "demand", idle: 3, model: "Qwen3-0.6B.litertlm", build: "litert", ctx: "4096", health: "DOWN", paused: false, pinned: true } ] };
     else if (method === "ports.start") r = { ok: true, id: "boot-" + a.port + "-1", note: "Core starts " + a.port + " if it fits in RAM" };
     else if (method === "ports.result") r = { ok: true, state: "waiting" };
     else if (method === "tlm.phone") r = mockTlm();
@@ -182,6 +182,7 @@
       else if (method === "platform.rebuild" || method === "platform.ensure") { mockPlat.at = Date.now(); r = mockPlat; }
       else if (method === "ports.deep") r = { ok: true, ports: [{ port: 8080, health: "UP", pid: 12345, ctx: 8192, anonMb: 2310, fileMb: 8900, model: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", foreign: false }, { port: 8081, health: "DOWN", pid: -1, ctx: 0, anonMb: 0, fileMb: 0, model: "", foreign: false }, { port: 8084, health: "UP", pid: 12399, ctx: 2048, anonMb: 380, fileMb: 330, model: "embeddinggemma-300m-Q8_0.gguf", foreign: false }] };
       else if (method === "ports.stop") r = { ok: true, note: "stop sent to " + a.port };
+      else if (method === "ports.fetch") r = { ok: true, note: "Qwen3-0.6B.litertlm already here" };
       else if (method === "elev.pair") r = String(a.code || "").length === 6 ? { ok: true, note: "paired" } : { ok: false, note: "the pairing code has six digits" };
       else r = { ok: false, why: "not connected" };
       if (typeof W[cb] === "function") W[cb](JSON.stringify(r));

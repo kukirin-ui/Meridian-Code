@@ -270,7 +270,7 @@
   function litertBackends() {
     var pr = call("platform.profile", {}), np = pr && pr.caps && pr.caps.npu;
     var npu = !np ? "NPU: not read yet" : np.usable ? "NPU usable" + (np.vendor ? " (" + np.vendor + ")" : "") : np.present ? "NPU present, not usable" + (np.why ? ": " + np.why : "") : "no NPU";
-    return npu + " → GPU → CPU. The NPU also needs its dispatch libraries in the port's dispatch folder and a model compiled for this chip.";
+    return npu + " → GPU → CPU. The NPU also needs the vendor's dispatch libraries in the port's dispatch folder and a model compiled for this chip. Setup creates that folder empty; Meridian does not ship the libraries or a chip model. The pinned file is the CPU and GPU model.";
   }
   function drawBoot() {
     if (!bridge()) return disconnected();
@@ -288,6 +288,7 @@
       if (d) rows.push(["Running", d.pid > 0 ? "pid " + d.pid + " · ctx " + d.ctx + " · " + d.anonMb + " MB RAM" + (d.model ? " · " + d.model : "") : d.foreign ? "another program holds the port" : "nothing"]);
       var acts = hl === "DOWN" ? '<button type="button" class="tw-b pri" data-port-start="' + p.port + '">Start</button>' : "";
       if (hl !== "DOWN") acts += '<button type="button" class="tw-b" data-port-stop="' + p.port + '">' + (stopArm === p.port ? "Tap again to stop" : "Stop") + "</button>";
+      if (p.pinned) acts += '<button type="button" class="tw-b" data-port-fetch="' + p.port + '">Download model</button>';
       h += box(p.port + " · " + (p.name || p.role), '<div class="u-note"><span class="u-dot ' + cls + '"></span> ' + esc(p.what || "") + "</div>" + kv(rows) + TW().acts(acts), p.role || "");
     });
     if (note) h += TW().pre(note);
@@ -719,6 +720,12 @@
     if (b.hasAttribute("data-port-start")) {
       var sp = Number(at("data-port-start")), sr = call("ports.start", { port: sp });
       note = sr && sr.ok ? sr.note + " (job " + sr.id + ")." : "Not started: " + ((sr && sr.why) || "no answer"); draw(); return;
+    }
+    if (b.hasAttribute("data-port-fetch")) {
+      var fp = Number(at("data-port-fetch"));
+      note = "downloading the model for " + fp + "…"; draw();
+      start("ports.fetch", { port: fp }, function (r) { note = r && r.ok ? r.note : "Not downloaded: " + ((r && r.why) || "no answer"); draw(); });
+      return;
     }
     if (b.hasAttribute("data-port-stop")) {
       var tp = Number(at("data-port-stop"));

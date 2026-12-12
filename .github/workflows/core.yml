@@ -39,6 +39,10 @@ jobs:
           unzip -l "$APK" | grep -F "assets/termux/meridian-setup.sh"
           unzip -l "$APK" | grep -F "assets/termux/models.json"
           unzip -l "$APK" | grep -F "assets/termux/search-up.sh"
+          unzip -l "$APK" | grep -F "assets/topology/jobs.json"
+          unzip -l "$APK" | grep -F "assets/topology/ports/8087/port.json"
+          unzip -l "$APK" | grep -F "assets/topology/ports/8087/preset.env"
+          unzip -l "$APK" | grep -F "assets/topology/ports/8087/model.json"
           python3 tools/termux_bundle.py --apk "$APK"
       - name: Sign a test copy with a throwaway key
         run: |

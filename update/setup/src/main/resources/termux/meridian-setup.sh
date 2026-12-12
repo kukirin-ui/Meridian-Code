@@ -16,6 +16,9 @@
 # A litert recipe (`litert VERSION`) installs LiteRT-LM's runtime instead: its Android arm64 wheel (litert-lm-api) in
 # ~/.meridian/ports/PORT/lib/python and the launcher ~/.meridian/ports/PORT/bin/litert-server, which runs
 # engine/start-port/script/litert-server.py with that runtime.
+# Every run installs the engine scripts to ~/.meridian/engine (they are the program, so they are always replaced) and
+# each shipped preset to ~/.meridian/ports/PORT/preset.env when that file is not already there. A LiteRT-LM port also
+# gets an empty dispatch folder and a cache folder. Vendor libraries are not in the bundle.
 #   cmake PORT RECIPE MODE [FLAGS...]
 #   search CARDS PORT
 #   retired PORT
@@ -376,11 +379,64 @@ json.dump(o, open(dest, "w"), separators=(",", ":"))
 PY
 }
 
+# The engine scripts and the shipped presets, from Core's bundle, on every run. The scripts are always replaced.
+# A preset is written only when the phone has none, so an edited one stays. A LiteRT-LM preset also gets an empty
+# dispatch folder (the vendor's libraries, not shipped) and a cache folder.
+install_ports() {
+  [ -f "$BUNDLE" ] || { echo "FAILED Core's bundle is missing"; return 1; }
+  local tmp src rel port b
+  tmp=$(mktemp -d) || return 1
+  tar -xzf "$BUNDLE" -C "$tmp" engine ports || { rm -rf "$tmp"; echo "FAILED Core's bundle did not unpack"; return 1; }
+  [ -d "$tmp/engine" ] || { rm -rf "$tmp"; echo "FAILED the engine scripts are not in Core's bundle"; return 1; }
+  mkdir -p "$M/engine"
+  find "$tmp/engine" -type f > "$tmp/files"
+  while IFS= read -r src; do
+    [ -n "$src" ] || continue
+    rel=${src#"$tmp/engine/"}
+    mkdir -p "$M/engine/$(dirname "$rel")" || { rm -rf "$tmp"; return 1; }
+    cp -f "$src" "$M/engine/$rel" || { rm -rf "$tmp"; return 1; }
+    case "$rel" in *.sh|*.py) chmod 755 "$M/engine/$rel" || { rm -rf "$tmp"; return 1; } ;; esac
+  done < "$tmp/files"
+  for rel in \
+    start-port/script/start.sh \
+    start-port/script/litert-server.py \
+    start-port/script/fetch-model.sh \
+    stop-port/script/stop.sh \
+    port-health/script/health.sh \
+    fit/script/decide.sh \
+    port-preset/script/check.sh
+  do
+    [ -f "$M/engine/$rel" ] || { rm -rf "$tmp"; echo "FAILED the engine scripts are not in Core's bundle"; return 1; }
+  done
+  if [ -d "$tmp/ports" ]; then
+    find "$tmp/ports" -mindepth 2 -maxdepth 2 -name preset.env > "$tmp/presets"
+    while IFS= read -r src; do
+      [ -n "$src" ] || continue
+      port=$(basename "$(dirname "$src")")
+      case "$port" in *[!0-9]*|"") continue ;; esac
+      mkdir -p "$M/ports/$port" || { rm -rf "$tmp"; return 1; }
+      b=$(sed -n "s/^BUILD='\([^']*\)'.*/\1/p" "$src" | head -n 1)
+      if [ "$b" = litert ]; then mkdir -p "$M/ports/$port/dispatch" "$M/ports/$port/cache"; fi
+      if [ ! -f "$M/ports/$port/preset.env" ]; then cp "$src" "$M/ports/$port/preset.env" || { rm -rf "$tmp"; return 1; }; fi
+    done < "$tmp/presets"
+  fi
+  rm -rf "$tmp"
+  echo "OK engine"
+}
+
 if [ "${1:-}" = "--build" ]; then
   [ -n "${2:-}" ] && load_want "$2"
   mkdir -p "$M"
   build_bins || exit 1
   merge_built || exit 1
+  exit 0
+fi
+
+if [ "${1:-}" = "--place" ]; then
+  BUNDLE=${2:?bundle}
+  mkdir -p "$M"
+  install_ports || exit 1
+  echo "PLACED"
   exit 0
 fi
 
@@ -462,6 +518,8 @@ fi
 build_bins || exit 1
 
 step 2 "Meridian's search tools and knowledge cards, from Core"
+# before tools_ok deletes the bundle: the engine and the presets have to land even when search is already installed
+install_ports || exit 1
 if tools_ok; then echo "OK tools"; rm -f "$BUNDLE"
 else
   R="$M/repo"; rm -rf "$R.new"; mkdir -p "$R.new"
@@ -471,16 +529,10 @@ else
   echo "OK tools"
 fi
 
-# fetch NAME URL SHA SIZE DEST: a pinned file, resumed if cut off, checked before it is used
+# fetch NAME URL SHA SIZE DEST: a pinned file, resumed if cut off, checked before it is used.
+# The one implementation is the engine script installed above (engine/start-port/script/fetch-model.sh).
 fetch() {
-  local name=$1 url=$2 sha=$3 size=$4 dest=$5 part="$5.part"
-  if [ -f "$dest" ] && [ "$(wc -c < "$dest" | tr -d ' ')" = "$size" ] && [ "$(sha256sum "$dest" | cut -c1-64)" = "$sha" ]; then echo "OK $name (already here)"; return 0; fi
-  ( while [ ! -f "$part.done" ]; do sleep 2; [ -f "$part" ] && echo "PROGRESS $(wc -c < "$part" | tr -d ' ') $size"; done ) & local watch=$!
-  local ok=1; for i in 1 2 3 4 5; do curl -fsSL --retry 3 -C - -o "$part" "$url" && { ok=0; break; }; sleep 5; done
-  touch "$part.done"; wait $watch 2>/dev/null; rm -f "$part.done"
-  [ $ok = 0 ] || { echo "WARN $name: download stopped (it continues where it stopped next time)"; return 1; }
-  [ "$(wc -c < "$part" | tr -d ' ')" = "$size" ] && [ "$(sha256sum "$part" | cut -c1-64)" = "$sha" ] || { rm -f "$part"; echo "WARN $name did not match its checksum, so it was not used"; return 1; }
-  mv "$part" "$dest"; echo "OK $name"
+  sh "$M/engine/start-port/script/fetch-model.sh" "$@"
 }
 # the manifest: one line per file, "name url sha size", in sections; Core writes it (python reads the JSON)
 files() { python3 -c 'import json,sys; [print(f["name"],f["url"],f["sha"],f["size"]) for f in json.load(open(sys.argv[1]))[sys.argv[2]]]' "$MANIFEST" "$1"; }

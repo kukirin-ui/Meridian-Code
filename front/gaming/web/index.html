@@ -1041,10 +1041,11 @@ function esc(s) {
     return "&" + "quot;";
   });
 }
-/* Core first (DUPLICATES C7): what the phone is comes from Core's profile (MeridianPlatform, prm.platform) and memory, swap
-   and the GPU clock from Core's readings (MeridianTelemetry, tlm.phone) while they are fresh. Gaming's own reader
-   (MeridianPhone.status/probe) still gives what Core does not publish (CPU load, network rates, RAM Plus, zram, battery
-   current, display) and everything when Core is not there. p.from / s.from say which one a value came from. */
+/* Core first (DUPLICATES C7): what the phone is comes from Core's profile (MeridianPlatform, prm.platform). Memory, swap
+   and the GPU clock come from Core's readings (MeridianTelemetry, tlm.phone) while they are fresh, and so do CPU load
+   (cpuPct, load1) and network rates (rx, tx) once Core has published them. Gaming's own reader (MeridianPhone.status/probe)
+   still gives what Core does not publish (RAM Plus, zram, battery current, display) and everything when Core is not there.
+   p.from / s.from say which one a value came from. */
 function coreCaps() { try { const c = window.MeridianPlatform && MeridianPlatform.caps(); return c && (c.soc || c.gpu) ? c : null; } catch (e) { return null; } }
 function coreFacts(s) {
   const c = coreCaps(); if (!s || !c) return s;
@@ -1061,6 +1062,10 @@ function coreLive(p) {
     if (d.swapTotal != null) { p.swapTotal = Number(d.swapTotal) * 1024; p.swapFree = Number(d.swapFree || 0) * 1024; }
     let k = null; try { k = MeridianTelemetry.clocks(); } catch (e) { k = null; }
     if (k && k.gpu && k.gpu.now > 0) p.gpuHz = k.gpu.now;
+    if (d.cpuPct != null && d.cpuPct !== "") p.cpuPct = Number(d.cpuPct);
+    if (d.rx != null) p.rx = Number(d.rx);
+    if (d.tx != null) p.tx = Number(d.tx);
+    if (d.load1 != null && d.load1 !== "") p.load1 = d.load1;
     p.from = "core";
   } else if (c) p.from = "core-profile"; else p.from = "gaming";
   return p;
