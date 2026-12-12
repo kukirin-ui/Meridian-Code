@@ -97,4 +97,15 @@ public final class WakeShellTest {
         meminfo(9000, 0); Files.delete(home.resolve(".meridian/ports/" + port + "/preset.env"));
         assertEquals("NOWAKE\n", wake(fit(1000)));
     }
+
+    @Test public void fitOffStartsWithoutAReading() throws Exception {
+        meminfo(500, 0);
+        Files.writeString(home.resolve(".meridian/fit.off"), "");
+        String out = wake(null);
+        assertTrue(out.startsWith("FITOFF\n"));
+        assertTrue(out.contains("STARTED " + home + "/.meridian/ports/" + port + "/preset.env\n"));
+        assertTrue(wake(fit(9000)).startsWith("FITOFF\n"));   // would be NOFIT with the check on
+        Files.delete(home.resolve(".meridian/fit.off"));
+        assertEquals("UNKNOWN NO_FIT_ASKED\n", wake(null));
+    }
 }

@@ -144,6 +144,14 @@ public class CoreActivity extends Activity {
                 case "ports.shipped": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.shipped(c, pt); }
                 case "ports.get": { int pt = a.optInt("port"); if (pt < 1024 || pt > 65535) return no("which port?"); return com.meridian.core.work.CorePorts.get(c, pt, a.optString("id"), a.optString("link")); }
                 case "ports.files": return com.meridian.core.work.CorePorts.files(c, a.optString("op"), a.optString("name"));
+                case "ports.fit": return com.meridian.core.work.CorePorts.fit(c, a.optString("op"));
+                case "ports.browse": {
+                    android.net.Uri u = android.net.Uri.parse(a.optString("url"));
+                    if (!"https".equals(u.getScheme()) || u.getUserInfo() != null || !"huggingface.co".equals(u.getHost())) return no("only huggingface.co");
+                    final android.net.Uri open = u;
+                    runOnUiThread(() -> { try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, open).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { } });
+                    return new JSONObject().put("ok", true).put("note", "opened Hugging Face").toString();
+                }
                 /* the live readings, leased like an app's (tlm.phone) */
                 case "tlm.phone": { String ph = com.meridian.core.work.CoreReadings.phone(c); return ph != null ? ph : no("no reading yet"); }
                 /* wireless debugging (phone/elevation): what the shell-level profile and the live readings need */
@@ -211,7 +219,7 @@ public class CoreActivity extends Activity {
     }
 
     static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m)
-        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m); }
+        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "ports.fit".equals(m); }
 
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {

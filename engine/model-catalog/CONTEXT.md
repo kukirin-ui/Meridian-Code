@@ -31,5 +31,8 @@ model records
   (gguf for llama.cpp ports, litertlm for LiteRT-LM ports), role (chat, embedding, rerank), licence and why it is there.
   Read 2026-12-12: Gemma 4 E2B and E4B and Qwen3 0.6B for LiteRT-LM; Qwen3.5 0.8B, 4B and 9B and Gemma 4 E4B as GGUF;
   Qwen3 Embedding 0.6B and EmbeddingGemma 300M; Qwen3 Reranker 0.6B. tools/topology_assets.py puts it in Core's APK.
-- Any other model: Boot's link field (core/work HfLink): one .gguf or .litertlm file on huggingface.co; the size and
-  SHA-256 Hugging Face gives for it pin the download the same way. Gated repositories (a sign-in) are not reached.
+  The same day a HEAD of each file was read again: X-Linked-ETag still matches every pin. The short id in the CDN
+  redirect path is not the checksum.
+- Any other model is a file the owner puts in ~/models. Boot opens Hugging Face for that port's kind (core-models.js);
+  it does not ask for a pasted link. HfLink still pins a link if one is given to ports.get. Gated repositories (a sign-in)
+  are not reached.

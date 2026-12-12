@@ -9,7 +9,7 @@
   var LOOK_KEY = "meridian-core-uefi";
   var DEF = { style: "neon", scale: 85, motion: "auto", lights: "on" };
   var STYLES = [["neon", "Neon"], ["classic", "Classic"], ["amber", "Amber"], ["matrix", "Matrix"], ["light", "Light"]];
-  var mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0;
+  var mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -36,7 +36,7 @@
     about: "Core's version, uptime and memory, as Core reports them.",
     platform: "The Hardware Capability Profile: what this phone is and can do, built once by Core. Each row says where its value came from.",
     monitor: "Live readings from Core (every 2 s while this screen is open). They are not stored here.",
-    boot: "The model servers Core routes to, in port order: how each starts, whether it answers, and what runs there. Start checks RAM first.",
+    boot: "The model servers Core routes to, in port order: how each starts, whether it answers, and what runs there. Start checks RAM first, unless Fit is off.",
     health: "What Core found, and what it can repair. Read mode only reports; Write mode lets Core repair.",
     survival: "Core's state from what it can check, and which writes the Mind takes now.",
     knowledge: "What Core knows: the Mind's records by kind and trust, what upkeep would find, and the fixes the apps proved.",
@@ -281,8 +281,11 @@
     var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
     var CM = W.CoreModels; if (CM) CM.load(modelsCtx());
     var up = s.ports.filter(function (p) { return p.health !== "DOWN"; }).length;
-    var h = box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. Start goes through Core's wake job: it checks the model fits in RAM before anything starts.</div>"
-      + TW().acts('<button type="button" class="tw-b" data-ports="refresh">Look again</button><button type="button" class="tw-b" data-ports="deep">Read processes</button>'), deep ? "processes read" : "");
+    if (fitOn === null && !fitAsk) { fitAsk = true; start("ports.fit", {}, function (r) { fitAsk = false; if (r && r.ok) fitOn = !!r.on; if (panel === "boot") draw(); }); }
+    var fitWord = fitOn === null ? "…" : fitOn ? "on" : "off";
+    var ram = fitOn === false ? "Fit is off: Start does not check RAM." : "Start goes through Core's wake job: it checks the model fits in RAM before anything starts.";
+    var h = box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. " + ram + "</div>"
+      + TW().acts('<button type="button" class="tw-b" data-ports="refresh">Look again</button><button type="button" class="tw-b" data-ports="deep">Read processes</button><button type="button" class="tw-b" data-ports="fit">Fit: ' + fitWord + "</button>"), deep ? "processes read" : "");
     s.ports.forEach(function (p) {
       var d = dm[p.port], hl = p.health || "DOWN", cls = hl === "UP" ? "ok" : hl === "DOWN" ? "" : "warn";
       var rows = [["State", hl + (p.paused ? " · paused for a game" : "")], ["Starts", KEEP[p.keep] || p.keep], ["Sleeps after", p.idle ? p.idle + " min idle" : ""],
@@ -719,7 +722,14 @@
     if (b.hasAttribute("data-discard")) { pend = {}; applyLook(); note = "Discarded."; draw(); return; }
     if (b.hasAttribute("data-defaults")) { Object.keys(DEF).forEach(function (key) { if (String(look[key]) !== String(DEF[key])) pend["look." + key] = DEF[key]; else delete pend["look." + key]; }); applyLook(); draw(); return; }
     if (b.hasAttribute("data-ports")) {
-      if (at("data-ports") === "refresh") { note = ""; draw(); return; }
+      var pop = at("data-ports");
+      if (pop === "refresh") { note = ""; draw(); return; }
+      if (pop === "fit") {
+        var next = fitOn === false ? "on" : "off";
+        note = next === "off" ? "turning Fit off…" : "turning Fit on…"; draw();
+        start("ports.fit", { op: next }, function (r) { if (r && r.ok) fitOn = !!r.on; note = r && r.ok ? r.note : "Fit was not changed: " + ((r && r.why) || "no answer"); draw(); });
+        return;
+      }
       note = "reading in Termux…"; draw();
       start("ports.deep", {}, function (r) { deep = r && r.ports ? r : null; note = r && r.ports ? "" : "Not read: " + ((r && r.why) || "no answer"); draw(); });
       return;
@@ -727,7 +737,8 @@
     if (W.CoreModels && W.CoreModels.click(b, modelsCtx())) return;
     if (b.hasAttribute("data-port-start")) {
       var sp = Number(at("data-port-start")), sr = call("ports.start", { port: sp });
-      note = sr && sr.ok ? sr.note + " (job " + sr.id + ")." : "Not started: " + ((sr && sr.why) || "no answer"); draw(); return;
+      var sn = sr && sr.ok ? (fitOn === false ? "Fit is off: Core starts " + sp + " without a RAM check" : sr.note) : "";
+      note = sr && sr.ok ? sn + " (job " + sr.id + ")." : "Not started: " + ((sr && sr.why) || "no answer"); draw(); return;
     }
     if (b.hasAttribute("data-port-fetch")) {
       var fp = Number(at("data-port-fetch"));

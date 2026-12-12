@@ -92,7 +92,9 @@ public final class Residency {
      * guess). Else the decision is made again on the phone at that moment (engine/fit/script/decide.sh, Fit.status's rule)
      * with what is free then; when it is not FIT, the other demand servers stop first (never an always or manual one) and it
      * is decided once more. FIT starts; TIGHT starts only when the owner allows it (else TIGHT need free); NOFIT need free.
-     * RAM Plus is not counted. The start itself is engine/start-port's, whose last line follows.
+     * RAM Plus is not counted. The owner turns that check off with a file ~/.meridian/fit.off (absent means on): the port
+     * starts and the line is FITOFF, with no reading of what the model needs. The start itself is engine/start-port's,
+     * whose last line follows.
      * MERIDIAN_MEMINFO (tests) reads another meminfo; MERIDIAN_ENGINE where the engine stations are installed.
      */
     public String wakeScript(int port, String engineJson, Fit.Result fit) {
@@ -100,7 +102,8 @@ public final class Residency {
         for (Table.Server s : table.servers) if (s.port != port && "demand".equals(keep(s.port, engineJson))) stop.append(stop.length() > 0 ? " " : "").append(s.port);
         String head = "P=\"$HOME/.meridian/ports/" + port + "/preset.env\"; E=\"${MERIDIAN_ENGINE:-$HOME/.meridian/engine}\"; MI=${MERIDIAN_MEMINFO:-/proc/meminfo}\n"
             + "curl -s -m 2 http://127.0.0.1:" + port + "/health 2>/dev/null | grep -q ok && { echo READY; echo UP; exit 0; }\n"
-            + "[ -f \"$P\" ] || { echo NOWAKE; exit 0; }\n";
+            + "[ -f \"$P\" ] || { echo NOWAKE; exit 0; }\n"
+            + "[ -f \"$HOME/.meridian/fit.off\" ] && { echo FITOFF; sh \"$E/start-port/script/start.sh\" \"$P\"; exit 0; }\n";
         if (fit == null || fit.needMb < 0) return head + "echo \"UNKNOWN " + (fit == null ? "NO_FIT_ASKED" : fit.reason) + "\"\n";
         return head
             + "NEED=" + fit.needMb + "; MARGIN=" + fit.marginMb + "; CAP=" + fit.capMb + "; TIGHT=" + (fit.allowTight ? 1 : 0) + "\n"
