@@ -45,5 +45,8 @@ lock is held), done / total (.progress.json) and, when a build stopped, "problem
 from the last lines of ~/.meridian/index-build.log with plain patterns (no model, no network): connection refused or
 HTTP 5xx → start-embedding; Incomplete or done < total → resume; dimension changed → fresh; No space → space; no pack →
 setup; another traceback → fresh. GET /buildlog gives the last 60 lines; POST /rebuild {"fresh": true|false} runs the
-builder now. Core reaches all three through CorePorts.search / searchFix (Java HTTP on 127.0.0.1); Boot draws them and
-polls every 3 s while a build runs.
+builder now. Core reaches all three through CorePorts.search / searchFix (Java HTTP on 127.0.0.1). The problem is a
+finding of Core's repair desk (care/maintenance, SelfCheck: index:resume, index:start-embedding, index:fresh,
+index:setup, index:space): Health lists it, every repair is a Trust Ledger record, and in read-write mode Core goes on
+or starts the embedding port by itself (starting over only on a tap). Boot's Search index box shows the progress and
+the log and its buttons go through the same repair (health.repair); it polls every 3 s while a build runs.

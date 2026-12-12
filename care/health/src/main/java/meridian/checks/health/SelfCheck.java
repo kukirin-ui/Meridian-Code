@@ -55,6 +55,10 @@ public final class SelfCheck {
         m.put("termuxagain", "Run Termux's part of setup again: it reinstalls what is missing (models already on the phone stay)");
         m.put("setup", "Continue setup: a damaged download is fetched again and checked");
         m.put("world", "Start this model server again with its own settings");
+        m.put("index:resume", "Go on with the search index's build where it stopped");
+        m.put("index:fresh", "Build the search index again from the start");
+        m.put("index:start-embedding", "Start the embedding port; the build then goes on");
+        m.put("index:setup", "Continue setup: it puts the knowledge pack in place");
         FIX_TEXT = Collections.unmodifiableMap(m);
     }
 
@@ -88,6 +92,9 @@ public final class SelfCheck {
         public List<SetupStep> setup = List.of();
         public boolean termuxInstalled, termuxPermitted = true, termuxApi = true, externalApps = true;
         public String searchWhy = ""; public boolean searchUp;
+        /** the search server's own reading of its build log: the problem in words and the fix it names (resume, fresh,
+         *  start-embedding, space, setup); empty when the index is fine or a build is running */
+        public String indexProblem = "", indexFix = "";
         public List<Crash> crashes = List.of(); public long crashSeen;
         public List<Err> errors = List.of(); public Map<String, Long> errorRepairedAt = Map.of();
         public List<AppState> roster = List.of();
@@ -144,6 +151,13 @@ public final class SelfCheck {
             out.add(new Finding("search", 2, "Search by meaning could not be started.", "Core keeps it running by itself; " + (f.searchWhy.matches("(?s).*[A-Za-z0-9].*")
                 ? "this time Termux said: " + f.searchWhy.trim() : "this time Termux gave no answer: it may not be running, or Meridian may not be allowed to run commands in it (Core's helper or Termux's permission).")
                 + " Plain word search still works.", "Try to start it again in Termux and wait until it answers", true, null));
+        /* 5b the search index's build: the search server read its log on the phone and named the fix. Going on and starting
+           the embedding port are safe for Core to do by itself; starting over throws the progress away, so only on a tap */
+        if (f.searchUp && !f.indexFix.isEmpty()) {
+            String id = "index:" + f.indexFix, fix = FIX_TEXT.get(id);
+            out.add(new Finding(id, 1, "The search index needs a fix.", f.indexProblem + " Plain word search works meanwhile.", fix,
+                fix != null && !"index:fresh".equals(id), fix == null ? "Core › Boot › Models: empty the trash, then look again" : null));
+        }
         /* 6 Termux's run permission */
         if (f.termuxInstalled && !f.termuxApi)
             out.add(new Finding("termuxapi", 2, "Termux:API is not installed.", "Phone features need Termux:API, from the same place as Termux.", null, false,

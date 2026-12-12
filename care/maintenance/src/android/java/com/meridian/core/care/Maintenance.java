@@ -109,6 +109,10 @@ public final class Maintenance {
         f.termuxPermitted = c.checkSelfPermission("com.termux.permission.RUN_COMMAND") == PackageManager.PERMISSION_GRANTED;
         f.externalApps = MeridianSetup.externalApps(c);
         f.searchWhy = prefs(c).getString("searchWhy", ""); f.searchUp = searchUp();
+        if (f.searchUp) try {   /* the search server's own reading of its build log (CorePorts.search: 8086's /health) */
+            JSONObject b = new JSONObject(com.meridian.core.work.CorePorts.search(c)).optJSONObject("build");
+            if (b != null && !b.optBoolean("running")) { f.indexProblem = b.optString("problem"); f.indexFix = f.indexProblem.isEmpty() ? "" : b.optString("fix"); }
+        } catch (Throwable ignored) { }
         List<SelfCheck.Crash> crashes = new ArrayList<>();
         for (String v : FamilyDataProvider.values(c, "crash")) try { JSONObject r = new JSONObject(v); crashes.add(new SelfCheck.Crash(r.optString("app"), r.optLong("at"), r.optString("what"))); } catch (Throwable ignored) { }
         f.crashes = crashes; f.crashSeen = crashSeen(c);
@@ -264,10 +268,16 @@ public final class Maintenance {
                 if (w != null && w.startsWith(SelfCheck.STILL_LOADING)) searchLoading = true;
             }
             else if ("crash".equals(id)) { seeCrashes(c); note = "marked as seen"; }
+            else if ("index:setup".equals(id)) { MeridianSetup.tick(c, false); note = "setup continues"; }
+            else if (id.startsWith("index:")) {
+                JSONObject x = new JSONObject(com.meridian.core.work.CorePorts.searchFix(c, id.substring(6)));
+                if (!x.optBoolean("ok")) return r.put("ok", false).put("why", x.optString("why", "the search port did not take it"));
+                note = x.optString("note", "the build runs again");
+            }
             else return r.put("ok", false).put("why", "Core has no repair for this; see where to tap");
             Boolean still = Boolean.FALSE;
             if (id.startsWith("setup:")) still = !note.startsWith("done");
-            else if ("termuxagain".equals(id) || "setup".equals(id) || id.startsWith("inv:") || searchLoading) still = null;   /* started; the next look decides */
+            else if ("termuxagain".equals(id) || "setup".equals(id) || id.startsWith("inv:") || id.startsWith("index:") || searchLoading) still = null;   /* started; the next look decides */
             else for (Finding f : look(c)) if (f.id.equals(id)) still = Boolean.TRUE;
             Recovery.Outcome o = Recovery.of(true, false, false, true, still);
             boolean ok = o == Recovery.Outcome.PASS;

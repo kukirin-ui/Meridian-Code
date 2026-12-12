@@ -129,4 +129,20 @@ public class SelfCheckTest {
         f.errors = List.of(new SelfCheck.Err("Core · log", NOW - 3000, "java.lang.OutOfMemoryError"));
         assertEquals(List.of("err:memory"), ids(SelfCheck.look(f)));
     }
+
+    @Test public void theSearchIndexBuildIsAFindingWithTheFixTheServerNamed() {
+        SelfCheck.Facts f = healthy(); f.searchUp = true;
+        f.indexProblem = "The embedding port did not answer, so the build could not go on."; f.indexFix = "start-embedding";
+        SelfCheck.Finding x = SelfCheck.look(f).get(0);
+        assertEquals("index:start-embedding", x.id);
+        assertTrue(x.auto); assertTrue(x.why.startsWith("The embedding port did not answer"));
+        f.indexFix = "fresh";
+        x = SelfCheck.look(f).get(0);
+        assertEquals("index:fresh", x.id); assertFalse(x.auto);   /* starting over throws progress away: only on a tap */
+        f.indexFix = "space";
+        x = SelfCheck.look(f).get(0);
+        assertNull(x.fix); assertTrue(x.where.contains("empty the trash"));
+        f.searchUp = false;   /* search down is its own finding; the index waits */
+        assertEquals(List.of(), ids(SelfCheck.look(f)));
+    }
 }
