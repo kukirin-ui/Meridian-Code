@@ -1,9 +1,10 @@
 /* MEDIA_STAGE  meridian-media.js: the media engine's page, the same kind of page the Fixer and Lab have.
-   One stage. A task is four steps: the task, the knowledge tree, one model job named media (Core picks the server),
-   then the picture. It never names a port, a model file or a setting. It does not run the code it shows.
-   A word it does not know is not drawn.
+   One stage. A task asks the knowledge tree for the card text (MeridianKnowledge.forModelAsync, then learned cards),
+   then one model job named media through MeridianJobs. Core picks the server. JavaScript is syntax-checked in the
+   Sandbox and not executed. A clean SVG is checked there and shown. A pass is an outcome and a learned card.
+   It never names a port, a model file or a setting. A word it does not know is not drawn.
      MeridianMedia.make(kind, ask) -> { ok, kind, code, png, frames, svg, hz, note, why }
-     MeridianMedia.solve(kind, ask, hooks) -> Promise of that, plus steps and cards. hooks.tree and hooks.model stand in for the page.
+     MeridianMedia.solve(kind, ask, hooks) -> Promise of that, plus steps and cards.
      MeridianMedia.html()          the page
      MeridianMedia.wire(root)      its buttons, after the page is drawn */
 (function (W) {
@@ -183,25 +184,44 @@
   }
 
   function cardLine(c) { return String((c && (c.title || c.id)) || "").replace(/\s+/g, " ").trim().slice(0, 80); }
-  function treeFind(ask) {
-    if (W.MeridianCards && typeof W.MeridianCards.find === "function") return W.MeridianCards.find(ask, 3);
-    if (W.MeridianKnowledge && typeof W.MeridianKnowledge.search === "function") {
-      var r = W.MeridianKnowledge.search(ask, { limit: 3, all: true }) || [];
-      return (Array.isArray(r) ? r : []).map(function (h) { return h.card || h; });
+  function packFrom(list) {
+    if (list && !Array.isArray(list) && (list.text || list.used)) {
+      var cards = (list.used || []).map(function (id) { return { id: String(id), title: String(id) }; });
+      cards.text = String(list.text || "");
+      return { cards: cards };
     }
-    return null;
+    if (list == null) return { missing: true, cards: [] };
+    var cards = (Array.isArray(list) ? list : []).map(function (c) { return { id: String((c && c.id) || ""), title: cardLine(c) }; }).filter(function (c) { return c.title; }).slice(0, 3);
+    return { cards: cards };
   }
-  function cardsOf(ask, hooks) {
+  function packOf(ask, hooks) {
     return new Promise(function (resolve) {
       try {
-        var found = hooks && hooks.tree ? hooks.tree(ask) : treeFind(ask);
-        if (found == null && !(hooks && hooks.tree)) { resolve({ missing: true, cards: [] }); return; }
-        Promise.resolve(found).then(function (list) {
-          var cards = (Array.isArray(list) ? list : []).map(function (c) { return { id: String((c && c.id) || ""), title: cardLine(c) }; }).filter(function (c) { return c.title; }).slice(0, 3);
+        if (hooks && hooks.tree) { Promise.resolve(hooks.tree(ask)).then(function (list) { resolve(packFrom(list)); }, function () { resolve({ failed: true, cards: [] }); }); return; }
+        var KN = W.MeridianKnowledge, ML = W.MeridianLearn;
+        if (!KN || (typeof KN.forModelAsync !== "function" && typeof KN.forModel !== "function")) { resolve({ missing: true, cards: [] }); return; }
+        var call = typeof KN.forModelAsync === "function" ? KN.forModelAsync(ask, 0, { methods: true, brief: false }) : KN.forModel(ask, 0, { methods: true, brief: false });
+        Promise.resolve(call).then(function (fm) {
+          fm = fm || { text: "", used: [], noCard: true };
+          var learned = "", lids = [];
+          try { if (ML && typeof ML.forModel === "function") { var lc = ML.forModel(ask, 2400); if (lc && lc.used && lc.used.length) { learned = lc.text; lids = lc.used; } } } catch (e) { }
+          var text = [fm.noCard ? "" : fm.text, learned].filter(Boolean).join("\n\n");
+          if (!text) { resolve({ cards: [] }); return; }
+          var cards = (fm.used || []).map(function (id) { var c = typeof KN.card === "function" ? KN.card(id) : null; return { id: String(id), title: cardLine(c || { id: id }) || String(id) }; });
+          lids.forEach(function (id) { cards.push({ id: String(id), title: String(id) }); });
+          cards.text = text;
           resolve({ cards: cards });
         }, function () { resolve({ failed: true, cards: [] }); });
       } catch (e) { resolve({ failed: true, cards: [] }); }
     });
+  }
+  function treeNote(got) {
+    if (got.missing) return "The knowledge tree is not on this page.";
+    if (got.failed) return "The knowledge tree did not answer.";
+    if (!got.cards.length && !(got.cards && got.cards.text)) return "The tree has nothing on this task.";
+    var titles = got.cards.map(function (c) { return c.title; }).filter(Boolean).slice(0, 3).join("; ");
+    if (got.cards.text) return (titles || "Cards") + ". The card text goes to the model, sized for it.";
+    return (titles || "Cards") + ".";
   }
   function splitReply(text) {
     var t = String(text || "").replace(/\r/g, "");
@@ -212,38 +232,78 @@
   }
   function promptFor(kind, ask, cards) {
     var s = "Kind: " + kind + "\nTask: " + String(ask || "").slice(0, 1600);
-    if (cards && cards.length) s += "\nKnowledge tree:\n" + cards.map(function (c) { return "- " + c.title; }).join("\n");
+    if (cards && cards.text) s += "\n\n" + String(cards.text).slice(0, 8000);
+    else if (cards && cards.length) s += "\nKnowledge tree:\n" + cards.map(function (c) { return "- " + c.title; }).join("\n");
     return s;
   }
+  function textOf(raw) {
+    var text = "";
+    try { var j = JSON.parse(raw || "{}"); var m = (((j.choices || [])[0] || {}).message) || {}; text = String(m.content || j.content || ""); }
+    catch (e) { text = String(raw || ""); }
+    return text;
+  }
   function coreAsk(user) {
-    var Bus = W.MeridianBus, Work = W.MeridianWork, Data = W.MeridianData;
-    if (!Bus || !Work || !Data || typeof Work.start !== "function" || typeof Bus.read !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
-    try { if (typeof Work.available === "function" && Work.available() !== "1") return Promise.resolve({ ok: false, why: "Core is not installed, or Parallel may not use it yet" }); }
-    catch (e) { return Promise.resolve({ ok: false, why: "Core is not installed, or Parallel may not use it yet" }); }
-    var id = "md" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    var body = { model: "local", stream: false, temperature: 0.2, max_tokens: 700, messages: [
+    var J = W.MeridianJobs;
+    if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
+    var body = { model: "local", stream: false, temperature: 0.2, max_tokens: 4096, messages: [
       { role: "system", content: "You are Meridian's media engine. Reply in exactly two parts.\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nKnown words: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf the task is not one of those pictures, DRAW is NONE. Do not claim a file was rendered." },
       { role: "user", content: String(user || "") }
     ]};
-    var spec = JSON.stringify({ job: "media", path: "/v1/chat/completions", body: JSON.stringify(body) });
-    var started; try { started = Work.start("http", id, spec); } catch (e2) { started = ""; }
-    if (started !== "ok") return Promise.resolve({ ok: false, why: "Core did not take the job" });
-    return new Promise(function (resolve) {
-      var n = 0, t = setInterval(function () {
-        var rec = null; try { var e = Bus.read("tlm.work.parallel", id); rec = e ? e.data : null; } catch (e3) { rec = null; }
-        if (rec && rec.state && rec.state !== "running") {
-          clearInterval(t);
-          if (rec.state !== "done") { resolve({ ok: false, why: String(rec.err || "The model did not answer").slice(0, 200) }); return; }
-          var text = "";
-          try { var j = JSON.parse(rec.text || "{}"); var m = (((j.choices || [])[0] || {}).message) || {}; text = String(m.content || j.content || ""); }
-          catch (e4) { text = String(rec.text || ""); }
-          if (!text.trim()) { resolve({ ok: false, why: "The model sent an empty answer" }); return; }
-          resolve({ ok: true, text: text });
-          return;
-        }
-        if (++n > 60) { clearInterval(t); try { if (Work.cancel) Work.cancel(id); } catch (e5) { } resolve({ ok: false, why: "The model did not answer in time" }); }
-      }, 700);
-    });
+    return J.model("media", "/v1/chat/completions", body, { prefix: "md" }).then(function (r) {
+      if (!r || !r.ok) return { ok: false, why: String((r && r.err) || "The model did not answer").slice(0, 200) };
+      var text = textOf(r.text);
+      return text.trim() ? { ok: true, text: text } : { ok: false, why: "The model sent an empty answer" };
+    }, function () { return { ok: false, why: "The model did not answer" }; });
+  }
+  var SVG_CHECK = "var fs=require(\"fs\");var t=fs.readFileSync(\"pic.svg\",\"utf8\");"
+    + "function bad(s){if(!/^(\\s*<\\?xml[^>]*>\\s*)?<svg[\\s>]/i.test(s))return 1;if(/<script|foreignObject|javascript:|on[a-z]+\\s*=/i.test(s))return 1;return (s.match(/<svg/gi)||[]).length!==1;}"
+    + "if(bad(t)){console.log(\"FAIL\");process.exit(1);}console.log(\"OK\");\n";
+  function classify(code) {
+    var t = String(code || "").trim();
+    if (!t) return "";
+    if (/^(?:\s*<\?xml[^>]*>\s*)?<svg[\s>]/i.test(t)) return /<script|foreignObject|javascript:|on[a-z]+\s*=/i.test(t) || (t.match(/<svg/gi) || []).length !== 1 ? "svg-bad" : "svg";
+    if (/^(?:function |const |let |var |class |import |export )\b/m.test(t) || /=>/.test(t)) return "javascript";
+    return "";
+  }
+  function checkCode(code, hooks) {
+    var kind = classify(code);
+    if (!String(code || "").trim()) return Promise.resolve({ ran: false, why: "No model code to check." });
+    if (!kind) return Promise.resolve({ ran: false, why: "Not JavaScript or SVG, so it was not checked." });
+    if (kind === "svg-bad") return Promise.resolve({ ran: true, ok: false, kind: "svg", why: "The SVG has a script or more than one picture." });
+    if (hooks && hooks.check) {
+      try { return Promise.resolve(hooks.check(code, kind)).then(function (r) { return r && r.ok != null ? { ran: true, ok: !!r.ok, kind: kind, why: r.why || "" } : { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }, function () { return { ran: true, ok: false, kind: kind, why: "The check did not answer." }; }); }
+      catch (e) { return Promise.resolve({ ran: true, ok: false, kind: kind, why: "The check did not answer." }); }
+    }
+    var S = W.MeridianSandbox;
+    if (!S || typeof S.run !== "function") return Promise.resolve({ ran: false, kind: kind, why: "The Sandbox is not on this page." });
+    var files = kind === "svg" ? [{ path: "main.js", text: SVG_CHECK }, { path: "pic.svg", text: code }] : [{ path: "main.js", text: code }];
+    var cmd = kind === "svg" ? "node main.js" : "node --check main.js";
+    return Promise.resolve(S.run({ lang: "javascript", files: files, build: "", cmd: cmd, timeoutS: 15, memMB: 256 })).then(function (r) {
+      var ok = !!(r && r.ok && r.exit === 0);
+      return { ran: true, ok: ok, kind: kind, why: ok ? "" : String((r && (r.err || r.error)) || "the check failed").slice(0, 160) };
+    }, function () { return { ran: true, ok: false, kind: kind, why: "The Sandbox did not answer." }; });
+  }
+  function remember(pass, kind, code, ask, why, hooks) {
+    var evidence = (pass ? (kind === "javascript" ? "sandbox: node --check passed, not executed" : "sandbox: SVG checked, no script") : "sandbox check failed: " + (why || "")).slice(0, 200);
+    var out = { learner: "parallel", action: "media:check", ctx: kind, reward: pass ? 1 : 0, evidence: evidence };
+    try { if (hooks.outcome) hooks.outcome(out); else if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome(out); } catch (e) { }
+    if (!pass) return "";
+    var card = { title: String(ask || kind).replace(/\s+/g, " ").trim().slice(0, 120) || kind, intent: String(ask || kind).slice(0, 600), method: String(code).slice(0, 6000), context: kind, category: "media", from: "model", confirm: true };
+    var saved = "";
+    try {
+      var lr = hooks.learn ? hooks.learn(card) : (W.MeridianLearn && typeof W.MeridianLearn.save === "function" ? W.MeridianLearn.save(card) : null);
+      if (lr && lr.card && lr.card.id) saved = lr.card.id;
+    } catch (e2) { }
+    if (kind === "javascript" && !hooks.learn && W.MeridianSandbox && typeof W.MeridianSandbox.episode === "function") {
+      try { var ep = W.MeridianSandbox.episode("javascript", String(ask || ""), String(code).slice(0, 6000), evidence, "media"); if (ep && ep.ok && ep.id) saved = saved ? saved + ", " + ep.id : ep.id; } catch (e3) { }
+    }
+    return saved;
+  }
+  function checkNote(c, saved) {
+    if (!c.ran) return c.why;
+    if (!c.ok) return (c.why || "The check failed.") + " No card was saved.";
+    var what = c.kind === "javascript" ? "JavaScript was syntax-checked in the Sandbox. It was not executed." : "The SVG was checked in the Sandbox (one picture, no script) and shown.";
+    return saved ? what + " Saved " + saved + "." : what;
   }
   function solve(kind, ask, hooks) {
     if (KINDS.indexOf(kind) < 0) return Promise.resolve({ ok: false, why: "not a media kind" });
@@ -251,33 +311,36 @@
     var sc = parse(kind, ask), steps = [{ name: "Task", note: sc.partial
       ? "The stage does not know this sentence. It draws only a word it knows. The model is asked for the source."
       : "Kind " + NAMES[kind] + ". The stage can draw the words it was given." }];
-    return cardsOf(ask, hooks).then(function (got) {
-      if (got.missing) steps.push({ name: "Knowledge tree", note: "The knowledge tree is not on this page." });
-      else if (got.failed) steps.push({ name: "Knowledge tree", note: "The knowledge tree did not answer." });
-      else if (!got.cards.length) steps.push({ name: "Knowledge tree", note: "The tree has nothing on this task." });
-      else steps.push({ name: "Knowledge tree", note: got.cards.map(function (c) { return c.title; }).join("; ") });
+    return packOf(ask, hooks).then(function (got) {
+      steps.push({ name: "Knowledge tree", note: treeNote(got) });
       var asked;
       try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards)); }
       catch (e) { asked = { ok: false, why: "No model answered" }; }
       return Promise.resolve(asked).then(function (ans) { return { cards: got.cards, ans: ans || { ok: false, why: "No model answered" } }; }, function () { return { cards: got.cards, ans: { ok: false, why: "No model answered" } }; });
     }).then(function (got) {
       var ans = got.ans || {}, reply = ans.ok ? splitReply(ans.text) : null;
-      if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered. The code is shown. The stage does not run it." });
+      if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered. The code is shown." });
       else steps.push({ name: "Model", note: ans.why || "No model answered. The stage draws on its own." });
-      var drawnAsk = String(ask || "");
-      if (reply && reply.draw && !reply.none && !parse(kind, reply.draw).partial) drawnAsk = reply.draw;
-      var drawn = make(kind, drawnAsk);
-      drawn.steps = steps; drawn.cards = got.cards;
-      if (reply && reply.code) { drawn.code = reply.code; drawn.note = "The code is the model's. The stage did not run it. " + drawn.note; }
-      if (drawnAsk !== String(ask || "")) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
-      steps.push({ name: "Stage", note: drawn.note });
-      return drawn;
+      var code = reply && reply.code ? reply.code : "";
+      return checkCode(code, hooks).then(function (c) {
+        var saved = c.ran ? remember(!!c.ok, c.kind, code, ask, c.why, hooks) : "";
+        steps.push({ name: "Check", note: checkNote(c, saved) });
+        var drawnAsk = String(ask || "");
+        if (reply && reply.draw && !reply.none && !parse(kind, reply.draw).partial) drawnAsk = reply.draw;
+        var drawn = make(kind, drawnAsk);
+        drawn.steps = steps; drawn.cards = got.cards;
+        if (code) { drawn.code = code; drawn.note = "The code is the model's. " + drawn.note; }
+        if (c.ok && c.kind === "svg" && classify(code) === "svg") { drawn.svg = code; drawn.note = "The picture is the checked SVG. " + drawn.note; }
+        if (drawnAsk !== String(ask || "")) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
+        steps.push({ name: "Stage", note: drawn.note });
+        return drawn;
+      });
     });
   }
 
   var timer = 0;
   function html() {
-    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">One task, four steps: the task, the knowledge tree, one model through Core, then the picture. The stage draws only the words it knows. It does not run the code.</p>';
+    var h = '<article class="plate stack" id="mediastage"><b>Media</b><p class="muted">One task: the knowledge tree, one model through Core, a Sandbox check of JavaScript or SVG, then the picture. The stage draws only the words it knows. It does not execute the code.</p>';
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
     h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
     h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button></div>';

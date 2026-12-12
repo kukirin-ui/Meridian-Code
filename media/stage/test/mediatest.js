@@ -55,16 +55,17 @@ ok(odd.ok && /not drawn/.test(odd.note) && /fillCircle/.test(odd.code), "a sente
 ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
-ok(!/8080|llama-server|\.gguf|eval\(/.test(src), "no port, no model file, and the shown code is not run");
-ok(/job: "media"/.test(src), "the model is one Core job, named media");
+ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
+ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /max_tokens: 4096/.test(src) && /node --check/.test(src), "the model job, the card text and the check are the ones the family already has");
 ok(/data-media-stage/.test(M.html()) && /data-media-steps/.test(M.html()), "the page has a stage and the steps");
 
 function solveTests() {
+  var saved = [];
   return M.solve("image", "red circle", {
     tree: function () { return [{ id: "c1", title: "Colour" }]; },
     model: function (ask, cards) { ok(cards[0] && cards[0].title === "Colour", "the model is handed the card"); return { ok: true, text: "CODE:\nfillCircle(24, 24, 10);\nDRAW:\nred circle\n" }; }
   }).then(function (r) {
-    ok(r.ok && r.steps.map(function (s) { return s.name; }).join(",") === "Task,Knowledge tree,Model,Stage", "four steps, in order");
+    ok(r.ok && r.steps.map(function (s) { return s.name; }).join(",") === "Task,Knowledge tree,Model,Check,Stage", "five steps, in order");
     ok(/Colour/.test(r.steps[1].note) && /media job/.test(r.steps[2].note), "the tree and the model are named in their steps");
     ok(r.code.indexOf("fillCircle(24, 24, 10);") === 0, "the shown code is the model's");
     ok(pixels(r.png).at(24, 24)[0] > 180, "the stage still painted the red disc");
@@ -85,6 +86,27 @@ function solveTests() {
     return M.solve("image", "red circle");
   }).then(function (r) {
     ok(/not on this page/.test(r.steps[1].note) && /Core is not in this page/.test(r.steps[2].note) && /fillCircle/.test(r.code), "no tree and no Core: the stage still draws");
+    return M.solve("graphics", "a logo", {
+      tree: function () { return { text: "How we know\nGreen is a fill.", used: ["k1"] }; },
+      model: function (ask, cards) { ok(/How we know/.test(cards.text), "the model gets the card text, not only the title"); return { ok: true, text: "CODE:\n<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\" height=\"10\"/></svg>\nDRAW:\nNONE\n" }; },
+      check: function (code) { ok(/<svg/.test(code), "the check is handed the SVG"); return { ok: true }; },
+      learn: function (card) { saved.push(card); return { card: { id: "L-1" } }; },
+      outcome: function (o) { saved.push(o); }
+    });
+  }).then(function (r) {
+    ok(/SVG was checked/.test(r.steps[3].note) && /L-1/.test(r.steps[3].note), "a clean SVG is checked and saved");
+    ok(saved.some(function (x) { return x.reward === 1; }) && saved.some(function (x) { return x.method && /<svg/.test(x.method); }), "a pass is an outcome and a card");
+    ok(r.svg.indexOf("<svg") === 0 && !/<script/.test(r.svg), "the stage shows that SVG");
+    saved.length = 0;
+    return M.solve("image", "a tone", {
+      tree: function () { return []; },
+      model: function () { return { ok: true, text: "CODE:\nfunction tone(){ return 1; }\nDRAW:\nNONE\n" }; },
+      check: function () { return { ok: false, why: "syntax" }; },
+      learn: function () { saved.push("learn"); },
+      outcome: function (o) { saved.push(o); }
+    });
+  }).then(function (r) {
+    ok(/No card was saved/.test(r.steps[3].note) && saved.indexOf("learn") < 0 && saved.some(function (x) { return x.reward === 0; }), "a failed check is an outcome and not a card");
     return M.solve("pdf", "x");
   }).then(function (r) { ok(!r.ok, "solve refuses an unknown kind"); });
 }
