@@ -13,114 +13,32 @@
   var KINDS = ["image", "video", "audio", "graphics", "scene3d"];
   var NAMES = { image: "Image", video: "Video", audio: "Sound", graphics: "Graphic", scene3d: "3D" };
   var COLOURS = { red: [220, 60, 50], green: [40, 180, 90], blue: [60, 120, 220], white: [240, 240, 240], copper: [224, 138, 60] };
-  var W0 = 48, H0 = 48, BG = [12, 12, 14, 255];
+  var W0 = 48, H0 = 48, BG = [12, 12, 14];
 
-  function u8(n) { var a = new Uint8Array(n); return a; }
-  function put32(a, i, n) { a[i] = (n >>> 24) & 255; a[i + 1] = (n >>> 16) & 255; a[i + 2] = (n >>> 8) & 255; a[i + 3] = n & 255; }
-
-  var CRC = (function () {
-    var t = new Uint32Array(256), n, k, c;
-    for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c; }
-    return function (bytes) {
-      var x = 0xffffffff, i;
-      for (i = 0; i < bytes.length; i++) x = t[(x ^ bytes[i]) & 255] ^ (x >>> 8);
-      return (x ^ 0xffffffff) >>> 0;
-    };
-  })();
-  function adler(bytes) {
-    var a = 1, b = 0, i;
-    for (i = 0; i < bytes.length; i++) { a = (a + bytes[i]) % 65521; b = (b + a) % 65521; }
-    return ((b << 16) | a) >>> 0;
-  }
-  function zlibStore(raw) {
-    var out = [0x78, 0x01], i = 0, n, j, bfinal, s;
-    if (!raw.length) raw = new Uint8Array(0);
-    while (i < raw.length) {
-      n = Math.min(65535, raw.length - i); bfinal = i + n >= raw.length ? 1 : 0;
-      out.push(bfinal, n & 255, (n >> 8) & 255, (~n) & 255, ((~n) >> 8) & 255);
-      for (j = 0; j < n; j++) out.push(raw[i + j]);
-      i += n;
-    }
-    s = adler(raw); out.push((s >>> 24) & 255, (s >>> 16) & 255, (s >>> 8) & 255, s & 255);
-    return Uint8Array.from(out);
-  }
-  function chunk(type, data) {
-    var body = u8(4 + type.length + data.length + 4), i;
-    put32(body, 0, data.length);
-    for (i = 0; i < 4; i++) body[4 + i] = type.charCodeAt(i);
-    body.set(data, 8);
-    put32(body, 8 + data.length, CRC(body.subarray(4, 8 + data.length)));
-    return body;
-  }
-  function png(px, w, h) {
-    var raw = u8((w * 4 + 1) * h), y, x, o = 0, p;
-    for (y = 0; y < h; y++) {
-      raw[o++] = 0;
-      for (x = 0; x < w; x++) { p = (y * w + x) * 4; raw[o++] = px[p]; raw[o++] = px[p + 1]; raw[o++] = px[p + 2]; raw[o++] = px[p + 3]; }
-    }
-    var ihdr = u8(13); put32(ihdr, 0, w); put32(ihdr, 4, h); ihdr[8] = 8; ihdr[9] = 6;
-    var sig = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
-    var parts = [sig, chunk("IHDR", ihdr), chunk("IDAT", zlibStore(raw)), chunk("IEND", u8(0))];
-    var n = 0, i; for (i = 0; i < parts.length; i++) n += parts[i].length;
-    var all = u8(n), at = 0;
-    for (i = 0; i < parts.length; i++) { all.set(parts[i], at); at += parts[i].length; }
-    var s = "", j;
-    for (j = 0; j < all.length; j++) s += String.fromCharCode(all[j]);
-    return W.btoa(s);
-  }
-
-  function blank() {
-    var px = u8(W0 * H0 * 4), i;
-    for (i = 0; i < W0 * H0; i++) { px[i * 4] = BG[0]; px[i * 4 + 1] = BG[1]; px[i * 4 + 2] = BG[2]; px[i * 4 + 3] = BG[3]; }
-    return px;
-  }
-  function dot(px, x, y, c) {
-    x = x | 0; y = y | 0;
-    if (x < 0 || y < 0 || x >= W0 || y >= H0) return;
-    var p = (y * W0 + x) * 4; px[p] = c[0]; px[p + 1] = c[1]; px[p + 2] = c[2]; px[p + 3] = 255;
-  }
-  function disc(px, cx, cy, r, c) {
-    var y, x, dy, dx;
-    for (y = -r; y <= r; y++) for (x = -r; x <= r; x++) { dx = x; dy = y; if (dx * dx + dy * dy <= r * r) dot(px, cx + x, cy + y, c); }
-  }
-  function box(px, x0, y0, w, h, c) {
-    var y, x;
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) dot(px, x0 + x, y0 + y, c);
-  }
-  function line(px, x0, y0, x1, y1, c) {
-    var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx - dy, n = 0;
-    while (n++ < 200) {
-      dot(px, x0, y0, c);
-      if (x0 === x1 && y0 === y1) break;
-      var e2 = 2 * e;
-      if (e2 > -dy) { e -= dy; x0 += sx; }
-      if (e2 < dx) { e += dx; y0 += sy; }
-    }
-  }
+  /* The stage's own marks are scenes for the family's one painter (MeridianRender): no second PNG encoder, no second
+     painter here. A frame is one scene, so a turning wireframe stays a wireframe. */
   function project(x, y, z, t) {
     var c = Math.cos(t * 6.283185), s = Math.sin(t * 6.283185);
     var xr = x * c - z * s, zr = x * s + z * c, f = 2.4 / (2.4 + zr + 1.2);
     return [W0 / 2 + xr * f * 16, H0 / 2 + y * f * 16];
   }
-  function paint(sc, t) {
-    var px = blank(), col = sc.colour, x, i;
-    if (sc.shape === "rect") box(px, 12, 14, 24, 20, col);
+  function sceneAt(sc, t) {
+    var col = sc.colour, ops = [], x, i;
+    if (sc.shape === "rect") ops.push({ op: "rect", x: 12, y: 14, w: 24, h: 20, fill: col });
     else if (sc.shape === "wave") {
       var prev = null;
       for (x = 2; x < W0 - 1; x += 2) {
         var y = (H0 / 2 + Math.sin((x / W0) * 6.283185 * 3 + t * 6.283185) * 12) | 0;
-        var p = [x, y]; if (prev) line(px, prev[0], prev[1], p[0], p[1], col); prev = p;
+        if (prev) ops.push({ op: "line", x: prev[0], y: prev[1], x2: x, y2: y, stroke: col });
+        prev = [x, y];
       }
     } else if (sc.shape === "box") {
       var c3 = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]];
       var p3 = c3.map(function (v) { return project(v[0], v[1], v[2], t); });
       var e = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
-      for (i = 0; i < e.length; i++) line(px, p3[e[i][0]][0] | 0, p3[e[i][0]][1] | 0, p3[e[i][1]][0] | 0, p3[e[i][1]][1] | 0, col);
-    } else {
-      var cx = sc.kind === "video" ? 12 + t * 24 : 24;
-      disc(px, cx | 0, 24, 10, col);
-    }
-    return px;
+      for (i = 0; i < e.length; i++) ops.push({ op: "line", x: p3[e[i][0]][0] | 0, y: p3[e[i][0]][1] | 0, x2: p3[e[i][1]][0] | 0, y2: p3[e[i][1]][1] | 0, stroke: col });
+    } else ops.push({ op: "disc", x: (sc.kind === "video" ? 12 + t * 24 : 24) | 0, y: 24, r: 10, fill: col });
+    return { w: W0, h: H0, bg: BG, frames: 1, ops: ops };
   }
 
   function parse(kind, ask) {
@@ -175,8 +93,10 @@
 
   function make(kind, ask) {
     if (KINDS.indexOf(kind) < 0) return { ok: false, why: "not a media kind" };
-    var sc = parse(kind, ask), code = codeOf(sc), n = kind === "video" || sc.shape === "box" ? 4 : 1, frames = [], i, t;
-    for (i = 0; i < n; i++) { t = n === 1 ? 0 : i / (n - 1); frames.push(png(paint(sc, t), W0, H0)); }
+    var R = W.MeridianRender;
+    if (!R || typeof R.render !== "function") return { ok: false, why: "The renderer (meridian-render.js) is not on this page, so nothing was drawn." };
+    var sc = parse(kind, ask), code = codeOf(sc), n = kind === "video" || sc.shape === "box" ? 4 : 1, frames = [], i, t, pic;
+    for (i = 0; i < n; i++) { t = n === 1 ? 0 : i / (n - 1); pic = R.render(sceneAt(sc, t)); if (!pic.ok) return { ok: false, why: pic.why || "The renderer drew nothing." }; frames.push(pic.png); }
     var note = "Drawn here. No model was asked, and this code was not run.";
     if (!String(ask || "").trim()) note = "Nothing was named, so this is the default mark. " + note;
     else if (sc.partial) note = "Only a shape and a colour it knows were used. The rest of the sentence was not drawn. " + note;
@@ -293,16 +213,16 @@
     else if (cards && cards.length) s += "\nKnowledge tree:\n" + cards.map(function (c) { return "- " + c.title; }).join("\n");
     return s + skillBlock(ask);
   }
+  /* an answer's words (MeridianJobs.words: the message's content without a model's thinking), the family's one reader */
   function textOf(raw) {
-    var text = "";
-    try { var j = JSON.parse(raw || "{}"); var m = (((j.choices || [])[0] || {}).message) || {}; text = String(m.content || j.content || ""); }
-    catch (e) { text = String(raw || ""); }
-    return text;
+    if (W.MeridianJobs && typeof W.MeridianJobs.words === "function") return W.MeridianJobs.words(raw);
+    try { var j = JSON.parse(raw || "{}"); var m = (((j.choices || [])[0] || {}).message) || {}; return String(m.content || j.content || ""); } catch (e) { return String(raw || ""); }
   }
+  var NET = /(?:\bfetch\s*\(|XMLHttpRequest|WebSocket|\bnet\.connect\b|\bhttp\.request\b)/;
   function checkTool(code, hooks) {
     var kind = classify(code);
     if (!String(code || "").trim()) return "Nothing to check.";
-    if (/(?:\bfetch\s*\(|XMLHttpRequest|WebSocket|\bnet\.connect\b|\bhttp\.request\b)/.test(code)) return "Not run. It asks the network, and there is no wall.";
+    if (NET.test(code)) return "Not run. It asks the network, and there is no wall.";
     if (hooks && hooks.check) return "The caller is checking the " + (kind || "text") + ".";
     if (kind === "javascript") return "Tool: MeridianCodegen.runCode. The Sandbox loads main.js.";
     if (kind === "svg" || kind === "svg-bad") return "Tool: MeridianSandbox.run. The checker looks for one svg and no script.";
@@ -311,7 +231,7 @@
   function coreAsk(user, system, onRunning) {
     var J = W.MeridianJobs;
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
-    var capN = (W.MeridianCodegen && MeridianCodegen.limits && MeridianCodegen.limits.answer) || 65536;
+    var capN = typeof J.cap === "function" ? J.cap() : 65536;   /* the family ceiling (meridian-jobs.js); the model stops sooner when done */
     var body = { model: "local", stream: false, temperature: 0.2, max_tokens: capN, messages: [
       { role: "system", content: system || "You are Meridian's media engine. Reply in three parts.\nSCENE:\n<one JSON object, or {}>\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nThe renderer paints only the scene. It does not invent the rest.\nScene: {\"w\":96,\"h\":96,\"bg\":[12,12,14],\"frames\":1,\"ops\":[],\"audio\":{\"seconds\":0.4,\"tracks\":[{\"wave\":\"sine\",\"hz\":220,\"gain\":0.4}]}}\nOps: rect {op,x,y,w,h,fill} disc {op,x,y,r,fill} line {op,x,y,x2,y2,stroke} poly {op,pts:[[x,y]],fill} text {op,x,y,text,fill} grad {op,from,to} box3d {op,fill,spin} mesh {op,verts:[[x,y,z]],faces:[[a,b,c]],fill}.\nfill, from, to and bg are [r,g,b]. w and h are 8 to 320. frames is 1 to 240, cut only when the picture would not fit in memory. A number may be [from, to] and moves across the frames. audio seconds is up to 600. wave is sine, square, saw or noise.\nDRAW words, only when SCENE is {}: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf you cannot name the task with those ops, SCENE is {} and DRAW is NONE." },
       { role: "user", content: String(user || "") }
@@ -356,7 +276,7 @@
   function checkCode(code, hooks, ask) {
     var kind = classify(code);
     if (!String(code || "").trim()) return Promise.resolve({ ran: false, why: "No model code to check." });
-    if (/(?:\bfetch\s*\(|XMLHttpRequest|WebSocket|\bnet\.connect\b|\bhttp\.request\b)/.test(code)) return Promise.resolve({ ran: true, ok: false, kind: "javascript", net: true, why: "It asks the network. There is no wall, so it was not run." });
+    if (NET.test(code)) return Promise.resolve({ ran: true, ok: false, kind: "javascript", net: true, why: "It asks the network. There is no wall, so it was not run." });
     if (!kind) return Promise.resolve({ ran: false, why: "Not JavaScript or SVG, so it was not checked." });
     if (kind === "svg-bad") return Promise.resolve({ ran: true, ok: false, kind: "svg", why: "The SVG has a script or more than one picture." });
     if (hooks && hooks.check) {
@@ -400,6 +320,16 @@
     var R = W.MeridianRender;
     if (!R || typeof R.sceneOf !== "function" || typeof R.render !== "function") return { missing: true };
     return R.sceneOf(text);
+  }
+  /* what keeps a scene from painting as given: refused outright, painted nothing, or ops skipped (the renderer's words) */
+  function sceneTrouble(w) {
+    if (!w || w.missing) return "";
+    if (w.bad) return w.why || "the scene is not a JSON object the renderer reads";
+    if (!w.scene) return "";
+    var p = W.MeridianRender.render(w.scene);
+    if (!p.ok) return p.why || "the renderer painted nothing";
+    var m = /Skipped: [^.]*\./.exec(String(p.note || ""));
+    return m ? m[0] : "";
   }
   function checkNote(c, saved) {
     if (!c.ran) return c.why;
@@ -463,24 +393,41 @@
         if (shown) { drawn.code = shown; drawn.note = "The code is the model's" + (c.by ? ", after the repair" : "") + ". " + drawn.note; }
         if (c.ok && c.kind === "svg" && classify(shown) === "svg") { drawn.svg = shown; drawn.note = "The picture is the checked SVG. " + drawn.note; }
         var sceneWrap = (ans.ok && takeScene(ans.text)) || takeScene(String(ask || ""));
-        if (sceneWrap && sceneWrap.scene) {
-          var painted = W.MeridianRender.render(sceneWrap.scene);
-          if (painted.ok) {
-            drawn.png = painted.png; drawn.frames = painted.frames; drawn.wav = painted.wav || ""; drawn.rendered = true; drawn.svg = "";
-            if (painted.hz) drawn.hz = painted.hz;
-            if (!shown) drawn.code = painted.code;
-            drawn.note = painted.note + " The rest of the task was not invented. " + (shown ? "The code is the model's. " : "");
-          } else drawn.note = painted.why + " " + drawn.note;
-        } else if (sceneWrap && sceneWrap.bad) drawn.note = sceneWrap.why + " " + drawn.note;
-        else if (sceneWrap && sceneWrap.missing) drawn.note = "A scene was given, and the renderer is not on this page. " + drawn.note;
-        if (drawnAsk !== String(ask || "") && !(sceneWrap && sceneWrap.scene)) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
-        steps.push({ name: "Stage", note: drawn.note });
-        if (drawn.rendered) wk.tell(100, "Painted. Tool: MeridianRender.");
-        else if (drawn.svg) wk.tell(100, "The checked SVG is on the stage. MeridianRender was not used.");
-        else wk.tell(100, "Drawn from the words this stage knows. MeridianRender was not used.");
-        drawn.work = wk.log;
-        desk(drawn);
-        return drawn;
+        /* the renderer is the model's tool: what it could not paint goes back to the model once, in the renderer's own
+           words, and the second scene is used only if it paints cleanly (the Fixer's way: say why, repair, check again) */
+        var trouble = sceneTrouble(sceneWrap);
+        var again = ans.ok && trouble ? (function () {
+          wk.tell(88, "The renderer said: " + trouble + " Asking the model once more with those words. " + (hooks.model ? "The caller is answering." : "Tool: MeridianJobs.model, job media."));
+          var fix = "\n\nYour last SCENE could not be painted as given. The renderer said: " + trouble + "\nReply again in the same three parts. Use only the listed ops and fields.";
+          var a2;
+          try { a2 = hooks.model ? hooks.model(ask, got.cards, { repair: trouble }) : coreAsk(promptFor(kind, ask, got.cards) + fix, ""); } catch (e) { a2 = { ok: false, why: "No model answered" }; }
+          return Promise.resolve(a2).then(function (r2) {
+            var w2 = r2 && r2.ok ? takeScene(r2.text) : null, t2 = sceneTrouble(w2);
+            if (w2 && w2.scene && !t2) { steps.push({ name: "Repair", note: "The renderer refused the first scene (" + trouble + "). The model's second scene paints cleanly and is used." }); return w2; }
+            steps.push({ name: "Repair", note: "The renderer refused the first scene (" + trouble + "). The second try " + (r2 && r2.ok ? (t2 ? "also failed: " + t2 : "had no scene") : "got no answer: " + ((r2 && r2.why) || "no model")) + ". The first is kept as far as it paints." });
+            return sceneWrap;
+          }, function () { return sceneWrap; });
+        })() : Promise.resolve(sceneWrap);
+        return again.then(function (sceneWrap) {
+          if (sceneWrap && sceneWrap.scene) {
+            var painted = W.MeridianRender.render(sceneWrap.scene);
+            if (painted.ok) {
+              drawn.png = painted.png; drawn.frames = painted.frames; drawn.wav = painted.wav || ""; drawn.rendered = true; drawn.svg = "";
+              if (painted.hz) drawn.hz = painted.hz;
+              if (!shown) drawn.code = painted.code;
+              drawn.note = painted.note + " The rest of the task was not invented. " + (shown ? "The code is the model's. " : "");
+            } else drawn.note = painted.why + " " + drawn.note;
+          } else if (sceneWrap && sceneWrap.bad) drawn.note = sceneWrap.why + " " + drawn.note;
+          else if (sceneWrap && sceneWrap.missing) drawn.note = "A scene was given, and the renderer is not on this page. " + drawn.note;
+          if (drawnAsk !== String(ask || "") && !(sceneWrap && sceneWrap.scene)) drawn.note = "The picture follows the model's DRAW line, not the rest of the task. " + drawn.note;
+          steps.push({ name: "Stage", note: drawn.note });
+          if (drawn.rendered) wk.tell(100, "Painted. Tool: MeridianRender.");
+          else if (drawn.svg) wk.tell(100, "The checked SVG is on the stage. MeridianRender was not used.");
+          else wk.tell(100, "Drawn from the words this stage knows, as the stage's own scene. Tool: MeridianRender.");
+          drawn.work = wk.log;
+          desk(drawn);
+          return drawn;
+        });
       });
     });
   }

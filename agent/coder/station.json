@@ -9,7 +9,11 @@
  "after": [],
  "web_after": [
   "bus/ports",
-  "fixer/sandbox"
+  "fixer/sandbox",
+  "library/learn-gate",
+  "library/mind",
+  "library/search",
+  "phone/termux-jobs"
  ],
  "found": [],
  "runs": "on-demand",

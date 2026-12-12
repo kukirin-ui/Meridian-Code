@@ -136,11 +136,24 @@ function solveTests() {
   }).then(function (r) {
     var lamp = pixels(r.png);
     ok(/Painted here/.test(r.note) && lamp.at(12, 24)[0] > 180 && lamp.at(40, 24)[0] < 30, "the model's scene is painted, and the rest of the task is not invented", lamp.at(12, 24).join(",") + " / " + lamp.at(40, 24).join(","));
-    return M.solve("image", "grab the page", {
+    var calls = [];
+    return M.solve("image", "a lamp", {
+      tree: function () { return []; },
+      model: function (ask, cards, extra) {
+        calls.push(extra || null);
+        if (!extra) return { ok: true, text: "SCENE:\n{\"w\":48,\"h\":48,\"bg\":[0,0,0],\"ops\":[{\"op\":\"glow\",\"x\":12,\"y\":24}]}\nCODE:\n/* lamp */\nDRAW:\nNONE\n" };
+        return { ok: true, text: "SCENE:\n{\"w\":48,\"h\":48,\"bg\":[0,0,0],\"ops\":[{\"op\":\"disc\",\"x\":12,\"y\":24,\"r\":6,\"fill\":[240,200,60]}]}\nCODE:\n/* lamp */\nDRAW:\nNONE\n" };
+      }
+    }).then(function (r) {
+      var names = r.steps.map(function (x) { return x.name; }).join(",");
+      ok(calls.length === 2 && calls[1] && /glow|Skipped|painted nothing|names nothing/i.test(calls[1].repair), "a scene the renderer cannot paint goes back to the model once, with the renderer's words", JSON.stringify(calls));
+      ok(/Repair/.test(names) && /second scene paints cleanly/.test(r.steps.filter(function (x) { return x.name === "Repair"; })[0].note) && pixels(r.png).at(12, 24)[0] > 200, "the repaired scene is the one painted, and the step says so", names);
+      return M.solve("image", "grab the page", {
       tree: function () { return []; },
       model: function () { return { ok: true, text: "CODE:\nfetch('https://example.test')\nDRAW:\nNONE\n" }; },
       check: function () { ran = true; return { ok: true }; }
     });
+  });
   }).then(function (r) {
     ok(!ran && /no wall/.test(r.steps[3].note), "code that asks the network is not run");
     return M.ask("the composite must match the light", { model: function (q, skill) { ok(skill && skill.id === "G-17" && /Match light/.test(skill.body), "the question is handed the photo card"); return { ok: true, text: "Match the light, and say that it is a composite." }; } });

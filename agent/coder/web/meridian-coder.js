@@ -11,7 +11,7 @@
      3 Work     one tool call per turn, in a plain text form this page parses (TOOL: name, then fields; an edit is an
                 Aider-style SEARCH/REPLACE block). llama.cpp's own tool templates break with some models, so the form is
                 ours; on a llama.cpp port a grammar holds the reply to it (dropped at once if a server refuses it).
-                Tools: map list read search find edit write run check tick ask finish. Reading is free. An edit or a new
+                Tools: map list read search find locate edit write run check tick ask finish. Reading is free. An edit or a new
                 file is shown as a diff and waits for Allow unless the owner chose otherwise; a command always waits
                 unless "All automatic" is on. An edit must match one place; one that breaks the file's syntax is put back
                 by itself (SWE-agent's edit guard). Every change is kept so Undo puts it back.
@@ -20,12 +20,21 @@
      5 Review   a second model (the router's judge job) reads the diff and says OK or its concern; the outcome goes to
                 Core (evr.outcome) so the family learns which work held.
 
-   Models: the router's agent job (8080, the main model, first; else 8081) plans and edits; judge (8082) reviews. The
-   page names jobs, never ports. Files are touched only by coder.py in Termux, only inside the project folder.
+   Where it fails: when the check fails, each test runs alone (Python: tracing; JavaScript: V8 coverage) and the lines the
+   failing tests run are ranked with the family's Ochiai (MeridianStruct.ochiai); the model gets them before it reads
+   anything, and can ask again (locate). A ranked line is where to look, not proof of the cause.
+
+   Models: the router's agent job (8080, the main model, first; else 8081) plans and edits; judge (8082) reviews. Core is
+   asked through meridian-jobs.js, the family's one way. A turn may answer up to what the model's context leaves, at most
+   the family ceiling (MeridianJobs.ANSWER, 65536 tokens); the conversation is kept to about 60 % of that context.
+   A run that passed the project's own check after a change is saved as a proven card (MeridianLearn), and every run's
+   outcome goes to Core (MeridianMind.outcome): the same two paths Media and the Fixer use. Files are touched only by
+   coder.py in Termux, only inside the project folder.
 
      MeridianCoder.session(opts, env) -> a session: { start(), stop(), allow(yes, always), answer(text), undo(), undoAll(), state }
-       env = { job(cmd, maxMs) -> Promise<{out, code}>, ask(job, body, opts) -> Promise<{ok, text, why}>,
-               cards(task) -> Promise<text>, record(port, data) }   (the page's own by default; tests hand in stand-ins)
+       env = { job(cmd, maxMs) -> Promise<{out, code}>, ask(job, body, opts) -> Promise<{ok, text, why}>, cards(task),
+               ctx(), answer(n), rank(failed, passed, totalFailed), outcome(o), learn(card) }
+             (the page's own by default; tests hand in stand-ins)
      MeridianCoder.parse(text) -> { tool, args } or { error }
      MeridianCoder.html(slots), MeridianCoder.wire(root)   the page
      MeridianCoder.SCRIPT   coder.py, installed to ~/.meridian/cache/agent-coder/ when missing or changed */
@@ -36,7 +45,7 @@
   var DIR = "~/.meridian/cache/agent-coder", PY = DIR + "/coder.py";   /* the station's own folders: cache (this script), state (undo) */
   /* the installed copy is named by a hash of this text: any change to it is installed again on the next run */
   function hash(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(16); }
-  var TOOLS = ["map", "list", "read", "search", "find", "edit", "write", "run", "check", "tick", "ask", "finish"];
+  var TOOLS = ["map", "list", "read", "search", "find", "locate", "edit", "write", "run", "check", "tick", "ask", "finish"];
   var SCRIPT = String.raw`#!/usr/bin/env python3
 # coder.py: the Coder's hands in Termux (agent/coder). One call, one JSON answer on stdout.
 #   python3 coder.py OP B64JSON     OP: notes map list read search find edit write undo run syntax
@@ -193,6 +202,7 @@ def op_find(a):
                 t = text_of(full).lower()
             except (SystemExit, OSError): continue
             r = rel(root, full); s = sum(min(t.count(w), 5) for w in words) + sum(4 for w in words if w in r.lower())
+            if re.search(r"(^|/)(test_[^/]*|[^/]*_test\.py|[^/]*\.(test|spec)\.js)$", r): s = s / 2.0   # the code first, then its tests
             if s: score[r] = s
     best = sorted(score.items(), key=lambda x: -x[1])[:8]
     out({"ok": True, "files": [b[0] for b in best], "scores": dict(best)})
@@ -292,8 +302,138 @@ def op_syntax(a):
             if s: bad[p] = s
     out({"ok": True, "bad": bad})
 
+# ---------------------------------------------------------------- where the fault is: each test's lines (spectra)
+# Each test runs alone and the lines it runs in the project's own files (not the tests) are recorded. The page ranks
+# them with Ochiai (MeridianStruct.ochiai, the family's one formula). Python: a test is a test_* function, or a
+# test_* method of a TestCase class, in test_*.py or *_test.py. JavaScript: a test is one *.test.js file (or a file
+# under test/), run by node with V8's own coverage. Coverage suspicion only: a ranked line is where to look, not the cause.
+PY_RUN = """
+import importlib.util, json, os, sys, traceback, unittest
+root, path, name, cls = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+sys.path.insert(0, root); os.chdir(root)
+seen = set(); testfile = os.path.realpath(path)
+def tr(frame, event, arg):
+    f = frame.f_code.co_filename
+    if f.startswith(root) and os.path.realpath(f) != testfile and "site-packages" not in f:
+        if event == "line": seen.add((os.path.relpath(f, root), frame.f_lineno))
+        return tr
+    return None
+ok, err = True, ""
+try:
+    spec = importlib.util.spec_from_file_location("t_" + os.path.basename(path)[:-3], path)
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    sys.settrace(tr)
+    try:
+        if cls:
+            res = unittest.TestResult(); getattr(mod, cls)(name).run(res)
+            bad = res.failures + res.errors
+            if bad: ok, err = False, bad[0][1][-600:]
+        else: getattr(mod, name)()
+    finally: sys.settrace(None)
+except Exception:
+    sys.settrace(None); ok, err = False, traceback.format_exc()[-600:]
+print("@@SPECTRA@@" + json.dumps({"ok": ok, "err": err, "lines": sorted(seen)}))
+"""
+
+def py_tests(root):
+    found = []
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            if not (f.endswith(".py") and (f.startswith("test_") or f.endswith("_test.py"))): continue
+            full = os.path.join(d, f)
+            try: t = text_of(full)
+            except SystemExit: continue
+            cls = ""
+            for line in t.splitlines():
+                if not line.strip() or line.lstrip().startswith("#"): continue
+                m = re.match(r"class\s+(\w+)\s*\((.*)\)\s*:", line)
+                if m: cls = m.group(1) if "TestCase" in m.group(2) else ""; continue
+                if not line[0].isspace():
+                    cls = ""; m = re.match(r"def\s+(test_\w+)\s*\(\s*\)", line)
+                    if m: found.append((full, m.group(1), ""))
+                    continue
+                m = re.match(r"\s+def\s+(test_\w+)\s*\(\s*self\s*\)", line)
+                if m and cls: found.append((full, m.group(1), cls))
+    return found[:60]
+
+def js_tests(root):
+    found = []
+    for d, dirs, files in walk(root, root, 8):
+        for f in files:
+            if f.endswith((".test.js", ".spec.js")) or (os.path.basename(d) in ("test", "tests") and f.endswith(".js")):
+                found.append(os.path.join(d, f))
+    return found[:40]
+
+def line_starts(text):
+    starts = [0]
+    for i, ch in enumerate(text):
+        if ch == "\n": starts.append(i + 1)
+    return starts
+
+def js_lines(root, cov_dir, testfile):
+    """the lines a node run executed in the project's own files, from V8's block coverage"""
+    import bisect, glob
+    seen = set()
+    for fp in glob.glob(os.path.join(cov_dir, "*.json")):
+        try: data = json.load(open(fp))
+        except Exception: continue
+        for sc in data.get("result", []):
+            url = sc.get("url", "")
+            if not url.startswith("file://"): continue
+            f = os.path.realpath(url[7:])
+            if not f.startswith(root + os.sep) or f == os.path.realpath(testfile) or "node_modules" in f: continue
+            try: text = open(f, encoding="utf-8").read()
+            except OSError: continue
+            starts = line_starts(text); hit = [0] * (len(starts) + 1)
+            ranges = [r for fn in sc.get("functions", []) for r in fn.get("ranges", [])]
+            ranges.sort(key=lambda r: (r["startOffset"], -r["endOffset"]))   # outer first; an inner range overrides
+            for rg in ranges:
+                a = bisect.bisect_right(starts, rg["startOffset"]); b = bisect.bisect_right(starts, max(rg["startOffset"], rg["endOffset"] - 1))
+                for ln in range(a, b + 1): hit[ln] = rg["count"]
+            r = os.path.relpath(f, root)
+            for ln in range(1, len(starts) + 1):
+                src = text[starts[ln - 1]:(starts[ln] if ln < len(starts) else len(text))].strip()
+                if hit[ln] > 0 and src and src not in ("}", "};", "{", "})", "});"): seen.add((r, ln))
+    return seen
+
+def op_locate(a):
+    root = root_of(a); runs = []; budget = int(a.get("seconds") or 120); import time, tempfile
+    t0 = time.time(); env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    for full, name, cls in py_tests(root):
+        if time.time() - t0 > budget: break
+        try:
+            p = subprocess.run([sys.executable, "-c", PY_RUN, root, full, name, cls], capture_output=True, text=True, timeout=30, env=env, stdin=subprocess.DEVNULL)
+            o = p.stdout; i = o.rfind("@@SPECTRA@@")
+            r = json.loads(o[i + 11:]) if i >= 0 else {"ok": False, "err": (p.stderr or o)[-400:], "lines": []}
+        except subprocess.TimeoutExpired: r = {"ok": False, "err": "timed out", "lines": []}
+        runs.append({"test": rel(root, full) + "::" + (cls + "." if cls else "") + name, "ok": r["ok"], "err": r.get("err", ""), "lines": [tuple(x) for x in r["lines"]]})
+    if shutil.which("node"):
+        for full in js_tests(root):
+            if time.time() - t0 > budget: break
+            d = tempfile.mkdtemp(prefix="cov-")
+            try:
+                p = subprocess.run(["node", full], cwd=root, capture_output=True, text=True, timeout=30, env=dict(env, NODE_V8_COVERAGE=d), stdin=subprocess.DEVNULL)
+                runs.append({"test": rel(root, full), "ok": p.returncode == 0, "err": (p.stderr or p.stdout)[-400:] if p.returncode else "", "lines": sorted(js_lines(root, d, full))})
+            except subprocess.TimeoutExpired: runs.append({"test": rel(root, full), "ok": False, "err": "timed out", "lines": []})
+            finally: shutil.rmtree(d, ignore_errors=True)
+    failed = [r for r in runs if not r["ok"]]
+    spec = {}
+    for r in runs:
+        for f, ln in r["lines"]:
+            k = "%s:%d" % (f, ln); e = spec.setdefault(k, [0, 0])
+            e[0 if not r["ok"] else 1] += 1
+    lines = {}
+    for k, (fl, pa) in spec.items():
+        if fl:
+            f, ln = k.rsplit(":", 1); full = os.path.join(root, f)
+            try: code = text_of(full).splitlines()[int(ln) - 1].strip()[:120]
+            except (SystemExit, IndexError, OSError): code = ""
+            lines[k] = {"failed": fl, "passed": pa, "code": code}
+    out({"ok": True, "tests": len(runs), "failed": len(failed), "passed": len(runs) - len(failed), "lines": lines,
+         "failing": [{"test": r["test"], "err": r["err"][-300:]} for r in failed][:8], "seconds": round(time.time() - t0, 1)})
+
 OPS = {"notes": op_notes, "map": op_map, "list": op_list, "read": op_read, "search": op_search, "find": op_find,
-       "edit": op_edit, "write": op_write, "undo": op_undo, "run": op_run, "syntax": op_syntax}
+       "edit": op_edit, "write": op_write, "undo": op_undo, "run": op_run, "syntax": op_syntax, "locate": op_locate}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "version": out({"ok": True, "version": VERSION})
@@ -365,6 +505,7 @@ if __name__ == "__main__":
     "read    PATH, FROM, TO      lines of a file, numbered (at most 200 at once)",
     "search  TEXT, PATH          where a text is (case ignored)",
     "find    WORDS               the files these words point at",
+    "locate                      run each test alone: the lines the failing tests run most, ranked (Ochiai)",
     "edit    PATH + block        change one place in a file:",
     "                            <<<<<<< SEARCH",
     "                            the exact lines now in the file",
@@ -396,13 +537,36 @@ if __name__ == "__main__":
         if (!S || typeof S.job !== "function") return Promise.reject(new Error("the Sandbox (Termux jobs) is not in this page"));
         return S.job(cmd, maxMs);
       },
-      ask: function (job, body, opts) { return W.MeridianAsk ? W.MeridianAsk.job(job, body, opts) : Promise.resolve({ ok: false, why: "meridian-ask.js is not in this page" }); },
+      /* a model job through Core (meridian-jobs.js, the family's one way); the answer's words without any thinking */
+      ask: function (job, body, opts) {
+        var J = W.MeridianJobs;
+        if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "meridian-jobs.js is not in this page" });
+        if (!J.available()) return Promise.resolve({ ok: false, why: "Meridian Core is needed (install or open Core)" });
+        var id = "", o = opts || {};
+        var t = o.cancel ? setInterval(function () { if (o.cancel.now() && id) { J.cancel(id); clearInterval(t); } }, 500) : 0;
+        return J.model(job, "/v1/chat/completions", body, { prefix: "cd", timeoutMs: o.timeoutMs, onStart: function (x) { id = x; } }).then(function (r) {
+          if (t) clearInterval(t);
+          if (!r.ok) return { ok: false, why: r.err || "the model did not answer", code: r.code, route: r.route };
+          var w = J.words(r.text);
+          return w ? { ok: true, text: w, route: r.route, ms: r.ms } : { ok: false, why: "the model sent an empty answer", route: r.route };
+        });
+      },
+      /* the context of the model the agent job starts on (Chat's engine record: the main seat), at most the family ceiling */
+      ctx: function () {
+        var cap = (W.MeridianJobs && W.MeridianJobs.ANSWER) || 65536;
+        try { var e = W.MeridianBus && W.MeridianBus.read("prm.engine"), n = e && e.data && Number(e.data.ctx); if (n > 0) return Math.min(n, cap); } catch (x) { }
+        return 8192;
+      },
+      answer: function (n) { return W.MeridianJobs && W.MeridianJobs.cap ? W.MeridianJobs.cap(n) : Math.min(Number(n) || 65536, 65536); },
+      rank: function (fl, pa, total) { return W.MeridianStruct && W.MeridianStruct.ochiai ? W.MeridianStruct.ochiai(fl, pa, total) : null; },
       cards: function (task) {
         var K = W.MeridianKnowledge;
         if (!K || typeof K.forModelAsync !== "function") return Promise.resolve("");
         return Promise.resolve(K.forModelAsync(task, 8, { limit: 3 })).then(function (r) { return r && r.text ? String(r.text) : ""; }, function () { return ""; });
       },
-      record: function (port, data) { try { if (W.MeridianBus && W.MeridianBus.record) W.MeridianBus.record(port, data); } catch (e) { } }
+      /* the same two paths Media and the Fixer use: an outcome for Core's learning, and a learned card */
+      outcome: function (o) { try { if (W.MeridianMind && typeof W.MeridianMind.outcome === "function") W.MeridianMind.outcome(o); } catch (e) { } },
+      learn: function (card) { try { return W.MeridianLearn && typeof W.MeridianLearn.save === "function" ? W.MeridianLearn.save(card) : null; } catch (e) { return null; } }
     };
   }
 
@@ -415,7 +579,8 @@ if __name__ == "__main__":
       plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null,
       lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0
     };
-    var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || 22000, stopped = false, waiter = null, installed = false, msgs = [];
+    var ctxTok = env.ctx ? env.ctx() : 8192;
+    var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || Math.floor(ctxTok * 0.6 * 3), stopped = false, waiter = null, installed = false, msgs = [];
     var onChange = opts.onChange || function () { };
     function changed() { try { onChange(S); } catch (e) { } }
     function say(kind, title, body, ok) { S.log.push({ kind: kind, title: title, body: body == null ? "" : String(body), ok: ok !== false, at: Date.now() }); if (S.log.length > 200) S.log.shift(); changed(); }
@@ -449,6 +614,8 @@ if __name__ == "__main__":
       var o = opts2 || {}; o.cancel = { now: function () { return stopped; } };
       return env.ask(job, body, o);
     }
+    /* the answer may be as long as the model's context leaves, at most the family ceiling (a whole file can come back) */
+    function answer() { var left = ctxTok - Math.ceil(msgs.reduce(function (n, m) { return n + m.content.length; }, 0) / 3) - 64; return env.answer ? env.answer(Math.max(512, left)) : Math.max(512, left); }
     function wait(kind) { return new Promise(function (resolve) { waiter = { kind: kind, resolve: resolve }; }); }
 
     /* the conversation the model sees: rules, what was gathered, then its tool calls and their results */
@@ -461,7 +628,7 @@ if __name__ == "__main__":
     }
     function model() {
       fit();
-      var body = { messages: msgs.map(function (m) { return { role: m.role, content: m.content }; }), temperature: 0.2, max_tokens: 1400 };
+      var body = { messages: msgs.map(function (m) { return { role: m.role, content: m.content }; }), temperature: 0.2, max_tokens: answer() };
       if (S.grammar) body.grammar = grammar();
       return ask("agent", body, { timeoutMs: opts.timeoutMs }).then(function (r) {
         if (!r.ok && S.grammar && !r.cancelled && /grammar|400|invalid/i.test(String(r.why))) { S.grammar = false; say("note", "The server took no grammar; going on without it", r.why); return model(); }
@@ -501,6 +668,25 @@ if __name__ == "__main__":
         });
       });
     }
+    /* where the failing tests point: each test runs alone (coder.py), the lines are ranked with the family's Ochiai */
+    function locate() {
+      return permit("run", {}, "Run each test alone to find where the fault is").then(function (yes) {
+        if (!yes) return { text: "the owner did not allow running the tests now" };
+        S.status = "checking"; changed();
+        return op("locate", { seconds: 120 }, 200000).then(function (r) {
+          if (!r.ok) { say("locate", "Fault localization did not run", r.why, false); return { text: "locate failed: " + r.why }; }
+          if (!r.tests) { say("locate", "No tests to localize with", "Python: test_* functions or TestCase methods in test_*.py. JavaScript: *.test.js files.", false); return { text: "no tests found (Python test_* functions or TestCase methods in test_*.py files; JavaScript *.test.js files), so nothing can be ranked" }; }
+          if (!r.failed) { say("locate", "All " + r.tests + " tests pass: nothing to rank", ""); return { text: "all " + r.tests + " tests pass; nothing to rank" }; }
+          var rows = Object.keys(r.lines).map(function (k) { var x = r.lines[k]; return { at: k, score: env.rank ? env.rank(x.failed, x.passed, r.failed) : null, code: x.code, f: x.failed, p: x.passed }; });
+          if (rows.length && rows[0].score == null) { say("locate", "Lines found, but no ranking", "meridian-struct.js (the family's Ochiai) is not on this page.", false); return { text: "the failing tests ran these lines (not ranked): " + rows.slice(0, 12).map(function (x) { return x.at; }).join(", ") }; }
+          rows.sort(function (a, b) { return b.score - a.score || b.f - a.f; });
+          var text = "Ochiai, from " + r.failed + " failing and " + r.passed + " passing tests (" + r.seconds + " s). Where to look, not proof of the cause:\n"
+            + rows.slice(0, 10).map(function (x) { return x.at + "  " + x.score.toFixed(2) + "  " + x.code; }).join("\n")
+            + "\nFailing: " + r.failing.map(function (f) { return f.test; }).join(", ");
+          say("locate", "Fault localized: " + rows[0].at + " first", text); return { text: text, top: rows[0] };
+        });
+      });
+    }
     function planIt(ctx) {
       S.status = "planning"; changed();
       return ask("agent", { messages: [{ role: "system", content: "You plan coding work. Reply with 2 to 6 numbered steps, one short line each, and nothing else." }, { role: "user", content: ctx }], temperature: 0.2, max_tokens: 300 }, { timeoutMs: opts.timeoutMs }).then(function (r) {
@@ -524,6 +710,7 @@ if __name__ == "__main__":
       if (t === "list") return op("list", { path: a.path || ".", depth: Number(a.depth) || 2 }).then(function (r) { return r.ok ? r.list : r.why; });
       if (t === "read") return op("read", { path: a.path, from: Number(a.from) || 1, to: Number(a.to) || 0 }).then(function (r) { return r.ok ? r.path + " lines " + r.from + "-" + r.to + " of " + r.total + ":\n" + r.text : r.why; });
       if (t === "search") return op("search", { text: a.text, path: a.path || "." }).then(function (r) { return r.ok ? r.hits : r.why; });
+      if (t === "locate") return locate().then(function (l) { return l.text; });
       if (t === "find") return op("find", { words: String(a.words || a.text || "").split(/[\s,]+/) }).then(function (r) { return r.ok ? (r.files.join("\n") || "nothing") : r.why; });
       if (t === "edit" || t === "write") {
         var args = t === "edit" ? { path: a.path, search: a.search, replace: a.replace } : { path: a.path, text: a.text };
@@ -598,7 +785,19 @@ if __name__ == "__main__":
     }
     function end(status, note) {
       S.status = status; S.note = note; S.pending = null; S.question = "";
-      if (status === "done" || status === "failed") env.record("evr.outcome", { learner: "parallel", action: ("coder: " + S.task).slice(0, 120), reward: status === "done" ? 1 : 0, ctx: "agent", evidence: (S.check ? (S.lastCheck && S.lastCheck.ok ? "check passed: " : "check not passed: ") + S.check : "no check; syntax checked").slice(0, 200) });
+      var proven = status === "done" && !!S.check && !!(S.lastCheck && S.lastCheck.ok) && S.turns.length > 0;
+      if (status === "done" || status === "failed") {
+        env.outcome({ learner: "parallel", action: "coder:run", ctx: "agent", reward: status === "done" ? 1 : 0,
+          evidence: (S.check ? (S.lastCheck && S.lastCheck.ok ? "check passed: " : "check not passed: ") + S.check : "no check: syntax checked only").slice(0, 200) });
+      }
+      /* a proven card only when the project's own check passed after the change: what was asked, the change, the proof */
+      if (proven && env.learn) {
+        var diffs = Object.keys(S.changed).map(function (p) { return S.changed[p]; }).join("\n");
+        var lr = env.learn({ title: S.task.replace(/\s+/g, " ").slice(0, 120), intent: S.task.slice(0, 600), method: ((S.summary ? S.summary + "\n\n" : "") + diffs).slice(0, 6000),
+          context: "coder", category: "code", from: "model", confirm: true, evidence: ("check passed: " + S.check).slice(0, 200), review: S.review || "" });
+        S.card = lr && lr.card && lr.card.id ? lr.card.id : "";
+        say("card", S.card ? "Saved as a proven card " + S.card : "No card was saved (the card store did not answer)", S.card ? "The check " + S.check + " passed after the change." : "", !!S.card);
+      } else if (status === "done") say("card", "No card: " + (!S.check ? "the project has no check, so nothing proves the change" : !S.turns.length ? "nothing was changed" : "the check did not pass"), "", true);
       say("end", note, "", status === "done"); return S;
     }
 
@@ -610,7 +809,8 @@ if __name__ == "__main__":
         return gather().then(function (ctx) {
           return runCheck("before any change").then(function (c) {
             if (c && !c.none && !c.denied) ctx += "\nCHECK NOW (before your changes): " + (c.ok ? "passes" : "fails, exit " + c.exit + "\n" + String(c.out).slice(-2000));
-            return planIt(ctx).then(function () {
+            /* a failing check: find where the fault is before the model reads anything (no model needed) */
+            return (c && !c.none && !c.denied && !c.ok ? locate().then(function (l) { ctx += "\n\nWHERE THE FAILING TESTS POINT:\n" + l.text; }) : Promise.resolve()).then(function () { return planIt(ctx); }).then(function () {
               msgs = [{ role: "system", content: RULES }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
               return loop();
             });

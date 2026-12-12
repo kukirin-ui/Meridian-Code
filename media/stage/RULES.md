@@ -21,3 +21,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js media/stage (mediatest.js)
 3. The knowledge tree gives the model the card text, sized for the model. A check that passes is an outcome and a learned card. A check that fails is an outcome and no card.  
    Checked by: node tools/test_stations.js media/stage (mediatest.js)
+4. A scene the renderer cannot paint as given goes back to the model once with the renderer's words; the second scene is used only when it paints cleanly, and the Repair step says which. The stage's own marks are painted by MeridianRender (no second encoder or painter).  
+   Checked by: node tools/test_stations.js media/stage (mediatest.js: the repair round; the marks' pixels)

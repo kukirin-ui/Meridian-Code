@@ -17,6 +17,9 @@
      model(job, path, body, o)        http({ job, path, body }, o)
      run(kind, req, o)                any of Core's work kinds (termux { script }, wake { job }), same answer as http
      cancel(id)
+     ANSWER, cap(n)                   the ceiling on a model's answer: 65536 tokens. cap(n) asks for n, at most that;
+                                      no n means the ceiling (the model stops when its answer is done, nothing is padded)
+     words(text)                      a model answer's words: the OpenAI message's content, without a <think> part
 
    A job that Core refuses ("unknown job", "the online models are switched off", "no model for this job") resolves with
    ok false and Core's reason in err, so every caller can say exactly why. */
@@ -81,8 +84,15 @@
     });
   }
   function model(job, path, body, o) { return http({ job: job, path: path, body: body }, o); }
+  var ANSWER = 65536;
+  function cap(n) { n = Math.floor(Number(n) || 0); return n < 1 || n > ANSWER ? ANSWER : n; }
+  function words(raw) {
+    var t = String(raw == null ? "" : raw);
+    try { var j = JSON.parse(t), m = (((j.choices || [])[0] || {}).message) || {}; t = String(m.content != null ? m.content : j.content != null ? j.content : t); } catch (e) { }
+    return t.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "").trim();
+  }
   function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { } }
 
-  W.MeridianJobs = { available: available, app: app, http: http, run: run, model: model, cancel: cancel };
+  W.MeridianJobs = { available: available, app: app, http: http, run: run, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianJobs;
 })(typeof window !== "undefined" ? window : globalThis);

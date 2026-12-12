@@ -13,9 +13,6 @@ How the apps talk through Core: typed data ports, declared once.
   tlm/prm, any family app for cmd and evr, only the owner clears its cmd port), the value is JSON within maxBytes and
   matches the schema; keyed ports one entry per key. JSON is kernel/json's.
 - web/meridian-bus.js: the page side (publish, subscribe, read, send, inbox, take, log) with the same checks before it asks.
-- web/meridian-ask.js: MeridianAsk.job(job, body): ask a model through Core by job name and wait for its words on
-  tlm.work.<app>. The one wait loop for new page code (the Coder uses it; the Fixer, Chat and the media stage still have
-  their own copies).
 - src/android: FamilyDataProvider, the provider in Core that stores the ports (content://com.meridian.core.data).
 
 From Clean-Meridian: docs/ports.json (its "models" now come from the ports' and the router's own files, its "organism"

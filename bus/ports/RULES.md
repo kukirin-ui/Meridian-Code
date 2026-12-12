@@ -16,5 +16,3 @@
    Checked by: PortRulesTest (onlyTheOwnerPublishes, perAppPortsBelongToThatApp, cmdAndEvr).
 3. A value that does not match its port's schema, or is over maxBytes, is refused with the reason.  
    Checked by: PortRulesTest (schema tests, phoneReadingAsCoreWritesIt).
-4. A page asks a model through Core by job name only (web/meridian-ask.js: never a port, a URL or a model file); Core's error, an empty answer, a stop and a timeout are said, never a success.  
-   Checked by: node tools/test_stations.js bus/ports (asktest.js)
