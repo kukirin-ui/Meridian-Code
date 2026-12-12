@@ -21,3 +21,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js front/theme (themetest.js)
 3. Each app hands in what the theme loads (sound, background) and only that  
    Checked by: node tools/test_stations.js front/theme (themetest.js)
+4. The family frame (meridian-frame.css/.js) gives Chat, Gaming, Parallel and NullCloud each its own frame (console, HUD, workbench, vault) and Core none; the suite theme's frame "classic" takes it off with every piece it added; the lights stop when the app's motion setting or the system asks; the frame outweighs the glass layer and takes the suite theme's colours and radius through its variables.  
+   Checked by: node tools/test_stations.js front/theme (frametest.js)

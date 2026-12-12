@@ -83,7 +83,7 @@
 
   /* ---------------------------------------------------------------- a theme as it may be: known parts, real colours, numbers in range */
   var ENUM = { buttons: ["pill", "rounded", "sharp", "cut"], cards: ["glass", "solid", "outline"], family: ["system", "condensed", "serif", "mono"], space: ["compact", "regular", "roomy"],
-    pack: ["meridian", "lucide", "tabler", "phosphor"], kind: ["meridian", "aurora", "nebula", "mesh", "waves", "grid", "stars", "gradient", "solid"], mode: ["dark", "light"] };
+    pack: ["meridian", "lucide", "tabler", "phosphor"], kind: ["meridian", "aurora", "nebula", "mesh", "waves", "grid", "stars", "gradient", "solid"], mode: ["dark", "light"], frame: ["uefi", "classic"] };
   function num(v, a, b) { v = Number(v); return isFinite(v) ? Math.max(a, Math.min(b, v)) : undefined; }
   function one(v, list) { return list.indexOf(v) >= 0 ? v : undefined; }
   function clean(o, apps) {
@@ -99,6 +99,7 @@
     if (!apps && !bb.kind) bb = {};   /* the suite's background needs a kind; an app's change may set only a colour */
     [["shape", ss], ["type", tt], ["glass", gg], ["fx", ff], ["icons", ii], ["bg", bb]].forEach(function (p) { var x = {}; Object.keys(p[1]).forEach(function (k) { if (p[1][k] !== undefined) x[k] = p[1][k]; }); if (Object.keys(x).length) t[p[0]] = x; });
     if (o.space) t.space = one(o.space, ENUM.space);
+    if (!apps && o.frame && one(o.frame, ENUM.frame)) t.frame = o.frame;   /* the family frame (meridian-frame.js): uefi, or the pages' classic look */
     if (!apps && hex(o.seed)) t.seed = hex(o.seed);
     if (!apps && o.apps && typeof o.apps === "object") { var aa = {}; ["chat", "gaming", "parallel", "nullcloud", "core"].forEach(function (k) { var x = clean(o.apps[k], true); if (x && Object.keys(x).length) aa[k] = x; }); if (Object.keys(aa).length) t.apps = aa; }
     if (!apps && o.credit && typeof o.credit === "object") t.credit = { project: String(o.credit.project || "").slice(0, 80), licence: String(o.credit.licence || "").slice(0, 200), url: String(o.credit.url || "").slice(0, 200) };

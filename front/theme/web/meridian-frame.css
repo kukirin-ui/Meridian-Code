@@ -1,0 +1,112 @@
+/* MERIDIAN_FRAME  meridian-frame.css: the family frame. Core's UEFI language (dark, thin lines, a light that runs along
+   them, mono labels, square corners with a bracket) laid over the pages Chat, Gaming, Parallel and NullCloud already have:
+   their header, window (.win/.wintop/.winbody), tab bar (nav) and cards. Nothing on a page is replaced; only restyled.
+   Each app keeps an identity of its own:
+     Chat · CONSOLE       the conversation as a terminal session: a prompt line, messages as ruled entries
+     Gaming · HUD         readings in bracketed gauges, a scan line over the window's title
+     Parallel · WORKBENCH blueprint paper under the work, every part on a grid
+     NullCloud · VAULT    a double rule round the window, quiet, nothing moving but the light
+   On: html[data-mframe] (meridian-frame.js sets it unless the suite theme says frame "classic"). The app's accent is
+   --mf-app; the suite theme's accent (--th-accent) wins over it. html.mf-still stops every light (reduced motion, the app's
+   own motion setting off, a page not on screen). Specificity: html[data-mframe][data-mframe][data-mframe]:root body … !important outweighs the glass layer's
+   html.mfx-q:root body … !important (mfx-design.js, injected later) and the pages' own rules. The suite theme reaches the
+   frame through its variables (--th-accent, --th-accent2, --th-bg, --th-muted, --th-r, --th-text); with the frame on, the
+   frame decides the window, tab bar and card edges, and frame "classic" hands everything back to the theme and the glass. */
+@property --mf-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+html[data-mframe] {
+  --mf-a: var(--th-accent, var(--mf-app, #4fd1ff));
+  --mf-b: var(--th-accent2, color-mix(in srgb, var(--mf-a) 55%, #a78bfa));
+  --mf-bg: var(--th-bg, #04060b);
+  --mf-panel: color-mix(in srgb, var(--mf-bg) 82%, rgba(9, 14, 26, .9));
+  --mf-line: color-mix(in srgb, var(--mf-a) 20%, transparent);
+  --mf-line2: color-mix(in srgb, var(--mf-a) 38%, transparent);
+  --mf-mut: var(--th-muted, #7b88a1);
+  --mf-mono: ui-monospace, "JetBrains Mono", "Roboto Mono", "SFMono-Regular", Menlo, monospace;
+  --mf-r: var(--th-r, 2px);
+}
+html[data-mframe="console"] { --mf-app: #8b6cff; }
+html[data-mframe="hud"] { --mf-app: #ff5a1f; }
+html[data-mframe="workbench"] { --mf-app: #3b9eff; }
+html[data-mframe="vault"] { --mf-app: #22d3a6; }
+
+/* ---------- the header: a thin line with a light running along it ---------- */
+html[data-mframe][data-mframe][data-mframe]:root body > header, html[data-mframe][data-mframe][data-mframe]:root body #app > header.x-top {
+  background: color-mix(in srgb, var(--mf-bg) 88%, transparent) !important; border-bottom: 1px solid var(--mf-line2) !important; box-shadow: none !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .mf-run { position: absolute !important; left: 0 !important; bottom: -1px !important; height: 1px !important; width: 34% !important; z-index: 2 !important; pointer-events: none !important;
+  background: linear-gradient(90deg, transparent, var(--mf-a), color-mix(in srgb, var(--mf-a) 60%, #fff), transparent) !important;
+  box-shadow: 0 0 8px var(--mf-a) !important; animation: mf-run 5.5s linear infinite !important; }
+html[data-mframe][data-mframe][data-mframe]:root body > header :is(.ghost, .iconbtn), html[data-mframe][data-mframe][data-mframe]:root body .x-top .mcs-pill.in-header {
+  border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line2) !important; background: transparent !important; box-shadow: none !important; }
+
+/* ---------- the window ---------- */
+html[data-mframe][data-mframe][data-mframe]:root body .win { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line) !important; background: var(--mf-panel) !important; box-shadow: none !important; animation: none !important; overflow: hidden !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-chase { position: absolute !important; inset: 0 !important; border-radius: inherit !important; padding: 1px !important; pointer-events: none !important; z-index: 4 !important;
+  background: conic-gradient(from var(--mf-ang), transparent 0 72%, color-mix(in srgb, var(--mf-a) 85%, #fff) 80%, transparent 88%) !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important; -webkit-mask-composite: xor !important; mask-composite: exclude !important;
+  animation: mf-spin 9s linear infinite !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-corner { position: absolute !important; width: 9px !important; height: 9px !important; pointer-events: none !important; z-index: 5 !important; border: 0 solid var(--mf-a) !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-corner.tl { top: 0 !important; left: 0 !important; border-top-width: 1px !important; border-left-width: 1px !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-corner.br { bottom: 0 !important; right: 0 !important; border-bottom-width: 1px !important; border-right-width: 1px !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .wintop { justify-content: flex-start !important; height: 40px !important; padding: 0 12px !important; border-bottom: 1px solid var(--mf-line) !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .wintop::after { opacity: 0 !important; animation: none !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .wintop > b { text-align: left !important; padding: 0 70px 0 0 !important; font: 700 13px/1 var(--mf-mono) !important; letter-spacing: .2em !important; text-transform: uppercase !important;
+  color: var(--mf-a) !important; -webkit-text-fill-color: var(--mf-a) !important; text-shadow: 0 0 12px color-mix(in srgb, var(--mf-a) 45%, transparent) !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .wintop > b::before { content: "▸ " !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .mf-tag { position: absolute !important; right: 12px !important; top: 50% !important; transform: translateY(-50%) !important; pointer-events: none !important;
+  font: 10px/1 var(--mf-mono) !important; letter-spacing: .14em !important; color: var(--mf-mut) !important; border: 1px solid var(--mf-line) !important; padding: 3px 6px !important; white-space: nowrap !important; }
+
+/* the glass layer's own travelling rims (mfx-design.js) step aside: the frame has one light per window */
+html[data-mframe][data-mframe][data-mframe]:root body :is(.win, nav[aria-label="Main"])::after { display: none !important; }
+
+/* ---------- cards, buttons and fields: square corners, thin lines ---------- */
+html[data-mframe][data-mframe][data-mframe]:root body :is(.plate, .tile, .card, .hero, .g4card, .ghcard, .nmtile, .pmst, .nmst, .nmhero, .nmcta, .nmstat, .accordion, details.pmcat, .studio-card, .docrow, .tunecat, details.v16grp, .coregate, .pack, .idea, .pg-card, .ico) {
+  border-radius: var(--mf-r) !important; border-color: var(--mf-line) !important; box-shadow: none !important; }
+html[data-mframe][data-mframe][data-mframe]:root body :is(.ghost, .btn, .pill, .chip, .ghbtn, .ghgo, .ghpill, .seg button, .primary) { border-radius: var(--mf-r) !important; }
+html[data-mframe][data-mframe][data-mframe]:root body :is(input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select) { border-radius: var(--mf-r) !important; }
+html[data-mframe][data-mframe][data-mframe]:root body :is(.sec, .eyebrow, .kicker, .tile .k, .plate .k) { font-family: var(--mf-mono) !important; letter-spacing: .14em !important; text-transform: uppercase !important; }
+
+/* ---------- the tab bar: one line of tabs, the open one underlined with light ---------- */
+html[data-mframe][data-mframe][data-mframe]:root body nav { gap: 0 !important; padding: 0 !important; border-radius: var(--mf-r) !important; box-shadow: none !important;
+  background: color-mix(in srgb, var(--mf-bg) 92%, transparent) !important; border: 1px solid var(--mf-line2) !important; }
+html[data-mframe][data-mframe][data-mframe]:root body nav button { border: 0 !important; border-right: 1px solid var(--mf-line) !important; border-radius: 0 !important; background: transparent !important; animation: none !important; height: auto !important; min-height: 0 !important; align-self: stretch !important; margin: 0 !important;
+  font: 600 10px/1.1 var(--mf-mono) !important; letter-spacing: .08em !important; text-transform: uppercase !important; color: var(--mf-mut) !important; }
+html[data-mframe][data-mframe][data-mframe]:root body nav button:last-child { border-right: 0 !important; }
+html[data-mframe][data-mframe][data-mframe]:root body nav button.on { color: var(--th-text, #eef1f8) !important; background: color-mix(in srgb, var(--mf-a) 10%, transparent) !important; }
+html[data-mframe][data-mframe][data-mframe]:root body nav button.on::after { content: "" !important; position: absolute !important; left: 8px !important; right: 8px !important; top: 0 !important; height: 2px !important; background: var(--mf-a) !important; box-shadow: 0 0 10px var(--mf-a) !important; }
+html[data-mframe][data-mframe][data-mframe]:root body nav button svg { color: inherit !important; }
+html[data-mframe][data-mframe][data-mframe]:root body nav button.on svg { color: var(--mf-a) !important; }
+
+/* ---------- Chat · CONSOLE ---------- */
+html[data-mframe="console"][data-mframe][data-mframe]:root body .x-me { border-radius: var(--mf-r) !important; background: color-mix(in srgb, var(--mf-a) 14%, transparent) !important; border: 1px solid var(--mf-line2) !important; box-shadow: none !important; transform: none !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body .x-ai > .x-body { border-radius: var(--mf-r) !important; border: 0 !important; border-left: 2px solid var(--mf-a) !important; background: color-mix(in srgb, var(--mf-bg) 70%, transparent) !important; box-shadow: none !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body .x-composer { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line2) !important; box-shadow: none !important; position: relative !important; padding-left: 26px !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body .x-composer::before { content: "›" !important; position: absolute !important; left: 10px !important; top: 12px !important; font: 700 18px/1 var(--mf-mono) !important; color: var(--mf-a) !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body .x-composer textarea { font-family: var(--mf-mono) !important; font-size: 14px !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body .x-top .x-ttl b, html[data-mframe="console"][data-mframe][data-mframe]:root body .x-ttl > :first-child { font-family: var(--mf-mono) !important; letter-spacing: .06em !important; }
+
+html[data-mframe="console"][data-mframe][data-mframe]:root body .x-top :is(button, .x-btn, .mcs-pill) { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line2) !important; background: transparent !important; box-shadow: none !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body .x-composer .x-row button { border-radius: var(--mf-r) !important; box-shadow: none !important; }
+html[data-mframe="console"][data-mframe][data-mframe]:root body .x-composer .x-row button:last-child { background: var(--mf-a) !important; color: #05060a !important; }
+
+/* ---------- Gaming · HUD ---------- */
+html[data-mframe="hud"][data-mframe][data-mframe]:root body :is(.tile, .plate, .g4card) { background-image: linear-gradient(var(--mf-a), var(--mf-a)), linear-gradient(var(--mf-a), var(--mf-a)), linear-gradient(var(--mf-a), var(--mf-a)), linear-gradient(var(--mf-a), var(--mf-a)) !important;
+  background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px !important; background-position: top left, top left, bottom right, bottom right !important; background-repeat: no-repeat !important; }
+html[data-mframe="hud"][data-mframe][data-mframe]:root body .wintop { background: repeating-linear-gradient(0deg, transparent 0 2px, color-mix(in srgb, var(--mf-a) 6%, transparent) 2px 3px) !important; }
+html[data-mframe="hud"][data-mframe][data-mframe]:root body :is(.tile b, .plate b, .gauge b, .big) { font-family: var(--mf-mono) !important; font-variant-numeric: tabular-nums !important; }
+
+/* ---------- Parallel · WORKBENCH ---------- */
+html[data-mframe="workbench"][data-mframe][data-mframe]:root body .winbody { background-image: linear-gradient(var(--mf-line) 1px, transparent 1px), linear-gradient(90deg, var(--mf-line) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important; background-position: -1px -1px !important; }
+html[data-mframe="workbench"][data-mframe][data-mframe]:root body .win pre { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line) !important; }
+
+/* ---------- NullCloud · VAULT ---------- */
+html[data-mframe="vault"][data-mframe][data-mframe]:root body .win { outline: 1px solid var(--mf-line) !important; outline-offset: 3px !important; }
+html[data-mframe="vault"][data-mframe][data-mframe]:root body .win > .mf-chase { animation-duration: 14s !important; }
+html[data-mframe="vault"][data-mframe][data-mframe]:root body .ambient-mist { opacity: .35 !important; }
+
+/* ---------- motion ---------- */
+@keyframes mf-spin { to { --mf-ang: 360deg; } }
+@keyframes mf-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+html.mf-still[data-mframe][data-mframe][data-mframe]:root body .mf-chase, html.mf-still[data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { html[data-mframe][data-mframe][data-mframe][data-mframe]:root body .mf-chase, html[data-mframe][data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; } }

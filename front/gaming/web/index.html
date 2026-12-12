@@ -747,6 +747,7 @@ html:root body .ftab small { display: block; opacity: .65; font-size: .72rem; li
 /*#include mfx-design.js#*/
 </script>
 <link rel="stylesheet" href="meridian-tw.css"/>
+<link rel="stylesheet" href="meridian-frame.css"/>
 </head>
 <body>
 <header>
@@ -797,9 +798,11 @@ html:root body .ftab small { display: block; opacity: .65; font-size: .72rem; li
 <script src="meridian-jobs.js"></script>
 <script src="core-link.js"></script>
 <script src="core-telemetry.js"></script>
+<script src="meridian-platform.js"></script>
 <script src="mfx-sound.js"></script>
 <script src="meridian-icons.js"></script>
 <script src="meridian-theme.js"></script>
+<script src="meridian-frame.js"></script>
 <script src="meridian-tw.js"></script>
 <script src="meridian-voice.js"></script>
 <script src="meridian-voice-studio.js"></script>
@@ -1038,9 +1041,33 @@ function esc(s) {
     return "&" + "quot;";
   });
 }
+/* Core first (DUPLICATES C7): what the phone is comes from Core's profile (MeridianPlatform, prm.platform) and memory, swap
+   and the GPU clock from Core's readings (MeridianTelemetry, tlm.phone) while they are fresh. Gaming's own reader
+   (MeridianPhone.status/probe) still gives what Core does not publish (CPU load, network rates, RAM Plus, zram, battery
+   current, display) and everything when Core is not there. p.from / s.from say which one a value came from. */
+function coreCaps() { try { const c = window.MeridianPlatform && MeridianPlatform.caps(); return c && (c.soc || c.gpu) ? c : null; } catch (e) { return null; } }
+function coreFacts(s) {
+  const c = coreCaps(); if (!s || !c) return s;
+  if (c.soc) s.chip = c.soc; if (c.gpu) s.gpu = c.gpu; if (c.model && !s.model) s.model = c.model;
+  s.from = "core"; return s;
+}
+function coreLive(p) {
+  if (!p) return p;
+  const c = coreCaps();
+  if (c) { if (c.soc) p.soc = c.soc; if (c.gpu) p.renderer = c.gpu; }
+  let d = null; try { d = window.MeridianTelemetry && MeridianTelemetry.fresh(); } catch (e) { d = null; }
+  if (d && Number(d.memTotal) > 0) {
+    p.memTotal = Number(d.memTotal) * 1024; p.memFree = Number(d.memAvail || 0) * 1024;
+    if (d.swapTotal != null) { p.swapTotal = Number(d.swapTotal) * 1024; p.swapFree = Number(d.swapFree || 0) * 1024; }
+    let k = null; try { k = MeridianTelemetry.clocks(); } catch (e) { k = null; }
+    if (k && k.gpu && k.gpu.now > 0) p.gpuHz = k.gpu.now;
+    p.from = "core";
+  } else if (c) p.from = "core-profile"; else p.from = "gaming";
+  return p;
+}
 function phone() {
   try { statusCache = JSON.parse(MeridianPhone.status()); } catch (e) {}
-  return statusCache;
+  return coreFacts(statusCache);
 }
 function live() {
   const now = Date.now();
@@ -1050,6 +1077,7 @@ function live() {
     /* gpuHz is MHz from here on: the files give Hz (Adreno), kHz or MHz (Mali, Exynos) */
     const g = Number(probeCache.gpuHz);
     if (g >= 1e4) probeCache.gpuHz = g >= 1e7 ? Math.round(g / 1e6) : Math.round(g / 1e3);
+    coreLive(probeCache);
     if (!probeCache.renderer) probeCache.renderer = webglGpuName();
   }
   return probeCache;
