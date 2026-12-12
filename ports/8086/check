@@ -1,5 +1,7 @@
 #!/bin/sh
 # 8086 check: start | ready | alive
-case "${1:-ready}" in start|ready|alive) ;; *) echo "usage: check start|ready|alive"; exit 2;; esac
-echo "NOTBUILT 8086 ($1)"
-exit 3
+case "${1:-ready}" in
+  start) [ -x "$HOME/.meridian/bin/start-vector-search-server.sh" ] && echo "START 8086: its start script is installed" && exit 0; echo "NOTREADY 8086: no start script"; exit 1;;
+  ready|alive) curl -fsS -m 3 http://127.0.0.1:8086/health >/dev/null 2>&1 && echo "ALIVE 8086" && exit 0; echo "DOWN 8086: /health does not answer"; exit 1;;
+  *) echo "usage: check start|ready|alive"; exit 2;;
+esac

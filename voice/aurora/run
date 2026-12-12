@@ -1,4 +1,4 @@
 #!/bin/sh
 # aurora run
-echo "NOTBUILT aurora"
-exit 3
+echo "LIBRARY aurora: used inside the system, nothing to run alone"
+exit 0

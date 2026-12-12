@@ -1,4 +1,4 @@
 #!/bin/sh
 # fixes run
-echo "NOTBUILT fixes"
-exit 3
+echo "LIBRARY fixes: used inside the system, nothing to run alone"
+exit 0

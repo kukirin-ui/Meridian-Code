@@ -1,0 +1,527 @@
+@@T-LINKER readelf
+@@T-CMD curl /usr/bin/curl
+@@T-OWN curl curl: /usr/bin/curl
+@@T-LIB curl libcurl.so.4 /usr/lib/x86_64-linux-gnu/libcurl.so.4
+@@T-LOWN libcurl.so.4 libcurl4t64:amd64: /usr/lib/x86_64-linux-gnu/libcurl.so.4
+@@T-LIB curl libz.so.1 /usr/lib/x86_64-linux-gnu/libz.so.1
+@@T-LOWN libz.so.1 zlib1g:amd64: /usr/lib/x86_64-linux-gnu/libz.so.1
+@@T-LIB curl libc.so.6 /usr/lib/x86_64-linux-gnu/libc.so.6
+@@T-LOWN libc.so.6 libc6:amd64: /usr/lib/x86_64-linux-gnu/libc.so.6
+@@T-VIA libnghttp2.so.14 libcurl.so.4
+@@T-LIB curl libnghttp2.so.14 /usr/lib/x86_64-linux-gnu/libnghttp2.so.14
+@@T-LOWN libnghttp2.so.14 libnghttp2-14:amd64: /usr/lib/x86_64-linux-gnu/libnghttp2.so.14
+@@T-VIA libidn2.so.0 libcurl.so.4
+@@T-LIB curl libidn2.so.0 /usr/lib/x86_64-linux-gnu/libidn2.so.0
+@@T-LOWN libidn2.so.0 libidn2-0:amd64: /usr/lib/x86_64-linux-gnu/libidn2.so.0
+@@T-VIA librtmp.so.1 libcurl.so.4
+@@T-LIB curl librtmp.so.1 /usr/lib/x86_64-linux-gnu/librtmp.so.1
+@@T-LOWN librtmp.so.1 librtmp1:amd64: /usr/lib/x86_64-linux-gnu/librtmp.so.1
+@@T-VIA libssh.so.4 libcurl.so.4
+@@T-LIB curl libssh.so.4 /usr/lib/x86_64-linux-gnu/libssh.so.4
+@@T-LOWN libssh.so.4 libssh-4:amd64: /usr/lib/x86_64-linux-gnu/libssh.so.4
+@@T-VIA libpsl.so.5 libcurl.so.4
+@@T-LIB curl libpsl.so.5 /usr/lib/x86_64-linux-gnu/libpsl.so.5
+@@T-LOWN libpsl.so.5 libpsl5t64:amd64: /usr/lib/x86_64-linux-gnu/libpsl.so.5
+@@T-VIA libssl.so.3 libcurl.so.4
+@@T-LIB curl libssl.so.3 /usr/lib/x86_64-linux-gnu/libssl.so.3
+@@T-LOWN libssl.so.3 libssl3t64:amd64: /usr/lib/x86_64-linux-gnu/libssl.so.3
+@@T-VIA libcrypto.so.3 libcurl.so.4
+@@T-LIB curl libcrypto.so.3 /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+@@T-LOWN libcrypto.so.3 libssl3t64:amd64: /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+@@T-VIA libgssapi_krb5.so.2 libcurl.so.4
+@@T-LIB curl libgssapi_krb5.so.2 /usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2
+@@T-LOWN libgssapi_krb5.so.2 libgssapi-krb5-2:amd64: /usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2
+@@T-VIA libldap.so.2 libcurl.so.4
+@@T-LIB curl libldap.so.2 /usr/lib/x86_64-linux-gnu/libldap.so.2
+@@T-LOWN libldap.so.2 libldap2:amd64: /usr/lib/x86_64-linux-gnu/libldap.so.2
+@@T-VIA liblber.so.2 libcurl.so.4
+@@T-LIB curl liblber.so.2 /usr/lib/x86_64-linux-gnu/liblber.so.2
+@@T-LOWN liblber.so.2 libldap2:amd64: /usr/lib/x86_64-linux-gnu/liblber.so.2
+@@T-VIA libzstd.so.1 libcurl.so.4
+@@T-LIB curl libzstd.so.1 /usr/lib/x86_64-linux-gnu/libzstd.so.1
+@@T-LOWN libzstd.so.1 libzstd1:amd64: /usr/lib/x86_64-linux-gnu/libzstd.so.1
+@@T-VIA libbrotlidec.so.1 libcurl.so.4
+@@T-LIB curl libbrotlidec.so.1 /usr/lib/x86_64-linux-gnu/libbrotlidec.so.1
+@@T-LOWN libbrotlidec.so.1 libbrotli1:amd64: /usr/lib/x86_64-linux-gnu/libbrotlidec.so.1
+@@T-VIA ld-linux-x86-64.so.2 libc.so.6
+@@T-LIB curl ld-linux-x86-64.so.2 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+@@T-LOWN ld-linux-x86-64.so.2 libc6:amd64: /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+@@T-VIA libunistring.so.5 libidn2.so.0
+@@T-LIB curl libunistring.so.5 /usr/lib/x86_64-linux-gnu/libunistring.so.5
+@@T-LOWN libunistring.so.5 libunistring5:amd64: /usr/lib/x86_64-linux-gnu/libunistring.so.5
+@@T-VIA libgnutls.so.30 librtmp.so.1
+@@T-LIB curl libgnutls.so.30 /usr/lib/x86_64-linux-gnu/libgnutls.so.30
+@@T-LOWN libgnutls.so.30 libgnutls30t64:amd64: /usr/lib/x86_64-linux-gnu/libgnutls.so.30
+@@T-VIA libhogweed.so.6 librtmp.so.1
+@@T-LIB curl libhogweed.so.6 /usr/lib/x86_64-linux-gnu/libhogweed.so.6
+@@T-LOWN libhogweed.so.6 libhogweed6t64:amd64: /usr/lib/x86_64-linux-gnu/libhogweed.so.6
+@@T-VIA libnettle.so.8 librtmp.so.1
+@@T-LIB curl libnettle.so.8 /usr/lib/x86_64-linux-gnu/libnettle.so.8
+@@T-LOWN libnettle.so.8 libnettle8t64:amd64: /usr/lib/x86_64-linux-gnu/libnettle.so.8
+@@T-VIA libgmp.so.10 librtmp.so.1
+@@T-LIB curl libgmp.so.10 /usr/lib/x86_64-linux-gnu/libgmp.so.10
+@@T-LOWN libgmp.so.10 libgmp10:amd64: /usr/lib/x86_64-linux-gnu/libgmp.so.10
+@@T-VIA libkrb5.so.3 libgssapi_krb5.so.2
+@@T-LIB curl libkrb5.so.3 /usr/lib/x86_64-linux-gnu/libkrb5.so.3
+@@T-LOWN libkrb5.so.3 libkrb5-3:amd64: /usr/lib/x86_64-linux-gnu/libkrb5.so.3
+@@T-VIA libk5crypto.so.3 libgssapi_krb5.so.2
+@@T-LIB curl libk5crypto.so.3 /usr/lib/x86_64-linux-gnu/libk5crypto.so.3
+@@T-LOWN libk5crypto.so.3 libk5crypto3:amd64: /usr/lib/x86_64-linux-gnu/libk5crypto.so.3
+@@T-VIA libcom_err.so.2 libgssapi_krb5.so.2
+@@T-LIB curl libcom_err.so.2 /usr/lib/x86_64-linux-gnu/libcom_err.so.2
+@@T-LOWN libcom_err.so.2 libcom-err2:amd64: /usr/lib/x86_64-linux-gnu/libcom_err.so.2
+@@T-VIA libkrb5support.so.0 libgssapi_krb5.so.2
+@@T-LIB curl libkrb5support.so.0 /usr/lib/x86_64-linux-gnu/libkrb5support.so.0
+@@T-LOWN libkrb5support.so.0 libkrb5support0:amd64: /usr/lib/x86_64-linux-gnu/libkrb5support.so.0
+@@T-VIA libsasl2.so.2 libldap.so.2
+@@T-LIB curl libsasl2.so.2 /usr/lib/x86_64-linux-gnu/libsasl2.so.2
+@@T-LOWN libsasl2.so.2 libsasl2-2:amd64: /usr/lib/x86_64-linux-gnu/libsasl2.so.2
+@@T-VIA libbrotlicommon.so.1 libbrotlidec.so.1
+@@T-LIB curl libbrotlicommon.so.1 /usr/lib/x86_64-linux-gnu/libbrotlicommon.so.1
+@@T-LOWN libbrotlicommon.so.1 libbrotli1:amd64: /usr/lib/x86_64-linux-gnu/libbrotlicommon.so.1
+@@T-VIA libp11-kit.so.0 libgnutls.so.30
+@@T-LIB curl libp11-kit.so.0 /usr/lib/x86_64-linux-gnu/libp11-kit.so.0
+@@T-LOWN libp11-kit.so.0 libp11-kit0:amd64: /usr/lib/x86_64-linux-gnu/libp11-kit.so.0
+@@T-VIA libtasn1.so.6 libgnutls.so.30
+@@T-LIB curl libtasn1.so.6 /usr/lib/x86_64-linux-gnu/libtasn1.so.6
+@@T-LOWN libtasn1.so.6 libtasn1-6:amd64: /usr/lib/x86_64-linux-gnu/libtasn1.so.6
+@@T-VIA libkeyutils.so.1 libkrb5.so.3
+@@T-LIB curl libkeyutils.so.1 /usr/lib/x86_64-linux-gnu/libkeyutils.so.1
+@@T-LOWN libkeyutils.so.1 libkeyutils1:amd64: /usr/lib/x86_64-linux-gnu/libkeyutils.so.1
+@@T-VIA libresolv.so.2 libkrb5.so.3
+@@T-LIB curl libresolv.so.2 /usr/lib/x86_64-linux-gnu/libresolv.so.2
+@@T-LOWN libresolv.so.2 libc6:amd64: /usr/lib/x86_64-linux-gnu/libresolv.so.2
+@@T-VIA libffi.so.8 libp11-kit.so.0
+@@T-LIB curl libffi.so.8 /usr/lib/x86_64-linux-gnu/libffi.so.8
+@@T-LOWN libffi.so.8 libffi8:amd64: /usr/lib/x86_64-linux-gnu/libffi.so.8
+@@T-CMD git /usr/bin/git
+@@T-OWN git git: /usr/bin/git
+@@T-LIB git libpcre2-8.so.0 /usr/lib/x86_64-linux-gnu/libpcre2-8.so.0
+@@T-LOWN libpcre2-8.so.0 libpcre2-8-0:amd64: /usr/lib/x86_64-linux-gnu/libpcre2-8.so.0
+@@T-LIB git libz.so.1 /usr/lib/x86_64-linux-gnu/libz.so.1
+@@T-LOWN libz.so.1 zlib1g:amd64: /usr/lib/x86_64-linux-gnu/libz.so.1
+@@T-LIB git libc.so.6 /usr/lib/x86_64-linux-gnu/libc.so.6
+@@T-LOWN libc.so.6 libc6:amd64: /usr/lib/x86_64-linux-gnu/libc.so.6
+@@T-VIA ld-linux-x86-64.so.2 libc.so.6
+@@T-LIB git ld-linux-x86-64.so.2 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+@@T-LOWN ld-linux-x86-64.so.2 libc6:amd64: /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+@@T-CMD python3 /usr/local/bin/python3.13
+@@T-LIB python3 libpthread.so.0 /usr/lib/x86_64-linux-gnu/libpthread.so.0
+@@T-LOWN libpthread.so.0 libc6:amd64: /usr/lib/x86_64-linux-gnu/libpthread.so.0
+@@T-LIB python3 libdl.so.2 /usr/lib/x86_64-linux-gnu/libdl.so.2
+@@T-LOWN libdl.so.2 libc6:amd64: /usr/lib/x86_64-linux-gnu/libdl.so.2
+@@T-LIB python3 libutil.so.1 /usr/lib/x86_64-linux-gnu/libutil.so.1
+@@T-LOWN libutil.so.1 libc6:amd64: /usr/lib/x86_64-linux-gnu/libutil.so.1
+@@T-LIB python3 libm.so.6 /usr/lib/x86_64-linux-gnu/libm.so.6
+@@T-LOWN libm.so.6 libc6:amd64: /usr/lib/x86_64-linux-gnu/libm.so.6
+@@T-LIB python3 librt.so.1 /usr/lib/x86_64-linux-gnu/librt.so.1
+@@T-LOWN librt.so.1 libc6:amd64: /usr/lib/x86_64-linux-gnu/librt.so.1
+@@T-LIB python3 libc.so.6 /usr/lib/x86_64-linux-gnu/libc.so.6
+@@T-LOWN libc.so.6 libc6:amd64: /usr/lib/x86_64-linux-gnu/libc.so.6
+@@T-VIA ld-linux-x86-64.so.2 libm.so.6
+@@T-LIB python3 ld-linux-x86-64.so.2 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+@@T-LOWN ld-linux-x86-64.so.2 libc6:amd64: /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+@@T-PKG curl 0
+@@T-F curl Status: install ok installed
+@@T-F curl Version: 8.5.0-2ubuntu10.16
+@@T-F curl Depends: libc6 (>= 2.34), libcurl4t64 (= 8.5.0-2ubuntu10.16), zlib1g (>= 1:1.1.4)
+@@T-V curl missing     /usr/share/doc/curl/README.Debian
+@@T-V curl missing     /usr/share/man/man1/curl.1.gz
+@@T-VDONE curl
+@@T-PKG git 0
+@@T-F git Status: install ok installed
+@@T-F git Version: 1:2.43.0-1ubuntu7.4
+@@T-F git Depends: libc6 (>= 2.38), libcurl3t64-gnutls (>= 7.63.0), libexpat1 (>= 2.0.1), libpcre2-8-0 (>= 10.34), zlib1g (>= 1:1.2.2), perl, liberror-perl, git-man (>> 1:2.43.0), git-man (<< 1:2.43.0-.)
+@@T-V git missing     /usr/share/doc/git/README.Debian
+@@T-V git missing     /usr/share/doc/git/README.emacs
+@@T-V git missing     /usr/share/doc/git/README.md
+@@T-V git missing     /usr/share/doc/git/README.source
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.0.1.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.0.2.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.0.3.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.0.4.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.0.5.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.0.6.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.0.7.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.0.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.1.1.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.1.2.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.1.3.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.1.4.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.1.5.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.1.6.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.1.txt
+@@T-V git missing     /usr/share/doc/git/RelNotes/1.5.2.1.txt
+@@T-VDONE git
+@@T-PKG libbrotli1 0
+@@T-F libbrotli1 Status: install ok installed
+@@T-F libbrotli1 Version: 1.1.0-2ubuntu0.1
+@@T-F libbrotli1 Depends: libc6 (>= 2.29)
+@@T-VDONE libbrotli1
+@@T-PKG libc6 0
+@@T-F libc6 Status: install ok installed
+@@T-F libc6 Version: 2.39-0ubuntu8.9
+@@T-F libc6 Depends: libgcc-s1
+@@T-V libc6 missing     /usr/share/doc/libc6/NEWS.Debian.gz
+@@T-V libc6 missing     /usr/share/doc/libc6/NEWS.gz
+@@T-V libc6 missing     /usr/share/doc/libc6/README.Debian.gz
+@@T-V libc6 missing     /usr/share/doc/libc6/README.hesiod.gz
+@@T-VDONE libc6
+@@T-PKG libcom-err2 0
+@@T-F libcom-err2 Status: install ok installed
+@@T-F libcom-err2 Version: 1.47.0-2.4~exp1ubuntu4.1
+@@T-F libcom-err2 Depends: libc6 (>= 2.38)
+@@T-VDONE libcom-err2
+@@T-PKG libcurl4t64 0
+@@T-F libcurl4t64 Status: install ok installed
+@@T-F libcurl4t64 Version: 8.5.0-2ubuntu10.16
+@@T-F libcurl4t64 Depends: libbrotli1 (>= 0.6.0), libc6 (>= 2.34), libgssapi-krb5-2 (>= 1.17), libidn2-0 (>= 2.0.0), libldap2 (>= 2.6.2), libnghttp2-14 (>= 1.50.0), libpsl5t64 (>= 0.16.0), librtmp1 (>= 2.3), libssh-4 (>= 0.9.0), libssl3t64 (>= 3.0.0), libzstd1 (>= 1.5.5), zlib1g (>= 1:1.1.4)
+@@T-VDONE libcurl4t64
+@@T-PKG libffi8 0
+@@T-F libffi8 Status: install ok installed
+@@T-F libffi8 Version: 3.4.6-1build1
+@@T-F libffi8 Depends: libc6 (>= 2.34)
+@@T-VDONE libffi8
+@@T-PKG libgmp10 0
+@@T-F libgmp10 Status: install ok installed
+@@T-F libgmp10 Version: 2:6.3.0+dfsg-2ubuntu6.1
+@@T-F libgmp10 Depends: libc6 (>= 2.38)
+@@T-V libgmp10 missing     /usr/share/doc/libgmp10/README.Debian
+@@T-VDONE libgmp10
+@@T-PKG libgnutls30t64 0
+@@T-F libgnutls30t64 Status: install ok installed
+@@T-F libgnutls30t64 Version: 3.8.3-1.1ubuntu3.6
+@@T-F libgnutls30t64 Depends: libc6 (>= 2.38), libgmp10 (>= 2:6.3.0+dfsg), libhogweed6t64 (>= 3.6), libidn2-0 (>= 2.0.0), libnettle8t64 (>= 3.9~), libp11-kit0 (>= 0.25.1), libtasn1-6 (>= 4.14), libunistring5 (>= 1.1)
+@@T-V libgnutls30t64 missing     /usr/share/doc/libgnutls30t64/AUTHORS.gz
+@@T-V libgnutls30t64 missing     /usr/share/doc/libgnutls30t64/NEWS.gz
+@@T-V libgnutls30t64 missing     /usr/share/doc/libgnutls30t64/README.md.gz
+@@T-V libgnutls30t64 missing     /usr/share/doc/libgnutls30t64/THANKS.gz
+@@T-VDONE libgnutls30t64
+@@T-PKG libgssapi-krb5-2 0
+@@T-F libgssapi-krb5-2 Status: install ok installed
+@@T-F libgssapi-krb5-2 Version: 1.20.1-6ubuntu2.10
+@@T-F libgssapi-krb5-2 Depends: libkrb5-3 (= 1.20.1-6ubuntu2.10), libc6 (>= 2.38), libcom-err2 (>= 1.43.9), libk5crypto3 (>= 1.20), libkrb5support0 (= 1.20.1-6ubuntu2.10)
+@@T-VDONE libgssapi-krb5-2
+@@T-PKG libhogweed6t64 0
+@@T-F libhogweed6t64 Status: install ok installed
+@@T-F libhogweed6t64 Version: 3.9.1-2.2build1.1
+@@T-F libhogweed6t64 Depends: libc6 (>= 2.14), libgmp10 (>= 2:6.3.0+dfsg), libnettle8t64
+@@T-VDONE libhogweed6t64
+@@T-PKG libidn2-0 0
+@@T-F libidn2-0 Status: install ok installed
+@@T-F libidn2-0 Version: 2.3.7-2build1.1
+@@T-F libidn2-0 Depends: libc6 (>= 2.14), libunistring5 (>= 1.1)
+@@T-V libidn2-0 missing     /usr/share/doc/libidn2-0/AUTHORS
+@@T-V libidn2-0 missing     /usr/share/doc/libidn2-0/NEWS.gz
+@@T-V libidn2-0 missing     /usr/share/doc/libidn2-0/README.md.gz
+@@T-VDONE libidn2-0
+@@T-PKG libk5crypto3 0
+@@T-F libk5crypto3 Status: install ok installed
+@@T-F libk5crypto3 Version: 1.20.1-6ubuntu2.10
+@@T-F libk5crypto3 Depends: libc6 (>= 2.38), libkrb5support0 (= 1.20.1-6ubuntu2.10)
+@@T-VDONE libk5crypto3
+@@T-PKG libkeyutils1 0
+@@T-F libkeyutils1 Status: install ok installed
+@@T-F libkeyutils1 Version: 1.6.3-3build1
+@@T-F libkeyutils1 Depends: libc6 (>= 2.7)
+@@T-VDONE libkeyutils1
+@@T-PKG libkrb5-3 0
+@@T-F libkrb5-3 Status: install ok installed
+@@T-F libkrb5-3 Version: 1.20.1-6ubuntu2.10
+@@T-F libkrb5-3 Depends: libkrb5support0 (= 1.20.1-6ubuntu2.10), libc6 (>= 2.38), libcom-err2 (>= 1.43.9), libk5crypto3 (>= 1.20), libkeyutils1 (>= 1.5.9), libssl3t64 (>= 3.0.0)
+@@T-V libkrb5-3 missing     /usr/share/doc/libkrb5-3/README.Debian
+@@T-V libkrb5-3 missing     /usr/share/doc/libkrb5-3/README.gz
+@@T-VDONE libkrb5-3
+@@T-PKG libkrb5support0 0
+@@T-F libkrb5support0 Status: install ok installed
+@@T-F libkrb5support0 Version: 1.20.1-6ubuntu2.10
+@@T-F libkrb5support0 Depends: libc6 (>= 2.38)
+@@T-VDONE libkrb5support0
+@@T-PKG libldap2 0
+@@T-F libldap2 Status: install ok installed
+@@T-F libldap2 Version: 2.6.10+dfsg-0ubuntu0.24.04.1
+@@T-F libldap2 Depends: libc6 (>= 2.38), libgnutls30t64 (>= 3.8.2), libsasl2-2 (>= 2.1.28+dfsg1)
+@@T-V libldap2 missing     /usr/share/doc/libldap2/README.Debian
+@@T-VDONE libldap2
+@@T-PKG libnettle8t64 0
+@@T-F libnettle8t64 Status: install ok installed
+@@T-F libnettle8t64 Version: 3.9.1-2.2build1.1
+@@T-F libnettle8t64 Depends: libc6 (>= 2.17)
+@@T-V libnettle8t64 missing     /usr/share/doc/libnettle8t64/NEWS.gz
+@@T-V libnettle8t64 missing     /usr/share/doc/libnettle8t64/README
+@@T-VDONE libnettle8t64
+@@T-PKG libnghttp2-14 0
+@@T-F libnghttp2-14 Status: install ok installed
+@@T-F libnghttp2-14 Version: 1.59.0-1ubuntu0.4
+@@T-F libnghttp2-14 Depends: libc6 (>= 2.17)
+@@T-V libnghttp2-14 missing     /usr/share/doc/libnghttp2-14/AUTHORS
+@@T-V libnghttp2-14 missing     /usr/share/doc/libnghttp2-14/README.rst.gz
+@@T-VDONE libnghttp2-14
+@@T-PKG libp11-kit0 0
+@@T-F libp11-kit0 Status: install ok installed
+@@T-F libp11-kit0 Version: 0.25.3-4ubuntu2.2
+@@T-F libp11-kit0 Depends: libc6 (>= 2.38), libffi8 (>= 3.4)
+@@T-V libp11-kit0 missing     /usr/share/doc/libp11-kit0/examples/pkcs11.conf.example
+@@T-VDONE libp11-kit0
+@@T-PKG libpcre2-8-0 0
+@@T-F libpcre2-8-0 Status: install ok installed
+@@T-F libpcre2-8-0 Version: 10.42-4ubuntu2.2
+@@T-F libpcre2-8-0 Depends: libc6 (>= 2.34)
+@@T-V libpcre2-8-0 missing     /usr/share/doc/libpcre2-8-0/README.Debian
+@@T-VDONE libpcre2-8-0
+@@T-PKG libpsl5t64 0
+@@T-F libpsl5t64 Status: install ok installed
+@@T-F libpsl5t64 Version: 0.21.2-1.1build1
+@@T-F libpsl5t64 Depends: libidn2-0 (>= 0.16), libc6 (>= 2.33), libunistring5 (>= 1.1)
+@@T-VDONE libpsl5t64
+@@T-PKG librtmp1 0
+@@T-F librtmp1 Status: install ok installed
+@@T-F librtmp1 Version: 2.4+20151223.gitfa8646d.1-2build7
+@@T-F librtmp1 Depends: libc6 (>= 2.34), libgmp10 (>= 2:6.3.0+dfsg), libgnutls30 (>= 3.8.1), libhogweed6, libnettle8, zlib1g (>= 1:1.1.4)
+@@T-VDONE librtmp1
+@@T-PKG libsasl2-2 0
+@@T-F libsasl2-2 Status: install ok installed
+@@T-F libsasl2-2 Version: 2.1.28+dfsg1-5ubuntu3.1
+@@T-F libsasl2-2 Depends: libsasl2-modules-db (>= 2.1.28+dfsg1-5ubuntu3.1), libc6 (>= 2.38), libssl3t64 (>= 3.0.0)
+@@T-V libsasl2-2 missing     /usr/share/doc/libsasl2-2/README.Debian
+@@T-V libsasl2-2 missing     /usr/share/man/man5/libsasl.5.gz
+@@T-VDONE libsasl2-2
+@@T-PKG libssh-4 0
+@@T-F libssh-4 Status: install ok installed
+@@T-F libssh-4 Version: 0.10.6-2ubuntu0.5
+@@T-F libssh-4 Depends: libc6 (>= 2.33), libgssapi-krb5-2 (>= 1.17), libssl3t64 (>= 3.0.0), zlib1g (>= 1:1.1.4)
+@@T-V libssh-4 missing     /usr/share/doc/libssh-4/README.Debian
+@@T-VDONE libssh-4
+@@T-PKG libssl3t64 0
+@@T-F libssl3t64 Status: install ok installed
+@@T-F libssl3t64 Version: 3.0.13-0ubuntu3.16
+@@T-F libssl3t64 Depends: libc6 (>= 2.38)
+@@T-VDONE libssl3t64
+@@T-PKG libtasn1-6 0
+@@T-F libtasn1-6 Status: install ok installed
+@@T-F libtasn1-6 Version: 4.19.0-3ubuntu0.24.04.2
+@@T-F libtasn1-6 Depends: libc6 (>= 2.38)
+@@T-V libtasn1-6 missing     /usr/share/doc/libtasn1-6/AUTHORS
+@@T-V libtasn1-6 missing     /usr/share/doc/libtasn1-6/README.md
+@@T-V libtasn1-6 missing     /usr/share/doc/libtasn1-6/THANKS
+@@T-VDONE libtasn1-6
+@@T-PKG libunistring5 0
+@@T-F libunistring5 Status: install ok installed
+@@T-F libunistring5 Version: 1.1-2build1.1
+@@T-F libunistring5 Depends: libc6 (>= 2.34)
+@@T-VDONE libunistring5
+@@T-PKG libzstd1 0
+@@T-F libzstd1 Status: install ok installed
+@@T-F libzstd1 Version: 1.5.5+dfsg2-2build1.1
+@@T-F libzstd1 Depends: libc6 (>= 2.34)
+@@T-VDONE libzstd1
+@@T-PKG zlib1g 0
+@@T-F zlib1g Status: install ok installed
+@@T-F zlib1g Version: 1:1.3.dfsg-3.1ubuntu2.3
+@@T-F zlib1g Depends: libc6 (>= 2.14)
+@@T-VDONE zlib1g
+@@T-PKG git-man 1
+@@T-F git-man Status: install ok installed
+@@T-F git-man Version: 1:2.43.0-1ubuntu7.4
+@@T-V git-man missing     /usr/share/man/man1/git-add.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-am.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-annotate.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-apply.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-archive.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-bisect.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-blame.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-branch.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-bugreport.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-bundle.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-cat-file.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-check-attr.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-check-ignore.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-check-mailmap.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-check-ref-format.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-checkout-index.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-checkout.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-cherry-pick.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-cherry.1.gz
+@@T-V git-man missing     /usr/share/man/man1/git-clean.1.gz
+@@T-VDONE git-man
+@@T-PKG libcurl3t64-gnutls 1
+@@T-F libcurl3t64-gnutls Status: install ok installed
+@@T-F libcurl3t64-gnutls Version: 8.5.0-2ubuntu10.16
+@@T-F libcurl3t64-gnutls Depends: libbrotli1 (>= 0.6.0), libc6 (>= 2.36), libgnutls30t64 (>= 3.8.2), libgssapi-krb5-2 (>= 1.17), libidn2-0 (>= 2.0.0), libldap2 (>= 2.6.2), libnettle8t64, libnghttp2-14 (>= 1.50.0), libpsl5t64 (>= 0.16.0), librtmp1 (>= 2.3), libssh-4 (>= 0.9.0), libzstd1 (>= 1.5.5), zlib1g (>= 1:1.1.4)
+@@T-VDONE libcurl3t64-gnutls
+@@T-PKG liberror-perl 1
+@@T-F liberror-perl Status: install ok installed
+@@T-F liberror-perl Version: 0.17029-2
+@@T-F liberror-perl Depends: perl:any
+@@T-V liberror-perl missing     /usr/share/doc/liberror-perl/examples/example.pl
+@@T-V liberror-perl missing     /usr/share/doc/liberror-perl/examples/next-in-loop/Error.pm-eval.pl
+@@T-V liberror-perl missing     /usr/share/doc/liberror-perl/examples/next-in-loop/Error.pm-next-label.pl
+@@T-V liberror-perl missing     /usr/share/doc/liberror-perl/examples/next-in-loop/Error.pm-next-out-of-catch.pl
+@@T-V liberror-perl missing     /usr/share/doc/liberror-perl/examples/next-in-loop/Error.pm-next.pl
+@@T-V liberror-perl missing     /usr/share/doc/liberror-perl/examples/next-in-loop/README
+@@T-V liberror-perl missing     /usr/share/doc/liberror-perl/examples/warndie.pl
+@@T-V liberror-perl missing     /usr/share/man/man3/Error.3pm.gz
+@@T-V liberror-perl missing     /usr/share/man/man3/Error::Simple.3pm.gz
+@@T-VDONE liberror-perl
+@@T-PKG libexpat1 1
+@@T-F libexpat1 Status: install ok installed
+@@T-F libexpat1 Version: 2.6.1-2ubuntu0.6
+@@T-F libexpat1 Depends: libc6 (>= 2.38)
+@@T-V libexpat1 missing     /usr/share/doc/libexpat1/AUTHORS
+@@T-VDONE libexpat1
+@@T-PKG libgcc-s1 1
+@@T-F libgcc-s1 Status: install ok installed
+@@T-F libgcc-s1 Version: 14.2.0-4ubuntu2~24.04.1
+@@T-F libgcc-s1 Depends: gcc-14-base (= 14.2.0-4ubuntu2~24.04.1), libc6 (>= 2.35)
+@@T-VDONE libgcc-s1
+@@T-PKG libgnutls30 1 NOTINSTALLED
+@@T-PKG libhogweed6 1 NOTINSTALLED
+@@T-PKG libnettle8 1 NOTINSTALLED
+@@T-PKG libsasl2-modules-db 1
+@@T-F libsasl2-modules-db Status: install ok installed
+@@T-F libsasl2-modules-db Version: 2.1.28+dfsg1-5ubuntu3.1
+@@T-F libsasl2-modules-db Depends: libc6 (>= 2.14), libdb5.3t64
+@@T-VDONE libsasl2-modules-db
+@@T-PKG perl 1
+@@T-F perl Status: install ok installed
+@@T-F perl Version: 5.38.2-3.2ubuntu0.6
+@@T-F perl Depends: perl-base (= 5.38.2-3.2ubuntu0.6), perl-modules-5.38 (>= 5.38.2-3.2ubuntu0.6), libperl5.38t64 (= 5.38.2-3.2ubuntu0.6)
+@@T-F perl Pre-Depends: dpkg (>= 1.17.17)
+@@T-V perl missing     /usr/share/doc/perl/README.Debian
+@@T-V perl missing     /usr/share/man/man1/corelist.1.gz
+@@T-V perl missing     /usr/share/man/man1/cpan.1.gz
+@@T-V perl missing     /usr/share/man/man1/enc2xs.1.gz
+@@T-V perl missing     /usr/share/man/man1/encguess.1.gz
+@@T-V perl missing     /usr/share/man/man1/h2ph.1.gz
+@@T-V perl missing     /usr/share/man/man1/h2xs.1.gz
+@@T-V perl missing     /usr/share/man/man1/instmodsh.1.gz
+@@T-V perl missing     /usr/share/man/man1/json_pp.1.gz
+@@T-V perl missing     /usr/share/man/man1/libnetcfg.1.gz
+@@T-V perl missing     /usr/share/man/man1/perlbug.1.gz
+@@T-V perl missing     /usr/share/man/man1/perlivp.1.gz
+@@T-V perl missing     /usr/share/man/man1/piconv.1.gz
+@@T-V perl missing     /usr/share/man/man1/pl2pm.1.gz
+@@T-V perl missing     /usr/share/man/man1/pod2html.1.gz
+@@T-V perl missing     /usr/share/man/man1/pod2man.1.gz
+@@T-V perl missing     /usr/share/man/man1/pod2text.1.gz
+@@T-V perl missing     /usr/share/man/man1/pod2usage.1.gz
+@@T-V perl missing     /usr/share/man/man1/podchecker.1.gz
+@@T-V perl missing     /usr/share/man/man1/prove.1.gz
+@@T-VDONE perl
+@@T-PKG dpkg 2
+@@T-F dpkg Status: install ok installed
+@@T-F dpkg Version: 1.22.6ubuntu6.6
+@@T-F dpkg Depends: tar (>= 1.28-1)
+@@T-F dpkg Pre-Depends: libbz2-1.0, libc6 (>= 2.38), liblzma5 (>= 5.4.0), libmd0 (>= 0.0.0), libselinux1 (>= 3.1~), libzstd1 (>= 1.5.5), zlib1g (>= 1:1.1.4)
+@@T-V dpkg missing     /usr/share/doc/dpkg/AUTHORS
+@@T-V dpkg missing     /usr/share/doc/dpkg/README.api
+@@T-V dpkg missing     /usr/share/doc/dpkg/README.bug-usertags.gz
+@@T-V dpkg missing     /usr/share/doc/dpkg/README.feature-removal-schedule.gz
+@@T-V dpkg missing     /usr/share/doc/dpkg/THANKS.gz
+@@T-V dpkg missing     /usr/share/locale/ast/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/bs/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/ca/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/cs/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/da/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/de/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/dz/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/el/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/eo/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/es/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/et/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/eu/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/fr/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/gl/LC_MESSAGES/dpkg.mo
+@@T-V dpkg missing     /usr/share/locale/hu/LC_MESSAGES/dpkg.mo
+@@T-VDONE dpkg
+@@T-PKG gcc-14-base 2
+@@T-F gcc-14-base Status: install ok installed
+@@T-F gcc-14-base Version: 14.2.0-4ubuntu2~24.04.1
+@@T-V gcc-14-base missing     /usr/share/doc/gcc-14-base/README.Debian.amd64.gz
+@@T-V gcc-14-base missing     /usr/share/doc/gcc-14-base/TODO.Debian
+@@T-VDONE gcc-14-base
+@@T-PKG libdb5.3t64 2
+@@T-F libdb5.3t64 Status: install ok installed
+@@T-F libdb5.3t64 Version: 5.3.28+dfsg2-7
+@@T-F libdb5.3t64 Depends: libc6 (>= 2.38)
+@@T-V libdb5.3t64 missing     /usr/share/doc/libdb5.3t64/build_signature_amd64.txt
+@@T-VDONE libdb5.3t64
+@@T-PKG libperl5.38t64 2
+@@T-F libperl5.38t64 Status: install ok installed
+@@T-F libperl5.38t64 Version: 5.38.2-3.2ubuntu0.6
+@@T-F libperl5.38t64 Depends: libbz2-1.0, libc6 (>= 2.38), libcrypt1 (>= 1:4.1.0), libdb5.3t64, libgdbm-compat4t64 (>= 1.18-3), libgdbm6t64 (>= 1.21), zlib1g (>= 1:1.2.3.3), perl-modules-5.38 (>= 5.38.2-3.2ubuntu0.6)
+@@T-V libperl5.38t64 missing     /usr/share/man/man1/cpan5.38-x86_64-linux-gnu.1.gz
+@@T-V libperl5.38t64 missing     /usr/share/man/man1/perl5.38-x86_64-linux-gnu.1.gz
+@@T-VDONE libperl5.38t64
+@@T-PKG perl-base 2
+@@T-F perl-base Status: install ok installed
+@@T-F perl-base Version: 5.38.2-3.2ubuntu0.6
+@@T-F perl-base Pre-Depends: libc6 (>= 2.38), libcrypt1 (>= 1:4.1.0), dpkg (>= 1.17.17)
+@@T-V perl-base missing     /usr/share/doc/perl/AUTHORS.gz
+@@T-V perl-base missing     /usr/share/doc/perl/Documentation
+@@T-V perl-base missing     /usr/share/man/man1/perl.1.gz
+@@T-V perl-base missing     /usr/share/man/man1/perl5.38.2.1.gz
+@@T-VDONE perl-base
+@@T-PKG perl-modules-5.38 2
+@@T-F perl-modules-5.38 Status: install ok installed
+@@T-F perl-modules-5.38 Version: 5.38.2-3.2ubuntu0.6
+@@T-F perl-modules-5.38 Depends: perl-base (>= 5.38.2-1)
+@@T-F perl-modules-5.38 Pre-Depends: dpkg (>= 1.17.17)
+@@T-V perl-modules-5.38 missing     /usr/share/doc/perl-modules-5.38/README.Debian
+@@T-VDONE perl-modules-5.38
+@@T-PKG libbz2-1.0 3
+@@T-F libbz2-1.0 Status: install ok installed
+@@T-F libbz2-1.0 Version: 1.0.8-5.1ubuntu0.1
+@@T-F libbz2-1.0 Depends: libc6 (>= 2.4)
+@@T-VDONE libbz2-1.0
+@@T-PKG libcrypt1 3
+@@T-F libcrypt1 Status: install ok installed
+@@T-F libcrypt1 Version: 1:4.4.36-4build1
+@@T-F libcrypt1 Depends: libc6 (>= 2.38)
+@@T-VDONE libcrypt1
+@@T-PKG libgdbm-compat4t64 3
+@@T-F libgdbm-compat4t64 Status: install ok installed
+@@T-F libgdbm-compat4t64 Version: 1.23-5.1build1
+@@T-F libgdbm-compat4t64 Depends: libc6 (>= 2.33), libgdbm6t64 (>= 1.16)
+@@T-VDONE libgdbm-compat4t64
+@@T-PKG libgdbm6t64 3
+@@T-F libgdbm6t64 Status: install ok installed
+@@T-F libgdbm6t64 Version: 1.23-5.1build1
+@@T-F libgdbm6t64 Depends: libc6 (>= 2.34)
+@@T-VDONE libgdbm6t64
+@@T-PKG liblzma5 3
+@@T-F liblzma5 Status: install ok installed
+@@T-F liblzma5 Version: 5.6.1+really5.4.5-1ubuntu0.4
+@@T-F liblzma5 Depends: libc6 (>= 2.34)
+@@T-V liblzma5 missing     /usr/share/doc/liblzma5/AUTHORS
+@@T-V liblzma5 missing     /usr/share/doc/liblzma5/NEWS.gz
+@@T-V liblzma5 missing     /usr/share/doc/liblzma5/THANKS
+@@T-VDONE liblzma5
+@@T-PKG libmd0 3
+@@T-F libmd0 Status: install ok installed
+@@T-F libmd0 Version: 1.1.0-2build1.1
+@@T-F libmd0 Depends: libc6 (>= 2.33)
+@@T-VDONE libmd0
+@@T-PKG libselinux1 3
+@@T-F libselinux1 Status: install ok installed
+@@T-F libselinux1 Version: 3.5-2ubuntu2.1
+@@T-F libselinux1 Depends: libc6 (>= 2.38), libpcre2-8-0 (>= 10.22)
+@@T-VDONE libselinux1
+@@T-PKG tar 3
+@@T-F tar Status: install ok installed
+@@T-F tar Version: 1.35+dfsg-3ubuntu0.4
+@@T-F tar Pre-Depends: libacl1 (>= 2.2.23), libc6 (>= 2.38), libselinux1 (>= 3.1~)
+@@T-V tar missing     /usr/share/doc/tar/AUTHORS
+@@T-V tar missing     /usr/share/doc/tar/NEWS.gz
+@@T-V tar missing     /usr/share/doc/tar/README.Debian
+@@T-V tar missing     /usr/share/doc/tar/THANKS.gz
+@@T-V tar missing     /usr/share/man/man1/tar.1.gz
+@@T-V tar missing     /usr/share/man/man1/tarcat.1.gz
+@@T-V tar missing     /usr/share/man/man8/rmt-tar.8.gz
+@@T-VDONE tar
+@@T-PKG libacl1 4
+@@T-F libacl1 Status: install ok installed
+@@T-F libacl1 Version: 2.3.2-1build1.1
+@@T-F libacl1 Depends: libc6 (>= 2.38)
+@@T-VDONE libacl1
+@@T-END

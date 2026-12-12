@@ -4,7 +4,7 @@
  "id": "nullcloud",
  "name": "Nullcloud",
  "kind": "app",
- "state": "planned",
+ "state": "built",
  "purpose": "Meridian NullCloud: the old page pointed at the stations that already own each file, and the phone bridge that is not already another station.",
  "after": [
   "front/shell",

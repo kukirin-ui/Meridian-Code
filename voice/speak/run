@@ -1,4 +1,4 @@
 #!/bin/sh
 # speak run
-echo "NOTBUILT speak"
-exit 3
+echo "PAGE speak: page code, it runs inside the apps that load it"
+exit 0

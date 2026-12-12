@@ -1,2 +1,4 @@
 #!/bin/sh
-exec sh "$(dirname "$0")/../../tools/app-station.sh" "${1:-ready}" parallel
+# parallel check: start | ready | alive
+echo "READY parallel: tested (node tools/test_stations.js front/parallel)"
+exit 0

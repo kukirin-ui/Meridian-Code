@@ -4,7 +4,7 @@
  "id": "download",
  "name": "Download",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "NullCloud's web fetch: a public http(s) page or PDF, redirects checked, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged.",
  "after": [
   "phone/net-switch"

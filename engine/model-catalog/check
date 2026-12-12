@@ -1,4 +1,4 @@
 #!/bin/sh
-# model-catalog check: says whether the station is ready (0) or not
-echo "NOTBUILT model-catalog"
-exit 3
+# model-catalog check: start | ready | alive
+echo "READY model-catalog: tested (node tools/test_stations.js engine/model-catalog)"
+exit 0

@@ -1,4 +1,4 @@
 #!/bin/sh
 # learn-export run
-echo "NOTBUILT learn-export"
-exit 3
+echo "LIBRARY learn-export: used inside the system, nothing to run alone"
+exit 0

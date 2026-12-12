@@ -1,4 +1,6 @@
 #!/bin/sh
-# moe-world-8080 run: starts the station's work
-echo "NOTBUILT moe-world-8080: the station is set up, its program is not written yet"
-exit 3
+# 8080 run: Core starts this port, never this script on its own: engine/residency-manager fits it in RAM first,
+# then engine/start-port starts it from ~/.meridian/ports/8080/preset.env. A start here would skip the RAM check.
+curl -fsS -m 2 http://127.0.0.1:8080/health >/dev/null 2>&1 && { echo "UP 8080"; exit 0; }
+echo "NOTSTARTED 8080: Core starts it when it is needed (RAM is checked first)"
+exit 1

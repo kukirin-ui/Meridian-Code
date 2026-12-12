@@ -1,4 +1,4 @@
 #!/bin/sh
 # lab run
-echo "NOTBUILT lab"
-exit 3
+echo "PAGE lab: page code, it runs inside the apps that load it"
+exit 0

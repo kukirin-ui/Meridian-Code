@@ -4,7 +4,7 @@
  "id": "ears",
  "name": "Ears",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "Aurora: ears.",
  "after": [],
  "web_after": [

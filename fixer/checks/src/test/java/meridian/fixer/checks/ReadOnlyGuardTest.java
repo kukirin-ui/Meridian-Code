@@ -114,8 +114,6 @@ public class ReadOnlyGuardTest {
         review.put("cat ~/.ssh/id_*.pub", "ssh connects to GitHub with the key");
         review.put("command -v lldb", "the debugger runs the program");
         review.put("for t in python node java", "runs each tool to read its version");
-        review.put("grep -m1 -i 'Features'", "dpkg -S takes a path the shell fills in (dpkg has options that change packages)");
-        review.put("p=$(command -v xyz || echo xyz); ldd", "ldd can run the program it reads");
         java.nio.file.Path root = java.nio.file.Paths.get("").toAbsolutePath();
         while (root != null && !root.resolve("fixer/checks/src/test/resources/doctor-read-steps.txt").toFile().isFile()) root = root.getParent();
         java.util.List<String> wrong = new java.util.ArrayList<>();
@@ -137,5 +135,15 @@ public class ReadOnlyGuardTest {
         assertEquals(Check.Result.PASS, c.ran("/usr/bin/clang", 0).result);
         assertEquals(Check.Result.FAIL, c.ran("", 1).result);
         assertEquals(Check.Result.UNKNOWN, c.notRun("timed out after 5 s").result);
+    }
+
+    /** Diagnose's version probes and its library listing: a toolchain's own version only, readelf reads, ldd is not here (it can run the program's loader) */
+    @Test public void aToolchainsVersionOnlyAndAStaticElfReader() {
+        for (String g : new String[] { "java -version", "javac --version", "cmake --version", "clang --version", "llama-server --version", "go version",
+                "readelf -d -- \"$p\" 2>&1 | grep NEEDED", "command -v clang >/dev/null && { printf '%s: ' clang; (clang --version 2>&1) | head -n 1; }" })
+            assertTrue(g, ReadOnlyGuard.readOnly(g));
+        for (String b : new String[] { "java -jar x.jar", "java Main", "cmake .", "cmake --build .", "clang x.c", "gcc -o x x.c", "go run .", "go --version", "cargo build",
+                "rustc x.rs", "llama-server -m x.gguf", "java -version x", "ldd \"$p\"", "./gradlew dependencies" })
+            assertFalse(b, ReadOnlyGuard.readOnly(b));
     }
 }

@@ -4,7 +4,7 @@
  "id": "gaming",
  "name": "Gaming",
  "kind": "app",
- "state": "planned",
+ "state": "built",
  "purpose": "Meridian Gaming: the old gaming page, its manifest, and the phone bridge that is not already another station.",
  "after": [
   "front/shell",

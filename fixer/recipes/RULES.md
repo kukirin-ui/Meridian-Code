@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Every command is sorted read, transient, change or unknown; a phone-wrecking command is refused  
+   Checked by: node tools/test_stations.js fixer/recipes (recipestest.js)
+2. A change gets its rollback from the command; a failing post-test rolls every step back in reverse  
+   Checked by: node tools/test_stations.js fixer/recipes (recipestest.js, real bash)
+3. A step with no rollback needs its own yes; a failed precondition runs and counts nothing; three clean runs make it proven  
+   Checked by: node tools/test_stations.js fixer/recipes (recipestest.js)

@@ -1,4 +1,4 @@
 #!/bin/sh
 # elevation run
-echo "NOTBUILT elevation"
-exit 3
+echo "LIBRARY elevation: used inside the system, nothing to run alone"
+exit 0

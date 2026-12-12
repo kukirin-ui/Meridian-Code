@@ -4,7 +4,7 @@
  "id": "speak",
  "name": "Speak",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "Aurora: speak.",
  "after": [],
  "web_after": [

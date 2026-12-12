@@ -1,4 +1,4 @@
 #!/bin/sh
 # page run
-echo "NOTBUILT page"
-exit 3
+echo "PAGE page: page code, every app loads it first"
+exit 0

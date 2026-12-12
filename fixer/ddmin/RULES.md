@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: DeltaDebuggingTest.java (gradle :fixer:ddmin:test).
+1. Finds a 1-minimal failing input (two lines that only fail together), one entity in logarithmic time, and stops at its test budget.  
+   Checked by: gradle :fixer:ddmin:test (DeltaDebuggingTest)

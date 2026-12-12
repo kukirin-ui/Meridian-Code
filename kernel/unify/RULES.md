@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: UnifyTest.java (gradle :kernel:unify:test).
+1. Two fixes that worked become one rule with holes, kept only when the regression guard accepts it.  
+   Checked by: gradle :kernel:unify:test (UnifyTest twoFixesBecomeOneGuardedRule)

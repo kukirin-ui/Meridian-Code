@@ -1,2 +1,4 @@
 #!/bin/sh
-exec sh "$(dirname "$0")/../../tools/app-station.sh" run parallel
+# parallel run
+echo "PAGE parallel: page code, it runs inside the apps that load it"
+exit 0

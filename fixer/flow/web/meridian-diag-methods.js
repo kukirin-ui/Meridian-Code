@@ -8,6 +8,13 @@
    A new method is a new MeridianDiag.register({...}) here or in its own file; nothing else changes. */
 (function (W) {
   "use strict";
+  /* each tool named in the command itself (Core's read-only guard judges a program by its name: a loop variable as the
+     program would be any program), each asked only for its version; java answers -version */
+  var VERSIONS = ["python", "node", "java", "cmake", "clang", "llama-server"].map(function (t) {
+    return "command -v " + t + " >/dev/null && { printf '%s: ' " + t + "; (" + t + (t === "java" ? " -version" : " --version") + " 2>&1) | head -n 1; }";
+  }).join("; ") + "; true";
+  /* ./gradlew runs the project's own build script (and Gradle may download): not a read-only check, so the owner sees it */
+  var GRADLE_RUNS = "It runs the project's Gradle build script (Gradle may download what the build needs); it changes no source file.";
   var D = W.MeridianDiag; if (!D) return;
   var q = D.util.q, mb = D.util.mb, toolOk = D.util.toolOk, safePath = D.util.safePath;
   function ck(id, label, cmd, judge) { return { id: id, label: label, cmd: cmd, judge: judge }; }
@@ -314,7 +321,7 @@
       return R;
     },
     fixes: function (c, cause) {
-      var F = [{ level: "inspect", title: "Show the installed versions", changes: "Nothing. It only prints.", why: "To compare what is installed with what is required.", risk: "none", perms: "none", cmd: "for t in python node java cmake clang llama-server; do command -v $t >/dev/null && { printf '%s: ' $t; ($t --version 2>&1 || $t -version 2>&1) | head -n 1; }; done; true", undo: "" }];
+      var F = [{ level: "inspect", title: "Show the installed versions", changes: "Nothing. It only prints.", why: "To compare what is installed with what is required.", risk: "none", perms: "none", cmd: VERSIONS, undo: "" }];
       var pk = { "ver-java": "openjdk-21", "ver-node": "nodejs", "ver-cmake": "cmake", "ver-llama": "llama-cpp", "ver-python": "python" }[cause.id];
       if (pk) F.push({ level: "reconfigure", title: "Upgrade " + pk, changes: "Replaces the installed '" + pk + "' with the newest one Termux has. Programs that depend on the old version may need a rebuild.", why: "The installed version is older than what is required.", risk: "medium", perms: "internet", cmd: "pkg install -y " + pk + again(c), undo: "Termux keeps no old versions; a downgrade is not possible from the catalog." });
       if (cause.id === "ver-pip-nowheel") { var n = (c.cap("version", "python") || "").replace(/[<>=!~].*$/, "");
@@ -642,10 +649,10 @@
     },
     fixes: function (c, cause) {
       var t = c.tool, F = [];
-      if (cause.id === "crash-libs") { F.push({ level: "inspect", title: "List the missing libraries", changes: "Nothing. It only prints.", why: "The names tell which package to install or upgrade.", risk: "none", perms: "none", cmd: "p=$(command -v " + t + " || echo " + q(c.cmd.split(/\s+/)[0]) + "); ldd \"$p\" 2>&1 | grep -E 'not found|=>' | head -n 20", undo: "" });
+      if (cause.id === "crash-libs") { F.push({ level: "inspect", title: "List the libraries it asks for", changes: "Nothing. It only reads the program file.", why: "The names tell which package to install or upgrade (readelf reads the file; ldd would start the program's loader).", risk: "none", perms: "none", cmd: "p=$(command -v " + t + " || echo " + q(c.cmd.split(/\s+/)[0]) + "); readelf -d -- \"$p\" 2>&1 | grep -E 'NEEDED|RUNPATH|RPATH' | head -n 20", undo: "" });
         F.push({ level: "reconfigure", title: "Finish the upgrade", changes: "Upgrades every installed package to the catalog's version.", why: "Termux packages are built against each other; a partial upgrade leaves programs without their libraries.", risk: "medium", perms: "internet", cmd: "pkg upgrade -y" + again(c), undo: "Not possible from the catalog." }); }
       if (cause.id === "crash-upgrade") F.push({ level: "reconfigure", title: "Finish the upgrade", changes: "Upgrades every installed package to the catalog's version.", why: "A program and its libraries must come from the same package set.", risk: "medium", perms: "internet", cmd: "pkg upgrade -y" + again(c), undo: "Not possible from the catalog." });
-      if (cause.id === "crash-ill") F.push({ level: "inspect", title: "Show the CPU and where the program came from", changes: "Nothing. It only prints.", why: "A Termux package fits this CPU; a hand-made or downloaded build may not.", risk: "none", perms: "none", cmd: "grep -m1 -i 'Features' /proc/cpuinfo\np=$(command -v " + t + "); dpkg -S \"$p\" 2>/dev/null || echo \"$p is not from a Termux package: rebuild it on this phone without -march=native\"", undo: "" });
+      if (cause.id === "crash-ill") F.push({ level: "inspect", title: "Show the CPU and where the program came from", changes: "Nothing. It only prints.", why: "A Termux package fits this CPU; a hand-made or downloaded build may not.", risk: "none", perms: "none", cmd: "grep -m1 -i 'Features' /proc/cpuinfo\np=$(command -v " + t + "); dpkg -S -- \"$p\" 2>/dev/null || echo \"$p is not from a Termux package: rebuild it on this phone without -march=native\"", undo: "" });
       if (cause.id === "crash-exception") {
         var at2 = c.body.match(/File "([^"]+)", line (\d+)(?![\s\S]*File ")/) || c.body.match(/\(([^\s()]+\.(?:js|mjs|ts)):(\d+):\d+\)/);
         if (at2 && !/^<|^\/usr\/lib|site-packages|node_modules|\$PREFIX/.test(at2[1])) F.push({ level: "inspect", title: "Show the line that failed", changes: "Nothing. It only prints.", why: "The last line of the trace in your own file is where to look first.", risk: "none", perms: "none", cmd: "n=" + Number(at2[2]) + "; f=" + q(at2[1]) + "; sed -n \"$((n>3?n-3:1)),$((n+3))p\" -- \"$f\" | cat -n", undo: "" });
@@ -727,7 +734,8 @@
       return R; },
     fixes: function (c, cause) {
       if (cause.id === "ver-deps") { var npm = /\bnpm\b|ERESOLVE|ETARGET/.test(c.cmd + c.body), pip = /\bpip\b|ResolutionImpossible/.test(c.cmd + c.body);
-        return only([{ level: "inspect", title: "Show which packages disagree", changes: "Nothing. It only prints.", why: "The conflict names two requirements; one of them has to give way.", risk: "none", perms: "none", cmd: npm ? "npm ls --all 2>&1 | grep -iE 'invalid|peer|ERESOLVE|UNMET' | head -n 20" : pip ? "pip check" : "./gradlew dependencies 2>&1 | grep -iE 'FAILED|->' | head -n 30", undo: "" },
+        return only([npm || pip ? { level: "inspect", title: "Show which packages disagree", changes: "Nothing. It only prints.", why: "The conflict names two requirements; one of them has to give way.", risk: "none", perms: "none", cmd: npm ? "npm ls --all 2>&1 | grep -iE 'invalid|peer|ERESOLVE|UNMET' | head -n 20" : "pip check", undo: "" }
+          : { level: "advanced", title: "Show which packages disagree", changes: GRADLE_RUNS, why: "The conflict names two requirements; one of them has to give way.", risk: "low", perms: "none", cmd: "./gradlew dependencies 2>&1 | grep -iE 'FAILED|->' | head -n 30", undo: "" },
           { level: "reconfigure", title: "Loosen one of the pins", changes: "The version written in your project file (package.json, requirements.txt or build.gradle).", why: "A pinned version that another package cannot use is the usual cause.", risk: "low", perms: "none", cmd: "", manual: npm ? "Change the version named in the conflict in package.json to one the other package accepts, then run npm install. --legacy-peer-deps only hides the conflict." : "Change the pinned version named in the conflict to one the other package accepts, then install again.", verify: c.cmd || "", undo: "Put the old version back." }]); }
       if (cause.id === "ver-oldruntime") { var py = /site-packages|dist-packages/.test(c.body);
         return only([{ level: "inspect", title: "Show the installed version", changes: "Nothing. It only prints.", why: "Compare it with the version the tool requires.", risk: "none", perms: "none", cmd: py ? "python --version" : "node --version; npm --version", undo: "" },
@@ -752,7 +760,7 @@
   });
   extend("compile", {
     causes: function (c) { return c.kind("compile", "android") ? [{ id: "comp-android-deps", confidence: "high", stated: true, text: "Two libraries bring the same classes or conflicting manifest values into the app. Their versions have to be aligned.", evidence: [line(c, "compile", "android")] }] : []; },
-    fixes: function (c, cause) { return cause.id === "comp-android-deps" ? only([{ level: "inspect", title: "Show the dependency tree", changes: "Nothing. It only prints.", why: "It shows which two dependencies bring the same thing.", risk: "none", perms: "none", cmd: "./gradlew app:dependencies 2>&1 | head -n 80", undo: "" }]) : null; }
+    fixes: function (c, cause) { return cause.id === "comp-android-deps" ? only([{ level: "advanced", title: "Show the dependency tree", changes: GRADLE_RUNS, why: "It shows which two dependencies bring the same thing.", risk: "low", perms: "none", cmd: "./gradlew app:dependencies 2>&1 | head -n 80", undo: "" }]) : null; }
   });
   extend("space", {
     causes: function () { return []; },

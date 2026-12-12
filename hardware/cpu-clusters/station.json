@@ -4,7 +4,7 @@
  "id": "cpu-clusters",
  "name": "Cpu clusters",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): cpu clusters.",
  "after": [
   "kernel/json"

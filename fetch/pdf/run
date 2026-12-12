@@ -1,4 +1,4 @@
 #!/bin/sh
 # pdf run
-echo "NOTBUILT pdf"
-exit 3
+echo "ANDROID pdf: Android code, it runs inside nullcloud"
+exit 0

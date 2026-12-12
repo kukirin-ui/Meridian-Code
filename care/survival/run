@@ -1,4 +1,4 @@
 #!/bin/sh
 # survival run
-echo "NOTBUILT survival"
-exit 3
+echo "LIBRARY survival: used inside the system, nothing to run alone"
+exit 0

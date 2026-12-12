@@ -1,4 +1,4 @@
 #!/bin/sh
 # android run
-echo "NOTBUILT android"
-exit 3
+echo "PAGE android: page code, it runs inside the apps that load it"
+exit 0

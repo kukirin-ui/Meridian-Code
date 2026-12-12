@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. The Tweaks scheme escapes every text it is given  
+   Checked by: node tools/test_stations.js front/theme (themetest.js)
+2. The suite's theme takes only known values; only Core's page publishes it; a published theme is kept, a reset keeps nothing  
+   Checked by: node tools/test_stations.js front/theme (themetest.js)
+3. Each app hands in what the theme loads (sound, background) and only that  
+   Checked by: node tools/test_stations.js front/theme (themetest.js)

@@ -1,4 +1,4 @@
 #!/bin/sh
 # mesh run
-echo "NOTBUILT mesh"
-exit 3
+echo "LIBRARY mesh: used inside the system, nothing to run alone"
+exit 0

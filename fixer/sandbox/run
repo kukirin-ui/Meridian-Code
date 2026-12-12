@@ -1,4 +1,4 @@
 #!/bin/sh
 # sandbox run
-echo "NOTBUILT sandbox"
-exit 3
+echo "PAGE sandbox: page code, it runs inside the apps that load it"
+exit 0

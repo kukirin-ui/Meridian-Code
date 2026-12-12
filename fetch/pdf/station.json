@@ -4,7 +4,7 @@
  "id": "pdf",
  "name": "Pdf",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "PDF text on the phone with Android's own PDF reader (NcPdf). Moved from front/nullcloud unchanged.",
  "after": [],
  "found": [],

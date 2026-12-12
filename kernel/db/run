@@ -1,4 +1,4 @@
 #!/bin/sh
 # db run
-echo "NOTBUILT db"
-exit 3
+echo "LIBRARY db: used inside the system, nothing to run alone"
+exit 0

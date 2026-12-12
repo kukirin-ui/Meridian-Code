@@ -1,4 +1,4 @@
 #!/bin/sh
 # rescue run
-echo "NOTBUILT rescue"
-exit 3
+echo "PAGE rescue: page code, it runs inside the apps that load it"
+exit 0

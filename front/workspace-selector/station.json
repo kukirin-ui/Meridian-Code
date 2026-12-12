@@ -4,7 +4,7 @@
  "id": "workspace-selector",
  "name": "Workspace selector",
  "kind": "ui",
- "state": "planned",
+ "state": "built",
  "purpose": "The world the owner is working in; it changes what he edits, never where requests go.",
  "after": [],
  "web_after": [

@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: LadderTest.java (gradle :fixer:ladder:test).
+1. Rungs go smallest first, each once; an inspect step that writes is reviewed; a failed verification goes back to diagnosis.  
+   Checked by: gradle :fixer:ladder:test (LadderTest)

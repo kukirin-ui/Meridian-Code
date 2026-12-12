@@ -1,4 +1,3 @@
 #!/bin/sh
-# stop-port run
-echo "NOTBUILT stop-port"
-exit 3
+# stop-port run: stops what runs on one port, and nothing else. Usage: run <port> | all
+exec sh "$(dirname "$0")/script/stop.sh" "$@"

@@ -4,7 +4,7 @@
  "id": "device-actions",
  "name": "Device actions",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "what Android and Termux give: device actions.",
  "after": [],
  "found": [

@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Android Lab's engineering layer: its parsers, the build ladder and the evidence, 106 checks; dtc runs where it is installed  
+   Checked by: node tools/test_stations.js lab/android (androidengtest.js)
+2. The Lab's own self-check passes in Parallel's page  
+   Checked by: node tools/test_stations.js lab/android (selfchecktest.js)

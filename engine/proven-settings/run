@@ -1,4 +1,4 @@
 #!/bin/sh
 # proven-settings run
-echo "NOTBUILT proven-settings"
-exit 3
+echo "LIBRARY proven-settings: used inside the system, nothing to run alone"
+exit 0

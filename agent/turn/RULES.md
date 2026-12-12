@@ -15,4 +15,15 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A turn runs its steps as the old shell did: the plan, the tool rounds, then the answer  
+   Checked by: AgentExecutorTest.theTurnsSteps, aToolRoundThenTheAnswer
+2. Refusals, stops and the review end a turn as before; a promise made in prose is nudged once, not again  
+   Checked by: AgentExecutorTest.refusalsStopsAndTheReview, aPromiseInProseIsNudgedOnce
+3. The tools it offers are the old definitions; a fetch goes only to allowed addresses  
+   Checked by: AgentToolsTest.theToolDefinitions, AgentPartsTest.fetchAllowlist
+4. Tool calls written as XML are read as the old shell read them  
+   Checked by: ToolCallXmlTest
+5. Files, quality checks and the calculator answer as the old shell  
+   Checked by: AgentToolsTest.filesAsTheOldShell, qualityAsTheOldShell, calculatorAsTheOldShell
+6. Chat asks Core which seat answers before each answer and again after a failed one; it never retries on its own  
+   Checked by: engine/router RouterTest.aRouteAfterADeadSeat1IsSeat2; tools/jsdeps.py (SEAT1_DOWN is gone)

@@ -1,4 +1,4 @@
 #!/bin/sh
 # flow run
-echo "NOTBUILT flow"
-exit 3
+echo "PAGE flow: page code, it runs inside the apps that load it"
+exit 0

@@ -4,7 +4,7 @@
  "id": "net-speed",
  "name": "Net speed",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "Gaming's speed test: ping (the lowest of three small downloads), down (2 MB) and up (256 KiB to Cloudflare) (GamingSpeed). Moved from front/gaming unchanged.",
  "after": [],
  "found": [],

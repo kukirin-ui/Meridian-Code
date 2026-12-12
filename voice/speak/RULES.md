@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. What she says is plain words: code becomes (code), links their words, no markdown  
+   Checked by: node tools/test_stations.js voice/speak (voicetest.js)
+2. Without Core the microphone says Core is needed; a tap stops her voice first and every outcome reaches the caller once  
+   Checked by: node tools/test_stations.js voice/speak (voicetest.js)

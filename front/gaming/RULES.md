@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Gaming's page starts without an error  
+   Checked by: tools/pageload.js --check gaming
+2. Gaming builds into its APK with its stations (bench, speed, bubble, network)  
+   Checked by: CI: the gaming job

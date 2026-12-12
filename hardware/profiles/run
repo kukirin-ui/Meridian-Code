@@ -1,4 +1,4 @@
 #!/bin/sh
 # profiles run
-echo "NOTBUILT profiles"
-exit 3
+echo "LIBRARY profiles: used inside the system, nothing to run alone"
+exit 0

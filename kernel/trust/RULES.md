@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: TrustTest.java (gradle :kernel:trust:test).
+1. Evidence moves a record between the five labels; a label holds only in its scope.  
+   Checked by: gradle :kernel:trust:test (TrustTest)

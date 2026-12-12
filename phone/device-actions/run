@@ -1,4 +1,4 @@
 #!/bin/sh
 # device-actions run
-echo "NOTBUILT device-actions"
-exit 3
+echo "ANDROID device-actions: Android code, it runs inside chat, gaming, nullcloud, parallel"
+exit 0

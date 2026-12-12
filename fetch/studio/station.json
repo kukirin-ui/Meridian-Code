@@ -4,7 +4,7 @@
  "id": "studio",
  "name": "Studio",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "NullCloud's Studio bridge (window.MeridianStudio: fetch, parts, the web pane) and the Morning Radar (NcStudio, NcRadar). Moved from front/nullcloud; the fetched bodies are fetch/cache's.",
  "after": [
   "fetch/download",

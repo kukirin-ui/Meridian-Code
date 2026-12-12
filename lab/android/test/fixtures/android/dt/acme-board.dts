@@ -1,0 +1,19 @@
+/dts-v1/;
+#include "acme-soc.dtsi"
+
+/ {
+	model = "Acme Board";
+	compatible = "acme,board", "acme,soc";
+
+	leds {
+		compatible = "gpio-leds";
+		led0 {
+			gpios = <&gpio0 3 0>;
+			label = "status";
+		};
+	};
+};
+
+&uart0 {
+	status = "okay";
+};

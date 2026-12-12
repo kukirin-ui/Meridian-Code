@@ -15,7 +15,6 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
 
 ## Its own
 
@@ -30,3 +29,13 @@ Written when the station is built: each rule with the test that checks it.
 5. A bench result is a card whose id is its configuration; one bench makes it OBSERVED at most, real use VERIFIED, a failed run UNVERIFIED  
    Checked by: MindTest.aBenchResultBecomesACardThatOnlyEvidenceRaises, theSameConfigurationIsTheSameCardAChangedOneAnother, aBuildCardCarriesWhatItNeeds
 
+1. A writer claims a source at most once; only Core claims more; an app changes only its own records.  
+   Checked by: gradle :library:mind:test (MindTest aWriterClaimsSourceAtMostOnlyCoreMore, anAppsOwnIdChangesInPlaceAnotherAppsIsRefused)
+2. The same text is one record; retiring keeps the record whole and nothing is deleted.  
+   Checked by: gradle :library:mind:test (MindTest theSameTextIsOneRecord, retireKeepsTheRecordWholeAndNothingIsDeleted)
+3. A bench or build result becomes a card only evidence raises; the same configuration is the same card on both sides.  
+   Checked by: gradle :library:mind:test (MindTest aBenchResultBecomesACardThatOnlyEvidenceRaises, theSameConfigurationIsTheSameCardAChangedOneAnother; BuildCardTest)
+4. A page reads a card family newest first, and only by its start.  
+   Checked by: gradle :library:mind:test (MindTest aPageReadsACardFamilyNewestFirstAndOnlyByItsStart)
+5. Near duplicates merge into the stronger card; immune cards are kept.  
+   Checked by: gradle :library:mind:test (MindCareTest)

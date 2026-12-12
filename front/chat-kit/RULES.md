@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Events run in order in the caller's turn; a slot nobody filled throws, naming it  
+   Checked by: node tools/test_stations.js front/chat-kit (chatkittest.js)
+2. Roles' ports come from the bus's table; embedding models are never chat models  
+   Checked by: node tools/test_stations.js front/chat-kit (chatkittest.js)

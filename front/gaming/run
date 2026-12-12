@@ -1,2 +1,4 @@
 #!/bin/sh
-exec sh "$(dirname "$0")/../../tools/app-station.sh" run gaming
+# gaming run
+echo "ANDROID gaming: Android code, it runs inside gaming"
+exit 0

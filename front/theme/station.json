@@ -4,7 +4,7 @@
  "id": "theme",
  "name": "Theme",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "the apps: theme.",
  "after": [],
  "web_after": [

@@ -1,4 +1,4 @@
 #!/bin/sh
 # heal run
-echo "NOTBUILT heal"
-exit 3
+echo "PAGE heal: page code, it runs inside the apps that load it"
+exit 0

@@ -15,4 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Core's app compiles with every station it is made of.  
+   Checked by: CI: core build (.github/workflows)
+2. Core's page starts with every capability it asks for handed in.  
+   Checked by: node tools/pageload.js --check core; tools/jsdeps.py --check
+3. Core's page renders every section of its scheme.  
+   Checked by: gradle :update:setup:test (InventoryTest corePageRendersEverySectionInTheScheme)

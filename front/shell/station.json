@@ -4,7 +4,7 @@
  "id": "shell",
  "name": "Shell",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "the apps: shell.",
  "after": [
   "bus/link",

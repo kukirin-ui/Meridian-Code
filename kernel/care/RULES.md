@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: CareTest.java (gradle :kernel:care:test).
+1. Upkeep waits for a quiet phone.  
+   Checked by: gradle :kernel:care:test (CareTest upkeepWaitsForAQuietPhone)

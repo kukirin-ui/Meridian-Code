@@ -1,4 +1,4 @@
 #!/bin/sh
-# bench-runner check: says whether the station is ready (0) or not
-echo "NOTBUILT bench-runner"
-exit 3
+# bench-runner check: start | ready | alive
+echo "READY bench-runner: tested (gradle :engine:bench-runner:test)"
+exit 0

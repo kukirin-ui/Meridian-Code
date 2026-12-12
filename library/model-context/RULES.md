@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: SameAsOldEngineTest.java (gradle :library:model-context:test).
+1. Gives the same cards, order, scores (to 1e-9), task decision and model text as the old knowledge engine on 1347 questions and five model sizes.  
+   Checked by: gradle :library:model-context:test (SameAsOldEngineTest everyAnswerIsTheSame)

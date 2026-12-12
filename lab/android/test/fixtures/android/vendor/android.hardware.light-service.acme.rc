@@ -1,0 +1,7 @@
+service vendor.light-acme /vendor/bin/hw/android.hardware.light-service.acme
+    class hal
+    user system
+    group system
+    seclabel u:r:hal_light_acme:s0
+    interface aidl android.hardware.light.ILights/default
+    shutdown critical

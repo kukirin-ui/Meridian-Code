@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: DetectorTest.java (gradle :kernel:detector:test).
+1. A sustained shift signals once; a spike does not.  
+   Checked by: gradle :kernel:detector:test (DetectorTest aSustainedShiftSignalsOnce)

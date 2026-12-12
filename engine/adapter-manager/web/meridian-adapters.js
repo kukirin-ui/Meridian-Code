@@ -41,9 +41,10 @@ MeridianPage.provide("adapters", function () { return window.MeridianAdapters; }
   function codeSlot(x) { var k = String(x || "").toLowerCase(); var e = (k.match(/\.([a-z+]+)$/) || [])[1]; return CODE[e || k] || ""; }
   /* the subject adapter for a question; "" when none fits (then the job's own adapter or the plain base) */
   function topicSlot(text) {
-    var t = " " + String(text || "").toLowerCase() + " ";
-    var m = t.match(/```(python|py|bash|sh|shell|javascript|js|typescript|ts|html|css|c\+\+|cpp|c|kotlin|java|rust|go)\b/) || t.match(/\b(python|bash|javascript|typescript|kotlin|java|rust|golang|c\+\+|cpp)\b/) || t.match(/[\w-]+\.(py|sh|js|ts|kt|java|rs|go|cpp|c|h)\b/);
-    if (m) return codeSlot(m[1] === "golang" ? "go" : m[1]);
+    /* llama.cpp, whisper.cpp, ggml.cpp are projects, not C++ files: their name is not a file name below */
+    var t = " " + String(text || "").toLowerCase().replace(/\b(llama|whisper|ggml|stable-diffusion)\.cpp\b/g, "$1cpp") + " ";
+    var m = t.match(/```(python|py|bash|sh|shell|javascript|js|typescript|ts|html|css|c\+\+|cpp|c|kotlin|java|rust|go)\b/) || t.match(/\b(python|bash|javascript|typescript|kotlin|java|rust|golang|cpp)\b|\s(c\+\+)(?=[\s,.;:!?)]|$)/) || t.match(/[\w-]+\.(py|sh|js|ts|kt|java|rs|go|cpp|c|h)\b/);
+    if (m) { var w = m[1] || m[2]; return codeSlot(w === "golang" ? "go" : w); }   /* \b does not stand after c++ (+ is no word character): c++ is matched by its spaces */
     if (/\b(adb|fastboot|magisk|root(ed)?|kernel|apk|android|termux|shizuku|selinux|bootloader|recovery|twrp)\b/.test(t)) return "android";
     if (/\b(gguf|llama\.?cpp|llama-server|quanti[sz]\w*|lora|ollama|tokens?\/s|context (size|window)|q4_k_m|model (file|weights))\b/.test(t)) return "llm";
     if (/\b(http|https|curl|api|dns|vpn|wireguard|tcp|udp|port \d+|ssl|tls|proxy|ip address|router|wi-?fi)\b/.test(t)) return "net";

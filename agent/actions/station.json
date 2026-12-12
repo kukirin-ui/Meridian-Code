@@ -4,7 +4,7 @@
  "id": "actions",
  "name": "Actions",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "What Chat does on the owner's word: Termux commands, file jobs, builds and NullCloud commands, each held for a yes and logged.",
  "after": [],
  "web_after": [

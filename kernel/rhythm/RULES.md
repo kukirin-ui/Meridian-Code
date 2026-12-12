@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: RhythmTest.java (gradle :kernel:rhythm:test).
+1. The rest window for upkeep is the quiet night of the learned week.  
+   Checked by: gradle :kernel:rhythm:test (RhythmTest theRestWindowIsTheQuietNight)

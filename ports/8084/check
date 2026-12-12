@@ -1,4 +1,7 @@
 #!/bin/sh
-# search-world-8085 check: says whether the station is ready (0) or not
-echo "NOTBUILT search-world-8085"
-exit 3
+# 8084 check: start | ready | alive
+case "${1:-ready}" in
+  start) [ -f "$HOME/.meridian/ports/8084/preset.env" ] && echo "START 8084: its preset is there" && exit 0; echo "NOTREADY 8084: no preset"; exit 1;;
+  ready|alive) curl -fsS -m 3 http://127.0.0.1:8084/health >/dev/null 2>&1 && echo "ALIVE 8084" && exit 0; echo "DOWN 8084: /health does not answer"; exit 1;;
+  *) echo "usage: check start|ready|alive"; exit 2;;
+esac

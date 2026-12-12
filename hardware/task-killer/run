@@ -1,4 +1,4 @@
 #!/bin/sh
 # task-killer run
-echo "NOTBUILT task-killer"
-exit 3
+echo "LIBRARY task-killer: used inside the system, nothing to run alone"
+exit 0

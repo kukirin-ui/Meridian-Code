@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Its configuration matches the port topology  
+   Checked by: tools/genports.py --check (tools/check.py)
+2. The search server answers /health when it runs  
+   Checked by: ports/8086/check alive (on the phone)

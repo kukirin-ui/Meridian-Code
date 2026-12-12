@@ -1,4 +1,4 @@
 #!/bin/sh
 # repro run
-echo "NOTBUILT repro"
-exit 3
+echo "PAGE repro: page code, it runs inside the apps that load it"
+exit 0

@@ -1,4 +1,5 @@
 #!/bin/sh
-# 8086 run
-echo "NOTBUILT 8086"
-exit 3
+# 8086 run: the search index server, installed by engine/search-index (install-embedding-search.sh)
+S="$HOME/.meridian/bin/start-vector-search-server.sh"
+[ -x "$S" ] || { echo "NOTREADY 8086: $S is not installed yet (Core's setup installs it)"; exit 1; }
+exec "$S"

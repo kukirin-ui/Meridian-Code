@@ -1,4 +1,4 @@
 #!/bin/sh
 # organism run
-echo "NOTBUILT organism"
-exit 3
+echo "LIBRARY organism: used inside the system, nothing to run alone"
+exit 0

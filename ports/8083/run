@@ -1,4 +1,6 @@
 #!/bin/sh
-# nullcloud-endpoint-8083 run: starts the station's work
-echo "NOTBUILT nullcloud-endpoint-8083: the station is set up, its program is not written yet"
-exit 3
+# 8083 run: Core starts this port, never this script on its own: engine/residency-manager fits it in RAM first,
+# then engine/start-port starts it from ~/.meridian/ports/8083/preset.env. A start here would skip the RAM check.
+curl -fsS -m 2 http://127.0.0.1:8083/health >/dev/null 2>&1 && { echo "UP 8083"; exit 0; }
+echo "NOTSTARTED 8083: Core starts it when it is needed (RAM is checked first)"
+exit 1

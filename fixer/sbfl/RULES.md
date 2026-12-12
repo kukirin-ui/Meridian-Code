@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: SbflTest.java (gradle :fixer:sbfl:test).
+1. A line reached only by failing runs leads (Ochiai).  
+   Checked by: gradle :fixer:sbfl:test (SbflTest aLineOnlyFailingRunsReachLeads)

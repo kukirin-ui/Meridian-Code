@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. NullCloud's page starts without an error  
+   Checked by: tools/pageload.js --check nullcloud
+2. NullCloud builds into its APK with its stations (download, PDF, Studio, cache)  
+   Checked by: CI: the nullcloud job

@@ -15,13 +15,13 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
-
-1. A name asked for or handed in is in CAPS (`web/meridian-page.js`).
-   Checked by: `tools/jsdeps.py --check` (literal names) and `MeridianPage` itself (it throws on an unknown name).
+1. A name asked for or handed in is in CAPS (`web/meridian-page.js`); an unknown name throws.
+   Checked by: `tools/jsdeps.py --check` (literal names); node tools/test_stations.js kernel/page (pagetest.js).
 2. Only the station CAPS names hands a capability in (`app` = each app's own page or `front/chat-kit`).
    Checked by: `tools/jsdeps.py --check`.
 3. Every capability asked for is handed in by at least one app.
    Checked by: `tools/jsdeps.py --check`.
 4. It is loaded first in every app.
    Checked by: `tools/pageload.js --check` (a page that asks before it is loaded throws at start-up).
+5. A capability is handed in as a getter (a value the owner replaces later is current); a self-test's stubs are undone to what the owner handed in.
+   Checked by: node tools/test_stations.js kernel/page (pagetest.js).

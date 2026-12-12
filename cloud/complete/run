@@ -1,4 +1,4 @@
 #!/bin/sh
 # complete run
-echo "NOTBUILT complete"
-exit 3
+echo "LIBRARY complete: used inside the system, nothing to run alone"
+exit 0

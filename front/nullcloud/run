@@ -1,2 +1,4 @@
 #!/bin/sh
-exec sh "$(dirname "$0")/../../tools/app-station.sh" run nullcloud
+# nullcloud run
+echo "ANDROID nullcloud: Android code, it runs inside nullcloud"
+exit 0

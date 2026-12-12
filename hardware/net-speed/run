@@ -1,4 +1,4 @@
 #!/bin/sh
 # net-speed run
-echo "NOTBUILT net-speed"
-exit 3
+echo "ANDROID net-speed: Android code, it runs inside gaming"
+exit 0

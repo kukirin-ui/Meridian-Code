@@ -1,4 +1,4 @@
 #!/bin/sh
-# build-manager run: starts the station's work
-echo "NOTBUILT build-manager: the station is set up, its program is not written yet"
-exit 3
+# build-manager run
+echo "PAGE build-manager: page code, it runs inside the apps that load it"
+exit 0

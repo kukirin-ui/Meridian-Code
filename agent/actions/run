@@ -1,4 +1,4 @@
 #!/bin/sh
 # actions run
-echo "NOTBUILT actions"
-exit 3
+echo "PAGE actions: page code, it runs inside the apps that load it"
+exit 0

@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: CauseRankerTest.java (gradle :fixer:causes:test).
+1. A high cause needs its checks; a contradicted cause is dropped.  
+   Checked by: gradle :fixer:causes:test (CauseRankerTest aHighCauseNeedsItsChecks, aContradictedCauseIsDropped)
+2. Strongest first, at most three; when nothing is left it says so.  
+   Checked by: gradle :fixer:causes:test (CauseRankerTest strongestFirstAtMostThree, nothingLeftIsSaidAsIt)

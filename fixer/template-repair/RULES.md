@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: RepairSameAsOldTest.java (gradle :fixer:template-repair:test).
+1. Gives the same localization, error class, budget, candidates (whole programs), tries and learned priors as the old meridian-repair.js on 108 real programs.  
+   Checked by: gradle :fixer:template-repair:test (RepairSameAsOldTest)

@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: TreeLinkTest.java (gradle :library:tree-link:test).
+1. A sandbox pass becomes knowledge but not phone-verified; a lesson is not a knowledge card; trust never downgrades and a mirror never promotes.  
+   Checked by: gradle :library:tree-link:test (TreeLinkTest)
+2. A card's block is found by its marker, kept when richer, replaced when mismatched; a failed write keeps the link and can be retried.  
+   Checked by: gradle :library:tree-link:test (TreeLinkTest)

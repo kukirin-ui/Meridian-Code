@@ -4,7 +4,7 @@
  "id": "code",
  "name": "Code",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "Code on request and the production line: codegen, its checks, saving the output to Termux, Forge, multi-program projects (meridian-codegen*.js, meridian-code-engine.js, meridian-forge.js, meridian-project.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [

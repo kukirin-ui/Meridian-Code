@@ -1,4 +1,4 @@
 #!/bin/sh
 # platforms run
-echo "NOTBUILT platforms"
-exit 3
+echo "LIBRARY platforms: used inside the system, nothing to run alone"
+exit 0

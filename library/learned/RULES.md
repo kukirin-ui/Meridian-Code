@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A learned card is stored through the gate (a secret or an uncorroborated research card is refused) and found in Core's one search.  
+   Checked by: gradle :library:learned:test (LearnedCardsTest storedGatedAndFound)

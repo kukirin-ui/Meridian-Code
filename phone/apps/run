@@ -1,4 +1,4 @@
 #!/bin/sh
 # apps run
-echo "NOTBUILT apps"
-exit 3
+echo "ANDROID apps: Android code, it runs inside chat, gaming, nullcloud, parallel"
+exit 0

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kukirin-ui.github.io/meridian/schemas/meridian.android-eng.evidence.v1.schema.json",
+  "title": "meridian.android-eng.evidence.v1",
+  "description": "One Android Lab engineering task as evidence (meridian-android-eng.js, Export): the files by hash, the reviewed diffs, the static checks, the runs Repro Lab recorded, imported device records, the repair loops and the engineering stages held for the files as they are. Masked with meridian-secrets before export; exported only when no secret is left. The stages are Android Lab's, not Core's trust; DEVICE_TESTED only from an imported device record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "task_id", "title", "created_at", "exported_at", "project", "files", "scope", "diffs", "checks", "runs", "device", "loops", "ladder", "verification", "core_trust", "device_validated"],
+  "$defs": {
+    "stage": { "enum": ["GENERATED", "REVIEWED", "STATIC_CHECKED", "HOST_TESTED", "BUILD_VERIFIED", "DEVICE_TESTED", "REGRESSION_VERIFIED"] },
+    "sha": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "time": { "type": "number", "minimum": 0 }
+  },
+  "properties": {
+    "schema": { "const": "meridian.android-eng.evidence.v1" },
+    "task_id": { "type": "string", "pattern": "^t[a-z0-9]{6,24}$" },
+    "title": { "type": "string", "maxLength": 120 },
+    "goal": { "type": "string", "maxLength": 600 },
+    "created_at": { "$ref": "#/$defs/time" },
+    "exported_at": { "$ref": "#/$defs/time" },
+    "project": {
+      "type": "object", "additionalProperties": false, "required": ["base_rev", "rev"],
+      "properties": { "name": { "type": "string" }, "revision": { "type": "string" }, "environment": { "type": "string" },
+        "base_rev": { "type": "string", "pattern": "^[0-9a-f]{16}$" }, "rev": { "type": "string", "pattern": "^[0-9a-f]{16}$" } }
+    },
+    "files": { "type": "array", "maxItems": 40, "items": { "type": "object", "additionalProperties": false, "required": ["path", "kind", "area", "sha256"],
+      "properties": { "path": { "type": "string", "maxLength": 240 }, "kind": { "type": "string" }, "area": { "type": "string" }, "sha256": { "$ref": "#/$defs/sha" }, "base_sha256": { "anyOf": [{ "$ref": "#/$defs/sha" }, { "type": "null" }] } } } },
+    "scope": { "type": "array", "items": { "type": "string", "maxLength": 240 } },
+    "helpers": { "type": "array", "items": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "why": { "type": "array", "items": { "type": "string" } }, "off": { "type": "boolean" } } } },
+    "cards": { "type": "array", "items": { "type": "object", "required": ["id", "trust"], "properties": { "id": { "type": "string" }, "trust": { "type": "string" } } } },
+    "diffs": { "type": "array", "items": { "type": "object", "required": ["id", "fp", "source", "status", "paths", "patch"],
+      "properties": { "id": { "type": "string" }, "fp": { "type": "string", "pattern": "^[0-9a-f]{16}$" }, "source": { "type": "string", "maxLength": 40 },
+        "status": { "enum": ["GENERATED", "REVIEWED", "APPLIED", "ROLLED_BACK", "REJECTED", "REFUSED"] }, "paths": { "type": "array", "items": { "type": "string" } },
+        "approved": { "anyOf": [{ "type": "null" }, { "type": "object", "required": ["at", "broad"], "properties": { "at": { "$ref": "#/$defs/time" }, "broad": { "type": "boolean" } } }] },
+        "applied": { "anyOf": [{ "type": "null" }, { "type": "object", "required": ["from", "to"], "properties": { "at": { "$ref": "#/$defs/time" }, "from": { "type": "string" }, "to": { "type": "string" } } }] },
+        "patch": { "type": "string" } } } },
+    "checks": { "type": "array", "items": { "type": "object", "required": ["rev", "status", "errors", "warnings"],
+      "properties": { "at": { "$ref": "#/$defs/time" }, "rev": { "type": "string" }, "status": { "enum": ["PASS", "FAIL"] }, "errors": { "type": "integer", "minimum": 0 }, "warnings": { "type": "integer", "minimum": 0 } } } },
+    "runs": { "type": "array", "items": { "type": "object", "required": ["id", "kind", "rev", "status"],
+      "properties": { "id": { "type": "string" }, "at": { "$ref": "#/$defs/time" }, "kind": { "enum": ["baseline", "build", "replay", "recheck"] }, "rev": { "type": "string" },
+        "status": { "enum": ["PASS", "FAIL", "UNRESOLVED", "CANCELLED", "INFRASTRUCTURE_ERROR", "BLOCKED"] }, "cls": { "type": "string" }, "why": { "type": "string" },
+        "problem": { "type": "string" }, "card": { "type": "string" }, "cmds": { "type": "array", "items": { "type": "string" } }, "exit": { "type": ["integer", "null"] },
+        "out": { "type": "string", "maxLength": 20000 }, "tools": { "type": "array", "items": { "type": "string" } } } } },
+    "device": { "type": "array", "items": { "type": "object", "required": ["rev", "device", "check", "result", "output", "imported"],
+      "properties": { "at": { "$ref": "#/$defs/time" }, "rev": { "type": "string" }, "device": { "type": "object", "required": ["model", "fingerprint"] }, "check": { "type": "string" },
+        "result": { "enum": ["PASS", "FAIL"] }, "output": { "type": "string" }, "imported": { "const": true } } } },
+    "loops": { "type": "array", "items": { "type": "object", "required": ["state", "attempts", "max"],
+      "properties": { "at": { "$ref": "#/$defs/time" }, "state": { "enum": ["PASS", "UNRESOLVED", "INFRASTRUCTURE_ERROR", "BLOCKED", "CANCELLED", "AWAITING_APPROVAL"] }, "why": { "type": "string" },
+        "attempts": { "type": "array", "maxItems": 5 }, "max": { "type": "integer", "minimum": 1, "maximum": 5 } } } },
+    "ladder": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["stage", "evidence"], "properties": { "stage": { "$ref": "#/$defs/stage" }, "at": { "$ref": "#/$defs/time" }, "evidence": { "type": "string", "minLength": 1, "maxLength": 300 } } } },
+    "verification": { "anyOf": [{ "$ref": "#/$defs/stage" }, { "const": "NONE" }] },
+    "core_trust": { "type": "string" },
+    "device_validated": { "type": "boolean" }
+  },
+  "allOf": [
+    { "if": { "properties": { "device_validated": { "const": true } } }, "then": { "properties": { "device": { "contains": { "properties": { "result": { "const": "PASS" } } } } } } }
+  ]
+}

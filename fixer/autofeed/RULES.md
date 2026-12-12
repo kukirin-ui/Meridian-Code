@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Code on request's errors are fixed by the Fixer's templates before any model, and the report keeps the route  
+   Checked by: node tools/test_stations.js fixer/autofeed (fixerroutetest.js)

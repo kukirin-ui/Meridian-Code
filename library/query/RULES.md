@@ -15,4 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. A phrase adds its group once; stop words add nothing.  
+   Checked by: gradle :library:query:test (QueryTest aPhraseAddsItsGroupAndStopWordsAddNothing, theSameGroupIsAddedOnce)
+2. A Croatian root brings the English card words; an English word brings its synonyms with a lower weight.  
+   Checked by: gradle :library:query:test (QueryTest aCroatianRootBringsTheEnglishCardWords, anEnglishWordBringsItsSynonymsWithALowerWeight, aCaseEndingOnAKnownWordIsThatWord)

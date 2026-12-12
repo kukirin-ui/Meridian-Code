@@ -1,4 +1,4 @@
 #!/bin/sh
 # ports run
-echo "NOTBUILT ports"
-exit 3
+echo "LIBRARY ports: used inside the system, nothing to run alone"
+exit 0

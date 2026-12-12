@@ -33,7 +33,8 @@ public final class RegistryTest {
         assertTrue(need.stream().anyMatch(n -> n.id.equals("library/mind")) && need.stream().anyMatch(n -> n.id.equals("engine/fit")));
         assertTrue(R.usedBy("library/mind").stream().anyMatch(n -> n.id.equals("engine/bench-runner")));
         assertNull("the tune path is built end to end", R.blockedBy("engine/proven-settings"));
-        assertEquals("library/heal", R.blockedBy("library/heal"));
+        Registry half = new Registry(new String[][] { row("a/x", ""), { "a/y", "a/y", "service", "planned", "core", "on-demand", "0", "", "a/x", "" }, row("a/z", "a/y") });
+        assertEquals("a/y", half.blockedBy("a/z")); assertEquals("a/y", half.blockedBy("a/y")); assertNull(half.blockedBy("a/x"));
         assertEquals("", new Registry(new String[][] { row("a/x", "") }).node("a/x").category);
     }
 }

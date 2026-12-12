@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Loads the real card pack whole, as the old engine did.  
+   Checked by: gradle :library:model-context:test (SameAsOldEngineTest load)

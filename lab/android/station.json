@@ -4,7 +4,7 @@
  "id": "android",
  "name": "Android",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "Android Lab: android.",
  "after": [],
  "web_after": [

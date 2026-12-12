@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Written when the station is built: each rule with the test that checks it.
+1. Reads strict JSON only (RFC 8259: text after the value, a bad escape, a control character or a bad number is an error) and writes what it reads back the same.  
+   Checked by: the tests of the stations that use it, e.g. gradle :bus:link:test (FamilyPrefsRulesTest), :library:learn-gate:test (LearnGateTest), :library:model-context:test (SameAsOldEngineTest)

@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: ClassifierTest.java (gradle :fixer:families:test).
+1. The surface family leads and the root contributes; a surface known only from the command does not hide the root; nothing known is unknown.  
+   Checked by: gradle :fixer:families:test (ClassifierTest)

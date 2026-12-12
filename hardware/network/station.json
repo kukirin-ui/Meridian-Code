@@ -4,7 +4,7 @@
  "id": "network",
  "name": "Network",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "The phone's network as Gaming shows it: transport and signal bars, the network's name, its posture (VPN, links, DNS, addresses, listening ports) (NetRead). Taken out of Gaming's GamingRead unchanged; GamingRead asks it.",
  "after": [],
  "found": [],

@@ -1,4 +1,4 @@
 #!/bin/sh
 # android-json run
-echo "NOTBUILT android-json"
-exit 3
+echo "LIBRARY android-json: used inside the system, nothing to run alone"
+exit 0

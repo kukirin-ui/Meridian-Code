@@ -15,4 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-Behaves as its tests say: MbdSameAsOldTest.java (gradle :fixer:mbd:test).
+1. Gives the same diagnoses, probabilities, ranked checks, next check, repair and explanation as the old meridian-mbd.js over 663 states.  
+   Checked by: gradle :fixer:mbd:test (MbdSameAsOldTest)

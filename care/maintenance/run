@@ -1,4 +1,4 @@
 #!/bin/sh
 # maintenance run
-echo "NOTBUILT maintenance"
-exit 3
+echo "LIBRARY maintenance: used inside the system, nothing to run alone"
+exit 0

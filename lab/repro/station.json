@@ -4,7 +4,7 @@
  "id": "repro",
  "name": "Repro",
  "kind": "service",
- "state": "planned",
+ "state": "built",
  "purpose": "Repro Lab and its training adapter (meridian-repro.js, meridian-repro-train.js). Moved from Parallel's page unchanged.",
  "after": [],
  "web_after": [
