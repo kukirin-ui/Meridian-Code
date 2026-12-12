@@ -1,0 +1,708 @@
+/* MERIDIAN_CODER  meridian-coder.js: Parallel's Coder page (agent/coder).
+
+   Two tabs. Write new: Code on request (fixer/code), moved here from the Fixer page; Parallel hands its card in.
+   Work on a project: an agent that changes a project folder in Termux the way a coding agent works:
+
+     1 Gather   the system, no model: the project's notes file (MERIDIAN.md, else AGENTS.md or CLAUDE.md; its
+                "Check: <command>" line is the project's check), a map of the files and their definitions, the files the
+                task's words point at (as Agentless localizes first), Core's knowledge cards for the task, and the check's
+                result before anything changes.
+     2 Plan     the model writes 2 to 6 steps; they are the task list, ticked off as it goes.
+     3 Work     one tool call per turn, in a plain text form this page parses (TOOL: name, then fields; an edit is an
+                Aider-style SEARCH/REPLACE block). llama.cpp's own tool templates break with some models, so the form is
+                ours; on a llama.cpp port a grammar holds the reply to it (dropped at once if a server refuses it).
+                Tools: map list read search find edit write run check tick ask finish. Reading is free. An edit or a new
+                file is shown as a diff and waits for Allow unless the owner chose otherwise; a command always waits
+                unless "All automatic" is on. An edit must match one place; one that breaks the file's syntax is put back
+                by itself (SWE-agent's edit guard). Every change is kept so Undo puts it back.
+     4 Check    finish is accepted only when the project's check passes after the last change; otherwise the result goes
+                back to the model. Old tool results are shortened when the conversation grows (no model needed).
+     5 Review   a second model (the router's judge job) reads the diff and says OK or its concern; the outcome goes to
+                Core (evr.outcome) so the family learns which work held.
+
+   Models: the router's agent job (8080, the main model, first; else 8081) plans and edits; judge (8082) reviews. The
+   page names jobs, never ports. Files are touched only by coder.py in Termux, only inside the project folder.
+
+     MeridianCoder.session(opts, env) -> a session: { start(), stop(), allow(yes, always), answer(text), undo(), undoAll(), state }
+       env = { job(cmd, maxMs) -> Promise<{out, code}>, ask(job, body, opts) -> Promise<{ok, text, why}>,
+               cards(task) -> Promise<text>, record(port, data) }   (the page's own by default; tests hand in stand-ins)
+     MeridianCoder.parse(text) -> { tool, args } or { error }
+     MeridianCoder.html(slots), MeridianCoder.wire(root)   the page
+     MeridianCoder.SCRIPT   coder.py, installed to ~/.meridian/cache/agent-coder/ when missing or changed */
+(function (W) {
+  "use strict";
+  if (W.MeridianCoder) return;
+
+  var DIR = "~/.meridian/cache/agent-coder", PY = DIR + "/coder.py";   /* the station's own folders: cache (this script), state (undo) */
+  /* the installed copy is named by a hash of this text: any change to it is installed again on the next run */
+  function hash(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(16); }
+  var TOOLS = ["map", "list", "read", "search", "find", "edit", "write", "run", "check", "tick", "ask", "finish"];
+  var SCRIPT = String.raw`#!/usr/bin/env python3
+# coder.py: the Coder's hands in Termux (agent/coder). One call, one JSON answer on stdout.
+#   python3 coder.py OP B64JSON     OP: notes map list read search find edit write undo run syntax
+# Every path is inside the project folder (no "..", no link out of it). An edit must match one place; a change that
+# breaks the file's syntax is put back at once. Every changed file is first copied to the undo folder of its turn.
+import base64, difflib, hashlib, json, os, re, shutil, subprocess, sys
+
+VERSION = "1"
+HOME = os.path.realpath(os.path.expanduser("~"))
+SKIP = {".git", "node_modules", "build", "dist", "__pycache__", ".gradle", ".idea", "venv", ".venv", "target", ".meridian-coder"}
+SRC = (".py", ".js", ".mjs", ".ts", ".java", ".kt", ".c", ".h", ".cpp", ".hpp", ".cc", ".go", ".rs", ".sh", ".rb", ".lua", ".php", ".html", ".css", ".json", ".md", ".txt", ".toml", ".yaml", ".yml", ".gradle", ".xml")
+DEFS = re.compile(r"^\s*(?:export\s+)?(?:async\s+)?(?:def |class |function |func |fn |pub fn |interface |struct |enum |(?:public|private|protected|static|final|abstract|\s)+[\w<>\[\], ]+\s+\w+\s*\([^;]*$)")
+
+def out(o):
+    sys.stdout.write(json.dumps(o, ensure_ascii=False)); sys.stdout.flush(); sys.exit(0)
+
+def fail(why, **k):
+    o = {"ok": False, "why": why}; o.update(k); out(o)
+
+def root_of(a):
+    r = os.path.realpath(os.path.expanduser(str(a.get("root") or "")))
+    shared = os.path.realpath("/storage/emulated/0")
+    if not (r == HOME or r.startswith(HOME + os.sep) or r.startswith(shared + os.sep)) or r in (HOME, "/"):
+        fail("the project folder must be a folder inside your home or shared storage, not " + r)
+    if not os.path.isdir(r): fail("no such folder: " + r)
+    return r
+
+def inside(root, p):
+    p = str(p or "").strip()
+    if not p or p == ".": return root
+    full = os.path.realpath(os.path.join(root, p))
+    if full != root and not full.startswith(root + os.sep): fail("outside the project folder: " + p)
+    return full
+
+def rel(root, full): return os.path.relpath(full, root)
+
+def text_of(full):
+    with open(full, "rb") as f: b = f.read()
+    if b"\0" in b[:4096]: fail("not a text file: " + os.path.basename(full))
+    return b.decode("utf-8", errors="replace")
+
+def undo_dir(root, turn):
+    h = hashlib.sha1(root.encode()).hexdigest()[:12]
+    return os.path.join(HOME, ".meridian", "state", "agent-coder", "undo", h, str(int(turn or 0)))
+
+def keep(root, full, turn):
+    """the file as it was before this turn changed it (once per turn); a new file is marked so undo removes it"""
+    d = undo_dir(root, turn); r = rel(root, full)
+    dst = os.path.join(d, "files", r); mark = os.path.join(d, "new", r)
+    if os.path.exists(dst) or os.path.exists(mark): return
+    if os.path.exists(full):
+        os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy2(full, dst)
+    else:
+        os.makedirs(os.path.dirname(mark), exist_ok=True); open(mark, "w").close()
+
+def syntax(full):
+    """None when fine (or no checker for this kind of file), else the checker's words"""
+    ext = os.path.splitext(full)[1].lower(); cmd = None
+    if ext == ".py":
+        try: compile(open(full, encoding="utf-8").read(), full, "exec"); return None
+        except SyntaxError as e: return "line %s: %s" % (e.lineno, e.msg)
+    if ext in (".js", ".mjs") and shutil.which("node"): cmd = ["node", "--check", full]
+    elif ext == ".sh": cmd = ["sh", "-n", full]
+    elif ext == ".json":
+        try: json.load(open(full, encoding="utf-8")); return None
+        except Exception as e: return str(e)
+    if not cmd: return None
+    try: p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    except Exception as e: return None
+    return None if p.returncode == 0 else (p.stderr or p.stdout).strip()[-800:]
+
+def diff(a, b, name):
+    d = list(difflib.unified_diff(a.splitlines(True), b.splitlines(True), "a/" + name, "b/" + name, n=2))
+    s = "".join(d)
+    return s if len(s) < 6000 else s[:6000] + "\n... (diff cut)"
+
+def walk(root, start, depth):
+    base = start.count(os.sep)
+    for d, dirs, files in os.walk(start):
+        dirs[:] = sorted(x for x in dirs if x not in SKIP and not x.startswith("."))
+        if d.count(os.sep) - base >= depth: dirs[:] = []
+        yield d, dirs, sorted(files)
+
+def op_notes(a):
+    root = root_of(a)
+    for n in ("MERIDIAN.md", "AGENTS.md", "CLAUDE.md"):
+        p = os.path.join(root, n)
+        if os.path.isfile(p):
+            t = text_of(p); m = re.search(r"^\s*(?:Check|Test)\s*:\s*\x60?([^\x60\n]+)\x60?\s*$", t, re.M | re.I)
+            out({"ok": True, "file": n, "text": t[:6000], "check": m.group(1).strip() if m else ""})
+    out({"ok": True, "file": "", "text": "", "check": ""})
+
+def op_map(a):
+    """a short map of the project: each source file and its top-level definitions (what a coding agent reads first)"""
+    root = root_of(a); lines = []; n = 0
+    for d, dirs, files in walk(root, root, 6):
+        for f in files:
+            if not f.endswith(SRC) or f.endswith((".json", ".md", ".txt", ".xml", ".yaml", ".yml", ".toml")): continue
+            full = os.path.join(d, f); n += 1
+            if n > 80: lines.append("... more files (list to see them)"); out({"ok": True, "map": "\n".join(lines)})
+            try: t = text_of(full)
+            except SystemExit: continue
+            defs = []
+            for ln, s in enumerate(t.splitlines()[:4000], 1):
+                if DEFS.match(s) and len(defs) < 10: defs.append("  %d: %s" % (ln, s.strip()[:100]))
+            lines.append(rel(root, full) + " (%d lines)" % (t.count("\n") + 1)); lines.extend(defs)
+    out({"ok": True, "map": "\n".join(lines) or "(no source files yet)"})
+
+def op_list(a):
+    root = root_of(a); start = inside(root, a.get("path")); rows = []
+    if not os.path.isdir(start): fail("not a folder: " + str(a.get("path")))
+    for d, dirs, files in walk(root, start, int(a.get("depth") or 2)):
+        for x in dirs: rows.append(rel(root, os.path.join(d, x)) + "/")
+        for x in files: rows.append(rel(root, os.path.join(d, x)))
+        if len(rows) > 300: rows = rows[:300] + ["... (more)"]; break
+    out({"ok": True, "list": "\n".join(rows) or "(empty)"})
+
+def op_read(a):
+    root = root_of(a); full = inside(root, a.get("path"))
+    if not os.path.isfile(full): fail("no such file: " + str(a.get("path")))
+    ls = text_of(full).splitlines(); fr = max(1, int(a.get("from") or 1)); to = min(len(ls), int(a.get("to") or fr + 199), fr + 199)
+    body = "\n".join("%5d  %s" % (i, ls[i - 1]) for i in range(fr, to + 1))
+    if len(body) > 14000: body = body[:14000] + "\n... (cut: read a smaller range)"
+    out({"ok": True, "path": rel(root, full), "from": fr, "to": to, "total": len(ls), "text": body})
+
+def op_search(a):
+    """literal text, case ignored; each hit file:line: text. Few lines, as SWE-agent found small models need"""
+    root = root_of(a); start = inside(root, a.get("path")); q = str(a.get("text") or "").strip().lower()
+    if not q: fail("search needs text")
+    hits = []; files = {}
+    for d, dirs, fs in walk(root, start, 12):
+        for f in fs:
+            full = os.path.join(d, f)
+            try:
+                if os.path.getsize(full) > 2_000_000: continue
+                t = text_of(full)
+            except (SystemExit, OSError): continue
+            for ln, s in enumerate(t.splitlines(), 1):
+                if q in s.lower():
+                    r = rel(root, full); files[r] = files.get(r, 0) + 1
+                    if len(hits) < 40: hits.append("%s:%d: %s" % (r, ln, s.strip()[:160]))
+    more = sum(files.values()) - len(hits)
+    out({"ok": True, "hits": "\n".join(hits) + ("\n... %d more in %d files" % (more, len(files)) if more > 0 else "") or "no match", "files": files})
+
+def op_find(a):
+    """the files a task's words point at, best first (localization without a model, as Agentless does it first)"""
+    root = root_of(a); words = [w.lower() for w in a.get("words") or [] if len(w) > 2][:12]; score = {}
+    for d, dirs, fs in walk(root, root, 12):
+        for f in fs:
+            if not f.endswith(SRC) or f in ("MERIDIAN.md", "AGENTS.md", "CLAUDE.md"): continue
+            full = os.path.join(d, f)
+            try:
+                if os.path.getsize(full) > 1_000_000: continue
+                t = text_of(full).lower()
+            except (SystemExit, OSError): continue
+            r = rel(root, full); s = sum(min(t.count(w), 5) for w in words) + sum(4 for w in words if w in r.lower())
+            if s: score[r] = s
+    best = sorted(score.items(), key=lambda x: -x[1])[:8]
+    out({"ok": True, "files": [b[0] for b in best], "scores": dict(best)})
+
+def find_once(t, search):
+    """where SEARCH is in the file: exactly once, else once when trailing spaces and indentation are ignored (Aider's
+       fallback); returns (start, end) in t or the reason"""
+    n = t.count(search)
+    if n == 1: i = t.index(search); return i, i + len(search)
+    if n > 1: return "the SEARCH text is in the file %d times: add lines around it so it is in one place" % n
+    want = [x.strip() for x in search.strip("\n").splitlines()]
+    if not want or not any(want): return "the SEARCH text is empty"
+    lines = t.splitlines(True); spots = []
+    for i in range(len(lines) - len(want) + 1):
+        if all(lines[i + j].strip() == want[j] for j in range(len(want))): spots.append(i)
+    if len(spots) == 1:
+        i = spots[0]; s = sum(len(x) for x in lines[:i]); e = s + sum(len(x) for x in lines[i:i + len(want)])
+        return s, e
+    if len(spots) > 1: return "the SEARCH text is in the file %d times: add lines around it so it is in one place" % len(spots)
+    near = difflib.get_close_matches(want[0], [x.strip() for x in lines], 1, 0.6)
+    return "the SEARCH text is not in the file" + (" (did you mean: " + near[0][:120] + "?)" if near else "") + ": read the file again and copy the lines exactly"
+
+def reindent(old, new, found):
+    """when the match ignored indentation, give REPLACE the file's indentation"""
+    a = re.match(r"[ \t]*", found).group(0); b = re.match(r"[ \t]*", old.lstrip("\n")).group(0)
+    if a == b: return new
+    return "\n".join((a + l[len(b):] if l.startswith(b) else l) if l.strip() else l for l in new.split("\n"))
+
+def op_edit(a):
+    root = root_of(a); full = inside(root, a.get("path")); search = str(a.get("search") or ""); repl = str(a.get("replace") or "")
+    if not os.path.isfile(full): fail("no such file: " + str(a.get("path")) + " (write makes a new file)")
+    t = text_of(full); at = find_once(t, search)
+    if isinstance(at, str): fail(at)
+    s, e = at; found = t[s:e]
+    new = t[:s] + (repl if found == search else reindent(search, repl, found)) + t[e:]
+    if new == t: fail("SEARCH and REPLACE are the same: nothing would change")
+    d = diff(t, new, rel(root, full))
+    if a.get("dry"): out({"ok": True, "dry": True, "path": rel(root, full), "diff": d})
+    keep(root, full, a.get("turn"))
+    with open(full, "w", encoding="utf-8") as f: f.write(new)
+    bad = syntax(full)
+    if bad:
+        with open(full, "w", encoding="utf-8") as f: f.write(t)
+        fail("the edit was put back: it breaks the file's syntax: " + bad, diff=d)
+    out({"ok": True, "path": rel(root, full), "diff": d})
+
+def op_write(a):
+    root = root_of(a); full = inside(root, a.get("path")); text = str(a.get("text") or "")
+    if os.path.isdir(full): fail("that is a folder")
+    old = text_of(full) if os.path.isfile(full) else ""
+    d = diff(old, text, rel(root, full))
+    if a.get("dry"): out({"ok": True, "dry": True, "path": rel(root, full), "diff": d, "new": not os.path.exists(full)})
+    keep(root, full, a.get("turn")); was = os.path.exists(full)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8") as f: f.write(text)
+    bad = syntax(full)
+    if bad:
+        if was:
+            with open(full, "w", encoding="utf-8") as f: f.write(old)
+        else: os.remove(full)
+        fail("the file was not written: its syntax is broken: " + bad, diff=d)
+    out({"ok": True, "path": rel(root, full), "diff": d, "new": not was})
+
+def op_undo(a):
+    """put back every file a turn changed, and remove the files it made"""
+    root = root_of(a); d = undo_dir(root, a.get("turn")); back = []
+    if not os.path.isdir(d): out({"ok": True, "files": [], "note": "nothing to undo for this turn"})
+    for base, kind in ((os.path.join(d, "files"), "back"), (os.path.join(d, "new"), "new")):
+        for b, dirs, files in os.walk(base):
+            for f in files:
+                src = os.path.join(b, f); r = os.path.relpath(src, base); dst = inside(root, r)
+                if kind == "back": os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy2(src, dst)
+                elif os.path.exists(dst): os.remove(dst)
+                back.append(r)
+    shutil.rmtree(d, ignore_errors=True)
+    out({"ok": True, "files": back})
+
+def op_run(a):
+    root = root_of(a); cmd = str(a.get("cmd") or "").strip(); tmo = max(5, min(int(a.get("timeout") or 120), 900))
+    if not cmd: fail("run needs a command")
+    try:
+        # no .pyc: an edit in the same second that keeps the file's size would otherwise run the old bytecode
+        e = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        p = subprocess.run(["sh", "-c", cmd], cwd=root, capture_output=True, text=True, timeout=tmo, stdin=subprocess.DEVNULL, env=e)
+        o, code, late = (p.stdout or "") + (p.stderr or ""), p.returncode, False
+    except subprocess.TimeoutExpired as e:
+        o = ((e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")); code, late = 124, True
+    if len(o) > 9000: o = o[:4000] + "\n... (%d characters cut) ...\n" % (len(o) - 8000) + o[-4000:]
+    out({"ok": True, "exit": code, "timedOut": late, "out": o})
+
+def op_syntax(a):
+    root = root_of(a); bad = {}
+    for p in a.get("paths") or []:
+        full = inside(root, p)
+        if os.path.isfile(full):
+            s = syntax(full)
+            if s: bad[p] = s
+    out({"ok": True, "bad": bad})
+
+OPS = {"notes": op_notes, "map": op_map, "list": op_list, "read": op_read, "search": op_search, "find": op_find,
+       "edit": op_edit, "write": op_write, "undo": op_undo, "run": op_run, "syntax": op_syntax}
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "version": out({"ok": True, "version": VERSION})
+    if len(sys.argv) < 3 or sys.argv[1] not in OPS: fail("usage: coder.py OP B64JSON (or @FILE holding it)")
+    raw = sys.argv[2]
+    if raw.startswith("@"):   # a long argument (a whole file to write) comes in a file, in parts
+        try:
+            with open(os.path.expanduser(raw[1:])) as f: raw = f.read().strip()
+            os.remove(os.path.expanduser(sys.argv[2][1:]))
+        except OSError as e: fail("argument file: " + str(e))
+    try: args = json.loads(base64.b64decode(raw).decode("utf-8"))
+    except Exception as e: fail("bad arguments: " + str(e))
+    try: OPS[sys.argv[1]](args)
+    except SystemExit: raise
+    except Exception as e: fail(type(e).__name__ + ": " + str(e))
+`;
+
+  /* ---------------------------------------------------------------- the reply form */
+
+  var FIELD = /^\s*(PATH|FROM|TO|TEXT|CMD|STEP|QUESTION|SUMMARY|DEPTH|WORDS)\s*:\s?(.*)$/i;
+  /** the model's reply -> one tool call. Thinking and code fences around the reply are dropped; only the first call counts */
+  function parse(raw) {
+    var t = String(raw == null ? "" : raw).replace(/\r/g, "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^[\s\S]*<\/think>/, "");
+    var m = /^\s*\**TOOL\**\s*:\s*\**([a-z_]+)\**\s*$/im.exec(t);
+    if (!m) return { error: "no TOOL: line" };
+    var tool = m[1].toLowerCase();
+    if (TOOLS.indexOf(tool) < 0) return { error: "there is no tool " + tool };
+    var rest = t.slice(m.index + m[0].length).replace(/^\n/, ""), next = /^\s*\**TOOL\**\s*:/im.exec(rest);
+    if (next) rest = rest.slice(0, next.index);
+    rest = rest.replace(/^```[a-z]*\n/, "").replace(/\n```\s*$/, "");
+    var args = {}, lines = rest.split("\n"), i, f;
+    for (i = 0; i < lines.length; i++) {
+      if (/^<{5,9} ?(SEARCH|CONTENT)/.test(lines[i])) break;
+      if (/^```/.test(lines[i])) break;
+      f = FIELD.exec(lines[i]);
+      if (f) args[f[1].toLowerCase()] = f[2].trim().replace(/^`(.*)`$/, "$1");
+    }
+    var block = lines.slice(i).join("\n");
+    if (tool === "edit") {
+      var e = /<{5,9} ?SEARCH[^\n]*\n([\s\S]*?)\n?={5,9}[^\n]*\n([\s\S]*?)\n?>{5,9} ?REPLACE/.exec(block);
+      if (!e) return { error: "an edit needs a SEARCH/REPLACE block" };
+      args.search = e[1]; args.replace = e[2];
+    } else if (tool === "write") {
+      var w = /<{5,9} ?CONTENT[^\n]*\n([\s\S]*?)\n?>{5,9} ?END/.exec(block) || /```[^\n]*\n([\s\S]*?)\n```/.exec(block);
+      if (!w) return { error: "write needs the file between <<<<<<< CONTENT and >>>>>>> END" };
+      args.text = w[1].replace(/\n?$/, "\n");
+    }
+    var need = { read: "path", edit: "path", write: "path", search: "text", run: "cmd", tick: "step", ask: "question" }[tool];
+    if (need && !args[need]) return { error: tool + " needs " + need.toUpperCase() + ":" };
+    return { tool: tool, args: args };
+  }
+
+  /** a llama.cpp grammar that holds a reply to the form (the tool's name from the tools allowed now, then anything) */
+  function grammar(tools) {
+    return 'root ::= "TOOL: " tool "\\n" body\ntool ::= ' + (tools || TOOLS).map(function (x) { return '"' + x + '"'; }).join(" | ") + '\nbody ::= [^\\x00]*\n';
+  }
+
+  var RULES = [
+    "You are Meridian's Coder. You change a project on the owner's phone (Termux) the way a careful engineer does:",
+    "look before you change, change one small thing at a time, and check your work.",
+    "",
+    "Reply with exactly ONE tool call and nothing else. The form:",
+    "TOOL: <name>",
+    "<FIELD>: <value>",
+    "",
+    "Tools:",
+    "map                         the project's files and their definitions",
+    "list    PATH, DEPTH         the files in a folder",
+    "read    PATH, FROM, TO      lines of a file, numbered (at most 200 at once)",
+    "search  TEXT, PATH          where a text is (case ignored)",
+    "find    WORDS               the files these words point at",
+    "edit    PATH + block        change one place in a file:",
+    "                            <<<<<<< SEARCH",
+    "                            the exact lines now in the file",
+    "                            =======",
+    "                            the new lines",
+    "                            >>>>>>> REPLACE",
+    "write   PATH + block        a new file (or the whole file): <<<<<<< CONTENT, the file, >>>>>>> END",
+    "run     CMD                 a shell command in the project folder (the owner may have to allow it)",
+    "check                       run the project's check",
+    "tick    STEP                mark a step of the plan done",
+    "ask     QUESTION            ask the owner when you cannot decide",
+    "finish  SUMMARY             you are done; accepted only when the check passes after your last change",
+    "",
+    "Rules: read a file before you edit it, and copy the SEARCH lines exactly as read (without the line numbers).",
+    "Keep each edit small. After changing code, use check. Never invent a file's content: read it."
+  ].join("\n");
+
+  /* ---------------------------------------------------------------- the page's own hands */
+
+  function b64(s) {
+    var u = unescape(encodeURIComponent(String(s)));
+    return W.btoa(u);   /* the page's own; node (the tests) has it too */
+  }
+  function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+  function pageEnv() {
+    return {
+      job: function (cmd, maxMs) {
+        var S = W.MeridianSandbox;
+        if (!S || typeof S.job !== "function") return Promise.reject(new Error("the Sandbox (Termux jobs) is not in this page"));
+        return S.job(cmd, maxMs);
+      },
+      ask: function (job, body, opts) { return W.MeridianAsk ? W.MeridianAsk.job(job, body, opts) : Promise.resolve({ ok: false, why: "meridian-ask.js is not in this page" }); },
+      cards: function (task) {
+        var K = W.MeridianKnowledge;
+        if (!K || typeof K.forModelAsync !== "function") return Promise.resolve("");
+        return Promise.resolve(K.forModelAsync(task, 8, { limit: 3 })).then(function (r) { return r && r.text ? String(r.text) : ""; }, function () { return ""; });
+      },
+      record: function (port, data) { try { if (W.MeridianBus && W.MeridianBus.record) W.MeridianBus.record(port, data); } catch (e) { } }
+    };
+  }
+
+  /* ---------------------------------------------------------------- a session */
+
+  function session(opts, env) {
+    opts = opts || {}; env = env || pageEnv();
+    var S = {
+      status: "idle", root: String(opts.root || "").trim(), task: String(opts.task || "").trim(), mode: opts.mode || "ask",
+      plan: [], log: [], pending: null, question: "", turn: 0, turns: [], changed: {}, check: "", notes: null,
+      lastCheck: null, dirty: false, review: "", note: "", grammar: opts.grammar !== false, steps: 0
+    };
+    var maxTurns = Number(opts.maxTurns) || 40, budget = Number(opts.budget) || 22000, stopped = false, waiter = null, installed = false, msgs = [];
+    var onChange = opts.onChange || function () { };
+    function changed() { try { onChange(S); } catch (e) { } }
+    function say(kind, title, body, ok) { S.log.push({ kind: kind, title: title, body: body == null ? "" : String(body), ok: ok !== false, at: Date.now() }); if (S.log.length > 200) S.log.shift(); changed(); }
+
+    function install() {
+      if (installed) return Promise.resolve();
+      return env.job("cat " + DIR + "/version 2>/dev/null; test -f " + PY + " && echo HAVE", 30000).then(function (r) {
+        var o = String(r && r.out || "");
+        if (o.indexOf(VERSION) >= 0 && o.indexOf("HAVE") >= 0) { installed = true; return; }
+        return env.job("mkdir -p " + DIR + " && printf %s " + q(b64(SCRIPT)) + " | base64 -d > " + PY + ".part && mv " + PY + ".part " + PY + " && python3 " + PY + " version && echo " + VERSION + " > " + DIR + "/version", 60000).then(function (w) {
+          if (String(w && w.out || "").indexOf('"ok": true') < 0) throw new Error("coder.py could not be installed in Termux (is python3 there? Setup installs it): " + String(w && w.out || "no answer").slice(-300));
+          installed = true;
+        });
+      });
+    }
+    /** one coder.py call; a long argument (a whole file) goes to a file first, in parts the runner accepts */
+    function op(name, args, maxMs) {
+      args.root = S.root;
+      var a = b64(JSON.stringify(args)), first = Promise.resolve(), ref = a;
+      if (a.length > 60000) {
+        var f = DIR + "/arg-" + Date.now().toString(36);
+        ref = "@" + f; first = env.job("mkdir -p " + DIR + " && : > " + f, 20000);
+        for (var i = 0; i < a.length; i += 60000) (function (part) { first = first.then(function () { return env.job("printf %s " + q(part) + " >> " + f, 30000); }); })(a.slice(i, i + 60000));
+      }
+      return install().then(function () { return first; }).then(function () { return env.job("python3 " + PY + " " + name + " " + q(ref) + " 2>&1", maxMs || 60000); }).then(function (r) {
+        var o = String(r && r.out || ""), j = o.lastIndexOf("{\"ok\"");
+        try { return JSON.parse(o.slice(j)); } catch (e) { return { ok: false, why: "coder.py gave no answer: " + o.slice(-300) }; }
+      });
+    }
+    function ask(job, body, opts2) {
+      var o = opts2 || {}; o.cancel = { now: function () { return stopped; } };
+      return env.ask(job, body, o);
+    }
+    function wait(kind) { return new Promise(function (resolve) { waiter = { kind: kind, resolve: resolve }; }); }
+
+    /* the conversation the model sees: rules, what was gathered, then its tool calls and their results */
+    function fit() {
+      var size = function () { return msgs.reduce(function (n, m) { return n + m.content.length; }, 0); };
+      for (var i = 2; i < msgs.length - 4 && size() > budget; i++) {
+        var m = msgs[i];
+        if (m.role === "user" && !m.short && m.content.length > 300) { m.content = m.content.split("\n")[0].slice(0, 200) + "\n(shortened to keep the conversation small; read it again if you need it)"; m.short = true; }
+      }
+    }
+    function model() {
+      fit();
+      var body = { messages: msgs.map(function (m) { return { role: m.role, content: m.content }; }), temperature: 0.2, max_tokens: 1400 };
+      if (S.grammar) body.grammar = grammar();
+      return ask("agent", body, { timeoutMs: opts.timeoutMs }).then(function (r) {
+        if (!r.ok && S.grammar && !r.cancelled && /grammar|400|invalid/i.test(String(r.why))) { S.grammar = false; say("note", "The server took no grammar; going on without it", r.why); return model(); }
+        return r;
+      });
+    }
+
+    function gather() {
+      S.status = "gathering"; say("step", "Gathering: notes, map, files, cards");
+      var words = (S.task.toLowerCase().match(/[a-z_][a-z0-9_]{2,}/g) || []).filter(function (w) { return ["the", "and", "for", "that", "with", "this", "from", "make", "fix", "when", "into", "should", "so", "it", "returns"].indexOf(w) < 0; });
+      return op("notes", {}).then(function (n) {
+        if (!n.ok) throw new Error(n.why);
+        S.notes = n; S.check = n.check || "";
+        return Promise.all([op("map", {}), op("find", { words: words }), env.cards(S.task).catch(function () { return ""; })]);
+      }).then(function (got) {
+        var map = got[0].ok ? got[0].map : "", files = got[1].ok ? got[1].files : [], cards = String(got[2] || "").slice(0, 3000);
+        say("gather", "Gathered", (S.notes.file ? "notes: " + S.notes.file + (S.check ? " · check: " + S.check : "") + "\n" : "no notes file (MERIDIAN.md)\n") + "files the task points at: " + (files.join(", ") || "none") + (cards ? "\ncards: found" : "\ncards: none"));
+        var ctx = "TASK: " + S.task + "\n\nPROJECT FOLDER: " + S.root;
+        if (S.notes.text) ctx += "\n\nPROJECT NOTES (" + S.notes.file + "):\n" + S.notes.text;
+        ctx += "\n\nMAP:\n" + (map || "(empty)").slice(0, 5000);
+        if (files.length) ctx += "\n\nFILES THE TASK POINTS AT: " + files.join(", ");
+        if (cards) ctx += "\n\nKNOWLEDGE CARDS (proven on this phone):\n" + cards;
+        ctx += "\n\nCHECK: " + (S.check || "none (the notes file has no Check: line; syntax is still checked on every change)");
+        return ctx;
+      });
+    }
+    function runCheck(why) {
+      if (!S.check) return Promise.resolve({ none: true });
+      return permit("run", { cmd: S.check }, "Run the project's check" + (why ? " (" + why + ")" : "") + ": " + S.check).then(function (yes) {
+        if (!yes) return { denied: true };
+        S.status = "checking"; changed();
+        return op("run", { cmd: S.check, timeout: 300 }, 330000).then(function (r) {
+          var pass = r.ok && r.exit === 0;
+          S.lastCheck = { ok: pass, exit: r.exit, out: r.out || r.why || "" }; if (pass) S.dirty = false;
+          say("check", pass ? "Check passes" : "Check fails (exit " + r.exit + ")", r.out || r.why, pass);
+          return S.lastCheck;
+        });
+      });
+    }
+    function planIt(ctx) {
+      S.status = "planning"; changed();
+      return ask("agent", { messages: [{ role: "system", content: "You plan coding work. Reply with 2 to 6 numbered steps, one short line each, and nothing else." }, { role: "user", content: ctx }], temperature: 0.2, max_tokens: 300 }, { timeoutMs: opts.timeoutMs }).then(function (r) {
+        if (!r.ok) throw new Error("the model did not answer: " + r.why);
+        var steps = String(r.text).split("\n").map(function (l) { var m = /^\s*(\d+)[.)]\s+(.+)$/.exec(l); return m ? m[2].trim() : ""; }).filter(Boolean).slice(0, 6);
+        S.plan = (steps.length ? steps : [S.task]).map(function (t) { return { text: t, done: false }; });
+        say("plan", "Plan", S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n"));
+      });
+    }
+    /** an action that needs the owner: edits unless edits are automatic, commands unless everything is */
+    function permit(kind, args, title, preview) {
+      var auto = S.mode === "all" || (S.mode === "edits" && kind !== "run");
+      if (auto) return Promise.resolve(true);
+      S.pending = { kind: kind, title: title, preview: preview || "" }; S.status = "waiting"; changed();
+      return wait("allow").then(function (a) { S.pending = null; S.status = "working"; if (a && a.always) S.mode = kind === "run" ? "all" : (S.mode === "ask" ? "edits" : S.mode); changed(); return !!(a && a.yes); });
+    }
+
+    function act(call) {
+      var t = call.tool, a = call.args;
+      if (t === "map") return op("map", {}).then(function (r) { return r.ok ? r.map : r.why; });
+      if (t === "list") return op("list", { path: a.path || ".", depth: Number(a.depth) || 2 }).then(function (r) { return r.ok ? r.list : r.why; });
+      if (t === "read") return op("read", { path: a.path, from: Number(a.from) || 1, to: Number(a.to) || 0 }).then(function (r) { return r.ok ? r.path + " lines " + r.from + "-" + r.to + " of " + r.total + ":\n" + r.text : r.why; });
+      if (t === "search") return op("search", { text: a.text, path: a.path || "." }).then(function (r) { return r.ok ? r.hits : r.why; });
+      if (t === "find") return op("find", { words: String(a.words || a.text || "").split(/[\s,]+/) }).then(function (r) { return r.ok ? (r.files.join("\n") || "nothing") : r.why; });
+      if (t === "edit" || t === "write") {
+        var args = t === "edit" ? { path: a.path, search: a.search, replace: a.replace } : { path: a.path, text: a.text };
+        args.dry = true;
+        return op(t, args).then(function (d) {
+          if (!d.ok) return (t === "edit" ? "edit refused: " : "write refused: ") + d.why;
+          return permit("edit", args, (t === "edit" ? "Change " : d.new ? "Make " : "Rewrite ") + d.path, d.diff).then(function (yes) {
+            if (!yes) return "the owner said no to this change";
+            var turn = ++S.turn; args.dry = false; args.turn = turn;
+            return op(t, args).then(function (r) {
+              if (!r.ok) { S.turn--; say("edit", "Not changed: " + a.path, r.why, false); return (t === "edit" ? "edit refused: " : "write refused: ") + r.why; }
+              S.turns.push({ turn: turn, path: r.path }); S.changed[r.path] = (S.changed[r.path] || "") + r.diff; S.dirty = true;
+              say("edit", (t === "edit" ? "Changed " : "Wrote ") + r.path, r.diff);
+              return "done: " + r.path + " changed\n" + r.diff;
+            });
+          });
+        });
+      }
+      if (t === "run") return permit("run", a, "Run: " + a.cmd).then(function (yes) {
+        if (!yes) return "the owner said no to this command";
+        return op("run", { cmd: a.cmd, timeout: 180 }, 200000).then(function (r) { say("run", "Ran: " + a.cmd + " (exit " + r.exit + ")", r.out || r.why, r.exit === 0); return r.ok ? "exit " + r.exit + (r.timedOut ? " (timed out)" : "") + "\n" + r.out : r.why; });
+      });
+      if (t === "check") return runCheck().then(function (c) { return c.none ? "this project has no check command; syntax was checked on every change" : c.denied ? "the owner did not allow the check now" : (c.ok ? "the check passes" : "the check fails, exit " + c.exit) + "\n" + c.out; });
+      if (t === "tick") { var n = Number(a.step) - 1; if (S.plan[n]) { S.plan[n].done = true; changed(); return "step " + (n + 1) + " ticked"; } return "there is no step " + a.step; }
+      if (t === "ask") { S.question = a.question; S.status = "asking"; changed(); return wait("answer").then(function (x) { S.question = ""; S.status = "working"; changed(); return "the owner answered: " + (x && x.text || "(nothing)"); }); }
+      if (t === "finish") {
+        var gate = S.dirty && S.check ? runCheck("before finishing") : Promise.resolve(S.lastCheck && !S.dirty ? S.lastCheck : { none: !S.check, ok: !S.check });
+        return gate.then(function (c) {
+          if (c.denied) return "finish waits: the owner did not allow the check";
+          if (S.check && !c.ok) return "finish refused: the check fails (exit " + c.exit + "):\n" + String(c.out).slice(-2500);
+          S.done = true; S.summary = a.summary || ""; return "finished";
+        });
+      }
+      return Promise.resolve("unknown tool");
+    }
+
+    function loop() {
+      if (stopped) return end("stopped", "Stopped");
+      if (S.steps >= maxTurns) return end("failed", "Stopped after " + maxTurns + " turns without finishing");
+      S.status = "working"; S.steps++; changed();
+      return model().then(function (r) {
+        if (stopped) return end("stopped", "Stopped");
+        if (!r.ok) return end("failed", "The model did not answer: " + r.why);
+        var call = parse(r.text), key;
+        msgs.push({ role: "assistant", content: String(r.text).replace(/<think>[\s\S]*?<\/think>/g, "").trim().slice(0, 8000) });
+        if (call.error) {
+          S.bad = (S.bad || 0) + 1; say("note", "Not a tool call (" + call.error + ")", r.text, false);
+          if (S.bad >= 3) return end("failed", "The model gave three replies that were not a tool call");
+          msgs.push({ role: "user", content: "RESULT: that was not a tool call (" + call.error + "). Reply with exactly one tool call in the form, nothing else." });
+          return loop();
+        }
+        S.bad = 0; key = call.tool + JSON.stringify(call.args);
+        S.same = key === S.lastKey ? (S.same || 0) + 1 : 0; S.lastKey = key;
+        if (S.same >= 4) return end("failed", "The model asked for the same thing five times");
+        if (S.same >= 2) { msgs.push({ role: "user", content: "RESULT: you asked for exactly this three times. Do something else, or finish." }); return loop(); }
+        if (["map", "list", "read", "search", "find"].indexOf(call.tool) >= 0) say("look", call.tool + " " + (call.args.path || call.args.text || call.args.words || ""), "");
+        return Promise.resolve(act(call)).then(function (res) {
+          msgs.push({ role: "user", content: "RESULT of " + call.tool + (call.args.path ? " " + call.args.path : "") + ":\n" + String(res).slice(0, 12000) });
+          if (S.done) return review().then(function () { return end("done", "Done" + (S.summary ? ": " + S.summary : "")); });
+          return loop();
+        });
+      });
+    }
+    function review() {
+      var diffs = Object.keys(S.changed).map(function (p) { return S.changed[p]; }).join("\n").slice(0, 7000);
+      if (!diffs) return Promise.resolve();
+      S.status = "reviewing"; changed();
+      return ask("judge", { messages: [{ role: "system", content: "You review a code change for a task. Reply in one line: OK, or CONCERN: what is wrong." }, { role: "user", content: "TASK: " + S.task + "\n\nCHANGE:\n" + diffs }], temperature: 0, max_tokens: 120 }, { timeoutMs: 120000 }).then(function (r) {
+        S.review = r.ok ? String(r.text).split("\n")[0].slice(0, 300) : "no review: " + r.why;
+        say("review", "Second model's review", S.review, !/^CONCERN/i.test(S.review));
+      });
+    }
+    function end(status, note) {
+      S.status = status; S.note = note; S.pending = null; S.question = "";
+      if (status === "done" || status === "failed") env.record("evr.outcome", { learner: "parallel", action: ("coder: " + S.task).slice(0, 120), reward: status === "done" ? 1 : 0, ctx: "agent", evidence: (S.check ? (S.lastCheck && S.lastCheck.ok ? "check passed: " : "check not passed: ") + S.check : "no check; syntax checked").slice(0, 200) });
+      say("end", note, "", status === "done"); return S;
+    }
+
+    var api = {
+      state: S,
+      start: function () {
+        if (!S.root || !S.task) { S.status = "failed"; S.note = !S.root ? "Name the project folder" : "Say what to do"; changed(); return Promise.resolve(S); }
+        stopped = false;
+        return gather().then(function (ctx) {
+          return runCheck("before any change").then(function (c) {
+            if (c && !c.none && !c.denied) ctx += "\nCHECK NOW (before your changes): " + (c.ok ? "passes" : "fails, exit " + c.exit + "\n" + String(c.out).slice(-2000));
+            return planIt(ctx).then(function () {
+              msgs = [{ role: "system", content: RULES }, { role: "user", content: ctx + "\n\nPLAN:\n" + S.plan.map(function (p, i) { return (i + 1) + ". " + p.text; }).join("\n") + "\n\nStart with the first step." }];
+              return loop();
+            });
+          });
+        }).catch(function (e) { return end("failed", String(e && e.message || e)); });
+      },
+      stop: function () { stopped = true; if (waiter) { var w = waiter; waiter = null; w.resolve({ yes: false }); } changed(); },
+      allow: function (yes, always) { if (waiter && waiter.kind === "allow") { var w = waiter; waiter = null; w.resolve({ yes: !!yes, always: !!always }); } },
+      answer: function (text) { if (waiter && waiter.kind === "answer") { var w = waiter; waiter = null; w.resolve({ text: String(text || "") }); } },
+      /** put back the last change (one turn), or every change of this run */
+      undo: function () {
+        var last = S.turns.pop(); if (!last) return Promise.resolve({ ok: true, files: [] });
+        return op("undo", { turn: last.turn }).then(function (r) { say("undo", r.ok ? "Put back: " + (r.files || []).join(", ") : "Not put back", r.why || "", r.ok); S.dirty = true; return r; });
+      },
+      undoAll: function () { var p = Promise.resolve(), n = S.turns.length; for (var i = 0; i < n; i++) p = p.then(function () { return api.undo(); }); return p; },
+      _msgs: function () { return msgs; }
+    };
+    return api;
+  }
+
+  /* ---------------------------------------------------------------- the page */
+
+  var P = { tab: "project", root: "~/projects/", task: "", mode: "ask", s: null, answer: "" };
+  try { var kept = JSON.parse(localStorage.getItem("m-coder") || "{}"); if (kept.root) P.root = kept.root; if (kept.mode) P.mode = kept.mode; if (kept.tab) P.tab = kept.tab; } catch (e) { }
+  function keep() { try { localStorage.setItem("m-coder", JSON.stringify({ root: P.root, mode: P.mode, tab: P.tab })); } catch (e) { } }
+  function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var WORD = { idle: "Ready", gathering: "Gathering", planning: "Planning", working: "Working", waiting: "Waiting for you", asking: "A question for you", checking: "Checking", reviewing: "Second model reviewing", done: "Done", failed: "Stopped", stopped: "Stopped" };
+  var PRE = ' style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:12px;margin:6px 0 0"';
+  function busy(s) { return s && ["gathering", "planning", "working", "waiting", "asking", "checking", "reviewing"].indexOf(s.state.status) >= 0; }
+
+  function body() {
+    var s = P.s, st = s && s.state, run = busy(s), h = "";
+    h += '<p class="muted">Like a coding agent: it gathers the project by itself (notes, map, files, cards, the check), plans, edits one step at a time, checks every change and asks before it changes a file. The main model plans and edits; a second model reviews. Put a <b>MERIDIAN.md</b> in the project with a line <b>Check: your test command</b>.</p>';
+    h += '<label class="muted" for="cdroot">Project folder (in Termux)</label><input id="cdroot" data-cd-in="root" autocomplete="off" spellcheck="false" value="' + E(P.root) + '"' + (run ? " disabled" : "") + ">";
+    h += '<label class="muted" for="cdtask">What to do</label><textarea id="cdtask" data-cd-in="task" rows="3" spellcheck="false" placeholder="e.g. add a --json option to the report command and a test for it"' + (run ? " disabled" : "") + ">" + E(P.task) + "</textarea>";
+    h += '<div class="tools" role="group" aria-label="Asks before">' + [["ask", "Ask before every change"], ["edits", "Edits automatic"], ["all", "All automatic"]].map(function (m) { return '<button type="button" class="' + (P.mode === m[0] ? "btn" : "ghost") + '" data-cd-mode="' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>";
+    h += '<div class="tools">' + (run ? '<button type="button" class="ghost" data-cd-stop="1">Stop</button>' : '<button type="button" class="btn" data-cd-start="1">Start</button>')
+      + (st && st.turns.length && !run ? '<button type="button" class="ghost" data-cd-undo="1">Undo last change</button><button type="button" class="ghost" data-cd-undoall="1">Undo all (' + st.turns.length + ")</button>" : "") + "</div>";
+    if (!st) return h;
+    h += '<p><b>' + E(WORD[st.status] || st.status) + "</b>" + (st.note ? " · " + E(st.note) : "") + "</p>";
+    if (st.plan.length) h += '<ol class="cdplan">' + st.plan.map(function (p) { return "<li>" + (p.done ? "✓ " : "") + E(p.text) + "</li>"; }).join("") + "</ol>";
+    if (st.pending) h += '<div class="plate stack"><b>' + E(st.pending.title) + "</b>" + (st.pending.preview ? "<pre" + PRE + ">" + E(st.pending.preview) + "</pre>" : "")
+      + '<div class="tools"><button type="button" class="btn" data-cd-allow="1">Allow</button><button type="button" class="ghost" data-cd-allow="always">Allow all ' + (st.pending.kind === "run" ? "from now on" : "edits") + '</button><button type="button" class="ghost" data-cd-allow="0">No</button></div></div>';
+    if (st.question) h += '<div class="plate stack"><b>' + E(st.question) + '</b><textarea data-cd-in="answer" rows="2">' + E(P.answer) + '</textarea><div class="tools"><button type="button" class="btn" data-cd-answer="1">Answer</button></div></div>';
+    if (st.review) h += '<p class="muted">Review: ' + E(st.review) + "</p>";
+    h += '<div class="stack">' + st.log.slice().reverse().slice(0, 60).map(function (l) {
+      return l.body ? '<details><summary>' + (l.ok ? "" : "✗ ") + E(l.title) + "</summary><pre" + PRE + ">" + E(l.body.slice(0, 8000)) + "</pre></details>" : "<div>" + (l.ok ? "" : "✗ ") + E(l.title) + "</div>";
+    }).join("") + "</div>";
+    return h;
+  }
+  function html(slots) {
+    slots = slots || {};
+    var h = '<article class="plate stack" id="coderroot"><b>Coder</b>';
+    h += '<div class="tools" role="tablist"><button type="button" role="tab" class="' + (P.tab === "project" ? "btn" : "ghost") + '" data-cd-tab="project">Work on a project</button><button type="button" role="tab" class="' + (P.tab === "new" ? "btn" : "ghost") + '" data-cd-tab="new">Write new</button></div>';
+    h += '<section id="cdproject"' + (P.tab === "project" ? "" : " hidden") + '><div id="cdbody" class="stack">' + body() + "</div></section>";
+    h += '<section id="cdnew"' + (P.tab === "new" ? "" : " hidden") + ">" + (slots.writeNew || '<p class="muted">Code on request is not in this build.</p>') + "</section>";
+    return h + "</article>";
+  }
+  function paint() {
+    if (typeof document === "undefined") return;
+    var b = document.getElementById("cdbody"); if (!b) return;
+    var a = document.activeElement, id = a && a.getAttribute && a.getAttribute("data-cd-in");
+    var t = document.createElement("div"); t.innerHTML = body();
+    if (b.innerHTML !== t.innerHTML) b.innerHTML = t.innerHTML;
+    if (id) { var back = b.querySelector('[data-cd-in="' + id + '"]'); if (back) { back.focus(); try { back.selectionStart = back.selectionEnd = back.value.length; } catch (e) { } } }
+  }
+  function startRun() {
+    if (busy(P.s)) return;
+    P.s = session({ root: P.root, task: P.task, mode: P.mode, onChange: paint });
+    paint(); P.s.start().then(paint);
+  }
+  function wire(root) {
+    if (!root || !root.querySelector || !root.querySelector("#coderroot") || root.__coder) return;
+    root.__coder = true;
+    root.addEventListener("input", function (ev) {
+      var k = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-cd-in"); if (!k) return;
+      P[k] = ev.target.value; if (k === "root") keep();
+    });
+    root.addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("button") : null; if (!b || !root.querySelector("#coderroot")) return;
+      var g = function (n) { return b.getAttribute(n); };
+      if (g("data-cd-tab")) { P.tab = g("data-cd-tab"); keep(); var pj = root.querySelector("#cdproject"), nw = root.querySelector("#cdnew"); if (pj) pj.hidden = P.tab !== "project"; if (nw) nw.hidden = P.tab !== "new"; Array.prototype.forEach.call(root.querySelectorAll("[data-cd-tab]"), function (x) { x.className = x.getAttribute("data-cd-tab") === P.tab ? "btn" : "ghost"; }); return; }
+      if (g("data-cd-mode")) { P.mode = g("data-cd-mode"); if (P.s && busy(P.s)) P.s.state.mode = P.mode; keep(); paint(); return; }
+      if (g("data-cd-start")) { startRun(); return; }
+      if (g("data-cd-stop")) { if (P.s) P.s.stop(); paint(); return; }
+      if (g("data-cd-allow") && P.s) { var v = g("data-cd-allow"); P.s.allow(v !== "0", v === "always"); return; }
+      if (g("data-cd-answer") && P.s) { P.s.answer(P.answer); P.answer = ""; return; }
+      if (g("data-cd-undo") && P.s) { P.s.undo().then(paint); return; }
+      if (g("data-cd-undoall") && P.s) { P.s.undoAll().then(paint); return; }
+    });
+  }
+
+  var VERSION = hash(SCRIPT);
+  W.MeridianCoder = { session: session, parse: parse, grammar: grammar, html: html, wire: wire, SCRIPT: SCRIPT, VERSION: VERSION, RULES: RULES, _page: P };
+})(typeof window === "undefined" ? globalThis : window);

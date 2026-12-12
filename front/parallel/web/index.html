@@ -1012,6 +1012,8 @@ html:root body .winbody details > summary:not(.v16sum) { min-height: 44px; displ
 <script src="meridian-labs.js"></script>
 <script src="meridian-render.js"></script>
 <script src="meridian-media.js"></script>
+<script src="meridian-ask.js"></script>
+<script src="meridian-coder.js"></script>
 <script src="meridian-labs-library.js"></script>
 <script src="meridian-android-map.js"></script>
 <script src="meridian-android-gen.js"></script>
@@ -1367,6 +1369,7 @@ html:root body .winbody.norise > * { animation: none !important; }
   <button type="button" data-view="plan" data-i18n="navPlan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v4H5zM5 11h9v3H5zM5 16h14v3H5z"/></svg>Plan</button>
   <button type="button" data-view="console" data-i18n="console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l6 6-6 6M12 18h8"/></svg>Console</button>
   <button type="button" data-view="labs" data-i18n="navLabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3M7.5 15h9"/></svg>Labs</button>
+  <button type="button" data-view="coder" data-i18n="navCoder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg>Coder</button>
   <button type="button" data-view="media" data-i18n="navMedia"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 13l2.5-3 2 2.5L16 9l3 4"/></svg>Media</button>
   <button type="button" data-view="tools" data-i18n="navTermux"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 12h10M4 16h16"/></svg>Tools</button>
 </nav>
@@ -1408,7 +1411,7 @@ const ACCENTS = {   /* the family colours (MfxFamily), in the order the settings
 const LANGS = [["en","English"]];   /* English only for now */
 const I18N = {
 en: {
-navHome:"Dashboard",navBuild:"Build",navDiag:"Fixer",navLabs:"Labs",navMedia:"Media",titleDiag:"Fixer",navPlan:"Plan",navTermux:"Termux",
+navHome:"Dashboard",navBuild:"Build",navDiag:"Fixer",navLabs:"Labs",navMedia:"Media",navCoder:"Coder",titleDiag:"Fixer",navPlan:"Plan",navTermux:"Termux",
 connect:"Connect",disconnect:"Disconnect",connected:"Connected",allowTermux:"Allow Termux",noTermux:"No Termux",notConnected:"Not connected",
 settingsAria:"Settings",commandPh:"Query the terminal or enter a command...",run:"Run",
 work:"Work",library:"Library",files:"Files",console:"Console",doctor:"Doctor",commands:"Commands",links:"Links",setup:"Setup",linuxPc:"Linux distro",
@@ -2295,7 +2298,7 @@ function bindTermuxFix(root) {
 // Sizes are remembered per screen. One finger still scrolls; nothing happens until a second finger lands.
 const ZOOM_TERM_MIN = 8, ZOOM_TERM_MAX = 32, ZOOM_PAGE_MIN = 0.65, ZOOM_PAGE_MAX = 2, ZOOM_PAGE_START = 0.8;
 function zoomIsSettings() { return view === "settings" || view === "support" || (view === "tools" && (more === "about" || more === "privacy" || more === "docs")); }
-function zoomIsMain() { return view === "home" || view === "labs" || view === "media" || view === "diagnose" || view === "debug" || view === "build" || view === "plan" || view === "files" || (view === "tools" && (more === "menu" || !more)); }
+function zoomIsMain() { return view === "home" || view === "labs" || view === "media" || view === "coder" || view === "diagnose" || view === "debug" || view === "build" || view === "plan" || view === "files" || (view === "tools" && (more === "menu" || !more)); }
 var ZOOM_MAIN = 0.96;
 function zoomKey(kind) { if (kind !== "term" && view === "home") return "home-page"; if (kind !== "term" && zoomIsMain()) return "main-pages"; if (kind !== "term" && zoomIsSettings()) return "settings-pages"; return view + (more && more !== "menu" ? "/" + more : ""); }
 /* 2.5.0: one page size for every page, sheet and settings screen (key m-fs-zoom-parallel), the same 0.8 start as every Meridian app;
@@ -3846,6 +3849,7 @@ function windowTitle() {
   if (view === "lab") return "Android Engineering Engine";
   if (view === "labs") return "Labs";
   if (view === "media") return "Media";
+  if (view === "coder") return "Coder";
   if (view === "support") return "Support";
   if (view === "settings") return t("titleSettings");
   if (view === "tools") {
@@ -3869,6 +3873,11 @@ function labsPage() {
 function mediaPage() {
   if (!window.MeridianMedia) return '<article class="plate stack"><b>Media</b><p class="muted">meridian-media.js did not load. Nothing was drawn.</p></article>';
   return MeridianMedia.html();
+}
+/* the Coder (agent/coder): Work on a project, and Write new, which holds Code on request (handed in by the generator block) */
+function coderPage() {
+  if (!window.MeridianCoder) return '<article class="plate stack"><b>Coder</b><p class="muted">meridian-coder.js did not load. Nothing was changed.</p></article>';
+  return MeridianCoder.html({ writeNew: typeof window.coderCodeCard === "function" ? window.coderCodeCard() : "" });
 }
 function enginePage() {
   return '<div class="stack"><button class="ghost" type="button" id="moreback">' + esc(t("back")) + '</button><div id="aelab"></div></div>';
@@ -3948,7 +3957,7 @@ function commandScreen() {
 function render() {
   const main = document.getElementById("main");
   if (view !== "lab" && !(view === "labs" && more === "engine")) leaveEngine();
-  const map = { home: homePage, build: buildPage, diagnose: diagnosePage, debug: debugPage, plan: planPage, tools: toolsPage, console: consoleView, files: filesPage, setup: setupPage, support: supportPage, settings: settingsPage, lab: enginePage, labs: labsPage, media: mediaPage };
+  const map = { home: homePage, build: buildPage, diagnose: diagnosePage, debug: debugPage, plan: planPage, tools: toolsPage, console: consoleView, files: filesPage, setup: setupPage, support: supportPage, settings: settingsPage, lab: enginePage, labs: labsPage, media: mediaPage, coder: coderPage };
   const place = [view, more, openCmd, editing ? "1" : "0", cwd || "", String(sessionIx), selectMode ? "1" : "0"].join(":");
   const same = place === window.__place;
   window.__sameRender = same;
@@ -4256,6 +4265,7 @@ function armKeyboard() {
 }
 function bind() {
   if (view === "media" && window.MeridianMedia) MeridianMedia.wire(document.getElementById("main"));
+  if (view === "coder" && window.MeridianCoder) MeridianCoder.wire(document.getElementById("main"));
   const openset = document.getElementById("openset");
   const setmenu = document.getElementById("setmenu");
   if (openset && setmenu) openset.onclick = function (ev) {
@@ -7510,6 +7520,7 @@ familyRunCheck();
         + homeTile("go", "console", "Console", t("console"))
         + homeTile("go", "files", "Files", t("files"))
         + homeTile("go", "labs", "repair", t("navLabs"))
+        + homeTile("go", "coder", "repair", t("navCoder"))
         + homeTile("go", "media", "repair", t("navMedia"))
         + '</div></section>';
       h += '<section><p class="pmsec">' + E(tt("automate")) + '</p><div class="grid pmgrid3">'
@@ -9396,7 +9407,7 @@ familyRunCheck();
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function say(m) { try { toast(m); } catch (e) { } }
   function mod(n) { return W[n] || null; }
-  function onDiag() { try { return view === "diagnose"; } catch (e) { return false; } }   /* the Generator's options live on the Fixer page */
+  function onDiag() { try { return view === "diagnose" || view === "coder"; } catch (e) { return false; } }   /* the Generator's options live on the Fixer page; Code on request on the Coder page */
 
   /* ---------- Premium (prm.premium, owned by Core; never published = on) ---------- */
   W.MeridianPremium = W.MeridianPremium || (function () {
@@ -9802,10 +9813,15 @@ familyRunCheck();
   function codeCard() {
     return '<section class="pmcard pmgen gncodecard" id="gncode"><div class="gnhead"><div><span class="gnkick">' + E("Code engine") + '</span><b class="pmlbl">' + E("Code on request") + '</b></div></div>' + codeHtml() + '</section>';
   }
+  /* Code on request lives on the Coder page now (Write new); the Fixer page keeps a way there */
+  function movedCard() {
+    return '<section class="pmcard pmgen"><div class="gnhead"><div><span class="gnkick">' + E("Code engine") + '</span><b class="pmlbl">' + E("Code on request moved to Coder") + '</b></div></div><p class="pmfine">' + E("Write new programs and work on your own projects on the Coder page.") + '</p><div class="gnfoot"><button class="ghost" type="button" data-gocoder="1">' + E("Open Coder") + '</button></div></section>';
+  }
+  W.coderCodeCard = function () { setTimeout(function () { hook(); loadInstalled(false); }, 0); return codeCard(); };
   function genHtml() {
     setTimeout(function () { hook(); loadInstalled(false); }, 0);
     var on = feedOn(), A = mod("MeridianAutoFeed");
-    return codeCard() + kindsHtml() + '<section class="pmcard pmgen" id="genroot"><div class="gnhead"><div><span class="gnkick">' + E("Generator") + '</span><b class="pmlbl">' + E("Practice cases for the Fixer") + '</b></div>'
+    return movedCard() + kindsHtml() + '<section class="pmcard pmgen" id="genroot"><div class="gnhead"><div><span class="gnkick">' + E("Generator") + '</span><b class="pmlbl">' + E("Practice cases for the Fixer") + '</b></div>'
       + '<button type="button" class="gnsw" role="switch" data-genfeed="1" aria-checked="' + on + '"' + (A ? "" : ' aria-disabled="true"') + '><i></i><span>' + E("Auto feed") + '</span></button></div>'
       + '<p class="pmfine">' + E(A ? "Writes programs with known faults, lets the Fixer repair them and keeps every fix the Sandbox proves as a card. Nothing to approve: each case runs in its own Sandbox folder." : "The Auto feed module (meridian-autofeed.js) is not in this build.") + '</p>'
       + '<div class="gnbody"><div class="gnpane" id="genctl">' + ctlHtml() + '</div><div class="gnpane" id="genlive">' + liveHtml() + '</div></div>'
@@ -9969,6 +9985,8 @@ familyRunCheck();
   /* ---------- taps and sliders ---------- */
   doc.addEventListener("click", function (ev) {
     if (!onDiag()) return;
+    var go = ev.target && ev.target.closest ? ev.target.closest("[data-gocoder]") : null;
+    if (go) { ev.preventDefault(); try { goNav({ view: "coder", more: "menu", openCmd: "", editing: false }); } catch (e) { } return; }
     var b = ev.target && ev.target.closest ? ev.target.closest("[data-genfeed],[data-genlvl],[data-genkind],[data-genlang],[data-geninst],[data-gencard],[data-genexport],[data-genreset],[data-genfails],[data-gclang],[data-gcvia],[data-gcmode],[data-gcgo],[data-gcstart],[data-gccancel],[data-gcusespec],[data-gcstop],[data-gccopy],[data-gcsave],[data-ownlang],[data-owngo],[data-ownstop],[data-owncopy]") : null;
     if (!b || b.disabled || b.getAttribute("aria-disabled") === "true") return;
     ev.preventDefault();

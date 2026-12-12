@@ -17,6 +17,7 @@
   "hardware/battery"
  ],
  "web_after": [
+  "agent/coder",
   "fixer/code",
   "fixer/flow",
   "fixer/mbd",

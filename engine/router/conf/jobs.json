@@ -1,6 +1,25 @@
 {
  "_doc": "The router's own table: which job goes to which port, in what order (a seat: one port; a chain: the first that is up and free). What each port is (role, owner, keep, idle) is in ports/PORT/conf/port.json and how it runs in ports/PORT/conf/preset.env: Table.assemble joins them and refuses a job sent to a port of another role.",
  "jobs": {
+  "agent": {
+   "kind": "chain",
+   "ports": [
+    8080,
+    8081
+   ],
+   "what": "Parallel's Coder, Work on a project: the model that plans and edits. The main model (the MoE) first, else Seat 2"
+  },
+  "aurora": {
+   "kind": "chain",
+   "ports": [
+    8080,
+    8081,
+    8082,
+    8083,
+    8087
+   ],
+   "what": "Aurora's open questions"
+  },
   "chat": {
    "kind": "chain",
    "ports": [
@@ -9,6 +28,21 @@
    ],
    "what": "Chat's answers, Model Lab: Seat 1, else Seat 2 (the backup)"
   },
+  "classify": {
+   "kind": "seat",
+   "ports": [
+    8081
+   ],
+   "what": "Chat's classifier (advisory, 2.5 s)"
+  },
+  "embed": {
+   "kind": "seat",
+   "ports": [
+    8084
+   ],
+   "role": "embedding",
+   "what": "text to vectors for search by meaning (Core's knowledge, the Fixer, Android Lab)"
+  },
   "fix": {
    "kind": "chain",
    "ports": [
@@ -16,6 +50,13 @@
     8080
    ],
    "what": "the Fixer's line 1, Code on request, the Forge's build: Seat 2 (the worker, with its adapters), else Seat 1"
+  },
+  "format": {
+   "kind": "seat",
+   "ports": [
+    8082
+   ],
+   "what": "Chat's formatter (only when a format is asked for): the CPU build's port"
   },
   "helper": {
    "kind": "chain",
@@ -32,21 +73,7 @@
    ],
    "what": "the Fixer's line 3, the Forge's plan review, Recipes' review: the CPU build's port"
   },
-  "classify": {
-   "kind": "seat",
-   "ports": [
-    8081
-   ],
-   "what": "Chat's classifier (advisory, 2.5 s)"
-  },
-  "format": {
-   "kind": "seat",
-   "ports": [
-    8082
-   ],
-   "what": "Chat's formatter (only when a format is asked for): the CPU build's port"
-  },
-  "write": {
+  "media": {
    "kind": "chain",
    "ports": [
     8080,
@@ -55,7 +82,7 @@
     8083,
     8087
    ],
-   "what": "NullCloud: blog, book and other long writing"
+   "what": "the media engine: one answer for a picture, a video, a sound, a graphic or a 3D view. Core picks the first chat model that is up"
   },
   "read": {
    "kind": "chain",
@@ -68,27 +95,13 @@
    ],
    "what": "NullCloud: answers, summaries and card drafts from pages"
   },
-  "aurora": {
-   "kind": "chain",
+  "rerank": {
+   "kind": "seat",
    "ports": [
-    8080,
-    8081,
-    8082,
-    8083,
-    8087
+    8085
    ],
-   "what": "Aurora's open questions"
-  },
-  "media": {
-   "kind": "chain",
-   "ports": [
-    8080,
-    8081,
-    8082,
-    8083,
-    8087
-   ],
-   "what": "the media engine: one answer for a picture, a video, a sound, a graphic or a 3D view. Core picks the first chat model that is up"
+   "role": "rerank",
+   "what": "orders what search by meaning found"
   },
   "research": {
    "kind": "chain",
@@ -98,30 +111,77 @@
    ],
    "what": "research: the two main ports, 8080 first"
   },
-  "embed": {
-   "kind": "seat",
+  "write": {
+   "kind": "chain",
    "ports": [
-    8084
+    8080,
+    8081,
+    8082,
+    8083,
+    8087
    ],
-   "role": "embedding",
-   "what": "text to vectors for search by meaning (Core's knowledge, the Fixer, Android Lab)"
-  },
-  "rerank": {
-   "kind": "seat",
-   "ports": [
-    8085
-   ],
-   "role": "rerank",
-   "what": "orders what search by meaning found"
+   "what": "NullCloud: blog, book and other long writing"
   }
  },
  "processes": {
+  "agent": {
+   "exclusive": false,
+   "steps": [
+    {
+     "name": "Gather",
+     "tool": "search"
+    },
+    {
+     "job": "agent",
+     "name": "Plan and edit"
+    },
+    {
+     "name": "Check",
+     "tool": "sandbox"
+    },
+    {
+     "job": "judge",
+     "name": "Review"
+    }
+   ],
+   "what": "The Coder on a project: the system gathers (files, map, cards, the check), the model plans and edits one tool call at a time, every change is checked, then a second model reviews the diff"
+  },
+  "aurora": {
+   "what": "Aurora's open questions",
+   "steps": [
+    {
+     "name": "Ask",
+     "job": "aurora"
+    }
+   ]
+  },
   "chat": {
    "what": "Chat's answers: Seat 1, Seat 2 when Seat 1 is down",
    "steps": [
     {
      "name": "Answer",
      "job": "chat"
+    }
+   ]
+  },
+  "coder": {
+   "what": "Code on request and the Forge: a plan, the code, a review",
+   "steps": [
+    {
+     "name": "Plan",
+     "job": "chat"
+    },
+    {
+     "name": "Code",
+     "job": "fix"
+    },
+    {
+     "name": "Sandbox",
+     "tool": "sandbox"
+    },
+    {
+     "name": "Review",
+     "job": "judge"
     }
    ]
   },
@@ -154,27 +214,6 @@
     }
    ]
   },
-  "coder": {
-   "what": "Code on request and the Forge: a plan, the code, a review",
-   "steps": [
-    {
-     "name": "Plan",
-     "job": "chat"
-    },
-    {
-     "name": "Code",
-     "job": "fix"
-    },
-    {
-     "name": "Sandbox",
-     "tool": "sandbox"
-    },
-    {
-     "name": "Review",
-     "job": "judge"
-    }
-   ]
-  },
   "lab": {
    "what": "Model Lab: one model measured alone; the other on-demand ports sleep while it runs",
    "exclusive": true,
@@ -182,28 +221,6 @@
     {
      "name": "Measure",
      "job": "chat"
-    }
-   ]
-  },
-  "nullcloud": {
-   "what": "NullCloud: reading pages and long writing, the first free model in order",
-   "steps": [
-    {
-     "name": "Read",
-     "job": "read"
-    },
-    {
-     "name": "Write",
-     "job": "write"
-    }
-   ]
-  },
-  "aurora": {
-   "what": "Aurora's open questions",
-   "steps": [
-    {
-     "name": "Ask",
-     "job": "aurora"
     }
    ]
   },
@@ -217,6 +234,19 @@
     {
      "name": "Answer",
      "job": "media"
+    }
+   ]
+  },
+  "nullcloud": {
+   "what": "NullCloud: reading pages and long writing, the first free model in order",
+   "steps": [
+    {
+     "name": "Read",
+     "job": "read"
+    },
+    {
+     "name": "Write",
+     "job": "write"
     }
    ]
   }
