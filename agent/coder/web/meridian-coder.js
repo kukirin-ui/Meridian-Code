@@ -593,7 +593,8 @@ public class Cov {
             cpr.setSuspendPolicy(EventRequest.SUSPEND_EVENT_THREAD);
             cpr.enable();
             StepRequest step = null; boolean dead = false;
-            vm.resume();
+            /* no vm.resume() here: the VM starts suspended and its start event resumes it once, below. A second resume
+               would also release the thread held at the class prepare, before the step is set (no lines on a busy phone). */
             EventQueue q = vm.eventQueue();
             while (!dead) {
                 EventSet es = q.remove(12000);
