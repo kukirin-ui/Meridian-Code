@@ -125,7 +125,9 @@
     + ".mst-row.run .mst-ic{border-color:var(--st-a);animation:mstp 1.2s ease-in-out infinite}.mst-row.bad .mst-ic{border-color:var(--st-bad)}.mst-row.bad .mst-ic svg{stroke:var(--st-bad)}.mst-row.cut .mst-ic{opacity:.55}"
     + ".mst-tx{min-width:0;flex:1}.mst-tx b{display:block;font-size:14.5px;font-weight:500;overflow-wrap:anywhere}.mst-tx small{color:var(--st-mut);font-size:12px}"
     + ".mst-d{display:none;margin:6px 0 0;padding:8px 10px;border-radius:10px;border:1px solid var(--st-line);white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,'JetBrains Mono','Roboto Mono',monospace;color:var(--st-fg);max-height:40vh;overflow:auto}"
-    + ".mst-row.open .mst-d{display:block}.mst-empty{color:var(--st-mut);font-size:13px}";
+    + ".mst-row.open .mst-d{display:block}.mst-empty{color:var(--st-mut);font-size:13px}"
+    + ".mst-diagram{flex:none;border:1px solid var(--st-line);background:transparent;color:var(--st-fg);border-radius:999px;padding:4px 10px;font-size:12px}"
+    + ".mst-dnote{margin:0;color:var(--st-mut);font-size:13px}";
 
   function style() {
     if (styled || !D) return; styled = true;
@@ -174,12 +176,25 @@
     if (!sheetEl) {
       var veil = D.createElement("div"); veil.className = "mst-veil";
       sheetEl = D.createElement("div"); sheetEl.className = "mst mst-sheet"; sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-label", "Work steps");
-      sheetEl.innerHTML = '<div class="mst-grip"></div><div class="mst-top"><button type="button" class="mst-x" aria-label="Close">×</button><h3></h3><span style="width:34px"></span></div>'
-        + '<div class="mst-runs"></div><div class="mst-title"></div><div class="mst-body"></div>';
+      sheetEl.innerHTML = '<div class="mst-grip"></div><div class="mst-top"><button type="button" class="mst-x" aria-label="Close">×</button><h3></h3><button type="button" class="mst-diagram" data-mst-diagram="1">Diagram</button></div>'
+        + '<div class="mst-runs"></div><div class="mst-title"></div><p class="mst-dnote"></p><div class="mst-body"></div>';
       sheetEl._veil = veil;
       veil.addEventListener("click", close);
       sheetEl.querySelector(".mst-x").addEventListener("click", close);
       sheetEl.addEventListener("click", function (e) {
+        var dbtn = e.target.closest && e.target.closest("[data-mst-diagram]");
+        if (dbtn) {
+          var note = sheetEl.querySelector(".mst-dnote");
+          var Dg = W.MeridianDiagram;
+          if (!Dg || typeof Dg.open !== "function" || typeof Dg.fromRun !== "function") {
+            if (note) note.textContent = "The diagram is not on this page. Nothing was drawn.";
+            return;
+          }
+          if (note) note.textContent = "";
+          var cur = byId(openId) || newest();
+          Dg.open(cur ? Dg.fromRun(copy(cur), now()) : null);
+          return;
+        }
         var b = e.target.closest && e.target.closest("[data-mrun]"); if (b) { openId = b.getAttribute("data-mrun"); paint(); return; }
         var row = e.target.closest && e.target.closest("[data-mst]"); if (row && !(e.target.closest("pre"))) { var k = row.getAttribute("data-mst"); expanded[k] = !expanded[k]; row.classList.toggle("open", !!expanded[k]); }
       });

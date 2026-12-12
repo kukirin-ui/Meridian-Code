@@ -74,5 +74,61 @@ for (let i = 0; i < 29; i++) many.relations.push({ from: "n" + i, to: "n" + (i +
 const fat = D.scene(many);
 ok(!fat.ok && /64 marks/.test(fat.why), "over the painter's 64 marks, the picture is refused instead of clipped into a lie", fat.why);
 
+const df = { schemaVersion: 1, kind: "dataflow", entities: [{ id: "a" }, { id: "b" }, { id: "c" }], relations: [{ id: "f", from: "a", to: "b", kind: "flows" }, { id: "g", from: "b", to: "c", kind: "calls" }] };
+const dfl = D.layout(df);
+ok(dfl.edges.some((e) => e.from === "a" && e.to === "b") && !dfl.edges.some((e) => e.from === "b") && dfl.skipped.some((s) => s.id === "g" && /not a flows/.test(s.why)), "a data flow draws only a flows line");
+
+const lc = { schemaVersion: 1, kind: "lifecycle", entities: [{ id: "boot", order: 0 }, { id: "run", order: 1 }, { id: "gone" }], relations: [{ id: "n", from: "boot", to: "run" }, { id: "m", from: "run", to: "gone" }] };
+const lcl = D.layout(lc);
+ok(lcl.nodes.map((n) => n.id).join(",") === "boot,run" && lcl.nodes[0].x < lcl.nodes[1].x && lcl.skipped.some((s) => s.id === "gone") && lcl.skipped.some((s) => s.id === "m" && /no order/.test(s.why)), "a lifecycle with no order is not given one");
+
+const er = { schemaVersion: 1, kind: "erd", entities: [{ id: "user", label: "User", fields: ["id", { name: "name" }, { nope: 1 }] }, { id: "post", label: "Post", fields: ["id"] }, { id: "tag", label: "Tag" }, { id: "bare", label: "Bare" }], relations: [{ id: "r", from: "post", to: "user", kind: "many" }, { id: "x", from: "tag", to: "user" }] };
+const erl = D.layout(er);
+const eu = erl.nodes.filter((n) => n.id === "user")[0], eb = erl.nodes.filter((n) => n.id === "bare")[0];
+let erOver = false;
+erl.nodes.forEach((a) => erl.nodes.forEach((b) => { if (a.id < b.id && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) erOver = true; }));
+ok(!erOver && eu.fields.join(",") === "id,name" && eu.h === 36 + 28 && eb.fields.length === 0 && eu.y > eb.y && erl.edges.length === 1 && erl.skipped.some((s) => s.id === "x" && /no relation kind/.test(s.why)), "an ERD draws only the fields it was given, and a relation with no kind is not drawn");
+ok(/id, name/.test(D.html(er)) && /Nothing to draw yet\. Nothing was invented\./.test(D.html(null)), "the sheet shows the fields, and an empty ask invents nothing");
+
+const cls = D.fromClasses([
+  { path: "a.py", text: "# class Skip(Bar):\nclass Bar:\nclass Foo(Bar, Qux):\nclass Zed(models.Model):\ndef not_a_class():\n    pass\n" },
+  { path: "b.js", text: "// class Hidden extends Bar\nexport class View extends Foo implements Tap {\n" }
+]);
+ok(cls.kind === "class" && cls.entities.map((e) => e.label).sort().join(",") === "Bar,Foo,View,Zed", "class lines are boxes; a comment and a function are not", cls.entities.map((e) => e.label));
+ok(cls.relations.some((r) => r.kind === "extends" && r.from === "a.py:Foo" && r.to === "a.py:Bar") && cls.relations.some((r) => r.from === "b.js:View" && r.to === "a.py:Foo" && r.kind === "extends"), "a base that is one class in these files is an arrow");
+ok(!cls.relations.some((r) => /Qux|Model|Tap|Skip|Hidden/.test(r.to)) && cls.unknown.some((u) => u.spec === "Qux" && u.verb === "names") && cls.unknown.some((u) => u.spec === "models.Model" && /not a single class name/.test(u.why)) && cls.unknown.some((u) => u.spec === "Tap"), "a base that is not one class here is not an arrow");
+ok(/names Qux/.test(D.html(cls)) && !/imports Qux/.test(D.html(cls)), "a class that was not found is not called an import");
+const two = D.fromClasses([{ path: "a.py", text: "class Bar:\nclass Foo(Bar):\n" }, { path: "b.py", text: "class Bar:\n" }]);
+ok(!two.relations.length && two.unknown.some((u) => /more than one class/.test(u.why)), "two classes with one name are not joined");
+const self = D.fromClasses([{ path: "a.py", text: "class Foo(Foo):\n" }]);
+ok(self.entities.length === 1 && !self.relations.length, "a class does not extend itself");
+const mapped = D.classesFromMap("a.py (3 lines)\n  1: class Bar:\n  2: def add\n  3: class Foo(Bar):\n");
+ok(mapped.entities.length === 2 && mapped.relations.length === 1 && mapped.relations[0].kind === "extends", "the Coder's map is read for class lines only");
+const calls = D.layout({ schemaVersion: 1, kind: "class", entities: [{ id: "a" }, { id: "b" }], relations: [{ id: "e", from: "a", to: "b", kind: "extends" }, { id: "c", from: "b", to: "a", kind: "calls" }] });
+ok(calls.edges.length === 1 && calls.edges[0].id === "e" && calls.skipped.some((s) => s.id === "c" && /not a extends or implements/.test(s.why)), "a class diagram draws extends and implements, nothing else");
+
+const run = { engine: "Fixer", title: "main.py", steps: [
+  { id: "a", title: "Read", t0: 10, end: 20, ok: true },
+  { id: "b", title: "Check", t0: 20, end: 30, ok: false },
+  { id: "c", title: "Wait", t0: 30, end: 40, cut: true, ok: null },
+  { id: "d", title: "Open", t0: 40 },
+  { id: "e", title: "No time" }
+] };
+const drawn = D.fromRun(run, 50), at = {};
+drawn.entities.forEach((e) => { at[e.id] = e; });
+ok(drawn.kind === "timeline" && drawn.producer === "Fixer" && at.a.state === "done" && at.a.t1 === 20 && at.b.state === "failed" && at.c.state === "waiting" && at.d.state === "running" && at.d.t1 === 50 && !at.e, "a steps run keeps done, failed, waiting and running");
+ok(drawn.limits.some((x) => /e: no start time/.test(x)), "a step with no start is not drawn");
+const openRun = D.fromRun({ engine: "Lab", steps: [{ id: "d", title: "Open", t0: 40 }] });
+ok(!openRun.entities.length && openRun.limits.some((x) => /still running, no end was given/.test(x)) && !/Date\.now/.test(D.fromRun.toString()), "no clock is read, and an open step is not given an end");
+ok(/No step with a start time/.test(D.fromRun({ steps: [] }).limits.join(" ")), "a run with no steps draws nothing");
+
+const work = D.fromWork([{ line: "Reading the file." }, { pct: 40 }, { line: "Painting.", order: 5 }]);
+ok(work.kind === "workflow" && work.producer === "media" && work.entities.length === 2 && work.entities[0].order === 0 && work.entities[1].order === 5 && work.entities.every((e) => !("t0" in e)), "work lines keep the order they were written and gain no times");
+const wl2 = D.layout(work), wAt2 = {};
+wl2.nodes.forEach((n) => { wAt2[n.id] = n; });
+ok(wAt2.w0.x < wAt2.w2.x, "an earlier work line sits to the left");
+ok(/No work line was written/.test(D.fromWork([]).limits.join(" ")) && D.layout(D.fromWork([])).nodes.length === 0, "an empty work log draws nothing");
+ok(JSON.stringify(D.layout(cls)) === JSON.stringify(D.layout(cls)), "the same class facts land in the same places");
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

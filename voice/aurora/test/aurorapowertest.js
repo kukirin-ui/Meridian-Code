@@ -45,5 +45,11 @@ const tail = a.run("MeridianAurora.hear('nastavi'); window.__said.filter(functio
 ok(typeof tail === "string" && tail.length > 0 && !/^Hello there\. This is the sentence/.test(tail) && /cut in\.$/.test(tail), "nastavi continues from the cut, not from the start", tail);
 const tail2 = a.run("window.__said = []; MeridianAurora.say('Alpha beta gamma delta epsilon zeta eta theta iota kappa.'); window.__now = window.__now + 900 + 60 * 6; window.__said = []; MeridianAurora.hear('nema veze, oprosti, nastavi'); window.__said.filter(function (x) { return x !== 'STOP'; }).pop()");
 ok(typeof tail2 === "string" && !/^Alpha beta gamma/.test(tail2) && /kappa\.$/.test(tail2), "nema veze, oprosti, nastavi is the same resume", tail2);
+a.run("window.__said = [];");
+ok(a.run("MeridianAurora.hear('sto radi')") === true && a.run("window.__said.pop()") === "Nothing has run. Nothing was invented.", "what is running, with nothing recorded, invents nothing");
+a.run("window.__said = [];");
+const shape = a.run("MeridianAurora.hear('class diagram'); window.__said.pop()");
+ok(a.run("true") === true && typeof shape === "string" && /^Nothing was invented\./.test(shape) && /class/.test(shape), "a class diagram with no lines is not invented", shape);
+ok(/fromRun/.test(src) && /steps\.sheet/.test(src) && /The diagram is not on this page/.test(src) && src.includes("sto (?:sad )?radi"), "she draws a recorded run through the diagram station, or says the diagram is not on the page");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

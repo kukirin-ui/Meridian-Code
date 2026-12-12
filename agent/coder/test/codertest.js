@@ -140,7 +140,7 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
 
   /* 6 the page: two tabs, Code on request in Write new */
   const h = C.html({ writeNew: '<section id="gncode">CG</section>' });
-  ok(/data-cd-tab="project"/.test(h) && /data-cd-tab="new"/.test(h) && /<section id="cdnew" hidden><section id="gncode">CG<\/section>/.test(h) && /data-cd-start/.test(h) && /Ask before every change/.test(h), "the page: Work on a project, and Write new holding Code on request");
+  ok(/data-cd-tab="project"/.test(h) && /data-cd-tab="new"/.test(h) && /<section id="cdnew" hidden><section id="gncode">CG<\/section>/.test(h) && /data-cd-start/.test(h) && /data-cd-diagram/.test(h) && /data-cd-classes/.test(h) && /Ask before every change/.test(h), "the page: Work on a project, and Write new holding Code on request");
 
   /* 7 a whole file larger than one job: sent in parts */
   fresh();

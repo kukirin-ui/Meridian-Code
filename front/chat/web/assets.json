@@ -94,6 +94,7 @@
   "meridian-openai-contract.js": "cloud/complete/web/meridian-openai-contract.js",
   "meridian-pulse.js": "care/pulse/web/meridian-pulse.js",
   "meridian-render.js": "media/render/web/meridian-render.js",
+  "meridian-diagram.js": "media/diagram/web/meridian-diagram.js",
   "meridian-router.js": "engine/router/web/meridian-router.js",
   "meridian-sandbox-run.js": "fixer/sandbox/web/meridian-sandbox-run.js",
   "meridian-schema-runtime.js": "kernel/json/web/meridian-schema-runtime.js",

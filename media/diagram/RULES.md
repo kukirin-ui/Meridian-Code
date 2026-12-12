@@ -15,9 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. A missing entity, arrow, time, order or parent is not filled in.  
+1. A missing entity, arrow, time, order, parent, field or class is not filled in. A data flow that is not `flows`, a lifecycle with no order, an ERD relation with no kind, and a class line that is not `extends` or `implements`, are not drawn.  
    Checked by: node tools/test_stations.js media/diagram (diagramtest.js)
-2. An import is "from the source". It is never called a run, and a name that is not in the file list is not an arrow.  
+2. An import is "from the source". It is never called a run, and a name that is not in the file list is not an arrow. A class base that is not one class in the files is not called an import.  
    Checked by: node tools/test_stations.js media/diagram (diagramtest.js)
-3. The same facts land in the same places. The picture, when one is made, is the media painter's.  
+3. The same facts land in the same places. The picture, when one is made, is the media painter's. A steps run is drawn only from the times it already has: an open step is not given an end, and the clock is not read here. Work lines keep the order they were written and gain no times.  
    Checked by: node tools/test_stations.js media/diagram (diagramtest.js)

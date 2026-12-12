@@ -684,6 +684,17 @@
     return hs.length ? "From Meridian's manual (the project's own documentation: prefer it to guessing): " + hs.map(function (h) { return h.title + ". " + String(h.text || ""); }).join(" | ") + " " : "";
   }
   function firstWords(t, n) { return String(t || "").split(/(?<=[.!?])\s+/).slice(0, n || 2).join(" "); }
+  /* diagram / what is running / sto radi, as the whole question. "sto radi fixer" is not this. */
+  function askedDiagram(text) {
+    var low = String(text || "").toLowerCase().replace(/[čć]/g, "c").replace(/š/g, "s").replace(/ž/g, "z").replace(/đ/g, "dj").replace(/[.!?]+$/g, "").trim();
+    var shape = /\b(class|klase|klasa|erd|dataflow|lifecycle|zivotni)\b/.test(" " + low + " ");
+    var picture = /\b(picture|image|photo|icon|logo|slik\w*|graphic|video|sound|krug|kvadrat)\b/.test(" " + low + " ");
+    if (picture) return "";
+    if (shape && /\b(diagram|dijagram|draw|nacrtaj|show|prikazi)\b/.test(low)) return "shape";
+    if (/^(?:what(?:'s| is) running|sto (?:sad )?radi|diagram|dijagram)$/.test(low)) return "run";
+    if (/^(?:please |molim )?(?:show|open|draw|nacrtaj|prikazi) (?:me )?(?:a |the |mi )?(?:diagram|dijagram)$/.test(low)) return "run";
+    return "";
+  }
   /* what you say or write to her; true when she took it */
   function hear(raw, typed) {
     if (utter) cutSpeech();
@@ -750,6 +761,30 @@
     }
     if (RX.next.test(low) && (s.tour || wait)) { step(true); return true; }
     if (RX.guide.test(low)) { say("Don't worry, it's less complicated than it looks. Let's go step by step."); setTimeout(function () { step(true); }, 1200); return true; }
+    /* a diagram, or what is running: the work-steps sheet, or nothing. She does not invent a class, an ERD, a data flow or a lifecycle. */
+    var dg = askedDiagram(text);
+    if (dg) {
+      var Dg = W.MeridianDiagram;
+      if (!Dg || typeof Dg.open !== "function") { say("The diagram is not on this page. Nothing was drawn.", [], { aside: true }); return true; }
+      if (dg === "shape") {
+        try { Dg.open(null); } catch (e1) { }
+        say("Nothing was invented. A class, an ERD, a data flow or a lifecycle is drawn only from lines already in hand, and this question has none.", [], { aside: true });
+        return true;
+      }
+      var runs = [];
+      try {
+        var sheet = W.MeridianPage && MeridianPage.need ? MeridianPage.need("steps.sheet") : null;
+        runs = sheet && sheet.runs ? sheet.runs() : [];
+      } catch (e2) { runs = []; }
+      if (!runs.length || typeof Dg.fromRun !== "function") {
+        try { Dg.open(null); } catch (e3) { }
+        say("Nothing has run. Nothing was invented.", [], { aside: true });
+        return true;
+      }
+      try { Dg.open(Dg.fromRun(runs[0], Date.now())); } catch (e4) { }
+      say("That is the work already recorded. Nothing was invented.", [], { aside: true });
+      return true;
+    }
     /* 3.0.32 a question about a part of Meridian: the organism and its pulse answer it, before the Deck reads it as a command */
     if (partFor(text)) { answer(text); return true; }
     /* the Deck's commands (open an app or a page, find a card, the phone, small talk) */

@@ -1468,6 +1468,7 @@ if __name__ == "__main__":
     h += '<div class="tools" role="group" aria-label="Asks before">' + [["ask", "Ask before every change"], ["edits", "Edits automatic"], ["all", "All automatic"]].map(function (m) { return '<button type="button" class="' + (P.mode === m[0] ? "btn" : "ghost") + '" data-cd-mode="' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>";
     h += '<div class="tools">' + (run ? '<button type="button" class="ghost" data-cd-stop="1">Stop</button>' : '<button type="button" class="btn" data-cd-start="1">Start</button>')
       + '<button type="button" class="ghost" data-cd-diagram="1">Diagram</button>'
+      + '<button type="button" class="ghost" data-cd-classes="1">Classes</button>'
       + (st && st.turns.length && !run ? '<button type="button" class="ghost" data-cd-undo="1">Undo last change</button><button type="button" class="ghost" data-cd-undoall="1">Undo all (' + st.turns.length + ")</button>" : "") + "</div>";
     if (!st) return h;
     h += '<p><b>' + E(WORD[st.status] || st.status) + "</b>" + (st.note ? " · " + E(st.note) : "") + "</p>";
@@ -1520,6 +1521,13 @@ if __name__ == "__main__":
         if (!Dg || !Dg.open) return;
         var mp = P.s && P.s.state && P.s.state.map;
         Dg.open(mp ? Dg.fromMap(mp) : null);
+        return;
+      }
+      if (g("data-cd-classes")) {
+        var Dc = W.MeridianDiagram;
+        if (!Dc || !Dc.open) return;
+        var mc = P.s && P.s.state && P.s.state.map;
+        Dc.open(mc && Dc.classesFromMap ? Dc.classesFromMap(mc) : null);
         return;
       }
       if (g("data-cd-stop")) { if (P.s) P.s.stop(); paint(); return; }

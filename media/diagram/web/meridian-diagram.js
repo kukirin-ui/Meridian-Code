@@ -5,11 +5,14 @@
    MeridianDiagram.paint(ir) -> the painter's picture, or why there is none
    MeridianDiagram.fromSources(files) -> ir from text the caller holds (JavaScript and Python imports only)
    MeridianDiagram.fromMap(text) -> ir from the Coder's map
-   MeridianDiagram.open(ir) -> the sheet on the page; open(null) when there is no map yet */
+   MeridianDiagram.fromClasses(files) / classesFromMap(text) -> class lines already in that text
+   MeridianDiagram.fromRun(run, now) -> one work-steps run; no end is invented
+   MeridianDiagram.fromWork(log) -> lines already written, in the order they were written
+   MeridianDiagram.open(ir) -> the sheet on the page; open(null) when there is nothing to draw */
 (function (W) {
   "use strict";
   if (W.MeridianDiagram) return;
-  var TYPES = ["architecture", "workflow", "sequence", "timeline", "waterfall", "tree"];
+  var TYPES = ["architecture", "workflow", "sequence", "timeline", "waterfall", "tree", "dataflow", "lifecycle", "erd", "class"];
   var NW = 112, NH = 36;
 
   function check(ir) {
@@ -171,6 +174,64 @@
     return { nodes: nodes, edges: edgeGeom(nodes, draw), skipped: skipped };
   }
 
+  /* edges whose kind is not one of kinds are not used and not given a kind */
+  function onlyKinds(ir, kinds) {
+    var skipped = [], keep = [];
+    (ir.relations || []).forEach(function (r) {
+      var id = (r && r.id) || ((r && r.from) + ">" + (r && r.to));
+      if (!r || kinds.indexOf(r.kind) < 0) skipped.push({ id: id, why: "not a " + kinds.join(" or ") + " line, so it is not drawn" });
+      else keep.push(r);
+    });
+    var lay = architecture({ entities: ir.entities, relations: keep });
+    lay.skipped = skipped.concat(lay.skipped || []);
+    return lay;
+  }
+
+  function lifecycle(ir) {
+    var skipped = [], placed = [], have = {};
+    (ir.entities || []).forEach(function (e) {
+      if (typeof e.order !== "number") { skipped.push({ id: e.id, why: "no order, so it is not placed" }); return; }
+      placed.push(e); have[e.id] = 1;
+    });
+    placed.sort(function (a, b) { return a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+    var nodes = placed.map(function (e, i) {
+      return { id: e.id, label: String(e.label || e.id), x: 16 + i * (NW + 28), y: 24, w: NW, h: NH, state: e.state || "" };
+    });
+    (ir.relations || []).forEach(function (r) {
+      if (!have[r.from] || !have[r.to]) skipped.push({ id: r.id || (r.from + ">" + r.to), why: "an end has no order, so it is not drawn" });
+    });
+    var draw = (ir.relations || []).filter(function (r) { return have[r.from] && have[r.to]; });
+    return { nodes: nodes, edges: edgeGeom(nodes, draw), skipped: skipped };
+  }
+
+  function erd(ir) {
+    var list = byId(ir.entities), skipped = [], keep = [], prepared = [];
+    (ir.relations || []).forEach(function (r) {
+      if (!r.kind) skipped.push({ id: r.id || (r.from + ">" + r.to), why: "no relation kind, so it is not drawn" });
+      else keep.push(r);
+    });
+    list.forEach(function (e) {
+      var fields = [];
+      (e.fields || []).forEach(function (f) {
+        var name = typeof f === "string" ? f : (f && f.name);
+        if (name) fields.push(String(name));
+      });
+      prepared.push({ e: e, fields: fields });
+    });
+    var rowH = [];
+    prepared.forEach(function (p, i) {
+      var row = (i / 3) | 0;
+      rowH[row] = Math.max(rowH[row] || 0, NH + p.fields.length * 14);
+    });
+    var rowY = [], y0 = 16;
+    rowH.forEach(function (h, i) { rowY[i] = y0; y0 += h + 28; });
+    var nodes = prepared.map(function (p, i) {
+      var col = i % 3, row = (i / 3) | 0, h = NH + p.fields.length * 14;
+      return { id: p.e.id, label: String(p.e.label || p.e.id), fields: p.fields, x: 16 + col * (NW + 24), y: rowY[row], w: NW, h: h, state: p.e.state || "" };
+    });
+    return { nodes: nodes, edges: edgeGeom(nodes, keep), skipped: skipped };
+  }
+
   function layout(ir) {
     var c = check(ir);
     if (!c.ok) return null;
@@ -179,6 +240,10 @@
     if (ir.kind === "timeline") return bars(ir, false);
     if (ir.kind === "waterfall") return bars(ir, true);
     if (ir.kind === "tree") return tree(ir);
+    if (ir.kind === "dataflow") return onlyKinds(ir, ["flows"]);
+    if (ir.kind === "lifecycle") return lifecycle(ir);
+    if (ir.kind === "erd") return erd(ir);
+    if (ir.kind === "class") return onlyKinds(ir, ["extends", "implements"]);
     return architecture(ir);
   }
 
@@ -333,6 +398,105 @@
     return build(paths, links, [], limits, "Project map");
   }
 
+  /* a class line, or null. Python bases stay as they were written, including two. A comment is not a class. */
+  function classLine(line) {
+    var s = String(line || "").trim(), py, js, impl, bases, ext, other;
+    py = s.match(/^class\s+([A-Za-z_]\w*)\s*(?:\(([^)]*)\))?\s*:/);
+    if (py) {
+      bases = (py[2] || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+      ext = bases.filter(function (x) { return /^[A-Za-z_]\w*$/.test(x); });
+      other = bases.filter(function (x) { return !/^[A-Za-z_]\w*$/.test(x); });
+      return { name: py[1], ext: ext, impl: [], other: other };
+    }
+    js = s.match(/^(?:export\s+)?(?:(?:public|private|protected|abstract|final|open)\s+)*class\s+([A-Za-z_]\w*)\b(?:\s+extends\s+([A-Za-z_][\w.]*))?(?:\s+implements\s+([A-Za-z_][\w.]*(?:\s*,\s*[A-Za-z_][\w.]*)*))?/);
+    if (!js) return null;
+    impl = js[3] ? js[3].split(",").map(function (x) { return x.trim(); }).filter(Boolean) : [];
+    return { name: js[1], ext: js[2] ? [js[2]] : [], impl: impl, other: [] };
+  }
+
+  function fromClasses(files) {
+    var found = [], byName = {};
+    (files || []).forEach(function (f) {
+      if (!f || !f.path) return;
+      String(f.text || "").split(/\n/).forEach(function (line, i) {
+        var c = classLine(line);
+        if (!c) return;
+        var id = f.path + ":" + c.name;
+        found.push({ id: id, name: c.name, path: f.path, line: i + 1, ext: c.ext, impl: c.impl, other: c.other || [] });
+        (byName[c.name] = byName[c.name] || []).push(id);
+      });
+    });
+    var entities = found.map(function (c) {
+      return { id: c.id, label: c.name, evidence: [{ path: c.path, line: c.line, how: "source" }] };
+    });
+    var relations = [], unknown = [], seen = {};
+    function link(c, spec, kind) {
+      var ids = byName[spec] || [];
+      if (ids.length !== 1) { unknown.push({ from: c.path, spec: spec, line: c.line, why: ids.length ? "more than one class has this name" : "not a class in these files", verb: "names" }); return; }
+      if (ids[0] === c.id) return;
+      var id = c.id + ">" + ids[0] + ":" + kind;
+      if (seen[id]) return;
+      seen[id] = 1;
+      relations.push({ id: id, from: c.id, to: ids[0], kind: kind, evidence: [{ path: c.path, line: c.line, how: "source" }] });
+    }
+    found.forEach(function (c) {
+      (c.other || []).forEach(function (b) { unknown.push({ from: c.path, spec: b, line: c.line, why: "not a single class name, so it is not linked", verb: "names" }); });
+      c.ext.forEach(function (b) { link(c, b, "extends"); });
+      c.impl.forEach(function (b) { link(c, b, "implements"); });
+    });
+    var limits = [];
+    if (!found.length) limits.push("No class line was in these files, so nothing is drawn.");
+    return { schemaVersion: 1, kind: "class", title: "Classes", producer: "coder", entities: entities, relations: relations, unknown: unknown, limits: limits, findings: [] };
+  }
+
+  function classesFromMap(text) {
+    var files = [], cur = null;
+    String(text || "").split(/\n/).forEach(function (line) {
+      var f = line.match(/^(\S+) \((\d+) lines\)$/);
+      if (f) { cur = { path: f[1], rows: [] }; files.push(cur); return; }
+      if (!cur) return;
+      var df = line.match(/^  (\d+): (.*)$/);
+      if (!df || !classLine(df[2])) return;
+      cur.rows.push({ n: Number(df[1]), text: df[2] });
+    });
+    return fromClasses(files.map(function (f) {
+      var lines = [], i;
+      f.rows.forEach(function (row) { while (lines.length < row.n - 1) lines.push(""); lines[row.n - 1] = row.text; });
+      return { path: f.path, text: lines.join("\n") };
+    }));
+  }
+
+  /* a steps-sheet run. A step with no end is running only when the caller says what time it is now. */
+  function fromRun(run, now) {
+    var entities = [], notes = [], steps = (run && run.steps) || [];
+    steps.forEach(function (s, i) {
+      var id = (s && s.id) || ("s" + i);
+      if (!s || typeof s.t0 !== "number") { notes.push(id + ": no start time, so it is not drawn"); return; }
+      var label = s.title || s.kind || id;
+      if (typeof s.end === "number" && s.end > 0 && s.end >= s.t0) {
+        entities.push({ id: id, label: label, t0: s.t0, t1: s.end, state: s.cut ? "waiting" : s.ok === false ? "failed" : s.ok === true ? "done" : "" });
+      } else if (typeof now === "number" && now >= s.t0) {
+        entities.push({ id: id, label: label, t0: s.t0, t1: now, state: "running" });
+      } else notes.push(id + ": still running, no end was given");
+    });
+    if (!entities.length && !notes.length) notes.push("No step with a start time, so nothing is drawn.");
+    var title = run && run.engine ? run.engine + (run.title ? ": " + run.title : "") : "Work";
+    return { schemaVersion: 1, kind: "timeline", title: title, producer: (run && run.engine) || "steps", entities: entities, relations: [], unknown: [], findings: [], limits: notes };
+  }
+
+  /* lines a station already wrote, in the order it wrote them. No times are added. */
+  function fromWork(log) {
+    var entities = [];
+    (log || []).forEach(function (row, i) {
+      if (!row) return;
+      var label = row.line || row.label;
+      if (!label) return;
+      entities.push({ id: "w" + i, label: String(label).slice(0, 80), order: typeof row.order === "number" ? row.order : i, state: row.state || "" });
+    });
+    var limits = entities.length ? [] : ["No work line was written, so nothing is drawn."];
+    return { schemaVersion: 1, kind: "workflow", title: "Work", producer: "media", entities: entities, relations: [], unknown: [], findings: [], limits: limits };
+  }
+
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   function evidenceOf(ir, id) {
@@ -346,11 +510,11 @@
   }
 
   function html(ir) {
-    if (!ir) return '<p class="mdg-note">No map yet. Start the Coder once, then Diagram uses that map. Nothing was invented.</p>';
+    if (!ir) return '<p class="mdg-note">Nothing to draw yet. Nothing was invented.</p>';
     var c = check(ir);
     if (!c.ok) return '<p class="mdg-note">' + esc(c.errors.map(function (e) { return e.message; }).join(" ")) + "</p>";
     var lay = layout(ir), pic = scene(ir);
-    var note = (ir.limits || []).concat((ir.unknown || []).map(function (u) { return u.from + ":" + u.line + " imports " + u.spec + " (" + u.why + ")"; })).concat((ir.findings || []).map(function (f) { return f.text; })).concat(lay.skipped.map(function (s) { return s.id + ": " + s.why; }));
+    var note = (ir.limits || []).concat((ir.unknown || []).map(function (u) { return u.from + ":" + u.line + " " + (u.verb || "imports") + " " + u.spec + " (" + u.why + ")"; })).concat((ir.findings || []).map(function (f) { return f.text; })).concat(lay.skipped.map(function (s) { return s.id + ": " + s.why; }));
     if (!pic.ok) note.unshift(pic.why);
     var world = "";
     lay.edges.forEach(function (e) {
@@ -359,7 +523,7 @@
     });
     lay.nodes.forEach(function (n) {
       var ev = evidenceOf(ir, n.id).join("\n");
-      world += '<button type="button" class="mdg-n' + (n.state ? " is-" + esc(n.state) : "") + '" style="left:' + n.x + "px;top:" + n.y + "px;width:" + n.w + "px;height:" + n.h + 'px" data-ev="' + esc(ev) + '">' + esc(n.label) + "</button>";
+      world += '<button type="button" class="mdg-n' + (n.state ? " is-" + esc(n.state) : "") + '" style="left:' + n.x + "px;top:" + n.y + "px;width:" + n.w + "px;height:" + n.h + 'px" data-ev="' + esc(ev) + '">' + esc(n.label) + (n.fields && n.fields.length ? "<small>" + esc(n.fields.join(", ")) + "</small>" : "") + "</button>";
     });
     var w = 32, h = 32;
     lay.nodes.forEach(function (n) { w = Math.max(w, n.x + n.w + 16); h = Math.max(h, n.y + n.h + 16); });
@@ -371,7 +535,7 @@
     var old = document.getElementById("mdg"); if (old) old.remove();
     if (!document.getElementById("mdg-css")) {
       var css = document.createElement("style"); css.id = "mdg-css";
-      css.textContent = "#mdg{position:fixed;z-index:40;left:12px;right:12px;top:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--th-bg,var(--mf-bg,#04060b));color:var(--th-text,#eef1f8);border:1px solid var(--th-accent,#4fd1ff);overflow:auto}"
+      css.textContent = "#mdg{position:fixed;z-index:2147483100;left:12px;right:12px;top:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--th-bg,var(--mf-bg,#04060b));color:var(--th-text,#eef1f8);border:1px solid var(--th-accent,#4fd1ff);overflow:auto}"
         + "#mdg .mdg-bar{display:flex;gap:8px;align-items:center}#mdg button{background:transparent;color:inherit;border:1px solid var(--th-accent,#4fd1ff);padding:4px 8px}"
         + "#mdg .mdg-note{margin:0;color:var(--th-muted,#7b88a1);font-size:13px}#mdg .mdg-view{position:relative;flex:1;overflow:hidden;touch-action:none}"
         + "#mdg .mdg-world{position:absolute;left:0;top:0;transform-origin:0 0}#mdg .mdg-n{position:absolute;overflow:hidden;text-align:left;font-size:12px}"
@@ -400,5 +564,5 @@
     return { ok: true };
   }
 
-  W.MeridianDiagram = { check: check, layout: layout, scene: scene, paint: paint, fromSources: fromSources, fromMap: fromMap, importSpec: importSpec, html: html, open: open };
+  W.MeridianDiagram = { check: check, layout: layout, scene: scene, paint: paint, fromSources: fromSources, fromMap: fromMap, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromWork: fromWork, importSpec: importSpec, html: html, open: open };
 })(typeof window === "undefined" ? globalThis : window);
