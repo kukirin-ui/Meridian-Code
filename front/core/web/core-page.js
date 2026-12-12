@@ -40,7 +40,7 @@
     health: "What Core found, and what it can repair. Read mode only reports; Write mode lets Core repair.",
     survival: "Core's state from what it can check, and which writes the Mind takes now.",
     knowledge: "What Core knows: the Mind's records by kind and trust, what upkeep would find, and the fixes the apps proved.",
-    theme: "One theme for the whole suite: every app applies it at once. Core's own screen keeps this UEFI look. It changes on Save & Exit.",
+    theme: "One theme for the whole suite: start from a look, then change colours, effects, shape, type, icons, background or one app's parts. Core's own screen keeps this UEFI look. It changes on Save & Exit.",
     aurora: "Aurora, the voice of all five apps. The master switch turns her off everywhere at once: the microphone is released and nothing listens. Her switches act at once.",
     apps: "The family apps Core has seen, and whether they are in step with this Core.",
     setup: "What this phone needs for Meridian, and what Core installs.",
@@ -310,39 +310,26 @@
     return h;
   }
 
-  /* ---------------------------------------------------------------- Theme: the suite's theme */
-  function looks() {
-    var L = W.MERIDIAN_LOOKS || { own: [], scene: [] }, out = [];
-    (L.own || []).forEach(function (t) { out.push({ g: "Meridian's own", t: t }); });
-    (L.scene || []).forEach(function (t) { out.push({ g: "Meridian's scene, with effects", t: t }); });
-    (W.MERIDIAN_THEME_PRESETS || []).forEach(function (t) { out.push({ g: "Open-project palettes", t: t }); });
-    return out;
+  /* ---------------------------------------------------------------- Theme: the suite's theme, with Theme Studio's editors (core-theme-studio.js) */
+  var studio = { tab: "looks", app: "chat", seedMode: "dark", msg: "", draft: null };
+  function themeNow() {
+    var cur = call("theme.current", {});
+    return cur && cur.name && !cur.reset ? cur : { name: "Meridian", meridian: true };
   }
-  function ratio(a, b) {
-    var T = W.MeridianTheme;
-    if (T && typeof T.contrast === "function") { try { return T.contrast(a, b); } catch (e) { return 0; } }
-    return 0;
+  function studioDraft() {   /* what the editors change: the staged theme, or a copy of the one in force */
+    studio.draft = pend.hasOwnProperty("theme") ? pend.theme : JSON.parse(JSON.stringify(themeNow()));
+    return studio;
   }
   function drawTheme() {
     if (!bridge()) return disconnected();
-    var cur = call("theme.current", {}), curName = cur && cur.name && !cur.reset ? cur.name : "Meridian";
-    var want = pend.hasOwnProperty("theme") ? pend.theme : null, all = looks(), g = "", h;
-    h = box("Suite theme", kv([["Now", curName], ["After Save", want ? want.name : ""]]) + '<div class="u-note">Every app applies it at once and again when it opens. Core\'s own screen keeps this UEFI look (Look, in Main).</div>', all.length + " looks");
-    var inner = "";
-    all.forEach(function (x, i) {
-      if (x.g !== g) { if (inner) h += box(g, '<div class="u-menu">' + inner + "</div>"); g = x.g; inner = ""; }
-      var t = x.t, c = t.colors || {}, sw = t.meridian || !t.colors ? ["#48d8ff", "#b45cff", "#6d28d9", "#000000"] : [c.bg, c.accent, c.accent2, c.text];
-      var cr = c.text && c.bg ? ratio(c.text, c.bg) : 0;
-      var meta = t.meridian ? "default · each app's gyro scene" : t.credit ? t.credit.project + " · " + String(t.credit.licence).split(" ")[0] : t.fx && !t.colors ? "Meridian's scene" : (t.mode || "");
-      var on = (want ? want.name : curName) === t.name;
-      inner += '<button type="button" data-look="' + i + '"' + (on ? ' aria-current="true"' : "") + '><b>' + (on ? "● " : "") + esc(t.name) + '</b><span>' + sw.map(function (x2) { return '<i style="display:inline-block;width:10px;height:10px;margin-left:2px;background:' + esc(x2 || "#222") + '"></i>'; }).join("")
-        + " " + esc(meta) + (cr ? " · " + (cr >= 4.5 ? "AA" : "low contrast") : "") + "</span></button>";
-    });
-    if (inner) h += box(g, '<div class="u-menu">' + inner + "</div>");
-    h += '<div class="u-note">The palettes of open projects are read from each project\'s own files, each with its licence (third/themes).</div>';
+    var S = W.CoreThemeStudio, now = themeNow(), want = pend.hasOwnProperty("theme") ? pend.theme : null;
+    var h = box("Suite theme", kv([["Now", now.name], ["After Save", want ? (want.meridian ? "Meridian" : want.name || "Custom") : ""]]) + '<div class="u-note">Every app applies it at once and again when it opens. Core\'s own screen keeps this UEFI look (Look, in Main).</div>');
+    h += S ? S.render(studioDraft()) : '<div class="u-note">Theme Studio is not loaded.</div>';
     if (note) h += TW().pre(note);
     return h;
   }
+  function studioChanged() { pend.theme = studio.draft; }
+
 
   /* ---------------------------------------------------------------- Aurora */
   var auNote = "";
@@ -559,6 +546,15 @@
     if (!root || !W.MeridianTW) return;
     root.innerHTML = frame(body());
     paint();
+    if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
+  }
+  /* Theme Studio's sliders and colours: a slider updates its number as it moves and redraws when let go */
+  function onInput(ev) {
+    var e = ev.target;
+    if (panel !== "theme" || !W.CoreThemeStudio || !e || !e.getAttribute || !e.closest || !e.closest("[data-ts-root]")) return;
+    if (ev.type === "input" && !e.hasAttribute("data-ts-rng")) return;
+    studioDraft();
+    if (W.CoreThemeStudio.input(e, studio)) { studioChanged(); if (ev.type === "change") draw(); }
   }
 
   /* ---------------------------------------------------------------- live: the clock, the readings, the graphs */
@@ -692,7 +688,7 @@
       }
       var rr = au(aop); auNote = rr && rr.ok ? (aop === "start" ? "She is listening." : "Stopped.") : (rr && rr.why) || "no answer"; draw(); return;
     }
-    if (b.hasAttribute("data-look")) { var lx = looks()[Number(at("data-look"))]; if (lx) { pend.theme = JSON.parse(JSON.stringify(lx.t)); draw(); } return; }
+    if (panel === "theme" && W.CoreThemeStudio && b.closest && b.closest("[data-ts-root]")) { studioDraft(); if (W.CoreThemeStudio.click(b, studio)) studioChanged(); draw(); return; }
     if (b.hasAttribute("data-save")) { note = "";
       Object.keys(pend).forEach(function (key) {
         if (key.indexOf("look.") === 0) look[key.slice(5)] = pend[key];
@@ -791,7 +787,7 @@
     var first = firstPanel(call("setup.state", {}));
     if (first === "setup") { mode = "adv"; panel = "setup"; } else { mode = "ez"; panel = "main"; }
     applyLook();
-    if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); }
+    if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); W.document.addEventListener("input", onInput); W.document.addEventListener("change", onInput); }
     draw();
     startLive();
   }

@@ -34,3 +34,5 @@ What this station must always and never do, and what checks each rule.
 9. Knowledge shows the Mind by kind and trust, what upkeep would find and the fix library; Theme publishes one look for the whole suite on Save & Exit (prm.theme), and Core's page publishes nothing else.  
    Checked by: node tools/test_stations.js front/core (uefitest.js)
 
+10. Theme Studio edits every part of the suite's theme (a look as the start, colours or a palette from one colour, effects, shape, type, icons, background, one app's changes, the theme as text) in one draft that waits for Save & Exit; contrast is checked as it changes (text 4.5:1, muted text and accent 3:1) and every failure has a one-tap fix. Core's own screen keeps its UEFI look: only the preview card and the background canvas show the theme.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js)

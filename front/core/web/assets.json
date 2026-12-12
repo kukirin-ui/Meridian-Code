@@ -3,6 +3,7 @@
  "www": {
   "index.html": "front/core/web/index.html",
   "core-page.js": "front/core/web/core-page.js",
+  "core-theme-studio.js": "front/core/web/core-theme-studio.js",
   "core-uefi.css": "front/core/web/core-uefi.css",
   "mock-core.js": "front/core/web/mock-core.js",
   "meridian-page.js": "kernel/page/web/meridian-page.js",
