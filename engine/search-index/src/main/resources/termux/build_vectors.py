@@ -3,13 +3,30 @@
 
 Does not start/stop any model server. Safe to run manually while the phone is idle.
 """
-import argparse, base64, hashlib, json, math, os, struct, sys, time, urllib.request
+import argparse, base64, fcntl, hashlib, json, math, os, struct, sys, time, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 INDEX = ROOT / "card-index.json"
 CARDS = ROOT / "meridian-cards"
 DEFAULT_MODEL = "Qwen3-Embedding-0.6B-Q8_0.gguf"
+
+# How each embedding model wants its text, matched by its file name: (question prefix, document prefix). The search
+# server (vector-search-server.py) asks this same table for the index's model, so a question and the cards are always
+# written the way one model was trained for. Unknown models get Qwen3 Embedding's way (an instruction on the question).
+QWEN_QUERY = "Instruct: Given a question, retrieve the library card that answers it\nQuery: "
+PROMPTS = [
+    ("embeddinggemma", "task: search result | query: ", "title: none | text: "),
+    ("qwen3-embedding", QWEN_QUERY, ""),
+]
+
+
+def prompts(model):
+    low = os.path.basename(str(model or "")).lower()
+    for key, query, doc in PROMPTS:
+        if key in low:
+            return query, doc
+    return QWEN_QUERY, ""
 
 
 def pack_hash(cards):
@@ -122,7 +139,15 @@ def main():
     pack = pack_hash(cards)
     out = Path(os.path.expanduser(args.output)) if args.output else Path.home() / ".meridian" / ("cards-" + pack + ".vec")
     out.parent.mkdir(parents=True, exist_ok=True)
+    # one builder at a time: a second one (Core after a model change, the search server noticing it) leaves it be
+    lock = open(out.with_suffix(out.suffix + ".lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print(f"BUSY another build of {out.name} is running", flush=True)
+        return 0
     tmp = out.with_suffix(out.suffix + ".building")
+    doc_prefix = prompts(args.model)[1]
     progress = out.with_suffix(out.suffix + ".progress.json")
     done = {}
     dim_seen = 0
@@ -156,7 +181,7 @@ def main():
         pending = [c for c in cards if c["id"] not in done]
         for start in range(0, len(pending), args.batch):
             batch = pending[start:start + args.batch]
-            texts = [c["title"] + "\n" + c["problem"] + "\n" + c["body"][:600] for c in batch]
+            texts = [doc_prefix + c["title"] + "\n" + c["problem"] + "\n" + c["body"][:600] for c in batch]
             vectors = request_embeddings(args.url, texts, args.model, args.timeout)
             if not vectors: continue
             dim = len(vectors[0])
@@ -185,4 +210,4 @@ def main():
     print(f"DONE {len(cards)} cards; dimension {dim}; pack {pack}; {out}")
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main() or 0)
