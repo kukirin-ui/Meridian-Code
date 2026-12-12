@@ -159,20 +159,58 @@ public final class CorePorts {
      *  again with it (start.sh replaces a server whose preset changed) */
     public static String change(Context c, int port, String key, String value) throws Exception {
         if (!List.of("MODEL", "CTX", "THREADS", "NGL", "ARGS").contains(key)) return no("that cannot be changed here").toString();
-        return preset(c, port, q(key) + " " + q(value));
+        return preset(c, port, q(key) + " " + q(value), "MODEL".equals(key));
     }
-    /** the change before, step by step */
-    public static String undo(Context c, int port) throws Exception { return preset(c, port, "--undo"); }
-    /** back to the preset Meridian shipped (itself undoable) */
-    public static String shipped(Context c, int port) throws Exception { return preset(c, port, "--shipped"); }
+    /** the change before, step by step (the model may be what changed) */
+    public static String undo(Context c, int port) throws Exception { return preset(c, port, "--undo", true); }
+    /** back to the preset Meridian shipped (itself undoable; the model may be what changed) */
+    public static String shipped(Context c, int port) throws Exception { return preset(c, port, "--shipped", true); }
 
-    private static String preset(Context c, int port, String args) throws Exception {
+    private static boolean embedding(Context c, int port) {
+        String pj = Topology.text(c, "topology/ports/" + port + "/port.json");
+        if (pj == null) return false;
+        try { return "embedding".equals(new JSONObject(pj).optString("role")); } catch (Exception e) { return false; }
+    }
+
+    /** the embedding port's model changed: wait until that port answers, then rebuild the search index for the new model.
+     *  Not waited on. The index file keeps its name, so the old one is served until this finishes. */
+    private static String reindex(Context c, int port) {
+        String script = "P=\"$HOME/.meridian/ports/" + port + "/preset.env\"\n"
+            + "i=0\n"
+            + "while [ \"$i\" -lt 30 ]; do curl -sf -m 2 \"http://127.0.0.1:" + port + "/health\" >/dev/null && break; i=$((i+1)); sleep 2; done\n"
+            + "curl -sf -m 2 \"http://127.0.0.1:" + port + "/health\" >/dev/null || exit 0\n"
+            + "M=$(sed -n \"s/^MODEL='\\(.*\\)'$/\\1/p\" \"$P\" | head -n 1)\n"
+            + "B=$(basename \"$M\")\n"
+            + "[ -n \"$B\" ] || exit 0\n"
+            + "python3 \"$HOME/.meridian/bin/build_vectors.py\" --url \"http://127.0.0.1:" + port + "\" --model \"$B\"\n";
+        TermuxRunner.fire(c, script, null);
+        return " · the search index is being built again";
+    }
+
+    private static String preset(Context c, int port, String args, boolean modelMayChange) throws Exception {
         String last;
         try { last = lastLine(sh(c, "sh " + ENG + "/port-preset/script/change.sh\" " + port + " " + args, null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
         if (!(last.startsWith("OK ") || last.startsWith("UNDONE ") || last.startsWith("SHIPPED ") || last.startsWith("NOTHING "))) return no(last).toString();
-        boolean restart = !last.startsWith("NOTHING ") && WorkService.PROBE.look(port) == Router.Health.UP;
-        if (restart) start(c, port);
-        return new JSONObject().put("ok", true).put("note", last + (restart ? " · started again with it" : "")).toString();
+        boolean changed = !last.startsWith("NOTHING ");
+        boolean up = WorkService.PROBE.look(port) == Router.Health.UP;
+        boolean embed = changed && modelMayChange && embedding(c, port);
+        if (changed && (up || embed)) start(c, port);
+        String ix = embed ? reindex(c, port) : "";
+        return new JSONObject().put("ok", true).put("note", last + (changed && up ? " · started again with it" : "") + ix).toString();
+    }
+
+    /** Fit, the RAM check before a start. No file means on. "off" writes ~/.meridian/fit.off, "on" removes it, anything else reads it. */
+    public static String fit(Context c, String op) throws Exception {
+        String cmd;
+        if ("off".equals(op)) cmd = "mkdir -p \"$HOME/.meridian\" && touch \"$HOME/.meridian/fit.off\" && echo OFF";
+        else if ("on".equals(op)) cmd = "rm -f \"$HOME/.meridian/fit.off\" && echo ON";
+        else if (op == null || op.isEmpty() || "read".equals(op)) cmd = "[ -f \"$HOME/.meridian/fit.off\" ] && echo OFF || echo ON";
+        else return no("Fit is on or off").toString();
+        String last;
+        try { last = lastLine(sh(c, cmd, null)); } catch (IllegalStateException e) { return no(e.getMessage()).toString(); }
+        if (!"ON".equals(last) && !"OFF".equals(last)) return no(last.isEmpty() ? "no answer" : last).toString();
+        boolean on = "ON".equals(last);
+        return new JSONObject().put("ok", true).put("on", on).put("note", on ? "Fit is on: a start checks the model fits in RAM" : "Fit is off: a start does not check RAM").toString();
     }
 
     /** the model folder: trash NAME, restore NAME, empty, cancel NAME (a stopped download) */
@@ -229,7 +267,9 @@ public final class CorePorts {
         String used = change(c, port, "MODEL", name);
         JSONObject u = new JSONObject(used);
         if (!u.optBoolean("ok")) return no("downloaded, but not set: " + u.optString("why")).toString();
-        if (WorkService.PROBE.look(port) != Router.Health.UP) start(c, port);
-        return new JSONObject().put("ok", true).put("note", last + " · now " + port + "'s model; Core starts it").toString();
+        String un = u.optString("note");
+        boolean index = un.contains("search index");
+        if (!un.contains("started again") && !index && WorkService.PROBE.look(port) != Router.Health.UP) start(c, port);
+        return new JSONObject().put("ok", true).put("note", last + " · now " + port + "'s model; Core starts it" + (index ? " · the search index is being built again" : "")).toString();
     }
 }

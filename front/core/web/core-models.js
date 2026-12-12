@@ -1,7 +1,7 @@
 /* CORE_MODELS  core-models.js: the Boot tab's model control on Core's page. Any model on any port, and every change
    taken back from here:
-     - a port's model: a file on the phone, a pinned download from Meridian's catalog, or any Hugging Face file by its
-       link; a download is checked (size, SHA-256), becomes the port's MODEL and the port starts with it
+     - a port's model: a file already in ~/models, or a pinned download from Meridian's catalog. Another file: Open
+       Hugging Face, download one file of this port's kind into ~/models, then Use it here
      - Undo (step by step) and Back to the shipped preset (engine/port-preset/script/change.sh keeps every version)
      - the model folder: Remove goes to a trash that Restore empties back; only Empty the trash deletes, after a second tap
    A .gguf goes to a llama.cpp port, a .litertlm to a LiteRT-LM port (BUILD litert); check.sh refuses anything else.
@@ -14,13 +14,20 @@
 (function (W) {
   "use strict";
   if (W.CoreModels) return;
-  var S = { models: null, catalog: null, pick: 0, arm: "", busy: {}, reading: false, timer: 0 };
+  var S = { models: null, catalog: null, pick: 0, arm: "", busy: {}, reading: false, timer: 0, hf: {} };
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function gb(n) { n = Number(n) || 0; return n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : Math.round(n / 1e6) + " MB"; }
   function kind(p) { return p.build === "litert" ? "litertlm" : "gguf"; }
   function role(p) { return p.role === "embed" ? "embedding" : p.role || "chat"; }
   function fits(p, name) { return String(name || "").toLowerCase().slice(-(kind(p).length + 1)) === "." + kind(p); }
   function btn(attrs, text, pri) { return '<button type="button" class="tw-b' + (pri ? " pri" : "") + '" ' + attrs + ">" + esc(text) + "</button>"; }
+  function hfPage(p) {
+    var k = kind(p), r = role(p);
+    if (k === "litertlm") return "https://huggingface.co/models?search=litertlm";
+    if (r === "embedding") return "https://huggingface.co/models?search=embedding+gguf";
+    if (r === "rerank") return "https://huggingface.co/models?search=reranker+gguf";
+    return "https://huggingface.co/models?library=gguf";
+  }
 
   function load(ctx, force) {
     if (!S.catalog || force) { var c = ctx.call("ports.catalog", {}); S.catalog = c && c.ok ? c.models || [] : []; }
@@ -46,6 +53,7 @@
 
   function panel(p) {
     if (S.pick !== p.port) return "";
+    S.hf[p.port] = hfPage(p);
     var h = '<div class="u-box"><h3>Model for ' + p.port + "<span>" + esc(kind(p) === "litertlm" ? "LiteRT-LM: .litertlm" : "llama.cpp: .gguf") + " · " + esc(role(p)) + "</span></h3>";
     var files = (S.models && S.models.files || []).filter(function (f) { return fits(p, f.name); }), cur = (preset(p) || {}).model;
     h += '<div class="u-note">On the phone</div>';
@@ -59,9 +67,9 @@
       var have = files.some(function (f) { return f.name === m.name; });
       return '<button type="button" data-mdl-get="' + esc(m.id) + '" data-mdl-port="' + p.port + '"><b>' + esc(m.title) + "</b><span>" + gb(m.size) + " · " + esc(m.licence) + " · " + esc(m.why) + (have ? " · already on the phone: Use" : "") + "</span></button>";
     }).join("") + "</div>" : '<div class="u-note">Nothing in the catalog for this kind of port.</div>';
-    h += '<div class="u-note">Any other model: its Hugging Face link (one .' + esc(kind(p)) + ' file, …/resolve/… or …/blob/…)</div>'
-      + '<div class="u-field"><input type="url" data-mdl-link="' + p.port + '" placeholder="https://huggingface.co/owner/repo/blob/main/model.' + esc(kind(p)) + '" aria-label="Hugging Face link">'
-      + btn('data-mdl-getlink="' + p.port + '"', "Download and use", true) + "</div>";
+    h += '<div class="u-note">Any other model: open Hugging Face, download one .' + esc(kind(p)) + " file into ~/models, then Use it here.</div>"
+      + '<div class="tw-acts">' + btn('data-mdl-hf="' + p.port + '"', "Open Hugging Face", true) + "</div>";
+    if (role(p) === "embedding") h += '<div class="u-note">Changing this model builds the search index again once the port is answering.</div>';
     h += '<div class="tw-acts">' + btn('data-mdl-shipped="' + p.port + '"', "Back to the shipped preset") + btn('data-mdl-reread="1"', "Look again") + "</div>";
     h += '<div class="u-note">A new model is used at once when the port runs, else at its next start. Undo or Back to the shipped preset takes it back.</div></div>';
     return h;
@@ -124,10 +132,11 @@
       var gp = Number(a("data-mdl-port")), id = a("data-mdl-get"), m = (S.catalog || []).filter(function (x) { return x.id === id; })[0];
       get(ctx, gp, { port: gp, id: id }, m ? m.title : id); return true;
     }
-    if (has("data-mdl-getlink")) {
-      var lp = Number(a("data-mdl-getlink")), inp = W.document && W.document.querySelector ? W.document.querySelector('[data-mdl-link="' + lp + '"]') : null, link = inp ? String(inp.value || "").trim() : "";
-      if (!link) { ctx.note("Paste a Hugging Face link to one model file first."); ctx.draw(); return true; }
-      get(ctx, lp, { port: lp, link: link }, link.slice(link.lastIndexOf("/") + 1)); return true;
+    if (has("data-mdl-hf")) {
+      var hp = Number(a("data-mdl-hf")), page = S.hf && S.hf[hp];
+      if (!page) { ctx.note("Hugging Face is not open for this port."); ctx.draw(); return true; }
+      var br = ctx.call("ports.browse", { url: page });
+      ctx.note(br && br.ok ? br.note : "Not opened: " + ((br && br.why) || "no answer")); ctx.draw(); return true;
     }
     if (has("data-mdl-undo")) { ctx.note("undoing…"); ctx.draw(); ctx.start("ports.undo", { port: Number(a("data-mdl-undo")) }, after(ctx, "Not undone")); return true; }
     if (has("data-mdl-shipped")) { ctx.note("back to the shipped preset…"); ctx.draw(); ctx.start("ports.shipped", { port: Number(a("data-mdl-shipped")) }, after(ctx, "Not changed")); return true; }

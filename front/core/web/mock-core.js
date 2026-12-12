@@ -16,6 +16,7 @@
   var left = [];
   var last = {};
   var busy = {};
+  var mockFit = true;
   function health() {
     var need = 0, look = 0;
     items.forEach(function (it) { if (it.level === 1) need++; else look++; });
@@ -137,6 +138,7 @@
     else if (method === "platform.profile") r = mockPlat;
     else if (method === "ports.catalog") r = { ok: true, models: mdlCat };
     else if (method === "ports.progress") r = { ok: true, progress: {} };
+    else if (method === "ports.browse") r = /^https:\/\/huggingface\.co\//.test(String(a.url || "")) && String(a.url).indexOf("@") < 0 ? { ok: true, note: "opened Hugging Face" } : { ok: false, why: "only huggingface.co" };
     else if (method === "theme.current") r = mockTheme;
     else if (method === "aurora") {
       var aop = a.op, aa = a.args || {};
@@ -219,7 +221,11 @@
       else if (method === "ports.get") {
         var ce = a.id ? mdlCat.filter(function (x) { return x.id === a.id; })[0] : null, gn = ce ? ce.name : String(a.link || "").replace(/[?#].*$/, "").split("/").pop();
         if (!ce && !/^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/(resolve|blob)\/[^/]+\/.+\.(gguf|litertlm)$/.test(String(a.link || ""))) r = { ok: false, why: "not a link to one file on huggingface.co (…/resolve/… or …/blob/…)" };
-        else { if (!mdl.files.some(function (f) { return f.name === gn; })) mdl.files.push({ name: gn, size: ce ? ce.size : 1000000000 }); var gs = mdlSet(Number(a.port), gn); r = gs.ok ? { ok: true, note: "OK " + gn + " · now " + a.port + "'s model; Core starts it" } : { ok: false, why: "downloaded, but not set: " + gs.why }; }
+        else { if (!mdl.files.some(function (f) { return f.name === gn; })) mdl.files.push({ name: gn, size: ce ? ce.size : 1000000000 }); var gs = mdlSet(Number(a.port), gn); r = gs.ok ? { ok: true, note: "OK " + gn + " · now " + a.port + "'s model; Core starts it" + (Number(a.port) === 8084 ? " · the search index is being built again" : "") } : { ok: false, why: "downloaded, but not set: " + gs.why }; }
+      }
+      else if (method === "ports.fit") {
+        if (a.op === "off") mockFit = false; else if (a.op === "on") mockFit = true;
+        r = { ok: true, on: mockFit, note: mockFit ? "Fit is on: a start checks the model fits in RAM" : "Fit is off: a start does not check RAM" };
       }
       else if (method === "ports.files") {
         var fi = mdl.files.map(function (f) { return f.name; }).indexOf(a.name), ti = mdl.trash.map(function (f) { return f.name; }).indexOf(a.name), st = mdlState();

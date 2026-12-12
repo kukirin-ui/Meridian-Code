@@ -6,7 +6,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Any model from Hugging Face, by its link: Core › Boot's "From a link". The link must name one .gguf or .litertlm file
+ * Any model from Hugging Face, by its link. Boot itself opens Hugging Face and the owner downloads into ~/models;
+ * this class still pins a link when Core is given one (ports.get). The link must name one .gguf or .litertlm file
  * in a repository (…/resolve/… or …/blob/…). Hugging Face answers a HEAD request for the file with its size and SHA-256
  * (X-Linked-Size, X-Linked-ETag); those pin the download the same way the catalog's entries are pinned, so a file cut
  * off or changed on the way is not used. The request itself is CorePorts' (Android); this class only reads and checks.
