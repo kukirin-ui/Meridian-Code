@@ -9,7 +9,7 @@ verbatim. Run it against a folder with the projects cloned (git clone --depth 1)
 Writes (committed, so the build needs no network):
   third/themes/web/theme-presets.js          window.MERIDIAN_THEME_PRESETS: palettes with their source, licence and file
   front/theme/web/meridian-icons.js          window.MERIDIAN_ICONS: the navigation icons of Lucide, Tabler and Phosphor
-  third/themes/data/licenses/<project>.txt   each licence as the project ships it (index.json lists them)
+  third/themes/conf/licenses/<project>.txt   each licence as the project ships it (index.json lists them)
 
 Clones expected (folder name: repository):
   palette: catppuccin/palette        dracula-theme: dracula/dracula-theme      nord: nordtheme/nord
@@ -166,16 +166,16 @@ for pk, folder, sub, mode, lic, url in [
     LIC.append((packs[pk]["name"], lic, (folder, "LICENSE")))
 
 # write
-os.makedirs(os.path.join(ROOT, "third", "themes", "data", "licenses"), exist_ok=True)
+os.makedirs(os.path.join(ROOT, "third", "themes", "conf", "licenses"), exist_ok=True)
 lic_rows = []
 for project, licence, f in LIC:
-    dst = os.path.join("third", "themes", "data", "licenses", re.sub(r"[^A-Za-z0-9]+", "-", project).strip("-").lower() + ".txt")
+    dst = os.path.join("third", "themes", "conf", "licenses", re.sub(r"[^A-Za-z0-9]+", "-", project).strip("-").lower() + ".txt")
     open(os.path.join(ROOT, dst), "w", encoding="utf-8").write(read(*f))
     lic_rows.append((project, licence, dst))
 head = "/* Built by tools/themepresets.py from each project's own files (see each preset's credit). Do not edit. */\n"
 open(os.path.join(ROOT, "third", "themes", "web", "theme-presets.js"), "w", encoding="utf-8").write(head + "window.MERIDIAN_THEME_PRESETS = " + json.dumps(PRESETS, ensure_ascii=False, indent=0) + ";\n")
 open(os.path.join(ROOT, "front", "theme", "web", "meridian-icons.js"), "w", encoding="utf-8").write(head + "window.MERIDIAN_ICONS = " + json.dumps(packs, ensure_ascii=False) + ";\n")
-open(os.path.join(ROOT, "third", "themes", "data", "licenses", "index.json"), "w", encoding="utf-8").write(json.dumps(lic_rows, indent=1, ensure_ascii=False) + "\n")
+open(os.path.join(ROOT, "third", "themes", "conf", "licenses", "index.json"), "w", encoding="utf-8").write(json.dumps(lic_rows, indent=1, ensure_ascii=False) + "\n")
 print(len(PRESETS), "presets,", len(packs), "icon packs,", len(lic_rows), "licences")
 for p in PRESETS:
     print("  %-22s %-5s bg %s text %s accent %s  (%s)" % (p["name"], p["mode"], p["colors"]["bg"], p["colors"]["text"], p["colors"]["accent"], p["credit"]["project"]))
