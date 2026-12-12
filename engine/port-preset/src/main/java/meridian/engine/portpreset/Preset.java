@@ -40,6 +40,7 @@ public final class Preset {
         if (!ROLES.contains(role())) return "ROLE";
         if (!List.of("gpu", "cpu", "package", "litert").contains(get("BUILD"))) return "BUILD";
         if (!get("MODEL").startsWith("/")) return "MODEL";
+        if (!"litert".equals(get("BUILD")) && !get("MODEL").endsWith(".gguf")) return "MODEL";   // llama.cpp reads only .gguf
         if (!CORES.matcher(get("CORES")).matches()) return "CORES";
         if (!ARGS.matcher(get("ARGS")).matches()) return "ARGS";
         String lora = get("LORA");   // the adapters: absolute .gguf paths, comma separated, chat only

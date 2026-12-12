@@ -272,25 +272,32 @@
     var npu = !np ? "NPU: not read yet" : np.usable ? "NPU usable" + (np.vendor ? " (" + np.vendor + ")" : "") : np.present ? "NPU present, not usable" + (np.why ? ": " + np.why : "") : "no NPU";
     return npu + " → GPU → CPU. The NPU also needs the vendor's dispatch libraries in the port's dispatch folder and a model compiled for this chip. Setup creates that folder empty; Meridian does not ship the libraries or a chip model. The pinned file is the CPU and GPU model.";
   }
+  /* the Boot tab's model control (core-models.js) works through these */
+  function modelsCtx() { return { call: call, start: start, draw: function () { if (panel === "boot") draw(); }, note: function (t) { note = t; } }; }
   function drawBoot() {
     if (!bridge()) return disconnected();
     var s = call("ports.state", {});
     if (!s || !s.ports) return TW().empty("No answer", (s && s.why) || "");
     var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
+    var CM = W.CoreModels; if (CM) CM.load(modelsCtx());
     var up = s.ports.filter(function (p) { return p.health !== "DOWN"; }).length;
     var h = box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. Start goes through Core's wake job: it checks the model fits in RAM before anything starts.</div>"
       + TW().acts('<button type="button" class="tw-b" data-ports="refresh">Look again</button><button type="button" class="tw-b" data-ports="deep">Read processes</button>'), deep ? "processes read" : "");
     s.ports.forEach(function (p) {
       var d = dm[p.port], hl = p.health || "DOWN", cls = hl === "UP" ? "ok" : hl === "DOWN" ? "" : "warn";
       var rows = [["State", hl + (p.paused ? " · paused for a game" : "")], ["Starts", KEEP[p.keep] || p.keep], ["Sleeps after", p.idle ? p.idle + " min idle" : ""],
-        ["Model (preset)", p.model || ""], ["Build", p.build || ""], ["Context (preset)", p.ctx || ""], ["Owner", p.owner || ""]];
+        ["Model (shipped preset)", p.model || ""], ["Build", p.build || ""], ["Context (preset)", p.ctx || ""], ["Owner", p.owner || ""]];
       if (p.build === "litert") rows.push(["Backends", litertBackends()]);
+      if (CM) rows = rows.concat(CM.rows(p));
       if (d) rows.push(["Running", d.pid > 0 ? "pid " + d.pid + " · ctx " + d.ctx + " · " + d.anonMb + " MB RAM" + (d.model ? " · " + d.model : "") : d.foreign ? "another program holds the port" : "nothing"]);
       var acts = hl === "DOWN" ? '<button type="button" class="tw-b pri" data-port-start="' + p.port + '">Start</button>' : "";
       if (hl !== "DOWN") acts += '<button type="button" class="tw-b" data-port-stop="' + p.port + '">' + (stopArm === p.port ? "Tap again to stop" : "Stop") + "</button>";
       if (p.pinned) acts += '<button type="button" class="tw-b" data-port-fetch="' + p.port + '">Download model</button>';
+      if (CM) acts += CM.acts(p);
       h += box(p.port + " · " + (p.name || p.role), '<div class="u-note"><span class="u-dot ' + cls + '"></span> ' + esc(p.what || "") + "</div>" + kv(rows) + TW().acts(acts), p.role || "");
+      if (CM) h += CM.panel(p);
     });
+    if (CM) h += CM.storage();
     if (note) h += TW().pre(note);
     return h;
   }
@@ -717,6 +724,7 @@
       start("ports.deep", {}, function (r) { deep = r && r.ports ? r : null; note = r && r.ports ? "" : "Not read: " + ((r && r.why) || "no answer"); draw(); });
       return;
     }
+    if (W.CoreModels && W.CoreModels.click(b, modelsCtx())) return;
     if (b.hasAttribute("data-port-start")) {
       var sp = Number(at("data-port-start")), sr = call("ports.start", { port: sp });
       note = sr && sr.ok ? sr.note + " (job " + sr.id + ")." : "Not started: " + ((sr && sr.why) || "no answer"); draw(); return;

@@ -14,7 +14,10 @@ const engine = [
   "engine/stop-port/script/stop.sh",
   "engine/port-health/script/health.sh",
   "engine/fit/script/decide.sh",
-  "engine/port-preset/script/check.sh"
+  "engine/port-preset/script/check.sh",
+  "engine/port-preset/script/set.sh",
+  "engine/port-preset/script/change.sh",
+  "engine/model-catalog/script/models.sh"
 ];
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "place-"));
 const home = path.join(root, "home");
@@ -53,6 +56,7 @@ r = place();
 ok(r.status === 0, "a second run still places", r.stdout + r.stderr);
 ok(fs.readFileSync(path.join(M, "engine/start-port/script/start.sh"), "utf8") === "echo two\n", "the engine script is replaced");
 ok(fs.readFileSync(path.join(M, "ports/9001/preset.env"), "utf8") === "EDITED\n", "an edited preset is not replaced");
+ok(fs.readFileSync(path.join(M, "ports/9001/preset.shipped"), "utf8").includes("BUILD='cpu'"), "the shipped preset is kept beside it, for Boot's way back");
 const sh = fs.readFileSync(script, "utf8");
 ok(!/808[0-7]/.test(sh), "the setup script still names no port of its own");
 console.log(fails ? fails + " failed" : "all passed");

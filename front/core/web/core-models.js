@@ -1,0 +1,145 @@
+/* CORE_MODELS  core-models.js: the Boot tab's model control on Core's page. Any model on any port, and every change
+   taken back from here:
+     - a port's model: a file on the phone, a pinned download from Meridian's catalog, or any Hugging Face file by its
+       link; a download is checked (size, SHA-256), becomes the port's MODEL and the port starts with it
+     - Undo (step by step) and Back to the shipped preset (engine/port-preset/script/change.sh keeps every version)
+     - the model folder: Remove goes to a trash that Restore empties back; only Empty the trash deletes, after a second tap
+   A .gguf goes to a llama.cpp port, a .litertlm to a LiteRT-LM port (BUILD litert); check.sh refuses anything else.
+     CoreModels.load(ctx)                 reads the phone's files and presets (a Termux job) and the catalog
+     CoreModels.rows(p) -> [[k, v]]       the model rows of one port
+     CoreModels.acts(p) -> html           its buttons
+     CoreModels.panel(p) -> html          the chooser, when open for that port
+     CoreModels.storage() -> html         the model folder
+     CoreModels.click(b, ctx) -> bool     a button inside; ctx = { call, start, draw, note(text) } */
+(function (W) {
+  "use strict";
+  if (W.CoreModels) return;
+  var S = { models: null, catalog: null, pick: 0, arm: "", busy: {}, reading: false, timer: 0 };
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function gb(n) { n = Number(n) || 0; return n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : Math.round(n / 1e6) + " MB"; }
+  function kind(p) { return p.build === "litert" ? "litertlm" : "gguf"; }
+  function role(p) { return p.role === "embed" ? "embedding" : p.role || "chat"; }
+  function fits(p, name) { return String(name || "").toLowerCase().slice(-(kind(p).length + 1)) === "." + kind(p); }
+  function btn(attrs, text, pri) { return '<button type="button" class="tw-b' + (pri ? " pri" : "") + '" ' + attrs + ">" + esc(text) + "</button>"; }
+
+  function load(ctx, force) {
+    if (!S.catalog || force) { var c = ctx.call("ports.catalog", {}); S.catalog = c && c.ok ? c.models || [] : []; }
+    if ((S.models && !force) || S.reading) return;
+    S.reading = true;
+    ctx.start("ports.models", {}, function (r) { S.reading = false; S.models = r && r.ok ? r : { ok: false, why: (r && r.why) || "no answer", files: [], parts: [], trash: [], presets: {} }; ctx.draw(); });
+  }
+  function preset(p) { return S.models && S.models.presets ? S.models.presets[String(p.port)] : null; }
+
+  function rows(p) {
+    var pr = preset(p), prog = S.models && S.models.progress ? S.models.progress[String(p.port)] : null, live = S.busy[p.port];
+    var r = [["Model (on the phone)", pr ? (pr.model || "none") + (pr.ctx ? " · ctx " + pr.ctx : "") : S.reading ? "reading…" : "not read"]];
+    if (pr && pr.undo) r.push(["Changes kept", pr.undo + " (Undo goes back one at a time)"]);
+    if (live) r.push(["Downloading", live]);
+    else if (prog) r.push(["Downloading", prog]);
+    return r;
+  }
+  function acts(p) {
+    var pr = preset(p);
+    return btn('data-mdl-pick="' + p.port + '"', S.pick === p.port ? "Close the models" : "Change model")
+      + (pr && pr.undo ? btn('data-mdl-undo="' + p.port + '"', "Undo last change") : "");
+  }
+
+  function panel(p) {
+    if (S.pick !== p.port) return "";
+    var h = '<div class="u-box"><h3>Model for ' + p.port + "<span>" + esc(kind(p) === "litertlm" ? "LiteRT-LM: .litertlm" : "llama.cpp: .gguf") + " · " + esc(role(p)) + "</span></h3>";
+    var files = (S.models && S.models.files || []).filter(function (f) { return fits(p, f.name); }), cur = (preset(p) || {}).model;
+    h += '<div class="u-note">On the phone</div>';
+    h += files.length ? '<div class="u-menu">' + files.map(function (f) {
+      var on = f.name === cur;
+      return "<button type=\"button\" data-mdl-use=\"" + esc(f.name) + "\" data-mdl-port=\"" + p.port + "\"" + (on ? ' aria-current="true"' : "") + "><b>" + (on ? "● " : "") + esc(f.name) + "</b><span>" + gb(f.size) + (f.users.length ? " · used by " + f.users.join(", ") : "") + (on ? " · in use here" : " · Use") + "</span></button>";
+    }).join("") + "</div>" : '<div class="u-note">No ' + esc(kind(p)) + " file in ~/models yet.</div>";
+    var cat = (S.catalog || []).filter(function (m) { return m.kind === kind(p) && m.role === role(p); });
+    h += '<div class="u-note">Download and use (pinned by size and checksum)</div>';
+    h += cat.length ? '<div class="u-menu">' + cat.map(function (m) {
+      var have = files.some(function (f) { return f.name === m.name; });
+      return '<button type="button" data-mdl-get="' + esc(m.id) + '" data-mdl-port="' + p.port + '"><b>' + esc(m.title) + "</b><span>" + gb(m.size) + " · " + esc(m.licence) + " · " + esc(m.why) + (have ? " · already on the phone: Use" : "") + "</span></button>";
+    }).join("") + "</div>" : '<div class="u-note">Nothing in the catalog for this kind of port.</div>';
+    h += '<div class="u-note">Any other model: its Hugging Face link (one .' + esc(kind(p)) + ' file, …/resolve/… or …/blob/…)</div>'
+      + '<div class="u-field"><input type="url" data-mdl-link="' + p.port + '" placeholder="https://huggingface.co/owner/repo/blob/main/model.' + esc(kind(p)) + '" aria-label="Hugging Face link">'
+      + btn('data-mdl-getlink="' + p.port + '"', "Download and use", true) + "</div>";
+    h += '<div class="tw-acts">' + btn('data-mdl-shipped="' + p.port + '"', "Back to the shipped preset") + btn('data-mdl-reread="1"', "Look again") + "</div>";
+    h += '<div class="u-note">A new model is used at once when the port runs, else at its next start. Undo or Back to the shipped preset takes it back.</div></div>';
+    return h;
+  }
+
+  function storage() {
+    var m = S.models;
+    if (!m) return "";
+    if (!m.ok) return '<div class="u-box"><h3>Models on the phone</h3><div class="u-note">Not read: ' + esc(m.why) + "</div></div>";
+    var total = 0; (m.files || []).forEach(function (f) { total += f.size; });
+    var h = '<div class="u-box"><h3>Models on the phone<span>' + gb(total) + " in ~/models</span></h3>";
+    h += (m.files || []).map(function (f) {
+      return '<div class="tw-opt"><div class="tw-l"><b>' + esc(f.name) + "</b><span>" + gb(f.size) + (f.users.length ? " · used by " + f.users.join(", ") : " · not used by a port") + "</span></div>"
+        + (f.users.length ? "" : btn('data-mdl-trash="' + esc(f.name) + '"', "Remove")) + "</div>";
+    }).join("") || '<div class="u-note">No model files yet.</div>';
+    (m.parts || []).forEach(function (f) { h += '<div class="tw-opt"><div class="tw-l"><b>' + esc(f.name) + "</b><span>stopped download, " + gb(f.size) + " so far: it continues next time</span></div>" + btn('data-mdl-cancel="' + esc(f.name) + '"', "Drop it") + "</div>"; });
+    if ((m.trash || []).length) {
+      var tt = 0; m.trash.forEach(function (f) { tt += f.size; });
+      h += '<div class="u-note">Trash (' + gb(tt) + "): removed files, still on the phone until it is emptied.</div>";
+      m.trash.forEach(function (f) { h += '<div class="tw-opt"><div class="tw-l"><b>' + esc(f.name) + "</b><span>" + gb(f.size) + "</span></div>" + btn('data-mdl-restore="' + esc(f.name) + '"', "Restore") + "</div>"; });
+      h += '<div class="tw-acts">' + btn('data-mdl-empty="1"', S.arm === "empty" ? "Tap again: delete " + gb(tt) + " for good" : "Empty the trash") + "</div>";
+    }
+    return h + "</div>";
+  }
+
+  function poll(ctx) {
+    if (S.timer || !Object.keys(S.busy).length) return;
+    S.timer = W.setTimeout(function () {
+      S.timer = 0;
+      var r = ctx.call("ports.progress", {}), pg = r && r.progress || {};
+      Object.keys(S.busy).forEach(function (k) {
+        var v = pg[k]; if (!v) return;
+        var w = String(v).split(" "), got = Number(w[0]), all = Number(w[1]);
+        S.busy[k] = (all ? Math.floor(got * 100 / all) + " % · " + gb(got) + " of " + gb(all) : v) + (w[2] ? " · " + w[2] : "");
+      });
+      ctx.draw(); poll(ctx);
+    }, 2000);
+  }
+  function after(ctx, what) {
+    return function (r) {
+      ctx.note(r && r.ok ? r.note : what + ": " + ((r && r.why) || "no answer"));
+      S.models = null; load(ctx); ctx.draw();
+    };
+  }
+  function get(ctx, port, args, label) {
+    S.busy[port] = "starting · " + label; ctx.note("downloading " + label + " for " + port + "…"); ctx.draw(); poll(ctx);
+    ctx.start("ports.get", args, function (r) { delete S.busy[port]; after(ctx, "Not downloaded")(r); });
+  }
+
+  function click(b, ctx) {
+    var a = function (n) { return b.getAttribute(n); }, has = function (n) { return b.hasAttribute(n); };
+    if (has("data-mdl-pick")) { var pp = Number(a("data-mdl-pick")); S.pick = S.pick === pp ? 0 : pp; load(ctx); ctx.draw(); return true; }
+    if (has("data-mdl-reread")) { S.models = null; load(ctx, true); ctx.draw(); return true; }
+    if (has("data-mdl-use")) {
+      var up = Number(a("data-mdl-port")), un = a("data-mdl-use");
+      ctx.note("setting " + un + " on " + up + "…"); ctx.draw();
+      ctx.start("ports.change", { port: up, key: "MODEL", value: un }, after(ctx, "Not set")); return true;
+    }
+    if (has("data-mdl-get")) {
+      var gp = Number(a("data-mdl-port")), id = a("data-mdl-get"), m = (S.catalog || []).filter(function (x) { return x.id === id; })[0];
+      get(ctx, gp, { port: gp, id: id }, m ? m.title : id); return true;
+    }
+    if (has("data-mdl-getlink")) {
+      var lp = Number(a("data-mdl-getlink")), inp = W.document && W.document.querySelector ? W.document.querySelector('[data-mdl-link="' + lp + '"]') : null, link = inp ? String(inp.value || "").trim() : "";
+      if (!link) { ctx.note("Paste a Hugging Face link to one model file first."); ctx.draw(); return true; }
+      get(ctx, lp, { port: lp, link: link }, link.slice(link.lastIndexOf("/") + 1)); return true;
+    }
+    if (has("data-mdl-undo")) { ctx.note("undoing…"); ctx.draw(); ctx.start("ports.undo", { port: Number(a("data-mdl-undo")) }, after(ctx, "Not undone")); return true; }
+    if (has("data-mdl-shipped")) { ctx.note("back to the shipped preset…"); ctx.draw(); ctx.start("ports.shipped", { port: Number(a("data-mdl-shipped")) }, after(ctx, "Not changed")); return true; }
+    if (has("data-mdl-trash")) { ctx.start("ports.files", { op: "trash", name: a("data-mdl-trash") }, after(ctx, "Not removed")); return true; }
+    if (has("data-mdl-restore")) { ctx.start("ports.files", { op: "restore", name: a("data-mdl-restore") }, after(ctx, "Not restored")); return true; }
+    if (has("data-mdl-cancel")) { ctx.start("ports.files", { op: "cancel", name: a("data-mdl-cancel") }, after(ctx, "Not dropped")); return true; }
+    if (has("data-mdl-empty")) {
+      if (S.arm !== "empty") { S.arm = "empty"; ctx.draw(); return true; }
+      S.arm = ""; ctx.start("ports.files", { op: "empty" }, after(ctx, "Not emptied")); return true;
+    }
+    return false;
+  }
+
+  W.CoreModels = { load: load, rows: rows, acts: acts, panel: panel, storage: storage, click: click, _s: S };
+})(typeof window === "undefined" ? globalThis : window);

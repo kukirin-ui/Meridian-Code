@@ -135,6 +135,8 @@
     else if (method === "net.probe") r = { wifi: true, dns: "127.0.0.1", note: "mock probe" };
     else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000, memory: "NORMAL, 2310 of 11400 MB free (20.3%), Core 212 MB", battery: 312 };
     else if (method === "platform.profile") r = mockPlat;
+    else if (method === "ports.catalog") r = { ok: true, models: mdlCat };
+    else if (method === "ports.progress") r = { ok: true, progress: {} };
     else if (method === "theme.current") r = mockTheme;
     else if (method === "aurora") {
       var aop = a.op, aa = a.args || {};
@@ -165,6 +167,33 @@
     else r = { ok: false, why: "not connected" };
     return JSON.stringify(r);
   }
+  /* the model folder and each port's own preset, as models.sh and change.sh would answer (undo keeps each version) */
+  var mdl = { files: [{ name: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", size: 9120000000 }, { name: "Qwen3-0.6B.litertlm", size: 613722264 }, { name: "embeddinggemma-300m-Q8_0.gguf", size: 333590944 }, { name: "old-test.gguf", size: 400000000 }],
+    parts: [], trash: [],
+    presets: { "8080": ["MiniCPM5-15B-A2.5B-Q4_K_M.gguf"], "8081": ["Qwen3.5-0.8B-Q4_K_M.gguf"], "8084": ["embeddinggemma-300m-Q8_0.gguf"], "8087": ["Qwen3-0.6B.litertlm"] },
+    shipped: { "8080": "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", "8081": "Qwen3.5-0.8B-Q4_K_M.gguf", "8084": "embeddinggemma-300m-Q8_0.gguf", "8087": "Qwen3-0.6B.litertlm" } };
+  function mdlState() {
+    var pr = {};
+    Object.keys(mdl.presets).forEach(function (k) { var h = mdl.presets[k]; pr[k] = { model: h[h.length - 1], ctx: "4096", undo: h.length - 1 }; });
+    return { ok: true, files: mdl.files.map(function (f) {
+      var u = []; Object.keys(pr).forEach(function (k) { if (pr[k].model === f.name) u.push(Number(k)); });
+      return { name: f.name, size: f.size, users: u };
+    }), parts: mdl.parts, trash: mdl.trash, presets: pr, progress: {} };
+  }
+  function mdlSet(port, name) {
+    var h = mdl.presets[String(port)]; if (!h) return { ok: false, why: "NOPORT " + port };
+    var lit = /\.litertlm$/.test(name), want = port === 8087;
+    if (lit !== want) return { ok: false, why: "BADPRESET MODEL" };
+    if (!mdl.files.some(function (f) { return f.name === name; })) return { ok: false, why: "MISSING " + name };
+    if (h[h.length - 1] !== name) h.push(name);
+    return { ok: true, note: "OK " + port + " MODEL " + name };
+  }
+  var mdlCat = [
+    { id: "gemma-4-e2b-litert", title: "Gemma 4 E2B (LiteRT-LM)", name: "gemma-4-E2B-it.litertlm", size: 2588147712, kind: "litertlm", role: "chat", licence: "Apache-2.0", why: "The best LiteRT pick for the 8087 port." },
+    { id: "qwen3-0.6b-litert", title: "Qwen3 0.6B (LiteRT-LM)", name: "Qwen3-0.6B.litertlm", size: 613722264, kind: "litertlm", role: "chat", licence: "Apache-2.0", why: "The port's shipped default." },
+    { id: "qwen3.5-4b", title: "Qwen3.5 4B Q4_K_M", name: "Qwen3.5-4B-Q4_K_M.gguf", size: 2740937888, kind: "gguf", role: "chat", licence: "Apache-2.0", why: "The strongest small all-rounder." },
+    { id: "qwen3-embedding-0.6b", title: "Qwen3 Embedding 0.6B Q8_0", name: "Qwen3-Embedding-0.6B-Q8_0.gguf", size: 639150592, kind: "gguf", role: "embedding", licence: "Apache-2.0", why: "Core's search embeddings." }];
+
   function start(method, argsJson, cb) {
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var id = a.id || method;
@@ -183,6 +212,22 @@
       else if (method === "ports.deep") r = { ok: true, ports: [{ port: 8080, health: "UP", pid: 12345, ctx: 8192, anonMb: 2310, fileMb: 8900, model: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", foreign: false }, { port: 8081, health: "DOWN", pid: -1, ctx: 0, anonMb: 0, fileMb: 0, model: "", foreign: false }, { port: 8084, health: "UP", pid: 12399, ctx: 2048, anonMb: 380, fileMb: 330, model: "embeddinggemma-300m-Q8_0.gguf", foreign: false }] };
       else if (method === "ports.stop") r = { ok: true, note: "stop sent to " + a.port };
       else if (method === "ports.fetch") r = { ok: true, note: "Qwen3-0.6B.litertlm already here" };
+      else if (method === "ports.models") r = mdlState();
+      else if (method === "ports.change") r = mdlSet(Number(a.port), String(a.value));
+      else if (method === "ports.undo") { var uh = mdl.presets[String(a.port)]; if (uh && uh.length > 1) { uh.pop(); r = { ok: true, note: "UNDONE " + a.port }; } else r = { ok: true, note: "NOTHING " + a.port }; }
+      else if (method === "ports.shipped") { var sh = mdl.presets[String(a.port)]; if (sh[sh.length - 1] !== mdl.shipped[String(a.port)]) sh.push(mdl.shipped[String(a.port)]); r = { ok: true, note: "SHIPPED " + a.port }; }
+      else if (method === "ports.get") {
+        var ce = a.id ? mdlCat.filter(function (x) { return x.id === a.id; })[0] : null, gn = ce ? ce.name : String(a.link || "").replace(/[?#].*$/, "").split("/").pop();
+        if (!ce && !/^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/(resolve|blob)\/[^/]+\/.+\.(gguf|litertlm)$/.test(String(a.link || ""))) r = { ok: false, why: "not a link to one file on huggingface.co (…/resolve/… or …/blob/…)" };
+        else { if (!mdl.files.some(function (f) { return f.name === gn; })) mdl.files.push({ name: gn, size: ce ? ce.size : 1000000000 }); var gs = mdlSet(Number(a.port), gn); r = gs.ok ? { ok: true, note: "OK " + gn + " · now " + a.port + "'s model; Core starts it" } : { ok: false, why: "downloaded, but not set: " + gs.why }; }
+      }
+      else if (method === "ports.files") {
+        var fi = mdl.files.map(function (f) { return f.name; }).indexOf(a.name), ti = mdl.trash.map(function (f) { return f.name; }).indexOf(a.name), st = mdlState();
+        if (a.op === "trash") { var fu = st.files.filter(function (f) { return f.name === a.name; })[0]; if (!fu) r = { ok: false, why: "NOFILE " + a.name }; else if (fu.users.length) r = { ok: false, why: "INUSE " + a.name + " " + fu.users.join(",") }; else { mdl.trash.push(mdl.files.splice(fi, 1)[0]); r = { ok: true, note: "TRASHED " + a.name }; } }
+        else if (a.op === "restore") { if (ti < 0) r = { ok: false, why: "NOFILE " + a.name }; else { mdl.files.push(mdl.trash.splice(ti, 1)[0]); r = { ok: true, note: "RESTORED " + a.name }; } }
+        else if (a.op === "empty") { r = { ok: true, note: "EMPTIED " + mdl.trash.length }; mdl.trash = []; }
+        else r = { ok: true, note: "CANCELLED " + a.name };
+      }
       else if (method === "elev.pair") r = String(a.code || "").length === 6 ? { ok: true, note: "paired" } : { ok: false, note: "the pairing code has six digits" };
       else r = { ok: false, why: "not connected" };
       if (typeof W[cb] === "function") W[cb](JSON.stringify(r));

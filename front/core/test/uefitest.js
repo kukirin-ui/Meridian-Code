@@ -37,7 +37,7 @@ function page(search) {
   c.window = c; c.globalThis = c; vm.createContext(c);
   /* the theme module itself needs a real page; this stand-in publishes through the same MeridianData.pub the page hands it */
   c.MeridianTheme = Object.assign({}, engine(), { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, preview() { } });
-  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js", "core-theme-studio.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js", "core-theme-studio.js", "core-models.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   /* a click on the first button whose attribute matches, as the page's own delegated handler sees it */
   c.click = function (attr, val) {
     const re = new RegExp("<button[^>]*" + attr + '="' + (val || '[^"]*') + '"[^>]*>');
@@ -165,5 +165,38 @@ p.c.click("data-au-power", "on");
 ok(/Start listening/.test(p.html()), "On again: she is where she was, nothing starts by itself");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
-console.log(fails ? fails + " failed" : "all passed");
-process.exit(fails ? 1 : 0);
+/* Boot's model control (core-models.js): any model on any port, every change taken back from the app */
+(async function () {
+  const wait = () => new Promise((r) => setTimeout(r, 450));
+  const m = page("?mock=1&ready=1");
+  m.c.coreView("boot"); await wait(); m.c.coreView("boot");
+  ok(/Model \(on the phone\)/.test(m.html()) && /Models on the phone/.test(m.html()) && /data-mdl-pick="8087"/.test(m.html()), "Boot: each port's own model, and the model folder", (m.html().match(/8087 · litert[\s\S]{0,900}/) || [""])[0]);
+  m.c.click("data-mdl-pick", "8087");
+  const pk = m.html();
+  ok(/data-mdl-use="Qwen3-0\.6B\.litertlm"/.test(pk) && !/data-mdl-use="old-test\.gguf"/.test(pk), "the chooser offers only this port's kind of file (.litertlm here)");
+  ok(/data-mdl-get="gemma-4-e2b-litert"/.test(pk) && !/data-mdl-get="qwen3\.5-4b"/.test(pk) && /data-mdl-link="8087"/.test(pk), "the catalog's LiteRT models, and a field for any Hugging Face link");
+  m.c.click("data-mdl-get", "gemma-4-e2b-litert"); await wait(); await wait();
+  ok(/now 8087's model/.test(m.html()) && /gemma-4-E2B-it\.litertlm · ctx/.test(m.html()) && /Undo last change/.test(m.html()), "Download and use: the file is checked, becomes the port's model, and can be undone", (m.html().match(/8087 · litert[\s\S]{0,700}/) || [""])[0]);
+  m.c.click("data-mdl-undo", "8087"); await wait(); await wait();
+  ok(/UNDONE 8087/.test(m.html()) && /Qwen3-0\.6B\.litertlm · ctx/.test(m.html()), "Undo takes it back");
+  m.c.document.querySelector = () => ({ value: "https://example.com/model.litertlm" });
+  m.c.click("data-mdl-getlink", "8087"); await wait();
+  ok(/Not downloaded: not a link to one file on huggingface\.co/.test(m.html()), "a link that is not one Hugging Face file is refused with the reason");
+  m.c.document.querySelector = () => ({ value: "https://huggingface.co/someone/my-model/blob/main/mine.litertlm" });
+  m.c.click("data-mdl-getlink", "8087"); await wait(); await wait();
+  ok(/mine\.litertlm · ctx/.test(m.html()), "any Hugging Face model by its link becomes the port's model");
+  m.c.click("data-mdl-shipped", "8087"); await wait(); await wait();
+  ok(/SHIPPED 8087/.test(m.html()) && /Qwen3-0\.6B\.litertlm · ctx/.test(m.html()), "Back to the shipped preset");
+  m.c.click("data-mdl-trash", "old-test\\.gguf"); await wait(); await wait();
+  ok(/TRASHED old-test\.gguf/.test(m.html()) && /data-mdl-restore="old-test\.gguf"/.test(m.html()), "Remove puts an unused file in the trash");
+  ok(!/data-mdl-trash="MiniCPM5/.test(m.html()), "a file a port uses has no Remove");
+  m.c.click("data-mdl-restore", "old-test\\.gguf"); await wait(); await wait();
+  ok(/RESTORED old-test\.gguf/.test(m.html()) && /data-mdl-trash="old-test\.gguf"/.test(m.html()), "and Restore brings it back");
+  m.c.click("data-mdl-trash", "old-test\\.gguf"); await wait(); await wait();
+  m.c.click("data-mdl-empty", "1");
+  ok(/Tap again: delete/.test(m.html()) && /data-mdl-restore/.test(m.html()), "Empty the trash asks a second tap first");
+  m.c.click("data-mdl-empty", "1"); await wait(); await wait();
+  ok(/EMPTIED 1/.test(m.html()) && !/data-mdl-restore/.test(m.html()), "only then is it deleted");
+  console.log(fails ? fails + " failed" : "all passed");
+  process.exit(fails ? 1 : 0);
+})();

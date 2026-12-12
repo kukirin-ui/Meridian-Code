@@ -113,6 +113,18 @@
       "from": "engine/port-preset/script/check.sh"
     },
     {
+      "path": "engine/port-preset/script/set.sh",
+      "from": "engine/port-preset/script/set.sh"
+    },
+    {
+      "path": "engine/port-preset/script/change.sh",
+      "from": "engine/port-preset/script/change.sh"
+    },
+    {
+      "path": "engine/model-catalog/script/models.sh",
+      "from": "engine/model-catalog/script/models.sh"
+    },
+    {
       "path": "ports/8080/preset.env",
       "from": "ports/8080/conf/preset.env"
     },

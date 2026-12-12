@@ -404,7 +404,10 @@ install_ports() {
     stop-port/script/stop.sh \
     port-health/script/health.sh \
     fit/script/decide.sh \
-    port-preset/script/check.sh
+    port-preset/script/check.sh \
+    port-preset/script/set.sh \
+    port-preset/script/change.sh \
+    model-catalog/script/models.sh
   do
     [ -f "$M/engine/$rel" ] || { rm -rf "$tmp"; echo "FAILED the engine scripts are not in Core's bundle"; return 1; }
   done
@@ -418,6 +421,8 @@ install_ports() {
       b=$(sed -n "s/^BUILD='\([^']*\)'.*/\1/p" "$src" | head -n 1)
       if [ "$b" = litert ]; then mkdir -p "$M/ports/$port/dispatch" "$M/ports/$port/cache"; fi
       if [ ! -f "$M/ports/$port/preset.env" ]; then cp "$src" "$M/ports/$port/preset.env" || { rm -rf "$tmp"; return 1; }; fi
+      # the shipped preset, kept beside the phone's own: Core › Boot › "Back to the shipped preset" (port-preset/script/change.sh)
+      cp -f "$src" "$M/ports/$port/preset.shipped" || { rm -rf "$tmp"; return 1; }
     done < "$tmp/presets"
   fi
   rm -rf "$tmp"
