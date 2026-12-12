@@ -262,7 +262,7 @@ public final class RouterTest {
     public void theTableIsThePortsFoldersAndTheJobs() {
         Table t = now();
         assertEquals(8, t.servers.size());
-        int lit = 8087;   /* LiteRT-LM (BUILD litert): a chat port Core owns, started on demand, last in the writing, reading and Aurora chains */
+        int lit = 8087;   /* LiteRT-LM (BUILD litert): a chat port Core owns, started on demand, last in the writing and reading chains. Aurora stops at 8083. */
         assertEquals("litert", t.server(lit).name); assertEquals("chat", t.server(lit).role); assertEquals("demand", t.server(lit).keep);
         int embed = t.byRole("embedding"), rerank = t.byRole("rerank"), search = t.byRole("search"), chat = t.byRole("chat");
         assertTrue(embed > 0 && rerank > 0 && search > 0 && chat > 0);
@@ -284,6 +284,14 @@ public final class RouterTest {
         assertTrue(t.job("helper").chain());
         assertEquals(t.job("chat").ports[0], t.job("helper").ports[0]);
         assertEquals(t.job("chat").ports[1], t.job("helper").ports[1]);
+        /* Aurora asks 8080, then 8081, then 8082, then 8083 only while that server is up. 8087 is not in her chain. */
+        assertEquals(4, t.job("aurora").ports.length);
+        assertEquals(8080, t.job("aurora").ports[0]);
+        assertEquals(8081, t.job("aurora").ports[1]);
+        assertEquals(8082, t.job("aurora").ports[2]);
+        assertEquals(8083, t.job("aurora").ports[3]);
+        assertEquals(lit, t.job("read").ports[t.job("read").ports.length - 1]);
+        assertEquals(lit, t.job("write").ports[t.job("write").ports.length - 1]);
         int reranks = 0; for (Table.Server s : t.servers) if ("rerank".equals(s.role)) reranks++;
         assertEquals(1, reranks);
         assertNotNull(t.server(search));
