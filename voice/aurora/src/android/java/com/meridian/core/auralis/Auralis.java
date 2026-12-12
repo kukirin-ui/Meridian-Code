@@ -77,7 +77,11 @@ public final class Auralis {
         JSONObject a;
         try { a = new JSONObject(json == null ? "{}" : json); } catch (Exception e) { a = new JSONObject(); }
         long now = System.currentTimeMillis();
-        if (!meridian.voice.aurora.AuroraPower.allows(op, AuralisKeep.enabled(c))) return no(meridian.voice.aurora.AuroraPower.OFF).put("off", true);
+        if (!meridian.voice.aurora.AuroraPower.allows(op, AuralisKeep.enabled(c))) {
+            JSONObject off = no(meridian.voice.aurora.AuroraPower.OFF);
+            try { off.put("off", true); } catch (Exception ignored) { }
+            return off;
+        }
         Learning.Learner L = learner(c);
         try {
             synchronized (L) {

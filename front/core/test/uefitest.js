@@ -8,18 +8,36 @@ const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 400) : "")); if (!c) fails++; };
 
+/* the theme engine's own colour arithmetic (contrast, fixes, one-colour palettes, the cleaner), from the real module */
+function engine() {
+  const e = { console, document: { documentElement: { style: { setProperty() { } }, setAttribute() { } }, addEventListener() { }, querySelector() { return null; }, createElement() { return { style: {}, getContext() { return null; } }; }, head: { appendChild() { } } },
+    location: { search: "" }, navigator: {}, localStorage: { getItem() { return null; }, setItem() { } }, setTimeout, clearTimeout, matchMedia() { return { matches: false, addEventListener() { } }; }, addEventListener() { } };
+  e.window = e; vm.createContext(e);
+  vm.runInContext(fs.readFileSync(K.web("meridian-theme.js"), "utf8"), e, { filename: "meridian-theme.js" });
+  const T = e.MeridianTheme, o = {};
+  ["contrast", "readable", "fromSeed", "clean", "ink", "mix"].forEach(function (k) { o[k] = T[k]; });
+  return o;
+}
+
 function page(search) {
   const store = {}, attrs = {}, classes = new Set(), props = {};
   const pageEl = { innerHTML: "" };
   const root = { setAttribute(k, v) { attrs[k] = String(v); }, removeAttribute(k) { delete attrs[k]; }, style: { setProperty(k, v) { props[k] = v; } },
     classList: { toggle(c, on) { if (on) classes.add(c); else classes.delete(c); } } };
-  let clicks = null;
-  const document = { readyState: "complete", documentElement: root, addEventListener(t, f) { if (t === "click") clicks = f; }, getElementById(id) { return id === "page" ? pageEl : null; } };
+  let clicks = null; const inputs = {};
+  /* querySelector answers the studio's own inputs and text box from the drawn page: their value attribute or text */
+  const query = function (sel) {
+    const m = /^\[([\w-]+)\]$/.exec(sel); if (!m) return null;
+    const tag = pageEl.innerHTML.match(new RegExp("<(input|textarea)[^>]*" + m[1] + '="[^"]*"[^>]*>([^<]*)')); if (!tag) return null;
+    const v = (tag[0].match(/value="([^"]*)"/) || [])[1];
+    return { value: tag[1] === "textarea" ? tag[2].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : v };
+  };
+  const document = { readyState: "complete", documentElement: root, addEventListener(t, f) { if (t === "click") clicks = f; else inputs[t] = f; }, getElementById(id) { return id === "page" ? pageEl : null; }, querySelector: query };
   const c = { console, document, location: { search }, navigator: {}, localStorage: { getItem(k) { return k in store ? store[k] : null; }, setItem(k, v) { store[k] = String(v); } }, setTimeout, clearTimeout };
   c.window = c; c.globalThis = c; vm.createContext(c);
   /* the theme module itself needs a real page; this stand-in publishes through the same MeridianData.pub the page hands it */
-  c.MeridianTheme = { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, contrast() { return 7; } };
-  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "mock-core.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  c.MeridianTheme = Object.assign({}, engine(), { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, preview() { } });
+  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js", "core-theme-studio.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   /* a click on the first button whose attribute matches, as the page's own delegated handler sees it */
   c.click = function (attr, val) {
     const re = new RegExp("<button[^>]*" + attr + '="' + (val || '[^"]*') + '"[^>]*>');
@@ -27,6 +45,11 @@ function page(search) {
     const at = {}; m[0].replace(/([\w-]+)="([^"]*)"/g, function (_, k, v) { at[k] = v.replace(/&quot;/g, '"').replace(/&amp;/g, "&"); });
     const b = { disabled: / disabled/.test(m[0]), getAttribute(k) { return at[k]; }, hasAttribute(k) { return k in at; }, closest() { return b; } };
     clicks({ target: b });
+  };
+  /* a slider or colour as the page's input/change handlers see it */
+  c.input = function (attr, path, value, type) {
+    const b = { value: String(value), getAttribute(k) { return k === attr ? path : null; }, hasAttribute(k) { return k === attr; }, closest() { return b; }, nextElementSibling: { textContent: "" } };
+    inputs[type || "change"]({ type: type || "change", target: b });
   };
   return { c, html: () => pageEl.innerHTML, attrs, classes, props, store };
 }
@@ -82,7 +105,7 @@ ok(/Tap again to stop/.test(p.html()), "Stop asks for a second tap");
 p.c.coreView("knowledge");
 ok(/The Mind/.test(p.html()) && /Proven fixes/.test(p.html()) && /OBSERVED/.test(p.html()) && /425 cards and skills/.test(p.html()), "Knowledge: the Mind by kind and trust, what upkeep would find, the fix library");
 p.c.coreView("theme");
-ok(/Meridian's own/.test(p.html()) && /Open-project palettes/.test(p.html()) && /Dracula/.test(p.html()) && /MIT/.test(p.html()), "Theme: Meridian's looks and the credited palettes with their licence");
+ok(/Meridian(&#39;|')s own/.test(p.html()) && /Open-project palettes/.test(p.html()) && /Dracula/.test(p.html()) && /MIT/.test(p.html()), "Theme: Meridian's looks and the credited palettes with their licence");
 const di = (p.html().match(/data-look="(\d+)"[^>]*><b>[^<]*Dracula/) || [])[1];
 p.c.click("data-look", di);
 p.c.coreView("exit");
@@ -90,6 +113,41 @@ ok(/Suite theme/.test(p.html()) && /now → Dracula/.test(p.html()), "a chosen t
 p.c.click("data-save", "1");
 const th = JSON.parse(p.c.MeridianCore.call("theme.current", "{}"));
 ok(th && th.name === "Dracula" && th.v === 1, "Save publishes it for the suite (prm.theme)", JSON.stringify(th));
+p.c.coreView("theme");
+ok(/Theme Studio/.test(p.html()) && /data-ts-tab="colors"/.test(p.html()) && /data-ts-tab="share"/.test(p.html()) && /Readable/.test(p.html()), "Theme Studio: the editors' tabs, a preview card and the contrast check", p.html().slice(-900));
+p.c.click("data-ts-tab", "colors");
+ok(/From one colour/.test(p.html()) && /data-ts-col="colors\.accent2"/.test(p.html()) && /data-ts-col="colors\.bad"/.test(p.html()), "Colours: one-colour palette and the nine colours");
+p.c.click("data-ts", "seed");
+ok(/Palette made from #/.test(p.html()) && /From #/.test(p.html()), "one colour makes the whole palette", p.html().slice(-600));
+p.c.input("data-ts-col", "colors.text", "#222222");
+ok(/✕ text/.test(p.html()) && /data-ts-fix="text"/.test(p.html()), "an unreadable text colour is flagged with its ratio and a fix");
+p.c.click("data-ts-fix", "text");
+ok(!/data-ts-fix="text"/.test(p.html()), "Fix makes it readable");
+p.c.click("data-ts-tab", "shape");
+p.c.click("data-ts-set", "shape\\.buttons");
+p.c.input("data-ts-rng", "shape.radius", 6, "input");
+p.c.click("data-ts-tab", "fx");
+p.c.input("data-ts-rng", "fx.glass", 0.5);
+p.c.click("data-ts-tab", "bg");
+ok(/data-ts-prev/.test(p.html()) || /Meridian: each app/.test(p.html()), "Background: the kinds, with a moving preview for the drawn ones");
+p.c.click("data-ts-v", "&quot;nebula&quot;");
+ok(/data-ts-prev="1"/.test(p.html()) && /data-ts-col="bg\.c1"/.test(p.html()), "a drawn background shows its preview and its three colours");
+p.c.click("data-ts-tab", "apps");
+p.c.click("data-ts-app", "gaming");
+p.c.input("data-ts-col", "colors.accent", "#ff2266");
+p.c.click("data-ts-tab", "share");
+ok(/u-json/.test(p.html()) && /&quot;gaming&quot;/.test(p.html()), "Share: the whole theme as text, one app's changes in it");
+p.c.click("data-ts", "paste");
+ok(/Loaded/.test(p.html()), "the theme's own text pastes back", p.html().slice(-500));
+p.c.coreView("exit");
+p.c.click("data-save", "1");
+const tz = JSON.parse(p.c.MeridianCore.call("theme.current", "{}"));
+ok(tz.seed && tz.colors.text !== "#222222" && tz.shape.buttons === "pill" && tz.shape.radius === 6 && tz.fx.glass === 0.5 && tz.bg.kind === "nebula" && tz.apps.gaming.colors.accent === "#ff2266", "Save publishes every edit: palette, fix, shape, effects, background, one app's accent", JSON.stringify(tz));
+p.c.coreView("theme");
+p.c.click("data-ts", "reset");
+p.c.coreView("exit");
+p.c.click("data-save", "1");
+ok(JSON.parse(p.c.MeridianCore.call("theme.current", "{}")).reset === true, "Back to Meridian publishes the default");
 p.c.coreView("aurora");
 ok(/data-au-power="off"/.test(p.html()) && /Start listening/.test(p.html()) && /Wake word/.test(p.html()) && /Her voice/.test(p.html()), "Aurora: her master switch, listening, wake word, voice, learning and what is on the phone");
 p.c.click("data-au", "start");

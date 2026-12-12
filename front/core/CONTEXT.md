@@ -31,3 +31,9 @@ a worker thread. `?mock=1` still runs the page without Java.
 ## Page
 
 `web/assets.json` points at front/theme (including the shared Tweaks scheme, meridian-tw.css and meridian-tw.js), front/shell's watch and core/secrets. It does not copy those files. The page is one screen per section: Health, Apps, Setup, Upkeep, System. Core's WebView uses the shared LinkGuard for navigation and the shared Crash renderer-recovery circuit breaker; content:// access is disabled. Secrets are loaded before the watch. `core.info` includes the memory line and the battery temperature in tenths of a degree (`BatteryTemp.read`, −1000 when unknown).
+
+The page is drawn as a UEFI setup screen (`web/core-page.js`, styles in `web/core-uefi.css`): EZ Mode, then Advanced Mode tabs (Main, Platform, Monitor, Boot, Health, Knowledge, Apps, Theme, Aurora, Setup, Upkeep, Network, Security, Save & Exit).
+
+### Theme tab: Theme Studio
+
+`web/core-theme-studio.js` (`CoreThemeStudio`) carries the old Core's Theme Studio (Clean-Meridian `apps/core/web/hub-theme.js`) into the frame. Tabs: Looks (Meridian's own, its scenes, the credited open-project palettes from third/themes), Colours (nine colours, or a palette from one colour through `MeridianTheme.fromSeed`), Effects, Shape, Type, Icons (the packs in front/theme's `meridian-icons.js`), Background (with a live preview through `MeridianTheme.preview`), Per app (`draft.apps[app]`), Credits, Share (the theme as text, cleaned by `MeridianTheme.clean` when pasted). The contrast line uses `MeridianTheme.readable`; each failure has a Fix button. The draft is `pend.theme` in core-page.js and is published on Save & Exit (`MeridianTheme.publish` → `data.pub` → `prm.theme`). Changing the Meridian default part by part starts from Meridian's own colours (the scene's accents on black). Core's own screen is never themed by it; only the preview card and canvas are.

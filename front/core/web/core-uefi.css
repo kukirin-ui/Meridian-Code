@@ -141,3 +141,17 @@ html[data-uefi] .tw-empty { border: 1px dashed var(--u-line2); border-radius: 0;
 html.u-nolights .u-box::before, html.u-nolights .u-run, html.u-still .u-box::before, html.u-still .u-run { animation: none; opacity: 0; }
 html.u-still * { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { html[data-motion-auto] .u-box::before, html[data-motion-auto] .u-run { animation: none; opacity: 0; } }
+
+/* Theme Studio (core-theme-studio.js): the theme's own colours appear only inside the preview card and swatches */
+.u-sw { display: inline-block; width: 10px; height: 10px; margin-left: 2px; border: 1px solid var(--u-line); }
+.u-prev { padding: 12px; margin: 8px 0; border: 1px solid var(--u-line2); }
+.u-rng { display: flex; align-items: center; gap: 10px; margin: 4px 0 2px; }
+.u-rng input { flex: 1; accent-color: var(--u-a); }
+.u-rng b { font: 11px/1 var(--u-mono); color: var(--u-a); min-width: 44px; text-align: right; }
+.u-col { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--u-line); }
+.u-col input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--u-line2); background: transparent; }
+.u-col span { flex: 1; } .u-col code { font: 10.5px/1 var(--u-mono); color: var(--u-mut); }
+.tw-seg.u-wrap { display: flex; flex-wrap: wrap; } .tw-seg.u-wrap button { flex: 1 1 auto; }
+.u-icons { display: flex; gap: 14px; margin: 8px 0; color: var(--u-a); } .u-icons svg { width: 22px; height: 22px; }
+.u-bgprev { display: block; width: 100%; height: 120px; margin: 8px 0; border: 1px solid var(--u-line2); }
+.u-json { width: 100%; box-sizing: border-box; background: transparent; color: var(--u-fg); border: 1px solid var(--u-line2); font: 11px/1.4 var(--u-mono); padding: 8px; }
