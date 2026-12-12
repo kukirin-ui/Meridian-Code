@@ -272,4 +272,55 @@ public final class CorePorts {
         if (!un.contains("started again") && !index && WorkService.PROBE.look(port) != Router.Health.UP) start(c, port);
         return new JSONObject().put("ok", true).put("note", last + " · now " + port + "'s model; Core starts it" + (index ? " · the search index is being built again" : "")).toString();
     }
+
+    /* ---------------------------------------------------------------- the search index: progress, what went wrong, the fix */
+
+    /** the first port whose port.json has this role (search, embedding), or 0 */
+    private static int portOf(Context c, String role) throws Exception {
+        String[] dirs = c.getAssets().list("topology/ports");
+        for (String d : dirs == null ? new String[0] : dirs) {
+            if (!d.matches("\\d+")) continue;
+            String pj = Topology.text(c, "topology/ports/" + d + "/port.json");
+            if (pj != null && role.equals(new JSONObject(pj).optString("role"))) return Integer.parseInt(d);
+        }
+        return 0;
+    }
+    private static JSONObject local(int port, String path, String body) throws Exception {
+        java.net.HttpURLConnection k = (java.net.HttpURLConnection) new java.net.URL("http://127.0.0.1:" + port + path).openConnection();
+        k.setConnectTimeout(1500); k.setReadTimeout(4000);
+        if (body != null) { k.setRequestMethod("POST"); k.setDoOutput(true); k.setRequestProperty("Content-Type", "application/json"); k.getOutputStream().write(body.getBytes("UTF-8")); }
+        try (java.io.InputStream in = k.getResponseCode() < 400 ? k.getInputStream() : k.getErrorStream()) {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; int n;
+            while (in != null && (n = in.read(b)) > 0) o.write(b, 0, n);
+            return new JSONObject(o.toString("UTF-8"));
+        } finally { k.disconnect(); }
+    }
+
+    /** the search server's own account of the index (its /health and the build log's last lines); all on the phone */
+    public static String search(Context c) throws Exception {
+        int sp = portOf(c, "search");
+        if (sp == 0) return no("no search port in this build").toString();
+        try {
+            JSONObject h = local(sp, "/health", null);
+            JSONObject b = h.optJSONObject("build");
+            if (b != null && (b.optBoolean("running") || !b.optString("problem").isEmpty())) h.put("log", local(sp, "/buildlog", null).optJSONArray("lines"));
+            return h.put("ok", true).put("port", sp).toString();
+        } catch (Exception e) {
+            return no("the search port " + sp + " does not answer: start it in Boot").put("port", sp).toString();
+        }
+    }
+
+    /** a fix the search server named: resume or fresh (build again), start-embedding (start that port) */
+    public static String searchFix(Context c, String fix) throws Exception {
+        if ("start-embedding".equals(fix)) {
+            int ep = portOf(c, "embedding");
+            return ep == 0 ? no("no embedding port in this build").toString() : start(c, ep);
+        }
+        if (!"resume".equals(fix) && !"fresh".equals(fix)) return no("unknown fix").toString();
+        int sp = portOf(c, "search");
+        try {
+            JSONObject r = local(sp, "/rebuild", "fresh".equals(fix) ? "{\"fresh\":true}" : "{}");
+            return r.put("ok", r.optBoolean("ok")).toString();
+        } catch (Exception e) { return no("the search port " + sp + " does not answer: start it in Boot").toString(); }
+    }
 }

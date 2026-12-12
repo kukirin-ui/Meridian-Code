@@ -234,6 +234,9 @@
         else if (a.op === "empty") { r = { ok: true, note: "EMPTIED " + mdl.trash.length }; mdl.trash = []; }
         else r = { ok: true, note: "CANCELLED " + a.name };
       }
+      else if (method === "search.state") r = { ok: true, port: 8086, ready: false, rows: 3553, model: "Qwen3-Embedding-0.6B-Q8_0.gguf", embedding_model: "embeddinggemma-300M-Q8_0.gguf", rebuilding: false,
+        build: { running: false, done: 412, total: 3553, model: "embeddinggemma-300M-Q8_0.gguf", problem: "The build stopped at 412 of 3553 cards.", fix: "resume" }, log: ["INDEXED 400 / 3553", "INDEXED 412 / 3553", "Incomplete: 412 / 3553"] };
+      else if (method === "search.fix") r = { ok: true, started: true, note: "building the index for embeddinggemma-300M-Q8_0.gguf" };
       else if (method === "elev.pair") r = String(a.code || "").length === 6 ? { ok: true, note: "paired" } : { ok: false, note: "the pairing code has six digits" };
       else r = { ok: false, why: "not connected" };
       if (typeof W[cb] === "function") W[cb](JSON.stringify(r));

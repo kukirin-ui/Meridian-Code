@@ -21,7 +21,7 @@ for f in ("build_vectors.py", "vector-search-server.py"): shutil.copy(SRC / f, c
 cards = [{"id": "c%d" % i, "kind": "fix", "title": t, "problem": t, "body": t} for i, t in enumerate(["alpha beta", "gamma delta", "epsilon zeta"])]
 (root / "shared" / "web" / "knowledge-pack.json").write_text(json.dumps({"cards": cards}))
 
-MODEL = {"name": "/data/models/Qwen3-Embedding-0.6B-Q8_0.gguf", "dim": 16}
+MODEL = {"name": "/data/models/Qwen3-Embedding-0.6B-Q8_0.gguf", "dim": 16, "broken": False}
 SEEN = []
 PREFIXES = ("Instruct: Given a question, retrieve the library card that answers it\nQuery: ", "task: search result | query: ", "title: none | text: ")
 def vec(text):
@@ -41,6 +41,7 @@ class Emb(BaseHTTPRequestHandler):
         self.send_response(404); self.end_headers()
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if MODEL["broken"]: self.send_response(500); self.send_header("Content-Length", "0"); self.end_headers(); return
         SEEN.extend(body["input"])
         self.send({"data": [{"index": i, "embedding": vec(t)} for i, t in enumerate(body["input"])]})
 def free():
@@ -93,6 +94,27 @@ SEEN.clear(); code_, res = search("gamma delta")
 ok(code_ == 200 and res["results"] and res["results"][0]["id"] == "c1" and SEEN[0].startswith(PREFIXES[1]), "searches work again, the question written EmbeddingGemma's way", [res, SEEN[:1]])
 log = (home / ".meridian" / "index-build.log").read_text() if (home / ".meridian" / "index-build.log").exists() else ""
 ok("DONE 3 cards" in log, "the background build wrote its log", log[-300:])
+
+# the build fails (the embedding port answers 500): the server reads its own log and names the fix; Boot's fix runs it
+MODEL.update(name="/data/models/other-embed.gguf", dim=8, broken=True)
+time.sleep(0.8); search("alpha beta")
+for _ in range(250):
+    h = get("/health"); b = h.get("build") or {}
+    if b.get("fix") == "start-embedding": break
+    if not b.get("running"): search("alpha beta")
+    time.sleep(0.2)
+ok(b.get("fix") == "start-embedding" and "did not answer" in b.get("problem", ""), "a failed build: the log is read on the phone and the fix named (the embedding port)", b)
+lines = get("/buildlog").get("lines") or []
+ok(any("500" in l for l in lines), "the log's last lines are there for Boot to show", lines[-3:])
+MODEL["broken"] = False
+req = urllib.request.Request("http://127.0.0.1:%d/rebuild" % sp, data=b'{"fresh": true}', headers={"Content-Type": "application/json"})
+with urllib.request.urlopen(req, timeout=5) as res: rb = json.loads(res.read())
+ok(rb.get("ok") and rb.get("started") and rb.get("model") == "other-embed.gguf", "Start over builds it again for the port's model", rb)
+for _ in range(150):
+    h = get("/health")
+    if h.get("model") == "other-embed.gguf" and h.get("ready"): break
+    time.sleep(0.2)
+ok(h.get("model") == "other-embed.gguf" and h.get("dim") == 8 and not (h.get("build") or {}).get("problem"), "and the fixed index serves, with no problem left", h)
 srv.terminate(); emb.shutdown()
 shutil.rmtree(tmp, ignore_errors=True)
 print(str(fails) + " failed" if fails else "all passed")

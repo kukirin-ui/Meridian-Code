@@ -202,6 +202,16 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Fit is off: a start does not check RAM/.test(m.html()) && /Fit: off/.test(m.html()), "Fit turns off");
   m.c.click("data-ports", "fit"); await wait();
   ok(/Fit is on: a start checks the model fits in RAM/.test(m.html()) && /Fit: on/.test(m.html()), "Fit turns back on");
+  /* the search index: its build's progress, the problem the server read from its log, the fix it names, the log */
+  m.c.coreView("boot"); await wait();
+  const si = (m.html().match(/Search index[\s\S]{0,1600}/) || [""])[0];
+  ok(/412 \/ 3553 cards/.test(si) && /stopped at 412 of 3553/.test(si) && /data-srch-fix="resume"/.test(si) && /Go on with the build/.test(si), "Boot › Search index: how far the build is, what went wrong, and the fix", si);
+  m.c.click("data-srch", "log");
+  ok(/Incomplete: 412 \/ 3553/.test(m.html()) && /Hide log/.test(m.html()), "Show log shows the build log's last lines");
+  m.c.click("data-srch-fix", "fresh");
+  ok(/Tap again: build from zero/.test(m.html()), "Start over asks a second tap first");
+  m.c.click("data-srch-fix", "resume"); await wait(); await wait();
+  ok(/building the index for embeddinggemma/.test(m.html()), "the fix runs and says what it started");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();
