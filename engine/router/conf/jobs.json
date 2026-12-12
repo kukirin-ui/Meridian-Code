@@ -79,6 +79,17 @@
    ],
    "what": "Aurora's open questions"
   },
+  "media": {
+   "kind": "chain",
+   "ports": [
+    8080,
+    8081,
+    8082,
+    8083,
+    8087
+   ],
+   "what": "the media engine: one answer for a picture, a video, a sound, a graphic or a 3D view. Core picks the first chat model that is up"
+  },
   "research": {
    "kind": "chain",
    "ports": [
@@ -193,6 +204,19 @@
     {
      "name": "Ask",
      "job": "aurora"
+    }
+   ]
+  },
+  "media": {
+   "what": "The media engine: the knowledge tree, then one model job, then the stage draws what it knows",
+   "steps": [
+    {
+     "name": "Tree",
+     "tool": "search"
+    },
+    {
+     "name": "Answer",
+     "job": "media"
     }
    ]
   }

@@ -56,7 +56,40 @@ ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
 ok(!/8080|llama-server|\.gguf|eval\(/.test(src), "no port, no model file, and the shown code is not run");
-ok(/data-media-stage/.test(M.html()), "the page has a stage");
+ok(/job: "media"/.test(src), "the model is one Core job, named media");
+ok(/data-media-stage/.test(M.html()) && /data-media-steps/.test(M.html()), "the page has a stage and the steps");
 
-console.log(fails ? fails + " failed" : "all passed");
-process.exit(fails ? 1 : 0);
+function solveTests() {
+  return M.solve("image", "red circle", {
+    tree: function () { return [{ id: "c1", title: "Colour" }]; },
+    model: function (ask, cards) { ok(cards[0] && cards[0].title === "Colour", "the model is handed the card"); return { ok: true, text: "CODE:\nfillCircle(24, 24, 10);\nDRAW:\nred circle\n" }; }
+  }).then(function (r) {
+    ok(r.ok && r.steps.map(function (s) { return s.name; }).join(",") === "Task,Knowledge tree,Model,Stage", "four steps, in order");
+    ok(/Colour/.test(r.steps[1].note) && /media job/.test(r.steps[2].note), "the tree and the model are named in their steps");
+    ok(r.code.indexOf("fillCircle(24, 24, 10);") === 0, "the shown code is the model's");
+    ok(pixels(r.png).at(24, 24)[0] > 180, "the stage still painted the red disc");
+    return M.solve("image", "a cathedral at dusk", {
+      tree: function () { return []; },
+      model: function () { return { ok: true, text: "CODE:\n/* a shader, not a file */\nDRAW:\nNONE\n" }; }
+    });
+  }).then(function (r) {
+    ok(/nothing on this task/.test(r.steps[1].note), "an empty tree is said");
+    ok(/shader/.test(r.code) && /not drawn/.test(r.note) && !/cathedral/.test(r.code), "unknown words stay undrawn; the model's source is shown");
+    return M.solve("image", "a cathedral at dusk", {
+      tree: function () { return []; },
+      model: function () { return { ok: true, text: "CODE:\n/* x */\nDRAW:\nblue square\n" }; }
+    });
+  }).then(function (r) {
+    ok(/DRAW line/.test(r.note) && r.code.indexOf("/* x */") === 0, "the code stays the model's");
+    ok(pixels(r.png).at(20, 20)[2] > 140, "the picture is the blue square from DRAW, not a cathedral");
+    return M.solve("image", "red circle");
+  }).then(function (r) {
+    ok(/not on this page/.test(r.steps[1].note) && /Core is not in this page/.test(r.steps[2].note) && /fillCircle/.test(r.code), "no tree and no Core: the stage still draws");
+    return M.solve("pdf", "x");
+  }).then(function (r) { ok(!r.ok, "solve refuses an unknown kind"); });
+}
+
+solveTests().then(function () {
+  console.log(fails ? fails + " failed" : "all passed");
+  process.exit(fails ? 1 : 0);
+}, function (e) { console.log("FAIL solve threw  | " + (e && e.stack || e)); process.exit(1); });
