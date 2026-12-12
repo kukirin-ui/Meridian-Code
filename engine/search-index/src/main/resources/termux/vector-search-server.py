@@ -6,7 +6,7 @@ The index follows the embedding model. Each index says which model built it; whe
 another model's cards, a rebuild for the new model starts in the background (build_vectors.py, one at a time), and the
 finished index is loaded by itself (its file is replaced in one step, and this server watches its time stamp).
 A question is written the way the index's model wants (build_vectors.prompts)."""
-import argparse, base64, json, math, os, subprocess, sys, threading, time, urllib.request, urllib.error
+import argparse, base64, fcntl, json, math, os, re, subprocess, sys, threading, time, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import build_vectors as pack
@@ -130,9 +130,10 @@ class Embedder:
             self.name = os.path.basename(str(data[0].get("id") or "")) if data else ""
         except Exception: self.name = ""
         return self.name
-    def rebuild(self, model):
+    def rebuild(self, model, now=False):
         """build the index for this model in the background (build_vectors.py takes a lock: one build at a time)"""
-        if not model or time.time() - self.started < 120: return False
+        # not while a build runs (its lock), and a failed one is tried again after 30 s, not at once on every search
+        if not model or (INDEX and builder_running(INDEX)) or (not now and time.time() - self.started < 30): return False
         self.started = time.time()
         log = Path.home() / ".meridian" / "index-build.log"
         try:
@@ -143,6 +144,50 @@ class Embedder:
         except OSError: return False
 
 EMBEDDER = Embedder()
+
+LOG = Path.home() / ".meridian" / "index-build.log"
+
+def build_state(index, stale, embed_ok):
+    """how the index build stands, read from its own files: running (its lock is held), done / total, and what went wrong
+    with the fix for it, from the log's last lines; all on the phone, nothing asked of the network.
+    fix: resume (go on where it stopped), fresh (start over), start-embedding (the embedding port is down), space, setup"""
+    out = {"running": False, "done": 0, "total": 0, "model": "", "problem": "", "fix": ""}
+    if not index: return out
+    vec = index.index_path
+    out["running"] = builder_running(index)
+    try:
+        pg = json.loads(vec.with_suffix(vec.suffix + ".progress.json").read_text(encoding="utf-8"))
+        out.update(done=int(pg.get("completed") or 0), total=int(pg.get("total") or 0), model=str(pg.get("model") or ""))
+    except Exception: pass
+    if out["running"]: return out
+    tail = log_tail(80)
+    last = "\n".join(tail[-25:])
+    if not stale and index.rows and not out["total"]: return out
+    if re.search(r"No space left", last): out.update(problem="The phone ran out of space while building the index.", fix="space")
+    elif re.search(r"knowledge pack|no fix cards|export not found", last): out.update(problem="The knowledge pack is missing: the index has nothing to read.", fix="setup")
+    elif re.search(r"dimension changed|mixed dimensions", last): out.update(problem="The embedding model changed in the middle of the build.", fix="fresh")
+    elif re.search(r"Connection refused|URLError|timed out|Remote end closed|HTTP Error 5", last) or (stale and not embed_ok):
+        out.update(problem="The embedding port did not answer, so the build could not go on.", fix="start-embedding")
+    elif re.search(r"Incomplete", last) or (out["total"] and out["done"] < out["total"]):
+        out.update(problem="The build stopped at %d of %d cards." % (out["done"], out["total"]), fix="resume")
+    elif re.search(r"Traceback|Error", last):
+        bad = [l for l in tail if l.strip()][-1:] or [""]
+        out.update(problem="The build failed: " + bad[0][:200], fix="fresh")
+    elif stale: out.update(problem="The index belongs to another embedding model; its build has not started yet.", fix="resume")
+    return out
+
+def builder_running(index):
+    """build_vectors.py holds the index's lock while it builds"""
+    vec = index.index_path
+    try:
+        with open(vec.with_suffix(vec.suffix + ".lock"), "a") as f:
+            try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); fcntl.flock(f, fcntl.LOCK_UN); return False
+            except OSError: return True
+    except OSError: return False
+
+def log_tail(n):
+    try: return LOG.read_text(encoding="utf-8", errors="replace").splitlines()[-n:]
+    except OSError: return []
 
 
 class Reranker:
@@ -221,6 +266,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204); self.send_header("Access-Control-Allow-Origin", "https://appassets.androidplatform.net"); self.send_header("Vary", "Origin"); self.send_header("Access-Control-Allow-Headers", "Content-Type"); self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS"); self.end_headers()
     def do_GET(self):
+        if self.path == "/buildlog": return self.send_json(200, {"lines": log_tail(60), "log": str(LOG)})
         if self.path != "/health": return self.send_json(404,{"error":"not found"})
         if INDEX: INDEX.refresh()
         st = INDEX.stale() if INDEX and INDEX.rows else None
@@ -230,8 +276,9 @@ class Handler(BaseHTTPRequestHandler):
             with urllib.request.urlopen(EMBED_URL+"/health",timeout=0.4): embed_ok=True
         except Exception: pass
         self.send_json(200,{"ready": bool(INDEX and INDEX.rows and embed_ok and not st), "index": bool(INDEX and INDEX.rows), "embedding":embed_ok, "rerank": RERANK.up(), "dim":INDEX.dim if INDEX else 0, "count":len(INDEX.ids) if INDEX else 0, "pack":INDEX.pack_hash if INDEX else "",
-            "model": INDEX.model if INDEX else "", "embedding_model": EMBEDDER.name, "rebuilding": bool(st)})
+            "model": INDEX.model if INDEX else "", "embedding_model": EMBEDDER.name, "rebuilding": bool(st), "build": build_state(INDEX, st, embed_ok)})
     def do_POST(self):
+        if self.path == "/rebuild": return self.rebuild()
         if self.path != "/search": return self.send_json(404,{"error":"not found"})
         if INDEX: INDEX.refresh()
         if not INDEX or not INDEX.rows: return self.send_json(503,{"error":"index not loaded"})
@@ -246,6 +293,24 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(503,{"error":str(e), "rebuilding":True, "index_model":e.was, "embedding_model":e.now})
         except urllib.error.URLError as e: self.send_json(503,{"error":"embedding service unavailable", "detail":str(e)[:160]})
         except Exception as e: self.send_json(500,{"error":"search failed", "detail":str(e)[:160]})
+    def rebuild(self):
+        """Core › Boot's fixes: go on where the build stopped, or start it over ({"fresh": true}); for the port's model"""
+        if not INDEX: return self.send_json(503, {"error": "index not loaded"})
+        try: body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", "0") or 0), 1024)) or b"{}")
+        except Exception: body = {}
+        model = EMBEDDER.model() or INDEX.model
+        if not model: return self.send_json(503, {"error": "the embedding port does not answer"})
+        vec = INDEX.index_path
+        if body.get("fresh"):
+            for f in (vec.with_suffix(vec.suffix + ".building"), vec.with_suffix(vec.suffix + ".progress.json")):
+                try: f.unlink()
+                except OSError: pass
+        if body.get("fresh") or model != INDEX.model:
+            started = EMBEDDER.rebuild(model, now=True)
+        else:
+            started = False
+        return self.send_json(200, {"ok": True, "started": started, "model": model,
+                                    "note": ("building the index for " + model) if started else "the index already belongs to " + model})
     def log_message(self, fmt, *args): pass
 
 def main():

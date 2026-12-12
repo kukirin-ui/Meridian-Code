@@ -274,6 +274,53 @@
   }
   /* the Boot tab's model control (core-models.js) works through these */
   function modelsCtx() { return { call: call, start: start, draw: function () { if (panel === "boot") draw(); }, note: function (t) { note = t; } }; }
+  /* the search index (port 8086's own account): how far its build is, what went wrong (it reads its log on the phone)
+     and the fix it names; polled every 3 s while a build runs */
+  var srch = { r: null, ask: false, timer: 0, log: false, arm: "" };
+  var FIX = { resume: "Go on with the build", fresh: "Start the build over", "start-embedding": "Start the embedding port" };
+  function searchLook() {
+    if (srch.ask) return; srch.ask = true;
+    start("search.state", {}, function (r) {
+      srch.ask = false; srch.r = r;
+      var b = r && r.build;
+      if (b && b.running && !srch.timer) srch.timer = W.setTimeout(function () { srch.timer = 0; if (panel === "boot") searchLook(); }, 3000);
+      if (panel === "boot") draw();
+    });
+  }
+  function searchBox() {
+    if (!srch.r && !srch.ask) searchLook();
+    var r = srch.r;
+    if (!r) return box("Search index", '<div class="u-note">Reading…</div>');
+    if (!r.ok) return box("Search index", '<div class="u-note">' + esc(r.why || "no answer") + "</div>" + TW().acts('<button type="button" class="tw-b" data-srch="look">Look again</button>'), r.port ? String(r.port) : "");
+    var b = r.build || {}, rows = [["State", r.ready ? "ready" : b.running ? "building" : b.problem ? "needs a fix" : "not ready"], ["Cards", String(r.rows || 0)], ["Index model", r.model || ""], ["Embedding port model", r.embedding_model || ""]];
+    if (b.total) rows.push(["Build", b.done + " / " + b.total + " cards" + (b.model ? " · " + b.model : "")]);
+    var h = kv(rows) + (b.total ? bar(b.done / b.total * 100) : "");
+    if (b.problem) h += '<div class="u-note">' + esc(b.problem) + "</div>";
+    var acts = '<button type="button" class="tw-b" data-srch="look">Look again</button>';
+    if (b.fix && FIX[b.fix]) acts += '<button type="button" class="tw-b pri" data-srch-fix="' + b.fix + '">' + FIX[b.fix] + "</button>";
+    else if (b.fix === "space") h += '<div class="u-note">Free space: Boot › Models › empty the trash, then Look again.</div>';
+    else if (b.fix === "setup") h += '<div class="u-note">Run Setup once: it puts the knowledge pack in place.</div>';
+    if (!b.running && b.fix !== "fresh") acts += '<button type="button" class="tw-b" data-srch-fix="fresh">' + (srch.arm === "fresh" ? "Tap again: build from zero" : "Start over") + "</button>";
+    if (r.log && r.log.length) acts += '<button type="button" class="tw-b" data-srch="log">' + (srch.log ? "Hide log" : "Show log") + "</button>";
+    h += TW().acts(acts);
+    if (srch.log && r.log) h += TW().pre(r.log.join("\n"));
+    return box("Search index", h, String(r.port || ""));
+  }
+  function searchClick(b) {
+    if (b.hasAttribute("data-srch")) {
+      var w = b.getAttribute("data-srch");
+      if (w === "log") srch.log = !srch.log; else { srch.r = null; searchLook(); }
+      draw(); return true;
+    }
+    if (b.hasAttribute("data-srch-fix")) {
+      var f = b.getAttribute("data-srch-fix");
+      if (f === "fresh" && srch.arm !== "fresh" && !(srch.r && srch.r.build && srch.r.build.fix === "fresh")) { srch.arm = "fresh"; draw(); return true; }
+      srch.arm = ""; note = FIX[f] + "…"; draw();
+      start("search.fix", { fix: f }, function (r) { note = r && r.ok ? (r.note || "done") : "Not done: " + ((r && r.why) || "no answer"); srch.r = null; searchLook(); if (panel === "boot") draw(); });
+      return true;
+    }
+    return false;
+  }
   function drawBoot() {
     if (!bridge()) return disconnected();
     var s = call("ports.state", {});
@@ -301,6 +348,7 @@
       if (CM) h += CM.panel(p);
     });
     if (CM) h += CM.storage();
+    h += searchBox();
     if (note) h += TW().pre(note);
     return h;
   }
@@ -735,6 +783,7 @@
       return;
     }
     if (W.CoreModels && W.CoreModels.click(b, modelsCtx())) return;
+    if (searchClick(b)) return;
     if (b.hasAttribute("data-port-start")) {
       var sp = Number(at("data-port-start")), sr = call("ports.start", { port: sp });
       var sn = sr && sr.ok ? (fitOn === false ? "Fit is off: Core starts " + sp + " without a RAM check" : sr.note) : "";
