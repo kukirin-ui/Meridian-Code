@@ -1,0 +1,4 @@
+#!/bin/sh
+# coder run
+echo "PAGE coder: page code, it runs inside Parallel; coder.py is installed by the page into ~/.meridian/cache/agent-coder"
+exit 0

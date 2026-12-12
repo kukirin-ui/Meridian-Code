@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "agent",
+ "id": "coder",
+ "name": "Coder",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Parallel's Coder page: Write new (Code on request) and Work on a project, an agent that edits a project folder in Termux the way a coding agent does: the system gathers and checks by itself (no model), the model plans and edits through a small tool set, every change is checked, asked for and can be undone.",
+ "after": [],
+ "web_after": [
+  "bus/ports",
+  "fixer/sandbox"
+ ],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Parallel's Coder page: Write new (Code on request) and Work on a project, an agent that edits a project folder in Termux the way a coding agent does: the system gathers and checks by itself (no model), the model plans and edits through a small tool set, every change is checked, asked for and can be undone."
+}

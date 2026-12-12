@@ -1,0 +1,131 @@
+/* The Coder on a real project folder: coder.py runs in a real shell (a stand-in for Termux, its own home folder) and a
+   scripted model answers. It gathers by itself, plans, reads, a wrong edit is refused, a syntax-breaking edit is put back,
+   finish waits for a passing check, the owner allows or refuses, a second model reviews, the outcome goes to Core, Undo
+   puts everything back, and nothing outside the project folder is read.   node tools/test_stations.js agent/coder */
+"use strict";
+const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
+globalThis.window = globalThis;
+require(path.join(__dirname, "..", "web", "meridian-coder.js"));
+const C = globalThis.MeridianCoder;
+let fails = 0;
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 600) : "")); if (!c) fails++; };
+
+/* ---------------------------------------------------------------- the reply form */
+let p = C.parse("<think>hmm</think>\n```\nTOOL: read\nPATH: src/a.py\nFROM: 3\nTO: 9\n```");
+ok(p.tool === "read" && p.args.path === "src/a.py" && p.args.from === "3" && p.args.to === "9", "a read, with thinking and a code fence around it", p);
+p = C.parse("TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a - b\n=======\n    return a + b\n>>>>>>> REPLACE\nTOOL: finish");
+ok(p.tool === "edit" && p.args.search === "    return a - b" && p.args.replace === "    return a + b", "an edit's SEARCH/REPLACE block; only the first call counts", p);
+p = C.parse("TOOL: write\nPATH: new.py\n<<<<<<< CONTENT\nprint(1)\n>>>>>>> END");
+ok(p.tool === "write" && p.args.text === "print(1)\n", "a new file", p);
+ok(C.parse("TOOL: rm\nPATH: x").error === "there is no tool rm" && C.parse("I will read the file").error && C.parse("TOOL: read").error === "read needs PATH:", "not a tool call is said, never guessed");
+ok(/root ::= "TOOL: " tool/.test(C.grammar()) && /"finish"/.test(C.grammar()), "a llama.cpp grammar holds the reply to the form");
+
+/* ---------------------------------------------------------------- a real folder, a real shell */
+const home = fs.mkdtempSync(path.join(os.tmpdir(), "coder-"));
+const proj = path.join(home, "projects", "calc");
+function fresh() {
+  fs.rmSync(proj, { recursive: true, force: true }); fs.mkdirSync(proj, { recursive: true });
+  fs.writeFileSync(path.join(proj, "calc.py"), "def add(a, b):\n    return a - b\n\n\ndef mul(a, b):\n    return a * b\n");
+  fs.writeFileSync(path.join(proj, "MERIDIAN.md"), "# calc\nCheck: python3 -c \"import calc; assert calc.add(2, 3) == 5 and calc.mul(2, 3) == 6\" && echo PASS\n");
+}
+fs.writeFileSync(path.join(home, "secret.txt"), "not for the model\n");
+const ran = [];
+function env(replies, extra) {
+  const asked = [], records = [];
+  return {
+    asked: asked, records: records,
+    job: function (cmd) {
+      ran.push(cmd);
+      try { return Promise.resolve({ out: cp.execSync(cmd, { shell: "/bin/sh", env: Object.assign({}, process.env, { HOME: home }), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), code: 0 }); }
+      catch (e) { return Promise.resolve({ out: String(e.stdout || "") + String(e.stderr || ""), code: e.status || 1 }); }
+    },
+    ask: function (job, body) {
+      asked.push({ job: job, body: body });
+      if (extra && extra.ask) { const r = extra.ask(job, body); if (r) return Promise.resolve(r); }
+      if (job === "judge") return Promise.resolve({ ok: true, text: "OK" });
+      if (/You plan coding work/.test(body.messages[0].content)) return Promise.resolve({ ok: true, text: "1. Read calc.py\n2. Fix add\n3. Run the check" });
+      const r = replies.shift();
+      return Promise.resolve(r === undefined ? { ok: true, text: "TOOL: finish\nSUMMARY: out of script" } : { ok: true, text: r });
+    },
+    cards: function () { return Promise.resolve("CARD c1 [VERIFIED] add returns the sum"); },
+    record: function (port, data) { records.push({ port: port, data: data }); }
+  };
+}
+const ROOT = "~/projects/calc";
+const READ = "TOOL: read\nPATH: calc.py";
+const WRONG = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a minus b\n=======\n    return a + b\n>>>>>>> REPLACE";
+const FIX = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\nreturn a - b\n=======\nreturn a + b\n>>>>>>> REPLACE";
+const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n=======\n    return (a * b\n>>>>>>> REPLACE";
+
+(async function () {
+  /* 1 everything automatic: the whole path */
+  fresh();
+  let e = env([READ, "TOOL: read\nPATH: ../../secret.txt", WRONG, BREAK, FIX, "TOOL: tick\nSTEP: 2", "TOOL: finish\nSUMMARY: add adds"]);
+  let s = C.session({ root: ROOT, task: "fix add in calc.py so it returns the sum", mode: "all" }, e);
+  let st = await s.start();
+  const msgs = s._msgs(), all = msgs.map((m) => m.content).join("\n");
+  ok(st.status === "done" && /add adds/.test(st.note), "the run ends done, with the model's summary", st.note);
+  ok(fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a + b"), "the file is fixed");
+  ok(/PROJECT NOTES \(MERIDIAN\.md\)/.test(msgs[1].content) && /calc\.py \(\d+ lines\)/.test(msgs[1].content) && /1: def add/.test(msgs[1].content) && /FILES THE TASK POINTS AT: calc\.py/.test(msgs[1].content) && /CARD c1/.test(msgs[1].content), "gathered without a model: notes, the map with definitions, the files the task points at, the cards", msgs[1].content.slice(0, 900));
+  ok(/CHECK NOW \(before your changes\): fails/.test(msgs[1].content), "the check ran before any change, and failed");
+  ok(st.plan.length === 3 && st.plan[1].done && !st.plan[0].done, "the plan is the task list; tick marks a step", st.plan);
+  ok(/outside the project folder: \.\.\/\.\.\/secret\.txt/.test(all) && !/not for the model/.test(all), "nothing outside the project folder is read");
+  ok(/edit refused: the SEARCH text is not in the file/.test(all), "an edit that matches nothing is refused, with the reason");
+  ok(/the edit was put back: it breaks the file's syntax: line \d+/.test(all) && fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a * b"), "an edit that breaks the syntax is put back by itself");
+  ok(st.turns.length === 1 && /-    return a - b\n\+    return a \+ b/.test(st.changed["calc.py"]), "the fix kept its indentation (matched with indentation ignored) and is one undoable change", st.changed["calc.py"]);
+  ok(st.lastCheck && st.lastCheck.ok && /PASS/.test(st.lastCheck.out), "finish ran the check after the last change: it passes");
+  ok(e.asked.some((a) => a.job === "judge") && st.review === "OK", "a second model (judge) reviewed the diff");
+  ok(e.asked.filter((a) => a.job === "agent").length >= 2 && e.asked.every((a) => a.job === "agent" || a.job === "judge"), "only jobs are named: agent plans and edits, judge reviews");
+  ok(e.records.length === 1 && e.records[0].port === "evr.outcome" && e.records[0].data.reward === 1 && e.records[0].data.learner === "parallel", "the outcome goes to Core", e.records);
+  await s.undoAll();
+  ok(fs.readFileSync(path.join(proj, "calc.py"), "utf8").includes("return a - b"), "Undo all puts the file back");
+
+  /* 2 finish before the work: refused while the check fails */
+  fresh();
+  e = env(["TOOL: finish\nSUMMARY: nothing to do", READ, FIX, "TOOL: finish\nSUMMARY: fixed"]);
+  st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
+  ok(st.status === "done" && e.asked.some((a) => a.job === "agent" && /finish refused: the check fails/.test(JSON.stringify(a.body.messages))), "finish is refused while the check fails, and the model is told why");
+
+  /* 3 the owner decides: an edit waits for Allow with its diff, a command waits too; No is said to the model */
+  fresh();
+  const seen = [];
+  e = env([READ, FIX, "TOOL: run\nCMD: rm -rf /", "TOOL: finish\nSUMMARY: fixed"]);
+  s = C.session({ root: ROOT, task: "fix add", mode: "ask", onChange: function (x) {
+    if (!x.pending || seen.indexOf(x.pending) >= 0) return;
+    seen.push(x.pending); const pd = x.pending;
+    setTimeout(function () { s.allow(!/rm -rf/.test(pd.title)); }, 0);
+  } }, e);
+  st = await s.start();
+  const edit = seen.filter((x) => x.kind === "edit")[0], cmds = seen.filter((x) => x.kind === "run").map((x) => x.title);
+  ok(edit && /Change calc\.py/.test(edit.title) && /\+    return a \+ b/.test(edit.preview), "an edit waits for Allow and shows its diff first", seen);
+  ok(cmds.some((t) => /rm -rf/.test(t)) && cmds.filter((t) => /Run the project's check/.test(t)).length >= 2, "commands wait too, the project's check included", cmds);
+  ok(/the owner said no to this command/.test(JSON.stringify(s._msgs())) && st.status === "done", "No is said to the model, and the work goes on");
+
+  /* 4 a server that takes no grammar: dropped once, the run goes on */
+  fresh();
+  let refused = 0;
+  e = env([READ, FIX, "TOOL: finish\nSUMMARY: ok"], { ask: function (job, body) { if (job === "agent" && body.grammar) { refused++; return { ok: false, why: "HTTP 400: failed to parse grammar" }; } } });
+  st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
+  ok(refused === 1 && st.status === "done" && !st.grammar, "a refused grammar is dropped once and the run goes on");
+
+  /* 5 a model that cannot keep the form stops the run, it is not guessed */
+  fresh();
+  st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, env(["I think we should fix it", "Sure!", "Let me look"])).start();
+  ok(st.status === "failed" && /three replies that were not a tool call/.test(st.note) && st.outcome === undefined, "three replies outside the form stop the run", st.note);
+
+  /* 6 the page: two tabs, Code on request in Write new */
+  const h = C.html({ writeNew: '<section id="gncode">CG</section>' });
+  ok(/data-cd-tab="project"/.test(h) && /data-cd-tab="new"/.test(h) && /<section id="cdnew" hidden><section id="gncode">CG<\/section>/.test(h) && /data-cd-start/.test(h) && /Ask before every change/.test(h), "the page: Work on a project, and Write new holding Code on request");
+
+  /* 7 a whole file larger than one job: sent in parts */
+  fresh();
+  const big = "x = 1\n".repeat(16000);
+  e = env(["TOOL: write\nPATH: big.py\n<<<<<<< CONTENT\n" + big + ">>>>>>> END", READ, FIX, "TOOL: finish\nSUMMARY: ok"]);
+  ran.length = 0;
+  st = await C.session({ root: ROOT, task: "fix add", mode: "all" }, e).start();
+  ok(fs.readFileSync(path.join(proj, "big.py"), "utf8") === big && ran.every((c) => c.length < 100000), "a file larger than one job goes in parts, every job under the runner's limit");
+
+  fs.rmSync(home, { recursive: true, force: true });
+  console.log(fails ? fails + " failed" : "all passed");
+  process.exit(fails ? 1 : 0);
+})().catch(function (e) { console.log("FAIL threw " + (e && e.stack || e)); process.exit(1); });
