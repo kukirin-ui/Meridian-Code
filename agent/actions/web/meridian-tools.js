@@ -43,7 +43,7 @@
   var LIST = [
     fn("run_command", "Run a shell command on the phone in Termux, as the owner. Its output comes back in the next message. Deleting, flashing, rebooting or pushing waits for the owner's tap.",
       { command: { type: "string", minLength: 1, maxLength: 16384, description: "the command, as typed in Termux" } }, ["command"]),
-    fn("write_file", "Create or replace a file with its whole content. It is checked first (Python compiles, shell parses, JavaScript and JSON parse), the old file is backed up, and a failed check comes back to fix.",
+    fn("write_file", "Create or replace a file with its whole content. It is checked first with that language's own tool when the phone has it (Python, JavaScript, JSON, shell, C, C++, Java, Go, Rust, Ruby, Lua, PHP, TypeScript, Kotlin); if the tool is not installed the file is still written and the reply says so. The old file is backed up, and a failed check comes back to fix.",
       { path: { type: "string", minLength: 1, maxLength: 512, pattern: "^[^\\s]+$", description: "the file's path, ~/ for Termux's home" }, content: { type: "string", maxLength: 2097152, description: "the whole file, at most 2 MiB" } }, ["path", "content"]),
     fn("build_program", "Have a whole program written, tested and delivered: Parallel writes it with its tests, runs them in its Sandbox, repairs what fails, saves the working program in Termux and sends the result back.",
       { language: { type: "string", enum: LANGS }, description: { type: "string", minLength: 1, maxLength: 8000, description: "what the program must do" } }, ["language", "description"])

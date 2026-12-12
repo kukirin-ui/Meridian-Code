@@ -28,10 +28,10 @@
                llama-server gets a GBNF grammar of the form, always (2.6.33): a line that thinks may think first, inside
                <think>...</think>, and the grammar then still asks for the CAUSE line and the block.
                Models, in order: a model set with setModel() (Code on request's runner), Chat's engines through Meridian
-               Core (prm.engine, a Core "http" job, the way Chat itself asks them), then
+               Core (prm.engine; one MeridianJobs request per line, job fix, helper or judge; Core picks the server), then
                the online model (3.0.00: Chat's online seat, through Chat; Parallel holds no key).
                Local models need Meridian Core: its work service makes the request to llama-server. Core is woken and
-               waited for (CORE_WAIT_MS) before a request counts as refused.
+               waited for (CORE_WAIT_MS) before a request counts as refused; a refused start is tried once more.
                Model lines by memory (2.6.31; Core does it since 3.0.37): line(role) has Core start a line, which stops
                the other on-demand lines first only when the phone's free memory cannot hold it next to them, so a phone that holds one model still runs the ladder. There is no model-size
                limit: each line's model is whatever is picked in Chat; only the phone's free memory decides.
@@ -606,14 +606,27 @@
       })();
     });
   }
-  function coreStart(kind, id, spec) {
-    return coreWait().then(function () {
-      if (W.MeridianWork.start(kind, id, spec) === "ok") return;
-      return coreWait().then(function () { if (W.MeridianWork.start(kind, id, spec) !== "ok") throw new Error(CORE_NEED + " Core answered but did not take the request twice; open Meridian Core once, then try again."); });
+  /* one Core job through MeridianJobs, after the same wake ping and one retry a direct start used to do.
+     o.timeoutMs may be a function: it is read after the ping, so the wait for Core is not the model's time.
+     Resolves MeridianJobs' record, or rejects with the old words when Core will not take the request. */
+  function coreJob(kind, req, o) {
+    o = o || {};
+    var J = W.MeridianJobs;
+    if (!J || typeof J.run !== "function") return Promise.reject(new Error(CORE_NEED + " This page has no MeridianJobs."));
+    function once() {
+      var ms = typeof o.timeoutMs === "function" ? o.timeoutMs() : o.timeoutMs;
+      return J.run(kind, req, { prefix: o.prefix, timeoutMs: ms });
+    }
+    return coreWait().then(once).then(function (r) {
+      if (r && r.err === "Meridian Core did not take the request.") return coreWait().then(once);
+      return r;
+    }).then(function (r) {
+      if (r && r.err === "Meridian Core did not take the request.") throw new Error(CORE_NEED + " Core answered but did not take the request twice; open Meridian Core once, then try again.");
+      return r;
     });
   }
-  /* Chat's engine through Core: a Core "http" job to its OpenAI-style /v1/chat/completions, read back from the
-     tlm.work.parallel port (as Chat's coreAnswer does). p.grammar makes llama-server decode under the reply form's grammar.
+  /* Chat's engine through Core: MeridianJobs sends the OpenAI-style body; Core's ModelGate picks the server for the job.
+     p.grammar makes llama-server decode under the reply form's grammar.
      Thinking is switched off unless the line thinks: a small thinking model otherwise spends the whole token budget thinking
      and never reaches the answer. */
   /* a request's deadline: ASK_MS, or less when the case's own deadline (p.deadline, the ladder's time budget) is nearer */
@@ -621,54 +634,47 @@
   /* 3.0.30: each line is a job of Core's routing table (docs/ports.json models): 1 fix, 2 helper, 3 judge. Core picks the
      server; this file never names a port in a request (the line management below still starts and stops Chat's servers) */
   var LINE_JOB = { fixer: "fix", helper: "helper", judge: "judge" };
+  /* the model's text, or the same rejection the old poll raised (down, late, dropped, a cut-off HTTP answer) */
+  function answerFrom(r, who) {
+    if (!r) throw new Error(who + " did not answer.");
+    var err = String(r.err || "");
+    if (/^No answer in \d+ s\.$/.test(err)) { var t = new Error(who + " did not answer in time."); t.late = true; throw t; }
+    if (/^no-model:/.test(err)) { var dn = new Error(who + " is not running (" + err.slice(10, 160) + ")"); dn.down = true; throw dn; }
+    if (!r.ok) {
+      if (Number(r.code) >= 400 && err === "HTTP " + r.code) throw new Error(who + " answered HTTP " + r.code + ".");
+      throw dropped(err) ? dropErr(who, err) : new Error(err || (who + " did not answer."));
+    }
+    try {
+      var m = (((JSON.parse(r.text || "{}").choices || [])[0] || {}).message) || {};
+      /* thinking that came back apart from the answer is kept wrapped, so an answer-less reply can be told apart */
+      return String(m.content || "") || (m.reasoning_content ? "<think>" + m.reasoning_content + "</think>" : "");
+    } catch (e3) { throw new Error(who + " sent something that is not an answer."); }
+  }
   /* a GET through Core (empty body) on a line's server, for the adapter list; resolves { ok, text }, never rejects */
-  function coreGetFx(job) { return function (u) {
-    var id = "fg" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    return coreStart("http", id, JSON.stringify({ job: job, path: "/lora-adapters", body: "" })).then(function () {
-      return new Promise(function (resolve) {
-        var n = 0, t = setInterval(function () {
-          var rec = null; try { var e = W.MeridianBus.read("tlm.work.parallel", id); rec = e ? e.data : null; } catch (e2) { rec = null; }
-          if ((rec && rec.state !== "running") || ++n > 20) { clearInterval(t); resolve({ ok: !!(rec && rec.state === "done" && !(rec.code >= 400)), text: rec ? String(rec.text || "") : "" }); }
-        }, 500);
-      });
+  function coreGetFx(job) { return function () {
+    return coreJob("http", { job: job, path: "/lora-adapters", body: "" }, { timeoutMs: 10000, prefix: "fg" }).then(function (r) {
+      return { ok: !!(r && r.ok), text: r ? String(r.text || "") : "" };
     }, function () { return { ok: false, text: "" }; });
   }; }
   function askCore(p, eng, role) {
     var job = LINE_JOB[role || "fixer"] || "fix";
-    var id = "fx" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), who = p.label || "Chat's model", lim = until(p);
+    var who = p.label || "Chat's model";
     var body = { model: eng.name || "local", stream: false, temperature: p.temperature != null ? p.temperature : (p.preset === "reason-small" || p.preset === "reason" ? 0.6 : p.preset === "coder" ? 0.2 : 0.2), max_tokens: p.maxTokens || 2048,
       /* 2.6.21: llama-server stops writing by itself before our deadline. A request we give up on otherwise keeps the
          model's only slot busy until max_tokens, and every request behind it times out too. llama-server applies the
          limit to the writing phase once the answer has a line break. */
-      t_max_predict_ms: Math.max(15000, lim - Date.now() - 8000),
+      t_max_predict_ms: Math.max(15000, until(p) - Date.now() - 8000),
       cache_prompt: true, chat_template_kwargs: { enable_thinking: !!p.think }, messages: [{ role: "system", content: p.system }, { role: "user", content: p.user }] };
     if (p.grammar) body.grammar = p.grammar;
     /* 3.0.00: the fixer adapter on Chat's server when there is one; none = the plain base (eng.url only keys its list) */
     var lora = MeridianPage.need("adapters") ? MeridianPage.need("adapters").lora(String(eng.url), (p.lang && MeridianPage.need("adapters").codeSlot(p.lang)) || (p.file && MeridianPage.need("adapters").codeSlot(p.file)) || "fixer-shell", coreGetFx(job)) : Promise.resolve(null);
-    return lora.then(function (l) { if (l) body.lora = l; }, function () { }).then(function () { return coreStart("http", id, JSON.stringify({ job: job, path: "/v1/chat/completions", body: JSON.stringify(body) })); }).then(function () {
-      lim = until(p);   /* the wait for Core is not the model's time, but the case's deadline still holds */
-      return new Promise(function (resolve, reject) {
-        var timer = setInterval(function () {
-          var rec = null; try { var e = W.MeridianBus.read("tlm.work.parallel", id); rec = e ? e.data : null; } catch (e2) { rec = null; }
-          if (rec && rec.state !== "running") {
-            clearInterval(timer);
-            if (rec.state !== "done") {
-              /* 3.0.30: Core found the line's server not running (no-model): the ladder loads the line, then asks again */
-              if (/^no-model:/.test(String(rec.err || ""))) { var dn = new Error(who + " is not running (" + String(rec.err).slice(10, 160) + ")"); dn.down = true; reject(dn); return; }
-              reject(dropped(rec.err) ? dropErr(who, rec.err) : new Error(rec.err || who + " did not answer.")); return;
-            }
-            if (Number(rec.code) >= 400) { reject(new Error(who + " answered HTTP " + rec.code + ".")); return; }
-            try {
-              var m = (((JSON.parse(rec.text || "{}").choices || [])[0] || {}).message) || {};
-              /* thinking that came back apart from the answer is kept wrapped, so an answer-less reply can be told apart */
-              resolve(String(m.content || "") || (m.reasoning_content ? "<think>" + m.reasoning_content + "</think>" : ""));
-            } catch (e3) { reject(new Error(who + " sent something that is not an answer.")); }
-            return;
-          }
-          if (Date.now() > lim) { clearInterval(timer); try { W.MeridianWork.cancel(id); } catch (e4) { } var t = new Error(who + " did not answer in time."); t.late = true; reject(t); }
-        }, 700);
+    return lora.then(function (l) { if (l) body.lora = l; }, function () { }).then(function () {
+      return coreJob("http", { job: job, path: "/v1/chat/completions", body: JSON.stringify(body) }, {
+        prefix: "fx",
+        /* the case's deadline, measured after Core has answered; under a second left still fails as late, not as a 15 min wait */
+        timeoutMs: function () { var left = until(p) - Date.now(); return left < 1000 ? 1000 : left; }
       });
-    });
+    }).then(function (r) { return answerFrom(r, who); });
   }
   /* 3.0.00: the online model is Chat's online seat, asked through Chat (meridian-cloud.js): the system and user parts go as
      they are, the text comes back as it is. Parallel holds no key. No grammar here. */
@@ -693,16 +699,13 @@
   function roleEngine(role) { var e = engine(); return role === "fixer" || !role ? e : e && e[role] && e[role].url ? e[role] : null; }
   /* Core's "wake" job for this line's port; resolves { out } with the start's own words (READY, UP, STOPPED, NOMEM, NOWAKE) */
   function coreWake(role, asRole) {
-    var e = roleEngine(asRole || role), port = e ? portOf(e.url) : 0, id = "fw" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var e = roleEngine(asRole || role), port = e ? portOf(e.url) : 0;
     if (!port) return Promise.resolve({ out: "NOWAKE" });
-    return coreStart("wake", id, JSON.stringify({ job: String(port) })).then(function () {
-      return new Promise(function (resolve) {
-        var t0 = Date.now(), t = setInterval(function () {
-          var rec = null; try { var x = W.MeridianBus.read("tlm.work.parallel", id); rec = x ? x.data : null; } catch (x2) { rec = null; }
-          if (rec && rec.state !== "running") { clearInterval(t); resolve({ out: String(rec.text || "") + (rec.state === "done" ? "" : "\n" + String(rec.err || "")) }); return; }
-          if (Date.now() - t0 > LINE_MS) { clearInterval(t); try { W.MeridianWork.cancel(id); } catch (x3) { } resolve({ out: "line " + ROLE_N[role] + " was still starting after " + (LINE_MS / 1000) + " s" }); }
-        }, 700);
-      });
+    return coreJob("wake", { job: String(port) }, { timeoutMs: LINE_MS, prefix: "fw" }).then(function (r) {
+      var err = String(r && r.err || "");
+      if (/^No answer in \d+ s\.$/.test(err) && !(r && r.text)) return { out: "line " + ROLE_N[role] + " was still starting after " + (LINE_MS / 1000) + " s" };
+      if (r && r.ok) return { out: String(r.text || "") };
+      return { out: String(r && r.text || "") + (err ? "\n" + err : "") };
     });
   }
   function line(role) {
@@ -970,7 +973,7 @@
   D.fixCandidates = fixCandidates;
   D.fix = { setModel: setModel, slice: function (c) { var f = (c.files || []).map(function (x) { return { path: String(x.path), L: String(x.broken || "").split("\n") }; }); return makeSlice(c, f); },
             parse: function (raw, ctx) { return parseReply(raw, ctx); }, prepare: function (c, o) { return prepare(c, o || {}); }, prompt: prompt, grammar: grammarFor, temps: TEMPS.slice(),
-            roles: roles, seatsWhy: seatsWhy, line: line, lineDone: lineDone, coreWait: coreWait, coreNeed: CORE_NEED,
+            roles: roles, seatsWhy: seatsWhy, line: line, lineDone: lineDone, ask: ask, coreWait: coreWait, coreNeed: CORE_NEED,
             modelIntelligence: { recommend: recommendModels, complexity: taskComplexity, calibration: calibration, recordOutcome: recordModelOutcome,
               contextBudget: function (p, role) { var e = roleEngine(role || "fixer"); return fitModelContext(p || {}, e, role || "fixer"); } },
             /* file:line places an error names, innermost first for a Python traceback; files: [{ path }] */

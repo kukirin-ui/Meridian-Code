@@ -22,8 +22,13 @@ const ME_SENSITIVE = /(^|\/)\.[^\/]+(\/|$)|key|token|secret|passw|credential|lea
    base64, so no quoting in it can break the shell. A target outside the home folder waits for the owner's tap. */
 const ME_CHECKS = {
   py: 'python3 -m py_compile "$F"', sh: 'bash -n "$F" && { command -v shellcheck >/dev/null 2>&1 && shellcheck -S error "$F" || true; }', bash: 'bash -n "$F"',
-  js: 'node --check "$F"', mjs: 'node --check "$F"', json: 'python3 -m json.tool "$F" >/dev/null',
-  c: 'clang -fsyntax-only "$F"', cpp: 'clang++ -fsyntax-only "$F"', kt: '', html: '', md: '', txt: ''
+  js: 'node --check "$F"', mjs: 'node --check "$F"', cjs: 'node --check "$F"', json: 'python3 -m json.tool "$F" >/dev/null',
+  c: 'clang -fsyntax-only "$F"', cpp: 'clang++ -fsyntax-only "$F"', cc: 'clang++ -fsyntax-only "$F"', cxx: 'clang++ -fsyntax-only "$F"',
+  java: 'javac -encoding UTF-8 -d "$S" "$F"', go: 'gofmt -e "$F"', rs: 'rustc --edition 2021 --crate-type lib --emit=metadata --out-dir "$S" "$F"',
+  rb: 'ruby -c "$F"', lua: 'luac -p "$F"', php: 'php -l "$F"',
+  ts: 'tsc --pretty false --noEmit --target ES2020 --module commonjs --strict false --skipLibCheck "$F"',
+  tsx: 'tsc --pretty false --noEmit --target ES2020 --module commonjs --strict false --skipLibCheck --jsx preserve "$F"',
+  kt: 'kotlinc -d "$S" "$F"', html: '', md: '', txt: ''
 };
 let xShown = null;
 /* 3.0.00 Me mode: the owner's message is the owner's permission. A ```termux block runs without a tap, except what
@@ -93,7 +98,7 @@ function meFileJob(target, content) {
   const cmd = [
     'S="$HOME/.meridian/sandbox/$(date +%Y%m%d-%H%M%S)-$$"; B="$HOME/.meridian/backup/$(date +%Y%m%d-%H%M%S)"; T=' + q(tgt).replace(/^'\$HOME\//, '"$HOME"\'/') + '; F="$S/' + name + '"',
     'mkdir -p "$S" && printf %s ' + q(b64) + ' | base64 -d > "$F" || { echo "WRITE FAILED"; exit 3; }',
-    chk ? 'if ! command -v ' + tool + ' >/dev/null 2>&1; then echo "NOT CHECKED: ' + tool + ' is not installed (pkg install ' + ({ python3: "python", node: "nodejs", clang: "clang", "clang++": "clang", bash: "bash" }[tool] || tool) + ')"; elif ! OUT=$( ' + chk + ' 2>&1 ); then echo "CHECK FAILED (' + ext + '): $T"; echo "$OUT" | tail -40; echo "The file was not written. Fix it and send the whole file again."; exit 1; fi' : 'echo "No checker for .' + (ext || "(none)") + ': not checked"',
+    chk ? 'if ! command -v ' + tool + ' >/dev/null 2>&1; then echo "NOT CHECKED: ' + tool + ' is not installed (pkg install ' + ({ python3: "python", node: "nodejs", clang: "clang", "clang++": "clang", bash: "bash", javac: "openjdk-21", gofmt: "golang", rustc: "rust", ruby: "ruby", luac: "lua54", php: "php" }[tool] || tool) + ')"; elif ! OUT=$( ' + chk + ' 2>&1 ); then echo "CHECK FAILED (' + ext + '): $T"; echo "$OUT" | tail -40; echo "The file was not written. Fix it and send the whole file again."; exit 1; fi' : 'echo "No checker for .' + (ext || "(none)") + ': not checked"',
     'mkdir -p "$(dirname "$T")"; if [ -e "$T" ]; then mkdir -p "$B" && cp -p "$T" "$B/" && echo "Backup: $B/$(basename "$T")"; fi',
     'cp "$F" "$T" && echo "' + (chk ? "CHECK OK" : "WRITTEN") + ': $T ($(wc -c < "$T") bytes)"'
   ].join("\n");

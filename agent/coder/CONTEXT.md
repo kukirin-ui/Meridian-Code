@@ -33,7 +33,9 @@ changes a project folder in Termux the way a coding agent does.
 - SEARCH/REPLACE edits (Aider's default format), with Aider's fallback that ignores indentation and trailing spaces and
   gives the file's indentation back. An edit must match exactly one place.
 - An edit that breaks the file's syntax is put back at once (SWE-agent's linter guard); search answers are short lines
-  (SWE-agent found more context per match confuses the model).
+  (SWE-agent found more context per match confuses the model). The file's own tool is used when it is installed
+  (Python, JSON, node, sh, javac, gcc or clang, g++, gofmt, rustc, ruby, luac, php, tsc, kotlinc). A missing tool is
+  not a fault, and no parser is invented.
 - Old tool results are shortened when the conversation grows past the budget, without a model.
 
 ## Models
