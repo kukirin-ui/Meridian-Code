@@ -76,6 +76,18 @@ const fat = D.scene(many);
 ok(fat.ok && fat.scene.ops.length === 89 && !fat.why, "a diagram under 1024 marks is drawn, not refused", fat.why + " " + (fat.scene && fat.scene.ops.length));
 const word = D.scene({ schemaVersion: 1, kind: "architecture", entities: [{ id: "a", label: "Čćžšđ-longer-than-twelve" }], relations: [] });
 ok(word.ok && word.scene.ops.some((o) => o.op === "text" && o.text === "Čćžšđ-longer-than-twelve"), "a label is not cut to 12 letters");
+/* the picture follows the layout: a wide diagram is wide, a huge one is shrunk to the painter's 2048 a side */
+const wide = { schemaVersion: 1, kind: "workflow", entities: [], relations: [] };
+for (let i = 0; i < 12; i++) { wide.entities.push({ id: "w" + i, order: i }); if (i) wide.relations.push({ from: "w" + (i - 1), to: "w" + i }); }
+const ws = D.scene(wide), wideLay = D.layout(wide);
+let wx = 0, wy = 0; wideLay.nodes.forEach((nd) => { wx = Math.max(wx, nd.x + nd.w); wy = Math.max(wy, nd.y + nd.h); });
+ok(ws.ok && ws.scene.scale === 1 && ws.scene.w === wx + 20 && ws.scene.h === wy + 20 && ws.scene.w > 2 * ws.scene.h, "a wide diagram's picture is its layout's size, not a squeezed square", JSON.stringify({ w: ws.scene.w, h: ws.scene.h, lay: [wx, wy] }));
+const wpic = D.paint(wide);
+ok(wpic.ok && wpic.png.slice(0, 8) === "iVBORw0K", "the painter draws the wide picture whole");
+const long = { schemaVersion: 1, kind: "workflow", entities: [], relations: [] };
+for (let i = 0; i < 60; i++) { long.entities.push({ id: "l" + i, order: i }); if (i) long.relations.push({ from: "l" + (i - 1), to: "l" + i }); }
+const ls = D.scene(long);
+ok(ls.ok && ls.scene.scale < 1 && ls.scene.w <= 2048 && ls.scene.h <= 2048 && ls.scene.w >= 2000, "past 2048 a side the picture is shrunk to fit, not cut", JSON.stringify({ w: ls.scene.w, h: ls.scene.h, s: ls.scene.scale }));
 const huge = { schemaVersion: 1, kind: "architecture", entities: [], relations: [] };
 for (let i = 0; i < 342; i++) huge.entities.push({ id: "n" + i, label: "N" + i });
 for (let i = 0; i < 341; i++) huge.relations.push({ from: "n" + i, to: "n" + (i + 1) });
