@@ -206,6 +206,12 @@ public class CoreActivity extends Activity {
                     return com.meridian.core.auralis.Auralis.handle(c, op, args == null ? "{}" : args.toString(), "core").toString();
                 }
                 /* the suite's theme (prm.theme): Core's page is its only publisher (front/theme meridian-theme.js publishes through data.pub) */
+                /* J10 the wallpaper's accent (Android 12+'s dynamic colour), for Theme Studio's "From my wallpaper" */
+                case "wallpaper.colour": {
+                    if (android.os.Build.VERSION.SDK_INT < 31) return new JSONObject().put("ok", false).put("why", "Wallpaper colours need Android 12 or newer.").toString();
+                    int col = c.getColor(android.R.color.system_accent1_500);
+                    return new JSONObject().put("ok", true).put("hex", String.format(java.util.Locale.ROOT, "#%06x", col & 0xFFFFFF)).toString();
+                }
                 case "theme.current": { String th = com.meridian.core.data.FamilyDataProvider.portData(c, "prm.theme", null); return th == null ? "null" : th; }
                 case "data.pub": {
                     if (!"prm.theme".equals(a.optString("port"))) return no("Core's page publishes only the theme here");

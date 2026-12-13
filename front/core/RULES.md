@@ -57,3 +57,6 @@ What this station must always and never do, and what checks each rule.
    state, in words from Core's own readings, read off the main thread; Android refreshes it every 30 minutes and a tap on
    the readings reads them again.  
    Checked by: node tools/test_stations.js front/core (uefitest.js); care/health GlanceTest for the words
+18. Theme Studio's From my wallpaper makes a palette from the accent Android 12+ picked from the wallpaper, staged until
+   Save like any palette; Meridian's theme stays the default, and older Android is told it needs 12.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js)
