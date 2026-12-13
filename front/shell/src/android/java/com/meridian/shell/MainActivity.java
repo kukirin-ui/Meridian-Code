@@ -16,6 +16,7 @@ import android.webkit.WebViewClient;
 import java.util.ArrayList;
 import java.util.List;
 import meridian.front.shell.LinkGuard;
+import meridian.front.shell.Opener;
 import meridian.front.shell.Page;
 import meridian.front.shell.ShellApp;
 import meridian.front.shell.SystemBars;
@@ -31,6 +32,7 @@ public class MainActivity extends Activity {
     public Page page;
     public TermuxBridge termux;
     public FamilyPrefs.Link family;
+    public Opener opener;
     ShellApp app;
     ConnectivityManager.NetworkCallback net;
 
@@ -77,6 +79,8 @@ public class MainActivity extends Activity {
         family = new FamilyPrefs.Link(this, web);
         web.addJavascriptInterface(family, "MeridianFamily");
         web.addJavascriptInterface(new CoreLink(this), "MeridianCoreLink");
+        opener = new Opener(page);
+        web.addJavascriptInterface(opener, "MeridianOpen");
         app = findApp();
         if (app != null) app.attach(this, web);
         com.meridian.port.Port.attach(web);
@@ -97,6 +101,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { net = null; }
         termux.askAtStart();
         linkedFrom(getIntent());
+        opener.from(getIntent());
     }
 
     /** the page reads the network again */
@@ -120,7 +125,7 @@ public class MainActivity extends Activity {
             v -> { if (v == null || !v.contains("true")) moveTaskToBack(true); });
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); linkedFrom(i); if (app != null) app.newIntent(this, i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); linkedFrom(i); if (opener != null) opener.from(i); if (app != null) app.newIntent(this, i); }
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) window(); }
 
     @Override protected void onResume() {

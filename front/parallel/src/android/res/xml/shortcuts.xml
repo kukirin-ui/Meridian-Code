@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app's icon: these shortcuts. Each opens meridian://open/<id>; front/shell Opener keeps it until the
+     page's MeridianShortcut takes it (front/shell/web/meridian-open.js). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="coder" android:enabled="true" android:icon="@drawable/ic_shortcut_coder"
+        android:shortcutShortLabel="@string/shortcut_coder" android:shortcutLongLabel="@string/shortcut_coder_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.meridian.parallel"
+            android:targetClass="com.meridian.shell.MainActivity" android:data="meridian://open/coder"/>
+    </shortcut>
+    <shortcut android:shortcutId="fixer" android:enabled="true" android:icon="@drawable/ic_shortcut_fixer"
+        android:shortcutShortLabel="@string/shortcut_fixer" android:shortcutLongLabel="@string/shortcut_fixer_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.meridian.parallel"
+            android:targetClass="com.meridian.shell.MainActivity" android:data="meridian://open/fixer"/>
+    </shortcut>
+    <shortcut android:shortcutId="media" android:enabled="true" android:icon="@drawable/ic_shortcut_media"
+        android:shortcutShortLabel="@string/shortcut_media" android:shortcutLongLabel="@string/shortcut_media_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.meridian.parallel"
+            android:targetClass="com.meridian.shell.MainActivity" android:data="meridian://open/media"/>
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app shortcuts' labels (res/xml/shortcuts.xml). -->
+<resources>
+    <string name="shortcut_coder">Coder</string>
+    <string name="shortcut_coder_long">Open the Coder</string>
+    <string name="shortcut_fixer">Fixer</string>
+    <string name="shortcut_fixer_long">Open the Fixer</string>
+    <string name="shortcut_media">Media</string>
+    <string name="shortcut_media_long">Open Media</string>
+</resources>

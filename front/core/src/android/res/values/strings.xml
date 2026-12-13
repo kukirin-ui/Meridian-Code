@@ -141,4 +141,10 @@
     <string name="fam_priority_normal">Normal</string>
     <string name="fam_priority_working">Applying…</string>
     <string name="fam_priority_core">This phone</string>
+
+    <!-- app shortcuts (res/xml/shortcuts.xml) -->
+    <string name="shortcut_health">Health</string>
+    <string name="shortcut_health_long">Open Core’s Health</string>
+    <string name="shortcut_aurora">Aurora</string>
+    <string name="shortcut_aurora_long">Open Aurora</string>
 </resources>

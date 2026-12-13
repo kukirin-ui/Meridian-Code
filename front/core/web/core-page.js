@@ -939,6 +939,8 @@
   }
   W.firstPanel = firstPanel;
   W.coreView = show;
+  /* long-press Core's icon: Health, Aurora; Core's Aurora tile opens "aurora" too (front/shell meridian-open.js) */
+  if (W.MeridianShortcut) W.MeridianShortcut.ready({ health: function () { W.coreView("health"); }, aurora: function () { if (W.MeridianAurora) W.MeridianAurora.open(); } });
   W.coreMode = function (m) { mode = m === "adv" ? "adv" : "ez"; draw(); };
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

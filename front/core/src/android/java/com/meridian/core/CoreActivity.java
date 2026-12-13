@@ -1,6 +1,7 @@
 package com.meridian.core;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -23,6 +24,8 @@ import com.meridian.port.Crash;
 import meridian.hardware.battery.BatteryTemp;
 import meridian.front.shell.SystemBars;
 import meridian.front.shell.LinkGuard;
+import meridian.front.shell.Opener;
+import meridian.front.shell.Page;
 
 import org.json.JSONObject;
 
@@ -37,6 +40,7 @@ import java.util.concurrent.Executors;
  */
 public class CoreActivity extends Activity {
     private WebView web;
+    private Opener opener;
     private final ExecutorService work = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-page"); t.setDaemon(true); return t; });
 
     @Override protected void onCreate(Bundle saved) {
@@ -59,10 +63,16 @@ public class CoreActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "MeridianCore");
+        opener = new Opener(new Page(this, web));
+        web.addJavascriptInterface(opener, "MeridianOpen");
         MemoryGovernor.attachWebView(web);
         web.loadUrl("file:///android_asset/www/index.html");
         work.execute(() -> Maintenance.keepSearch(getApplicationContext()));
+        opener.from(getIntent());
     }
+
+    /** an icon shortcut or the Aurora tile while Core is open (singleTask) */
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (opener != null) opener.from(i); }
 
     /* a page not on screen draws nothing: its lights, graphs and timers stop (a game in front, the screen off) */
     @Override protected void onPause() {
