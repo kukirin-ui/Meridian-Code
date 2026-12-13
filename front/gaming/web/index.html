@@ -1006,11 +1006,13 @@ function esc(s) {
     return "&" + "quot;";
   });
 }
-/* Core first (DUPLICATES C7): what the phone is comes from Core's profile (MeridianPlatform, prm.platform). Memory, swap
-   and the GPU clock come from Core's readings (MeridianTelemetry, tlm.phone) while they are fresh, and so do CPU load
-   (cpuPct, load1) and network rates (rx, tx) once Core has published them. Gaming's own reader (MeridianPhone.status/probe)
-   still gives what Core does not publish (RAM Plus, zram, battery current, display) and everything when Core is not there.
-   p.from / s.from say which one a value came from. */
+/* Connected, Core knows everything (2026-12-13): Core reads the phone once for the whole suite and publishes it on tlm.phone:
+   what any app may read (hardware/system PhoneRead: probe, status) and what only its elevated helper can (the thermal HAL,
+   the clocks, the battery service). While that reading is fresh Gaming reads nothing itself. What the phone is comes from
+   Core's profile (MeridianPlatform, prm.platform). Standalone (no Core, or Core not reading), Gaming takes the same
+   PhoneRead in its own process (MeridianPhone.status/probe): what an app can read without ADB; whatever needs Core says so.
+   p.from / s.from say where a value came from. */
+function coreReading() { try { const d = window.MeridianTelemetry && MeridianTelemetry.fresh(); return d && d.probe ? d : null; } catch (e) { return null; } }
 function coreCaps() { try { const c = window.MeridianPlatform && MeridianPlatform.caps(); return c && (c.soc || c.gpu) ? c : null; } catch (e) { return null; } }
 function coreFacts(s) {
   const c = coreCaps(); if (!s || !c) return s;
@@ -1036,13 +1038,17 @@ function coreLive(p) {
   return p;
 }
 function phone() {
-  try { statusCache = JSON.parse(MeridianPhone.status()); } catch (e) {}
+  const d = coreReading();
+  if (d && d.status) statusCache = Object.assign({}, d.status);
+  else try { statusCache = JSON.parse(MeridianPhone.status()); } catch (e) {}
   return coreFacts(statusCache);
 }
 function live() {
   const now = Date.now();
   if (now - probeAt < 240 && probeCache.memTotal) return probeCache;
-  try { probeCache = JSON.parse(MeridianPhone.probe()); probeAt = now; } catch (e) {}
+  const d = coreReading();
+  if (d) { probeCache = Object.assign({}, d.probe); probeAt = now; }
+  else try { probeCache = JSON.parse(MeridianPhone.probe()); probeAt = now; } catch (e) {}
   if (probeCache) {
     /* gpuHz is MHz from here on: the files give Hz (Adreno), kHz or MHz (Mali, Exynos) */
     const g = Number(probeCache.gpuHz);
@@ -1504,7 +1510,7 @@ function tlmLine() {
   return "CPU " + f(d.cpu) + " · GPU " + f(d.gpu) + " · Battery " + f(d.battery);
 }
 function paintTlm() {
-  if (window.MeridianTelemetry) MeridianTelemetry.want(!document.hidden && (view === "hardware" || view === "battery"));
+  if (window.MeridianTelemetry) MeridianTelemetry.want(!document.hidden);   /* connected, every Gaming page reads from Core */
   const el = document.querySelector("[data-k='H-TEMP']"); if (el) el.textContent = tlmLine();
 }
 if (window.MeridianTelemetry) MeridianTelemetry.on(paintTlm);

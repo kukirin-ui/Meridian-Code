@@ -1,5 +1,6 @@
 package com.meridian.shell;
 
+import meridian.hardware.system.PhoneRead;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -44,7 +45,7 @@ public final class GamingPhone {
     final DeviceBridge device;
     final AppsBridge apps;
     final KillerAndroid killer;
-    final GamingRead read;
+    final PhoneRead read;
     final AtomicReference<String> speed = new AtomicReference<String>(null);
     volatile boolean speedStop;
     final GamingBench bench = new GamingBench();
@@ -57,7 +58,7 @@ public final class GamingPhone {
         this.device = new DeviceBridge(act, web);
         this.apps = new AppsBridge(act);
         this.killer = new KillerAndroid(act);
-        this.read = new GamingRead(act);
+        this.read = new PhoneRead(act);
     }
 
     public void stop() { speedStop = true; }

@@ -49,7 +49,7 @@ public final class GamingBench {
     }
 
     /** MainActivity.R: up to 24 thermal_zone entries, {name, c}, millidegrees become °C, one decimal. */
-    static JSONArray thermalZones() {
+    public static JSONArray thermalZones() {
         JSONArray out = new JSONArray();
         try {
             File[] all = new File("/sys/class/thermal").listFiles();
@@ -75,7 +75,7 @@ public final class GamingBench {
     }
 
     /** MainActivity.I: the first line of a file, trimmed, or "". */
-    static String firstLine(String path) {
+    public static String firstLine(String path) {
         BufferedReader r = null;
         String line = "";
         try {
@@ -88,7 +88,7 @@ public final class GamingBench {
     }
 
     /** MainActivity.A: the leading integer, or 0. */
-    static long leadingLong(String s) {
+    public static long leadingLong(String s) {
         if (s == null) return 0;
         s = s.trim();
         if (s.length() == 0) return 0;

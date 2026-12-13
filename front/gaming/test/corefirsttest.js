@@ -1,6 +1,6 @@
-/* Gaming reads the phone from Core first (DUPLICATES C7): the chip and GPU from Core's profile (MeridianPlatform), memory,
-   swap and the GPU clock from Core's readings (MeridianTelemetry) while they are fresh, and CPU load and network rates
-   when Core published them. Its own reader only for what Core does not publish, and for everything when Core is not there.
+/* Gaming reads the phone from Core first (DUPLICATES C7): the chip and GPU from Core's profile (MeridianPlatform), and,
+   connected, everything else from Core's reading (MeridianTelemetry, with PhoneRead's probe and status in it). Standalone
+   it takes the same PhoneRead in its own process; with an older Core reading (no probe in it) Core's values still win.
    node front/gaming/test/corefirsttest.js */
 "use strict";
 const K = require("../../../tools/testkit.js");
@@ -29,5 +29,18 @@ ok(p.cpuPct === 12 && p.rx === 4000 && p.tx === 80 && p.load1 === 1.5 && p.from 
 a.run("window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 0;");
 p = J("live()");
 ok(p.from === "core-profile" && p.memTotal === 8e9 && p.soc === "Exynos 2600", "Core's readings stale: memory falls back to Gaming's own, the profile still names the chip", JSON.stringify(p));
+/* connected, Core knows everything (2026-12-13): Core's reading carries the app-level part (PhoneRead probe and status), and
+   Gaming then reads nothing itself */
+a.run(`window.__own = 0; window.MeridianPhone = { probe: function () { window.__own++; return "{}"; }, status: function () { window.__own++; return "{}"; } };
+  window.MeridianTelemetry.fresh = function () { return { at: 2, memTotal: 12000000, memAvail: 6000000, probe: { memTotal: 12288000000, memFree: 6144000000, zramTotal: 8e9, zramOrig: 2e9, zramComp: 6e8, ramPlus: 8589934592, cpuPct: 21, gpuHz: 845000000 },
+    status: { model: "Galaxy S26", battery: 64, currentMa: -412, chargeMah: 3100, width: 1080, height: 2340, dpi: 450, hz: 120 } }; }; probeAt = 0;`);
+p = J("live()"); s = J("phone()");
+ok(a.run("window.__own") === 0, "connected: Gaming reads nothing itself (no MeridianPhone.probe or status call)", a.run("window.__own"));
+ok(p.zramTotal === 8e9 && p.ramPlus === 8589934592 && s.currentMa === -412 && s.chargeMah === 3100 && s.hz === 120 && s.dpi === 450, "RAM Plus, zram, battery current and the display come from Core", JSON.stringify([p, s]));
+ok(p.from === "core" && p.memTotal === 12000000 * 1024, "Core's elevated readings still win where it has them", JSON.stringify(p));
+const fs = require("fs"), path = require("path");
+const R = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8");
+ok(/new PhoneRead\(c\)/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")) && /j\.put\("probe", new JSONObject\(app\.probe\(\)\)\)/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")), "Core publishes PhoneRead's probe and status on tlm.phone, with or without its helper");
+ok(/new PhoneRead\(act\)/.test(R("front/gaming/src/android/java/com/meridian/shell/GamingPhone.java")) && !fs.existsSync(path.join(__dirname, "..", "src", "android", "java", "com", "meridian", "shell", "GamingRead.java")), "standalone Gaming uses the same reader (hardware/system PhoneRead); it has none of its own");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

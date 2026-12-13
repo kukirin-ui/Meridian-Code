@@ -1535,7 +1535,11 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Core's reading of the phone for the tlm.phone port: temperatures (Android's thermal service: CPU, GPU, battery), memory, network bytes. The one reader; apps read it from Core.",
-   "depends": [],
+   "depends": [
+    "hardware/bench",
+    "hardware/network",
+    "hardware/battery"
+   ],
    "category": "sensors"
   },
   {
@@ -3574,6 +3578,18 @@
   [
    "hardware/profiles",
    "bus/ports"
+  ],
+  [
+   "hardware/system",
+   "hardware/bench"
+  ],
+  [
+   "hardware/system",
+   "hardware/network"
+  ],
+  [
+   "hardware/system",
+   "hardware/battery"
   ],
   [
    "hardware/task-killer",

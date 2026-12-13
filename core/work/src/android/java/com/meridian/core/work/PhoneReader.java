@@ -11,12 +11,15 @@ import org.json.JSONObject;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import meridian.hardware.system.PhoneRead;
 import meridian.hardware.system.PhoneTlm;
 
 /**
  * tlm.phone: the family's one reader of the phone. An app that shows readings asks with kind "phone" (on) and renews every
- * 10 s; each ask is a lease of 30 s. While a lease is alive Core reads through its own helper every 2 s
- * (hardware/system PhoneTlm.cmd) and publishes tlm.phone: only what changes. The device's names, the chip and the CPU's
+ * 10 s; each ask is a lease of 30 s. While a lease is alive Core reads every 2 s and publishes tlm.phone: what any app may
+ * read (hardware/system PhoneRead: probe and status, no ADB needed) and, when the elevated helper answers, what only it
+ * can read (PhoneTlm.cmd: the thermal HAL, the clocks, the battery service). Without the helper the first part still
+ * goes out, so a connected app never reads the phone itself. The device's names, the chip and the CPU's
  * features are the profile (PlatformKeeper, prm.platform). Core's own users (the game watch's battery guard, the wake's free
  * memory) take a lease too and read latest(). The old WorkService's phone part.
  */
@@ -52,11 +55,25 @@ final class PhoneReader {
         h = null; if (thread != null) thread.quitSafely(); thread = null; LEASE.clear();
     }
 
+    private static PhoneRead app;
+
     private static void read(Context c) throws Exception {
-        Elev.Result r = Elev.run(c, PhoneTlm.cmd());
-        String json = PhoneTlm.json(r.out == null ? "" : r.out, System.currentTimeMillis());
-        if (json == null) return;
-        JSONObject j = new JSONObject(json);
+        long now = System.currentTimeMillis();
+        JSONObject j = null;
+        try {
+            Elev.Result r = Elev.run(c, PhoneTlm.cmd());
+            String json = PhoneTlm.json(r.out == null ? "" : r.out, now);
+            if (json != null) j = new JSONObject(json);
+        } catch (Throwable ignored) { }   /* no helper: the app-level part below still goes out */
+        if (j == null) j = new JSONObject().put("at", now);
+        if (app == null) app = new PhoneRead(c);
+        try { j.put("probe", new JSONObject(app.probe())); } catch (Throwable ignored) { }
+        try { j.put("status", new JSONObject(app.status())); } catch (Throwable ignored) { }
+        /* memory in kB, as PhoneTlm writes it, when the helper gave none */
+        JSONObject p = j.optJSONObject("probe");
+        if (!j.has("memTotal") && p != null && p.optLong("memTotal") > 0) {
+            j.put("memTotal", p.optLong("memTotal") / 1024); j.put("memAvail", p.optLong("memFree") / 1024);
+        }
         last = j;
         FamilyDataProvider.publish(c, "tlm.phone", j.toString());
     }

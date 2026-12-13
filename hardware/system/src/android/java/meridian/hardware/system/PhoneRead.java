@@ -1,4 +1,4 @@
-package com.meridian.shell;
+package meridian.hardware.system;
 
 import android.app.Activity;
 import android.app.ActivityManager;
@@ -33,18 +33,22 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.meridian.shell.GamingBench;
+import com.meridian.shell.NetRead;
 import meridian.hardware.battery.BatteryTemp;
-import meridian.hardware.system.SysFiles;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Deck's phone readings: probe, status, signalBars, networkName, networkPosture (those three: NetRead), sysRead,
+ * The phone's readings that any app may take without ADB or root (2026-12-13: moved here from Gaming, so it is one
+ * engine). Core's PhoneReader takes them for every app and publishes them in tlm.phone (probe, status) next to what the
+ * elevated helper reads (PhoneTlm); an app reads them itself only when Core is not installed (Gaming standalone).
+ * probe, status, signalBars, networkName, networkPosture (those three: NetRead), sysRead,
  * deviceFacts, installedApps, batteryTemp. JSON keys are the smali const-strings.
  * sysRead is SysFiles (the old Sys.read). batteryTemp is BatteryTemp (tenths of a degree, -1000 unknown).
  * Meminfo here is memTotal/memFree/swapTotal/swapFree/memCached/memBuffers/memRaw, not PhoneTlm.
  */
-public final class GamingRead {
+public final class PhoneRead {
     final Context ctx;
 
     /** MainActivity.n / o: last full probe text, and the millis it was taken. A repeat inside 80 ms reuses it. */
@@ -82,7 +86,7 @@ public final class GamingRead {
         "fingerprint", "gpu", "ramType", "ufs"
     };
 
-    public GamingRead(Context ctx) { this.ctx = ctx; }
+    public PhoneRead(Context ctx) { this.ctx = ctx; }
 
     /** Deck.probe. A repeat within 80 ms returns the cached object with fresh rx, tx, netClosed, linkDown, linkUp. */
     public String probe() {
