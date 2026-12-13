@@ -254,13 +254,16 @@
     var x2 = 1, y2 = 1;
     lay.nodes.forEach(function (n) { x2 = Math.max(x2, n.x + n.w); y2 = Math.max(y2, n.y + n.h); });
     lay.edges.forEach(function (e) { x2 = Math.max(x2, e.x1, e.x2); y2 = Math.max(y2, e.y1, e.y2); });
-    var s = Math.min(300 / x2, 300 / y2);
+    /* the picture is the layout's own size (a margin of 10 around it), shrunk only past the painter's 2048 a side;
+       one frame of 2048 x 2048 is 16 MB, inside the painter's memory budget */
+    var M = 10, edge = (W.MeridianRender && W.MeridianRender.maxEdge) || 2048;
+    var s = Math.min(1, (edge - 2 * M) / x2, (edge - 2 * M) / y2);
     function n(v) { return Math.round(v * s); }
     var ops = [];
-    lay.edges.forEach(function (e) { ops.push({ op: "line", x: n(e.x1), y: n(e.y1), x2: n(e.x2), y2: n(e.y2), stroke: [79, 209, 255] }); });
+    lay.edges.forEach(function (e) { ops.push({ op: "line", x: M + n(e.x1), y: M + n(e.y1), x2: M + n(e.x2), y2: M + n(e.y2), stroke: [79, 209, 255] }); });
     lay.nodes.forEach(function (nd) {
-      ops.push({ op: "rect", x: n(nd.x), y: n(nd.y), w: Math.max(4, n(nd.w)), h: Math.max(4, n(nd.h)), fill: [16, 24, 32] });
-      ops.push({ op: "text", x: n(nd.x) + 4, y: n(nd.y) + 8, text: String(nd.label), fill: [238, 241, 248] });
+      ops.push({ op: "rect", x: M + n(nd.x), y: M + n(nd.y), w: Math.max(4, n(nd.w)), h: Math.max(4, n(nd.h)), fill: [16, 24, 32] });
+      ops.push({ op: "text", x: M + n(nd.x) + 4, y: M + n(nd.y) + 8, text: String(nd.label), fill: [238, 241, 248] });
     });
     var cap = (W.MeridianRender && W.MeridianRender.maxOps) || 1024, why = "";
     if (ops.length > cap) {
@@ -268,7 +271,7 @@
       ops.slice(cap).forEach(function (o) { var nm = String((o && o.op) || "unnamed"); if (names.indexOf(nm) < 0) names.push(nm); });
       why = "Cut to " + cap + " marks. Not drawn: " + names.join(", ") + ".";
     }
-    return { ok: true, why: why, layout: lay, scene: { w: 320, h: 320, bg: [4, 6, 11], ops: ops } };
+    return { ok: true, why: why, layout: lay, scene: { w: Math.ceil(x2 * s) + 2 * M, h: Math.ceil(y2 * s) + 2 * M, scale: s, bg: [4, 6, 11], ops: ops } };
   }
 
   function paint(ir) {

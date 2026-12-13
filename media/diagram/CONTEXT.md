@@ -5,6 +5,7 @@ What Meridian already knows, drawn. Not a sixth app and not a second painter.
 Reused, unchanged:
 
 - `media/render` paints with its own budget (1024 marks, 96 MB, up to 2048 px). Past that, the page still shows the diagram and the note names the cut.
+- The picture is as big as the diagram's layout (plus a 10 px margin), shrunk only to fit 2048 px a side.
 - The Coder's map already lists each file, its definitions, and an import line when that line is really in the file. This station reads that map.
 - `library/search` (`MeridianStruct`) ranks code cards and computes Ochiai. It does not place boxes.
 
