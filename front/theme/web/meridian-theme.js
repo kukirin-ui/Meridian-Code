@@ -8,7 +8,7 @@
    A theme, part by part (any part may be left out: it then stays as Meridian draws it):
      colors   bg, surface, text, muted, accent, accent2, ok, warn, bad          (hex)
      shape    radius 0..32 px, buttons "pill" | "rounded" | "sharp" | "cut", cards "glass" | "solid" | "outline", border 0..3 px,
-              rim true|false (the light that travels round windows)
+              (rim true|false, the old travelling-light switch: a saved false still reads as fx.glow "off")
      type     family "system" | "condensed" | "serif" | "mono", weight 400..800 (headings)
      space    "compact" | "regular" | "roomy"
      glass    blur 0..40 px, alpha 0..1
@@ -17,7 +17,9 @@
               c1 c2 c3 (hex, default bg/accent/accent2), intensity 0..1, speed 0..2, gyro 0..1, grain true|false
      fx       glass 0..1 (a lens at the card's edges that bends whatever lies behind, Meridian's own scene too),
               tilt 0..1 (cards lean with the gyroscope and toward the finger), depth 0..1 (cards and the tab bar float above
-              the page and move against it), shadow 0..1 (shadows fall away from one light, so they move as the phone tilts)
+              the page and move against it), shadow 0..1 (shadows fall away from one light, so they move as the phone tilts),
+              glow "off" | "breathe" | "travel" | "aurora" (the living light round the screen's edge and over the menu;
+              no theme = "breathe")
      seed     the one colour a theme was made from (MeridianTheme.fromSeed): kept so the Studio can show it again
      apps     { chat|gaming|parallel|nullcloud|core: a partial theme for that app only }
    Every background is driven by the same motion engine as the Meridian scenes (MfxMotion: tilt and twist), runs only while
@@ -82,7 +84,7 @@
   }
 
   /* ---------------------------------------------------------------- a theme as it may be: known parts, real colours, numbers in range */
-  var ENUM = { buttons: ["pill", "rounded", "sharp", "cut"], cards: ["glass", "solid", "outline"], family: ["system", "condensed", "serif", "mono"], space: ["compact", "regular", "roomy"],
+  var ENUM = { glow: ["off", "breathe", "travel", "aurora"], buttons: ["pill", "rounded", "sharp", "cut"], cards: ["glass", "solid", "outline"], family: ["system", "condensed", "serif", "mono"], space: ["compact", "regular", "roomy"],
     pack: ["meridian", "lucide", "tabler", "phosphor"], kind: ["meridian", "aurora", "nebula", "mesh", "waves", "grid", "stars", "gradient", "solid"], mode: ["dark", "light"], frame: ["uefi", "classic"] };
   function num(v, a, b) { v = Number(v); return isFinite(v) ? Math.max(a, Math.min(b, v)) : undefined; }
   function one(v, list) { return list.indexOf(v) >= 0 ? v : undefined; }
@@ -91,9 +93,10 @@
     var t = {}, c = o.colors || {}, s = o.shape || {}, ty = o.type || {}, g = o.glass || {}, ic = o.icons || {}, b = o.bg || {};
     if (!apps) { t.name = String(o.name || "Custom").slice(0, 80); if (o.mode) t.mode = one(o.mode, ENUM.mode); }
     var cc = {}; ["bg", "surface", "text", "muted", "accent", "accent2", "ok", "warn", "bad"].forEach(function (k) { if (hex(c[k])) cc[k] = hex(c[k]); }); if (Object.keys(cc).length) t.colors = cc;
-    var ss = { radius: num(s.radius, 0, 32), buttons: one(s.buttons, ENUM.buttons), cards: one(s.cards, ENUM.cards), border: num(s.border, 0, 3), rim: typeof s.rim === "boolean" ? s.rim : undefined };
+    var ss = { radius: num(s.radius, 0, 32), buttons: one(s.buttons, ENUM.buttons), cards: one(s.cards, ENUM.cards), border: num(s.border, 0, 3) };
     var tt = { family: one(ty.family, ENUM.family), weight: num(ty.weight, 400, 800) }, gg = { blur: num(g.blur, 0, 40), alpha: num(g.alpha, 0, 1) };
-    var fx = o.fx || {}, ff = { glass: num(fx.glass, 0, 1), tilt: num(fx.tilt, 0, 1), depth: num(fx.depth, 0, 1), shadow: num(fx.shadow, 0, 1) };
+    var fx = o.fx || {}, ff = { glass: num(fx.glass, 0, 1), tilt: num(fx.tilt, 0, 1), depth: num(fx.depth, 0, 1), shadow: num(fx.shadow, 0, 1),
+      glow: one(fx.glow, ENUM.glow) || (s.rim === false ? "off" : undefined) };
     var ii = { pack: one(ic.pack, ENUM.pack), stroke: num(ic.stroke, 1, 3), duo: typeof ic.duo === "boolean" ? ic.duo : undefined };
     var bb = { kind: one(b.kind, ENUM.kind), c1: hex(b.c1) || undefined, c2: hex(b.c2) || undefined, c3: hex(b.c3) || undefined, intensity: num(b.intensity, 0, 1), speed: num(b.speed, 0, 2), gyro: num(b.gyro, 0, 1), grain: typeof b.grain === "boolean" ? b.grain : undefined };
     if (!apps && !bb.kind) bb = {};   /* the suite's background needs a kind; an app's change may set only a colour */
@@ -164,7 +167,7 @@
     if (s.cards === "solid" && sur) L.push(P + ":is(" + CARDS + "){background:" + sur + "!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}");
     else if (s.cards === "outline") L.push(P + ":is(" + CARDS + "){background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}");
     if (s.border != null) L.push(P + ":is(" + CARDS + "){border:" + (+s.border) + "px solid color-mix(in srgb,var(--th-accent," + (acc || "#48d8ff") + ") 38%,transparent)!important}");
-    if (s.rim === false) L.push("html.mth .win::after,html.mth nav[aria-label=\"Main\"]::after{display:none!important}");
+    if (t.fx && t.fx.glow === "off") L.push("html.mth .win::after,html.mth nav[aria-label=\"Main\"]::after{display:none!important}");
     /* type */
     if (ty.family && FONTS[ty.family]) L.push("html.mth body,html.mth button,html.mth input,html.mth select,html.mth textarea{font-family:" + FONTS[ty.family] + "!important}");
     if (ty.weight) L.push(P + ":is(h1,h2,h3,b,strong,.sec,.ghhead b){font-weight:" + (+ty.weight) + "!important}");
@@ -249,6 +252,7 @@
     D.addEventListener("pointerup", up, true); D.addEventListener("pointercancel", up, true);
   }
   function effects(m) {
+    R.setAttribute("data-mglow", (m && m.fx && m.fx.glow) || "breathe");   /* meridian-nav.css draws it */
     var f = m && m.fx, any = f && (f.glass > 0 || f.tilt > 0 || f.depth > 0 || f.shadow > 0);
     R.classList.toggle("mth-fx", !!any); lensSvg(any ? +f.glass || 0 : 0);
     FX.on = !!any; FX.f = f || null; fxPrefs();

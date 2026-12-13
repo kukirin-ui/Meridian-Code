@@ -243,19 +243,14 @@ html[data-family="chat"] {
 html[data-family="chat"][data-theme="dark"] { --bg: #0E0C18; --win: #141222; --plate: #141222; --field: #1A1730; --header: rgba(14,12,24,.96); }
 html[data-family="chat"][data-theme="light"] { --accent: #6D4AE8; --accent2: #4C2FB8; --accent-border: rgba(109,74,232,.5); --accent-strong: rgba(109,74,232,.75); --accent-glow: rgba(109,74,232,.2); --btnfg: #fff; --header: rgba(244,241,250,.97); --win: #F7F4FD; --plate: #F7F4FD; --field: #fff; --icon: #1B1530; --line: rgba(60,40,120,.18); --muted: #5A5278; }
 
-/* 3.0.38 the background is still and empty: a Termux-dark inside that is not one flat black, an edge in the theme's own
-   colour that fades softly into it (no hard window edge), and one thin glowing slit. Nothing moves, nothing is loaded. */
-html[data-family="chat"] { --in: #0c0d11; --in2: #101217; --edge: rgba(196,181,253,.16); --slit: rgba(196,181,253,.9); }
-html[data-family="chat"] { --edge: color-mix(in srgb, var(--accent) 18%, transparent); --slit: color-mix(in srgb, var(--accent) 85%, #fff); }
+/* 2026-12-13 the background: a Termux-dark inside that is not one flat black, under the living aurora (meridian-fx.js
+   draws it on #mfx-field, above this layer). No slit and no still edge: the family's living glow (meridian-nav.css) is the edge. */
+html[data-family="chat"] { --in: #0c0d11; --in2: #101217; }
 html[data-family="chat"][data-theme="light"] { --in: #f3f2f6; --in2: #ecebf1; }
 html[data-family="chat"] body::before, html[data-family="chat"] body::after { content: none; animation: none; }
-/* its own layer, so the family's rules for body::before never reach it */
-#xbg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--in);
-  background-image: linear-gradient(180deg, var(--edge), transparent 26%, transparent 74%, var(--edge)), radial-gradient(farthest-corner at 50% 40%, var(--in2), var(--in)); }
-#xbg::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px var(--edge), inset 0 0 48px var(--edge); }
-#xbg::after { content: ""; position: absolute; left: 22%; right: 22%; top: 33%; height: 1px; opacity: .6;
-  background: linear-gradient(90deg, transparent, var(--slit) 35%, #fff 50%, var(--slit) 65%, transparent);
-  box-shadow: 0 0 8px 1px var(--edge), 0 0 22px 3px var(--edge); }
+/* its own layer, so the family's rules for body::before never reach it; under the aurora */
+#xbg { position: fixed; inset: 0; z-index: -2; pointer-events: none; background: var(--in);
+  background-image: radial-gradient(farthest-corner at 50% 30%, var(--in2), var(--in)); }
 
 html[data-family="chat"] body { display: flex; flex-direction: column; height: 100dvh; }
 html[data-family="chat"] body #app { padding: 0 !important; height: 100dvh; display: flex; flex-direction: column; }
@@ -331,7 +326,7 @@ html[data-family="chat"] .tabs button { flex: 1 1 auto; min-width: 0; padding: 0
 <script>/* 3.0.38 Chat's background is still: CSS only (below), no WebGL scene, no moving field */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
 MeridianPage.provide("app.still", function () { return window.MFX_STILL; });
-window.MFX_STILL = true;
+window.MFX_STILL = "entrance";   /* 2026-12-13: the aurora lives behind the page (meridian-fx.js); only the entrance stays still */
 </script>
 <script>/* Meridian FX: motion engine + scenes */
 /*#include motion.js#*/

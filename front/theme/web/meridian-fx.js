@@ -146,7 +146,7 @@
     'html.mfx-dark .plate,html.mfx-dark .card,html.mfx-dark .x-card,html.mfx-dark .x-stat{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 30px rgba(0,0,0,.35)}',
     /* Chat: its own orb glare is off, the field is the background */
     '.x-bg .x-orb{display:none!important}',
-    /* Chat: the black hole is the centre now, the old orb would sit on top of it */
+    /* Chat: the aurora is the background now, the old orb would sit on top of it */
     '.x-orbbig{visibility:hidden!important}',
     '#mfx-field{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;contain:strict}',
     '#mfx-veil{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 80% at 50% 38%,transparent 40%,rgba(0,0,0,.55))}',
@@ -189,7 +189,7 @@
   function hexA(h, a) { var n = parseInt(String(h).slice(1), 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
 
   /* ================= 3. the scenes: one living space per app, moved by the phone ================= */
-  /* Chat: a black hole (the conversation falls into the model). Gaming: hyperspace warp (speed = load).
+  /* Chat: an aurora (soft curtains of light that breathe). Gaming: hyperspace warp (speed = load).
      NullCloud: a dark nebula that condenses data. Parallel: a ring station whose modules are its tools.
      Canvas 2D, at most 60 frames a second, nothing drawn while hidden, one still centred frame with Motion Off. */
   var field = (function () {
@@ -225,56 +225,34 @@
       cx.globalAlpha = 1;
     }
 
-    /* ---------- Chat: black hole ---------- */
-    var DISK = [], FALL = [];
-    for (i = 0; i < 520; i++) DISK.push({ r: Math.pow(Math.random(), 1.6), a: Math.random() * 6.283, s: rnd(.6, 1.6), h: Math.random() });
-    function blackhole(dt) {
-      var L = col.light, S = Math.min(w, h), Rs = S * .12, CX = w * .5 + tx * w * .16, CY = h * .4 + ty * h * .1;
-      stars(tx, ty, { x: CX, y: CY, R: Rs * 2.2 });
-      var tiltDisk = .26 + ty * .12, rot = tx * .35;
-      var ca = Math.cos(rot), sa = Math.sin(rot);
+    /* ---------- Chat: aurora (2026-12-13, replaces the black hole) ----------
+       Three soft curtains of light in the accent colours drift across the upper screen and breathe slowly; no bright line,
+       no hard centre, so nothing stabs the eye. The phone's tilt moves them gently; a touch (Showcase) lets sparks rise. */
+    var FALL = [], AUR = 0;
+    var CURT = [{ y: .22, f: 2.1, p: 0, sp: .21, c: 'a' }, { y: .31, f: 1.5, p: 2.1, sp: -.15, c: 'b' }, { y: .40, f: 2.7, p: 4.2, sp: .11, c: 'a' }];
+    function aurora(dt) {
+      var L = col.light;
+      stars(tx, ty);
+      if (dt) AUR += dt * speed * (1 + boost);
+      var breath = .62 + .38 * Math.sin(AUR * .55);
       cx.globalCompositeOperation = L ? 'source-over' : 'lighter';
-      function diskPass(front) {
-        for (var i = 0; i < DISK.length; i++) {
-          var d = DISK[i], rr = Rs * (1.7 + d.r * 3.4);
-          if (dt) d.a += dt * speed * (1 + boost) * 1.1 / Math.pow(1.7 + d.r * 3.4, 1.5);
-          var x0 = Math.cos(d.a) * rr, y0 = Math.sin(d.a) * rr * tiltDisk;
-          if ((y0 > 0) !== front) continue;
-          var x = CX + x0 * ca - y0 * sa, y = CY + x0 * sa + y0 * ca;
-          var hot = 1 - d.r, c = hot > .7 ? '#fff4e0' : hot > .35 ? col.b : col.a, beam2 = .7 + .5 * Math.cos(d.a);
-          dot(c, x, y, (1.4 + hot * 3) * d.s, (L ? .3 : .42) * bright * (.35 + hot) * beam2);
+      for (var k = 0; k < CURT.length; k++) {
+        var c = CURT[k], colr = c.c === 'a' ? col.a : col.b, step = Math.max(7, w / 64);
+        for (var x = -step * 4; x < w + step * 4; x += step) {
+          var u = x / w, wave = Math.sin(u * 6.283 * c.f / 2 + AUR * c.sp * 6 + c.p) * (.6 + .4 * Math.sin(AUR * .23 + k));
+          var y = h * (c.y + ty * .04) + wave * h * .05 + tx * h * .02 * (u - .5);
+          var ht = h * (.09 + .06 * (.5 + .5 * Math.sin(u * 7 + AUR * .6 + c.p))), fade = Math.sin(Math.max(0, Math.min(1, u)) * 3.1416);
+          var a0 = (L ? .035 : .05) * bright * breath * (.3 + .7 * fade) * (.6 + .4 * Math.sin(u * 13 + AUR * 1.3 + c.p * 2));
+          /* a curtain: brightest at its lower edge, rays fading upward */
+          for (var j = 0; j < 5; j++) dot(colr, x, y - ht * j * .25, step * (5.5 - j * .6), a0 * (1 - j * .17));
         }
       }
-      /* the glowing disk itself: a soft ellipse, brighter on the side that moves toward you */
-      cx.save(); cx.translate(CX, CY); cx.rotate(rot); cx.scale(1, tiltDisk);
-      var dg2 = cx.createRadialGradient(0, 0, Rs * 1.2, 0, 0, Rs * 5.4);
-      dg2.addColorStop(0, A('#fff1d8', (L ? .14 : .26) * bright)); dg2.addColorStop(.25, A(col.b, (L ? .1 : .16) * bright)); dg2.addColorStop(.6, A(col.a, (L ? .05 : .07) * bright)); dg2.addColorStop(1, 'rgba(0,0,0,0)');
-      cx.fillStyle = dg2; cx.beginPath(); cx.arc(0, 0, Rs * 5.4, 0, 6.2832); cx.fill(); cx.restore();
-      diskPass(false);
-      /* the far side of the disk bent over the top by gravity (lensed image) */
-      cx.globalAlpha = 1; cx.lineWidth = Rs * .22;
-      var lg = cx.createRadialGradient(CX, CY, Rs * .9, CX, CY, Rs * 1.9);
-      lg.addColorStop(0, A('#fff4e0', L ? .2 : .35 * bright)); lg.addColorStop(.5, A(col.b, L ? .12 : .18 * bright)); lg.addColorStop(1, 'rgba(0,0,0,0)');
-      cx.beginPath(); cx.ellipse(CX, CY, Rs * 1.45, Rs * 1.45, rot, Math.PI * 1.05, Math.PI * 1.95); cx.strokeStyle = lg; cx.stroke();
-      /* event horizon and photon ring */
-      cx.globalCompositeOperation = 'source-over';
-      var eh = cx.createRadialGradient(CX, CY, Rs * .6, CX, CY, Rs * 1.35);
-      eh.addColorStop(0, L ? '#f4f1ea' : '#000'); eh.addColorStop(.72, L ? 'rgba(244,241,234,.95)' : 'rgba(0,0,0,.98)'); eh.addColorStop(1, 'rgba(0,0,0,0)');
-      cx.fillStyle = eh; cx.beginPath(); cx.arc(CX, CY, Rs * 1.35, 0, 6.2832); cx.fill();
-      cx.fillStyle = L ? '#e9e4da' : '#000'; cx.beginPath(); cx.arc(CX, CY, Rs, 0, 6.2832); cx.fill();
-      cx.lineWidth = 1.2; cx.strokeStyle = A(L ? col.a : '#ffe9c8', (L ? .5 : .55) * bright); cx.beginPath(); cx.arc(CX, CY, Rs * 1.04, 0, 6.2832); cx.stroke();
-      cx.globalCompositeOperation = L ? 'source-over' : 'lighter';
-      diskPass(true);
-      /* what you touch falls in: spirals down and flashes at the horizon */
-      for (var k = FALL.length - 1; k >= 0; k--) {
-        var f = FALL[k], dx = CX - f.x, dy = CY - f.y, r = Math.sqrt(dx * dx + dy * dy);
-        if (dt) {
-          var gpull = 9000 * S / 400 / Math.max(r * r, 400);
-          f.vx += (dx / r * gpull - f.vx * .4 * dt) * dt * 60; f.vy += (dy / r * gpull - f.vy * .4 * dt) * dt * 60;
-          f.x += f.vx * dt * 60; f.y += f.vy * dt * 60; f.life -= dt;
-        }
-        if (r < Rs || f.life < 0) { if (r < Rs * 1.2) dot('#ffffff', f.x, f.y, 7, .5); FALL.splice(k, 1); continue; }
-        dot(f.c, f.x, f.y, 2.6, .8);
+      /* what you touch sends sparks up into the light */
+      for (var i = FALL.length - 1; i >= 0; i--) {
+        var f = FALL[i];
+        if (dt) { f.vy -= .05 * dt * 60; f.x += f.vx * dt * 60; f.y += f.vy * dt * 60; f.vx *= .98; f.life -= dt; }
+        if (f.life < 0 || f.y < 0) { FALL.splice(i, 1); continue; }
+        dot(f.c, f.x, f.y, 2.6, Math.min(.8, f.life / 3));
       }
       cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
     }
@@ -417,7 +395,7 @@
       cx.globalCompositeOperation = 'source-over';
     }
 
-    var SCENE = { chat: blackhole, gaming: warp, nullcloud: nebula, parallel: station }[NAME];
+    var SCENE = { chat: aurora, gaming: warp, nullcloud: nebula, parallel: station }[NAME];
     function draw(dt) {
       if (!cx) return;
       t += dt * speed * (col.motion === 'light' ? .4 : 1);
@@ -456,7 +434,7 @@
       if (col.motion === 'reduce') draw(0);
     }
     function mount() {
-      if (cv || !D.body || MeridianPage.need("app.still")) return;   /* 3.0.38 an app with a still background (Chat): no field, no veil */
+      if (cv || !D.body || MeridianPage.need("app.still") === true) return;   /* an app with a still background: no field, no veil ("entrance": only the entrance is still) */
       cv = D.createElement('canvas'); cv.id = 'mfx-field'; cv.setAttribute('aria-hidden', 'true');
       var veil = D.createElement('div'); veil.id = 'mfx-veil'; veil.setAttribute('aria-hidden', 'true');
       D.body.insertBefore(veil, D.body.firstChild);
@@ -467,7 +445,7 @@
       W.addEventListener('resize', function () { if (cv) size(); });
       D.addEventListener('pointerdown', function (e) {
         if (col.motion === 'reduce' || readPrefs().showcase !== 'on') return;   /* tap effects only in Showcase */
-        if (NAME === 'chat') for (var i = 0; i < 26; i++) { var a = Math.random() * 6.283, v = rnd(.6, 2.2); FALL.push({ x: e.clientX, y: e.clientY, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 6, c: i % 3 ? col.a : '#ffffff' }); }
+        if (NAME === 'chat') for (var i = 0; i < 26; i++) { var a = Math.random() * 6.283, v = rnd(.6, 2.2); FALL.push({ x: e.clientX, y: e.clientY, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 3, c: i % 3 ? col.a : '#ffffff' }); }
         else boost = Math.max(boost, .35);
       }, { passive: true });
       if (NAME === 'gaming') { readLoad(); setInterval(function () { if (!D.hidden) readLoad(); }, 2000); }

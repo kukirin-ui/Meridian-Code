@@ -1,5 +1,6 @@
 /* N the family's one bottom menu (meridian-nav.css): every app loads it and draws its tabs with it, in the owner's look
-   (sharp edges, the current tab with a dark ground and a glowing line at its start). node tools/test_stations.js front/theme */
+   (2026-12-13: rounded a little and raised, the current tab with a dark ground and a glowing line at its start), and the
+   living glow round the screen that Theme Studio's Glow picks. node tools/test_stations.js front/theme */
 "use strict";
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..", "..", "..");
@@ -8,12 +9,18 @@ const K = require("../../../tools/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const css = read("front/theme/web/meridian-nav.css");
-ok(/nav\.mf-nav button \{[^}]*border-radius: 0/.test(css), "the tabs have sharp edges");
+ok(/nav\.mf-nav button \{[^}]*border-radius: var\(--th-r, 8px\)/.test(css) && /body nav\.mf-nav button \{[^}]*border-radius: var\(--mf-r\)/.test(read("front/theme/web/meridian-frame.css")), "the tabs are rounded a little (the theme's radius, 8 px by default), never pills");
 ok(/nav\.mf-nav button\.on \{[^}]*rgba\(0, 0, 0, \.45\)/.test(css), "the current tab has a dark ground");
 ok(/nav\.mf-nav button\.on::before \{[^}]*width: 3px; height: 70%/.test(css), "the current tab has the glowing line at its start, 70 % tall");
 ok(/min-height: 48px/.test(css), "every tab is at least 48 dp tall");
 ok(!/#[0-9a-f]{3,6}\b(?![^;]*var\()/i.test(css.replace(/var\([^;]*\)/g, "")), "colours only from the theme (a hex only as a fallback inside var())");
 const frame = read("front/theme/web/meridian-frame.css");
+ok(/--mf-lift:/.test(frame) && /:active \{\s*transform: translateY\(1px\) !important; box-shadow: var\(--mf-press\)/.test(frame), "cards and buttons stand off the page and sink when pressed");
+ok(/:is\(p\.sec, \.nmsec, \.pmsec, \.dghead, \.gnhead, \.ghhead, \.x-sec, \.x-sec2, \.tw-t\) \{[^}]*100% 2px no-repeat/.test(frame), "a strong glowing line over every category title");
+ok(/html:root:not\(\[data-mglow="off"\]\)::before/.test(css) && /\[data-mglow="travel"\]/.test(css) && /\[data-mglow="aurora"\]/.test(css) && /mf-still, \[data-motion="reduce"\]\)::before/.test(css), "the glow: breathing by default, travelling, aurora or off; still with motion off");
+const th = read("front/theme/web/meridian-theme.js"), studio = read("front/core/web/core-theme-studio.js");
+ok(/glow: \["off", "breathe", "travel", "aurora"\]/.test(th) && /R\.setAttribute\("data-mglow", \(m && m\.fx && m\.fx\.glow\) \|\| "breathe"\)/.test(th), "the theme carries fx.glow and every app shows it");
+ok(/s\.rim === false \? "off"/.test(th) && !/shape\.rim/.test(studio) && /title\("Glow"\) \+ seg\(st, "fx\.glow"/.test(studio), "Glow replaced the old travelling-light switch (a saved Off still means Off)");
 ok(!/body nav button\.on::after \{[^}]*height: 2px/.test(frame), "the frame layer draws no line on top of the current tab");
 for (const app of ["chat", "parallel", "core", "gaming", "nullcloud"]) {
   const html = read("front/" + app + "/web/index.html"), assets = JSON.parse(read("front/" + app + "/web/assets.json"));

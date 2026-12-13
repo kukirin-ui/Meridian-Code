@@ -121,13 +121,14 @@
         h += title("Tilt") + rng(st, "fx.tilt", 0, 1, 0.05, 0, "") + note("Cards lean with the phone (gyroscope) and toward the finger that presses them.");
         h += title("Depth") + rng(st, "fx.depth", 0, 1, 0.05, 0, "") + note("Cards and the tab bar float above the page and move against it as the phone tilts.");
         h += title("Shadows") + rng(st, "fx.shadow", 0, 1, 0.05, 0, "") + note("One light for the whole page: shadows fall away from it and slide as the phone tilts.");
+        h += title("Glow") + seg(st, "fx.glow", [["off", "Off"], ["breathe", "Breathing"], ["travel", "Travelling"], ["aurora", "Aurora"]], "breathe")
+          + note({ off: "No light round the screen or over the menu.", breathe: "A soft light round the screen and over the menu, slowly brighter and dimmer.", travel: "A light runs round the screen's edge and along the menu.", aurora: "The accent colours drift slowly round the screen's edge and along the menu." }[get(st, "fx.glow") || "breathe"]);
         break;
       case "shape":
         h += title("Corner radius") + rng(st, "shape.radius", 0, 32, 1, 18, " px");
         h += title("Buttons") + seg(st, "shape.buttons", [["pill", "Pill"], ["rounded", "Rounded"], ["sharp", "Sharp"], ["cut", "Cut corners"]]);
         h += title("Cards") + seg(st, "shape.cards", [["glass", "Glass"], ["solid", "Solid"], ["outline", "Outline"]]);
         h += title("Border") + rng(st, "shape.border", 0, 3, 0.5, 0, " px");
-        h += title("Travelling light round windows") + seg(st, "shape.rim", [[true, "On"], [false, "Off"]]);
         h += title("Glass blur") + rng(st, "glass.blur", 0, 40, 1, 20, " px") + title("Glass strength") + rng(st, "glass.alpha", 0, 1, 0.05, 0.55, "");
         h += title("Spacing") + seg(st, "space", [["compact", "Compact"], ["regular", "Regular"], ["roomy", "Roomy"]]);
         h += title("Window frame") + seg(st, "frame", [["uefi", "UEFI (each app its own)"], ["classic", "Classic"]], "uefi") + note("UEFI: Chat a console, Gaming a HUD, Parallel a workbench, NullCloud a vault, all in Core's thin lines. Classic: the apps' earlier look.");
