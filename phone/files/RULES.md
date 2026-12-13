@@ -23,3 +23,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: HomeFilesTest.writeListReadAndMakeInBash.
 3. An attachment, picked or shared to Chat, is read up to 10 MB and given to the page as an attach-picked event.  
    Checked by: FilesBridge (src/android, compiled with the app shell; no JVM test); front/chat sharetest.js for the shared path.
+4. A picture is picked with Android's photo picker on Android 13+ (no storage permission; only the picture picked can be
+   read), else the file picker; no app asks for broad storage permissions.  
+   Checked by: node tools/test_stations.js front/chat (sharetest.js: the manifests ask for no storage permission; the
+   picker itself is src/android, no JVM test)

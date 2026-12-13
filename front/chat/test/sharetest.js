@@ -38,5 +38,8 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
   ok(/new ChatShare\(act, m\.page, files\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")) && /share\.deliver\(\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")),
     "Chat's shell delivers a share at start and when Chat is already open");
   ok(/MeridianShare\.ready\(\)/.test(read("front/chat/web/chat-main.js")) && /ev\.type === "share-text"/.test(read("front/chat/web/chat-main.js")), "the page asks for the share once it is ready");
+  for (const app of ["chat", "parallel", "gaming", "nullcloud", "core"])
+    ok(!/READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE|READ_MEDIA_/.test(read("front/" + app + "/src/android/AndroidManifest.xml")), app + " asks for no broad storage permission");
+  ok(/android\.provider\.action\.PICK_IMAGES/.test(read("phone/files/src/android/java/meridian/phone/files/FilesBridge.java")) && /SDK_INT >= 33/.test(read("phone/files/src/android/java/meridian/phone/files/FilesBridge.java")), "a picture comes from Android's photo picker on Android 13+");
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();
