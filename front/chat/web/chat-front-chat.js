@@ -13,6 +13,31 @@ function applyChrome(){
   document.documentElement.setAttribute("data-motion", motion==="on"?"full":motion);
 }
 
+/* a chat as Markdown: its title, then each of your messages and each answer (who answered, when), with the names of the
+   files it carried. Nothing else of the chat (no hidden context, no settings) goes out. */
+function chatMarkdown(c, when) {
+  const pad = function (n) { return (n < 10 ? "0" : "") + n; };
+  const day = function (ts) { const d = new Date(ts); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+  const out = ["# " + String((c && c.title) || "Chat").replace(/\n/g, " "), "", "_Exported from Meridian Chat, " + day(when || Date.now()) + "._"];
+  ((c && c.messages) || []).forEach(function (m) {
+    if (m.role !== "user" && m.role !== "assistant") return;
+    const who = m.role === "user" ? "You" : "Meridian" + (m.seat ? " (" + m.seat + ")" : "");
+    const body = String(m.role === "user" ? (m.shown || m.content || "") : (m.content || "")).trim();
+    out.push("", "**" + who + "**" + (m.ts ? " · " + day(m.ts) : ""), "");
+    if (body) out.push(body);
+    if (m.att && m.att.length) out.push("", m.att.map(function (a) { return "_Attached: " + String(a.name || "file") + "_"; }).join("  \n"));
+  });
+  return out.join("\n") + "\n";
+}
+function exportChat(id) {
+  const c = chats.find(function (x) { return x.id === id; }); if (!c) return;
+  rowMenu = null; paint();
+  if (!window.MeridianShareOut || typeof MeridianShareOut.file !== "function") { toast("Export works in the app, through Android's share sheet."); return; }
+  const md = chatMarkdown(c), name = String(c.title || "chat").slice(0, 60).trim() + ".md";   /* ShareOut makes it a plain file name */
+  let b64 = ""; try { b64 = btoa(unescape(encodeURIComponent(md))); } catch (e) { toast("Could not export this chat."); return; }
+  const said = String(MeridianShareOut.file(name, "text/markdown", b64));
+  if (said !== "ok") toast(said);
+}
 function openNewChat(){
   if(busy){ toast("This reply is still running."); return; }
   const cur = chats.find(function(x){ return x.id===view.id; });
@@ -232,7 +257,7 @@ function drawerHtml() {
     + '<p class="x-sec">' + (q ? "Results" : "Recent") + '</p>'
     + recent.map(function (c) {   /* long-press a chat: Rename, Delete */
       return '<button type="button" class="x-recent' + (c.id === view.id ? " on" : "") + '" data-open="' + esc(c.id) + '">' + esc(c.title || "New chat") + '</button>'
-        + (rowMenu === c.id ? '<div class="x-rowmenu"><button type="button" data-xren="' + esc(c.id) + '">' + svg("pen") + 'Rename</button><button type="button" class="danger" data-xdel="' + esc(c.id) + '">' + svg("trash") + 'Delete</button></div>' : "");
+        + (rowMenu === c.id ? '<div class="x-rowmenu"><button type="button" data-xren="' + esc(c.id) + '">' + svg("pen") + 'Rename</button><button type="button" data-xexp="' + esc(c.id) + '">' + svg("doc") + 'Export</button><button type="button" class="danger" data-xdel="' + esc(c.id) + '">' + svg("trash") + 'Delete</button></div>' : "");
     }).join("")
     + '<p class="x-sec">App</p>'
     + (window.MeridianClusterSwitch ? it("cluster", "chip", "Phone cluster", "") : "")   /* 2.6.58: back (7b582ed dropped it with the CPU clusters, but this is the multi-phone cluster) */
@@ -436,6 +461,7 @@ function bind() {
     const c = chats.find(function (x) { return x.id === b.getAttribute("data-xren"); }); if (!c) return;
     mfPrompt("Rename chat", c.title || "").then(function (n) { n = String(n || "").trim(); if (!n) return; c.title = n.slice(0, 60); c.named = true; saveChats(chats); rowMenu = null; paint(); });
   }; });
+  document.querySelectorAll("[data-xexp]").forEach(function (b) { b.onclick = function () { exportChat(b.getAttribute("data-xexp")); }; });
   document.querySelectorAll("[data-xdel]").forEach(function (b) { b.onclick = function () {
     const id = b.getAttribute("data-xdel"), at = chats.findIndex(function (x) { return x.id === id; }); if (at < 0) return;
     if (busy && id === view.id) { toast("This reply is still running."); return; }
