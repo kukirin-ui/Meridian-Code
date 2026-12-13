@@ -250,6 +250,13 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   const P = require("path"), rd = (f) => fs.readFileSync(P.join(__dirname, "..", "src", "android", f), "utf8");
   ok(/android:localeConfig="@xml\/locales_config"/.test(rd("AndroidManifest.xml")) && /<locale android:name="en"\/>\s*<locale android:name="hr"\/>/.test(rd("res/xml/locales_config.xml"))
     && fs.existsSync(P.join(__dirname, "..", "src", "android", "res", "values-hr", "strings.xml")), "Core offers English and Croatian in Android's per-app language, and both have strings");
+  /* M6 the home-screen widget: Ask Aurora, the phone's temperature and the model's state, from Core's own readings */
+  const wj = rd("java/com/meridian/core/AuroraWidget.java"), wm = rd("AndroidManifest.xml"), wl = rd("res/layout/widget_aurora.xml"), wp = rd("res/xml/widget_aurora.xml");
+  ok(/<receiver android:name="com\.meridian\.core\.AuroraWidget"[\s\S]{0,300}APPWIDGET_UPDATE[\s\S]{0,200}android\.appwidget\.provider" android:resource="@xml\/widget_aurora"/.test(wm)
+    && /android:updatePeriodMillis="1800000"/.test(wp) && /android:initialLayout="@layout\/widget_aurora"/.test(wp), "Core offers the widget; Android refreshes it every 30 minutes");
+  ok(["w_ask", "w_info", "w_temp", "w_model"].every((id) => wl.indexOf('android:id="@+id/' + id + '"') >= 0 && wj.indexOf('"' + id + '"') >= 0) && /android:layout_height="48dp"/.test(wl), "every part the widget fills is in its layout; Ask Aurora is 48 dp tall");
+  ok(/Glance\.temperature\(meridian\.hardware\.battery\.BatteryTemp\.read\(c\)\)/.test(wj) && /Glance\.model\(PortProbe\.probe\(PortProbe\.JDK, MAIN_PORT/.test(wj) && /goAsync\(\)/.test(wj) && /new Intent\(c, AuroraOpen\.class\)/.test(wj),
+    "its words are Core's own readings (care/health Glance), read off the main thread; Ask Aurora opens her window");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();

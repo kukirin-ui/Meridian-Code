@@ -142,6 +142,10 @@
     <string name="fam_priority_core">Ovaj telefon</string>
 
     <string name="tile_aurora">Aurora</string>
+    <string name="widget_ask">Pitaj Auroru</string>
+    <string name="widget_reading">Čitam…</string>
+    <string name="widget_refresh">Dodirni za novo čitanje</string>
+    <string name="widget_description">Pitaj Auroru, temperatura mobitela i stanje modela</string>
     <!-- prečaci aplikacije (res/xml/shortcuts.xml) -->
     <string name="shortcut_health">Zdravlje</string>
     <string name="shortcut_health_long">Otvori Zdravlje u Coreu</string>
