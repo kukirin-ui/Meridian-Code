@@ -23,4 +23,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :voice:aurora:test (AuralisLogicTest learningAppliesOnlyWhatYouApproveAndGoesBack)
 8. Her master switch (Core › Aurora): off means no listening, no wake word, no voice, no learning and no button in any app; the microphone is released and nothing starts again after an update or a restart; reads stay allowed and what she learned is kept.  
    Checked by: gradle :voice:aurora:test (AuroraPowerTest); node tools/test_stations.js voice/aurora (aurorapowertest.js); node tools/test_stations.js front/core (uefitest.js)
-
+9. Her window has a Turbo button: she asks Core whether Turbo is on, offers the other way with what it does and how long the restart takes, and asks Core to switch it; her calls stay off the work-steps sheet, and without Core she says Core is needed.  
+   Checked by: node tools/test_stations.js voice/aurora (turbotest.js)

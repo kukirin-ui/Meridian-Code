@@ -212,6 +212,14 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Tap again: build from zero/.test(m.html()), "Start over asks a second tap first");
   m.c.click("data-srch-fix", "resume"); await wait(); await wait();
   ok(/building the index for embeddinggemma/.test(m.html()), "the fix runs and says what it started");
+  /* Aurora's Turbo: one switch; Core restarts her port and says what it set */
+  const t = page("?mock=1&ready=1");
+  t.c.coreView("aurora"); await wait(); t.c.coreView("aurora");
+  ok(/<h3>Turbo/.test(t.html()) && /data-au-turbo="on"/.test(t.html()) && /up to 65,536/.test(t.html()) && /1 to 4 minutes/.test(t.html()), "Core › Aurora has the Turbo switch and says what it does and how long a restart takes");
+  t.c.click("data-au-turbo", "on"); await wait();
+  ok(/Turbo is on\. Port 8080: 10 threads on cores 0-9, all layers on the GPU, context 32768/.test(t.html()), "On: Core's answer says what it set and how long the restart took", (t.html().match(/Turbo is[^<]{0,120}/) || [""])[0]);
+  t.c.click("data-au-turbo", "off"); await wait();
+  ok(/Turbo is off: port 8080 runs with its own preset again/.test(t.html()), "Off: the port's own preset again");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();

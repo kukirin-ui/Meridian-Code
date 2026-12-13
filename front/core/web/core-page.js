@@ -400,6 +400,25 @@
 
   /* ---------------------------------------------------------------- Aurora */
   var auNote = "";
+  /* Aurora's Turbo: Core restarts her model port with every core, every layer on the GPU and the largest context the
+     memory allows (up to 65,536); Off brings the port's own preset back. One work job in Core (kind "turbo"). */
+  var turbo = { state: "", note: "", busy: false, asked: false };
+  function turboAsk(job, on) {
+    var r = call("turbo", { job: job || "", on: !!on });
+    if (!r || !r.ok || !r.id) { if (!job) { turbo.note = (r && r.why) || "Core did not take the request."; turbo.busy = false; draw(); } return; }
+    if (!job) { turbo.busy = true; turbo.note = on ? "Turning Turbo on\u2026" : "Turning Turbo off\u2026"; draw(); }
+    (function look(n) {
+      var rec = call("ports.result", { id: r.id }) || {};
+      if (rec.state === "running" || rec.state === "waiting") {
+        if (!job && rec.text) { turbo.note = rec.text; draw(); }
+        if (n < 600) W.setTimeout(function () { look(n + 1); }, 1000);
+        return;
+      }
+      if (job === "state") turbo.state = rec.state === "done" ? (/^on /.test(String(rec.text || "")) ? "on" : "off") : "";
+      else { turbo.busy = false; turbo.note = rec.state === "done" ? String(rec.text || "") : String(rec.err || rec.text || "Turbo did not finish."); if (rec.state === "done") turbo.state = on ? "on" : "off"; }
+      draw();
+    })(0);
+  }
   function au(op, args) { return call("aurora", { op: op, args: args || {} }); }
   function drawAurora() {
     if (!bridge()) return disconnected();
@@ -409,6 +428,10 @@
     h += box("Aurora", TW().seg([["on", "On"], ["off", "Off"]], on ? "on" : "off", "data-au-power")
       + '<div class="u-note">' + (on ? "On: she can listen, speak and help in all five apps." : "Off in all five apps: no listening, no wake word, no voice, no button. What she learned and her settings are kept.") + "</div>", on ? "on" : "off");
     if (on) {
+      if (!turbo.asked) { turbo.asked = true; W.setTimeout(function () { turboAsk("state"); }, 0); }
+      h += box("Turbo", TW().seg([["on", "On"], ["off", "Off"]], turbo.state === "on" ? "on" : "off", "data-au-turbo")
+        + '<div class="u-note">Every core, every layer on the GPU and the largest context the memory allows (up to 65,536) for her model. Core restarts her port: 1 to 4 minutes.</div>'
+        + (turbo.note ? '<div class="u-note">' + esc(turbo.note) + "</div>" : ""), turbo.busy ? "restarting" : turbo.state === "on" ? "on" : "");
       var listening = !!st.on, w = st.wake || {}, v = st.voice || {}, m = st.models || {};
       h += box("Listening", kv([["Now", listening ? (st.hearing ? "hearing you" : "listening") : "off"], ["Microphone", st.permission ? "allowed" : "not allowed"]])
         + (st.why ? '<div class="u-note">' + esc(st.why) + "</div>" : "")
@@ -737,6 +760,7 @@
     if (b.hasAttribute("data-look-motion")) { stage("look.motion", at("data-look-motion")); return; }
     if (b.hasAttribute("data-mode")) { pend["health.mode"] = at("data-mode"); draw(); return; }
     if (b.hasAttribute("data-au-power")) { var pr2 = au("power", { on: at("data-au-power") === "on" }); auNote = pr2 && pr2.ok ? (at("data-au-power") === "on" ? "Aurora is on." : "Aurora is off in all five apps.") : (pr2 && pr2.why) || "no answer"; draw(); return; }
+    if (b.hasAttribute("data-au-turbo")) { if (!turbo.busy && (at("data-au-turbo") === "on") !== (turbo.state === "on")) turboAsk("", at("data-au-turbo") === "on"); return; }
     if (b.hasAttribute("data-au-wake")) { au("wake", { on: at("data-au-wake") === "on" }); draw(); return; }
     if (b.hasAttribute("data-au-high")) { au("wake", { high: at("data-au-high") === "high" }); draw(); return; }
     if (b.hasAttribute("data-au-barge")) { au("bargein", { on: at("data-au-barge") === "on" }); draw(); return; }

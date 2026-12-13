@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/sh
 # engine/port-preset: change a port's preset on the phone by its port number, and take any change back. Core › Boot
 # runs this, so every change can be undone from the app. The key itself is changed by set.sh (one way for every port).
-#   change.sh PORT KEY VALUE   KEY is MODEL, CTX, THREADS, NGL or ARGS (ROLE, PORT and BUILD are what the port is: fixed)
+#   change.sh PORT KEY VALUE   KEY is MODEL, CTX, THREADS, CORES, NGL or ARGS (ROLE, PORT and BUILD are what the port is: fixed)
 #   change.sh PORT --undo      the preset as it was before the last change (each change keeps the one before it)
 #   change.sh PORT --shipped   back to the preset Meridian shipped (preset.shipped, written by setup); undoable too
 #   change.sh PORT --history   the kept versions, newest first
@@ -46,7 +46,7 @@ case "$ACT" in
 esac
 
 KEY=$ACT; VAL=${3-}
-case "$KEY" in MODEL|CTX|THREADS|NGL|ARGS) ;; *) echo "BADPRESET $KEY"; exit 4;; esac
+case "$KEY" in MODEL|CTX|THREADS|CORES|NGL|ARGS) ;; *) echo "BADPRESET $KEY"; exit 4;; esac
 case "$VAL" in *"'"*|*"
 "*) echo "BADPRESET $KEY"; exit 4;; esac
 if [ "$KEY" = MODEL ]; then
