@@ -246,6 +246,10 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   pm.c.MeridianCore.call = (function (orig) { return function (m, a) { if (m === "health.state") return JSON.stringify({ ok: false, summary: "", needYou: 1, worthALook: 0, items: [{ id: "termuxperm", level: 2, title: "Core may not start Termux jobs.", why: "x", fix: "Allow Core to run commands in Termux: Android asks you", auto: false, where: "y" }], left: [], busy: {}, last: {} }); return orig(m, a); }; })(pm.c.MeridianCore.call);
   pm.c.coreView("health");
   ok(/data-permit="1"[^>]*>Allow/.test(pm.html()) && !/data-repair="termuxperm"/.test(pm.html()), "Termux's permission: Allow opens Android's own prompt");
+  /* J3: Android Settings › Apps › Meridian Core › Language lists only the languages whose strings exist */
+  const P = require("path"), rd = (f) => fs.readFileSync(P.join(__dirname, "..", "src", "android", f), "utf8");
+  ok(/android:localeConfig="@xml\/locales_config"/.test(rd("AndroidManifest.xml")) && /<locale android:name="en"\/>\s*<locale android:name="hr"\/>/.test(rd("res/xml/locales_config.xml"))
+    && fs.existsSync(P.join(__dirname, "..", "src", "android", "res", "values-hr", "strings.xml")), "Core offers English and Croatian in Android's per-app language, and both have strings");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();

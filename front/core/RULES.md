@@ -49,3 +49,7 @@ What this station must always and never do, and what checks each rule.
 15. Health shows the start-up check's one-tap fixes: Set up Termux for Termux or Termux:API missing, Allow for Termux's
    permission, Repair where Core has one; a finding with no repair says where to do it.  
    Checked by: node tools/test_stations.js front/core (uefitest.js)
+16. Android's per-app language (Settings › Apps › Meridian Core › Language) lists English and Croatian, the two languages
+   whose Android strings exist; Core's screen is a web page that does not follow it yet, so it changes Core's shortcut and
+   tile names.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js)
