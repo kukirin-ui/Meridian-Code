@@ -35,3 +35,7 @@ What this station must always and never do, and what checks each rule.
 6. Small buttons (Chat's header and composer, the family header, Aurora's orb, Speak and Send) have a touch area of at
    least 48 x 48 without changing their look; at Android's large font sizes the empty chat's tiles stay on screen.  
    Checked by: node tools/test_stations.js front/chat (a11ytest.js)
+7. Under each model answer: llama-server's own writing speed (timings.predicted_per_second) and "offline" when the phone
+   answered, only "online" for a cloud model; nothing estimated. Under the title "Works without internet" shows only when
+   the phone has no internet (or Meridian is kept offline) and the phone's own model is up.  
+   Checked by: node tools/test_stations.js front/chat (speedtest.js)
