@@ -3,7 +3,7 @@
    The hall of mirrors: the suite has one library, in Core. Its hot knowledge (cards, skills and context, proven fixes, lessons,
    learned cards, sources, the learners' arms, the Trust Ledger head, the Caretaker's plan) sits in one read-only shared memory
    region, in sections. MeridianData.mirrorIndex() gives each section's version; this file reads again only the sections that
-   moved, and keeps one small index for in-app search. Core announces each new version on the tlm.mind port, so every app sees the same
+   moved. Core announces each new version on the tlm.mind port, so every app sees the same
    knowledge at the same moment and nothing drifts: there is no copy to go stale.
 
    Cold knowledge (every stored document and passage) stays in Core's FTS5 database: query() asks Core.
@@ -12,10 +12,13 @@
 
    MeridianMind.available()            Core's Mind answers
    MeridianMind.mirror()               the current mirror {version, cards, fixes, lessons, learned, docs, arms, trust, care} or null
-   MeridianMind.search(q, n)           in-process BM25 over every knowledge section (no IPC): [{card, score}]
+   MeridianMind.search(q, n)           Core's one search over the hot knowledge (cards, fixes, lessons, learned; no documents):
+                                       [{card, score, hit}] (2026-12-13: the page keeps no search index of its own)
    MeridianMind.query(q, opts)         Core's full-text search over everything {ok, hits}
    MeridianMind.put(rec)               store knowledge {kind, title, body|text, url?, trust?}
    MeridianMind.outcome(o)             a learner result {learner, action, ctx?, reward 0..1, evidence?, card?}
+   MeridianMind.rank(actions, ctx, prior)  Core's Thompson sampling (kernel/bandit) over this app's arms: [{action, p, mean, n}],
+                                       the highest sample first; null without Core (2026-12-13: no page samples on its own)
    MeridianMind.episode(e)             one piece of work {slot, prompt, reply, model?, teacher?, reward?, evidence?} -> {ok, id, trust}
                                        or its result later {id, reward, evidence}; reward 1 with evidence = VERIFIED in Core
    MeridianMind.episodes(o)            {q, slot?} the most similar work (verified first), or {since, slot?, minReward?} for the
@@ -43,7 +46,7 @@
 (function () {
   "use strict";
   if (window.MeridianMind) return;
-  var W = window, cache = null, index = null, fns = [];
+  var W = window, cache = null, fns = [];
 
   function D() { try { return W.MeridianData && typeof MeridianData.mind === "function" ? MeridianData : null; } catch (e) { return null; } }
   function ask(op, args) {
@@ -65,54 +68,37 @@
     var ix = null; try { ix = JSON.parse(d.mirrorIndex(String(want)) || "null"); } catch (e) { ix = null; }
     if (!ix || !ix.sections) return cache;
     if (cache && ix.version === cache.version) return cache;
-    var moved = false;
     SECS.forEach(function (n) {
       var v = ix.sections[n]; if (v == null || v === secV[n]) return;
       var t = ""; try { t = d.mirrorSection(n); } catch (e) { t = ""; }
       if (!t) return;
-      try { secs[n] = JSON.parse(t); secV[n] = v; moved = true; } catch (e) { }
+      try { secs[n] = JSON.parse(t); secV[n] = v; } catch (e) { }
     });
     cache = { version: ix.version, sections: Object.assign({}, secV) };
     SECS.forEach(function (n) { cache[n] = secs[n] || (n === "trust" || n === "care" ? {} : []); });
-    if (moved) index = null;
     return cache;
   }
 
   function toks(s) { return String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").match(/[\p{L}\p{N}]+/gu) || []; }
 
-  /* one BM25 index per mirror version: title words weigh three times body words (the same weighting Core's FTS5 uses) */
-  function build(m) {
-    var docs = [], df = {}, total = 0;
-    ["cards", "fixes", "lessons", "learned"].reduce(function (all, n) { return all.concat(m[n] || []); }, []).forEach(function (c) {
-      var tf = {}, len = 0;
-      toks(c.title).forEach(function (w) { tf[w] = (tf[w] || 0) + 3; len += 3; });
-      toks(c.body).forEach(function (w) { tf[w] = (tf[w] || 0) + 1; len++; });
-      Object.keys(tf).forEach(function (w) { df[w] = (df[w] || 0) + 1; });
-      docs.push({ c: c, tf: tf, len: len }); total += len;
-    });
-    return { docs: docs, df: df, n: docs.length || 1, avg: docs.length ? total / docs.length : 1, version: m.version };
-  }
-  var TW = { VERIFIED: 1.6, OBSERVED: 1.45, SOURCE: 1.3, INFERRED: 1.15, UNVERIFIED: 1 };
+  /* 2026-12-13 one search for the whole system: Core's (mind.query: its FTS5 BM25 with trust and use, plus the fix library
+     and the learned cards). The page only adds "hit", the share of the message's distinct words a card contains (numbers
+     alone are not words), so a caller can drop a card that shares only a digit or one common word with the message.
+     Each hit is shown as the mirror's own card when the mirror has it. */
   function search(q, n) {
-    var m = mirror(); if (!m) return [];
-    if (!index || index.version !== m.version) index = build(m);
-    var qt = toks(q); if (!qt.length) return [];
-    var k1 = 1.2, b = 0.75, out = [];
-    /* 3.0.00: hit = the share of the message's distinct words this card contains (numbers alone do not count as words), so a
-       caller can drop a card that only shares a digit or one common word with the message */
-    var qw = qt.filter(function (w, i) { return qt.indexOf(w) === i && /\p{L}/u.test(w) && w.length > 2; });
-    index.docs.forEach(function (d) {
-      var s = 0, hw = 0;
-      qw.forEach(function (w) { if (d.tf[w]) hw++; });
-      qt.forEach(function (w) {
-        var f = d.tf[w]; if (!f) return;
-        var nq = index.df[w] || 0, idf = Math.log(1 + (index.n - nq + 0.5) / (nq + 0.5));
-        s += idf * f * (k1 + 1) / (f + k1 * (1 - b + b * d.len / index.avg));
-      });
-      if (s > 0) out.push({ card: d.c, score: s * (TW[d.c.trust] || 1), hit: qw.length ? hw / qw.length : 0 });
+    n = n || 8;
+    var r = ask("query", { q: String(q || "").slice(0, 2000), limit: n * 2 });
+    var hits = r && r.ok && Array.isArray(r.hits) ? r.hits.filter(function (h) { return h && h.kind !== "doc"; }) : [];
+    if (!hits.length) return [];
+    var m = mirror(), byId = {};
+    if (m) ["cards", "fixes", "lessons", "learned"].forEach(function (k) { (m[k] || []).forEach(function (c) { if (c && c.id != null) byId[c.id] = c; }); });
+    var qt = toks(q), qw = qt.filter(function (w, i) { return qt.indexOf(w) === i && /\p{L}/u.test(w) && w.length > 2; });
+    return hits.slice(0, n).map(function (h) {
+      var c = byId[h.id] || { id: h.id, kind: h.kind, title: h.title, body: h.text, trust: h.trust, url: h.url, scope: h.scope };
+      var words = toks((c.title || "") + " " + (c.body || h.text || "")), hw = 0;
+      qw.forEach(function (w) { if (words.indexOf(w) >= 0) hw++; });
+      return { card: c, score: +h.score || 0, hit: qw.length ? hw / qw.length : 0 };
     });
-    out.sort(function (a, b2) { return b2.score - a.score; });
-    return out.slice(0, n || 8);
   }
 
   function changed() {
@@ -173,6 +159,10 @@
     available: function () { return !!D() && ask("stats").ok === true; },
     mirror: mirror,
     search: search,
+    rank: function (actions, ctx, prior) {
+      var r = ask("rank", { actions: (actions || []).slice(0, 32), ctx: String(ctx || ""), prior: prior || undefined });
+      return r && r.ok && Array.isArray(r.ranked) ? r.ranked : null;
+    },
     query: function (q, o) { o = o || {}; return ask("query", { q: String(q || "").slice(0, 2000), limit: o.limit || 8, kinds: o.kinds }); },
     put: function (rec) { return ask("put", rec || {}); },
     outcome: function (o) { return ask("outcome", o || {}); },

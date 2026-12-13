@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -222,6 +223,38 @@ public final class Mind {
         db.exec("INSERT OR REPLACE INTO arm (key, alpha, beta, n, at) VALUES (?,?,?,?,?)", key, arm.alpha, arm.beta, n, now.getAsLong());
         return arm.mean();
     }
+    /**
+     * The one Thompson sampling of the system (route mind.rank; kernel/bandit Arm): {learner?, actions: [...] (at most 32),
+     * ctx?, prior?: [alpha, beta]} -> {ok, ranked: [{action, p, mean, n}]}, the highest sample first. Each action is the
+     * arm learner:action|ctx that mind.outcome teaches; one with no outcome yet samples from the prior (Beta(1,1) unless
+     * given). The pages keep no arms and sample nothing themselves (DUPLICATES.md, kernel primitives).
+     */
+    public Map<String, Object> rank(Map<String, Object> in, String caller, Random rnd) {
+        String learner = str(in, "learner", caller), c = clip(str(in, "ctx", ""), 64);
+        if (!learner.equals(caller) && !"core".equals(caller)) throw new IllegalArgumentException("a learner ranks only its own arms");
+        Object av = in.get("actions");
+        if (!(av instanceof List) || ((List<?>) av).isEmpty() || ((List<?>) av).size() > 32) throw new IllegalArgumentException("actions: 1 to 32 names");
+        double pa = 1, pb = 1;
+        Object pv = in.get("prior");
+        if (pv instanceof List && ((List<?>) pv).size() == 2) {
+            pa = Math.max(1e-3, ((Number) ((List<?>) pv).get(0)).doubleValue()); pb = Math.max(1e-3, ((Number) ((List<?>) pv).get(1)).doubleValue());
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object o : (List<?>) av) {
+            String action = clip(String.valueOf(o), 120);
+            if (action.isEmpty()) continue;
+            String key = learner + ":" + action + "|" + c;
+            List<Map<String, Object>> a = db.rows("SELECT alpha, beta, n FROM arm WHERE key=?", key);
+            Arm arm = a.isEmpty() ? new Arm(pa, pb, LAMBDA) : new Arm(((Number) a.get(0).get("alpha")).doubleValue(), ((Number) a.get(0).get("beta")).doubleValue(), LAMBDA);
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("action", action); r.put("p", arm.sample(rnd)); r.put("mean", round(arm.mean())); r.put("n", a.isEmpty() ? 0L : ((Number) a.get(0).get("n")).longValue());
+            out.add(r);
+        }
+        out.sort((x, y) -> Double.compare((Double) y.get("p"), (Double) x.get("p")));
+        Map<String, Object> res = new LinkedHashMap<>(); res.put("ok", true); res.put("ranked", out);
+        return res;
+    }
+
     /** a stored arm, or null when this phone has no outcome for it yet */
     public Arm arm(String key) {
         List<Map<String, Object>> a = db.rows("SELECT alpha, beta FROM arm WHERE key=?", key);

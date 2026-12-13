@@ -96,10 +96,13 @@ public final class MindApi {
         return mind;
     }
 
+    static final java.util.Random RND = new java.util.Random();
+
     static {
         add("mind.put", (c, in, who) -> mind(c).put(in, who));
         add("mind.query", (c, in, who) -> query(c, in));
         add("mind.outcome", (c, in, who) -> mind(c).outcome(in, who));
+        add("mind.rank", (c, in, who) -> mind(c).rank(in, who, RND));
         add("mind.stats", (c, in, who) -> mind(c).stats());
         add("mind.cards", (c, in, who) -> mind(c).family(in));
     }

@@ -20,5 +20,5 @@ vectors                            built     kernel/json
 words                              built     kernel/jscompat
 index                              built     words, kernel/jscompat
 query                              built     words, kernel/jscompat
-search                             built     index, query
+search                             built     index, query, kernel/text
 model-context                      built     search, pack, kernel/jscompat

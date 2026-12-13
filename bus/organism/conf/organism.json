@@ -2119,7 +2119,8 @@
    "purpose": "The library's search: BM25 per field and word group, the rarest-group rule, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to.",
    "depends": [
     "library/index",
-    "library/query"
+    "library/query",
+    "kernel/text"
    ],
    "category": "storage"
   },
@@ -3805,6 +3806,10 @@
   [
    "library/search",
    "library/query"
+  ],
+  [
+   "library/search",
+   "kernel/text"
   ],
   [
    "library/test-db",

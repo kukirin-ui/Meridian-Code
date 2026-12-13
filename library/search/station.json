@@ -1,32 +1,33 @@
 {
- "station": 1,
- "area": "library",
- "id": "search",
- "name": "Search",
- "kind": "service",
- "state": "built",
- "purpose": "The library's search: BM25 per field and word group, the rarest-group rule, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to.",
- "after": [
-  "index",
-  "query"
- ],
- "web_after": [
-  "bus/ports",
-  "front/chat-kit",
-  "learn-gate",
-  "mind",
-  "pack",
-  "phone/termux-jobs"
- ],
- "found": [],
- "from": {
-  "repo": "clean-meridian",
-  "path": "shared/web/meridian-knowledge.js",
-  "where": "search, boost, route, TRUST, APPS, HELPERS (lines 159-252, 289-294)",
-  "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
- },
- "runs": "on-demand",
- "every_min": 0,
- "repair": "",
- "manual": "The library's search: BM25 per field and word group, the rarest-group rule, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to."
+  "station": 1,
+  "area": "library",
+  "id": "search",
+  "name": "Search",
+  "kind": "service",
+  "state": "built",
+  "purpose": "The library's search: BM25 per field and word group, the rarest-group rule, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to.",
+  "after": [
+    "index",
+    "query",
+    "kernel/text"
+  ],
+  "web_after": [
+    "bus/ports",
+    "front/chat-kit",
+    "learn-gate",
+    "mind",
+    "pack",
+    "phone/termux-jobs"
+  ],
+  "found": [],
+  "from": {
+    "repo": "clean-meridian",
+    "path": "shared/web/meridian-knowledge.js",
+    "where": "search, boost, route, TRUST, APPS, HELPERS (lines 159-252, 289-294)",
+    "how": "rewritten in Java; the same answers, held by SameAsOldEngineTest (1347 questions)"
+  },
+  "runs": "on-demand",
+  "every_min": 0,
+  "repair": "",
+  "manual": "The library's search: BM25 per field and word group, the rarest-group rule, cover and trust, thresholds that fail closed, the app and helper boost, the helper a question belongs to."
 }
