@@ -164,6 +164,7 @@
     else if (method === "ports.progress") r = { ok: true, progress: {} };
     else if (method === "ports.browse") r = /^https:\/\/huggingface\.co\//.test(String(a.url || "")) && String(a.url).indexOf("@") < 0 ? { ok: true, note: "opened Hugging Face" } : { ok: false, why: "only huggingface.co" };
     else if (method === "theme.current") r = mockTheme;
+    else if (method === "wallpaper.colour") r = { ok: true, hex: "#6a4cff" };   /* J10: what Android 12+ would give */
     else if (method === "aurora") {
       var aop = a.op, aa = a.args || {};
       if (!mockAu.enabled && ["power", "state", "models", "profile", "proposals", "ledger", "stop", "hush"].indexOf(aop) < 0) r = { ok: false, off: true, why: "Aurora is off. Turn her on in Core › Aurora." };

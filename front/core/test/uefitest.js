@@ -257,6 +257,13 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(["w_ask", "w_info", "w_temp", "w_model"].every((id) => wl.indexOf('android:id="@+id/' + id + '"') >= 0 && wj.indexOf('"' + id + '"') >= 0) && /android:layout_height="48dp"/.test(wl), "every part the widget fills is in its layout; Ask Aurora is 48 dp tall");
   ok(/Glance\.temperature\(meridian\.hardware\.battery\.BatteryTemp\.read\(c\)\)/.test(wj) && /Glance\.model\(PortProbe\.probe\(PortProbe\.JDK, MAIN_PORT/.test(wj) && /goAsync\(\)/.test(wj) && /new Intent\(c, AuroraOpen\.class\)/.test(wj),
     "its words are Core's own readings (care/health Glance), read off the main thread; Ask Aurora opens her window");
+  /* J10 Theme Studio's "From my wallpaper": a palette from the wallpaper's accent, staged until Save, off unless tapped */
+  const ws = page("?mock=1");
+  const st = { draft: { name: "Meridian", meridian: true }, tab: "colors", seedMode: "dark", msg: "" };
+  ok(/data-ts="wallpaper">From my wallpaper/.test(ws.c.CoreThemeStudio.render(st)), "the Colours tab has From my wallpaper");
+  const changed = ws.c.CoreThemeStudio.click({ getAttribute: (n) => (n === "data-ts" ? "wallpaper" : null), hasAttribute: () => false }, st);
+  ok(changed === true && st.draft.name === "Wallpaper" && st.draft.seed && /#6a4cff/i.test(st.msg) && !st.draft.meridian && st.draft.colors && st.draft.colors.accent, "a tap makes the palette from the wallpaper's colour, staged (Save uses it)", JSON.stringify(st.draft).slice(0, 160));
+  ok(/case "wallpaper\.colour": \{\s*if \(android\.os\.Build\.VERSION\.SDK_INT < 31\)/.test(rd("java/com/meridian/core/CoreActivity.java")) && /system_accent1_500/.test(rd("java/com/meridian/core/CoreActivity.java")), "Core reads Android 12+'s wallpaper accent, and says so on older Android");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();

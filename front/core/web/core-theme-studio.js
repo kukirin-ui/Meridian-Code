@@ -111,8 +111,8 @@
       case "colors":
         h += title("From one colour") + '<div class="u-field"><input type="color" data-ts-seedcol="1" value="' + esc(d.seed || (d.colors && d.colors.accent) || "#48d8ff") + '" aria-label="The one colour" style="max-width:56px;padding:0;height:36px">'
           + '<div class="tw-seg">' + [["dark", "Dark"], ["light", "Light"]].map(function (o) { return '<button type="button" data-ts-seedmode="' + o[0] + '" class="' + (st.seedMode === o[0] ? "on" : "") + '">' + o[1] + "</button>"; }).join("") + "</div>"
-          + '<button type="button" class="tw-b pri" data-ts="seed">Make the palette</button></div>'
-          + note("Background, surface, text, both accents and the three states, in that colour's hue, checked for contrast. Then change any of them below.");
+          + '<button type="button" class="tw-b pri" data-ts="seed">Make the palette</button><button type="button" class="tw-b" data-ts="wallpaper">From my wallpaper</button></div>'
+          + note("Background, surface, text, both accents and the three states, in that colour's hue, checked for contrast. Then change any of them below. From my wallpaper takes the colour Android 12+ picked from your wallpaper; Meridian's own theme stays the default.");
         h += title("Colours") + [["colors.bg", "Background"], ["colors.surface", "Surface"], ["colors.text", "Text"], ["colors.muted", "Muted text"], ["colors.accent", "Accent"], ["colors.accent2", "Second accent"], ["colors.ok", "Good"], ["colors.warn", "Warning"], ["colors.bad", "Problem"]].map(function (c) { return col(st, c[0], c[1]); }).join("");
         h += title("Mode") + seg(st, "mode", [["dark", "Dark"], ["light", "Light"]]);
         break;
@@ -205,6 +205,16 @@
         var d = st.draft; delete d.meridian; delete d.credit; d.name = made.name; d.mode = made.mode; d.seed = made.seed; d.colors = made.colors;
         if (!d.bg) d.bg = { kind: "meridian" };
         st.msg = "Palette made from " + made.seed + ". Change any colour below."; return true;
+      }
+      /* J10 the palette from the wallpaper's accent (Core: wallpaper.colour), made like any one-colour palette, staged until Save */
+      case "wallpaper": {
+        var wc = null; try { wc = W.MeridianCore && typeof W.MeridianCore.call === "function" ? JSON.parse(W.MeridianCore.call("wallpaper.colour", "{}") || "null") : null; } catch (e) { wc = null; }
+        if (!wc || !wc.ok) { st.msg = (wc && wc.why) || "Core did not read the wallpaper's colour."; return false; }
+        var mw = T() ? T().fromSeed(wc.hex, st.seedMode || "dark") : null;
+        if (!mw) { st.msg = "The theme engine is not loaded."; return false; }
+        var dw = st.draft; delete dw.meridian; delete dw.credit; dw.name = "Wallpaper"; dw.mode = mw.mode; dw.seed = mw.seed; dw.colors = mw.colors;
+        if (!dw.bg) dw.bg = { kind: "meridian" };
+        st.msg = "Palette made from your wallpaper's colour " + wc.hex + ". Save to use it; Reset brings Meridian back."; return true;
       }
       case "reset": st.draft = { name: "Meridian", meridian: true }; st.msg = ""; return true;
       case "copy": { var tx = D && D.querySelector ? D.querySelector("[data-ts-json]") : null; if (tx) { try { W.navigator.clipboard.writeText(tx.value); st.msg = "Copied."; } catch (e) { st.msg = "Copy it from the box."; } } return false; }
