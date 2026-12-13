@@ -42,3 +42,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js front/core (uefitest.js)
 13. Setup's Termux card has Set up Termux: it says what Android will ask, puts every step on the work-steps sheet, and when Termux is ready Core's setup goes on by itself. The packages are listed in plain words, as Termux's own, with a mark each and the download size.  
    Checked by: node tools/test_stations.js front/core (uefitest.js)
+14. Quick Settings › Aurora and Core's Aurora shortcut open Aurora's window where she lives: the first of Chat,
+   Parallel, Gaming and NullCloud on the phone, at meridian://open/aurora; with none of them, Core's own Aurora page. A
+   tap on the tile closes the shade first (Android 14+ through a PendingIntent) and, on a locked phone, asks to unlock.  
+   Checked by: node tools/test_stations.js front/shell (shortcuttest.js)

@@ -37,3 +37,10 @@ The page is drawn as a UEFI setup screen (`web/core-page.js`, styles in `web/cor
 ### Theme tab: Theme Studio
 
 `web/core-theme-studio.js` (`CoreThemeStudio`) carries the old Core's Theme Studio (Clean-Meridian `apps/core/web/hub-theme.js`) into the frame. Tabs: Looks (Meridian's own, its scenes, the credited open-project palettes from third/themes), Colours (nine colours, or a palette from one colour through `MeridianTheme.fromSeed`), Effects, Shape, Type, Icons (the packs in front/theme's `meridian-icons.js`), Background (with a live preview through `MeridianTheme.preview`), Per app (`draft.apps[app]`), Credits, Share (the theme as text, cleaned by `MeridianTheme.clean` when pasted). The contrast line uses `MeridianTheme.readable`; each failure has a Fix button. The draft is `pend.theme` in core-page.js and is published on Save & Exit (`MeridianTheme.publish` → `data.pub` → `prm.theme`). Changing the Meridian default part by part starts from Meridian's own colours (the scene's accents on black). Core's own screen is never themed by it; only the preview card and canvas are.
+
+## Aurora tile and shortcut
+
+Core's page has Aurora's settings, not her window: her window is in Chat, Parallel, Gaming and NullCloud. So the Aurora
+tile in Quick Settings (`AuroraTile`) and Core's "Aurora" icon shortcut both go through `AuroraOpen`, a see-through
+screen that opens the first of those apps on the phone at `meridian://open/aurora` and closes; with none of them it opens
+Core's Aurora page. The "Health" shortcut opens Core's Health page.

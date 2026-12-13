@@ -2,6 +2,7 @@
  "_doc": "Gaming's www/. Shared files are pointers to the station that owns them. Nothing here is a second copy of that file. img/bg/gaming.js is loaded by mfx-gl.js (inlined from the include), not by a script tag.",
  "include": {
   "meridian-page.js": "kernel/page/web/meridian-page.js",
+  "meridian-open.js": "front/shell/web/meridian-open.js",
   "port.js": "bus/ports/web/port.js",
   "meridian-net.js": "phone/net-switch/web/meridian-net.js",
   "meridian-bus.js": "bus/ports/web/meridian-bus.js",

@@ -10,6 +10,6 @@
     <shortcut android:shortcutId="aurora" android:enabled="true" android:icon="@drawable/ic_shortcut_aurora"
         android:shortcutShortLabel="@string/shortcut_aurora" android:shortcutLongLabel="@string/shortcut_aurora_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="com.meridian.core"
-            android:targetClass="com.meridian.core.CoreActivity" android:data="meridian://open/aurora"/>
+            android:targetClass="com.meridian.core.AuroraOpen" android:data="meridian://open/aurora"/>
     </shortcut>
 </shortcuts>

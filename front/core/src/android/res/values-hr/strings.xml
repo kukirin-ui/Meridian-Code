@@ -141,6 +141,7 @@
     <string name="fam_priority_working">Primjenjujem…</string>
     <string name="fam_priority_core">Ovaj telefon</string>
 
+    <string name="tile_aurora">Aurora</string>
     <!-- prečaci aplikacije (res/xml/shortcuts.xml) -->
     <string name="shortcut_health">Zdravlje</string>
     <string name="shortcut_health_long">Otvori Zdravlje u Coreu</string>

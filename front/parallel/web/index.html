@@ -2627,7 +2627,9 @@ MeridianPage.provide("parallel.goNav", function () { return goNav; });
 if (window.MeridianShortcut) MeridianShortcut.ready({
   coder: function () { goNav({ view: "coder", more: "menu", openCmd: "", editing: false }); },
   fixer: function () { goNav({ view: "diagnose", more: "menu", openCmd: "", editing: false }); },
-  media: function () { goNav({ view: "media", more: "menu", openCmd: "", editing: false }); }
+  media: function () { goNav({ view: "media", more: "menu", openCmd: "", editing: false }); },
+  /* Core's Aurora shortcut and tile open her window here when Chat is not on the phone */
+  aurora: function () { if (window.MeridianAurora) MeridianAurora.open(); }
 });
 MeridianPage.provide("parallel.mountEngine", function () { return mountEngine; });
 MeridianPage.provide("parallel.pmDiagnose", function () { return window.pmDiagnose; });
