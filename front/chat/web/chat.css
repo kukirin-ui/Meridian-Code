@@ -634,7 +634,12 @@ details.pg-grp details.pg-grp{background:rgba(255,255,255,.02)}
 #app .x-gos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:440px;margin:0 auto}   /* minmax(0,…): at Android's large font sizes the two columns stay on screen and the words are cut with … */
 /* M2 the starters above them: real things to try, only those that work now */
 #app .x-starts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:440px;margin:0 auto 10px}
-#app .x-start{white-space:normal}   /* the port-card look of the tiles below (x-go), lit: each one works now */
+#app .x-start{white-space:normal}
+/* M4 the "works without internet" mark under the title */
+#app .x-offline{font-style:normal;color:var(--x-a);white-space:nowrap}   /* in place of "Meridian Chat" under the title */
+#app .x-offline svg{width:12px;height:12px;vertical-align:-2px;margin-right:2px}
+/* M3 the speed under an answer */
+#app .x-speed{margin:4px 0 0 2px;font-size:11px;letter-spacing:.02em;color:var(--x-mut);font-variant-numeric:tabular-nums}   /* the port-card look of the tiles below (x-go), lit: each one works now */
 #app .x-go{position:relative;display:flex;flex-direction:column;gap:2px;min-height:58px;padding:9px 12px 9px 14px;text-align:left;color:var(--x-fg);background:rgba(16,18,24,.72);border:1px solid rgba(170,180,200,.16);border-radius:0;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);font:inherit}
 #app .x-go:before{content:"";position:absolute;left:0;top:0;width:2px;height:70%;background:linear-gradient(var(--x-b),transparent);opacity:.45}
 #app .x-go.on:before{opacity:1;box-shadow:0 0 8px var(--x-b)}

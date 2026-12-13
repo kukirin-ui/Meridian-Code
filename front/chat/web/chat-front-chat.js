@@ -16,6 +16,22 @@ function applyChrome(){
 /* M2 the empty chat's starters: a few real things to try, each shown only when it works on this phone now (a model
    answers, the picker, Parallel installed, Termux:API, Aurora switched on). A tap fills the message box or opens the
    place; nothing is sent by itself. */
+/* M4 "works without internet": the phone has no internet (or Meridian is kept offline) and the model on this phone is up,
+   so Chat still answers */
+function offlineReady() {
+  let net = true;
+  try { net = typeof navigator === "undefined" || navigator.onLine !== false; } catch (e) { net = true; }
+  try { if (window.MeridianNetState && MeridianNetState().online === false) net = false; } catch (e) { }
+  if (net) return false;
+  const PW = MeridianPage.need("chat.portwin");
+  return !!(PW && PW.modelOf(MAIN_PORT) && PW.state(MAIN_PORT).k === "up");
+}
+/* M3 the small line under a model's answer: llama.cpp's own writing speed and where it was made ("18 t/s · offline");
+   an answer without its own timing shows only where it was made */
+function speedLine(m) {
+  if (!m || (!m.net && !(m.tps > 0))) return "";
+  return '<div class="x-speed">' + [m.tps > 0 ? (Math.round(m.tps * 10) / 10) + " t/s" : "", m.net === "offline" ? "offline" : m.net === "online" ? "online" : ""].filter(Boolean).join(" · ") + '</div>';
+}
 function starterList() {
   const PW = MeridianPage.need("chat.portwin"), m = PW ? PW.modelOf(MAIN_PORT) : null;
   const answers = X.choice === "online" || !!(PW && m && PW.state(MAIN_PORT).k === "up");
@@ -205,7 +221,7 @@ function renderRoom() {
       h += '<div class="x-ai"><div class="x-who"><span class="x-dot"></span>' + esc(m.seat || seatName(cfg.activeSeat)) + '</div><div class="x-body">' + md(m.showEn && m.en ? m.en : m.content) + '</div>' + mediaBlock(m) + (m.en ? '<div class="x-meta"><button type="button" class="x-chip p" data-xorig="' + i + '"><i></i>' + (m.showEn ? "Show the translation" : "Translated by Core · Show original") + '</button></div>' : '') + doctorBtn(m, i) + openBtns(m) + cmdBtns(m)
         + ((m.aurora || []).length ? '<details class="x-aur"><summary>Aurora checked: ' + esc(m.aurora.map(function (a) { return a.what; }).join(", ")) + '</summary><div>' + m.aurora.map(function (a) { return esc(a.text); }).join("<br>") + '</div></details>' : '')
         + ((m.mesh || m.route || (m.skills || []).length || (m.web || []).length || (m.recipes || []).length) ? '<div class="x-meta">' + (window.ChatMind ? ChatMind.chips(m, i) : '') + (m.mesh ? '<span class="x-chip p"><i></i>' + esc(m.mesh) + '</span>' : '') + (m.recipes || []).map(function (id) { const r = LIB.items.find(function (x) { return x.id === id; }); return '<span class="x-chip p"><i></i>Recipe ' + esc(id + (r ? " " + r.title : "")) + '</span>'; }).join("") + (m.skills || []).map(function (id) { const c = (window.SKILL_CARDS || {})[id] || (/^L-/.test(id) ? learnedAll().find(function (x) { return x.id === id; }) : null); return '<span class="x-chip s"><i></i>' + esc(id + (c ? " " + c.title : "")) + '</span>'; }).join("") + (m.web || []).map(function (w, i) { return '<button type="button" class="x-chip f" data-xurl="' + esc(w.u) + '"><i></i>[' + (i + 1) + '] ' + esc(String(w.t || w.u).slice(0, 40)) + '</button>'; }).join("") + '</div>' : '')
-        + copyBtn(i, "") + '</div>';
+        + speedLine(m) + copyBtn(i, "") + '</div>';
     }
   });
   if (busy && live) {
@@ -251,7 +267,7 @@ function renderShell() {
   /* 2.5.0 family shell: Meridian logo top-left (the apps drawer), settings and the Core status top-right, as in every app */
   const head = '<header class="x-top"><span class="x-logo" data-mshell-logo role="button" tabindex="0" aria-label="Meridian apps">' + LOGO + '</span>'
     + '<button type="button" class="x-ib" id="xmenu" aria-label="Chats">' + svg("menu") + '</button>'
-    + '<div class="x-ttl"><b>' + esc(title) + '</b><span>' + esc(p ? "Project · " + p.name : "Meridian Chat") + '</span></div>'
+    + '<div class="x-ttl"><b>' + esc(title) + '</b><span>' + (offlineReady() && !p ? '<i class="x-offline" title="No internet: the model on this phone answers">' + svg("wifioff") + 'Works without internet</i>' : esc(p ? "Project · " + p.name : "Meridian Chat")) + '</span></div>'
     + portChip()
     + (window.MeridianFamilyUi && MeridianFamilyUi.head ? MeridianFamilyUi.head() : '') + '</header>';
   return '<div class="x-bg"><div class="x-orb"></div><div class="x-floor"></div></div>' + head
