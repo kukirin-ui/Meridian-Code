@@ -104,8 +104,8 @@
   "skill-trees.js": "library/tree-link/web/skill-trees.js",
   "one-tree.js": "library/pack/web/one-tree.js",
   "core-link.js": "bus/link/web/core-link.js",
+  "img/apps/parallel.webp": "front/theme/web/img/apps/parallel.webp",
   "img/meridian-logo.webp": "front/theme/web/img/meridian-logo.webp",
-  "img/meridian-emblem.webp": "front/theme/web/img/meridian-emblem.webp",
   "meridian-diag-tools.js": "fixer/flow/web/meridian-diag-tools.js",
   "meridian-gen-data.js": "fixer/autofeed/web/meridian-gen-data.js"
  }

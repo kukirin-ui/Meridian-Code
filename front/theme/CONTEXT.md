@@ -16,3 +16,12 @@ carry three `[data-mframe]` attributes and `!important` so they outweigh the gla
 theme's `--th-*` variables so a suite theme's colours and radius still apply. The lights stop under `html.mf-still` (the
 app's `data-motion` at reduce/off, or reduced motion asked by the system). NullCloud's Content-Security-Policy now allows
 its own stylesheets (`style-src 'self'`), which also lets its `meridian-tw.css` load.
+
+## Each app's own mark
+
+The top-left corner of Chat, Parallel, Gaming and NullCloud shows that app's own icon, drawn by one function,
+`MeridianFrame.mark(app, cls)` in `meridian-frame.js`, from `img/apps/<app>.webp`. `tools/art.py` makes those icons from
+each app's launcher art (the middle 72 dp a launcher shows, rounded, 256 px so the corner stays sharp); `--check` runs in
+`tools/check.py`. The owner chose on 2026-12-13 to keep today's (blue) icons, so the older art in `docs/brand/originals`
+is not their source. Core's header has no brand mark (its UEFI look); the About screens keep `meridian-logo.webp`.
+`img/meridian-emblem.webp` is no longer drawn by any app.

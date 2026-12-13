@@ -23,3 +23,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js front/theme (themetest.js)
 4. The family frame (meridian-frame.css/.js) gives Chat, Gaming, Parallel and NullCloud each its own frame (console, HUD, workbench, vault) and Core none; the suite theme's frame "classic" takes it off with every piece it added; the lights stop when the app's motion setting or the system asks; the frame outweighs the glass layer and takes the suite theme's colours and radius through its variables.  
    Checked by: node tools/test_stations.js front/theme (frametest.js)
+5. Each app's header shows its own icon from one place (MeridianFrame.mark(app, cls), img/apps/<app>.webp), the same
+   picture in the dark and the light theme; no header draws the M emblem. The icons are what tools/art.py makes from each
+   app's launcher art (256 px), and every launcher keeps its foreground and monochrome layers.  
+   Checked by: node tools/test_stations.js front/theme (marktest.js); python3 tools/art.py --check (in tools/check.py)

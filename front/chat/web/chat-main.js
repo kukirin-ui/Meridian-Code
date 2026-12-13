@@ -125,9 +125,8 @@ if (!X.v250d) {
   saveX();
 }
 
-/* the Meridian emblem (M + Earth, brand/README.md): the metal one; the flat one on the light theme */
-const LOGO = '<img class="x-mark metal" src="img/meridian-emblem.webp" alt="" draggable="false">'
-  + '<svg class="x-mark flat" viewBox="20 30 840 470" aria-hidden="true"><defs><clipPath id="xmhz"><rect x="0" y="0" width="880" height="478"/></clipPath></defs><g clip-path="url(#xmhz)"><circle cx="440" cy="905" r="530" fill="#173f8f"/><circle cx="440" cy="905" r="530" fill="none" stroke="#56adff" stroke-width="16"/></g><path fill="#13254a" d="M268 50 L440 236 L612 50 L840 478 L600 222 L440 352 L280 222 L40 478 Z"/><circle cx="440" cy="375" r="17" fill="#ffc35a"/></svg>';
+/* the header mark: Chat's own icon, from the one shared place (front/theme meridian-frame.js MeridianFrame.mark, I7) */
+const LOGO = window.MeridianFrame && MeridianFrame.mark ? MeridianFrame.mark("chat", "x-mark") : "";
 window.mshellSettings = function () { drawerOpen = false; xsheet = "settings"; paint(); };
 window.__coreAsync = function (id, r) { const f = __ca[id]; delete __ca[id]; if (f) try { f(r || { ok: 0 }); } catch (e) { } };
 try { if (window.MeridianAsync) MeridianAsync.state(); } catch (e) { }

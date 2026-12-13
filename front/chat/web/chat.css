@@ -314,11 +314,9 @@ html[data-theme="light"] #xhelp code{background:rgba(20,24,40,.07)}
 .x-top .x-ttl{min-width:0;flex:1 1 auto}
 .x-top .mshell-head{gap:6px}
 .x-top #mcs-pill{display:none}
-@media (max-width:360px){.x-top{gap:3px}.x-top .x-model{padding:0 6px!important}.x-top .x-logo{width:40px}.x-top .x-mark{width:36px;height:21px}}
+@media (max-width:360px){.x-top{gap:3px}.x-top .x-model{padding:0 6px!important}.x-top .x-logo{width:40px}.x-top .x-mark{width:28px;height:28px}}
 @media (max-width:400px){.x-top{gap:6px}.x-top .x-ttl{display:none}.x-top .x-model{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 10px}.x-top .mshell-btn:not(.icon){padding:0 9px}}
-.x-top .x-mark{width:50px;height:29px;display:block;object-fit:contain}
-.x-top .x-mark.flat,html[data-theme="light"] .x-top .x-mark.metal,html.mfx-light .x-top .x-mark.metal{display:none}
-html[data-theme="light"] .x-top .x-mark.flat,html.mfx-light .x-top .x-mark.flat{display:block}
+.x-top .x-mark{width:32px;height:32px;display:block;object-fit:contain}   /* Chat's own icon, square (I7) */
 .x-aboutlogo{display:flex;flex-direction:column;align-items:center;gap:10px;margin:2px 0 14px}
 .x-aboutlogo img{display:block;width:min(100%,360px);height:auto;aspect-ratio:3/2;border-radius:18px;border:1px solid var(--x-line);box-shadow:0 12px 36px rgba(0,0,0,.45);background:#000}
 .x-aboutlogo b{font-size:13px;font-weight:650;letter-spacing:.22em;text-transform:uppercase}

@@ -49,6 +49,13 @@
     try { if (W.MutationObserver) new W.MutationObserver(function () { if (R.classList) R.classList.toggle("mf-still", still()); }).observe(R, { attributes: true, attributeFilter: ["data-motion"] }); } catch (e) { }
   }
   if (W.addEventListener) W.addEventListener("meridian-theme", refresh);
-  W.MeridianFrame = { kind: kind, on: function () { return !!(R && R.hasAttribute("data-mframe")); }, refresh: refresh };
+  /* I7 the app's own mark in its header, the one place for all apps: its icon, img/apps/<app>.webp (the family's icons
+     every app already carries; tools/art.py makes them from each launcher art). The same picture in the dark and the
+     light theme. app: chat, parallel, gaming, nullcloud or core; cls: the app's own class for the size */
+  function mark(app, cls) {
+    app = /^(chat|parallel|gaming|nullcloud|core)$/.test(String(app)) ? String(app) : "chat";
+    return '<img class="' + (cls ? String(cls).replace(/[^a-z0-9 _-]/gi, "") + " " : "") + 'mf-appmark" src="img/apps/' + app + '.webp" alt="" draggable="false">';
+  }
+  W.MeridianFrame = { kind: kind, on: function () { return !!(R && R.hasAttribute("data-mframe")); }, refresh: refresh, mark: mark };
   if (D && D.readyState === "loading") D.addEventListener("DOMContentLoaded", boot); else if (D) boot();
 })(window);

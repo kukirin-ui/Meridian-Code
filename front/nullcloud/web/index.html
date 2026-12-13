@@ -53,8 +53,6 @@
   header { position: relative; z-index: 8; flex: none; display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 8px; background: var(--header); }
   .brandlogo { width: 70px; height: 40px; flex: none; color: var(--icon); }
   .brandmark { width: 100%; height: 100%; display: block; object-fit: contain; }
-  .brandmark.flat, html[data-theme="light"] .brandmark.metal, html.mfx-light .brandmark.metal { display: none; }
-  html[data-theme="light"] .brandmark.flat, html.mfx-light .brandmark.flat { display: block; }
   .clockstack { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; max-width: 46vw; min-width: 0; pointer-events: none; text-align: left; }
   #clock { align-self: flex-start; color: var(--fg); font-size: 1.05rem; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .carrierrow { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
@@ -698,10 +696,10 @@ function applySkin() {
   st.setProperty("--accent-strong", hexA(acc, 0.75));
   st.setProperty("--accent-glow", hexA(acc, 0.28));
 }
-/* the Meridian emblem (M + Earth, brand/README.md): the metal one; the flat one on the light theme */
+/* the header mark: this app's own icon (I7) */
 function meridianMark() {
-  return '<img class="brandmark metal" src="img/meridian-emblem.webp" alt="" draggable="false">'
-    + '<svg class="brandmark flat" viewBox="20 30 840 470" aria-hidden="true"><defs><clipPath id="mhz"><rect x="0" y="0" width="880" height="478"/></clipPath></defs><g clip-path="url(#mhz)"><circle cx="440" cy="905" r="530" fill="#173f8f"/><circle cx="440" cy="905" r="530" fill="none" stroke="#56adff" stroke-width="16"/></g><path fill="#13254a" d="M268 50 L440 236 L612 50 L840 478 L600 222 L440 352 L280 222 L40 478 Z"/><circle cx="440" cy="375" r="17" fill="#ffc35a"/></svg>';
+  /* the app's own icon, from the one shared place (front/theme meridian-frame.js MeridianFrame.mark) */
+  return window.MeridianFrame && MeridianFrame.mark ? MeridianFrame.mark("nullcloud", "brandmark") : "";
 }
 let toastTimer = null;
 function toast(text) {
