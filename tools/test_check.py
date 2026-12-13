@@ -58,6 +58,7 @@ def cases(root):
         os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(src, dst)
 
     return [
+        ("diagnosis tools copy is old", lambda: open(os.path.join(root, "fixer", "diag-tools", "script", "monitor.py"), "a").write("\n# changed\n"), "meridian-diag-tools.js is not what fixer/diag-tools/script gives"),
         ("backup copies a folder", lambda: open(os.path.join(root, "front", "chat", "src", "android", "res", "xml", "backup_rules.xml"), "a").write('<!-- <include domain="file" path="." /> -->'), "is not what core/secrets/conf/backup.json gives"),
         ("backup switched off in a manifest", lambda: swap(os.path.join(root, "front", "core", "src", "android", "AndroidManifest.xml"), 'android:allowBackup="true"', 'android:allowBackup="false"'), "the manifest's backup attributes"),
         ("unknown state", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(state="finished")), "state must be one of"),

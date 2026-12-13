@@ -8172,7 +8172,7 @@ familyRunCheck();
      A pasted error becomes evidence (observations); the engine reasons from a model of Termux and the phone, not from the
      error text. Evidence comes from: what was pasted (which program failed, with its exit status), Android's own network
      measurement (MeridianPhone.netEvidence, no Termux command), and two read-only tools that run in Termux
-     (tools/diag/monitor.py once --json, and tools/diag/analyze.py <project> --json when a project folder is known).
+     (monitor.py once --json, and analyze.py <project> --json when a project folder is known: fixer/diag-tools).
      Every Termux command is shown first in a bubble and runs only on its own tap: COLLECT (the tools), SETUP (writes the
      tools into ~/.meridian/diag), CHECK (the engine's next read-only probe; pass or fail is its exit status), REPAIR (only
      when the engine offers one, with the checks that confirmed it). Jobs are quiet: nothing navigates, nothing scrolls.

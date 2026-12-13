@@ -811,6 +811,19 @@
    "category": "processor"
   },
   {
+   "id": "fixer/diag-tools",
+   "name": "Diagnosis tools",
+   "kind": "script",
+   "state": "built",
+   "home": "parallel",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "The two read-only tools Parallel's Diagnose writes into Termux: analyze.py runs the code analysers that are installed on a project folder, monitor.py reads the phone's state (memory, storage, temperature, battery, Termux processes and logs); nothing is changed.",
+   "depends": [],
+   "category": "processor"
+  },
+  {
    "id": "fixer/error-facts",
    "name": "Error facts",
    "kind": "converter",

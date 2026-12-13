@@ -1,0 +1,4 @@
+#!/bin/sh
+# diag-tools run: one of the two read-only tools. Usage: run analyze <folder> [--json] | run monitor once [--json]
+T="${1:-}"; shift 2>/dev/null
+case "$T" in analyze|monitor) exec python3 "$(dirname "$0")/script/$T.py" "$@";; *) echo "usage: run analyze <folder> | run monitor once"; exit 2;; esac

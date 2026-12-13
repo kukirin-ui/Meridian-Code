@@ -83,6 +83,9 @@ def main():
     # the five apps' backup rules and manifest attributes are what core/secrets/conf/backup.json gives (tools/genbackup.py)
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "genbackup.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # Parallel's copy of the diagnosis tools is what fixer/diag-tools/script gives today (tools/gendiag.py)
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "gendiag.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # every app's page starts in a stand-in browser without an error (tools/pageload.js: all its scripts, in order)
     for app in ("chat", "core", "gaming", "parallel", "nullcloud"):
         r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "pageload.js"), app, "--check"], capture_output=True, text=True)

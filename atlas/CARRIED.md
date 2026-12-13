@@ -16,7 +16,7 @@ Marks in the last column:
 - 112 old files checked: 4 workflows, 59 files in `tools/`, 1 docs generator, 48 Termux scripts.
 - Features: all 134 cards of the old manual (`docs/manual/manual.json`, one card per feature and page) are in the new manual under the same id, among its 296 cards. A card is the feature's description, not proof that the feature works.
 - **MISSING, needed (3, the owner said carry all three):**
-  1. Parallel's diagnosis tools (`tools/diag/analyze.py`, `monitor.py`), and the build step that put them into Parallel's page.
+  1. Parallel's diagnosis tools (`tools/diag/analyze.py`, `monitor.py`), and the build step that put them into Parallel's page: carried as `fixer/diag-tools` and `tools/gendiag.py`.
   2. The Labs runner (`tools/labs-runner/`, `.github/workflows/labs-runner.yml`).
   3. The daily learning merge (`tools/learn_daily.sh`): carried as `library/learn-merge`.
 - **owner (13 groups):** see the rows marked owner.
@@ -35,13 +35,13 @@ Marks in the last column:
 | Old | New place, or why not | Mark |
 |---|---|---|
 | `tools/apksign.py` | `tools/apksign.py` | carried |
-| `tools/assemble.py` | `tools/assemble_chat.py` and `tools/build-app.sh` assemble each app from its stations. Its generated page files: `meridian-licenses.js` and `meridian-start.js` are in `front/shell/web`, and the generator data is read from `front/parallel/web/gen/<lang>.json`. Not carried: `meridian-diag-tools.js` (see `tools/diag`) and `meridian-codefield.js` (Core's code background, which Core no longer draws). | replaced (one part missing, see tools/diag) |
+| `tools/assemble.py` | `tools/assemble_chat.py` and `tools/build-app.sh` assemble each app from its stations. Its generated page files: `meridian-licenses.js` and `meridian-start.js` are in `front/shell/web`, and the generator data is read from `front/parallel/web/gen/<lang>.json`. `meridian-diag-tools.js` is written by `tools/gendiag.py` (see `tools/diag`); not carried: `meridian-codefield.js` (Core's code background, which Core no longer draws). | replaced |
 | `tools/audit/crawl.js`, `tools/audit/pages.js` | `tools/manual.py` writes Aurora's manual from `docs/manual` and every station's `CONTEXT.md`. The old page crawl wrote `docs/SUITE-INVENTORY.txt` for that manual. | replaced |
 | `tools/brand/make.py` | Not carried. The icons it made are committed in each app's `res/`. It is only needed to make the logos again from the owner's pictures. | owner |
 | `tools/build-app.sh` | `tools/build-app.sh` | carried |
 | `tools/build-local.sh` | Not carried: builds, signs and installs the apps on the phone without GitHub. | owner |
 | `tools/card_fix.py`, `tools/card_review.py`, `tools/card_rewrite.py` | Not carried: they rewrote and reviewed the knowledge cards with an online model. The cards they wrote are in `library/pack`. | owner |
-| `tools/diag/analyze.py`, `tools/diag/monitor.py`, `tools/diag/tests/*` | Not in Meridian-Code. Parallel's Diagnose writes them into `~/.meridian/diag` from `window.MERIDIAN_DIAG_TOOLS`. `fixer/flow/web/meridian-diag-tools.js` is an empty stand-in, so Diagnose says the tools are not in this build. | MISSING, needed |
+| `tools/diag/analyze.py`, `tools/diag/monitor.py`, `tools/diag/tests/*` | `fixer/diag-tools` (script/ and test/). `tools/gendiag.py` writes Parallel's copy, `fixer/flow/web/meridian-diag-tools.js`, and `tools/check.py` checks it. | carried |
 | `tools/family-cert.sha256` | Not carried on purpose. The first Meridian-Code release uses a new key and pins its certificate after the owner confirms the fingerprint. | not needed (yet) |
 | `tools/gap_ingest.sh`, `tools/qa_eval.py`, `tools/qa_gap_check.py`, `tools/qa_packs.py`, `tools/qa_push.sh`, `tools/qa_review.py`, `tools/qa_review_prompt.md`, `tools/qa_to_train.py` | Not carried: the verified Q&A pipeline (reviewer packs, quote checks, training rows). | owner |
 | `tools/genports.py` | `tools/genports.py` (from `bus/ports/conf/ports.json` and the ports' own files) | carried |
