@@ -155,6 +155,19 @@ public class InventoryTest {
         for (String[] row : Ports.MODELS) assertFalse("the setup script holds no port of its own", sh.contains(row[0]));
     }
 
+    /** the daily learning merge (library/learn-merge) is an inventory item: missing until setup installs it, then ok */
+    @Test public void learnMergeIsAnItem() throws Exception {
+        Path a = Files.createTempDirectory("setup-learn-new"), b = Files.createTempDirectory("setup-learn-ok");
+        try {
+            Inventory fresh = Inventory.fromOutput(fresh(a).check()), done = Inventory.fromOutput(finished(b).check());
+            assertEquals("missing", fresh.item("engine:learn-merge").state);
+            assertEquals("ok", done.item("engine:learn-merge").state);
+            assertEquals("The daily learning merge is not installed, so what the apps learn is not added to the training data.",
+                step(fresh.steps(), "engine:learn-merge").words);
+            assertEquals("The daily learning merge is installed.", step(done.steps(), "engine:learn-merge").words);
+        } finally { delete(a); delete(b); }
+    }
+
     @Test public void theWantFileIsWhatThisCoreBrings() throws Exception {
         String w = Inventory.want("{\"embedding\":[{\"name\":\"m.gguf\",\"sha\":\"abc\",\"size\":11}]}", 4);
         assertTrue(w.startsWith("bundle 4\n"));
@@ -431,6 +444,9 @@ public class InventoryTest {
             Files.writeString(m.resolve("cards-test.vec"), "{\"n\":2,\"pack\":\"t\"}\na\nb\n");
             Files.createDirectories(home.resolve("models"));
             Files.writeString(home.resolve("models/Qwen3-Embedding-0.6B-Q8_0.gguf"), MODEL);
+            Path merge = m.resolve("engine/learn-merge/script/merge.py");
+            Files.createDirectories(merge.getParent());
+            Files.writeString(merge, "print('LEARN-OK')\n");
             for (String p : PORTS) {
                 Path server = m.resolve("ports").resolve(p).resolve("bin").resolve("llama-server");
                 Files.createDirectories(server.getParent());

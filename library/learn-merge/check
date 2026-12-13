@@ -1,0 +1,9 @@
+#!/bin/sh
+# learn-merge check: start | ready | alive. Its script compiles and, with no exports, merges nothing and says LEARN-OK.
+case "${1:-ready}" in start|ready|alive) ;; *) echo "usage: check start|ready|alive"; exit 2;; esac
+D="$(dirname "$0")"; S="$D/script/merge.py"; R="$D/../../core/secrets/conf/secret-rules.json"
+command -v python3 >/dev/null || { echo "BROKEN learn-merge: python3 is not installed"; exit 1; }
+python3 -m py_compile "$S" 2>/dev/null || { echo "BROKEN learn-merge: $S does not compile"; exit 1; }
+T=$(mktemp -d) || exit 1
+python3 "$S" --from "$T/none" --out "$T/out" --rules "$R" | grep -q '^LEARN-OK$' || { rm -rf "$T"; echo "BROKEN learn-merge: an empty run did not end LEARN-OK"; exit 1; }
+rm -rf "$T"; echo "READY learn-merge"; exit 0

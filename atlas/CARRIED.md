@@ -15,10 +15,10 @@ Marks in the last column:
 
 - 112 old files checked: 4 workflows, 59 files in `tools/`, 1 docs generator, 48 Termux scripts.
 - Features: all 134 cards of the old manual (`docs/manual/manual.json`, one card per feature and page) are in the new manual under the same id, among its 296 cards. A card is the feature's description, not proof that the feature works.
-- **MISSING, needed (3):**
+- **MISSING, needed (3, the owner said carry all three):**
   1. Parallel's diagnosis tools (`tools/diag/analyze.py`, `monitor.py`), and the build step that put them into Parallel's page.
   2. The Labs runner (`tools/labs-runner/`, `.github/workflows/labs-runner.yml`).
-  3. The daily learning merge (`tools/learn_daily.sh`).
+  3. The daily learning merge (`tools/learn_daily.sh`): carried as `library/learn-merge`.
 - **owner (13 groups):** see the rows marked owner.
 
 ## CI workflows
@@ -48,7 +48,7 @@ Marks in the last column:
 | `tools/history.py` | `tools/site_history.py`: the history now comes from each published release's What's new. | replaced |
 | `tools/impact.py` | `tools/jsdeps.py` (`docs/JS_COUPLING.md`) and `tools/check.py`: what a station reaches is in `after` and `web_after`, and there is no `shared/web` any more. | replaced |
 | `tools/labs-runner/emulator.sh`, `kernel.sh`, `result.py` | Not in Meridian-Code. The workflow above runs them. | MISSING, needed |
-| `tools/learn_daily.sh` | Not in Meridian-Code. `library/learn-export` (`LearnRows.MERGE_SCRIPT`) still runs `~/300-foundation/tools/learn_daily.sh`, from the old checkout on the phone. | MISSING, needed |
+| `tools/learn_daily.sh` | `library/learn-merge`: Core runs `~/.meridian/engine/learn-merge/script/merge.py` (installed by setup), with no clone. The training data stays on the phone in `~/.meridian/data/library-learn-merge/train` and is no longer committed to GitHub. | carried |
 | `tools/manual.py` | `tools/manual.py` | carried |
 | `tools/pins.py` | Not needed: stations and their `after` lists replace the shared code and its per-app pins. | not needed |
 | `tools/portcheck.py` | `tools/genports.py --check` and `tools/jsdeps.py --check` (in `tools/check.py`). Not checked here: whether these also catch an app publishing on a port it does not own, as `portcheck.py` did. | replaced (one check to confirm) |

@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "library",
+ "id": "learn-merge",
+ "name": "Learn merge",
+ "kind": "script",
+ "state": "built",
+ "purpose": "Every day, in Termux, merges what the family learned in use (Core's exports in Download/meridian-train) into the training data in ~/.meridian/data/library-learn-merge/train: passed work only, no secrets, no row twice, a slot's new version only past its minimum; no repository clone is needed.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Every day Core exports the verified work and Termux merges it into the training data in Meridian's own place (~/.meridian/data/library-learn-merge/train), with no copy of any repository; a slot gets a new version only once it gained enough new rows, and Core says which adapter is worth training again."
+}

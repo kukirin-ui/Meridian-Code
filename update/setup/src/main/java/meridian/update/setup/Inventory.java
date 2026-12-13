@@ -219,6 +219,8 @@ public final class Inventory {
             return "The search index is not built yet.";
         }
         if ("search:up".equals(id)) return "ok".equals(i.state) ? "Search answers." : "Search does not answer.";
+        if ("engine:learn-merge".equals(id)) return "ok".equals(i.state) ? "The daily learning merge is installed."
+            : "The daily learning merge is not installed, so what the apps learn is not added to the training data.";
         return id + " is " + blank(i.state, "unknown") + ".";
     }
 
