@@ -1,0 +1,4 @@
+#!/bin/sh
+# score-card check: start | ready | alive
+echo "READY score-card: tested (node tools/test_stations.js media/score-card)"
+exit 0

@@ -157,5 +157,15 @@ ok(wh.w === 1024 && wh.h === 1024 && !/memory/.test(whole.note) && !/Cut to/.tes
 const anim = R.render({ w: 1024, h: 1024, frames: 30, bg: [1, 1, 1], ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [2, 2, 2] }] });
 ok(anim.frames.length === 24 && /Cut to 24 frames so it fits in memory/.test(anim.note), "a long animation is cut by the memory budget, and the note says so", anim.frames.length + " " + anim.note);
 
+/* a text's size: the built-in capitals scale by whole steps; the SVG says the size */
+{
+  const small = R.render({ w: 80, h: 40, bg: [0, 0, 0], ops: [{ op: "text", x: 0, y: 0, text: "I", fill: [255, 255, 255] }] });
+  const big = R.render({ w: 80, h: 40, bg: [0, 0, 0], ops: [{ op: "text", x: 0, y: 0, text: "I", fill: [255, 255, 255], size: 36 }] });
+  ok(small.ok && big.ok && small.png !== big.png, "a bigger size draws bigger letters", [small.note, big.note]);
+  ok(/font-size="36"/.test(big.svg) && /font-size="8"/.test(small.svg), "the SVG keeps the size (8 when not given, as before)");
+  const huge = R.render({ w: 40, h: 40, bg: [0, 0, 0], ops: [{ op: "text", x: 0, y: 0, text: "A", fill: [255, 255, 255], size: 999 }] });
+  ok(huge.ok && /font-size="160"/.test(huge.svg), "the size stops at 160");
+}
+
 if (fails) process.exit(1);
 console.log("all passed");

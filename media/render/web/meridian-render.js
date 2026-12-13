@@ -142,13 +142,15 @@
       }
     }
   }
-  function text(px, w, h, x, y, s, c) {
-    var i, row, col, g, ch;
-    s = String(s || "").toUpperCase();
+  /* the built-in capitals; k: each dot k x k (a text's size 12 is k 1, 24 is k 2, ...) */
+  function text(px, w, h, x, y, s, c, k) {
+    var i, row, col, g, ch, a, b;
+    s = String(s || "").toUpperCase(); k = Math.max(1, k | 0);
     for (i = 0; i < s.length; i++) {
       ch = s.charAt(i); g = FONT[ch];
       if (!g) continue;
-      for (row = 0; row < 7; row++) for (col = 0; col < 5; col++) if (g[row].charAt(col) === "1") dot(px, w, h, x + i * 6 + col, y + row, c);
+      for (row = 0; row < 7; row++) for (col = 0; col < 5; col++) if (g[row].charAt(col) === "1")
+        for (a = 0; a < k; a++) for (b = 0; b < k; b++) dot(px, w, h, x + (i * 6 + col) * k + b, y + row * k + a, c);
     }
   }
   function grad(px, w, h, c0, c1) {
@@ -223,7 +225,7 @@
     } catch (e) { }
     return fam || "sans-serif";
   }
-  function canvasText(s, c) {
+  function canvasText(s, c, size) {
     var doc = W.document, canvas, ctx, width, data;
     if (!doc || typeof doc.createElement !== "function") return null;
     try {
@@ -231,23 +233,25 @@
       if (!canvas || typeof canvas.getContext !== "function") return null;
       ctx = canvas.getContext("2d");
       if (!ctx || typeof ctx.fillText !== "function" || typeof ctx.getImageData !== "function") return null;
-      ctx.font = "12px " + themeFont();
-      width = Math.max(8, s.length * 8);
+      size = Math.max(8, Math.min(160, size | 0 || 12));
+      var tall = Math.ceil(size * 1.34);
+      ctx.font = size + "px " + themeFont();
+      width = Math.max(8, s.length * Math.ceil(size * 0.67));
       if (typeof ctx.measureText === "function") {
         var m = ctx.measureText(s);
         if (m && m.width > 0) width = Math.ceil(m.width);
       }
       if (width > 8192) width = 8192;
       canvas.width = width;
-      canvas.height = 16;
-      ctx.font = "12px " + themeFont();
+      canvas.height = tall;
+      ctx.font = size + "px " + themeFont();
       ctx.textBaseline = "top";
       ctx.fillStyle = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
       ctx.fillText(s, 0, 0);
-      data = ctx.getImageData(0, 0, width, 16);
+      data = ctx.getImageData(0, 0, width, tall);
     } catch (e) { return null; }
     if (!data || !data.data) return null;
-    return { w: width, h: 16, data: data.data };
+    return { w: width, h: tall, data: data.data };
   }
   function blit(px, w, h, x, y, src, sw, sh) {
     var row, col, q;
@@ -257,13 +261,15 @@
       dot(px, w, h, x + col, y + row, [src[q], src[q + 1], src[q + 2]]);
     }
   }
-  /* canvas when the page has one (any letters, the theme's font). Otherwise the built-in capitals. */
-  function drawText(px, w, h, x, y, s, c) {
+  /* canvas when the page has one (any letters, the theme's font). Otherwise the built-in capitals. size: the letters'
+     height in px, 8 to 160 (12 when not given) */
+  function drawText(px, w, h, x, y, s, c, size) {
     s = String(s || "");
     if (!s) return "";
-    var bmp = canvasText(s, c);
+    size = Math.max(8, Math.min(160, Number(size) || 12));
+    var bmp = canvasText(s, c, size);
     if (bmp) { blit(px, w, h, x, y, bmp.data, bmp.w, bmp.h); return "canvas"; }
-    text(px, w, h, x, y, s, c);
+    text(px, w, h, x, y, s, c, Math.round(size / 12));
     return "fallback";
   }
   function paint(scene, w, h, bg, ops, t, skipped, letter) {
@@ -299,7 +305,7 @@
       } else if (name === "text") {
         var tx = num(o.x, t), ty = num(o.y, t), how;
         if (tx == null || ty == null) { skipped.push("text"); continue; }
-        how = drawText(px, w, h, tx | 0, ty | 0, o.text, col);
+        how = drawText(px, w, h, tx | 0, ty | 0, o.text, col, o.size);
         if (letter && how) letter.how = how;
       }
     }
@@ -316,7 +322,7 @@
       else if (o.op === "rect") body += '<rect x="' + num(o.x, 0) + '" y="' + num(o.y, 0) + '" width="' + Math.abs(num(o.w, 0)) + '" height="' + Math.abs(num(o.h, 0)) + '" fill="' + f + '"/>';
       else if (o.op === "line") body += '<line x1="' + num(o.x, 0) + '" y1="' + num(o.y, 0) + '" x2="' + num(o.x2, 0) + '" y2="' + num(o.y2, 0) + '" stroke="' + f + '"/>';
       else if (o.op === "poly") body += '<polygon points="' + (o.pts || []).slice(0, 12).map(function (p) { return num(p[0], 0) + "," + num(p[1], 0); }).join(" ") + '" fill="' + f + '"/>';
-      else if (o.op === "text") body += '<text x="' + num(o.x, 0) + '" y="' + (num(o.y, 0) + 7) + '" fill="' + f + '" font-size="8">' + esc(String(o.text || "")) + "</text>";
+      else if (o.op === "text") { var fs = Math.max(8, Math.min(160, Number(o.size) || 8)); body += '<text x="' + num(o.x, 0) + '" y="' + (num(o.y, 0) + Math.round(fs * 0.9)) + '" fill="' + f + '" font-size="' + fs + '">' + esc(String(o.text || "")) + "</text>"; }
     }
     if (!body) return "";
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '"><rect width="' + w + '" height="' + h + '" fill="rgb(' + bg[0] + "," + bg[1] + "," + bg[2] + ')"/>' + body + "</svg>";

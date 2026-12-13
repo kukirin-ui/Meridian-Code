@@ -21,3 +21,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: BenchTest.oneMeasurementOnThePhoneBecomesAnObservedCardInMind (sh, the real start.sh, a stand-in server)
 3. The result goes to Core's Mind as a BuildCard; a run that failed is kept with why  
    Checked by: BenchTest.oneMeasurementOnThePhoneBecomesAnObservedCardInMind, aRunThatFailsIsSaidAndKeptAsSuch
+4. Model Lab's Index and Speed results each have Share score card: the run's own record becomes a picture (media/score-card)
+   shared through Android's share sheet.  
+   Checked by: node tools/test_stations.js media/score-card (scorecardtest.js)

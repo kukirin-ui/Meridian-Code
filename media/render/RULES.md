@@ -21,3 +21,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js media/render (rendertest.js)
 3. Width and height stay within 8 and 2048. A picture is cut to the 96 MB budget, frames first and then size, and the note names the cut. At most 1024 marks are drawn; the rest are named. Letters use the page canvas when it exists, and the built-in capitals when it does not, and the note says which.  
    Checked by: node tools/test_stations.js media/render (rendertest.js)
+4. A text's size is its letters' height in px, 8 to 160 (12 when not given): the page canvas draws it in the theme's
+   font, the built-in capitals scale by whole steps, and the SVG gives the same size.  
+   Checked by: node tools/test_stations.js media/render (rendertest.js)

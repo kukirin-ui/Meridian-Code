@@ -185,7 +185,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
     if (!s) return "";
     var tot = (s.ppMs || 0) + (s.tgMs || 0), pp = tot ? Math.round(100 * s.ppMs / tot) : 0;
     return '<div class="x-card"><div class="mlab-nums"><div><span>Prompt</span><b>' + Math.round(s.pp) + '</b><small>tok/s · ' + s.ppN + ' tokens</small></div><div><span>Generation</span><b>' + s.tg.toFixed(1) + '</b><small>tok/s · ' + s.tgN + ' tokens</small></div></div>'
-      + '<div class="mlab-split" title="where the time went"><i style="width:' + pp + '%"></i></div><p class="x-muted">' + pp + "% of the time reading the prompt, " + (100 - pp) + "% writing the answer (" + (tot / 1000).toFixed(1) + " s). Measured " + esc(s.at) + ".</p></div>";
+      + '<div class="mlab-split" title="where the time went"><i style="width:' + pp + '%"></i></div><p class="x-muted">' + pp + "% of the time reading the prompt, " + (100 - pp) + "% writing the answer (" + (tot / 1000).toFixed(1) + " s). Measured " + esc(s.at) + '.</p><div class="x-btns"><button type="button" class="x-btn" data-mlab-card="speed">Share score card</button></div></div>';
   }
 
   /* ---------------------------------------------------------------- Tools: 10 and 40 */
@@ -585,7 +585,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
       + (x.eff ? '<div class="mlab-eff"><div><b>' + x.eff.tps + '</b><span>t/s writing</span></div><div><b>' + (x.eff.ttft / 1000).toFixed(1) + ' s</b><span>first token</span></div><div><b>' + x.eff.sPerAnswer + ' s</b><span>per answer</span></div>'
         + '<div><b>' + (x.eff.peakC ? x.eff.peakC + "°" : "–") + '</b><span>hottest</span></div><div><b>' + (x.eff.gb || "–") + '</b><span>GB</span></div><div><b>' + (x.eff.perGB || "–") + '</b><span>points / GB</span></div></div>' : "")
       + '<p class="x-muted">' + esc(x.model) + " · " + esc(x.gpu || "this phone") + " · " + esc(x.at) + " · suite " + esc(x.v || "v0") + (x.set && x.set.side ? " · " + esc(x.set.side) + (x.set.bin && x.set.bin !== "auto" ? " · " + (x.set.bin === "build" ? "your build" : "Termux package") : "") : "") + '</p>'
-      + '<div class="x-btns"><button type="button" class="x-btn ghost" data-mlab-copy>Copy the report</button><button type="button" class="x-btn ghost" data-mlab-save="json">Save JSON</button><button type="button" class="x-btn ghost" data-mlab-save="md">Save Markdown</button><button type="button" class="x-btn ghost" data-mlab-save="png">Save picture</button></div></div>';
+      + '<div class="x-btns"><button type="button" class="x-btn ghost" data-mlab-copy>Copy the report</button><button type="button" class="x-btn ghost" data-mlab-save="json">Save JSON</button><button type="button" class="x-btn ghost" data-mlab-save="md">Save Markdown</button><button type="button" class="x-btn ghost" data-mlab-save="png">Save picture</button><button type="button" class="x-btn" data-mlab-card="index">Share score card</button></div></div>';
   }
   /* 3.0.32 every model indexed on this phone with the same suite: a leaderboard and Index against size or speed */
   function boardList() { var ix = lab().index || {}; return Object.keys(ix).map(function (k) { return ix[k]; }).filter(function (x) { return (x.v || "v0") === INDEX_V; }).sort(function (a, b) { return b.meridian - a.meridian || b.bare - a.bare; }); }
@@ -773,6 +773,12 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
       try { if (W.toast) W.toast("Report copied"); } catch (e) { }
     }; });
     Array.prototype.forEach.call(root.querySelectorAll("[data-mlab-axis]"), function (b) { b.onclick = function () { lab().axis = b.getAttribute("data-mlab-axis"); save(); repaint(); }; });
+    /* M1: the run's own numbers as a picture through Android's share sheet (media/score-card) */
+    Array.prototype.forEach.call(root.querySelectorAll("[data-mlab-card]"), function (b) { b.onclick = function () {
+      var m = pick(), k = b.getAttribute("data-mlab-card"), x = !m ? null : k === "index" ? (lab().index || {})[m.name] : (lab().results[m.name] || {}).speed;
+      var said = !x ? "No result for this model yet." : !W.MeridianScoreCard ? "The score card is not on this page." : String(W.MeridianScoreCard.share(k, x, { model: m.name, chip: gpu() }));
+      if (said !== "ok") try { if (W.toast) W.toast(said); } catch (e) { }
+    }; });
     Array.prototype.forEach.call(root.querySelectorAll("[data-mlab-save]"), function (b) { b.onclick = function () {
       var m = pick(), x = m && (lab().index || {})[m.name]; if (!x) return; var k = b.getAttribute("data-mlab-save");
       var data = k === "json" ? b64(JSON.stringify(x, null, 2)) : k === "md" ? b64(report(x)) : picture(x);
