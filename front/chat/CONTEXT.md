@@ -58,3 +58,12 @@ Chat's page starts no Core job of its own and has no wait loop on tlm.work.chat:
 and a turn that outlived the page is picked up with MeridianJobs.wait (agent/turn). armJobs in web/chat-main.js wraps
 MeridianPhone.startJob, the phone bridge's own single Termux job (not Core's work service), only to label that job and
 keep the last one's answer for the job panel; the call itself passes on unchanged.
+
+## Share
+
+Android's Share sheet lists two Meridian targets: "Meridian Chat" (text, pictures, any file, several at once) and "Ask
+Aurora" (text and links; an activity alias of the same screen). `ChatShare.java` waits until the page calls
+`MeridianShare.ready()`, then sends a `share-text` event for text and reads each file with Files' attachment reader, so a
+shared file becomes the same `attach-picked` event as a picked one: the big rounded preview, the image shrink, the zip and
+text rules, Chat's own storage. The intent is marked as delivered (action back to MAIN), so turning the phone does not
+paste it twice. Nothing goes out: the text waits in the box until Send.

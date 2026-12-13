@@ -203,6 +203,7 @@ document.addEventListener("click", function (e) {
 window.__meridianEvent = function (ev) {
   if (!ev || !ev.type) return;
   if (ev.type === "attach-picked") { onPicked(ev); return; }
+  if (ev.type === "share-text") { onShared(ev); return; }
   if(ev.type==="agent-status" && live && live.id===ev.id){ live.status=ev.text||""; paintLive(); }
   else if(ev.type==="agent-token" && live && live.id===ev.id){ live.text += ev.text||""; paintLive(); }
   else if(ev.type==="agent-done"){ const p=pending[ev.id]; delete pending[ev.id]; if(p) p.resolve(ev.result||{ok:false,message:"no result"}); }
@@ -229,7 +230,7 @@ document.addEventListener("click", function (ev) {
 }, true);
 
 /* ---------- go ---------- */
-try { refreshKeyFlag(); paint(); mFamilyPrefsPull(); if (window.MeridianBoot) { MeridianBoot.mark("chat ready"); MeridianBoot.state = "ready"; } }
+try { refreshKeyFlag(); paint(); mFamilyPrefsPull(); if (window.MeridianBoot) { MeridianBoot.mark("chat ready"); MeridianBoot.state = "ready"; } try { if (window.MeridianShare) MeridianShare.ready(); } catch (e) { } }
 catch (e) { if (window.MeridianBoot) { MeridianBoot.state = "failed"; MeridianBoot.errors.push(String(e && e.message || e).slice(0, 200)); } throw e; }
 
 /* links from the shared About and Licenses pages open through this app's own bridge */

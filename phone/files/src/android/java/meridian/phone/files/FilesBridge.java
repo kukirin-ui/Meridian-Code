@@ -62,6 +62,9 @@ public final class FilesBridge {
         return true;
     }
 
+    /** a file another app shared with Chat (ChatShare): read the same way as a picked one, as an attach-picked event */
+    public void readShared(Uri u) { read(u); }
+
     /** AttachReader: name, type and the bytes (up to 10 MB) as base64 */
     void read(Uri u) {
         ContentResolver cr = act.getContentResolver();

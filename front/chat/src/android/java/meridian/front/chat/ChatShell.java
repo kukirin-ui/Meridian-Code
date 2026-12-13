@@ -26,6 +26,7 @@ public final class ChatShell implements ShellApp {
     public static final ShellApp APP = new ChatShell();
     FilesBridge files;
     Ears ears;
+    ChatShare share;
 
     public void attach(Activity act, WebView web) {
         MainActivity m = (MainActivity) act;
@@ -37,6 +38,8 @@ public final class ChatShell implements ShellApp {
         AgentBridge agent = new AgentBridge(act, m.page, new AgentExecutor(phone, client::completeWithTools, client::complete, null));
         web.addJavascriptInterface(new Deck(act, web, m.termux, files, new AppsBridge(act), new DeviceBridge(act, web), keys, new HfBridge(act, m.page, keys), ears, agent), "MeridianPhone");
         web.addJavascriptInterface(new BrainLink(act), "MeridianBrain");
+        share = new ChatShare(act, m.page, files);
+        web.addJavascriptInterface(share, "MeridianShare");
         web.addJavascriptInterface(new CoreElevate(act), "MeridianElevate");
         AgentPhone.host = act;
     }
@@ -46,4 +49,6 @@ public final class ChatShell implements ShellApp {
     public void destroy(Activity act, WebView web) { AgentPhone.host = null; if (ears != null) ears.destroyed(); }
     public void activityResult(Activity act, int request, int result, Intent data) { if (files != null) files.result(request, result, data); }
     public void permissions(Activity act, int request, String[] perms, int[] grants) { if (ears != null && request == Ears.PERMISSION_REQUEST) ears.permissionResult(); }
+    /** a share that reaches Chat while it is open (MainActivity already set it as the intent) */
+    public void newIntent(Activity act, Intent intent) { if (share != null) share.deliver(); }
 }

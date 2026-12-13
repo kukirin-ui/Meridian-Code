@@ -1,0 +1,42 @@
+/* Share → Meridian Chat and Share → Ask Aurora (ChatShare.java, chat-phone-files.js onShared, MeridianAurora.share):
+   shared text lands in the message box and nothing is sent; Ask Aurora puts it in her field, or in Chat's box when she is
+   off; files go through the attachment reader; the manifest offers both share targets.
+   node tools/test_stations.js front/chat */
+"use strict";
+const fs = require("fs"), path = require("path");
+const K = require("../../../tools/testkit.js");
+let fails = 0;
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
+const root = path.join(__dirname, "..", "..", "..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+(async function () {
+  const a = K.app("chat");
+  a.run("window.__toast = []; window.toast = function (m) { window.__toast.push(m); }; window.__sent = 0;");
+  a.run("window.__meridianEvent({ type: 'share-text', text: 'https://example.com/article', subject: 'An article', aurora: false })");
+  ok(a.run("draft") === "An article\nhttps://example.com/article", "shared text and its subject land in the message box", a.run("JSON.stringify(draft)"));
+  ok(/Nothing is sent until you tap Send/.test(a.run("window.__toast.join('|')")), "a note says nothing is sent until Send");
+  ok(a.run("typeof busy === 'undefined' || busy === false"), "nothing is sent: no turn started");
+  a.run("window.__meridianEvent({ type: 'share-text', text: 'second line', subject: '', aurora: false })");
+  ok(a.run("draft") === "An article\nhttps://example.com/article\nsecond line", "a second share is added below, not over, what was typed");
+  a.run("draft = ''; window.__meridianEvent({ type: 'share-text', text: 'Title in text', subject: 'Title', aurora: false })");
+  ok(a.run("draft") === "Title in text", "a subject already in the text is not repeated");
+  a.run("draft = ''; window.__toast = []; window.__meridianEvent({ type: 'share-text', text: '', subject: '', aurora: false, skipped: 3 })");
+  ok(a.run("draft") === "" && /3 more files were not taken: at most 10/.test(a.run("window.__toast.join('|')")), "past 10 files it says how many were not taken");
+  a.run("window.__au = []; window.MeridianAurora = window.MeridianAurora || {}; var __s = MeridianAurora.share; MeridianAurora.share = function (t, f) { window.__au.push([t, f]); };");
+  a.run("draft = ''; window.__meridianEvent({ type: 'share-text', text: 'what is this?', subject: '', aurora: true })");
+  ok(a.run("JSON.stringify(window.__au)") === '[["what is this?",0]]' && a.run("draft") === "", "Ask Aurora gives the text to Aurora, not the message box", a.run("JSON.stringify(window.__au)"));
+  a.run("delete MeridianAurora.share; window.__meridianEvent({ type: 'share-text', text: 'fallback', subject: '', aurora: true })");
+  ok(a.run("draft") === "fallback", "with Aurora off the text still lands in Chat's message box");
+
+  const mf = read("front/chat/src/android/AndroidManifest.xml");
+  ok(/action\.SEND"\/>[\s\S]*?mimeType="text\/plain"[\s\S]*?mimeType="image\/\*"[\s\S]*?mimeType="\*\/\*"/.test(mf) && /action\.SEND_MULTIPLE"/.test(mf), "Chat takes SEND (text, pictures, files) and SEND_MULTIPLE");
+  ok(/<activity-alias android:name="com\.meridian\.shell\.AskAurora" android:targetActivity="com\.meridian\.shell\.MainActivity" android:label="Ask Aurora" android:exported="true">[\s\S]*?action\.SEND"\/>[\s\S]*?text\/plain[\s\S]*?<\/activity-alias>/.test(mf),
+    "Ask Aurora is a share target for text");
+  const j = read("front/chat/src/android/java/meridian/front/chat/ChatShare.java");
+  ok(/MAX_FILES = 10/.test(j) && /files\.readShared\(u\)/.test(j) && /in\.setAction\(Intent\.ACTION_MAIN\)/.test(j) && !/http|URL|Socket/.test(j.replace(/\/\*[\s\S]*?\*\//g, "")),
+    "files go through the 10 MB attachment reader, at most 10, the share is delivered once, and no network is used");
+  ok(/new ChatShare\(act, m\.page, files\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")) && /share\.deliver\(\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")),
+    "Chat's shell delivers a share at start and when Chat is already open");
+  ok(/MeridianShare\.ready\(\)/.test(read("front/chat/web/chat-main.js")) && /ev\.type === "share-text"/.test(read("front/chat/web/chat-main.js")), "the page asks for the share once it is ready");
+  console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
+})();
