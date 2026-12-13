@@ -1,0 +1,8 @@
+#!/bin/sh
+# labs-runner check: start | ready | alive. Its scripts parse and its result helper writes results.json.
+case "${1:-ready}" in start|ready|alive) ;; *) echo "usage: check start|ready|alive"; exit 2;; esac
+D="$(dirname "$0")/script"
+for f in emulator kernel; do bash -n "$D/$f.sh" || { echo "BROKEN labs-runner: $f.sh does not parse"; exit 1; }; done
+T=$(mktemp -d) || exit 1
+OUT="$T" python3 "$D/result.py" check "Check" PASS HOST "ok" >/dev/null && grep -q '"status": "PASS"' "$T/results.json" || { rm -rf "$T"; echo "BROKEN labs-runner: result.py did not write results.json"; exit 1; }
+rm -rf "$T"; echo "READY labs-runner"; exit 0

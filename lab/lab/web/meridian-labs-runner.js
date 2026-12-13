@@ -1,10 +1,11 @@
 /* meridian-labs-runner.js: Labs' runner, our own workflow on GitHub (window.MeridianLabsRunner).
    The phone starts it from Termux with gh (gh workflow run labs-runner.yml), follows it (gh run list) and brings the
    results back (gh run download labs-<id>, results.json) into ~/.meridian/labs/<session>/runner/<id>/. The jobs are
-   tools/labs-runner/ in the repository: "emulator" boots a virtual Android phone on GitHub's KVM runner and tests it
+   lab/labs-runner/script/ in Meridian-Code (the workflow is .github/workflows/labs-runner.yml): "emulator" boots a virtual Android phone on GitHub's KVM runner and tests it
    (EMULATOR evidence), "kernel" builds the Android Common Kernel (HOST evidence). The Test tab's runner tests read the
    newest finished result of their job: a pending run is UNKNOWN (running), no run is BLOCKED with how to start one.
-   The repository is a setting (default kukirin-ui/Clean-Meridian): its Actions minutes pay for the runs. */
+   The repository is a setting (default kukirin-ui/Meridian-Code; the old default Clean-Meridian is moved over once): its
+   Actions minutes pay for the runs. */
 (function (W) {
   "use strict";
   var D = W.document, KEY = "m-labs-runner";
@@ -12,7 +13,7 @@
   function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
   function say(m) { try { MeridianPage.need("app.toast")(m); } catch (e) { } }
   function load() { try { return JSON.parse(W.localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
-  var S = load(); S.repo = S.repo || "kukirin-ui/Clean-Meridian"; S.runs = S.runs || []; S.api = S.api || "36"; S.branch = S.branch || "";
+  var S = load(); if (!S.repo || S.repo === "kukirin-ui/Clean-Meridian") S.repo = "kukirin-ui/Meridian-Code"; S.runs = S.runs || []; S.api = S.api || "36"; S.branch = S.branch || "";
   function save() { try { S.runs = S.runs.slice(-20); W.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
   function ack() { try { var k = (W.MeridianLabs.target().env || {}).kernel || ""; var m = k.match(/^(\d+)\.(\d+)\.\d+-(android\d+)/); return m ? m[3] + "-" + m[1] + "." + m[2] : "android16-6.12"; } catch (e) { return "android16-6.12"; } }
   var JOBS = { emulator: { name: "Virtual phone", what: "Boots Android on GitHub's KVM runner and tests it: boot time, services, SELinux, crashes, ANRs, init, packages, an app start, a second boot. About 15 minutes." },

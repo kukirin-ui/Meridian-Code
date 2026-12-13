@@ -1,0 +1,57 @@
+# Labs runner: work a phone cannot do, started by Parallel's Labs (gh workflow run) and read back by it (gh run download).
+# Our own scripts only (lab/labs-runner/script/); the official Android SDK, which GitHub's ubuntu runners carry, and the
+# Android Common Kernel from its GitHub mirror (aosp-mirror/kernel_common). Each run uploads labs-<id> with results.json, which Labs turns into
+# test results (EMULATOR evidence for the virtual phone, HOST for the kernel build).
+name: Labs runner
+run-name: labs ${{ inputs.job }} ${{ inputs.id }}
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "emulator (boot a virtual Android phone and test it) or kernel (build the common kernel)"
+        type: choice
+        options: [emulator, kernel]
+        default: emulator
+      id:
+        description: "Labs' id for this run"
+        type: string
+        required: true
+      api:
+        description: "Android API level of the virtual phone (36 is Android 16)"
+        type: string
+        default: "36"
+      branch:
+        description: "Android Common Kernel branch (android16-6.12 for this phone)"
+        type: string
+        default: "android16-6.12"
+permissions:
+  contents: read
+jobs:
+  emulator:
+    if: inputs.job == 'emulator'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot and test a virtual phone
+        run: API="${{ inputs.api }}" OUT=out bash lab/labs-runner/script/emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: labs-${{ inputs.id }}
+          path: out/
+          retention-days: 7
+  kernel:
+    if: inputs.job == 'kernel'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Android Common Kernel
+        run: BRANCH="${{ inputs.branch }}" OUT=out bash lab/labs-runner/script/kernel.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: labs-${{ inputs.id }}
+          path: out/
+          retention-days: 7
