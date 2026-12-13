@@ -60,6 +60,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
         </activity>
         <!-- Family apps open Core here (bus/link CoreLink.open). Only apps signed with the family key may start it. -->
         <activity-alias

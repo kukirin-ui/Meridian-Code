@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app's icon: these shortcuts. Each opens meridian://open/<id>; front/shell Opener keeps it until the
+     page's MeridianShortcut takes it (front/shell/web/meridian-open.js). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="newchat" android:enabled="true" android:icon="@drawable/ic_shortcut_newchat"
+        android:shortcutShortLabel="@string/shortcut_newchat" android:shortcutLongLabel="@string/shortcut_newchat_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.meridian.chat"
+            android:targetClass="com.meridian.shell.MainActivity" android:data="meridian://open/newchat"/>
+    </shortcut>
+    <shortcut android:shortcutId="aurora" android:enabled="true" android:icon="@drawable/ic_shortcut_aurora"
+        android:shortcutShortLabel="@string/shortcut_aurora" android:shortcutLongLabel="@string/shortcut_aurora_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.meridian.chat"
+            android:targetClass="com.meridian.shell.MainActivity" android:data="meridian://open/aurora"/>
+    </shortcut>
+</shortcuts>

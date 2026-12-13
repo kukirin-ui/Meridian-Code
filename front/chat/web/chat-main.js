@@ -230,7 +230,7 @@ document.addEventListener("click", function (ev) {
 }, true);
 
 /* ---------- go ---------- */
-try { refreshKeyFlag(); paint(); mFamilyPrefsPull(); if (window.MeridianBoot) { MeridianBoot.mark("chat ready"); MeridianBoot.state = "ready"; } try { if (window.MeridianShare) MeridianShare.ready(); } catch (e) { } }
+try { refreshKeyFlag(); paint(); mFamilyPrefsPull(); if (window.MeridianBoot) { MeridianBoot.mark("chat ready"); MeridianBoot.state = "ready"; } try { if (window.MeridianShare) MeridianShare.ready(); } catch (e) { } /* long-press Chat's icon: New chat, Ask Aurora (front/shell meridian-open.js) */ if (window.MeridianShortcut) MeridianShortcut.ready({ newchat: function () { openNewChat(); }, aurora: function () { if (window.MeridianAurora) MeridianAurora.open(); } }); }
 catch (e) { if (window.MeridianBoot) { MeridianBoot.state = "failed"; MeridianBoot.errors.push(String(e && e.message || e).slice(0, 200)); } throw e; }
 
 /* links from the shared About and Licenses pages open through this app's own bridge */

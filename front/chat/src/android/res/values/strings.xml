@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app shortcuts' labels (res/xml/shortcuts.xml). -->
+<resources>
+    <string name="shortcut_newchat">New chat</string>
+    <string name="shortcut_newchat_long">Start a new chat</string>
+    <string name="shortcut_aurora">Ask Aurora</string>
+    <string name="shortcut_aurora_long">Open Aurora to ask her something</string>
+</resources>

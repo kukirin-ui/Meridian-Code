@@ -3,6 +3,7 @@
 <head>
 <script>/* the page's capabilities first: a lower part asks, a higher part hands in (kernel/page) */
 /*#include meridian-page.js#*/
+/*#include meridian-open.js#*/
 </script>
 <script>/* Meridian port (kit/port/port.js, verbatim) */
 /*#include port.js#*/
@@ -2622,6 +2623,12 @@ MeridianPage.provide("parallel.cmdHistory", function () { return cmdHistory; });
 MeridianPage.provide("parallel.core", function () { return pjCore; });
 MeridianPage.provide("parallel.doctorRun", function () { return doctorRun; });
 MeridianPage.provide("parallel.goNav", function () { return goNav; });
+/* long-press Parallel's icon: Coder, Fixer, Media (front/shell meridian-open.js) */
+if (window.MeridianShortcut) MeridianShortcut.ready({
+  coder: function () { goNav({ view: "coder", more: "menu", openCmd: "", editing: false }); },
+  fixer: function () { goNav({ view: "diagnose", more: "menu", openCmd: "", editing: false }); },
+  media: function () { goNav({ view: "media", more: "menu", openCmd: "", editing: false }); }
+});
 MeridianPage.provide("parallel.mountEngine", function () { return mountEngine; });
 MeridianPage.provide("parallel.pmDiagnose", function () { return window.pmDiagnose; });
 MeridianPage.provide("parallel.premium", function () { return window.MeridianPremium; });

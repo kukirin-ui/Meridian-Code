@@ -19,3 +19,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: LinksTest.theOldNavGuardCasesAllPass, chatOpensOnlyItsSitesAndTheSupportMail
 2. Bars keep their space; the keyboard replaces the navigation bar  
    Checked by: PageInsetTest.barsKeepTheirSpace, theKeyboardReplacesTheNavigationBar
+3. An app shortcut (long-press the icon) or Core's Aurora tile opens its screen once: Opener takes only
+   meridian://open/<a short lower-case word>, keeps it until the page has started, delivers it at once to an open app,
+   and never twice; a name the app does not have is ignored. Every shortcut in Chat's, Parallel's and Core's
+   shortcuts.xml has its icon, its labels and a screen its page hands in.  
+   Checked by: node tools/test_stations.js front/shell (shortcuttest.js)

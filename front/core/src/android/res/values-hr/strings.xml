@@ -140,4 +140,10 @@
     <string name="fam_priority_normal">Normalno</string>
     <string name="fam_priority_working">Primjenjujem…</string>
     <string name="fam_priority_core">Ovaj telefon</string>
+
+    <!-- prečaci aplikacije (res/xml/shortcuts.xml) -->
+    <string name="shortcut_health">Zdravlje</string>
+    <string name="shortcut_health_long">Otvori Zdravlje u Coreu</string>
+    <string name="shortcut_aurora">Aurora</string>
+    <string name="shortcut_aurora_long">Otvori Auroru</string>
 </resources>
