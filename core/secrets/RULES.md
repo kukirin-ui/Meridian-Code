@@ -21,3 +21,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: SecretsTest.thePagesAnswers.
 3. A key never leaves the station except to the request that uses it; no key is written in a log or sent to the page.  
    Checked by: Secrets has no call that returns a key to the page (the bridge exposes has/save only).
+4. A backup or a move to a new phone copies only the small settings named in conf/backup.json (the family's look, Aurora's voice switches, Gaming's profiles): never models, keys, the key store's blobs, pairing tokens, caches or conversations. All five apps use the same rules.  
+   Checked by: tools/genbackup.py --check (tools/check.py); tools/test_check.py cases "backup copies a folder" and "backup switched off in a manifest".
