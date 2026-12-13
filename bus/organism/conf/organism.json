@@ -1294,7 +1294,8 @@
     "hardware/bench",
     "hardware/net-speed",
     "hardware/game-bubble",
-    "hardware/network"
+    "hardware/network",
+    "hardware/profiles"
    ],
    "category": "case"
   },
@@ -3478,6 +3479,10 @@
   [
    "front/gaming",
    "hardware/network"
+  ],
+  [
+   "front/gaming",
+   "hardware/profiles"
   ],
   [
    "front/nullcloud",

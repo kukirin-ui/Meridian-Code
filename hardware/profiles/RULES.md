@@ -17,3 +17,7 @@ What this station must always and never do, and what checks each rule.
 
 1. Behaves exactly as the old code: moved unchanged, its old JVM test passes  
    Checked by: GamePostureTest (restore command, DND words, the Termux watcher and its leave step)
+2. One plan for a profile's screen settings (ProfilePlan: brightness 10..255, timeout at least 15 s, only what the profile
+  names), applied by standalone Gaming with Android's API and by Core through its helper; the owner's settings are saved
+  once a game.  
+  Checked by: gradle :hardware:profiles:test (ProfilePlanTest); node tools/test_stations.js front/gaming (profileplantest.js)
