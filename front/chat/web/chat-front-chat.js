@@ -13,6 +13,32 @@ function applyChrome(){
   document.documentElement.setAttribute("data-motion", motion==="on"?"full":motion);
 }
 
+/* M2 the empty chat's starters: a few real things to try, each shown only when it works on this phone now (a model
+   answers, the picker, Parallel installed, Termux:API, Aurora switched on). A tap fills the message box or opens the
+   place; nothing is sent by itself. */
+function starterList() {
+  const PW = MeridianPage.need("chat.portwin"), m = PW ? PW.modelOf(MAIN_PORT) : null;
+  const answers = X.choice === "online" || !!(PW && m && PW.state(MAIN_PORT).k === "up");
+  const P = window.MeridianPhone || {};
+  const has = function (pkg) { try { return typeof P.appInstalled === "function" && !!P.appInstalled(pkg); } catch (e) { return false; } };
+  const out = [];
+  if (answers && typeof P.pickAttach === "function") out.push({ id: "photo", t: "Explain this photo", s: "Pick a picture; I describe it" });
+  if (has("com.meridian.parallel") && typeof P.openScreen === "function") out.push({ id: "code", t: "Fix my code", s: "Parallel's Fixer" });
+  if (answers && has("com.termux.api")) out.push({ id: "battery", t: "How is my battery?", s: "Its level and temperature" });
+  if (window.MeridianAurora && typeof MeridianAurora.tour === "function" && (typeof MeridianAurora.enabled !== "function" || MeridianAurora.enabled())) out.push({ id: "tour", t: "Show me around", s: "Aurora's tour of the apps" });
+  return out.slice(0, 4);
+}
+function starters() {
+  const L = starterList(); if (!L.length) return "";
+  return '<div class="x-starts">' + L.map(function (x) { return '<button type="button" class="x-go on x-start" data-xstart="' + x.id + '"><b>' + esc(x.t) + '</b><span>' + esc(x.s) + '</span></button>'; }).join("") + '</div>';
+}
+function startWith(id) {
+  const fill = function (t) { draft = t; const ta = document.getElementById("draft"); if (ta) { ta.value = t; try { ta.focus(); } catch (e) { } } paint(); };
+  if (id === "photo") { fill("Explain this photo."); pick("image"); }
+  else if (id === "code") { try { MeridianPhone.openScreen("com.meridian.parallel", "fixer"); } catch (e) { toast("Parallel did not open."); } }
+  else if (id === "battery") fill("How is my battery? Tell me its level and temperature.");
+  else if (id === "tour") { try { MeridianAurora.tour(); } catch (e) { } }
+}
 /* a chat as Markdown: its title, then each of your messages and each answer (who answered, when), with the names of the
    files it carried. Nothing else of the chat (no hidden context, no settings) goes out. */
 function chatMarkdown(c, when) {
@@ -168,7 +194,7 @@ function renderRoom() {
   if ((cfg.seats || []).length > 1 && X.choice === "online") h += seatBar();
   h += '<div class="x-msgs" id="msgs">';
   if (!msgs.length && !(busy && live)) {
-    h += '<div class="x-empty">' + shortcuts() + '</div>';
+    h += '<div class="x-empty">' + starters() + shortcuts() + '</div>';
   }
   const copyBtn = function (i, cls) { return '<div class="x-acts' + cls + '"><button type="button" class="x-act" data-xcopymsg="' + i + '" aria-label="Copy message">' + svg("copy") + '<span>Copy</span></button></div>'; };
   msgs.forEach(function (m, i) {
@@ -692,6 +718,7 @@ function bind() {
   document.querySelectorAll("[data-xpick]").forEach(function (b) { b.onclick = function () { pick(b.getAttribute("data-xpick")); }; });
   document.querySelectorAll("[data-copy]").forEach(function (b) { b.onclick = function () { try { MeridianPhone.clip(b.getAttribute("data-copy")); toast("Copied"); } catch (e) {} }; });
   /* 3.0.38 the empty chat's shortcuts: Tweaks › Ports, llama.cpp, Framework, or the projects */
+  document.querySelectorAll("[data-xstart]").forEach(function (b) { b.onclick = function () { startWith(b.getAttribute("data-xstart")); }; });
   document.querySelectorAll("[data-xshort]").forEach(function (b) { b.onclick = function () { const g = b.getAttribute("data-xshort"); drawerOpen = false; if (g === "projects") xsheet = "projects"; else { PhonePage.section(g); xsheet = "phone"; } paint(); }; });
   document.querySelectorAll("[data-xprompt]").forEach(function (b) { b.onclick = function () { const p = X.prompts.find(function (x) { return x.id === b.getAttribute("data-xprompt"); }); if (!p) return; draft = (draft ? draft + "\n" : "") + p.text; xsheet = null; paint(); const ta = $("draft"); if (ta) ta.focus(); }; });
   // projects

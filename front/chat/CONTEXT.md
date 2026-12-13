@@ -67,3 +67,9 @@ Aurora" (text and links; an activity alias of the same screen). `ChatShare.java`
 shared file becomes the same `attach-picked` event as a picked one: the big rounded preview, the image shrink, the zip and
 text rules, Chat's own storage. The intent is marked as delivered (action back to MAIN), so turning the phone does not
 paste it twice. Nothing goes out: the text waits in the box until Send.
+
+## Starters in an empty chat
+
+Above the four tiles, an empty chat lists up to four real things to try, each only when it works now: Explain this photo,
+Fix my code (opens Parallel at the Fixer through `MeridianPhone.openScreen`), How is my battery?, Show me around
+(Aurora's tour). A tap fills the message box or opens the place; you send it yourself.

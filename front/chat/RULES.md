@@ -27,3 +27,8 @@ What this station must always and never do, and what checks each rule.
    and each answer with who answered and when, and the names of attached files; the hidden context and tool output stay
    out.  
    Checked by: node tools/test_stations.js front/chat (exporttest.js)
+5. An empty chat shows at most four starters, each only when it works on this phone now: Explain this photo (a model
+   answers and the picker is there), Fix my code (Parallel is installed: it opens at the Fixer), How is my battery? (a
+   model answers and Termux:API is installed), Show me around (Aurora is on). A tap fills the message box or opens the
+   place; nothing is sent by itself.  
+   Checked by: node tools/test_stations.js front/chat (starterstest.js)
