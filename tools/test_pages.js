@@ -145,11 +145,17 @@ test("Bench card: the cards Core keeps read back as the run that made them, filt
   assert.strictEqual(C.read("8080", { model: "b.gguf" }).length, 0);
 });
 /* 4. C6: without Core nothing starts a model; the answer says Core does it */
-test("Start: without Meridian Core the start says Core starts the model servers", async function () {
+test("Start: without Meridian Core Chat starts its own 8080 itself; other ports say they need Core", async function () {
   const g = { console, JSON, Math, Object, Array, String, Number, Promise, btoa, unescape, encodeURIComponent, MeridianEngineSetup: { install: () => Promise.resolve() } };
   g.window = g; vm.createContext(g);
   vm.runInContext(fs.readFileSync(path.join(ROOT, "engine/start-port/web/engine-start.js"), "utf8"), g);
-  const r = await g.MeridianEngine.start(8080, "PORT='8080'");
-  assert.strictEqual(r.ok, false); assert.match(r.out, /^NOCORE/); assert.match(r.end, /^NOCORE/);
+  let r = await g.MeridianEngine.start(8080, "PORT='8080'");
+  assert.strictEqual(r.ok, false); assert.match(r.out, /^NOCORE/); assert.match(r.why, /Termux is not linked/);
+  const ran = []; g.termuxRun = (sc) => { ran.push(sc); return Promise.resolve({ ok: true, out: "BACKEND gpu\nREADY 8080 8192" }); };
+  r = await g.MeridianEngine.start(8080, "PORT='8080'");
+  assert.strictEqual(r.ok, true); assert.match(r.out, /NCTX 8192/); assert.match(r.out, /STANDALONE/);
+  assert.match(ran[0], /preset\.env"\nsh "\$HOME\/\.meridian\/engine\/start-port\/script\/start\.sh" "\$HOME\/\.meridian\/ports\/8080\/preset\.env"$/);
+  r = await g.MeridianEngine.start(8081, "PORT='8081'");
+  assert.strictEqual(r.ok, false); assert.match(r.out, /^NOCORE/); assert.match(r.why, /Port 8081 needs Meridian Core/); assert.strictEqual(ran.length, 1);
 });
 (async function () { for (const t of later) await t(); console.log(n + " page tests passed"); })().catch(e => { console.error(e); process.exit(1); });
