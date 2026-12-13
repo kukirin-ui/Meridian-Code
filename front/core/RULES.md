@@ -53,3 +53,7 @@ What this station must always and never do, and what checks each rule.
    whose Android strings exist; Core's screen is a web page that does not follow it yet, so it changes Core's shortcut and
    tile names.  
    Checked by: node tools/test_stations.js front/core (uefitest.js)
+17. Core's home-screen widget shows Ask Aurora (her window where she lives), the phone's temperature and the main model's
+   state, in words from Core's own readings, read off the main thread; Android refreshes it every 30 minutes and a tap on
+   the readings reads them again.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js); care/health GlanceTest for the words

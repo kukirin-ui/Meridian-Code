@@ -143,6 +143,10 @@
     <string name="fam_priority_core">This phone</string>
 
     <string name="tile_aurora">Aurora</string>
+    <string name="widget_ask">Ask Aurora</string>
+    <string name="widget_reading">Reading…</string>
+    <string name="widget_refresh">Tap to read again</string>
+    <string name="widget_description">Ask Aurora, the phone\'s temperature and the model\'s state</string>
     <!-- app shortcuts (res/xml/shortcuts.xml) -->
     <string name="shortcut_health">Health</string>
     <string name="shortcut_health_long">Open Core’s Health</string>

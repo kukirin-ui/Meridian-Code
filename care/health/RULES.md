@@ -32,3 +32,6 @@ What this station must always and never do, and what checks each rule.
    should answer and does not, the search index, storage, and notifications. Setup's own Termux step is not said twice.  
    Checked by: SelfCheckTest.eachStartupGapHasItsFinding, setupSaysWhatIsMissing, aPortWhoseModelIsGoneIsItsOwnFinding,
    notificationsOffIsSaid, eachTermuxGapIsItsOwnStep
+7. The widget's words (Glance): the battery's temperature or "temperature unknown", the main model port's ready,
+   loading, down or not answering; an unknown reading is never shown as a number.  
+   Checked by: GlanceTest

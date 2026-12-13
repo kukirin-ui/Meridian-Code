@@ -70,6 +70,14 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <!-- M6 the home-screen widget: Ask Aurora, the phone's temperature, the model's state -->
+        <receiver android:name="com.meridian.core.AuroraWidget" android:exported="false" android:label="@string/widget_ask">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="com.meridian.core.WIDGET_REFRESH"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_aurora"/>
+        </receiver>
         <!-- Quick Settings › Aurora: opens her window -->
         <service
             android:name="com.meridian.core.AuroraTile"

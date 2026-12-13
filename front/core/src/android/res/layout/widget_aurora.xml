@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Core's home-screen widget (AuroraWidget): Ask Aurora, the phone's temperature, the main model's state.
+     Meridian's dark ground and accent; sharp edges. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@color/meridian_bg">
+    <TextView android:id="@+id/w_ask" android:layout_width="match_parent" android:layout_height="48dp"
+        android:gravity="center_vertical" android:paddingStart="12dp" android:text="@string/widget_ask"
+        android:textColor="#04060B" android:textSize="15sp" android:textStyle="bold" android:background="#4FD1FF"
+        android:contentDescription="@string/widget_ask"/>
+    <LinearLayout android:id="@+id/w_info" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingTop="8dp" android:minHeight="48dp"
+        android:contentDescription="@string/widget_refresh">
+        <TextView android:id="@+id/w_temp" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/widget_reading" android:textColor="#EEF1F8" android:textSize="13sp"/>
+        <TextView android:id="@+id/w_model" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#7B88A1" android:textSize="13sp"/>
+    </LinearLayout>
+</LinearLayout>
