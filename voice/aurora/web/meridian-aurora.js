@@ -166,6 +166,8 @@
     + "#mau .mau-in input:focus{outline:none;border-color:var(--au-a)}#mau .mau-in input::placeholder{color:var(--au-mut)}"
     + "#mau .mau-in button{min-width:38px;min-height:38px;border-radius:var(--au-r);border:1px solid var(--au-line2);background:transparent;color:var(--au-fg);font:inherit;display:grid;place-items:center;padding:0}"
     + "#mau .mau-in button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}"
+    /* J6: the orb, Speak and Send: a touch area of 48 x 48 (Android's guideline), their look unchanged */
+    + "#mau-btn:after,#mau .mau-in .mau-mic:after,#mau .mau-in .mau-go:after{content:'';position:absolute;left:50%;top:50%;width:max(100%,48px);height:max(100%,48px);transform:translate(-50%,-50%)}#mau .mau-in .mau-mic,#mau .mau-in .mau-go{position:relative}"
     + "#mau .mau-in .mau-go{min-width:46px;border-color:var(--au-a);background:var(--au-a);color:var(--au-bg)}#mau .mau-in .mau-go svg{fill:var(--au-bg);stroke:none}"
     + "#mau.big .mau-card{max-height:70vh}"
     + "#mau .mau-in .mau-mic.on{color:var(--u-bad,#ff6b7d);border-color:var(--u-bad,#ff6b7d);box-shadow:0 0 0 4px color-mix(in srgb,var(--u-bad,#ff6b7d) 18%,transparent)}#mau .mau-in .mau-mic.busy{opacity:.6}"
