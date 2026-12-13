@@ -35,6 +35,17 @@ public final class AppsBridge {
         });
     }
 
+    /** a family app opened at one of its screens (meridian://open/<what>, front/shell Opener): only Meridian's own apps */
+    public void openScreen(final String pkg, final String what) {
+        if (pkg == null || !pkg.startsWith("com.meridian.") || what == null || !what.matches("[a-z][a-z0-9-]{0,31}")) return;
+        act.runOnUiThread(() -> {
+            try {
+                Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg);
+                if (i != null) act.startActivity(i.setAction(Intent.ACTION_VIEW).setData(Uri.parse("meridian://open/" + what)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception e) { }
+        });
+    }
+
     /** "developer": the developer options; anything else: Android's settings (also when the first cannot open) */
     public void openDeviceSettings(String which) {
         final String a = "developer".equals(which) ? "android.settings.APPLICATION_DEVELOPMENT_SETTINGS" : "android.settings.SETTINGS";

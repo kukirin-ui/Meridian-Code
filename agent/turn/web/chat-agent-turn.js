@@ -455,7 +455,8 @@ function calcCheck(reply, ctx) {
 }
 
 /* 3.0.00: Core's Mind at the gate: what the suite knows right now, read from the mirror (no wait, no copy) */
-/* 3.0.38 the empty chat: no welcome text and no sample prompts; four ways into the system, each with what it is now */
+/* 3.0.38 the empty chat: no welcome text; four ways into the system, each with what it is now. Above them, front/chat's
+   starters (chat-front-chat.js starterList): only real things that work on this phone now */
 function coreSays() {
   if (!window.MeridianMind) return "not here";
   let hl = null; try { hl = MeridianMind.health(); } catch (e) { hl = null; }

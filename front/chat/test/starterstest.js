@@ -1,0 +1,31 @@
+/* M2 the empty chat's starters (chat-front-chat.js starterList, startWith): each only when it works on this phone now;
+   a tap fills the message box or opens the place, and nothing is sent by itself.
+   node tools/test_stations.js front/chat */
+"use strict";
+const K = require("../../../tools/testkit.js");
+let fails = 0;
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
+const a = K.app("chat");
+const ids = () => a.run("starterList().map(function (x) { return x.id; }).join()");
+a.run("window.__up = false; MeridianPage.stub('chat.portwin', { modelOf: function () { return { name: 'Qwen' }; }, state: function () { return { k: window.__up ? 'up' : 'down' }; } }); X.choice = 'local';");
+a.run("window.__inst = {}; window.__opened = []; window.__picked = []; window.MeridianPhone = { appInstalled: function (p) { return !!window.__inst[p]; }, pickAttach: function (k) { window.__picked.push(k); }, openScreen: function (p, w) { window.__opened.push(p + ' ' + w); } };");
+a.run("window.MeridianAurora = { enabled: function () { return false; }, tour: function () { window.__toured = 1; } };");
+ok(ids() === "", "nothing works yet (no model, no Parallel, Aurora off): no starters, nothing promised", ids());
+a.run("window.__up = true;");
+ok(ids() === "photo", "a model answers: Explain this photo", ids());
+a.run("window.__inst['com.meridian.parallel'] = 1; window.__inst['com.termux.api'] = 1; MeridianAurora.enabled = function () { return true; };");
+ok(ids() === "photo,code,battery,tour", "with Parallel, Termux:API and Aurora: all four, at most four", ids());
+a.run("window.__up = false;");
+ok(ids() === "code,tour", "the model stops: the starters that need it go", ids());
+a.run("window.__up = true; draft = ''; busy = false; startWith('photo')");
+ok(a.run("draft") === "Explain this photo." && a.run("window.__picked.join()") === "image" && a.run("busy") === false, "Explain this photo: the question in the box and the picture picker; nothing sent");
+a.run("startWith('code')");
+ok(a.run("window.__opened.join()") === "com.meridian.parallel fixer", "Fix my code opens Parallel at the Fixer");
+a.run("draft = ''; startWith('battery')");
+ok(/^How is my battery\?/.test(a.run("draft")) && a.run("busy") === false, "How is my battery? fills the box; you send it");
+a.run("startWith('tour')");
+ok(a.run("window.__toured") === 1, "Show me around starts Aurora's tour");
+ok(/x-starts/.test(a.run("starters()")) && /data-xstart="tour"/.test(a.run("starters()")), "the starters are buttons above the four tiles");
+const j = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "phone", "apps", "src", "android", "java", "meridian", "phone", "apps", "AppsBridge.java"), "utf8");
+ok(/pkg\.startsWith\("com\.meridian\."\)/.test(j) && /what\.matches\("\[a-z\]\[a-z0-9-\]\{0,31\}"\)/.test(j) && /setData\(Uri\.parse\("meridian:\/\/open\/" \+ what\)\)/.test(j), "openScreen opens only Meridian's own apps, at meridian://open/<a screen>");
+console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

@@ -52,6 +52,7 @@ public final class Deck {
     @JavascriptInterface public boolean appInstalled(String pkg) { return apps.appInstalled(pkg); }
     @JavascriptInterface public void open(String url) { apps.open(url); }
     @JavascriptInterface public void openApp(String pkg) { apps.openApp(pkg); }
+    @JavascriptInterface public void openScreen(String pkg, String what) { apps.openScreen(pkg, what); }
     @JavascriptInterface public void openDeviceSettings(String which) { apps.openDeviceSettings(which); }
 
     /* phone/device-actions, phone/net-switch, hardware */
