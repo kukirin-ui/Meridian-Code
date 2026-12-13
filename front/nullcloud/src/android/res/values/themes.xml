@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's window: Meridian's dark ground (the theme's mf-bg in front/theme) from the first frame, so no white flash at start. -->
+<resources>
+    <style name="Meridian" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/meridian_bg</item>
+        <item name="android:colorBackground">@color/meridian_bg</item>
+    </style>
+    <color name="meridian_bg">#04060B</color>
+</resources>

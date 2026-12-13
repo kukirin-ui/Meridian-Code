@@ -34,3 +34,6 @@ What this station must always and never do, and what checks each rule.
    below the first: the app's meridianCanBack); at its first screen Android's own predictive back-to-home preview runs.
    Before Android 13 the same back runs from onBackPressed. All five apps opt in (enableOnBackInvokedCallback).  
    Checked by: node tools/test_stations.js front/shell (backtest.js)
+6. Every app starts with Android's own start screen (SplashScreen API, Android 12+): its icon on Meridian's dark ground
+   (#04060B, the theme's --mf-bg); older Android gets the same ground from the first frame. No app adds a second splash.  
+   Checked by: node tools/test_stations.js front/shell (splashtest.js)
