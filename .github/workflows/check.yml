@@ -9,6 +9,8 @@ jobs:
         with: { node-version: '22' }
       - name: The page analysis's tools (acorn, eslint-scope, globals)
         run: npm ci --prefix tools
+      - name: Pillow and NumPy for the icon art's check (tools/art.py)
+        run: python3 -m pip install --user --quiet pillow numpy
       - name: Every station is complete and the order is current
         run: python3 tools/check.py --check
       - name: The checker catches every broken rule (negative tests)

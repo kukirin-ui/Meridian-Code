@@ -90,8 +90,6 @@
   header > div { min-width: 0; }
   .brandlogo { width: 70px; height: 40px; flex: none; display: block; color: var(--icon); background: transparent; }
   .brandmark { width: 100%; height: 100%; display: block; object-fit: contain; }
-  .brandmark.flat, html[data-theme="light"] .brandmark.metal, html.mfx-light .brandmark.metal { display: none; }
-  html[data-theme="light"] .brandmark.flat, html.mfx-light .brandmark.flat { display: block; }
   .clockstack { position: static; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; max-width: 46vw; min-width: 0; pointer-events: none; text-align: left; }
   header p { margin: 0; color: var(--muted); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #bondline { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -4045,10 +4043,10 @@ if (cheatbox) cheatbox.addEventListener("click", function (e) { if (e.target ===
 render();
 /* Gaming's settings are Gaming's: no copy of its tweaks goes to other apps (Phase C). Its cmd.gaming port in Core is where
    a change asked from another app will arrive (not wired yet). */
-/* the Meridian emblem (M + Earth, brand/README.md): the metal one; the flat one on the light theme */
+/* the header mark: this app's own icon (I7) */
 function meridianMark() {
-  return '<img class="brandmark metal" src="img/meridian-emblem.webp" alt="" draggable="false">'
-    + '<svg class="brandmark flat" viewBox="20 30 840 470" aria-hidden="true"><defs><clipPath id="mhz"><rect x="0" y="0" width="880" height="478"/></clipPath></defs><g clip-path="url(#mhz)"><circle cx="440" cy="905" r="530" fill="#173f8f"/><circle cx="440" cy="905" r="530" fill="none" stroke="#56adff" stroke-width="16"/></g><path fill="#13254a" d="M268 50 L440 236 L612 50 L840 478 L600 222 L440 352 L280 222 L40 478 Z"/><circle cx="440" cy="375" r="17" fill="#ffc35a"/></svg>';
+  /* the app's own icon, from the one shared place (front/theme meridian-frame.js MeridianFrame.mark) */
+  return window.MeridianFrame && MeridianFrame.mark ? MeridianFrame.mark("gaming", "brandmark") : "";
 }
 function paintMarks() {
   document.querySelectorAll("[data-mark]").forEach(function (el) { el.innerHTML = meridianMark(); });

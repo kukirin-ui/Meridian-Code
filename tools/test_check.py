@@ -59,6 +59,7 @@ def cases(root):
 
     return [
         ("diagnosis tools copy is old", lambda: open(os.path.join(root, "fixer", "diag-tools", "script", "monitor.py"), "a").write("\n# changed\n"), "meridian-diag-tools.js is not what fixer/diag-tools/script gives"),
+        ("an app's header mark is not its launcher art", lambda: __import__("shutil").copyfile(os.path.join(root, "front", "theme", "web", "img", "apps", "core.webp"), os.path.join(root, "front", "theme", "web", "img", "apps", "chat.webp")), "chat.webp is not what its launcher art makes"),
         ("backup copies a folder", lambda: open(os.path.join(root, "front", "chat", "src", "android", "res", "xml", "backup_rules.xml"), "a").write('<!-- <include domain="file" path="." /> -->'), "is not what core/secrets/conf/backup.json gives"),
         ("backup switched off in a manifest", lambda: swap(os.path.join(root, "front", "core", "src", "android", "AndroidManifest.xml"), 'android:allowBackup="true"', 'android:allowBackup="false"'), "the manifest's backup attributes"),
         ("unknown state", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(state="finished")), "state must be one of"),
