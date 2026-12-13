@@ -5,6 +5,7 @@ import android.os.Bundle;
 
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.mind.AndroidDb;
+import meridian.library.mind.Split;
 import com.meridian.core.mind.MindApi;
 
 import java.util.LinkedHashMap;
@@ -22,13 +23,13 @@ public final class LibApi {
     private static FixLibrary lib;
 
     public static synchronized FixLibrary lib(Context app) {
-        if (lib == null) lib = new FixLibrary(AndroidDb.get(app), System::currentTimeMillis);
+        if (lib == null) lib = new FixLibrary(AndroidDb.get(app, Split.FIXES), System::currentTimeMillis);
         return lib;
     }
 
     public static void install(final Context app) {
         FamilyDataProvider.extend("lib.", (ctx, method, x, caller) -> handle(app, method, x, caller));
-        MindApi.addSearch((ctx, q, limit, kinds) -> { synchronized (AndroidDb.LOCK) { return lib(app).hits(MindApi.mind(app), q, limit, kinds); } });
+        MindApi.addSearch((ctx, q, limit, kinds) -> lib(app).hits(MindApi.mind(app), q, limit, kinds));
     }
 
     @SuppressWarnings("unchecked")
@@ -43,12 +44,13 @@ public final class LibApi {
                 if (!(o instanceof Map)) throw new IllegalArgumentException("arguments are a JSON object");
                 a = (Map<String, Object>) o;
             }
-            synchronized (AndroidDb.LOCK) {
-                FixLibrary l = lib(app);
+            {
+                final FixLibrary l = lib(app);
                 if ("lib.put".equals(method)) {
                     String no = MindApi.writeGate(method, caller, v == null ? 0 : v.length());
+                    /* a put reads and then changes: the fix library's writer held; it also teaches the Mind (lower in the lock order) */
                     ans = no != null ? no("Survival Mode: " + no + "; keep it and send it again")
-                        : l.put(v, caller, MindApi.storageCritical(), in -> MindApi.mind(app).put(in, "core"));
+                        : AndroidDb.get(app, Split.FIXES).write(() -> l.put(v, caller, MindApi.storageCritical(), in -> MindApi.mind(app).put(in, "core")));
                 } else if ("lib.search".equals(method)) ans = l.search(a);
                 else if ("lib.get".equals(method)) ans = l.get(a.get("id") instanceof String ? (String) a.get("id") : k);
                 else if ("lib.stats".equals(method)) ans = l.stats();

@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import meridian.kernel.json.Json;
 import meridian.library.mind.Mind;
+import meridian.library.mind.Split;
 
 /**
  * Core's Mind behind the family's data provider: every method that starts with "mind." (JSON in "v", JSON answer in "v").
@@ -48,6 +49,10 @@ public final class MindApi {
     private static Mind mind;
 
     public static synchronized void add(String method, Method m) { METHODS.put(method, m); }
+    /** a method that reads and then changes: it runs with that database's writer held (the lowest of the databases it
+     *  writes, in Split's lock order), so two calls never interleave; every other method reads on the readers, unblocked */
+    public static synchronized void add(String method, String writes, Method m) { Split.rank(writes); METHODS.put(method, m); WRITES.put(method, writes); }
+    private static final Map<String, String> WRITES = new LinkedHashMap<>();
 
     /** another store's part of mind.query (the fix library's fixes and lessons, the learned cards): hits shaped like the
      *  Mind's {id, kind, title, text, trust, url?, score, why}; kinds null means every kind */
@@ -90,7 +95,7 @@ public final class MindApi {
     public static synchronized Mind mind(Context ctx) {
         if (mind == null) {
             final Context app = ctx.getApplicationContext();
-            mind = new Mind(AndroidDb.get(ctx), System::currentTimeMillis, () -> UUID.randomUUID().toString())
+            mind = new Mind(AndroidDb.get(ctx, Split.KNOWLEDGE), System::currentTimeMillis, () -> UUID.randomUUID().toString())
                 .here(() -> env(app)).ledger(MindApi::record);
         }
         return mind;
@@ -99,9 +104,9 @@ public final class MindApi {
     static final java.util.Random RND = new java.util.Random();
 
     static {
-        add("mind.put", (c, in, who) -> mind(c).put(in, who));
+        add("mind.put", Split.KNOWLEDGE, (c, in, who) -> mind(c).put(in, who));
         add("mind.query", (c, in, who) -> query(c, in));
-        add("mind.outcome", (c, in, who) -> mind(c).outcome(in, who));
+        add("mind.outcome", Split.KNOWLEDGE, (c, in, who) -> mind(c).outcome(in, who));
         add("mind.rank", (c, in, who) -> mind(c).rank(in, who, RND));
         add("mind.stats", (c, in, who) -> mind(c).stats());
         add("mind.cards", (c, in, who) -> mind(c).family(in));
@@ -117,9 +122,10 @@ public final class MindApi {
             if (!(in instanceof Map)) throw new IllegalArgumentException("the input is a JSON object");
             String no = writeGate(method, caller, raw.length());
             if (no != null) throw new IllegalStateException(no);
-            Method m; synchronized (MindApi.class) { m = METHODS.get(method); }
+            Method m; String writes; synchronized (MindApi.class) { m = METHODS.get(method); writes = WRITES.get(method); }
             if (m == null) throw new IllegalArgumentException("unknown Mind method " + method);
-            synchronized (AndroidDb.LOCK) { r = m.call(ctx, (Map<String, Object>) in, caller); }
+            final Map<String, Object> input = (Map<String, Object>) in; final Method mm = m;
+            r = writes == null ? m.call(ctx, input, caller) : AndroidDb.get(ctx, writes).write(() -> mm.call(ctx, input, caller));
         } catch (Throwable e) {
             r = new LinkedHashMap<>(); r.put("ok", false); r.put("why", e.getMessage() == null ? e.toString() : e.getMessage());
         }

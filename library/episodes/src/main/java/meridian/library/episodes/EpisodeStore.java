@@ -37,6 +37,8 @@ public final class EpisodeStore {
             + " teacher TEXT NOT NULL, prompt TEXT NOT NULL, reply TEXT NOT NULL, reward REAL NOT NULL, evidence TEXT NOT NULL, trust TEXT NOT NULL,"
             + " env TEXT NOT NULL DEFAULT '', hash TEXT NOT NULL UNIQUE, at INTEGER NOT NULL)");
         db.exec("CREATE INDEX IF NOT EXISTS episode_slot ON episode (slot, n)");
+        /* its own retired records (2026-12-13: the episodes have their own database, library/mind Split), as the Mind's */
+        db.exec("CREATE TABLE IF NOT EXISTS retired (id TEXT PRIMARY KEY, kind TEXT NOT NULL, row TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)");
         db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS episode_fts USING fts5(prompt, slot UNINDEXED, id UNINDEXED, tokenize='unicode61 remove_diacritics 2')");
     }
 
@@ -161,5 +163,13 @@ public final class EpisodeStore {
         }
         return n;
     }
+    /** retired episodes older than 90 days are gone for good (the Caretaker's purge, as the Mind's); how many */
+    public int purgeRetired() {
+        long cut = now.getAsLong() - 90L * 86_400_000L;
+        List<Map<String, Object>> r = db.rows("SELECT COUNT(*) AS n FROM retired WHERE at < ?", cut);
+        db.exec("DELETE FROM retired WHERE at < ?", cut);
+        return r.isEmpty() ? 0 : ((Number) r.get(0).get("n")).intValue();
+    }
+
     public interface Retired { void retired(String id, String why); }
 }

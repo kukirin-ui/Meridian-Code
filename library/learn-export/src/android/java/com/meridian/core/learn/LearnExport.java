@@ -14,6 +14,7 @@ import android.provider.MediaStore;
 
 import com.meridian.core.episodes.EpisodesApi;
 import com.meridian.core.mind.AndroidDb;
+import meridian.library.mind.Split;
 
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -44,7 +45,7 @@ public final class LearnExport {
         try {
             long since = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("since", 0);
             List<Map<String, Object>> r;
-            synchronized (AndroidDb.LOCK) { r = AndroidDb.get(c).rows("SELECT COUNT(*) AS n FROM episode WHERE n>?", since); }
+            r = AndroidDb.get(c, Split.LEARNING).rows("SELECT COUNT(*) AS n FROM episode WHERE n>?", since);
             return r.isEmpty() ? 0 : ((Number) r.get(0).get("n")).longValue();
         } catch (Throwable t) { return 0; }
     }
@@ -59,7 +60,7 @@ public final class LearnExport {
         for (int page = 0; page < 200; page++) {
             Map<String, Object> in = new LinkedHashMap<>(); in.put("since", (double) since); in.put("limit", 500.0);
             Map<String, Object> res;
-            synchronized (AndroidDb.LOCK) { res = EpisodesApi.store(c).episodes(in); }
+            res = EpisodesApi.store(c).episodes(in);
             Object rows = res.get("rows");
             if (rows instanceof List) { LearnRows.group((List<Object>) rows, by); seen += ((List<Object>) rows).size(); }
             long next = res.get("next") instanceof Number ? ((Number) res.get("next")).longValue() : since;

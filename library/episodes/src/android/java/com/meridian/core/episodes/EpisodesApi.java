@@ -3,6 +3,7 @@ package com.meridian.core.episodes;
 import android.content.Context;
 
 import com.meridian.core.mind.AndroidDb;
+import meridian.library.mind.Split;
 import com.meridian.core.mind.MindApi;
 
 import java.util.LinkedHashMap;
@@ -21,7 +22,7 @@ public final class EpisodesApi {
     private static EpisodeStore store;
 
     public static synchronized EpisodeStore store(final Context app) {
-        if (store == null) store = new EpisodeStore(AndroidDb.get(app), System::currentTimeMillis, () -> UUID.randomUUID().toString(),
+        if (store == null) store = new EpisodeStore(AndroidDb.get(app, Split.LEARNING), System::currentTimeMillis, () -> UUID.randomUUID().toString(),
             (id, slot, model, reward, evidence, t, caller) -> {
                 if (reward >= 0) {
                     Map<String, Object> o = new LinkedHashMap<>();
@@ -39,7 +40,7 @@ public final class EpisodesApi {
     }
 
     public static void install(final Context app) {
-        MindApi.add("mind.episode", (c, in, who) -> { Map<String, Object> r = store(app).episode(in, who); MindApi.changed(); return r; });
+        MindApi.add("mind.episode", Split.LEARNING, (c, in, who) -> { Map<String, Object> r = store(app).episode(in, who); MindApi.changed(); return r; });
         MindApi.add("mind.episodes", (c, in, who) -> store(app).episodes(in));
     }
 }

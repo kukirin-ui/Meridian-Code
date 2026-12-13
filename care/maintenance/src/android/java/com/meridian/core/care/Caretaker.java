@@ -21,6 +21,7 @@ import com.meridian.core.constitution.ConstitutionApi;
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.episodes.EpisodesApi;
 import com.meridian.core.mind.AndroidDb;
+import meridian.library.mind.Split;
 import com.meridian.core.mind.MindApi;
 import com.meridian.core.pulse.Beats;
 
@@ -87,8 +88,8 @@ public class Caretaker extends JobService {
     /* ---------------------------------------------------------------- one run */
 
     private static Mind mind(Context c) { return MindApi.mind(c); }
-    /** a Mind call under the one lock of Core's database */
-    private static <T> T db(Callable<T> work) throws Exception { synchronized (AndroidDb.LOCK) { return work.call(); } }
+    /** a change to one of Core's databases with its writer held (library/mind Split: knowledge, learning ...); reads need none */
+    private static <T> T db(Context c, String name, Callable<T> work) { return AndroidDb.get(c, name).write(work); }
 
     /**
      * One run. rest: Android started the rest job. manual: the owner pressed Run now on Core's page (the moment's load is
@@ -102,30 +103,30 @@ public class Caretaker extends JobService {
         double load = CareRun.load(m);
         boolean allowFiles = sp.getBoolean("allowFiles", false) || ONCE.get();
         long now = System.currentTimeMillis();
-        Map<String, Object> look = db(() -> mind(c).look());
-        long oldOpen = db(() -> EpisodesApi.store(c).oldOpen());
+        Map<String, Object> look = mind(c).look();
+        long oldOpen = EpisodesApi.store(c).oldOpen();
         long cacheBytes = CareRun.oldBytes(c.getCacheDir(), 3, now);
 
         Map<String, Callable<String>> work = new LinkedHashMap<>();
         List<CareRun.Task> tasks = new ArrayList<>();
         add(tasks, work, new CareRun.Task("rollup", "Fold old outcomes into what Core learned", num(look, "oldOutcomes") / 5000.0, 0.4, 0.1, false),
-            () -> db(() -> mind(c).rollup()) + " outcomes folded");
+            () -> db(c, Split.KNOWLEDGE, () -> mind(c).rollup()) + " outcomes folded");
         add(tasks, work, new CareRun.Task("optimize", "Compact the knowledge index", 0.3, 0.5, 0.2, false),
-            () -> { db(() -> { mind(c).optimize(); return null; }); return "index compacted"; });
+            () -> { db(c, Split.KNOWLEDGE, () -> { mind(c).optimize(); return null; }); return "index compacted"; });
         add(tasks, work, new CareRun.Task("merge", "Merge near-duplicate cards", num(look, "cards") / 400.0, 0.7, 0.3, false),
-            () -> db(() -> mind(c).merge()) + " merged");
+            () -> db(c, Split.KNOWLEDGE, () -> mind(c).merge()) + " merged");
         add(tasks, work, new CareRun.Task("retire", "Retire cards that kept failing", num(look, "failing") / 3.0, 0.8, 0.1, false),
-            () -> db(() -> mind(c).retireFailing()) + " retired");
+            () -> db(c, Split.KNOWLEDGE, () -> mind(c).retireFailing()) + " retired");
         add(tasks, work, new CareRun.Task("vacuum", "Give back unused database space", num(look, "freeShare") * 3, 0.4, 0.6, false),
-            () -> { db(() -> { mind(c).vacuum(); return null; }); return "space given back"; });
+            () -> { db(c, Split.KNOWLEDGE, () -> { mind(c).vacuum(); return null; }); return "space given back"; });
         add(tasks, work, new CareRun.Task("immune", "Keep failing knowledge out of advice; note what the phone's changes leave untested", 0.6, 0.8, 0.1, false),
-            () -> db(() -> mind(c).immune()) + " records quarantined or released");
+            () -> db(c, Split.KNOWLEDGE, () -> mind(c).immune()) + " records quarantined or released");
         if (rest) add(tasks, work, new CareRun.Task("deepcheck", "Check the knowledge database and the whole Trust Ledger chain", 0.5, 0.9, 0.3, false),
             () -> "Survival Mode: " + com.meridian.core.survival.Survival.deepCheck(c).get("state"));
         add(tasks, work, new CareRun.Task("episodes", "Retire work that never got a result in 90 days, and failed work older than 180 days (verified work stays)", oldOpen / 200.0, 0.4, 0.1, false),
-            () -> db(() -> EpisodesApi.store(c).retireOld((id, why) -> MindApi.recorder().record("care.retire", "core", "episode:" + id, "retired", why))) + " retired");
+            () -> db(c, Split.LEARNING, () -> EpisodesApi.store(c).retireOld((id, why) -> MindApi.recorder().record("care.retire", "core", "episode:" + id, "retired", why))) + " retired");
         add(tasks, work, new CareRun.Task("purge", "Remove records retired 90+ days ago", num(look, "oldRetired") / 20.0, 0.3, 0.1, false),
-            () -> db(() -> mind(c).purgeRetired()) + " removed");
+            () -> (db(c, Split.KNOWLEDGE, () -> mind(c).purgeRetired()) + db(c, Split.LEARNING, () -> EpisodesApi.store(c).purgeRetired())) + " removed");
         add(tasks, work, new CareRun.Task("cache", "Clear Core's temporary files older than 3 days (" + CareRun.mb(cacheBytes) + ")", cacheBytes / (50.0 * 1024 * 1024), 0.5, 0.1, true),
             () -> CareRun.mb(CareRun.clearOld(c.getCacheDir(), 3, System.currentTimeMillis())) + " cleared");
         add(tasks, work, new CareRun.Task("sessions", "Clear Parallel Console session scripts older than 7 days (in Termux)", rest ? 0.4 : 0.15, 0.3, 0.2, true),
@@ -138,7 +139,7 @@ public class Caretaker extends JobService {
                 () -> com.meridian.core.learn.LearnExport.run(c));
 
         final String ctx = rest ? "rest" : "day";
-        java.util.function.ToDoubleFunction<String> arm = name -> { try { return db(() -> mind(c).armMean("core:care:" + name + "|" + ctx)); } catch (Exception e) { return 0.5; } };
+        java.util.function.ToDoubleFunction<String> arm = name -> { try { return db(c, Split.KNOWLEDGE, () -> mind(c).armMean("core:care:" + name + "|" + ctx)); } catch (Exception e) { return 0.5; } };
         List<Object> ran = new ArrayList<>(), pending = new ArrayList<>(), skipped = new ArrayList<>();
         boolean suspended = ConstitutionApi.suspended(c);
         long t0 = System.currentTimeMillis();

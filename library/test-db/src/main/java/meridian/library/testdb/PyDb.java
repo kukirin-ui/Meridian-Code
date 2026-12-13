@@ -15,7 +15,7 @@ import meridian.kernel.json.Json;
 public final class PyDb implements Db, AutoCloseable {
     /* whole numbers travel as text both ways, so a 64-bit SimHash stays exact (JSON numbers are doubles) */
     static final String PY = "import sys,json,sqlite3\n"
-        + "c=sqlite3.connect(':memory:')\n"
+        + "c=sqlite3.connect(sys.argv[1] if len(sys.argv)>1 else ':memory:', isolation_level=None)\n"
         + "def o(x): return {'i':str(x)} if isinstance(x,int) and not isinstance(x,bool) else x\n"
         + "def a(x): return int(x['i']) if isinstance(x,dict) else x\n"
         + "for line in sys.stdin:\n"
@@ -27,8 +27,11 @@ public final class PyDb implements Db, AutoCloseable {
         + "  sys.stdout.flush()\n";
     final Process p; final Writer w; final BufferedReader r;
 
-    public PyDb() throws Exception {
-        p = new ProcessBuilder("python3", "-I", "-c", PY).redirectErrorStream(true).start();
+    public PyDb() throws Exception { this(null); }
+
+    /** a real SQLite file (path), or a database in memory (null); statements run one by one, each on its own */
+    public PyDb(String path) throws Exception {
+        p = (path == null ? new ProcessBuilder("python3", "-I", "-c", PY) : new ProcessBuilder("python3", "-I", "-c", PY, path)).redirectErrorStream(true).start();
         w = new OutputStreamWriter(p.getOutputStream(), StandardCharsets.UTF_8); r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
     }
 

@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import com.meridian.core.constitution.ConstitutionApi;
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.mind.AndroidDb;
+import meridian.library.mind.Split;
 import com.meridian.core.mind.MindApi;
 import com.meridian.core.pulse.Beats;
 import com.meridian.core.setup.MeridianSetup;
@@ -378,7 +379,7 @@ public final class Maintenance {
             try {
                 List<String[]> rows = new ArrayList<>();
                 List<Map<String, Object>> got;
-                synchronized (AndroidDb.LOCK) { got = AndroidDb.get(c).rows("SELECT event, decision FROM trust WHERE (event='maint.repair' OR event='maint.verify') AND at>?", System.currentTimeMillis() - 30 * DAY); }
+                { got = AndroidDb.get(c, Split.LEDGER).rows("SELECT event, decision FROM trust WHERE (event='maint.repair' OR event='maint.verify') AND at>?", System.currentTimeMillis() - 30 * DAY); }
                 for (Map<String, Object> x : got) rows.add(new String[] { String.valueOf(x.get("event")), String.valueOf(x.get("decision")) });
                 o.put("repairs", new JSONObject(SelfCheck.repairScore(rows)));
             } catch (Throwable t) { android.util.Log.w("MeridianMaint", "repair score", t); }

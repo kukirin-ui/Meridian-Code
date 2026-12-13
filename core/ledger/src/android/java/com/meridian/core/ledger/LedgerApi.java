@@ -3,6 +3,7 @@ package com.meridian.core.ledger;
 import android.content.Context;
 
 import com.meridian.core.mind.AndroidDb;
+import meridian.library.mind.Split;
 import com.meridian.core.mind.MindApi;
 
 import java.util.ArrayList;
@@ -24,19 +25,27 @@ public final class LedgerApi {
 
     public static synchronized Ledger get(Context c) {
         if (ledger == null) {
-            ledger = new Ledger(new DbRows(AndroidDb.get(c)), System::currentTimeMillis, () -> UUID.randomUUID().toString());
-            synchronized (AndroidDb.LOCK) { ledger.start(); }
+            final AndroidDb db = AndroidDb.get(c, Split.LEDGER);
+            final Ledger l = new Ledger(new DbRows(db), System::currentTimeMillis, () -> UUID.randomUUID().toString());
+            db.write(() -> { l.start(); return null; });
+            ledger = l;
         }
         return ledger;
     }
 
     /** one record from Core itself */
     public static void core(Context c, String event, String subject, String decision, String reason) {
-        synchronized (AndroidDb.LOCK) { get(c).append(event, "core", subject, decision, reason); }
+        append(c, event, "core", subject, decision, reason);
+    }
+
+    /** one record, with the ledger's writer held: the chain reads its head and adds the next link, nothing between */
+    static void append(Context c, String event, String actor, String subject, String decision, String reason) {
+        final Ledger l = get(c);
+        AndroidDb.get(c, Split.LEDGER).write(() -> { l.append(event, actor, subject, decision, reason); return null; });
     }
 
     public static void install(final Context app) {
-        MindApi.recorder((event, actor, subject, decision, reason) -> get(app).append(event, actor, subject, decision, reason));
+        MindApi.recorder((event, actor, subject, decision, reason) -> append(app, event, actor, subject, decision, reason));
         MindApi.add("mind.trust", (c, in, who) -> {
             int limit = in.get("limit") instanceof Number ? ((Number) in.get("limit")).intValue() : 20;
             Ledger l = get(c);

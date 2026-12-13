@@ -5,11 +5,11 @@
  "name": "Database",
  "kind": "rule",
  "state": "built",
- "purpose": "The one SQLite interface every store is written against: exec, rows, tx. On the phone androidx bundled SQLite or the framework's; in tests a real SQLite with FTS5.",
+ "purpose": "The one SQLite interface every store is written against (exec, rows, tx, write), and the pool that lets many threads use one file at once: one writer, a few readers, a read never waits for a write, one lock order between databases.",
  "after": [],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "The one SQLite interface every store is written against: exec, rows, tx. On the phone androidx bundled SQLite or the framework's; in tests a real SQLite with FTS5."
+ "manual": "The one SQLite interface every store is written against (exec, rows, tx, write), and the pool that lets many threads use one file at once: one writer, a few readers, a read never waits for a write, one lock order between databases."
 }
