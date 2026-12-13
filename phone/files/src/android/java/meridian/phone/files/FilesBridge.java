@@ -41,14 +41,20 @@ public final class FilesBridge {
         return termux.runNow(HomeFiles.rename(a, b));
     }
 
-    /** AttachPick: Android's picker for any file, or images only for "image"; the answer is an attach-picked event */
+    /** AttachPick: Android's picker for any file; for "image" on Android 13+ Android's photo picker (no storage permission,
+        only the picture picked is readable), before that the same file picker for pictures. The answer is an attach-picked event */
     public void pickAttach(final String kind) {
         act.runOnUiThread(() -> {
             try {
-                Intent i = new Intent("android.intent.action.GET_CONTENT").addCategory("android.intent.category.OPENABLE");
+                boolean photo = "image".equals(kind) && android.os.Build.VERSION.SDK_INT >= 33;
+                Intent i = photo ? new Intent("android.provider.action.PICK_IMAGES") : new Intent("android.intent.action.GET_CONTENT").addCategory("android.intent.category.OPENABLE");
                 i.setType("image".equals(kind) ? "image/*" : "*/*");
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                act.startActivityForResult(i, PICK_ATTACH);
+                try { act.startActivityForResult(i, PICK_ATTACH); }
+                catch (android.content.ActivityNotFoundException none) {   /* a phone without the photo picker: the file picker */
+                    if (!photo) throw none;
+                    act.startActivityForResult(new Intent("android.intent.action.GET_CONTENT").addCategory("android.intent.category.OPENABLE").setType("image/*"), PICK_ATTACH);
+                }
             } catch (Exception e) { page.event("attach-picked", "ok", Boolean.FALSE, "message", "No file picker on this phone."); }
         });
     }
