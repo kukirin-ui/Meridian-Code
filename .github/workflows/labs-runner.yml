@@ -29,7 +29,7 @@ permissions:
 jobs:
   emulator:
     if: inputs.job == 'emulator'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +43,7 @@ jobs:
           retention-days: 7
   kernel:
     if: inputs.job == 'kernel'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4

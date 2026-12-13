@@ -2,7 +2,7 @@ name: check
 on: [push, pull_request]
 jobs:
   stations:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MF_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,7 +20,7 @@ jobs:
       - name: Station page tests (the old tests, carried over)
         run: node tools/test_stations.js
   code:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MF_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
