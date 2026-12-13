@@ -37,17 +37,25 @@ public final class Text {
 
     /** BM25 of one document for a query. df: document frequency per token; n: documents; avgdl: average length. */
     public static double bm25(List<String> query, List<String> doc, Map<String, Integer> df, int n, double avgdl) {
-        final double k1 = 1.2, b = 0.75;
         Map<String, Integer> tf = counts(doc);
         double s = 0, dl = doc.size();
         for (String q : query) {
             Integer f = tf.get(q);
             if (f == null) continue;
-            int nq = df.getOrDefault(q, 0);
-            double idf = Math.log(1 + (n - nq + 0.5) / (nq + 0.5));
-            s += idf * f * (k1 + 1) / (f + k1 * (1 - b + b * dl / Math.max(1e-9, avgdl)));
+            s += bm25Term(1, f, bm25Idf(df.getOrDefault(q, 0), n), dl, Math.max(1e-9, avgdl));
         }
         return s;
+    }
+
+    /** BM25's idf for a word in df of n documents: ln(1 + (n - df + 0.5) / (df + 0.5)) (StrictMath: the same on every phone). */
+    public static double bm25Idf(int df, int n) { return StrictMath.log(1 + (n - df + 0.5) / (df + 0.5)); }
+
+    /**
+     * One word's BM25 share in one field (k1 1.2, b 0.75): weight * idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len / avg)).
+     * The one BM25 of the system: this class's bm25 and library/search's per-field BM25F both use it.
+     */
+    public static double bm25Term(double weight, double tf, double idf, double len, double avg) {
+        return weight * idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * len / avg));
     }
 
     /** TF-IDF cosine between two token lists; idf from df over n documents (a token never seen counts as rare). */

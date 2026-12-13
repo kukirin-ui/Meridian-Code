@@ -41,4 +41,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :library:mind:test (MindCareTest)
 15. Core's page reads records of one kind by id start (the playbooks: skill, pb-) and the count of each trust label.  
    Checked by: gradle :library:mind:test (MindTest aKindIsReadByItsIdStart)
-
+16. One engine: the pages search and sample nothing themselves. MeridianMind.search asks Core's one search (mind.query)
+   and shows the mirror's own cards; MeridianMind.rank asks Core's one Thompson sampling (mind.rank, kernel/bandit Arm)
+   over the arms mind.outcome teaches. library/search and kernel/text share the one BM25 (Text.bm25Term).  
+   Checked by: node tools/test_stations.js library/mind (oneenginetest.js); gradle test (MindRankTest, SameAsOldEngineTest)

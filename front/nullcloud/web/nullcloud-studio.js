@@ -28,7 +28,7 @@
   var S = load();
   S.mode = S.mode || "IDLE";
   S.brave = S.brave || ""; S.searx = S.searx || "";
-  S.topics = S.topics || []; S.research = S.research || []; S.arms = S.arms || {};
+  S.topics = S.topics || []; S.research = S.research || []; delete S.arms;   /* the arms live in Core (2026-12-13) */
   /* a run that was still going when NullCloud closed was interrupted, not stopped by you: ACTIVE may continue it */
   S.topics.forEach(function (t) { if (t.status === "running") t.status = "interrupted"; });
   var texts = {};   /* this session's extracted text by URL, for Write when Core is absent (the list itself keeps no text) */
@@ -71,42 +71,32 @@
     return Promise.resolve({ status: 0, error: "This NullCloud build cannot fetch for the Studio." });
   }
 
-  /* ---------------------------------------------------------------- learners: Core's arms, kept locally too */
-  function armOf(key) {
-    var local = S.arms[key] || { a: 1, b: 1, n: 0 }, best = local;
-    try {
-      var m = W.MeridianMind && MeridianMind.mirror();
-      (m && m.arms || []).forEach(function (x) {
-        if (x.key === "nullcloud:" + key + "|" && x.n > best.n) best = { a: 1 + x.mean * x.n, b: 1 + (1 - x.mean) * x.n, n: x.n };
-      });
-    } catch (e) { }
-    return best;
-  }
-  /* Marsaglia-Tsang. Forgetting can take an arm's alpha or beta below 1, where the method does not hold: then
-     Gamma(k) = Gamma(k + 1) * U^(1/k) */
-  function gamma(k) {
-    if (!(k > 0)) return 0;
-    if (k < 1) return gamma(k + 1) * Math.pow(Math.random() || 1e-12, 1 / k);
-    var d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
-    for (;;) {
-      var x, v;
-      do { var u1 = Math.random() || 1e-12, u2 = Math.random(); x = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); v = 1 + c * x; } while (v <= 0);
-      v = v * v * v; var u = Math.random();
-      if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
-    }
-  }
+  /* ---------------------------------------------------------------- learners: Core's arms (2026-12-13)
+     Core keeps every arm and samples them (mind.rank, kernel/bandit); mind.outcome teaches them. The page keeps no arm
+     and draws nothing itself: it reads the arms from the mirror to show them, and asks Core to order a choice. */
   /* 3.0.00: the Librarian's switch (Core > Helpers): off, it neither learns nor advises; Learn and Scrape still run, with every
      rule and provider in its plain order, and every source counts the same */
   function libOn() { try { return !W.MeridianMind || !MeridianMind.helperOn || MeridianMind.helperOn("nullcloud"); } catch (e) { return true; } }
-  function sample(arm) { if (!libOn()) return 0.5; var x = gamma(arm.a), y = gamma(arm.b); return x + y > 0 ? x / (x + y) : 0.5; }
+  function coreArms() { try { var m = W.MeridianMind && MeridianMind.mirror(); return m && m.arms || []; } catch (e) { return []; } }
+  function armOf(key) {
+    var best = { mean: 0.5, n: 0 };
+    coreArms().forEach(function (x) { if (x.key === "nullcloud:" + key + "|") best = { mean: +x.mean || 0.5, n: +x.n || 0 }; });
+    return best;
+  }
+  /* the keys in Core's draw order, best first; without Core or with the Librarian off, in the order given */
+  function order(keys) {
+    if (!keys.length || !libOn() || !W.MeridianMind || !MeridianMind.rank) return keys.slice();
+    var r = null; try { r = MeridianMind.rank(keys); } catch (e) { r = null; }
+    if (!r) return keys.slice();
+    var out = r.map(function (x) { return x.action; }).filter(function (k) { return keys.indexOf(k) >= 0; });
+    keys.forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
+    return out;
+  }
   function reward(key, r, evidence) {
     if (!libOn()) return;
-    var a = S.arms[key] || { a: 1, b: 1, n: 0 };
-    a.a = 0.98 * a.a + r; a.b = 0.98 * a.b + (1 - r); a.n++;   /* the same forgetting factor Core uses */
-    S.arms[key] = a; save();
     var M = Mind(); if (M) try { M.outcome({ learner: "nullcloud", action: key, reward: r, evidence: String(evidence || "").slice(0, 200) }); } catch (e) { }
   }
-  function mean(key) { var a = armOf(key); return a.a / (a.a + a.b); }
+  function mean(key) { return armOf(key).mean; }
 
   /* ---------------------------------------------------------------- search providers */
   var PROVIDERS = {
@@ -133,11 +123,10 @@
       url: function (q) { return S.searx.replace(/\/+$/, "") + "/search?format=json&q=" + encodeURIComponent(q); },
       parse: function (r) { var j = JSON.parse(r.text || "{}"); return (j.results || []).map(function (x) { return { url: x.url, title: x.title, snippet: x.content || "" }; }); } }
   };
-  /* the chain, best first: each ready provider draws from its arm; the draw orders them */
+  /* the chain, best first: Core draws from each ready provider's arm; the draw orders them */
   function chain() {
-    return Object.keys(PROVIDERS).filter(function (k) { return PROVIDERS[k].ready(); })
-      .map(function (k) { return { k: k, s: sample(armOf("search:" + k)) }; })
-      .sort(function (a, b) { return b.s - a.s; }).map(function (x) { return x.k; });
+    return order(Object.keys(PROVIDERS).filter(function (k) { return PROVIDERS[k].ready(); }).map(function (k) { return "search:" + k; }))
+      .map(function (a) { return a.slice(7); });
   }
   function search(q) {
     var order = chain(), i = 0;
@@ -189,10 +178,9 @@
     doc.querySelectorAll("script,style,noscript,svg,iframe,form,nav,footer,aside,header,button,template,[aria-hidden=true]").forEach(function (n) { n.remove(); });
     var title = (doc.querySelector("meta[property='og:title']") || {}).content || (doc.title || "").trim() || url;
     /* rules that match this page, ordered by a draw from this site's arms; try until one is clean, report every try */
-    var tries = RULES.map(function (r) { return { r: r, node: r === "densest" ? densest(doc) : doc.querySelector(r) }; })
-      .filter(function (x) { return x.node; })
-      .map(function (x) { x.s = sample(armOf("extract:" + x.r + "@" + h)); return x; })
-      .sort(function (a, b) { return b.s - a.s; });
+    var found = RULES.map(function (r) { return { r: r, node: r === "densest" ? densest(doc) : doc.querySelector(r) }; })
+      .filter(function (x) { return x.node; });
+    var tries = order(found.map(function (x) { return "extract:" + x.r + "@" + h; })).map(function (k) { return found.filter(function (x) { return "extract:" + x.r + "@" + h === k; })[0]; });
     var best = { text: "", q: 0, rule: "" };
     for (var i = 0; i < tries.length; i++) {
       var t = textOf(tries[i].node), q = quality(tries[i].node, t);
@@ -212,8 +200,8 @@
   }
   function rules() {   /* what this phone learned: per site, the rule with the best mean */
     var by = {};
-    Object.keys(S.arms).forEach(function (k) {
-      var m = k.match(/^extract:(.+)@(.+)$/); if (!m) return;
+    coreArms().forEach(function (x) {
+      var k = String(x.key || "").replace(/^nullcloud:/, "").replace(/\|$/, ""), m = k.match(/^extract:(.+)@(.+)$/); if (!m || k === x.key) return;
       var v = mean(k); if (!by[m[2]] || v > by[m[2]].mean) by[m[2]] = { site: m[2], rule: m[1], mean: v, n: armOf(k).n };
     });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n; });
@@ -685,7 +673,7 @@
     h += '<article class="plate"><p class="sec">Research list · ' + S.research.length + '</p>' + (res.length ? '<div class="list">' + res.map(function (r) { return '<div class="row"><span><b>' + E(r.title) + '</b><br><span class="muted">' + E(host(r.url)) + (r.chars ? " · " + r.chars + " chars" : "") + (r.pending ? " · not read yet" : r.unread ? " · could not be read" : "") + '</span></span></div>'; }).join("") + '</div>' : '<p class="muted">Pages you keep from Learn, Scrape or the web pane.</p>') + '</article>';
     var rl = rules();
     if (rl.length) h += '<article class="plate"><p class="sec">Extraction rules this phone learned</p>' + rl.slice(0, 30).map(function (r) { return '<div class="kv"><span>' + E(r.site) + '</span><b>' + E(r.rule) + ' · ' + Math.round(r.mean * 100) + '% · ' + r.n + '</b></div>'; }).join("") + '</article>';
-    h += '<article class="plate"><p class="sec">Search providers, as measured here</p>' + Object.keys(PROVIDERS).map(function (k) { var a = armOf("search:" + k), y = armOf("yield:" + k); return '<div class="kv"><span>' + E(PROVIDERS[k].name) + (PROVIDERS[k].ready() ? "" : " (not set up)") + '</span><b>answers ' + Math.round(a.a / (a.a + a.b) * 100) + '% · usable ' + Math.round(y.a / (y.a + y.b) * 100) + '% · ' + a.n + ' searches</b></div>'; }).join("") + '</article>';
+    h += '<article class="plate"><p class="sec">Search providers, as measured here</p>' + Object.keys(PROVIDERS).map(function (k) { var a = armOf("search:" + k), y = armOf("yield:" + k); return '<div class="kv"><span>' + E(PROVIDERS[k].name) + (PROVIDERS[k].ready() ? "" : " (not set up)") + '</span><b>answers ' + Math.round(a.mean * 100) + '% · usable ' + Math.round(y.mean * 100) + '% · ' + a.n + ' searches</b></div>'; }).join("") + '</article>';
     return typeof W.win === "function" ? W.win("Studio", h + "</div>") : h + "</div>";
   }
   function settingsHtml() {
@@ -785,7 +773,7 @@
     fetch: function (url) { return W.MeridianStudio && MeridianStudio.get ? get(url, null, true) : null; },
     learn: learn, scrape: scrape, plan: plan, write: write, search: search, chain: chain, understand: understand, sayLine: sayLine,
     extract: extract, facts: facts, check: check, robots: { parse: parseRobots, allowed: allowed },
-    state: function () { return { mode: S.mode, running: run.on, log: run.log.slice(), topics: S.topics.slice(), research: S.research.slice(), arms: JSON.parse(JSON.stringify(S.arms)), draft: draft }; },
+    state: function () { return { mode: S.mode, running: run.on, log: run.log.slice(), topics: S.topics.slice(), research: S.research.slice(), arms: coreArms().filter(function (x) { return /^nullcloud:/.test(x.key); }), draft: draft }; },
     setMode: setMode, scrub: scrub,
     stop: function () { run.stop = true; cancelAll(); }
   };

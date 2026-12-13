@@ -193,22 +193,11 @@
   /* ---------- 3.0.00 the Concierge: when no model is needed ----------
      A question or a diagnosis this phone already has a tested answer for (a VERIFIED or OBSERVED record that covers the
      question's words) is answered from Core's knowledge, and no model loads. Whether that was right is learned, per kind of
-     message, how well the record covers it and its trust: one Beta arm each, Thompson sampling decides, the prior is
+     message, how well the record covers it and its trust: one Beta arm each in Core, Core's Thompson sampling decides, the prior is
      sceptical (Beta(1,2)), so it starts by trying rarely. Reward 1: the owner moved on. Reward 0: the owner tapped
      "Ask a model" or asked the same thing again. The answer always offers "Ask a model". Switched off in Core's Helpers:
      every message goes to a model, as before. */
-  var KAKEY = "chatMind.kanswer.v1", KA_INTENTS = { question: 1, diagnose: 1 };
-  function kaArms() { try { return JSON.parse(localStorage.getItem(KAKEY) || "{}") || {}; } catch (e) { return {}; } }
-  function gammaS(k) {
-    if (k < 1) return gammaS(k + 1) * Math.pow(Math.random(), 1 / k);
-    var d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
-    for (;;) {
-      var x, v; do { var u1 = Math.random() || 1e-12, u2 = Math.random(); x = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); v = 1 + c * x; } while (v <= 0);
-      v = v * v * v; var u = Math.random();
-      if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
-    }
-  }
-  function betaS(a, b) { var x = gammaS(a), y = gammaS(b); return x + y ? x / (x + y) : 0.5; }
+  var KA_INTENTS = { question: 1, diagnose: 1 };
   function coverage(q, card) {
     var want = toks(q).filter(function (w) { return w.length > 2; }), have = {};
     toks(String(card.title || "") + " " + String(card.body || "")).forEach(function (w) { have[w] = 1; });
@@ -225,8 +214,10 @@
     if (!top || (top.trust !== "VERIFIED" && top.trust !== "OBSERVED")) return null;
     var cov = coverage(text, top);
     if (cov < 0.6) return null;
-    var key = r.intent + "|" + (cov >= 0.8 ? "hi" : "mid") + "|" + top.trust, arm = kaArms()[key] || [1, 2];
-    if (betaS(arm[0], arm[1]) <= 0.5) return null;
+    /* Core samples the arm (mind.rank, kernel/bandit); the outcomes below teach it (mind.outcome chat:kanswer|key) */
+    var key = r.intent + "|" + (cov >= 0.8 ? "hi" : "mid") + "|" + top.trust, rk = null;
+    try { rk = Mm.rank ? Mm.rank(["kanswer"], key, [1, 2]) : null; } catch (e) { rk = null; }
+    if (!rk || !rk[0] || !(rk[0].p > 0.5)) return null;
     var body = String(top.body || "").trim();
     return {
       key: key, route: r, used: [{ id: top.id, title: top.title || top.id, trust: top.trust }],
@@ -237,9 +228,6 @@
   /** what the owner did after a knowledge answer: 1 moved on, 0 asked a model or asked again */
   function knowledgeResult(key, reward) {
     if (!key) return;
-    var all = kaArms(), a = all[key] || [1, 2], lam = 0.98;
-    a = [Math.max(1e-3, lam * a[0] + reward), Math.max(1e-3, lam * a[1] + (1 - reward))];
-    all[key] = a; try { localStorage.setItem(KAKEY, JSON.stringify(all)); } catch (e) { }
     try { if (W.MeridianMind) MeridianMind.outcome({ learner: "chat", action: "kanswer", ctx: key, reward: reward }); } catch (e) { }
   }
   /** the same question again (most of its words): the knowledge answer did not answer it */

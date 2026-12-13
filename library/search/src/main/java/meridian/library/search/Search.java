@@ -1,5 +1,6 @@
 package meridian.library.search;
 
+import meridian.kernel.text.Text;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -116,11 +117,11 @@ public final class Search {
                 for (Query.Word m : gs.get(gi)) {
                     int df = ix.df(m.w);
                     if (df == 0) continue;
-                    double idf = StrictMath.log(1 + (N - df + 0.5) / (df + 0.5)), v = 0;
+                    double idf = Text.bm25Idf(df, N), v = 0;
                     for (int f = 0; f < Index.FIELDS.length; f++) {
                         Integer tf = d.tf.get(f).get(m.w);
                         if (tf == null || tf == 0) continue;
-                        v += Index.WEIGHTS[f] * idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * d.len[f] / ix.avg[f]));
+                        v += Text.bm25Term(Index.WEIGHTS[f], tf, idf, d.len[f], ix.avg[f]);
                     }
                     if (v * m.k > best) best = v * m.k;
                 }
