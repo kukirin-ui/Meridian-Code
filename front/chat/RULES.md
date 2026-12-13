@@ -23,3 +23,7 @@ What this station must always and never do, and what checks each rule.
    attachments (at most 10, each up to 10 MB, no network, nothing kept of the other app's file); nothing is sent until
    the owner taps Send. Share → Ask Aurora gives the text to Aurora, or to the message box when she is off.  
    Checked by: node tools/test_stations.js front/chat (sharetest.js)
+4. Export (a chat's menu in the list) shares the chat as one Markdown file: the title, each of your messages as you saw it
+   and each answer with who answered and when, and the names of attached files; the hidden context and tool output stay
+   out.  
+   Checked by: node tools/test_stations.js front/chat (exporttest.js)
