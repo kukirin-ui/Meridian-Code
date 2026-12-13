@@ -60,12 +60,12 @@ Each entry was compared at source level. The register records:
   4. Core's Mind has a read-only `mind.cards` route (`Mind.family`: a card family by the start of its ids, newest first); `MeridianBenchCard.read(port, {model, method, ok})` reads the cards back, and Model Lab shows Core's newest server card for the model when the page has no result of its own.
 - **Test:** `library/mind` `BuildCardTest`, `MindTest.aPageReadsACardFamilyNewestFirstAndOnlyByItsStart`; `tools/test_pages.js` "Bench card" (the page's id, body and Data line are Java's; the cards read back filtered).
 
-## C6. Starting a model server — resolved
+## C6. Starting a model server — resolved; standalone Chat starts its own (2026-12-13)
 
-- **Candidates:** `meshLoadNow` (8080), `roleStart` (role seats) and `extraStart` (other ports) all call `MeridianEngine.start(port, preset)` (`engine/start-port/web/engine-start.js`), which writes the preset and asks Core to `wake` the port. When Core's work bridge was missing, `startDetached` ran `start.sh` itself, skipping Core's fit check, leases and arbitration.
-- **Canonical owner:** Core.
-- **What was done:** without Core, `start` answers `NOCORE` ("Meridian Core starts the model servers") and Chat says so. `startDetached` and its progress bookkeeping are deleted.
-- **Test:** `tools/test_pages.js` "Start: without Meridian Core …". On the phone: Chat without Core cannot start a model and says why.
+- **Candidates:** `meshLoadNow` (8080), `roleStart` (role seats) and `extraStart` (other ports) all call `MeridianEngine.start(port, preset)` (`engine/start-port/web/engine-start.js`).
+- **Canonical owner:** Core, connected: it writes the preset and wakes the port (its Fit, leases and arbitration first).
+- **Standalone (the suite's rule, bus/organism atlas principle):** without Core, Chat starts its own model on 8080 itself, through its own Termux link, with the same `start.sh` and preset (one engine, two callers); every other port answers `NOCORE` with "Port N needs Meridian Core", and Chat says that no memory check ran. `startDetached` and its bookkeeping stay deleted.
+- **Test:** `tools/test_pages.js` "Start: without Meridian Core Chat starts its own 8080 itself …".
 
 ## Found by this work
 

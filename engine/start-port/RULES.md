@@ -29,3 +29,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: StartPortTest.aMoeIsSeenInItsFileAndMapped, aRolesFlagIsTheRolesNotThePresets, anEmbeddingPortIsReadyOnlyWhenItGivesAVector
 11. A LiteRT-LM port (BUILD litert) starts from its own launcher and runtime (NOBUILD without them), loads its .litertlm on the first backend that takes it (the NPU only with a dispatch library), says which (BACKEND), answers like a chat port, is UP when the same preset already runs and starts again when it changes; when no backend loads, FAILED with each backend's reason in the log  
    Checked by: StartPortTest.aLitertPortRunsALitertlmModelOnTheBackendThatLoadsIt, aLitertPortWithoutItsRuntimeOrWithNoBackendDoesNotStart
+12. Connected, Core starts every port (its Fit first); standalone, Chat starts only its own 8080 itself, with the same
+  start.sh and preset through its own Termux link, and says that no memory check ran; any other port says it needs Core.  
+  Checked by: node tools/test_pages.js (Start: without Meridian Core Chat starts its own 8080 itself)

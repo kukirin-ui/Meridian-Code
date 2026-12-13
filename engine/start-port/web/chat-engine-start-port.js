@@ -66,7 +66,7 @@ function meshLoadNow(m) {
     MeridianEngine.start(MAIN_PORT, MeridianPreset.forModel(MAIN_PORT, m), 900).then(function (res) {
       if (res.why) { resolve({ ok: false, msg: termuxWhy(res.why) || res.why }); return; }
       const out = String(res.out || "");
-      if (/READY/.test(out)) { m.loraIds = null; const li = out.match(/LORA_IDS (\[.*\])/); if (li) { try { const ids = {}; JSON.parse(li[1]).forEach(function (a) { if (a && a.path != null) ids[a.path] = a.id; }); m.loraIds = Object.keys(ids).length ? ids : null; } catch (e) { } }
+      if (/READY/.test(out)) { if (/STANDALONE/.test(out)) watchSay(m.name + " started by Chat itself: Meridian Core is not running, so no memory check ran first", "warn"); m.loraIds = null; const li = out.match(/LORA_IDS (\[.*\])/); if (li) { try { const ids = {}; JSON.parse(li[1]).forEach(function (a) { if (a && a.path != null) ids[a.path] = a.id; }); m.loraIds = Object.keys(ids).length ? ids : null; } catch (e) { } }
         /* 3.0.00: what the server runs with: speculative decoding (method or off), the file's MTP head, the GPU's matrix cores;
            a chat saved before the restart can come back from disk, the new server's slot is empty */
         const sp = out.match(/SPEC (\S+)/), mt = out.match(/MTP (\d)/), vk = out.match(/VKINFO ([^\n]*)/);
@@ -77,7 +77,7 @@ function meshLoadNow(m) {
       X.mesh.loaded = ""; saveX();
       if (/MISSING/.test(out) && OLD_BUILTIN.indexOf(m.id) >= 0) { X.mesh.models = X.mesh.models.filter(function (x) { return x !== m; }); saveX(); resolve({ ok: false, missing: true, msg: m.name + " was a built-in example and its file is not on the phone, so it was removed from the list." }); }
       else if (/MISSING/.test(out)) { m.missing = true; saveX(); resolve({ ok: false, missing: true, msg: m.name + (": the file is not on the phone (" + meshPath(m.file) + "). Fix the path in Models, or remove it.") }); }
-      else if (/^NOCORE/m.test(out)) { watchSay(m.name + " did not start: Meridian Core is not running", "error"); resolve({ ok: false, msg: m.name + " did not start. Meridian Core starts the model servers: install or open Meridian Core, then load the model again." }); }
+      else if (/^NOCORE/m.test(out)) { const why = String(res.why || "").trim() || "Meridian Core starts the model servers: install or open Meridian Core, then load the model again."; watchSay(m.name + " did not start", "error"); resolve({ ok: false, msg: m.name + " did not start. " + why }); }
       else if (/ARCH_UNKNOWN/.test(out)) { const a = out.match(/ARCH_UNKNOWN (\S+) ?(\S*)/) || []; resolve({ ok: false, msg: m.name + ": the llama.cpp that would run it (" + (a[2] || "llama-server") + ") does not know its architecture, " + (a[1] || "?") + ". In Tweaks › Ports give this port a build preset (GPU or CPU build) and press Build now: a build from today's llama.cpp knows it." }); }
       else { watchSay(m.name + " did not start", "error"); if (MeridianPage.need("catalog.moe")) MeridianPage.need("catalog.moe").failed(m.id); resolve({ ok: false, msg: m.name + " did not start." + "\n```\n" + (out || "(no answer from the start script)").slice(-1500) + "\n```" }); }
     });
