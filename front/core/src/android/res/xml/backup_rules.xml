@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/genbackup.py from core/secrets/conf/backup.json: do not edit. -->
+<full-backup-content>
+    <include domain="sharedpref" path="familyprefs.xml" /><!-- the family's shared look: theme, language, motion, haptics, notices, refresh and VPN-only -->
+    <include domain="sharedpref" path="auralis.xml" /><!-- Aurora's voice switches: on, listening, learning and interrupt by voice -->
+    <include domain="sharedpref" path="game_profiles.xml" /><!-- Gaming's saved game profiles -->
+</full-backup-content>

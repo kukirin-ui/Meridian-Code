@@ -28,6 +28,11 @@ def edit_json(path, change):
     json.dump(d, open(path, "w"), indent=1, ensure_ascii=False)
 
 
+def swap(path, old, new):
+    text = open(path, encoding="utf-8").read()
+    open(path, "w", encoding="utf-8").write(text.replace(old, new))
+
+
 def first_built(root, area):
     for n in sorted(os.listdir(os.path.join(root, area))):
         p = os.path.join(root, area, n, "station.json")
@@ -53,6 +58,8 @@ def cases(root):
         os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(src, dst)
 
     return [
+        ("backup copies a folder", lambda: open(os.path.join(root, "front", "chat", "src", "android", "res", "xml", "backup_rules.xml"), "a").write('<!-- <include domain="file" path="." /> -->'), "is not what core/secrets/conf/backup.json gives"),
+        ("backup switched off in a manifest", lambda: swap(os.path.join(root, "front", "core", "src", "android", "AndroidManifest.xml"), 'android:allowBackup="true"', 'android:allowBackup="false"'), "the manifest's backup attributes"),
         ("unknown state", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(state="finished")), "state must be one of"),
         ("unknown kind", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(kind="thing")), "kind must be one of"),
         ("unknown field", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(aftre=[])), "unknown field(s) in station.json: aftre"),

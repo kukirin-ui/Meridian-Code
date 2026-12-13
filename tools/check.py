@@ -80,6 +80,9 @@ def main():
     # the doctor's read-only steps, as ReadOnlyGuardTest reads them, are what the doctor's code gives today
     r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "doctor_steps.js"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # the five apps' backup rules and manifest attributes are what core/secrets/conf/backup.json gives (tools/genbackup.py)
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "genbackup.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # every app's page starts in a stand-in browser without an error (tools/pageload.js: all its scripts, in order)
     for app in ("chat", "core", "gaming", "parallel", "nullcloud"):
         r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "pageload.js"), app, "--check"], capture_output=True, text=True)

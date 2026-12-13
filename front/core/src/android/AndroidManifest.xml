@@ -37,8 +37,10 @@
     </queries>
 
     <application
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:name="com.meridian.core.CoreApp"
-        android:allowBackup="false"
+        android:allowBackup="true"
         android:extractNativeLibs="true"
         android:hardwareAccelerated="true"
         android:icon="@drawable/ic_launcher"
