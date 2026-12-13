@@ -27,3 +27,8 @@ What this station must always and never do, and what checks each rule.
    picture in the dark and the light theme; no header draws the M emblem. The icons are what tools/art.py makes from each
    app's launcher art (256 px), and every launcher keeps its foreground and monochrome layers.  
    Checked by: node tools/test_stations.js front/theme (marktest.js); python3 tools/art.py --check (in tools/check.py)
+6. Every app has the one bottom menu (meridian-nav.css, nav.mf-nav): sharp edges, 48 dp tabs, colours only from the
+   theme, and the current tab with a dark ground and a glowing line at its start (top to 70 %); no layer draws another
+   highlight on it. Chat: Chat, Models, Files, Settings. Core: Home, Models, Health, Aurora, Settings. Parallel: Home,
+   Fixer, Coder, Media and More (Plan, Console, Labs, Tools). Chat's message box is one pill: + | field | microphone | Send or Stop.  
+   Checked by: node tools/test_stations.js front/theme (navtest.js)

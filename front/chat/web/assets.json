@@ -102,6 +102,7 @@
   "meridian-theme.js": "front/theme/web/meridian-theme.js",
   "meridian-frame.js": "front/theme/web/meridian-frame.js",
   "meridian-frame.css": "front/theme/web/meridian-frame.css",
+  "meridian-nav.css": "front/theme/web/meridian-nav.css",
   "meridian-tools.js": "agent/actions/web/meridian-tools.js",
   "meridian-tw.css": "front/theme/web/meridian-tw.css",
   "meridian-tw.js": "front/theme/web/meridian-tw.js",

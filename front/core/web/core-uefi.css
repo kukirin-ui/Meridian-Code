@@ -159,3 +159,11 @@ html.u-still * { transition: none !important; }
 .u-json { width: 100%; box-sizing: border-box; background: transparent; color: var(--u-fg); border: 1px solid var(--u-line2); font: 11px/1.4 var(--u-mono); padding: 8px; }
 /* Boot's model link field (core-models.js): an address reads better without the setup screen's letter spacing */
 .u-field input[type=url] { letter-spacing: 0; font-size: 12px; }
+
+/* N (2026-12-13): the family's bottom menu (front/theme meridian-nav.css) sits in Core's column under the footer, so the
+   page never runs under it. The page is zoomed by --z, so its sizes are divided by --z to stay 52 dp tall on the phone. */
+html[data-uefi] body nav.mf-nav.mf-flow { position: relative; left: auto; right: auto; bottom: auto; flex: none;
+  height: calc(52px / var(--z, 1)); margin: 0 calc(8px / var(--z, 1)) calc(8px / var(--z, 1) + env(safe-area-inset-bottom)); gap: calc(6px / var(--z, 1)); }
+html[data-uefi] body nav.mf-nav.mf-flow button { min-height: calc(48px / var(--z, 1)); font-size: calc(11px / var(--z, 1)); }
+html[data-uefi] body nav.mf-nav.mf-flow button svg { width: calc(16px / var(--z, 1)); height: calc(16px / var(--z, 1)); }
+html[data-uefi] body #page > .u-ft { padding-bottom: 7px; border-bottom: 0; }

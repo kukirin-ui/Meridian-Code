@@ -6,6 +6,7 @@
   "core-theme-studio.js": "front/core/web/core-theme-studio.js",
   "core-models.js": "front/core/web/core-models.js",
   "core-uefi.css": "front/core/web/core-uefi.css",
+  "meridian-nav.css": "front/theme/web/meridian-nav.css",
   "mock-core.js": "front/core/web/mock-core.js",
   "meridian-page.js": "kernel/page/web/meridian-page.js",
   "meridian-open.js": "front/shell/web/meridian-open.js",

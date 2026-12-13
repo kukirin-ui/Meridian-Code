@@ -25,3 +25,6 @@ each app's launcher art (the middle 72 dp a launcher shows, rounded, 256 px so t
 `tools/check.py`. The owner chose on 2026-12-13 to keep today's (blue) icons, so the older art in `docs/brand/originals`
 is not their source. Core's header has no brand mark (its UEFI look); the About screens keep `meridian-logo.webp`.
 `img/meridian-emblem.webp` is no longer drawn by any app.
+
+## Bottom menu (N, 2026-12-13)
+meridian-nav.css is the one bottom menu of all five apps (`nav.mf-nav`). Parallel, Gaming and NullCloud use it as a fixed row (a rail on a wide or sideways screen); Chat as a fixed row (`.mf-row`) with its page and sheets ending above it; Core as part of its own column under the footer (`.mf-flow`, sizes divided by `--z`). Parallel keeps four tabs and a More quick pick (`.mf-more`). The frame layer (meridian-frame.css) and the design layer (mfx-design.js Q mode) give the current tab the same dark ground and left glowing line, never a top line.

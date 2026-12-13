@@ -645,3 +645,22 @@ details.pg-grp details.pg-grp{background:rgba(255,255,255,.02)}
 #app .x-go.on:before{opacity:1;box-shadow:0 0 8px var(--x-b)}
 #app .x-go b{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app .x-go span{font-size:12px;color:var(--x-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* N (2026-12-13): room for the family's bottom menu (front/theme meridian-nav.css). The menu sits above the page and the
+   sheets and under the drawer; with the keyboard open it hides and the page takes the room back. */
+html:root{--fs-nav-h:52px;--fs-edge:8px;--fs-gap:6px}
+html:root body #main.x-main,.x-sheet{bottom:calc(var(--fs-nav-h) + var(--fs-edge) * 2 + env(safe-area-inset-bottom))}
+.x-sheet{max-height:calc(84% - var(--fs-nav-h))}
+.x-composer{margin-bottom:6px}
+html:root body.ime #main.x-main,body.ime .x-sheet{bottom:0}
+#app nav.mf-nav{z-index:9}
+.x-dim,.x-drawer{z-index:10}
+/* the pill message box: one rounded line, + | field | microphone | Send */
+.x-pillbox{border-radius:28px;padding:6px}
+.x-pillbox .x-row{align-items:flex-end}
+.x-pillbox .x-projrow{display:flex;padding:0 4px 6px}
+.x-pillbox .x-projrow .x-pill{max-width:100%!important}
+.x-field{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;min-height:44px}
+.x-field textarea{padding:11px 4px;min-height:22px}
+.x-field .x-wave{display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40%;height:26px;pointer-events:none}
+.x-field .x-wave.on{display:flex}
