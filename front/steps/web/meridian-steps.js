@@ -33,8 +33,37 @@
   function begin(engine, title) {
     var r = { id: "run-" + (++seq), engine: str(engine, 40) || "Work", title: str(title, 200), t0: now(), last: now(), end: 0, ok: null, summary: "", steps: [] };
     runs.unshift(r); if (runs.length > MAX_RUNS) runs.pop();
-    changed();
+    askOnce();
+    changed(); notice();
     return handle(r);
+  }
+
+  /* ---------------------------------------------------------------- long work in a notification (front/shell RunNotice)
+     The newest run goes to Android as it changes; Android shows it only while the app is not on screen. total(n): the
+     steps the engine expects, for a bar; onStop(fn): the engine can stop, so the notification has Stop. */
+  var stops = {};
+  function noticeOf(r) {
+    if (!r) return "";
+    var last = r.steps.length ? r.steps[r.steps.length - 1] : null;
+    return JSON.stringify({ engine: r.engine, title: r.title, step: last ? (last.title || last.kind) : "", done: r.steps.filter(function (s) { return !!s.end; }).length,
+      total: r.total || 0, ended: !!r.end, ok: r.ok === true, summary: r.summary || "", stop: !r.end && typeof stops[r.id] === "function" });
+  }
+  function notice() {
+    var N = W.MeridianRunNotice; if (!N || typeof N.run !== "function") return;
+    try { N.run(noticeOf(runs[0] || null)); } catch (e) { }
+  }
+  /* the first run on this phone: Android 13+ asks whether Meridian may show notifications, after one sentence why */
+  function askOnce() {
+    var N = W.MeridianRunNotice; if (!N || typeof N.ask !== "function") return;
+    var k = "meridian.steps.asked", ls = null; try { ls = W.localStorage; if (ls && ls.getItem(k)) return; if (ls) ls.setItem(k, "1"); } catch (e) { }
+    var toast = null; try { toast = W.MeridianPage && W.MeridianPage.need("app.toast"); } catch (e) { toast = null; }
+    try { if (typeof toast === "function") toast("So you can follow long work after you leave the app, Meridian asks to show notifications."); } catch (e) { }
+    try { N.ask(); } catch (e) { }
+  }
+  /* Stop in the notification: the newest run that is still working, if its engine can stop */
+  function stopNewest() {
+    for (var i = 0; i < runs.length; i++) if (!runs[i].end) { var f = stops[runs[i].id]; if (typeof f === "function") { try { f(); } catch (e) { } return true; } return false; }
+    return false;
   }
   function handle(r) {
     var h = {
@@ -43,21 +72,24 @@
         if (r.end) return "";
         var s = { id: r.id + "-" + (++r.n || (r.n = 1)), kind: KINDS.indexOf(kind) >= 0 ? kind : "note", title: str(title, 200), detail: str(detail), t0: now(), end: 0, ok: null };
         r.steps.push(s); if (r.steps.length > MAX_STEPS) r.steps.shift();
-        r.last = s.t0; changed(); return s.id;
+        r.last = s.t0; changed(); notice(); return s.id;
       },
       done: function (id, ok, detail) {
         var s = find(r, id); if (!s || s.end) return;
         s.end = now(); s.ok = ok !== false; r.last = s.end;
         if (detail != null && detail !== "") s.detail = s.detail ? s.detail + "\n" + str(detail) : str(detail);
-        changed();
+        changed(); notice();
       },
       note: function (title, detail, ok, kind) { var id = h.step(kind || "note", title, detail); h.done(id, ok); return id; },
       end: function (ok, summary) {
         if (r.end) return;
         r.end = now(); r.ok = ok !== false; r.summary = str(summary, 600);
         r.steps.forEach(function (s) { if (!s.end) { s.end = r.end; s.ok = null; s.cut = true; } });
-        changed();
+        delete stops[r.id];
+        changed(); notice();
       },
+      total: function (n) { n = Number(n) | 0; r.total = n > 0 ? n : 0; notice(); return h; },
+      onStop: function (fn) { if (typeof fn === "function" && !r.end) stops[r.id] = fn; notice(); return h; },
       running: function () { return !r.end; }
     };
     return h;
@@ -233,7 +265,7 @@
   }
 
   /* handed down to the engines and MeridianJobs under "steps.sheet" (kernel/page CAPS): they sit below the front */
-  W.MeridianSteps = { begin: begin, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, html: function (r) { return html(r); }, text: function (r, t) { return text(r, t); }, KINDS: KINDS.slice() };
+  W.MeridianSteps = { begin: begin, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, html: function (r) { return html(r); }, text: function (r, t) { return text(r, t); }, stop: stopNewest, notice: function (r) { return noticeOf(r || runs[0] || null); }, KINDS: KINDS.slice() };
   if (W.MeridianPage) W.MeridianPage.provide("steps.sheet", function () { return W.MeridianSteps; });
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianSteps;
 })(typeof window !== "undefined" ? window : globalThis);

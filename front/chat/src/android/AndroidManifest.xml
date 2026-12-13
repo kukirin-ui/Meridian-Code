@@ -2,6 +2,8 @@
 <!-- Meridian Chat, built from Meridian-Code (tools/build-chat.sh). The package, permissions, queries and component names
      are the old app's (clean-meridian apps/chat/android/AndroidManifest.xml), so it installs over it and the family finds it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.meridian.chat">
+    <!-- long work in a notification (front/shell RunNotice); Android 13+ asks the owner first -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>

@@ -28,3 +28,8 @@ What this station must always and never do, and what checks each rule.
 6. The sheet's Share sends the open run as plain text (the engine and task, how it ended, each step with its kind and
    time, and a failed step's reason) through Android's share sheet; in a browser it says sharing works in the app.  
    Checked by: node tools/test_stations.js front/steps (sharetest.js)
+7. The newest run goes to Android as it changes (front/shell RunNotice), which shows it as a progress notification only
+   while the app is not on screen: the engine and task, the step now, a bar when the engine said how many steps
+   (total), Stop when the engine handed its own stop (onStop), and how it ended. The first run on the phone asks once,
+   after one sentence why (Android 13+).  
+   Checked by: node tools/test_stations.js front/steps (noticetest.js)

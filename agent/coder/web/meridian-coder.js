@@ -1425,6 +1425,7 @@ if __name__ == "__main__":
         if (!S.root || !S.task) { S.status = "failed"; S.note = !S.root ? "Name the project folder" : "Say what to do"; changed(); return Promise.resolve(S); }
         stopped = false;
         try { steps = W.MeridianPage && MeridianPage.need("steps.sheet") ? MeridianPage.need("steps.sheet").begin("Coder", S.task) : null; } catch (e) { steps = null; }
+        if (steps && steps.onStop) steps.onStop(function () { api.stop(); });   /* Stop in the notification (front/steps) is the Coder's own */
         return gather().then(function (ctx) {
           return runCheck("before any change").then(function (c) {
             if (c && !c.none && !c.denied) ctx += "\nCHECK NOW (before your changes): " + (c.ok ? "passes" : "fails, exit " + c.exit + "\n" + String(c.out).slice(-2000));

@@ -26,6 +26,7 @@ import meridian.front.shell.SystemBars;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Opener;
 import meridian.front.shell.Page;
+import meridian.front.shell.RunNotice;
 import meridian.front.shell.ShareOut;
 
 import org.json.JSONObject;
@@ -42,6 +43,7 @@ import java.util.concurrent.Executors;
 public class CoreActivity extends Activity {
     private WebView web;
     private Opener opener;
+    private RunNotice notice;
     private final ExecutorService work = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-page"); t.setDaemon(true); return t; });
 
     @Override protected void onCreate(Bundle saved) {
@@ -64,7 +66,10 @@ public class CoreActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "MeridianCore");
-        opener = new Opener(new Page(this, web));
+        Page page = new Page(this, web);
+        opener = new Opener(page);
+        notice = new RunNotice(this, page);
+        web.addJavascriptInterface(notice, "MeridianRunNotice");
         web.addJavascriptInterface(opener, "MeridianOpen");
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
         MemoryGovernor.attachWebView(web);
@@ -78,6 +83,7 @@ public class CoreActivity extends Activity {
 
     /* a page not on screen draws nothing: its lights, graphs and timers stop (a game in front, the screen off) */
     @Override protected void onPause() {
+        if (notice != null) notice.shown(false);
         if (web != null) { web.onPause(); web.pauseTimers(); }
         super.onPause();
     }
@@ -85,6 +91,7 @@ public class CoreActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (web != null) { web.onResume(); web.resumeTimers(); }
+        if (notice != null) notice.shown(true);
         if (web != null) SystemBars.attach(this, web);
         work.execute(() -> Maintenance.keepSearch(getApplicationContext()));   /* at most every 5 minutes, by its own rule */
     }
@@ -96,6 +103,7 @@ public class CoreActivity extends Activity {
 
     @Override protected void onDestroy() {
         work.shutdownNow();
+        if (notice != null) notice.close();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }
