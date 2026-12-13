@@ -2,6 +2,7 @@
 autofeed                           built     -
 code                               built     -
 ddmin                              built     -
+diag-tools                         built     -
 evidence                           built     -
 code-slice                         built     evidence, kernel/jscompat, kernel/json
 families                           built     evidence

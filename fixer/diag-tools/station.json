@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "fixer",
+ "id": "diag-tools",
+ "name": "Diagnosis tools",
+ "kind": "script",
+ "state": "built",
+ "purpose": "The two read-only tools Parallel's Diagnose writes into Termux: analyze.py runs the code analysers that are installed on a project folder, monitor.py reads the phone's state (memory, storage, temperature, battery, Termux processes and logs); nothing is changed.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Diagnose's two read-only tools in Termux: analyze.py runs the code analysers that are installed on a project folder (with timeouts, results as observations), monitor.py reads the phone's memory, storage, temperature, battery, Termux processes and logs. Parallel writes them into Termux only when you tap the command that does it."
+}
