@@ -166,5 +166,7 @@
             android:exported="true"
             android:readPermission="com.meridian.permission.FAMILY_PREFS"
             android:writePermission="com.meridian.permission.FAMILY_PREFS"/>
+            <!-- Share out (front/shell ShareOut): the files the owner shares, read-only, only for the app picked -->
+        <provider android:name="meridian.front.shell.ShareFiles" android:authorities="com.meridian.core.share" android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>

@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Opener;
+import meridian.front.shell.ShareOut;
 import meridian.front.shell.Page;
 import meridian.front.shell.ShellApp;
 import meridian.front.shell.SystemBars;
@@ -81,6 +82,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new CoreLink(this), "MeridianCoreLink");
         opener = new Opener(page);
         web.addJavascriptInterface(opener, "MeridianOpen");
+        web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
         app = findApp();
         if (app != null) app.attach(this, web);
         com.meridian.port.Port.attach(web);

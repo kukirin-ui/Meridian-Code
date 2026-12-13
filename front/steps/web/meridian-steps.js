@@ -96,6 +96,21 @@
     return head + (rows ? '<ol class="mst-list">' + rows + "</ol>" : '<p class="mst-empty">No steps yet.</p>');
   }
 
+  /* the run as plain text, for the sheet's Share button: what ran, each step with its time, what failed and why */
+  function text(r, t) {
+    if (!r) return "";
+    t = t || now();
+    var out = ["Meridian · " + r.engine + (r.title ? " · " + r.title : ""), state(r) + " · " + r.steps.length + (r.steps.length === 1 ? " step" : " steps") + " · " + secs((r.end || t) - r.t0)];
+    if (r.summary) out.push(r.summary);
+    out.push("");
+    r.steps.forEach(function (s, i) {
+      var st = !s.end ? "running" : s.cut ? "did not finish" : s.ok ? "ok" : "failed";
+      out.push((i + 1) + ". " + (s.title || s.kind) + " (" + s.kind + ") · " + st + " · " + (s.end ? secs(s.end - s.t0) : secs(t - s.t0) + "…"));
+      if (s.detail && st !== "ok") out.push("   " + String(s.detail).slice(0, 800).replace(/\n/g, "\n   "));
+    });
+    return out.join("\n");
+  }
+
   /* ---------------------------------------------------------------- the page: pill and sheet */
   var CSS = ".mst{--st-a:var(--u-a,var(--mf-a,var(--th-accent,#4fd1ff)));--st-bg:var(--u-bg,var(--mf-bg,var(--th-bg,#04060b)));--st-fg:var(--u-fg,var(--th-text,#d6e2f2));"
     + "--st-mut:var(--u-mut,var(--mf-mut,var(--th-muted,#7b88a1)));--st-line:var(--u-line,var(--mf-line,rgba(110,170,255,.17)));--st-line2:var(--u-line2,var(--mf-line2,rgba(110,170,255,.32)));"
@@ -176,12 +191,21 @@
     if (!sheetEl) {
       var veil = D.createElement("div"); veil.className = "mst-veil";
       sheetEl = D.createElement("div"); sheetEl.className = "mst mst-sheet"; sheetEl.setAttribute("role", "dialog"); sheetEl.setAttribute("aria-label", "Work steps");
-      sheetEl.innerHTML = '<div class="mst-grip"></div><div class="mst-top"><button type="button" class="mst-x" aria-label="Close">×</button><h3></h3><button type="button" class="mst-diagram" data-mst-diagram="1">Diagram</button></div>'
+      sheetEl.innerHTML = '<div class="mst-grip"></div><div class="mst-top"><button type="button" class="mst-x" aria-label="Close">×</button><h3></h3><button type="button" class="mst-diagram" data-mst-share="1">Share</button><button type="button" class="mst-diagram" data-mst-diagram="1">Diagram</button></div>'
         + '<div class="mst-runs"></div><div class="mst-title"></div><p class="mst-dnote"></p><div class="mst-body"></div>';
       sheetEl._veil = veil;
       veil.addEventListener("click", close);
       sheetEl.querySelector(".mst-x").addEventListener("click", close);
       sheetEl.addEventListener("click", function (e) {
+        var sbtn = e.target.closest && e.target.closest("[data-mst-share]");
+        if (sbtn) {
+          var sn = sheetEl.querySelector(".mst-dnote"), sr = byId(openId) || newest();
+          if (!sr) { if (sn) sn.textContent = "Nothing has run on this page yet."; return; }
+          if (!W.MeridianShareOut || typeof W.MeridianShareOut.text !== "function") { if (sn) sn.textContent = "Sharing works in the app, through Android's share sheet."; return; }
+          var said = String(W.MeridianShareOut.text("Meridian · " + sr.engine, text(sr, now())));
+          if (sn) sn.textContent = said === "ok" ? "" : said;
+          return;
+        }
         var dbtn = e.target.closest && e.target.closest("[data-mst-diagram]");
         if (dbtn) {
           var note = sheetEl.querySelector(".mst-dnote");
@@ -209,7 +233,7 @@
   }
 
   /* handed down to the engines and MeridianJobs under "steps.sheet" (kernel/page CAPS): they sit below the front */
-  W.MeridianSteps = { begin: begin, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, html: function (r) { return html(r); }, KINDS: KINDS.slice() };
+  W.MeridianSteps = { begin: begin, current: current, runs: function () { return runs.map(copy); }, open: open, close: close, html: function (r) { return html(r); }, text: function (r, t) { return text(r, t); }, KINDS: KINDS.slice() };
   if (W.MeridianPage) W.MeridianPage.provide("steps.sheet", function () { return W.MeridianSteps; });
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianSteps;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -25,3 +25,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js media/diagram (diagramtest.js)
 5. The picture is the layout's own size, with a 10-pixel margin. It is shrunk only when a side would pass the painter's 2048 pixels, and then the whole diagram still fits. A wide diagram gives a wide picture, not a squeezed square.  
    Checked by: node tools/test_stations.js media/diagram (diagramtest.js: "a wide diagram's picture is its layout's size", "past 2048 a side the picture is shrunk to fit")
+6. The diagram view's Share sends the painter's picture as a PNG named after the diagram through Android's share sheet;
+   an empty diagram is not shared, and in a browser it says sharing works in the app.  
+   Checked by: node tools/test_stations.js media/diagram (diagramtest.js)

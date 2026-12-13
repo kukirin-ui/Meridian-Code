@@ -192,5 +192,19 @@ ok(wholeBuf.readUInt32BE(16) === 1024 && wholeBuf.readUInt32BE(20) === 1024 && !
 const anim = R.render({ w: 1024, h: 1024, frames: 30, bg: [1, 1, 1], ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [2, 2, 2] }] });
 ok(anim.frames.length === 24 && /Cut to 24 frames so it fits in memory/.test(anim.note), "a long animation is cut by the memory budget, and the note says so", anim.frames.length + " " + anim.note);
 
+/* the diagram view's Share: the painter's picture, as a PNG, through Android's share sheet (front/shell ShareOut) */
+{
+  const ir = { schemaVersion: 1, kind: "workflow", title: "Fix: calc/add", entities: [{ id: "a", label: "Read" }, { id: "b", label: "Check" }], relations: [{ from: "a", to: "b" }] };
+  delete globalThis.MeridianShareOut;
+  ok(/Sharing works in the app/.test(D.share(ir)), "without the app's share sheet it says so and shares nothing");
+  const sent = [];
+  globalThis.MeridianShareOut = { file: (n, m, b) => { sent.push([n, m, b]); return "ok"; } };
+  ok(D.share(ir) === "ok" && sent.length === 1 && sent[0][0] === "Fix: calc/add.png" && sent[0][1] === "image/png", "Share sends the picture as a PNG named after the diagram", sent.map((x) => x[0]));
+  const png = Buffer.from(sent[0][2], "base64");
+  ok(png.slice(1, 4).toString() === "PNG" && png.length > 100, "the file is the painter's PNG");
+  ok(D.share({ schemaVersion: 1, kind: "workflow", entities: [], relations: [] }) !== "ok" && sent.length === 1, "an empty diagram is not shared");
+  delete globalThis.MeridianShareOut;
+}
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

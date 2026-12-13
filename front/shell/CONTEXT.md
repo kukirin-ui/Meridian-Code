@@ -17,3 +17,10 @@ Aurora (each app's `res/xml/shortcuts.xml`, static shortcuts). Each opens `merid
 `Opener.java` (here, used by the shared MainActivity and by Core's CoreActivity) keeps that name until the page takes it
 through `window.MeridianOpen`; `web/meridian-open.js` (MeridianShortcut) is the page side: the app hands in its screens
 once at the end of its start, `MeridianShortcut.ready({ coder: ..., ... })`, and the shortcut opens one of them.
+
+## Share out
+
+`ShareOut.java` (`window.MeridianShareOut`, in every app) sends a text or a file the page made through Android's share
+sheet: the work-steps sheet's Share (the run as plain text), the diagram view's Share (its picture as a PNG) and Chat's
+Export (a chat as Markdown). A file goes into the app's cache/share and `ShareFiles` (a read-only provider, authority
+`<package>.share`) lets only the app picked read it.
