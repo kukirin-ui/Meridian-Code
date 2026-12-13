@@ -82,7 +82,10 @@
     }
     for (i = 0; i < PARTS.length; i++) {
       var name = norm(PARTS[i].name);
-      if (name.length >= 4 && t.indexOf(" " + name + " ") >= 0 && !seen[PARTS[i].id]) { seen[PARTS[i].id] = 1; found.push(PARTS[i]); }
+      /* a short name (Hub, Fit, Pdf) is an everyday word too: it counts only when the question is about that station */
+      var named = name.length >= 4 ? t.indexOf(" " + name + " ") >= 0
+        : name.length >= 2 && (t.indexOf(" " + name + " station ") >= 0 || new RegExp("^ (what is|what s|what does|how does|tell me about|explain) (the )?" + name + "( do| work| mean)? $").test(t));
+      if (named && !seen[PARTS[i].id]) { seen[PARTS[i].id] = 1; found.push(PARTS[i]); }
     }
     return found;
   }

@@ -319,7 +319,8 @@
     chips = cs || [];
     box.querySelector(".mau-t").innerHTML = esc(text) + (opt.note ? "<small>" + esc(opt.note) + "</small>" : "");
     box.querySelector(".mau-c").innerHTML = chips.map(function (c, i) { return '<button type="button" data-i="' + i + '"' + (c.go ? ' class="go"' : "") + ">" + (CHIPICON[c.t] || "") + esc(c.t) + "</button>"; }).join("");
-    history.push({ r: "aurora", t: text }); if (history.length > 12) history.splice(0, history.length - 12);
+    /* "Let me think…" is a wait, not a turn of the conversation: it is not kept for her model */
+    if (!opt.think) { history.push({ r: "aurora", t: text }); if (history.length > 12) history.splice(0, history.length - 12); }
     publishTalk();
     layout();
     var ms = opt.quiet === true ? 0 : speak(text, opt);
@@ -853,7 +854,7 @@
     var cardLine = "", about = RX.self.test(String(q).toLowerCase()), doc = meridianDocs(q, false);
     if (doc && (!hit || (about && isManual(doc)))) hit = { card: { id: doc.id, title: doc.title, body: doc.text }, doc: true, manual: isManual(doc) };
     if (hit) { var c = hit.card, am = String(c.body || "").match(/Answer:\s*([^\n]+)/), a = (am ? am[1] : "") || c.problem || ""; cardLine = (c.title || "") + (a ? ": " + String(a).split(/(?<=[.!?])\s/)[0] : ""); }
-    say("Let me think…", [], { quiet: true, stay: true });
+    say("Let me think…", [], { quiet: true, stay: true, think: true });
     model(q, hit, function (txt, why) {
       if (txt) return say(txt, hit && !hit.doc ? [C("Open the card", function () { try { MeridianPage.need("shell.deck").card(hit.card.id); } catch (e) { } }, false)] : []);
       if (hit && hit.doc) return say((hit.manual ? "From Meridian's manual: " : "From Meridian's release notes: ") + firstWords(hit.card.body, hit.manual ? 4 : 3), [], { note: why || "" });
@@ -933,7 +934,10 @@
       var sc = screen();
       var extra = within([manualFor(q), scriptFor(q), chatSide(), cardsFor(q, hit, b)]);
       var sys = "You are Aurora, the Meridian Intelligence assistant of Meridian Family, five Android apps on this phone (Core, Chat, Gaming, Parallel, NullCloud). "
-        + "Answer in two or three short sentences, plainly, in the language of the question, unless the question needs the detail; then answer fully, and only from what you were given. Say what to tap when it helps. Never invent features. "
+        + "Follow the conversation: the earlier turns come after this, so answer what is asked now in their light, and do not repeat what you already said. "
+        + "Talk warmly and naturally, like a friend who knows this system well, in the language of the question. "
+        + "A simple question gets two or three short sentences; when the question needs it, answer fully, step by step. "
+        + "Answer only from what you were given here: the manual, the stations' own words, the cards and the screen. When they do not answer it, say plainly that you don't know or that it is not in what you have, and say where to look. Never guess, and never invent features. Say what to tap when it helps. "
         + "Screen now: " + NAMES[APP] + (sc.page ? " > " + sc.page : "") + (sc.title ? "; title: " + sc.title : "") + (sc.words ? "; it says: " + sc.words : "") + ". "
         + "Controls on screen: " + sc.controls.slice(0, 15).join(", ") + ". " + (name() ? "The user's name is " + name() + ". " : "")
         + extra;
@@ -1055,7 +1059,7 @@
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", function () { afterPaint(start); }); else afterPaint(start);
 
   W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })]); },
-    close: close, hear: function (t) { return enabled() ? hear(t) : false; }, say: function (t, c) { if (enabled()) say(t, c); },
+    close: close, hear: function (t) { return enabled() ? hear(t, true) : false; },   /* a spoken question (the wake word) is a turn too */ say: function (t, c) { if (enabled()) say(t, c); },
     turbo: function () { if (enabled()) turbo(); }, turboSet: function (on) { if (enabled()) turboSet(!!on); },
     tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, talk: talkNow, hold: function () { cutSpeech(); } };
   arm();
