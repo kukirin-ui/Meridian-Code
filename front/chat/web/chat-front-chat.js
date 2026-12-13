@@ -602,7 +602,7 @@ function bind() {
   const send=document.getElementById("send");
   const ta=document.getElementById("draft");
   if(ta) ta.oninput=()=>{ draft=ta.value; };
-  if(send) send.onclick=()=> doSend();
+  if(send) send.onclick=()=>{ haptic(); doSend(); };   /* J7 a light tap on Send (Android's touch-feedback setting and Chat's own decide) */
   const stop=document.getElementById("stop");
   if(stop) stop.onclick=()=>{ if(live){ userStop = true; cancelTurn(live.id); live.status="Stopping…"; paintLive(); } };
   const provSel=document.getElementById("cfg-prov");

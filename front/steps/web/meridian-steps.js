@@ -42,6 +42,12 @@
      The newest run goes to Android as it changes; Android shows it only while the app is not on screen. total(n): the
      steps the engine expects, for a bar; onStop(fn): the engine can stop, so the notification has Stop. */
   var stops = {};
+  /* J7 a light feel: a tap on the pill, a confirm when a run ends well, a reject when it fails (the app's phone bridge;
+     Android's own touch-feedback setting decides whether it is felt) */
+  function feel(kind) {
+    var P = W.MeridianPhone; if (!P) return;
+    try { if (kind && typeof P.hapticKind === "function") P.hapticKind(kind); else if (typeof P.haptic === "function") P.haptic(); } catch (e) { }
+  }
   function noticeOf(r) {
     if (!r) return "";
     var last = r.steps.length ? r.steps[r.steps.length - 1] : null;
@@ -86,6 +92,7 @@
         r.end = now(); r.ok = ok !== false; r.summary = str(summary, 600);
         r.steps.forEach(function (s) { if (!s.end) { s.end = r.end; s.ok = null; s.cut = true; } });
         delete stops[r.id];
+        feel(r.ok ? "done" : "failed");
         changed(); notice();
       },
       total: function (n) { n = Number(n) | 0; r.total = n > 0 ? n : 0; notice(); return h; },
@@ -193,7 +200,7 @@
     if (r && !sheetEl) {
       if (!pillEl) {
         pillEl = D.createElement("div"); pillEl.className = "mst mst-pill"; pillEl.setAttribute("role", "button"); pillEl.setAttribute("aria-label", "Open the work steps");
-        pillEl.addEventListener("click", function () { open(pillEl.getAttribute("data-run")); });
+        pillEl.addEventListener("click", function () { feel(""); open(pillEl.getAttribute("data-run")); });
         D.body.appendChild(pillEl);
       }
       var st = state(r), last = r.steps[r.steps.length - 1];

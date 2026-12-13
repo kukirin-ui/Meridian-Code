@@ -58,6 +58,7 @@ public final class Deck {
     /* phone/device-actions, phone/net-switch, hardware */
     @JavascriptInterface public void clip(String text) { device.clip(text); }
     @JavascriptInterface public void haptic() { device.haptic(); }
+    @JavascriptInterface public void hapticKind(String kind) { device.haptic(kind); }
     @JavascriptInterface public void hideKeyboard() { device.hideKeyboard(); }
     @JavascriptInterface public boolean vpnActive() { return Vpn.active(act); }
 
