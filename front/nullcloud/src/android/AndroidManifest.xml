@@ -50,5 +50,7 @@
         <activity android:exported="false" android:name="com.meridian.port.PickActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <service android:exported="false" android:name="com.meridian.nullcloud.NcRadar" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:exported="true" android:name="com.meridian.port.Lease" android:permission="com.meridian.permission.CORE"/>
+            <!-- Share out (front/shell ShareOut): the files the owner shares, read-only, only for the app picked -->
+        <provider android:name="meridian.front.shell.ShareFiles" android:authorities="com.meridian.nullcloud.share" android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>

@@ -26,6 +26,7 @@ import meridian.front.shell.SystemBars;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Opener;
 import meridian.front.shell.Page;
+import meridian.front.shell.ShareOut;
 
 import org.json.JSONObject;
 
@@ -65,6 +66,7 @@ public class CoreActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "MeridianCore");
         opener = new Opener(new Page(this, web));
         web.addJavascriptInterface(opener, "MeridianOpen");
+        web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
         MemoryGovernor.attachWebView(web);
         web.loadUrl("file:///android_asset/www/index.html");
         work.execute(() -> Maintenance.keepSearch(getApplicationContext()));

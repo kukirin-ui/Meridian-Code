@@ -24,3 +24,9 @@ What this station must always and never do, and what checks each rule.
    and never twice; a name the app does not have is ignored. Every shortcut in Chat's, Parallel's and Core's
    shortcuts.xml has its icon, its labels and a screen its page hands in.  
    Checked by: node tools/test_stations.js front/shell (shortcuttest.js)
+4. Sharing out goes only through Android's share sheet, to the app the owner picks: a text, or a file written into the
+   app's own cache/share (at most 20 MB, a plain file name with Croatian letters made plain, removed after an hour) and
+   served read-only by ShareFiles, which is not exported and gives only that file to the app the share grants it to.  
+   Checked by: ShareOut.safeName and ShareFiles.named/tidy (src/android, compiled with each app; checked against
+   stand-in Android classes, no JVM test); the users' tests: front/steps sharetest.js, media/diagram diagramtest.js,
+   front/chat exporttest.js

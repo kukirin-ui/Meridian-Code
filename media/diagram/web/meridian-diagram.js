@@ -538,6 +538,15 @@
     return (note.length ? '<p class="mdg-note">' + esc(note.join(" · ")) + "</p>" : "") + '<div class="mdg-view"><div class="mdg-world" style="width:' + w + "px;height:" + h + 'px">' + world + "</div></div>";
   }
 
+  /* the diagram's picture through Android's share sheet (front/shell ShareOut): drawn by the painter, as a PNG */
+  function share(ir) {
+    if (!W.MeridianShareOut || typeof W.MeridianShareOut.file !== "function") return "Sharing works in the app, through Android's share sheet.";
+    var pic = paint(ir);
+    if (!pic || !pic.ok || !pic.png) return (pic && pic.why) || "The picture could not be drawn.";
+    var name = String((ir && ir.title) || "diagram").slice(0, 60) + ".png";   /* ShareOut makes it a plain file name */
+    return String(W.MeridianShareOut.file(name, "image/png", String(pic.png).replace(/^data:[^,]*,/, "")));
+  }
+
   function open(ir) {
     if (typeof document === "undefined") return { ok: false, why: "no page" };
     var old = document.getElementById("mdg"); if (old) old.remove();
@@ -552,7 +561,7 @@
     }
     var root = document.createElement("div"); root.id = "mdg";
     var title = ir && ir.title ? ir.title : "Diagram";
-    root.innerHTML = '<div class="mdg-bar"><b>' + esc(title) + '</b><button type="button" data-z="1">+</button><button type="button" data-z="-1">−</button><button type="button" data-x="1">Close</button></div>' + html(ir) + '<p class="mdg-ev"></p>';
+    root.innerHTML = '<div class="mdg-bar"><b>' + esc(title) + '</b><button type="button" data-z="1">+</button><button type="button" data-z="-1">−</button><button type="button" data-share="1">Share</button><button type="button" data-x="1">Close</button></div>' + html(ir) + '<p class="mdg-ev"></p>';
     document.body.appendChild(root);
     var world = root.querySelector(".mdg-world"), view = root.querySelector(".mdg-view"), z = 1, ox = 0, oy = 0;
     function place() { if (world) world.style.transform = "translate(" + ox + "px," + oy + "px) scale(" + z + ")"; }
@@ -560,6 +569,7 @@
       var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
       if (!b) return;
       if (b.getAttribute("data-x")) { root.remove(); return; }
+      if (b.getAttribute("data-share")) { var sb = root.querySelector(".mdg-ev"); var said = share(ir); if (sb) sb.textContent = said === "ok" ? "" : said; return; }
       if (b.getAttribute("data-z")) { z = Math.max(0.4, Math.min(2.5, z + Number(b.getAttribute("data-z")) * 0.2)); place(); return; }
       var box = root.querySelector(".mdg-ev"); if (box) box.textContent = b.getAttribute("data-ev") || "";
     });
@@ -572,5 +582,5 @@
     return { ok: true };
   }
 
-  W.MeridianDiagram = { check: check, layout: layout, scene: scene, paint: paint, fromSources: fromSources, fromMap: fromMap, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromWork: fromWork, importSpec: importSpec, html: html, open: open };
+  W.MeridianDiagram = { check: check, layout: layout, scene: scene, paint: paint, fromSources: fromSources, fromMap: fromMap, fromClasses: fromClasses, classesFromMap: classesFromMap, fromRun: fromRun, fromWork: fromWork, importSpec: importSpec, html: html, open: open, share: share };
 })(typeof window === "undefined" ? globalThis : window);
