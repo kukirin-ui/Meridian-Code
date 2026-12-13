@@ -27,3 +27,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: TermuxReleaseTest (the file for this phone, the checksum, no other host, no mixing); the button and its steps: front/core uefitest.js
 6. Setup's package list comes from PKG_ORDER in meridian-setup.sh; each package's plain words live beside it in packages.json, and the download apt measures (--print-uris) is shown, never guessed.  
    Checked by: InventoryTest.everyPackageHasItsPlainWords; uefitest.js (the list, its marks and the download)
+7. The check lists each port's own model (the file its preset's MODEL names) as portmodel:PORT, ok or missing; a port
+   with no MODEL is not listed.  
+   Checked by: InventoryTest.aPortsModelIsAnItem

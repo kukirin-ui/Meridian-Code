@@ -46,3 +46,6 @@ What this station must always and never do, and what checks each rule.
    Parallel, Gaming and NullCloud on the phone, at meridian://open/aurora; with none of them, Core's own Aurora page. A
    tap on the tile closes the shade first (Android 14+ through a PendingIntent) and, on a locked phone, asks to unlock.  
    Checked by: node tools/test_stations.js front/shell (shortcuttest.js)
+15. Health shows the start-up check's one-tap fixes: Set up Termux for Termux or Termux:API missing, Allow for Termux's
+   permission, Repair where Core has one; a finding with no repair says where to do it.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js)

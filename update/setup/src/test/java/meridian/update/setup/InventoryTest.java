@@ -184,6 +184,25 @@ public class InventoryTest {
         } finally { delete(a); delete(b); }
     }
 
+    /* L: a port's own model (its preset's MODEL) is an item, so Core's start-up check says when it is gone */
+    @Test public void aPortsModelIsAnItem() throws Exception {
+        Path a = Files.createTempDirectory("setup-portmodel");
+        try {
+            Phone phone = finished(a);
+            Path pd = phone.home.resolve(".meridian/ports/8081"); Files.createDirectories(pd);
+            Path model = phone.home.resolve("models/seat2.gguf"); Files.createDirectories(model.getParent());
+            Files.writeString(pd.resolve("preset.env"), "ROLE='chat'\nPORT='8081'\nMODEL='" + model + "'\n");
+            Inventory gone = Inventory.fromOutput(phone.check());
+            assertEquals("missing", gone.item("portmodel:8081").state);
+            assertEquals(model.toString(), gone.item("portmodel:8081").file);
+            assertTrue(step(gone.steps(), "portmodel:8081").words, step(gone.steps(), "portmodel:8081").words.endsWith("(8081): seat2.gguf is not on the phone."));
+            Files.writeString(model, "GGUF");
+            assertEquals("ok", Inventory.fromOutput(phone.check()).item("portmodel:8081").state);
+            Files.writeString(pd.resolve("preset.env"), "ROLE='chat'\nPORT='8081'\nMODEL=''\n");
+            assertNull("a port with no MODEL is not an item", Inventory.fromOutput(phone.check()).item("portmodel:8081"));
+        } finally { delete(a); }
+    }
+
     @Test public void theWantFileIsWhatThisCoreBrings() throws Exception {
         String w = Inventory.want("{\"embedding\":[{\"name\":\"m.gguf\",\"sha\":\"abc\",\"size\":11}]}", 4);
         assertTrue(w.startsWith("bundle 4\n"));

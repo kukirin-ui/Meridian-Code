@@ -243,6 +243,11 @@ public final class Inventory {
             if ("partial".equals(i.state)) return "The search index is half built (" + cards + " of " + of + " cards).";
             return "The search index is not built yet.";
         }
+        if (id.startsWith("portmodel:")) {
+            String port = id.substring(10), file = i.file == null || i.file.isEmpty() ? "its model" : i.file.replaceAll(".*/", "");
+            String who = buildName(port).replaceFirst("^The (.*) build$", "$1").replaceFirst("^A model server$", "Port");
+            return who + " (" + port + "): " + file + ("ok".equals(i.state) ? " is on the phone." : " is not on the phone.");
+        }
         if ("search:up".equals(id)) return "ok".equals(i.state) ? "Search answers." : "Search does not answer.";
         if ("engine:learn-merge".equals(id)) return "ok".equals(i.state) ? "The daily learning merge is installed."
             : "The daily learning merge is not installed, so what the apps learn is not added to the training data.";
