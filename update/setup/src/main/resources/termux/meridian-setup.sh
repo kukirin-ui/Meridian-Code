@@ -187,6 +187,15 @@ inventory_line() {
   items+=("{\"id\":\"search:index\",\"state\":\"$state\",\"cards\":$cards,\"of\":$of}")
   if [ -n "$SEARCH_PORT" ] && curl -fsS -m 3 "http://127.0.0.1:${SEARCH_PORT}/health" >/dev/null 2>&1; then state=ok; else state=down; fi
   items+=("{\"id\":\"search:up\",\"state\":\"$state\"}")
+  # what the packages still to install would download, measured by apt itself (null when apt cannot say)
+  local miss=() dl=0 uris
+  for name in "${PKG_ORDER[@]}"; do case "$(pkg_ver "$name" || true)" in "") miss+=("$name");; esac; done
+  if [ ${#miss[@]} -gt 0 ]; then
+    dl=null
+    if command -v apt-get >/dev/null 2>&1 && uris=$(apt-get install --print-uris -qq "${miss[@]}" 2>/dev/null) && [ -n "$uris" ]; then
+      dl=$(printf '%s\n' "$uris" | awk '{ s += $3 } END { printf "%d", s }')
+    fi
+  fi
   # the daily learning merge (library/learn-merge), installed with the engine scripts; it needs python3
   if [ -f "$M/engine/learn-merge/script/merge.py" ] && command -v python3 >/dev/null 2>&1; then state=ok; else state=missing; fi
   items+=("{\"id\":\"engine:learn-merge\",\"state\":\"$state\"}")
@@ -216,7 +225,7 @@ inventory_line() {
   local joined
   local IFS=,
   joined="${items[*]}"
-  printf '{"schema":1,"bundle":%s,"items":[%s],"old":%s}\n' "$bundle" "$joined" "$old_json"
+  printf '{"schema":1,"bundle":%s,"items":[%s],"old":%s,"download":%s}\n' "$bundle" "$joined" "$old_json" "$dl"
 }
 
 if [ "${1:-}" = "--check" ]; then

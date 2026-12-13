@@ -510,16 +510,48 @@
     if (id.indexOf("search:") === 0) return "search";
     return "other";
   }
+  /* Core's one-tap Termux (update/setup TermuxInstall): each of its steps goes onto the work-steps sheet; when Termux is
+     ready, Core's setup goes on by itself */
+  var tx = { run: null, ids: [], ended: {}, busy: false };
+  function termuxInstall() {
+    var r = call("termux.install", {});
+    if (!r || !r.ok) { note = (r && r.why) || "Core did not answer."; draw(); return; }
+    if (r.note) { note = r.note; draw(); return; }
+    var S = W.MeridianSteps;
+    tx = { run: S ? S.begin("Setup", "Set up Termux") : null, ids: [], ended: {}, busy: true };
+    note = "Setting up Termux\u2026"; draw();
+    (function look() {
+      var s = call("termux.install.state", {}) || {}, steps = s.steps || [];
+      steps.forEach(function (st, i) {
+        if (!tx.run) return;
+        if (tx.ids[i] == null) tx.ids[i] = tx.run.step("core", st.title, st.words);
+        if (st.state !== "running" && !tx.ended[i]) { tx.run.done(tx.ids[i], st.state === "done", st.words); tx.ended[i] = 1; }
+      });
+      if (steps.length) note = steps[steps.length - 1].title + ": " + steps[steps.length - 1].words;
+      if (s.running) { draw(); W.setTimeout(look, 1000); return; }
+      tx.busy = false;
+      var ok = s.result === "ready", why = String(s.result || "").replace(/^(failed|other-source): /, "");
+      if (tx.run) tx.run.end(ok, ok ? "Termux is ready" : why);
+      note = ok ? "Termux is ready. Core's setup goes on: the Termux permission, its helper and the packages." : why || "Termux was not set up.";
+      if (ok) watchSetup();
+      draw();
+    })();
+  }
   function gateRow(g) {
     var ctl = "";
     if (g.link) ctl += '<a class="tw-b" href="' + esc(g.link) + '">' + esc(g.linkName || "Open") + "</a>";
     if (g.link2) ctl += '<a class="tw-b" href="' + esc(g.link2) + '">' + esc(g.link2Name || "Open") + "</a>";
     if (g.id === "permission") ctl += '<button type="button" class="tw-b pri" data-permit="1">Allow</button>';
+    var one = g.id === "termux" || g.id === "termuxapi";
+    if (one) ctl = '<button type="button" class="tw-b pri" data-termux-install="1">' + (tx.busy ? "Setting up\u2026" : "Set up Termux") + "</button>" + ctl;
     if (g.copy) ctl += '<button type="button" class="tw-b" data-copy="' + esc(g.copy) + '">Copy</button>';
     var h = TW().title("Termux") + TW().row(g.title || "Termux", g.words || "", ctl);
+    if (one) h += '<div class="u-note">Core downloads Termux and Termux:API from their GitHub releases and checks each file. Android asks you to confirm each install, and the first time to allow Core to install apps.</div>';
     if (g.copy) h += TW().pre(g.copy);
     return h;
   }
+  /* a package's mark: installed, installing (while setup runs), to install, or failed */
+  function pkgMark(st) { return st === "ok" ? "installed" : st === "bad" ? "failed" : watch ? "installing" : st === "old" ? "to update" : "to install"; }
   function drawSetup() {
     var s = call("setup.state", {});
     if (!s || (!s.lines && !s.gate)) s = call("setup.check", {});
@@ -533,6 +565,12 @@
     titles.forEach(function (pair) {
       var list = groups[pair[0]];
       h += TW().title(pair[1], list.length ? "" : "none");
+      if (pair[0] === "pkg" && list.length) {
+        var dl = s.download;
+        h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + "</div>";
+        list.forEach(function (it) { h += TW().row(it.words || it.id, pkgMark(it.state), ""); });
+        return;
+      }
       list.forEach(function (it) { h += TW().row(it.words || it.id, it.state || "", ""); });
     });
     if (groups.other.length) {
@@ -859,6 +897,7 @@
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: at("data-remove") }); draw(); return; }
     if (b.hasAttribute("data-check")) { note = ""; call("setup.check", {}); draw(); return; }
+    if (b.hasAttribute("data-termux-install")) { if (!tx.busy) termuxInstall(); return; }
     if (b.hasAttribute("data-permit")) { call("setup.permit", {}); watchSetup(); return; }
     if (b.hasAttribute("data-copy")) {
       var line = at("data-copy");

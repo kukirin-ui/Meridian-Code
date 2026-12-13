@@ -40,3 +40,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js front/core (uefitest.js), engine/model-catalog (modelstest.js), engine/port-preset (changetest.js), gradle :core:work:test (HfLinkTest), engine/residency-manager (WakeShellTest fitOffStartsWithoutAReading)
 12. Core › Aurora has the Turbo switch: it says what Turbo does and that a restart takes 1 to 4 minutes, shows Core's answer while it works, and ends with what Core set (or why not).  
    Checked by: node tools/test_stations.js front/core (uefitest.js)
+13. Setup's Termux card has Set up Termux: it says what Android will ask, puts every step on the work-steps sheet, and when Termux is ready Core's setup goes on by itself. The packages are listed in plain words, as Termux's own, with a mark each and the download size.  
+   Checked by: node tools/test_stations.js front/core (uefitest.js)

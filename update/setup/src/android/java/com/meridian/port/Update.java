@@ -143,7 +143,16 @@ public final class Update {
         d.mkdirs(); return d;
     }
 
-    void fetch(String url, File f, long size, String id) throws Exception {
+    void fetch(String url, File f, long size, final String id) throws Exception {
+        fetch(ctx, url, f, size, new Progress() { public void at(long done, long total) { emit("progress", "{\"app\":\"" + id + "\",\"done\":" + done + ",\"total\":" + total + "}"); } });
+    }
+
+    /** where a download says how far it is */
+    interface Progress { void at(long done, long total); }
+
+    /** one file from the internet into f, resumed when it was cut; the owner's internet switches first (also Termux's
+     *  install, TermuxInstall) */
+    static void fetch(Context ctx, String url, File f, long size, Progress p) throws Exception {
         long have = f.exists() ? f.length() : 0;
         if (size > 0 && have == size) return;   /* already here (a checksum still follows) */
         if (size > 0 && have > size) { f.delete(); have = 0; }
@@ -159,10 +168,10 @@ public final class Update {
         try {
             while ((n = in.read(b)) > 0) {
                 o.write(b, 0, n); done += n;
-                if (done - last > (1 << 20)) { last = done; emit("progress", "{\"app\":\"" + id + "\",\"done\":" + done + ",\"total\":" + size + "}"); }
+                if (done - last > (1 << 20)) { last = done; if (p != null) p.at(done, size); }
             }
         } finally { o.close(); in.close(); c.disconnect(); }
-        emit("progress", "{\"app\":\"" + id + "\",\"done\":" + done + ",\"total\":" + size + "}");
+        if (p != null) p.at(done, size);
     }
 
     /** null when the file is the family's own build of that app, else why not */
@@ -236,27 +245,34 @@ public final class Update {
             try {
                 File f = new File(dir(), "meridian-" + id + ".apk");
                 if (!f.exists()) { emit("installed", res(id, false, "not downloaded")); next(); return; }
-                PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
-                PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                sp.setAppPackageName(pkgOf(id));
-                if (Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-                int sid = pi.createSession(sp);
-                PackageInstaller.Session s = pi.openSession(sid);
-                OutputStream o = s.openWrite("base.apk", 0, f.length()); InputStream in = new FileInputStream(f);
-                byte[] b = new byte[1 << 16]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n);
-                s.fsync(o); o.close(); in.close();
-                Intent it = new Intent(ACTION).setPackage(ctx.getPackageName()).putExtra("meridian.app", id);
-                PendingIntent p = PendingIntent.getBroadcast(ctx, sid, it, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
-                s.commit(p.getIntentSender()); s.close();
+                session(ctx, f, pkgOf(id), new Intent(ACTION).setPackage(ctx.getPackageName()).putExtra("meridian.app", id));
             } catch (Throwable t) { emit("installed", res(id, false, "could not start: " + t.getMessage())); next(); }
         } }, "meridian-update-install").start();
+    }
+
+    /** one APK through Android's installer (a session): Android asks the owner to confirm; the answer comes to result
+     *  (EXTRA_STATUS, and STATUS_PENDING_USER_ACTION with the confirm screen to open). Also Termux's install. */
+    static void session(Context ctx, File f, String pkg, Intent result) throws Exception {
+        PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        sp.setAppPackageName(pkg);
+        if (Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int sid = pi.createSession(sp);
+        PackageInstaller.Session s = pi.openSession(sid);
+        OutputStream o = s.openWrite("base.apk", 0, f.length()); InputStream in = new FileInputStream(f);
+        byte[] b = new byte[1 << 16]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n);
+        s.fsync(o); o.close(); in.close();
+        PendingIntent p = PendingIntent.getBroadcast(ctx, sid, result, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+        s.commit(p.getIntentSender()); s.close();
     }
 
     /* ---------------------------------------------------------------- small things */
     static String pkgOf(String id) { for (String[] a : APPS) if (a[0].equals(id)) return a[1]; return null; }
     static String res(String id, boolean ok, String msg) { try { JSONObject o = new JSONObject(); o.put("app", id); o.put("ok", ok); o.put("msg", msg); return o.toString(); } catch (Throwable t) { return "{}"; } }
 
-    String get(String url, int max) throws Exception {
+    String get(String url, int max) throws Exception { return get(ctx, url, max); }
+    /** a small text from the internet (GitHub's API answers), at most max bytes; the owner's internet switches first */
+    static String get(Context ctx, String url, int max) throws Exception {
         Net.check(ctx, url);   /* 3.0.00: the owner's internet switches */
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(true); c.setConnectTimeout(15000); c.setReadTimeout(30000);

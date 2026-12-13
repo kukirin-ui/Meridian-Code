@@ -23,3 +23,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :update:setup:test (InventoryTest theRecordedInventoryBecomesSetupSteps, theBuildFollowsTheRecipeAndRecordsIt)
 4. A fresh install opens setup; a finished setup opens Core in EZ Mode.  
    Checked by: gradle :update:setup:test (InventoryTest aFreshInstallOpensSetupAndAFinishedSetupOpensEzMode)
+5. Set up Termux installs Termux and Termux:API only from their own GitHub releases (the newest final one, never a version written here), each file checked against the SHA-256 the release publishes and its package name; a plugin signed differently from the installed Termux (F-Droid) is not installed, and the owner is told to take the F-Droid route. Android's own confirmations are never worked around.  
+   Checked by: TermuxReleaseTest (the file for this phone, the checksum, no other host, no mixing); the button and its steps: front/core uefitest.js
+6. Setup's package list comes from PKG_ORDER in meridian-setup.sh; each package's plain words live beside it in packages.json, and the download apt measures (--print-uris) is shown, never guessed.  
+   Checked by: InventoryTest.everyPackageHasItsPlainWords; uefitest.js (the list, its marks and the download)

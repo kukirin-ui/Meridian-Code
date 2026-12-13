@@ -45,6 +45,10 @@
     {
       "name": "meridian-diagnostics.sh",
       "from": "care/health/src/main/resources/termux/meridian-diagnostics.sh"
+    },
+    {
+      "name": "packages.json",
+      "from": "update/setup/src/main/resources/termux/packages.json"
     }
   ],
   "archive": [
