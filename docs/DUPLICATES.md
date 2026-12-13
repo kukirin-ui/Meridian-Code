@@ -125,7 +125,10 @@ what changes (tlm.phone). Before, the device's names and the CPU's features rode
   rates (`rx`, `tx`) when that reading published them (front/gaming `coreFacts`/`coreLive`, test corefirsttest.js).
   `cpuPct` and the rates are computed in `core-telemetry.js` from two `tlm.phone` readings (`stat` jiffies and `net` counters).
   The `cpu` field stays a temperature. Each value says where it came from (`from`: core, core-profile, gaming).
-- **Still the fallback (not removed):** `front/gaming` `GamingRead.facts()`/`probe()` stay for what Core does not publish
-  (RAM Plus, zram, battery current, display) and for everything when Core is not installed. Removing them would make
-  Gaming without Core show less. Not done.
+- **Resolved (2026-12-13): one phone reader.** Gaming's own reader moved into `hardware/system` as `PhoneRead`: what any
+  app may read without ADB or root (RAM Plus, zram, battery current and charge, the display, memory, load, network). Core's
+  `PhoneReader` takes it in Core for every app and publishes it on `tlm.phone` (`probe`, `status`) next to what its
+  elevated helper reads (`PhoneTlm`); without the helper that part still goes out. Connected, Gaming reads nothing itself
+  (front/gaming `coreReading`, test corefirsttest.js); standalone it takes the same `PhoneRead` in its own process. One
+  code, two places it may run: the suite's rule (bus/organism/conf/atlas.json, principle).
 

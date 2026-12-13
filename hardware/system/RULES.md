@@ -17,3 +17,7 @@ What this station must always and never do, and what checks each rule.
 
 1. Behaves exactly as the old code: moved unchanged, its old JVM test passes  
    Checked by: PhoneTlmTest (the live reading wins; nothing read is nothing published)
+2. One phone reader: PhoneRead (what any app may read without ADB or root) and PhoneTlm (what only the elevated helper
+   reads). Core publishes both on tlm.phone; a connected app reads nothing itself, a standalone one takes PhoneRead in its
+   own process.  
+   Checked by: node tools/test_stations.js front/gaming (corefirsttest.js)

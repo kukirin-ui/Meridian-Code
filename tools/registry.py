@@ -73,6 +73,7 @@ def md(t, root=ROOT):
          "station or the atlas and run the tool. `tools/check.py` fails while this map is stale.", "",
          "%d stations in %d areas and %d categories. Where they run: %s." % (len(t["nodes"]), len(by), len(a["categories"]),
             ", ".join("%s %d" % (APP.get(h, h), home_n[h]) for h in sorted(home_n, key=lambda h: -home_n[h]))), ""]
+    if a.get("principle"): L[-1:-1] = ["**The rule of the suite:** " + a["principle"], ""]
     for cid, c in a["categories"].items():
         L += ["## " + c["name"], "", c["what"], ""]
         for area in c["areas"]:
