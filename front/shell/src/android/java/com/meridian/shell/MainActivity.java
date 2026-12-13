@@ -18,6 +18,7 @@ import java.util.List;
 import meridian.front.shell.BackGesture;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Opener;
+import meridian.front.shell.RunNotice;
 import meridian.front.shell.ShareOut;
 import meridian.front.shell.Page;
 import meridian.front.shell.ShellApp;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
     public TermuxBridge termux;
     public FamilyPrefs.Link family;
     public Opener opener;
+    public RunNotice notice;
     ShellApp app;
     ConnectivityManager.NetworkCallback net;
 
@@ -85,6 +87,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(opener, "MeridianOpen");
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
         web.addJavascriptInterface(new BackGesture(this, this::pageBack), "MeridianBackState");
+        notice = new RunNotice(this, page);
+        web.addJavascriptInterface(notice, "MeridianRunNotice");
         app = findApp();
         if (app != null) app.attach(this, web);
         com.meridian.port.Port.attach(web);
@@ -144,10 +148,12 @@ public class MainActivity extends Activity {
         if (web != null) web.onResume();
         if (family != null) family.pull();
         window();
+        if (notice != null) notice.shown(true);
         if (app != null) app.resume(this, web);
     }
 
     @Override protected void onPause() {
+        if (notice != null) notice.shown(false);
         if (app != null) app.pause(this, web);
         if (!com.meridian.port.Lease.held() && web != null) web.onPause();
         super.onPause();
@@ -155,6 +161,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (family != null) family.close();
+        if (notice != null) notice.close();
         try { if (net != null) ((ConnectivityManager) getSystemService("connectivity")).unregisterNetworkCallback(net); } catch (Exception e) { }
         if (app != null) app.destroy(this, web);
         super.onDestroy();

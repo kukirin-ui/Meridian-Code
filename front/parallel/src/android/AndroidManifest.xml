@@ -3,6 +3,8 @@
      component names are the old app's, so it installs over it. versionCode is in conf/version.properties (above 51).
      FamilyRunEntry is an alias of MainActivity, not a class. The android/hardware/biometrics stub is not in this APK. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.meridian.parallel">
+    <!-- long work in a notification (front/shell RunNotice); Android 13+ asks the owner first -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>

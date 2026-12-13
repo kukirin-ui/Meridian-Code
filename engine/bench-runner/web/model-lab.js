@@ -656,6 +656,8 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
     run.on = true; run.m = m; run.note = ""; repaint();
     /* the run in the family's steps sheet (MeridianSteps): each category is a step; the live window keeps the phone's numbers */
     var st = null; try { st = MeridianPage.need("steps.sheet") ? MeridianPage.need("steps.sheet").begin("Lab", m.name + ": " + cats.join(", ")) : null; } catch (e) { st = null; }
+    /* the load and one step per category: a bar in the notification, and its Stop is the Lab's own (front/steps) */
+    if (st && st.total) st.total(cats.length + 1).onStop(stop);
     var rdy = st ? st.step("model", "Load " + m.name, "") : "";
     ready(m).then(function (rd) {
       if (st) st.done(rdy, rd.ok, rd.ok ? "" : rd.why);
