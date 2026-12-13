@@ -37,3 +37,7 @@ What this station must always and never do, and what checks each rule.
 6. Every app starts with Android's own start screen (SplashScreen API, Android 12+): its icon on Meridian's dark ground
    (#04060B, the theme's --mf-bg); older Android gets the same ground from the first frame. No app adds a second splash.  
    Checked by: node tools/test_stations.js front/shell (splashtest.js)
+7. What's new: the first open after an update shows one card with up to three of the version's highlights
+   (docs/highlights/<version>.md, the release's own file, put in each app as whatsnew.json by the build), once; the very
+   first open and a version without highlights show nothing.  
+   Checked by: node tools/test_stations.js front/shell (whatsnewtest.js)

@@ -24,6 +24,9 @@ W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 mkdir -p "$OUT" "$W/apk/assets" "$W/cls" "$W/dex"
 python3 tools/assemble_chat.py "$W/apk/assets/www" --app "$APP"
+# M5 What's new: this version's highlights (docs/highlights/<versionName>.md, the release's own file) go with the page as
+# whatsnew.json; a version without the file has none (front/shell/web/meridian-whatsnew.js)
+python3 tools/whatsnew_card.py "$VNAME" > "$W/apk/assets/www/whatsnew.json"
 if [ "$APP" = "core" ]; then
   python3 tools/termux_bundle.py "$W/apk/assets/termux"
   python3 tools/topology_assets.py "$W/apk/assets/topology"
