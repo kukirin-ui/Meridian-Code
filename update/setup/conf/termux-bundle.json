@@ -151,6 +151,14 @@
     {
       "path": "ports/8087/preset.env",
       "from": "ports/8087/conf/preset.env"
+    },
+    {
+      "path": "engine/learn-merge/script/merge.py",
+      "from": "library/learn-merge/script/merge.py"
+    },
+    {
+      "path": "engine/learn-merge/conf/secret-rules.json",
+      "from": "core/secrets/conf/secret-rules.json"
     }
   ]
 }

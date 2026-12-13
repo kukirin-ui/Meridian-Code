@@ -1943,6 +1943,19 @@
    "category": "storage"
   },
   {
+   "id": "library/learn-merge",
+   "name": "Learn merge",
+   "kind": "script",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Every day, in Termux, merges what the family learned in use (Core's exports in Download/meridian-train) into the training data in ~/.meridian/data/library-learn-merge/train: passed work only, no secrets, no row twice, a slot's new version only past its minimum; no repository clone is needed.",
+   "depends": [],
+   "category": "storage"
+  },
+  {
    "id": "library/learned",
    "name": "Learned cards",
    "kind": "store",

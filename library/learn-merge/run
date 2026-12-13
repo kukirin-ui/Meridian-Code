@@ -1,0 +1,3 @@
+#!/bin/sh
+# learn-merge run: the daily merge of what the family learned in use. Usage: run [--from DIR] [--out DIR] [--min N]
+exec python3 "$(dirname "$0")/script/merge.py" "$@"

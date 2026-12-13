@@ -187,6 +187,9 @@ inventory_line() {
   items+=("{\"id\":\"search:index\",\"state\":\"$state\",\"cards\":$cards,\"of\":$of}")
   if [ -n "$SEARCH_PORT" ] && curl -fsS -m 3 "http://127.0.0.1:${SEARCH_PORT}/health" >/dev/null 2>&1; then state=ok; else state=down; fi
   items+=("{\"id\":\"search:up\",\"state\":\"$state\"}")
+  # the daily learning merge (library/learn-merge), installed with the engine scripts; it needs python3
+  if [ -f "$M/engine/learn-merge/script/merge.py" ] && command -v python3 >/dev/null 2>&1; then state=ok; else state=missing; fi
+  items+=("{\"id\":\"engine:learn-merge\",\"state\":\"$state\"}")
   local old_json="[" first=1 o list
   list=$(
     if [ -d "$HOME/.termux/boot" ]; then

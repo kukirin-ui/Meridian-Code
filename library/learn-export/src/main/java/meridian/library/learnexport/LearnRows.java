@@ -13,14 +13,17 @@ import meridian.kernel.json.Json;
  * What the family learned in use goes to the training data every day, without the owner: only work that may train an
  * adapter (VERIFIED work with a passed result, or the teacher's judged answer), never the owner's own words (Chat's and
  * NullCloud's episodes stay on the phone), one chat-format JSONL row per episode, grouped by adapter slot. After Termux
- * merged them (tools/learn_daily.sh), its "ready <slot> <rows>" lines become one quiet notice. The old Core LearnExport's rules.
+ * merged them (library/learn-merge), its "ready <slot> <rows>" lines become one quiet notice. The old Core LearnExport's rules.
  */
 public final class LearnRows {
     private LearnRows() { }
 
     static final Pattern READY = Pattern.compile("(?m)^ready ([a-z][a-z-]{1,31}) (\\d+)$");
-    /** the merge Termux runs from the owner's clone */
-    public static final String MERGE_SCRIPT = "s=\"$HOME/300-foundation/tools/learn_daily.sh\"; [ -f \"$s\" ] && sh \"$s\" || echo \"no clone at ~/300-foundation: exported only\"";
+    /** the merge Termux runs from Meridian's own place (library/learn-merge, installed by Core's setup), never from a
+     *  clone of a repository; when it is not there it says so, and setup's inventory (engine:learn-merge) lists it */
+    public static final String MERGE_PATH = "${MERIDIAN_ENGINE:-$HOME/.meridian/engine}/learn-merge/script/merge.py";
+    public static final String MERGE_SCRIPT = "s=\"" + MERGE_PATH + "\"; if [ -f \"$s\" ] && command -v python3 >/dev/null; then python3 \"$s\" --min 100; "
+        + "else echo \"LEARN-MISSING the daily merge is not installed yet: Core's setup installs it\"; fi";
 
     /** the owner's own words stay on the phone */
     public static boolean ownWords(String app) { return "chat".equals(app) || "nullcloud".equals(app); }
@@ -64,7 +67,7 @@ public final class LearnRows {
         return into;
     }
 
-    /** the slots tools/learn_daily.sh says are worth training again ("ready <slot> <new rows>", one a line) */
+    /** the slots the daily merge says are worth training again ("ready <slot> <new rows>", one a line) */
     public static List<String[]> ready(String out) {
         List<String[]> r = new ArrayList<>();
         if (out == null) return r;
@@ -79,6 +82,6 @@ public final class LearnRows {
         StringBuilder b = new StringBuilder();
         for (String[] s : ready) b.append(b.length() == 0 ? "" : ", ").append(s[0]).append(" +").append(s[1]);
         String title = ready.size() == 1 ? "The " + ready.get(0)[0] + " adapter is worth training again" : ready.size() + " adapters are worth training again";
-        return new String[] { title, "New verified rows learned in use: " + b + ". They are in the training data on 300-foundation." };
+        return new String[] { title, "New verified rows learned in use: " + b + ". They are in the training data on the phone (~/.meridian/data/library-learn-merge/train)." };
     }
 }

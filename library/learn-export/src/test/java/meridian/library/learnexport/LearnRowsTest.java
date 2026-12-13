@@ -49,4 +49,12 @@ public class LearnRowsTest {
         assertTrue(by.get("worker-shell").toString().contains("\"outcome\":\"pass\""));
         assertEquals(1, by.get("worker-shell").toString().split("\n").length);
     }
+
+    /** the merge runs from Meridian's own place, never from an old clone, and says so when it is not installed */
+    @Test public void mergeRunsFromMeridiansOwnPlace() {
+        assertTrue(LearnRows.MERGE_SCRIPT.contains("$HOME/.meridian/engine}/learn-merge/script/merge.py"));
+        assertFalse("no old folder", LearnRows.MERGE_SCRIPT.contains("300-foundation") || LearnRows.MERGE_SCRIPT.contains("learn_daily"));
+        assertTrue(LearnRows.MERGE_SCRIPT.contains("LEARN-MISSING"));
+        assertFalse(LearnRows.notice(LearnRows.ready("ready llm 100\n"))[1].contains("300-foundation"));
+    }
 }
