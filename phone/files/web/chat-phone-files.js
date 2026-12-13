@@ -54,6 +54,19 @@ function shrinkImage(dataUrl, max) {
     img.src = dataUrl;
   });
 }
+/* Share → Meridian Chat (ChatShare): text lands in the message box, ready to edit; files arrive as attach-picked events.
+   Share → Ask Aurora: Aurora opens with the text in her field. Nothing is sent until the owner taps Send. */
+function onShared(ev) {
+  /* Ask Aurora: her field; without Aurora on this page (switched off) the text still lands in Chat's message box */
+  if (ev.aurora && window.MeridianAurora && typeof MeridianAurora.share === "function") { MeridianAurora.share(String(ev.text || ""), Number(ev.files) || 0); return; }
+  if (ev.skipped) toast(ev.skipped + " more files were not taken: at most 10 at a time");
+  const text = String(ev.text || ""), subject = String(ev.subject || "");
+  const t = (subject && text.indexOf(subject) < 0 ? subject + "\n" : "") + text;
+  if (!t.trim()) return;
+  draft = draft ? draft + "\n" + t : t;
+  const ta = document.getElementById("draft"); if (ta) ta.value = draft;
+  paint(); toast("In the message box. Nothing is sent until you tap Send.");
+}
 async function onPicked(ev) {
   if (!ev.ok) { attBusy = false; if (ev.message && ev.message !== "cancel") toast(ev.message); paint(); return; }
   attBusy = true; paint();

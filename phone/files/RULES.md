@@ -21,5 +21,5 @@ What this station must always and never do, and what checks each rule.
 2. The commands are the old shell's, word for word: a list with folders marked, text only (exit 2 for binary), the first
    200 KB of a larger file (exit 3), any text written exactly as given.  
    Checked by: HomeFilesTest.writeListReadAndMakeInBash.
-3. An attachment is read up to 10 MB and given to the page as an attach-picked event.  
-   Checked by: FilesBridge (src/android, compiled with the app shell; no JVM test).
+3. An attachment, picked or shared to Chat, is read up to 10 MB and given to the page as an attach-picked event.  
+   Checked by: FilesBridge (src/android, compiled with the app shell; no JVM test); front/chat sharetest.js for the shared path.

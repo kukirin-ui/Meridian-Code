@@ -42,7 +42,29 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Share → Meridian Chat: text and links, pictures and files (front/chat ChatShare) -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+                <data android:mimeType="image/*"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
         </activity>
+        <!-- Share → Ask Aurora: the shared text opens Aurora with it in her field -->
+        <activity-alias android:name="com.meridian.shell.AskAurora" android:targetActivity="com.meridian.shell.MainActivity" android:label="Ask Aurora" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        </activity-alias>
         <receiver android:exported="false" android:name="com.meridian.shell.TermuxResult"/>
         <receiver android:exported="false" android:name="com.meridian.shell.agent.ParallelReply"/>
         <provider android:authorities="com.meridian.chat.cloud" android:exported="true" android:name="com.meridian.chat.CloudGate" android:readPermission="com.meridian.permission.FAMILY_RUN" android:writePermission="com.meridian.permission.FAMILY_RUN"/>

@@ -19,3 +19,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: tools/pageload.js --check chat (tools/check.py)
 2. Chat's Java and page build into Chat's APK  
    Checked by: CI: the chat job
+3. Share → Meridian Chat puts shared text in the message box and copies shared files into Chat's own storage as
+   attachments (at most 10, each up to 10 MB, no network, nothing kept of the other app's file); nothing is sent until
+   the owner taps Send. Share → Ask Aurora gives the text to Aurora, or to the message box when she is off.  
+   Checked by: node tools/test_stations.js front/chat (sharetest.js)

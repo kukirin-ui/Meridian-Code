@@ -1060,6 +1060,13 @@
 
   W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })]); },
     close: close, hear: function (t) { return enabled() ? hear(t, true) : false; },   /* a spoken question (the wake word) is a turn too */ say: function (t, c) { if (enabled()) say(t, c); },
+    /* Share → Ask Aurora: the shared text in her field, ready to ask about or send; a file goes to Chat instead */
+    share: function (t, files) {
+      if (!enabled()) return;
+      if (files && !String(t || "").trim()) { say("I take shared text and links. Share a picture or a file to Meridian Chat instead.", [{ t: "Close", bye: true, run: close }]); return; }
+      say("You shared this with me. Ask about it, or send it as it is.", [], { stay: true });
+      var inp = box && box.querySelector("input"); if (inp) inp.value = String(t || "").slice(0, 4000);
+    },
     turbo: function () { if (enabled()) turbo(); }, turboSet: function (on) { if (enabled()) turboSet(!!on); },
     tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, talk: talkNow, hold: function () { cutSpeech(); } };
   arm();
