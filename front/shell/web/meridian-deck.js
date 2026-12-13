@@ -1716,6 +1716,29 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   hookBack("meridianBack", "true", "false");
   hookBack("hubBack", true, false);
 
+  /* Android 13+'s predictive back (front/shell BackGesture): the page says whether Back has something to do here (a deck
+     layer, or what the app's own meridianCanBack names: an open sheet, a screen below the first). At the first screen it
+     says no, so Android shows its own back-to-home preview. Said again after a change on the page, only when it differs. */
+  function canBack() {
+    if (D.querySelector(".mdk-gv") || veil) return true;
+    try { return typeof W.meridianCanBack === "function" && !!W.meridianCanBack(); } catch (e) { return false; }
+  }
+  var backSaid = null, backT = 0;
+  function sayBack() {
+    backT = 0;
+    var B = W.MeridianBackState; if (!B || typeof B.can !== "function") return;
+    var c = canBack(); if (c === backSaid) return;
+    backSaid = c; try { B.can(c); } catch (e) { }
+  }
+  function backSoon() { if (!backT) backT = setTimeout(sayBack, 120); }
+  function watchBack() {
+    if (!D.body) return;
+    try { if (W.MutationObserver) new W.MutationObserver(backSoon).observe(D.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] }); } catch (e) { }
+    D.addEventListener("click", backSoon, true);
+    backSoon();
+  }
+  if (D.body) watchBack(); else D.addEventListener("DOMContentLoaded", watchBack);
+
   /* ---------------------------------------------------------------- start */
   /* 3.0.00: a task lease. Only Core works in the background; while Parallel's Auto feed runs, Core keeps Parallel working when
      you leave it (MeridianWork.lease; Core's notification says so). Renewed every minute while it runs (Core drops a lease

@@ -15,6 +15,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.util.ArrayList;
 import java.util.List;
+import meridian.front.shell.BackGesture;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Opener;
 import meridian.front.shell.ShareOut;
@@ -83,6 +84,7 @@ public class MainActivity extends Activity {
         opener = new Opener(page);
         web.addJavascriptInterface(opener, "MeridianOpen");
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
+        web.addJavascriptInterface(new BackGesture(this, this::pageBack), "MeridianBackState");
         app = findApp();
         if (app != null) app.attach(this, web);
         com.meridian.port.Port.attach(web);
@@ -121,8 +123,15 @@ public class MainActivity extends Activity {
     /** the page below the status and navigation bars; the keyboard height is still told to the page */
     void window() { SystemBars.attach(this, web); }
 
+    /** Back before Android 13 (Android 13+: BackGesture calls pageBack while the page has somewhere to go back to) */
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }
+        pageBack();
+    }
+
+    /** the page goes one step back; when it has none left, the app goes to the back */
+    void pageBack() {
+        if (web == null) { moveTaskToBack(true); return; }
         web.evaluateJavascript("(function(){ try { return window.meridianBack ? String(window.meridianBack()) : 'false'; } catch (e) { return 'false'; } })()",
             v -> { if (v == null || !v.contains("true")) moveTaskToBack(true); });
     }

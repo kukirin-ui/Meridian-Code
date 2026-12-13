@@ -4076,6 +4076,12 @@ function closeSetMenu() {
   if (menu) menu.hidden = true;
   if (btn) btn.setAttribute("aria-expanded", "false");
 }
+/* whether Back has something to do (Android 13+'s predictive back, front/shell meridian-deck.js): the same places
+   meridianBack closes, without closing them */
+window.meridianCanBack = function () {
+  const open = function (id) { const e = document.getElementById(id); return !!(e && !e.hidden); };
+  return !!(firstConn.on || open("setmenu") || open("cheat") || open("sheet") || selectMode || navStack.length || editing || openCmd !== "" || view !== "home");
+};
 window.meridianBack = function () {
   if (firstConn.on) { closeFirstConnect(); return "true"; }
   const menu = document.getElementById("setmenu");

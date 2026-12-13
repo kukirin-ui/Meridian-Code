@@ -30,3 +30,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: ShareOut.safeName and ShareFiles.named/tidy (src/android, compiled with each app; checked against
    stand-in Android classes, no JVM test); the users' tests: front/steps sharetest.js, media/diagram diagramtest.js,
    front/chat exporttest.js
+5. Back: on Android 13+ the page goes back while it has somewhere to go back to (a deck layer, an open sheet, a screen
+   below the first: the app's meridianCanBack); at its first screen Android's own predictive back-to-home preview runs.
+   Before Android 13 the same back runs from onBackPressed. All five apps opt in (enableOnBackInvokedCallback).  
+   Checked by: node tools/test_stations.js front/shell (backtest.js)

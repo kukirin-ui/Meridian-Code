@@ -100,6 +100,7 @@ public class CoreActivity extends Activity {
         super.onDestroy();
     }
 
+    /* before Android 13; from 13 on (enableOnBackInvokedCallback) Android's own predictive back moves Core to the back */
     @Override public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();

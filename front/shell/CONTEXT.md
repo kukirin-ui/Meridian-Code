@@ -24,3 +24,10 @@ once at the end of its start, `MeridianShortcut.ready({ coder: ..., ... })`, and
 sheet: the work-steps sheet's Share (the run as plain text), the diagram view's Share (its picture as a PNG) and Chat's
 Export (a chat as Markdown). A file goes into the app's cache/share and `ShareFiles` (a read-only provider, authority
 `<package>.share`) lets only the app picked read it.
+
+## Edge to edge and Back
+
+`SystemBars` already draws every app edge to edge with the bars' insets (Android 15 enforces it). Back: all five apps opt
+in to Android 13+'s predictive back. The page tells Java whether Back has something to do (`meridian-deck.js` →
+`window.MeridianBackState.can`, from a deck layer or the app's own `meridianCanBack`); `BackGesture` registers its callback
+only then, so at the first screen Android shows its own back-to-home preview.
