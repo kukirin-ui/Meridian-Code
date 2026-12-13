@@ -78,8 +78,9 @@ Fix my code (opens Parallel at the Fixer through `MeridianPhone.openScreen`), Ho
 
 - Labels: every button and field on the five first screens has a name TalkBack reads (aria-label, title or its words).
 - Touch areas: Chat's header and composer buttons, the family header's buttons and Aurora's orb, Speak and Send now
-  answer within 48 × 48. Still under 48: Core's EZ/ADV switch (17 tall, with other buttons right above it) and the
-  28 px buttons in Aurora's window header (8 px apart): making them 48 changes how those headers look.
+  answer within 48 × 48. Core's EZ/ADV switch is 48 dp wide with a 48 dp touch area (4 px more room under Core's header)
+  and Aurora's window header buttons are 36 px, 12 apart, each answering within 48 × 48 (owner's yes, 2026-12-13).
+  Still under 48: Core's tab row (MAIN, PLATFORM, …), about 25 dp tall.
 - 200% font size (WebView follows Android's font scale): no page becomes wider than the screen; Chat's tiles were pushed
   off the right edge and now stay on screen with their words cut by …. Long header titles are cut the same way.
 - Contrast: no text under WCAG AA in the theme's colours; two hits ("Set up", "Open Model") were dark text on the accent

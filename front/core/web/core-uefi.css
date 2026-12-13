@@ -42,12 +42,16 @@ html[data-uefi] #page { height: 100%; display: flex; flex-direction: column; min
 .u-chips { display: flex; flex-direction: column; gap: 2px; }
 .u-chips .pg-t { font: 10px/1.2 var(--u-mono); color: var(--u-mut); border: 1px solid var(--u-line); padding: 1px 5px; white-space: nowrap; }
 .u-mode { display: flex; border: 1px solid var(--u-line2); }
-.u-mode button { all: unset; cursor: pointer; padding: 5px 8px; font: 700 10px/1 var(--u-sans); letter-spacing: .12em; color: var(--u-mut); }
+.u-mode button { all: unset; cursor: pointer; padding: 5px 8px; font: 700 10px/1 var(--u-sans); letter-spacing: .12em; color: var(--u-mut);
+  /* J6: 48 dp wide and a touch area 48 dp tall on the phone (the page is zoomed by --z, so 48 / --z here); the look of
+     the switch otherwise unchanged */
+  position: relative; box-sizing: border-box; min-width: calc(48px / var(--z, 1)); min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+.u-mode button::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: calc(48px / var(--z, 1)); transform: translateY(-50%); }
 .u-mode button.on { color: var(--u-bg); background: var(--u-a); }
 .u-pend { all: unset; cursor: pointer; font: 10px/1 var(--u-mono); color: var(--u-warn); border: 1px solid color-mix(in srgb, var(--u-warn) 50%, transparent); padding: 4px 6px; }
 
 /* ---------- the tab line and the sub-tabs ---------- */
-.u-tabs { flex: none; display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--u-line); padding: 0 6px; }
+.u-tabs { flex: none; display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--u-line); padding: 0 6px; margin-top: 4px; }   /* J6: 4 px more room under the header, so the EZ/ADV switch's touch area reaches 48 dp */
 .u-tabs::-webkit-scrollbar { display: none; }
 .u-tabs button { all: unset; cursor: pointer; flex: none; position: relative; padding: 10px 11px 9px; font: 700 11px/1 var(--u-sans); letter-spacing: .13em; text-transform: uppercase; color: var(--u-mut); }
 .u-tabs button.on { color: var(--u-fg); }
