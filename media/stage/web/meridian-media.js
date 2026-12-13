@@ -234,7 +234,7 @@
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
     var capN = typeof J.cap === "function" ? J.cap() : 65536;   /* the family ceiling (meridian-jobs.js); the model stops sooner when done */
     var body = { model: "local", stream: false, temperature: 0.2, max_tokens: capN, messages: [
-      { role: "system", content: system || "You are Meridian's media engine. Reply in three parts.\nSCENE:\n<one JSON object, or {}>\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nThe renderer paints only the scene. It does not invent the rest.\nScene: {\"w\":96,\"h\":96,\"bg\":[12,12,14],\"frames\":1,\"ops\":[],\"audio\":{\"seconds\":0.4,\"tracks\":[{\"wave\":\"sine\",\"hz\":220,\"gain\":0.4}]}}\nOps: rect {op,x,y,w,h,fill} disc {op,x,y,r,fill} line {op,x,y,x2,y2,stroke} poly {op,pts:[[x,y]],fill} text {op,x,y,text,fill} grad {op,from,to} box3d {op,fill,spin} mesh {op,verts:[[x,y,z]],faces:[[a,b,c]],fill}.\nfill, from, to and bg are [r,g,b]. w and h are 8 to 320. frames is 1 to 240, cut only when the picture would not fit in memory. A number may be [from, to] and moves across the frames. audio seconds is up to 600. wave is sine, square, saw or noise.\nDRAW words, only when SCENE is {}: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf you cannot name the task with those ops, SCENE is {} and DRAW is NONE." },
+      { role: "system", content: system || "You are Meridian's media engine. Reply in three parts.\nSCENE:\n<one JSON object, or {}>\nCODE:\n<source for the task>\nDRAW:\n<one line of words the stage knows, or NONE>\nThe renderer paints only the scene. It does not invent the rest.\nScene: {\"w\":96,\"h\":96,\"bg\":[12,12,14],\"frames\":1,\"ops\":[],\"audio\":{\"seconds\":0.4,\"tracks\":[{\"wave\":\"sine\",\"hz\":220,\"gain\":0.4}]}}\nOps: rect {op,x,y,w,h,fill} disc {op,x,y,r,fill} line {op,x,y,x2,y2,stroke} poly {op,pts:[[x,y]],fill} text {op,x,y,text,fill} grad {op,from,to} box3d {op,fill,spin} mesh {op,verts:[[x,y,z]],faces:[[a,b,c]],fill}.\nfill, from, to and bg are [r,g,b]. w and h are 8 to 2048. At most 1024 ops; the rest are named and not drawn. Frames are cut when w*h*4*frames would pass 96 MB, then the size, and the note says what was cut. A number may be [from, to] and moves across the frames. audio seconds is up to 600. wave is sine, square, saw or noise.\nDRAW words, only when SCENE is {}: red, green, blue, white, copper, circle, disk, ball, square, rect, box, cube, 3d, sine, tone, beep, wave, low, high, spin, and a number plus Hz.\nIf you cannot name the task with those ops, SCENE is {} and DRAW is NONE." },
       { role: "user", content: String(user || "") }
     ]};
     var told = false;
@@ -536,7 +536,8 @@
     }
     var img = new W.Image();
     img.onload = function () {
-      var w = Math.max(8, Math.min(320, img.naturalWidth || img.width || 8)), h = Math.max(8, Math.min(320, img.naturalHeight || img.height || 8));
+      var edge = (W.MeridianRender && W.MeridianRender.maxEdge) || 2048;
+      var w = Math.max(8, Math.min(edge, img.naturalWidth || img.width || 8)), h = Math.max(8, Math.min(edge, img.naturalHeight || img.height || 8));
       var c = document.createElement("canvas"); c.width = w; c.height = h;
       var g = c.getContext && c.getContext("2d");
       if (!g) { done(null); return; }

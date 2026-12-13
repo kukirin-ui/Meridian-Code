@@ -5,7 +5,7 @@
  "name": "Diagram",
  "kind": "service",
  "state": "built",
- "purpose": "A diagram of facts a station already has. Ten layouts. The media painter draws it when it fits. A missing fact stays missing.",
+ "purpose": "A diagram of facts a station already has. Ten layouts. The media painter draws the picture. A missing fact stays missing.",
  "after": [
   "render"
  ],
@@ -13,5 +13,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "A diagram of facts a station already has. Ten layouts. The media painter draws it when it fits. A missing fact stays missing."
+ "manual": "A diagram of facts a station already has. Ten layouts. The media painter draws the picture. A missing fact stays missing."
 }

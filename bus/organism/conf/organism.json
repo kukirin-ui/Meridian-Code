@@ -2154,7 +2154,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "A diagram of facts a station already has. Ten layouts. The media painter draws it when it fits. A missing fact stays missing.",
+   "purpose": "A diagram of facts a station already has. Ten layouts. The media painter draws the picture. A missing fact stays missing.",
    "depends": [
     "media/render"
    ],
