@@ -584,14 +584,6 @@ function jobRecord(r) {
   if (r.ok) return { state: "done", text: r.text || "", code: r.code || 200, err: "", ms: r.ms || 0 };
   return { state: "error", text: r.text || "", code: r.code || 0, err: r.err || "", ms: r.ms || 0 };
 }
-function coreCheck(id) {
-  const w = coreWaits[id]; if (!w) return;
-  const rec = coreRecord(id);
-  if (!rec || rec.state === "running") return;
-  delete coreWaits[id];
-  corePending(corePending().filter(function (p) { return p.id !== id; }));
-  w(coreResult(rec));
-}
 function toolsFor(lm) {
   if (!lm || !window.MeridianTools || !window.ModelLab || typeof ModelLab.toolScore !== "function") return null;
   const t = ModelLab.toolScore(lm.name);
@@ -685,7 +677,7 @@ function coreAnswerOnce(req, who, cfg, lm) {
       resolve(res);
     }
     /* coreWaits stays, so Stop still cancels this id and a job that finished while Chat was closed is not added twice.
-       The bus notice (chat-main) may deliver the raw record first; MeridianJobs is the wait that still runs if that notice is missed. */
+       MeridianJobs is the only wait on it. */
     MeridianJobs.http({ url: base + "/chat/completions", body: body }, {
       prefix: "a", timeoutMs: 900000,
       onStart: function (newId) {
@@ -710,7 +702,16 @@ function coreSweep() {
   corePending().forEach(function (p) {
     if (coreWaits[p.id]) return;
     const rec = coreRecord(p.id);
-    if (rec && rec.state === "running") { coreWaits[p.id] = function (res) { coreAdd(p, res); }; return; }
+    /* still answering in Core: MeridianJobs waits on it (the one wait on a Core job) */
+    if (rec && rec.state === "running") {
+      coreWaits[p.id] = function (res) { coreAdd(p, res); };
+      if (window.MeridianJobs) MeridianJobs.wait(p.id).then(function (r) {
+        const w = coreWaits[p.id]; if (!w) return;
+        delete coreWaits[p.id]; corePending(corePending().filter(function (x) { return x.id !== p.id; }));
+        w(coreResult(jobRecord(r)));
+      });
+      return;
+    }
     corePending(corePending().filter(function (x) { return x.id !== p.id; }));
     if (rec) coreAdd(p, coreResult(rec));
   });

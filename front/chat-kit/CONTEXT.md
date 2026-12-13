@@ -15,3 +15,8 @@ share lives here, below all of them (layer 1, `tools/layers.json`), so no part r
 - the page tools: `toast`, `haptic`, `svg`, `watchSay`.
 
 It loads before every station's part (front/chat/web/index.html). `tools/jsdeps.py` checks that nothing in it needs a station above it.
+
+## Core's job records
+
+coreRecord() only reads tlm.work.chat: Chat looks at a turn that was still running in Core when Chat closed, and
+MeridianJobs.wait then waits for it. Chat starts and waits on Core jobs only through MeridianJobs (phone/termux-jobs).

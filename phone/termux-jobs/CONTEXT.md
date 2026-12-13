@@ -28,3 +28,9 @@ The page (web/chat-phone-termux-jobs.js): jobStart sends a job to Core (Meridian
 there; the bridge's one slot is used only without Core. A Core job keeps the page's shape: its answer is kept by its own
 number as {done, out + "\nexit CODE", code}, and Stop stops it by its Core number. What Core must give back for a termux
 job: text = the output, code = the exit code (the old WorkService record).
+
+## Waiting on a job that outlived its page
+
+MeridianJobs.wait(id) follows a job this app started before (Chat reopened while Core still answers) with the same
+wait as a new call. run() and http() also take o.id, the caller's own job id, for a caller that keeps its jobs in its
+own records (Android Lab).

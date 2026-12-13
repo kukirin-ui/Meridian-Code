@@ -18,5 +18,13 @@ ok(J.words(JSON.stringify({ choices: [{ message: { content: "<think>hm</think>\n
   const r = await p;
   ok(started[0].k === "http" && started[0].req.job === "agent" && !started[0].req.url && JSON.parse(started[0].req.body).max_tokens === 65536, "a model job names the job, never a port, with the ceiling as its answer size", started[0]);
   ok(r.ok && J.words(r.text) === "hi" && r.route.port === 8080, "the answer and Core's route come back", r);
+  /* a job that outlived its page: wait picks up the same record and gives the same answer */
+  recs["a-old"] = { state: "running", text: "", ms: 4000 };
+  const w = J.wait("a-old", { timeoutMs: 60000 });
+  setTimeout(() => { recs["a-old"] = { state: "done", code: 200, text: "later", ms: 9000 }; }, 30);
+  const wr = await w;
+  ok(wr.ok && wr.text === "later" && wr.ms === 9000 && started.length === 1, "wait follows a job started earlier, without starting another", wr);
+  const none = await J.wait("a-none");
+  ok(!none.ok && /no record/.test(none.err), "wait on a job Core never had says so", none);
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

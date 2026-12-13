@@ -36,3 +36,8 @@ a world, a candidate configuration
 ## Outputs
 
 pp and tg tokens per second, errors
+
+## Requests
+
+Model Lab's requests go through MeridianJobs.http (the one way to Core's work service): Stop cancels the job in Core,
+streamed parts arrive through onProgress, and the longest test may run an hour.

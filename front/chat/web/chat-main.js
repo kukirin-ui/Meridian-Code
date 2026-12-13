@@ -172,7 +172,6 @@ setTimeout(askInbox, 1500);
 document.addEventListener("visibilitychange", function () { if (!document.hidden) buildInbox(); });
 setTimeout(buildInbox, 1200);
 
-try { if (window.MeridianBus) MeridianBus.subscribe("tlm.work.chat", function () { Object.keys(coreWaits).forEach(coreCheck); }); } catch (e) {}
 try { if (window.MeridianBus) MeridianBus.subscribe("cmd.chat", function () { doctorResults(); }); } catch (e) {}
 document.addEventListener("visibilitychange", function () { if (!document.hidden) doctorResults(); });
 setTimeout(doctorResults, 800);

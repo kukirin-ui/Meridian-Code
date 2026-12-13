@@ -55,6 +55,7 @@ const ctx = vm.createContext(w);
 vm.runInContext(__K.page, ctx);
 vm.runInContext("var X = { mesh: { loaded: 'm1' } };", ctx);
 vm.runInContext(fs.readFileSync(__K.web("meridian-sandbox-run.js"), "utf8"), ctx, { filename: "meridian-sandbox-run.js" });
+vm.runInContext(fs.readFileSync(__K.web("meridian-jobs.js"), "utf8"), ctx, { filename: "meridian-jobs.js" });
 vm.runInContext(fs.readFileSync(__K.web("model-lab.js"), "utf8"), ctx, { filename: "model-lab.js" });
 const L = w.ModelLab;
 /* what the stand-in knows: the JSON cases and the rules, by their prompts */
