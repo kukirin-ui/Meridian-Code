@@ -10,6 +10,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import meridian.hardware.profiles.GamePosture;
+import meridian.hardware.profiles.ProfilePlan;
 
 /**
  * Gaming's game profiles, run by Core (kind "watch"): when a game with a profile (Gaming's prm.games port) comes to the
@@ -124,9 +125,10 @@ final class GameWatch {
         StringBuilder b = new StringBuilder();
         JSONArray kill = prof.optJSONArray("kill");
         for (int i = 0; kill != null && i < kill.length(); i++) { String k = kill.optString(i).replaceAll("[^A-Za-z0-9_.]", ""); if (k.length() > 0) b.append("am force-stop ").append(k).append("; "); }
-        if (prof.has("brightness")) b.append("settings put system screen_brightness_mode ").append(prof.optBoolean("autoBright", false) ? 1 : 0).append("; settings put system screen_brightness ").append(Math.max(1, Math.min(255, prof.optInt("brightness", 180)))).append("; ");
-        if (prof.has("rotate")) b.append("settings put system accelerometer_rotation ").append(prof.optBoolean("rotate", false) ? 1 : 0).append("; ");   /* only what the profile names */
-        if (prof.has("timeout")) b.append("settings put system screen_off_timeout ").append(Math.max(10000, prof.optInt("timeout", 300000))).append("; ");
+        /* the screen: the one plan (hardware/profiles ProfilePlan), the same as Gaming's own watcher standalone */
+        b.append(ProfilePlan.shell(ProfilePlan.settings(prof.has("brightness") ? prof.optInt("brightness", ProfilePlan.BRIGHT_DEFAULT) : null,
+            prof.optBoolean("autoBright", false), prof.has("rotate") ? prof.optBoolean("rotate", false) : null,
+            prof.has("timeout") ? prof.optInt("timeout", ProfilePlan.TIMEOUT_DEFAULT) : null)));
         if (prof.optBoolean("dnd", false)) b.append("cmd notification set_dnd priority; ");
         b.append("true");   // only what the profile sets: the owner controls performance
         Elev.Result r = Elev.run(s, b.toString());

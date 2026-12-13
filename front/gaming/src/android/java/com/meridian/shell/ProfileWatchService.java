@@ -19,7 +19,10 @@ import android.provider.Settings;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.Map;
 import java.util.regex.Pattern;
+
+import meridian.hardware.profiles.ProfilePlan;
 
 /**
  * Gaming's profile watcher (ProfileWatchService.smali + the profiles store p.smali).
@@ -165,25 +168,25 @@ public final class ProfileWatchService extends Service {
         JSONObject prof = profile(pkg);
         if (prof == null) return;
         try {
-            JSONObject prev = new JSONObject();
-            rememberDisplay(prev);
             NotificationManager nm = (NotificationManager) store.getSystemService("notification");
-            if (nm != null) prev.put("dnd", nm.getCurrentInterruptionFilter());
-            prefs().edit().putString(KEY_PREV, prev.toString()).putString(KEY_ACTIVE, pkg).apply();
+            /* the owner's settings are saved once a game (ProfilePlan.keep): after a restart mid-game the screen shows the
+               game's values, which must not be saved as the owner's */
+            String savedFor = prefs().getString(KEY_ACTIVE, ""), savedPrev = prefs().getString(KEY_PREV, "");
+            JSONObject prev;
+            if (ProfilePlan.keep(savedFor, pkg) && savedPrev != null && savedPrev.length() > 0) prev = new JSONObject(savedPrev);
+            else {
+                if (savedFor != null && savedFor.length() > 0 && !savedFor.equals(pkg)) restore();   /* another game's leftovers first */
+                prev = new JSONObject();
+                rememberDisplay(prev);
+                if (nm != null) prev.put("dnd", nm.getCurrentInterruptionFilter());
+                prefs().edit().putString(KEY_PREV, prev.toString()).putString(KEY_ACTIVE, pkg).apply();
+            }
+            /* the screen: the one plan (hardware/profiles ProfilePlan), the same as Core's when connected */
             if (Settings.System.canWrite(store)) {
-                if (prof.has("brightness")) {
-                    Settings.System.putInt(store.getContentResolver(), "screen_brightness_mode", 0);
-                    int b = Math.max(0xa, Math.min(0xff, prof.optInt("brightness", 0x80)));
-                    Settings.System.putInt(store.getContentResolver(), "screen_brightness", b);
-                }
-                if (prof.has("rotate")) {
-                    boolean rot = prof.optBoolean("rotate", true);
-                    Settings.System.putInt(store.getContentResolver(), "accelerometer_rotation", rot ? 1 : 0);
-                }
-                if (prof.has("timeout")) {
-                    int t = Math.max(0x3a98, prof.optInt("timeout", 0x493e0));
-                    Settings.System.putInt(store.getContentResolver(), "screen_off_timeout", t);
-                }
+                Map<String, Integer> plan = ProfilePlan.settings(prof.has("brightness") ? prof.optInt("brightness", ProfilePlan.BRIGHT_DEFAULT) : null,
+                    prof.optBoolean("autoBright", false), prof.has("rotate") ? prof.optBoolean("rotate", true) : null,
+                    prof.has("timeout") ? prof.optInt("timeout", ProfilePlan.TIMEOUT_DEFAULT) : null);
+                for (Map.Entry<String, Integer> e : plan.entrySet()) Settings.System.putInt(store.getContentResolver(), e.getKey(), e.getValue());
             }
             if (prof.optBoolean("dnd", false) && nm != null && nm.isNotificationPolicyAccessGranted()) {
                 nm.setInterruptionFilter(2);

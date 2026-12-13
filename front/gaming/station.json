@@ -17,7 +17,8 @@
   "hardware/bench",
   "hardware/net-speed",
   "hardware/game-bubble",
-  "hardware/network"
+  "hardware/network",
+  "hardware/profiles"
  ],
  "web_after": [
   "theme",
