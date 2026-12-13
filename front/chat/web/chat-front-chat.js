@@ -44,6 +44,38 @@ function starterList() {
   if (window.MeridianAurora && typeof MeridianAurora.tour === "function" && (typeof MeridianAurora.enabled !== "function" || MeridianAurora.enabled())) out.push({ id: "tour", t: "Show me around", s: "Aurora's tour of the apps" });
   return out.slice(0, 4);
 }
+/* 2026-12-13 the start screen's drawers, one under another on the left from the top: Start (what to try), Status (model,
+   llama.cpp, Core, project) and This morning (the Morning Radar NullCloud collects each morning, ranked by meridian-pulse.js).
+   One is open at a time; Chat remembers which (x-shelf in localStorage). */
+const DRAWERS = [["start", "Start", "Things to try"], ["status", "Status", "Model, llama.cpp, Core, project"], ["morning", "This morning", "News NullCloud found today"]];
+let openDrawer = (function () { try { return localStorage.getItem("x-shelf") || "start"; } catch (e) { return "start"; } })();
+function morningItems() { try { return window.MeridianPulse ? MeridianPulse.radar(3) : []; } catch (e) { return []; } }
+function morningHtml() {
+  const L = morningItems();
+  if (L.length) return '<div class="x-news">' + L.map(function (x, i) {
+    return '<button type="button" class="x-go x-newsrow" data-xnews="' + i + '"><b>' + esc(x.title) + '</b><span>' + esc([x.src || hostOf(x.url), x.isNew ? "new" : ""].filter(Boolean).join(" · ")) + '</span></button>'; }).join("") + '</div>';
+  let last = null; try { last = window.MeridianPulse ? MeridianPulse.radarState() : null; } catch (e) { last = null; }
+  const when = last && last.at ? new Date(last.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  return '<div class="x-news"><p class="x-newsnone">' + (when ? "Nothing new since " + esc(when) + "." : "NullCloud has not collected the news yet.") + '</p>'
+    + '<button type="button" class="x-go on" data-xnews="fetch"><b>Collect now</b><span>Opens NullCloud, which collects today\'s news</span></button></div>';
+}
+function hostOf(u) { const m = /^[a-z][a-z0-9+.-]*:\/\/([^\/?#:]+)/i.exec(String(u || "")); return m ? m[1].replace(/^www\./, "") : ""; }
+function drawers() {
+  const st = starters();
+  const body = { start: st || '<p class="x-newsnone">Nothing to start yet: load a model first.</p>', status: shortcuts(), morning: morningHtml() };
+  return '<div class="x-shelves">' + DRAWERS.map(function (d) {
+    const on = openDrawer === d[0];
+    return '<section class="x-shelf' + (on ? " open" : "") + '"><button type="button" class="x-shead" data-xshelf="' + d[0] + '" aria-expanded="' + on + '" aria-controls="xd-' + d[0] + '">'
+      + '<b>' + esc(d[1]) + '</b><span>' + esc(d[2]) + '</span><i aria-hidden="true">' + (on ? "−" : "+") + '</i></button>'
+      + (on ? '<div class="x-sbody" id="xd-' + d[0] + '">' + body[d[0]] + '</div>' : "") + '</section>';
+  }).join("") + '</div>';
+}
+function newsAsk(x) {
+  draft = "Explain this news for me, and what it means for Meridian on my phone: " + x.title + " (" + x.url + ")";
+  const ta = document.getElementById("draft"); if (ta) ta.value = draft;
+  try { if (window.MeridianPulse) MeridianPulse.radarSeen(); } catch (e) { }
+  paint();
+}
 function starters() {
   const L = starterList(); if (!L.length) return "";
   return '<div class="x-starts">' + L.map(function (x) { return '<button type="button" class="x-go on x-start" data-xstart="' + x.id + '"><b>' + esc(x.t) + '</b><span>' + esc(x.s) + '</span></button>'; }).join("") + '</div>';
@@ -210,7 +242,7 @@ function renderRoom() {
   if ((cfg.seats || []).length > 1 && X.choice === "online") h += seatBar();
   h += '<div class="x-msgs" id="msgs">';
   if (!msgs.length && !(busy && live)) {
-    h += '<div class="x-empty">' + starters() + shortcuts() + '</div>';
+    h += '<div class="x-empty">' + drawers() + '</div>';
   }
   const copyBtn = function (i, cls) { return '<div class="x-acts' + cls + '"><button type="button" class="x-act" data-xcopymsg="' + i + '" aria-label="Copy message">' + svg("copy") + '<span>Copy</span></button></div>'; };
   msgs.forEach(function (m, i) {
@@ -744,6 +776,20 @@ function bind() {
       if (k === "termux") { tc.step = ""; xsheet = "tconnect"; paint(); return; }
       if (k === "cluster") { xsheet = null; paint(); try { MeridianClusterSwitch.open(); } catch (e) {} return; }
       xsheet = k; paint();
+    };
+  });
+  document.querySelectorAll("[data-xshelf]").forEach(function (b) {
+    b.onclick = function () {
+      const k = b.getAttribute("data-xshelf"); openDrawer = openDrawer === k ? "" : k;
+      try { localStorage.setItem("x-shelf", openDrawer); } catch (e) { }
+      paint();
+    };
+  });
+  document.querySelectorAll("[data-xnews]").forEach(function (b) {
+    b.onclick = function () {
+      const k = b.getAttribute("data-xnews");
+      if (k === "fetch") { try { MeridianPhone.openScreen("com.meridian.nullcloud", "radar"); } catch (e) { toast("NullCloud did not open. Install NullCloud to collect the news."); } return; }
+      const x = morningItems()[+k]; if (x) newsAsk(x);
     };
   });
   document.querySelectorAll("[data-xnav]").forEach(function (b) {

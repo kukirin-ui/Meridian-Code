@@ -68,9 +68,17 @@ shared file becomes the same `attach-picked` event as a picked one: the big roun
 text rules, Chat's own storage. The intent is marked as delivered (action back to MAIN), so turning the phone does not
 paste it twice. Nothing goes out: the text waits in the box until Send.
 
+## The empty chat: drawers and the aurora (2026-12-13)
+
+An empty chat shows three drawers on the left, top to bottom (`drawers()`): Start (the starters below), Status (the four
+tiles: Model, llama.cpp, Core, Project) and This morning (the Morning Radar's top three, `MeridianPulse.radar(3)`; a tap
+puts the news in the message box). One is open at a time, remembered in `x-shelf`. Behind the page the aurora lives
+(meridian-fx.js draws it on `#mfx-field`; `MFX_STILL = "entrance"` keeps only the entrance still); the old still slit
+and edge glow are gone, the family's living glow (meridian-nav.css) is the edge.
+
 ## Starters in an empty chat
 
-Above the four tiles, an empty chat lists up to four real things to try, each only when it works now: Explain this photo,
+In the Start drawer, an empty chat lists up to four real things to try, each only when it works now: Explain this photo,
 Fix my code (opens Parallel at the Fixer through `MeridianPhone.openScreen`), How is my battery?, Show me around
 (Aurora's tour). A tap fills the message box or opens the place; you send it yourself.
 

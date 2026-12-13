@@ -39,3 +39,8 @@ What this station must always and never do, and what checks each rule.
    answered, only "online" for a cloud model; nothing estimated. Under the title "Works without internet" shows only when
    the phone has no internet (or Meridian is kept offline) and the phone's own model is up.  
    Checked by: node tools/test_stations.js front/chat (speedtest.js)
+8. The empty chat shows three drawers on the left, one under another from the top: Start, Status and This morning. One is
+   open at a time and Chat remembers which; each head is 48 dp at any pinch zoom. This morning lists the Morning Radar's top
+   news (NullCloud collects them, meridian-pulse.js ranks them); a tap puts the news in the message box and sends nothing;
+   with no news it says so and Collect now opens NullCloud, which collects them at once (meridian://open/radar).  
+   Checked by: node tools/test_stations.js front/chat (shelvestest.js)

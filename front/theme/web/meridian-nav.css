@@ -1,6 +1,6 @@
-/* MERIDIAN_NAV  meridian-nav.css: the one bottom menu of all five apps (N). Markup, in each app:
+/* MERIDIAN_NAV  meridian-nav.css: the one bottom menu of all five apps (N), and the living glow round the screen. Markup:
      <nav class="mf-nav" aria-label="Main"><button type="button" data-view="home" aria-label="Home"><svg …/>Home</button> …</nav>
-   The owner's scheme (2026-12-06, 2026-12-13): sharp edges; the current tab has a dark ground and a short glowing line at
+   The owner's scheme (2026-12-13): rounded a little and raised; the current tab has a dark ground and a short glowing line at
    its start (top to about 70% of its height). A row of 4 to 5 tabs at the bottom, above Android's navigation bar; on a
    wide or sideways screen the row becomes a rail on the left. "More" (.mf-more) is a quick pick that opens above the row.
    Colours only from the theme (--mf-*, --th-*), with each app's own names (--accent, --header, --muted, --frame-c) first.
@@ -10,13 +10,13 @@ html:root nav.mf-nav {
   left: calc(var(--fs-edge, 8px) + var(--fs-safe-l, 0px)); right: calc(var(--fs-edge, 8px) + var(--fs-safe-r, 0px));
   bottom: calc(var(--fs-edge, 8px) + var(--fs-safe-b, env(safe-area-inset-bottom, 0px)));
   display: flex; flex-direction: row; align-items: stretch; gap: var(--fs-gap, 6px);
-  margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  margin: 0; padding: 0; border: 0; border-radius: var(--th-r, 8px); background: transparent; box-shadow: none;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity;
 }
 html:root nav.mf-nav::-webkit-scrollbar { display: none; }
 html:root nav.mf-nav button {
   position: relative; flex: 1 1 0; min-width: 0; width: auto; height: 100%; min-height: 48px; max-height: none; margin: 0;
-  padding: 2px 1px; gap: 2px; border-radius: 0;
+  padding: 2px 1px; gap: 2px; border-radius: var(--th-r, 8px);
   border: var(--frame-w, 1px) solid var(--frame-c, var(--mf-line, rgba(255, 255, 255, .12)));
   background: var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
   color: var(--muted, var(--mf-mut, var(--th-muted, #7b88a1)));
@@ -32,7 +32,7 @@ html:root nav.mf-nav button.on {
   background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
 }
 html:root nav.mf-nav button.on::before {
-  content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; border-radius: 0; transform: none;
+  content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; border-radius: 0 2px 2px 0; transform: none;
   background: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
   box-shadow: 0 0 10px var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
 }
@@ -66,3 +66,48 @@ html:root .mf-more button.on::before { content: ""; position: absolute; left: 0;
   html:root nav.mf-nav:not(.mf-row):not(.mf-flow) button { flex: 1 1 0; width: 100%; min-height: 48px; max-height: 64px; height: auto; }
   html:root .mf-more { right: auto; left: calc(var(--fs-edge, 8px) * 2 + var(--fs-side-w, 96px)); bottom: calc(var(--fs-edge, 8px) + var(--fs-safe-b, 0px)); }
 }
+
+/* ---------- the living glow (2026-12-13): round the screen's edge and over the menu ----------
+   One setting for the whole family: Core → Theme Studio → Effects → Glow (meridian-theme.js sets html[data-mglow]).
+     breathe  a soft light round the screen and over the menu, slowly brighter and dimmer (the default: no attribute)
+     travel   a bright point runs round the screen's edge; a light runs along the menu
+     aurora   the two accent colours drift round the edge and along the menu
+     off      nothing
+   It never takes a touch (pointer-events: none) and stands still with motion off (reduced motion, the app's own setting). */
+@property --mg-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --mg-x { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+html:root { --mg-a: var(--th-accent, var(--mf-a, var(--x-a, var(--accent, #48d8ff)))); --mg-b: var(--th-accent2, var(--mf-b, #b45cff)); }
+html:root:not([data-mglow="off"])::before {
+  content: ""; position: fixed; inset: 0; z-index: 2147483600; pointer-events: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mg-a) 32%, transparent), inset 0 0 26px -10px var(--mg-a);
+  animation: mg-breathe 7s ease-in-out infinite; }
+html[data-mglow="travel"]:root::before { animation: none; opacity: .5; }
+html[data-mglow="aurora"]:root::before { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mg-b) 30%, transparent), inset 0 0 30px -10px color-mix(in srgb, var(--mg-a) 60%, var(--mg-b)); animation-duration: 11s; }
+html:root:is([data-mglow="travel"], [data-mglow="aurora"])::after {
+  content: ""; position: fixed; inset: 0; z-index: 2147483601; pointer-events: none; padding: 2px; box-sizing: border-box;
+  background: conic-gradient(from var(--mg-ang), transparent 0 72%, color-mix(in srgb, var(--mg-a) 70%, transparent) 84%, color-mix(in srgb, var(--mg-a) 35%, white) 87%, var(--mg-a) 90%, transparent 97%);
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+  animation: mg-spin 9s linear infinite; }
+html[data-mglow="aurora"]:root::after { opacity: .6;
+  background: conic-gradient(from var(--mg-ang), var(--mg-a), color-mix(in srgb, var(--mg-b) 80%, transparent), transparent 40%, var(--mg-b), color-mix(in srgb, var(--mg-a) 70%, transparent), transparent 85%, var(--mg-a));
+  animation-duration: 26s; }
+
+/* over the menu: a line of light along its top edge */
+html:root:not([data-mglow="off"]) body nav.mf-nav::before {
+  content: ""; position: absolute; left: 8%; right: 8%; top: -1px; height: 2px; pointer-events: none; z-index: 1;
+  background: linear-gradient(90deg, transparent, var(--mg-a), transparent); box-shadow: 0 0 12px var(--mg-a);
+  animation: mg-breathe 7s ease-in-out infinite; }
+html[data-mglow="travel"]:root body nav.mf-nav::before { left: 0; right: 0; animation: mg-run 4.5s linear infinite;
+  background: linear-gradient(90deg, transparent calc(var(--mg-x) - 18%), var(--mg-a) var(--mg-x), transparent calc(var(--mg-x) + 18%)); box-shadow: none; }
+html[data-mglow="aurora"]:root body nav.mf-nav::before { left: 0; right: 0; background: linear-gradient(90deg, var(--mg-a), var(--mg-b), var(--mg-a)) 0 0 / 200% 100%;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--mg-a) 60%, var(--mg-b)); animation: mg-drift 14s linear infinite; }
+
+@keyframes mg-breathe { 0%, 100% { opacity: .35; } 50% { opacity: .9; } }
+@keyframes mg-spin { to { --mg-ang: 360deg; } }
+@keyframes mg-run { from { --mg-x: -20%; } to { --mg-x: 120%; } }
+@keyframes mg-drift { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html:root:not([data-motion="full"])::before, html:root:not([data-motion="full"])::after, html:root:not([data-motion="full"]) body nav.mf-nav::before { animation: none !important; } }
+html:root:is(.mf-still, [data-motion="reduce"])::before, html:root:is(.mf-still, [data-motion="reduce"])::after,
+html:root:is(.mf-still, [data-motion="reduce"]) body nav.mf-nav::before { animation: none !important; }
