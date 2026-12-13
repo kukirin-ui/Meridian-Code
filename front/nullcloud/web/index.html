@@ -126,14 +126,7 @@
   .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: .875rem; }
   code { font: .8125rem/1.4 ui-monospace, monospace; color: var(--accent2); overflow-wrap: anywhere; }
 
-  nav { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: var(--cell-gap); }
-  nav button { position: relative; flex: 1 1 0; min-width: 0; height: 52px; border: var(--frame-w) solid var(--frame-c); border-radius: var(--frame-r); background: var(--header); color: var(--muted); font-size: .6875rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
-  nav button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  nav button.on { color: var(--accent); }
-  nav button.on::before { content: ""; position: absolute; top: 4px; left: 50%; width: 18px; height: 3px; border-radius: 3px; background: var(--accent); transform: translateX(-50%); }
   @media (min-width: 720px) {
-    nav { top: 72px; bottom: 10px; right: auto; width: 96px; flex-direction: column; }
-    nav button { flex: 0 0 auto; height: 56px; }
     #main { padding: 8px 10px 10px 116px; }
     .win { max-width: 1100px; width: 100%; margin: 0 auto; }
   }
@@ -153,12 +146,8 @@
   }
   @media (orientation: landscape) and (max-height: 600px) and (max-width: 719px) {
     html[data-family="nullcloud"] body #main { padding-bottom: calc(56px + env(safe-area-inset-bottom)) !important; }
-    nav button { height: 44px; font-size: .625rem; }
-    nav button svg { width: 14px; height: 14px; }
   }
   @media (orientation: landscape) and (max-height: 600px) and (min-width: 720px) {
-    nav { top: 48px; }
-    nav button { height: 44px; }
   }
   .toast { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); z-index: 20; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 14px; border: 1px solid var(--accent); background: var(--plate); color: var(--fg); font-size: .875rem; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s var(--ease); }
   .toast.on { opacity: 1; transform: translate(-50%, 0); }
@@ -250,7 +239,7 @@ html:root {
   --fs-pad: 16px;          /* the one content edge: text, rows and dividers all start and end here */
   --fs-edge: 8px;          /* gap between the screen edge and any frame */
   --fs-gap: 6px;           /* gap between frames */
-  --fs-nav-h: 44px;        /* bottom bar height */
+  --fs-nav-h: 52px;        /* bottom bar height: 48 dp tabs (N, J6) inside the design layer's 2 px frame */
   --fs-side-w: 76px;       /* side bar width in landscape */
   --fs-head-h: 52px;
   --fs-r: 14px;
@@ -276,35 +265,12 @@ html:root .wintop > b, html:root .wintop b { font-size: 17px; }
 html:root .winbody { padding: 12px var(--fs-pad) 20px; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 
 /* bottom bar: smaller, on its own row below the card, inside the safe area */
-html:root nav {
-  position: fixed; left: calc(var(--fs-edge) + var(--fs-safe-l)); right: calc(var(--fs-edge) + var(--fs-safe-r));
-  bottom: calc(var(--fs-edge) + var(--fs-safe-b)); top: auto; width: auto; height: var(--fs-nav-h);
-  display: flex; flex-direction: row; align-items: stretch; gap: var(--fs-gap);
-  padding: 0; border: 0; background: transparent; box-shadow: none; z-index: 20;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity;
-}
-html:root nav::-webkit-scrollbar { display: none; }
-html:root nav button {
-  flex: 1 1 0; min-width: 0; width: auto; height: var(--fs-nav-h); min-height: 0; max-height: none;
-  padding: 2px 1px; gap: 1px; border-radius: 12px; font-size: clamp(8.5px, 2.7vw, 10px); line-height: 1.1;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; scroll-snap-align: center;
-}
-html:root nav button svg { width: 15px; height: 15px; }
-html:root nav button span, html:root nav button em { font-size: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
-html:root nav button.on::before { top: 2px; width: 14px; height: 2px; }
-html:root body.ime nav, html:root body.kbopen nav { visibility: hidden; }
 
 /* ---------- landscape: bar moves to the left side, card keeps its own column ---------- */
 @media (min-width: 720px), (orientation: landscape) and (min-width: 560px) {
   html:root header { min-height: calc(40px + var(--cutout, 0px)); height: calc(40px + var(--cutout, 0px)); }
   html:root header .ghost, html:root header .iconbtn { min-height: 34px; height: 34px; }
   html:root header .iconbtn { width: 34px; }
-  html:root nav {
-    left: calc(var(--fs-edge) + var(--fs-safe-l)) !important; right: auto !important; width: var(--fs-side-w) !important;
-    top: calc(40px + var(--cutout, 0px) + var(--fs-gap)) !important; bottom: calc(var(--fs-edge) + var(--fs-safe-b)) !important; height: auto !important;
-    flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-snap-type: none;
-  }
-  html:root nav button { flex: 1 1 0; width: 100%; min-width: 0; min-height: 34px; max-height: 52px; height: auto; }
   html:root body #main { padding: var(--fs-gap) calc(var(--fs-edge) + var(--fs-safe-r)) var(--fs-edge) calc(var(--fs-edge) * 2 + var(--fs-side-w) + var(--fs-safe-l)) !important; }
   html:root body #app { padding-left: calc(var(--fs-edge) * 2 + var(--fs-side-w)) !important; }
   html:root .win { max-width: none; }
@@ -450,7 +416,7 @@ html:root #clock { white-space: nowrap; }
 /*#include mfx-design.js#*/
 </script>
 <link rel="stylesheet" href="meridian-tw.css"/>
-<link rel="stylesheet" href="meridian-frame.css"/>
+<link rel="stylesheet" href="meridian-frame.css"/><link rel="stylesheet" href="meridian-nav.css"/>
 </head>
 <body>
 <div class="ambient-mist" aria-hidden="true"></div>
@@ -471,7 +437,7 @@ html:root #clock { white-space: nowrap; }
 </header>
 <main id="main"></main>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<nav aria-label="Main"><!-- Settings: one entry, the gear menu in the header (Phase C) -->
+<nav class="mf-nav" aria-label="Main"><!-- Settings: one entry, the gear menu in the header (Phase C) -->
   <button type="button" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/></svg><span data-t="navHome"></span></button>
   <button type="button" data-view="read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5zM9 12h6M9 16h6"/></svg><span data-t="navRead"></span></button>
   <button type="button" data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M15 5l4 15"/></svg><span data-t="navLibrary"></span></button>

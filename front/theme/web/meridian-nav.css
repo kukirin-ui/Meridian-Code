@@ -1,0 +1,68 @@
+/* MERIDIAN_NAV  meridian-nav.css: the one bottom menu of all five apps (N). Markup, in each app:
+     <nav class="mf-nav" aria-label="Main"><button type="button" data-view="home" aria-label="Home"><svg …/>Home</button> …</nav>
+   The owner's scheme (2026-12-06, 2026-12-13): sharp edges; the current tab has a dark ground and a short glowing line at
+   its start (top to about 70% of its height). A row of 4 to 5 tabs at the bottom, above Android's navigation bar; on a
+   wide or sideways screen the row becomes a rail on the left. "More" (.mf-more) is a quick pick that opens above the row.
+   Colours only from the theme (--mf-*, --th-*), with each app's own names (--accent, --header, --muted, --frame-c) first.
+   The sizes are the apps' fit-screen sizes (--fs-*), with the same numbers as fallbacks for an app without them. */
+html:root nav.mf-nav {
+  position: fixed; z-index: 20; top: auto; width: auto; height: var(--fs-nav-h, 52px);
+  left: calc(var(--fs-edge, 8px) + var(--fs-safe-l, 0px)); right: calc(var(--fs-edge, 8px) + var(--fs-safe-r, 0px));
+  bottom: calc(var(--fs-edge, 8px) + var(--fs-safe-b, env(safe-area-inset-bottom, 0px)));
+  display: flex; flex-direction: row; align-items: stretch; gap: var(--fs-gap, 6px);
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity;
+}
+html:root nav.mf-nav::-webkit-scrollbar { display: none; }
+html:root nav.mf-nav button {
+  position: relative; flex: 1 1 0; min-width: 0; width: auto; height: 100%; min-height: 48px; max-height: none; margin: 0;
+  padding: 2px 1px; gap: 2px; border-radius: 0;
+  border: var(--frame-w, 1px) solid var(--frame-c, var(--mf-line, rgba(255, 255, 255, .12)));
+  background: var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
+  color: var(--muted, var(--mf-mut, var(--th-muted, #7b88a1)));
+  font-size: clamp(8.5px, 2.7vw, 11px); font-weight: 500; line-height: 1.1; letter-spacing: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; scroll-snap-align: center;
+}
+html:root nav.mf-nav button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+html:root nav.mf-nav button span, html:root nav.mf-nav button em { font-size: inherit; font-style: normal; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root nav.mf-nav button:focus-visible { outline: none; border-color: var(--fg, var(--mf-fg, #eef1f8)); }
+/* the current tab: a dark ground and the glowing line at its start */
+html:root nav.mf-nav button.on {
+  color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
+  background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)), var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
+}
+html:root nav.mf-nav button.on::before {
+  content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; border-radius: 0; transform: none;
+  background: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
+  box-shadow: 0 0 10px var(--accent, var(--mf-a, var(--th-accent, #4fd1ff)));
+}
+html:root body.ime nav.mf-nav, html:root body.kbopen nav.mf-nav { visibility: hidden; }
+
+/* More: the rest of the app's places as a quick pick above the row (Windows 10's "fast pick") */
+html:root .mf-more {
+  position: fixed; z-index: 21; right: calc(var(--fs-edge, 8px) + var(--fs-safe-r, 0px));
+  bottom: calc(var(--fs-edge, 8px) + var(--fs-safe-b, env(safe-area-inset-bottom, 0px)) + var(--fs-nav-h, 52px) + var(--fs-gap, 6px));
+  min-width: 180px; display: flex; flex-direction: column; gap: 0; padding: 0;
+  border: 1px solid var(--frame-c, var(--mf-line, rgba(255, 255, 255, .12)));
+  background: var(--header, var(--mf-panel, var(--th-panel, #0e121c)));
+}
+html:root .mf-more[hidden] { display: none; }
+html:root .mf-more button {
+  position: relative; min-height: 48px; padding: 0 16px 0 18px; text-align: left; border: 0; border-radius: 0; background: transparent;
+  color: var(--fg, var(--mf-fg, var(--th-text, #eef1f8))); font-size: 13px; display: flex; align-items: center; gap: 10px;
+}
+html:root .mf-more button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+html:root .mf-more button.on { color: var(--accent, var(--mf-a, var(--th-accent, #4fd1ff))); background: rgba(0, 0, 0, .35); }
+html:root .mf-more button.on::before { content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 70%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+
+/* a wide or sideways screen: the row becomes a rail on the left. An app whose page has no room for a rail keeps the row:
+   .mf-row (a fixed row, as in Chat) or .mf-flow (the row is part of the page's own column, as in Core). */
+@media (min-width: 720px), (orientation: landscape) and (min-width: 560px) {
+  html:root nav.mf-nav:not(.mf-row):not(.mf-flow) {
+    right: auto; width: var(--fs-side-w, 96px); height: auto;
+    top: calc(40px + var(--cutout, 0px) + var(--fs-gap, 6px)); bottom: calc(var(--fs-edge, 8px) + var(--fs-safe-b, 0px));
+    flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-snap-type: none;
+  }
+  html:root nav.mf-nav:not(.mf-row):not(.mf-flow) button { flex: 1 1 0; width: 100%; min-height: 48px; max-height: 64px; height: auto; }
+  html:root .mf-more { right: auto; left: calc(var(--fs-edge, 8px) * 2 + var(--fs-side-w, 96px)); bottom: calc(var(--fs-edge, 8px) + var(--fs-safe-b, 0px)); }
+}

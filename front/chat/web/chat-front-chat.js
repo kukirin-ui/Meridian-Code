@@ -239,10 +239,13 @@ function renderRoom() {
   });
   if (attBusy) chips.push('<span class="x-attchip busy"><i class="spin"></i><b>Reading file…</b></span>');
   const attRow = (pics.length ? '<div class="x-pics">' + pics.join("") + '</div>' : "") + (chips.length ? '<div class="x-atts">' + chips.join("") + '</div>' : "");
-  h += '<div class="x-composer">' + attRow + '<textarea id="draft" rows="1" placeholder="' + (listening ? "Listening…" : "Ask anything…") + '">' + esc(draft) + '</textarea>'
+  /* N (2026-12-13): the pill message box. + on the left, the field, then the microphone and Send or Stop on the right.
+     The project button sits on the line above; the voice wave shows inside the field while it listens. */
+  h += '<div class="x-composer x-pillbox">' + attRow
+    + (proj() ? '<div class="x-projrow"><button type="button" class="x-pill" id="xtools">' + esc(proj().name) + '</button></div>' : '')
     + '<div class="x-row"><button type="button" class="x-round" id="xplus" aria-label="Add">' + svg("plus") + '</button>'
-    + (proj() ? '<button type="button" class="x-pill" id="xtools">' + esc(proj().name) + '</button>' : '')
-    + '<div class="x-wave' + (listening ? " on" : "") + '" id="xwave">' + Array.from({ length: 24 }, function (_, i) { return '<i style="--d:' + (i * 53 % 700) + 'ms"></i>'; }).join("") + '</div>'
+    + '<div class="x-field"><textarea id="draft" rows="1" aria-label="Message" placeholder="' + (listening ? "Listening…" : "Ask anything…") + '">' + esc(draft) + '</textarea>'
+    + '<div class="x-wave' + (listening ? " on" : "") + '" id="xwave" aria-hidden="true">' + Array.from({ length: 24 }, function (_, i) { return '<i style="--d:' + (i * 53 % 700) + 'ms"></i>'; }).join("") + '</div></div>'
     + '<button type="button" class="x-round' + (listening ? " rec" : "") + '" id="xmic" aria-label="Voice">' + svg("mic") + '</button>'
     + (busy ? '<button type="button" class="x-send stop" id="stop" aria-label="Stop">' + svg("stop") + '</button>' : '<button type="button" class="x-send" id="send" aria-label="Send">' + svg("send") + '</button>')
     + '</div></div>';
@@ -272,8 +275,22 @@ function renderShell() {
     + (window.MeridianFamilyUi && MeridianFamilyUi.head ? MeridianFamilyUi.head() : '') + '</header>';
   return '<div class="x-bg"><div class="x-orb"></div><div class="x-floor"></div></div>' + head
     + '<div id="main" class="x-main"><div class="x-page">' + body + '</div></div>'
-    + drawerHtml() + (xsheet ? xsheetHtml() : "") + toastEl()
+    + drawerHtml() + (xsheet ? xsheetHtml() : "") + navHtml() + toastEl()
     + (undoChat ? '<div class="x-undo" role="status"><span>Chat deleted</span><button type="button" id="xundo">Undo</button></div>' : "");
+}
+/* N (2026-12-13): the family's one bottom menu (front/theme meridian-nav.css). Every tab opens a page Chat already has. */
+const NAV_TABS = [["chat", "chat", "Chat"], ["phone", "sliders", "Models"], ["files", "file", "Files"], ["settings", "gear", "Settings"]];
+function navTab() {
+  if (!xsheet) return "chat";
+  if (/^(phone|mesh|lab|fit|online)$/.test(xsheet)) return "phone";
+  if (xsheet === "files" || xsheet === "tfiles") return "files";
+  return xsheet === "settings" ? "settings" : "";
+}
+function navHtml() {
+  const on = navTab();
+  return '<nav class="mf-nav mf-row" aria-label="Main">' + NAV_TABS.map(function (t) {
+    return '<button type="button" data-xnav="' + t[0] + '"' + (on === t[0] ? ' class="on" aria-current="page"' : '') + ' aria-label="' + t[2] + '">' + svg(t[1]) + '<span>' + t[2] + '</span></button>';
+  }).join("") + '</nav>';
 }
 function drawerHtml() {
   if (!drawerOpen) return "";
@@ -727,6 +744,13 @@ function bind() {
       if (k === "termux") { tc.step = ""; xsheet = "tconnect"; paint(); return; }
       if (k === "cluster") { xsheet = null; paint(); try { MeridianClusterSwitch.open(); } catch (e) {} return; }
       xsheet = k; paint();
+    };
+  });
+  document.querySelectorAll("[data-xnav]").forEach(function (b) {
+    b.onclick = function () {
+      const k = b.getAttribute("data-xnav"); drawerOpen = false;
+      haptic();
+      xsheet = k === "chat" ? null : k; paint();
     };
   });
   document.querySelectorAll("[data-xopen]").forEach(function (b) { b.onclick = function () { xsheet = b.getAttribute("data-xopen"); paint(); }; });
