@@ -58,6 +58,7 @@ ok(!M.make("pdf", "x").ok, "an unknown kind is refused");
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-media.js"), "utf8");
 ok(!/8080|llama-server|\.gguf|eval\(|tlm\.work\.parallel/.test(src), "no port, no model file, the shown code is not run, and the Core wait is not copied");
 ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) && /runCode/.test(src) && /MeridianRender/.test(src), "the model job, the card text, the 64k cap, Code's run and the renderer are the ones the family already has");
+ok(/8 to 2048/.test(src) && /1024 ops/.test(src) && !/8 to 320/.test(src) && /maxEdge/.test(src), "the stage uses the painter's size and mark budget, not a second 320 wall");
 const page = M.html();
 ok(/data-media-stage/.test(page) && /data-media-join/.test(page) && /data-media-q/.test(page) && /data-media-diagram/.test(page), "the page has a stage, a join button, a box to ask, and a diagram of the work already written");
 ok(/fromWork/.test(src), "Diagram uses the work lines already written, and adds none");
@@ -171,6 +172,47 @@ solveTests().then(function () {
   return M.openFile("photo.png", new Uint8Array([1, 2, 3]));
 }).then(function (r) {
   ok(r && r.kind === "photo" && !r.ok && /could not be read/.test(r.why), "a photograph is named, and without the page reader nothing is invented");
+  const R = globalThis.MeridianRender;
+  ok(R.maxOps === 1024 && R.maxEdge === 2048 && R.budget === 96 * 1024 * 1024, "media paints through the one painter's budget");
+  const hr = R.render({ w: 64, h: 24, bg: [0, 0, 0], ops: [{ op: "text", x: 1, y: 1, text: "Čćžšđ", fill: [255, 255, 255] }] });
+  ok(/built-in capitals/.test(hr.note) && hr.svg.indexOf("Čćžšđ") >= 0, "with no page canvas Čćžšđ uses the built-in capitals, and the SVG keeps the letters", hr.note);
+  let drawn = "", usedFont = "";
+  globalThis.getComputedStyle = function () {
+    return { getPropertyValue: function (p) { return p === "--mf-mono" ? "MeridianTest, sans-serif" : ""; }, fontFamily: "nope" };
+  };
+  globalThis.document = {
+    body: {},
+    createElement: function () {
+      const ctx = {
+        font: "", textBaseline: "", fillStyle: "",
+        measureText: function (s) { return { width: Math.max(8, String(s).length * 8) }; },
+        fillText: function (s) { drawn = s; usedFont = this.font; },
+        getImageData: function (x, y, w, h) {
+          const data = new Uint8ClampedArray(w * h * 4);
+          data[0] = 255; data[3] = 255;
+          return { data: data };
+        }
+      };
+      return { getContext: function () { return ctx; } };
+    }
+  };
+  const hrCanvas = R.render({ w: 64, h: 24, bg: [0, 0, 0], ops: [{ op: "text", x: 1, y: 1, text: "Čćžšđ", fill: [255, 255, 255] }] });
+  ok(/page canvas/.test(hrCanvas.note) && drawn === "Čćžšđ" && /MeridianTest/.test(usedFont), "when a canvas exists Čćžšđ is drawn with it, and the note says so", hrCanvas.note + " | " + drawn);
+  delete globalThis.document;
+  delete globalThis.getComputedStyle;
+  function marks(n) {
+    const ops = [];
+    for (let i = 0; i < n; i++) ops.push({ op: "rect", x: 0, y: 0, w: 1, h: 1, fill: [1, 1, 1] });
+    return R.render({ w: 8, h: 8, ops: ops });
+  }
+  ok(!/Cut to 1024 marks/.test(marks(1000).note), "a thousand marks are drawn");
+  const over = marks(1100);
+  ok(/Cut to 1024 marks/.test(over.note) && /Not drawn: rect/.test(over.note), "1100 marks are cut to 1024 and the rest is named", over.note);
+  const whole = R.render({ w: 1024, h: 1024, ops: [{ op: "rect", x: 0, y: 0, w: 4, h: 4, fill: [3, 3, 3] }] });
+  const buf = Buffer.from(whole.png, "base64");
+  ok(buf.readUInt32BE(16) === 1024 && buf.readUInt32BE(20) === 1024 && !/Cut to/.test(whole.note), "a 1024 picture is drawn whole", whole.note);
+  const anim = R.render({ w: 1024, h: 1024, frames: 30, bg: [1, 1, 1], ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [2, 2, 2] }] });
+  ok(anim.frames.length === 24 && /Cut to 24 frames so it fits in memory/.test(anim.note), "a long animation is cut by the memory budget, and the note says so", anim.frames.length + " " + anim.note);
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 }, function (e) { console.log("FAIL solve threw  | " + (e && e.stack || e)); process.exit(1); });

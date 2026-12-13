@@ -21,3 +21,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/test_stations.js media/diagram (diagramtest.js)
 3. The same facts land in the same places. The picture, when one is made, is the media painter's. A steps run is drawn only from the times it already has: an open step is not given an end, and the clock is not read here. Work lines keep the order they were written and gain no times.  
    Checked by: node tools/test_stations.js media/diagram (diagramtest.js)
+4. A diagram past the painter's mark budget is still shown. The picture is cut by that budget and the note names the cut. A label is not shortened to twelve letters.  
+   Checked by: node tools/test_stations.js media/diagram (diagramtest.js)

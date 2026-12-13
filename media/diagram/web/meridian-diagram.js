@@ -1,4 +1,4 @@
-/* A diagram of facts already in hand. It does not paint: MeridianRender does, when the diagram fits.
+/* A diagram of facts already in hand. MeridianRender paints it. Past the painter's budget the page still shows the diagram, and the note names the cut.
    MeridianDiagram.check(ir) -> { ok, errors }
    MeridianDiagram.layout(ir) -> { nodes, edges, skipped } or null when check failed
    MeridianDiagram.scene(ir) -> { ok, scene, why, layout }
@@ -260,10 +260,15 @@
     lay.edges.forEach(function (e) { ops.push({ op: "line", x: n(e.x1), y: n(e.y1), x2: n(e.x2), y2: n(e.y2), stroke: [79, 209, 255] }); });
     lay.nodes.forEach(function (nd) {
       ops.push({ op: "rect", x: n(nd.x), y: n(nd.y), w: Math.max(4, n(nd.w)), h: Math.max(4, n(nd.h)), fill: [16, 24, 32] });
-      ops.push({ op: "text", x: n(nd.x) + 4, y: n(nd.y) + 8, text: String(nd.label).slice(0, 12), fill: [238, 241, 248] });
+      ops.push({ op: "text", x: n(nd.x) + 4, y: n(nd.y) + 8, text: String(nd.label), fill: [238, 241, 248] });
     });
-    if (ops.length > 64) return { ok: false, why: "The painter stops at 64 marks (" + ops.length + " here). The page still shows the diagram.", layout: lay };
-    return { ok: true, why: "", layout: lay, scene: { w: 320, h: 320, bg: [4, 6, 11], ops: ops } };
+    var cap = (W.MeridianRender && W.MeridianRender.maxOps) || 1024, why = "";
+    if (ops.length > cap) {
+      var names = [];
+      ops.slice(cap).forEach(function (o) { var nm = String((o && o.op) || "unnamed"); if (names.indexOf(nm) < 0) names.push(nm); });
+      why = "Cut to " + cap + " marks. Not drawn: " + names.join(", ") + ".";
+    }
+    return { ok: true, why: why, layout: lay, scene: { w: 320, h: 320, bg: [4, 6, 11], ops: ops } };
   }
 
   function paint(ir) {
@@ -273,7 +278,7 @@
     if (!R || typeof R.render !== "function") return { ok: false, why: "The media painter is not on this page.", scene: s.scene, layout: s.layout };
     var pic = R.render(s.scene);
     pic.layout = s.layout;
-    if (pic.ok) pic.note = (pic.note || "") + " Letters are the painter's own capitals. Colours are the theme's fallbacks; the page uses the theme.";
+    if (pic.ok) pic.note = (pic.note || "") + " Colours are the theme's fallbacks; the page uses the theme.";
     return pic;
   }
 
@@ -515,7 +520,7 @@
     if (!c.ok) return '<p class="mdg-note">' + esc(c.errors.map(function (e) { return e.message; }).join(" ")) + "</p>";
     var lay = layout(ir), pic = scene(ir);
     var note = (ir.limits || []).concat((ir.unknown || []).map(function (u) { return u.from + ":" + u.line + " " + (u.verb || "imports") + " " + u.spec + " (" + u.why + ")"; })).concat((ir.findings || []).map(function (f) { return f.text; })).concat(lay.skipped.map(function (s) { return s.id + ": " + s.why; }));
-    if (!pic.ok) note.unshift(pic.why);
+    if (pic.why) note.unshift(pic.why);
     var world = "";
     lay.edges.forEach(function (e) {
       var dx = e.x2 - e.x1, dy = e.y2 - e.y1, len = Math.max(1, Math.sqrt(dx * dx + dy * dy)), ang = Math.atan2(dy, dx) * 180 / Math.PI;

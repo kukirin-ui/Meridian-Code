@@ -68,11 +68,21 @@ ok(wAt.first.x < wAt.second.x, "a workflow step sits before the one that follows
 
 const pic = D.paint(bare);
 ok(pic.ok && pic.png.slice(0, 8) === "iVBORw0K", "a small diagram is the media painter's PNG");
+ok(/built-in capitals/.test(pic.note) && !/painter's own capitals/.test(pic.note), "with no page canvas the note says the built-in capitals drew the letters", pic.note);
 const many = { schemaVersion: 1, kind: "architecture", entities: [], relations: [] };
 for (let i = 0; i < 30; i++) many.entities.push({ id: "n" + i, label: "N" + i });
 for (let i = 0; i < 29; i++) many.relations.push({ from: "n" + i, to: "n" + (i + 1) });
 const fat = D.scene(many);
-ok(!fat.ok && /64 marks/.test(fat.why), "over the painter's 64 marks, the picture is refused instead of clipped into a lie", fat.why);
+ok(fat.ok && fat.scene.ops.length === 89 && !fat.why, "a diagram under 1024 marks is drawn, not refused", fat.why + " " + (fat.scene && fat.scene.ops.length));
+const word = D.scene({ schemaVersion: 1, kind: "architecture", entities: [{ id: "a", label: "Čćžšđ-longer-than-twelve" }], relations: [] });
+ok(word.ok && word.scene.ops.some((o) => o.op === "text" && o.text === "Čćžšđ-longer-than-twelve"), "a label is not cut to 12 letters");
+const huge = { schemaVersion: 1, kind: "architecture", entities: [], relations: [] };
+for (let i = 0; i < 342; i++) huge.entities.push({ id: "n" + i, label: "N" + i });
+for (let i = 0; i < 341; i++) huge.relations.push({ from: "n" + i, to: "n" + (i + 1) });
+const cut = D.scene(huge);
+ok(cut.ok && cut.scene.ops.length === 1025 && /Cut to 1024 marks/.test(cut.why) && /Not drawn:/.test(cut.why), "past 1024 marks the diagram stays, and the note names the cut", cut.why);
+const sheet = D.html(huge);
+ok(sheet.indexOf(">N341<") >= 0 && /Cut to 1024 marks/.test(sheet), "the page still shows every box");
 
 const df = { schemaVersion: 1, kind: "dataflow", entities: [{ id: "a" }, { id: "b" }, { id: "c" }], relations: [{ id: "f", from: "a", to: "b", kind: "flows" }, { id: "g", from: "b", to: "c", kind: "calls" }] };
 const dfl = D.layout(df);
@@ -129,6 +139,46 @@ wl2.nodes.forEach((n) => { wAt2[n.id] = n; });
 ok(wAt2.w0.x < wAt2.w2.x, "an earlier work line sits to the left");
 ok(/No work line was written/.test(D.fromWork([]).limits.join(" ")) && D.layout(D.fromWork([])).nodes.length === 0, "an empty work log draws nothing");
 ok(JSON.stringify(D.layout(cls)) === JSON.stringify(D.layout(cls)), "the same class facts land in the same places");
+
+let ink = "", usedFont = "";
+globalThis.getComputedStyle = function () {
+  return { getPropertyValue: function (p) { return p === "--mf-mono" ? "MeridianTest, sans-serif" : ""; }, fontFamily: "nope" };
+};
+globalThis.document = {
+  body: {},
+  createElement: function () {
+    const ctx = {
+      font: "", textBaseline: "", fillStyle: "",
+      measureText: function (s) { return { width: Math.max(8, String(s).length * 8) }; },
+      fillText: function (s) { ink = s; usedFont = this.font; },
+      getImageData: function (x, y, w, h) {
+        const data = new Uint8ClampedArray(w * h * 4);
+        data[0] = 255; data[3] = 255;
+        return { data: data };
+      }
+    };
+    return { getContext: function () { return ctx; } };
+  }
+};
+const letters = D.paint({ schemaVersion: 1, kind: "architecture", entities: [{ id: "a", label: "Čćžšđ" }], relations: [] });
+ok(letters.ok && /page canvas/.test(letters.note) && ink === "Čćžšđ" && /MeridianTest/.test(usedFont), "when a canvas exists the diagram's letters are drawn with it, and the note says so", letters.note + " | " + ink);
+delete globalThis.document;
+delete globalThis.getComputedStyle;
+
+const R = globalThis.MeridianRender;
+function marks(n) {
+  const ops = [];
+  for (let i = 0; i < n; i++) ops.push({ op: "rect", x: 0, y: 0, w: 1, h: 1, fill: [1, 1, 1] });
+  return R.render({ w: 8, h: 8, ops: ops });
+}
+ok(marks(1000).ok && !/Cut to 1024 marks/.test(marks(1000).note), "a thousand marks are drawn");
+const overMarks = marks(1100);
+ok(/Cut to 1024 marks/.test(overMarks.note) && /Not drawn: rect/.test(overMarks.note), "1100 marks are cut to 1024 and the rest is named", overMarks.note);
+const whole = R.render({ w: 1024, h: 1024, ops: [{ op: "rect", x: 0, y: 0, w: 4, h: 4, fill: [3, 3, 3] }] });
+const wholeBuf = Buffer.from(whole.png, "base64");
+ok(wholeBuf.readUInt32BE(16) === 1024 && wholeBuf.readUInt32BE(20) === 1024 && !/Cut to/.test(whole.note), "a 1024 picture is drawn whole", whole.note);
+const anim = R.render({ w: 1024, h: 1024, frames: 30, bg: [1, 1, 1], ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [2, 2, 2] }] });
+ok(anim.frames.length === 24 && /Cut to 24 frames so it fits in memory/.test(anim.note), "a long animation is cut by the memory budget, and the note says so", anim.frames.length + " " + anim.note);
 
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

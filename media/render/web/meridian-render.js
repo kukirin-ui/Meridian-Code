@@ -8,6 +8,7 @@
   "use strict";
   if (W.MeridianRender) return;
   var OPS = { rect: 1, disc: 1, line: 1, poly: 1, text: 1, grad: 1, box3d: 1, mesh: 1 };
+  var BUDGET = 96 * 1024 * 1024, MAX_OPS = 1024;
   var FONT = {
     A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
     B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
@@ -143,7 +144,7 @@
   }
   function text(px, w, h, x, y, s, c) {
     var i, row, col, g, ch;
-    s = String(s || "").toUpperCase().slice(0, 24);
+    s = String(s || "").toUpperCase();
     for (i = 0; i < s.length; i++) {
       ch = s.charAt(i); g = FONT[ch];
       if (!g) continue;
@@ -210,7 +211,62 @@
       p = [x, y]; if (prev) line(px, w, h, prev[0], prev[1], p[0], p[1], c); prev = p;
     }
   }
-  function paint(scene, w, h, bg, ops, t, skipped) {
+  function themeFont() {
+    var fam = "";
+    try {
+      var doc = W.document, el = doc && (doc.body || doc.documentElement);
+      if (el && typeof W.getComputedStyle === "function") {
+        var st = W.getComputedStyle(el);
+        if (st && st.getPropertyValue) fam = String(st.getPropertyValue("--mf-mono") || "").trim();
+        if (!fam && st) fam = String(st.fontFamily || "").trim();
+      }
+    } catch (e) { }
+    return fam || "sans-serif";
+  }
+  function canvasText(s, c) {
+    var doc = W.document, canvas, ctx, width, data;
+    if (!doc || typeof doc.createElement !== "function") return null;
+    try {
+      canvas = doc.createElement("canvas");
+      if (!canvas || typeof canvas.getContext !== "function") return null;
+      ctx = canvas.getContext("2d");
+      if (!ctx || typeof ctx.fillText !== "function" || typeof ctx.getImageData !== "function") return null;
+      ctx.font = "12px " + themeFont();
+      width = Math.max(8, s.length * 8);
+      if (typeof ctx.measureText === "function") {
+        var m = ctx.measureText(s);
+        if (m && m.width > 0) width = Math.ceil(m.width);
+      }
+      if (width > 8192) width = 8192;
+      canvas.width = width;
+      canvas.height = 16;
+      ctx.font = "12px " + themeFont();
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+      ctx.fillText(s, 0, 0);
+      data = ctx.getImageData(0, 0, width, 16);
+    } catch (e) { return null; }
+    if (!data || !data.data) return null;
+    return { w: width, h: 16, data: data.data };
+  }
+  function blit(px, w, h, x, y, src, sw, sh) {
+    var row, col, q;
+    for (row = 0; row < sh; row++) for (col = 0; col < sw; col++) {
+      q = (row * sw + col) * 4;
+      if (!src[q + 3]) continue;
+      dot(px, w, h, x + col, y + row, [src[q], src[q + 1], src[q + 2]]);
+    }
+  }
+  /* canvas when the page has one (any letters, the theme's font). Otherwise the built-in capitals. */
+  function drawText(px, w, h, x, y, s, c) {
+    s = String(s || "");
+    if (!s) return "";
+    var bmp = canvasText(s, c);
+    if (bmp) { blit(px, w, h, x, y, bmp.data, bmp.w, bmp.h); return "canvas"; }
+    text(px, w, h, x, y, s, c);
+    return "fallback";
+  }
+  function paint(scene, w, h, bg, ops, t, skipped, letter) {
     var px = u8(w * h * 4), zb = new Float64Array(w * h), i;
     for (i = 0; i < zb.length; i++) zb[i] = 1e9;
     fill(px, bg);
@@ -240,7 +296,12 @@
         for (k = 0; k < (o.pts || []).length && k < 12; k++) { var px0 = num(o.pts[k][0], t), py = num(o.pts[k][1], t); if (px0 == null || py == null) bad = true; else pts.push([px0, py]); }
         if (bad || pts.length < 3) { skipped.push("poly"); continue; }
         poly(px, w, h, pts, col);
-      } else if (name === "text") { var tx = num(o.x, t), ty = num(o.y, t); if (tx == null || ty == null) { skipped.push("text"); continue; } text(px, w, h, tx | 0, ty | 0, o.text, col); }
+      } else if (name === "text") {
+        var tx = num(o.x, t), ty = num(o.y, t), how;
+        if (tx == null || ty == null) { skipped.push("text"); continue; }
+        how = drawText(px, w, h, tx | 0, ty | 0, o.text, col);
+        if (letter && how) letter.how = how;
+      }
     }
     return px;
   }
@@ -255,7 +316,7 @@
       else if (o.op === "rect") body += '<rect x="' + num(o.x, 0) + '" y="' + num(o.y, 0) + '" width="' + Math.abs(num(o.w, 0)) + '" height="' + Math.abs(num(o.h, 0)) + '" fill="' + f + '"/>';
       else if (o.op === "line") body += '<line x1="' + num(o.x, 0) + '" y1="' + num(o.y, 0) + '" x2="' + num(o.x2, 0) + '" y2="' + num(o.y2, 0) + '" stroke="' + f + '"/>';
       else if (o.op === "poly") body += '<polygon points="' + (o.pts || []).slice(0, 12).map(function (p) { return num(p[0], 0) + "," + num(p[1], 0); }).join(" ") + '" fill="' + f + '"/>';
-      else if (o.op === "text") body += '<text x="' + num(o.x, 0) + '" y="' + (num(o.y, 0) + 7) + '" fill="' + f + '" font-size="8">' + esc(String(o.text || "").slice(0, 24)) + "</text>";
+      else if (o.op === "text") body += '<text x="' + num(o.x, 0) + '" y="' + (num(o.y, 0) + 7) + '" fill="' + f + '" font-size="8">' + esc(String(o.text || "")) + "</text>";
     }
     if (!body) return "";
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '"><rect width="' + w + '" height="' + h + '" fill="rgb(' + bg[0] + "," + bg[1] + "," + bg[2] + ')"/>' + body + "</svg>";
@@ -309,13 +370,32 @@
     if (!scene || typeof scene !== "object") return { ok: false, why: "nothing to render" };
     var audio = scene.audio && Array.isArray(scene.audio.tracks) ? scene.audio : null;
     var photo = scene.photo && scene.photo.rgba ? scene.photo : null;
-    var w = clamp(scene.w, 8, 320, 96), h = clamp(scene.h, 8, 320, 96);
-    var asked = clamp(scene.frames, 1, 240, 1), room = Math.max(1, Math.floor((160 * 160 * 48) / (w * h)));
-    var framesN = asked > room ? room : asked, cut = asked > room;
-    var bg = rgb(scene.bg) || [12, 12, 14], ops = Array.isArray(scene.ops) ? scene.ops.slice(0, 64) : [];
+    var askedW = Number(scene.w), askedH = Number(scene.h);
+    var w = clamp(scene.w, 8, 2048, 96), h = clamp(scene.h, 8, 2048, 96);
+    var asked = Number(scene.frames);
+    if (asked !== asked || asked < 1) asked = 1;
+    asked = Math.floor(asked);
+    if (asked > 1e9) asked = 1e9;
+    var per = w * h * 4, room = Math.floor(BUDGET / per);
+    if (room < 1) room = 1;
+    var framesN = asked > room ? room : asked;
+    var cuts = [];
+    if ((askedW === askedW && askedW > w) || (askedH === askedH && askedH > h)) cuts.push("Cut to " + w + "x" + h + ".");
+    if (asked > framesN) cuts.push("Cut to " + framesN + " frames so it fits in memory.");
+    if (w * h * 4 * framesN > BUDGET) {
+      var scale = Math.sqrt(BUDGET / (w * h * 4 * framesN));
+      var nw = Math.max(8, Math.min(2048, Math.floor(w * scale))), nh = Math.max(8, Math.min(2048, Math.floor(h * scale)));
+      while (nw * nh * 4 * framesN > BUDGET && (nw > 8 || nh > 8)) { if (nw >= nh && nw > 8) nw--; else if (nh > 8) nh--; else break; }
+      if (nw !== w || nh !== h) { cuts.push("Cut to " + nw + "x" + nh + " so it fits in memory."); w = nw; h = nh; }
+    }
+    var rawOps = Array.isArray(scene.ops) ? scene.ops : [];
+    var ops = rawOps.slice(0, MAX_OPS);
+    var dropped = rawOps.slice(MAX_OPS), dropNames = [];
+    dropped.forEach(function (o) { var n = String((o && o.op) || "unnamed"); if (dropNames.indexOf(n) < 0) dropNames.push(n); });
+    var bg = rgb(scene.bg) || [12, 12, 14];
     if (!ops.length && !audio && !photo) return { ok: false, why: "The scene names nothing to paint." };
-    var skipped = [], frames = [], i, t;
-    for (i = 0; i < framesN; i++) { t = framesN === 1 ? 0 : i / (framesN - 1); frames.push(png(paint(scene, w, h, bg, ops, t, i === 0 ? skipped : []), w, h)); }
+    var skipped = [], frames = [], i, t, letter = { how: "" };
+    for (i = 0; i < framesN; i++) { t = framesN === 1 ? 0 : i / (framesN - 1); frames.push(png(paint(scene, w, h, bg, ops, t, i === 0 ? skipped : [], letter), w, h)); }
     if (!ops.length && audio && !photo) {
       var tone = u8(w * h * 4); fill(tone, bg); wave(tone, w, h, Number(audio.tracks[0].hz) || 440, rgb(audio.tracks[0].fill) || [224, 138, 60]);
       frames = [png(tone, w, h)];
@@ -326,7 +406,10 @@
     var note = "Painted here" + (names.length ? ": " + names.join(", ") : "") + ".";
     if (skipped.length) note += " Skipped: " + skipped.filter(function (s, k) { return skipped.indexOf(s) === k; }).join(", ") + ".";
     if (sound) note += " A WAV was written.";
-    if (cut) note += " Cut to " + framesN + " frames so it fits in memory.";
+    if (dropNames.length) note += " Cut to " + MAX_OPS + " marks. Not drawn: " + dropNames.join(", ") + ".";
+    cuts.forEach(function (c) { note += " " + c; });
+    if (letter.how === "canvas") note += " Letters were drawn with the page canvas, in the theme's font.";
+    if (letter.how === "fallback") note += " Letters were drawn with the built-in capitals (no page canvas).";
     if (photo) note += " The photograph is underneath.";
     var code = "/* scene " + w + "x" + h + (framesN > 1 ? ", " + framesN + " frames" : "") + (sound ? ", " + sound.hz + " Hz wav" : "") + " */\n" + JSON.stringify(scene);
     return { ok: true, png: frames[0], frames: frames, svg: svgOf(scene, w, h, bg, ops), wav: sound ? sound.b64 : "", hz: sound ? sound.hz : 0, code: code, note: note, why: "" };
@@ -404,5 +487,5 @@
     if (/\.(png|jpe?g|webp|gif)$/.test(nm)) return { ok: true, kind: "photo", why: "The page reads the photograph." };
     return { ok: false, kind: "", why: "This file is not a photograph, a movie, a WAV or an OBJ mesh." };
   }
-  W.MeridianRender = { sceneOf: sceneOf, render: render, openFile: openFile };
+  W.MeridianRender = { sceneOf: sceneOf, render: render, openFile: openFile, maxOps: MAX_OPS, budget: BUDGET, maxEdge: 2048 };
 })(typeof window === "undefined" ? globalThis : window);

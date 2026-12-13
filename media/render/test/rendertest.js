@@ -72,7 +72,7 @@ const skip = R.render({ w: 16, h: 16, ops: [{ op: "camera" }, { op: "disc", x: 8
 ok(skip.ok && /Skipped: camera/.test(skip.note) && pixels(skip.png).at(8, 8)[0] > 200, "an unknown operation is named and not drawn");
 
 const wide = R.render({ w: 9999, h: 8, ops: [{ op: "rect", x: 0, y: 0, w: 4, h: 4, fill: [1, 1, 1] }] });
-ok(pixels(wide.png).w === 320, "a picture wider than 320 is cut down");
+ok(pixels(wide.png).w === 2048 && /Cut to 2048x8\./.test(wide.note), "a picture wider than 2048 is cut down, and the note says the size", wide.note);
 
 ok(R.render({ ops: [] }).ok === false, "a scene with nothing to paint is refused");
 ok(R.sceneOf("hello") === null, "prose is not a scene");
@@ -83,7 +83,7 @@ ok(again.png === R.render({ w: 24, h: 24, ops: [{ op: "rect", x: 2, y: 2, w: 8, 
 const many = R.render({ w: 8, h: 8, frames: 12, ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [9, 9, 9] }] });
 ok(many.frames.length === 12, "twelve frames are kept");
 const big = R.render({ w: 160, h: 160, frames: 200, bg: [1, 1, 1], ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [2, 2, 2] }] });
-ok(big.frames.length === 48 && /memory/.test(big.note), "a long picture is cut for memory, not after a few seconds", String(big.frames.length));
+ok(big.frames.length === 200 && !/memory/.test(big.note), "two hundred small frames fit in the budget", String(big.frames.length));
 
 const long = R.render({ w: 8, h: 8, ops: [], audio: { seconds: 3, tracks: [{ wave: "sine", hz: 110, gain: 0.2 }] } });
 const wb = Buffer.from(long.wav, "base64");
@@ -110,6 +110,52 @@ const hs = Buffer.alloc(12); hs.write("soun", 8);
 const movie = Buffer.concat([box("ftyp", Buffer.from("isom")), box("moov", Buffer.concat([box("mvhd", mv), box("trak", box("mdia", box("hdlr", hv))), box("trak", box("mdia", box("hdlr", hs)))]))]);
 const opened = R.openFile("clip.mp4", new Uint8Array(movie));
 ok(opened.kind === "video" && opened.seconds === 5 && opened.picture && opened.sound, "an mp4 is opened: length, picture, sound", JSON.stringify({ s: opened.seconds, p: opened.picture, a: opened.sound }));
+
+ok(/built-in capitals/.test(tx.note), "with no page canvas the note says the built-in capitals drew the letter", tx.note);
+const hr = R.render({ w: 80, h: 24, bg: [0, 0, 0], ops: [{ op: "text", x: 1, y: 1, text: "Čćžšđ", fill: [255, 255, 255] }] });
+ok(/built-in capitals/.test(hr.note) && hr.svg.indexOf("Čćžšđ") >= 0, "Čćžšđ uses the fallback in node, and the SVG keeps the letters", hr.note);
+
+let drawn = "", usedFont = "";
+globalThis.getComputedStyle = function () {
+  return { getPropertyValue: function (p) { return p === "--mf-mono" ? "MeridianTest, sans-serif" : ""; }, fontFamily: "nope" };
+};
+globalThis.document = {
+  body: {},
+  createElement: function () {
+    const ctx = {
+      font: "", textBaseline: "", fillStyle: "",
+      measureText: function (s) { return { width: Math.max(8, String(s).length * 8) }; },
+      fillText: function (s) { drawn = s; usedFont = this.font; },
+      getImageData: function (x, y, w, h) {
+        const data = new Uint8ClampedArray(w * h * 4);
+        data[0] = 255; data[3] = 255;
+        return { data: data };
+      }
+    };
+    return { width: 0, height: 0, getContext: function () { return ctx; } };
+  }
+};
+const hrCanvas = R.render({ w: 80, h: 24, bg: [0, 0, 0], ops: [{ op: "text", x: 1, y: 1, text: "Čćžšđ", fill: [255, 255, 255] }] });
+ok(/page canvas/.test(hrCanvas.note) && /theme/.test(hrCanvas.note) && drawn === "Čćžšđ" && /MeridianTest/.test(usedFont) && hrCanvas.svg.indexOf("Čćžšđ") >= 0, "Čćžšđ is drawn by the page canvas in the theme font, and the note says so", hrCanvas.note + " | " + usedFont + " | " + drawn);
+delete globalThis.document;
+delete globalThis.getComputedStyle;
+
+function rects(n) {
+  const ops = [];
+  for (let i = 0; i < n; i++) ops.push({ op: "rect", x: 0, y: 0, w: 1, h: 1, fill: [1, 1, 1] });
+  return R.render({ w: 8, h: 8, ops: ops });
+}
+const thousand = rects(1000);
+ok(thousand.ok && !/Cut to 1024 marks/.test(thousand.note), "a thousand marks are drawn");
+const over = rects(1100);
+ok(over.ok && /Cut to 1024 marks/.test(over.note) && /Not drawn: rect/.test(over.note), "1100 marks are cut to 1024 and the rest is named", over.note);
+
+const whole = R.render({ w: 1024, h: 1024, ops: [{ op: "rect", x: 0, y: 0, w: 8, h: 8, fill: [3, 3, 3] }] });
+const wh = pixels(whole.png);
+ok(wh.w === 1024 && wh.h === 1024 && !/memory/.test(whole.note) && !/Cut to/.test(whole.note), "a 1024 picture is drawn whole", whole.note);
+
+const anim = R.render({ w: 1024, h: 1024, frames: 30, bg: [1, 1, 1], ops: [{ op: "rect", x: 0, y: 0, w: 2, h: 2, fill: [2, 2, 2] }] });
+ok(anim.frames.length === 24 && /Cut to 24 frames so it fits in memory/.test(anim.note), "a long animation is cut by the memory budget, and the note says so", anim.frames.length + " " + anim.note);
 
 if (fails) process.exit(1);
 console.log("all passed");
