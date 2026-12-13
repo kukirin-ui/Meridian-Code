@@ -311,14 +311,8 @@ MeridianPage.provide("theme.gl", function () { return window.MfxGL; });
   function accTick() { var v = (D.documentElement.style.getPropertyValue('--mfx-a') || '').trim(); if (v !== accInline) { accInline = v; accDirty = true; } }
   try { new MutationObserver(function () { accDirty = true; }).observe(D.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-accent'] }); } catch (e) { accDirty = true; }
   function isLight() { var r = D.documentElement; return r.classList.contains('mfx-light') || r.getAttribute('data-theme') === 'light'; }
-  function busyNow() {
-    try {
-      if (NAME === 'chat') return W.__turnLocal !== undefined && D.querySelector('.x-live,.x-thinking,.x-typing') ? 1 : 0;
-      if (NAME === 'parallel') return typeof MeridianPage.need("app.busy") !== 'undefined' && MeridianPage.need("app.busy") ? 1 : 0;
-      if (NAME === 'nullcloud') return typeof MeridianPage.need("app.state") !== 'undefined' && MeridianPage.need("app.state") && (MeridianPage.need("app.state").running || MeridianPage.need("app.state").fetching || MeridianPage.need("app.state").busy) ? 1 : 0;
-    } catch (e) { }
-    return 0;
-  }
+  /* is the app working right now (0 or 1): mfx-sound.js owns the one answer (MfxBusy), the scene only reads it */
+  function busyNow() { try { return W.MfxBusy ? W.MfxBusy() : 0; } catch (e) { return 0; } }
 
   /* ---------------- one frame ---------------- */
   function cover() { var sa = rs.w / rs.h; return [sa > PH.aspect ? 1 : sa / PH.aspect, sa > PH.aspect ? PH.aspect / sa : 1]; }
