@@ -1,108 +1,51 @@
 #!/usr/bin/env python3
-"""The same function written in many places.
+"""The same function written twice: the guard that keeps one engine for each job.
 
-    python3 tools/dups.py --old <clean-meridian checkout>
+    python3 tools/dups.py           list every function whose body is written in more than one file
+    python3 tools/dups.py --check   the same, exit 1 when there is one (tools/check.py runs it)
 
-Reads atlas/inventory/units.jsonl and the old files; writes atlas/dups/:
-
-    groups.jsonl   one row per group: kind (same = the same body, drifted = the same name, bodies at least 60% alike),
-                   name, places (file, lines), lines each, and how alike they are
-    SUMMARY.md     how many places collapse into how many functions; the biggest groups
-
-Counted: functions and methods of 3 lines or more in the code and smali (not tests, not the old map). Comments and spacing
-are ignored when bodies are compared. A group is one function in the new code; which station it goes to is slot's work.
+Looked at: the Java of every station (src/main/java, src/android/java) and the pages' scripts (web/*.js), not tests,
+not third-party code, not tools. A function counts from 5 lines and 200 characters of body; comments and spacing are
+ignored when bodies are compared. Two files with the same body are one job done twice: keep one owner and let the
+other call it (docs/DUPLICATES.md records each decision).
 """
-import argparse, collections, hashlib, json, os, re, subprocess, sys
+import collections, hashlib, os, re, sys
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ATLAS = os.path.join(HERE, "atlas")
-C_LIKE = {"javascript", "java", "kotlin", "c", "cpp", "html", "smali"}
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FN = re.compile(r'(?:function\s+([A-Za-z_$][\w$]*)\s*\(|(?:public|private|protected|static|final|\s)+[\w<>\[\], ?]+\s+([A-Za-z_]\w*)\s*\([^;{)]*\)\s*(?:throws [\w., ]+)?\s*)\{')
 
+SKIP = {".git", "node_modules", "build", "found", "test", "docs", "third", "tools", ".github", ".gradle"}
 
-def strip(text, lang):
-    if lang in C_LIKE:
-        text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-        text = re.sub(r"(?m)(^|[^:\\])//.*$", r"\1", text)
-    if lang in ("python", "bash", "smali"):
-        text = re.sub(r"(?m)^\s*#.*$", "", text)
-    return text
+def files():
+    """every station's code on disk (not only what git tracks: a new file counts before it is committed)"""
+    for dp, dn, fn in os.walk(ROOT):
+        dn[:] = [d for d in dn if d not in SKIP]
+        rel = os.path.relpath(dp, ROOT).replace(os.sep, "/")
+        for n in fn:
+            f = (rel + "/" + n) if rel != "." else n
+            if n.endswith(".java") and ("/src/main/java/" in f or "/src/android/java/" in f): yield f
+            elif n.endswith(".js") and "/web/" in "/" + f: yield f
 
-
-def tokens(text):
-    return re.findall(r"[A-Za-z_$][\w$]*|\d+|\S", text)
-
-
-def shingles(t, k=5):
-    return {" ".join(t[i:i + k]) for i in range(max(1, len(t) - k + 1))}
-
+def groups():
+    g = collections.defaultdict(list)
+    for f in files():
+        try: s = open(os.path.join(ROOT, f), encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError): continue
+        if len(s) > 400000: continue   # generated data (the knowledge tree), not code
+        for m in FN.finditer(s):
+            i, d, j = m.end(), 1, m.end()
+            while j < len(s) and d > 0:
+                d += {"{": 1, "}": -1}.get(s[j], 0); j += 1
+            body = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", s[i:j - 1], flags=re.S))
+            norm = re.sub(r"\s+", "", body)
+            if len([l for l in body.split("\n") if l.strip()]) < 5 or len(norm) < 200: continue
+            g[hashlib.sha1(norm.encode()).hexdigest()].append((f, m.group(1) or m.group(2), s[:m.start()].count("\n") + 1))
+    return [v for v in g.values() if len({x[0] for x in v}) > 1]
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--old", required=True); a = ap.parse_args()
-    files = {json.loads(l)["path"]: json.loads(l) for l in open(os.path.join(ATLAS, "inventory", "files.jsonl"))}
-    units = [json.loads(l) for l in open(os.path.join(ATLAS, "inventory", "units.jsonl"))]
-    texts = {}
-    rows = []
-    for u in units:
-        f = files[u["file"]]
-        if f["group"] not in ("code", "smali") or not u["top"] or u["kind"] not in ("function", "method") or u["lines"] < 3: continue
-        if u["file"] not in texts:
-            texts[u["file"]] = open(os.path.join(a.old, u["file"]), encoding="utf-8", errors="replace").read().split("\n")
-        body = "\n".join(texts[u["file"]][u["a"] - 1:u["b"]])
-        t = tokens(strip(body, f["lang"]))
-        if len(t) < 8: continue
-        # the name itself is left out of the body hash, so a renamed copy is still the same
-        rows.append({"file": u["file"], "name": u["name"], "a": u["a"], "b": u["b"], "lines": u["lines"], "lang": f["lang"],
-                     "hash": hashlib.sha1(" ".join(x for x in t if x != u["name"]).encode()).hexdigest(), "tok": t})
-    groups = []
-    by_hash = collections.defaultdict(list)
-    for r in rows: by_hash[r["hash"]].append(r)
-    in_same = set()
-    for h, rs in by_hash.items():
-        if len({(r["file"], r["a"]) for r in rs}) > 1:
-            groups.append({"kind": "same", "name": rs[0]["name"], "alike": 1.0, "places": rs})
-            in_same.update(id(r) for r in rs)
-    by_name = collections.defaultdict(list)
-    for r in rows:
-        if id(r) not in in_same: by_name[(r["lang"] if r["lang"] != "html" else "javascript", r["name"])].append(r)
-    for (lang, name), rs in by_name.items():
-        if len(rs) < 2 or len(rs) > 40: continue
-        sh = [shingles(r["tok"]) for r in rs]
-        # one group per cluster of bodies at least 60% alike (Jaccard of 5-token shingles)
-        left = list(range(len(rs)))
-        while left:
-            i = left.pop(0); grp = [i]
-            for j in list(left):
-                inter = len(sh[i] & sh[j]); uni = len(sh[i] | sh[j]) or 1
-                if inter / uni >= 0.6: grp.append(j); left.remove(j)
-            if len(grp) > 1:
-                alike = min(len(sh[i] & sh[j]) / (len(sh[i] | sh[j]) or 1) for j in grp[1:])
-                groups.append({"kind": "drifted", "name": name, "alike": round(alike, 2), "places": [rs[k] for k in grp]})
-    out = os.path.join(ATLAS, "dups"); os.makedirs(out, exist_ok=True)
-    groups.sort(key=lambda g: (-(len(g["places"]) - 1) * max(p["lines"] for p in g["places"]), g["name"], g["places"][0]["file"]))
-    with open(os.path.join(out, "groups.jsonl"), "w") as w:
-        for g in groups:
-            w.write(json.dumps({"kind": g["kind"], "name": g["name"], "alike": g["alike"], "lines": max(p["lines"] for p in g["places"]),
-                                "places": ["%s:%d-%d" % (p["file"], p["a"], p["b"]) for p in g["places"]]}) + "\n")
-    places = sum(len(g["places"]) for g in groups); extra = sum(sum(p["lines"] for p in g["places"]) - max(p["lines"] for p in g["places"]) for g in groups)
-    same = [g for g in groups if g["kind"] == "same"]; drifted = [g for g in groups if g["kind"] == "drifted"]
-    o = ["# The same function in many places", "", "Generated by tools/dups.py; do not edit.", "",
-         "%d functions and methods compared (3 lines or more, code and smali)." % len(rows), "",
-         "- %d groups with the same body: %d places." % (len(same), sum(len(g["places"]) for g in same)),
-         "- %d groups with the same name and bodies at least 60%% alike (copies that drifted apart): %d places." % (len(drifted), sum(len(g["places"]) for g in drifted)),
-         "- Together: %d places become %d functions; %d lines are copies." % (places, len(groups), extra), "",
-         "## By app pair: where copies live", ""]
-    pair = collections.Counter()
-    for g in groups:
-        apps = sorted({p["file"].split("/")[1] if p["file"].startswith("apps/") else p["file"].split("/")[0] for p in g["places"]})
-        pair[" + ".join(apps)] += 1
-    o += ["| apps | groups |", "|---|---|"] + ["| %s | %d |" % (k, v) for k, v in pair.most_common(20)] + [""]
-    o += ["## The 50 biggest groups", "", "| kind | name | alike | lines | places |", "|---|---|---|---|---|"]
-    for g in groups[:50]:
-        o.append("| %s | %s | %.2f | %d | %s |" % (g["kind"], g["name"], g["alike"], max(p["lines"] for p in g["places"]),
-                                                   "<br>".join("%s:%d" % (p["file"], p["a"]) for p in g["places"][:5]) + ("<br>..." if len(g["places"]) > 5 else "")))
-    open(os.path.join(out, "SUMMARY.md"), "w").write("\n".join(o) + "\n")
-    print("compared %d; same %d groups, drifted %d groups; %d places -> %d functions; %d copied lines" % (len(rows), len(same), len(drifted), places, len(groups), extra))
+    dup = groups()
+    for v in dup: print("written twice: %s in %s" % (v[0][1], ", ".join("%s:%d" % (x[0], x[2]) for x in v)))
+    print("duplicates: %d" % len(dup) if dup else "duplicates: none")
+    if "--check" in sys.argv and dup: sys.exit(1)
 
-
-if __name__ == "__main__":
-    sys.exit(main())
+if __name__ == "__main__": main()

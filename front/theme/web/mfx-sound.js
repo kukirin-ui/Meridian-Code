@@ -110,6 +110,7 @@ MeridianPage.provide("theme.sound", function () { return window.MfxSound; });
     var ag = ctx.createGain(); ag.gain.value = .05; air.connect(bp); bp.connect(ag); ag.connect(out); air.start();
     amb = { out: out, lp: lp, oscs: oscs };
   }
+  /* the one answer to "is this app working right now" (0 or 1); the scene (mfx-gl.js) reads it as window.MfxBusy */
   function busyNow() {
     try {
       if (NAME === 'chat') return W.__turnLocal !== undefined && D.querySelector('.x-live,.x-thinking,.x-typing') ? 1 : 0;
@@ -118,6 +119,7 @@ MeridianPage.provide("theme.sound", function () { return window.MfxSound; });
     } catch (e) { }
     return 0;
   }
+  W.MfxBusy = busyNow;
   function load() { try { return W.MfxGL && W.MfxGL.load != null ? Math.max(0, Math.min(1, W.MfxGL.load)) : .3; } catch (e) { return .3; } }
   var wasBusy = 0;
   function tick() {

@@ -19,3 +19,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: RegistryTest.everyFunctionOnceAndEveryNeedExists; tools/check.py (organism --check)
 2. It answers where a function runs, what it needs, who needs it and what blocks it  
    Checked by: RegistryTest.coreKnowsWhereEachRunsWhatItNeedsAndWhoNeedsIt
+3. The atlas is the map of the system as it is: bus/organism/conf/atlas.json holds only the eight categories and what each
+  area is for; tools/registry.py draws docs/ATLAS.md from it and every station.json (each station, where it runs, what it
+  does, what it waits for), and tools/check.py fails while the map is stale. No function body is written in two files
+  (tools/dups.py, run by tools/check.py).  
+  Checked by: python3 tools/test_check.py (a stale atlas, a function written twice)

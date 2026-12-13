@@ -89,10 +89,14 @@ def cases(root):
         ("a page stops at start-up", lambda: open(os.path.join(root, KT), "a").write("\nthrow new Error('zz start-up');\n"), "stops at start-up"),
         ("a dependency points up the layers", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d["after"].append("front/shell")), "a higher layer"),
         ("stray file in a station", lambda: open(os.path.join(root, b, "notes.txt"), "w").write("x"), "not allowed in a station folder"),
+        ("a function written twice", lambda: [open(os.path.join(root, "kernel", d, "src", "main", "java", "meridian", "kernel", d, c + ".java"), "w").write(TWICE % (d, c)) for d, c in (("text", "ZzA"), ("json", "ZzB"))], "written twice: twice"),
+        ("a stale atlas", lambda: edit_json(os.path.join(root, "bus", "organism", "conf", "atlas.json"), lambda d: d["areas"]["care"].update(what="changed")), "docs/ATLAS.md is stale"),
     ]
 
 
 KT = os.path.join("kernel", "text", "web", "chat-kernel-text.js")   # a script every Chat page loads
+TWICE = ("package meridian.kernel.%s;\n\nfinal class %s {\n    static int twice(int[] a) {\n        int total = 0;\n        java.util.Set<Integer> seen = new java.util.HashSet<>();\n"
+         "        for (int x : a) {\n            if (!seen.add(x)) continue;\n            total += x * 2 + 1;\n        }\n        int spread = a.length > 0 ? a[0] - a[a.length - 1] : 0, middle = a.length > 2 ? a[a.length / 2] : 0;\n        return total + seen.size() * 3 + spread * 7 + middle * 11 + (total > 1000 ? 1 : 0);\n    }\n}\n")
 
 
 def main():
