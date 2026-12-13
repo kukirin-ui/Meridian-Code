@@ -93,6 +93,7 @@
       { id: "npu", title: "NPU & AI Acceleration", rows: [{ k: "NPU", v: "Samsung NPU (Exynos AI)", src: "shell" }, { k: "Used by Meridian", v: "Not used: reached through Samsung's runtime, not llama.cpp.", src: "derived" }] },
       { id: "memory", title: "Memory Architecture", rows: [{ k: "RAM (the kernel's total)", v: "11,264 MB", src: "sys" }, { k: "RAM type", v: "", src: "none" }] }
     ], props: { "ro.soc.model": "s5e9965", "ro.product.model": "SM-S942B" }, features: "fp asimd asimddp i8mm bf16 sve2 sme2" };
+  var mockTurbo = { n: 0, on: false, job: "", id: "" };
   var mockT0 = Date.now(), mockTheme = null, mockAu = { enabled: true, on: false, permission: true, wake: { on: true, high: false, status: "off" }, voice: { ready: true, speaking: false, bargeIn: true }, learning: true, revision: 4, pending: 2,
     models: { ears: { title: "Her ears (speech to text)", ready: true, mb: 70 }, wake: { title: "Wake word", ready: true, mb: 4 }, voice: { title: "Her voice", ready: false, mb: 64 } } };
   function mockTlm() {
@@ -160,6 +161,9 @@
       { port: 8084, name: "embedding", role: "embed", owner: "core", what: "The embedding model for Core's one search.", keep: "always", idle: 0, model: "embeddinggemma-300m-Q8_0.gguf", build: "cpu", ctx: "2048", health: "UP", paused: false },
       { port: 8087, name: "litert", role: "chat", owner: "core", what: "LiteRT-LM: a small .litertlm model on the NPU, GPU or CPU, whichever loads it first", keep: "demand", idle: 3, model: "Qwen3-0.6B.litertlm", build: "litert", ctx: "4096", health: "DOWN", paused: false, pinned: true } ] };
     else if (method === "ports.start") r = { ok: true, id: "boot-" + a.port + "-1", note: "Core starts " + a.port + " if it fits in RAM" };
+    else if (method === "turbo") { mockTurbo.id = "turbo-" + (++mockTurbo.n); mockTurbo.job = a.job || ""; if (!a.job) mockTurbo.on = !!a.on; r = { ok: true, id: mockTurbo.id }; }
+    else if (method === "ports.result" && String(a.id).indexOf("turbo-") === 0) r = mockTurbo.job === "state" ? { state: "done", kind: "turbo", text: mockTurbo.on ? "on 8080" : "off" }
+      : { state: "done", kind: "turbo", text: mockTurbo.on ? "Turbo is on. Port 8080: 10 threads on cores 0-9, all layers on the GPU, context 32768 (was 4 threads, cores 6-9, 40 GPU layers, context 8192). Port 8080 answered again after 74 s." : "Turbo is off: port 8080 runs with its own preset again." };
     else if (method === "ports.result") r = { ok: true, state: "waiting" };
     else if (method === "tlm.phone") r = mockTlm();
     else if (method === "elev.state") r = qv("level") === "app" ? { ok: true, state: -1, paired: false, endpoint: "", words: "not paired" } : { ok: true, state: 2, paired: true, endpoint: "192.168.1.20:37099", words: "running: Core reads with shell rights" };

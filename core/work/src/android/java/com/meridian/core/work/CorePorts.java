@@ -78,6 +78,15 @@ public final class CorePorts {
         return new JSONObject().put("ok", true).put("id", id).put("note", "Core starts " + port + " if it fits in RAM").toString();
     }
 
+    /** Aurora's Turbo from Core's page: a "turbo" work job (on, off, or job "state"); the page follows it with result(id) */
+    public static String turbo(Context c, String job, boolean on) throws Exception {
+        String id = "turbo-" + System.currentTimeMillis();
+        Intent i = new Intent(c, WorkService.class).setAction(WorkService.ACTION).putExtra("kind", "turbo").putExtra("app", "core").putExtra("id", id)
+            .putExtra("job", "state".equals(job) ? "state" : "").putExtra("on", on);
+        if (android.os.Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+        return new JSONObject().put("ok", true).put("id", id).toString();
+    }
+
     /** stops what runs on one port (engine/stop-port: that port's server and nothing else) */
     public static String stop(Context c, int port) throws Exception {
         String e = TermuxRunner.fire(c, "sh \"${MERIDIAN_ENGINE:-$HOME/.meridian/engine}/stop-port/script/stop.sh\" " + port, null);

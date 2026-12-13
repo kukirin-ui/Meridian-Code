@@ -193,12 +193,13 @@
     box = D.createElement("div"); box.id = "mau"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Aurora");
     if (still()) box.classList.add("still");
     box.innerHTML = '<div class="mau-card"><div class="mau-h"><i class="mau-av">' + LOTUS + '</i><b>Aurora<small>— MI ASSISTANT —</small></b>'
-      + '<button type="button" class="mau-w mau-min" aria-label="Minimize">–</button><button type="button" class="mau-w mau-max" aria-label="Taller">□</button><button type="button" class="mau-x" aria-label="Close">×</button></div>'
+      + '<button type="button" class="mau-w mau-turbo" aria-label="Turbo">⚡</button><button type="button" class="mau-w mau-min" aria-label="Minimize">–</button><button type="button" class="mau-w mau-max" aria-label="Taller">□</button><button type="button" class="mau-x" aria-label="Close">×</button></div>'
       + '<div class="mau-s"><div class="mau-row"><i class="mau-orb">' + LOTUS + '</i><div class="mau-t" aria-live="polite"></div></div><div class="mau-c"></div></div></div>'
       + '<div class="mau-in"><button type="button" class="mau-mic" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>'
       + '<input type="text" placeholder="Talk to me…" aria-label="Talk to Aurora" enterkeyhint="send"><button type="button" class="mau-go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 4l18 8-18 8 4-8z"/></svg></button></div>';
     box.querySelector(".mau-min").onclick = function () { show(false); };   /* she waits, as she was; her button brings her back */
     box.querySelector(".mau-max").onclick = function () { box.classList.toggle("big"); };
+    box.querySelector(".mau-turbo").onclick = function () { turbo(); };
     D.documentElement.appendChild(box);
     box.querySelector(".mau-x").onclick = function () { close(); };
     /* moved from anywhere on it (one window: her words, the reply buttons, the field and its buttons, the frame): past 7 px
@@ -274,6 +275,25 @@
       } catch (e) { micState("idle"); }
     };
     return box;
+  }
+  /* Turbo (Core › Aurora too): Core restarts her model port with every core, every layer on the GPU and the largest context
+     the memory allows (up to 65,536); off brings the port's own preset back. One job in Core (kind "turbo"); her own calls
+     stay off the work-steps sheet. */
+  function turbo() {
+    if (!W.MeridianJobs || !MeridianJobs.available()) { say("Turbo needs Meridian Core: Core restarts my model's port.", [{ t: "Close", bye: true, run: close }]); return; }
+    MeridianJobs.run("turbo", { job: "state" }, { timeoutMs: 30000, steps: false, prefix: "turbo" }).then(function (r) {
+      var on = !!(r.ok && /^on /.test(r.text));
+      say(on ? "Turbo is on: my model has every core, every layer on the GPU and the largest context that fits. Turn it off? Core restarts my port, 1 to 4 minutes."
+        : "Turbo gives my model every core, every layer on the GPU and the largest context the memory allows, up to 65,536. Core restarts my port, which takes 1 to 4 minutes. Turn it on?",
+        [{ t: on ? "Turn Turbo off" : "Turn Turbo on", go: true, run: function () { turboSet(!on); } }, { t: "Not now", bye: true, run: close }]);
+    });
+  }
+  function turboSet(on) {
+    say(on ? "Core is restarting my port with Turbo. This takes 1 to 4 minutes." : "Core is restarting my port with its own settings. This takes 1 to 4 minutes.", [], { stay: true });
+    MeridianJobs.run("turbo", { on: on }, { timeoutMs: 360000, steps: false, prefix: "turbo",
+      onProgress: function (rec) { if (rec && rec.text && box) box.querySelector(".mau-t").textContent = String(rec.text); } }).then(function (r) {
+      say(r.ok ? r.text : "Turbo did not finish: " + (r.err || r.text || "no answer") , [{ t: "Close", bye: true, run: close }]);
+    });
   }
   function close() { clearTimeout(endT); drag = null; if (box) { box.remove(); box = null; } show(false); wait = null; }
   /* you tap or scroll the page while she waits: she folds into her button, the page is yours; the button brings her back as
@@ -1036,6 +1056,7 @@
 
   W.MeridianAurora = { enabled: enabled, open: function () { if (!enabled()) return; var s = load(); if (!s.met && intro()) return meet(); say("Yes" + you() + "? Ask me anything, or tell me what you want to do.", [C("What should I do?", function () { suggest(); }, true), C("What is this screen?", function () { explain(); }), C("Show me around", function () { step(true); })]); },
     close: close, hear: function (t) { return enabled() ? hear(t) : false; }, say: function (t, c) { if (enabled()) say(t, c); },
+    turbo: function () { if (enabled()) turbo(); }, turboSet: function (on) { if (enabled()) turboSet(!!on); },
     tour: function () { if (enabled()) step(true); }, state: load, screen: screen, check: function () { if (enabled()) notice(); }, facts: facts, talk: talkNow, hold: function () { cutSpeech(); } };
   arm();
 })(window);

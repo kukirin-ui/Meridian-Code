@@ -36,6 +36,7 @@ import meridian.core.work.TermuxStream;
 import meridian.core.work.WorkRecord;
 import meridian.engine.memory.Fit;
 import meridian.engine.residency.PortFit;
+import meridian.engine.residency.Turbo;
 import meridian.engine.residency.Wake;
 import meridian.engine.router.Router;
 
@@ -103,6 +104,7 @@ public class WorkService extends Service {
         else if ("termux".equals(kind)) { if (in.getBooleanExtra("stream", false)) termuxStream(app, id, str(in, "script")); else termux(app, id, str(in, "script")); }
         else if ("wake".equals(kind)) wake(app, id, str(in, "job"));
         else if ("route".equals(kind)) route(app, verified, id, str(in, "job"));
+        else if ("turbo".equals(kind)) turbo(app, id, str(in, "job"), in.getBooleanExtra("on", false));
         done();
         return START_NOT_STICKY;
     }
@@ -543,6 +545,67 @@ public class WorkService extends Service {
             }
             return false;
         } finally { GATES.remove(key); WAKE.done(port); }
+    }
+
+    /**
+     * a "turbo" job: Aurora's Turbo (engine/residency Turbo). on true: the port Aurora's job routes to now gets every core,
+     * every layer on the GPU and the largest context the Fit allows (up to 65,536), and Core restarts it; on false: the
+     * preset's own values come back and Core restarts it; job "state": which ports have Turbo on ("on 8083" or "off").
+     * Only Core restarts the port, and only when the memory allows it; a refusal changes nothing. Only the family can ask
+     * (the service's signature permission), from Core's page or Aurora's window in any app.
+     */
+    private void turbo(final String app, final String id, final String job, final boolean on) {
+        begin(app, id, "Aurora's Turbo");
+        put(this, app, id, "running", "turbo", "", 0, "", 0);
+        POOL.execute(() -> {
+            final long t0 = System.currentTimeMillis();
+            try {
+                TermuxRunner.Streamed st = TermuxRunner.stream(this, null, Turbo.stateScript(), null, 30000);
+                if (st.err.length() > 0 || !st.text.contains("TURBO-STATE")) { fail(app, id, "Termux did not answer" + (st.err.length() > 0 ? ": " + st.err : ".")); return; }
+                List<Integer> onPorts = Turbo.on(st.text);
+                if ("state".equals(job)) {
+                    put(this, app, id, "done", "turbo", onPorts.isEmpty() ? "off" : "on " + onPorts.get(0), 0, "", System.currentTimeMillis() - t0);
+                    end(app, id); return;
+                }
+                List<String> tried = new ArrayList<>();
+                if (!on) {
+                    if (onPorts.isEmpty()) { put(this, app, id, "done", "turbo", "Turbo is already off.", 0, "", System.currentTimeMillis() - t0); end(app, id); return; }
+                    int port = onPorts.get(0);
+                    put(this, app, id, "running", "turbo", "Port " + port + " goes back to its own preset and restarts: this takes 1 to 4 minutes.", 0, "", System.currentTimeMillis() - t0);
+                    TermuxRunner.Streamed off = TermuxRunner.stream(this, null, Turbo.offScript(port), null, 30000);
+                    if (!off.text.contains("TURBO-SET " + port) && !off.text.contains("TURBO-OFF-ALREADY")) { fail(app, id, "Turbo could not be turned off: " + last(off.text, off.err)); return; }
+                    boolean up = wakeWait(app, id, port, engine(), tried);
+                    put(this, app, id, up ? "done" : "error", "turbo", "Turbo is off: port " + port + " runs with its own preset again.", 0,
+                        up ? "" : "Port " + port + " did not answer after the restart: " + String.join("; ", tried), System.currentTimeMillis() - t0);
+                    end(app, id); return;
+                }
+                if (!onPorts.isEmpty()) { put(this, app, id, "done", "turbo", "Turbo is already on (port " + onPorts.get(0) + ").", 0, "", System.currentTimeMillis() - t0); end(app, id); return; }
+                Router.Route r = Topology.router(this).resolve("aurora", app, true, PROBE, null, t0);
+                if (r.none()) { fail(app, id, "Aurora's model is not running now, so Turbo has no port to change. Start it in Core › Boot, then turn Turbo on."); return; }
+                int port = r.port;
+                TermuxRunner.Streamed f = TermuxRunner.stream(this, null, PortFit.factsScript(port), null, 30000);
+                if (f.err.length() > 0) { fail(app, id, "Core could not read port " + port + "'s preset in Termux: " + f.err); return; }
+                PhoneReader.lease(this, "turbo", true, null);
+                JSONObject ph = PhoneReader.latest();
+                for (int i = 0; ph == null && i < 16; i++) { Thread.sleep(500); ph = PhoneReader.latest(); }   /* the first reading takes a moment */
+                long avail = ph == null ? -1 : ph.optLong("memAvail", -1) / 1024;
+                Turbo.Plan plan = Turbo.on(f.text, avail, Runtime.getRuntime().availableProcessors(), true, new Fit.Policy());
+                if (!plan.ok) { fail(app, id, plan.why); return; }
+                put(this, app, id, "running", "turbo", "Restarting port " + port + " with Turbo: this takes 1 to 4 minutes. " + plan.words(), 0, "", System.currentTimeMillis() - t0);
+                TermuxRunner.Streamed set = TermuxRunner.stream(this, null, Turbo.onScript(plan), null, 30000);
+                if (!set.text.contains("TURBO-SET " + port)) { fail(app, id, "Turbo was not set, and the preset is as it was: " + last(set.text, set.err)); return; }
+                boolean up = wakeWait(app, id, port, engine(), tried);
+                long s = (System.currentTimeMillis() - t0 + 500) / 1000;
+                put(this, app, id, up ? "done" : "error", "turbo", "Turbo is on. " + plan.words() + (up ? " Port " + port + " answered again after " + s + " s." : ""), 0,
+                    up ? "" : "Port " + port + " did not answer after the restart: " + String.join("; ", tried) + ". Turn Turbo off to go back.", System.currentTimeMillis() - t0);
+                end(app, id);
+            } catch (Throwable t) { fail(app, id, "Turbo stopped: " + t); }
+        });
+    }
+    private static String last(String text, String err) {
+        if (err != null && err.length() > 0) return err;
+        String[] l = (text == null ? "" : text.trim()).split("\n");
+        return l.length == 0 ? "no answer" : l[l.length - 1];
     }
 
     /* ---------------------------------------------------------------- Termux jobs */

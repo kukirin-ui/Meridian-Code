@@ -28,3 +28,13 @@ Changes from the old code, each on purpose:
 4. The reranker's idle minutes used to be copied from the search index's settings in Chat; that belongs to search-index and is not here.
 
 golden/run.sh records the old Residency's answers (with ModelGate, ModelRoles, WorkUrls, PortRules, Ports, unchanged).
+
+## Aurora's Turbo
+
+Turbo.java decides Turbo for the port Aurora's job routes to now: THREADS and CORES become every core of the phone, NGL
+99, and CTX the largest of 65,536, 49,152, 32,768, 24,576, 16,384, 12,288, 8,192 and 4,096 (never below the preset's own)
+that the one Fit allows, with the memory the running server holds counted as free for its restart. It writes the Termux
+lines: the preset's own values are kept in ~/.meridian/state/engine-residency-manager/turbo-PORT.env, each key goes
+through engine/port-preset's change.sh, and the port is stopped so Core starts it again. Off puts the kept values back.
+Core's WorkService (kind "turbo") runs them and restarts the port; Core › Aurora and Aurora's window have the switch.
+
