@@ -29,6 +29,7 @@ public final class NullPhone {
     }
 
     @JavascriptInterface public void haptic() { device.haptic(); }
+    @JavascriptInterface public void hapticKind(String kind) { device.haptic(kind); }
     @JavascriptInterface public void copy(String text) { device.clip(text); }
     @JavascriptInterface public void hideKeyboard() { device.hideKeyboard(); }
 

@@ -33,3 +33,6 @@ What this station must always and never do, and what checks each rule.
    (total), Stop when the engine handed its own stop (onStop), and how it ended. The first run on the phone asks once,
    after one sentence why (Android 13+).  
    Checked by: node tools/test_stations.js front/steps (noticetest.js)
+8. A tap on the pill is felt as a light tap, a run's end as a confirm (done) or a reject (failed), through the app's phone
+   bridge; Android's own touch-feedback setting decides whether it is felt.  
+   Checked by: node tools/test_stations.js front/steps (haptictest.js)

@@ -91,6 +91,7 @@ public final class GamingPhone {
     @JavascriptInterface public void openDeviceSettings(String which) { apps.openDeviceSettings(which); }
     @JavascriptInterface public void clip(String text) { device.clip(text); }
     @JavascriptInterface public void haptic() { device.haptic(); }
+    @JavascriptInterface public void hapticKind(String kind) { device.haptic(kind); }
     @JavascriptInterface public void hideKeyboard() { device.hideKeyboard(); }
     @JavascriptInterface public void showKeyboard() { device.showKeyboard(); }
     @JavascriptInterface public String killerList() { return killer.killerList(); }

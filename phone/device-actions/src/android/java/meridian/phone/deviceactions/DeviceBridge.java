@@ -19,6 +19,13 @@ public final class DeviceBridge {
     /** a short tap feel (HapticFeedbackConstants.KEYBOARD_TAP) */
     public void haptic() { act.runOnUiThread(() -> { if (web != null) web.performHapticFeedback(3); }); }
 
+    /** J7 a run's end: "done" a confirm feel, "failed" a reject feel (Android 11+; before that the short tap). Android's
+        own touch-feedback setting decides whether it is felt at all */
+    public void haptic(String kind) {
+        final int c = android.os.Build.VERSION.SDK_INT >= 30 && "done".equals(kind) ? 16 : android.os.Build.VERSION.SDK_INT >= 30 && "failed".equals(kind) ? 17 : 3;
+        act.runOnUiThread(() -> { if (web != null) web.performHapticFeedback(c); });
+    }
+
     public void hideKeyboard() {
         act.runOnUiThread(() -> {
             if (web == null) return;
