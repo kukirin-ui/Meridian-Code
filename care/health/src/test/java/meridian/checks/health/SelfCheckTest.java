@@ -44,7 +44,11 @@ public class SelfCheckTest {
         assertNull("nothing missing, so setup may run", SelfCheck.termuxStep(true, true, true, true));
         SelfCheck.Facts none = healthy();
         none.termuxInstalled = false;
-        assertEquals("not installed is only that step", List.of(), ids(SelfCheck.look(none)));
+        List<SelfCheck.Finding> noTermux = SelfCheck.look(none);
+        assertEquals("not installed is its own finding, with the one-tap setup", List.of("termux-missing"), ids(noTermux));
+        assertEquals("Termux is not installed.", noTermux.get(0).title);
+        assertTrue(noTermux.get(0).fix.contains("Android asks you to confirm"));
+        assertFalse("installing asks first: Core never does it by itself", noTermux.get(0).auto);
         SelfCheck.Facts permOnly = healthy();
         permOnly.termuxPermitted = false;
         assertEquals(List.of("termuxperm"), ids(SelfCheck.look(permOnly)));
@@ -52,7 +56,10 @@ public class SelfCheckTest {
         f.externalApps = false;
         assertEquals("the job's refusal is its own finding", List.of("external"), ids(SelfCheck.look(f)));
         f.termuxApi = false; f.externalApps = true;
-        assertEquals(List.of("termuxapi"), ids(SelfCheck.look(f)));
+        f.setup = List.of(new SelfCheck.SetupStep("termuxsetup", "Termux's part", "done", "", ""), new SelfCheck.SetupStep("termux", "Termux", "needs", "termuxapi", ""));
+        List<SelfCheck.Finding> noApi = SelfCheck.look(f);
+        assertEquals("setup's own Termux step is not said twice", List.of("termuxapi"), ids(noApi));
+        assertTrue(noApi.get(0).fix.contains("Termux:API") && !noApi.get(0).auto);
     }
 
     @Test public void anInventoryItemThatIsNotOkIsASetupFinding() {
@@ -144,5 +151,67 @@ public class SelfCheckTest {
         assertNull(x.fix); assertTrue(x.where.contains("empty the trash"));
         f.searchUp = false;   /* search down is its own finding; the index waits */
         assertEquals(List.of(), ids(SelfCheck.look(f)));
+    }
+
+    /* L: each thing that can be missing at start is said in plain words, with a repair or where to tap */
+    @Test public void setupSaysWhatIsMissing() {
+        SelfCheck.Facts f = healthy();
+        f.inventory = List.of(
+            new String[] { "pkg:git", "missing", "Downloads source code. git is not installed." },
+            new String[] { "model:embedding", "missing", "Qwen3-Embedding-0.6B-Q8_0.gguf is not on the phone." },
+            new String[] { "pkg:python", "ok", "python is installed." });
+        SelfCheck.Finding s = SelfCheck.look(f).get(0);
+        assertEquals("setup", s.id);
+        assertEquals("Setup is not finished (2 items)", s.title);
+        assertEquals("Downloads source code. git is not installed; Qwen3-Embedding-0.6B-Q8_0.gguf is not on the phone. The steps are listed in Setup.", s.why);
+        assertTrue("setup is safe to continue by itself", s.auto);
+    }
+
+    @Test public void aPortWhoseModelIsGoneIsItsOwnFinding() {
+        SelfCheck.Facts f = healthy();
+        f.inventory = List.<String[]>of(new String[] { "portmodel:8081", "missing", "Seat 2 (8081): MiniCPM.gguf is not on the phone." });
+        List<SelfCheck.Finding> out = SelfCheck.look(f);
+        assertEquals("not a setup item: the owner chose that model", List.of("portmodel:8081"), ids(out));
+        assertEquals("A model port has no model: 8081.", out.get(0).title);
+        assertTrue(out.get(0).why.startsWith("Seat 2 (8081): MiniCPM.gguf is not on the phone. "));
+        assertNull("only the owner can put it back", out.get(0).fix);
+        assertTrue(out.get(0).where.contains("Core › Boot › Model ports"));
+    }
+
+    @Test public void notificationsOffIsSaid() {
+        SelfCheck.Facts f = healthy();
+        f.notifications = false;
+        List<SelfCheck.Finding> out = SelfCheck.look(f);
+        assertEquals(List.of("notify"), ids(out));
+        assertEquals(1, out.get(0).level);
+        assertFalse("Android's own settings: the owner switches it", out.get(0).auto);
+        assertTrue(out.get(0).fix.contains("notification settings"));
+    }
+
+    @Test public void eachStartupGapHasItsFinding() {
+        /* the brief's list, one fact each: Termux, Termux:API, the permission, a package, the embedding model, a port's
+           model, a port that should answer, the search index, storage, notifications */
+        String[][] cases = {
+            { "termux", "termux-missing" }, { "api", "termuxapi" }, { "perm", "termuxperm" }, { "pkg", "setup" }, { "embedding", "setup" },
+            { "portmodel", "portmodel:8081" }, { "port", "world:8080" }, { "index", "index:resume" }, { "storage", "storage" }, { "notify", "notify" } };
+        for (String[] c : cases) {
+            SelfCheck.Facts f = healthy();
+            switch (c[0]) {
+                case "termux": f.termuxInstalled = false; break;
+                case "api": f.termuxApi = false; break;
+                case "perm": f.termuxPermitted = false; break;
+                case "pkg": f.inventory = List.<String[]>of(new String[] { "pkg:clang", "missing", "clang is not installed." }); break;
+                case "embedding": f.inventory = List.<String[]>of(new String[] { "model:embedding", "bad", "The embedding model does not match its checksum." }); break;
+                case "portmodel": f.inventory = List.<String[]>of(new String[] { "portmodel:8081", "missing", "x" }); break;
+                case "port": f.ports = List.of(new SelfCheck.Port(8080, "Main model", true, false, "connection refused")); break;
+                case "index": f.searchUp = true; f.indexFix = "resume"; f.indexProblem = "The build stopped at card 40."; break;
+                case "storage": f.survival = State.STORAGE_CRITICAL; break;
+                case "notify": f.notifications = false; break;
+                default: break;
+            }
+            List<String> got = ids(SelfCheck.look(f));
+            assertTrue(c[0] + " -> " + c[1] + ", got " + got, got.contains(c[1]));
+            for (SelfCheck.Finding x : SelfCheck.look(f)) assertTrue(c[0] + ": a fix or where to tap", x.fix != null || x.where != null);
+        }
     }
 }

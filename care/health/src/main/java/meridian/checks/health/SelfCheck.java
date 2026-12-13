@@ -54,6 +54,10 @@ public final class SelfCheck {
         m.put("search", "Start search by meaning again in Termux and wait until it answers");
         m.put("termuxagain", "Run Termux's part of setup again: it reinstalls what is missing (models already on the phone stay)");
         m.put("setup", "Continue setup: a damaged download is fetched again and checked");
+        m.put("termux-missing", "Set up Termux: Core downloads Termux and Termux:API from Termux's GitHub, checks them, and Android asks you to confirm each install");
+        m.put("termuxapi", "Get Termux:API: Core downloads it from Termux's GitHub, checks it, and Android asks you to confirm the install");
+        m.put("termuxperm", "Allow Core to run commands in Termux: Android asks you");
+        m.put("notify", "Open Android's notification settings for Core, where you allow them");
         m.put("world", "Start this model server again with its own settings");
         m.put("index:resume", "Go on with the search index's build where it stopped");
         m.put("index:fresh", "Build the search index again from the start");
@@ -102,8 +106,11 @@ public final class SelfCheck {
         public List<Port> ports = List.of();
         public Trip trip;
         public List<String> folders = List.of();
-        /** setup's inventory: each row is id, state, words. missing, bad and old are findings; their repair is setup */
+        /** setup's inventory: each row is id, state, words. missing, bad and old are findings; their repair is setup.
+         *  A port's own model (portmodel:PORT, the file its preset names) is the owner's choice: its own finding */
         public List<String[]> inventory = List.of();
+        /** Android lets Core show notifications (Android 13+: the permission; before: the app's notification switch) */
+        public boolean notifications = true;
     }
 
     /* ---------------------------------------------------------------- what is wrong now */
@@ -132,20 +139,33 @@ public final class SelfCheck {
         /* 4 setup: one finding while it is not finished. The items stay listed only in Setup. */
         boolean termuxReady = false;
         int open = 0;
+        List<String> what = new ArrayList<>();
         for (SetupStep s : f.setup) {
             if ("termuxsetup".equals(s.id) && "done".equals(s.state)) termuxReady = true;
             if ("done".equals(s.state) || "running".equals(s.state) || "optional".equals(s.state)) continue;
             if ("permission".equals(s.detail) || "external".equals(s.detail)) continue;
-            open++;
+            if ("termux".equals(s.id) && ("termux".equals(s.detail) || "termuxapi".equals(s.detail))) continue;   /* their own findings below */
+            open++; if (!s.title.isEmpty()) what.add(s.title);
         }
+        List<String[]> portModels = new ArrayList<>();
         for (String[] row : f.inventory) {
             if (row == null || row.length < 2) continue;
             String st = row[1];
-            if ("missing".equals(st) || "bad".equals(st) || "old".equals(st)) open++;
+            if (!("missing".equals(st) || "bad".equals(st) || "old".equals(st))) continue;
+            if (row[0] != null && row[0].startsWith("portmodel:")) { portModels.add(row); continue; }
+            open++; if (row.length > 2 && row[2] != null && !row[2].isEmpty()) what.add(row[2].replaceAll("\\.$", ""));
         }
         if (open > 0)
             out.add(new Finding("setup", 2, "Setup is not finished (" + open + (open == 1 ? " item)" : " items)"),
-                "The steps are listed in Setup.", "Continue setup", true, "setup"));
+                (what.isEmpty() ? "" : String.join("; ", what.subList(0, Math.min(4, what.size()))) + (what.size() > 4 ? "; and " + (what.size() - 4) + " more" : "") + ". ")
+                    + "The steps are listed in Setup.", "Continue setup", true, "setup"));
+        /* 4b a model a port should run is not on the phone: the owner chose it, so only the owner can put it back */
+        for (String[] row : portModels) {
+            String port = row[0].substring("portmodel:".length());
+            out.add(new Finding("portmodel:" + port, 2, "A model port has no model: " + port + ".",
+                (row.length > 2 && row[2] != null ? row[2] + " " : "") + "Jobs for this port go to another seat or wait until it has one.", null, false,
+                "Core › Boot › Model ports: pick a model that is on the phone, or download it again"));
+        }
         /* 5 search by meaning, only once Termux's part is set up, only when starting it failed */
         if (termuxReady && !f.searchWhy.isEmpty() && !f.searchUp)
             out.add(new Finding("search", 2, "Search by meaning could not be started.", "Core keeps it running by itself; " + (f.searchWhy.matches("(?s).*[A-Za-z0-9].*")
@@ -158,12 +178,15 @@ public final class SelfCheck {
             out.add(new Finding(id, 1, "The search index needs a fix.", f.indexProblem + " Plain word search works meanwhile.", fix,
                 fix != null && !"index:fresh".equals(id), fix == null ? "Core › Boot › Models: empty the trash, then look again" : null));
         }
-        /* 6 Termux's run permission */
+        /* 6 Termux itself, Termux:API and Termux's run permission */
+        if (!f.termuxInstalled)
+            out.add(new Finding("termux-missing", 2, "Termux is not installed.", "Models, search and Parallel's sandbox all run in Termux, so they wait until it is there.",
+                FIX_TEXT.get("termux-missing"), false, "Core › Setup › Set up Termux"));
         if (f.termuxInstalled && !f.termuxApi)
-            out.add(new Finding("termuxapi", 2, "Termux:API is not installed.", "Phone features need Termux:API, from the same place as Termux.", null, false,
-                "Settings › Meridian setup › Get Termux:API (F-Droid)"));
+            out.add(new Finding("termuxapi", 2, "Termux:API is not installed.", "Phone features need Termux:API, from the same place as Termux.", FIX_TEXT.get("termuxapi"), false,
+                "Core › Setup › Set up Termux"));
         if (f.termuxInstalled && !f.termuxPermitted)
-            out.add(new Finding("termuxperm", 2, "Core may not start Termux jobs.", "Models, search and Parallel's sandbox all run in Termux.", null, false,
+            out.add(new Finding("termuxperm", 2, "Core may not start Termux jobs.", "Models, search and Parallel's sandbox all run in Termux.", FIX_TEXT.get("termuxperm"), false,
                 "Android Settings › Apps › Meridian Core › Permissions › Additional permissions › Run commands in Termux"));
         if (f.termuxInstalled && f.termuxPermitted && f.termuxApi && !f.externalApps)
             out.add(new Finding("external", 2, "Termux is not accepting commands from other apps.",
@@ -201,6 +224,11 @@ public final class SelfCheck {
         if (f.trip != null && !f.trip.ok && f.termuxInstalled && f.termuxPermitted)
             out.add(new Finding("termux", 2, "A test job through Termux did not come back.", "Every model, search and sandbox job goes this way. " + plainWhy(f.trip.out),
                 null, false, "Open Termux once so Android lets it run, then look again"));
+        /* new: notifications. Long work and repairs say their progress there; without them only the app shows it */
+        if (!f.notifications)
+            out.add(new Finding("notify", 1, "Core may not show notifications.",
+                "Long work (the Coder, the Fixer, the Lab, Media) and Core's repairs tell you their progress in a notification; without it you see it only in the app.",
+                FIX_TEXT.get("notify"), false, "Android Settings › Apps › Meridian Core › Notifications"));
         /* new: the phone's folder */
         if (!f.folders.isEmpty())
             out.add(new Finding("folders", 1, f.folders.size() == 1 ? "One thing in Meridian's folder is out of place." : f.folders.size() + " things in Meridian's folder are out of place.",

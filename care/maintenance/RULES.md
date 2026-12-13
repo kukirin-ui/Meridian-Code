@@ -21,3 +21,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :care:maintenance:test (CareRunTest onlyOldFilesGo, proofsAndTermuxAnswer)
 3. The script it fetches is the maintenance script and nothing else.  
    Checked by: gradle :care:maintenance:test (SearchStarterTest theFetchedFileIsTheMaintenanceScript)
+4. Termux missing and Termux:API missing are repaired by Core's one-tap Termux install (Android asks the owner to confirm
+   each install); notifications open Android's notification settings for Core; Termux's permission is asked on Core's
+   own screen. None of these runs by itself.  
+   Checked by: SelfCheckTest (each is auto false); Maintenance (src/android, compiled with Core; no JVM test)

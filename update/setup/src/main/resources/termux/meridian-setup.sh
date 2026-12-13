@@ -199,6 +199,15 @@ inventory_line() {
   # the daily learning merge (library/learn-merge), installed with the engine scripts; it needs python3
   if [ -f "$M/engine/learn-merge/script/merge.py" ] && command -v python3 >/dev/null 2>&1; then state=ok; else state=missing; fi
   items+=("{\"id\":\"engine:learn-merge\",\"state\":\"$state\"}")
+  # each port's own model: the file its preset names (the owner's choice) must be on the phone; a port with no MODEL is skipped
+  local pf pm pp
+  for pf in "$M"/ports/*/preset.env; do
+    [ -f "$pf" ] || continue
+    pm=$(sed -n "s/^MODEL='\([^']*\)'.*/\1/p" "$pf" | head -n 1); [ -n "$pm" ] || continue
+    pp=$(basename "$(dirname "$pf")")
+    if [ -s "$pm" ]; then state=ok; else state=missing; fi
+    items+=("{\"id\":\"portmodel:$(jesc "$pp")\",\"state\":\"$state\",\"file\":\"$(jesc "$pm")\"}")
+  done
   local old_json="[" first=1 o list
   list=$(
     if [ -d "$HOME/.termux/boot" ]; then

@@ -26,3 +26,9 @@ What this station must always and never do, and what checks each rule.
    Checked by: CarriedTest.coreRepairsByItselfOnlyWhenAllowed, HealthSameAsOldTest.rulesSummaryShownAndFixes.
 5. A model port that was not started is not a problem; the Termux bridge is judged only when Termux may run.  
    Checked by: SelfCheckTest.portsNotStartedAreNotProblems, theBridgeIsCheckedOnlyWhenTermuxMayRun.
+6. Each thing that can be missing at start is said in plain words, with a repair that asks first or where to tap:
+   Termux (Set up Termux), Termux:API (the same), Termux's permission (Allow: Android's prompt), a package or the
+   embedding model (Setup names them), a port whose model file is gone (only the owner can choose another), a port that
+   should answer and does not, the search index, storage, and notifications. Setup's own Termux step is not said twice.  
+   Checked by: SelfCheckTest.eachStartupGapHasItsFinding, setupSaysWhatIsMissing, aPortWhoseModelIsGoneIsItsOwnFinding,
+   notificationsOffIsSaid, eachTermuxGapIsItsOwnStep

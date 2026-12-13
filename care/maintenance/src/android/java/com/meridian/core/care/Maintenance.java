@@ -108,6 +108,11 @@ public final class Maintenance {
         try { c.getPackageManager().getPackageInfo("com.termux.api", 0); f.termuxApi = true; } catch (Throwable notInstalled) { f.termuxApi = false; }
         f.termuxPermitted = c.checkSelfPermission("com.termux.permission.RUN_COMMAND") == PackageManager.PERMISSION_GRANTED;
         f.externalApps = MeridianSetup.externalApps(c);
+        try {   /* Android 13+: the permission; before that, the app's own notification switch */
+            android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            f.notifications = (android.os.Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED)
+                && (nm == null || nm.areNotificationsEnabled());
+        } catch (Throwable ignored) { f.notifications = true; }
         f.searchWhy = prefs(c).getString("searchWhy", ""); f.searchUp = searchUp();
         if (f.searchUp) try {   /* the search server's own reading of its build log (CorePorts.search: 8086's /health) */
             JSONObject b = new JSONObject(com.meridian.core.work.CorePorts.search(c)).optJSONObject("build");
@@ -257,6 +262,17 @@ public final class Maintenance {
             }
             String note; boolean searchLoading = false;
             if ("termuxagain".equals(id)) { MeridianSetup.redoTermux(c); note = "Termux's part runs again"; }
+            /* one tap; Android asks the owner to confirm each install (update/setup TermuxInstall) */
+            else if ("termux-missing".equals(id) || "termuxapi".equals(id)) {
+                JSONObject t = new JSONObject(com.meridian.port.TermuxInstall.start(c));
+                if (!t.optBoolean("ok", true)) return r.put("ok", false).put("why", t.optString("why", "the install did not start"));
+                note = "Termux's install started; Android asks you to confirm it";
+            }
+            else if ("termuxperm".equals(id)) return r.put("ok", false).put("why", "Android asks for this on Core's own screen: Core › Health › Allow");
+            else if ("notify".equals(id)) {
+                c.startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", c.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                note = "Android's notification settings for Core are open";
+            }
             else if ("setup".equals(id) || id.startsWith("inv:")) { MeridianSetup.tick(c, false); note = "setup continues"; }
             else if ("storage".equals(id) || "care".equals(id)) { Caretaker.run(c, false, true); note = "upkeep ran"; }
             else if ("recovery".equals(id) || "degraded".equals(id) || "deepcheck".equals(id)) { note = "deep check: " + Survival.deepCheck(c).get("state"); }
@@ -277,7 +293,8 @@ public final class Maintenance {
             else return r.put("ok", false).put("why", "Core has no repair for this; see where to tap");
             Boolean still = Boolean.FALSE;
             if (id.startsWith("setup:")) still = !note.startsWith("done");
-            else if ("termuxagain".equals(id) || "setup".equals(id) || id.startsWith("inv:") || id.startsWith("index:") || searchLoading) still = null;   /* started; the next look decides */
+            else if ("termuxagain".equals(id) || "setup".equals(id) || id.startsWith("inv:") || id.startsWith("index:") || searchLoading
+                || "termux-missing".equals(id) || "termuxapi".equals(id) || "notify".equals(id)) still = null;   /* started (the owner confirms in Android); the next look decides */
             else for (Finding f : look(c)) if (f.id.equals(id)) still = Boolean.TRUE;
             Recovery.Outcome o = Recovery.of(true, false, false, true, still);
             boolean ok = o == Recovery.Outcome.PASS;

@@ -461,8 +461,14 @@
     var fix = it.fix == null ? "" : String(it.fix);
     var sentence = why;
     if (fix && sentence.indexOf(fix) < 0) sentence = sentence ? sentence + " " + fix : fix;
+    /* no repair of its own: it says where the owner does it (SelfCheck's "where") */
+    if (!fix && it.where && it.where !== "setup") sentence = (sentence ? sentence + " " : "") + "Where: " + it.where + ".";
     var acts = "";
-    if (!parked && it.fix != null) acts += '<button type="button" class="tw-b pri" data-repair="' + esc(it.id) + '">Repair</button>';
+    /* the start-up check's own one-tap fixes (care/health SelfCheck): Termux's install with its steps, and Android's own
+       permission prompt; each asks the owner in Android first */
+    if (!parked && (it.id === "termux-missing" || it.id === "termuxapi")) acts += '<button type="button" class="tw-b pri" data-termux-install="1">Set up Termux</button>';
+    else if (!parked && it.id === "termuxperm") acts += '<button type="button" class="tw-b pri" data-permit="1">Allow</button>';
+    else if (!parked && it.fix != null) acts += '<button type="button" class="tw-b pri" data-repair="' + esc(it.id) + '">Repair</button>';
     if (!parked && it.where === "setup") acts += '<button type="button" class="tw-b" data-go="setup">Setup</button>';
     if (!parked) acts += '<button type="button" class="tw-b" data-leave="' + esc(it.id) + '">Leave it</button>';
     var h = TW().finding(it.title || it.id, sentence, acts);
