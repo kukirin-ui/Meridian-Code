@@ -27,7 +27,7 @@
             <data android:scheme="https"/>
         </intent>
     </queries>
-    <application android:allowBackup="true" android:dataExtractionRules="@xml/data_extraction_rules" android:enableOnBackInvokedCallback="false" android:extractNativeLibs="false" android:fullBackupContent="@xml/backup_rules" android:hardwareAccelerated="true" android:icon="@drawable/ic_launcher" android:label="NullCloud" android:networkSecurityConfig="@xml/network_security_config" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+    <application android:allowBackup="true" android:dataExtractionRules="@xml/data_extraction_rules" android:enableOnBackInvokedCallback="true" android:extractNativeLibs="false" android:fullBackupContent="@xml/backup_rules" android:hardwareAccelerated="true" android:icon="@drawable/ic_launcher" android:label="NullCloud" android:networkSecurityConfig="@xml/network_security_config" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="true" android:hardwareAccelerated="true" android:launchMode="singleTask" android:name="com.meridian.shell.MainActivity" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

@@ -36,7 +36,7 @@
         <package android:name="com.termux"/>
     </queries>
 
-    <application
+    <application android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:name="com.meridian.core.CoreApp"
