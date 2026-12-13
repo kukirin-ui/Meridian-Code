@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "lab",
+ "id": "labs-runner",
+ "name": "Labs runner",
+ "kind": "script",
+ "state": "built",
+ "purpose": "Work a phone cannot do, on GitHub, started by Parallel's Labs: a virtual Android phone booted and tested on the KVM runner, and the Android Common Kernel built for this phone's branch; each run's results.json comes back to Labs.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "What a phone cannot do runs on GitHub, started from Parallel's Labs: a virtual Android phone is booted and tested (boot time, services, SELinux, crashes, ANRs, packages, a second boot), or the Android Common Kernel is built for your phone's branch; the results come back into Labs."
+}

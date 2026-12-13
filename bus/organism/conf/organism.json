@@ -1766,6 +1766,19 @@
    "category": "processor"
   },
   {
+   "id": "lab/labs-runner",
+   "name": "Labs runner",
+   "kind": "script",
+   "state": "built",
+   "home": "parallel",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Work a phone cannot do, on GitHub, started by Parallel's Labs: a virtual Android phone booted and tested on the KVM runner, and the Android Common Kernel built for this phone's branch; each run's results.json comes back to Labs.",
+   "depends": [],
+   "category": "processor"
+  },
+  {
    "id": "lab/repro",
    "name": "Repro",
    "kind": "service",
