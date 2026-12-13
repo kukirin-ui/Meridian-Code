@@ -42,6 +42,7 @@
   "fixer/checks"
  ],
  "web_after": [
+  "steps",
   "third/themes"
  ],
  "found": [],

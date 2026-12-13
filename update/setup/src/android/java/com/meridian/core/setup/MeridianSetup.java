@@ -243,7 +243,8 @@ public final class MeridianSetup {
         synchronized (state) {
             try {
                 JSONArray lines = new JSONArray(), old = new JSONArray();
-                for (Inventory.Step s : inv.steps()) lines.put(new JSONObject().put("id", s.id).put("state", s.state).put("words", s.words));
+                for (Inventory.Step s : inv.steps(Inventory.plain(resource(c, "packages.json")))) lines.put(new JSONObject().put("id", s.id).put("state", s.state).put("words", s.words));
+                state.put("download", inv.download == null ? JSONObject.NULL : inv.download);
                 for (Inventory.Old o : inv.old) old.put(new JSONObject().put("path", o.path).put("what", o.what).put("bytes", o.bytes));
                 state.put("lines", lines).put("old", old).put("bundle", inv.bundle == null ? JSONObject.NULL : inv.bundle).put("ready", inv.ready(String.valueOf(VERSION)));
                 state.remove("why");

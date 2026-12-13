@@ -65,7 +65,10 @@
     if (g) return { gate: g, ready: false };
     return {
       lines: [
-        { id: "pkg:llama-cpp", state: "ok", words: "llama-cpp is installed (0.0.1)." },
+        { id: "pkg:llama-cpp", state: "ok", words: "Runs the AI models on the phone. llama-cpp is installed (0.0.1)." },
+        { id: "pkg:python", state: "ok", words: "Runs Meridian's search and helper scripts. python is installed (3.12.0)." },
+        { id: "pkg:shaderc", state: "missing", words: "Lets the models use the graphics chip (Vulkan): compiles its shaders. shaderc is not installed." },
+        { id: "pkg:clinfo", state: "missing", words: "Checks what the graphics chip offers over OpenCL. clinfo is not installed." },
         { id: "model:embedding", state: "missing", words: "Qwen3-Embedding-0.6B-Q8_0.gguf is not on the phone." },
         { id: "bin:8080", state: "ok", words: "The main build is installed." },
         { id: "bin:8082", state: "old", words: "The cpu build is out of date." },
@@ -73,7 +76,7 @@
         { id: "search:up", state: "down", words: "Search does not answer." },
         { id: "termux:api", state: "ok", words: "Termux:API is installed." }
       ],
-      old: mockOld.slice(),
+      old: mockOld.slice(), download: 9122816,
       ready: qv("ready") === "1"
     };
   }
@@ -94,6 +97,7 @@
       { id: "memory", title: "Memory Architecture", rows: [{ k: "RAM (the kernel's total)", v: "11,264 MB", src: "sys" }, { k: "RAM type", v: "", src: "none" }] }
     ], props: { "ro.soc.model": "s5e9965", "ro.product.model": "SM-S942B" }, features: "fp asimd asimddp i8mm bf16 sve2 sme2" };
   var mockTurbo = { n: 0, on: false, job: "", id: "" };
+  var mockTx = { n: 0 };
   var mockT0 = Date.now(), mockTheme = null, mockAu = { enabled: true, on: false, permission: true, wake: { on: true, high: false, status: "off" }, voice: { ready: true, speaking: false, bargeIn: true }, learning: true, revision: 4, pending: 2,
     models: { ears: { title: "Her ears (speech to text)", ready: true, mb: 70 }, wake: { title: "Wake word", ready: true, mb: 4 }, voice: { title: "Her voice", ready: false, mb: 64 } } };
   function mockTlm() {
@@ -123,6 +127,18 @@
         nullcloud: { status: "not seen", synced: false, why: "", seen: 0, version: "", mods: [], miss: [] }
       }
     };
+    else if (method === "termux.install") { mockTx.n = 0; r = { ok: true }; }
+    else if (method === "termux.install.state") {
+      var all = [{ title: "Termux: the newest release", state: "done", words: "termux-app_v0.118.3+github-debug_arm64-v8a.apk (v0.118.3), 35.1 MB." },
+        { title: "Termux: download", state: "done", words: "Checked: its SHA-256 is the one the release publishes." },
+        { title: "Termux: install", state: "done", words: "Termux is installed." },
+        { title: "Termux:API: the newest release", state: "done", words: "termux-api-app_v0.53.0+github.debug.apk (v0.53.0), 8.6 MB." },
+        { title: "Termux:API: download", state: "done", words: "Checked: its SHA-256 is the one the release publishes." },
+        { title: "Termux:API: install", state: "done", words: "Termux:API is installed." },
+        { title: "Termux is ready", state: "done", words: "Termux and Termux:API are installed." }];
+      mockTx.n = Math.min(all.length, mockTx.n + 3);
+      r = { ok: true, running: mockTx.n < all.length, result: mockTx.n < all.length ? "" : "ready", steps: all.slice(0, mockTx.n), termux: false, api: false, canInstall: true };
+    }
     else if (method === "setup.state" || method === "setup.check") r = mockSetup();
     else if (method === "setup.permit") r = { ok: true };
     else if (method === "setup.removeOld") {

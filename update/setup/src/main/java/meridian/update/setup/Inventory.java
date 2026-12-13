@@ -25,6 +25,8 @@ public final class Inventory {
     public final String bundle;
     public final List<Item> items;
     public final List<Old> old;
+    /** what the packages still to install would download, in bytes, as apt measured it; null when apt could not say */
+    public Long download;
 
     public static final class Item {
         public final String id, state, have, want, file, sha;
@@ -67,7 +69,9 @@ public final class Inventory {
                 JSONObject x = b.getJSONObject(i);
                 old.add(new Old(x.getString("path"), x.getString("what"), x.getLong("bytes")));
             }
-            return new Inventory(o.getInt("schema"), o.isNull("bundle") ? null : o.getString("bundle"), items, old);
+            Inventory inv = new Inventory(o.getInt("schema"), o.isNull("bundle") ? null : o.getString("bundle"), items, old);
+            inv.download = o.has("download") && !o.isNull("download") ? Long.valueOf(o.getLong("download")) : null;
+            return inv;
         } catch (JSONException e) { throw new IllegalArgumentException(e.getMessage()); }
     }
 
@@ -88,10 +92,31 @@ public final class Inventory {
     }
 
     /** every item, ok or not, as the page lists it */
-    public List<Step> steps() {
+    public List<Step> steps() { return steps(Map.of()); }
+
+    /** the steps with each package's plain words in front (packages.json beside the setup script) */
+    public List<Step> steps(Map<String, String> plain) {
         List<Step> out = new ArrayList<>();
-        for (Item i : items) out.add(new Step(i.id, i.state, words(i)));
+        for (Item i : items) {
+            String p = i.id != null && i.id.startsWith("pkg:") ? plain.get(i.id.substring(4)) : "termux:api".equals(i.id) ? plain.get("termux-api") : null;
+            out.add(new Step(i.id, i.state, p == null ? words(i) : p + ". " + words(i)));
+        }
         return out;
+    }
+
+    /** packages.json: every package's plain words (the setup list and the ones added only when needed) */
+    public static Map<String, String> plain(String packagesJson) {
+        Map<String, String> m = new LinkedHashMap<>();
+        if (packagesJson == null) return m;
+        try {
+            JSONObject o = new JSONObject(packagesJson);
+            for (String part : new String[] { "setup", "when_needed" }) {
+                JSONObject x = o.optJSONObject(part);
+                if (x == null) continue;
+                for (java.util.Iterator<String> k = x.keys(); k.hasNext(); ) { String n = k.next(); m.put(n, x.getString(n)); }
+            }
+        } catch (JSONException e) { return m; }
+        return m;
     }
 
     /** missing, bad or old: what setup still has to do. A partial index and a search that is down are not these. */

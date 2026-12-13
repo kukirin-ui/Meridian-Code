@@ -33,7 +33,7 @@ function page(search) {
     return { value: tag[1] === "textarea" ? tag[2].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : v };
   };
   const document = { readyState: "complete", documentElement: root, addEventListener(t, f) { if (t === "click") clicks = f; else inputs[t] = f; }, getElementById(id) { return id === "page" ? pageEl : null; }, querySelector: query };
-  const c = { console, document, location: { search }, navigator: {}, localStorage: { getItem(k) { return k in store ? store[k] : null; }, setItem(k, v) { store[k] = String(v); } }, setTimeout, clearTimeout };
+  const c = { console, document, location: { search }, navigator: {}, localStorage: { getItem(k) { return k in store ? store[k] : null; }, setItem(k, v) { store[k] = String(v); } }, setTimeout, clearTimeout, setInterval, clearInterval };
   c.window = c; c.globalThis = c; vm.createContext(c);
   /* the theme module itself needs a real page; this stand-in publishes through the same MeridianData.pub the page hands it */
   c.MeridianTheme = Object.assign({}, engine(), { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, preview() { } });
@@ -220,6 +220,20 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Turbo is on\. Port 8080: 10 threads on cores 0-9, all layers on the GPU, context 32768/.test(t.html()), "On: Core's answer says what it set and how long the restart took", (t.html().match(/Turbo is[^<]{0,120}/) || [""])[0]);
   t.c.click("data-au-turbo", "off"); await wait();
   ok(/Turbo is off: port 8080 runs with its own preset again/.test(t.html()), "Off: the port's own preset again");
+  /* Setup's packages in plain words, with a mark each and the download apt measured */
+  const su = page("?mock=1");
+  su.c.coreView("setup"); await wait(); su.c.coreView("setup");
+  ok(/ordinary Termux packages from Termux\u2019s official repository\. To download: 8\.7 MB/.test(su.html()) && /Runs the AI models on the phone\. llama-cpp is installed/.test(su.html()) && /to install/.test(su.html()) && /installed/.test(su.html()),
+    "Setup lists the packages in plain words, says they are Termux's own, marks each, and gives the download", (su.html().match(/ordinary[^<]{0,140}/) || [""])[0]);
+  /* one tap: Termux and Termux:API from their GitHub releases, each step on the work-steps sheet */
+  const g = page("?mock=1&gate=termux");
+  const sheet = { steps: [], ends: [] };
+  g.c.MeridianSteps = { begin(engine, title) { sheet.begin = engine + " · " + title; return { step(kind, t, w) { sheet.steps.push({ kind, t, done: null }); return sheet.steps.length - 1; }, done(i, okk, w) { sheet.steps[i].done = okk; }, end(okk, sum) { sheet.ends.push([okk, sum]); } }; } };
+  ok(/data-termux-install="1"/.test(g.html()) && /Set up Termux/.test(g.html()) && /Android asks you to confirm each install/.test(g.html()), "Setup's Termux card has Set up Termux and says what Android will ask");
+  g.c.click("data-termux-install", "1");
+  await wait(); await wait(); await wait(); await wait(); await wait();
+  ok(sheet.begin === "Setup · Set up Termux" && sheet.steps.length === 7 && sheet.steps.every((x) => x.kind === "core" && x.done === true), "every step is on the work-steps sheet, each ended", JSON.stringify(sheet));
+  ok(sheet.ends.length === 1 && sheet.ends[0][0] === true && /Termux is ready\. Core's setup goes on/.test(g.html()), "it ends with Termux is ready, and Core's setup goes on", JSON.stringify(sheet.ends));
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();

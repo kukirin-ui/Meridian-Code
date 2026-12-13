@@ -155,6 +155,22 @@ public class InventoryTest {
         for (String[] row : Ports.MODELS) assertFalse("the setup script holds no port of its own", sh.contains(row[0]));
     }
 
+    /** every package setup installs has its plain line beside the script (packages.json), and the lines carry them */
+    @Test public void everyPackageHasItsPlainWords() throws Exception {
+        String script = Files.readString(Path.of(SCRIPT));
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^PKG_ORDER=\\(([^)]*)\\)").matcher(script);
+        assertTrue("PKG_ORDER is in the script", m.find());
+        java.util.Map<String, String> plain = Inventory.plain(Files.readString(Path.of("src/main/resources/termux/packages.json")));
+        List<String> missing = new ArrayList<>();
+        for (String p : m.group(1).trim().split("\\s+")) if (!plain.containsKey(p) || plain.get(p).isBlank()) missing.add(p);
+        if (!plain.containsKey("termux-api")) missing.add("termux-api");
+        assertEquals("a package with no plain line", List.of(), missing);
+        Inventory inv = Inventory.parse(sample());
+        assertEquals("Runs the AI models on the phone. llama-cpp is installed (0.0.1).", step(inv.steps(plain), "pkg:llama-cpp").words);
+        assertEquals("Lets Termux use phone features (battery, sensors, notifications). Termux:API is installed.", step(inv.steps(plain), "termux:api").words);
+        assertEquals(Long.valueOf(0), inv.download);
+    }
+
     /** the daily learning merge (library/learn-merge) is an inventory item: missing until setup installs it, then ok */
     @Test public void learnMergeIsAnItem() throws Exception {
         Path a = Files.createTempDirectory("setup-learn-new"), b = Files.createTempDirectory("setup-learn-ok");
