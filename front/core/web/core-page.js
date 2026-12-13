@@ -939,8 +939,9 @@
   }
   W.firstPanel = firstPanel;
   W.coreView = show;
-  /* long-press Core's icon: Health, Aurora; Core's Aurora tile opens "aurora" too (front/shell meridian-open.js) */
-  if (W.MeridianShortcut) W.MeridianShortcut.ready({ health: function () { W.coreView("health"); }, aurora: function () { if (W.MeridianAurora) W.MeridianAurora.open(); } });
+  /* long-press Core's icon: Health; "aurora" is Core's Aurora page, where AuroraOpen lands when no app on the phone
+     carries her window (Core's Aurora shortcut and tile go to that app first) (front/shell meridian-open.js) */
+  if (W.MeridianShortcut) W.MeridianShortcut.ready({ health: function () { W.coreView("health"); }, aurora: function () { W.coreView("aurora"); } });
   W.coreMode = function (m) { mode = m === "adv" ? "adv" : "ez"; draw(); };
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

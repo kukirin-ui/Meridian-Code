@@ -28,6 +28,8 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 
   /* each app: its shortcuts, its manifest, the screen each opens */
   const apps = { chat: ["newchat", "aurora"], parallel: ["coder", "fixer", "media"], core: ["health", "aurora"] };
+  /* the screens each page hands in: its shortcuts, and "aurora" in every app that carries her window (AuroraOpen) */
+  const screens = { chat: ["newchat", "aurora"], parallel: ["coder", "fixer", "media", "aurora"], core: ["health", "aurora"], gaming: ["aurora"], nullcloud: ["aurora"] };
   for (const name of Object.keys(apps)) {
     const xml = read("front/" + name + "/src/android/res/xml/shortcuts.xml");
     const ids = [...xml.matchAll(/android:shortcutId="([a-z]+)"/g)].map((m) => m[1]);
@@ -40,8 +42,29 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
       name + ": the launcher screen points Android to the shortcuts");
     const a = K.app(name);
     a.ctx.setTimeout = setTimeout; a.run("MeridianShortcut.ready()"); await tick();   /* the stand-in page's own timers never run */
-    ok(JSON.stringify(a.run("MeridianShortcut.names()")) === JSON.stringify(apps[name]), name + "'s page hands in a screen for every shortcut", JSON.stringify(a.run("MeridianShortcut.names()")));
+    ok(JSON.stringify(a.run("MeridianShortcut.names()")) === JSON.stringify(screens[name]), name + "'s page hands in a screen for every shortcut", JSON.stringify(a.run("MeridianShortcut.names()")));
   }
+  for (const name of ["gaming", "nullcloud"]) {
+    const a = K.app(name);
+    ok(JSON.stringify(a.run("MeridianShortcut.names()")) === JSON.stringify(screens[name]), name + "'s page opens Aurora's window when Core sends her there");
+  }
+  for (const name of ["chat", "parallel", "gaming", "nullcloud"]) {
+    const a = K.app(name);
+    a.ctx.setTimeout = setTimeout; a.run("MeridianShortcut.ready()"); await tick();
+    a.run("window.__au = 0; window.MeridianAurora = window.MeridianAurora || {}; MeridianAurora.open = function () { window.__au++; }; window.MeridianOpen = { take: function () { window.MeridianOpen.take = function () { return ''; }; return 'aurora'; } }; meridianOpen()");
+    ok(a.run("window.__au") === 1, name + ": meridian://open/aurora opens Aurora's window");
+  }
+
+  /* Core's Aurora shortcut and tile: her window where she lives */
+  const ao = read("front/core/src/android/java/com/meridian/core/AuroraOpen.java"), tile = read("front/core/src/android/java/com/meridian/core/AuroraTile.java");
+  const cm = read("front/core/src/android/AndroidManifest.xml");
+  ok(/HOSTS = \{ "com\.meridian\.chat", "com\.meridian\.parallel", "com\.meridian\.shell\.gaming", "com\.meridian\.nullcloud" \}/.test(ao) && /setClassName\(pkg, "com\.meridian\.shell\.MainActivity"\)/.test(ao) && /setClass\(this, CoreActivity\.class\)/.test(ao),
+    "AuroraOpen sends her to Chat, then Parallel, Gaming, NullCloud, else Core's Aurora page");
+  ok(/android:targetClass="com\.meridian\.core\.AuroraOpen" android:data="meridian:\/\/open\/aurora"/.test(read("front/core/src/android/res/xml/shortcuts.xml")), "Core's Aurora shortcut goes through AuroraOpen");
+  ok(/android:name="com\.meridian\.core\.AuroraTile"[\s\S]{0,200}android:icon="@drawable\/ic_tile_aurora"[\s\S]{0,120}android:permission="android\.permission\.BIND_QUICK_SETTINGS_TILE"[\s\S]{0,120}quicksettings\.action\.QS_TILE/.test(cm)
+    && /android:name="com\.meridian\.core\.AuroraOpen"\s+android:exported="true"[\s\S]{0,300}Theme\.Translucent\.NoTitleBar/.test(cm), "the Aurora tile is in Quick Settings, and AuroraOpen is a see-through screen");
+  ok(/SDK_INT >= 34\)\s+startActivityAndCollapse\(PendingIntent\.getActivity\(this, 0, i, PendingIntent\.FLAG_IMMUTABLE/.test(tile) && /isLocked\(\)\) unlockAndRun\(go\)/.test(tile) && /new Intent\(this, AuroraOpen\.class\)/.test(tile),
+    "a tap on the tile opens AuroraOpen (Android 14+: through a PendingIntent; locked: after unlocking)");
   const p = K.app("parallel");
   p.ctx.setTimeout = setTimeout; p.run("MeridianShortcut.ready()"); await tick();
   for (const [id, view] of [["coder", "coder"], ["fixer", "diagnose"], ["media", "media"]]) {

@@ -3,6 +3,7 @@
 <head>
 <script>/* the page's capabilities first: a lower part asks, a higher part hands in (kernel/page) */
 /*#include meridian-page.js#*/
+/*#include meridian-open.js#*/
 </script>
 <script>/* Meridian port (kit/port/port.js, verbatim) */
 /*#include port.js#*/
@@ -577,6 +578,8 @@ MeridianPage.provide("app.go", function () { return go; });
 MeridianPage.provide("app.phone", function () { return Phone; });
 MeridianPage.provide("app.prefs", function () { return prefs; });
 MeridianPage.provide("app.render", function () { return render; });
+/* Core's Aurora shortcut and tile open her window here (meridian://open/aurora, front/shell meridian-open.js) */
+if (window.MeridianShortcut) MeridianShortcut.ready({ aurora: function () { if (window.MeridianAurora) MeridianAurora.open(); } });
 MeridianPage.provide("app.settings", function () { return window.mshellSettings; });
 MeridianPage.provide("app.state", function () { return state; });
 "use strict";
