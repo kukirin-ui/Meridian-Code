@@ -656,10 +656,15 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       session.timeline.push({ at: now(), kind: "archive", text: "Archived by the armed archive control." });
     }
   }
-  function dispatchTermux(jobId, script) {
-    if (!workUp()) return "";
-    try { return String(W.MeridianWork.start("termux", jobId, JSON.stringify({ script: script, stream: true })) || ""); }
-    catch (e) { return ""; }
+  /* a host job goes through MeridianJobs, the one way to Core's work service (its steps sheet and its wait included),
+     under the Lab's own id (sessions and runs keep it). Answers "ok", or "" when Core did not take it; done() runs when
+     the job has ended, so its record is read at once instead of at the next look. */
+  function dispatchTermux(jobId, script, done) {
+    if (!workUp() || !W.MeridianJobs) return "";
+    var took = "";
+    MeridianJobs.run("termux", { script: script, stream: true }, { id: jobId, timeoutMs: 30 * 60 * 1000, onStart: function () { took = "ok"; } })
+      .then(function () { if (took && done) { try { done(); } catch (e) { } } });
+    return took;
   }
   function runHost(sessionId, script, expect) {
     var doc = load();
@@ -670,8 +675,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     if (s.mode !== "HOST") return { ok: false, verdict: "SKIPPED", why: "Host jobs run only in a HOST session." };
     var why = blocked(script);
     if (why) return { ok: false, verdict: "SKIPPED", why: why };
-    var jobId = ("lab" + now().toString(36) + seq.toString(36)).slice(0, 40);
-    seq += 1;
+    var jobId = newJobId();
     var safe = redactString(script);
     if (!workUp()) {
       var missing = { id: jobId, verdict: "UNKNOWN", provenance: "HOST_TESTED", limitations: "MeridianWork did not answer. Not a PASS.", script: safe, at: now() };
@@ -682,9 +686,9 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       return { ok: false, verdict: "UNKNOWN", why: missing.limitations, result: missing };
     }
     var started = "";
-    try { started = dispatchTermux(jobId, script); } catch (e) { started = ""; }
+    try { started = dispatchTermux(jobId, script, function () { refreshJob(sessionId, jobId); if (ui) render(); }); } catch (e) { started = ""; }
     if (started !== "ok") {
-      var refused = { id: jobId, verdict: "UNKNOWN", provenance: "HOST_TESTED", limitations: "MeridianWork.start returned empty. The job was not accepted. Not a PASS.", script: safe, at: now() };
+      var refused = { id: jobId, verdict: "UNKNOWN", provenance: "HOST_TESTED", limitations: "Meridian Core did not take the job. Not a PASS.", script: safe, at: now() };
       pushResult(s, refused);
       finishOutcome(s, "HOST_TESTED");
       s.timeline.push({ at: now(), kind: "host", text: refused.limitations });
@@ -768,7 +772,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
     if (retry.ok && retry.mode === "AUTOMATIC" && judged.verdict === "INCONCLUSIVE" && job.retries < (controls.scope.retries || 0) && workUp() && !blocked(job.script)) {
       job.retries += 1;
       var again = "";
-      try { again = dispatchTermux(job.id, job.script); } catch (e) { again = ""; }
+      try { again = dispatchTermux(job.id, job.script, function () { refreshJob(session.id, job.id); if (ui) render(); }); } catch (e) { again = ""; }
       session.timeline.push({ at: now(), kind: "retry", text: again === "ok" ? "Retry " + job.retries + " submitted for " + job.id + "." : "Retry was not accepted." });
     }
     finishOutcome(session, "HOST_TESTED");
@@ -1265,13 +1269,13 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       ai: null, failure: "", at: now()
     };
     run.runner_job_id = run.run_id;
-    var started = dispatchTermux(run.run_id, built.script);
+    var started = dispatchTermux(run.run_id, built.script, function () { refreshRun(run.run_id); if (ui) render(); });
     if (started !== "ok") {
       run.state = "FAILED";
       run.failure = workUp() ? "JOB_START_FAILED" : "RUNNER_UNAVAILABLE";
       run.verdict = "UNKNOWN";
       run.ended_at = now();
-      run.limitations = "MeridianWork.start did not accept the job. Not a PASS.";
+      run.limitations = "Meridian Core did not take the job. Not a PASS.";
       run.provenance = "HOST_TESTED";
       s.sandbox_state = "FAILED";
       rememberRun(s, run);
@@ -1563,7 +1567,7 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       ai: null, failure: "", at: now()
     };
     run.runner_job_id = run.run_id;
-    var started = dispatchTermux(run.run_id, script);
+    var started = dispatchTermux(run.run_id, script, function () { refreshRun(run.run_id); if (ui) render(); });
     if (started !== "ok") return { ok: false, why: "Reset job was not accepted. Nothing was confirmed deleted.", code: "JOB_START_FAILED" };
     ws.state = "MISSING";
     ws.inventory_fp = "";
@@ -3920,6 +3924,14 @@ MeridianPage.provide("lab.modules", function () { return window.MeridianModules;
       mem.workspaces.w12345678 = { schema: 1, id: "w12345678", session_id: "s1", state: "MISSING", inventory_fp: "" };
       mem.sessions.s1.workspace_id = "w12345678";
       eq("preflight inspect", preflight("s1", { type: "inspect", source: "user" }).ok === true);
+      /* a host job goes through MeridianJobs under the Lab's own id (a stand-in MeridianJobs; nothing is stored) */
+      var savedJobs = W.MeridianJobs, q0 = quiet, seen = [];
+      W.MeridianJobs = { run: function (kind, req, o) { seen.push([kind, o.id, !!req.stream]); if (o.onStart) o.onStart(o.id); return Promise.resolve({ ok: true }); } };
+      quiet = 1;
+      try {
+        var hr = runHost("s1", "echo lab", "");
+        eq("host via jobs", hr.ok === true && seen.length === 1 && seen[0][0] === "termux" && seen[0][1] === hr.job && seen[0][2] === true);
+      } finally { W.MeridianJobs = savedJobs; quiet = q0; }
       eq("command confined", preflight("s1", { type: "command", command: "uname -a", source: "user" }).ok === false);
       eq("command ack", preflight("s1", { type: "command", command: "uname -a", source: "user", acknowledge: "NOT_ISOLATED" }).ok === true);
       eq("ai command", validateTask({ type: "command", command: "uname -a", source: "ai", acknowledge: "NOT_ISOLATED" }).ok === false);

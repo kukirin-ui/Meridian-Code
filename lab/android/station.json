@@ -16,6 +16,7 @@
   "library/learn-gate",
   "library/mind",
   "library/search",
+  "phone/termux-jobs",
   "voice/aurora"
  ],
  "found": [],

@@ -68,7 +68,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
   /* ---------------------------------------------------------------- the model, through Core's work service */
   function ready(m) {
     if (!m) return Promise.resolve({ ok: false, why: "Add a local model first." });
-    if (!W.MeridianWork || !W.MeridianBus) return Promise.resolve({ ok: false, why: "The tests need Meridian Core (they run through its work service)." });
+    if (!W.MeridianJobs || !MeridianJobs.available()) return Promise.resolve({ ok: false, why: "The tests need Meridian Core (they run through its work service)." });
     /* 3.0.37 the Framework: the Lab runs alone, so the other on-demand ports stop first (Core starts them again when a job needs them) */
     var alone = typeof MeridianPage.need("residency.alone") === "function" ? MeridianPage.need("residency.alone")() : Promise.resolve();
     var gx = gX(); if (gx.mesh && gx.mesh.loaded === m.id) return alone.then(function () { return { ok: true }; });
@@ -76,22 +76,15 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
     run.note = "Loading " + m.name + "…"; repaint();
     return alone.then(function () { return W.meshLoad(m); }).then(function (r) { return r && r.ok ? { ok: true } : { ok: false, why: String((r && r.msg) || "The model did not start.").split("\n")[0] }; });
   }
-  var seq = 0;
-  /* one request; onPart(text, ms) while it streams; resolves {ok, text, code, ms} */
+  /* one request; onPart(text, ms) while it streams; resolves {ok, text, code, ms}. Through MeridianJobs, the one way to
+     Core's work service: no limit of its own beyond the Lab's longest test (an hour), Stop cancels it in Core */
   function post(path, body, stream, onPart, base) {
-    var id = "lab" + Date.now().toString(36) + (++seq);
-    var r = ""; try { r = String(MeridianWork.start("http", id, JSON.stringify({ url: (base || BASE) + path, body: JSON.stringify(body), stream: !!stream }))); } catch (e) { r = ""; }
-    if (r !== "ok") return Promise.resolve({ ok: false, text: "", why: "Meridian Core did not take the request." });
-    return new Promise(function (resolve) {
-      var t = setInterval(function () {
-        var e = null; try { e = MeridianBus.read("tlm.work.chat", id); } catch (x) { e = null; }
-        var rec = e && e.data; if (!rec) return;
-        if (rec.state === "running") { if (onPart) onPart(String(rec.text || ""), rec.ms || 0); return; }
-        clearInterval(t);
-        resolve({ ok: rec.state === "done" && (rec.code || 200) < 400, text: String(rec.text || ""), code: rec.code, ms: rec.ms || 0, why: rec.err || "" });
-      }, 250);
-      run.stop = function () { try { MeridianWork.cancel(id); } catch (x) { } };
-    });
+    if (!W.MeridianJobs) return Promise.resolve({ ok: false, text: "", why: "Meridian Core did not take the request." });
+    return MeridianJobs.http({ url: (base || BASE) + path, body: body, stream: !!stream }, {
+      prefix: "lab", timeoutMs: 3600000,
+      onStart: function (id) { run.stop = function () { MeridianJobs.cancel(id); }; },
+      onProgress: onPart ? function (rec) { onPart(String(rec.text || ""), rec.ms || 0); } : null
+    }).then(function (r) { return { ok: r.ok, text: r.text, code: r.code, ms: r.ms, why: r.ok ? "" : r.err }; });
   }
   var meter = null;   /* 3.0.32 the Index's own count of answers, tokens, time and llama.cpp's speeds */
   function chat(messages, extra, base) {

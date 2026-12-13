@@ -51,3 +51,10 @@ AndroidManifest.xml (the old package, permissions, queries and component names, 
 res (the old icon and xml). conf/version.properties: versionCode 164 (the old app is 163), versionName 4.0.0.
 Built by tools/build-chat.sh (javac, d8, aapt2) from the stations tools/chat_sources.py lists; .github/workflows/chat.yml
 builds it on every push and signs a test copy with a throwaway key.
+
+## Jobs
+
+Chat's page starts no Core job of its own and has no wait loop on tlm.work.chat: its turns go through MeridianJobs,
+and a turn that outlived the page is picked up with MeridianJobs.wait (agent/turn). armJobs in web/chat-main.js wraps
+MeridianPhone.startJob, the phone bridge's own single Termux job (not Core's work service), only to label that job and
+keep the last one's answer for the job panel; the call itself passes on unchanged.

@@ -18,3 +18,8 @@ How the apps talk through Core: typed data ports, declared once.
 From Clean-Meridian: docs/ports.json (its "models" now come from the ports' and the router's own files, its "organism"
 from tools/registry.py), tools/genports.py, Core's PortRules.java (its own JSON reader replaced by kernel/json) and
 PortRulesTest.java, FamilyDataProvider.java.
+
+## Core's job records
+
+meridian-bus.js only describes and reads the keyed port tlm.work.<app> (one entry per job id). Starting a job and
+waiting on it is MeridianJobs' (phone/termux-jobs).

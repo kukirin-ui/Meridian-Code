@@ -11,12 +11,15 @@
                                             for the job (docs/ports.json "jobs"); the app never names a model port;
                                       plus body (object, string or null = GET), headers (object), stream (bool)
                                       o: { timeoutMs (default 15 min), onProgress(record), onStart(id), onEnd(id),
-                                           prefix (job id prefix), steps (a MeridianSteps run, or false) }
+                                           prefix (job id prefix), id (the caller's own job id, kept in its records),
+                                      steps (a MeridianSteps run, or false) }
                                       while one run of MeridianSteps works on the page, each call is one of its steps
                                       resolves { ok, text, code, err, ms, route } and never rejects; route is Core's
                                       routing record for a model job ({ job, port, tried, why }) or null
      model(job, path, body, o)        http({ job, path, body }, o)
      run(kind, req, o)                any of Core's work kinds (termux { script }, wake { job }), same answer as http
+     wait(id, o)                      wait on a job this app started earlier (one that outlived its page: Chat reopened while
+                                      Core still answers): the same answer as http; o: { timeoutMs, onProgress }
      cancel(id)
      ANSWER, cap(n)                   the ceiling on a model's answer: 65536 tokens. cap(n) asks for n, at most that;
                                       no n means the ceiling (the model stops when its answer is done, nothing is padded)
@@ -59,35 +62,51 @@
     o = o || {};
     return new Promise(function (resolve) {
       if (!available()) { resolve({ ok: false, text: "", code: 0, err: "Meridian Core is needed for this (install or open Core).", ms: 0, route: null }); return; }
-      var a = app(), id = (o.prefix || a || "job") + "-" + Date.now().toString(36) + "-" + (++seq).toString(36), t0 = Date.now();
-      var done = false, tick = 0, unsub = null, limit = o.timeoutMs || 900000;
-      var st = null, sid = "";
-      function finish(r) {
-        if (done) return; done = true; delete live[id]; clearInterval(tick); if (unsub) { try { unsub(); } catch (e) { } }
-        if (st) { try { st.done(sid, r.ok, stepWords(r)); } catch (e) { } }
-        if (o.onEnd) { try { o.onEnd(id); } catch (e) { } }
-        resolve(r);
-      }
-      function check() {
-        if (done) return;
-        var r = record(a, id);
-        if (r && r.state === "running") { if (o.onProgress) { try { o.onProgress(r); } catch (e) { } } }
-        else if (r) {
-          finish({ ok: r.state === "done" && !(r.code >= 400), text: String(r.text || ""), code: r.code || 0, ms: r.ms || (Date.now() - t0),
-                   err: r.state === "cancelled" ? "Stopped." : String(r.err || (r.code >= 400 ? "HTTP " + r.code : "")), route: r.route || null });
-          return;
-        }
-        if (Date.now() - t0 > limit) { try { work().cancel(id); } catch (e) { } finish({ ok: false, text: "", code: 0, err: "No answer in " + Math.round(limit / 1000) + " s.", ms: Date.now() - t0, route: null }); }
-      }
+      var a = app(), id = o.id ? String(o.id) : (o.prefix || a || "job") + "-" + Date.now().toString(36) + "-" + (++seq).toString(36), t0 = Date.now();
       var started = "";
       try { started = String(work().start(kind, id, JSON.stringify(req))); } catch (e) { started = ""; }
-      if (started !== "ok") { finish({ ok: false, text: "", code: 0, err: "Meridian Core did not take the request.", ms: 0, route: null }); return; }
-      live[id] = true;
+      if (started !== "ok") { resolve({ ok: false, text: "", code: 0, err: "Meridian Core did not take the request.", ms: 0, route: null }); return; }
       /* the run that is working on this page (MeridianSteps) gets this call as one of its steps; o.steps: false keeps it out */
+      var st = null, sid = "";
       try { st = o.steps === false ? null : o.steps || (sheet() ? sheet().current() : null); if (st) sid = st.step(req.job ? "model" : "core", stepTitle(kind, req), ""); } catch (e) { st = null; }
       if (o.onStart) { try { o.onStart(id); } catch (e) { } }
-      try { unsub = MeridianBus.subscribe("tlm.work." + a, check); } catch (e) { }
-      tick = setInterval(check, 1000);   /* change notices can be missed while the WebView sleeps */
+      follow(a, id, t0, o, function (r) {
+        if (st) { try { st.done(sid, r.ok, stepWords(r)); } catch (e) { } }
+        resolve(r);
+      });
+    });
+  }
+  /* the one wait on a Core job: its record in tlm.work.<app> until it ends or the limit passes (then it is cancelled) */
+  function follow(a, id, t0, o, end) {
+    var done = false, tick = 0, unsub = null, limit = o.timeoutMs || 900000;
+    live[id] = true;
+    function finish(r) {
+      if (done) return; done = true; delete live[id]; clearInterval(tick); if (unsub) { try { unsub(); } catch (e) { } }
+      if (o.onEnd) { try { o.onEnd(id); } catch (e) { } }
+      end(r);
+    }
+    function check() {
+      if (done) return;
+      var r = record(a, id);
+      if (r && r.state === "running") { if (o.onProgress) { try { o.onProgress(r); } catch (e) { } } }
+      else if (r) {
+        finish({ ok: r.state === "done" && !(r.code >= 400), text: String(r.text || ""), code: r.code || 0, ms: r.ms || (Date.now() - t0),
+                 err: r.state === "cancelled" ? "Stopped." : String(r.err || (r.code >= 400 ? "HTTP " + r.code : "")), route: r.route || null });
+        return;
+      }
+      if (Date.now() - t0 > limit) { try { work().cancel(id); } catch (e) { } finish({ ok: false, text: "", code: 0, err: "No answer in " + Math.round(limit / 1000) + " s.", ms: Date.now() - t0, route: null }); }
+    }
+    try { unsub = MeridianBus.subscribe("tlm.work." + a, check); } catch (e) { }
+    tick = setInterval(check, 1000);   /* change notices can be missed while the WebView sleeps */
+    check();
+  }
+  function wait(id, o) {
+    o = o || {};
+    return new Promise(function (resolve) {
+      if (!W.MeridianBus || !id) { resolve({ ok: false, text: "", code: 0, err: "Meridian Core is needed for this (install or open Core).", ms: 0, route: null }); return; }
+      var a = app(), r = record(a, id);
+      if (!r) { resolve({ ok: false, text: "", code: 0, err: "Core has no record of this job.", ms: 0, route: null }); return; }
+      follow(a, String(id), Date.now() - (r.ms || 0), o, resolve);
     });
   }
   /* what a Core call is, in the steps sheet's words */
@@ -112,6 +131,6 @@
   }
   function cancel(id) { try { if (live[id]) work().cancel(id); } catch (e) { } }
 
-  W.MeridianJobs = { available: available, app: app, http: http, run: run, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words };
+  W.MeridianJobs = { available: available, app: app, http: http, run: run, wait: wait, model: model, cancel: cancel, ANSWER: ANSWER, cap: cap, words: words };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianJobs;
 })(typeof window !== "undefined" ? window : globalThis);
