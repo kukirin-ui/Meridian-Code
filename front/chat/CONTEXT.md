@@ -73,3 +73,14 @@ paste it twice. Nothing goes out: the text waits in the box until Send.
 Above the four tiles, an empty chat lists up to four real things to try, each only when it works now: Explain this photo,
 Fix my code (opens Parallel at the Fixer through `MeridianPhone.openScreen`), How is my battery?, Show me around
 (Aurora's tour). A tap fills the message box or opens the place; you send it yourself.
+
+## Accessibility (measured 2026-12-13, headless Chrome at 412 × 915, every app's first screen)
+
+- Labels: every button and field on the five first screens has a name TalkBack reads (aria-label, title or its words).
+- Touch areas: Chat's header and composer buttons, the family header's buttons and Aurora's orb, Speak and Send now
+  answer within 48 × 48. Still under 48: Core's EZ/ADV switch (17 tall, with other buttons right above it) and the
+  28 px buttons in Aurora's window header (8 px apart): making them 48 changes how those headers look.
+- 200% font size (WebView follows Android's font scale): no page becomes wider than the screen; Chat's tiles were pushed
+  off the right edge and now stay on screen with their words cut by …. Long header titles are cut the same way.
+- Contrast: no text under WCAG AA in the theme's colours; two hits ("Set up", "Open Model") were dark text on the accent
+  gradient, which the measure could not read as a background.

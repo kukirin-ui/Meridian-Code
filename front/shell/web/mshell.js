@@ -69,6 +69,8 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
       ".mshell-head{display:flex;align-items:center;gap:8px;flex:none}",
       ".mshell-btn{min-height:40px;min-width:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border-radius:var(--fs-r,14px);border:1px solid rgba(255,255,255,.14);background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));color:inherit;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}",
       ".mshell-btn.icon{padding:0;width:40px}",
+      /* J6: a touch area of at least 48 x 48 (Android's guideline), the button's look unchanged */
+      ".mshell-btn{position:relative}.mshell-btn:after{content:'';position:absolute;left:50%;top:50%;width:max(100%,48px);height:max(100%,48px);transform:translate(-50%,-50%)}",
       ".mshell-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}",
       ".mshell-dot{width:8px;height:8px;border-radius:50%;background:#8a8f99;flex:none}",
       ".mshell-dot.on{background:#3ad07a;box-shadow:0 0 8px #3ad07a}",

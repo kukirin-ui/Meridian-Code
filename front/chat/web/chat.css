@@ -88,6 +88,9 @@ svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke
 .x-send svg{stroke-width:2.3}
 .x-send.stop{background:linear-gradient(135deg,#ff5f7a,#ff9f6b)}
 .x-send:active,.x-round:active,.x-ib:active{transform:scale(.94)}
+/* J6: a touch area of 48 x 48 (Android's guideline) around the header and composer buttons, their look unchanged */
+.x-ib,.x-round,.x-send{position:relative}
+.x-ib:after,.x-round:after,.x-send:after{content:"";position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%)}
 body.ime .x-composer{margin-bottom:6px}
 
 /* drawer */
@@ -630,12 +633,12 @@ details.pg-grp details.pg-grp{background:rgba(255,255,255,.02)}
 
 /* 3.0.38 the empty chat: four shortcuts into the system in the port-card look (cut corners, the glowing line at the start) */
 #app .x-empty{margin:auto 0 0;max-width:none;width:100%;padding:0 0 14px;text-align:left}
-#app .x-gos{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:440px;margin:0 auto}
+#app .x-gos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:440px;margin:0 auto}   /* minmax(0,…): at Android's large font sizes the two columns stay on screen and the words are cut with … */
 /* M2 the starters above them: real things to try, only those that work now */
-#app .x-starts{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:440px;margin:0 auto 10px}
+#app .x-starts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:440px;margin:0 auto 10px}
 #app .x-start{white-space:normal}   /* the port-card look of the tiles below (x-go), lit: each one works now */
 #app .x-go{position:relative;display:flex;flex-direction:column;gap:2px;min-height:58px;padding:9px 12px 9px 14px;text-align:left;color:var(--x-fg);background:rgba(16,18,24,.72);border:1px solid rgba(170,180,200,.16);border-radius:0;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);font:inherit}
 #app .x-go:before{content:"";position:absolute;left:0;top:0;width:2px;height:70%;background:linear-gradient(var(--x-b),transparent);opacity:.45}
 #app .x-go.on:before{opacity:1;box-shadow:0 0 8px var(--x-b)}
-#app .x-go b{font-size:13.5px;font-weight:600}
+#app .x-go b{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app .x-go span{font-size:12px;color:var(--x-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
