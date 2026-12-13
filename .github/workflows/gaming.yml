@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 jobs:
   apk:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.MF_RUNNER || 'ubuntu-24.04' }}
     env:
       BUILD_TOOLS: "35.0.0"
     steps:
