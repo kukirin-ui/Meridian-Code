@@ -17,3 +17,6 @@ What this station must always and never do, and what checks each rule.
 
 1. One SQLite interface: every store is written against it and the same SQL runs on the phone and in tests (a real SQLite with FTS5).  
    Checked by: the tests of its implementations: gradle :bus:ports:test, :library:mind:test, :library:test-db:test
+2. Pool: one writer and a few readers per file; a read never waits for a write, a connection serves one thread at a time,
+  writes take turns, a transaction commits or rolls back, the lock order between databases is kept, slow waits are counted.  
+  Checked by: gradle :kernel:db:test (PoolTest)

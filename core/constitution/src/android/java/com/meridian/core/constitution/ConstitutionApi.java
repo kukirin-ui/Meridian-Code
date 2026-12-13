@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.meridian.core.mind.AndroidDb;
+import meridian.library.mind.Split;
 import com.meridian.core.mind.MindApi;
 
 import java.io.ByteArrayOutputStream;
@@ -61,19 +62,19 @@ public final class ConstitutionApi {
     }
 
     static synchronized ProofStore proofs(Context ctx) {
-        if (proofs == null) proofs = new ProofStore(AndroidDb.get(ctx), System::currentTimeMillis, () -> UUID.randomUUID().toString());
+        if (proofs == null) proofs = new ProofStore(AndroidDb.get(ctx, Split.LEDGER), System::currentTimeMillis, () -> UUID.randomUUID().toString());
         return proofs;
     }
 
     public static void install(final Context app) {
-        MindApi.add("mind.proof", (ctx, in, who) -> {
+        MindApi.add("mind.proof", Split.LEDGER, (ctx, in, who) -> {
             Map<String, Object> r = proofs(app).propose(get(app), suspended(app), who, in, MindApi.env(app));
             String action = String.valueOf(r.remove("action")), intent = String.valueOf(r.remove("intent"));
             if (r.get("rule") != null) MindApi.recorder().record("constitution." + r.get("rule"), who, action, "refused", String.valueOf(r.get("why")));
             else MindApi.recorder().record("proof.permit", who, action, "permitted", r.get("id") + ": " + intent);
             return r;
         });
-        MindApi.add("mind.verify", (ctx, in, who) -> {
+        MindApi.add("mind.verify", Split.KNOWLEDGE, (ctx, in, who) -> {
             Map<String, Object> r = proofs(app).verify(who, in);
             boolean ok = Boolean.TRUE.equals(r.get("verified"));
             String action = String.valueOf(r.remove("action")), result = String.valueOf(r.remove("result"));

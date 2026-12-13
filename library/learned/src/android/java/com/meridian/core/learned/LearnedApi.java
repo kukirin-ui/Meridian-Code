@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.mind.AndroidDb;
+import meridian.library.mind.Split;
 import com.meridian.core.mind.MindApi;
 
 import meridian.bus.ports.Namespace;
@@ -18,7 +19,7 @@ public final class LearnedApi {
     private static LearnedCards cards;
 
     public static synchronized LearnedCards cards(Context app) {
-        if (cards == null) cards = new LearnedCards(AndroidDb.get(app), FamilyDataProvider::tick, (e, a, s, d, r) -> MindApi.recorder().record(e, a, s, d, r), MindApi::changed);
+        if (cards == null) cards = new LearnedCards(AndroidDb.get(app, Split.LEARNING), FamilyDataProvider::tick, (e, a, s, d, r) -> MindApi.recorder().record(e, a, s, d, r), MindApi::changed);
         return cards;
     }
 
@@ -27,6 +28,6 @@ public final class LearnedApi {
             @Override public boolean owns(String ns) { return LearnedCards.owns(ns); }
             @Override public Namespace store(Context ctx) { return cards(app).store(); }
         });
-        MindApi.addSearch((ctx, q, limit, kinds) -> { synchronized (AndroidDb.LOCK) { return cards(app).hits(MindApi.mind(app), q, limit, kinds); } });
+        MindApi.addSearch((ctx, q, limit, kinds) -> cards(app).hits(MindApi.mind(app), q, limit, kinds));
     }
 }

@@ -147,9 +147,22 @@ public final class Data {
      */
     @JavascriptInterface public String mind(String op, String json) {
         if (op == null || !op.matches("[a-z]{1,16}")) return "{\"ok\":false,\"why\":\"unknown Mind method\"}";
-        Bundle b = call("mind." + op, "mind", null, json == null ? "{}" : json);
+        final String args = json == null ? "{}" : json;
+        /* 2026-12-13 a search or a draw the page waits for (it is blocked while a bridge call runs) gets SEARCH_MS: past it the
+           page goes on without it and the call finishes in Core on its own. Writes are never cut short. */
+        if ("query".equals(op) || "rank".equals(op)) {
+            Future<Bundle> f = MIND.submit(() -> call("mind." + op, "mind", null, args));
+            try { Bundle b = f.get(SEARCH_MS, TimeUnit.MILLISECONDS); return b == null || b.getString("v") == null ? "" : b.getString("v"); }
+            catch (TimeoutException e) { return "{\"ok\":false,\"busy\":true,\"why\":\"Core is busy: the page did not wait\"}"; }
+            catch (Exception e) { return ""; }
+        }
+        Bundle b = call("mind." + op, "mind", null, args);
         return b == null || b.getString("v") == null ? "" : b.getString("v");
     }
+    static final long SEARCH_MS = 1500;
+    private static final ExecutorService MIND = Executors.newCachedThreadPool(new ThreadFactory() {
+        public Thread newThread(Runnable r) { Thread t = new Thread(r, "meridian-mind-call"); t.setDaemon(true); return t; }
+    });
 
     /**
      * 3.0.00: Core · Translator (window.MeridianLang, shared/web/meridian-lang.js). op: status, prepare, translate, detect;

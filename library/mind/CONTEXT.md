@@ -31,3 +31,17 @@ src/android (compiled with Core's app; androidx.sqlite's bundled SQLite, station
   and mind.verify, ...). A change of knowledge or trust is a Trust Ledger record (Recorder, registered by core/ledger)
   and tells the mirror (onChange). env(): this phone, Android and Core (kernel/trust Env). gate(): Survival Mode.
 
+
+## Four databases (2026-12-13)
+
+Core's knowledge was one file under one lock: every app's search waited for any write and for the mirror's rebuild. Now
+`Split` names four databases by owner, in lock order: learning (episodes, learned cards), fixes (the fix library),
+knowledge (the Mind) and ledger (Trust Ledger, proofs). `AndroidDb.get(ctx, name)` opens each through `kernel/db` `Pool`:
+one writer and three readers (`PRAGMA query_only=1`), WAL, `busy_timeout` 5 s, `synchronous` NORMAL (the ledger FULL:
+it is the record of everything). Reads run on readers, never waiting for a write; `MindApi.add(method, db, fn)` marks
+the methods that read and then change, which hold that database's writer. A write may reach down the order (an episode's
+outcome teaches the Mind, which records in the ledger), never up: the pool refuses it at once. The first start splits the
+old `meridian-mind.db` (Split.copy: schema, rows with rowids, indexes, a count per table, `quick_check`) and keeps it as
+`meridian-mind.db.pre-split`; if anything fails, Core stays on the old file with one pool, and Core's Survival page says
+so with the waits (`databases`, `knowledgeWaits`). A page's search or draw (`MeridianData.mind` query, rank) waits at
+most 1.5 s; writes are never cut short.

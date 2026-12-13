@@ -156,7 +156,7 @@
     else if (method === "setup.answer") r = { ok: true, step: a.step || "", answer: a.answer || "" };
     else if (method === "care.last") r = tree("upkeep");
     else if (method === "learn.state") r = { cards: 0, last: null };
-    else if (method === "survival") r = { state: "ok", reasons: [], checked: Date.now() };
+    else if (method === "survival") r = { state: "ok", reasons: [], checked: Date.now(), databases: "four databases (learning, fixes, knowledge, ledger), each 1 writer + 3 readers", knowledgeWaits: "none over 50 ms in 1204 calls" };
     else if (method === "net.probe") r = { wifi: true, dns: "127.0.0.1", note: "mock probe" };
     else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000, memory: "NORMAL, 2310 of 11400 MB free (20.3%), Core 212 MB", battery: 312 };
     else if (method === "platform.profile") r = mockPlat;

@@ -16,6 +16,7 @@ import com.meridian.core.learned.LearnedApi;
 import com.meridian.core.ledger.LedgerApi;
 import com.meridian.core.mem.MemoryGovernor;
 import com.meridian.core.mind.AndroidDb;
+import meridian.library.mind.Split;
 import com.meridian.core.mind.MindApi;
 import com.meridian.core.mirror.MirrorApi;
 import com.meridian.core.peer.PeerApi;
@@ -144,10 +145,8 @@ public final class CoreApp extends Application {
         MirrorApi.text("trust", () -> {
             try {
                 long records;
-                synchronized (AndroidDb.LOCK) {
-                    List<Map<String, Object>> r = AndroidDb.get(app).rows("SELECT COUNT(*) AS n FROM trust");
-                    records = r.isEmpty() ? 0 : ((Number) r.get(0).get("n")).longValue();
-                }
+                List<Map<String, Object>> r = AndroidDb.get(app, Split.LEDGER).rows("SELECT COUNT(*) AS n FROM trust");
+                records = r.isEmpty() ? 0 : ((Number) r.get(0).get("n")).longValue();
                 return new JSONObject().put("records", records).put("head", LedgerApi.get(app).head()).put("ok", LedgerApi.get(app).ok()).toString();
             } catch (Exception e) { return "{}"; }
         });
@@ -204,7 +203,7 @@ public final class CoreApp extends Application {
     }
 
     static IntFunction<List<Map<String, Object>>> locked(IntFunction<List<Map<String, Object>>> f) {
-        return n -> { synchronized (AndroidDb.LOCK) { return f.apply(n); } };
+        return f;   /* the readers serve the mirror: no lock, nothing waits for it (kernel/db Pool) */
     }
 
     static void background(String name, Runnable r) {
