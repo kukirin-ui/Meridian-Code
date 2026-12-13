@@ -81,6 +81,7 @@
   "meridian-family.js": "front/shell/web/meridian-family.js",
   "meridian-icons.js": "front/theme/web/meridian-icons.js",
   "meridian-steps.js": "front/steps/web/meridian-steps.js",
+  "meridian-scorecard.js": "media/score-card/web/meridian-scorecard.js",
   "meridian-jobs.js": "phone/termux-jobs/web/meridian-jobs.js",
   "meridian-knowledge.js": "library/pack/web/meridian-knowledge.js",
   "meridian-lang.js": "lang/translate/web/meridian-lang.js",

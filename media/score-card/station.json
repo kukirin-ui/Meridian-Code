@@ -1,0 +1,17 @@
+{
+ "station": 1,
+ "area": "media",
+ "id": "score-card",
+ "name": "Score card",
+ "kind": "converter",
+ "state": "built",
+ "purpose": "a finished run's own numbers (Meridian Index, speed) as a picture in the Meridian theme, to share",
+ "after": [
+  "render"
+ ],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "a finished run's own numbers (Meridian Index, speed) as a picture in the Meridian theme, to share"
+}

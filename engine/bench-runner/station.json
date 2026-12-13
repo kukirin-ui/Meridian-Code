@@ -21,6 +21,7 @@
   "hardware/platform",
   "hardware/system",
   "kernel/page",
+  "media/score-card",
   "phone/termux-jobs"
  ],
  "found": [

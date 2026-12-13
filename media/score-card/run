@@ -1,0 +1,4 @@
+#!/bin/sh
+# score-card run
+echo "PAGE score-card: page code, it runs inside the apps that load it"
+exit 0

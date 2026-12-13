@@ -2213,6 +2213,21 @@
    "category": "processor"
   },
   {
+   "id": "media/score-card",
+   "name": "Score card",
+   "kind": "converter",
+   "state": "built",
+   "home": "parallel",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "a finished run's own numbers (Meridian Index, speed) as a picture in the Meridian theme, to share",
+   "depends": [
+    "media/render"
+   ],
+   "category": "processor"
+  },
+  {
    "id": "media/stage",
    "name": "Media stage",
    "kind": "service",
@@ -3813,6 +3828,10 @@
   ],
   [
    "media/diagram",
+   "media/render"
+  ],
+  [
+   "media/score-card",
    "media/render"
   ],
   [
