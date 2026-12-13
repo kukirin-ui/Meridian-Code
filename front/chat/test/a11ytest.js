@@ -15,4 +15,9 @@ ok(/\.mshell-btn:after\{content:'';position:absolute;left:50%;top:50%;width:max\
 ok(/#mau-btn:after,#mau \.mau-in \.mau-mic:after,#mau \.mau-in \.mau-go:after\{content:'';position:absolute;[^}]*width:max\(100%,48px\);height:max\(100%,48px\)/.test(read("voice/aurora/web/meridian-aurora.js")), "Aurora's orb, Speak and Send: at least 48 x 48");
 ok(/#app \.x-gos\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(css) && /#app \.x-starts\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(css) && /#app \.x-go b\{[^}]*text-overflow:ellipsis/.test(css),
   "at large font sizes the tiles stay two columns on screen and their words are cut with …");
+ok(/#mau \.mau-h \.mau-w,#mau \.mau-x\{width:36px;height:36px;[^"]*position:relative\}/.test(read("voice/aurora/web/meridian-aurora.js")) && /#mau \.mau-h\{gap:12px\}#mau \.mau-h \.mau-w:after,#mau \.mau-x:after\{content:'';position:absolute;left:50%;top:50%;width:48px;height:48px/.test(read("voice/aurora/web/meridian-aurora.js")),
+  "Aurora's window header: 36 px buttons 12 apart, each answering within 48 x 48, the areas meeting without overlap");
+const uefi = read("front/core/web/core-uefi.css");
+ok(/min-width: calc\(48px \/ var\(--z, 1\)\)/.test(uefi) && /\.u-mode button::after \{[^}]*height: calc\(48px \/ var\(--z, 1\)\)/.test(uefi) && /\.u-tabs \{[^}]*margin-top: 4px; \}/.test(uefi),
+  "Core's EZ/ADV switch: 48 dp wide and a 48 dp touch area at Core's page zoom, with 4 px more room under the header");
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

@@ -149,7 +149,9 @@
     + "#mau .mau-h{display:flex;align-items:center;gap:8px;margin:0 -12px 8px;padding:0 12px 8px;border-bottom:1px solid var(--au-line)}"
     + "#mau .mau-h b{flex:1;display:flex;flex-direction:column;line-height:1.1;font:600 13px/1.1 var(--au-mono);letter-spacing:.22em;text-transform:uppercase;color:var(--au-a)}"
     + "#mau .mau-h b small{font:500 9px/1.5 var(--au-mono);letter-spacing:.2em;color:var(--au-mut)}"
-    + "#mau .mau-h .mau-w,#mau .mau-x{width:28px;height:28px;border-radius:var(--au-r);padding:0;border:1px solid var(--au-line2);background:transparent;color:var(--au-fg);font:500 15px/1 var(--au-mono);display:grid;place-items:center;box-shadow:none}"
+    + "#mau .mau-h .mau-w,#mau .mau-x{width:36px;height:36px;border-radius:var(--au-r);padding:0;border:1px solid var(--au-line2);background:transparent;color:var(--au-fg);font:500 15px/1 var(--au-mono);display:grid;place-items:center;box-shadow:none;position:relative}"
+    /* J6: 36 px buttons 12 px apart, each answering within 48 x 48; the touch areas meet and do not overlap */
+    + "#mau .mau-h{gap:12px}#mau .mau-h .mau-w:after,#mau .mau-x:after{content:'';position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%)}"
     + "#mau .mau-h .mau-w:active,#mau .mau-x:active{border-color:var(--au-a);color:var(--au-a)}"
     + "#mau .mau-av{width:24px;height:24px;flex:none;display:grid;place-items:center}#mau .mau-av svg,#mau .mau-orb svg{width:100%;height:100%;overflow:visible}"
     + "#mau .mau-row{display:flex;gap:10px;align-items:flex-start}"
