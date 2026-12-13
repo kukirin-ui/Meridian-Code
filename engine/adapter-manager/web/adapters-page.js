@@ -118,7 +118,7 @@
           + '<p><b>Where it breaks</b></p>' + (st.fails.length ? st.fails.map(function (e) { return '<p class="ad-err">' + ago(e.at) + ' ago · ' + W.esc(e.app) + (e.job ? " · " + W.esc(e.job) : "") + '<br>' + W.esc(e.err || "(no error text)") + '</p>'; }).join("") : '<p class="x-muted">No failures recorded.</p>')
           + '<p><b>What it knows</b></p>' + (k ? '<p class="x-muted">' + k.rows + ' training rows from ' + k.items + ' verified items' + (k.cards ? ', ' + k.cards + ' cards' : '') + ' · built ' + W.esc(k.built) + '</p>'
             + Object.keys(k.branches || {}).map(function (b) { var n = k.branches[b], w = Math.round(n / k.rows * 100); return '<div class="ad-br"><span>' + W.esc(b) + '</span><i style="width:' + w + '%"></i><em>' + n + '</em></div>'; }).join("")
-            : '<p class="x-muted">No training data summary yet (tools/qa_to_train.py writes Download/meridian-train/knowledge_' + W.esc(s) + '.json).</p>')
+            : '<p class="x-muted">No training data summary yet (Download/meridian-train/knowledge_' + W.esc(s) + '.json).</p>')
           + '<p class="x-muted">From Chat\'s own use, ready to export: ' + (tr[s] || 0) + ' answers.</p>'
           + (tslots.indexOf(s) >= 0 && MeridianPage.need("chat.teacherReady") && MeridianPage.need("chat.teacherReady")() ? '<div class="ad-sort"><button type="button" class="st-chip" data-adteach="' + W.esc(s) + '"' + (V.teach ? " disabled" : "") + '>' + (V.teach === s ? "Teacher writing…" : "Ask the teacher for 50 items") + '</button></div>' : "")
           + (F.have[s] ? '<p class="x-muted" style="word-break:break-all">' + W.esc(F.have[s].join(", ")) + '</p>' : '<p class="x-muted">Put <i>&lt;base&gt;.' + W.esc(s) + '.lora.gguf</i> in the models folder and scan.</p>')

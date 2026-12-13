@@ -139,7 +139,7 @@ async function teacherItems(slot) {
     files.push(name); res.text.split("\n").forEach(function (l) { const q = (l.match(/"question":\s*"([^"]{0,80})/) || [])[1]; if (q) asked.push(q); });
   }
   const n = files.length;
-  if (n) toast(n + " part(s) saved to Download/meridian-qa: check them with tools/qa_review.py collect, then verify");
+  if (n) toast(n + " part(s) saved to Download/meridian-qa.");   /* E: the old Q&A review tool (tools/qa_review.py) stayed in Clean-Meridian */
 }
 /* agent/actions asks the teacher about a failed build through the kit's slot */
 chatSlot("rescue", teacherRescue);

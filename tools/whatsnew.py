@@ -8,7 +8,7 @@ meridian-releases).
 
 The rule (3.0.1.4, permanent): What's New shows exactly the newest three published releases, as short highlights. When a
 new release comes in, the oldest of the three drops off by itself, and it is never lost: every release, those three
-included, is in Documentation > Release history (history.html, made by tools/history.py from docs/history/), a page of its
+included, is in Documentation > Release history (history.html, made by Clean-Meridian's tools/history.py from docs/history/; not carried to Meridian-Code), a page of its
 own that loads its list and each version lazily. What's New links there; nothing of the history is put on this page, the
 home page or Showcase. Each release shows its highlights (what matters to someone using the apps), and nothing else: no change list, no bug fixes.
 Notes written as commit messages (feat: / fix: / chore: ...) keep only features and fixes; chore, test, docs and
