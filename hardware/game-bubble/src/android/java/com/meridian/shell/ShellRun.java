@@ -16,8 +16,10 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The one shell runner the old class b used (b.a, b.d, b.e, b.f) and the elevation binder it asked first (g).
- * Profile watch and the game bubble both call this. Core's transact 2 is tried first; a null answer falls through
- * to rish, then Termux bash, then su. A process that starts and prints nothing returns "" and is not retried.
+ * Profile watch and the game bubble both call this. Core is asked first, by one of its typed operations (runOp, the name and
+ * arguments from Core's catalog, meridian.phone.elevation Scripts.java; never a command); a null answer falls through to
+ * rish, then Termux bash, then su, which run the same command as this app. A process that starts and prints nothing
+ * returns "" and is not retried.
  */
 public final class ShellRun {
     private static final String ELEV_DESC = "com.meridian.core.elevation.IElevationService";
@@ -54,9 +56,9 @@ public final class ShellRun {
             && new File("/data/data/com.termux/files/home/rish").exists();
     }
 
-    /** b.d. timeoutSec bounds the read and the wait. */
-    public static String run(int timeoutSec, String cmd) {
-        String elev = elevText(cmd);
+    /** b.d. op and args: Core's operation; cmd: the same command for the local fallbacks. timeoutSec bounds the read and the wait. */
+    public static String run(int timeoutSec, String op, String[] args, String cmd) {
+        String elev = elevText(op, args);
         if (elev != null) return elev;
         ArrayList<String[]> tries = new ArrayList<String[]>();
         String rish = rishPath();
@@ -121,8 +123,8 @@ public final class ShellRun {
         } catch (Exception e) { return null; }
     }
 
-    private static String elevText(String cmd) {
-        Out f = elevRun(cmd);
+    private static String elevText(String op, String[] args) {
+        Out f = elevRun(op, args);
         if (f == null) return null;
         String extra = "";
         if (!f.err.isEmpty()) {
@@ -133,15 +135,17 @@ public final class ShellRun {
         return f.out + extra;
     }
 
-    private static Out elevRun(String cmd) {
+    /* IElevationService.runOp, the 8th call in the .aidl (FIRST_CALL_TRANSACTION + 7) */
+    private static Out elevRun(String op, String[] args) {
         if (state() != 1) return null;
         IBinder b = binder();
         if (b == null) return null;
         Parcel d = Parcel.obtain(), reply = Parcel.obtain();
         try {
             d.writeInterfaceToken(ELEV_DESC);
-            d.writeString(cmd);
-            b.transact(2, d, reply, 0);
+            d.writeString(op);
+            d.writeStringArray(args);
+            b.transact(8, d, reply, 0);
             reply.readException();
             if (reply.readInt() == 0) return null;
             Out o = new Out();

@@ -298,7 +298,7 @@ public final class GameBubbleService extends Service {
 
     /** Last min(n, 120) FrameCompleted stamps (column 12), (count-1) / seconds. */
     private static Double frameStats(String target) {
-        String out = ShellRun.run(4, "dumpsys gfxinfo " + target + " framestats");
+        String out = ShellRun.run(4, "gfx.frames", new String[] { target }, "dumpsys gfxinfo " + target + " framestats");
         if (out == null || out.length() == 0) return null;
         int at = out.indexOf("---PROFILEDATA---");
         if (at < 0) return null;
@@ -324,7 +324,7 @@ public final class GameBubbleService extends Service {
     }
 
     private static Double gfxInfo(String target) {
-        String out = ShellRun.run(4, "dumpsys gfxinfo ".concat(target));
+        String out = ShellRun.run(4, "gfx.info", new String[] { target }, "dumpsys gfxinfo ".concat(target));
         if (out == null) return null;
         Matcher m = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*frames/s").matcher(out);
         if (!m.find()) return null;
@@ -333,7 +333,7 @@ public final class GameBubbleService extends Service {
     }
 
     private static Double surfaceFlinger(String target) {
-        String out = ShellRun.run(5, "dumpsys SurfaceFlinger --timestats");
+        String out = ShellRun.run(5, "sf.timestats", new String[0], "dumpsys SurfaceFlinger --timestats");
         if (out == null) return null;
         int i = out.indexOf(target);
         if (i < 0) i = 0;

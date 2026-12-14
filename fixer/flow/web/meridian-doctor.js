@@ -4,13 +4,15 @@
    ICM on every recipe:
      Intent   what the recipe is for, in one line
      Context  read-only checks first (they print KEY=value facts); nothing changes the phone
-     Method   one fix at a time, the least disruptive first; the exact commands are shown and run only after Approve;
+     Method   one fix at a time, the least disruptive first; the exact step (a Termux command, or the name of Core's operation) is
+              shown and runs only after Approve;
               then the same checks run again, so every fix is verified, and the next fix comes only if it is still broken
    A fix that failed is not offered again in the same session. Every outcome is logged as a learned card (problem, fix, result);
    a fix that worked three times and never failed for the same problem becomes proven and is offered first.
 
    Runs only through the app's own runners:
-     core    Meridian Core's helper (ADB shell rights, no root): svc, cmd, settings, dumpsys, device_config, pm
+     core    Meridian Core's helper, by operation name only: each step's text is fixed in Core's catalog (phone/elevation
+             Scripts.java, the doctor.* and apps.stop entries) and the page sends [name, args], never a script
      termux  Termux (the user's own shell)
      tlm     Core's reading of the phone (MeridianTelemetry: memory, temperatures, battery, storage); nothing is read twice
    Nothing here needs root.
@@ -22,7 +24,6 @@
   "use strict";
   if (window.MeridianDoctor) return;
   var VERSION = "2026-11-09";
-  var MD = "/data/local/tmp/.meridian";
   var FAMILY_PKGS = "com.meridian.core com.meridian.chat com.meridian.parallel com.meridian.nullcloud com.meridian.shell.gaming";
 
   /* ------------------------------------------------------------------ areas and their read-only checks */
@@ -40,16 +41,7 @@
   ];
 
   var CHECKS = {
-    "net-state": { via: "core", script: [
-      'echo "AIRPLANE=$(settings get global airplane_mode_on)"',
-      'echo "WIFI=$(settings get global wifi_on)"',
-      'echo "DATA=$(settings get global mobile_data)"',
-      's=$(cmd wifi status 2>/dev/null | grep -o \'connected to "[^"]*"\' | head -n 1 | cut -d\'"\' -f2); echo "SSID=$s"',
-      'echo "PDNS=$(settings get global private_dns_mode)"',
-      'echo "PDNS_HOST=$(settings get global private_dns_specifier)"',
-      'echo "PROXY=$(settings get global http_proxy)"',
-      'echo "VPN=$(dumpsys connectivity 2>/dev/null | grep -E "NetworkAgentInfo.*VPN" | grep -c CONNECTED)"'
-    ].join("\n") },
+    "net-state": { via: "core", op: ["doctor.netState", []] },
     "net-reach": { via: "termux", script: [
       'p(){ ping -c 2 -W 2 "$1" >/dev/null 2>&1 && echo ok || echo fail; }',
       'echo "IP1=$(p 1.1.1.1)"',
@@ -63,20 +55,16 @@
       'echo "USER_CACHE_MB=$(du -sm "$HOME/.cache" "$HOME/.npm/_cacache" 2>/dev/null | awk \'{ s += $1 } END { print s + 0 }\')"'
     ].join("\n") },
     "memory-state": { via: "tlm", read: function (d) { return "MEM_TOTAL_MB=" + Math.floor((d.memTotal || 0) / 1024) + "\nMEM_AVAIL_MB=" + Math.floor((d.memAvail || 0) / 1024) + (d.swapFree != null ? "\nSWAP_FREE_MB=" + Math.floor(d.swapFree / 1024) : ""); } },
-    "termux-keep-state": { via: "core", script: [
-      'echo "PHANTOM=$(device_config get activity_manager max_phantom_processes 2>/dev/null)"',
-      'echo "BUCKET=$(am get-standby-bucket com.termux 2>/dev/null)"',
-      'echo "WHITELIST=$(dumpsys deviceidle whitelist 2>/dev/null | grep -c com.termux)"'
-    ].join("\n") },
+    "termux-keep-state": { via: "core", op: ["doctor.termuxKeepState", []] },
     "termux-state": { via: "termux", script: [
       '[ -d "$HOME/storage/shared" ] && echo "STORAGE_LINK=yes" || echo "STORAGE_LINK=no"',
       'grep -qE "^[[:space:]]*allow-external-apps[[:space:]]*=[[:space:]]*true" "$HOME/.termux/termux.properties" 2>/dev/null && echo "EXT_APPS=yes" || echo "EXT_APPS=no"',
       'echo "DPKG_BROKEN=$(dpkg --audit 2>/dev/null | grep -c .)"'
     ].join("\n") },
     "heat-read": { via: "tlm", read: function (d) { return (d.battery != null ? "BATT_TEMP_C=" + Math.floor(d.battery) + "\n" : "") + (d.status != null ? "THERMAL=" + d.status : ""); } },
-    "heat-state": { via: "core", script: 'echo "PROFILE=$(cat ' + MD + '/profile 2>/dev/null || echo normal)"' },
+    "heat-state": { via: "core", op: ["doctor.heatState", []] },
     "battery-read": { via: "tlm", read: function (d) { var b = d.batt || {}; return ["level", "status", "health"].filter(function (k) { return b[k] != null; }).map(function (k) { return k.toUpperCase() + "=" + b[k]; }).join("\n") + (d.battery != null ? "\nBATT_TEMP_C=" + Math.floor(d.battery) : ""); } },
-    "battery-state": { via: "core", script: 'echo "SAVER=$(settings get global low_power)"' },
+    "battery-state": { via: "core", op: ["doctor.batteryState", []] },
     "packages-state": { via: "termux", script: [
       'echo "DPKG_BROKEN=$(dpkg --audit 2>/dev/null | grep -c .)"',
       'apt-get check >/dev/null 2>&1 && echo "APT=ok" || echo "APT=broken"',
@@ -87,31 +75,19 @@
       'if command -v curl >/dev/null 2>&1 && curl -s -m 3 http://127.0.0.1:8080/health >/dev/null 2>&1; then echo "SERVER=ok"; else echo "SERVER=off"; fi',
       'echo "MODELS=$(ls "$HOME"/models/*.gguf "$HOME"/models/*/*.gguf /storage/emulated/0/modelsAndroid/*.gguf 2>/dev/null | grep -vc mmproj)"'
     ].join("\n") },
-    "core-state": { via: "core", script: 'echo "CORE=ok"' },
-    "perm-state": { via: "core", script: [
-      'm=""; for p in com.meridian.chat com.meridian.parallel com.meridian.nullcloud com.meridian.shell.gaming; do pm path $p >/dev/null 2>&1 || continue;',
-      '  dumpsys package $p 2>/dev/null | grep -q "com.termux.permission.RUN_COMMAND: granted=true" || m="$m $p"; done',
-      'echo "RUN_COMMAND_MISSING=$m"'
-    ].join("\n") }
+    "core-state": { via: "core", op: ["doctor.coreState", []] },
+    "perm-state": { via: "core", op: ["doctor.permState", []] }
   };
 
   /* ------------------------------------------------------------------ recipes (one step each; kind: check = read-only, fix = changes something) */
-  function saveOrig(key, read) { return 'mkdir -p ' + MD + '; [ -f ' + MD + '/' + key + '-orig ] || echo "' + read + '" > ' + MD + '/' + key + '-orig\n'; }
   var R = [
     /* network: the six from the network skill, then the wider ladder */
     { id: "net-toggle-wifi", area: "net", kind: "fix", via: "core", risk: "low", title: "Turn Wi-Fi off and on",
-      intent: "Reconnect Wi-Fi from scratch; clears a stuck connection or address.",
-      script: 'svc wifi disable\nsleep 2\nsvc wifi enable\nsleep 8\necho "WIFI=$(settings get global wifi_on)"' },
+      intent: "Reconnect Wi-Fi from scratch; clears a stuck connection or address.", op: ["doctor.wifiCycle", []] },
     { id: "net-toggle-data", area: "net", kind: "fix", via: "core", risk: "low", title: "Turn mobile data off and on",
-      intent: "Reconnect mobile data; clears a stuck mobile session.",
-      script: 'svc data disable\nsleep 2\nsvc data enable\nsleep 6\necho "DATA=$(settings get global mobile_data)"' },
+      intent: "Reconnect mobile data; clears a stuck mobile session.", op: ["doctor.dataCycle", []] },
     { id: "net-forget-current", area: "net", kind: "fix", via: "core", risk: "high", destructive: true, title: "Forget the current Wi-Fi network",
-      intent: "Drop a saved network whose settings are broken. You need its password to join again.",
-      script: 's=$(cmd wifi status 2>/dev/null | grep -o \'connected to "[^"]*"\' | head -n 1 | cut -d\'"\' -f2)\n'
-        + '[ -n "$s" ] || { echo "No Wi-Fi network is connected."; exit 1; }\n'
-        + 'id=$(cmd wifi list-networks 2>/dev/null | awk -v s="$s" \'NR > 1 && index($0, s) { print $1; exit }\')\n'
-        + '[ -n "$id" ] || { echo "The saved network $s was not found."; exit 1; }\n'
-        + 'cmd wifi forget-network "$id"\necho "Forgot $s (network $id). Join it again in Settings with its password."' },
+      intent: "Drop a saved network whose settings are broken. You need its password to join again.", op: ["doctor.forgetWifi", []] },
     { id: "net-check-dns", area: "net", kind: "check", via: "termux", risk: "read", title: "Check DNS and reachability",
       intent: "Ping two public DNS servers and a public name.", script: CHECKS["net-reach"].script },
     { id: "net-speedtest", area: "net", kind: "check", via: "termux", risk: "read", title: "Speed test (Cloudflare)",
@@ -122,29 +98,23 @@
     { id: "net-full-reset", area: "net", kind: "plan", risk: "low", title: "Full network reset",
       intent: "Wi-Fi and mobile data off and on, then check again.", steps: ["net-toggle-wifi", "net-toggle-data", "net-check-dns", "net-speedtest"] },
     { id: "net-status", area: "net", kind: "check", via: "core", risk: "read", title: "Network status",
-      intent: "Read Wi-Fi, mobile data, airplane mode, Private DNS, proxy and VPN.", script: CHECKS["net-state"].script },
+      intent: "Read Wi-Fi, mobile data, airplane mode, Private DNS, proxy and VPN.", op: ["doctor.netState", []] },
     { id: "net-wifi-on", area: "net", kind: "fix", via: "core", risk: "low", title: "Turn Wi-Fi on",
-      intent: "Wi-Fi and mobile data were both off.", script: 'svc wifi enable\nsleep 8\necho "WIFI=$(settings get global wifi_on)"' },
+      intent: "Wi-Fi and mobile data were both off.", op: ["doctor.wifiOn", []] },
     { id: "net-data-on", area: "net", kind: "fix", via: "core", risk: "low", title: "Turn mobile data on",
-      intent: "Mobile data was off.", script: 'svc data enable\nsleep 6\necho "DATA=$(settings get global mobile_data)"' },
+      intent: "Mobile data was off.", op: ["doctor.dataOn", []] },
     { id: "net-airplane-off", area: "net", kind: "fix", via: "core", risk: "low", title: "Turn airplane mode off",
-      intent: "Airplane mode blocks every connection.", script: 'cmd connectivity airplane-mode disable\nsleep 8\necho "AIRPLANE=$(settings get global airplane_mode_on)"' },
+      intent: "Airplane mode blocks every connection.", op: ["doctor.airplaneOff", []] },
     { id: "net-airplane-cycle", area: "net", kind: "fix", via: "core", risk: "medium", title: "Airplane mode on and off",
-      intent: "Restart every radio at once; for a connection that stays dead after Wi-Fi and data were restarted.",
-      script: 'cmd connectivity airplane-mode enable\nsleep 4\ncmd connectivity airplane-mode disable\nsleep 10\necho "AIRPLANE=$(settings get global airplane_mode_on)"' },
+      intent: "Restart every radio at once; for a connection that stays dead after Wi-Fi and data were restarted.", op: ["doctor.airplaneCycle", []] },
     { id: "net-pdns-auto", area: "net", kind: "fix", via: "core", risk: "low", title: "Private DNS to Automatic",
-      intent: "A Private DNS host that does not answer breaks every name. Automatic uses the network's DNS. The old setting is kept.",
-      script: saveOrig("pdns", "$(settings get global private_dns_mode) $(settings get global private_dns_specifier)")
-        + 'settings put global private_dns_mode opportunistic\nsleep 3\necho "PDNS=$(settings get global private_dns_mode)"' },
+      intent: "A Private DNS host that does not answer breaks every name. Automatic uses the network's DNS. The old setting is kept.", op: ["doctor.pdnsAuto", []] },
     { id: "net-pdns-restore", area: "net", kind: "fix", via: "core", risk: "low", title: "Restore the old Private DNS",
-      intent: "Put back the Private DNS setting saved before it was changed.",
-      script: 'f=' + MD + '/pdns-orig; [ -f $f ] || { echo "Nothing saved."; exit 1; }\nread m h < $f\nsettings put global private_dns_mode "$m"\n[ -n "$h" ] && [ "$h" != null ] && settings put global private_dns_specifier "$h"\nrm -f $f\necho "PDNS=$(settings get global private_dns_mode)"' },
+      intent: "Put back the Private DNS setting saved before it was changed.", op: ["doctor.pdnsRestore", []] },
     { id: "net-proxy-clear", area: "net", kind: "fix", via: "core", risk: "medium", title: "Remove the proxy",
-      intent: "A global proxy that does not answer blocks the web. The old value is kept.",
-      script: saveOrig("proxy", "$(settings get global http_proxy)") + 'settings put global http_proxy :0\nsleep 2\necho "PROXY=$(settings get global http_proxy)"' },
+      intent: "A global proxy that does not answer blocks the web. The old value is kept.", op: ["doctor.proxyClear", []] },
     { id: "net-portal", area: "net", kind: "fix", via: "core", risk: "low", title: "Open the sign-in page",
-      intent: "The network wants a sign-in (hotel, train, café). This opens a plain page so the sign-in shows.",
-      script: 'am start -a android.intent.action.VIEW -d http://neverssl.com >/dev/null 2>&1\necho "Opened. Sign in there, then check again."' },
+      intent: "The network wants a sign-in (hotel, train, café). This opens a plain page so the sign-in shows.", op: ["doctor.portal", []] },
     /* storage */
     { id: "storage-apt-clean", area: "storage", kind: "fix", via: "termux", risk: "low", title: "Delete downloaded installer files",
       intent: "pkg keeps every downloaded .deb; installed tools stay.", script: 'apt-get clean\napt-get autoclean -y >/dev/null 2>&1\ndf -h "$HOME" | tail -n 1' },
@@ -156,15 +126,13 @@
     /* memory */
     { id: "mem-free", area: "memory", kind: "fix", via: "core", risk: "low", title: "Release RAM",
       intent: "Stop background apps, never the Meridian apps, Termux or the keyboard (the same as Release RAM in Gaming and Chat).",
-      /* the family's one way to stop apps (hardware/task-killer, meridian-stop-apps.js); the checks after it read Core's memory */
-      script: MeridianPage.need("taskkiller.stopApps") ? MeridianPage.need("taskkiller.stopApps").script({ how: "kill", running: false }) : 'echo "Release RAM is not part of this page"; exit 1' },
+      /* the family's one way to stop apps (hardware/task-killer, Core's apps.stop): every third-party app, Google's kept; the checks after it read Core's memory */
+      op: ["apps.stop", ["kill", "0", "1", "0"]] },
     /* Termux kept alive */
     { id: "termux-phantom-off", area: "termux", kind: "fix", via: "core", risk: "medium", title: "Stop Android killing Termux's processes",
-      intent: "Android 12+ kills child processes over 32 (the phantom process killer); long builds and servers die with signal 9.",
-      script: 'device_config set_sync_disabled_for_tests persistent\ndevice_config put activity_manager max_phantom_processes 2147483647\nsettings put global settings_enable_monitor_phantom_procs false\necho "PHANTOM=$(device_config get activity_manager max_phantom_processes)"' },
+      intent: "Android 12+ kills child processes over 32 (the phantom process killer); long builds and servers die with signal 9.", op: ["doctor.phantomOff", []] },
     { id: "termux-keep-on", area: "termux", kind: "fix", via: "core", risk: "low", title: "Keep Termux alive",
-      intent: "No battery optimization, background run allowed, active standby bucket (the same as Keep Termux alive in Parallel).",
-      script: 'dumpsys deviceidle whitelist +com.termux >/dev/null 2>&1\nfor op in RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND WAKE_LOCK; do cmd appops set com.termux $op allow; done\nam set-standby-bucket com.termux active\ncmd activity set-inactive com.termux false\necho "BUCKET=$(am get-standby-bucket com.termux)"' },
+      intent: "No battery optimization, background run allowed, active standby bucket (the same as Keep Termux alive in Parallel).", op: ["doctor.termuxKeep", []] },
     { id: "termux-external-apps", area: "permissions", kind: "fix", via: "termux", risk: "low", title: "Let Meridian apps run commands in Termux",
       intent: "Termux refuses other apps unless allow-external-apps = true in ~/.termux/termux.properties.",
       script: 'mkdir -p "$HOME/.termux"; f="$HOME/.termux/termux.properties"; touch "$f"\n'
@@ -181,20 +149,17 @@
       intent: "An old catalog points to files that no longer exist.", script: 'pkg update -y 2>&1 | tail -n 5' },
     /* heat and battery: the same Android and Samsung settings as Gaming's clock profiles (no root) */
     { id: "heat-cool", area: "heat", kind: "fix", via: "core", risk: "medium", title: "Cool profile",
-      intent: "Ask Android and Samsung to hold the clocks lower until the phone cools (Gaming's Cool profile). Undo: Normal profile.",
-      script: 'mkdir -p ' + MD + '\ncmd power set-fixed-performance-mode-enabled false\nsettings put global sem_enhanced_cpu_responsiveness 0\nsettings put global sem_power_mode_limited_cpu_enabled 1\nsettings put global restricted_device_performance 1,1\nsettings put global low_power 1\ncmd thermalservice override-status 3\necho cool > ' + MD + '/profile\necho "PROFILE=cool"' },
+      intent: "Ask Android and Samsung to hold the clocks lower until the phone cools (Gaming's Cool profile). Undo: Normal profile.", op: ["doctor.heatCool", []] },
     { id: "heat-normal", area: "heat", kind: "fix", via: "core", risk: "low", title: "Normal profile",
-      intent: "Give the clocks back to Android and Samsung (Gaming's Normal profile).",
-      script: 'mkdir -p ' + MD + '\ncmd thermalservice reset\ncmd power set-fixed-performance-mode-enabled false\nsettings put global sem_enhanced_cpu_responsiveness 0\nsettings put global sem_power_mode_limited_cpu_enabled 0\nsettings put global restricted_device_performance 0,0\nsettings put global low_power 0\nsettings put secure game_auto_temperature_control 1\necho normal > ' + MD + '/profile\necho "PROFILE=normal"' },
+      intent: "Give the clocks back to Android and Samsung (Gaming's Normal profile).", op: ["doctor.heatNormal", []] },
     { id: "battery-saver-on", area: "battery", kind: "fix", via: "core", risk: "low", title: "Battery saver on",
-      intent: "The battery is low and battery saver is off.", script: 'settings put global low_power 1\necho "SAVER=$(settings get global low_power)"' },
+      intent: "The battery is low and battery saver is off.", op: ["doctor.saverOn", []] },
     /* local model */
     { id: "model-install-llama", area: "model", kind: "fix", via: "termux", risk: "low", title: "Install llama.cpp",
       intent: "llama-server is not installed in Termux.", script: 'pkg install -y llama-cpp\ncommand -v llama-server' },
     /* permissions and Core */
     { id: "perm-run-command", area: "permissions", kind: "fix", via: "core", risk: "low", title: "Grant Termux RUN_COMMAND to the Meridian apps",
-      intent: "Without it Termux refuses every command a Meridian app sends.",
-      script: 'for p in com.meridian.chat com.meridian.parallel com.meridian.nullcloud com.meridian.shell.gaming; do pm path $p >/dev/null 2>&1 && pm grant $p com.termux.permission.RUN_COMMAND 2>/dev/null && echo "granted $p"; done; true' },
+      intent: "Without it Termux refuses every command a Meridian app sends.", op: ["doctor.permRunCommand", []] },
     { id: "core-open", area: "core", kind: "open", pkg: "com.meridian.core", risk: "read", title: "Open Meridian Core",
       intent: "Core's helper runs every no-root fix. Open Core and tap Connect (Wireless debugging must be on)." }
   ];
@@ -330,7 +295,7 @@
     if (worked && window.MeridianLearn && BY[fixId]) {
       var r = BY[fixId];
       try { MeridianLearn.save({ title: "Phone fix: " + r.title, intent: (findings || []).join(" ").slice(0, 600) || r.intent, context: "Meridian Doctor, area " + area + ". Checked on this phone before and after.",
-        method: "Meridian Doctor recipe " + r.id + " (" + (r.via === "core" ? "through Meridian Core, no root" : "in Termux") + "):\n" + (r.script || r.title), sources: ["meridian-doctor:" + r.id],
+        method: "Meridian Doctor recipe " + r.id + " (" + (r.via === "core" ? "through Meridian Core" : "in Termux") + "):\n" + (r.op ? opText(r.op) : r.script || r.title), sources: ["meridian-doctor:" + r.id],
         category: "phone-fixes", grade: x.ok >= 3 && !x.fail ? "proven on this phone" : "worked on this phone", from: "doctor", keys: [area, r.id] }); } catch (e) {}
     }
   }
@@ -346,8 +311,15 @@
   function facts(out) { var f = {}; String(out || "").replace(/^([A-Z][A-Z0-9_]*)=(.*)$/gm, function (_, k, v) { f[k] = v.trim(); return ""; }); return f; }
   function exitCode(out) { var m = String(out || "").match(/\nexit (-?\d+)\s*$/); return m ? Number(m[1]) : 0; }
   function body(out) { return String(out || "").replace(/\n?exit -?\d+\s*$/, "").trim(); }
-  /* run: { core(script, cb(out|null)), termux(script, cb(out|null)), open(pkg) } */
+  /* run: { op(name, args, cb(out|null)) for Core's operations (out ends in "\nexit N"), termux(script, cb(out|null)), open(pkg) } */
+  function opText(o) { return "Core operation " + o[0] + (o[1].length ? " " + o[1].join(" ") : ""); }
   function runStep(run, via, script, cb) {
+    if (via === "core") {   /* script is the step's operation: [name, args] from Core's catalog, never a script */
+      var f = run && run.op;
+      if (typeof f !== "function" || !script) { cb(null); return; }
+      try { f(script[0], script[1], function (o) { cb(o == null ? null : String(o)); }); } catch (e) { cb(null); }
+      return;
+    }
     if (via === "tlm") {
       var T = window.MeridianTelemetry; if (!T || typeof script !== "function") { cb(null); return; }
       var d = T.fresh(); if (d) { cb(String(script(d) || "")); return; }
@@ -371,7 +343,7 @@
         done(res); return;
       }
       var c = CHECKS[id];
-      runStep(run, c.via, c.via === "tlm" ? c.read : c.script, function (o) {
+      runStep(run, c.via, c.via === "tlm" ? c.read : c.via === "core" ? c.op : c.script, function (o) {
         if (o == null) { if (c.via === "core" || c.via === "tlm") all.CORE = "off"; else all.TERMUX = "off"; raw.push("[" + id + "] not available through " + c.via); }
         else { var f = facts(o); Object.keys(f).forEach(function (k) { all[k] = f[k]; }); raw.push("[" + id + "]\n" + body(o)); if (id === "core-state") all.CORE = f.CORE || "off"; }
         next();
@@ -382,7 +354,7 @@
     var r = BY[id];
     if (!r) { cb({ ok: false, out: "Unknown recipe " + id }); return; }
     if (r.kind === "open") { try { run.open(r.pkg); cb({ ok: true, out: "Opened " + r.title.replace(/^Open /, "") + "." }); } catch (e) { cb({ ok: false, out: "Could not open it." }); } return; }
-    runStep(run, r.via, r.script, function (o) {
+    runStep(run, r.via, r.via === "core" ? r.op : r.script, function (o) {
       if (o == null) { cb({ ok: false, unavailable: true, out: r.via === "core" ? "Meridian Core is not running, so this step could not run. Open Core and tap Connect." : "Termux did not answer." }); return; }
       cb({ ok: exitCode(o) === 0, out: body(o), facts: facts(o) });
     });
@@ -446,10 +418,10 @@
   function sfx(n) { try { if (MeridianPage.need("theme.sound")) MeridianPage.need("theme.sound").play(n); } catch (e) {} }   /* Meridian sound: Approve, Fixed, Failed */
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var RISK = { read: "Read-only: changes nothing", low: "Low risk: easy to undo", medium: "Medium risk: changes a system setting (kept so it can be undone)", high: "High risk: cannot be undone by the app" };
-  var VIA = { core: "through Meridian Core (no root)", termux: "in Termux", open: "opens an app" };
+  var VIA = { core: "through Meridian Core's helper (a fixed operation in Core)", termux: "in Termux", open: "opens an app" };
   function stepHtml(r, state) {
     var h = '<article class="plate stack mdoc-step" data-mdoc="' + E(r.id) + '"><b>' + E(r.title) + '</b><p class="muted">' + E(r.intent) + '</p>';
-    if (r.script) h += '<p class="muted">Runs ' + E(VIA[r.via] || r.via) + ':</p><pre class="cmdline mdoc-cmd">' + E(r.script) + '</pre>';
+    if (r.script || r.op) h += '<p class="muted">Runs ' + E(VIA[r.via] || r.via) + ':</p><pre class="cmdline mdoc-cmd">' + E(r.op ? opText(r.op) : r.script) + '</pre>';
     h += '<p class="' + (r.risk === "high" ? "tuneno" : "muted") + '">' + E(RISK[r.risk] || r.risk) + (r.destructive ? " · destructive" : "") + '</p>';
     if (state && state.out != null) h += '<pre class="cmdline mdoc-out">' + E(String(state.out).slice(-1500)) + '</pre>';
     if (state && state.note) h += '<p class="' + (state.good ? "muted" : "tuneno") + ' mdoc-note" role="status">' + E(state.note) + '</p>';
