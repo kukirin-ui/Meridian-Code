@@ -39,7 +39,7 @@
 
   function rows(p) {
     var pr = preset(p), prog = S.models && S.models.progress ? S.models.progress[String(p.port)] : null, live = S.busy[p.port];
-    var r = [["Model (on the phone)", pr ? (pr.model || "none") + (pr.ctx ? " · ctx " + pr.ctx : "") : S.reading ? "reading…" : "not read"]];
+    var r = [["Model (on the phone)", pr ? (pr.model || "none") + (pr.ctx ? " · ctx " + pr.ctx : "") : S.reading ? "reading…" : S.models && S.models.why ? "not read: " + String(S.models.why).slice(0, 140) : "not read"]];   /* the reason, when Core has one: it is Termux that lists the files, not adb */
     if (pr && pr.undo) r.push(["Changes kept", pr.undo + " (Undo goes back one at a time)"]);
     if (live) r.push(["Downloading", live]);
     else if (prog) r.push(["Downloading", prog]);
