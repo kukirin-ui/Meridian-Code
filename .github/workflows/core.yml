@@ -136,7 +136,7 @@ jobs:
             ~/.cargo
             ~/.rustup
             native/target
-          key: rust-${{ runner.os }}-${{ hashFiles('native/Cargo.lock', 'tools/build/rust-toolchain.sh') }}
+          key: rust-${{ runner.os }}-${{ hashFiles('native/rust-toolchain.toml', 'native/Cargo.lock') }}
       - name: Rust toolchain for kernel/rust (pinned Rust, Android targets, cargo-ndk)
         run: sh tools/build/rust-toolchain.sh
       - name: Build Meridian Core
