@@ -18,8 +18,8 @@ html[data-uefi-style="matrix"] { --u-bg: #010703; --u-bg2: #030d06; --u-panel: r
 html[data-uefi-style="light"] { --u-bg: #e9eef6; --u-bg2: #f4f7fb; --u-panel: rgba(255, 255, 255, .92); --u-fg: #0d1626; --u-mut: #56627a; --u-dim: #8a94a8; --u-line: rgba(20, 50, 100, .14); --u-line2: rgba(20, 50, 100, .3); --u-a: #0077cc; --u-b: #6a4cff; --u-sel: rgba(0, 119, 204, .1); color-scheme: light; }
 
 html[data-uefi], html[data-uefi] body { background: var(--u-bg); color: var(--u-fg); }
-html[data-uefi] body.tw3 { zoom: 1; height: 100dvh; font: 13px/1.4 var(--u-sans); overflow: hidden; }
-html[data-uefi] #page { height: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+html[data-uefi] body.tw3 { zoom: var(--z); height: calc(100dvh / var(--z)); font: 13px/1.4 var(--u-sans); overflow: hidden; }
+html[data-uefi] #page { height: 100%; display: flex; flex-direction: column; min-height: 0;
   background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--u-a) 9%, transparent), transparent 60%),
               linear-gradient(var(--u-bg2), var(--u-bg));
   background-attachment: fixed; }
@@ -64,10 +64,7 @@ html[data-uefi] .tw-tabs button { all: unset; cursor: pointer; padding: 5px 10px
 html[data-uefi] .tw-tabs button.on { color: var(--u-fg); border-color: var(--u-a); background: var(--u-sel); }
 
 /* ---------- the body and its boxes ---------- */
-/* zoom stays on the scrolling middle only, as Chat does with .x-msgs. Zoom on the body made this
-   WebView drop the drag and lay the cards under the F7 bar. The header and the footer stay full size. */
-.u-main { flex: 1 1 0px; height: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; padding: 10px 12px 14px; zoom: var(--z, .85); }
-html[data-uefi] #page > .u-ft { position: static; z-index: auto; background: var(--u-bg); }
+.u-main { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 14px; position: relative; }
 html[data-uefi] .tw3 .tw-page, html[data-uefi] .tw-page { overflow: visible; gap: 7px; padding: 0; display: flex; flex-direction: column; }
 .u-box { position: relative; background: var(--u-panel); border: 1px solid var(--u-line); padding: 10px 11px; border-radius: 2px; }
 /* the lap is a 2 px line, not a layer over the card: a WebView that ignores mask-composite painted the rotating light across the whole box (Boot's 8080 card) */
