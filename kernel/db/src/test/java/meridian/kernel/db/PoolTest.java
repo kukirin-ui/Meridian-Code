@@ -13,6 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
 /** The pool: reads never wait for a write, a connection serves one thread at a time, writes take turns, one lock order. */
@@ -20,15 +21,13 @@ public final class PoolTest {
     /** a connection that notes who uses it and fails if two threads use it at once */
     static final class Conn {
         final String id; final AtomicInteger inUse = new AtomicInteger(); final List<String> log = Collections.synchronizedList(new ArrayList<>());
-        volatile long holdMs;
         Conn(String id) { this.id = id; }
     }
     static final AtomicInteger CLASH = new AtomicInteger();
     static final Pool.Runner<Conn> RUN = new Pool.Runner<Conn>() {
         void use(Conn c, String sql) {
             if (c.inUse.incrementAndGet() != 1) CLASH.incrementAndGet();
-            try { c.log.add(sql); if (c.holdMs > 0) Thread.sleep(c.holdMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-            finally { c.inUse.decrementAndGet(); }
+            try { c.log.add(sql); } finally { c.inUse.decrementAndGet(); }
         }
         @Override public void exec(Conn c, String sql, Object... args) { use(c, sql); }
         @Override public List<Map<String, Object>> rows(Conn c, String sql, Object... args) { use(c, sql); return Collections.singletonList(Collections.singletonMap("on", (Object) c.id)); }
@@ -53,31 +52,23 @@ public final class PoolTest {
         Conn w = new Conn("w"), r1 = new Conn("r1"), r2 = new Conn("r2"), r3 = new Conn("r3");
         Pool<Conn> p = pool("t2", 1, w, r1, r2, r3);
         ExecutorService ex = Executors.newFixedThreadPool(8);
-        /* the baseline: the same 30 reads with the writer free, on this machine under its load now */
-        long baseMs = timeReads(ex, p);
-        /* a write held ten times that long (at least 600 ms): every read must end while it still holds the writer */
-        final long holdMs = Math.max(600, baseMs * 10 + 200);
-        CountDownLatch writing = new CountDownLatch(1);
-        Future<?> slowWrite = ex.submit(() -> p.write(() -> { writing.countDown(); Thread.sleep(holdMs); return null; }));
-        writing.await();
-        long readMs = timeReads(ex, p);
-        assertFalse("30 reads took " + readMs + " ms (" + baseMs + " ms with the writer free) and waited for a " + holdMs
-                + " ms write", slowWrite.isDone());
-        slowWrite.get(holdMs + 5000, TimeUnit.MILLISECONDS);
+        /* the write holds the writer until the test lets it go; no clock is involved. Reads that waited for the writer
+           would never end, and their get() would fail with a timeout; reads that do not wait all end while it is held */
+        CountDownLatch writing = new CountDownLatch(1), release = new CountDownLatch(1);
+        Future<?> heldWrite = ex.submit(() -> p.write(() -> { writing.countDown(); release.await(); return null; }));
+        assertTrue("the write started", writing.await(10, TimeUnit.SECONDS));
+        List<Future<?>> reads = new ArrayList<>();
+        for (int i = 0; i < 30; i++) reads.add(ex.submit(() -> p.rows("SELECT 1")));
+        for (Future<?> f : reads) f.get(10, TimeUnit.SECONDS);
+        assertFalse("all 30 reads ended while the write still held the writer", heldWrite.isDone());
+        release.countDown();
+        heldWrite.get(10, TimeUnit.SECONDS);
         List<Future<?>> mixed = new ArrayList<>();
         for (int i = 0; i < 200; i++) { final int k = i; mixed.add(ex.submit(() -> k % 3 == 0 ? (Object) p.write(() -> { p.exec("UPDATE x"); return p.rows("SELECT 1"); }) : p.rows("SELECT 1"))); }
         for (Future<?> f : mixed) f.get(10, TimeUnit.SECONDS);
         ex.shutdown();
         assertEquals("no connection was used by two threads at once", 0, CLASH.get());
         assertTrue((Long) p.waits().get("calls") > 0);
-    }
-
-    private static long timeReads(ExecutorService ex, Pool<Conn> p) throws Exception {
-        long t0 = System.nanoTime();
-        List<Future<?>> reads = new ArrayList<>();
-        for (int i = 0; i < 30; i++) reads.add(ex.submit(() -> p.rows("SELECT 1")));
-        for (Future<?> f : reads) f.get(5, TimeUnit.SECONDS);
-        return (System.nanoTime() - t0) / 1_000_000;
     }
 
     @Test public void theLockOrderIsKeptAcrossDatabases() {
@@ -95,11 +86,18 @@ public final class PoolTest {
         Conn w = new Conn("w");
         Pool<Conn> p = pool("t4", 1, w);
         ExecutorService ex = Executors.newFixedThreadPool(2);
-        CountDownLatch in = new CountDownLatch(1);
-        Future<?> hold = ex.submit(() -> p.write(() -> { in.countDown(); Thread.sleep(150); return null; }));
-        in.await();
-        ex.submit(() -> p.exec("UPDATE x")).get(5, TimeUnit.SECONDS);
-        hold.get();
+        CountDownLatch in = new CountDownLatch(1), release = new CountDownLatch(1);
+        Future<?> hold = ex.submit(() -> p.write(() -> { in.countDown(); release.await(); return null; }));
+        assertTrue(in.await(10, TimeUnit.SECONDS));
+        AtomicReference<Thread> waiter = new AtomicReference<>();
+        Future<?> waiting = ex.submit(() -> { waiter.set(Thread.currentThread()); p.exec("UPDATE x"); return null; });
+        /* only once the second call is parked on the writer's lock does the slow part start: it then waits at least
+           SLOW_MS + 20 ms however busy the machine is (a sleep never ends early) */
+        while (waiter.get() == null || (waiter.get().getState() != Thread.State.WAITING && waiter.get().getState() != Thread.State.TIMED_WAITING)) Thread.sleep(1);
+        Thread.sleep(Pool.SLOW_MS + 20);
+        release.countDown();
+        waiting.get(10, TimeUnit.SECONDS);
+        hold.get(10, TimeUnit.SECONDS);
         ex.shutdown();
         Map<String, Object> wt = p.waits();
         assertTrue(wt.toString(), (Long) wt.get("slow") >= 1 && (Long) wt.get("longestMs") >= Pool.SLOW_MS);
