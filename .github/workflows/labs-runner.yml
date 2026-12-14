@@ -36,13 +36,13 @@ jobs:
     runs-on: ${{ vars.MF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Boot and test a virtual phone
         env:
           API: ${{ inputs.api }}
           OUT: out
         run: bash lab/labs-runner/script/emulator.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: labs-${{ inputs.id }}
@@ -53,13 +53,13 @@ jobs:
     runs-on: ${{ vars.MF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the Android Common Kernel
         env:
           BRANCH: ${{ inputs.branch }}
           OUT: out
         run: bash lab/labs-runner/script/kernel.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: labs-${{ inputs.id }}

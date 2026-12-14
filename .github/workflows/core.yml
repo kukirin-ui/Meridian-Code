@@ -16,8 +16,8 @@ jobs:
       BUILD_TOOLS: "35.0.0"
       NDK_VERSION: "27.2.12479018"
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
       - name: Android SDK, NDK, cmake
         run: |
@@ -63,7 +63,7 @@ jobs:
           "$AAPT2" dump badging "$K/meridian-core-$VNAME.apk" | head -n 1
           cp "$K/meridian-core-$VNAME.apk" "out/meridian-core-$VNAME-test.apk"
           rm -rf "$K"; ls -l out
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: meridian-core
           path: out/*.apk
