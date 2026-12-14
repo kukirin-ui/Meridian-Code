@@ -87,6 +87,7 @@
     ["repro", "Reproduce", "Turn a failure into a package that runs again: its files, its exact commands, what came out and this environment. Then make it smaller and prove the fix.", ["Capture", "Replay", "Smallest case", "Prove the fix"]],
     ["engine", "Engineer", "The Android Engineering Engine: cases about Android parts (HALs, services, kernel interfaces) worked in its own sessions, checked before anything is approved.", ["Pick a case", "Check environment", "Run", "Score and approve"]],
     ["material", "Material", "Bring your own kernel source, vendor files, system images, repositories, configs and patches into the sandbox. The original is only read; the Lab works on the copy.", ["Point to it", "Check size", "Copy in", "Inspect, test, replace"]],
+    ["vm", "Android VM", "A virtual machine on this phone through Android's own Virtualization Framework: no root, its own kernel and memory. First a small Linux proves the phone can; a full Android guest comes next.", ["Check the phone", "Allow", "Download the guest", "Start", "Read its console"]],
     ["library", "Library", "Where the material comes from: official sources first, each with its maintainer, branch, license and the date it was looked at. Unclear licenses are kept apart.", ["Find a source", "Check the license", "Fetch into the sandbox", "Record its hash"]]
   ];
   /* "more" is the page's own top-level let: Parallel hands it in (app.more, parallel.setMore) */
@@ -110,6 +111,7 @@
     if (c === "repro") return W.ParallelLab ? W.ParallelLab.reproHtml() : miss("Repro Lab (meridian-lab.js)");
     if (c === "engine") return '<div id="aelab"></div>';
     if (c === "material") return materialHtml();
+    if (c === "vm") return W.MeridianVmLab ? W.MeridianVmLab.html() : miss("the Android VM lab (meridian-vm-lab.js)");
     if (c === "library") return W.MeridianLabsLibrary ? W.MeridianLabsLibrary.html() : miss("the Library (meridian-labs-library.js)");
     return "";
   }

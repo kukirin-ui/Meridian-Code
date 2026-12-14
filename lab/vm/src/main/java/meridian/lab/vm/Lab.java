@@ -59,6 +59,16 @@ public final class Lab {
 
     private synchronized void set(String s, long d) { step = s; done = d; }
 
+    /** Why a VM cannot start now (the page shows it), or null when it can: AVF and its permissions first, then one VM at a
+     *  time, then the prepared guest. */
+    public String whyNot(Probe.State avf) {
+        if (avf != Probe.State.READY) return avf.why;
+        if (machine.busy()) return "A VM is already starting, running or stopping; stop it first.";
+        synchronized (this) { if (preparing) return "The test guest is still downloading."; }
+        if (!ready()) return "Download the test guest first (about 20 MB, from Alpine Linux).";
+        return null;
+    }
+
     /** The VM to boot from the prepared files. */
     public Machine.Spec spec() {
         return new Machine.Spec(Guest.NAME, new File(dir, Guest.IMAGE).getPath(), new File(dir, Guest.INITRD.name).getPath(), Guest.PARAMS, Guest.MEMORY_MIB);

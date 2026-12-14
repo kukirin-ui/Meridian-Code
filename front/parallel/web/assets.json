@@ -44,6 +44,7 @@
   "meridian-diag-bridge.js": "fixer/flow/web/meridian-diag-bridge.js",
   "meridian-android-map.js": "lab/lab/web/meridian-android-map.js",
   "meridian-labs-runner.js": "lab/lab/web/meridian-labs-runner.js",
+  "meridian-vm-lab.js": "lab/vm/web/meridian-vm-lab.js",
   "meridian-repro-train.js": "lab/repro/web/meridian-repro-train.js",
   "meridian-diag-methods.js": "fixer/flow/web/meridian-diag-methods.js",
   "meridian-mbd.js": "fixer/mbd/web/meridian-mbd.js",

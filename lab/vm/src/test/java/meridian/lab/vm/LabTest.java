@@ -39,4 +39,17 @@ public class LabTest {
         assertTrue(s.params.contains("console=ttyS0"));
         assertTrue(Guest.KERNEL.url.startsWith("https://") && Guest.INITRD.url.startsWith("https://"));
     }
+
+    @Test(timeout = 30000)
+    public void aVmStartsOnlyWhenAvfIsReadyAndTheGuestIsThere() throws Exception {
+        File dir = tmp.newFolder();
+        Lab lab = new Lab(dir, u -> { throw new IOException("unused"); }, new MachineTest.Fake(), MachineTest.INLINE);
+        assertEquals(Probe.State.NEEDS_GRANT.why, lab.whyNot(Probe.State.NEEDS_GRANT));
+        assertTrue(lab.whyNot(Probe.State.READY).startsWith("Download the test guest"));
+        for (Guest.File f : Guest.FILES) java.nio.file.Files.write(new File(dir, f.name).toPath(), new byte[(int) f.bytes]);
+        java.nio.file.Files.write(new File(dir, Guest.IMAGE).toPath(), new byte[1]);
+        assertEquals(null, lab.whyNot(Probe.State.READY));
+        lab.machine.start(lab.spec());
+        assertTrue(lab.whyNot(Probe.State.READY).startsWith("A VM is already"));
+    }
 }

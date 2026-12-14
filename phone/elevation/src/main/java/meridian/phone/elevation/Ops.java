@@ -24,6 +24,11 @@ import java.util.regex.Pattern;
  * <li>vm.dropCaches: writes 3 to /proc/sys/vm/drop_caches; nothing is kept or read back, the file is write-only
  *     (https://docs.kernel.org/admin-guide/sysctl/vm.html#drop-caches).</li>
  * <li>tune.probe: Gaming's tuning scan (CPU policies, the GPU and its nodes, thermal, zram, SoC), read only.</li>
+ * <li>vm.grant / vm.revoke: gives Parallel (and only Parallel, as the caller) or takes back MANAGE_VIRTUAL_MACHINE and
+ *     USE_CUSTOM_VIRTUAL_MACHINE for its Android VM lab (lab/vm). AVF does not give them to a sideloaded app; pm grant gives
+ *     them "for development purposes" (framework-virtualization README,
+ *     https://android.googlesource.com/platform/packages/modules/Virtualization/+/refs/heads/main/libs/framework-virtualization/README.md).
+ *     The text is fixed: no argument reaches it.</li>
  * <li>every entry of {@link Scripts}, Core's script catalog: fixed text, arguments only as checked positional parameters.</li>
  * </ul>
  * The sysfs operations never build a command: kernel() sends Core's helper its typed "read" and "write" requests, which
@@ -49,6 +54,9 @@ public final class Ops {
     static final Pattern APK = Pattern.compile("/(storage/emulated/0|sdcard|data/local/tmp)(/[A-Za-z0-9_.()@+ -]{1,128}){1,8}\\.apk");
     static final Pattern PACKAGE = Pattern.compile("[a-zA-Z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+");
     static final int MAX_READS = 32;
+    static final String PARALLEL = "com.meridian.parallel";
+    static final String VM_GRANT = "pm grant com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE && pm grant com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE && echo NOW=granted";
+    static final String VM_REVOKE = "pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE; pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE; echo NOW=revoked";
 
     static final String GPU_INFO = "dumpsys gpu 2>/dev/null | head -n 45; echo \"== properties ==\"; getprop | grep -iE \"vulkan|ro.hardware.egl|ro.board.platform|sgpu|xclipse\"";
     static final String LOGS = "logcat -d -b all 2>/dev/null | tail -n 8000; echo __DM; dmesg 2>/dev/null | tail -n 3000; echo __GP; getprop";
@@ -65,6 +73,12 @@ public final class Ops {
             case "gpu.info": count(op, a, 0, 0); return GPU_INFO;
             case "logs.collect": count(op, a, 0, 0); return LOGS;
             case "tune.probe": count(op, a, 0, 0); return PROBE;
+            case "vm.grant":
+            case "vm.revoke": {
+                count(op, a, 0, 0);
+                if (!PARALLEL.equals(caller)) throw new Rejected(op + ": only Parallel runs the Android VM lab, not " + caller);
+                return op.equals("vm.grant") ? VM_GRANT : VM_REVOKE;
+            }
             case "pm.install": {
                 count(op, a, 1, 1);
                 if (caller == null || !PACKAGE.matcher(caller).matches()) throw new Rejected("pm.install: the caller is not an app");

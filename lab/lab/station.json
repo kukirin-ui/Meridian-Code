@@ -17,6 +17,7 @@
   "kernel/page",
   "android",
   "repro",
+  "vm",
   "library/card-search",
   "library/mind",
   "library/search",

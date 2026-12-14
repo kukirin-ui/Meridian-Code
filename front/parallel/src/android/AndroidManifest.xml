@@ -12,6 +12,12 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="com.termux.permission.RUN_COMMAND"/>
+    <!-- Labs › Android VM (lab/vm): AVF's two permissions, given only by Core (vm.grant) after the owner confirms; a
+         permission the app does not request cannot be granted. The VM runs in a specialUse foreground service. -->
+    <uses-permission android:name="android.permission.MANAGE_VIRTUAL_MACHINE"/>
+    <uses-permission android:name="android.permission.USE_CUSTOM_VIRTUAL_MACHINE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <permission android:name="com.meridian.permission.FAMILY_PREFS" android:protectionLevel="signature"/>
     <uses-permission android:name="com.meridian.permission.FAMILY_PREFS"/>
     <permission android:name="com.meridian.permission.FAMILY_RUN" android:protectionLevel="signature"/>
@@ -58,6 +64,9 @@
         <activity android:exported="false" android:name="com.meridian.port.PickActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <service android:exported="true" android:name="com.meridian.port.Lease" android:permission="com.meridian.permission.CORE"/>
             <!-- Share out (front/shell ShareOut): the files the owner shares, read-only, only for the app picked -->
+        <service android:exported="false" android:name="meridian.lab.vm.VmService" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Runs the virtual machine the owner started in Labs (Android Virtualization Framework)"/>
+        </service>
         <provider android:name="meridian.front.shell.ShareFiles" android:authorities="com.meridian.parallel.share" android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>

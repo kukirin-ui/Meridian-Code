@@ -1340,7 +1340,8 @@
     "fetch/fetch-page",
     "voice/ears",
     "hardware/system",
-    "hardware/battery"
+    "hardware/battery",
+    "lab/vm"
    ],
    "category": "case"
   },
@@ -3600,6 +3601,10 @@
   [
    "front/parallel",
    "hardware/battery"
+  ],
+  [
+   "front/parallel",
+   "lab/vm"
   ],
   [
    "front/shell",

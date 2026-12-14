@@ -6,7 +6,7 @@ core-hub                           merged    -
 core-page                          merged    -
 gaming                             built     front/shell, phone/apps, phone/device-actions, hardware/task-killer, hardware/system, hardware/battery, third/qrcodegen, hardware/bench, hardware/net-speed, hardware/game-bubble, hardware/network, hardware/profiles
 nullcloud                          built     front/shell, phone/apps, phone/device-actions, fetch/download, fetch/pdf, fetch/studio, kernel/tasks
-parallel                           built     front/shell, phone/apps, phone/device-actions, phone/files, fetch/fetch-page, voice/ears, hardware/system, hardware/battery
+parallel                           built     front/shell, phone/apps, phone/device-actions, phone/files, fetch/fetch-page, voice/ears, hardware/system, hardware/battery, lab/vm
 shell                              built     bus/link, care/health, phone/termux-jobs
 steps                              built     -
 theme                              built     -

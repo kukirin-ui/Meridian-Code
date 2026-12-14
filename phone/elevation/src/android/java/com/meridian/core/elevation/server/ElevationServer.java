@@ -194,12 +194,6 @@ public final class ElevationServer {
                 SysFile.Result r = SYSFILE.write(req.optString("path", ""), req.optString("value", ""));
                 return okResult(r.exit, r.text, r.error);
             }
-            case "grant":
-            case "revoke": {   /* one allowed permission to one Meridian app (Grant): pm as argv, never through sh */
-                Grant.Plan p = Grant.plan(op, req.optString("pkg", ""), req.optString("permission", ""));
-                if (p.refused != null) return okResult(2, "", p.refused);
-                return exec(p.argv);
-            }
             case "shutdown":
                 running = false;
                 return okResult(0, "bye", "");

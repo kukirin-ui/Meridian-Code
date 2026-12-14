@@ -25,3 +25,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :lab:vm:test (MachineTest aVmWhoseReaderIsRefusedIsStoppedNotLeftToHang)
 6. The console keeps at most 4000 lines and says how many a reader missed.  
    Checked by: gradle :lab:vm:test (ConsoleTest theOldestLinesGoAndTheReaderIsToldHowManyItMissed)
+7. The page reaches the VM only through VmBridge's six methods and Core only through vm.grant and vm.revoke; it names no
+   file, URL or command, and each step shows only when the one before it is done.  
+   Checked by: node tools/check/test_stations.js lab/vm (vmlabtest.js)
+8. The AVF stubs are compile-only: nothing of them is in the APK.  
+   Checked by: tools/build/android_deps.py ("dex": false skips the classes and the .so); review
