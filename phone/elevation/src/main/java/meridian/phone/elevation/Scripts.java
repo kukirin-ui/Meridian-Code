@@ -82,6 +82,7 @@ final class Scripts {
             + "IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); HP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1)\n"
             + "KEEP=\"$KEEP $IME $HP \"\n"
             + "STOPOK=\" $(pm list packages -3 2>/dev/null | cut -d: -f2 | tr \"\\n\" \" \") $EXTRA \"\n";
+    static final String KEEP_READ = "b=$(am get-standby-bucket com.termux 2>/dev/null); w=$(dumpsys deviceidle whitelist 2>/dev/null | grep -c com.termux); if [ \"$w\" -gt 0 ] && [ \"$b\" = 10 -o \"$b\" = active ]; then echo \"NOW=on\"; else echo \"NOW=off\"; fi; echo \"standby bucket: $b, whitelisted: $w\"\n";
 
     static {
         add("tune.mon", null, 0, "th=$(dumpsys thermalservice 2>/dev/null | awk '/Current temperatures from HAL:/,/Historical/'); for ty in 0 1 2 3; do echo \"T$ty=$(echo \"$th\" | grep \"mType=$ty\" | head -n1 | sed -n 's/.*mValue=\\([0-9.]*\\).*/\\1/p')\"; done\n"
@@ -204,6 +205,15 @@ final class Scripts {
         add("tune.phantom", null, 0, "if [ \"$1\" = off ]; then device_config set_sync_disabled_for_tests persistent; device_config put activity_manager max_phantom_processes 2147483647; settings put global settings_enable_monitor_phantom_procs false\n"
             + "else device_config put activity_manager max_phantom_processes 32; settings put global settings_enable_monitor_phantom_procs true; device_config set_sync_disabled_for_tests none; fi\n"
             + "x=$(device_config get activity_manager max_phantom_processes 2>/dev/null); [ \"$x\" = 2147483647 ] && echo \"NOW=off\" || echo \"NOW=on\"\n", new Arg("V", Pattern.compile("on|off")));
+        add("tune.keep.now", null, 0, KEEP_READ);
+        add("tune.keep", null, 0, "if [ \"$1\" = on ]; then dumpsys deviceidle whitelist +com.termux >/dev/null 2>&1; for op in RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND WAKE_LOCK; do cmd appops set com.termux $op allow; done; am set-standby-bucket com.termux active; cmd activity set-inactive com.termux false\n"
+            + "else dumpsys deviceidle whitelist -com.termux >/dev/null 2>&1; for op in RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND WAKE_LOCK; do cmd appops set com.termux $op default; done; am set-standby-bucket com.termux working_set; fi\n"
+            + KEEP_READ, new Arg("V", Pattern.compile("on|off")));
+        add("tune.prime.now", null, 0, "P=$(cat /data/local/tmp/.meridian/topcpu 2>/dev/null); [ -n \"$P\" ] || { P=$(for c in /sys/devices/system/cpu/cpu[0-9]*; do echo \"$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null || echo 0) ${c##*cpu}\"; done | sort -n | tail -n 2 | awk 'NR==1{a=$1} NR==2{if ($1>a) print $2}'); [ -n \"$P\" ] && mkdir -p /data/local/tmp/.meridian && echo \"$P\" > /data/local/tmp/.meridian/topcpu; }\n"
+            + "echo \"NOW=$(cat /sys/devices/system/cpu/cpu$P/online 2>/dev/null)\"; echo \"CPU $P\"\n");
+        add("tune.clocks", null, 0, "for p in /sys/devices/system/cpu/cpufreq/policy*; do [ -d $p ] || continue; echo \"P|$p|$(cat $p/scaling_available_frequencies 2>/dev/null)|$(cat $p/scaling_available_governors 2>/dev/null)|$(cat $p/scaling_min_freq 2>/dev/null)|$(cat $p/cpuinfo_max_freq 2>/dev/null)\"; done\n"
+            + "echo \"S|$(cat /sys/kernel/gpu/gpu_freq_table 2>/dev/null)\"\n"
+            + "d=$(ls -d /sys/class/devfreq/*gpu* /sys/devices/platform/*.sgpu/devfreq/* /sys/class/kgsl/kgsl-3d0/devfreq 2>/dev/null | head -n 1); [ -n \"$d\" ] && echo \"D|$d|$(cat $d/available_frequencies 2>/dev/null)|$(cat $d/available_governors 2>/dev/null)\"\n");
         add("tune.resetAll", null, 0, "cmd thermalservice reset >/dev/null 2>&1\n"
             + "cmd power set-mode 0 >/dev/null 2>&1\n"
             + "cmd power set-fixed-performance-mode-enabled false >/dev/null 2>&1; echo false > /data/local/tmp/.meridian/fixperf 2>/dev/null\n"
@@ -280,6 +290,120 @@ final class Scripts {
             + "echo \"RUN $(cut -d\" \" -f1 /proc/uptime) $T0 $B0 $(cat $b/temp) $(cat $b/voltage_now)\"; echo \"CUR $R\"; echo \"FRQ $F\"\n", new Arg("BYTES", Pattern.compile("[1-9][0-9]{0,10}")));
         add("app.launch", null, 0, "monkey -p \"$1\" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; true\n", new Arg("PKG", PKG));
         add("app.background", null, 0, "cmd appops set \"$1\" RUN_ANY_IN_BACKGROUND $2; cmd appops get \"$1\" RUN_ANY_IN_BACKGROUND\n", new Arg("PKG", PKG), new Arg("MODE", Pattern.compile("ignore|allow")));
+        add("apps.stop", null, 0, "KEEP=\" com.termux com.termux.api com.termux.x11 com.termux.boot com.android.systemui com.android.phone com.android.server.telecom com.android.webview com.google.android.webview com.google.android.trichromelibrary com.samsung.android.honeyboard com.sec.android.app.launcher com.android.providers.media com.android.bluetooth com.samsung.android.networkstack com.android.networkstack \"\n"
+            + "GMSL=\"com.google.android.gms com.google.android.gsf com.android.vending\"\n"
+            + "if [ \"$3\" = 1 ]; then KEEP=\"$KEEP$GMSL \"; EXTRA=\"\"; else EXTRA=\" $GMSL\"; fi\n"
+            + "[ \"$4\" = 1 ] && EXTRA=\"com.samsung.android.bixby.agent com.samsung.android.app.spage com.samsung.android.app.tips com.sec.android.app.shealth com.samsung.android.voc com.sec.android.app.samsungapps com.sec.android.app.sbrowser com.google.android.youtube com.google.android.gm com.google.android.googlequicksearchbox com.android.chrome com.google.android.apps.photos com.samsung.android.app.sharelive com.samsung.android.visionintelligence com.facebook.services com.facebook.appmanager$EXTRA\"\n"
+            + "IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); HP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1)\n"
+            + "KEEP=\"$KEEP $IME $HP \"\n"
+            + "STOPOK=\" $(pm list packages -3 2>/dev/null | cut -d: -f2 | tr \"\\n\" \" \") $EXTRA \"\n"
+            + "if [ \"$2\" = 1 ]; then L=$(ps -A -o NAME 2>/dev/null | grep -E \"^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+\" | sed \"s/:.*//\" | sort -u); else L=$(pm list packages -3 2>/dev/null | cut -d: -f2); fi\n"
+            + "N=0\n"
+            + "for p in $L; do\n"
+            + "  case \"$p\" in com.meridian.*|com.termux*) continue;; esac\n"
+            + "  case \"$KEEP\" in *\" $p \"*) continue;; esac\n"
+            + "  case \"$STOPOK\" in *\" $p \"*) if [ \"$1\" = kill ]; then am kill \"$p\" 2>/dev/null && N=$((N+1)); else am force-stop \"$p\" 2>/dev/null && N=$((N+1)); fi;; esac\n"
+            + "done\n"
+            + "echo \"STOPPED $N\"\n", new Arg("HOW", Pattern.compile("kill|force-stop")), new Arg("RUNNING", Pattern.compile("0|1")), new Arg("GMS", Pattern.compile("0|1")), new Arg("EXTRAS", Pattern.compile("0|1")));
+        add("doctor.netState", null, 0, "echo \"AIRPLANE=$(settings get global airplane_mode_on)\"\n"
+            + "echo \"WIFI=$(settings get global wifi_on)\"\n"
+            + "echo \"DATA=$(settings get global mobile_data)\"\n"
+            + "s=$(cmd wifi status 2>/dev/null | grep -o 'connected to \"[^\"]*\"' | head -n 1 | cut -d'\"' -f2); echo \"SSID=$s\"\n"
+            + "echo \"PDNS=$(settings get global private_dns_mode)\"\n"
+            + "echo \"PDNS_HOST=$(settings get global private_dns_specifier)\"\n"
+            + "echo \"PROXY=$(settings get global http_proxy)\"\n"
+            + "echo \"VPN=$(dumpsys connectivity 2>/dev/null | grep -E \"NetworkAgentInfo.*VPN\" | grep -c CONNECTED)\"\n");
+        add("doctor.termuxKeepState", null, 0, "echo \"PHANTOM=$(device_config get activity_manager max_phantom_processes 2>/dev/null)\"\n"
+            + "echo \"BUCKET=$(am get-standby-bucket com.termux 2>/dev/null)\"\n"
+            + "echo \"WHITELIST=$(dumpsys deviceidle whitelist 2>/dev/null | grep -c com.termux)\"\n");
+        add("doctor.heatState", null, 0, "echo \"PROFILE=$(cat /data/local/tmp/.meridian/profile 2>/dev/null || echo normal)\"\n");
+        add("doctor.batteryState", null, 0, "echo \"SAVER=$(settings get global low_power)\"\n");
+        add("doctor.coreState", null, 0, "echo \"CORE=ok\"\n");
+        add("doctor.permState", null, 0, "m=\"\"; for p in com.meridian.chat com.meridian.parallel com.meridian.nullcloud com.meridian.shell.gaming; do pm path $p >/dev/null 2>&1 || continue;\n"
+            + "  dumpsys package $p 2>/dev/null | grep -q \"com.termux.permission.RUN_COMMAND: granted=true\" || m=\"$m $p\"; done\n"
+            + "echo \"RUN_COMMAND_MISSING=$m\"\n");
+        add("doctor.wifiCycle", null, 0, "svc wifi disable\n"
+            + "sleep 2\n"
+            + "svc wifi enable\n"
+            + "sleep 8\n"
+            + "echo \"WIFI=$(settings get global wifi_on)\"\n");
+        add("doctor.dataCycle", null, 0, "svc data disable\n"
+            + "sleep 2\n"
+            + "svc data enable\n"
+            + "sleep 6\n"
+            + "echo \"DATA=$(settings get global mobile_data)\"\n");
+        add("doctor.forgetWifi", null, 0, "s=$(cmd wifi status 2>/dev/null | grep -o 'connected to \"[^\"]*\"' | head -n 1 | cut -d'\"' -f2)\n"
+            + "[ -n \"$s\" ] || { echo \"No Wi-Fi network is connected.\"; exit 1; }\n"
+            + "id=$(cmd wifi list-networks 2>/dev/null | awk -v s=\"$s\" 'NR > 1 && index($0, s) { print $1; exit }')\n"
+            + "[ -n \"$id\" ] || { echo \"The saved network $s was not found.\"; exit 1; }\n"
+            + "cmd wifi forget-network \"$id\"\n"
+            + "echo \"Forgot $s (network $id). Join it again in Settings with its password.\"\n");
+        add("doctor.wifiOn", null, 0, "svc wifi enable\n"
+            + "sleep 8\n"
+            + "echo \"WIFI=$(settings get global wifi_on)\"\n");
+        add("doctor.dataOn", null, 0, "svc data enable\n"
+            + "sleep 6\n"
+            + "echo \"DATA=$(settings get global mobile_data)\"\n");
+        add("doctor.airplaneOff", null, 0, "cmd connectivity airplane-mode disable\n"
+            + "sleep 8\n"
+            + "echo \"AIRPLANE=$(settings get global airplane_mode_on)\"\n");
+        add("doctor.airplaneCycle", null, 0, "cmd connectivity airplane-mode enable\n"
+            + "sleep 4\n"
+            + "cmd connectivity airplane-mode disable\n"
+            + "sleep 10\n"
+            + "echo \"AIRPLANE=$(settings get global airplane_mode_on)\"\n");
+        add("doctor.pdnsAuto", null, 0, "mkdir -p /data/local/tmp/.meridian; [ -f /data/local/tmp/.meridian/pdns-orig ] || echo \"$(settings get global private_dns_mode) $(settings get global private_dns_specifier)\" > /data/local/tmp/.meridian/pdns-orig\n"
+            + "settings put global private_dns_mode opportunistic\n"
+            + "sleep 3\n"
+            + "echo \"PDNS=$(settings get global private_dns_mode)\"\n");
+        add("doctor.pdnsRestore", null, 0, "f=/data/local/tmp/.meridian/pdns-orig; [ -f $f ] || { echo \"Nothing saved.\"; exit 1; }\n"
+            + "read m h < $f\n"
+            + "settings put global private_dns_mode \"$m\"\n"
+            + "[ -n \"$h\" ] && [ \"$h\" != null ] && settings put global private_dns_specifier \"$h\"\n"
+            + "rm -f $f\n"
+            + "echo \"PDNS=$(settings get global private_dns_mode)\"\n");
+        add("doctor.proxyClear", null, 0, "mkdir -p /data/local/tmp/.meridian; [ -f /data/local/tmp/.meridian/proxy-orig ] || echo \"$(settings get global http_proxy)\" > /data/local/tmp/.meridian/proxy-orig\n"
+            + "settings put global http_proxy :0\n"
+            + "sleep 2\n"
+            + "echo \"PROXY=$(settings get global http_proxy)\"\n");
+        add("doctor.portal", null, 0, "am start -a android.intent.action.VIEW -d http://neverssl.com >/dev/null 2>&1\n"
+            + "echo \"Opened. Sign in there, then check again.\"\n");
+        add("doctor.phantomOff", null, 0, "device_config set_sync_disabled_for_tests persistent\n"
+            + "device_config put activity_manager max_phantom_processes 2147483647\n"
+            + "settings put global settings_enable_monitor_phantom_procs false\n"
+            + "echo \"PHANTOM=$(device_config get activity_manager max_phantom_processes)\"\n");
+        add("doctor.termuxKeep", null, 0, "dumpsys deviceidle whitelist +com.termux >/dev/null 2>&1\n"
+            + "for op in RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND WAKE_LOCK; do cmd appops set com.termux $op allow; done\n"
+            + "am set-standby-bucket com.termux active\n"
+            + "cmd activity set-inactive com.termux false\n"
+            + "echo \"BUCKET=$(am get-standby-bucket com.termux)\"\n");
+        add("doctor.heatCool", null, 0, "mkdir -p /data/local/tmp/.meridian\n"
+            + "cmd power set-fixed-performance-mode-enabled false\n"
+            + "settings put global sem_enhanced_cpu_responsiveness 0\n"
+            + "settings put global sem_power_mode_limited_cpu_enabled 1\n"
+            + "settings put global restricted_device_performance 1,1\n"
+            + "settings put global low_power 1\n"
+            + "cmd thermalservice override-status 3\n"
+            + "echo cool > /data/local/tmp/.meridian/profile\n"
+            + "echo \"PROFILE=cool\"\n");
+        add("doctor.heatNormal", null, 0, "mkdir -p /data/local/tmp/.meridian\n"
+            + "cmd thermalservice reset\n"
+            + "cmd power set-fixed-performance-mode-enabled false\n"
+            + "settings put global sem_enhanced_cpu_responsiveness 0\n"
+            + "settings put global sem_power_mode_limited_cpu_enabled 0\n"
+            + "settings put global restricted_device_performance 0,0\n"
+            + "settings put global low_power 0\n"
+            + "settings put secure game_auto_temperature_control 1\n"
+            + "echo normal > /data/local/tmp/.meridian/profile\n"
+            + "echo \"PROFILE=normal\"\n");
+        add("doctor.saverOn", null, 0, "settings put global low_power 1\n"
+            + "echo \"SAVER=$(settings get global low_power)\"\n");
+        add("doctor.permRunCommand", null, 0, "for p in com.meridian.chat com.meridian.parallel com.meridian.nullcloud com.meridian.shell.gaming; do pm path $p >/dev/null 2>&1 && pm grant $p com.termux.permission.RUN_COMMAND 2>/dev/null && echo \"granted $p\"; done; true\n");
+        add("gfx.frames", null, 0, "dumpsys gfxinfo \"$1\" framestats\n", new Arg("PKG", PKG));
+        add("gfx.info", null, 0, "dumpsys gfxinfo \"$1\"\n", new Arg("PKG", PKG));
+        add("sf.timestats", null, 0, "dumpsys SurfaceFlinger --timestats\n");
+        add("game.modes", null, 0, "cmd game list-modes \"$1\"\n", new Arg("PKG", PKG));
+        add("game.set", null, 0, "cmd game mode $2 \"$1\"\n", new Arg("PKG", PKG), new Arg("MODE", Pattern.compile("1|2|3")));
     }
 
     private static void add(String name, Arg rest, int restMax, String body, Arg... fixed) {

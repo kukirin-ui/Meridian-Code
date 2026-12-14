@@ -3374,12 +3374,6 @@ const PW_I18N = {
   pwBench:"Benchmark mode", pwBenchD:"Screen at 60 Hz to free GPU bandwidth, and the screen stays awake while on USB. Off puts your own refresh rate back.",
   pwGpuInfo:"GPU driver and Vulkan", pwGpuInfoD:"The GPU driver, Vulkan and EGL details Android reports. Read only.", pwPrep:"Before running a model"}
 };
-const PW_MON = 'PV=$(cat /sys/class/power_supply/battery/voltage_now 2>/dev/null); PI=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null); '
-  + 'if [ -z "$PI" ]; then for f in /sys/class/power_supply/*/current_now; do x=$(cat $f 2>/dev/null); if [ -n "$x" ] && [ "$x" != 0 ]; then PI=$x; d=${f%/*}; PV=$(cat $d/voltage_now 2>/dev/null); break; fi; done; fi; '
-  + 'if [ -z "$PI" ]; then PI=$(dumpsys battery 2>/dev/null | awk -F": *" \'tolower($1) ~ /current now/ {print $2; exit}\'); fi; '
-  + 'if [ -z "$PV" ]; then PV=$(dumpsys battery 2>/dev/null | awk \'/^ *voltage:/ {print $2; exit}\'); fi; '
-  + 'echo "PV=$PV"; echo "PI=$PI"; echo "PT=$(cat /sys/class/power_supply/battery/temp 2>/dev/null)"; '
-  + 'n=0; for c in /sys/class/thermal/cooling_device*; do s=$(cat $c/cur_state 2>/dev/null); [ "${s:-0}" -gt 0 ] 2>/dev/null && n=$((n+1)); done; echo "THR=$n"';
 function pwPower(v) {
   let mv = Number(v.PV) || 0; if (mv > 10000) mv = mv / 1000;
   let ma = Number(v.PI) || 0; if (Math.abs(ma) > 50000) ma = ma / 1000;
@@ -3391,28 +3385,10 @@ function pwPowerCells(v, cell) {
   return cell(p.w ? p.w.toFixed(2) + " W" : "—", t("pwPower")) + cell(p.ma ? (p.ma > 0 ? "+" : "") + p.ma + " mA" : "—", t("pwCurrent"))
     + cell(p.thr ? p.thr + " ●" : "0", p.thr ? t("pwThrOn") : t("pwThrNone"));
 }
-const PW_THR = 'n=0; for c in /sys/class/thermal/cooling_device*; do s=$(cat $c/cur_state 2>/dev/null); m=$(cat $c/max_state 2>/dev/null); if [ "${s:-0}" -gt 0 ] 2>/dev/null; then echo "$(cat $c/type 2>/dev/null): state $s of $m"; n=$((n+1)); fi; done; [ $n -eq 0 ] && echo "NONE"';
 function pwThrHtml(o) {
   const lines = String(o || "").split("\n").map(function (l) { return l.trim(); }).filter(function (l) { return l && l.indexOf("exit ") !== 0; });
   if (!lines.length || lines[0] === "NONE") return '<p><b>' + esc(t("pwThrNone")) + '</b></p>';
   return lines.map(function (l) { const i = l.indexOf(": "); return '<div class="lrow"><span class="ln">' + esc(i > 0 ? l.slice(0, i) : l) + '</span><span class="lv">' + esc(i > 0 ? l.slice(i + 2) : "") + '</span></div>'; }).join("");
-}
-const PW_FREE = 'mem(){ a=$(grep MemAvailable: /proc/meminfo | awk \'{print $2}\'); s=$(grep SwapFree: /proc/meminfo | awk \'{print $2}\'); echo "$((a/1024)) MB available, swap free $((s/1024)) MB"; }\n'
-  + 'echo "Before: $(mem)"\nK=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); for p in $(pm list packages -3 2>/dev/null | cut -d: -f2); do case "$p" in com.meridian.*|com.termux*|"$K") ;; *) am kill "$p" 2>/dev/null;; esac; done >/dev/null 2>&1; sleep 1\necho "After: $(mem)"\necho "NOW=done"\n';
-const PW_KEEP_READ = 'b=$(am get-standby-bucket com.termux 2>/dev/null); w=$(dumpsys deviceidle whitelist 2>/dev/null | grep -c com.termux); if [ "$w" -gt 0 ] && [ "$b" = 10 -o "$b" = active ]; then echo "NOW=on"; else echo "NOW=off"; fi; echo "standby bucket: $b, whitelisted: $w"';
-function pwKeepSet(v) {
-  return (v === "on"
-    ? 'dumpsys deviceidle whitelist +com.termux >/dev/null 2>&1; for op in RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND WAKE_LOCK; do cmd appops set com.termux $op allow; done; am set-standby-bucket com.termux active; cmd activity set-inactive com.termux false\n'
-    : 'dumpsys deviceidle whitelist -com.termux >/dev/null 2>&1; for op in RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND WAKE_LOCK; do cmd appops set com.termux $op default; done; am set-standby-bucket com.termux working_set\n')
-    + PW_KEEP_READ + '\n';
-}
-const PW_BENCH_READ = 'if [ -f /data/local/tmp/.meridian/refresh-orig ]; then echo "NOW=on"; else echo "NOW=off"; fi; echo "peak $(settings get system peak_refresh_rate) Hz, min $(settings get system min_refresh_rate) Hz"';
-function pwBenchSet(v) {
-  const f = '/data/local/tmp/.meridian/refresh-orig';
-  return 'mkdir -p /data/local/tmp/.meridian\n' + (v === "on"
-    ? '[ -f ' + f + ' ] || echo "$(settings get system peak_refresh_rate) $(settings get system min_refresh_rate)" > ' + f + '\nsettings put system peak_refresh_rate 60.0; settings put system min_refresh_rate 60.0; svc power stayon usb\n'
-    : 'if [ -f ' + f + ' ]; then read p m < ' + f + '; if [ "$p" = null ] || [ -z "$p" ]; then settings delete system peak_refresh_rate; else settings put system peak_refresh_rate $p; fi; if [ "$m" = null ] || [ -z "$m" ]; then settings delete system min_refresh_rate; else settings put system min_refresh_rate $m; fi; rm -f ' + f + '; fi; svc power stayon false\n')
-    + PW_BENCH_READ + '\n';
 }
 Object.keys(PW_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] || {}, PW_I18N[l]); });
 /* ---- no-root clock profiles (Samsung/Android settings, measured), heat guard v2, prime core ---- */
@@ -3426,56 +3402,19 @@ const PROF_I18N = {
   prName:"Highest-clock core (CPU {n})", prD:"Turns off or on the one core with the highest hardware max (cpuinfo_max_freq), as measured on this phone. Off runs cooler; the other cores keep working. Android may turn it back on after a reboot.", prOn:"On", prOff:"Off",
   monLimit:"limit", monHw:"hardware", monLocked:"Clocks locked: min = max on every core.", monLockedFix:"Clocks locked by Fixed performance mode."}
 };
-// Shell functions for every profile. Written into scripts that need them.
-const PROF_FN = 'MD=/data/local/tmp/.meridian; mkdir -p $MD 2>/dev/null\n'
-  + 'p_perf(){ cmd thermalservice override-status 0; cmd power set-fixed-performance-mode-enabled false; cmd power set-adaptive-power-saver-enabled false 2>/dev/null; settings put global low_power 0; settings put global sem_enhanced_cpu_responsiveness 1; settings put global restricted_device_performance 0,0; settings put global sem_power_mode_limited_cpu_enabled 0; settings put secure game_auto_temperature_control 0; echo false > $MD/fixperf; }\n'
-  + 'p_gentle(){ cmd power set-fixed-performance-mode-enabled false; settings put global sem_enhanced_cpu_responsiveness 0; settings put global sem_power_mode_limited_cpu_enabled 1; settings put global restricted_device_performance 1,1; settings put global low_power 1; cmd thermalservice override-status 1; echo false > $MD/fixperf; }\n'
-  + 'p_cool(){ cmd power set-fixed-performance-mode-enabled false; settings put global sem_enhanced_cpu_responsiveness 0; settings put global sem_power_mode_limited_cpu_enabled 1; settings put global restricted_device_performance 1,1; settings put global low_power 1; cmd thermalservice override-status 3; echo false > $MD/fixperf; }\n'
-  + 'p_normal(){ cmd thermalservice reset; cmd power set-fixed-performance-mode-enabled false; settings put global sem_enhanced_cpu_responsiveness 0; settings put global sem_power_mode_limited_cpu_enabled 0; settings put global restricted_device_performance 0,0; settings put global low_power 0; settings put secure game_auto_temperature_control 1; cmd package unsuspend com.samsung.android.game.gos >/dev/null 2>&1; echo false > $MD/fixperf; }\n'
-  + 'p_model(){ cmd thermalservice override-status 0; cmd power set-fixed-performance-mode-enabled true; cmd power set-adaptive-power-saver-enabled false 2>/dev/null; settings put global low_power 0; settings put global restricted_device_performance 0,0; settings put global sem_power_mode_limited_cpu_enabled 0; settings put secure game_auto_temperature_control 0; settings put global sem_enhanced_cpu_responsiveness 0; am force-stop com.samsung.android.game.gos; cmd package suspend com.samsung.android.game.gos; echo true > $MD/fixperf; }\n'
-  + 'p_fixed(){ cmd power set-fixed-performance-mode-enabled true; echo true > $MD/fixperf; }\n'
-  + 'snap(){ for p in /sys/devices/system/cpu/cpufreq/policy*; do v=$(cat $p/scaling_max_freq 2>/dev/null); printf "%s %s MHz, " "${p##*/}" "$(( ${v:-0} / 1000 ))"; done; g=$(cat /sys/kernel/gpu/gpu_max_clock 2>/dev/null); printf "GPU %s MHz" "$(( ${g:-0} / 1000 ))"; }\n';
-function profCmd(v) {
-  return PROF_FN + 'B=$(snap)\np_' + v + ' >/dev/null 2>&1\necho ' + v + ' > $MD/profile\nsleep 5\nA=$(snap)\necho "Before: $B"\necho "After:  $A"\n[ "$A" = "$B" ] && echo "SAME"\necho "NOW=' + v + '"\n';
-}
-const PROF_READ = 'echo "NOW=$(cat /data/local/tmp/.meridian/profile 2>/dev/null || echo normal)"';
 function profOpts() { return [["normal", t("pfNormal")], ["model", t("pfModel")], ["perf", t("pfPerf")], ["gentle", t("pfGentle")], ["cool", t("pfCool")]]; }
 function profPretty(o) {
   const b = (String(o).match(/Before: ([^\n]*)/) || [])[1] || "", a = (String(o).match(/After: +([^\n]*)/) || [])[1] || "";
   if (/\bSAME\b/.test(o)) return t("pfSame") + " " + a;
   return t("pfBefore") + ": " + b + "\n" + t("pfAfter") + ": " + a;
 }
-// Heat guard v2: CPU (type 0), GPU (type 1), battery (type 2) limits; hot action; resume = profile before start.
-function hgCmd(on, c, g, b, act) {
-  let s = PROF_FN + 'G=$MD/heatguard; mkdir -p $G\nif [ -f $G/pid ]; then kill $(cat $G/pid) 2>/dev/null; rm -f $G/pid; fi\n';
-  if (!on) return s + 'echo "NOW=off"\n';
-  c = Math.max(30, Math.min(110, Number(c) || 90)); g = Math.max(30, Math.min(110, Number(g) || 80)); b = Math.max(30, Math.min(95, Number(b) || 60));
-  if (["fixed", "gentle", "cool"].indexOf(act) < 0) act = "gentle";
-  s += 'cat > $G/fn.sh <<\'PROFS\'\n' + PROF_FN + 'PROFS\n';
-  s += 'cat > $G/guard.sh <<\'GUARD\'\n'
-    + 'G="$1"; LC=$2; LG=$3; LB=$4; ACT=$5; . $G/fn.sh\n'
-    + 'BACK=$(cat $MD/profile 2>/dev/null || echo normal); MODE=ok\n'
-    + 'while true; do\n'
-    + '  th=$(dumpsys thermalservice 2>/dev/null | awk \'/Current temperatures from HAL:/,/Historical/\')\n'
-    + '  tc=$(echo "$th" | grep "mType=0" | sed -n \'s/.*mValue=\\([0-9]*\\).*/\\1/p\' | sort -nr | head -n1)\n'
-    + '  tg=$(echo "$th" | grep "mType=1" | sed -n \'s/.*mValue=\\([0-9]*\\).*/\\1/p\' | sort -nr | head -n1)\n'
-    + '  tb=$(echo "$th" | grep "mType=2" | sed -n \'s/.*mValue=\\([0-9]*\\).*/\\1/p\' | sort -nr | head -n1)\n'
-    + '  [ -z "$tb" ] && tb=$(( $(dumpsys battery | awk \'/temperature:/ {print $2; exit}\') / 10 ))\n'
-    + '  if [ "${tc:-0}" -ge "$LC" ] || [ "${tg:-0}" -ge "$LG" ] || [ "${tb:-0}" -ge "$LB" ]; then\n'
-    + '    [ "$MODE" = hot ] || { p_$ACT >/dev/null 2>&1; MODE=hot; }\n'
-    + '  elif [ "${tc:-0}" -le $((LC-5)) ] && [ "${tg:-0}" -le $((LG-5)) ] && [ "${tb:-0}" -le $((LB-5)) ]; then\n'
-    + '    [ "$MODE" = hot ] && { p_$BACK >/dev/null 2>&1; echo $BACK > $MD/profile; MODE=ok; }\n'
-    + '  fi\n'
-    + '  echo "$(date +%H:%M:%S) CPU ${tc:-?} C, GPU ${tg:-?} C, battery ${tb:-?} C, $MODE" > "$G/status"\n'
-    + '  sleep 2\n'
-    + 'done\n'
-    + 'GUARD\n'
-    + 'echo "' + c + ' ' + g + ' ' + b + ' ' + act + '" > $G/limits\n'
-    + 'setsid sh $G/guard.sh $G ' + c + ' ' + g + ' ' + b + ' ' + act + ' >/dev/null 2>&1 </dev/null &\necho $! > $G/pid\n'
-    + 'sleep 1; if kill -0 $(cat $G/pid) 2>/dev/null; then echo "NOW=on"; else echo "NOW=off"; echo "MERIDIAN_REFUSED heat-guard"; fi\n';
-  return s;
+/* Heat guard v2 as Core's operation: CPU, GPU and battery limits (clamped to what tune.heatguard accepts) and the hot action;
+   off stops the guard. Resume goes back to the profile from before the start (the guard script in Core's catalog). */
+function phHgOp(o) {
+  if (!o.on) return ["tune.heatguard.off", []];
+  const lim = function (v, d, mx) { return String(Math.max(30, Math.min(mx, Math.round(Number(v)) || d))); };
+  return ["tune.heatguard", [lim(o.c, 90, 110), lim(o.g, 80, 110), lim(o.b, 60, 95), ["fixed", "gentle", "cool"].indexOf(o.act) < 0 ? "gentle" : o.act]];
 }
-const HG_READ = 'G=/data/local/tmp/.meridian/heatguard; if [ -f $G/pid ] && kill -0 $(cat $G/pid) 2>/dev/null; then echo "NOW=on"; else echo "NOW=off"; fi; echo "LIMITS=$(cat $G/limits 2>/dev/null)"; cat $G/status 2>/dev/null';
 function hgFormHtml(pfx) {
   let L = ["90", "80", "60", "gentle"], on = "off";
   try { const s = localStorage.getItem("m-hg2"); if (s) L = s.split(" "); on = localStorage.getItem("m-hg2-on") || "off"; } catch (e) {}
@@ -3492,26 +3431,12 @@ function hgCollect(pfx) {
   try { localStorage.setItem("m-hg2", v.join(" ")); localStorage.setItem("m-hg2-on", g("on") === "on" ? "on" : "off"); } catch (e) {}
   return { on: g("on") === "on", c: v[0], g: v[1], b: v[2], act: v[3] };
 }
-const PRIME_CPU = 'P=$(cat /data/local/tmp/.meridian/topcpu 2>/dev/null); [ -n "$P" ] || { P=$(for c in /sys/devices/system/cpu/cpu[0-9]*; do echo "$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null || echo 0) ${c##*cpu}"; done | sort -n | tail -n 2 | awk \'NR==1{a=$1} NR==2{if ($1>a) print $2}\'); [ -n "$P" ] && mkdir -p /data/local/tmp/.meridian && echo "$P" > /data/local/tmp/.meridian/topcpu; }';   /* 2.5.0: the one core with the highest hardware max, measured once and remembered (so it can be turned on again) */
 Object.keys(PROF_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] || {}, PROF_I18N[l]); });
 /* ---- model run profile + CPU load test (auto-stop, summary) ---- */
 const LOAD_I18N = {
  en: {ltCluster:"Cluster {n}", pfModel:"Model run (steady, Samsung limits off)", ltName:"CPU load test", ltD:"Puts one busy loop on the first core of every cluster for the chosen time, reads clocks and CPU temperature every second, then stops by itself. Shows the peak clock per cluster, start vs end speed (throttling) and the temperature rise. Run it after picking a profile to see what that profile really gives a model.",
   lt10:"10 seconds", lt20:"20 seconds", lt30:"30 seconds", ltPeak:"peak", ltStart:"start", ltEnd:"end", ltThrottle:"slows down", ltSteady:"holds speed", ltTemp:"CPU temperature", ltGpu:"GPU", ltLimit:"limit", ltFixed:"Fixed performance mode was on: clocks are held at a middle value by design."}
 };
-function loadTestCmd(sec) {
-  const d = [10, 20, 30].indexOf(Number(sec)) >= 0 ? Number(sec) : 20;
-  return 'cd /sys/devices/system/cpu/cpufreq\npkill -f meridian-burn 2>/dev/null\n'
-    + 'echo "FIX=$(cat /data/local/tmp/.meridian/fixperf 2>/dev/null)"\n'
-    + 'for p in policy*; do echo "L|${p#policy}|$(cat $p/scaling_max_freq 2>/dev/null)|$(cat $p/cpuinfo_max_freq 2>/dev/null)|$(cat $p/related_cpus 2>/dev/null)"; done\n'
-    + 'for p in policy*; do c=${p#policy}; m=$(printf %x $((1 << c))); taskset $m timeout ' + d + ' sh -c "while :; do :; done # meridian-burn" >/dev/null 2>&1 & done\n'
-    + 'i=0; while [ $i -lt ' + d + ' ]; do\n'
-    + '  for p in policy*; do echo "S|${p#policy}|$i|$(cat $p/scaling_cur_freq 2>/dev/null)"; done\n'
-    + '  t=$(dumpsys thermalservice 2>/dev/null | awk \'/Current temperatures from HAL:/,/Historical/\' | grep "mType=0" | sed -n \'s/.*mValue=\\([0-9.]*\\).*/\\1/p\' | sort -nr | head -n 1)\n'
-    + '  echo "T|$i|$t|$(cat /sys/kernel/gpu/gpu_clock 2>/dev/null)"\n'
-    + '  sleep 1; i=$((i + 1))\n'
-    + 'done\npkill -f meridian-burn 2>/dev/null\necho "NOW=done"\n';
-}
 function loadTestPretty(o) {
   const lim = {}, samp = {}, temps = [];
   let fix = false;
@@ -3539,12 +3464,12 @@ function loadTestPretty(o) {
 }
 function loadOpts() { return [["10", t("lt10")], ["20", t("lt20")], ["30", t("lt30")]]; }
 Object.keys(LOAD_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] || {}, LOAD_I18N[l]); });
-/* ---- Phone control: everything runs as the shell user through Meridian Core (works with Wi-Fi off).
-   Root-only clock items use su when the phone has it; every write is read back. ---- */
+/* ---- Phone control: everything runs through Meridian Core's helper (works with Wi-Fi off).
+   Clock items are typed sysfs writes in Core (as root when its helper runs as root); each is read back and its original kept. ---- */
 const PHONE_I18N = {
  en: {phNow:"Now:", phoneName:"Phone control", phoneIntro:"Runs through Meridian Core, so it works with Wi-Fi and Wireless debugging off. Every change asks first and is read back. Items that need root are listed last.",
   phCoreOk:"Meridian Core helper is running.", phCoreNo:"Meridian Core is not ready. Open Core and connect once, then come back.",
-  phMon:"Live monitor", phWork:"Works without root", phRoot:"Clusters and GPU: no root, through Core; each value is read back", phApply:"Apply", phRead:"Read", phDone:"Applied.", phRefused:"Android refused {p}. This needs root.", phFail:"Core did not answer.",
+  phMon:"Live monitor", phWork:"Works without root", phRoot:"Clusters and GPU: no root, through Core; each value is read back", phApply:"Apply", phRead:"Read", phDone:"Applied.", phRefused:"Android refused {p}. This needs root.", phFail:"Core did not answer.", phNone:"This phone does not list the values this needs, so nothing was changed.",
   phCpu:"CPU", phGpu:"GPU", phSkin:"Skin", phBat:"Battery", phLive:"Live", phMin:"Min", phMax:"Max", phCore:"Core", phLoad:"Load",
   ctlFixPerf:"Fixed performance mode", ctlEnhCpu:"Enhanced CPU responsiveness", ctlGameTemp:"Game auto temperature control", ctlRestrict:"Restricted device performance",
   ctlGos:"Samsung Game Optimizing Service (GOS)", ctlPhantom:"Phantom process killer", ctlGuard:"Heat guard", ctlSamStop:"Stop Samsung game services now",
@@ -3559,81 +3484,115 @@ const PHONE_I18N = {
 };
 Object.keys(PHONE_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] || {}, PHONE_I18N[l]); });
 let phoneTimer = null, phoneBusy = false;
-/* 2.3.2: Core commands run off the page thread (window.MeridianAsync); the page never waits for a shell command. */
-var __ca = {}, __caN = 0;
-window.__coreAsync = function (id, r) { var f = __ca[id]; delete __ca[id]; if (f) try { f(r || { ok: 0 }); } catch (e) { } };
-function coreAsync(kind, script, cb) {
-  if (!window.MeridianAsync) return false;
-  var id = "c" + (++__caN); __ca[id] = cb;
-  try { MeridianAsync[kind](id, String(script || "")); return true; } catch (e) { delete __ca[id]; return false; }
-}
 try { if (window.MeridianAsync) MeridianAsync.state(); } catch (e) { }
 function phoneCoreUp() { if (window.MeridianAsync) { try { return Number(MeridianAsync.state()) === 1; } catch (e) { } } try { return Number(MeridianCoreLink.coreState()) === 1; } catch (e) { return false; } }
 function phoneOp(op, args, done) {   /* one of Core's typed operations (Ops.java): a name and arguments, never a script */
   MeridianExec.op(op, args, function (r) { if (r.via === "none") { done(null); return; } done(r.out + (r.err ? "\n" + r.err : "")); });
 }
-function phoneRun(script, done) {   /* the suite's one privileged path (MeridianExec, Core's helper) */
-  MeridianExec.run(String(script || ""), "shell", function (r) { if (r.via === "none") { done(null); return; } done(r.out + (r.err ? "\n" + r.err : "")); });
+/* several of Core's typed operations one after another; done gets their answers joined, or null when Core did not answer */
+function phoneOps(ops, done) {
+  const outs = [];
+  (function next(i) {
+    if (i >= ops.length) { done(outs.join("\n")); return; }
+    phoneOp(ops[i][0], ops[i][1], function (o) { if (o == null) { done(null); return; } outs.push(o); next(i + 1); });
+  })(0);
 }
-// HOME for saved originals; R uses su when the phone is rooted and su answers, else the shell user.
-const PH_PRE = 'HOME=/data/local/tmp\nif [ "$(timeout 5 su -c "id -u" 2>/dev/null)" = 0 ]; then R(){ su -c "$1"; }; else R(){ sh -c "$1"; }; fi\n';
-const PH_W = 'O="$HOME/.meridian/tuning-orig"; mkdir -p "$O"\n'
-  + 'W(){ k=$(printf %s "$1" | tr -c "A-Za-z0-9" "_"); if [ ! -f "$O/$k" ]; then R "cat $1" > "$O/$k" 2>/dev/null; echo "$k $1" >> "$O/.index"; fi; R "echo $2 > $1" 2>/dev/null; n=$(R "cat $1" 2>/dev/null); [ "$n" = "$2" ] || echo "MERIDIAN_REFUSED $1"; }\n';
-function phGpuStep(step, lockMin) {
-  return 'GT=$(cat /sys/kernel/gpu/gpu_freq_table 2>/dev/null); GDEV=$(ls -d /sys/class/devfreq/*gpu* /sys/devices/platform/*.sgpu/devfreq/* /sys/class/kgsl/kgsl-3d0/devfreq 2>/dev/null | head -n 1)\n'
-    + 'if [ -n "$GT" ]; then v=$(echo $GT | tr " " "\\n" | grep -E "^[0-9]+$" | sort -nr | sed -n ' + step + 'p); [ -n "$v" ] && { W /sys/kernel/gpu/gpu_max_clock $v; ' + (lockMin ? 'W /sys/kernel/gpu/gpu_min_clock $v; ' : '') + '}; '
-    + 'elif [ -n "$GDEV" ]; then v=$(tr " " "\\n" < $GDEV/available_frequencies 2>/dev/null | grep -E "^[0-9]+$" | sort -nr | sed -n ' + step + 'p); [ -n "$v" ] && { ' + (lockMin ? 'W $GDEV/governor performance; ' : '') + 'W $GDEV/max_freq $v; ' + (lockMin ? 'W $GDEV/min_freq $v; ' : '') + '}; fi\n';
+function phOpsText(ops) { return ops.map(function (o) { return o[0] + (o[1].length ? " " + o[1].join(" ") : ""); }).join("\n"); }
+/* a phone change is confirmed first: the sheet shows Core's operations and their arguments (never a script), and they cannot be edited */
+function phAsk(title, why, ops, runner) {
+  const el = document.getElementById("sheet");
+  if (!el) return;
+  el.innerHTML = '<div class="stack"><button class="ghost" type="button" id="phaskback">' + esc(t("back")) + '</button><article class="plate stack runsheet"><b>' + esc(title) + '</b>'
+    + (why ? '<p class="muted">' + esc(why) + '</p>' : '') + '<pre class="cmdline">' + esc(phOpsText(ops)) + '</pre><button class="btn" type="button" id="phaskrun">' + esc(t("run")) + '</button></article></div>';
+  el.hidden = false; el.scrollTop = 0;
+  const close = function () { el.hidden = true; el.innerHTML = ""; };
+  const back = document.getElementById("phaskback"); if (back) back.onclick = close;
+  const run = document.getElementById("phaskrun"); if (run) run.onclick = function () { close(); runner(); };
 }
-function phSetting(ns, key, def) {
-  return { read: 'v=$(settings get ' + ns + ' ' + key + ' 2>/dev/null); [ -z "$v" ] || [ "$v" = null ] && v=' + def + '; echo "NOW=$v"',
-    set: function (v) { return 'settings put ' + ns + ' ' + key + ' ' + v + ' >/dev/null 2>&1; echo "NOW=$(settings get ' + ns + ' ' + key + ')"'; } };
+/* tune.clocks' rows ("P|policy|steps|governors|min|hardware max", "S|Samsung GPU table", "D|devfreq GPU|steps|governors") as PATH VALUE
+   pairs for sysfs.writeAll. Lock: the top step as max and min (and the performance governor where it is offered). Cap: the third
+   step from the top as max, the min lowered to it when it is above. Samsung lists its GPU table in MHz on some phones and kHz on
+   others, while gpu_max_clock and gpu_min_clock take kHz, so a table below 100000 is scaled, as Gaming does. Core keeps each
+   original, so Restore puts it back. */
+function phClockPairs(kind, o) {
+  const rows = String(o || "").split("\n").map(function (l) { return l.trim().split("|"); });
+  const steps = function (x) { return String(x || "").trim().split(/\s+/).filter(function (f) { return /^\d+$/.test(f); }).map(Number).sort(function (a, b) { return b - a; })
+    .filter(function (f, i, a) { return a.indexOf(f) === i; }); };
+  const offers = function (x, g) { return String(x || "").trim().split(/\s+/).indexOf(g) >= 0; };
+  const lock = kind === "cpulock" || kind === "gpulock", out = [];
+  if (kind === "cpulock" || kind === "cpucap") {
+    rows.filter(function (r) { return r[0] === "P" && r[1]; }).forEach(function (r) {
+      const d = r[1] + "/", st = steps(r[2]);
+      if (lock) {
+        const top = st[0] || Number(r[5]) || 0;
+        if (!top) return;
+        if (offers(r[3], "performance")) out.push(d + "scaling_governor", "performance");
+        out.push(d + "scaling_max_freq", String(top), d + "scaling_min_freq", String(top));
+      } else {
+        if (st.length < 3) return;
+        if ((Number(r[4]) || 0) > st[2]) out.push(d + "scaling_min_freq", String(st[2]));
+        out.push(d + "scaling_max_freq", String(st[2]));
+      }
+    });
+    return out;
+  }
+  const at = lock ? 0 : 2, sg = rows.filter(function (r) { return r[0] === "S"; })[0], dv = rows.filter(function (r) { return r[0] === "D" && r[1]; })[0];
+  const table = sg ? steps(sg[1]) : [];
+  if (table.length) {
+    if (!table[at]) return out;
+    const v = String(table.some(function (f) { return f >= 100000; }) ? table[at] : table[at] * 1000);
+    out.push("/sys/kernel/gpu/gpu_max_clock", v);
+    if (lock) out.push("/sys/kernel/gpu/gpu_min_clock", v);
+  } else if (dv) {
+    const v = steps(dv[2])[at];
+    if (!v) return out;
+    if (lock && offers(dv[3], "performance")) out.push(dv[1] + "/governor", "performance");
+    out.push(dv[1] + "/max_freq", String(v));
+    if (lock) out.push(dv[1] + "/min_freq", String(v));
+  }
+  return out;
+}
+/* controls whose operations come from a reading first: the clock steps (tune.clocks), the top core (tune.prime.now) */
+function phClocks(kind) {
+  return function (v, go) { phoneOp("tune.clocks", [], function (o) { if (o == null) { go(null); return; } const p = phClockPairs(kind, o); go(p.length ? [["sysfs.writeAll", p]] : []); }); };
+}
+function phPrime(v, go) {
+  phoneOp("tune.prime.now", [], function (o) {
+    if (o == null) { go(null); return; }
+    const m = /CPU (\d+)/.exec(o);
+    go(m ? [["sysfs.write", ["/sys/devices/system/cpu/cpu" + m[1] + "/online", v === "0" ? "0" : "1"]]] : []);
+  });
+}
+/* one of the two Android settings Core's tune.setting accepts */
+function phSetting(id, name, desc, opts) {
+  return { id: id, name: name, desc: desc, opts: opts, nowOp: ["tune.setting.now", [id]], op: function (v) { return [["tune.setting", [id, v]]]; } };
 }
 function phoneControls() {
-  const s1 = phSetting("global", "sem_enhanced_cpu_responsiveness", "0"), s2 = phSetting("secure", "game_auto_temperature_control", "1");
+  const one = function (name) { return function (v) { return [[name, v == null || v === "" ? [] : [v]]]; }; };
   return [
-    { id: "modelprof", prep: true, name: t("pfName"), desc: t("pfD") + " " + t("pfNote"), opts: profOpts(), read: PROF_READ, set: profCmd, result: profPretty },
-    { id: "loadtest", prep: true, name: t("ltName"), desc: t("ltD"), opts: loadOpts(), set: loadTestCmd, result: loadTestPretty },
-    { id: "freeram", prep: true, name: t("pwFree"), desc: t("pwFreeD"), action: PW_FREE },
-    { id: "keeptermux", prep: true, name: t("pwKeep"), desc: t("pwKeepD"), opts: [["off", t("off")], ["on", t("on")]], read: PW_KEEP_READ, set: pwKeepSet },
-    { id: "bench", prep: true, name: t("pwBench"), desc: t("pwBenchD"), opts: [["off", t("off")], ["on", t("on")]], read: PW_BENCH_READ, set: pwBenchSet },
+    { id: "modelprof", prep: true, name: t("pfName"), desc: t("pfD") + " " + t("pfNote"), opts: profOpts(), nowOp: ["tune.profile.now", []], op: one("tune.profile"), result: profPretty },
+    { id: "loadtest", prep: true, name: t("ltName"), desc: t("ltD"), opts: loadOpts(), op: one("tune.loadtest"), result: loadTestPretty },
+    { id: "freeram", prep: true, name: t("pwFree"), desc: t("pwFreeD"), op: one("tune.freeram") },
+    { id: "keeptermux", prep: true, name: t("pwKeep"), desc: t("pwKeepD"), opts: [["off", t("off")], ["on", t("on")]], nowOp: ["tune.keep.now", []], op: one("tune.keep") },
+    { id: "bench", prep: true, name: t("pwBench"), desc: t("pwBenchD"), opts: [["off", t("off")], ["on", t("on")]], nowOp: ["tune.bench.now", []], op: one("tune.bench") },
     { id: "prime", root: true, name: t("prName").replace(" (CPU {n})", "").replace("{n}", ""), desc: t("prD"), opts: [["1", t("prOn")], ["0", t("prOff")]],
-      read: PRIME_CPU + '; echo "NOW=$(cat /sys/devices/system/cpu/cpu$P/online 2>/dev/null)"; echo "CPU $P"',
-      set: function (v) { return PH_W + PRIME_CPU + '\nW /sys/devices/system/cpu/cpu$P/online ' + (v === "0" ? "0" : "1") + '\necho "NOW=$(cat /sys/devices/system/cpu/cpu$P/online)"'; } },
-    { id: "fixperf", name: t("ctlFixPerf"), desc: t("dFixPerf"), opts: [["false", t("off")], ["true", t("on")]],
-      read: 'echo "NOW=$(cat /data/local/tmp/.meridian/fixperf 2>/dev/null || echo false)"',
-      set: function (v) { return 'cmd power set-fixed-performance-mode-enabled ' + v + ' && { mkdir -p /data/local/tmp/.meridian; echo ' + v + ' > /data/local/tmp/.meridian/fixperf; echo "NOW=' + v + '"; }'; } },
-    { id: "enhcpu", name: t("ctlEnhCpu"), desc: t("dEnhCpu"), opts: [["0", t("off")], ["1", t("on")]], read: s1.read, set: s1.set },
+      nowOp: ["tune.prime.now", []], prepare: phPrime },
+    { id: "fixperf", name: t("ctlFixPerf"), desc: t("dFixPerf"), opts: [["false", t("off")], ["true", t("on")]], nowOp: ["tune.fixperf.now", []], op: one("tune.fixperf") },
+    phSetting("enhcpu", t("ctlEnhCpu"), t("dEnhCpu"), [["0", t("off")], ["1", t("on")]]),
     { id: "guard", name: t("hgName"), desc: t("hgD"), custom: function () { return hgFormHtml("phhg-"); }, collect: function () { return hgCollect("phhg-"); },
-      read: HG_READ, set: function (o) { return hgCmd(o.on, o.c, o.g, o.b, o.act); } },
-    { id: "gametemp", name: t("ctlGameTemp"), desc: t("dGameTemp"), opts: [["1", t("on")], ["0", t("off")]], read: s2.read, set: s2.set },
-    { id: "restrict", name: t("ctlRestrict"), desc: t("dRestrict"), opts: [["default", t("rsDef")], ["0,0", t("rsOff")]],
-      read: 'v=$(settings get global restricted_device_performance 2>/dev/null); [ -z "$v" ] || [ "$v" = null ] && v=default; echo "NOW=$v"',
-      set: function (v) { return (v === "default" ? 'settings delete global restricted_device_performance' : 'settings put global restricted_device_performance 0,0') + ' >/dev/null 2>&1; v=$(settings get global restricted_device_performance); [ -z "$v" ] || [ "$v" = null ] && v=default; echo "NOW=$v"'; } },
-    { id: "gos", name: t("ctlGos"), desc: t("dGos"), opts: [["false", t("gAct")], ["true", t("gSusp")]],
-      read: 'echo "NOW=$(dumpsys package com.samsung.android.game.gos 2>/dev/null | grep -m1 -o "suspended=[a-z]*" | cut -d= -f2)"',
-      set: function (v) { return 'cmd package ' + (v === "true" ? "suspend" : "unsuspend") + ' com.samsung.android.game.gos >/dev/null 2>&1; echo "NOW=$(dumpsys package com.samsung.android.game.gos | grep -m1 -o "suspended=[a-z]*" | cut -d= -f2)"'; } },
-    { id: "phantom", name: t("ctlPhantom"), desc: t("dPhantom"), opts: [["on", t("phOn")], ["off", t("phOff")]],
-      read: 'v=$(device_config get activity_manager max_phantom_processes 2>/dev/null); [ "$v" = 2147483647 ] && echo "NOW=off" || echo "NOW=on"',
-      set: function (v) { return (v === "off" ? 'device_config set_sync_disabled_for_tests persistent; device_config put activity_manager max_phantom_processes 2147483647; settings put global settings_enable_monitor_phantom_procs false'
-        : 'device_config put activity_manager max_phantom_processes 32; settings put global settings_enable_monitor_phantom_procs true; device_config set_sync_disabled_for_tests none') + '\nv=$(device_config get activity_manager max_phantom_processes); [ "$v" = 2147483647 ] && echo "NOW=off" || echo "NOW=on"'; } },
-    { id: "samstop", name: t("ctlSamStop"), desc: t("dSamStop"), action: 'for k in com.samsung.android.game.gos com.sec.android.sdhms com.samsung.android.game.gametools; do am force-stop $k; done; echo "still running: $(pidof com.samsung.android.game.gos com.sec.android.sdhms com.samsung.android.game.gametools)"' },
-    { id: "cpulock", root: true, name: t("ctlCpuLock"), desc: t("dCpuLock"), action: PH_W + 'for p in /sys/devices/system/cpu/cpufreq/policy*; do mx=$(cat $p/cpuinfo_max_freq 2>/dev/null); [ -n "$mx" ] || continue; W $p/scaling_governor performance; W $p/scaling_max_freq $mx; W $p/scaling_min_freq $mx; done' },
-    { id: "cpucap", root: true, name: t("ctlCpuCap"), desc: t("dCpuCap"), action: PH_W + 'for p in /sys/devices/system/cpu/cpufreq/policy*; do st=$(tr " " "\\n" < $p/scaling_available_frequencies 2>/dev/null | grep -E "^[0-9]+$" | sort -nr | sed -n 3p); [ -n "$st" ] || continue; mn=$(cat $p/scaling_min_freq 2>/dev/null); [ "${mn:-0}" -gt "$st" ] && W $p/scaling_min_freq $st; W $p/scaling_max_freq $st; done' },
-    { id: "gpulock", root: true, name: t("ctlGpuLock"), desc: t("dGpuLock"), action: PH_W + phGpuStep(1, true) },
-    { id: "gpucap", root: true, name: t("ctlGpuCap"), desc: t("dGpuCap"), action: PH_W + phGpuStep(3, false) },
-    { id: "restore", name: t("ctlRestore"), desc: t("dRestore"), action: 'cmd thermalservice reset; cmd power set-fixed-performance-mode-enabled false; echo false > /data/local/tmp/.meridian/fixperf 2>/dev/null\n'
-      + 'settings put global sem_enhanced_cpu_responsiveness 0; settings put secure game_auto_temperature_control 1; cmd package unsuspend com.samsung.android.game.gos >/dev/null 2>&1\n'
-      + 'G=/data/local/tmp/.meridian/heatguard; [ -f "$G/pid" ] && kill $(cat "$G/pid") 2>/dev/null; rm -f "$G/pid"\n'
-      + pwBenchSet("off") + PROF_FN + 'p_normal >/dev/null 2>&1; echo normal > $MD/profile\n'
-      + 'O="$HOME/.meridian/tuning-orig"; if [ -f "$O/.index" ]; then while read k p; do [ -n "$p" ] && [ -f "$O/$k" ] && R "echo $(cat "$O/$k") > $p"; done < "$O/.index"; fi\n'
-      + 'dumpsys thermalservice | grep -m1 "Thermal Status"' }
+      nowOp: ["tune.heatguard.now", []], op: function (o) { return [phHgOp(o)]; } },
+    phSetting("gametemp", t("ctlGameTemp"), t("dGameTemp"), [["1", t("on")], ["0", t("off")]]),
+    { id: "restrict", name: t("ctlRestrict"), desc: t("dRestrict"), opts: [["default", t("rsDef")], ["0,0", t("rsOff")]], nowOp: ["tune.restrict.now", []], op: one("tune.restrict") },
+    { id: "gos", name: t("ctlGos"), desc: t("dGos"), opts: [["false", t("gAct")], ["true", t("gSusp")]], nowOp: ["tune.gos.now", []], op: one("tune.gos") },
+    { id: "phantom", name: t("ctlPhantom"), desc: t("dPhantom"), opts: [["on", t("phOn")], ["off", t("phOff")]], nowOp: ["tune.phantom.now", []], op: one("tune.phantom") },
+    { id: "samstop", name: t("ctlSamStop"), desc: t("dSamStop"), op: one("tune.samstop") },
+    { id: "cpulock", root: true, name: t("ctlCpuLock"), desc: t("dCpuLock"), prepare: phClocks("cpulock") },
+    { id: "cpucap", root: true, name: t("ctlCpuCap"), desc: t("dCpuCap"), prepare: phClocks("cpucap") },
+    { id: "gpulock", root: true, name: t("ctlGpuLock"), desc: t("dGpuLock"), prepare: phClocks("gpulock") },
+    { id: "gpucap", root: true, name: t("ctlGpuCap"), desc: t("dGpuCap"), prepare: phClocks("gpucap") },
+    { id: "restore", name: t("ctlRestore"), desc: t("dRestore"), op: function () { return [["tune.resetAll", []], ["sysfs.restoreAll", []]]; } }
   ];
 }
-const PH_MON = 'th=$(dumpsys thermalservice 2>/dev/null | awk \'/Current temperatures from HAL:/,/Historical/\'); for ty in 0 1 2 3; do echo "T$ty=$(echo "$th" | grep "mType=$ty" | head -n1 | sed -n \'s/.*mValue=\\([0-9.]*\\).*/\\1/p\')"; done; '
-  + 'echo "BT=$(dumpsys battery 2>/dev/null | awk \'/temperature:/ {print $2; exit}\')"; echo "BMV=$(dumpsys battery 2>/dev/null | awk \'/^ *voltage:/ {print $2; exit}\')"; echo "FIX=$(cat /data/local/tmp/.meridian/fixperf 2>/dev/null)"; '
-  + 'echo "GC=$(cat /sys/kernel/gpu/gpu_clock 2>/dev/null)"; echo "GMIN=$(cat /sys/kernel/gpu/gpu_min_clock 2>/dev/null)"; echo "GMAX=$(cat /sys/kernel/gpu/gpu_max_clock 2>/dev/null)"; echo "GB=$(cat /sys/kernel/gpu/gpu_busy 2>/dev/null)"; GT=$(cat /sys/kernel/gpu/gpu_freq_table 2>/dev/null | tr " " "\\n" | grep -E "^[0-9]+$" | sort -n); echo "GTMIN=$(echo "$GT" | head -n1)"; echo "GTMAX=$(echo "$GT" | tail -n1)"; '
-  + (window.MClock ? MClock.SH + '\n' : '')   /* 2.4.5: Now, Limit, Hardware max for any GPU type, with the files */
-  + 'for c in /sys/devices/system/cpu/cpu[0-9]*; do [ -d $c/cpufreq ] || continue; echo "C=${c##*cpu}|$(cat $c/cpufreq/scaling_cur_freq 2>/dev/null)|$(cat $c/cpufreq/scaling_min_freq 2>/dev/null)|$(cat $c/cpufreq/scaling_max_freq 2>/dev/null)|$(cat $c/cpufreq/scaling_governor 2>/dev/null)|$(cat $c/cpufreq/cpuinfo_min_freq 2>/dev/null)|$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null)"; done; ' + PW_MON + '; echo "==THR=="; ' + PW_THR;
 function phKv(o) { const r = {}; String(o || "").split("\n").forEach(function (l) { const i = l.indexOf("="); if (i > 0) r[l.slice(0, i).trim()] = l.slice(i + 1).trim(); }); return r; }
 function phMonHtml(o) {
   const v = phKv(o);
@@ -3641,18 +3600,21 @@ function phMonHtml(o) {
   const mz = function (x) { const n = Number(x); return n ? Math.round(n / 1000) + "" : "—"; };
   const cell = function (val, lab) { return '<div><b>' + esc(val) + '</b><span>' + esc(lab) + '</span></div>'; };
   let bt = Number(v.BT); bt = bt ? bt / 10 : 0;
+  /* the clocks and the GPU's busy share are Core's own reading (MeridianTelemetry, PhoneTlm's GN|GL|GT|C|P and GB rows) */
+  const d = window.MeridianTelemetry ? MeridianTelemetry.fresh() : null, clk = window.MeridianTelemetry ? MeridianTelemetry.clocks() : { gpu: null, cpu: [] };
+  const gb = d && d.gpuBusy != null && d.gpuBusy !== "" && isFinite(Number(d.gpuBusy)) ? Number(d.gpuBusy) : -1;
   const cores = String(o || "").split("\n").filter(function (l) { return l.indexOf("C=") === 0; }).map(function (l) { return l.slice(2).split("|"); });
   let h = '<div class="phgrid">' + cell(tc(v.T0), t("phCpu")) + cell(tc(v.T1), t("phGpu")) + cell(tc(v.T3), t("phSkin")) + cell(tc(v.T2 || bt), t("phBat"))
-    + cell(Number(v.BMV) > 1000 ? v.BMV + " mV" : "—", t("phBat")) + cell(v.GB ? String(v.GB).replace(/[^0-9.]/g, "") + " %" : "—", t("phGpu") + " " + t("phLoad")) + '</div>';
+    + cell(Number(v.BMV) > 1000 ? v.BMV + " mV" : "—", t("phBat")) + cell(gb >= 0 ? Math.round(gb) + " %" : "—", t("phGpu") + " " + t("phLoad")) + '</div>';
   h += '<div class="phgrid" style="margin-top:8px">' + pwPowerCells(v, cell) + '</div>';
   const locked = cores.length && cores.every(function (f) { return Number(f[2]) > 0 && f[2] === f[3]; });
   if (locked) h += '<p class="tuneno">' + esc(v.FIX === "true" ? t("monLockedFix") : t("monLocked")) + '</p>';
   /* three facts per clock (Now, Limit = the current cap, Hardware max), no reasons guessed */
-  const gk = window.MClock ? MClock.parse(o).gpu : null;
+  const gk = clk.gpu;
   h += '<div class="phrow"><span style="grid-column:1/-1" id="phgpuclk">' + esc(t("phGpu")) + ' · ' + esc(gk ? MClock.text(gk) : "not readable") + '</span></div>';
   /* 2.5.0: one row per kernel policy, exactly as related_cpus says (MClock, the reader every screen uses), never merged and
      never named by guess; the governor is the one its cores report */
-  const pols = window.MClock ? MClock.parse(o).cpu : [];
+  const pols = clk.cpu;
   pols.forEach(function (c) {
     const f = cores.filter(function (x) { return c.ids.indexOf(Number(x[0])) >= 0; })[0] || [];
     h += '<div class="phrow"><span style="grid-column:1/-1" data-clk="' + esc(c.name) + '">' + esc(MClock.label(c)) + ' · ' + esc(MClock.text(c)) + '</span>'
@@ -3725,8 +3687,8 @@ function phonePage() {
   return twPage(t("phoneName"), [["mon", "Monitor", mon], ["work", "Work", work], ["root", "Root", root], ["gpu", "GPU", gpu], ["adb", "ADB", adb]]);
 }
 function phRead(id) {
-  const c = phoneControls().filter(function (x) { return x.id === id; })[0]; if (!c || !c.read) return;
-  phoneRun(c.read, function (o) {
+  const c = phoneControls().filter(function (x) { return x.id === id; })[0]; if (!c || !c.nowOp) return;
+  phoneOp(c.nowOp[0], c.nowOp[1], function (o) {
     const el = document.getElementById("phnow-" + id), note = document.getElementById("phnote-" + id);
     if (o == null) { if (note) note.textContent = t("phFail"); return; }
     const m = o.match(/NOW=([^\n]*)/), now = m ? m[1].trim() : "";
@@ -3739,28 +3701,34 @@ function phRead(id) {
 function phApply(id) {
   const c = phoneControls().filter(function (x) { return x.id === id; })[0]; if (!c) return;
   const sel = document.getElementById("phin-" + id), v = c.collect ? c.collect() : (sel ? sel.value : "");
-  const body = c.action ? c.action : c.set(v);
-  askRun(c.name, PH_PRE + body + '\n', null, c.desc, function (line) {
-    const note = document.getElementById("phnote-" + id); if (note) note.textContent = "…";
-    phoneRun(line, function (o) {
-      if (o == null) { if (note) note.textContent = t("phFail"); return; }
-      const den = o.match(/MERIDIAN_REFUSED (\S+)/g);
-      if (c.result && !den) { if (note) note.textContent = c.result(o); return; }
-      if (note) note.textContent = den ? t("phRefused").replace("{p}", den.map(function (x) { return x.split(" ")[1]; }).join(", ")) : (t("phDone") + (c.action ? " " + o.replace(/NOW=[^\n]*\n?/g, "").trim().slice(0, 400) : ""));
-      if (c.read) phRead(id);
+  const note = document.getElementById("phnote-" + id);
+  const go = function (ops) {
+    if (ops == null) { if (note) note.textContent = t("phFail"); return; }
+    if (!ops.length) { if (note) note.textContent = t("phNone"); return; }
+    phAsk(c.name, c.desc, ops, function () {
+      if (note) note.textContent = "…";
+      phoneOps(ops, function (o) {
+        if (o == null) { if (note) note.textContent = t("phFail"); return; }
+        const den = o.match(/MERIDIAN_REFUSED (\S+)/g);
+        if (c.result && !den) { if (note) note.textContent = c.result(o); return; }
+        if (note) note.textContent = den ? t("phRefused").replace("{p}", den.map(function (x) { return x.split(" ")[1]; }).join(", ")) : (t("phDone") + (!c.opts && !c.custom ? " " + o.replace(/NOW=[^\n]*\n?/g, "").trim().slice(0, 400) : ""));
+        if (c.nowOp) phRead(id);
+      });
     });
-  });
+  };
+  if (c.prepare) c.prepare(v, go); else go(c.op(v));
 }
 function phMonTick() {
   const box = document.getElementById("phmon");
-  if (!box) { clearInterval(phoneTimer); phoneTimer = null; return; }
+  if (!box) { clearInterval(phoneTimer); phoneTimer = null; if (window.MeridianTelemetry) MeridianTelemetry.want(false, "phone"); return; }
   if (phoneBusy || !phoneCoreUp()) return;
   phoneBusy = true;
-  phoneRun(PH_MON, function (o) {
-    phoneBusy = false; if (o == null) return;
-    const parts = o.split("==THR==");
-    const m = document.getElementById("phmon"); if (m) m.innerHTML = phMonHtml(parts[0]);
-    const th = document.getElementById("phthr"); if (th) th.innerHTML = pwThrHtml(parts[1] || "");
+  phoneOp("tune.mon", [], function (mon) {
+    phoneOp("tune.thr", [], function (thr) {
+      phoneBusy = false; if (mon == null) return;
+      const m = document.getElementById("phmon"); if (m) m.innerHTML = phMonHtml(mon);
+      const th = document.getElementById("phthr"); if (th) th.innerHTML = pwThrHtml(thr || "");
+    });
   });
 }
 function bindPhone() {
@@ -3770,9 +3738,10 @@ function bindPhone() {
   if (gi) gi.onclick = function () { phoneOp("gpu.info", [], function (o) { const el = document.getElementById("phgpuinfo"); if (el) el.textContent = o == null ? t("phFail") : (o.trim() || "—"); }); };
   const cp = document.getElementById("phadbcopy");
   if (cp) cp.onclick = function () { try { MeridianPhone.clip(PH_ADB); } catch (e) {} try { toast(t("phCopied")); } catch (e) {} };
-  if (phoneCoreUp()) phoneControls().forEach(function (c) { if (c.read) phRead(c.id); });
+  if (phoneCoreUp()) phoneControls().forEach(function (c) { if (c.nowOp) phRead(c.id); });
   if (phoneTimer) clearInterval(phoneTimer);
-  phoneTimer = setInterval(function () { if (!document.hidden) phMonTick(); }, 2000); phMonTick();   /* Core shell readings only while on screen */
+  const tick = function () { if (window.MeridianTelemetry) MeridianTelemetry.want(!document.hidden, "phone"); if (!document.hidden) phMonTick(); };
+  phoneTimer = setInterval(tick, 2000); tick();   /* Core readings only while on screen */
 }
 /* 3.0.00: the online model Parallel uses is Chat's online seat; it is chosen and keyed in Chat only */
 function cloudLine() {
@@ -3888,9 +3857,8 @@ function doctorPage() { return '<div class="plate" style="margin-bottom:10px"><p
 function diagnosePage() { return ""; }   /* replaced below, with the fix rules and the recipe library */
 function doctorRun() {
   return {
-    core: function (script, done) {   /* the exit code matters here: a fix that failed must say so */
-      const fin = function (r) { if (!r || !r.ok) { done(null); return; } done(String(r.out || "") + (r.err ? "\n" + String(r.err) : "") + "\nexit " + Number(r.code != null ? r.code : r.exit || 0)); };
-      MeridianExec.run(String(script || ""), "shell", function (r) { fin(r.via === "none" ? null : { ok: 1, code: r.code, out: r.out, err: r.err }); });
+    op: function (name, args, done) {   /* one of Core's operations by name; the exit code matters here: a fix that failed must say so */
+      MeridianExec.op(name, args, function (r) { if (r.via === "none") { done(null); return; } done(String(r.out || "") + (r.err ? "\n" + String(r.err) : "") + "\nexit " + Number(r.code || 0)); });
     },
     termux: function (script, done) { quietRetry(script, function (o) { done(o); }, function () { done(null); }); },
     open: function (pkg) { try { MeridianPhone.openApp(pkg); } catch (e) {} }

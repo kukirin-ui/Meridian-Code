@@ -24,7 +24,13 @@ public class ScriptsTest {
             "tune.fixperf.now", "tune.therm.now", "tune.therm.reset", "tune.heatguard.now", "tune.heatguard.off", "tune.freeram", "tune.sync",
             "tune.power.now", "tune.bench.now", "tune.restrict.now", "tune.gos.now", "tune.samstop", "tune.phantom.now", "tune.resetAll",
             "disp.refresh.now", "disp.refresh.reset", "disp.anim.now", "disp.res.now", "game.mode.now", "iso.stop", "rec.list", "rec.pid",
-            "fp.policies" }) SAMPLE.put(n, none);
+            "fp.policies", "tune.keep.now", "tune.prime.now", "tune.clocks" }) SAMPLE.put(n, none);
+        for (String n : new String[] { "doctor.netState", "doctor.termuxKeepState", "doctor.heatState", "doctor.batteryState", "doctor.coreState", "doctor.permState", "doctor.wifiCycle", "doctor.dataCycle", "doctor.forgetWifi", "doctor.wifiOn", "doctor.dataOn", "doctor.airplaneOff", "doctor.airplaneCycle", "doctor.pdnsAuto", "doctor.pdnsRestore", "doctor.proxyClear", "doctor.portal", "doctor.phantomOff", "doctor.termuxKeep", "doctor.heatCool", "doctor.heatNormal", "doctor.saverOn", "doctor.permRunCommand" }) SAMPLE.put(n, none);
+        SAMPLE.put("apps.stop", new String[] { "kill", "0", "1", "0" });
+        SAMPLE.put("sf.timestats", new String[0]);
+        for (String n : new String[] { "gfx.frames", "gfx.info", "game.modes" }) SAMPLE.put(n, new String[] { "com.mobile.legends" });
+        SAMPLE.put("game.set", new String[] { "com.mobile.legends", "2" });
+        SAMPLE.put("tune.keep", new String[] { "on" });
         SAMPLE.put("tune.policy", new String[] { "4" });
         SAMPLE.put("tune.gpuLive", new String[] { "/sys/kernel/gpu", "gpu_clock", "gpu_min_clock", "gpu_max_clock", "/sys/kernel/gpu/gpu_governor" });
         SAMPLE.put("tune.tele", new String[] { "1" });
