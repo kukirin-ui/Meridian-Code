@@ -12,6 +12,18 @@ const fs = require("fs"), os = require("os"), path = require("path"), cp = requi
 let fails = 0, n = 0;
 const ok = (c, name, x) => { n++; console.log((c ? "ok   " : "FAIL ") + name + (!c && x !== undefined ? "  | " + String(x).slice(0, 400) : "")); if (!c) fails++; };
 const has = t => cp.spawnSync("sh", ["-c", "command -v " + t], { encoding: "utf8" }).status === 0;
+/* a language's cases run only where its tool is installed; elsewhere they are skipped, and the skip says why */
+const need = (t, what) => { if (has(t)) return true; console.log("skip " + what + ": " + t + " is not installed"); return false; };
+/* Go is installed but may not build here (no writable build cache, a toolchain it cannot fetch): one tiny module first */
+function goBuilds() {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "mce-go-"));
+  fs.writeFileSync(path.join(d, "go.mod"), "module probe\n\ngo 1.21\n"); fs.writeFileSync(path.join(d, "main.go"), "package main\n\nfunc main() {}\n");
+  const r = cp.spawnSync("go", ["vet", "./..."], { cwd: d, encoding: "utf8", timeout: 120000 });
+  fs.rmSync(d, { recursive: true, force: true });
+  if (r.status === 0) return true;
+  console.log("skip the Go cases: go is installed but does not build a module here (" + String(r.stderr || r.error || "").trim().split("\n").pop().slice(0, 200) + ")");
+  return false;
+}
 global.window = {};
 require(__K.web("meridian-code-engine.js"));
 const E = window.MeridianCodeEngine;
@@ -29,7 +41,7 @@ ok(["python", "javascript", "web", "typescript", "c", "cpp", "go", "rust", "lua"
 ok(E.plan("c").fuzz && E.plan("cpp").fuzz && !E.plan("python").fuzz, "fuzzing is planned for C and C++ only");
 ok(E.COVER_MIN === 80 && E.DRAFTS === 3 && E.FUZZ_S === 60, "the numbers: 80% coverage, 3 drafts, 60 s of fuzzing");
 
-if (has("python3")) {
+if (need("python3", "the Python cases")) {
   const P = E.plan("python");
   const main = "def add(a, b):\n    return a + b\n\ndef div(a, b):\n    if b == 0:\n        raise ValueError('b is zero')\n    return a / b\n\ndef main():\n    print(add(1, 2))\n\nif __name__ == '__main__':\n    main()\n";
   const f = [{ path: "main.py", text: main }, { path: "test_main.py", text: "import main\nassert main.add(2, 3) == 5\nassert main.div(6, 3) == 2\nprint('OK')\n" }];
@@ -40,7 +52,7 @@ if (has("python3")) {
   r = sh(f.concat([{ path: "test_edge.py", text: "import main\ntry:\n    main.div(1, 0)\n    raise SystemExit(1)\nexcept ValueError:\n    pass\n" }]), P.cov, P.helpers);
   ok(E.coverage("python", r, f).pct === 100, "Python coverage: the edge test reaches it: 100%");
 }
-if (has("cc")) {
+if (need("cc", "the C cases")) {
   const P = E.plan("c");
   const main = "#include <stdio.h>\nint add(int a, int b) { return a + b; }\nint clamp(int x)\n{\n    if (x < 0)\n        return 0;\n    if (x > 100)\n        return 100;\n    return x;\n}\n#ifndef TESTING\nint main(void) { printf(\"%d\\n\", add(1, 2)); return 0; }\n#endif\n";
   const test = "#ifdef TESTING\n#include <stdio.h>\nint add(int, int); int clamp(int);\nint main(void) { if (add(2, 3) != 5) return 1; if (clamp(-5) != 0) return 1; puts(\"OK\"); return 0; }\n#endif\n";
@@ -70,7 +82,7 @@ if (has("cc")) {
   ok(big.edges.some(x => x.from === "b.c" && x.to === "a.c" && x.names.indexOf("helper") >= 0), "repo map: C uses across files are edges too");
 }
 /* mutation testing: survivors named, equivalents only when proven, unreachable code left out */
-if (has("python3")) {
+if (need("python3", "the Python cases")) {
   const P = E.plan("python"), f = [{ path: "main.py", text: "def clamp(x, lo, hi):\n    if x < lo:\n        return lo\n    if x > hi:\n        return hi\n    return x\n\ndef add(a, b):\n    return a + b\n\ndef main():\n    print(add(1, 2))\n\nif __name__ == '__main__':\n    main()\n" },
     { path: "test_main.py", text: "import main\nassert main.clamp(5, 0, 10) == 5\nassert main.clamp(-1, 0, 10) == 0\nassert main.clamp(11, 0, 10) == 10\nassert main.add(2, 3) == 5\n" }];
   const M = E.mutate("python", f, P);
@@ -79,20 +91,20 @@ if (has("python3")) {
   ok(ms.survivors.some(m => /< -> <=/.test(m.op)) && ms.killed >= 1, "mutation: the boundary change no test checks survives and is named (" + ms.killed + " killed, " + ms.survived + " survived)", r.err);
   ok(!ms.ok, "mutation: too few valid mutants or under 80% is never a pass");
 }
-if (has("cc")) {
+if (need("cc", "the C cases")) {
   const P = E.plan("c"), f = [{ path: "main.c", text: "int clampi(int x) { if (x < 0) return 0; if (x > 100) return 100; return x; }\nint add(int a, int b) { return a + b; }\n#ifndef TESTING\nint main(void) { return add(1, 2) != 3; }\n#endif\n" },
     { path: "test.c", text: "#ifdef TESTING\nint clampi(int); int add(int,int);\nint main(void) { return clampi(-3) != 0 || clampi(500) != 100 || clampi(50) != 50 || add(2,3) != 5; }\n#endif\n" }];
   const M = E.mutate("c", f, P), r = sh(f, M.cmd, M.extra), ms = E.mutationScore(r, M.mutants);
   ok(!M.mutants.some(m => m.line >= 3), "mutation: C code under #ifndef TESTING is never mutated", M.mutants.map(m => m.line + ":" + m.op).join(" "));
   ok(ms.equivalent >= 1 && M.mutants.filter(m => m.status === "equivalent").every(m => /0 -> 1|< -> <=|> -> >=/.test(m.op)), "mutation: equivalence only when proven: identical -O2 machine code (" + ms.equivalent + " proven), not counted", JSON.stringify(M.mutants.map(m => m.op + "=" + m.status)));
 }
-if (has("c++")) {
+if (need("c++", "the C++ cases")) {
   const P = E.plan("cpp"), f = [{ path: "main.cpp", text: "#include <vector>\nint sum(const std::vector<int>& v)\n{\n    int s = 0;\n    for (int x : v)\n        s += x;\n    return s;\n}\nint neg(int x)\n{\n    return -x;\n}\n#ifndef TESTING\nint main() { return 0; }\n#endif\n" },
     { path: "test.cpp", text: "#ifdef TESTING\n#include <vector>\nint sum(const std::vector<int>&);\nint main() { return sum({1, 2}) != 3; }\n#endif\n" }];
   let r = sh(f, P.strict); ok(r.ok, "C++ strict: a clean program passes", r.err);
   r = sh(f, P.cov); ok(E.coverage("cpp", r, f).files[0].missed.join() === "9,11", "C++ coverage reads the program's own file, not the headers", r.out);
 }
-if (has("node")) {
+if (need("node", "the JavaScript cases")) {
   const P = E.plan("javascript"), main = "function add(a, b) {\n  return a + b;\n}\nfunction div(a, b) {\n  if (b === 0) {\n    throw new Error('zero');\n  }\n  return a / b;\n}\nfunction main() {\n  console.log(add(1, 2));\n}\nif (require.main === module) main();\nmodule.exports = { add, div };\n";
   const f = [{ path: "main.js", text: main }, { path: "test.js", text: "const assert = require('assert');\nconst m = require('./main');\nassert.strictEqual(m.add(1, 2), 3);\nassert.strictEqual(m.div(4, 2), 2);\n" }];
   let r = sh(f, P.strict); ok(r.ok, "JavaScript strict: a clean program passes", r.err);
@@ -106,11 +118,11 @@ if (has("node")) {
     { path: "test.js", text: "require('assert').strictEqual(require('./app').total([1, 2, 3]), 6);\n" }];
   r = sh(w, W.cov, W.helpers.concat(chk)); ok(E.coverage("web", r, w).pct === 100, "web coverage leaves out the page's DOM wiring, which only runs in a browser", r.out + r.err);
 }
-if (has("tsc")) {
+if (need("tsc", "the TypeScript cases")) {
   const P = E.plan("typescript"), ts = [{ path: "main.ts", text: "declare const require: any; declare const module: any;\nexport function sq(x: number): number {\n  const unused = 1;\n  return x * x;\n}\n" }, { path: "test.ts", text: "import { sq } from './main';\nif (sq(4) !== 16) throw new Error('sq');\n" }];
   const r = sh(ts, P.strict); ok(!r.ok && /TS6133/.test(r.out + r.err), "TypeScript strict: --noUnusedLocals refuses an unused local", r.out);
 }
-if (has("javac")) {
+if (need("javac", "the Java cases")) {
   const P = E.plan("java"), f = [{ path: "Main.java", text: "public class Main {\n  public static int add(int a, int b) { return a + b; }\n  public static void main(String[] args) { System.out.println(add(1, 2)); }\n}\n" },
     { path: "TestMain.java", text: "public class TestMain {\n  public static void main(String[] args) {\n    if (Main.add(2, 3) != 5) { System.err.println(\"FAIL add\"); System.exit(1); }\n    System.out.println(\"OK\");\n  }\n}\n" }];
   let r = sh(f, P.strict); ok(r.ok && /Werror/.test(E.tools(r)), "Java strict: javac -Xlint:all -Werror on the program, then the tests", r.err + r.out);
@@ -121,7 +133,7 @@ if (has("javac")) {
   ok(/JaCoCo/.test(E.coverage("java", sh(f, P.cov), f).blocked || ""), "Java coverage is BLOCKED with its reason, never PASS");
 }
 ok(E.plan("kotlin") && /kotlinc -Werror/.test(E.plan("kotlin").strict) && /TestMainKt/.test(E.plan("kotlin").anchors), "Kotlin: strict (kotlinc -Werror) and anchors are planned (kotlinc is not on this machine, so not compiled here)");
-if (has("perl")) {
+if (need("perl", "the Perl cases")) {
   const P = E.plan("perl"), f = [{ path: "main.pl", text: "use strict; use warnings;\nsub add { my ($a, $b) = @_; return $a + $b; }\nsub main { print add(1, 2), \"\\n\"; }\nmain() unless caller;\n1;\n" },
     { path: "test.pl", text: "use strict; use warnings;\nrequire './main.pl';\ndie \"FAIL add\\n\" unless add(2, 3) == 5;\nprint \"OK\\n\";\n" }];
   let r = sh(f, P.strict); ok(r.ok, "Perl strict: a clean program passes (perl -wc, then the tests)", r.err);
@@ -129,7 +141,7 @@ if (has("perl")) {
   ok(!r.ok && /main\.pl/.test(r.err), "Perl strict: an undeclared variable under strict is an error at its file", r.err);
   ok(/Devel::Cover/.test(E.coverage("perl", sh(f, P.cov), f).blocked || ""), "Perl coverage is BLOCKED with its reason");
 }
-if (has("php")) {
+if (need("php", "the PHP cases")) {
   const P = E.plan("php"), f = [{ path: "main.php", text: "<?php\ndeclare(strict_types=1);\nfunction add(int $a, int $b): int { return $a + $b; }\n" },
     { path: "test.php", text: "<?php\nrequire __DIR__ . '/main.php';\nif (add(2, 3) !== 5) { fwrite(STDERR, \"FAIL add\\n\"); exit(1); }\necho \"OK\\n\";\n" }];
   let r = sh(f, P.strict); ok(r.ok, "PHP strict: a clean program passes (php -l, then the tests with every notice as an error)", r.err + r.out);
@@ -138,7 +150,7 @@ if (has("php")) {
   r = sh([{ path: "main.php", text: "<?php\nfunction add($a, $b) { return $a + ; }\n" }, f[1]], P.strict);
   ok(!r.ok, "PHP strict: php -l refuses a syntax error");
 }
-if (has("go")) {
+if (need("go", "the Go cases") && goBuilds()) {
   const P = E.plan("go"), g = [{ path: "go.mod", text: "module app\n\ngo 1.21\n" }, { path: "main.go", text: "package main\n\nimport \"fmt\"\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Abs(x int) int {\n\tif x < 0 {\n\t\treturn -x\n\t}\n\treturn x\n}\n\nfunc main() {\n\tfmt.Println(Add(1, 2))\n}\n" },
     { path: "main_test.go", text: "package main\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 || Abs(4) != 4 {\n\t\tt.Fatal(\"x\")\n\t}\n}\n" }];
   let r = sh(g, P.cov); const cv = E.coverage("go", r, g);
@@ -146,11 +158,11 @@ if (has("go")) {
   r = sh([g[0], { path: "main.go", text: g[1].text.replace("fmt.Println(Add(1, 2))", "fmt.Printf(\"%d\\n\", \"x\")") }, g[2]], P.strict);
   ok(!r.ok && /main\.go:\d+:\d+: fmt\.Printf format %d/.test(r.out + r.err), "Go strict: go vet finds the wrong format verb", r.err);
 }
-if (has("ruby")) {
+if (need("ruby", "the Ruby cases")) {
   const P = E.plan("ruby"), r = sh([{ path: "main.rb", text: "def add(a, b)\n  x = 1\n  a + b\nend\n" }, { path: "test.rb", text: "require_relative 'main'\nexit(add(1, 2) == 3 ? 0 : 1)\n" }], P.strict);
   ok(!r.ok && /main\.rb:2: warning: assigned but unused/.test(r.err), "Ruby strict: -w warnings count as errors", r.err);
 }
-if (has("cargo")) {
+if (need("cargo", "the Rust cases")) {
   const P = E.plan("rust"), rs = [{ path: "Cargo.toml", text: "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n" }, { path: "src/lib.rs", text: "pub fn add(a: i32, b: i32) -> i32 {\n    let unused = 1;\n    a + b\n}\n" }, { path: "src/main.rs", text: "fn main() {\n    println!(\"{}\", app::add(1, 2));\n}\n" }, { path: "tests/test.rs", text: "#[test]\nfn t() {\n    assert_eq!(app::add(1, 2), 3);\n}\n" }];
   let r = sh(rs, P.strict); ok(!r.ok && /unused/.test(r.err), "Rust strict: warnings are errors", r.err.slice(-300));
   r = sh(rs.map(f => f.path === "src/lib.rs" ? { path: f.path, text: "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n" } : f), P.cov);

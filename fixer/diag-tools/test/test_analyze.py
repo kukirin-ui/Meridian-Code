@@ -663,6 +663,8 @@ class AndroidBuildContextTest(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    # the skip is decided per tool only when the tool is installed; without it there is nothing to skip or report
+    @unittest.skipUnless(shutil.which("clang") and shutil.which("javac"), "needs clang and javac (not installed here)")
     def test_android_java_and_jni_without_build_context_are_skipped_not_false_errors(self):
         write(self.tmp, "MainActivity.java", """
             import android.app.Activity;
