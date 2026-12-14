@@ -605,7 +605,7 @@
   function drawSecurity() {
     if (!bridge()) return disconnected();
     var e = call("elev.state", {}) || {};
-    var h = box("Wireless debugging", kv([["State", e.words || "unknown"], ["Paired", e.paired ? "yes" : "no"], ["Last address", e.endpoint || ""]])
+    var h = box("Wireless debugging", kv([["State", e.words || "unknown"], ["Helper", e.mode === "root" ? "root (uid 0, started through su)" : e.mode === "shell" ? "shell user (uid 2000, started over ADB)" : "checking for root…"], ["Paired", e.paired ? "yes" : "no"], ["Last address", e.endpoint || ""]])
       + '<div class="u-note">To pair: Settings › Developer options › Wireless debugging › Pair device with pairing code, then type the six digits here.</div>'
       + '<div class="u-field"><input type="text" inputmode="numeric" maxlength="6" placeholder="000000" data-code="1" aria-label="Pairing code"/><button type="button" class="tw-b pri" data-pair="1">Pair</button></div>'
       + TW().acts('<button type="button" class="tw-b" data-reconnect="1">Reconnect</button>')

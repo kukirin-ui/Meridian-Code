@@ -24,6 +24,8 @@ public final class HelperClient implements AutoCloseable {
     private final DataOutputStream out;
 
     /** @param socketName the helper's loopback TCP port, as a decimal string */
+    private int helperUid = -1;
+
     public HelperClient(@NonNull String socketName, @NonNull String token) throws IOException {
         int port;
         try {
@@ -43,12 +45,17 @@ public final class HelperClient implements AutoCloseable {
             if (!hello.optBoolean("ok", false)) {
                 throw new IOException("helper rejected token: " + hello.optString("error"));
             }
+            JSONObject who = hello.optJSONObject("payload");
+            helperUid = who == null ? -1 : who.optInt("uid", -1);
         } catch (Exception e) {
             closeQuiet();
             if (e instanceof IOException) throw (IOException) e;
             throw new IOException(e);
         }
     }
+
+    /** The uid the helper said it runs as when it accepted the token (-1 when it did not say). */
+    public int uid() { return helperUid; }
 
     @NonNull
     public synchronized ElevationResult call(@NonNull String op, @Nullable JSONObject args) throws IOException {
