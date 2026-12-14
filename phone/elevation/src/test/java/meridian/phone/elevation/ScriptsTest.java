@@ -1,0 +1,114 @@
+package meridian.phone.elevation;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
+
+import java.io.File;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import org.junit.Test;
+
+/** Core's script catalog: fixed text, arguments only as checked positional parameters, every entry valid sh. */
+public class ScriptsTest {
+    /** one accepted argument list per entry */
+    static final Map<String, String[]> SAMPLE = new HashMap<>();
+    static {
+        String[] none = new String[0];
+        for (String n : new String[] { "tune.mon", "tune.thr", "tune.freqs", "tune.top", "tune.battery", "tune.profile.now", "tune.loadstop",
+            "tune.fixperf.now", "tune.therm.now", "tune.therm.reset", "tune.heatguard.now", "tune.heatguard.off", "tune.freeram", "tune.sync",
+            "tune.power.now", "tune.bench.now", "tune.restrict.now", "tune.gos.now", "tune.samstop", "tune.phantom.now", "tune.resetAll",
+            "disp.refresh.now", "disp.refresh.reset", "disp.anim.now", "disp.res.now", "game.mode.now", "iso.stop", "rec.list", "rec.pid",
+            "fp.policies" }) SAMPLE.put(n, none);
+        SAMPLE.put("tune.policy", new String[] { "4" });
+        SAMPLE.put("tune.gpuLive", new String[] { "/sys/kernel/gpu", "gpu_clock", "gpu_min_clock", "gpu_max_clock", "/sys/kernel/gpu/gpu_governor" });
+        SAMPLE.put("tune.tele", new String[] { "1" });
+        SAMPLE.put("tune.profile", new String[] { "model" });
+        SAMPLE.put("tune.loadtest", new String[] { "20" });
+        SAMPLE.put("tune.fixperf", new String[] { "true" });
+        SAMPLE.put("tune.setting.now", new String[] { "enhcpu" });
+        SAMPLE.put("tune.setting", new String[] { "gametemp", "1" });
+        SAMPLE.put("tune.therm", new String[] { "3" });
+        SAMPLE.put("tune.heatguard", new String[] { "90", "80", "60", "gentle" });
+        SAMPLE.put("tune.power", new String[] { "1" });
+        SAMPLE.put("tune.bench", new String[] { "on" });
+        SAMPLE.put("tune.restrict", new String[] { "0,0" });
+        SAMPLE.put("tune.gos", new String[] { "false" });
+        SAMPLE.put("tune.phantom", new String[] { "off" });
+        SAMPLE.put("disp.refresh", new String[] { "90" });
+        SAMPLE.put("disp.anim", new String[] { "0.5" });
+        SAMPLE.put("disp.res", new String[] { "0.75" });
+        SAMPLE.put("game.mode", new String[] { "com.mobile.legends", "2", "0.8", "60" });
+        SAMPLE.put("game.mode.reset", new String[] { "com.mobile.legends" });
+        SAMPLE.put("iso.run", new String[] { "1", "0", "com.mobile.legends" });
+        SAMPLE.put("rec.size", new String[] { "/data/local/tmp/meridian-rec/com.mobile.legends.1765684800.rec" });
+        SAMPLE.put("rec.part", new String[] { "/data/local/tmp/meridian-rec/com.mobile.legends.1765684800.rec", "400001" });
+        SAMPLE.put("fp.run", new String[] { "134217728", "4", "5" });
+        SAMPLE.put("app.launch", new String[] { "com.mobile.legends" });
+        SAMPLE.put("app.background", new String[] { "com.mobile.legends", "ignore" });
+        SAMPLE.put("iso.watch", new String[] { "0", "1", "com.mobile.legends", "com.discord" });
+    }
+
+    @Test public void everyEntryHasASampleAndBuildsFromFixedText() {
+        assertEquals(Scripts.names(), SAMPLE.keySet());
+        for (String n : Scripts.names()) {
+            String cmd = Scripts.command(n, SAMPLE.get(n));
+            int nl = cmd.indexOf('\n');
+            StringBuilder want = new StringBuilder("set --");
+            for (String a : SAMPLE.get(n)) want.append(" '").append(a).append('\'');
+            assertEquals(n, want.toString(), cmd.substring(0, nl));
+            /* after the first line comes only Core's own text, the same whatever the arguments */
+            assertEquals(n, Scripts.PRELUDE + Scripts.text(n), cmd.substring(nl + 1));
+        }
+    }
+
+    @Test public void quotesNewlinesAndShellTextAreRefused() {
+        for (String bad : new String[] { "model'", "model\n", "model; reboot", "$(id)", "model ", "", "MODEL" })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("tune.profile", new String[] { bad }));
+        for (String bad : new String[] { "com.x'y", "com.x y", "com.x;id", "x", "../com.x", "com.x\n" })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("iso.run", new String[] { "1", "1", bad }));
+        for (String bad : new String[] { "/sys/../data", "/sys/kernel/../../data", "/data/local/tmp", "/sys/a b", "/sys/a'b", "/sys/." })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("tune.gpuLive", new String[] { bad, "a", "b", "c", "d" }));
+        for (String bad : new String[] { "..", ".", "a/b", "/proc/x", "a$b" })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("tune.gpuLive", new String[] { "/sys/kernel/gpu", bad, "b", "c", "d" }));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("tune.heatguard", new String[] { "29", "80", "60", "gentle" }));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("tune.heatguard", new String[] { "90", "80", "96", "gentle" }));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("tune.setting", new String[] { "low_power", "1" }));   /* only the two keys */
+        for (String bad : new String[] { "/data/local/tmp/meridian-rec/../x.1.rec", "/data/local/tmp/meridian-rec/a.rec", "/data/local/tmp/x.1.rec", "/data/local/tmp/meridian-rec/a b.1.rec" })
+            assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("rec.size", new String[] { bad }));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("rec.part", new String[] { "/data/local/tmp/meridian-rec/a.1.rec", "0" }));
+    }
+
+    @Test public void countsAreExact() {
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("tune.mon", new String[] { "x" }));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("tune.profile", new String[0]));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("iso.run", new String[] { "1", "1" }));   /* at least one app */
+        String[] many = new String[2 + 65];
+        many[0] = "1"; many[1] = "1";
+        for (int i = 2; i < many.length; i++) many[i] = "com.app.a" + i;
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("iso.run", many));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command("no.such", new String[0]));
+        assertThrows(Ops.Rejected.class, () -> Scripts.command(null, new String[0]));
+    }
+
+    @Test public void opsSendsCatalogEntriesToTheCatalog() {
+        assertEquals(Scripts.command("tune.therm", new String[] { "2" }), Ops.command("tune.therm", new String[] { "2" }, "com.meridian.gaming", p -> p));
+    }
+
+    /* sh -n parses without running; the entries are run by Android's mksh, which reads the same POSIX grammar */
+    @Test public void everyEntryIsValidShell() throws Exception {
+        assumeTrue(new File("/bin/sh").canExecute());
+        for (String n : Scripts.names()) {
+            Process p = new ProcessBuilder("/bin/sh", "-n").redirectErrorStream(true).start();
+            try (OutputStream o = p.getOutputStream()) { o.write(Scripts.command(n, SAMPLE.get(n)).getBytes(StandardCharsets.UTF_8)); }
+            assertTrue(n + " did not finish", p.waitFor(10, TimeUnit.SECONDS));
+            String err = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertEquals(n + ": " + err, 0, p.exitValue());
+        }
+    }
+}

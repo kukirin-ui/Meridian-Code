@@ -18,8 +18,13 @@ import java.util.regex.Pattern;
  * <li>sysfs.write PATH VALUE: keeps the original (once, in Core), writes, reads back ("NOW=..."; "MERIDIAN_REFUSED PATH"
  *     when the kernel kept another value).</li>
  * <li>sysfs.restore PATH: writes the kept original back.</li>
+ * <li>sysfs.writeAll PATH VALUE...: sysfs.write for each pair in order (up to 16), "NOW=done" at the end (the CPU and GPU
+ *     lock and step-down buttons, whose values the page takes from the scan).</li>
  * <li>sysfs.restoreAll: writes every kept original back (Gaming's Reset all).</li>
+ * <li>vm.dropCaches: writes 3 to /proc/sys/vm/drop_caches; nothing is kept or read back, the file is write-only
+ *     (https://docs.kernel.org/admin-guide/sysctl/vm.html#drop-caches).</li>
  * <li>tune.probe: Gaming's tuning scan (CPU policies, the GPU and its nodes, thermal, zram, SoC), read only.</li>
+ * <li>every entry of {@link Scripts}, Core's script catalog: fixed text, arguments only as checked positional parameters.</li>
  * </ul>
  * The sysfs operations never build a command: kernel() sends Core's helper its typed "read" and "write" requests, which
  * check the path (absolute, no . or .., a file under /sys/ or /proc/sys/ after every link is resolved) and the value
@@ -65,8 +70,9 @@ public final class Ops {
                 if (caller == null || !PACKAGE.matcher(caller).matches()) throw new Rejected("pm.install: the caller is not an app");
                 return "pm install -r -i " + caller + " '" + apk(a[0], canon) + "' 2>&1 | tail -n 2";
             }
-            case "sysfs.read": case "sysfs.write": case "sysfs.restore": case "sysfs.restoreAll": throw new Rejected(op + " is a typed request (kernel), not a command");
-            default: throw new Rejected("unknown operation " + op);
+            default:
+                if (typed(op)) throw new Rejected(op + " is a typed request (kernel), not a command");
+                return Scripts.command(op, a);
         }
     }
 
@@ -99,7 +105,13 @@ public final class Ops {
     }
 
     /** True for the operations kernel() answers. */
-    public static boolean typed(String op) { return "sysfs.read".equals(op) || "sysfs.write".equals(op) || "sysfs.restore".equals(op) || "sysfs.restoreAll".equals(op); }
+    public static boolean typed(String op) {
+        return "sysfs.read".equals(op) || "sysfs.write".equals(op) || "sysfs.writeAll".equals(op) || "sysfs.restore".equals(op)
+            || "sysfs.restoreAll".equals(op) || "vm.dropCaches".equals(op);
+    }
+
+    static final String DROP_CACHES = "/proc/sys/vm/drop_caches";
+    static final int MAX_PAIRS = 16;
 
     /** A sysfs operation through the helper's typed requests; Rejected before any request for wrong arguments. */
     public static Answer kernel(String op, String[] args, Kernel k, Originals orig) throws IOException {
@@ -118,16 +130,26 @@ public final class Ops {
             }
             case "sysfs.write": {
                 count(op, a, 2, 2);
-                String p = path(a[0]), v = a[1];
-                if (!SysFile.goodValue(v) || !v.equals(v.trim())) throw new Rejected("not an allowed value: " + v);
-                if (orig.get(p) == null) {
-                    Answer before = k.read(p);
-                    if (before.exit != 0) return new Answer(before.exit, "MERIDIAN_NOACCESS\nCORE_WHY=the original value cannot be read, so it could not be put back\n", before.err);
-                    orig.keep(p, before.out.trim());
+                String p = path(a[0]), v = value(a[1]);
+                return writeOne(k, orig, p, v);
+            }
+            case "sysfs.writeAll": {
+                count(op, a, 2, 2 * MAX_PAIRS);
+                if (a.length % 2 != 0) throw new Rejected(op + " takes PATH VALUE pairs");
+                String[] ps = new String[a.length / 2], vs = new String[a.length / 2];
+                for (int i = 0; i < ps.length; i++) { ps[i] = path(a[2 * i]); vs[i] = value(a[2 * i + 1]); }
+                StringBuilder out = new StringBuilder(), err = new StringBuilder();
+                for (int i = 0; i < ps.length; i++) {
+                    Answer r = writeOne(k, orig, ps[i], vs[i]);
+                    for (String line : r.out.split("\n")) if (line.startsWith("MERIDIAN_") || line.startsWith("CORE_WHY=")) out.append(line).append('\n');
+                    if (!r.err.isEmpty()) err.append(r.err).append('\n');
                 }
-                Answer w = k.write(p, v);
-                if (w.exit != 0) return new Answer(w.exit, "MERIDIAN_REFUSED " + p + "\n", w.err);
-                return readBack(k, p, v);
+                return new Answer(0, out.append("NOW=done\n").toString(), err.toString().trim());
+            }
+            case "vm.dropCaches": {
+                count(op, a, 0, 0);
+                Answer w = k.write(DROP_CACHES, "3");
+                return w.exit == 0 ? new Answer(0, "NOW=done\n", w.err) : new Answer(w.exit, "MERIDIAN_REFUSED " + DROP_CACHES + "\n", w.err);
             }
             case "sysfs.restore": {
                 count(op, a, 1, 1);
@@ -151,6 +173,23 @@ public final class Ops {
             }
             default: throw new Rejected("unknown operation " + op);
         }
+    }
+
+    private static String value(String v) {
+        if (!SysFile.goodValue(v) || !v.equals(v.trim())) throw new Rejected("not an allowed value: " + v);
+        return v;
+    }
+
+    /* keeps the original once, writes, reads back */
+    private static Answer writeOne(Kernel k, Originals orig, String p, String v) throws IOException {
+        if (orig.get(p) == null) {
+            Answer before = k.read(p);
+            if (before.exit != 0) return new Answer(before.exit, "MERIDIAN_NOACCESS\nCORE_WHY=the original value cannot be read, so it could not be put back\n", before.err);
+            orig.keep(p, before.out.trim());
+        }
+        Answer w = k.write(p, v);
+        if (w.exit != 0) return new Answer(w.exit, "MERIDIAN_REFUSED " + p + "\n", w.err);
+        return readBack(k, p, v);
     }
 
     private static Answer readBack(Kernel k, String p, String want) throws IOException {
