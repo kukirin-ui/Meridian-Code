@@ -21,8 +21,8 @@ Proofs of the move (true at commit 763ffad, when the page was moved and nothing 
 - python3 tools/place_web.py --old <clean-meridian> --check; python3 tools/build/assemble_chat.py <dir> --compare <clean-meridian>:
   every one of the 51 files the old page loads is the same, byte for byte.
 
-Not moved yet: the old build's assembler (tools/assemble.py: the page's script allow-list by SHA-256, meridian-start.js,
-images), Chat's Android shell (smali) and its build workflow.
+Not moved yet: Chat's Android shell (smali) and its build workflow. The old build's assembler is tools/build/assemble_chat.py
+(below).
 
 Since the move the page is changed one duplicate at a time (atlas/DUPLICATES-chat.txt). After each change:
 node tools/check_chatjs_load.js <clean-meridian> <functions meant to be gone>: the old page and the page now load the

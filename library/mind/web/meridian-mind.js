@@ -130,7 +130,7 @@
     /* 3.0.15 (Android Lab, Stage 2): the modules this page carries (window.MeridianModules: id -> version), so Core knows
        which tools are registered and on which version; registration is not health (Core's roster judges that) */
     var mods = mods_(); if (mods.length) rec.mods = mods;
-    /* 3.0.30 the scripts this page could not load or that stopped while it was starting (the start watch tools/assemble.py
+    /* 3.0.30 the scripts this page could not load or that stopped while it was starting (the start watch tools/build/assemble_chat.py
        puts first in every page); Core's roster shows the app DEGRADED and names them. Always sent, also when empty, so Core
        can tell "nothing failed" from a page built before the watch. */
     var st = W.MeridianStart;
