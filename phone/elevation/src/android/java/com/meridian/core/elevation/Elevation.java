@@ -18,6 +18,7 @@ import com.meridian.core.elevation.server.AppPriority;
 import com.meridian.core.elevation.server.HelperStarter;
 import com.meridian.core.elevation.store.AdbKeyStore;
 import com.meridian.core.elevation.util.CommandLog;
+import meridian.phone.elevation.HelperMode;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -85,6 +86,8 @@ public final class Elevation {
     @Nullable private Listener listener;
     @Nullable private CommandHook commandHook;
     private volatile int state = STATE_IDLE;
+    /** HelperMode.ROOT or SHELL, chosen once per Core process before any connect (null while su is being asked) */
+    @Nullable private volatile String mode;
     @Nullable private volatile String endpoint;
     private final AtomicBoolean connecting = new AtomicBoolean(false);
     /* 2.5.8: a tap on "Connect over USB" while another attempt runs is kept and runs right after it, never dropped */
@@ -122,6 +125,12 @@ public final class Elevation {
                     main.postDelayed(watchTick, 4_000L);
                     return;
                 }
+                if (HelperMode.ROOT.equals(mode)) {
+                    /* root mode needs no ADB link and nobody to tap: start the root helper again */
+                    setState(STATE_IDLE, LinkTokens.HELPER_STOPPED);
+                    connectAndStart(5_000L);
+                    return;
+                }
                 int next = prefs.getBoolean("paired", false) ? STATE_PAIRED : STATE_IDLE;
                 setState(next, helperWasUp && adb ? LinkTokens.HELPER_STOPPED : "connection dropped");
             });
@@ -136,7 +145,16 @@ public final class Elevation {
         if (prefs.getBoolean("paired", false)) {
             state = STATE_PAIRED;
         }
+        /* first on the single io thread, so every connect and attach after it runs in the chosen mode */
+        io.execute(() -> {
+            String m = HelperMode.detect(HelperMode.PROCESS);
+            android.util.Log.i("elevation", "helper mode: " + m + (HelperMode.ROOT.equals(m) ? " (uid 0 through su, no ADB launch)" : " (the shell user over ADB)"));
+            mode = m;
+        });
     }
+
+    /** How the helper is launched on this phone: "root", "shell", or null while Core is still asking su. */
+    @Nullable public String mode() { return mode; }
 
     public int state() { return state; }
 
@@ -242,6 +260,14 @@ public final class Elevation {
      */
     public void probe() {
         if (keepRunningHelper()) return;
+        /* the mode is known on io (it was chosen there first); root mode starts its helper without ADB */
+        io.execute(() -> {
+            if (HelperMode.ROOT.equals(mode)) connectAndStart(5_000L);
+            else probeShell();
+        });
+    }
+
+    private void probeShell() {
         if (!paired()) {
             /* 2026-11-16: a phone that never paired (no Wi-Fi, so no Wireless debugging) may have adb in TCP mode,
                started over USB with "adb tcpip 5555". A refused socket answers at once, so this costs nothing. */
@@ -405,6 +431,12 @@ public final class Elevation {
         io.execute(() -> {
             Exception last = null;
             try {
+                if (HelperMode.ROOT.equals(mode)) {
+                    usbWanted = false;
+                    Exception e = startRoot();
+                    if (e != null) setState(STATE_IDLE, "root helper did not start: " + e.getMessage());
+                    return;
+                }
                 for (int attempt = 0; attempt < 2; attempt++) {
                     try {
                         if (attempt == 0 && tryAttachSavedHelper()) {
@@ -474,6 +506,8 @@ public final class Elevation {
      * That path does not need Wi-Fi or Wireless debugging.
      */
     private boolean tryAttachSavedHelper() {
+        String m = mode;
+        if (m == null) return false;   /* the mode is chosen first; until then nothing attaches */
         String socket = prefs.getString("helperSocket", null);
         String token = prefs.getString("helperToken", null);
         if (socket == null || socket.isEmpty() || token == null || token.isEmpty()) return false;
@@ -483,6 +517,13 @@ public final class Elevation {
             ElevationResult ping = client.call("ping", null);
             if (!ping.isOk()) {
                 client.abandon();
+                return false;
+            }
+            if (client.uid() != HelperMode.uid(m)) {
+                /* a helper from the other mode (the phone gained or lost root since): stop it, so only one ever runs */
+                client.close();
+                client = null;
+                clearHelperCreds();
                 return false;
             }
             dropHelper();
@@ -676,6 +717,46 @@ public final class Elevation {
 
     private void clearHelperCreds() {
         prefs.edit().remove("helperSocket").remove("helperToken").apply();
+    }
+
+    /**
+     * Root mode (HelperMode): the starter the ADB path pushes, run through su as uid 0 from Core's own cache folder; the
+     * launch first stops any helper this folder started (as root it may stop a shell-user one too). Null once the new
+     * helper answered as uid 0, else what went wrong. Runs on io.
+     */
+    @Nullable
+    private Exception startRoot() {
+        try {
+            if (tryAttachSavedHelper()) return null;
+            android.content.pm.ApplicationInfo ai = app.getApplicationInfo();
+            String socket = String.valueOf(java.util.concurrent.ThreadLocalRandom.current().nextInt(30000, 60000));
+            String token = HelperStarter.newToken();
+            java.io.File starter = new java.io.File(app.getCacheDir(), "meridian-elev-root-starter.sh");
+            try (java.io.FileOutputStream f = new java.io.FileOutputStream(starter)) {
+                f.write(HelperStarter.starterScript(ai.sourceDir, ai.nativeLibraryDir, socket, token).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            /* the address first, so Core can attach to this helper even if the launch answer is lost */
+            prefs.edit().putString("helperSocket", socket).putString("helperToken", token).commit();
+            HelperMode.Result r = HelperMode.PROCESS.run(HelperMode.rootLaunch(HelperStarter.REMOTE_DIR, starter.getAbsolutePath(), HelperStarter.STOP_PREVIOUS),
+                    HelperMode.LAUNCH_TIMEOUT_MS);
+            if (!HelperMode.launched(r)) throw new java.io.IOException(r.finished ? "su answered exit " + r.exit : "su did not answer in time");
+            dropHelper();
+            HelperClient client = openHelper(new HelperStarter.Started(socket, token));
+            if (client.uid() != 0 || !client.call("ping", null).isOk()) {
+                client.close();
+                throw new IllegalStateException("the helper did not answer as uid 0 (uid " + client.uid() + ")");
+            }
+            synchronized (this) { helper = client; }
+            setState(STATE_RUNNING, LinkTokens.LOCAL_HELPER);
+            io.execute(() -> secureDebugPorts(false));
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return e;
+        } catch (Exception e) {
+            dropHelper();
+            return e;
+        }
     }
 
     private HelperClient openHelper(HelperStarter.Started started) throws Exception {

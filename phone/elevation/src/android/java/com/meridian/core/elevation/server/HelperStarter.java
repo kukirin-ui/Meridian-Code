@@ -26,7 +26,12 @@ import io.github.muntashirakon.adb.AdbStream;
  * is our own APK (which already contains ElevationServer).
  */
 public final class HelperStarter {
-    private static final String REMOTE_DIR = "/data/local/tmp/meridian-core";
+    public static final String REMOTE_DIR = "/data/local/tmp/meridian-core";
+    /** Stops the helper this folder last started, and any other ElevationServer the caller may stop. */
+    public static final String STOP_PREVIOUS = "if [ -f " + REMOTE_DIR + "/helper.pid ]; then kill $(cat " + REMOTE_DIR
+            + "/helper.pid) >/dev/null 2>&1; fi; "
+            + "ps -A -o PID,ARGS 2>/dev/null | grep 'ElevationServe[r]' | "
+            + "while read pid rest; do kill $pid >/dev/null 2>&1; done; true";
 
     public static final class Started {
         public final String socketName;
@@ -60,26 +65,7 @@ public final class HelperStarter {
 
         // Write a tiny shell starter that exec's app_process with our classpath.
         // Using a file (instead of a huge one-liner) keeps quoting sane across OEMs.
-        String starter = ""
-                + "#!/system/bin/sh\n"
-                + "echo $$ > " + REMOTE_DIR + "/helper.pid\n"
-                // Wi-Fi off stops Wireless debugging, and init kills adbd's whole
-                // process group. Leave that group so the helper survives (Shizuku does the same).
-                + "trap '' HUP\n"
-                // 2.5.0: leave adbd's group in every hierarchy that allows it (cgroup v2 and the v1 ones). Stopping after the
-                // first one left the helper in the group init kills on some phones, so Wi-Fi off still stopped it.
-                + "left=0; for d in /sys/fs/cgroup /acct /dev/cg2_bpf /dev/memcg /dev/cpuctl; do if [ -w $d/cgroup.procs ] && echo $$ > $d/cgroup.procs 2>/dev/null; then echo \"cgroup: left adbd group via $d\"; left=1; fi; done\n"
-                + "[ $left = 1 ] || echo 'cgroup: could not leave adbd group (Wi-Fi off may stop the helper)'\n"
-                + "echo \"cgroup now: $(head -3 /proc/$$/cgroup)\"\n"
-                + "export CLASSPATH='" + apkPath + "'\n"
-                + "exec /system/bin/app_process"
-                + " -Djava.class.path='" + apkPath + "'"
-                + (libPath != null ? " -Djava.library.path='" + libPath + "'" : "")
-                + " /system/bin"
-                + " com.meridian.core.elevation.server.ElevationServer"
-                + " '" + socketName + "'"
-                + " '" + token + "'"
-                + "\n";
+        String starter = starterScript(apkPath, libPath, socketName, token);
         File local = new File(app.getCacheDir(), "meridian-elev-starter.sh");
         try (FileOutputStream fos = new FileOutputStream(local)) {
             fos.write(starter.getBytes(StandardCharsets.UTF_8));
@@ -103,14 +89,39 @@ public final class HelperStarter {
     }
 
     /**
+     * The starter both launch modes run (over ADB as the shell user, or through su as uid 0, see
+     * meridian.phone.elevation.HelperMode): it leaves adbd's process group and exec's app_process with ElevationServer.
+     */
+    @NonNull
+    public static String starterScript(@NonNull String apkPath, String libPath, @NonNull String socketName, @NonNull String token) {
+        return ""
+                + "#!/system/bin/sh\n"
+                + "echo $$ > " + REMOTE_DIR + "/helper.pid\n"
+                // Wi-Fi off stops Wireless debugging, and init kills adbd's whole
+                // process group. Leave that group so the helper survives (Shizuku does the same).
+                + "trap '' HUP\n"
+                // 2.5.0: leave adbd's group in every hierarchy that allows it (cgroup v2 and the v1 ones). Stopping after the
+                // first one left the helper in the group init kills on some phones, so Wi-Fi off still stopped it.
+                + "left=0; for d in /sys/fs/cgroup /acct /dev/cg2_bpf /dev/memcg /dev/cpuctl; do if [ -w $d/cgroup.procs ] && echo $$ > $d/cgroup.procs 2>/dev/null; then echo \"cgroup: left adbd group via $d\"; left=1; fi; done\n"
+                + "[ $left = 1 ] || echo 'cgroup: could not leave adbd group (Wi-Fi off may stop the helper)'\n"
+                + "echo \"cgroup now: $(head -3 /proc/$$/cgroup)\"\n"
+                + "export CLASSPATH='" + apkPath + "'\n"
+                + "exec /system/bin/app_process"
+                + " -Djava.class.path='" + apkPath + "'"
+                + (libPath != null ? " -Djava.library.path='" + libPath + "'" : "")
+                + " /system/bin"
+                + " com.meridian.core.elevation.server.ElevationServer"
+                + " '" + socketName + "'"
+                + " '" + token + "'"
+                + "\n";
+    }
+
+    /**
      * The abstract socket name is stable per uid. A helper left from the last
      * session still owns it, so a new app_process would fail to listen.
      */
     private void stopPreviousHelper() throws Exception {
-        shell("if [ -f " + REMOTE_DIR + "/helper.pid ]; then kill $(cat " + REMOTE_DIR
-                + "/helper.pid) >/dev/null 2>&1; fi; "
-                + "ps -A -o PID,ARGS 2>/dev/null | grep 'ElevationServe[r]' | "
-                + "while read pid rest; do kill $pid >/dev/null 2>&1; done; true");
+        shell(STOP_PREVIOUS);
         Thread.sleep(300L);
     }
 
@@ -167,6 +178,10 @@ public final class HelperStarter {
         }
         return new String(bos.toByteArray(), StandardCharsets.UTF_8);
     }
+
+    /** A fresh helper token (48 hex digits from SecureRandom), for either launch mode. */
+    @NonNull
+    public static String newToken() { return randomToken(); }
 
     private static String randomToken() {
         byte[] b = new byte[24];

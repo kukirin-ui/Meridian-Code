@@ -190,7 +190,7 @@
       : { state: "done", kind: "turbo", text: mockTurbo.on ? "Turbo is on. Port 8080: 10 threads on cores 0-9, all layers on the GPU, context 32768 (was 4 threads, cores 6-9, 40 GPU layers, context 8192). Port 8080 answered again after 74 s." : "Turbo is off: port 8080 runs with its own preset again." };
     else if (method === "ports.result") r = { ok: true, state: "waiting" };
     else if (method === "tlm.phone") r = mockTlm();
-    else if (method === "elev.state") r = qv("level") === "app" ? { ok: true, state: -1, paired: false, endpoint: "", words: "not paired" } : { ok: true, state: 2, paired: true, endpoint: "192.168.1.20:37099", words: "running: Core reads with shell rights" };
+    else if (method === "elev.state") r = qv("level") === "app" ? { ok: true, state: -1, paired: false, endpoint: "", mode: "shell", words: "not paired" } : { ok: true, state: 2, paired: true, endpoint: "192.168.1.20:37099", mode: "shell", words: "running: Core reads with shell rights" };
     else if (method === "elev.reconnect") r = { ok: true };
     else if (method === "playbooks.state") r = { ok: true, playbooks: mockPb.map(function (p) { return { id: p[0], title: p[1], trust: p[2] }; }) };
     else if (method === "playbooks.check") r = { ok: true, note: "sent to Parallel" };
