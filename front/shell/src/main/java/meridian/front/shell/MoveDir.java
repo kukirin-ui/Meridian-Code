@@ -8,7 +8,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 
@@ -17,7 +19,9 @@ import java.util.Locale;
  * 00000001, ... (one entry each, four length-prefixed UTF-8 fields). Every file is written to a temporary name, synced
  * and renamed, so a crash never leaves a half-written step or a half-written entry that counts.
  * Source: https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/file/Files.html#move(java.nio.file.Path,java.nio.file.Path,java.nio.file.CopyOption...)
- * (ATOMIC_MOVE) and https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/io/FileDescriptor.html#sync()
+ * (ATOMIC_MOVE), https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/io/FileDescriptor.html#sync() and
+ * https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/channels/FileChannel.html#force(boolean); the
+ * folder's own fsync after a rename: https://man7.org/linux/man-pages/man2/fsync.2.html
  */
 public final class MoveDir implements OriginMove.Staging {
     private final File dir, entries, stepFile;
@@ -104,6 +108,20 @@ public final class MoveDir implements OriginMove.Staging {
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             throw new UncheckedIOException("cannot write " + target + " in " + dir, e);
+        }
+        syncDir(parent);
+    }
+
+    /**
+     * The rename itself lives in the folder: force the folder too, so a power cut after the move keeps it. Linux (and so
+     * Android) opens a folder read-only and fsync()s it; a file system that refuses that still has the file's own sync.
+     */
+    static boolean syncDir(File folder) {
+        try (FileChannel c = FileChannel.open(folder.toPath(), StandardOpenOption.READ)) {
+            c.force(true);
+            return true;
+        } catch (IOException notSupportedHere) {
+            return false;
         }
     }
 }

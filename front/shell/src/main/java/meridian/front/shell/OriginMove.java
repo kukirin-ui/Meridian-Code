@@ -18,12 +18,15 @@ import java.util.Set;
  * Steps, each saved before the next begins, so a crash or a kill resumes where it stopped:
  * <ul>
  * <li>EXPORT: the old page sends every entry; a new export starts from an empty staging area.</li>
- * <li>IMPORT: every entry is staged (its SHA-256 is the manifest); the new page writes them and reads everything back.
- *     Writing is idempotent (the same keys get the same values), so a second try after a crash is safe.</li>
- * <li>DONE: every staged entry was read back under the same key with the same hash, and the read-back count is the
- *     count the page reported. The staging area is removed only now.</li>
+ * <li>IMPORT: every entry is staged (its SHA-256 is the manifest); the new page empties its own origin, writes them and
+ *     reads everything back.</li>
+ * <li>DONE: what the new origin holds is exactly the staged entries: each read back under the same key with the same
+ *     hash, nothing more, and the read-back count is the count the page reported. The staging area is removed now.</li>
  * </ul>
- * Nothing is ever deleted from the old origin: a move that fails leaves the app on file:// as before.
+ * An import is never resumed: once the app has run on file:// again (a failed move, or any new start), the user may have
+ * changed what the old origin holds, so the staging is stale. abandon() and settled() go back to EXPORT and drop it,
+ * and the next move exports afresh. Nothing is ever deleted from the old origin: a move that fails leaves the app on
+ * file:// as before.
  */
 public final class OriginMove {
     public enum Step { EXPORT, IMPORT, DONE }
@@ -104,11 +107,25 @@ public final class OriginMove {
 
     public synchronized Step step() { return staging.step(); }
 
-    /** The current step; when DONE, removes staged entries a crash may have left between DONE and their removal. */
+    /**
+     * The step for a new start of the app: DONE stays DONE (staged entries a crash left after DONE are removed); anything
+     * else starts over at EXPORT with an empty staging area, because the old origin may have changed since it was staged.
+     */
     public synchronized Step settled() {
         Step s = staging.step();
-        if (s == Step.DONE && staging.count() > 0) staging.clear();
-        return s;
+        if (s == Step.DONE) { if (staging.count() > 0) staging.clear(); return s; }
+        abandon();
+        return Step.EXPORT;
+    }
+
+    /** A move that will not finish this time: unless DONE, back to EXPORT with the staging dropped. Returns the step. */
+    public synchronized Step abandon() {
+        exporting = false;
+        back = null;
+        if (staging.step() == Step.DONE) return Step.DONE;
+        staging.clear();
+        staging.step(Step.EXPORT);
+        return Step.EXPORT;
     }
 
     public synchronized void exportBegin() {
@@ -137,12 +154,6 @@ public final class OriginMove {
         return true;
     }
 
-    /** The old page could not read everything: what was staged is dropped, the next start exports again. */
-    public synchronized void exportFailed() {
-        exporting = false;
-        if (staging.step() == Step.EXPORT) staging.clear();
-    }
-
     public synchronized int count() { need(Step.IMPORT); return staging.count(); }
 
     public synchronized Entry entry(int i) {
@@ -166,7 +177,9 @@ public final class OriginMove {
 
     /**
      * Compares what the new page read back with the staged entries: DONE only when count is the number of entries read
-     * back, none came twice, and every staged entry is there with the same hash. Otherwise stays at IMPORT (staging kept).
+     * back, none came twice, nothing is there that was not staged, and every staged entry is there with the same hash.
+     * Otherwise stays at IMPORT (the caller abandons). Once DONE is saved, removing the staging is best effort: a
+     * failure there must not undo DONE, and settled() removes the rest at the next start.
      */
     public synchronized Result verify(int count) {
         need(Step.IMPORT);
@@ -178,12 +191,12 @@ public final class OriginMove {
             if (h == null) missing++;
             else if (!h.equals(e.hash())) changed++;
         }
-        boolean ok = reads == count && back.size() == reads && missing == 0 && changed == 0;
+        boolean ok = reads == count && back.size() == reads && reads == n && missing == 0 && changed == 0;
         Result r = new Result(ok, n, reads, missing, changed);
         back = null;
         if (ok) {
             staging.step(Step.DONE);
-            staging.clear();
+            try { staging.clear(); } catch (RuntimeException leftForSettled) { /* DONE is saved; settled() clears */ }
         }
         return r;
     }

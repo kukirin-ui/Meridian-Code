@@ -12,7 +12,7 @@ const SRC = read("front/shell/web/meridian-origin-move.js");
 function storage() {
   const m = new Map();
   return { get length() { return m.size; }, key(i) { return [...m.keys()][i] ?? null; }, getItem(k) { return m.has(k) ? m.get(k) : null; },
-    setItem(k, v) { m.set(String(k), String(v)); }, removeItem(k) { m.delete(k); }, _m: m };
+    setItem(k, v) { m.set(String(k), String(v)); }, removeItem(k) { m.delete(k); }, clear() { m.clear(); }, _m: m };
 }
 /* enough of IndexedDB for the move: databases(), open with versions and upgrades, stores with keyPath and indexes,
    getAll/getAllKeys/put in transactions that complete after their requests */
@@ -54,6 +54,7 @@ function idb() {
   return {
     _dbs: dbs,
     databases() { return Promise.resolve([...dbs.entries()].map(([name, d]) => ({ name, version: d.version }))); },
+    deleteDatabase(name) { const r = { onsuccess: null, onerror: null, onblocked: null }; later(() => { dbs.delete(name); if (r.onsuccess) r.onsuccess(); }); return r; },
     open(name, version) {
       const r = { result: null, transaction: null, onsuccess: null, onerror: null, onupgradeneeded: null, onblocked: null };
       later(() => {
@@ -75,18 +76,19 @@ function idb() {
 }
 /* the Java side, as OriginMove keeps it */
 function bridge(mode, staged) {
-  const b = { staged: staged ? staged.slice() : [], back: null, ended: null, verified: null, why: null };
+  const b = { staged: staged ? staged.slice() : [], back: null, ended: null, verified: null, why: null, beats: 0, stopped: 0 };
   b.finished = new Promise((res) => { b.res = res; });
   Object.assign(b, {
     mode: () => mode, begin() { b.staged = []; }, put(...e) { b.staged.push(e.map(String)); }, end(n) { b.ended = n; b.res(); },
     count: () => b.staged.length, entry: (i) => JSON.stringify(b.staged[i]), checkBegin() { b.back = []; }, check(...e) { b.back.push(e.map(String)); },
-    verify(n) { b.verified = n; b.res(); }, fail(why) { b.why = why; b.res(); }
+    verify(n) { b.verified = n; b.res(); }, fail(why) { b.why = why; b.res(); }, alive() { b.beats++; }
   });
   return b;
 }
 function origin() { return { localStorage: storage(), indexedDB: idb() }; }
 async function run(o, b) {
-  const ctx = { MeridianOriginMove: b, localStorage: o.localStorage, indexedDB: o.indexedDB, btoa, atob, Blob, File, setTimeout, Promise };
+  const ctx = { MeridianOriginMove: b, localStorage: o.localStorage, indexedDB: o.indexedDB, btoa, atob, Blob, File, setTimeout, Promise,
+    setInterval(f) { f(); return 7; }, clearInterval(id) { if (id === 7) b.stopped++; } };
   ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
@@ -146,6 +148,16 @@ const bytes = async (b) => [...new Uint8Array(await b.arrayBuffer())].join(",");
   const again = await run(neu, bridge("import", ex.staged));
   ok(again.why === null && again.verified === ex.staged.length && JSON.stringify(again.back) === JSON.stringify(ex.staged), "import a second time (after a crash): same result, nothing doubled");
 
+  ok(again.beats > 0 && again.stopped === 1 && ex.stopped === 1, "the page says alive() while it works and stops once it is done");
+
+  /* an earlier import was abandoned (the app ran on file:// again and the user changed data there): the new origin still
+     holds that import's items and a database the old origin no longer has; they must not survive the next import */
+  const left = origin(); left.localStorage.setItem("m-prefs", "stale"); left.localStorage.setItem("gone", "x");
+  await new Promise((res) => { const r = left.indexedDB.open("dropped", 1); r.onupgradeneeded = () => r.result.createObjectStore("s"); r.onsuccess = res; });
+  const fresh = await run(left, bridge("import", ex.staged));
+  ok(fresh.why === null && fresh.verified === ex.staged.length && JSON.stringify(fresh.back) === JSON.stringify(ex.staged), "import empties the new origin first: what an abandoned import left is gone, the read-back is exactly the staging", fresh.why || JSON.stringify(fresh.back && fresh.back.slice(0, 2)));
+  ok(left.localStorage.getItem("gone") === null && !left.indexedDB._dbs.has("dropped") && left.localStorage.getItem("m-prefs") === '{"theme":"oled"}', "stale items and databases are removed, current values win");
+
   const bad = origin(); bad.localStorage.setItem("k", "v");
   await new Promise((res) => { const r = bad.indexedDB.open("mchat-files", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => { const t = r.result.transaction("f", "readwrite"); t.objectStore("f").put({ when: new Date(0) }, "d"); t.oncomplete = res; }; });
   const no = await run(bad, bridge("export"));
@@ -161,6 +173,10 @@ const bytes = async (b) => [...new Uint8Array(await b.arrayBuffer())].join(",");
 
   const java = read("front/shell/src/android/java/meridian/front/shell/AssetOrigin.java");
   ok(/PAGE = "meridian-origin-move\.html"/.test(java) && /<script src="meridian-origin-move\.js"><\/script>/.test(read("front/shell/web/meridian-origin-move.html")) && /setAllowFileAccess\(false\)/.test(java) && /if \(move\.settled\(\) == OriginMove\.Step\.DONE\) \{ open\(w\); return; \}/.test(java), "AssetOrigin runs this page and turns file access off only after the move is done");
+  ok(/MIXED_CONTENT_NEVER_ALLOW/.test(java) && !/MIXED_CONTENT_ALWAYS_ALLOW|COMPATIBILITY_MODE/.test(java), "https pages load no http content (loopback is not mixed content)");
+  ok(/if \(move\.abandon\(\) == OriginMove\.Step\.DONE\) \{/.test(java) && !/exportFailed/.test(java), "a failure abandons the move, and a move already done opens the asset origin instead of file://");
+  ok(/private static OriginMove move;/.test(java) && /if \(running != null\) \{ running\.stop\(\); running = null; \}/.test(java) && /if \(gone\(\)\) \{ move\.abandon\(\); stop\(\); return; \}/.test(java), "one move per process; a new load ends the move of an activity that is gone");
+  ok(/@JavascriptInterface public void alive\(\) \{ run\.touch\(\); \}/.test(java), "the bridge takes the page's alive() for the stall watch");
   for (const app of ["chat", "core", "gaming", "parallel", "nullcloud"])
   { const a = JSON.parse(read("front/" + app + "/web/assets.json"));
     ok(a.www["meridian-origin-move.js"] === "front/shell/web/meridian-origin-move.js" && a.www["meridian-origin-move.html"] === "front/shell/web/meridian-origin-move.html" && a.lazy["meridian-origin-move.js"] === "meridian-origin-move.html", app + " ships the move page and its script"); }

@@ -101,7 +101,7 @@ public class OriginMoveTest {
         assertEquals(0, left == null ? 0 : left.length);
     }
 
-    @Test public void aChangedValueIsNotDoneAndCanBeTriedAgain() throws IOException {
+    @Test public void aChangedValueIsNotDoneAndTheNextStartExportsAgain() throws IOException {
         OriginMove m = exported();
         List<Entry> back = new java.util.ArrayList<>(SOURCE);
         back.set(3, new Entry("idb", "[\"mchat-files\",\"f\"]", "\"id1\"", "s--- a.txt ---\nhellO"));
@@ -109,8 +109,93 @@ public class OriginMoveTest {
         assertFalse(r.ok);
         assertEquals(1, r.changed);
         assertEquals(Step.IMPORT, m.step());
-        assertEquals(SOURCE.size(), fresh().count());   // the staging is kept for the next try
-        assertTrue(readBack(fresh(), SOURCE).ok);
+        assertEquals(Step.EXPORT, m.abandon());
+        assertEquals(Step.EXPORT, fresh().settled());
+        assertEquals(0, new MoveDir(dir()).count());
+    }
+
+    /* H1: the import failed, the app ran on file:// and the user changed and added data there; the next start must
+       move what the old origin holds now, never the stale staging of the failed import */
+    @Test public void dataWrittenBetweenAFailedImportAndTheNextStartIsWhatMoves() throws IOException {
+        OriginMove m = exported();
+        assertFalse(readBack(m, SOURCE.subList(0, 2)).ok);   // the import page wrote only part, then failed
+        assertEquals(Step.EXPORT, m.abandon());               // AssetOrigin falls back to file://
+        Entry changed = new Entry("ls", "", "m-prefs", "{\"theme\":\"light\"}"), added = new Entry("ls", "", "new-chat", "hi");
+        List<Entry> now = new java.util.ArrayList<>(SOURCE);
+        now.set(0, changed);
+        now.add(added);
+        OriginMove next = fresh();                            // the next start of the app
+        assertEquals(Step.EXPORT, next.settled());
+        next.exportBegin();
+        for (Entry e : now) next.exported(e);
+        assertTrue(next.exportEnd(now.size()));
+        assertEquals(now.size(), next.count());
+        assertEquals(changed.hash(), next.entry(0).hash());
+        assertEquals(added.hash(), next.entry(now.size() - 1).hash());
+        assertFalse("the stale value never verifies", readBack(next, SOURCE).ok);
+        next.abandon();
+        OriginMove last = fresh();
+        assertEquals(Step.EXPORT, last.settled());
+        last.exportBegin();
+        for (Entry e : now) last.exported(e);
+        assertTrue(last.exportEnd(now.size()));
+        assertTrue(readBack(last, now).ok);
+        assertEquals(Step.DONE, fresh().settled());
+    }
+
+    @Test public void aStartAtImportAlwaysStartsOver() throws IOException {
+        exported();
+        OriginMove m = fresh();
+        assertEquals(Step.EXPORT, m.settled());
+        assertEquals(Step.EXPORT, m.step());
+        assertEquals(0, new MoveDir(dir()).count());
+        assertThrows(IllegalStateException.class, m::count);
+    }
+
+    @Test public void abandonNeverUndoesDone() throws IOException {
+        OriginMove m = exported();
+        assertTrue(readBack(m, SOURCE).ok);
+        assertEquals(Step.DONE, m.abandon());
+        assertEquals(Step.DONE, fresh().settled());
+    }
+
+    /* M1: DONE is saved, then removing the staging fails: the move stays DONE and the next start clears the rest */
+    @Test public void aFailedCleanupAfterDoneStaysDone() throws IOException {
+        exported();
+        MoveDir d = new MoveDir(dir());
+        OriginMove.Staging broken = new OriginMove.Staging() {
+            public Step step() { return d.step(); }
+            public void step(Step s) { d.step(s); }
+            public void clear() { if (d.step() == Step.DONE) throw new java.io.UncheckedIOException(new IOException("busy")); d.clear(); }
+            public void add(Entry e) { d.add(e); }
+            public int count() { return d.count(); }
+            public Entry get(int i) { return d.get(i); }
+        };
+        OriginMove m = new OriginMove(broken);
+        assertTrue(readBack(m, SOURCE).ok);
+        assertEquals(Step.DONE, m.step());
+        assertEquals(SOURCE.size(), new MoveDir(dir()).count());
+        assertEquals(Step.DONE, fresh().settled());
+        assertEquals(0, new MoveDir(dir()).count());
+    }
+
+    @Test public void anythingExtraOnTheNewOriginIsNotDone() throws IOException {
+        OriginMove m = exported();
+        List<Entry> back = new java.util.ArrayList<>(SOURCE);
+        back.add(new Entry("ls", "", "left-from-before", "x"));
+        Result r = readBack(m, back);
+        assertFalse(r.toString(), r.ok);
+        assertEquals(0, r.missing);
+        assertEquals(0, r.changed);
+    }
+
+    @Test public void theFolderIsSyncedAfterARename() throws IOException {
+        File f = tmp.newFolder("synced");
+        assertTrue(MoveDir.syncDir(f));
+        assertFalse(MoveDir.syncDir(new File(f, "not-there")));
+        new MoveDir(dir()).step(Step.IMPORT);
+        String[] tmpLeft = dir().list((x, n) -> n.endsWith(".tmp"));
+        assertEquals(0, tmpLeft == null ? 0 : tmpLeft.length);
     }
 
     @Test public void aMissingEntryIsNotDone() throws IOException {
@@ -170,7 +255,7 @@ public class OriginMoveTest {
         OriginMove m = fresh();
         m.exportBegin();
         m.exported(SOURCE.get(0));
-        m.exportFailed();
+        assertEquals(Step.EXPORT, m.abandon());
         assertEquals(Step.EXPORT, m.step());
         assertThrows(IllegalStateException.class, () -> m.exported(SOURCE.get(1)));
     }
