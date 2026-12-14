@@ -27,8 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import meridian.kernel.tasks.Tasks;
 
 import meridian.bus.ports.PortRules;
 import meridian.core.settings.Suite;
@@ -62,7 +61,12 @@ import meridian.engine.router.Router;
 public class WorkService extends Service {
     public static final String ACTION = "com.meridian.core.WORK";
     private static final int NOTE = 7410;
-    private static final ExecutorService POOL = Executors.newCachedThreadPool();
+    /** Core's job threads (kernel/tasks): one per running job. 16 at once = the eight model ports (8080-8087), each
+     *  streaming one answer, plus up to eight Termux jobs (TermuxJobs allows 1 to 8 slots; Android stops child processes
+     *  past 32 for all apps together). 32 more wait in line; past that a job ends at once with the reason. Its use is
+     *  counted (Tasks.stats, in Survival's report) so the numbers can be set from what the phone shows. */
+    static final int JOB_THREADS = 16, JOB_LINE = 32;
+    private Tasks.Pool pool;
     private static final Map<String, HttpURLConnection> LIVE = new ConcurrentHashMap<>();
     static final Map<String, String> RUNNING = new ConcurrentHashMap<>();   // app:id -> label
     private static WorkService self;
@@ -81,8 +85,8 @@ public class WorkService extends Service {
     public static void hooks(Hooks h) { hooks = h; }
 
     @Override public IBinder onBind(Intent i) { return null; }
-    @Override public void onCreate() { super.onCreate(); self = this; watch = new GameWatch(this); }
-    @Override public void onDestroy() { if (watch.running()) watch.set(false); for (String a : Leases.TASKS.keySet()) Leases.drop(this, a); self = null; super.onDestroy(); }
+    @Override public void onCreate() { super.onCreate(); self = this; watch = new GameWatch(this); pool = Tasks.pool("core.work", JOB_THREADS, JOB_LINE); }
+    @Override public void onDestroy() { if (watch.running()) watch.set(false); for (String a : Leases.TASKS.keySet()) Leases.drop(this, a); self = null; pool.stop(); super.onDestroy(); }
 
     @Override
     public int onStartCommand(Intent in, int flags, int startId) {
@@ -222,7 +226,7 @@ public class WorkService extends Service {
         }
         begin(app, id, label(app) + " answer");
         put(this, app, id, "running", "http", "", 0, "", 0);
-        POOL.execute(new Runnable() { public void run() {
+        go(app, id, new Runnable() { public void run() {
             long t0 = System.currentTimeMillis();
             String url = url0; int port = direct; Map<String, Object> route = null;
             List<String> tried = new ArrayList<>();
@@ -463,7 +467,7 @@ public class WorkService extends Service {
     private void shell(final String app, final String id, final String cmd) {
         begin(app, id, label(app) + " command");
         put(this, app, id, "running", "shell", "", 0, "", 0);
-        POOL.execute(() -> {
+        go(app, id, () -> {
             long t0 = System.currentTimeMillis();
             Elev.Result r = Elev.run(WorkService.this, cmd);
             put(WorkService.this, app, id, r.ok ? "done" : "error", "shell", r.out, r.code, r.err, System.currentTimeMillis() - t0);
@@ -484,7 +488,7 @@ public class WorkService extends Service {
     private void route(final String app, final boolean verified, final String id, final String job) {
         final Router router = Topology.router(this);
         begin(app, id, label(app) + " route");
-        POOL.execute(new Runnable() { public void run() {
+        go(app, id, new Runnable() { public void run() {
             long t0 = System.currentTimeMillis();
             try {
                 Router.Route r = router.resolve(job, app, verified, PROBE, Topology.BREAKER, t0);
@@ -503,7 +507,7 @@ public class WorkService extends Service {
         if (port == 0) { begin(app, id, label(app) + " model start"); fail(app, id, "Core does not start \"" + jobOrPort + "\": it is no model server Core may start."); return; }
         begin(app, id, label(app) + " model start");
         put(this, app, id, "running", "termux", "", 0, "", 0);
-        POOL.execute(() -> {
+        go(app, id, () -> {
             String script = wakeScript(port, engine());
             if (script == null) { fail(app, id, "Core could not read port " + port + "'s preset in Termux."); return; }
             streamJob(app, id, script);
@@ -557,7 +561,7 @@ public class WorkService extends Service {
     private void turbo(final String app, final String id, final String job, final boolean on) {
         begin(app, id, "Aurora's Turbo");
         put(this, app, id, "running", "turbo", "", 0, "", 0);
-        POOL.execute(() -> {
+        go(app, id, () -> {
             final long t0 = System.currentTimeMillis();
             try {
                 TermuxRunner.Streamed st = TermuxRunner.stream(this, null, Turbo.stateScript(), null, 30000);
@@ -612,7 +616,7 @@ public class WorkService extends Service {
     private void termux(final String app, final String id, final String script) {
         begin(app, id, label(app) + " job in Termux");
         put(this, app, id, "running", "termux", "", 0, "", 0);
-        POOL.execute(() -> {
+        go(app, id, () -> {
             TermuxRunner.allowed(WorkService.this);
             String e = TermuxRunner.start(WorkService.this, app, id, script);
             if (e != null) fail(app, id, e);
@@ -622,7 +626,7 @@ public class WorkService extends Service {
     private void termuxStream(final String app, final String id, final String script) {
         begin(app, id, label(app) + " job in Termux");
         put(this, app, id, "running", "termux", "", 0, "", 0);
-        POOL.execute(() -> streamJob(app, id, script));
+        go(app, id, () -> streamJob(app, id, script));
     }
 
     /** a streaming Termux job to its end, on the calling worker thread */
@@ -634,6 +638,12 @@ public class WorkService extends Service {
         }, 30000);
         put(this, app, id, r.err.length() > 0 ? "error" : r.cancelled ? "cancelled" : "done", "termux", r.text, r.code, r.err, System.currentTimeMillis() - t0);
         end(app, id);
+    }
+
+    /** a job's work on Core's job threads; a full line ends the job at once with the reason */
+    private void go(String app, String id, Runnable work) {
+        String full = pool.run(work);
+        if (full != null) fail(app, id, "Core is busy: " + full);
     }
 
     private void fail(String app, String id, String err) { put(this, app, id, "error", "termux", "", 0, err, 0); end(app, id); }

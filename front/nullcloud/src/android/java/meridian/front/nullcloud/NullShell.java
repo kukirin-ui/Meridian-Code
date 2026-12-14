@@ -7,21 +7,23 @@ import com.meridian.nullcloud.NcBridge;
 import com.meridian.nullcloud.NcStudio;
 import com.meridian.nullcloud.NullPhone;
 import com.meridian.shell.MainActivity;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import meridian.front.shell.ShellApp;
+import meridian.kernel.tasks.Tasks;
 
 /** What NullCloud adds to the shared shell: its phone bridge, NC, and the studio. The page and the family link are the shell's. */
 public final class NullShell implements ShellApp {
     public static final ShellApp APP = new NullShell();
     NcBridge bridge;
     NullPhone phone;
-    ExecutorService pool;
+    /** the bridge's background work (kernel/tasks): the page fetches one page at a time and asks the model one question at
+     *  a time (index.html awaits each), plus a stop and a shared PDF, so 4 at once with 16 waiting covers it with room */
+    static final int BG_THREADS = 4, BG_LINE = 16;
+    Tasks.Pool pool;
 
     public void attach(Activity act, WebView web) {
         MainActivity m = (MainActivity) act;
-        pool = Executors.newCachedThreadPool();
-        bridge = new NcBridge(act, m.page, pool);
+        pool = Tasks.pool("nullcloud.bridge", BG_THREADS, BG_LINE);
+        bridge = new NcBridge(act, m.page, pool.executor());
         phone = new NullPhone(act, web, m.page);
         web.addJavascriptInterface(bridge, "NC");
         web.addJavascriptInterface(phone, "MeridianPhone");
@@ -30,7 +32,7 @@ public final class NullShell implements ShellApp {
 
     public void resume(Activity act, WebView web) { }
     public void pause(Activity act, WebView web) { }
-    public void destroy(Activity act, WebView web) { if (pool != null) pool.shutdownNow(); }
+    public void destroy(Activity act, WebView web) { if (pool != null) pool.stop(); }
     public void activityResult(Activity act, int request, int result, Intent data) { NcBridge.onResult(act, request, result, data); }
     public void permissions(Activity act, int request, String[] perms, int[] grants) { NcBridge.onPerm(act, request, grants); }
 

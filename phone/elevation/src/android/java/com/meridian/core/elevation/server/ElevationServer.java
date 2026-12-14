@@ -20,8 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import meridian.kernel.tasks.Tasks;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -40,7 +39,12 @@ public final class ElevationServer {
 
     private final String socketName;
     private final String token;
-    private final ExecutorService pool = Executors.newCachedThreadPool();
+    /** one thread per connected client (kernel/tasks). Core keeps one connection open (Elevation's helper) and opens a
+     *  second only while it checks or replaces that one, so 4 at once with 4 waiting is twice what it uses; a client past
+     *  that gets "busy" at once. A client that does not send its token within HELLO_MS is closed, so a stray connection
+     *  cannot hold a thread. */
+    static final int CLIENT_THREADS = 4, CLIENT_LINE = 4, HELLO_MS = 10_000;
+    private final Tasks.Pool pool = Tasks.pool("elevation.clients", CLIENT_THREADS, CLIENT_LINE);
     private volatile boolean running = true;
     private volatile ServerSocket serverSocket;
 
@@ -79,10 +83,11 @@ public final class ElevationServer {
                     if (!running) break; // closed by "shutdown": exit with code 0
                     throw e;
                 }
-                pool.execute(() -> handleClient(client));
+                String full = pool.run(() -> handleClient(client));
+                if (full != null) refuse(client, full);
             }
         } finally {
-            pool.shutdownNow();
+            pool.stop();
         }
     }
 
@@ -90,11 +95,13 @@ public final class ElevationServer {
         try (Socket sock = client;
              DataInputStream in = new DataInputStream(sock.getInputStream());
              DataOutputStream out = new DataOutputStream(sock.getOutputStream())) {
+            sock.setSoTimeout(HELLO_MS);
             JSONObject hello = Protocol.readFrame(in);
             if (!TokenCheck.matches(token, hello.optString("token", ""))) {
                 writeError(out, "unauthorized");
                 return;
             }
+            sock.setSoTimeout(0);
             writeOk(out, new JSONObject().put("uid", Process.myUid()).put("pid", Process.myPid()));
             while (true) {
                 JSONObject req;
@@ -119,6 +126,15 @@ public final class ElevationServer {
             }
         } catch (Exception e) {
             Log.w(TAG, "client error", e);
+        }
+    }
+
+    /** a client the full pool cannot take: told why, then closed */
+    private static void refuse(Socket client, String why) {
+        try (Socket sock = client; DataOutputStream out = new DataOutputStream(sock.getOutputStream())) {
+            writeError(out, "busy: " + why);
+        } catch (Exception e) {
+            Log.w(TAG, "a refused client was not told", e);
         }
     }
 

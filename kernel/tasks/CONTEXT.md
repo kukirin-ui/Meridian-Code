@@ -1,0 +1,25 @@
+# Tasks
+
+The bounded thread pools of a process, one owner for all of them: named threads, a fixed number at once, a bounded line, a clear answer when full, measured use, and a stop when their owner ends.
+
+- Kind: rule · state: planned · after: -
+
+## How it works
+
+`Tasks.pool(name, threads, waiting)` gives the process's one pool by that name. `run(task)` returns null when the pool
+took the task, else the reason in words ("core.work is full: 16 tasks running and 32 waiting. Try again when one
+ends."); nothing runs then. `executor()` is the same pool for code that takes an ExecutorService: a full pool throws
+RejectedExecutionException with that reason. `stats()` gives each pool's threads, busy, peak busy, waiting, longest
+line and refusals.
+
+Core = max threads with allowCoreThreadTimeOut: a ThreadPoolExecutor with a bounded queue otherwise adds threads past
+its core size only once the queue is full, so a long job (a six-hour Termux stream) would make later jobs wait behind
+it while threads were still allowed.
+
+## Who owns which pool
+
+- `core.work` (core/work WorkService): 16 threads, 32 waiting; made in onCreate, stopped in onDestroy. A refused job
+  ends at once with "Core is busy: ...".
+- `elevation.clients` (phone/elevation ElevationServer, the shell-user helper process): 4 threads, 4 waiting; stopped
+  when the server closes. A refused client is told "busy: ..." and closed.
+- `nullcloud.bridge` (front/nullcloud NullShell): 4 threads, 16 waiting; stopped when the screen is destroyed.

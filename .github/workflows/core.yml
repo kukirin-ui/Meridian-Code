@@ -63,6 +63,7 @@ on:
       - 'kernel/page/**'
       - 'kernel/proof/**'
       - 'kernel/rhythm/**'
+      - 'kernel/tasks/**'
       - 'kernel/text/**'
       - 'kernel/trust/**'
       - 'lang/translate/**'
