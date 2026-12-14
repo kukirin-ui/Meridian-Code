@@ -24,6 +24,10 @@ on:
         description: "Android Common Kernel branch (android16-6.12 for this phone)"
         type: string
         default: "android16-6.12"
+# every dispatch is its own Labs job (its id): two never cancel each other
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.id }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
