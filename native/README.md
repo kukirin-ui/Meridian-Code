@@ -52,4 +52,27 @@ in the vectors; the generator leaves those lone halves out too.
 
 ## Wiring (later, after the tools/ reorganisation)
 
-See the report in the branch's commit message and java-proposal/.
+tools/natives.json — add an entry like lang/spake2:
+
+    "rust-core": { "station": "kernel/rust", "script": "native/build.sh", "lib": "libmeridian_jni.so" }
+
+tools/android_deps.py — next to the lang and spake2 blocks: when PIN["rust-core"]["station"] is in the app's stations and
+ANDROID_NDK is set, run sh native/build.sh <out>/rust-build arm64-v8a and copy rust-build/arm64-v8a/libmeridian_jni.so into
+libdir; for core, exit like the others when ANDROID_NDK is missing, and add libmeridian_jni.so to the "need" list.
+
+Also needed (not tools/): a station folder kernel/rust (station.json, RULES.md, CONTEXT.md, src/main/java with
+java-proposal/meridian/kernel/rust/RustCore.java), voice/aurora and library/mind naming kernel/rust in "after"; the build
+machine needs rustup (targets aarch64-linux-android at least) and cargo-ndk; native/parity/gen.sh plus cargo test --release
+as the check that keeps Java and Rust the same until the Java is removed.
+
+Call sites (Java fallback not needed: the library ships in every APK that names the station, and a missing library fails
+at System.loadLibrary, loudly, at start):
+- voice/aurora AuralisService: Learning.summarise(...) → RustCore.call("summarise", ...); the Learning.Learner field →
+  RustCore.Learner opened with AuralisStore's state text; observe / finishSession / proposals / approve / rollback / reset →
+  learner.call(op, ...); AuralisStore.save writes learner.call("state", "") and load passes the file text to the constructor.
+  Learning.java and AuralisStore's JSON code are then removed (no second implementation).
+- library/fixes FixLibrary.search: CardSearch.terms/match/score → RustCore.call("terms"/"match"/"cardScore"); better one call per
+  search with all candidate rows, so the JNI and JSON cost is paid once (a per-row call would cost more than the score).
+- library/mind Mind.query: plan via "queryPlan", SQL unchanged, then "rankHits" with the rows and their use means;
+  Mind.rank: read the arms for the actions, then "mindRank" with a seed from Core's RND.nextLong(); Mind.updateArm: "armUpdate".
+
