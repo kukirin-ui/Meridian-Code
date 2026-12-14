@@ -11,7 +11,7 @@ kind is "diagnostic" (ok=false, a problem was found) or "probe" (ok=true,
 a tool checked a part of the project and found nothing wrong).
 
 Usage:
-  python3 tools/diag/analyze.py <folder> [--json] [--timeout N]
+  python3 fixer/diag-tools/script/analyze.py <folder> [--json] [--timeout N]
                                 [--only tool,tool] [--valgrind BINARY [ARGS...]]
 
 Python 3 standard library only. Designed for Termux on Android (aarch64),
