@@ -3,6 +3,7 @@
 #   sh tools/release-all.sh            the five CI builds of this exact commit (MF_CHANNEL=beta for a pre-release)
 #   sh tools/release-all.sh phone      builds the five on this phone first (tools/build/phone-build.sh, the kit from
 #                                      tools/build/phone-kit.sh), then releases them
+#   sh tools/release-all.sh zip        the newest meridian-apks-*.zip in the phone's Download folder (or give the .zip itself)
 #   sh tools/release-all.sh DIR        the five unsigned APKs already on the phone, in DIR
 #                                      (meridian-<app>-<version>-unsigned.apk, built from this commit), when CI cannot run
 # One typed "yes" runs: the five builds -> each signed on the phone with the family key (tools/sign-app.sh) ->
@@ -19,6 +20,20 @@ if [ "${1:-}" = phone ]; then
   sh "$ROOT/tools/build/phone-build.sh" "$HOME/mapk" || fail "The build on the phone stopped."
   set -- "$HOME/mapk"
 fi
+case "${1:-}" in
+  zip|*.zip)
+    # the APK zip as downloaded (meridian-apks-<version>_vN.zip): "zip" takes the newest in the phone's Download folder
+    Z="$1"
+    if [ "$Z" = zip ]; then
+      Z=$(find /storage/emulated/0/Download "$HOME/storage/downloads/" -maxdepth 3 -name 'meridian-apks-*.zip' -type f -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-)
+      [ -n "$Z" ] || fail "No meridian-apks-*.zip in Download: download it from the chat first."
+    fi
+    [ -f "$Z" ] || fail "$Z is not there."
+    echo "APKs from $Z"
+    rm -rf "$HOME/mapk" && mkdir -p "$HOME/mapk" || fail "Cannot make ~/mapk."
+    python3 -I -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$Z" "$HOME/mapk" || fail "Cannot unpack $Z."
+    set -- "$HOME/mapk" ;;
+esac
 if [ -n "${1:-}" ]; then [ -d "$1" ] || fail "$1 is not a folder."; LOCAL=$(CDPATH= cd -- "$1" && pwd); fi
 cd "$ROOT"
 
@@ -44,7 +59,9 @@ if [ -n "$LOCAL" ]; then
   for app in core chat gaming parallel nullcloud; do
     [ -s "$LOCAL/meridian-$app-$VNAME-unsigned.apk" ] || fail "$LOCAL/meridian-$app-$VNAME-unsigned.apk is missing."
   done
-  [ ! -f "$LOCAL/SHA256SUMS.txt" ] || (cd "$LOCAL" && sha256sum -c --quiet SHA256SUMS.txt) || fail "An APK in $LOCAL does not match its SHA256SUMS.txt."
+  for S in SHA256SUMS.txt SHA256SUMS; do
+    [ ! -f "$LOCAL/$S" ] || (cd "$LOCAL" && sha256sum -c --quiet "$S") || fail "An APK in $LOCAL does not match its $S."
+  done
 fi
 
 BRANCH=$(git branch --show-current)
