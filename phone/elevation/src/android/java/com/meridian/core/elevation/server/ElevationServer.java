@@ -44,6 +44,7 @@ public final class ElevationServer {
      *  that gets "busy" at once. A client that does not send its token within HELLO_MS is closed, so a stray connection
      *  cannot hold a thread. */
     static final int CLIENT_THREADS = 4, CLIENT_LINE = 4, HELLO_MS = 10_000;
+    private static final SysFile SYSFILE = new SysFile();
     private final Tasks.Pool pool = Tasks.pool("elevation.clients", CLIENT_THREADS, CLIENT_LINE);
     private volatile boolean running = true;
     private volatile ServerSocket serverSocket;
@@ -185,6 +186,14 @@ public final class ElevationServer {
             }
             case "setPriority":
                 return runPriority(req.getString("pkg"), req.getString("level"));
+            case "read": {   /* a kernel setting under /sys or /proc/sys, read without a shell (SysFile) */
+                SysFile.Result r = SYSFILE.read(req.optString("path", ""));
+                return okResult(r.exit, r.text, r.error);
+            }
+            case "write": {   /* the same, written: the value as it is, never through sh */
+                SysFile.Result r = SYSFILE.write(req.optString("path", ""), req.optString("value", ""));
+                return okResult(r.exit, r.text, r.error);
+            }
             case "shutdown":
                 running = false;
                 return okResult(0, "bye", "");
