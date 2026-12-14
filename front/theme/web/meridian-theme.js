@@ -261,8 +261,8 @@
     if (!any) { if (FX.raf) cancelAnimationFrame(FX.raf); FX.raf = 0; R.style.removeProperty("--mth-mx"); R.style.removeProperty("--mth-my"); }
   }
   /* the one light's clock (meridian-nav.css): every ml-run and ml-lap animation starts at the same wall-clock moment, so all
-     lights in all five apps travel together however late an element came. Checked after the page changes, at most 4 times a
-     second; an animation already in step is left alone. */
+     lights in all five apps travel together however late an element came. New elements are put in step before the next paint, other
+     changes within a quarter second; an animation already in step is left alone. */
   var ML_P = 6000, mlDue = 0;
   function mlSync() {
     mlDue = 0;
@@ -275,7 +275,12 @@
     });
   }
   function mlSoon() { if (!mlDue) mlDue = setTimeout(mlSync, 250); }
-  if (W.MutationObserver) new MutationObserver(mlSoon).observe(R, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-mglow", "data-mframe", "data-motion"] });
+  /* a page that rebuilds itself (Core every few seconds) makes new lights that start dark: they are put in step at once,
+     before the next paint, so they do not blink; the observer runs before the browser paints */
+  if (W.MutationObserver) new MutationObserver(function (list) {
+    for (var i = 0; i < list.length; i++) if (list[i].addedNodes && list[i].addedNodes.length) { if (mlDue) { clearTimeout(mlDue); } mlSync(); return; }
+    mlSoon();
+  }).observe(R, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-mglow", "data-mframe", "data-motion"] });
   D.addEventListener("visibilitychange", function () { if (!D.hidden) mlSoon(); });
   mlSoon();
   D.addEventListener("pointerdown", fxPress, true);
