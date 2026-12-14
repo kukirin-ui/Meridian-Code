@@ -196,7 +196,7 @@ public final class OriginMove {
         back = null;
         if (ok) {
             staging.step(Step.DONE);
-            try { staging.clear(); } catch (RuntimeException leftForSettled) { /* DONE is saved; settled() clears */ }
+            try { staging.clear(); } catch (RuntimeException leftForSettled) { java.util.logging.Logger.getLogger("front.shell").log(java.util.logging.Level.WARNING, "the staging stays until the next start (DONE is saved)", leftForSettled); /* Logger.warning records the failure; settled() removes the rest. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */ }
         }
         return r;
     }

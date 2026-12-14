@@ -121,6 +121,7 @@ public final class MoveDir implements OriginMove.Staging {
             c.force(true);
             return true;
         } catch (IOException notSupportedHere) {
+            java.util.logging.Logger.getLogger("front.shell").log(java.util.logging.Level.WARNING, "the folder was not synced", notSupportedHere); /* Logger.warning records it; the file's own sync still holds. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */
             return false;
         }
     }
