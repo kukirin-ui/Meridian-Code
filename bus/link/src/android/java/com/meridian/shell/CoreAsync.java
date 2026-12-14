@@ -35,9 +35,13 @@ public class CoreAsync {
 
     /** Called right after the app adds its own bridges, before the page loads. */
     public static void attach(WebView w) {
-        try { w.addJavascriptInterface(new CoreAsync(w), "MeridianAsync"); } catch (Throwable t) { }
+        try { w.addJavascriptInterface(new CoreAsync(w), "MeridianAsync"); } catch (Throwable t) { Log.w(TAG, "window.MeridianAsync not attached", t); }
         /* Gaming only: its own game scanner (com.meridian.shell.GameScan is compiled into Gaming alone) */
-        try { Object g = Class.forName("com.meridian.shell.GameScan").getConstructor(Context.class).newInstance(w.getContext().getApplicationContext()); w.addJavascriptInterface(g, "MeridianGames"); } catch (Throwable t) { }
+        Object g;
+        try { g = Class.forName("com.meridian.shell.GameScan").getConstructor(Context.class).newInstance(w.getContext().getApplicationContext()); }
+        catch (ClassNotFoundException notGaming) { return; }
+        catch (ReflectiveOperationException | RuntimeException t) { Log.w(TAG, "Gaming's game scanner could not start", t); return; }
+        try { w.addJavascriptInterface(g, "MeridianGames"); } catch (Throwable t) { Log.w(TAG, "window.MeridianGames not attached", t); }
     }
 
     /* One registration for the whole process, through one connection (meridian.bus.link.BindGate): a refused or late bind is
