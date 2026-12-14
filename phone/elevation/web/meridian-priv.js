@@ -116,5 +116,17 @@
     catch (e) { delete waits[id]; cb({ ok: false, code: -1, out: "", err: "", via: "none", why: String(e && e.message || e) }); }
   }
   function opP(name, args, o) { return new Promise(function (res) { op(name, args, res, o); }); }
-  W.MeridianExec = { run: run, runP: runP, op: op, opP: opP };
+  /* a command the page cannot run by itself (the Labs shell, a Labs knowledge card's check): the app's own native dialog
+     (CoreAsync.confirmRun) shows it, and only its Run button sends it to Core. Cancel answers declined: true. */
+  function confirm(title, command, cb) {
+    if (!has("shell")) { cb({ ok: false, code: -1, out: "", err: "", via: "none", why: "Meridian Core's helper is not running. Open Core and connect it." }); return; }
+    if (!W.MeridianAsync || typeof MeridianAsync.confirmRun !== "function") { cb({ ok: false, code: -1, out: "", err: "", via: "none", why: "This app cannot ask before running a command." }); return; }
+    var id = "mprivok" + (++seq);
+    waits[id] = function (r) { r = r || {}; if (r.declined) cb({ ok: false, code: -1, out: "", err: "", via: "none", declined: true, why: String(r.err || "Not run: you cancelled it.") }); else cb(norm(r, "core")); };
+    try { MeridianAsync.confirmRun(id, String(title || ""), String(command || "")); }
+    catch (e) { delete waits[id]; cb({ ok: false, code: -1, out: "", err: "", via: "none", why: String(e && e.message || e) }); }
+  }
+  /* through MeridianExec.confirm, so a wrapper on it (meridian-watch.js) sees these too */
+  function confirmP(title, command) { return new Promise(function (res) { W.MeridianExec.confirm(title, command, res); }); }
+  W.MeridianExec = { run: run, runP: runP, op: op, opP: opP, confirm: confirm, confirmP: confirmP };
 })();

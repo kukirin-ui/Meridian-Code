@@ -6,7 +6,7 @@
       It watches the routes themselves, so no caller has to remember it:
         MeridianPhone.startJob / jobStatus / cancelJob   (Chat, Parallel without Core: one Termux job at a time)
         MeridianWork.start("termux", ...)                (Parallel through Core; the end is read from tlm.work.<app>)
-        MeridianExec.run                                 (Core's helper: Gaming's tweaks, Release RAM)
+        MeridianExec.confirm                             (Core's helper, after the app's own Run dialog: the Labs shell)
         NC.termuxJob / NC.termux + window.ncJob          (NullCloud)
       A caller can keep one command quiet (the live window's own reads): MeridianWatch.quiet() right before it starts
       (it covers a command started in the same moment, not a later retry).
@@ -114,12 +114,12 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
     };
   }
   function wrapExec() {
-    var X = W.MeridianExec; if (!X || armed.exec === X || typeof X.run !== "function") return;
+    var X = W.MeridianExec; if (!X || armed.exec === X || typeof X.confirm !== "function") return;
     armed.exec = X;
-    var real = X.run;
-    X.run = function (script, need, cb, opt) {
-      var w = begin(script, "Core's helper");
-      return real.call(X, script, need, function (r) { end(w, !!(r && r.ok), r && ((r.out || "") + (r.err ? "\n" + r.err : "") || r.why || "")); if (cb) cb(r); }, opt);
+    var real = X.confirm;
+    X.confirm = function (title, command, cb) {
+      var w = begin(command, "Core's helper");
+      return real.call(X, title, command, function (r) { end(w, !!(r && r.ok), r && ((r.out || "") + (r.err ? "\n" + r.err : "") || r.why || "")); if (cb) cb(r); });
     };
   }
   /* NullCloud answers in window.ncJob(id, json). Its hook goes in at the first job, after every other module (mshell.js)

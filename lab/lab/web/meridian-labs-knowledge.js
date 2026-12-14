@@ -127,7 +127,7 @@
     var cmd = e.cmd.test[i]; if (!cmd || !READONLY.test(cmd) || CHANGES.test(cmd)) return;
     OUT[k] = "Running…"; repaint();
     var X = W.MeridianExec, lv = W.MeridianCap ? W.MeridianCap.level() : "none";
-    (X && lv !== "none" ? X.runP(cmd + " 2>&1 | head -n 200", "shell") : Promise.resolve({ via: "none", why: "Needs Meridian Core's helper." })).then(function (r) { OUT[k] = r.via === "none" ? r.why : (String(r.out || "") + (r.err ? "\n" + r.err : "")).trim() || "(no output)"; repaint(); });
+    (X && X.confirmP && lv !== "none" ? X.confirmP("Labs: a knowledge card's check", cmd + " 2>&1 | head -n 200") : Promise.resolve({ via: "none", why: "Needs Meridian Core's helper." })).then(function (r) { OUT[k] = r.via === "none" ? r.why : (String(r.out || "") + (r.err ? "\n" + r.err : "")).trim() || "(no output)"; repaint(); });
   });
   function repaint() { try { if (W.MeridianAndroidGen && D.getElementById("agroot")) { var el = D.getElementById("agroot"), t = D.createElement("div"); t.innerHTML = W.MeridianAndroidGen.html(); el.replaceWith(t.firstChild); } } catch (e) { } }
   function boot() { addTest(); }

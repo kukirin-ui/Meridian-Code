@@ -64,6 +64,13 @@ public final class ElevationService extends Service {
             String caller = enforce();
             return Elevation.get(ElevationService.this).runOp(caller, op, args);
         }
+
+        /* the app showed this exact command in its own dialog and the user tapped Run (CoreAsync.confirmRun) */
+        @Override public ElevationResult runConfirmed(String command) {
+            String caller = enforce();
+            if (command == null || command.trim().isEmpty()) return new ElevationResult(2, "", "empty command");
+            return Elevation.get(ElevationService.this).runCommand(caller + " (confirmed in its dialog)", command);
+        }
     };
 
     @Nullable @Override public IBinder onBind(Intent intent) { return binder; }

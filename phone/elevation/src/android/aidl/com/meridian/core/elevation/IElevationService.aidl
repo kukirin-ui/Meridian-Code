@@ -39,7 +39,14 @@ interface IElevationService {
 
     /**
      * One of Core's typed operations (meridian.phone.elevation.Ops): op names it, args are its arguments, each checked
-     * before Core builds the command from its own text. Last in this file so the older calls keep their numbers.
+     * before Core builds the command from its own text. After the older calls so they keep their numbers.
      */
     ElevationResult runOp(String op, in String[] args);
+
+    /**
+     * A command the user read and approved in the calling app's own native dialog (com.meridian.shell.CoreAsync.confirmRun:
+     * the dialog shows the exact text, and only its Run button, holding a one-time token the page never sees, sends it).
+     * Logged with the caller marked as confirmed. Last in this file so the older calls keep their numbers.
+     */
+    ElevationResult runConfirmed(String command);
 }

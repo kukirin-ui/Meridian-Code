@@ -50,18 +50,19 @@
     });
   }
   function level() { try { return W.MeridianCap ? W.MeridianCap.level() : "none"; } catch (e) { return "none"; } }
-  /* the phone: need "app" (any app may read it: Core's helper when it runs, else Termux), "shell" or "root" (Core only) */
+  /* the phone: need "app" (any app may read it: Core's helper when it runs, else Termux), "shell" or "root" (Core's helper
+     only; "root" when it runs as root). Through Core the app's own dialog shows the exact command and only its Run sends it. */
   function dev(sh, need) {
     var lv = level();
-    if (W.MeridianExec && (lv === "shell" || lv === "root") && need !== "root") return W.MeridianExec.runP(sh, "shell");
-    if (need === "root") return W.MeridianExec ? W.MeridianExec.runP(sh, "root") : Promise.resolve({ ok: false, via: "none", why: "Meridian Core's helper is not in this build." });
+    if (need === "root" && lv !== "root") return Promise.resolve({ ok: false, code: -1, out: "", err: "", via: "none", why: lv === "shell" ? "Needs root: Meridian Core's helper runs as the shell user on this phone." : "Needs Meridian Core's helper running as root." });
+    if (W.MeridianExec && W.MeridianExec.confirmP && (lv === "shell" || lv === "root")) return W.MeridianExec.confirmP("Labs: run on this phone", sh);
     if (need === "app") return termux(sh);
     return Promise.resolve({ ok: false, code: -1, out: "", err: "", via: "none", why: "Needs Meridian Core's helper (the shell user, like adb). Open Core and connect it." });
   }
   function denied(r) { var t = String((r && (r.err || "")) + "\n" + (r && r.out || "")); return /permission denied|not permitted|EACCES|klogctl|Operation not permitted|avc:.*denied.*comm="(dmesg|cat)"/i.test(t); }
   function res(status, evidence, detail, log, extra) { var o = { status: status, evidence: evidence, detail: String(detail || ""), log: String(log || "") }; for (var k in extra || {}) o[k] = extra[k]; return o; }
   function blocked(why, log) { return res(ST.BLOCKED, EV.NONE, why, log); }
-  function via(r) { return r.via === "core+su" ? "root through Meridian Core" : r.via === "core" ? "Meridian Core's helper (shell user)" : r.via === "termux" ? "Termux (as an app)" : "nothing"; }
+  function via(r) { return r.via === "core" ? (level() === "root" ? "Meridian Core's helper (root)" : "Meridian Core's helper (shell user)") : r.via === "termux" ? "Termux (as an app)" : "nothing"; }
 
   /* ---------------- what the target is ---------------- */
   function labs() { return W.MeridianLabs || null; }
