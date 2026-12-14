@@ -41,7 +41,10 @@ public final class BindGate<B> {
     /** The live binder, binding (once, for every caller) and waiting up to waitMs when there is none; null when none came. */
     public B get() throws InterruptedException {
         B b = binder;
-        if (b != null && host.alive(b)) return b;
+        if (b != null) {
+            if (host.alive(b)) return b;
+            lost(b);   /* died before onServiceDisconnected arrived: wait for Android's reconnect, not for the old latch */
+        }
         CountDownLatch wait;
         boolean mine;
         synchronized (this) {
@@ -69,6 +72,11 @@ public final class BindGate<B> {
     public synchronized void disconnected() {
         binder = null;
         if (ready.getCount() == 0) ready = new CountDownLatch(1);
+    }
+
+    /* the same as disconnected(), for the dead binder b only (a newer one that connected meanwhile stays) */
+    private synchronized void lost(B b) {
+        if (binder == b) disconnected();
     }
 
     /** ServiceConnection.onBindingDied and onNullBinding: this registration will never deliver, so it is released. */
