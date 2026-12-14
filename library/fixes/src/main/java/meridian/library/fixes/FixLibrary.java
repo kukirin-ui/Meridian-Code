@@ -9,9 +9,9 @@ import java.util.Set;
 import java.util.function.LongSupplier;
 
 import meridian.kernel.json.Json;
+import meridian.kernel.rust.RustCore;
 import meridian.library.card.CardKnowledge;
 import meridian.library.card.CardRules;
-import meridian.library.cardsearch.CardSearch;
 import meridian.kernel.text.Text;
 import meridian.kernel.trust.Trust;
 import meridian.kernel.db.Db;
@@ -21,7 +21,7 @@ import meridian.library.mind.Mind;
  * The family's fix library in Core's Mind database (tables lib_cards and lib_fts, as the old Core had them):
  *   put    a card (CardRules decides what one is); the same card merges; a proven fix retires the lessons it contradicts,
  *          and a lesson that is exactly a proven fix's change is refused
- *   search the best cards for some words (FTS5 candidates, CardSearch ranks), or the newest without words
+ *   search the best cards for some words (FTS5 candidates, the Retrieval Engine ranks: kernel/rust), or the newest without words
  *   get, stats
  * What a stored proven fix becomes in the Knowledge Tree (CardKnowledge) is written by the caller through the Mind, after
  * this row is committed (Knowledge). The old Core LibStore, as plain Java over the Mind's Db.
@@ -149,35 +149,44 @@ public final class FixLibrary {
         String kind = ko == null ? "fix" : String.valueOf(ko);
         if (!"fix".equals(kind) && !"lesson".equals(kind)) throw new IllegalArgumentException("kind must be fix or lesson");
         int limit = lim instanceof Number ? Math.max(1, Math.min(MAX_LIMIT, ((Number) lim).intValue())) : DEFAULT_LIMIT;
-        final List<String> terms = CardSearch.terms(qo instanceof String ? (String) qo : "");
+        /* the words without search syntax and the MATCH text (the Retrieval Engine, kernel/rust) */
+        Map<?, ?> words = (Map<?, ?>) Json.parse(RustCore.call("cardQuery", Json.json(Map.of("q", qo instanceof String ? qo : ""))));
+        List<?> terms = (List<?>) words.get("terms");
         List<Map<String, Object>> rows;
         if (terms.isEmpty()) {   /* no words: the newest cards (a list view) */
             rows = lang.isEmpty()
-                ? db.rows("SELECT json, count, '' AS sig, '' AS etext, '' AS file, '' AS code FROM lib_cards WHERE kind=? ORDER BY at DESC LIMIT " + limit, kind)
-                : db.rows("SELECT json, count, '' AS sig, '' AS etext, '' AS file, '' AS code FROM lib_cards WHERE kind=? AND lang=? ORDER BY at DESC LIMIT " + limit, kind, lang);
+                ? db.rows("SELECT json FROM lib_cards WHERE kind=? ORDER BY at DESC LIMIT " + limit, kind)
+                : db.rows("SELECT json FROM lib_cards WHERE kind=? AND lang=? ORDER BY at DESC LIMIT " + limit, kind, lang);
         } else {
             String sql = "SELECT c.json AS json, c.count AS count, f.sig AS sig, f.etext AS etext, f.file AS file, f.code AS code FROM lib_fts f JOIN lib_cards c ON c.n = f.rowid WHERE lib_fts MATCH ? AND c.kind=?"
-                + (lang.isEmpty() ? "" : " AND c.lang=?") + " ORDER BY bm25(lib_fts, 3.0, 2.0, 1.5, 1.0) LIMIT " + CANDIDATES;   /* the best FTS matches, then CardSearch ranks them */
-            rows = lang.isEmpty() ? db.rows(sql, CardSearch.match(terms), kind) : db.rows(sql, CardSearch.match(terms), kind, lang);
+                + (lang.isEmpty() ? "" : " AND c.lang=?") + " ORDER BY bm25(lib_fts, 3.0, 2.0, 1.5, 1.0) LIMIT " + CANDIDATES;   /* the best FTS matches, then the Retrieval Engine ranks them */
+            String match = (String) words.get("match");
+            rows = lang.isEmpty() ? db.rows(sql, match, kind) : db.rows(sql, match, kind, lang);
+            rows = ranked(terms, rows);
         }
-        List<Object[]> hits = new ArrayList<>();   /* {score, count, at, json} */
-        for (Map<String, Object> r : rows) {
-            double sc = CardSearch.score(terms, nz(r.get("sig")), nz(r.get("etext")), nz(r.get("file")), nz(r.get("code")), whole(r.get("count")));
-            hits.add(new Object[] { sc, whole(r.get("count")), CardRules.num(asMap((String) r.get("json")).get("at"), 0), (String) r.get("json") });
-        }
-        if (!terms.isEmpty()) hits.sort((x, y) -> {
-            int relevance = Double.compare((Double) y[0], (Double) x[0]); if (relevance != 0) return relevance;
-            int confirmations = Long.compare((Long) y[1], (Long) x[1]);
-            return confirmations != 0 ? confirmations : Double.compare((Double) y[2], (Double) x[2]);
-        });
         List<Object> cards = new ArrayList<>(); int size = 0; boolean more = false;
-        for (Object[] h : hits) {
+        for (Map<String, Object> r : rows) {
             if (cards.size() >= limit) break;
-            String js = (String) h[3];
+            String js = (String) r.get("json");
             if (!cards.isEmpty() && size + js.length() > ANSWER_BUDGET) { more = true; break; }
             cards.add(asMap(js)); size += js.length();
         }
         Map<String, Object> out = yes(); out.put("cards", cards); if (more) out.put("more", true);
+        return out;
+    }
+
+    /* one call ranks every candidate: relevance to the words (CardSearch's score), then confirmations, then the newest */
+    private static List<Map<String, Object>> ranked(List<?> terms, List<Map<String, Object>> rows) {
+        List<Object> in = new ArrayList<>(rows.size());
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("sig", nz(r.get("sig"))); m.put("etext", nz(r.get("etext"))); m.put("file", nz(r.get("file"))); m.put("code", nz(r.get("code")));
+            m.put("count", whole(r.get("count"))); m.put("at", CardRules.num(asMap((String) r.get("json")).get("at"), 0));
+            in.add(m);
+        }
+        Map<String, Object> args = new LinkedHashMap<>(); args.put("terms", terms); args.put("rows", in);
+        List<Map<String, Object>> out = new ArrayList<>(rows.size());
+        for (Object i : (List<?>) ((Map<?, ?>) Json.parse(RustCore.call("cardRank", Json.json(args)))).get("order")) out.add(rows.get(((Number) i).intValue()));
         return out;
     }
 
