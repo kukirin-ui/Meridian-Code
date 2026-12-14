@@ -194,11 +194,11 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
     var order = ids.filter(function (i) { return i !== SELF && i !== "core"; }).concat(ids.indexOf("core") >= 0 && SELF !== "core" ? ["core"] : [], ids.indexOf(SELF) >= 0 ? [SELF] : []);
     U.busy = "install"; refresh();
     if (helperUp() && window.MeridianExec) {
-      var me = (app(SELF) || {}).pkg || "", step = function (k) {
+      var step = function (k) {
         if (k >= order.length) { U.busy = ""; U.msg = "Done. Open each app once so it connects to Core."; refresh(); return; }
         var id = order[k], f = files[id];
         if (id === SELF) { U.msg = "This app updates last and restarts."; refresh(); }
-        MeridianExec.run("pm install -r -i " + me + " '" + String(f).replace(/'/g, "") + "' 2>&1 | tail -n 2", "shell", function (res) {
+        MeridianExec.op("pm.install", [String(f)], function (res) {   /* Core checks the file and installs with this app as installer */
           U.res[id] = { ok: /Success/.test(res.out), msg: String(res.out || res.why || "").trim().slice(0, 140) }; refresh(); step(k + 1);
         });
       };
