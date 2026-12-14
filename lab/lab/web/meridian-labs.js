@@ -1,11 +1,11 @@
 /* meridian-labs.js 3.0.17: Labs, one place for testing on this phone.
-   One shell around the engines that were spread over Tools: Repro Lab (meridian-lab.js / meridian-repro.js), the Android
-   Engineering Engine (modules/android-lab), test material you import, and the Library of sources. The code Generator and
-   the Forge are the Fixer's practice options and live on the Fixer page; when a Lab needs a repair it opens the Fixer
+   One shell around the Android engines: the test engine, the Android Engineering Engine (modules/android-lab), test
+   material you import, the Library of sources and the Android VM (lab/vm). Reproduce and Recipes, the code Generator and
+   the Forge are the Fixer's and live on the Fixer page (fixer/repro, fixer/flow); when a Lab needs a repair it opens the Fixer
    (fixer(cmd, out)) and the screen moves there. Every tab shows the same target bar: which phone, which Android, which kernel and
    vendor build, which sandbox session, which imported component. Everything a Lab copies, unpacks or removes happens
    inside the session folder ($HOME/.meridian/labs/<session>); the original files are only read, never changed.
-   Page state: view "labs", more = the tab (test, repro, engine, material, library). */
+   Page state: view "labs", more = the tab (test, build, engine, material, vm, library). */
 (function (W) {
   "use strict";
   var D = W.document, KEY = "m-labs";
@@ -84,7 +84,6 @@
   var TABS = [
     ["test", "Test", "Labs' test engine: it discovers every test that fits the target (this phone, your material or a fetched source), runs them, follows failures with more tests and keeps the evidence. The Android Auto feed repeats it and marks regressions.", ["Discover", "Run", "Follow failures", "Report"]],
     ["build", "Build", "Android parts, made and repaired the Fixer's way: practice cases with 1 to 3 faults at four levels (HAL stacks, kernel drivers, device trees, init, SELinux, VINTF, Android.bp, Kconfig), components you describe, your own files, and the whole phone mapped layer by layer.", ["Write", "Check", "Repair", "Verify and build"]],
-    ["repro", "Reproduce", "Turn a failure into a package that runs again: its files, its exact commands, what came out and this environment. Then make it smaller and prove the fix.", ["Capture", "Replay", "Smallest case", "Prove the fix"]],
     ["engine", "Engineer", "The Android Engineering Engine: cases about Android parts (HALs, services, kernel interfaces) worked in its own sessions, checked before anything is approved.", ["Pick a case", "Check environment", "Run", "Score and approve"]],
     ["material", "Material", "Bring your own kernel source, vendor files, system images, repositories, configs and patches into the sandbox. The original is only read; the Lab works on the copy.", ["Point to it", "Check size", "Copy in", "Inspect, test, replace"]],
     ["vm", "Android VM", "A virtual machine on this phone through Android's own Virtualization Framework: no root, its own kernel and memory. First a small Linux proves the phone can; a full Android guest comes next.", ["Check the phone", "Allow", "Download the guest", "Start", "Read its console"]],
@@ -108,7 +107,6 @@
   function body(c) {
     if (c === "test") return W.MeridianLabsEngine ? W.MeridianLabsEngine.html() : miss("Labs' test engine (meridian-labs-engine.js)");
     if (c === "build") return W.MeridianAndroidGen ? W.MeridianAndroidGen.html() : miss("Labs' Android generator (meridian-android-gen.js)");
-    if (c === "repro") return W.ParallelLab ? W.ParallelLab.reproHtml() : miss("Repro Lab (meridian-lab.js)");
     if (c === "engine") return '<div id="aelab"></div>';
     if (c === "material") return materialHtml();
     if (c === "vm") return W.MeridianVmLab ? W.MeridianVmLab.html() : miss("the Android VM lab (meridian-vm-lab.js)");
@@ -118,7 +116,6 @@
   function miss(n) { return '<article class="pmcard"><b>Not in this build</b><p class="pmfine">' + E(n) + ' did not load. Nothing was run.</p></article>'; }
   function after() {
     var c = cur();
-    if (c === "repro" && W.ParallelLab) { try { var st = W.ParallelLab.state(); if (st) st.page = "repro"; W.ParallelLab.bind(); } catch (e) { } }
     if (c === "engine" && typeof MeridianPage.need("parallel.mountEngine") === "function") MeridianPage.need("parallel.mountEngine")();
     if (!S.env || Date.now() - S.env.at > 6 * 3600 * 1000) readEnv(false);
   }

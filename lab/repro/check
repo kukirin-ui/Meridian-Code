@@ -1,4 +1,0 @@
-#!/bin/sh
-# repro check: start | ready | alive
-echo "READY repro: tested (node tools/check/test_stations.js lab/repro)"
-exit 0

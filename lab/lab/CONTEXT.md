@@ -1,16 +1,17 @@
 # Lab
 
-Android Lab: lab.
+Labs: Parallel's place for testing Android on this phone.
 
 - Kind: service · state: planned · after: -
 
 ## Files
 
-Labs: one place for testing on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Recipe and Repro pages) (meridian-lab*.js, meridian-android-gen.js, meridian-android-map.js). Moved from Parallel's page unchanged.
+The test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, and the
+Android VM tab (lab/vm). Reproduce and Recipes are the Fixer's now (fixer/repro); a Lab that needs a repair hands the
+failure to the Fixer.
 
 - `web/meridian-android-gen.js`
 - `web/meridian-android-map.js`
-- `web/meridian-lab.js`
 - `web/meridian-labs-engine.js`
 - `web/meridian-labs-knowledge.js`
 - `web/meridian-labs-library.js`

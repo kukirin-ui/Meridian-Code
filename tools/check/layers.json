@@ -42,6 +42,10 @@
   "phone/termux-jobs": [
    1,
    "the one way a page runs a command in Termux (through Core's work service): a primitive, so the library may run its scripts with it"
+  ],
+  "fixer/repro": [
+   2,
+   "the Fixer's Reproduce and Recipes pages: they keep secrets out of a package (core/secrets) and train the repro adapter (engine/adapter-manager), so they sit above the engines, as they did in lab/"
   ]
  },
  "exceptions": {

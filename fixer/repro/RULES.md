@@ -16,8 +16,8 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 1. A Python crash is fingerprinted by its exception line, the same across temp paths and line numbers  
-   Checked by: node tools/check/test_stations.js lab/repro (reprotest.js)
+   Checked by: node tools/check/test_stations.js fixer/repro (reprotest.js)
 2. A secret never reaches the log, the page or Core; a replay gives the same failure; ddmin keeps only what the failure needs  
-   Checked by: node tools/check/test_stations.js lab/repro (reprotest.js, real bash)
+   Checked by: node tools/check/test_stations.js fixer/repro (reprotest.js, real bash)
 3. After the fix the failure is gone and the problem is fixed  
-   Checked by: node tools/check/test_stations.js lab/repro (reprotest.js)
+   Checked by: node tools/check/test_stations.js fixer/repro (reprotest.js)

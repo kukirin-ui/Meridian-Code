@@ -3752,7 +3752,7 @@ function cloudLine() {
 }
 function toolsPage() {
   if (more !== "menu") {
-    const pages = { recipes: function () { return window.ParallelLab ? ParallelLab.recipesHtml() : ""; }, repro: function () { return window.ParallelLab ? ParallelLab.reproHtml() : ""; }, doctor: doctorPage, phone: phonePage, commands: commandsPage, fixes: fixesPage, links: linksPage, about: aboutPage, docs: docsPage, privacy: privacyPage, support: supportPage, pc: pcPage, language: languagePage, desk: deskPage, modelfit: modelFitPage, extensions: extensionsPage, clients: clientsPage };
+    const pages = { doctor: doctorPage, phone: phonePage, commands: commandsPage, fixes: fixesPage, links: linksPage, about: aboutPage, docs: docsPage, privacy: privacyPage, support: supportPage, pc: pcPage, language: languagePage, desk: deskPage, modelfit: modelFitPage, extensions: extensionsPage, clients: clientsPage };
     const inner = (pages[more] || commandsPage)();
     if (openCmd !== "") return inner;
     return '<div class="stack"><button class="ghost" type="button" id="moreback">' + esc(t("back")) + '</button>' + inner + '</div>';
@@ -3772,7 +3772,6 @@ function toolsPage() {
     + tile("extensions", "package", t("parExtensions"))
     + tile("phone", "memory", t("phoneName"))
     + tile("doctor", "repair", t("doctorName"))
-    + tile("recipes", "repair", "Recipes")
 
     + homeTile("pblab", "open", "repair", "Playbook Lab")   /* 3.0.16: the engineering playbooks' Sandbox check, watched (meridian-playbooks.js) */
     + '</div><div class="bend"></div><p class="sec lib">' + esc(t("library")) + '</p>' + '<p class="deskhint">' + esc(t("termuxLibD")) + '</p><div class="grid">'
@@ -4387,7 +4386,6 @@ function bind() {
   if (view === "tools" && more === "clients") bindClients();
   if (view === "tools" && more === "phone") bindPhone();
   if (view === "tools" && more === "doctor") bindDoctor();
-  if (view === "tools" && (more === "recipes" || more === "repro") && window.ParallelLab) ParallelLab.bind();
   if (view === "lab") mountEngine();
   const showcheat = document.getElementById("showcheat");
   if (showcheat) showcheat.onclick = function () { showCheat(true); };
@@ -10217,7 +10215,7 @@ familyRunCheck();
     else if (b.hasAttribute("data-fgharden")) { var s = F.rep && F.rep.security; go(s ? s.findings.filter(function (x) { return x.severity === "high" || x.severity === "medium"; }).map(function (x) { return "- " + x.file + ":" + x.line + " " + x.what + " -> " + x.fix; }).join("\n") : ""); }
     else if (b.hasAttribute("data-fgcopy")) { try { navigator.clipboard.writeText(JSON.stringify(F.rep, null, 1)); say("Report copied"); } catch (x) { say("Could not copy"); } }
     else if (b.hasAttribute("data-fgrepro")) {
-      /* the failed build as a package: replay it, shrink it, ask for the cause, in Tools > Repro Lab */
+      /* the failed build as a package: replay it, shrink it, ask for the cause, in Fixer › Reproduce */
       MeridianRepro.use(doctorRun());
       b.disabled = true; b.textContent = "Keeping…";
       var rep = MeridianForge.last();
@@ -10233,6 +10231,45 @@ familyRunCheck();
     }
   });
 })();
+</script>
+<script id="parallel-fixer-tabs-js">
+/* meridian-fixer-tabs.js: the Fixer page's three tabs (Parallel). Fix is the Fixer itself (diagnosePage: the error, the
+   report, then Practice and generate); Reproduce and Recipes are fixer/repro's pages (ParallelLab), moved here from Labs
+   and from Tools because they are repair tools: a failure kept as a package that runs again, and what worked turned into
+   a recipe. MeridianPage.need("parallel.fixerTab")(tab) shows one of them from anywhere (the Forge's "Kept in Repro
+   Lab", a recipe made for a problem). */
+(function (W) {
+  "use strict";
+  var D = W.document, KEY = "pm-fix-tab";
+  var TABS = [
+    ["fix", "Fix", "Paste an error, a command or a file: the Fixer finds the cause and proves each repair in the Sandbox before it is offered."],
+    ["repro", "Reproduce", "Keep a failure as a package that runs again: its files, its exact commands, what came out. Then make it smaller and prove the fix."],
+    ["recipes", "Recipes", "Turn what worked once into a recipe safe to run again: every step sorted, with its undo, checked before it runs."]
+  ];
+  function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function cur() { try { var t = W.localStorage.getItem(KEY); return TABS.some(function (x) { return x[0] === t; }) ? t : "fix"; } catch (e) { return "fix"; } }
+  function set(t) { try { W.localStorage.setItem(KEY, t); } catch (e) { } }
+  var base = W.diagnosePage;
+  W.diagnosePage = function () {
+    var c = cur(), t = TABS.filter(function (x) { return x[0] === c; })[0], inner;
+    if (c === "fix") inner = base ? base.apply(this, arguments) : "";
+    else if (!W.ParallelLab) inner = '<article class="pmcard"><b>Not in this build</b><p class="pmfine">The Fixer\'s ' + E(t[1]) + ' page (meridian-lab.js) did not load. Nothing was run.</p></article>';
+    else { try { var st = W.ParallelLab.state(); if (st) st.page = c; } catch (e) { } inner = c === "repro" ? W.ParallelLab.reproHtml() : W.ParallelLab.recipesHtml(); setTimeout(function () { try { W.ParallelLab.bind(); } catch (e) { } }, 0); }
+    return '<div class="stack fxwrap"><div class="lbx-tabs fxtabs" role="tablist">'
+      + TABS.map(function (x) { return '<button type="button" role="tab" data-fxtab="' + x[0] + '" aria-selected="' + (x[0] === c) + '"' + (x[0] === c ? ' class="on"' : "") + '>' + E(x[1]) + '</button>'; }).join("")
+      + '</div>' + (c === "fix" ? "" : '<p class="pmfine fxabout">' + E(t[2]) + '</p>') + inner + '</div>';
+  };
+  function open(tab) {
+    if (TABS.some(function (x) { return x[0] === tab; })) set(tab);
+    var go = null; try { go = MeridianPage.need("parallel.goNav"); } catch (e) { }
+    if (typeof go === "function") go({ view: "diagnose", openCmd: "" });
+  }
+  D.addEventListener("click", function (ev) { var b = ev.target.closest && ev.target.closest("[data-fxtab]"); if (b) open(b.getAttribute("data-fxtab")); });
+  (function () { if (D.getElementById("fx-css")) return; var st = D.createElement("style"); st.id = "fx-css";
+    st.textContent = ".fxwrap{gap:12px}.fxtabs{margin:0 0 2px}.fxabout{margin:0}.fxwrap .rphero .rpart,.fxwrap .rphero .rpcopy>small,.fxwrap .rphero h2,.fxwrap .rphero .rpcopy>p{display:none}.fxwrap .rphero{padding:10px 14px;min-height:0}";
+    (D.head || D.documentElement).appendChild(st); })();
+  MeridianPage.provide("parallel.fixerTab", function () { return open; });
+})(window);
 </script>
 <script>
 /* links from the shared About and Licenses pages open through this app's own bridge */

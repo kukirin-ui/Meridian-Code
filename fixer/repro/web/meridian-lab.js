@@ -1,7 +1,7 @@
 /* MERIDIAN_LAB  meridian-lab.js: the pages of Parallel's Recipe Compiler and Repro Lab (3.0.00).
-   Tools > Recipes: make a recipe from Console commands, from your words (with a model) or step by step; see every step sorted,
+   Fixer › Recipes: make a recipe from Console commands, from your words (with a model) or step by step; see every step sorted,
    with its rollback and any issue; check the syntax, find an undo, get a review; save and run.
-   Tools > Repro Lab: keep a problem as a package (from the Console, from files picked in the home folder, or from a Forge build
+   Fixer › Reproduce: keep a problem as a package (from the Console, from files picked in the home folder, or from a Forge build
    that failed), with what should happen and a time limit; replay it in Termux or in the Sandbox, shrink it to its smallest
    case (each problem stops on its own), read its whole log, ask a model for the cause, open it in the Debugger, make a fix
    recipe, export it with its size and SHA-256; after an update, recheck them all (pause, cancel, time left). */
@@ -436,7 +436,7 @@
     if (a === "fix") {
       var b = X.get(rid); if (!b || !Rc()) return;
       L.fixFor = rid; L.page = "recipes"; L.tab = "words"; L.draft = null; L.log = [];
-      if (MeridianPage.need("parallel.goNav")) MeridianPage.need("parallel.goNav")({ view: "tools", more: "recipes", openCmd: "" });
+      var tab = MeridianPage.need("parallel.fixerTab"); if (typeof tab === "function") tab("recipes"); else repaint();   /* Recipes is a tab of the Fixer page */
       setTimeout(function () { var w = $("lbwords"); if (w) w.value = "Fix this problem: " + b.title + ". Failure: " + b.sig + ". Commands: " + b.cmds.join(" ; ") + (b.hypothesis ? ". Likely cause: " + b.hypothesis.text : "") + (b.minimized ? "\nSmallest case:\n" + b.minimized.excerpt : ""); }, 60);
       return;
     }
@@ -450,7 +450,7 @@
   /* Forge's "Keep as a problem" and anything else that kept one: show it */
   function openProblem(rid) {
     L.rp.sel = rid; L.rp.tab = "output"; L.rp.cap = false; L.page = "repro";
-    if (MeridianPage.need("parallel.goNav")) MeridianPage.need("parallel.goNav")({ view: "labs", more: "repro", openCmd: "" }); else repaint();   /* 3.0.17: Repro Lab lives in Labs */
+    var tab = MeridianPage.need("parallel.fixerTab"); if (typeof tab === "function") tab("repro"); else repaint();   /* Reproduce is a tab of the Fixer page (was Labs › Reproduce) */
   }
 
   /* ---------------------------------------------------------------- wiring */
