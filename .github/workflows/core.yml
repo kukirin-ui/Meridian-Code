@@ -4,6 +4,11 @@ name: core
 on:
   push:
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   apk:
     runs-on: ${{ vars.MF_RUNNER || 'ubuntu-24.04' }}
