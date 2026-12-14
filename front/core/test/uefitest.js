@@ -181,6 +181,11 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(b.html() === before, "while a finger is on the page, nothing redraws it");
   b.inputs.touchend({}); await wait(400);
   ok(b.html() !== before, "and the redraw that waited comes when the finger is lifted");
+  /* "not read" names its reason: Termux lists the model files (not adb), so a Termux that does not answer is what to look at */
+  const n = page("?mock=1&ready=1"), o2 = n.c.MeridianCore.start;
+  n.c.MeridianCore.start = function (method, args, cb) { if (method !== "ports.models") return o2.call(this, method, args, cb); setTimeout(function () { n.c[cb](JSON.stringify({ ok: false, why: "Termux did not answer" })); }, 5); };
+  n.c.coreView("boot"); await wait(300); n.c.coreView("boot");
+  ok(/not read: Termux did not answer/.test(n.html()), "Boot says why a port's model was not read");
 })();
 
 /* Boot's model control (core-models.js): any model on any port, every change taken back from the app */

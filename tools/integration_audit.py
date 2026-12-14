@@ -85,7 +85,11 @@ def audit_native(app: str) -> None:
         require("MeridianCore.call" in page and "MeridianCore.start" in page,
                 "core: page does not call MeridianCore bridge")
         cases = set(re.findall(r'case\s+"([^"]+)"', src))
-        page_methods = set(re.findall(r'["\']([a-z][a-z0-9_.-]+\.[a-z][a-z0-9_.-]+)["\']', page))
+        # the page is several files (core-page, core-models, core-theme-studio): a method may be called from any of them, and
+        # names have capitals (elev.pairStart) or no dot (aurora, turbo)
+        pages = page + "".join(read(str(f.relative_to(ROOT))) for f in sorted((ROOT / "front/core/web").glob("*.js"))
+                               if f.name not in ("core-page.js", "mock-core.js"))
+        page_methods = set(re.findall(r'["\']([A-Za-z][A-Za-z0-9_.-]*)["\']', pages))
         require(bool(cases), "core: native bridge has no dispatch methods")
         require(cases <= page_methods | {"roster", "survival", "setup.removeOld"},
                 f"core: native methods not referenced by page: {sorted(cases-page_methods-{'roster','survival'})}")
