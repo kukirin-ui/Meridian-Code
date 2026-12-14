@@ -3,7 +3,6 @@
 
 use crate::text::utf16_runs;
 use javacompat::compare_f64;
-use std::cmp::Ordering;
 
 /// CardSearch.MAX_Q and MAX_TERMS.
 pub const MAX_Q: usize = 500;
@@ -77,13 +76,12 @@ pub struct Scored {
     pub at: f64,
 }
 
-/// FixLibrary.search's order: relevance, then confirmations, then the newest; stable like List.sort.
-pub fn order(hits: &mut [Scored]) {
-    hits.sort_by(|x, y| {
-        compare_f64(y.score, x.score).then_with(|| y.count.cmp(&x.count)).then_with(|| match compare_f64(y.at, x.at) {
-            Ordering::Equal => Ordering::Equal,
-            o => o,
-        })
+/// FixLibrary.search's order over scored rows: relevance, then confirmations, then the newest; stable like List.sort.
+/// idx holds row indexes and is sorted in place.
+pub fn order_indexes(rows: &[Scored], idx: &mut [usize]) {
+    idx.sort_by(|&a, &b| {
+        let (x, y) = (&rows[a], &rows[b]);
+        compare_f64(y.score, x.score).then_with(|| y.count.cmp(&x.count)).then_with(|| compare_f64(y.at, x.at))
     });
 }
 
@@ -108,13 +106,14 @@ mod tests {
     }
     #[test]
     fn order_breaks_ties_by_count_then_newest() {
-        let mut h = vec![
+        let h = vec![
             Scored { score: 1.0, count: 1, at: 5.0 },
             Scored { score: 2.0, count: 0, at: 0.0 },
             Scored { score: 1.0, count: 3, at: 1.0 },
             Scored { score: 1.0, count: 1, at: 9.0 },
         ];
-        order(&mut h);
-        assert_eq!(h.iter().map(|s| (s.count, s.at as i64)).collect::<Vec<_>>(), vec![(0, 0), (3, 1), (1, 9), (1, 5)]);
+        let mut idx: Vec<usize> = (0..h.len()).collect();
+        order_indexes(&h, &mut idx);
+        assert_eq!(idx, vec![1, 2, 3, 0]);
     }
 }

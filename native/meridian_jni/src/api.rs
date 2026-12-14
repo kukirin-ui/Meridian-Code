@@ -7,7 +7,7 @@ use javacompat::JavaRandom;
 use learning::bandit::{mind_rank, mind_update, StoredArm};
 use learning::state;
 use learning::voice::{Config, Decision, Frame, Learner, SessionSummary, TurnSummary};
-use retrieval::{card_search, mind, text, trust};
+use retrieval::{card_search, mind};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -123,20 +123,24 @@ fn session_json(s: &SessionSummary) -> Value {
     json!({"atMs": s.at_ms, "turns": s.turns, "voicedMin": num(s.voiced_min), "features": fe})
 }
 
-/// One call on a learner. ops: observe {turn} -> {decision}; finishSession {atMs} -> {session|null}; proposals -> {proposals};
-/// approve {key, value, atMs}; rollback {to, atMs} -> {ok}; reset {atMs}; state -> AuralisStore's state.json;
-/// profile -> {profile}; pendingTurns -> {n}.
+/// One call on a learner. ops: observe {turn} -> {decision}; finishSession {atMs} -> {session|null};
+/// proposals -> {proposals: [{key, value, current, why}]}; approve {key, value, atMs} -> {revision}; rollback {to, atMs} -> {ok};
+/// reset {atMs} -> {revision}; status -> {revision, pending, ledger, applied}; profile -> {profile, revisions};
+/// ledger {last} -> {ledger}; state -> AuralisStore's state.json.
 pub fn learner_call(handle: i64, op: &str, args: &str) -> Result<String, Error> {
     let a = obj(args)?;
     let mut reg = LEARNERS.lock().map_err(|_| Error::Bridge("learner registry poisoned".into()))?;
     let l = reg.get_mut(&handle).ok_or_else(|| bad(format!("no learner {handle}")))?;
+    let applied = |l: &Learner| Value::Object(l.profile().applied.iter().map(|(k, v)| (k.clone(), json!(v))).collect());
     let out = match op {
         "observe" => {
             let t = turn(a.get("turn").and_then(Value::as_object).ok_or_else(|| bad("turn: an object is required"))?)?;
             json!({"decision": l.observe(t).name()})
         }
         "finishSession" => json!({"session": l.finish_session(i(&a, "atMs")?).as_ref().map_or(Value::Null, session_json)}),
-        "proposals" => json!({"proposals": l.proposals().iter().map(|p| json!({"key": p.key, "value": p.value, "why": p.why})).collect::<Vec<_>>()}),
+        "proposals" => {
+            json!({"proposals": l.proposals().iter().map(|p| json!({"key": p.key, "value": p.value, "current": l.profile().applied(&p.key), "why": p.why})).collect::<Vec<_>>()})
+        }
         "approve" => {
             l.approve(st(&a, "key").ok_or_else(|| bad("key is required"))?, i(&a, "value")? as i32, i(&a, "atMs")?);
             json!({"revision": l.profile().revision})
@@ -146,9 +150,16 @@ pub fn learner_call(handle: i64, op: &str, args: &str) -> Result<String, Error> 
             l.reset(i(&a, "atMs")?);
             json!({"revision": l.profile().revision})
         }
+        "status" => json!({"revision": l.profile().revision, "pending": l.pending_turns(), "ledger": l.ledger.len(), "applied": applied(l)}),
+        "profile" => {
+            json!({"profile": state::profile_json(l.profile()).map_err(Error::Bridge)?, "revisions": l.history.iter().map(|p| p.revision).collect::<Vec<_>>()})
+        }
+        "ledger" => {
+            let last = a.get("last").and_then(Value::as_i64).unwrap_or(100).clamp(1, 500) as usize;
+            let led = &l.ledger[l.ledger.len().saturating_sub(last)..];
+            json!({"ledger": led.iter().map(|e| json!({"at": e.at_ms, "type": e.kind, "detail": e.detail, "revision": e.revision})).collect::<Vec<_>>()})
+        }
         "state" => return state::save(l).map_err(Error::Bridge),
-        "profile" => json!({"profile": state::profile_json(l.profile()).map_err(Error::Bridge)?}),
-        "pendingTurns" => json!({"n": l.pending_turns()}),
         _ => return Err(bad(format!("unknown learner op {op}"))),
     };
     Ok(out.to_string())
@@ -160,26 +171,64 @@ fn stored(v: Option<&Value>) -> Option<StoredArm> {
 }
 
 /// A stateless call. ops:
-/// tokens {s}; terms {q}; match {terms}; ftsQuery {toks, max}; cardScore {terms, sig, etext, file, code, count};
-/// queryPlan {q, limit?, offset?} -> {match, limit, rows, offset}; rankHits {query, rows, here, use: {id: mean}} -> {hits};
-/// fixHitScore {bm, trust, use, count}; shownTrust {cardTrust, kind, tier, source}; summarise {startMs, endMs, frames,
-/// pausesMs, floor, echo, routeChanged}; mindRank {learner?, caller, actions, ctx?, prior?, arms: {key: {alpha, beta, n}}, seed};
+/// summarise {startMs, endMs, frames: [{atMs, rms, clipped, pitchHz, pitchConf, centroidHz}], pausesMs, floor, echo, routeChanged};
+/// cardQuery {q} -> {terms, match}; cardRank {terms, rows: [{sig, etext, file, code, count, at}]} -> {order} (row indexes, best first);
+/// queryPlan {q, limit?, offset?} -> {match, limit, rows, offset}; rankHits {query, rows, here, use: {id: mean}} -> {ok, hits};
+/// mindRank {learner?, caller, actions, ctx?, prior?, arms: {key: {alpha, beta, n}}, seed} -> {ok, ranked};
 /// armUpdate {arm?: {alpha, beta, n}, reward} -> {alpha, beta, n, mean}.
 pub fn call(op: &str, args: &str) -> Result<String, Error> {
     let a = obj(args)?;
     let out = match op {
-        "tokens" => json!(text::tokens(st(&a, "s").unwrap_or(""))),
-        "terms" => json!(card_search::terms(st(&a, "q").unwrap_or(""))),
-        "match" => json!(card_search::match_text(&strs(&a, "terms"))),
-        "ftsQuery" => json!(mind::fts_query(&strs(&a, "toks"), i(&a, "max")?.max(0) as usize)),
-        "cardScore" => json!(card_search::score(
-            &strs(&a, "terms"),
-            st(&a, "sig").unwrap_or(""),
-            st(&a, "etext").unwrap_or(""),
-            st(&a, "file").unwrap_or(""),
-            st(&a, "code").unwrap_or(""),
-            f(&a, "count")?
-        )),
+        "summarise" => {
+            let frames: Vec<Frame> = a
+                .get("frames")
+                .and_then(Value::as_array)
+                .map(|fs| {
+                    fs.iter()
+                        .filter_map(Value::as_object)
+                        .map(|x| Frame {
+                            at_ms: x.get("atMs").and_then(Value::as_i64).unwrap_or(0),
+                            rms: of(x, "rms").unwrap_or(0.0),
+                            clipped: of(x, "clipped").unwrap_or(0.0),
+                            pitch_hz: of(x, "pitchHz"),
+                            pitch_conf: of(x, "pitchConf").unwrap_or(0.0),
+                            centroid_hz: of(x, "centroidHz"),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let pauses: Vec<i32> =
+                a.get("pausesMs").and_then(Value::as_array).map(|p| p.iter().filter_map(Value::as_i64).map(|v| v as i32).collect()).unwrap_or_default();
+            let t = learning::voice::summarise(
+                i(&a, "startMs")?,
+                i(&a, "endMs")?,
+                &frames,
+                &pauses,
+                f(&a, "floor")? as f32,
+                a.get("echo") == Some(&Value::Bool(true)),
+                a.get("routeChanged") == Some(&Value::Bool(true)),
+            );
+            turn_json(&t)
+        }
+        "cardQuery" => {
+            let terms = card_search::terms(st(&a, "q").unwrap_or(""));
+            json!({"match": card_search::match_text(&terms), "terms": terms})
+        }
+        "cardRank" => {
+            let terms = strs(&a, "terms");
+            let rows = a.get("rows").and_then(Value::as_array).ok_or_else(|| bad("rows: a list is required"))?;
+            let mut scored = Vec::with_capacity(rows.len());
+            for r in rows {
+                let r = r.as_object().ok_or_else(|| bad("a row is not an object"))?;
+                let s = |k: &str| r.get(k).and_then(Value::as_str).unwrap_or("");
+                let count = r.get("count").and_then(Value::as_i64).unwrap_or(0);
+                let at = r.get("at").and_then(Value::as_f64).unwrap_or(0.0);
+                scored.push(card_search::Scored { score: card_search::score(&terms, s("sig"), s("etext"), s("file"), s("code"), count as f64), count, at });
+            }
+            let mut idx: Vec<usize> = (0..scored.len()).collect();
+            card_search::order_indexes(&scored, &mut idx);
+            json!({"order": idx})
+        }
         "queryPlan" | "rankHits" => {
             let qo = if op == "queryPlan" {
                 a.clone()
@@ -187,7 +236,7 @@ pub fn call(op: &str, args: &str) -> Result<String, Error> {
                 a.get("query").and_then(Value::as_object).cloned().ok_or_else(|| bad("query: an object is required"))?
             };
             let q = mind::Query {
-                q: st(&qo, "q").map_or_else(|| qo.get("q").map(java_value_of).unwrap_or_default(), str::to_string),
+                q: qo.get("q").map(java_value_of).unwrap_or_default(),
                 limit: qo.get("limit").and_then(Value::as_f64),
                 offset: qo.get("offset").and_then(Value::as_f64),
                 kinds: qo.get("kinds").and_then(Value::as_array).map(|k| k.iter().map(java_value_of).collect()),
@@ -222,46 +271,18 @@ pub fn call(op: &str, args: &str) -> Result<String, Error> {
                 let hits = mind::rank(&q, &rows, st(&a, "here").unwrap_or(""), |k| {
                     uses.get(k.strip_prefix("use:").unwrap_or(k)).and_then(Value::as_f64).unwrap_or(0.5)
                 });
-                json!({"ok": true, "hits": hits.iter().map(|h| {
-                    let mut o = json!({"id": h.id, "kind": h.kind, "title": h.title, "text": h.text, "trust": h.trust, "stored": h.stored, "scope": h.scope, "url": h.url, "score": h.score, "why": h.why});
-                    if let Some(qq) = &h.quarantine { o["quarantine"] = json!(qq); }
-                    o
-                }).collect::<Vec<_>>()})
+                let hits: Vec<Value> = hits
+                    .iter()
+                    .map(|h| {
+                        let mut o = json!({"id": h.id, "kind": h.kind, "title": h.title, "text": h.text, "trust": h.trust, "stored": h.stored, "scope": h.scope, "url": h.url, "score": h.score, "why": h.why});
+                        if let Some(qq) = &h.quarantine {
+                            o["quarantine"] = json!(qq);
+                        }
+                        o
+                    })
+                    .collect();
+                json!({"ok": true, "hits": hits})
             }
-        }
-        "fixHitScore" => json!(mind::fix_hit_score(f(&a, "bm")?, st(&a, "trust").unwrap_or(""), f(&a, "use")?, i(&a, "count")?)),
-        "shownTrust" => {
-            json!(trust::shown_trust(st(&a, "cardTrust"), st(&a, "kind").unwrap_or(""), st(&a, "tier").unwrap_or(""), st(&a, "source").unwrap_or("")))
-        }
-        "summarise" => {
-            let frames: Vec<Frame> = a
-                .get("frames")
-                .and_then(Value::as_array)
-                .map(|fs| {
-                    fs.iter()
-                        .filter_map(Value::as_object)
-                        .map(|x| Frame {
-                            at_ms: x.get("atMs").and_then(Value::as_i64).unwrap_or(0),
-                            rms: of(x, "rms").unwrap_or(0.0),
-                            clipped: of(x, "clipped").unwrap_or(0.0),
-                            pitch_hz: of(x, "pitchHz"),
-                            pitch_conf: of(x, "pitchConf").unwrap_or(0.0),
-                            centroid_hz: of(x, "centroidHz"),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            let pauses: Vec<i32> =
-                a.get("pausesMs").and_then(Value::as_array).map(|p| p.iter().filter_map(Value::as_i64).map(|v| v as i32).collect()).unwrap_or_default();
-            turn_json(&learning::voice::summarise(
-                i(&a, "startMs")?,
-                i(&a, "endMs")?,
-                &frames,
-                &pauses,
-                f(&a, "floor")? as f32,
-                a.get("echo") == Some(&Value::Bool(true)),
-                a.get("routeChanged") == Some(&Value::Bool(true)),
-            ))
         }
         "mindRank" => {
             let caller = st(&a, "caller").ok_or_else(|| bad("caller is required"))?;
@@ -297,7 +318,10 @@ mod tests {
         let h = learner_open("{}", "").unwrap();
         let t = r#"{"turn":{"atMs":1,"ms":2000,"voicedRatio":0.5,"levelDb":-30,"snrDb":20,"clipped":0,"pausesMs":[300],"decision":"ACCEPT","reasons":[]}}"#;
         assert_eq!(learner_call(h, "observe", t).unwrap(), r#"{"decision":"ACCEPT"}"#);
-        assert_eq!(learner_call(h, "pendingTurns", "").unwrap(), r#"{"n":1}"#);
+        assert_eq!(learner_call(h, "status", "").unwrap(), r#"{"revision":0,"pending":1,"ledger":1,"applied":{}}"#);
+        learner_call(h, "approve", r#"{"key":"riseDb","value":9,"atMs":2}"#).unwrap();
+        assert_eq!(learner_call(h, "profile", "").unwrap(), r#"{"profile":{"revision":1,"identity":{},"applied":{"riseDb":9},"sessions":[]},"revisions":[0]}"#);
+        assert!(learner_call(h, "ledger", r#"{"last":1}"#).unwrap().contains("PARAMETER_APPLIED"));
         let saved = learner_call(h, "state", "").unwrap();
         let h2 = learner_open("", &saved).unwrap();
         assert_eq!(learner_call(h2, "state", "").unwrap(), saved);
@@ -310,7 +334,9 @@ mod tests {
     }
     #[test]
     fn stateless_calls() {
-        assert_eq!(call("terms", r#"{"q":"NameError: OR (y*)"}"#).unwrap(), r#"["nameerror","or"]"#);
+        assert_eq!(call("cardQuery", r#"{"q":"NameError: OR (y*)"}"#).unwrap(), r#"{"match":"nameerror* OR or*","terms":["nameerror","or"]}"#);
+        let r = call("cardRank", r#"{"terms":["segmentation","fault"],"rows":[{"sig":"undefined","code":"segmentation fault","count":1,"at":1},{"sig":"Segmentation fault","count":1,"at":0}]}"#).unwrap();
+        assert_eq!(r, r#"{"order":[1,0]}"#);
         assert_eq!(call("queryPlan", r#"{"q":"gradle build","limit":5}"#).unwrap(), r#"{"match":"\"gradle\" OR \"build\"","limit":5,"rows":20,"offset":0}"#);
         assert!(matches!(call("mindRank", r#"{"caller":"chat","actions":[],"seed":1}"#), Err(Error::Input(m)) if m == "actions: 1 to 32 names"));
         assert!(

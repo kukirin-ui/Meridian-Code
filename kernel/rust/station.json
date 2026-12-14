@@ -1,0 +1,15 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "rust",
+ "name": "Rust core",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "Meridian's Rust core (native/, libmeridian_jni.so) seen from Java: the Learning Kernel (learning how you speak, the bandit of mind.rank and mind.outcome) and the Retrieval Engine (the fix library's query words and ranking, the Mind's hit ranking), the same answers as the Java they replaced, bit for bit.",
+ "after": [],
+ "found": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Learning how you speak, which action to try and how the fix library and the Mind rank what they find, in Core's native library (native/, Rust); every app that names this station carries libmeridian_jni.so."
+}

@@ -1,7 +1,7 @@
 # native/ — Meridian's Rust core
 
-Two engines, ported from the built Java with **identical results, bit for bit**, plus the JNI bridge. Not wired into the
-Android build yet (see "Wiring" below); the Java side is a proposal in java-proposal/.
+Two engines, ported from the built Java with **identical results, bit for bit**, plus the JNI bridge. The Java side is the
+station kernel/rust (RustCore.java); the Java these engines replaced was removed, and stays the reference at commit 601bc20.
 
 | crate | what | from (built Java) |
 |---|---|---|
@@ -46,33 +46,23 @@ in the vectors; the generator leaves those lone halves out too.
 
 ## Tests
 
-    sh native/parity/gen.sh                       # runs the Java at this commit, writes parity/vectors.json and retrieval/src/unicode_tables.rs
-    cd native && cargo test --release            # parity + unit tests
-    cargo run --release -p meridian_jni --example bench   # with parity/java/Bench.java for the Java side
+    sh native/parity/gen.sh          # builds the replaced Java from 601bc20, writes parity/vectors.json and retrieval/src/unicode_tables.rs
+    cd native && cargo test --release --locked && cargo clippy --release --locked --all-targets -- -D warnings
+    sh native/parity/gen.sh bench    # the Java timings (parity/java/Bench.java); the Rust ones:
+    cargo run --release -p meridian_jni --example bench
 
-## Wiring (later, after the tools/ reorganisation)
+The JVM tests of every station that reaches kernel/rust load the host build (native/target/release); the root build.gradle
+builds it first (task rustHost). The Rust version is native/rust-toolchain.toml (1.100.1).
 
-tools/natives.json — add an entry like lang/spake2:
+## Wiring
 
-    "rust-core": { "station": "kernel/rust", "script": "native/build.sh", "lib": "libmeridian_jni.so" }
-
-tools/android_deps.py — next to the lang and spake2 blocks: when PIN["rust-core"]["station"] is in the app's stations and
-ANDROID_NDK is set, run sh native/build.sh <out>/rust-build arm64-v8a and copy rust-build/arm64-v8a/libmeridian_jni.so into
-libdir; for core, exit like the others when ANDROID_NDK is missing, and add libmeridian_jni.so to the "need" list.
-
-Also needed (not tools/): a station folder kernel/rust (station.json, RULES.md, CONTEXT.md, src/main/java with
-java-proposal/meridian/kernel/rust/RustCore.java), voice/aurora and library/mind naming kernel/rust in "after"; the build
-machine needs rustup (targets aarch64-linux-android at least) and cargo-ndk; native/parity/gen.sh plus cargo test --release
-as the check that keeps Java and Rust the same until the Java is removed.
-
-Call sites (Java fallback not needed: the library ships in every APK that names the station, and a missing library fails
-at System.loadLibrary, loudly, at start):
-- voice/aurora AuralisService: Learning.summarise(...) → RustCore.call("summarise", ...); the Learning.Learner field →
-  RustCore.Learner opened with AuralisStore's state text; observe / finishSession / proposals / approve / rollback / reset →
-  learner.call(op, ...); AuralisStore.save writes learner.call("state", "") and load passes the file text to the constructor.
-  Learning.java and AuralisStore's JSON code are then removed (no second implementation).
-- library/fixes FixLibrary.search: CardSearch.terms/match/score → RustCore.call("terms"/"match"/"cardScore"); better one call per
-  search with all candidate rows, so the JNI and JSON cost is paid once (a per-row call would cost more than the score).
-- library/mind Mind.query: plan via "queryPlan", SQL unchanged, then "rankHits" with the rows and their use means;
-  Mind.rank: read the arms for the actions, then "mindRank" with a seed from Core's RND.nextLong(); Mind.updateArm: "armUpdate".
-
+- Build: tools/build/natives.json "rust-core" and tools/build/android_deps.py run native/build.sh (cargo-ndk, arm64-v8a,
+  16 KB pages) for every app whose stations include kernel/rust; no Java fallback, the build fails without the NDK or
+  cargo-ndk. The app workflows set up Rust with tools/build/rust-toolchain.sh.
+- voice/aurora: AuralisService holds a RustCore.Learner opened from auralis/state.json (AuralisStore is file IO only) and
+  closed on its analysis lane when it ends; turns go through "summarise" (TurnJson) and "observe"; Auralis's profile,
+  proposals, approve, rollback, reset and ledger are learner ops.
+- library/fixes FixLibrary.search: "cardQuery" (words and MATCH text) before the SQL, one "cardRank" with every candidate.
+- library/mind Mind.query: "queryPlan", the SQL unchanged, "rankHits" with each record's use mean; Mind.rank reads the
+  asked arms and calls "mindRank" with 48 bits of Core's Random; Mind.updateArm: "armUpdate".
+- native/meridian_jni/src/api.rs lists every op and its JSON.

@@ -1,0 +1,4 @@
+#!/bin/sh
+# rust check
+echo "READY rust: tested in CI (gradle :kernel:rust:test, cargo test --locked in native/)"
+exit 0

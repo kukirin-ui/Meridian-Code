@@ -16,4 +16,4 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 1. Queries carry no search syntax; a signature hit outranks a code hit.  
-   Checked by: gradle :library:card-search:test (CardSearchTest)
+   Checked by: cargo test --locked in native/ (retrieval card_search tests and tests/parity.rs); gradle :kernel:rust:test (RustCoreTest theFixLibrarysWordsCarryNoSearchSyntax)

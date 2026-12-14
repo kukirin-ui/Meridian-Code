@@ -11,7 +11,8 @@
   "core/settings",
   "care/survival",
   "voice/wake",
-  "third/sherpa-onnx"
+  "third/sherpa-onnx",
+  "kernel/rust"
  ],
  "web_after": [
   "kernel/page",
