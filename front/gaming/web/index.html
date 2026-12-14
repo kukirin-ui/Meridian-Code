@@ -1896,7 +1896,6 @@ function gameOp(op, args, done, live) {
   return true;
 }
 /* what a sysfs control needs from Core: "root" through su, else the shell user */
-function opLevel(level) { return needOf(level) === "root" ? "root" : "shell"; }
 /* a typed operation is confirmed like a command, but what it does is shown as text, not as an editable script */
 function askOp(title, what, why, runner) {
   const el = document.getElementById("sheet");
@@ -2511,7 +2510,7 @@ function tuneRead(id) {
     const now = parseNow(o); const el = document.getElementById("cur-" + id);
     if (el) el.textContent = now ? (c.curfmt ? c.curfmt(now) : nowLabel(c, now)) : "—";
   };
-  if (read) gameOp("sysfs.read", [opLevel(c.level), read], function (o) { shown(String(o || "").replace(/^0=/m, "NOW=")); });
+  if (read) gameOp("sysfs.read", [read], function (o) { shown(String(o || "").replace(/^0=/m, "NOW=")); });
   else privJob((coreUp() ? "#core\n" : "") + c.nowCmd + "\n", shown, c.level);
 }
 function tuneApply(id) {
@@ -2534,7 +2533,7 @@ function tuneApply(id) {
       if (note) note.textContent = refused ? t("tuneFailAccess") + noAccessWhy(o) : (c.node && !same ? t("tuneMismatch").replace("{v}", c.curfmt ? c.curfmt(now) : now) : t("tuneApplied"));
   };
   if (c.action) askRun(title, c.action(val), t("tuneApplyWhy"), function (line) { const ok = privJob(line, applied, c.level); if (note) note.textContent = ok ? t("tuneApplying") : t("tuneBusy"); });
-  else askOp(title, c.node + " = " + val, t("tuneApplyWhy"), function () { gameOp("sysfs.write", [opLevel(c.level), c.node, String(val)], applied); if (note) note.textContent = t("tuneApplying"); });
+  else askOp(title, c.node + " = " + val, t("tuneApplyWhy"), function () { gameOp("sysfs.write", [c.node, String(val)], applied); if (note) note.textContent = t("tuneApplying"); });
 }
 function tuneResetOne(id) {
   const c = tuneCtlById(id); if (!c || !accOk(c.level)) return;
@@ -2546,7 +2545,7 @@ function tuneResetOne(id) {
     if (note) note.textContent = t("tuneResetDone");
   };
   if (c.reset) askRun(title, c.reset(), t("tuneResetWhy"), function (line) { const ok = privJob(line, restored, c.level); if (note) note.textContent = ok ? t("tuneApplying") : t("tuneBusy"); });
-  else if (c.node) askOp(title, c.node + " = " + t("resetOne"), t("tuneResetWhy"), function () { gameOp("sysfs.restore", [opLevel(c.level), c.node], restored); if (note) note.textContent = t("tuneApplying"); });
+  else if (c.node) askOp(title, c.node + " = " + t("resetOne"), t("tuneResetWhy"), function () { gameOp("sysfs.restore", [c.node], restored); if (note) note.textContent = t("tuneApplying"); });
 }
 function tuneResetAll() {
   const note = document.getElementById("tunenote");
@@ -2565,7 +2564,9 @@ function tuneResetAll() {
     + 'if [ -f "$O/.index" ]; then while read k p; do [ -n "$p" ] && [ -f "$O/$k" ] && R "echo $(cat \"$O/$k\") > $p"; done < "$O/.index"; fi\n'
     + 'echo "NOW=done"\n';
   askRun(t("tuneResetAll"), cmd, t("tuneResetAllAsk"), function (line) {
-    const ok = privJob(line, function () { if (note) note.textContent = t("tuneResetAllDone"); setTimeout(function () { refreshTune(true); }, 300); }, "core");
+    const ok = privJob(line, function () {
+      gameOp("sysfs.restoreAll", [], function () { if (note) note.textContent = t("tuneResetAllDone"); setTimeout(function () { refreshTune(true); }, 300); });
+    }, "core");
     if (note) note.textContent = ok ? t("tuneApplying") : t("tuneBusy");
   });
 }

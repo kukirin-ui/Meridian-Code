@@ -325,9 +325,33 @@ public final class Elevation {
         return invoke(caller, "run", cmd, () -> requireHelper().runCommand(cmd));
     }
 
+    /* the helper's typed kernel-file requests, for Ops.kernel */
+    private final meridian.phone.elevation.Ops.Kernel kernel = new meridian.phone.elevation.Ops.Kernel() {
+        public meridian.phone.elevation.Ops.Answer read(String path) throws java.io.IOException { ElevationResult r = requireHelper().readSys(path); return new meridian.phone.elevation.Ops.Answer(r.exitCode, r.stdout, r.stderr); }
+        public meridian.phone.elevation.Ops.Answer write(String path, String value) throws java.io.IOException { ElevationResult r = requireHelper().writeSys(path, value); return new meridian.phone.elevation.Ops.Answer(r.exitCode, r.stdout, r.stderr); }
+    };
+
+    /* each kernel file's value from before Meridian first changed it, in Core's own preferences */
+    private meridian.phone.elevation.Ops.Originals originals() {
+        final android.content.SharedPreferences p = app.getSharedPreferences("tuning-originals", 0);
+        return new meridian.phone.elevation.Ops.Originals() {
+            public String get(String path) { return p.getString(path, null); }
+            public void keep(String path, String value) { p.edit().putString(path, value).commit(); }
+            public java.util.Set<String> paths() { return p.getAll().keySet(); }
+        };
+    }
+
     /** A typed operation (meridian.phone.elevation.Ops): refused with exit 2 and the reason before anything runs. */
     @NonNull
     public ElevationResult runOp(@NonNull String caller, @Nullable String op, @Nullable String[] args) {
+        if (meridian.phone.elevation.Ops.typed(op)) {
+            return invoke(caller, "op", op, () -> {   /* typed helper requests, no command (Ops.kernel) */
+                try {
+                    meridian.phone.elevation.Ops.Answer a = meridian.phone.elevation.Ops.kernel(op, args, kernel, originals());
+                    return new ElevationResult(a.exit, a.out, a.err);
+                } catch (meridian.phone.elevation.Ops.Rejected no) { return new ElevationResult(2, "", no.getMessage()); }
+            });
+        }
         final String cmd;
         try { cmd = meridian.phone.elevation.Ops.command(op, args, caller, p -> new java.io.File(p).getCanonicalPath()); }
         catch (meridian.phone.elevation.Ops.Rejected no) { return new ElevationResult(2, "", no.getMessage()); }

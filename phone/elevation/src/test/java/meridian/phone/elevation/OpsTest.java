@@ -5,20 +5,39 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.junit.Test;
 
-/** Core's typed operations: only named operations, only checked arguments, nothing that can leave its quotes. */
+/** Core's typed operations: only named operations, only checked arguments; sysfs only through typed requests. */
 public class OpsTest {
     static final Ops.Canon SAME = p -> p;
     static final String APP = "com.meridian.gaming";
 
     static String run(String op, String... a) { return Ops.command(op, a, APP, SAME); }
 
+    /** the helper's typed requests, on a map of files */
+    static final class FakeKernel implements Ops.Kernel {
+        final Map<String, String> files = new HashMap<>();
+        final List<String> calls = new ArrayList<>();
+        String stuck;   /* a file the kernel keeps at its own value */
+        public Ops.Answer read(String p) { calls.add("read " + p); String v = files.get(p); return v == null ? new Ops.Answer(2, "", "not a file: " + p) : new Ops.Answer(0, v + "\n", ""); }
+        public Ops.Answer write(String p, String v) { calls.add("write " + p + " " + v); if (!files.containsKey(p)) return new Ops.Answer(2, "", "not a file: " + p); if (!p.equals(stuck)) files.put(p, v); return new Ops.Answer(0, "", ""); }
+    }
+    static final class Kept implements Ops.Originals {
+        final Map<String, String> m = new HashMap<>();
+        public String get(String p) { return m.get(p); }
+        public void keep(String p, String v) { m.put(p, v); }
+        public java.util.Set<String> paths() { return m.keySet(); }
+    }
+
     @Test public void unknownAndFreeTextOperationsAreRefused() {
         for (String op : new String[] { "run", "shell", "sh -c id", "id", "", "GPU.INFO", "gpu.info; id" })
             assertThrows(op, Ops.Rejected.class, () -> run(op));
         assertThrows(Ops.Rejected.class, () -> Ops.command(null, new String[0], APP, SAME));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("run", new String[] { "id" }, new FakeKernel(), new Kept()));
     }
 
     @Test public void fixedOperationsTakeNoArguments() {
@@ -31,57 +50,88 @@ public class OpsTest {
         assertThrows(Ops.Rejected.class, () -> run("logs.collect", "; reboot"));
     }
 
-    @Test public void pathsMustStayUnderSysOrProcSys() {
-        for (String ok : new String[] { "/sys/class/kgsl/kgsl-3d0/max_gpuclk", "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", "/proc/sys/vm/swappiness", "/sys/kernel/gpu/gpu_max_clock" })
-            assertEquals(ok, Ops.sysPath(ok, SAME));
-        for (String bad : new String[] { "/data/system/x", "/sys", "/sys/", "/proc/1/mem", "/proc/sysrq-trigger", "sys/kernel/x", "/sys/../data/x",
-            "/sys/kernel/./x", "/sys/kernel//x", "/sys/kernel/x/", "/sys/kernel/x y", "/sys/kernel/x'y", "/sys/kernel/$(id)", "/sys/kernel/x;id",
-            "/sys/kernel/x\ny", "/sys/kernel/\u0060id\u0060", "/sys/kernel/x\"y", "/sys/kernel/x\\y", null })
-            assertThrows(String.valueOf(bad), Ops.Rejected.class, () -> Ops.sysPath(bad, SAME));
+    @Test public void sysfsIsNeverACommand() {
+        for (String op : new String[] { "sysfs.read", "sysfs.write", "sysfs.restore" }) {
+            assertTrue(Ops.typed(op));
+            assertThrows(op, Ops.Rejected.class, () -> run(op, "/sys/a"));
+        }
+        assertFalse(Ops.typed("gpu.info"));
     }
 
-    @Test public void aLinkOutOfTheRootsIsRefused() {
-        Ops.Canon out = p -> "/data/local/tmp/evil";
-        assertThrows(Ops.Rejected.class, () -> Ops.sysPath("/sys/class/x/link", out));
-        Ops.Canon broken = p -> { throw new IOException("gone"); };
-        assertThrows(Ops.Rejected.class, () -> Ops.sysPath("/sys/class/x", broken));
-        assertEquals("/sys/devices/platform/gpu/max", Ops.sysPath("/sys/class/kgsl/max", p -> "/sys/devices/platform/gpu/max"));
+    @Test public void pathsOutsideSysAndProcSysNeverReachTheHelper() throws Exception {
+        FakeKernel k = new FakeKernel();
+        for (String bad : new String[] { "/data/system/x", "/sys/", "/proc/1/mem", "/proc/sysrq-trigger", "sys/kernel/x", "relative" }) {
+            assertThrows(bad, Ops.Rejected.class, () -> Ops.kernel("sysfs.read", new String[] { bad }, k, new Kept()));
+            assertThrows(bad, Ops.Rejected.class, () -> Ops.kernel("sysfs.write", new String[] { bad, "1" }, k, new Kept()));
+        }
+        assertTrue(k.calls.isEmpty());
     }
 
-    @Test public void valuesAreShortAndPlain() {
-        for (String ok : new String[] { "1", "performance", "800000", "0-3", "schedutil", "1:2,3", "0 1" }) assertEquals(ok, Ops.value(ok));
-        for (String bad : new String[] { "", " 1", "1 ", "a'b", "a\"b", "$(id)", "\u0060id\u0060", "a;b", "a|b", "a>b", "a\nb", "a\\b", "x".repeat(65), null })
-            assertThrows(String.valueOf(bad), Ops.Rejected.class, () -> Ops.value(bad));
+    @Test public void badValuesNeverReachTheHelper() throws Exception {
+        FakeKernel k = new FakeKernel();
+        k.files.put("/proc/sys/vm/swappiness", "60");
+        for (String bad : new String[] { "", " 1", "1 ", "a'b", "a\"b", "$(id)", "\u0060id\u0060", "a;b", "a|b", "a>b", "a\nb", "a\\b", "x".repeat(65) })
+            assertThrows(bad, Ops.Rejected.class, () -> Ops.kernel("sysfs.write", new String[] { "/proc/sys/vm/swappiness", bad }, k, new Kept()));
+        assertTrue(k.calls.isEmpty());
     }
 
-    @Test public void writesKeepTheOriginalWriteAndReadBack() {
-        String c = run("sysfs.write", "root", "/sys/kernel/gpu/gpu_max_clock", "800000");
-        assertTrue(c.startsWith("R(){ su -c \"$1\"; }\n"));
-        assertTrue(c.contains("R 'cat /sys/kernel/gpu/gpu_max_clock' > \"$O/_sys_kernel_gpu_gpu_max_clock\""));
-        assertTrue(c.contains(Ops.write("/sys/kernel/gpu/gpu_max_clock", "800000")));
-        assertEquals("R 'echo 800000 > /sys/kernel/gpu/gpu_max_clock'\n", Ops.write("/sys/kernel/gpu/gpu_max_clock", "800000"));
-        assertTrue(c.contains("echo 'MERIDIAN_REFUSED /sys/kernel/gpu/gpu_max_clock'"));
-        assertTrue(run("sysfs.write", "shell", "/proc/sys/vm/swappiness", "60").startsWith("R(){ sh -c \"$1\"; }\n"));
-        assertThrows(Ops.Rejected.class, () -> run("sysfs.write", "admin", "/proc/sys/vm/swappiness", "60"));
-        assertThrows(Ops.Rejected.class, () -> run("sysfs.write", "root", "/proc/sys/vm/swappiness"));
-        assertThrows(Ops.Rejected.class, () -> run("sysfs.write", "root", "/proc/sys/vm/swappiness", "60; reboot"));
+    @Test public void aWriteKeepsTheOriginalOnceWritesAndReadsBack() throws Exception {
+        FakeKernel k = new FakeKernel(); Kept o = new Kept();
+        k.files.put("/proc/sys/vm/swappiness", "60");
+        Ops.Answer a = Ops.kernel("sysfs.write", new String[] { "/proc/sys/vm/swappiness", "100" }, k, o);
+        assertEquals(0, a.exit);
+        assertEquals("NOW=100\n", a.out);
+        assertEquals("60", o.get("/proc/sys/vm/swappiness"));
+        Ops.kernel("sysfs.write", new String[] { "/proc/sys/vm/swappiness", "10" }, k, o);
+        assertEquals("60", o.get("/proc/sys/vm/swappiness"));   /* the first original stays */
+        Ops.Answer back = Ops.kernel("sysfs.restore", new String[] { "/proc/sys/vm/swappiness" }, k, o);
+        assertEquals("NOW=60\n", back.out);
+        assertEquals("60", k.files.get("/proc/sys/vm/swappiness"));
     }
 
-    @Test public void restoreChecksTheKeptValueBeforeWritingIt() {
-        String c = run("sysfs.restore", "shell", "/proc/sys/vm/swappiness");
-        assertTrue(c.contains("O=\"$HOME/.meridian/tuning-orig\""));
-        assertTrue(c.contains("case \"$v\" in *[!A-Za-z0-9_.,:@+\\ -]*|'') echo 'MERIDIAN_REFUSED /proc/sys/vm/swappiness';;"));
+    @Test public void aValueTheKernelDoesNotKeepIsReported() throws Exception {
+        FakeKernel k = new FakeKernel(); k.files.put("/sys/kernel/gpu/gpu_max_clock", "900000"); k.stuck = "/sys/kernel/gpu/gpu_max_clock";
+        Ops.Answer a = Ops.kernel("sysfs.write", new String[] { "/sys/kernel/gpu/gpu_max_clock", "800000" }, k, new Kept());
+        assertEquals("NOW=900000\nMERIDIAN_REFUSED /sys/kernel/gpu/gpu_max_clock\n", a.out);
     }
 
-    @Test public void readsNumberEachPath() {
-        String c = run("sysfs.read", "shell", "/sys/a/b", "/proc/sys/c");
-        assertTrue(c.contains("echo \"0=$(R 'cat /sys/a/b' 2>/dev/null)\""));
-        assertTrue(c.contains("echo \"1=$(R 'cat /proc/sys/c' 2>/dev/null)\""));
-        String[] many = new String[34];
-        many[0] = "shell";
-        for (int i = 1; i < many.length; i++) many[i] = "/sys/a/" + i;
-        assertThrows(Ops.Rejected.class, () -> run("sysfs.read", many));
-        assertThrows(Ops.Rejected.class, () -> run("sysfs.read", "shell"));
+    @Test public void noWriteWhenTheOriginalCannotBeKept() throws Exception {
+        FakeKernel k = new FakeKernel();
+        Ops.Answer a = Ops.kernel("sysfs.write", new String[] { "/sys/missing", "1" }, k, new Kept());
+        assertEquals(2, a.exit);
+        assertTrue(a.out.startsWith("MERIDIAN_NOACCESS"));
+        assertEquals(List.of("read /sys/missing"), k.calls);
+    }
+
+    @Test public void readsNumberEachPathAndSayWhatFailed() throws Exception {
+        FakeKernel k = new FakeKernel(); k.files.put("/sys/a/b", "1");
+        Ops.Answer a = Ops.kernel("sysfs.read", new String[] { "/sys/a/b", "/proc/sys/c" }, k, new Kept());
+        assertEquals("0=1\n1=\n", a.out);
+        assertTrue(a.err.contains("not a file: /proc/sys/c"));
+        String[] many = new String[33];
+        for (int i = 0; i < many.length; i++) many[i] = "/sys/a/" + i;
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.read", many, k, new Kept()));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.read", new String[0], k, new Kept()));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.read", new String[] { null }, k, new Kept()));
+    }
+
+    @Test public void restoreWithoutAKeptValueOnlyReads() throws Exception {
+        FakeKernel k = new FakeKernel(); k.files.put("/sys/a", "5");
+        assertEquals("NOW=5\n", Ops.kernel("sysfs.restore", new String[] { "/sys/a" }, k, new Kept()).out);
+        assertEquals(List.of("read /sys/a"), k.calls);
+    }
+
+    @Test public void resetAllWritesEveryKeptOriginalBack() throws Exception {
+        FakeKernel k = new FakeKernel(); Kept o = new Kept();
+        k.files.put("/sys/a", "1"); k.files.put("/proc/sys/b", "2"); k.files.put("/sys/c", "3");
+        Ops.kernel("sysfs.write", new String[] { "/sys/a", "10" }, k, o);
+        Ops.kernel("sysfs.write", new String[] { "/proc/sys/b", "20" }, k, o);
+        k.stuck = "/sys/a"; k.files.remove("/proc/sys/b"); k.files.put("/proc/sys/b", "20");
+        Ops.Answer all = Ops.kernel("sysfs.restoreAll", new String[0], k, o);
+        assertEquals("2", k.files.get("/proc/sys/b"));
+        assertEquals("3", k.files.get("/sys/c"));   /* never changed, never touched */
+        assertTrue(all.out.endsWith("NOW=done\n"));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.restoreAll", new String[] { "/sys/a" }, k, o));
     }
 
     @Test public void installsOnlyApksFromTheAllowedFoldersAsTheCaller() {
@@ -92,10 +142,5 @@ public class OpsTest {
             assertThrows(bad, Ops.Rejected.class, () -> run("pm.install", bad));
         assertThrows(Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { "/sdcard/a.apk" }, "uid:2000", SAME));
         assertThrows(Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { "/sdcard/a.apk" }, APP, p -> "/data/app/a.apk"));
-    }
-
-    @Test public void missingArgumentsAreRefused() {
-        assertThrows(Ops.Rejected.class, () -> run("sysfs.read", "shell", null));
-        assertFalse(Ops.under("/proc/sys"));
     }
 }
