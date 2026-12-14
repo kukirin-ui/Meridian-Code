@@ -53,22 +53,31 @@ public final class PoolTest {
         Conn w = new Conn("w"), r1 = new Conn("r1"), r2 = new Conn("r2"), r3 = new Conn("r3");
         Pool<Conn> p = pool("t2", 1, w, r1, r2, r3);
         ExecutorService ex = Executors.newFixedThreadPool(8);
+        /* the baseline: the same 30 reads with the writer free, on this machine under its load now */
+        long baseMs = timeReads(ex, p);
+        /* a write held ten times that long (at least 600 ms): every read must end while it still holds the writer */
+        final long holdMs = Math.max(600, baseMs * 10 + 200);
         CountDownLatch writing = new CountDownLatch(1);
-        Future<?> slowWrite = ex.submit(() -> p.write(() -> { writing.countDown(); Thread.sleep(600); return null; }));
+        Future<?> slowWrite = ex.submit(() -> p.write(() -> { writing.countDown(); Thread.sleep(holdMs); return null; }));
         writing.await();
-        long t0 = System.nanoTime();
-        List<Future<?>> reads = new ArrayList<>();
-        for (int i = 0; i < 30; i++) reads.add(ex.submit(() -> p.rows("SELECT 1")));
-        for (Future<?> f : reads) f.get(5, TimeUnit.SECONDS);
-        long readMs = (System.nanoTime() - t0) / 1_000_000;
-        assertTrue("30 reads took " + readMs + " ms while a 600 ms write held the writer", readMs < 400);
-        slowWrite.get(5, TimeUnit.SECONDS);
+        long readMs = timeReads(ex, p);
+        assertFalse("30 reads took " + readMs + " ms (" + baseMs + " ms with the writer free) and waited for a " + holdMs
+                + " ms write", slowWrite.isDone());
+        slowWrite.get(holdMs + 5000, TimeUnit.MILLISECONDS);
         List<Future<?>> mixed = new ArrayList<>();
         for (int i = 0; i < 200; i++) { final int k = i; mixed.add(ex.submit(() -> k % 3 == 0 ? (Object) p.write(() -> { p.exec("UPDATE x"); return p.rows("SELECT 1"); }) : p.rows("SELECT 1"))); }
         for (Future<?> f : mixed) f.get(10, TimeUnit.SECONDS);
         ex.shutdown();
         assertEquals("no connection was used by two threads at once", 0, CLASH.get());
         assertTrue((Long) p.waits().get("calls") > 0);
+    }
+
+    private static long timeReads(ExecutorService ex, Pool<Conn> p) throws Exception {
+        long t0 = System.nanoTime();
+        List<Future<?>> reads = new ArrayList<>();
+        for (int i = 0; i < 30; i++) reads.add(ex.submit(() -> p.rows("SELECT 1")));
+        for (Future<?> f : reads) f.get(5, TimeUnit.SECONDS);
+        return (System.nanoTime() - t0) / 1_000_000;
     }
 
     @Test public void theLockOrderIsKeptAcrossDatabases() {
