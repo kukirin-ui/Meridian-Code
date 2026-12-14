@@ -1,14 +1,18 @@
 #!/bin/sh
 # Termux: the whole Meridian release with one yes.
-#   sh tools/release-all.sh            (MF_CHANNEL=beta for a pre-release)
-# One typed "yes" runs: the five CI builds of this exact commit -> each signed on the phone with the family key
-# (tools/sign-app.sh) -> tools/release.sh (signatures checked against the pinned certificate, the release published,
-# the website's What's new and history, the releases README). The key password is asked once and stays on the phone;
-# installing is yours (any Meridian app's drawer updates the family in one tap, or open the APKs in Download).
+#   sh tools/release-all.sh            the five CI builds of this exact commit (MF_CHANNEL=beta for a pre-release)
+#   sh tools/release-all.sh DIR        the five unsigned APKs already on the phone, in DIR
+#                                      (meridian-<app>-<version>-unsigned.apk, built from this commit), when CI cannot run
+# One typed "yes" runs: the five builds -> each signed on the phone with the family key (tools/sign-app.sh) ->
+# tools/release.sh (signatures checked against the pinned certificate, the release published, the website's What's new
+# and history, the releases README) -> Android's installer for each of the five, Core first (one Install tap each).
+# The key password is asked once and stays on the phone.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-cd "$ROOT"
 fail() { echo "ERROR: $*" >&2; exit 1; }
+LOCAL=""
+if [ -n "${1:-}" ]; then [ -d "$1" ] || fail "$1 is not a folder."; LOCAL=$(CDPATH= cd -- "$1" && pwd); fi
+cd "$ROOT"
 
 [ -t 0 ] || fail "Run it in Termux itself: a piped yes is refused."
 for cmd in git gh curl python3 sha256sum; do command -v "$cmd" >/dev/null 2>&1 || fail "Missing $cmd (pkg install $cmd)."; done
@@ -28,6 +32,12 @@ SITE_REPO=${MF_SITE_REPO:-kukirin-ui/meridian-site}
 [ "$(gh api "repos/$RELEASE_REPO" --jq '.permissions.push // false' 2>/dev/null || echo false)" = true ] || fail "Your GitHub account cannot push to $RELEASE_REPO."
 [ "$(gh api "repos/$SITE_REPO" --jq '.permissions.push // false' 2>/dev/null || echo false)" = true ] || fail "Your GitHub account cannot push to $SITE_REPO."
 gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1 || [ -f "docs/highlights/$VNAME.md" ] || fail "docs/highlights/$VNAME.md is missing: write what is new in $VNAME first."
+if [ -n "$LOCAL" ]; then
+  for app in core chat gaming parallel nullcloud; do
+    [ -s "$LOCAL/meridian-$app-$VNAME-unsigned.apk" ] || fail "$LOCAL/meridian-$app-$VNAME-unsigned.apk is missing."
+  done
+  [ ! -f "$LOCAL/SHA256SUMS.txt" ] || (cd "$LOCAL" && sha256sum -c --quiet SHA256SUMS.txt) || fail "An APK in $LOCAL does not match its SHA256SUMS.txt."
+fi
 
 BRANCH=$(git branch --show-current)
 git fetch -q origin "$BRANCH" || fail "Could not fetch origin/$BRANCH."
@@ -39,11 +49,12 @@ cat <<SUMMARY
 MERIDIAN RELEASE $VNAME ($CHANNEL, tag $TAG)
 Source: $(git remote get-url origin) @ $BRANCH $SHA
 After your one yes:
-  1. waits for the five CI builds of this commit and downloads them
+  1. $( [ -n "$LOCAL" ] && echo "takes the five unsigned APKs in $LOCAL" || echo "waits for the five CI builds of this commit and downloads them" )
   2. signs all five on this phone with the family key (the password is asked once)
   3. checks the five signatures against the pinned family certificate
   4. publishes the five APKs and their checksums in $RELEASE_REPO
   5. updates the website ($SITE_REPO): What's new and the release history, then checks it is live
+  6. opens Android's installer for each of the five, Core first: tap Install on each
 SUMMARY
 printf '\nType yes to release %s: ' "$VNAME"
 IFS= read -r OK
@@ -52,8 +63,9 @@ if [ -z "${MF_KEY_PASS:-}" ]; then printf "Key password: "; stty -echo 2>/dev/nu
 MF_KEY=$KEY
 export MF_KEY MF_KEY_PASS MF_RELEASE_APPROVED=yes MF_RELEASE_REPO="$RELEASE_REPO" MF_SITE_REPO="$SITE_REPO"
 
-printf '\n[1/2] CI builds of %s -> signed on the phone\n' "$SHA"
+printf '\n[1/3] %s -> signed on the phone\n' "$( [ -n "$LOCAL" ] && echo "the APKs in $LOCAL" || echo "CI builds of $SHA" )"
 for app in core chat gaming parallel nullcloud; do
+  if [ -n "$LOCAL" ]; then sh "$ROOT/tools/sign-app.sh" "$app" "$LOCAL/meridian-$app-$VNAME-unsigned.apk"; continue; fi
   RUN=""; n=0
   while [ -z "$RUN" ]; do
     RES=$(gh run list --workflow "$app.yml" --commit "$SHA" --json databaseId,status,conclusion --jq '.[0] | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null || true)
@@ -67,6 +79,16 @@ for app in core chat gaming parallel nullcloud; do
   sh "$ROOT/tools/sign-app.sh" "$app" "$RUN"
 done
 
-printf '\n[2/2] Publish -> website\n'
+printf '\n[2/3] Publish -> website\n'
 sh "$ROOT/tools/release.sh"
-printf '\nDone: Meridian %s is published and on the website. Update the apps from any Meridian app'"'"'s drawer.\n' "$VNAME"
+printf '\n[3/3] Install: Android asks once for each app (Core first); tap Install\n'
+DL="${MF_DEST:-$HOME/storage/downloads}"
+if command -v termux-open >/dev/null 2>&1; then
+  for app in core chat gaming parallel nullcloud; do
+    termux-open "$DL/meridian-$app-$VNAME.apk" || echo "Open $DL/meridian-$app-$VNAME.apk yourself to install it." >&2
+    sleep 3
+  done
+else
+  echo "termux-open is missing (pkg install termux-tools): install the five from Download, Core first."
+fi
+printf '\nDone: Meridian %s is published, on the website, and handed to the installer.\n' "$VNAME"
