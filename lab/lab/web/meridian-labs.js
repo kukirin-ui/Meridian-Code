@@ -82,6 +82,7 @@
 
   /* ---------------- tabs ---------------- */
   var TABS = [
+    ["compile", "Android", "The compiler for this phone. Google's NDK r31 (Linux ARM64), android.jar and the build tools are downloaded by this phone from Google, after you accept Google's SDK licence. They stay in ~/meridian-kit. They are not put inside an app and they are not given to anyone else. A backup tar in Download is your own copy: put that file on your Google Drive yourself.", ["Look", "Install from Google", "Build", "Backup"]],
     ["test", "Test", "Labs' test engine: it discovers every test that fits the target (this phone, your material or a fetched source), runs them, follows failures with more tests and keeps the evidence. The Android Auto feed repeats it and marks regressions.", ["Discover", "Run", "Follow failures", "Report"]],
     ["build", "Build", "Android parts, made and repaired the Fixer's way: practice cases with 1 to 3 faults at four levels (HAL stacks, kernel drivers, device trees, init, SELinux, VINTF, Android.bp, Kconfig), components you describe, your own files, and the whole phone mapped layer by layer.", ["Write", "Check", "Repair", "Verify and build"]],
     ["engine", "Engineer", "The Android Engineering Engine: cases about Android parts (HALs, services, kernel interfaces) worked in its own sessions, checked before anything is approved.", ["Pick a case", "Check environment", "Run", "Score and approve"]],
@@ -90,7 +91,7 @@
     ["library", "Library", "Where the material comes from: official sources first, each with its maintainer, branch, license and the date it was looked at. Unclear licenses are kept apart.", ["Find a source", "Check the license", "Fetch into the sandbox", "Record its hash"]]
   ];
   /* "more" is the page's own top-level let: Parallel hands it in (app.more, parallel.setMore) */
-  function cur() { try { var m = typeof MeridianPage.need("app.more") !== "undefined" ? MeridianPage.need("app.more") : ""; for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === m) return m; } catch (e) { } return S.tab && TABS.some(function (t) { return t[0] === S.tab; }) ? S.tab : "test"; }
+  function cur() { try { var m = typeof MeridianPage.need("app.more") !== "undefined" ? MeridianPage.need("app.more") : ""; for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === m) return m; } catch (e) { } return S.tab && TABS.some(function (t) { return t[0] === S.tab; }) ? S.tab : "compile"; }
   function stages(t) { return '<ol class="lbx-stages">' + t[3].map(function (s, i) { return '<li><span>' + (i + 1) + '</span>' + E(s) + '</li>'; }).join("") + '</ol>'; }
   function html() {
     var c = cur(), t = TABS.filter(function (x) { return x[0] === c; })[0];
@@ -105,6 +106,7 @@
       + '<div id="lbxbody">' + body(c) + '</div></div>';
   }
   function body(c) {
+    if (c === "compile") return kitHtml();
     if (c === "test") return W.MeridianLabsEngine ? W.MeridianLabsEngine.html() : miss("Labs' test engine (meridian-labs-engine.js)");
     if (c === "build") return W.MeridianAndroidGen ? W.MeridianAndroidGen.html() : miss("Labs' Android generator (meridian-android-gen.js)");
     if (c === "engine") return '<div id="aelab"></div>';
@@ -118,6 +120,7 @@
     var c = cur();
     if (c === "engine" && typeof MeridianPage.need("parallel.mountEngine") === "function") MeridianPage.need("parallel.mountEngine")();
     if (!S.env || Date.now() - S.env.at > 6 * 3600 * 1000) readEnv(false);
+    if (c === "compile") kitLook(false);
   }
 
   /* ---------------- material ---------------- */
@@ -222,7 +225,91 @@
     });
   }
 
-  /* ---------------- wiring ---------------- */
+  /* ---------------- Android: the compiler kit on this phone ---------------- */
+  var KIT = { busy: "", out: "", row: null, watch: 0 };
+  var KIT_LOG = '"$HOME/.meridian/labs/kit.log"';
+  function kitHtml() {
+    var r = KIT.row || {}, on = function (k) { return r[k] === "yes"; };
+    var line = function (name, ok, extra) { return '<div class="lbx-check ' + (ok ? "ok" : "bad") + '"><b>' + E(name) + '</b> <span>' + E(ok ? (extra || "yes") : "not here") + '</span></div>'; };
+    var h = '<section class="pmcard" id="lbxkit"><b class="pmlbl">Android on this phone</b>'
+      + '<p class="pmfine">NDK r31 is the compiler that runs on an ARM64 phone. It is not an Exynos package. This phone downloads it from Google into <code>~/meridian-kit</code> (about 2 GB down, about 4 GB on disk). A backup is a copy for you. Do not put the kit inside an app.</p>'
+      + line("Meridian-Code", on("repo"), r.repo === "yes" ? "~/Meridian-Code" : "clone it in Termux first")
+      + line("Kit", on("env"), r.disk ? r.disk : "")
+      + line("android.jar", on("jar"))
+      + line("d8", on("d8"))
+      + line("NDK clang", on("ndk"), r.clang || "");
+    if (KIT.busy) h += '<p class="lbx-busy">' + E(KIT.busy) + '</p>';
+    h += '<div class="lbx-row"><button type="button" class="ghost" data-lbx="kit-look"' + (KIT.busy === "Looking…" ? " disabled" : "") + '>Look</button>'
+      + '<button type="button" class="btn" data-lbx="kit-install"' + (!on("repo") || KIT.busy ? " disabled" : "") + '>Install the kit</button>'
+      + '<button type="button" class="btn" data-lbx="kit-build"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Build the five apps</button>'
+      + '<button type="button" class="ghost" data-lbx="kit-backup"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Backup to Download</button></div>';
+    if (KIT.out) h += '<pre class="lbx-out" id="lbxkitout">' + E(KIT.out) + '</pre>';
+    h += '</section>';
+    return h;
+  }
+  function paintKit() { var el = $("lbxbody"); if (el && cur() === "compile") el.innerHTML = kitHtml(); }
+  function kitParse(o) {
+    var g = function (k) { var m = String(o || "").match(new RegExp("^" + k + "=(.*)$", "m")); return m ? m[1].trim() : ""; };
+    KIT.row = { repo: g("repo"), env: g("env"), jar: g("jar"), d8: g("d8"), ndk: g("ndk"), clang: g("clang"), disk: g("disk"), job: g("job") };
+    var i = String(o || "").indexOf("__LOG"), j = String(o || "").indexOf("__OK");
+    if (i >= 0 && j > i) KIT.out = o.slice(i + 5, j).trim();
+  }
+  function kitLook(sayMiss) {
+    if (KIT.busy === "Looking…") return;
+    var held = KIT.busy;
+    KIT.busy = "Looking…"; paintKit();
+    var sh = [
+      'R=no; [ -f "$HOME/Meridian-Code/tools/build/phone-kit.sh" ] && R=yes; echo "repo=$R"',
+      'E=no; [ -s "$HOME/meridian-kit/env.sh" ] && E=yes; echo "env=$E"',
+      'if [ "$E" = yes ]; then',
+      '  . "$HOME/meridian-kit/env.sh"',
+      '  J=no; [ -s "$ANDROID_JAR" ] && J=yes; echo "jar=$J"',
+      '  X=no; [ -x "$D8" ] && X=yes; echo "d8=$X"',
+      '  C="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-arm64/bin/clang"',
+      '  N=no; [ -x "$C" ] && N=yes; echo "ndk=$N"',
+      '  V=""; [ -x "$C" ] && V=$("$C" --version 2>/dev/null | head -n 1); echo "clang=$V"',
+      '  echo disk=$(du -sh "$HOME/meridian-kit" 2>/dev/null | cut -f1)',
+      'fi',
+      'echo "job=$(ps -o args 2>/dev/null | grep -E "[p]hone-kit.sh|[p]hone-build.sh|[m]eridian-kit-backup" | head -n 1)"',
+      'echo __LOG',
+      'tail -n 14 "$HOME/.meridian/labs/kit.log" 2>/dev/null',
+      'echo __OK'
+    ].join("\n");
+    run(sh).then(function (o) {
+      if (o == null || o.indexOf("__OK") < 0) { KIT.busy = ""; if (sayMiss) say("Termux did not answer."); paintKit(); return; }
+      kitParse(o);
+      KIT.busy = KIT.row.job ? (held && held !== "Looking…" ? held : "Running. This page reads the log.") : "";
+      if (KIT.row.job) kitWatch();
+      paintKit();
+    });
+  }
+  function kitWatch() {
+    if (KIT.watch) return;
+    KIT.watch = W.setTimeout(function () {
+      KIT.watch = 0;
+      if (cur() !== "compile") return;
+      kitLook(false);
+    }, 5000);
+  }
+  function kitStart(which) {
+    var sh, note;
+    if (which === "install") {
+      sh = 'cd "$HOME/Meridian-Code" && setsid sh tools/build/phone-kit.sh >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
+      note = "Installing. The phone is downloading the kit from Google. This page reads the log; nothing is copied into the app.";
+    } else if (which === "build") {
+      sh = 'cd "$HOME/Meridian-Code" && setsid sh tools/build/phone-build.sh "$HOME/mapk" >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
+      note = "Building the five apps into ~/mapk. They are unsigned until you sign them.";
+    } else {
+      sh = 'mkdir -p "$HOME/storage/downloads" && setsid tar -C "$HOME" -cf "$HOME/storage/downloads/meridian-kit-backup.tar" meridian-kit >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
+      note = "Writing ~/storage/downloads/meridian-kit-backup.tar. Upload that file to your Google Drive yourself. It is your backup, not a copy for anyone else.";
+    }
+    KIT.busy = note; KIT.out = ""; paintKit();
+    run('mkdir -p "$HOME/.meridian/labs"\nif ps -o args 2>/dev/null | grep -E "[p]hone-kit.sh|[p]hone-build.sh|[m]eridian-kit-backup" | head -n 1 | grep -q .; then echo busy; else ' + sh + '; fi\necho __OK').then(function (o) {
+      if (o == null || o.indexOf("__OK") < 0) { KIT.busy = ""; KIT.out = "Termux did not start it."; paintKit(); return; }
+      if (o.indexOf("busy") >= 0) KIT.busy = "Something is already running. Look reads its log.";
+      kitWatch(); paintKit();
+    });
+  }
   D.addEventListener("click", function (ev) {
     if (!ev.target.closest || !ev.target.closest(".lbx")) return;
     var tb = ev.target.closest("[data-lbxtab]"); if (tb) { ev.preventDefault(); if (MeridianPage.need("parallel.goNav")) MeridianPage.need("parallel.goNav")({ view: "labs", more: tb.getAttribute("data-lbxtab"), openCmd: "" }, { replace: true }); return; }
@@ -234,6 +321,10 @@
       else if (a === "check") check();
       else if (a === "copy") copy(null);
       else if (a === "fixer" && M.fail) fixer(M.fail.cmd, M.fail.out);
+      else if (a === "kit-look") kitLook(true);
+      else if (a === "kit-install") kitStart("install");
+      else if (a === "kit-build") kitStart("build");
+      else if (a === "kit-backup") kitStart("backup");
       return;
     }
     var i = ev.target.closest("[data-lbxi]");

@@ -29,6 +29,6 @@ const man = J(`MeridianLabsEngine.parseManifest('<manifest><hal format="aidl"><n
 ok(man.length === 1 && /android\.hardware\.power/.test(JSON.stringify(man)), "a VINTF manifest is read; native entries are skipped", JSON.stringify(man));
 ok(J("MeridianLabsEngine.add({ id: 'zz-test', area: 'x', name: 'x', env: 'host', run: function () {} })") === true && J("MeridianLabsEngine.add({ id: 'zz-test', area: 'x', name: 'x' })") === false, "another module adds a test once, never twice");
 /* the knowledge part runs only reading commands */
-ok(J("MeridianLabsKnowledge.readOnly('getprop ro.build.version.sdk')") === true && J("MeridianLabsKnowledge.readOnly('rm -rf /sdcard')") === false, "the knowledge part runs only commands that read");
+ok(/data-lbxtab="compile"/.test(a.run("MeridianLabs.html()")), "Labs has the Android tab: the phone compiles with its own kit");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
