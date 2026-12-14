@@ -18,6 +18,16 @@ command -v base64 >/dev/null 2>&1 || { echo "base64 required for website update.
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
+# When GitHub's contents API refuses a write (it answered HTTP 400 for whatsnew.html on 2026-12-14 from Termux), the
+# same file goes up as a normal git commit instead: a shallow clone of the site, the one file, a push.
+git_put() {   # git_put <file in the site> <new content> <message>
+  G="$TMP/git-site"
+  [ -d "$G/.git" ] || git clone -q --depth 1 --branch "$SITE_BRANCH" "https://github.com/$SITE_REPO.git" "$G" || return 1
+  git -C "$G" pull -q --ff-only origin "$SITE_BRANCH" || return 1
+  cp "$2" "$G/$1" && git -C "$G" add "$1" || return 1
+  git -C "$G" diff --cached --quiet && return 0
+  git -C "$G" commit -q -m "$3" && git -C "$G" push -q origin "HEAD:$SITE_BRANCH"
+}
 META="$TMP/meta.json"
 CONTENT="$TMP/page.b64"
 # Fetch current file and blob SHA; fail rather than overwrite an unknown/missing page.
@@ -77,11 +87,15 @@ payload = {
 with open(output_path, "w", encoding="utf-8") as f:
     json.dump(payload, f, separators=(",", ":"))
 PYREQUEST
-gh api -X PUT "repos/$SITE_REPO/contents/$PAGE" --input "$RESPONSE" > "$TMP/api-response.json"
-mv "$TMP/api-response.json" "$RESPONSE"
-COMMIT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"]["sha"])' "$RESPONSE")
-[ -n "$COMMIT" ] || { echo "GitHub did not confirm the website commit." >&2; exit 1; }
-echo "Website source updated: $SITE_REPO/$PAGE ($COMMIT)"
+if gh api -X PUT "repos/$SITE_REPO/contents/$PAGE" --input "$RESPONSE" > "$TMP/api-response.json"; then
+  COMMIT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"]["sha"])' "$TMP/api-response.json")
+  [ -n "$COMMIT" ] || { echo "GitHub did not confirm the website commit." >&2; exit 1; }
+  echo "Website source updated: $SITE_REPO/$PAGE ($COMMIT)"
+else
+  echo "GitHub's API refused $PAGE; sending it as a git commit instead." >&2
+  git_put "$PAGE" "$TMP/whatsnew.html" "Meridian $VERSION release notes" || { echo "What's New could not be written to $SITE_REPO." >&2; exit 1; }
+  echo "Website source updated: $SITE_REPO/$PAGE (git)"
+fi
 
 # The home page: its "New in" button names this release and opens What's New at the top (tools/whatsnew.py --home).
 # Read first, then written back only when it changed; a failure here leaves the release and What's New as they are.
@@ -109,7 +123,9 @@ json.dump({"message": "Meridian " + version + ": the home page names the newest 
            "content": base64.b64encode(open(page, "rb").read()).decode("ascii"),
            "sha": json.load(open(meta, encoding="utf-8"))["sha"], "branch": branch}, open(out, "w", encoding="utf-8"), separators=(",", ":"))
 PYHOMEPUT
-    gh api -X PUT "repos/$SITE_REPO/contents/index.html" --input "$TMP/home-put.json" >/dev/null && echo "Home page updated: New in $VERSION" || echo "WARNING: the home page was not updated (What's New was)." >&2
+    if gh api -X PUT "repos/$SITE_REPO/contents/index.html" --input "$TMP/home-put.json" >/dev/null || git_put index.html "$TMP/index.html" "Meridian $VERSION: the home page names the newest release"; then
+      echo "Home page updated: New in $VERSION"
+    else echo "WARNING: the home page was not updated (What's New was)." >&2; fi
   fi
 else
   echo "WARNING: could not read the home page; its New in button was not updated." >&2
