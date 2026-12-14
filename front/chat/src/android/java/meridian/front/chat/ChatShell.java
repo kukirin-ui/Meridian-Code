@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.webkit.WebView;
 import com.meridian.shell.BrainLink;
-import com.meridian.shell.CoreElevate;
 import com.meridian.shell.Deck;
 import com.meridian.shell.MainActivity;
 import meridian.agent.turn.AgentBridge;
@@ -40,7 +39,6 @@ public final class ChatShell implements ShellApp {
         web.addJavascriptInterface(new BrainLink(act), "MeridianBrain");
         share = new ChatShare(act, m.page, files);
         web.addJavascriptInterface(share, "MeridianShare");
-        web.addJavascriptInterface(new CoreElevate(act), "MeridianElevate");
         AgentPhone.host = act;
     }
 

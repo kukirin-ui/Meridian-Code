@@ -128,7 +128,6 @@ if (!X.v250d) {
 /* the header mark: Chat's own icon, from the one shared place (front/theme meridian-frame.js MeridianFrame.mark, I7) */
 const LOGO = window.MeridianFrame && MeridianFrame.mark ? MeridianFrame.mark("chat", "x-mark") : "";
 window.mshellSettings = function () { drawerOpen = false; xsheet = "settings"; paint(); };
-window.__coreAsync = function (id, r) { const f = __ca[id]; delete __ca[id]; if (f) try { f(r || { ok: 0 }); } catch (e) { } };
 try { if (window.MeridianAsync) MeridianAsync.state(); } catch (e) { }
 window.meridianLinked = function () { if (xsheet === "tconnect" || tc.step === "waiting") { if (tcLinked()) tcDone(); else { tc.step = "waiting"; paint(); } } };
 document.addEventListener("mshell-termux", function (e) { if (e.detail && e.detail.state === "on" && (xsheet === "tconnect" || tc.step === "waiting")) tcDone(); else paint(); });

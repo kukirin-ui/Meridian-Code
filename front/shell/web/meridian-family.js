@@ -30,7 +30,7 @@ MeridianPage.provide("shell.roster", function () { return window.MeridianRoster;
   function coreInfo() {
     var data = false, helper = false, inst = false;
     try { data = !!window.MeridianData && String(MeridianData.available()) === "1"; } catch (e) {}
-    try { if (window.MeridianAsync) helper = Number(MeridianAsync.state()) === 1; else if (window.MeridianElevate) helper = Number(MeridianElevate.state()) === 1; } catch (e) {}
+    try { if (window.MeridianAsync) helper = Number(MeridianAsync.state()) === 1; } catch (e) {}
     try { inst = yes(window.MeridianPhone && MeridianPhone.appInstalled && MeridianPhone.appInstalled("com.meridian.core")); } catch (e) {}
     return { installed: inst || data, data: data, helper: helper };
   }

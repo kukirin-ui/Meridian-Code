@@ -12,7 +12,7 @@
   "cap.now": {
    "type": "tlm",
    "owner": "core",
-   "desc": "What access this phone gives: Core's helper (shell user) and root. Core finds out (HubActivity.capProbe); every app hides what the phone cannot run. 3.0.00: wake true = this Core opens family apps for their work (cmd wake/release); the apps then never open each other.",
+   "desc": "What access this phone gives: Core's helper (shell user) and root. Core finds out once when it starts (meridian.phone.elevation HelperMode) and CoreApp.publishCap writes it on every helper state change; every app hides what the phone cannot run. 3.0.00: wake true = this Core opens family apps for their work (cmd wake/release); the apps then never open each other.",
    "schema": {
     "type": "object",
     "required": [

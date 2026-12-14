@@ -3,7 +3,6 @@ package meridian.front.parallel;
 import android.app.Activity;
 import android.content.Intent;
 import android.webkit.WebView;
-import com.meridian.shell.CoreElevate;
 import com.meridian.shell.MainActivity;
 import com.meridian.shell.ParallelPhone;
 import meridian.front.shell.ShellApp;
@@ -21,7 +20,6 @@ public final class ParallelShell implements ShellApp {
         ears = new Ears(act, web);
         phone = new ParallelPhone(act, web, m.termux, new FilesBridge(act, m.page, m.termux), ears);
         web.addJavascriptInterface(phone, "MeridianPhone");
-        web.addJavascriptInterface(new CoreElevate(act), "MeridianElevate");
     }
 
     public void resume(Activity act, WebView web) { if (ears != null) ears.resumed(); }

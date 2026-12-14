@@ -22,8 +22,13 @@ public final class ElevationService extends Service {
             return BinderState.forClient(Elevation.get(ElevationService.this).liveState());
         }
 
+        /* Core's own parts only (core/work Elev and Core's screens, in Core's process): another app sends a typed operation
+           (runOp) or a command its user approved in its own dialog (runConfirmed) */
         @Override public ElevationResult runCommand(String command) {
             String caller = enforce();
+            if (Binder.getCallingUid() != android.os.Process.myUid()) {
+                return new ElevationResult(2, "", "runCommand is only for Meridian Core itself; send a typed operation (runOp) or a command the user approved (runConfirmed)");
+            }
             if (command == null) return new ElevationResult(2, "", "null command");
             return Elevation.get(ElevationService.this).runCommand(caller, command);
         }
