@@ -59,6 +59,11 @@ public final class ElevationService extends Service {
             if (pkg == null || level == null) return new ElevationResult(2, "", "null arg");
             return Elevation.get(ElevationService.this).setPriority(caller, pkg, level);
         }
+
+        @Override public ElevationResult runOp(String op, String[] args) {
+            String caller = enforce();
+            return Elevation.get(ElevationService.this).runOp(caller, op, args);
+        }
     };
 
     @Nullable @Override public IBinder onBind(Intent intent) { return binder; }
