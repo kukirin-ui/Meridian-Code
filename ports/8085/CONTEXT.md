@@ -13,7 +13,6 @@ The reranker: orders the cards the embedded model found; woken by the first sear
 - apps/chat/web/port-windows.js (SEM_DEF, semCfg, semModel, semFound, semScript, semWriteSoon, semStart, rerankScript, rerankVerdict)
 - knowledge/pack/vector-search-server.py (Reranker)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

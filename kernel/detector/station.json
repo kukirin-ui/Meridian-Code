@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "Has a metric moved: EWMA baseline plus two-sided CUSUM; ignores spikes, signals a sustained shift once.",
  "after": [],
- "found": [],
  "from": {
   "repo": "clean-meridian",
   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Kernel.java",

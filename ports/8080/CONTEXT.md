@@ -11,7 +11,6 @@ Main model, seat 1: Chat's answers first; with 8081 it carries the Fixer, Androi
 
 - apps/chat/web/moe.js (gb, st, info, kvMB, parse, probe, tier, fit, masterModel, active, route, failed)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

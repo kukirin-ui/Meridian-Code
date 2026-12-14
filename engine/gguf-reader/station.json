@@ -15,18 +15,6 @@
   "kernel/text",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/chat.js",
-   "symbols": [
-    "ggufMeta",
-    "bpwOf",
-    "paramsFromMeta",
-    "fitReadMeta"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

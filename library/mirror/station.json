@@ -11,16 +11,6 @@
   "kernel/json",
   "library/mind"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Mirror.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/MindService.java"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

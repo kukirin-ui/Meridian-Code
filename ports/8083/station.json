@@ -10,13 +10,6 @@
   "engine/port-preset",
   "engine/start-port"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "docs/ports.json",
-   "json": "models.servers.8083"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

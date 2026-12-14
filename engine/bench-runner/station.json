@@ -24,54 +24,6 @@
   "media/score-card",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/chat.js",
-   "symbols": [
-    "benchScript",
-    "benchParse",
-    "benchFmt",
-    "benchCfg",
-    "benchRun",
-    "benchLast",
-    "benchLine",
-    "specParse",
-    "specVerdict",
-    "specTest",
-    "sweepThreads",
-    "sweepParse",
-    "sweepRun",
-    "fitTest"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/autotune.js",
-   "symbols": [
-    "args",
-    "smeLine",
-    "script",
-    "parseOne",
-    "score",
-    "groups",
-    "ubs",
-    "placements",
-    "grid",
-    "more",
-    "job",
-    "runAll"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/port-windows.js",
-   "symbols": [
-    "askScript",
-    "propsScript"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

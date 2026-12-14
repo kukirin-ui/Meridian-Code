@@ -14,7 +14,6 @@ The embedded model (text to vectors) that works in Core: search by meaning for C
 - apps/chat/web/search-model.js
 - apps/chat/web/port-windows.js (embedScript, embedVerdict)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

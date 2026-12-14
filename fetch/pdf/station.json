@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "PDF text on the phone with Android's own PDF reader (NcPdf). Moved from front/nullcloud unchanged.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

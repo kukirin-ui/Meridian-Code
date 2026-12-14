@@ -18,26 +18,6 @@
   "kernel/text",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/chat.js",
-   "symbols": [
-    "adapterBaseKey",
-    "adapterOwner",
-    "meshAdapters",
-    "adapterRecency",
-    "meshAdapterSet",
-    "adapterSwapLater",
-    "loraFor",
-    "turnRole"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "shared/web/meridian-adapters.js"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

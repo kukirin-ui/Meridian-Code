@@ -14,23 +14,6 @@
   "kernel/page",
   "kernel/text"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
-   "symbols": [
-    "openRouterModels"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/d0.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/c0.smali"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

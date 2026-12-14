@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "The ICM heal: one bash script that puts the Interpretable Context Methodology layout back in every knowledge folder (missing card fields, a skill's contract and output/, a tree's bibliography, an old mesh.json as the model list), never deleting a card or following a link out; a second run changes nothing. Moved from Parallel's page (MeridianIcmHeal.script).",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

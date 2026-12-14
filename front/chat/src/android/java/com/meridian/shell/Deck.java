@@ -18,7 +18,7 @@ import meridian.voice.ears.Ears;
 
 /**
  * window.MeridianPhone: the old shell's Deck, now only the connections. Every call the pages make is here and goes to
- * the one station that does it; calls no page makes are not carried over (atlas/CHAT.md lists them).
+ * the one station that does it; calls no page makes are not carried over.
  */
 public final class Deck {
     final Activity act; final TermuxBridge termux; final FilesBridge files; final AppsBridge apps; final DeviceBridge device;

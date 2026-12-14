@@ -12,19 +12,19 @@ app's www/ from front/chat/web/assets.json.
 How the old chat.js (5,016 lines, 379 functions) was moved: tools/split_chatjs.js puts each top-level function, byte for
 byte, into the station tools/chatjs_map.json names (<station>/web/chat-<area>-<station>.js, 37 stations); everything else
 into chat-main.js. The other 50 scripts the page loads (apps/chat/web and shared/web) were placed whole, unchanged, by
-tools/place_web.py (tools/web_map.json): each lives in one station, for every app that loads it.
+tools/place_web.py (removed with the other move tools on 2026-12-14): each lives in one station, for every app that loads it.
 
 Proofs of the move (true at commit 763ffad, when the page was moved and nothing changed yet):
 - node tools/split_chatjs.js <clean-meridian> --check: the pieces hold every statement of chat.js exactly once, unchanged.
 - node tools/check_chatjs_load.js <clean-meridian>: the old file and the pieces, loaded the same way, leave the same 447
   global functions and the start-up runs through in both.
-- python3 tools/place_web.py --old <clean-meridian> --check; python3 tools/build/assemble_chat.py <dir> --compare <clean-meridian>:
+- python3 tools/build/assemble_chat.py <dir> --compare <clean-meridian>:
   every one of the 51 files the old page loads is the same, byte for byte.
 
 Not moved yet: Chat's Android shell (smali) and its build workflow. The old build's assembler is tools/build/assemble_chat.py
 (below).
 
-Since the move the page is changed one duplicate at a time (atlas/DUPLICATES-chat.txt). After each change:
+Since the move the page is changed one duplicate at a time (the duplicate list kept during the move, removed on 2026-12-14). After each change:
 node tools/check_chatjs_load.js <clean-meridian> <functions meant to be gone>: the old page and the page now load the
 same way, and only the named functions are gone.
 - 2026-12-08, starting a server: every start goes through engine/start-port (engine-start.js: the port's preset, made by

@@ -1,4 +1,0 @@
-{
- "about": "Retire rules the owner approved (7 Dec: 'kako god ti odlučiš'). Retired means not copied into the new code; a library comes back as a normal dependency. libadb-android's licence is checked before it is added.",
- "rules": ["apk-original", "core-elev-adb", "core-sherpa", "smali-biometric", "smali-qr", "smali-r8"]
-}

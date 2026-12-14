@@ -13,27 +13,6 @@
   "kernel/jscompat",
   "kernel/json"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/parallel/web/meridian-diag-fix.js",
-   "symbols": [
-    "prompt",
-    "gbnf",
-    "grammarFor",
-    "isGarbage",
-    "stripThink",
-    "unnumber",
-    "parseReply",
-    "tidy",
-    "wholeEnd",
-    "applyEdits",
-    "unusable",
-    "fixCandidates",
-    "fixCase"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

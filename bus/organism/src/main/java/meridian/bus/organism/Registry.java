@@ -34,7 +34,7 @@ public final class Registry {
     public List<Node> all() { return new ArrayList<>(nodes.values()); }
     /** the functions an area (module) holds, e.g. engine */
     public List<Node> area(String area) { List<Node> o = new ArrayList<>(); for (Node n : nodes.values()) if (n.id.startsWith(area + "/")) o.add(n); return o; }
-    /** functions grouped under one system category from atlas/system.json */
+    /** functions grouped under one system category */
     public List<Node> category(String category) { List<Node> o = new ArrayList<>(); for (Node n : nodes.values()) if (n.category.equals(category)) o.add(n); return o; }
     /** the functions that run in an app (core, chat, gaming, parallel, nullcloud) */
     public List<Node> home(String app) { List<Node> o = new ArrayList<>(); for (Node n : nodes.values()) if (n.home.equals(app)) o.add(n); return o; }

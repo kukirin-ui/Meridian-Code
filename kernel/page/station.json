@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "How a lower part of an app's page reaches a higher one without depending on it: the higher part hands a named capability in (provide), the lower part asks for it (need); every name and the station that hands it in are in one table (CAPS), checked by tools/check/jsdeps.py.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

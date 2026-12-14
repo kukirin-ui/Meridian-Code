@@ -21,24 +21,6 @@
   "care/health",
   "update/setup"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Caretaker.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/CareAction.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "knowledge/pack/scripts/search-up.sh"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

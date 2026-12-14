@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "Nayuki's QR encoder (MIT). Gaming's bench card asks it for a matrix. The six smali classes are not copied.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

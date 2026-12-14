@@ -9,7 +9,6 @@ One build per preset, built once, copied into each world that uses it; never two
 - apps/chat/web/tweaks-pro.js (launch, parse, compare, cmpModel)
 - apps/chat/web/ports-page.js (buildLog, bline, act, take)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

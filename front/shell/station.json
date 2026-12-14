@@ -19,31 +19,6 @@
   "phone/elevation",
   "voice/speak"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "shared/java/port/com/meridian/port/NavGuard.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "tests/navguard/com/meridian/port/NavGuardTest.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
-   "symbols": [
-    "open"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "shared/java/port/com/meridian/port/Web.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "shared/java/port/com/meridian/port/PickActivity.java"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

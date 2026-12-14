@@ -14,38 +14,6 @@
   "kernel/text",
   "voice/aurora"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
-   "symbols": [
-    "entries",
-    "makeDir",
-    "readFile",
-    "writeFile",
-    "pickAttach",
-    "run"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity.smali",
-   "symbols": [
-    "i",
-    "onActivityResult",
-    "t",
-    "s"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/AttachPick.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/AttachReader.smali"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

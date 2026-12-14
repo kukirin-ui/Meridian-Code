@@ -9,21 +9,6 @@
  "after": [
   "ladder"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/parallel/web/meridian-diag-fix.js",
-   "symbols": [
-    "auditDigest",
-    "auditRead",
-    "auditBase",
-    "auditArchive",
-    "auditSave",
-    "audit",
-    "verifyAudit"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

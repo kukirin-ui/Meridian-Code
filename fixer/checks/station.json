@@ -10,20 +10,6 @@
   "families",
   "bus/ports"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/parallel/web/meridian-diag.js",
-   "symbols": [
-    "readOnlyCommand",
-    "planChecks",
-    "judgeChecks",
-    "probeScript",
-    "parseProbe",
-    "applyEvidence"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

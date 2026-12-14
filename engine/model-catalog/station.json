@@ -24,22 +24,6 @@
   "phone/files",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/chat.js",
-   "symbols": [
-    "meshPath",
-    "isEmbeddingModel",
-    "meshModels",
-    "meshName",
-    "scanModels",
-    "addModel",
-    "xferModel",
-    "autoSizeNext"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

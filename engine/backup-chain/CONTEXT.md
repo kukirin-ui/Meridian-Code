@@ -9,7 +9,6 @@ The order a job falls back in when a world is down or busy.
 - docs/ports.json (models.jobs)
 - apps/chat/web/chat.js (SEAT1_DOWN, coreAnswerNow)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

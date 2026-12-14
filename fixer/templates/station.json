@@ -14,7 +14,6 @@
   "kernel/jscompat",
   "kernel/json"
  ],
- "found": [],
  "from": {
   "repo": "clean-meridian",
   "path": "apps/parallel/web/meridian-repair.js",

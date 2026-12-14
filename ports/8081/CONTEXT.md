@@ -11,7 +11,6 @@ Main model, seat 2: the Fixer's first line and its adapters; with 8080 it carrie
 
 - apps/chat/web/ports-page.js (role, label)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

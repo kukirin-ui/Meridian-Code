@@ -7,25 +7,6 @@
  "state": "built",
  "purpose": "what Android and Termux give: device actions.",
  "after": [],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
-   "symbols": [
-    "clip",
-    "haptic",
-    "hideKeyboard"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/B.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/Z.smali"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

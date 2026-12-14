@@ -1,5 +1,5 @@
 {
- "_doc": "Chat's www/: file name in the app -> where it lives in this repository. The page's files were placed by tools/place_web.py (commit 763ffad); since then this list is kept by hand: a new file the page loads, or a script it installs into Termux (engine/...), is added here.",
+ "_doc": "Chat's www/: file name in the app -> where it lives in this repository. The page's files were placed from the old apps in commit 763ffad; this list is kept by hand: a new file the page loads, or a script it installs into Termux (engine/...), is added here.",
  "www": {
   "adapters-page.js": "engine/adapter-manager/web/adapters-page.js",
   "autotune.js": "engine/bench-runner/web/autotune.js",

@@ -12,7 +12,6 @@
   "sbfl",
   "kernel/json"
  ],
- "found": [],
  "from": {
   "repo": "clean-meridian",
   "path": "apps/parallel/web/meridian-struct.js",

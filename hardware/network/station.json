@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "The phone's network as Gaming shows it: transport and signal bars, the network's name, its posture (VPN, links, DNS, addresses, listening ports) (NetRead). Taken out of Gaming's GamingRead unchanged; GamingRead asks it.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

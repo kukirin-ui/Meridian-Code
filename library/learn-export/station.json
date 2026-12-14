@@ -16,16 +16,6 @@
   "front/chat-kit",
   "kernel/page"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/LearnExport.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/test/java/com/meridian/core/mind/LearnExportTest.java"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

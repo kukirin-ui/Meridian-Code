@@ -16,12 +16,6 @@
   "front/chat-kit",
   "kernel/page"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/speed-predict.js"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

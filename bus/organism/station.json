@@ -7,16 +7,6 @@
  "state": "built",
  "purpose": "Core's knowledge of the whole system: every function once (its station), where it runs, what it needs and who needs it, generated from the stations themselves.",
  "after": [],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Organism.java",
-   "symbols": [
-    "NODES",
-    "EDGES"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

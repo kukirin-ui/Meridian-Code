@@ -7,21 +7,6 @@
  "state": "merged",
  "purpose": "The order a job falls back in when a world is down or busy.",
  "after": [],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "docs/ports.json",
-   "json": "models.jobs"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/chat.js",
-   "symbols": [
-    "SEAT1_DOWN",
-    "coreAnswerNow"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

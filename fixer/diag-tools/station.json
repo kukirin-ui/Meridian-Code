@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "The two read-only tools Parallel's Diagnose writes into Termux: analyze.py runs the code analysers that are installed on a project folder, monitor.py reads the phone's state (memory, storage, temperature, battery, Termux processes and logs); nothing is changed.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

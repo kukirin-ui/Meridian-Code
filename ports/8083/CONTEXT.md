@@ -12,7 +12,6 @@ The GPU build's port: a small model on the GPU.
 
 - docs/ports.json (models.servers.8083)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

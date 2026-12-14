@@ -22,7 +22,6 @@ in RAM):
 - apps/chat/web/autotune.js (args, smeLine, script, parseOne, score, groups, ubs, placements, grid, more, job, runAll)
 - apps/chat/web/port-windows.js (askScript, propsScript)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

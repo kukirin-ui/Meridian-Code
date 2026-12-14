@@ -10,22 +10,6 @@
   "engine/router",
   "bus/ports"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/GamePosture.java",
-   "symbols": [
-    "GamePosture"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/test/java/com/meridian/core/work/GamePostureTest.java",
-   "symbols": [
-    "GamePostureTest"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

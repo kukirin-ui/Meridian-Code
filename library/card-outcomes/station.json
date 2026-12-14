@@ -7,7 +7,6 @@
  "state": "merged",
  "purpose": "Core's knowledge: card outcomes.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

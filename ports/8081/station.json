@@ -10,16 +10,6 @@
   "engine/port-preset",
   "engine/start-port"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/ports-page.js",
-   "symbols": [
-    "role",
-    "label"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

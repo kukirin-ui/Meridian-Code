@@ -17,7 +17,6 @@
   "phone/net-switch",
   "phone/termux-jobs"
  ],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

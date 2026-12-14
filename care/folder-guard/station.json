@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "Every folder holds only what its rules allow: walks the phone's ~/.meridian (or any tree), reports what is missing and what does not belong. Reports, never deletes.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

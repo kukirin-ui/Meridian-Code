@@ -8,7 +8,6 @@ The vectors of every card, and the cosine search over them.
 
 - knowledge/pack/vector-search-server.py (Index)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

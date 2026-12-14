@@ -16,56 +16,6 @@
   "kernel/text",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/chat.js",
-   "symbols": [
-    "meshTune",
-    "meshTuneFor",
-    "portTune",
-    "samplingFor"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/model-cards.js"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/tweaks-pro.js",
-   "symbols": [
-    "RUN_KEYS",
-    "saved",
-    "capture",
-    "apply",
-    "clean"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/autotune.js",
-   "symbols": [
-    "fitCtx",
-    "layers",
-    "nglOf",
-    "coresMask"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/ports-page.js",
-   "symbols": [
-    "PORTS",
-    "DEF",
-    "syncExtra",
-    "addPort",
-    "removePort",
-    "nextFree",
-    "known"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

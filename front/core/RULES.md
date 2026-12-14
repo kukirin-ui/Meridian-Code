@@ -9,7 +9,7 @@ What this station must always and never do, and what checks each rule.
 2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
    Checked by: tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
 3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
-   Checked by: tools/coverage.py and this station's tests.
+   Checked by: this station's tests.
 4. One family app: its manifest, its page and the stations it needs. No second copy of a rule.  
    Checked by: tools/check/check.py (one class in one place) and the app's build.
 
