@@ -39,6 +39,17 @@ public final class Pool<C> {
 
     public static final long SLOW_MS = 50, LOCK_LIMIT_MS = 10_000;
 
+    /** fewest and most reader connections per database file */
+    public static final int MIN_READERS = 3, MAX_READERS = 6;
+
+    /**
+     * How many reader connections one file gets on a phone with this many CPUs: half of them, never fewer than 3 (the
+     * Android framework's own WAL pool is 4 connections, one primary and 3 more: SQLiteGlobal.getWALConnectionPoolSize,
+     * resource db_connection_pool_size 4) and never more than 6. More readers than cores only queue on the CPU, and each
+     * connection may hold up to 2000 KiB of page cache (SQLite's default cache_size -2000), four files over.
+     */
+    public static int readerCount(int cpus) { return Math.max(MIN_READERS, Math.min(MAX_READERS, cpus / 2)); }
+
     private final String name;
     private final int rank;
     private final C writer;

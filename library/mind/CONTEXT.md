@@ -37,7 +37,7 @@ src/android (compiled with Core's app; androidx.sqlite's bundled SQLite, station
 Core's knowledge was one file under one lock: every app's search waited for any write and for the mirror's rebuild. Now
 `Split` names four databases by owner, in lock order: learning (episodes, learned cards), fixes (the fix library),
 knowledge (the Mind) and ledger (Trust Ledger, proofs). `AndroidDb.get(ctx, name)` opens each through `kernel/db` `Pool`:
-one writer and three readers (`PRAGMA query_only=1`), WAL, `busy_timeout` 5 s, `synchronous` NORMAL (the ledger FULL:
+one writer and half-the-CPUs readers, 3 to 6 (`Pool.readerCount`; `PRAGMA query_only=1`), WAL, `busy_timeout` 5 s, `synchronous` NORMAL (the ledger FULL:
 it is the record of everything). Reads run on readers, never waiting for a write; `MindApi.add(method, db, fn)` marks
 the methods that read and then change, which hold that database's writer. A write may reach down the order (an episode's
 outcome teaches the Mind, which records in the ledger), never up: the pool refuses it at once. The first start splits the

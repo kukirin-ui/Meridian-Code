@@ -108,6 +108,17 @@ public final class PoolTest {
         ex.shutdown();
     }
 
+    @Test public void readersFollowTheCpusWithinTheirLimits() {
+        assertEquals("a 2-core phone still gets the framework's 3", 3, Pool.readerCount(2));
+        assertEquals(3, Pool.readerCount(6));
+        assertEquals("an 8-core phone: half of the cores", 4, Pool.readerCount(8));
+        assertEquals(5, Pool.readerCount(10));
+        assertEquals("no more than 6 however many cores", 6, Pool.readerCount(64));
+        assertEquals("a nonsense count still gives the least", Pool.MIN_READERS, Pool.readerCount(0));
+        assertEquals(Pool.MIN_READERS, Pool.readerCount(-4));
+        for (int cpus = 2; cpus <= 64; cpus++) assertTrue(Pool.readerCount(cpus) >= Pool.readerCount(cpus - 1));
+    }
+
     @Test public void theLockOrderIsKeptAcrossDatabases() {
         Pool<Conn> learning = pool("learning", 1, new Conn("l")), knowledge = pool("knowledge", 2, new Conn("k")), ledger = pool("ledger", 3, new Conn("g"));
         /* learning -> knowledge -> ledger: allowed, and the same again inside */

@@ -20,7 +20,7 @@ import meridian.library.mind.Split;
 /**
  * Core's knowledge on the phone (2026-12-13): four databases, each with its owner (library/mind Split: learning, fixes,
  * knowledge, ledger), on androidx's bundled SQLite (it has FTS5; Android's own SQLite has not). Each file has one writer
- * and three readers (kernel/db Pool), in WAL mode with a busy timeout, so a read never waits for a write and a write to
+ * and a few readers (kernel/db Pool.readerCount: half the CPUs, 3 to 6), in WAL mode with a busy timeout, so a read never waits for a write and a write to
  * one database never stops another. synchronous=NORMAL, except the ledger: FULL, it is the record of everything.
  * The bundled SQLite's connections are not thread-safe; the pool gives each to one thread at a time.
  *
@@ -32,7 +32,8 @@ import meridian.library.mind.Split;
 public final class AndroidDb implements Db {
     private static final Map<String, AndroidDb> OPEN = new LinkedHashMap<>();
     private static volatile String splitState = "";   /* "" not yet, "split", "legacy: why", "fresh" */
-    private static final int READERS = 3;
+    /** reader connections per database file: half the CPUs, 3 to 6 (kernel/db Pool.readerCount, with the sources) */
+    private static final int READERS = Pool.readerCount(Runtime.getRuntime().availableProcessors());
     private static final String DONE = "meridian-db-split.done", BACKUP = Split.OLD + ".pre-split";
 
     private final Pool<SQLiteConnection> pool;
@@ -57,6 +58,9 @@ public final class AndroidDb implements Db {
         OPEN.put(name, d);
         return d;
     }
+
+    /** reader connections each database has */
+    public static int readers() { return READERS; }
 
     /** how the split went: "split", "fresh" (a new phone: no old file), or "legacy: why" (still on the old file) */
     public static String split() { return splitState; }
