@@ -237,8 +237,8 @@ public final class Elevation {
                         if (cb != null) cb.onResult(false, reason);
                     }
                 });
-            } catch (Exception e) {
-                String msg = String.valueOf(e.getMessage());
+            } catch (Throwable e) {   /* Throwable: a missing class or native library (an Error) ended Core during pairing; now it is reported */
+                String msg = e.getClass().getSimpleName() + ": " + e.getMessage();
                 notifyState(state, msg);
                 if (cb != null) cb.onResult(false, msg);
             }

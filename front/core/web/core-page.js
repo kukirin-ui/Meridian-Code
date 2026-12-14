@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -678,35 +678,22 @@
       + '<button type="button" data-key="back"><kbd>◀</kbd>Back</button>'
       + '<button type="button" data-key="mode"><kbd>F7</kbd>' + (mode === "ez" ? "Advanced" : "EZ Mode") + "</button>"
       + '<button type="button" data-key="exit"><kbd>F10</kbd>Save &amp; Exit</button></div></footer>';
-    return h + navHtml();
+    return h;
   }
-  /* N (2026-12-13): the family's one bottom menu (front/theme meridian-nav.css). Each tab opens a page Core already has:
-     Home is EZ Mode, Models the Boot tab's model ports, Health, Aurora, and Settings the Look page. */
-  var NAV = [
-    ["home", "Home", '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'],
-    ["boot", "Models", '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'],
-    ["health", "Health", '<path d="M3 12h4l2-5 4 10 2-5h6"/>'],
-    ["aurora", "Aurora", '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'],
-    ["look", "Settings", '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>']
-  ];
-  function navTab() {
-    if (mode === "ez") return "home";
-    if (panel === "boot") return "boot";
-    if (panel === "health" || panel === "survival") return "health";
-    if (panel === "aurora") return "aurora";
-    if (/^(look|theme|setup|care|learn|net|security)$/.test(panel)) return "look";
-    return "home";
-  }
-  function navHtml() {
-    var on = navTab();
-    return '<nav class="mf-nav mf-flow" aria-label="Main">' + NAV.map(function (t) {
-      return '<button type="button" data-nav-ui="' + t[0] + '"' + (on === t[0] ? ' class="on" aria-current="page"' : "") + ' aria-label="' + t[1] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + t[2] + "</svg><span>" + esc(t[1]) + "</span></button>";
-    }).join("") + "</nav>";
-  }
+  /* 2026-12-14: no bottom menu in Core. Its five tabs (Home, Models, Health, Aurora, Settings) only repeated the top tabs and
+     the EZ/ADV switch, so Core has one menu: the tabs at the top, with EZ/ADV beside them. */
   function draw() {
     var root = W.document && W.document.getElementById ? W.document.getElementById("page") : null;
     if (!root || !W.MeridianTW) return;
+    /* a redraw keeps where the page and the tab strip were scrolled, while the panel stays the same; before, every redraw
+       (Boot's ports report every few seconds) threw the page back to the top, so it could not be scrolled */
+    var oldMain = root.querySelector ? root.querySelector(".u-main") : null, oldTabs = root.querySelector ? root.querySelector(".u-tabs") : null;
+    var keep = drawnPanel === mode + ":" + panel, y = keep && oldMain ? oldMain.scrollTop : 0, x = oldTabs ? oldTabs.scrollLeft : 0;
     root.innerHTML = frame(body());
+    drawnPanel = mode + ":" + panel;
+    var newMain = root.querySelector ? root.querySelector(".u-main") : null, newTabs = root.querySelector ? root.querySelector(".u-tabs") : null;
+    if (newMain && y) newMain.scrollTop = y;
+    if (newTabs && x) newTabs.scrollLeft = x;
     paint();
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
   }
@@ -816,7 +803,6 @@
     if (!b || b.disabled) return;
     var at = function (n) { return b.getAttribute(n); };
     if (b.hasAttribute("data-mode-ui")) { mode = at("data-mode-ui"); note = ""; draw(); return; }
-    if (b.hasAttribute("data-nav-ui")) { var nv = at("data-nav-ui"); if (nv === "home") { mode = "ez"; panel = "main"; note = ""; stopWatch(); draw(); } else show(nv); return; }
     if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) show(t[2][0][0]); return; }
     if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }
     if (b.hasAttribute("data-go")) { show(at("data-go")); return; }

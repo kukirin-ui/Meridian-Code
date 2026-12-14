@@ -109,8 +109,8 @@ public final class SystemBars {
             if (v == null || Build.VERSION.SDK_INT < 30) return;
             WindowInsets src = source(v, in);
             if (src == null) return;
-            int types = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
-            Insets bars = src.getInsets(types);
+            /* the bars only: with them hidden the page reaches the top edge; padding for the camera cutout left a black band */
+            Insets bars = src.getInsets(WindowInsets.Type.systemBars());
             int ime = src.getInsets(WindowInsets.Type.ime()).bottom;
             int[] p = PageInset.of(bars.left, bars.top, bars.right, bars.bottom, ime);
             if (v.getPaddingLeft() != p[0] || v.getPaddingTop() != p[1] || v.getPaddingRight() != p[2] || v.getPaddingBottom() != p[3]) v.setPadding(p[0], p[1], p[2], p[3]);

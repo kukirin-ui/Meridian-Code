@@ -45,7 +45,7 @@ ok((nav.match(/data-xnav=/g) || []).length === 4 && /data-xnav="chat" class="on"
 a.run("xsheet = 'lab'"); ok(/data-xnav="phone" class="on"/.test(String(a.run("navHtml()"))), "Chat: Model Lab lights Models");
 a.run("xsheet = 'tfiles'"); ok(/data-xnav="files" class="on"/.test(String(a.run("navHtml()"))), "Chat: Storage lights Files");
 const core = read("front/core/web/core-page.js");
-ok(/\["home", "Home"[\s\S]*\["boot", "Models"[\s\S]*\["health", "Health"[\s\S]*\["aurora", "Aurora"[\s\S]*\["look", "Settings"/.test(core) && /return h \+ navHtml\(\);/.test(core), "Core: Home, Models, Health, Aurora, Settings under its footer");
+ok(!/navHtml|data-nav-ui|mf-nav/.test(core) && /return h;/.test(core), "Core has one menu, the tabs at the top: no bottom menu repeating them");
 const chat = read("front/chat/web/chat-front-chat.js");
 ok(/x-pillbox[\s\S]{0,600}id="xplus"[\s\S]{0,300}<div class="x-field"><textarea id="draft"[\s\S]{0,600}id="xwave"[\s\S]{0,400}id="xmic"[\s\S]{0,300}id="stop"[\s\S]{0,300}id="send"/.test(chat), "Chat's pill box: + | field (with the voice wave) | microphone | Stop or Send");
 ok(/id="xtools"/.test(chat), "the project button is still there");

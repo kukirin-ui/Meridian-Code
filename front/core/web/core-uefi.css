@@ -119,12 +119,12 @@ canvas.u-graph { display: block; width: 100%; height: 64px; margin-top: 6px; }
 html[data-uefi] .tw-t { margin: 10px 0 2px; }
 html[data-uefi] .tw-t b { border: 0; clip-path: none; background: none; padding: 0; color: var(--u-a); letter-spacing: .16em; font-size: 10.5px; }
 html[data-uefi] .tw-t b::before { content: "▸ "; }
-html[data-uefi] .tw-opt { background: transparent; border: 0; border-bottom: 1px dashed var(--u-line); border-radius: 0; padding: 7px 2px; }
+html[data-uefi] .tw-opt { background: transparent; border: 0; border-bottom: 1px dashed var(--u-line); border-radius: 0; padding: 7px 2px 7px 14px; }   /* 14 px: the text keeps clear of its glow line */
 html[data-uefi] .tw-opt .tw-l b { font-weight: 600; font-size: 12.5px; color: var(--u-fg); }
 html[data-uefi] .tw-opt .tw-l span { font-family: var(--u-mono); font-size: 11.5px; color: var(--u-mut); }
 html[data-uefi] .tw-b { border-radius: 0; border: 1px solid var(--u-line2); background: transparent; color: var(--u-fg); font: 700 10.5px/1 var(--u-sans); letter-spacing: .1em; text-transform: uppercase; padding: 8px 10px; }
 html[data-uefi] .tw-b.pri { background: var(--u-sel); border-color: var(--u-a); color: var(--u-a); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--u-a) 25%, transparent), 0 0 12px -6px var(--u-a); }
-html[data-uefi] .tw-find { background: var(--u-panel); border: 1px solid var(--u-line); border-left: 2px solid var(--u-warn); border-radius: 0; }
+html[data-uefi] .tw-find { background: var(--u-panel); border: 1px solid var(--u-line); border-left: 1px solid var(--u-line); border-radius: 0; }   /* no yellow bar: the item's own glow line marks it */
 html[data-uefi] .tw-stat { border-radius: 0; font-family: var(--u-mono); font-size: 11.5px; background: transparent; border: 1px solid var(--u-line); }
 html[data-uefi] .tw-pre { background: color-mix(in srgb, var(--u-bg) 70%, #000); border: 1px solid var(--u-line); border-radius: 0; font: 11px/1.45 var(--u-mono); }
 html[data-uefi] .tw-seg { border-radius: 0; border: 1px solid var(--u-line2); }
