@@ -945,12 +945,37 @@
     if (W.MeridianData || !bridge()) return;
     W.MeridianData = { pub: function (port, json) { return MeridianCore.call("data.pub", JSON.stringify({ port: port, v: json })); } };
   }
+  /* CSS zoom on the page (core-uefi.css --z) swallows a drag on Android's WebView, so the middle does not scroll.
+     The drag is applied here. A field still takes its own touch. */
+  function armScroll() {
+    var page = W.document.getElementById("page");
+    if (!page || page._uScroll) return;
+    page._uScroll = true;
+    var box = null, y0 = 0, top0 = 0;
+    page.addEventListener("touchstart", function (e) {
+      var m = e.target && e.target.closest && e.target.closest(".u-main");
+      if (!m || !e.touches || !e.touches[0]) { box = null; return; }
+      box = m; y0 = e.touches[0].clientY; top0 = m.scrollTop;
+    }, { passive: true });
+    page.addEventListener("touchmove", function (e) {
+      if (!box || !e.touches || !e.touches[0]) return;
+      var tag = e.target && e.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      var max = box.scrollHeight - box.clientHeight;
+      if (max < 1) return;
+      var next = top0 + (y0 - e.touches[0].clientY);
+      if (next < 0) next = 0; else if (next > max) next = max;
+      box.scrollTop = next;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+  }
   function boot() {
     dataShim();
     var first = firstPanel(call("setup.state", {}));
     if (first === "setup") { mode = "adv"; panel = "setup"; } else { mode = "ez"; panel = "main"; }
     applyLook();
     if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); W.document.addEventListener("input", onInput); W.document.addEventListener("change", onInput); }
+    armScroll();
     draw();
     startLive();
   }
