@@ -32,6 +32,7 @@ import meridian.kernel.tasks.Tasks;
 import meridian.bus.ports.PortRules;
 import meridian.core.settings.Suite;
 import meridian.core.work.TermuxStream;
+import meridian.core.work.WorkJob;
 import meridian.core.work.WorkRecord;
 import meridian.engine.memory.Fit;
 import meridian.engine.residency.PortFit;
@@ -67,6 +68,8 @@ public class WorkService extends Service {
      *  counted (Tasks.stats, in Survival's report) so the numbers can be set from what the phone shows. */
     static final int JOB_THREADS = 16, JOB_LINE = 32;
     private Tasks.Pool pool;
+    /** the newest start: the service stops only if no start came after the one that ended the last job */
+    private volatile int lastStart;
     private static final Map<String, HttpURLConnection> LIVE = new ConcurrentHashMap<>();
     static final Map<String, String> RUNNING = new ConcurrentHashMap<>();   // app:id -> label
     private static WorkService self;
@@ -86,10 +89,22 @@ public class WorkService extends Service {
 
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public void onCreate() { super.onCreate(); self = this; watch = new GameWatch(this); pool = Tasks.pool("core.work", JOB_THREADS, JOB_LINE); }
-    @Override public void onDestroy() { if (watch.running()) watch.set(false); for (String a : Leases.TASKS.keySet()) Leases.drop(this, a); self = null; pool.stop(); super.onDestroy(); }
+    /** Android ends the service: every job still waiting in line or still running ends now, with an error its page
+     *  sees (WorkJob.leftovers), so no page waits for an answer that never comes */
+    @Override public void onDestroy() {
+        if (watch.running()) watch.set(false);
+        for (String a : Leases.TASKS.keySet()) Leases.drop(this, a);
+        self = null;
+        for (String[] j : WorkJob.leftovers(pool.stop(), new java.util.HashSet<>(RUNNING.keySet()))) {
+            RUNNING.remove(WorkJob.key(j[0], j[1]));
+            put(this, j[0], j[1], "error", "termux", "", 0, "Core stopped before this job ended. Start it again.", 0);
+        }
+        super.onDestroy();
+    }
 
     @Override
     public int onStartCommand(Intent in, int flags, int startId) {
+        lastStart = startId;
         foreground("Meridian Core is working");
         if (in == null || !ACTION.equals(in.getAction())) { done(); return START_NOT_STICKY; }
         String kind = str(in, "kind"), app = clean(str(in, "app")), id = clean(str(in, "id"));
@@ -144,12 +159,13 @@ public class WorkService extends Service {
 
     /** stays in the foreground while work runs; stops when none is left */
     private void done() {
+        if (self != this) return;   /* ended already (onDestroy answered what was left) */
         if (!RUNNING.isEmpty() || watch.running() || PhoneReader.on() || !Leases.TASKS.isEmpty()) {
             foreground(!Leases.TASKS.isEmpty() ? Leases.text() : RUNNING.isEmpty() ? (watch.running() ? "Watching game profiles" : "Reading the phone") : RUNNING.values().iterator().next());
             return;
         }
-        try { stopForeground(Service.STOP_FOREGROUND_REMOVE); } catch (Throwable ignored) { }
-        stopSelf();
+        /* stopSelfResult: a start that came in meanwhile (its job not begun yet) keeps the service, and its job */
+        if (stopSelfResult(lastStart)) { try { stopForeground(Service.STOP_FOREGROUND_REMOVE); } catch (Throwable ignored) { } }
     }
 
     private int icon() { int i = getResources().getIdentifier("ic_stat_meridian", "drawable", getPackageName()); return i != 0 ? i : getApplicationInfo().icon; }
@@ -642,7 +658,7 @@ public class WorkService extends Service {
 
     /** a job's work on Core's job threads; a full line ends the job at once with the reason */
     private void go(String app, String id, Runnable work) {
-        String full = pool.run(work);
+        String full = pool.run(new WorkJob(app, id, work));
         if (full != null) fail(app, id, "Core is busy: " + full);
     }
 
