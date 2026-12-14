@@ -37,7 +37,8 @@ AREA_FILES = ("AGENTS.md", "RULES.md", "ROADMAP.md", "ORDER")
 
 
 def areas():
-    ignored = {"tools", "gradle", "atlas", "models", "docs", "build"}   # build: Gradle's own output at the root, never an area
+    # build: Gradle's own output at the root; native: the Rust workspace (kernel/rust's library), its own rules below
+    ignored = {"tools", "gradle", "atlas", "models", "docs", "build", "native"}
     for a in sorted(os.listdir(ROOT)):
         p = os.path.join(ROOT, a)
         if os.path.isdir(p) and not a.startswith(".") and a not in ignored:
@@ -102,6 +103,15 @@ def main():
     # Core's Boot list: the same port.json, preset.env, model.json and jobs.json the stations own
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build", "topology_assets.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # native/: the Rust workspace, the one top-level folder that is code but no area; no reference copies and no Kotlin
+    nat = os.path.join(ROOT, "native")
+    if os.path.isdir(nat):
+        for dp, dn, fn in os.walk(nat):
+            dn[:] = [d for d in dn if d != "target" or dp != nat]   # cargo's own output
+            for d in dn:
+                if d == "found": errs.append(os.path.relpath(os.path.join(dp, d), ROOT) + ": native/ holds no found/ copies")
+            for f in fn:
+                if f.endswith((".kt", ".kts")): errs.append(os.path.relpath(os.path.join(dp, f), ROOT) + ": native/ holds no Kotlin")
     # each app's workflow builds again only when one of its own inputs changes (.github/workflows/<app>.yml on.push.paths)
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "ci_paths.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())

@@ -24,7 +24,7 @@ function web(name) {
   if (!index) {
     index = {};
     for (const area of fs.readdirSync(ROOT, { withFileTypes: true })) {
-      if (!area.isDirectory() || ["tools", "docs", "atlas", "gradle", "models", "build"].includes(area.name) || area.name.startsWith(".")) continue;
+      if (!area.isDirectory() || ["tools", "docs", "atlas", "gradle", "models", "build", "native"].includes(area.name) || area.name.startsWith(".")) continue;
       for (const st of fs.readdirSync(path.join(ROOT, area.name), { withFileTypes: true })) {
         const w = path.join(ROOT, area.name, st.name, "web");
         if (!st.isDirectory() || !fs.existsSync(w)) continue;

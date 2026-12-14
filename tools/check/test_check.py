@@ -22,6 +22,11 @@ def sh(args, cwd, check=True):
     return subprocess.run(args, cwd=cwd, capture_output=True, text=True, check=check)
 
 
+def write_file(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w", encoding="utf-8").write(text)
+
+
 def drop_line(path, line):
     text = open(path, encoding="utf-8").read()
     assert line + "\n" in text, line
@@ -98,6 +103,8 @@ def cases(root):
         ("a function written twice", lambda: [open(os.path.join(root, "kernel", d, "src", "main", "java", "meridian", "kernel", d, c + ".java"), "w").write(TWICE % (d, c)) for d, c in (("text", "ZzA"), ("json", "ZzB"))], "written twice: twice"),
         ("a stale atlas", lambda: edit_json(os.path.join(root, "bus", "organism", "conf", "atlas.json"), lambda d: d["areas"]["care"].update(what="changed")), "docs/ATLAS.md is stale"),
         ("a stale workflow filter", lambda: drop_line(os.path.join(root, ".github", "workflows", "gaming.yml"), "      - 'front/gaming/**'"), "ci_paths: out of date"),
+        ("Kotlin in native/", lambda: write_file(os.path.join(root, "native", "crates", "x", "Bad.kt"), "class Bad\n"), "native/ holds no Kotlin"),
+        ("a found/ copy in native/", lambda: write_file(os.path.join(root, "native", "crates", "x", "found", "old.rs"), "fn old() {}\n"), "native/ holds no found/ copies"),
     ]
 
 
