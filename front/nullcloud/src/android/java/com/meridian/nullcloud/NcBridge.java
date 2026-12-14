@@ -477,11 +477,21 @@ public final class NcBridge {
             v.put("_display_name", name);
             v.put("mime_type", name.endsWith(".md") ? "text/markdown" : "text/plain");
             v.put("relative_path", "Download/NullCloud");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             Uri u = a.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (u == null) return "err:no storage";
-            OutputStream os = a.getContentResolver().openOutputStream(u);
-            os.write((text == null ? "" : text).getBytes("UTF-8"));
-            os.close();
+            /* the row exists before the bytes do (pending, so no other app sees it half written); a write that fails takes it
+               back out of Downloads, a finished one is published */
+            try (OutputStream os = a.getContentResolver().openOutputStream(u)) {
+                if (os == null) throw new java.io.IOException("no stream for " + u);
+                os.write((text == null ? "" : text).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (java.io.IOException | RuntimeException e) {
+                try { a.getContentResolver().delete(u, null, null); } catch (RuntimeException gone) { android.util.Log.w("NcBridge", "could not remove the unfinished " + u, gone); }
+                throw e;
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            a.getContentResolver().update(u, done, null, null);
             return "Download/NullCloud/" + name;
         } catch (Throwable t) {
             return "err:" + t.getMessage();
