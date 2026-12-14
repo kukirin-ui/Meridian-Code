@@ -25,6 +25,8 @@ it while threads were still allowed.
 - `nullcloud.bridge` (front/nullcloud NullShell): 4 threads, 16 waiting; each screen takes one hold
   (`Tasks.take`) and gives it back when destroyed (`release`); the pool stops when the last screen lets go, so an old
   screen that ends after a new one started never stops the new one's pool.
+- `lab.vm.work` 1 thread, 4 waiting; `lab.vm.events` 1, 16; `lab.vm.streams` 4, 1 (lab/vm VmLab, Parallel's
+  process): the downloads, boots and stops in order, AVF's callbacks, and each VM's console and log readers.
 
 `stop()` gives back the tasks that were still waiting and never ran, so their owner can answer whoever waits for them
 (Core's WorkService ends each with an error, core/work WorkJob).

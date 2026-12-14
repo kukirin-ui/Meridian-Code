@@ -1,0 +1,4 @@
+#!/bin/sh
+# vm run
+echo "APP vm: Parallel's Android VM lab runs inside Parallel (Labs › Android VM)"
+exit 0

@@ -1826,6 +1826,22 @@
    "category": "processor"
   },
   {
+   "id": "lab/vm",
+   "name": "Android VM",
+   "kind": "service",
+   "state": "built",
+   "home": "parallel",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Parallel's Android VM lab, phase 0: whether this phone runs a virtual machine through Android's own Virtualization Framework (AVF), the two permissions granted through Meridian Core after you confirm, and a small Linux VM (Alpine's virt kernel and initramfs, downloaded and checked by SHA-256) booted with its console on the Labs tab.",
+   "depends": [
+    "kernel/json",
+    "kernel/tasks"
+   ],
+   "category": "processor"
+  },
+  {
    "id": "lang/translate",
    "name": "Translate",
    "kind": "service",
@@ -3652,6 +3668,14 @@
   [
    "kernel/unify",
    "kernel/text"
+  ],
+  [
+   "lab/vm",
+   "kernel/json"
+  ],
+  [
+   "lab/vm",
+   "kernel/tasks"
   ],
   [
    "lang/translate",

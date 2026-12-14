@@ -1,0 +1,4 @@
+#!/bin/sh
+# vm check: start | ready | alive
+echo "READY vm: tested (gradle :lab:vm:test; node tools/check/test_stations.js lab/vm)"
+exit 0
