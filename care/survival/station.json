@@ -14,7 +14,8 @@
   "core/ledger",
   "core/constitution",
   "care/pulse",
-  "bus/ports"
+  "bus/ports",
+  "kernel/tasks"
  ],
  "found": [
   {

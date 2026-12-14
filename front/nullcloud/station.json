@@ -12,7 +12,8 @@
   "phone/device-actions",
   "fetch/download",
   "fetch/pdf",
-  "fetch/studio"
+  "fetch/studio",
+  "kernel/tasks"
  ],
  "web_after": [
   "fixer/flow",

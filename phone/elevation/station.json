@@ -6,7 +6,9 @@
  "kind": "service",
  "state": "built",
  "purpose": "Shell rights for the family without root: Core pairs with the phone's own wireless debugging once, starts a helper process as the shell user and gives family apps a guarded Binder API (run, force-stop, dumpsys, settings, game mode, app priority).",
- "after": [],
+ "after": [
+  "kernel/tasks"
+ ],
  "web_after": [
   "bus/ports"
  ],

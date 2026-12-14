@@ -1,7 +1,7 @@
 # Kernel
 
 <!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
-14 stations: 14 built. The full list with evidence is in docs/INVENTORY.md.
+15 stations: 15 built. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
 The suite's shared learning and decision primitives, written once and used by every other area: trust and its scope,

@@ -68,6 +68,7 @@ on:
       - 'kernel/json/**'
       - 'kernel/page/**'
       - 'kernel/proof/**'
+      - 'kernel/tasks/**'
       - 'kernel/text/**'
       - 'kernel/trust/**'
       - 'lang/translate/**'

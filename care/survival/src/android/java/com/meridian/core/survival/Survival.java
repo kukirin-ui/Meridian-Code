@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.StatFs;
 
+
 import com.meridian.core.constitution.ConstitutionApi;
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.ledger.LedgerApi;
@@ -21,6 +22,7 @@ import java.util.Map;
 import meridian.kernel.health.Health;
 import meridian.kernel.health.State;
 import meridian.kernel.json.Json;
+import meridian.kernel.tasks.Tasks;
 
 /**
  * Survival Mode on the phone: Core's state from what it can check (kernel/health), published on tlm.health with its reasons
@@ -70,6 +72,7 @@ public final class Survival {
             o.put("free", (double) free); o.put("total", (double) total); o.put("checked", (double) sp.getLong("checkedAt", 0)); o.put("constitution", con);
             o.put("databases", databases());
             o.put("knowledgeWaits", waits());
+            o.put("tasks", Tasks.stats());   /* Core's thread pools: busy, peak, line, refused (kernel/tasks) */
             FamilyDataProvider.publish(c, "tlm.health", Json.json(o));
             return o;
         } catch (Throwable t) { return new LinkedHashMap<>(); }

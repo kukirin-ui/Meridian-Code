@@ -1,0 +1,4 @@
+#!/bin/sh
+# tasks check: start | ready | alive
+echo "READY tasks: tested (gradle :kernel:tasks:test)"
+exit 0

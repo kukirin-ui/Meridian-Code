@@ -4,4 +4,4 @@ health                             built     care/pulse, kernel/health, kernel/j
 maintenance                        built     kernel/care, kernel/rhythm, kernel/json, library/mind, library/episodes, care/pulse, core/constitution, core/work, bus/ports, care/survival, library/learn-export, care/health, update/setup
 pulse                              built     kernel/json
 supervisor                         built     -
-survival                           built     kernel/health, kernel/json, library/mind, library/mirror, core/ledger, core/constitution, care/pulse, bus/ports
+survival                           built     kernel/health, kernel/json, library/mind, library/mirror, core/ledger, core/constitution, care/pulse, bus/ports, kernel/tasks

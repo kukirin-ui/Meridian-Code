@@ -1,0 +1,4 @@
+#!/bin/sh
+# tasks run
+echo "LIBRARY tasks: used inside the system, nothing to run alone"
+exit 0
