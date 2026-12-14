@@ -37,8 +37,9 @@ jobs:
       - name: Every station with code builds and passes its tests
         run: gradle test --no-daemon
   rust:
-    # the Rust workspace (native/, kernel/rust's library): its tests and clippy. Each step runs only when native/ is
-    # there (hashFiles is not allowed in a job's own if, only in a step's)
+    # the Rust workspace (native/, kernel/rust's library): format, clippy, tests and cargo-deny (licences and known
+    # vulnerabilities, rules in native/deny.toml), on the Rust native/rust-toolchain.toml pins. Each step runs only when
+    # native/ is there (hashFiles is not allowed in a job's own if, only in a step's)
     runs-on: ${{ vars.MF_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
@@ -50,15 +51,26 @@ jobs:
             ~/.cargo
             ~/.rustup
             native/target
-          key: rust-${{ runner.os }}-${{ hashFiles('native/rust-toolchain.toml', 'native/Cargo.lock') }}
-      - name: Rust toolchain for kernel/rust (pinned Rust, Android targets, cargo-ndk)
+          key: rust-checks-${{ runner.os }}-${{ hashFiles('native/rust-toolchain.toml', 'native/Cargo.lock') }}
+      - name: Rust toolchain with rustfmt and cargo-deny
         if: hashFiles('native/Cargo.lock') != ''
-        run: sh tools/build/rust-toolchain.sh
+        run: sh tools/build/rust-toolchain.sh checks
+      - name: Format
+        if: hashFiles('native/Cargo.lock') != ''
+        working-directory: native
+        run: cargo fmt --all --check
+      - name: Clippy, every warning an error
+        if: hashFiles('native/Cargo.lock') != ''
+        working-directory: native
+        run: cargo clippy --locked --all-targets -- -D warnings
       - name: Rust tests
         if: hashFiles('native/Cargo.lock') != ''
         working-directory: native
         run: cargo test --locked
-      - name: Clippy, every warning an error
+      - name: cargo-deny (licences and known vulnerabilities, native/deny.toml)
         if: hashFiles('native/Cargo.lock') != ''
         working-directory: native
-        run: cargo clippy --locked -- -D warnings
+        # cargo-deny only warns and uses its defaults when the config is missing; here that is an error
+        run: |
+          [ -f deny.toml ] || { echo "::error::native/deny.toml is missing: cargo-deny's rules for native/ live there"; exit 1; }
+          cargo deny --locked --config deny.toml check licenses advisories

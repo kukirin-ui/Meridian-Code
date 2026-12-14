@@ -2,7 +2,8 @@
 # The Rust toolchain native/build.sh needs (kernel/rust's libmeridian_jni.so): a pinned stable Rust with the minimal
 # profile and clippy, the three Android targets, and cargo-ndk 4.1.2. Used by CI and by a build machine; safe to run
 # again (whatever is already there is kept).
-#   sh tools/build/rust-toolchain.sh
+#   sh tools/build/rust-toolchain.sh          the build toolchain
+#   sh tools/build/rust-toolchain.sh checks   also rustfmt and cargo-deny 0.22.3 for the check workflow's Rust job
 # rustup itself, when it is not installed yet, comes from the official archive for a pinned rustup version, and the
 # download is checked against the SHA-256 the same official archive publishes next to it (rustup book, "Other
 # installation methods": https://rust-lang.github.io/rustup/installation/other.html). No "curl | sh", no prompts:
@@ -18,6 +19,13 @@ RUST_VERSION=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)
 [ -n "$RUST_VERSION" ] || { echo "rust-toolchain.sh: no channel = \"...\" in $TOML" >&2; exit 1; }
 RUSTUP_VERSION=1.29.1
 CARGO_NDK_VERSION=4.1.2
+CARGO_DENY_VERSION=0.22.3   # crates.io; installed as its README says: cargo install --locked cargo-deny
+CHECKS=0
+case "${1:-}" in
+  "") ;;
+  checks) CHECKS=1 ;;
+  *) echo "rust-toolchain.sh: unknown argument $1 (none, or checks)" >&2; exit 1 ;;
+esac
 TARGETS="aarch64-linux-android armv7-linux-androideabi x86_64-linux-android"
 
 CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
@@ -43,7 +51,11 @@ if ! command -v rustup >/dev/null 2>&1; then
   "$T/rustup-init" -y --no-modify-path --profile minimal --default-toolchain none
 fi
 
-rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy
+if [ "$CHECKS" = 1 ]; then
+  rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy --component rustfmt
+else
+  rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy
+fi
 # the pinned toolchain for this script, and for the later steps of a CI job; a machine's own default is left alone
 RUSTUP_TOOLCHAIN=$RUST_VERSION; export RUSTUP_TOOLCHAIN
 if [ -n "${GITHUB_ENV:-}" ]; then
@@ -56,4 +68,8 @@ rustup target add --toolchain "$RUST_VERSION" $TARGETS
 if [ "$(cargo ndk --version 2>/dev/null | head -n 1 | awk '{print $2}')" != "$CARGO_NDK_VERSION" ]; then
   cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked --force
 fi
+if [ "$CHECKS" = 1 ] && [ "$(cargo deny --version 2>/dev/null | head -n 1 | awk '{print $2}')" != "$CARGO_DENY_VERSION" ]; then
+  cargo install cargo-deny --version "$CARGO_DENY_VERSION" --locked --force
+fi
 rustc --version; cargo --version; cargo ndk --version
+if [ "$CHECKS" = 1 ]; then cargo fmt --version; cargo deny --version; fi
