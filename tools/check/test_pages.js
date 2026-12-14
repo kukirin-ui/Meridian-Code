@@ -158,4 +158,20 @@ test("Start: without Meridian Core Chat starts its own 8080 itself; other ports 
   r = await g.MeridianEngine.start(8081, "PORT='8081'");
   assert.strictEqual(r.ok, false); assert.match(r.out, /^NOCORE/); assert.match(r.why, /Port 8081 needs Meridian Core/); assert.strictEqual(ran.length, 1);
 });
+test("Page policy: each assembled page loads only its own files, loopback servers and the two direct calls Chat makes", function () {
+  const cp = require("child_process"), os = require("os");
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "csp-"));
+  try {
+    cp.execFileSync("python3", [path.join(ROOT, "tools", "build", "assemble_chat.py"), out, "--app", "gaming"], { stdio: "ignore" });
+    const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
+    const m = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/);
+    assert.ok(m, "the page has a policy");
+    const rules = Object.fromEntries(m[1].split(";").map((r) => r.trim().split(/\s+/)).map((r) => [r[0], r.slice(1)]));
+    assert.deepStrictEqual(rules["default-src"], ["'self'"]);
+    assert.deepStrictEqual(rules["connect-src"], ["'self'", "http://127.0.0.1:*", "http://localhost:*", "https://api.github.com", "https://huggingface.co"]);
+    assert.deepStrictEqual(rules["img-src"], ["'self'", "data:", "blob:"]);
+    assert.ok(rules["style-src"].includes("'unsafe-inline'") && !rules["script-src"].includes("'unsafe-inline'"), "inline styles yes, inline scripts only by hash");
+    for (const k of ["object-src", "frame-src", "base-uri"]) assert.deepStrictEqual(rules[k], ["'none'"], k);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
 (async function () { for (const t of later) await t(); console.log(n + " page tests passed"); })().catch(e => { console.error(e); process.exit(1); });
