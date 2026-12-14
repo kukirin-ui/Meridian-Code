@@ -71,7 +71,7 @@ public final class AuralisWake {
     public void reload() { unload(); load(); }
 
     public void attach() { load(); }
-    public void detach() { unload(); lane.shutdown(); try { if (tone != null) tone.release(); } catch (Throwable ignored) { } }
+    public void detach() { unload(); lane.shutdown(); try { if (tone != null) tone.release(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
 
     public void load() {
         lane.execute(() -> {
@@ -98,8 +98,8 @@ public final class AuralisWake {
 
     public void unload() { lane.execute(() -> { unloadNow(); status = "off"; }); }
     private void unloadNow() {
-        try { if (stream != null) stream.release(); } catch (Throwable ignored) { } stream = null;
-        try { if (kws != null) kws.release(); } catch (Throwable ignored) { } kws = null;
+        try { if (stream != null) stream.release(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } stream = null;
+        try { if (kws != null) kws.release(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } kws = null;
     }
 
     private void frame(float[] x, long at) {
@@ -111,11 +111,11 @@ public final class AuralisWake {
             if (!k.getResult(s).keyword.isEmpty()) {
                 k.reset(s); lastAt = at;
                 host.woke(System.currentTimeMillis());
-                try { if (tone == null) tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 35); tone.startTone(ToneGenerator.TONE_PROP_ACK, 120); } catch (Throwable ignored) { }
+                try { if (tone == null) tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 35); tone.startTone(ToneGenerator.TONE_PROP_ACK, 120); } catch (Throwable ignored) { android.util.Log.w("voice.wake", "the tone did not start", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 try {
                     Vibrator v = Build.VERSION.SDK_INT >= 31 ? ctx.getSystemService(VibratorManager.class).getDefaultVibrator() : (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
                     if (v != null) v.vibrate(VibrationEffect.createOneShot(60, 180));
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { android.util.Log.w("voice.wake", "the vibration did not start", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             }
         }
     }

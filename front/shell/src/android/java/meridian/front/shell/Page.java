@@ -22,6 +22,6 @@ public final class Page {
             JSONObject o = new JSONObject().put("type", type);
             for (int i = 0; i + 1 < kv.length; i += 2) o.put(String.valueOf(kv[i]), kv[i + 1]);
             call("window.__meridianEvent&&window.__meridianEvent(" + o + ")");
-        } catch (Exception e) { }
+        } catch (Exception e) { android.util.Log.w("front.shell", "the event was not sent", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 }

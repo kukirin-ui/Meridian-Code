@@ -19,13 +19,13 @@ public final class CoreLink {
     @JavascriptInterface public boolean open() {
         act.runOnUiThread(() -> {
             try { act.startActivity(new Intent("com.meridian.core.ACTION_OPEN_PAIRING").setPackage("com.meridian.core").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-            catch (Exception e) { try { Intent i = act.getPackageManager().getLaunchIntentForPackage("com.meridian.core"); if (i != null) act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception x) { } }
+            catch (Exception e) { try { Intent i = act.getPackageManager().getLaunchIntentForPackage("com.meridian.core"); if (i != null) act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception x) { android.util.Log.w("bus.link", "the screen did not open", x); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
         });
         return core();
     }
 
     @JavascriptInterface public boolean downloads() {
-        act.runOnUiThread(() -> { try { act.startActivity(new Intent("android.intent.action.VIEW_DOWNLOADS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { } });
+        act.runOnUiThread(() -> { try { act.startActivity(new Intent("android.intent.action.VIEW_DOWNLOADS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { android.util.Log.w("bus.link", "the screen did not open", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } });
         return true;
     }
 
@@ -38,7 +38,7 @@ public final class CoreLink {
                 if (c.getInt(1) == 1) return "running";
                 if (c.getInt(0) == 1) return "paired";
             }
-        } catch (Exception e) { }
+        } catch (Exception e) { android.util.Log.w("bus.link", "the row was not read", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return "installed";
     }
 }

@@ -32,7 +32,6 @@ final class KeyPair {
     public void destroy() throws DestroyFailedException {
         try {
             mPrivateKey.destroy();
-        } catch (NoSuchMethodError ignore) {
-        }
+        } catch (NoSuchMethodError ignore) { /* destroy() is missing on this runtime; the key is still dropped with the process. https://developer.android.com/reference/javax/security/auth/Destroyable#destroy() */ }
     }
 }

@@ -86,7 +86,7 @@ public final class PageReader {
         if (h.startsWith("127.") || h.startsWith("10.") || h.startsWith("192.168.") || h.startsWith("169.254.")) return false;
         if (h.startsWith("172.")) {
             String[] p = h.split("\\.");
-            if (p.length > 1) { try { int x = Integer.parseInt(p[1]); if (x >= 16 && x <= 31) return false; } catch (NumberFormatException e) { } }
+            if (p.length > 1) { try { int x = Integer.parseInt(p[1]); if (x >= 16 && x <= 31) return false; } catch (NumberFormatException e) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String) */ } }
         }
         return true;
     }

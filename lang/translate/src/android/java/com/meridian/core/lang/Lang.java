@@ -77,7 +77,7 @@ public final class Lang {
         String tsv = "";
         try (InputStream is = Lang.class.getResourceAsStream("/lang/glossary.tsv")) {
             if (is != null) { ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n; while ((n = is.read(buf)) > 0) b.write(buf, 0, n); tsv = new String(b.toByteArray(), StandardCharsets.UTF_8); }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { /* The read ends when the stream is closed; that exception stops the loop. https://developer.android.com/reference/java/io/FileInputStream#FileInputStream(java.io.File) */ }
         glossary = g = LangText.Glossary.parse(tsv);
         return g;
     }

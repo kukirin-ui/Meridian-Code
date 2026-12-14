@@ -26,7 +26,7 @@ public final class Beats implements Pulse.Store {
                 Object d = ((Map<?, ?>) meridian.kernel.json.Json.parse(env)).get("data");
                 Pulse.Beat b = d == null ? null : Pulse.parse(meridian.kernel.json.Json.json(d));
                 if (b != null) out.put(b.id, b);
-            } catch (RuntimeException ignored) { }
+            } catch (RuntimeException ignored) { android.util.Log.w("care.survival", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         return out;
     }

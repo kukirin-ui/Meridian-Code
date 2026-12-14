@@ -48,7 +48,7 @@ public final class AppWake {
                 Intent i = ac.getPackageManager().getLaunchIntentForPackage(pkg);
                 if (i == null) { log(ac, "open " + app + ": not installed"); return; }
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("meridian.wake", WakeCmd.safe(kind)).putExtra("meridian.from", WakeCmd.safe(from));
-                try { ac.startActivity(i); } catch (Throwable ignored) { }
+                try { ac.startActivity(i); } catch (Throwable ignored) { android.util.Log.w("core.work", "the screen did not open", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 Thread.sleep(1500);
                 if (pkg.equals(Front.app(ac))) { openedByCore.put(app, true); log(ac, "open " + app + " for " + kind + " (Android)"); return; }
                 notice(ac, app, i, from);
@@ -69,7 +69,7 @@ public final class AppWake {
                 Elev.Result r = cmd == null ? null : Elev.run(ac, cmd);
                 openedByCore.remove(app);
                 log(ac, "close " + app + " after its work" + (r != null && r.ok ? "" : " (the helper is not running: Android closes it when memory is needed)"));
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { android.util.Log.w("core.work", "an entry was not removed", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }, "meridian-release").start();
     }
 
@@ -84,7 +84,7 @@ public final class AppWake {
                 .setContentIntent(PendingIntent.getActivity(c, app.hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .setAutoCancel(true).build();
             nm.notify(4400 + Math.abs(app.hashCode() % 50), n);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("core.work", "the notification channel was not created", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     /* the family's event log (evr.log), as Core */
@@ -93,6 +93,6 @@ public final class AppWake {
             android.os.Bundle b = new android.os.Bundle();
             b.putString("v", new org.json.JSONObject().put("what", ("Core " + what).substring(0, Math.min(200, ("Core " + what).length()))).put("level", "info").toString());
             com.meridian.core.data.FamilyDataProvider.handle(c, "log", "port.evr.log", b);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("core.work", "the wake was not handled", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 }

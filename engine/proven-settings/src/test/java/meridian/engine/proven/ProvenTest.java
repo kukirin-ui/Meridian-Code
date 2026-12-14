@@ -79,7 +79,7 @@ public final class ProvenTest {
             Map<String, String> ch = Proven.apply(P8083.with("THREADS", "4"), best.get(0).card);
             assertEquals(Map.of("THREADS", "3"), ch);
             assertTrue(Proven.apply(P8083, best.get(0).card).isEmpty());
-            try { Proven.apply(P8083.with("MODEL", "/x/Other.gguf"), best.get(0).card); fail(); } catch (IllegalArgumentException expected) { }
+            try { Proven.apply(P8083.with("MODEL", "/x/Other.gguf"), best.get(0).card); fail(); } catch (IllegalArgumentException expected) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
         }
     }
 }

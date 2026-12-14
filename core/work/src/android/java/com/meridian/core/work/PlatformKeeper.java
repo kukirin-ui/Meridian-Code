@@ -31,13 +31,13 @@ public final class PlatformKeeper {
     public static void measures(Measures m) { measures = m; }
     private static String measured(Context c) { try { Measures m = measures; String l = m == null ? null : m.lines(c); return l == null ? "" : l; } catch (Throwable t) { return ""; } }
     private static String read(File f) { try { return f.isFile() ? new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : null; } catch (Throwable t) { return null; } }
-    private static void write(File f, String s) { try { Files.write(f.toPath(), s.getBytes(StandardCharsets.UTF_8)); } catch (Throwable t) { } }
+    private static void write(File f, String s) { try { Files.write(f.toPath(), s.getBytes(StandardCharsets.UTF_8)); } catch (Throwable t) { android.util.Log.w("core.work", "the record was not written", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
 
     /** the kept profile, without building: null when there is none yet */
     public static String profile(Context c) {
         String k = kept;
         if (k != null) return k;
-        try { File f = new File(c.getFilesDir(), FILE); if (f.isFile()) kept = k = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8); } catch (Throwable t) { }
+        try { File f = new File(c.getFilesDir(), FILE); if (f.isFile()) kept = k = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8); } catch (Throwable t) { /* The file is not on every phone; a missing node leaves the fallback. https://developer.android.com/reference/java/io/FileInputStream#FileInputStream(java.io.File) */ }
         return k;
     }
 
