@@ -77,6 +77,9 @@ a.c.coreView("platform"); a.c.click("data-platsec", "soc");
 ok(/needs wireless debugging/.test(a.html()), "at app level a row only the shell reads says it needs wireless debugging");
 a.c.coreView("security");
 ok(/Pair device with pairing code/.test(a.html()) && /data-pair="1"/.test(a.html()) && /not paired/.test(a.html()), "Security: wireless debugging, its state and pairing");
+ok(/USB debugging \(port 5555\)/.test(a.html()) && /data-usb="1"/.test(a.html()) && /adb tcpip 5555/.test(a.html()), "Security: USB debugging has its state and a Connect over USB button");
+a.c.click("data-usb");
+ok(/Allow USB debugging\?/.test(a.html()), "Connect over USB says what Android will ask");
 
 p.c.coreView("look");
 p.c.click("data-look-style", "amber"); p.c.click("data-look-scale", "80");

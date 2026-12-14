@@ -191,7 +191,7 @@ public class CoreActivity extends Activity {
                     com.meridian.core.elevation.Elevation e = com.meridian.core.elevation.Elevation.get(c);
                     int st = e.liveState();
                     String mode = e.mode();   /* phone/elevation HelperMode: chosen once when Core starts */
-                    return new JSONObject().put("ok", true).put("state", st).put("paired", e.paired()).put("endpoint", e.endpoint() == null ? "" : e.endpoint())
+                    return new JSONObject().put("ok", true).put("state", st).put("paired", e.paired()).put("usb", e.usbOpen()).put("endpoint", e.endpoint() == null ? "" : e.endpoint())
                         .put("mode", mode == null ? "checking" : mode)
                         .put("words", st == 2 ? ("root".equals(mode) ? "running: Core reads with root rights (uid 0)" : "running: Core reads with shell rights") : st == 1 ? "connected" : st == 0 ? "paired, not connected" : st == -2 ? "not supported on this phone" : "not paired").toString();
                 }
@@ -207,6 +207,12 @@ public class CoreActivity extends Activity {
                     return why.isEmpty() ? "{\"ok\":true}" : no(why);
                 }
                 case "elev.reconnect": com.meridian.core.elevation.Elevation.get(c).reconnect(); return "{\"ok\":true}";
+                /* Connect over USB debugging: adb in TCP mode ("adb tcpip 5555", run once from a computer over USB); Core connects to
+                   127.0.0.1:5555 with its own key, no Wi-Fi and no pairing code. Android asks "Allow USB debugging?" the first time. */
+                case "elev.usb": {
+                    com.meridian.core.elevation.Elevation.get(c).connectUsb();
+                    return new JSONObject().put("ok", true).put("note", com.meridian.core.elevation.Elevation.USB_WAIT).toString();
+                }
                 /* Aurora (voice/aurora Auralis): Core's page asks as Core; "permit" asks Android for the microphone */
                 case "aurora": {
                     String op = a.optString("op");
