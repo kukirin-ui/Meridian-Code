@@ -6,7 +6,7 @@ const fs = require("fs"), path = require("path"), cp = require("child_process");
 const ROOT = path.resolve(__dirname, "..", ".."), only = process.argv[2] || "";
 const tests = [];
 for (const area of fs.readdirSync(ROOT, { withFileTypes: true })) {
-  if (!area.isDirectory() || area.name.startsWith(".") || ["tools", "docs", "atlas", "gradle", "models", "build"].includes(area.name)) continue;
+  if (!area.isDirectory() || area.name.startsWith(".") || ["tools", "docs", "atlas", "gradle", "models", "build", "native"].includes(area.name)) continue;
   for (const st of fs.readdirSync(path.join(ROOT, area.name), { withFileTypes: true })) {
     const d = path.join(ROOT, area.name, st.name, "test");
     if (!st.isDirectory() || !fs.existsSync(d)) continue;

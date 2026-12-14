@@ -22,7 +22,7 @@ import argparse, json, os, re, sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KINDS = ("service", "script", "converter", "store", "endpoint", "rule", "ui", "app")
-SKIP = ("tools", "gradle", "build", "atlas")
+SKIP = ("tools", "gradle", "build", "atlas", "native")
 
 ALL_RULES = [
     ("Uses only the stations named in `after` in station.json.", "Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (import scan, not written yet)."),
