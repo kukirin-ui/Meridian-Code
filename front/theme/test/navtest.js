@@ -17,10 +17,18 @@ ok(!/#[0-9a-f]{3,6}\b(?![^;]*var\()/i.test(css.replace(/var\([^;]*\)/g, "")), "c
 const frame = read("front/theme/web/meridian-frame.css");
 ok(/--mf-lift:/.test(frame) && /:active \{\s*transform: translateY\(1px\) !important; box-shadow: var\(--mf-press\)/.test(frame), "cards and buttons stand off the page and sink when pressed");
 ok(/:is\(p\.sec, \.nmsec, \.pmsec, \.dghead, \.gnhead, \.ghhead, \.x-sec, \.x-sec2, \.tw-t\) \{[^}]*100% 2px no-repeat/.test(frame), "a strong glowing line over every category title");
-ok(/html:root:not\(\[data-mglow="off"\]\)::before/.test(css) && /\[data-mglow="travel"\]/.test(css) && /\[data-mglow="aurora"\]/.test(css) && /mf-still, \[data-motion="reduce"\]\)::before/.test(css), "the glow: breathing by default, travelling, aurora or off; still with motion off");
+ok(/@keyframes ml-run \{ 0% \{ --ml-x: 5%; opacity: 0; \}[^\n]*100% \{ --ml-x: 95%; opacity: 0; \} \}/.test(css) && /@keyframes ml-lap \{ 0% \{ --ml-ang: 0deg; opacity: 0; \}[^\n]*100% \{ --ml-ang: 360deg; opacity: 0; \} \}/.test(css), "every light fades out completely inside its line before the next round: nothing runs off the screen");
+{ const uefi = read("front/core/web/core-uefi.css"), all = [css, frame, uefi].join("\n");
+  const runs = all.match(/animation: ml-(run|lap) var\(--ml-p[^)]*\) linear infinite/g) || [];
+  ok(runs.length === 5 && !/@keyframes (mg-|mf-spin|mf-run|u-spin|u-run)/.test(all) && !/animation-delay/.test(uefi), "one kind of light on one period: the menu, Core's header and boxes, a window's header and edge, no other light and no box of its own phase"); }
+ok(/html:root:root:root \{ animation: none !important; \}/.test(css) && /body :is\(\.win, nav button, \.ico, \.meridian-pulse svg, \.bend, \.copyrule, \.ambient-scan, \.x-orb\),/.test(css) && /\.ambient-mist\)::after \{ animation: none !important; \}/.test(css), "the older lights are switched off in every app (window breathing, Gaming's pulse, Parallel's scan, NullCloud's mist)");
+ok(/html\[data-mglow="off"\]:root/.test(css) && /\.mf-still, \.u-still, \.u-nolights, \[data-motion="reduce"\]/.test(css), "off, and still with motion off");
+{ const mfx = read("front/theme/web/mfx-design.js");
+  ok(!/@keyframes/.test(mfx) && (mfx.match(/animation:ml-(run|lap) var\(--ml-p,6s\) linear infinite/g) || []).length === 2 && /html\.mfx-q\[data-mframe\]:root body \.win::after\{display:none!important\}/.test(mfx), "the design layer has no light of its own: its page rim and header line are the one light, and a framed window shows only the frame's"); }
 const th = read("front/theme/web/meridian-theme.js"), studio = read("front/core/web/core-theme-studio.js");
-ok(/glow: \["off", "breathe", "travel", "aurora"\]/.test(th) && /R\.setAttribute\("data-mglow", \(m && m\.fx && m\.fx\.glow\) \|\| "breathe"\)/.test(th), "the theme carries fx.glow and every app shows it");
-ok(/s\.rim === false \? "off"/.test(th) && !/shape\.rim/.test(studio) && /title\("Glow"\) \+ seg\(st, "fx\.glow"/.test(studio), "Glow replaced the old travelling-light switch (a saved Off still means Off)");
+ok(/glow: \["off", "on"\]/.test(th) && /R\.setAttribute\("data-mglow", \(m && m\.fx && m\.fx\.glow\) \|\| "on"\)/.test(th), "the theme carries fx.glow (on or off) and every app shows it");
+ok(/a\.animationName !== "ml-run" && a\.animationName !== "ml-lap"/.test(th) && /D\.timeline\.currentTime - \(Date\.now\(\) % ML_P\)/.test(th) && /ML_P = 6000/.test(th) && /--ml-p: 6s/.test(css), "every light starts at the same wall-clock moment, so the five apps are in step (6 s in the script and in the style)");
+ok(/s\.rim === false \? "off"/.test(th) && !/shape\.rim/.test(studio) && /title\("Light"\) \+ seg\(st, "fx\.glow", \[\["on", "On"\], \["off", "Off"\]\]/.test(studio), "Theme Studio's Light is on or off (a saved Off still means Off)");
 ok(!/body nav button\.on::after \{[^}]*height: 2px/.test(frame), "the frame layer draws no line on top of the current tab");
 for (const app of ["chat", "parallel", "core", "gaming", "nullcloud"]) {
   const html = read("front/" + app + "/web/index.html"), assets = JSON.parse(read("front/" + app + "/web/assets.json"));

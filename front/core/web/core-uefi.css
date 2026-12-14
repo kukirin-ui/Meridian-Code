@@ -2,7 +2,6 @@
    along them. Styles are a data attribute on <html> (data-uefi-style), the scale a variable (--z, 0.85 = 15 % zoomed out),
    and html.u-still stops every moving light (the owner's choice, reduced motion, a hot or low phone; core-page.js decides).
    The Tweaks scheme's parts (meridian-tw.js: rows, findings, titles, buttons) are restyled here, not replaced. */
-@property --u-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
 html[data-uefi] {
   --z: .85;
@@ -29,9 +28,9 @@ html[data-uefi] #page { height: 100%; display: flex; flex-direction: column; min
 /* ---------- the header: name, clock, readings, mode ---------- */
 .u-hd { position: relative; flex: none; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 9px; }
 .u-hd::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--u-line2); }
-.u-run { position: absolute; left: 0; bottom: 0; height: 1px; width: 34%; z-index: 1; pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--u-a), color-mix(in srgb, var(--u-a) 60%, #fff), transparent);
-  box-shadow: 0 0 8px var(--u-a); animation: u-run 5.5s linear infinite; }
+.u-run { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; z-index: 1; pointer-events: none; opacity: 0;   /* the one light: meridian-nav.css */
+  background: linear-gradient(90deg, transparent calc(var(--ml-x) - 14%), color-mix(in srgb, var(--u-a) 60%, #fff) var(--ml-x), transparent calc(var(--ml-x) + 14%));
+  filter: drop-shadow(0 0 4px var(--u-a)); animation: ml-run var(--ml-p, 6s) linear infinite; }
 .u-brand { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .u-brand b { font: 700 14px/1.1 var(--u-sans); letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* a phone's width (or a large font) cannot hold the name, the readings, the clock and the mode on one line: the name gives
@@ -69,10 +68,9 @@ html[data-uefi] .tw-tabs button.on { color: var(--u-fg); border-color: var(--u-a
 html[data-uefi] .tw3 .tw-page, html[data-uefi] .tw-page { overflow: visible; gap: 7px; padding: 0; display: flex; flex-direction: column; }
 .u-box { position: relative; background: var(--u-panel); border: 1px solid var(--u-line); padding: 10px 11px; border-radius: 2px; }
 .u-box::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
-  background: conic-gradient(from var(--u-ang), transparent 0 72%, color-mix(in srgb, var(--u-a) 85%, #fff) 80%, transparent 88%);
+  background: conic-gradient(from var(--ml-ang), transparent 0 72%, color-mix(in srgb, var(--u-a) 85%, #fff) 80%, transparent 88%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: u-spin 7s linear infinite; }
-.u-box:nth-child(2n)::before { animation-delay: -2.3s; } .u-box:nth-child(3n)::before { animation-delay: -4.6s; }
+  opacity: 0; animation: ml-lap var(--ml-p, 6s) linear infinite; }
 .u-box > h3 { margin: 0 0 7px; font: 700 10.5px/1 var(--u-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--u-a); display: flex; align-items: center; gap: 6px; }
 .u-box > h3 span { margin-left: auto; color: var(--u-mut); letter-spacing: .04em; font: 10px/1 var(--u-mono); text-transform: none; }
 .u-box::after { content: ""; position: absolute; width: 7px; height: 7px; top: -1px; left: -1px; border-top: 1px solid var(--u-a); border-left: 1px solid var(--u-a); pointer-events: none; }
@@ -142,8 +140,6 @@ html[data-uefi] .tw-empty { border: 1px dashed var(--u-line2); border-radius: 0;
 .u-keys button kbd { font: inherit; color: var(--u-a); margin-right: 4px; }
 
 /* ---------- motion ---------- */
-@keyframes u-spin { to { --u-ang: 360deg; } }
-@keyframes u-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 html.u-nolights .u-box::before, html.u-nolights .u-run, html.u-still .u-box::before, html.u-still .u-run { animation: none; opacity: 0; }
 html.u-still * { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { html[data-motion-auto] .u-box::before, html[data-motion-auto] .u-run { animation: none; opacity: 0; } }
