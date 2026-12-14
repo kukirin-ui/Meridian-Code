@@ -88,7 +88,7 @@ public final class Data {
         if (t != null) x.putString("t", t);
         return (method.indexOf('.') > 0 ? WORK : DATA).ask(ctx, method, ns, x);
     }
-    /** the same call without a deadline, for a thread of its own that may wait (langAsync) */
+    /** the same call without a deadline of its own, for langAsync, which bounds it with LANG_MS on LANG_CALL */
     private Bundle callWaiting(String method, String ns, String v) {
         Bundle x = new Bundle();
         if (v != null) x.putString("v", v);
@@ -165,10 +165,15 @@ public final class Data {
     static final String MIND_BUSY = "{\"ok\":false,\"busy\":true,\"why\":\"Core is busy: the page did not wait\"}";
     /* 2026-12-14 bounded: at most two searches run and four wait; the rest answer busy at once (BoundedCalls) instead of a
        new thread each while Core is slow. */
-    private static final ExecutorService MIND = BoundedCalls.lane("meridian-mind-call", 1, 2, 4);
+    private static final ExecutorService MIND = BoundedCalls.lane("meridian-mind-call", 2, 2, 4);   /* core 2: a pool grows past core only when its queue is full */
     /* translations, one at a time in order; a page that asks for more than sixteen at once gets busy for the rest */
     private static final ExecutorService LANG = BoundedCalls.lane("meridian-lang", 1, 1, 16);
     static final String LANG_BUSY = "{\"ok\":false,\"busy\":true,\"why\":\"Translator is busy: try again\"}";
+    /* 2026-12-14 the call behind one translation has LANG_MS: a Core that never answers no longer holds the one LANG thread,
+       so the translations behind it are not stuck for good (the late call finishes in Core on its own) */
+    private static final ExecutorService LANG_CALL = BoundedCalls.lane("meridian-lang-call", 1, 2, 2);
+    static final long LANG_MS = 120_000;
+    static final String LANG_LATE = "{\"ok\":false,\"why\":\"Translator did not answer in time\"}";
 
     /**
      * 3.0.00: Core · Translator (window.MeridianLang, shared/web/meridian-lang.js). op: status, prepare, translate, detect;
@@ -178,7 +183,14 @@ public final class Data {
     private String lang(String op, String json, boolean waiting) {
         if (op == null || !op.matches("[a-z]{1,16}")) return "{\"ok\":false,\"why\":\"unknown Translator method\"}";
         String v = json == null ? "{}" : json;
-        Bundle b = waiting ? callWaiting("lang." + op, "lang", v) : call("lang." + op, "lang", null, v);
+        if (waiting) {
+            final String args = v;
+            return BoundedCalls.call(LANG_CALL, () -> {
+                Bundle b = callWaiting("lang." + op, "lang", args);
+                return b == null || b.getString("v") == null ? "" : b.getString("v");
+            }, LANG_MS, LANG_LATE, "");
+        }
+        Bundle b = call("lang." + op, "lang", null, v);
         return b == null || b.getString("v") == null ? "" : b.getString("v");
     }
 
