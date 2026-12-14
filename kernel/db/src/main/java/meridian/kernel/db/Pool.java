@@ -43,6 +43,8 @@ public final class Pool<C> {
     private final int rank;
     private final C writer;
     private final BlockingQueue<C> readers;
+    /** whether any reader connection was given at all; the queue itself is empty whenever every reader is lent out */
+    private final boolean hasReaders;
     private final Runner<C> run;
     private final ReentrantLock wlock = new ReentrantLock(true);
     private final AtomicLong slow = new AtomicLong(), longest = new AtomicLong(), total = new AtomicLong();
@@ -57,6 +59,7 @@ public final class Pool<C> {
      */
     public Pool(String name, int rank, C writer, List<C> readers, Runner<C> run) {
         this.name = name; this.rank = rank; this.writer = writer; this.run = run;
+        this.hasReaders = !readers.isEmpty();
         this.readers = new ArrayBlockingQueue<>(Math.max(1, readers.size()));
         this.readers.addAll(readers);
         ALL.put(name, this);
@@ -72,7 +75,10 @@ public final class Pool<C> {
 
     /** a query: on a reader when it only reads and this thread holds no writer of this database; else on the writer */
     public List<Map<String, Object>> rows(String sql, Object... args) {
-        if (wlock.isHeldByCurrentThread() || readers.isEmpty() || !readOnly(sql)) {
+        /* hasReaders, not readers.isEmpty(): the queue is empty while every reader is lent out, and a read that then went to
+           the writer would wait behind a long write (a check-then-act race on the queue). A reader that is lent out is
+           waited for in poll below, with the limit. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/BlockingQueue.html */
+        if (wlock.isHeldByCurrentThread() || !hasReaders || !readOnly(sql)) {
             List<List<Map<String, Object>>> out = new ArrayList<>(1);
             write(() -> { out.add(run.rows(writer, sql, args)); return null; });
             return out.get(0);

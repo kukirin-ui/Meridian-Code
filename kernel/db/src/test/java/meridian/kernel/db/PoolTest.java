@@ -71,6 +71,43 @@ public final class PoolTest {
         assertTrue((Long) p.waits().get("calls") > 0);
     }
 
+    /** a connection whose reads can be held inside the runner until the test lets them go */
+    static final class Gate {
+        final CountDownLatch inside = new CountDownLatch(1), release = new CountDownLatch(1);
+    }
+
+    @Test public void aReadWaitsForALentOutReaderInsteadOfFallingBackToTheWriter() throws Exception {
+        /* one reader, and a write holding the writer: with every reader lent out the pool's queue is empty, and a read
+           must wait for that reader (a read that took the writer instead would wait behind the write, or run on "w") */
+        Gate gate = new Gate();
+        Pool.Runner<Conn> run = new Pool.Runner<Conn>() {
+            @Override public void exec(Conn c, String sql, Object... args) { }
+            @Override public List<Map<String, Object>> rows(Conn c, String sql, Object... args) {
+                if (sql.equals("SELECT held")) { gate.inside.countDown(); try { gate.release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+                return Collections.singletonList(Collections.singletonMap("on", (Object) c.id));
+            }
+        };
+        Pool<Conn> p = new Pool<>("t6", 1, new Conn("w"), Arrays.asList(new Conn("r1")), run);
+        ExecutorService ex = Executors.newFixedThreadPool(3);
+        CountDownLatch writing = new CountDownLatch(1), letWriteGo = new CountDownLatch(1);
+        Future<?> write = ex.submit(() -> p.write(() -> { writing.countDown(); letWriteGo.await(); return null; }));
+        assertTrue(writing.await(10, TimeUnit.SECONDS));
+        Future<Object> first = ex.submit(() -> p.rows("SELECT held").get(0).get("on"));
+        assertTrue("the first read is inside the only reader", gate.inside.await(10, TimeUnit.SECONDS));
+        AtomicReference<Thread> second = new AtomicReference<>();
+        Future<Object> later = ex.submit(() -> { second.set(Thread.currentThread()); return p.rows("SELECT 1").get(0).get("on"); });
+        /* the second read ends at once on the writer (the old behaviour: it would wait behind the write), or it parks in
+           the reader queue (waiting for the lent-out reader), which is what the pool promises */
+        while (!later.isDone() && (second.get() == null || second.get().getState() != Thread.State.TIMED_WAITING)) Thread.onSpinWait();
+        assertFalse("the second read waits for the reader and does not take the writer", later.isDone());
+        gate.release.countDown();
+        assertEquals("r1", first.get(10, TimeUnit.SECONDS));
+        assertEquals("r1", later.get(10, TimeUnit.SECONDS));
+        letWriteGo.countDown();
+        write.get(10, TimeUnit.SECONDS);
+        ex.shutdown();
+    }
+
     @Test public void theLockOrderIsKeptAcrossDatabases() {
         Pool<Conn> learning = pool("learning", 1, new Conn("l")), knowledge = pool("knowledge", 2, new Conn("k")), ledger = pool("ledger", 3, new Conn("g"));
         /* learning -> knowledge -> ledger: allowed, and the same again inside */
