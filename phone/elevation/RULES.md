@@ -22,3 +22,6 @@
    /sys/ or /proc/sys/, never through a shell, never create a file, and write only a value of 1 to 64 of
    A-Z a-z 0-9 _ . , : @ + space and -.  
    Checked by: gradle :phone:elevation:test (SysFileTest)
+6. The helper's "grant" and "revoke" requests run pm as argv, never through a shell, and only for an allowed pair:
+   MANAGE_VIRTUAL_MACHINE and USE_CUSTOM_VIRTUAL_MACHINE to Parallel (lab/vm); anything else is refused with the reason.  
+   Checked by: gradle :phone:elevation:test (GrantTest)
