@@ -7,10 +7,15 @@
 # download is checked against the SHA-256 the same official archive publishes next to it (rustup book, "Other
 # installation methods": https://rust-lang.github.io/rustup/installation/other.html). No "curl | sh", no prompts:
 # rustup-init runs with -y.
-# Versions: Rust 1.100.0 (stable, 12 Nov 2026, https://blog.rust-lang.org/releases), rustup 1.29.1
-# (https://blog.rust-lang.org/2026/09/01/Rustup-1.29.1/), cargo-ndk 4.1.2 (crates.io).
+# Versions: Rust from native/rust-toolchain.toml ([toolchain] channel, the one place it is pinned, the version
+# native/ is built and tested with), rustup 1.29.1 (https://blog.rust-lang.org/2026/09/01/Rustup-1.29.1/),
+# cargo-ndk 4.1.2 (crates.io). Toolchain file format: https://rust-lang.github.io/rustup/overrides.html
 set -eu
-RUST_VERSION=1.100.0
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+TOML="$ROOT/native/rust-toolchain.toml"
+[ -f "$TOML" ] || { echo "rust-toolchain.sh: $TOML is missing: it pins the Rust version" >&2; exit 1; }
+RUST_VERSION=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*$/\1/p' "$TOML" | head -n 1)
+[ -n "$RUST_VERSION" ] || { echo "rust-toolchain.sh: no channel = \"...\" in $TOML" >&2; exit 1; }
 RUSTUP_VERSION=1.29.1
 CARGO_NDK_VERSION=4.1.2
 TARGETS="aarch64-linux-android armv7-linux-androideabi x86_64-linux-android"
@@ -48,7 +53,7 @@ fi
 # shellcheck disable=SC2086 # three target names, split on purpose
 rustup target add --toolchain "$RUST_VERSION" $TARGETS
 
-if [ "$(cargo ndk --version 2>/dev/null | awk '{print $2}')" != "$CARGO_NDK_VERSION" ]; then
+if [ "$(cargo ndk --version 2>/dev/null | head -n 1 | awk '{print $2}')" != "$CARGO_NDK_VERSION" ]; then
   cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked --force
 fi
 rustc --version; cargo --version; cargo ndk --version
