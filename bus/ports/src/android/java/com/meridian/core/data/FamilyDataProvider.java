@@ -94,7 +94,7 @@ public class FamilyDataProvider extends ContentProvider {
     public static void write(Context c, String ns, String k, String v) {
         ContentValues cv = new ContentValues(); cv.put("ns", ns); cv.put("k", k); cv.put("v", v); cv.put("t", tick());
         open(c).getWritableDatabase().insertWithOnConflict("data", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
-        try { c.getContentResolver().notifyChange(Uri.parse("content://" + AUTHORITY + "/" + ns), null); } catch (Throwable t) { }
+        try { c.getContentResolver().notifyChange(Uri.parse("content://" + AUTHORITY + "/" + ns), null); } catch (Throwable t) { android.util.Log.w("bus.ports", "listeners were not told the data changed", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     public static String read(Context c, String ns, String k) {
@@ -162,7 +162,7 @@ public class FamilyDataProvider extends ContentProvider {
     }
 
     private static void notifyNs(Context c, String ns) {
-        try { c.getContentResolver().notifyChange(Uri.parse("content://" + AUTHORITY + "/" + ns), null); } catch (Throwable t) { }
+        try { c.getContentResolver().notifyChange(Uri.parse("content://" + AUTHORITY + "/" + ns), null); } catch (Throwable t) { android.util.Log.w("bus.ports", "listeners were not told the data changed", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     @Override

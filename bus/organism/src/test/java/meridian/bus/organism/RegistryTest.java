@@ -11,9 +11,9 @@ public final class RegistryTest {
     @Test public void everyFunctionOnceAndEveryNeedExists() {
         assertTrue(R.all().size() > 100);
         for (Registry.Node n : R.all()) { assertFalse(n.id, n.name.isEmpty()); R.needs(n.id); }   // no loops anywhere
-        try { new Registry(new String[][] { row("a/x", ""), row("a/x", "") }); fail(); } catch (IllegalStateException expected) { }
-        try { new Registry(new String[][] { row("a/x", "a/y") }); fail(); } catch (IllegalStateException expected) { }
-        try { new Registry(new String[][] { row("a/x", "a/y"), row("a/y", "a/x") }).needs("a/x"); fail(); } catch (IllegalStateException expected) { }
+        try { new Registry(new String[][] { row("a/x", ""), row("a/x", "") }); fail(); } catch (IllegalStateException expected) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
+        try { new Registry(new String[][] { row("a/x", "a/y") }); fail(); } catch (IllegalStateException expected) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
+        try { new Registry(new String[][] { row("a/x", "a/y"), row("a/y", "a/x") }).needs("a/x"); fail(); } catch (IllegalStateException expected) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
     }
     static String[] row(String id, String deps) { return new String[] { id, id, "service", "built", "core", "on-demand", "0", "", deps, "" }; }
 

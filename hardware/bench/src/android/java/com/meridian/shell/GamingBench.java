@@ -70,7 +70,7 @@ public final class GamingBench {
                 out.put(o);
                 if (out.length() >= 24) break;
             }
-        } catch (Exception e) { }
+        } catch (Exception e) { /* The file is not on every phone; a missing node leaves the fallback. https://developer.android.com/reference/java/io/FileInputStream#FileInputStream(java.io.File) */ }
         return out;
     }
 
@@ -82,8 +82,7 @@ public final class GamingBench {
             r = new BufferedReader(new FileReader(path));
             String s = r.readLine();
             if (s != null) line = s.trim();
-        } catch (Exception e) {
-        } finally { try { if (r != null) r.close(); } catch (Exception e) { } }
+        } catch (Exception e) { /* The file is not on every phone; a missing node leaves the fallback. https://developer.android.com/reference/java/io/FileInputStream#FileInputStream(java.io.File) */ } finally { try { if (r != null) r.close(); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
         return line;
     }
 

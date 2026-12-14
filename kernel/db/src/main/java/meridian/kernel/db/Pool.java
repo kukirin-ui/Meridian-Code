@@ -101,7 +101,7 @@ public final class Pool<C> {
         try {
             run.exec(writer, "BEGIN IMMEDIATE");
             try { T r = work.call(); run.exec(writer, "COMMIT"); return r; }
-            catch (Exception e) { try { run.exec(writer, "ROLLBACK"); } catch (Throwable ignored) { } throw e; }
+            catch (Exception e) { try { run.exec(writer, "ROLLBACK"); } catch (Throwable ignored) { java.util.logging.Logger.getLogger("kernel.db").log(java.util.logging.Level.WARNING, "the rollback did not run", ignored); /* Logger.warning records the failure; this module is plain Java, with no android.util.Log. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */ } throw e; }
         } finally { give(); }
     }
 

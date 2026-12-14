@@ -49,7 +49,7 @@ final class NcNet {
         } catch (Throwable t) {
             return "0";
         } finally {
-            if (c != null) try { c.disconnect(); } catch (Throwable ignored) { }
+            if (c != null) try { c.disconnect(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         }
     }
 

@@ -43,7 +43,7 @@ public final class PageJobTest {
         try (ServerSocket ss = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))) {
             StringBuilder got = new StringBuilder(); String tok = PageJob.token(new SecureRandom());
             Thread t = new Thread(() -> { try { while (true) { try (Socket s = ss.accept(); BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8))) {
-                String first = r.readLine(); if (!tok.equals(first)) continue; String l; while ((l = r.readLine()) != null) synchronized (got) { got.append(l).append('\n'); } } } } catch (Exception e) { } });
+                String first = r.readLine(); if (!tok.equals(first)) continue; String l; while ((l = r.readLine()) != null) synchronized (got) { got.append(l).append('\n'); } } } } catch (Exception e) { /* accept() throws when the test closes the server; that ends the reader thread. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/net/ServerSocket.html#accept() */ } });
             t.setDaemon(true); t.start();
             /* toybox nc is Android's; this test has the system nc stand in for it */
             String sc = PageJob.script("echo one; sleep 1; echo two", ss.getLocalPort(), tok, "MERIDIAN_RUN_x").replace("/system/bin/toybox nc", "nc -N").replace("/system/bin/script", "/nonexistent/script").replace("elif command -v script", "elif false");

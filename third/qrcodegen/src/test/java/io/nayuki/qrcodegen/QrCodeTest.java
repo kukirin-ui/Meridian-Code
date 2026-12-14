@@ -32,7 +32,7 @@ public final class QrCodeTest {
     }
 
     @Test public void tooMuchDataIsRefused() {
-        try { QrCode.encodeText("x".repeat(3000), QrCode.Ecc.HIGH); fail(); } catch (DataTooLongException expected) { }
+        try { QrCode.encodeText("x".repeat(3000), QrCode.Ecc.HIGH); fail(); } catch (DataTooLongException expected) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
     }
 
     @Test public void segmentsPickTheirMode() {

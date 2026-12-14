@@ -40,7 +40,7 @@ public final class Cloud {
             return "{\"ok\":false,\"err\":\"This app may not use Chat's online models (family permission missing).\"}";
         } catch (Throwable t) {
             return "{\"ok\":false,\"err\":" + Port.quote("Chat stopped while answering: " + t.getMessage()) + "}";
-        } finally { if (cp != null) try { cp.close(); } catch (Throwable ignored) { } }
+        } finally { if (cp != null) try { cp.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
     }
 
     @JavascriptInterface public String seat() { return call("seat", null, null); }
@@ -55,7 +55,7 @@ public final class Cloud {
             final WebView w = web.get();
             if (w == null) return;
             w.post(new Runnable() { public void run() {
-                try { w.evaluateJavascript("window.__meridianCloud&&window.__meridianCloud(" + Port.quote(id) + "," + Port.quote(r) + ")", null); } catch (Throwable t) { }
+                try { w.evaluateJavascript("window.__meridianCloud&&window.__meridianCloud(" + Port.quote(id) + "," + Port.quote(r) + ")", null); } catch (Throwable t) { android.util.Log.w("cloud.complete", "the text was not quoted", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             } });
         } }, "meridian-cloud").start();
         return "ok";

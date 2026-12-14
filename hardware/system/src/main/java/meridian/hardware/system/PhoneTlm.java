@@ -76,7 +76,7 @@ public final class PhoneTlm {
         if (bi < 0 && out.startsWith("BATT\n")) bi = 0;
         if (bi >= 0) {
             Matcher bm = B.matcher(out.substring(bi));
-            while (bm.find()) { try { batt.put(bm.group(1), Integer.parseInt(bm.group(2))); } catch (NumberFormatException e) { } }
+            while (bm.find()) { try { batt.put(bm.group(1), Integer.parseInt(bm.group(2))); } catch (NumberFormatException e) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String) */ } }
         }
         if (z.isEmpty() && mem.isEmpty() && batt.isEmpty()) return null;
 
@@ -114,7 +114,7 @@ public final class PhoneTlm {
                 int c = l.indexOf(':'); if (c < 0) continue;
                 String name = l.substring(0, c).trim(); if (name.equals("lo") || name.contains(" ") || name.length() == 0) continue;
                 String[] f = l.substring(c + 1).trim().split("\\s+"); if (f.length < 10) continue;
-                try { rb += Long.parseLong(f[0]); rp += Long.parseLong(f[1]); tb += Long.parseLong(f[8]); tp += Long.parseLong(f[9]); any = true; } catch (NumberFormatException e) { }
+                try { rb += Long.parseLong(f[0]); rp += Long.parseLong(f[1]); tb += Long.parseLong(f[8]); tp += Long.parseLong(f[9]); any = true; } catch (NumberFormatException e) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String) */ }
             }
             if (any) sb.append(",\"net\":{\"rxBytes\":").append(rb).append(",\"txBytes\":").append(tb).append(",\"rxPackets\":").append(rp).append(",\"txPackets\":").append(tp).append('}');
         }
@@ -131,7 +131,7 @@ public final class PhoneTlm {
             if (!l.startsWith("DF|")) continue;
             String[] f = l.split("\\|"); if (f.length < 4) continue;
             int at1 = f[1].equals("/data") ? 0 : f[1].startsWith("/storage/emulated") ? 2 : -1; if (at1 < 0) continue;
-            try { disk[at1] = Long.parseLong(f[2].trim()); disk[at1 + 1] = Long.parseLong(f[3].trim()); } catch (NumberFormatException e) { }
+            try { disk[at1] = Long.parseLong(f[2].trim()); disk[at1 + 1] = Long.parseLong(f[3].trim()); } catch (NumberFormatException e) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String) */ }
         }
         if (disk[0] >= 0 || disk[2] >= 0) {
             sb.append(",\"disk\":{"); boolean f = true; String[] dn = { "dataTotal", "dataFree", "sharedTotal", "sharedFree" };
@@ -151,7 +151,7 @@ public final class PhoneTlm {
                     long idle = Long.parseLong(f[4]);
                     if (f.length > 5) idle += Long.parseLong(f[5]);
                     sb.append(",\"stat\":{\"total\":").append(total).append(",\"idle\":").append(idle).append('}');
-                } catch (NumberFormatException e) { }
+                } catch (NumberFormatException e) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String) */ }
             }
         }
         return sb.append('}').toString();

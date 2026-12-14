@@ -55,7 +55,7 @@ public final class FamilyAsk extends ContentProvider {
             String source = source(e);
             if (source.trim().length() < 20) { fail(out, 400, "Give a url, text (20+ characters) or pdf_base64."); return out; }
             int max = 12000;
-            try { max = Integer.parseInt(getContext().getSharedPreferences("nullcloud", 0).getString("v16_maxChars", "12000")); } catch (Throwable ignored) { }
+            try { max = Integer.parseInt(getContext().getSharedPreferences("nullcloud", 0).getString("v16_maxChars", "12000")); } catch (Throwable ignored) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String) */ }
             if (source.length() > max) source = source.substring(0, max) + "\n[...cut to fit the model...]";
             String answer = complete(base, task, source);
             out.putInt("status", 200);

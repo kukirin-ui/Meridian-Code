@@ -26,7 +26,7 @@ public class LadderTest {
         assertEquals("b", l.current().title);
         assertEquals(Ladder.State.BACK_TO_DIAGNOSIS, l.verified(false));
         assertNull(l.current());
-        try { l.skip(); fail(); } catch (IllegalStateException e) { }
+        try { l.skip(); fail(); } catch (IllegalStateException e) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
         Ladder ok = new Ladder(Arrays.asList(f(Fix.Level.REPAIR, "b", "pkg install -y b")));
         assertEquals(Ladder.State.VERIFIED, ok.verified(true));
         assertEquals(Ladder.State.EXHAUSTED, new Ladder(Arrays.asList()).state());

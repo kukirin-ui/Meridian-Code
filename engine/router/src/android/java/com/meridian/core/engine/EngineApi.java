@@ -13,7 +13,7 @@ public final class EngineApi {
 
     public static void install(Context app) {
         FamilyDataProvider.extend("engine.", (ctx, method, x, caller) -> handle(method, x));
-        if (app != null) new Thread(() -> { try { Ask.warm(); } catch (Throwable t) { } }, "meridian-engine").start();
+        if (app != null) new Thread(() -> { try { Ask.warm(); } catch (Throwable t) { android.util.Log.w("engine.router", "the engine was not warmed", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }, "meridian-engine").start();
     }
 
     static Bundle handle(String method, Bundle x) {

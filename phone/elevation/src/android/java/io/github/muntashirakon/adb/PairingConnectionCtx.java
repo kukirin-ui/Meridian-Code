@@ -278,12 +278,10 @@ public final class PairingConnectionCtx implements Closeable {
         Arrays.fill(mPswd, (byte) 0);
         try {
             mInputStream.close();
-        } catch (IOException ignore) {
-        }
+        } catch (IOException ignore) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         try {
             mOutputStream.close();
-        } catch (IOException ignore) {
-        }
+        } catch (IOException ignore) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         if (mState != State.Ready) {
             mPairingAuthCtx.destroy();
         }

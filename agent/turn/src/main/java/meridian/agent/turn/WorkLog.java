@@ -49,7 +49,7 @@ public final class WorkLog {
             JSONArray a = new JSONArray();
             for (Step s : steps) a.put(new JSONObject().put("tool", s.tool).put("detail", s.detail).put("ms", s.ms));
             o.put("steps", a);
-        } catch (Exception e) { }
+        } catch (Exception e) { java.util.logging.Logger.getLogger("agent.turn").log(java.util.logging.Level.WARNING, "a field was not written", e); /* Logger.warning records the failure; this module is plain Java, with no android.util.Log. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */ }
         return o;
     }
 }

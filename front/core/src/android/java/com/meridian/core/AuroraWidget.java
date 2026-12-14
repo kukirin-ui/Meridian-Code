@@ -38,6 +38,7 @@ public class AuroraWidget extends AppWidgetProvider {
                 String model = Glance.model(PortProbe.probe(PortProbe.JDK, MAIN_PORT, "Main model", false));
                 for (int id : ids) m.updateAppWidget(id, views(c, temp, model));
             } catch (Exception ignored) {
+                android.util.Log.w("front.core", "the widget was not updated", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */
             } finally { done.finish(); }
         }, "meridian-widget").start();
     }

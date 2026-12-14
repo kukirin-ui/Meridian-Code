@@ -122,7 +122,7 @@ public final class CoreApp extends Application {
                     String to = PortRules.ownerOf(port);
                     if (m.optBoolean("wake", false) && to != null && !to.equals(from)) AppWake.open(ctx, to, PortRules.pkgOf(to), from, m.optString("kind", ""));
                     if (m.optBoolean("release", false) && from != null && !"core".equals(from)) AppWake.release(ctx, from, PortRules.pkgOf(from));
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { android.util.Log.w("front.core", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             }
             /* an app's check-in is judged at once, so tlm.roster follows it */
             @Override public void published(Context ctx, String port, String from) {
