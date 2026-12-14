@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 
+import meridian.bus.link.BoundedCalls;
 import meridian.front.shell.Page;
 
 /** NullCloud v16 bridge, exposed to the page as window.NC. Everything runs on this phone. */
@@ -84,8 +85,15 @@ public final class NcBridge {
         } catch (Throwable ignored) { }
     }
 
-    void bg(Runnable r) {
-        try { pool.execute(r); } catch (Throwable t) { new Thread(r).start(); }
+    static final String BUSY = "NullCloud is busy: try again in a moment.";
+
+    /**
+     * Runs job on NullCloud's pool; when the pool refuses it (full, or shut down with the page) busy runs instead, on the
+     * calling thread, and answers the page. No thread is ever started outside the pool, so the pool's limit holds.
+     * Source: https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html ("Rejected tasks")
+     */
+    void bg(Runnable job, Runnable busy) {
+        if (!BoundedCalls.start(pool, job)) busy.run();
     }
 
     // ---------------------------------------------------------------- device
@@ -188,7 +196,7 @@ public final class NcBridge {
                 try { o.put("status", 0); o.put("error", String.valueOf(t.getMessage())); } catch (Throwable ignored) { }
             }
             cb("ncFetched", q(id), o.toString());
-        }});
+        }}, () -> cb("ncFetched", q(id), "{\"status\":0,\"busy\":true,\"error\":" + JSONObject.quote(BUSY) + "}"));
     }
 
     // ---------------------------------------------------------------- model server (llama-server, OpenAI style)
@@ -234,14 +242,16 @@ public final class NcBridge {
                 if (c != null) try { c.disconnect(); } catch (Throwable ignored) { }
             }
             cb("ncLlmDone", q(id), String.valueOf(code), q(err));
-        }});
+        }}, () -> cb("ncLlmDone", q(id), "0", q(BUSY)));
     }
 
     @JavascriptInterface
     public void stop(String id) {
         final HttpURLConnection c;
         synchronized (live) { c = live.remove(id); }
-        if (c != null) bg(new Runnable() { public void run() { try { c.disconnect(); } catch (Throwable ignored) { } } });
+        if (c == null) return;
+        Runnable cut = () -> { try { c.disconnect(); } catch (Throwable ignored) { } };
+        bg(cut, cut);   /* stopping frees the pool: with the pool full, the connection is cut right here */
     }
 
     // ---------------------------------------------------------------- pick a model / pick a PDF
@@ -316,7 +326,7 @@ public final class NcBridge {
                 try { o.put("error", "Could not read that PDF."); } catch (Throwable ignored) { }
             }
             b.cb("ncPdfText", q(o.toString()));
-        }});
+        }}, () -> b.cb("ncPdfText", q("{\"busy\":true,\"error\":" + JSONObject.quote(BUSY) + "}")));
     }
 
     /** Turns a picked document into a real path that Termux can open. Best effort. */

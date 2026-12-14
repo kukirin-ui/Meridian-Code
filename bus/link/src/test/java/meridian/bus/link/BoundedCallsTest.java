@@ -42,4 +42,24 @@ public class BoundedCallsTest {
             assertFalse(lane.isShutdown());
         } finally { lane.shutdownNow(); }
     }
+
+    /* NcBridge.bg: a refused job answers busy where it was asked and never runs, on no thread outside the lane */
+    @Test public void aRefusedJobNeverRunsAnywhere() throws Exception {
+        ThreadPoolExecutor lane = BoundedCalls.lane("t-refuse", 1, 1, 1);
+        CountDownLatch hold = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger ran = new java.util.concurrent.atomic.AtomicInteger();
+        try {
+            assertTrue(BoundedCalls.start(lane, () -> { try { hold.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }));
+            assertTrue(BoundedCalls.start(lane, ran::incrementAndGet));
+            assertFalse(BoundedCalls.start(lane, ran::incrementAndGet));
+            assertEquals(1, lane.getPoolSize());
+        } finally {
+            hold.countDown();
+            lane.shutdown();
+            assertTrue(lane.awaitTermination(5, TimeUnit.SECONDS));
+        }
+        assertEquals(1, ran.get());
+        assertFalse(BoundedCalls.start(lane, ran::incrementAndGet));   // shut down with the page: refused, never run
+        assertEquals(1, ran.get());
+    }
 }
