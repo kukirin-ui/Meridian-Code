@@ -1,6 +1,7 @@
 package meridian.kernel.tasks;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -30,10 +31,20 @@ public final class Tasks {
 
     private Tasks() { }
 
-    /** the pool by this name: made on first use with these limits; a pool that was stopped is made again */
+    /** the pool by this name for its one owner: made on first use with these limits; a pool that was stopped is made
+     *  again. The owner stops it ({@link Pool#stop()}) when its own life ends. */
     public static synchronized Pool pool(String name, int threads, int waiting) {
         Pool p = POOLS.get(name);
         if (p == null || p.exec.isShutdown()) { p = new Pool(name, threads, waiting); POOLS.put(name, p); }
+        return p;
+    }
+
+    /** the same pool for owners that come and go and may overlap (two screens of one app, the old one ending after the
+     *  new one started): each take is one holder, and {@link Pool#release()} stops the pool only when the last holder
+     *  lets go, so an ending owner never stops the pool a newer one is using */
+    public static synchronized Pool take(String name, int threads, int waiting) {
+        Pool p = pool(name, threads, waiting);
+        p.holders++;
         return p;
     }
 
@@ -49,6 +60,7 @@ public final class Tasks {
         public final String name;
         public final int threads, waiting;
         private final Exec exec;
+        private int holders;   /* guarded by Tasks.class */
         private final AtomicInteger busy = new AtomicInteger(), peak = new AtomicInteger(), longestLine = new AtomicInteger(),
                 refused = new AtomicInteger();
 
@@ -79,8 +91,18 @@ public final class Tasks {
             return o;
         }
 
-        /** the owner's life ended: running tasks are interrupted, waiting ones dropped */
-        public void stop() { exec.shutdownNow(); }
+        /** the owner's life ended: running tasks are interrupted; the tasks still waiting are not run and are given back,
+         *  so the owner can tell whoever waits for them */
+        public List<Runnable> stop() { return exec.shutdownNow(); }
+
+        /** one holder from {@link Tasks#take} lets go; the last one stops the pool (what was waiting is dropped) */
+        public void release() {
+            synchronized (Tasks.class) {
+                if (holders > 0) holders--;
+                if (holders > 0) return;
+            }
+            exec.shutdownNow();
+        }
 
         public boolean stopped() { return exec.isShutdown(); }
     }

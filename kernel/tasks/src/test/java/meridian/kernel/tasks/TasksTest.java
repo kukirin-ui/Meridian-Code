@@ -60,6 +60,31 @@ public class TasksTest {
         again.stop();
     }
 
+    @Test public void anOwnerThatEndsLateDoesNotStopThePoolANewerOneUses() {
+        Tasks.Pool first = Tasks.take("test.screens", 2, 2);
+        Tasks.Pool second = Tasks.take("test.screens", 2, 2);   /* the new screen started before the old one ended */
+        assertSame(first, second);
+        first.release();                                        /* the old screen ends */
+        assertNull("the new screen's pool still takes work", second.run(() -> { }));
+        second.release();
+        assertTrue("the last holder stops it", second.stopped());
+        Tasks.Pool again = Tasks.take("test.screens", 2, 2);
+        assertTrue(again != first && !again.stopped());
+        again.release();
+    }
+
+    @Test public void stopGivesBackTheTasksThatNeverRan() throws Exception {
+        Tasks.Pool p = Tasks.pool("test.back", 1, 2);
+        CountDownLatch hold = new CountDownLatch(1), running = new CountDownLatch(1);
+        assertNull(p.run(() -> { running.countDown(); await(hold); }));
+        assertTrue(running.await(10, TimeUnit.SECONDS));
+        Runnable a = () -> { }, b = () -> { };
+        assertNull(p.run(a)); assertNull(p.run(b));
+        java.util.List<Runnable> back = p.stop();
+        assertEquals(java.util.List.of(a, b), back);
+        hold.countDown();
+    }
+
     @Test(expected = IllegalArgumentException.class) public void aPoolHasAtLeastOneThread() { Tasks.pool("test.zero", 0, 1); }
 
     private static void await(CountDownLatch l) {

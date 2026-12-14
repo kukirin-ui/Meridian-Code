@@ -23,3 +23,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :kernel:tasks:test (TasksTest aStoppedPoolSaysSoAndIsMadeAgainOnNextUse)
 4. Each pool counts its peak of busy threads, its longest line and its refusals, so its size is set from use  
    Checked by: gradle :kernel:tasks:test (TasksTest growsToItsLimitBeforeTasksWait); Core's counts in Survival's report (care/survival)
+5. Owners that may overlap (two screens of one app) each take a hold; the pool stops only when the last one lets go,
+   and a stop gives back the tasks that never ran.  
+   Checked by: gradle :kernel:tasks:test (TasksTest anOwnerThatEndsLateDoesNotStopThePoolANewerOneUses, stopGivesBackTheTasksThatNeverRan)
