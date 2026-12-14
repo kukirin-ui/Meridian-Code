@@ -7,17 +7,21 @@ import android.security.keystore.KeyProperties;
 
 import androidx.annotation.NonNull;
 
+import org.bouncycastle.asn1.DERNull;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.ContentSigner;
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
@@ -28,6 +32,7 @@ import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.SecureRandom;
+import java.security.Signature;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.spec.PKCS8EncodedKeySpec;
@@ -107,16 +112,40 @@ public final class AdbKeyStore {
         X509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(subject,
                 BigInteger.valueOf(now), new Date(now - 86_400_000L),
                 new Date(now + 30L * 365 * 86_400_000L), subject, pair.getPublic());
-        try {
-            ContentSigner signer = new JcaContentSignerBuilder("SHA256withRSA").build(pair.getPrivate());
-            certificate = new JcaX509CertificateConverter().getCertificate(builder.build(signer));
-        } catch (org.bouncycastle.operator.OperatorCreationException e) {
-            throw new GeneralSecurityException(e);
-        }
+        /* Signature, not JcaContentSignerBuilder: that class loads OperatorHelper, and this phone
+           raises NoClassDefFoundError for it, so pairing never starts.
+           https://developer.android.com/reference/java/security/Signature#getInstance(java.lang.String) */
+        certificate = new JcaX509CertificateConverter().getCertificate(builder.build(new RsaSigner(pair.getPrivate())));
         privateKey = pair.getPrivate();
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
         writeAtomic(keyFile, encrypt(privateKey.getEncoded()));
         writeAtomic(certFile, encrypt(certificate.getEncoded()));
+    }
+
+    /** SHA256withRSA. getSignature does not throw, so a failure from Signature becomes IllegalStateException. */
+    private static final class RsaSigner implements ContentSigner {
+        private final AlgorithmIdentifier alg = new AlgorithmIdentifier(
+                PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        private final Signature sig;
+        private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
+
+        RsaSigner(PrivateKey key) throws GeneralSecurityException {
+            sig = Signature.getInstance("SHA256withRSA");
+            sig.initSign(key);
+        }
+
+        @Override public AlgorithmIdentifier getAlgorithmIdentifier() { return alg; }
+
+        @Override public OutputStream getOutputStream() { return buf; }
+
+        @Override public byte[] getSignature() {
+            try {
+                sig.update(buf.toByteArray());
+                return sig.sign();
+            } catch (GeneralSecurityException e) {
+                throw new IllegalStateException(e);
+            }
+        }
     }
 
     private SecretKey wrapKey() throws GeneralSecurityException, IOException {
