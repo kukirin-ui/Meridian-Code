@@ -470,7 +470,9 @@ public final class Elevation {
                         io.execute(() -> secureDebugPorts(false));
                         last = null;
                         break;
-                    } catch (Exception e) {
+                    } catch (Throwable t) {
+                        /* an Error (a missing class) is not an Exception; left alone it kills the process, which is what Reconnect did */
+                        Exception e = t instanceof Exception ? (Exception) t : new Exception(t.getClass().getSimpleName() + ": " + t.getMessage(), t);
                         last = e;
                         dropHelper();
                         boolean dropped = LinkFailure.kind(e.getMessage()) == LinkFailure.Kind.LINK_DROPPED;
