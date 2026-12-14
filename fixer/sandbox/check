@@ -1,4 +1,4 @@
 #!/bin/sh
 # sandbox check: start | ready | alive
-echo "READY sandbox: tested (node tools/test_stations.js fixer/sandbox)"
+echo "READY sandbox: tested (node tools/check/test_stations.js fixer/sandbox)"
 exit 0

@@ -18,7 +18,7 @@ Proofs of the move (true at commit 763ffad, when the page was moved and nothing 
 - node tools/split_chatjs.js <clean-meridian> --check: the pieces hold every statement of chat.js exactly once, unchanged.
 - node tools/check_chatjs_load.js <clean-meridian>: the old file and the pieces, loaded the same way, leave the same 447
   global functions and the start-up runs through in both.
-- python3 tools/place_web.py --old <clean-meridian> --check; python3 tools/assemble_chat.py <dir> --compare <clean-meridian>:
+- python3 tools/place_web.py --old <clean-meridian> --check; python3 tools/build/assemble_chat.py <dir> --compare <clean-meridian>:
   every one of the 51 files the old page loads is the same, byte for byte.
 
 Not moved yet: the old build's assembler (tools/assemble.py: the page's script allow-list by SHA-256, meridian-start.js,
@@ -37,7 +37,7 @@ same way, and only the named functions are gone.
   bench.sh now also reports prompt tokens, peak memory and drafted tokens). Gone: meshScript, srvThen, startFile,
   slotSaveBeforeKill, specOpts, memOpts, killMain. No page code starts a llama-server any other way now.
 
-The page is assembled by tools/assemble_chat.py from web/assets.json ("www": every shipped file and where it lives;
+The page is assembled by tools/build/assemble_chat.py from web/assets.json ("www": every shipped file and where it lives;
 "include": the files index.html takes in with /*#include x#*/). The old tools/assemble.py steps are kept for Chat: the
 includes, meridian-start.js (front/shell) before every other script file, every script file accounted for (LAZY:
 skill-trees.js by meridian-router.js, meridian-licenses.js by index.html), and the Content-Security-Policy with the
@@ -49,7 +49,7 @@ The app (src/android): MainActivity (the old one's screen, window, keyboard, lif
 Deck (window.MeridianPhone: every call a page makes, each to its station), TermuxResult (the manifest's receiver),
 AndroidManifest.xml (the old package, permissions, queries and component names, so it installs over the old app) and
 res (the old icon and xml). conf/version.properties: versionCode 164 (the old app is 163), versionName 4.0.0.
-Built by tools/build-chat.sh (javac, d8, aapt2) from the stations tools/chat_sources.py lists; .github/workflows/chat.yml
+Built by tools/build/build-chat.sh (javac, d8, aapt2) from the stations tools/build/chat_sources.py lists; .github/workflows/chat.yml
 builds it on every push and signs a test copy with a throwaway key.
 
 ## Jobs

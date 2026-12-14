@@ -1,6 +1,6 @@
 # Kernel
 
-<!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
+<!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
 14 stations: 14 built. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 

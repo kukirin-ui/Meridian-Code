@@ -1,6 +1,6 @@
 /* Long work in a notification (meridian-steps.js → front/shell RunNotice): the newest run goes to Android as it changes,
    with the step now, a bar when the engine said how many steps, Stop when the engine can stop; the first run asks once.
-   node tools/test_stations.js front/steps */
+   node tools/check/test_stations.js front/steps */
 "use strict";
 const path = require("path");
 globalThis.window = globalThis;

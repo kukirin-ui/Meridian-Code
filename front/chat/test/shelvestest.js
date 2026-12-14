@@ -1,10 +1,10 @@
 /* the start screen's drawers (chat-front-chat.js drawers, 2026-12-13): Start, Status and This morning, one under another,
    one open at a time and remembered; This morning shows the Morning Radar NullCloud collects (meridian-pulse.js), a tap
    puts the news in the message box (nothing is sent), and with no news it opens NullCloud to collect them.
-   node tools/test_stations.js front/chat */
+   node tools/check/test_stations.js front/chat */
 "use strict";
 const fs = require("fs"), path = require("path");
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const a = K.app("chat");

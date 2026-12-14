@@ -1,5 +1,5 @@
 /* The media engine draws the picture itself and shows the code. It does not ask a model and it does not run the code.
-   node tools/test_stations.js media/stage */
+   node tools/check/test_stations.js media/stage */
 "use strict";
 const zlib = require("zlib");
 const fs = require("fs");

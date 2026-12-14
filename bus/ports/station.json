@@ -38,7 +38,7 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Declare a port in conf/ports.json, run python3 tools/genports.py; Core refuses any write the rules do not allow.",
+ "manual": "Declare a port in conf/ports.json, run python3 tools/gen/genports.py; Core refuses any write the rules do not allow.",
  "test_with": [
   "library/test-db"
  ]

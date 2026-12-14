@@ -1,4 +1,4 @@
 #!/bin/sh
 # pack check: start | ready | alive
-echo "READY pack: tested (gradle :library:model-context:test SameAsOldEngineTest; node tools/test_stations.js library/pack)"
+echo "READY pack: tested (gradle :library:model-context:test SameAsOldEngineTest; node tools/check/test_stations.js library/pack)"
 exit 0

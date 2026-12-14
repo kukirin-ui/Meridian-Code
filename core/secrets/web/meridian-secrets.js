@@ -21,7 +21,7 @@ MeridianPage.provide("secrets", function () { return window.MeridianSecrets; });
 (function (W) {
   "use strict";
   if (W.MeridianSecrets) return;
-  /*SECRETS-BEGIN (tools/gensecrets.py, do not edit)*/
+  /*SECRETS-BEGIN (tools/gen/gensecrets.py, do not edit)*/
   var M = "<SECRET>";
   /* id, source, JS flags ("i" for case-insensitive; "g" always added), replacement with $n groups */
   var RULES = [

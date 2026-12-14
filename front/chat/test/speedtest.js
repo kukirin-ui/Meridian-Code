@@ -1,7 +1,7 @@
 /* M3 the speed under each answer (llama.cpp's own timings, never estimated) and M4 the "works without internet" mark.
-   node tools/test_stations.js front/chat */
+   node tools/check/test_stations.js front/chat */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), path = require("path");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

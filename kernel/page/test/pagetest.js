@@ -1,8 +1,8 @@
 /* kernel/page (meridian-page.js): a capability is handed in as a getter and asked for by name; an unknown name throws;
    a self-test's stub is undone to what the owner handed in, however many stubs came between; every app's real page hands
-   capabilities in at start-up (which station may hand in which name is tools/jsdeps.py's check).   node kernel/page/test/pagetest.js */
+   capabilities in at start-up (which station may hand in which name is tools/check/jsdeps.py's check).   node kernel/page/test/pagetest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

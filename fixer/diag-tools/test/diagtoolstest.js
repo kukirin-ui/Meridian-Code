@@ -1,7 +1,7 @@
 /* fixer/diag-tools: the two read-only tools Parallel's Diagnose writes into Termux, their own tests (Python unittest:
    real broken code through the analysers that are installed, a stand-in LSP server, the monitor's readings), and the page
-   copy Parallel ships (fixer/flow/web/meridian-diag-tools.js) is what tools/gendiag.py makes of them today.
-   node tools/test_stations.js fixer/diag-tools */
+   copy Parallel ships (fixer/flow/web/meridian-diag-tools.js) is what tools/gen/gendiag.py makes of them today.
+   node tools/check/test_stations.js fixer/diag-tools */
 "use strict";
 const path = require("path"), cp = require("child_process"), fs = require("fs"), zlib = require("zlib");
 let fails = 0;
@@ -10,8 +10,8 @@ const HERE = __dirname, ROOT = path.resolve(HERE, "..", "..", "..");
 const r = cp.spawnSync("python3", ["-m", "unittest", "discover", "-s", HERE, "-p", "test_*.py"], { encoding: "utf8", timeout: 600000 });
 const tail = (r.stdout + r.stderr).trim().split("\n").slice(-3).join(" ");
 ok(r.status === 0 && /\nOK/.test("\n" + (r.stderr || "")), "analyze.py and monitor.py pass their own tests: " + tail, r.stdout + r.stderr);
-const g = cp.spawnSync("python3", [path.join(ROOT, "tools", "gendiag.py"), "--check"], { encoding: "utf8" });
-ok(g.status === 0, "Parallel's page copy is what tools/gendiag.py makes of the two tools today", g.stdout + g.stderr);
+const g = cp.spawnSync("python3", [path.join(ROOT, "tools", "gen", "gendiag.py"), "--check"], { encoding: "utf8" });
+ok(g.status === 0, "Parallel's page copy is what tools/gen/gendiag.py makes of the two tools today", g.stdout + g.stderr);
 global.window = global;
 require(path.join(ROOT, "fixer", "flow", "web", "meridian-diag-tools.js"));
 const T = global.MERIDIAN_DIAG_TOOLS;

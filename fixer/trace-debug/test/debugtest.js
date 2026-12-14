@@ -3,7 +3,7 @@
    Numbers in brackets are the items of the hardening checklist. A tool that is not installed here is reported as SKIP,
    never as passed.   node tests/debugtest.js [filter]
    MD_PYTHONS="python3.11 python3.12" and MD_NODES="node20 node22" add versions to the version rounds. */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 globalThis.window = globalThis;

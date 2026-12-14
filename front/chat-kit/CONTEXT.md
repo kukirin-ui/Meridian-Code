@@ -7,14 +7,14 @@ Chat's page ground: the saved state every part of the Chat page shares (prefs, c
 ## What it holds
 
 Chat's page is one document; every station's part of it (`chat-<area>-<id>.js`) shares one global scope. What several parts
-share lives here, below all of them (layer 1, `tools/layers.json`), so no part reaches up into the app:
+share lives here, below all of them (layer 1, `tools/check/layers.json`), so no part reaches up into the app:
 - the saved state and its saving: `prefs`, `cfg`, `chats`, `X` (with the files store `fput`/`fget`/`fdel`);
 - views of that state the engine's parts read: the model list (`meshModels`, `meshPath`, `meshTune`), the ports' roles (`MAIN_PORT`, `ROLES`, `pipeState`, `roleModel`);
 - the redraw request `paint()`: the app hands in the function that draws the page (`paintWith`);
 - events (`chatFire`/`chatOn`) and slots (`chatSlot`/`chatCall`): a lower part says what happened, or calls what a higher part handed in;
 - the page tools: `toast`, `haptic`, `svg`, `watchSay`.
 
-It loads before every station's part (front/chat/web/index.html). `tools/jsdeps.py` checks that nothing in it needs a station above it.
+It loads before every station's part (front/chat/web/index.html). `tools/check/jsdeps.py` checks that nothing in it needs a station above it.
 
 ## Core's job records
 

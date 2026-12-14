@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Meridian Chat, built from Meridian-Code (tools/build-chat.sh). The package, permissions, queries and component names
+<!-- Meridian Chat, built from Meridian-Code (tools/build/build-chat.sh). The package, permissions, queries and component names
      are the old app's (clean-meridian apps/chat/android/AndroidManifest.xml), so it installs over it and the family finds it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.meridian.chat">
     <!-- long work in a notification (front/shell RunNotice); Android 13+ asks the owner first -->

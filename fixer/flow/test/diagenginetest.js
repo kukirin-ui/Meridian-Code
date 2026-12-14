@@ -1,7 +1,7 @@
 /* The diagnostic engine without a page: every family recognises its own errors (primary and contributing), every fix carries
    the fields a rung needs, the probe script is valid shell and really runs (each check under its timeout), redaction holds,
    history is capped, and a new method can be registered without touching the engine.   node tests/diagenginetest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const path = require("path"), fs = require("fs"), os = require("os"), cp = require("child_process");
 globalThis.window = globalThis;
 require(__K.web("meridian-diag.js")); require(__K.web("meridian-diag-methods.js")); require(__K.web("meridian-diag-code.js"));

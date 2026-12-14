@@ -1,6 +1,6 @@
 /* Smart profiles: one plan for the screen (hardware/profiles ProfilePlan), whoever applies it. Standalone Gaming writes it
    with Android's API, connected Core through its helper; the owner's settings are saved once a game. JVM: ProfilePlanTest.
-   node tools/test_stations.js front/gaming */
+   node tools/check/test_stations.js front/gaming */
 "use strict";
 const fs = require("fs"), path = require("path");
 const R = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8");

@@ -8,7 +8,7 @@ import meridian.kernel.json.Json;
 
 /**
  * The per-SoC device facts (conf/soc-presets.json): the one place for what was measured or published for a SoC
- * (DUPLICATES.md C4). The page reads the same file (web/soc-presets.js, written by tools/gensoc.py); this is Java's read.
+ * (DUPLICATES.md C4). The page reads the same file (web/soc-presets.js, written by tools/gen/gensoc.py); this is Java's read.
  */
 public final class SocPresets {
     private SocPresets() { }

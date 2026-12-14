@@ -42,7 +42,7 @@ public class AuroraWidget extends AppWidgetProvider {
         }, "meridian-widget").start();
     }
 
-    /** a resource by name: the build makes no R class (tools/build-app.sh compiles the Java before aapt2 links) */
+    /** a resource by name: the build makes no R class (tools/build/build-app.sh compiles the Java before aapt2 links) */
     static int res(Context c, String type, String name) { return c.getResources().getIdentifier(name, type, c.getPackageName()); }
 
     static RemoteViews views(Context c, String temp, String model) {

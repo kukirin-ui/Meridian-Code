@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Meridian Core, built from Meridian-Code (tools/build-core.sh). Package, permissions and the family's signature
+<!-- Meridian Core, built from Meridian-Code (tools/build/build-core.sh). Package, permissions and the family's signature
      permissions are the old Core's, so a phone that already has the family finds it. Component class names are the
      stations that now hold them (see the table in the handoff). OpenPairing and InstallStatusReceiver are not here:
      they are not ported; front/core/CONTEXT.md lists them. -->

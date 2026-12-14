@@ -39,22 +39,22 @@ These are statically present and source-closure-resolvable. This does not prove 
 ## Repairs made in this continuation
 
 1. Added `tools/integration_audit.py` as a repeatable static audit for the five app packages.
-2. Replaced the five `front/<app>/run` `NOTBUILT` placeholders with a common build entrypoint using `tools/build-app.sh`.
+2. Replaced the five `front/<app>/run` `NOTBUILT` placeholders with a common build entrypoint using `tools/build/build-app.sh`.
 3. Replaced the five `front/<app>/check` `NOTBUILT` placeholders with truthful checks:
    - `start`: verifies Android build toolchain inputs.
    - `ready`: verifies Java source closure and assembles the frontend.
    - `alive`: verifies the expected unsigned APK artifact exists.
-4. Added `tools/app-station.sh` as the single shared lifecycle implementation; app stations contain only thin delegates.
+4. Added `tools/build/app-station.sh` as the single shared lifecycle implementation; app stations contain only thin delegates.
 5. Kept non-Core app station state as `planned`: the source and build inputs exist, but no claim is made that their APKs were built and tested here.
 
 ## Validation results
 
 Passed:
-- `python3 tools/check.py --check` — `stations ok`.
-- `python3 tools/registry.py --check` — 151 stations.
-- `python3 tools/genports.py --check`.
-- `python3 tools/gensecrets.py --check`.
-- `python3 tools/termux_bundle.py --check`.
+- `python3 tools/check/check.py --check` — `stations ok`.
+- `python3 tools/gen/registry.py --check` — 151 stations.
+- `python3 tools/gen/genports.py --check`.
+- `python3 tools/gen/gensecrets.py --check`.
+- `python3 tools/build/termux_bundle.py --check`.
 - `python3 tools/integration_audit.py` — 0 failures, 0 warnings after app lifecycle wrappers were implemented.
 - `front/<app>/check ready` for all five apps.
 - All 205 repository JavaScript files passed `node --check`.
@@ -85,7 +85,7 @@ The repository now has a repeatable static integration audit and real app-statio
 ## Run locally
 
 ```sh
-python3 tools/check.py --check
+python3 tools/check/check.py --check
 python3 tools/integration_audit.py
 front/chat/check ready
 front/core/check ready

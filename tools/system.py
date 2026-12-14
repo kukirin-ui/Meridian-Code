@@ -74,7 +74,7 @@ def main():
             f = os.path.join(d, fn, "station.json")
             if os.path.isfile(f): states[mod + "/" + fn] = json.load(open(f)).get("state", "?")
             elif a.make:
-                subprocess.run([sys.executable, os.path.join(HERE, "tools", "scaffold.py"), "new", mod + "/" + fn, "--name", fn.replace("-", " ").capitalize(), "--kind", "service", "--purpose", mv["what"].split(":")[0] + ": " + fn.replace("-", " ") + "."], check=True, stdout=subprocess.DEVNULL)
+                subprocess.run([sys.executable, os.path.join(HERE, "tools", "gen", "scaffold.py"), "new", mod + "/" + fn, "--name", fn.replace("-", " ").capitalize(), "--kind", "service", "--purpose", mv["what"].split(":")[0] + ": " + fn.replace("-", " ") + "."], check=True, stdout=subprocess.DEVNULL)
                 states[mod + "/" + fn] = "planned"
             else: states[mod + "/" + fn] = "missing"
         if os.path.isdir(d):

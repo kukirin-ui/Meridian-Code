@@ -1,5 +1,5 @@
 /* Diagrams: a missing fact stays missing, and the picture is the media painter's.
-   node tools/test_stations.js media/diagram */
+   node tools/check/test_stations.js media/diagram */
 "use strict";
 const path = require("path");
 globalThis.window = globalThis;

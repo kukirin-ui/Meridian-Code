@@ -1,7 +1,7 @@
 /* meridian-platform.js: an app reads Core's profile (prm.platform) through it; without Core every answer is empty, never
-   a guess; a newer profile Core publishes replaces the one read before.   node tools/test_stations.js hardware/platform */
+   a guess; a newer profile Core publishes replaces the one read before.   node tools/check/test_stations.js hardware/platform */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

@@ -1,4 +1,4 @@
 #!/bin/sh
 # code check: start | ready | alive
-echo "READY code: tested (node tools/test_stations.js fixer/code)"
+echo "READY code: tested (node tools/check/test_stations.js fixer/code)"
 exit 0

@@ -2,7 +2,7 @@
    generator's clean files pass Android Lab's checks and an injected fault is found; the map of Android's layers; the test
    engine's tests and its manifest reader; the knowledge part's read-only rule.   node lab/lab/test/labstest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const a = K.app("parallel");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 300) : "")); if (!c) fails++; };

@@ -5,9 +5,9 @@ What this station must always and never do, and what checks each rule.
 ## For every station
 
 1. Uses only the stations named in `after` in station.json.  
-   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check.py (import scan, not written yet).
+   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (import scan, not written yet).
 2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
-   Checked by: tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
+   Checked by: tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
 3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
    Checked by: tools/coverage.py and this station's tests.
 4. When it dies it is restarted by its rule; past its limit it stays stopped and the stop is recorded.  
@@ -44,10 +44,10 @@ What this station must always and never do, and what checks each rule.
 16. One engine: the pages search and sample nothing themselves. MeridianMind.search asks Core's one search (mind.query)
    and shows the mirror's own cards; MeridianMind.rank asks Core's one Thompson sampling (mind.rank, kernel/bandit Arm)
    over the arms mind.outcome teaches. library/search and kernel/text share the one BM25 (Text.bm25Term).  
-   Checked by: node tools/test_stations.js library/mind (oneenginetest.js); gradle test (MindRankTest, SameAsOldEngineTest)
+   Checked by: node tools/check/test_stations.js library/mind (oneenginetest.js); gradle test (MindRankTest, SameAsOldEngineTest)
 17. Core's knowledge is four databases, each with its owner (Split: learning, fixes, knowledge, ledger), each one writer
    and three read-only readers (kernel/db Pool) in WAL with a busy timeout; synchronous NORMAL, the ledger FULL. No global
    lock: a writing Mind method holds its own database's writer, a reading one holds nothing; writes reach down the lock
    order only. The old single file is split once, counted per table and kept; a failed split leaves Core on the old file
    and says so in Survival, with the databases' waits.  
-   Checked by: gradle :library:mind:test (SplitTest); node tools/test_stations.js library/mind (fourdbtest.js)
+   Checked by: gradle :library:mind:test (SplitTest); node tools/check/test_stations.js library/mind (fourdbtest.js)

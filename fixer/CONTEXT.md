@@ -1,6 +1,6 @@
 # Fixer
 
-<!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
+<!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
 29 stations: 29 built. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
@@ -8,7 +8,7 @@ Finds why something failed and offers fixes, smallest first, the way a technicia
 it is, read-only checks, causes ranked by what the checks proved, a ladder of fixes, and proof before a fix becomes a
 recipe. It never guesses a fix from one matching line, and nothing runs by itself.
 
-The counts above are generated from the stations (tools/genstations.py) and checked on every push; they replace the
+The counts above are generated from the stations (tools/gen/genstations.py) and checked on every push; they replace the
 hand-typed "12 stations: 8 built, 4 proposed", which had gone stale. ORDER lists the stations by what each needs first.
 
 ## Methods it is built on
@@ -34,4 +34,4 @@ hand-typed "12 stations: 8 built, 4 proposed", which had gone stale. ORDER lists
 ## Build
 
     gradle test                      every station with code (settings.gradle finds them; build.gradle wires "after")
-    python3 tools/check.py           every station complete, ORDER current
+    python3 tools/check/check.py           every station complete, ORDER current

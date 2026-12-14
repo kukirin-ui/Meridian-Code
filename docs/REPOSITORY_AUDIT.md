@@ -6,10 +6,10 @@
 
 | document | written by | checked by |
 |---|---|---|
-| `docs/INVENTORY.md`, the counts block in each area's `CONTEXT.md` | `tools/genstations.py` | `tools/check.py --check` |
-| `docs/FOUND.md`: every harvested file and its disposition | `tools/genstations.py` | `tools/check.py --check` |
-| `docs/JS_COUPLING.md`: the pages' dependencies between stations | `tools/jsdeps.py` (from `tools/jsgraph.js`) | `tools/check.py --check`: 0 wrong, every one declared in `web_after` |
-| `tools/layers.json`: who may depend on whom | by hand, each exception with a reason | `tools/check.py --check` |
+| `docs/INVENTORY.md`, the counts block in each area's `CONTEXT.md` | `tools/gen/genstations.py` | `tools/check/check.py --check` |
+| `docs/FOUND.md`: every harvested file and its disposition | `tools/gen/genstations.py` | `tools/check/check.py --check` |
+| `docs/JS_COUPLING.md`: the pages' dependencies between stations | `tools/check/jsdeps.py` (from `tools/check/jsgraph.js`) | `tools/check/check.py --check`: 0 wrong, every one declared in `web_after` |
+| `tools/check/layers.json`: who may depend on whom | by hand, each exception with a reason | `tools/check/check.py --check` |
 | `docs/OWNERSHIP.md`: one owner per capability | by hand | the tests it names |
 | `docs/DUPLICATES.md`: overlaps, decisions, next steps | by hand | the tests it names |
 | `docs/BASELINE.md`: the starting point | by hand | — |
@@ -18,11 +18,11 @@
 
 **Workflow `check`:**
 - **Stations:**
-  - `python3 tools/check.py --check`: station metadata, unknown fields, `merged` targets, loops across areas, layers, the generated registry, ports, secrets, the Termux bundle, the inventory, the page coupling, and `found/` kept out of the apps;
-  - `python3 tools/test_check.py`: 25 negative cases, each breaking one rule and expecting the checker to fail with that rule's message;
-  - a built station has no `TASK.md`, its own rules in `RULES.md` each with what checks it, and run/check scripts that no longer say NOTBUILT (`tools/check.py`).
+  - `python3 tools/check/check.py --check`: station metadata, unknown fields, `merged` targets, loops across areas, layers, the generated registry, ports, secrets, the Termux bundle, the inventory, the page coupling, and `found/` kept out of the apps;
+  - `python3 tools/check/test_check.py`: 25 negative cases, each breaking one rule and expecting the checker to fail with that rule's message;
+  - a built station has no `TASK.md`, its own rules in `RULES.md` each with what checks it, and run/check scripts that no longer say NOTBUILT (`tools/check/check.py`).
 - **Code:** `gradle test`.
-- **Page tests:** `node tools/test_stations.js` runs each station's own `test/*.js` (39 files: the old node tests carried over and new ones) in its own process.
+- **Page tests:** `node tools/check/test_stations.js` runs each station's own `test/*.js` (39 files: the old node tests carried over and new ones) in its own process.
   - That includes the Library parity test `SameAsOldEngineTest`: 1,347 recorded questions, the same cards in the same order, scores to 1e-9, all five model sizes; the fixture is versioned in git.
   - It includes the contract tests listed in `docs/OWNERSHIP.md`.
 - **App builds:** `chat`, `core`, `gaming`, `parallel` and `nullcloud` build their APKs from the stations' `after` closure.
@@ -36,7 +36,7 @@
 | A | baseline | branch relation recorded; `work` merged so nothing on it can be lost; checks and CI IDs recorded; two local-only test failures explained (one fixed) | `third/qrcodegen` fails `-Werror` on JDK 20+ (vendored upstream code) |
 | B | ownership | `docs/OWNERSHIP.md`; one layer file enforced on every `after`, `web_after` and page use; the page graph read by a scope analysis; 228 declarations moved to their owners, upward and looping uses replaced by a redraw slot, events and slots (`front/chat-kit`); the 143 guarded upward uses ("optional hooks") are gone: data moved down to its owner, and where a lower part needs a higher one the higher part hands it in through `kernel/page` (60 named capabilities, each with its owner, checked) | the MASTER corrections still open are listed in OWNERSHIP |
 | C | six overlaps | C1, C3, C4, C5, C6 resolved and tested; C2 decided as intentionally separate; Parallel's second read-only guard removed | — |
-| D | contracts, integrated | contracts written for the boundaries changed here: `fixer.readonly`, the `engine.memory` consumer test; "connected" in the engine's CONTEXT now says only what code calls | no `integrated` state: the inventory's "used by" is structural only, and a station counts as integrated when a test shows the call (stated in `tools/genstations.py`) |
+| D | contracts, integrated | contracts written for the boundaries changed here: `fixer.readonly`, the `engine.memory` consumer test; "connected" in the engine's CONTEXT now says only what code calls | no `integrated` state: the inventory's "used by" is structural only, and a station counts as integrated when a test shows the call (stated in `tools/gen/genstations.py`) |
 | E | Kernel | Kernel's direction enforced by layers (kernel depends only on kernel) | `library/search`'s hand-written BM25, the Mind's in-page BM25, the pages' own Beta sampling: recorded in DUPLICATES with next steps |
 | F | Library | parity test runs in CI, fixture versioned, the old engines only in `found/` | `meridian-mind.js`'s in-page ranking needs the owner's decision |
 | G | Fixer | inventory generated; read-only guard: 48 adversarial cases closed, 31 reads kept, Parallel asks it; fingerprints no longer split by folder; every Fixer station built, with its own rules and checks | — |

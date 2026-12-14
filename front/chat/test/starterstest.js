@@ -1,8 +1,8 @@
 /* M2 the empty chat's starters (chat-front-chat.js starterList, startWith): each only when it works on this phone now;
    a tap fills the message box or opens the place, and nothing is sent by itself.
-   node tools/test_stations.js front/chat */
+   node tools/check/test_stations.js front/chat */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const a = K.app("chat");

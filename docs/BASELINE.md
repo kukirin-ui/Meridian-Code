@@ -16,7 +16,7 @@ Recorded on 2026-12-11. Every later report names its own base and new commit, me
 
 | check | result |
 |---|---|
-| `python3 tools/check.py --check` | `stations ok` |
+| `python3 tools/check/check.py --check` | `stations ok` |
 | CI on `30631f7` | check 48767429872, chat 48767429965, core 48767430033, gaming 48767429908, parallel 48767429948, nullcloud 48767429984: all success |
 | `gradle test` (JDK 21, here) | 96 test tasks, 131 test classes, 513 tests: 0 failed, 0 skipped, after the two local-environment fixes below |
 
@@ -27,7 +27,7 @@ Recorded on 2026-12-11. Every later report names its own base and new commit, me
 
 ## Inventory at the base
 
-Generated from the stations, not typed: `docs/INVENTORY.md` (written by `tools/genstations.py`, checked by `tools/check.py --check`).
+Generated from the stations, not typed: `docs/INVENTORY.md` (written by `tools/gen/genstations.py`, checked by `tools/check/check.py --check`).
 
 - **151 stations in 20 areas:** 100 built, 44 planned, 5 found, 2 proposed, 0 merged.
 - **At the base, 23 built stations had no tests of their own.** Here is how each now stands:
@@ -46,12 +46,12 @@ Generated from the stations, not typed: `docs/INVENTORY.md` (written by `tools/g
   - `engine/CONTEXT.md` said "31 stations … not connected"; there are 17 (12 built, 4 found, 1 proposed), and `engine.*` is connected through Core.
   - Both now carry a generated block, so the counts cannot drift again.
 - **`found/` copies:** 262 files in 74 stations. They are references only.
-  - The app builds take only `src/main/java`, `src/android/java` and the files `web/assets.json` names (`tools/chat_sources.py`).
-  - `tools/check.py` now refuses an `assets.json` entry that points into a `found/` folder.
+  - The app builds take only `src/main/java`, `src/android/java` and the files `web/assets.json` names (`tools/build/chat_sources.py`).
+  - `tools/check/check.py` now refuses an `assets.json` entry that points into a `found/` folder.
 
 ## What the checker proves now, and what it does not
 
-`tools/check.py --check` now also fails on:
+`tools/check/check.py --check` now also fails on:
 - a field `station.json` does not know (a typo like `aftre` used to be ignored);
 - an `after` that is not a list;
 - `merged` without `into` naming a real station;
@@ -59,7 +59,7 @@ Generated from the stations, not typed: `docs/INVENTORY.md` (written by `tools/g
 - a page shipping a `found/` copy;
 - a stale `docs/INVENTORY.md`.
 
-`tools/test_check.py` breaks each rule in a throwaway worktree and expects the checker to fail with that rule's message: 15 cases, all caught. CI runs it after the check.
+`tools/check/test_check.py` breaks each rule in a throwaway worktree and expects the checker to fail with that rule's message: 15 cases, all caught. CI runs it after the check.
 
 The checker does **not** prove:
 - that stations work together at run time;

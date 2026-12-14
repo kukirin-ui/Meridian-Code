@@ -1,9 +1,9 @@
 name: gaming
-# Meridian Gaming from Meridian-Code: tools/build-app.sh gaming. Unsigned, plus a throwaway-key copy to install on a
+# Meridian Gaming from Meridian-Code: tools/build/build-app.sh gaming. Unsigned, plus a throwaway-key copy to install on a
 # phone that does not already have the owner's Gaming. The family key stays on the phone.
 on:
   push:
-    # written by tools/ci_paths.py from the stations this app's build reads; do not edit by hand
+    # written by tools/gen/ci_paths.py from the stations this app's build reads; do not edit by hand
     paths:
       - 'bus/link/**'
       - 'bus/ports/**'
@@ -116,7 +116,7 @@ jobs:
           echo "AAPT2=$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt2" >> "$GITHUB_ENV"
           echo "APKSIGNER=$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" >> "$GITHUB_ENV"
       - name: Build Meridian Gaming
-        run: sh tools/build-app.sh gaming out
+        run: sh tools/build/build-app.sh gaming out
       - name: The package and the page
         run: |
           set -eu

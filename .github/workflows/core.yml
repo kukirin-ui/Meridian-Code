@@ -1,9 +1,9 @@
 name: core
-# Meridian Core from Meridian-Code: the APK (tools/build-core.sh), unsigned, and a copy signed with a throwaway key made for
+# Meridian Core from Meridian-Code: the APK (tools/build/build-core.sh), unsigned, and a copy signed with a throwaway key made for
 # this run, to install and test. Not the family key (that stays on the owner's phone).
 on:
   push:
-    # written by tools/ci_paths.py from the stations this app's build reads; do not edit by hand
+    # written by tools/gen/ci_paths.py from the stations this app's build reads; do not edit by hand
     paths:
       - 'bus/link/**'
       - 'bus/ports/**'
@@ -129,7 +129,7 @@ jobs:
           echo "APKSIGNER=$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" >> "$GITHUB_ENV"
           echo "ANDROID_NDK=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - name: Build Meridian Core
-        run: sh tools/build-core.sh out
+        run: sh tools/build/build-core.sh out
       - name: The package, the page and the native libraries
         run: |
           set -eu
@@ -148,7 +148,7 @@ jobs:
           unzip -l "$APK" | grep -F "assets/topology/ports/8087/port.json"
           unzip -l "$APK" | grep -F "assets/topology/ports/8087/preset.env"
           unzip -l "$APK" | grep -F "assets/topology/ports/8087/model.json"
-          python3 tools/termux_bundle.py --apk "$APK"
+          python3 tools/build/termux_bundle.py --apk "$APK"
       - name: Sign a test copy with a throwaway key
         run: |
           set -eu

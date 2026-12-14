@@ -1,5 +1,5 @@
 "use strict";
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 /* 3.0.00 Code on request learns from what passed before: the write request it sends the model carries Core's worked
    examples (MeridianMind.examples, VERIFIED episodes, this language's slot first), and the report says which. node tests/codegenexamplestest.js */
 const assert = require("assert");

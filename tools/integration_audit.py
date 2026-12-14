@@ -33,7 +33,7 @@ def read(rel: str) -> str:
 
 def app_assets(app: str) -> tuple[dict, Path]:
     out = Path(tempfile.mkdtemp(prefix=f"meridian-audit-{app}-"))
-    p = run([sys.executable, "tools/assemble_chat.py", str(out), "--app", app])
+    p = run([sys.executable, "tools/build/assemble_chat.py", str(out), "--app", app])
     require(p.returncode == 0, f"{app}: assemble_chat failed: {(p.stdout+p.stderr)[-1200:]}")
     return json.loads((ROOT / f"front/{app}/web/assets.json").read_text()), out
 
@@ -59,7 +59,7 @@ def audit_native(app: str) -> None:
     station = f"front/{app}"
     manifest = ROOT / station / "src/android/AndroidManifest.xml"
     require(manifest.is_file(), f"{app}: AndroidManifest missing")
-    p = run([sys.executable, "tools/chat_sources.py", station])
+    p = run([sys.executable, "tools/build/chat_sources.py", station])
     require(p.returncode == 0, f"{app}: source closure failed")
     sources = p.stdout.splitlines()
     require(bool(sources), f"{app}: source closure empty")

@@ -1,4 +1,4 @@
 #!/bin/sh
 # parallel check: start | ready | alive
-echo "READY parallel: tested (node tools/test_stations.js front/parallel)"
+echo "READY parallel: tested (node tools/check/test_stations.js front/parallel)"
 exit 0

@@ -3,7 +3,7 @@
    counted, a failing post-test rolls every step back in reverse, an unknown command needs its own yes, a phone-wrecking
    command is refused.   node fixer/recipes/test/recipestest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "recipe-home-"));
 const store = {};

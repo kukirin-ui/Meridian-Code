@@ -5,11 +5,11 @@
  "name": "Theme palettes",
  "kind": "store",
  "state": "built",
- "purpose": "The credited colour palettes of Core's Theme tab (Catppuccin, Dracula, Nord, Rosé Pine, Everforest, Kanagawa, Gruvbox, Tokyo Night, Solarized, One Dark), each read from the project's own files by tools/themepresets.py, with each licence as the project ships it; and the licences of the icon sets in front/theme (Lucide, Tabler, Phosphor).",
+ "purpose": "The credited colour palettes of Core's Theme tab (Catppuccin, Dracula, Nord, Rosé Pine, Everforest, Kanagawa, Gruvbox, Tokyo Night, Solarized, One Dark), each read from the project's own files by tools/gen/themepresets.py, with each licence as the project ships it; and the licences of the icon sets in front/theme (Lucide, Tabler, Phosphor).",
  "after": [],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "The credited colour palettes of Core's Theme tab (Catppuccin, Dracula, Nord, Rosé Pine, Everforest, Kanagawa, Gruvbox, Tokyo Night, Solarized, One Dark), each read from the project's own files by tools/themepresets.py, with each licence as the project ships it; and the licences of the icon sets in front/theme (Lucide, Tabler, Phosphor)."
+ "manual": "The credited colour palettes of Core's Theme tab (Catppuccin, Dracula, Nord, Rosé Pine, Everforest, Kanagawa, Gruvbox, Tokyo Night, Solarized, One Dark), each read from the project's own files by tools/gen/themepresets.py, with each licence as the project ships it; and the licences of the icon sets in front/theme (Lucide, Tabler, Phosphor)."
 }

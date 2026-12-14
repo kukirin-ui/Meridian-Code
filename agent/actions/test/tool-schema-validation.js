@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 'use strict';
 const fs = require('fs');
 const vm = require('vm');

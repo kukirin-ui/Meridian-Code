@@ -1,10 +1,10 @@
 package meridian.bus.ports;
 
-/** Written by tools/genports.py from bus/ports/conf/ports.json, ports/PORT/conf/port.json and engine/router/conf/jobs.json.
+/** Written by tools/gen/genports.py from bus/ports/conf/ports.json, ports/PORT/conf/port.json and engine/router/conf/jobs.json.
  *  Do not edit; change those and run the tool. */
 public final class Ports {
     private Ports() { }
-    /** the topology's fingerprint (tools/genports.py topo()): the same string is in meridian-bus.js */
+    /** the topology's fingerprint (tools/gen/genports.py topo()): the same string is in meridian-bus.js */
     public static final String TOPO = "f251a3f4f126";
     public static final String[][] APPS = {
         { "core", "com.meridian.core" },

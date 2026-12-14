@@ -11,7 +11,7 @@
    Cases whose error text was described rather than copied ("quality": "described") are run but not scored: a sentence
    such as "Termux app 28.5 GB" is not something a user pastes. The thresholds are the scores of 2026-11-15; a change may
    raise them, never lower them.   node tests/corpustest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const path = require("path"), fs = require("fs");
 globalThis.window = globalThis;
 const W = path.join(__dirname, "../apps/parallel/web/");

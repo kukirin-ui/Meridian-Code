@@ -1,9 +1,9 @@
 /* Aurora's Turbo button in an app's page (meridian-aurora.js): it asks Core whether Turbo is on, offers the other way, and
    asks Core to switch it (kind "turbo"); her own calls stay off the work-steps sheet; without Core she says Core is needed.
-   node tools/test_stations.js voice/aurora */
+   node tools/check/test_stations.js voice/aurora */
 "use strict";
 const fs = require("fs"), path = require("path");
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 (async function () {

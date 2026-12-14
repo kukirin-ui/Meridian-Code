@@ -1,4 +1,4 @@
 #!/bin/sh
 # rescue check: start | ready | alive
-echo "READY rescue: tested (node tools/test_stations.js agent/rescue)"
+echo "READY rescue: tested (node tools/check/test_stations.js agent/rescue)"
 exit 0

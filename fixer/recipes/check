@@ -1,4 +1,4 @@
 #!/bin/sh
 # recipes check: start | ready | alive
-echo "READY recipes: tested (node tools/test_stations.js fixer/recipes)"
+echo "READY recipes: tested (node tools/check/test_stations.js fixer/recipes)"
 exit 0

@@ -3,7 +3,7 @@
    its light, brackets and tag back; and the CSS outweighs the glass layer while taking the suite theme's colours and radius.
    node front/theme/test/frametest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 300) : "")); if (!c) fails++; };

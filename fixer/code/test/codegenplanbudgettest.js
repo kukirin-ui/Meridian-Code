@@ -1,5 +1,5 @@
 "use strict";
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const assert = require("assert");
 global.window = {};
 require(__K.web("meridian-codegen.js"));

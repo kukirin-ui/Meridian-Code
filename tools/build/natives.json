@@ -1,0 +1,67 @@
+{
+  "_doc": "Pinned downloads for the app builds (tools/build/android_deps.py). The .so files and jars are never committed. A station names a Maven coordinate in station.json android.maven; this file is the URL and sha256. A coordinate whose published file is an empty Kotlin multiplatform shell (annotation, sqlite-bundled) is listed as 'use': the Android jars that actually contain the classes the source imports.",
+  "sherpa-onnx": {
+    "version": "2.0.3",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android.tar.bz2",
+    "sha256": "2a30b222abae6d5cf544df4a1c27944279449c25dbb9c755097189cb45db1df0",
+    "station": "third/sherpa-onnx",
+    "libs": {
+      "libonnxruntime.so": "jniLibs/arm64-v8a/libonnxruntime.so",
+      "libsherpa-onnx-jni.so": "jniLibs/arm64-v8a/libsherpa-onnx-jni.so"
+    }
+  },
+  "lang": {
+    "station": "lang/translate",
+    "script": "lang/translate/src/android/cpp/build.sh",
+    "lib": "libmeridian_lang.so"
+  },
+  "spake2": {
+    "station": "phone/elevation",
+    "script": "tools/build/build-spake2.sh",
+    "lib": "libmeridian_spake2.so",
+    "maven": "io.github.vvb2060.ndk:boringssl:20241024"
+  },
+  "maven": {
+    "org.apache.commons:commons-compress:1.27.1": {
+      "url": "https://repo1.maven.org/maven2/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.jar",
+      "sha256": "293d80f54b536b74095dcd7ea3cf0a29bbfc3402519281332495f4420d370d16"
+    },
+    "androidx.annotation:annotation-jvm:1.9.1": {
+      "url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1.jar",
+      "sha256": "1e343917ebf27ba96fe4dc52b1cad7fd32b738fbc6355bb6cd5b3b305d7212d0",
+      "dex": false
+    },
+    "androidx.annotation:annotation:1.9.1": {
+      "use": "androidx.annotation:annotation-jvm:1.9.1"
+    },
+    "androidx.sqlite:sqlite-android:2.5.0": {
+      "url": "https://dl.google.com/dl/android/maven2/androidx/sqlite/sqlite-android/2.5.0/sqlite-android-2.5.0.aar",
+      "sha256": "2b02be3aed8d2994021afe072185af94e29422ffe8066df88868efaca1161ef0"
+    },
+    "androidx.sqlite:sqlite-bundled-android:2.5.0": {
+      "url": "https://dl.google.com/dl/android/maven2/androidx/sqlite/sqlite-bundled-android/2.5.0/sqlite-bundled-android-2.5.0.aar",
+      "sha256": "9c0482bed13a45ff7bff9ea671194e0a911cb7bb3f8b6a9875d8c1e990d32def"
+    },
+    "androidx.sqlite:sqlite-bundled:2.5.0": {
+      "use": ["androidx.sqlite:sqlite-android:2.5.0", "androidx.sqlite:sqlite-bundled-android:2.5.0"]
+    },
+    "org.bouncycastle:bcprov-jdk15to18:1.78.1": {
+      "url": "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.78.1/bcprov-jdk15to18-1.78.1.jar",
+      "sha256": "b6758a0a72ed44dfdb316e50a67919cc4640e160a26b8a7e9d989cdcb3fc8a7f"
+    },
+    "org.bouncycastle:bcpkix-jdk15to18:1.78.1": {
+      "url": "https://repo1.maven.org/maven2/org/bouncycastle/bcpkix-jdk15to18/1.78.1/bcpkix-jdk15to18-1.78.1.jar",
+      "sha256": "b0278f7ca293c21057982ccbb9b8efde9fc4b6f2b361ffd922e3264cdd6a0cde"
+    },
+    "org.conscrypt:conscrypt-android:2.5.3": {
+      "url": "https://repo1.maven.org/maven2/org/conscrypt/conscrypt-android/2.5.3/conscrypt-android-2.5.3.aar",
+      "sha256": "551ae4e301c571760d1791e647db6ed1dcb10d34dcae7aa12b67f220f2ce98d1"
+    },
+    "io.github.vvb2060.ndk:boringssl:20241024": {
+      "url": "https://repo1.maven.org/maven2/io/github/vvb2060/ndk/boringssl/20241024/boringssl-20241024.aar",
+      "sha256": "b52f5f14b049dea2fb9e073f50b9555b1ffb499fb2c994678aa5b9724e3bd076",
+      "dex": false,
+      "note": "prefab static library. tools/build/build-spake2.sh links it into libmeridian_spake2.so for Core."
+    }
+  }
+}

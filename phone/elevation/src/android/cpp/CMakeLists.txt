@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(meridian_spake2 C CXX)
 
-# Gradle prefab provides the package. tools/build-spake2.sh passes BORINGSSL_ROOT (the pinned prefab, one ABI).
+# Gradle prefab provides the package. tools/build/build-spake2.sh passes BORINGSSL_ROOT (the pinned prefab, one ABI).
 if(DEFINED BORINGSSL_ROOT)
   add_library(boringssl::crypto_static STATIC IMPORTED)
   set_target_properties(boringssl::crypto_static PROPERTIES

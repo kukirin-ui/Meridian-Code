@@ -7,7 +7,7 @@ import java.util.Map;
 
 /**
  * Core's knowledge of the whole system: every function (station) once, what it is, where it runs, what it needs and who
- * needs it. The table comes from the stations themselves (tools/registry.py writes Organism.NODES), so a function is
+ * needs it. The table comes from the stations themselves (tools/gen/registry.py writes Organism.NODES), so a function is
  * declared in one place only and nothing here is kept by hand. When the network grows (another phone, another node),
  * its stations join this table the same way, and a function that exists once is reached, not copied.
  */

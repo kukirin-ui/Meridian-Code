@@ -2,7 +2,7 @@
 """Tests for analyze.py.
 
 Run from the repo root:
-  node tools/test_stations.js fixer/diag-tools
+  node tools/check/test_stations.js fixer/diag-tools
 
 Fixture projects with real broken code are created in a temp dir and run
 through the real tools that are installed. Tests for tools that are not

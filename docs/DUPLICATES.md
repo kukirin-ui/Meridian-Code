@@ -44,7 +44,7 @@ Each entry was compared at source level. The register records:
 - **Candidates:** the per-SoC list in the page (`soc-presets.js`), the per-model table `engine/proven-settings/conf/baselines.json` (read by Java `Tune`), Tweaks' one-tap sets `BUILTIN` (`engine/build-manager/web/tweaks-pro.js`), and `ports/<PORT>/conf/preset.env` (what a port runs now). The S26 numbers were in three of them.
 - **Canonical owner:** `hardware/cpu-clusters` for device facts (moved there from `engine/proven-settings`: a fact about the phone's SoC belongs with the phone's readings, and the engine's page code may use it without reaching upwards).
 - **What was done:**
-  1. One file: `hardware/cpu-clusters/conf/soc-presets.json` (every value `[value, how]`, `how` = a listed source or a stated rule). The page's `soc-presets.js` is generated from it (`tools/gensoc.py`; `check.py` fails when it is stale). Java reads it with `SocPresets`.
+  1. One file: `hardware/cpu-clusters/conf/soc-presets.json` (every value `[value, how]`, `how` = a listed source or a stated rule). The page's `soc-presets.js` is generated from it (`tools/gen/gensoc.py`; `check.py` fails when it is stale). Java reads it with `SocPresets`.
   2. Tweaks' `BUILTIN` names the S26 set by id (`{ soc: "exynos2600", builtin: true }`), filled at load from the SoC list.
   3. The `baselines.json` small-model row is a generic starting point; it no longer repeats the phone's measurement.
 - **Test:** `hardware/cpu-clusters` `SocPresetsTest` (every value has a source; the phone is matched by SoC or GPU; a device fact is in one file only).
@@ -58,14 +58,14 @@ Each entry was compared at source level. The register records:
   2. The page writes the same card: `engine/bench-runner/web/bench-card.js` (same id, body and Data line as Java). Every benchmark run writes a server card; Auto-tweak writes a llama-bench card for each setup it confirms.
   3. Model Lab's streamed speed test writes a server card too: the configuration is the port's preset, the RAM is the running server's RssAnon read right after the run (`engine/port-health`'s `health.sh`, as `bench.sh` reads it). Without a RAM reading the card records that the run did not count.
   4. Core's Mind has a read-only `mind.cards` route (`Mind.family`: a card family by the start of its ids, newest first); `MeridianBenchCard.read(port, {model, method, ok})` reads the cards back, and Model Lab shows Core's newest server card for the model when the page has no result of its own.
-- **Test:** `library/mind` `BuildCardTest`, `MindTest.aPageReadsACardFamilyNewestFirstAndOnlyByItsStart`; `tools/test_pages.js` "Bench card" (the page's id, body and Data line are Java's; the cards read back filtered).
+- **Test:** `library/mind` `BuildCardTest`, `MindTest.aPageReadsACardFamilyNewestFirstAndOnlyByItsStart`; `tools/check/test_pages.js` "Bench card" (the page's id, body and Data line are Java's; the cards read back filtered).
 
 ## C6. Starting a model server — resolved; standalone Chat starts its own (2026-12-13)
 
 - **Candidates:** `meshLoadNow` (8080), `roleStart` (role seats) and `extraStart` (other ports) all call `MeridianEngine.start(port, preset)` (`engine/start-port/web/engine-start.js`).
 - **Canonical owner:** Core, connected: it writes the preset and wakes the port (its Fit, leases and arbitration first).
 - **Standalone (the suite's rule, bus/organism atlas principle):** without Core, Chat starts its own model on 8080 itself, through its own Termux link, with the same `start.sh` and preset (one engine, two callers); every other port answers `NOCORE` with "Port N needs Meridian Core", and Chat says that no memory check ran. `startDetached` and its bookkeeping stay deleted.
-- **Test:** `tools/test_pages.js` "Start: without Meridian Core Chat starts its own 8080 itself …".
+- **Test:** `tools/check/test_pages.js` "Start: without Meridian Core Chat starts its own 8080 itself …".
 
 ## Found by this work
 
@@ -77,7 +77,7 @@ Each entry was compared at source level. The register records:
     - A value the shell fills in (`f=-delete; find . $f`) is taken by a program with writing options only after `--`.
     - Arithmetic may only use variables the script sets to numbers.
   - `ReadOnlyGuardTest.theDoctorsOwnReadStepsRunAsChecks` runs every read step the doctor can offer (`doctor-read-steps.txt`, generated). All of them run as checks except 8 that run a program, each listed with why.
-  - The doctor now keeps "Core says it changes something" and "Core did not answer" apart. The second is asked again before the step runs and when the report is shown (`MeridianDiag.recheck`; `tools/test_pages.js`).
+  - The doctor now keeps "Core says it changes something" and "Core did not answer" apart. The second is asked again before the step runs and when the report is shown (`MeridianDiag.recheck`; `tools/check/test_pages.js`).
   - Two behaviours moved into the one guard: the fixed Python location probe, which is allowed; and `./gradlew`, which is refused because it runs the project's code.
   - `ReadOnlyGuardTest` checks that the page keeps no allowlist of its own.
 - **Read-only guard holes — fixed.** These forms were allowed though each writes, changes the phone or runs another program:

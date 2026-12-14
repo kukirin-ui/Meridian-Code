@@ -1,4 +1,4 @@
 #!/bin/sh
 # themes check: start | ready | alive
-echo "READY themes: tested (node tools/test_stations.js third/themes)"
+echo "READY themes: tested (node tools/check/test_stations.js third/themes)"
 exit 0

@@ -1,4 +1,4 @@
-/* third/themes: every palette is complete and credited, and every licence it needs is shipped.   node tools/test_stations.js third/themes */
+/* third/themes: every palette is complete and credited, and every licence it needs is shipped.   node tools/check/test_stations.js third/themes */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
 let fails = 0;

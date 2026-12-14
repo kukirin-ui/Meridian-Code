@@ -2,7 +2,7 @@
    (apps/core/web/hub-playbooks.js). The fake Core below applies Core's own rules (Mind.put caps an app at SOURCE, an app's
    id is its record, CardRules.afterOutcome: a Sandbox pass is OBSERVED, never VERIFIED). The Sandbox stand-in really runs
    each drill with python3 and compares stdout byte for byte, as MeridianSandbox.verify does. No phone is involved. */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm"), cp = require("child_process"), os = require("os");
 const ROOT = path.join(__dirname, "..");

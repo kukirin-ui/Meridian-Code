@@ -5,6 +5,6 @@ vendored unchanged: keyword spotting (voice/wake), streaming recognition (Aurora
 Moved here from voice/aurora so the wake word and Aurora can both use them without needing each other.
 
 The native libraries (libsherpa-onnx-jni.so, libonnxruntime.so) are not committed: the app build fetches them, pinned by
-URL and sha256, from `tools/natives.json` (its `station` is this one).
+URL and sha256, from `tools/build/natives.json` (its `station` is this one).
 
 - Kind: converter · state: built · after: -

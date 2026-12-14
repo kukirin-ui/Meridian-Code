@@ -1,7 +1,7 @@
 /* library/heal: the ICM heal (the old tests/icmheal.py), run with bash in a temporary HOME. One check per field it heals,
    then a second run that must change nothing.   node library/heal/test/icmhealtest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert");
 /* ICM heal: cards get the six fields, skills their contract, a tree its bibliography, an old mesh.json the model list; a second run changes nothing */
 

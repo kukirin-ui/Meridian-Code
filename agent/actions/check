@@ -1,4 +1,4 @@
 #!/bin/sh
 # actions check: start | ready | alive
-echo "READY actions: tested (node tools/test_stations.js agent/actions)"
+echo "READY actions: tested (node tools/check/test_stations.js agent/actions)"
 exit 0

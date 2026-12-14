@@ -3,7 +3,7 @@
    WorkService does (the answer on tlm.work.parallel), Termux is a real shell. Nothing here is the tests' own env: the
    Coder runs with the page's env, so this checks the wiring itself: the job names, the 64k ceiling and the model's
    context from Chat's engine record, the family's Ochiai, the outcome and the card going to Core, Media's repair round
-   through the same Core job.   node tools/test_stations.js agent/coder */
+   through the same Core job.   node tools/check/test_stations.js agent/coder */
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 globalThis.window = globalThis;

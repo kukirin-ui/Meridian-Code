@@ -5,9 +5,9 @@ What this station must always and never do, and what checks each rule.
 ## For every station
 
 1. Uses only the stations named in `after` in station.json.  
-   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check.py (import scan, not written yet).
+   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (import scan, not written yet).
 2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
-   Checked by: tools/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
+   Checked by: tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
 3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
    Checked by: tools/coverage.py and this station's tests.
 4. When it dies it is restarted by its rule; past its limit it stays stopped and the stop is recorded.  
@@ -23,7 +23,7 @@ What this station must always and never do, and what checks each rule.
    meridian://open/<a short lower-case word>, keeps it until the page has started, delivers it at once to an open app,
    and never twice; a name the app does not have is ignored. Every shortcut in Chat's, Parallel's and Core's
    shortcuts.xml has its icon, its labels and a screen its page hands in.  
-   Checked by: node tools/test_stations.js front/shell (shortcuttest.js)
+   Checked by: node tools/check/test_stations.js front/shell (shortcuttest.js)
 4. Sharing out goes only through Android's share sheet, to the app the owner picks: a text, or a file written into the
    app's own cache/share (at most 20 MB, a plain file name with Croatian letters made plain, removed after an hour) and
    served read-only by ShareFiles, which is not exported and gives only that file to the app the share grants it to.  
@@ -33,11 +33,11 @@ What this station must always and never do, and what checks each rule.
 5. Back: on Android 13+ the page goes back while it has somewhere to go back to (a deck layer, an open sheet, a screen
    below the first: the app's meridianCanBack); at its first screen Android's own predictive back-to-home preview runs.
    Before Android 13 the same back runs from onBackPressed. All five apps opt in (enableOnBackInvokedCallback).  
-   Checked by: node tools/test_stations.js front/shell (backtest.js)
+   Checked by: node tools/check/test_stations.js front/shell (backtest.js)
 6. Every app starts with Android's own start screen (SplashScreen API, Android 12+): its icon on Meridian's dark ground
    (#04060B, the theme's --mf-bg); older Android gets the same ground from the first frame. No app adds a second splash.  
-   Checked by: node tools/test_stations.js front/shell (splashtest.js)
+   Checked by: node tools/check/test_stations.js front/shell (splashtest.js)
 7. What's new: the first open after an update shows one card with up to three of the version's highlights
    (docs/highlights/<version>.md, the release's own file, put in each app as whatsnew.json by the build), once; the very
    first open and a version without highlights show nothing.  
-   Checked by: node tools/test_stations.js front/shell (whatsnewtest.js)
+   Checked by: node tools/check/test_stations.js front/shell (whatsnewtest.js)

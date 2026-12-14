@@ -1,4 +1,4 @@
 #!/bin/sh
 # chat-kit check: start | ready | alive
-echo "READY chat-kit: tested (node tools/test_stations.js front/chat-kit)"
+echo "READY chat-kit: tested (node tools/check/test_stations.js front/chat-kit)"
 exit 0

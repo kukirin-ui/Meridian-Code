@@ -1,4 +1,4 @@
 #!/bin/sh
 # coder check: start | ready | alive
-echo "READY coder: tested (node tools/test_stations.js agent/coder)"
+echo "READY coder: tested (node tools/check/test_stations.js agent/coder)"
 exit 0

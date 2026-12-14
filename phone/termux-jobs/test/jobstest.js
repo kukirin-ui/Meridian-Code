@@ -1,5 +1,5 @@
 /* meridian-jobs.js: a model job by name through Core, its answer, the answer ceiling and an answer's words.
-   node tools/test_stations.js phone/termux-jobs */
+   node tools/check/test_stations.js phone/termux-jobs */
 "use strict";
 const path = require("path");
 globalThis.window = globalThis;

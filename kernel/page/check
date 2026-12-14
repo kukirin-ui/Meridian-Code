@@ -1,4 +1,4 @@
 #!/bin/sh
 # page check: start | ready | alive
-echo "READY page: tested (node tools/test_stations.js kernel/page)"
+echo "READY page: tested (node tools/check/test_stations.js kernel/page)"
 exit 0

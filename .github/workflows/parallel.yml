@@ -1,8 +1,8 @@
 name: parallel
-# Meridian Parallel from Meridian-Code: tools/build-app.sh parallel. Unsigned, plus a throwaway-key copy.
+# Meridian Parallel from Meridian-Code: tools/build/build-app.sh parallel. Unsigned, plus a throwaway-key copy.
 on:
   push:
-    # written by tools/ci_paths.py from the stations this app's build reads; do not edit by hand
+    # written by tools/gen/ci_paths.py from the stations this app's build reads; do not edit by hand
     paths:
       - 'agent/coder/**'
       - 'bus/link/**'
@@ -136,7 +136,7 @@ jobs:
           echo "AAPT2=$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt2" >> "$GITHUB_ENV"
           echo "APKSIGNER=$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" >> "$GITHUB_ENV"
       - name: Build Meridian Parallel
-        run: sh tools/build-app.sh parallel out
+        run: sh tools/build/build-app.sh parallel out
       - name: The package and the page
         run: |
           set -eu

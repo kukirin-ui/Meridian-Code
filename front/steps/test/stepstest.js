@@ -1,5 +1,5 @@
 /* meridian-steps.js: a run and its steps, the one working run, the sheet's words, and MeridianJobs' calls as steps.
-   node tools/test_stations.js front/steps */
+   node tools/check/test_stations.js front/steps */
 "use strict";
 const path = require("path");
 const fs = require("fs");
