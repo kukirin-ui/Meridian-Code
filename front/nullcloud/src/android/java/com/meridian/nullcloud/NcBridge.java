@@ -501,8 +501,17 @@ public final class NcBridge {
             }
             ContentValues done = new ContentValues();
             done.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            a.getContentResolver().update(u, done, null, null);
-            return "Download/NullCloud/" + name;
+            if (a.getContentResolver().update(u, done, null, null) != 1) {
+                /* not published: a pending row is never seen by other apps and MediaStore deletes it later; take it out now */
+                try { a.getContentResolver().delete(u, null, null); } catch (RuntimeException gone) { android.util.Log.w("NcBridge", "could not remove the unpublished " + u, gone); }
+                return "err:the file was not published";
+            }
+            /* MediaStore may give the file another name when one is taken ("x (1).md"): report the name it has */
+            String saved = name;
+            try (android.database.Cursor c = a.getContentResolver().query(u, new String[] { MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) saved = c.getString(0);
+            }
+            return "Download/NullCloud/" + saved;
         } catch (Throwable t) {
             return "err:" + t.getMessage();
         }
