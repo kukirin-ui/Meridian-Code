@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 #[test]
 fn words_and_match_text_match_java() {
     let mut t = Tally::default();
-    for c in vectors()["text"].as_array().unwrap() {
+    for c in cases("text") {
         let st = c["s"].as_str().unwrap();
         let toks = text::tokens(st);
         t.check("Text.tokens", json!(toks) == c["tokens"], || format!("{st:?}: {toks:?} vs {}", c["tokens"]));
@@ -25,7 +25,7 @@ fn words_and_match_text_match_java() {
 #[test]
 fn card_score_matches_java() {
     let mut t = Tally::default();
-    for c in vectors()["score"].as_array().unwrap() {
+    for c in cases("score") {
         let got = card_search::score(
             &strs(&c["terms"]),
             c["sig"].as_str().unwrap(),
@@ -42,7 +42,7 @@ fn card_score_matches_java() {
 #[test]
 fn trust_rules_match_java() {
     let mut t = Tally::default();
-    for c in vectors()["trust"].as_array().unwrap() {
+    for c in cases("trust") {
         match c["kind"].as_str().unwrap() {
             "after" => {
                 let r = trust::Trust::of(s(&c["label"])).after(s(&c["evidence"]));
@@ -86,7 +86,7 @@ fn opt(v: &Value) -> Option<String> {
 #[test]
 fn mind_query_ranking_matches_java() {
     let mut t = Tally::default();
-    for c in vectors()["mind"].as_array().unwrap() {
+    for c in cases("mind") {
         let input = &c["in"];
         let q = mind::Query {
             q: input["q"].as_str().unwrap().into(),

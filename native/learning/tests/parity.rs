@@ -57,7 +57,7 @@ fn learner_json(l: &Learner) -> Value {
 fn learner_matches_java() {
     let mut t = Tally::default();
     let mut ops_n = 0;
-    for (i, sc) in vectors()["learning"].as_array().unwrap().iter().enumerate() {
+    for (i, sc) in cases("learning").iter().enumerate() {
         let c = &sc["config"];
         let cfg = if c.is_null() {
             Config::default()
@@ -129,7 +129,7 @@ fn learner_matches_java() {
 #[test]
 fn summarise_matches_java() {
     let mut t = Tally::default();
-    for c in vectors()["summarise"].as_array().unwrap() {
+    for c in cases("summarise") {
         let fr: Vec<Frame> = c["frames"]
             .as_array()
             .unwrap()
@@ -161,7 +161,7 @@ fn summarise_matches_java() {
 #[test]
 fn bandit_matches_java() {
     let mut t = Tally::default();
-    for c in vectors()["bandit"].as_array().unwrap() {
+    for c in cases("bandit") {
         let mut r = Ranker::new(f64b(&c["lambda"])).unwrap();
         let mut rnd = JavaRandom::new(c["seed"].as_i64().unwrap());
         let acts = strs(&c["actions"]);
@@ -194,7 +194,7 @@ fn bandit_matches_java() {
 #[test]
 fn mind_rank_matches_java() {
     let mut t = Tally::default();
-    for c in vectors()["rank"].as_array().unwrap() {
+    for c in cases("rank") {
         let arms = c["arms"].as_object().unwrap();
         let input = &c["in"];
         let acts = strs(&input["actions"]);
@@ -219,7 +219,8 @@ fn mind_rank_matches_java() {
 #[test]
 fn java_random_and_strict_log_match_java() {
     let mut t = Tally::default();
-    let r = &vectors()["random"];
+    let Some(v) = vectors() else { return };
+    let r = &v["random"];
     for c in r[0].as_array().unwrap() {
         let mut x = JavaRandom::new(c["seed"].as_i64().unwrap());
         for (i, v) in c["seq"].as_array().unwrap().iter().enumerate() {

@@ -47,7 +47,9 @@ in the vectors; the generator leaves those lone halves out too.
 ## Tests
 
     sh native/parity/gen.sh          # builds the replaced Java from 601bc20, writes parity/vectors.json and retrieval/src/unicode_tables.rs
-    cd native && cargo test --release --locked && cargo clippy --release --locked --all-targets -- -D warnings
+    cd native && MERIDIAN_PARITY=1 cargo test --release --locked   # without vectors.json (CI) the parity cases are skipped
+    cargo fmt --all --check && cargo clippy --locked --all-targets -- -D warnings
+    cargo deny --locked --config deny.toml check licenses advisories   # cargo-deny 0.22.3, rules in deny.toml
     sh native/parity/gen.sh bench    # the Java timings (parity/java/Bench.java); the Rust ones:
     cargo run --release -p meridian_jni --example bench
 
