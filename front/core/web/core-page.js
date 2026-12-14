@@ -613,9 +613,10 @@
   function drawSecurity() {
     if (!bridge()) return disconnected();
     var e = call("elev.state", {}) || {};
-    var h = box("Wireless debugging", kv([["State", e.words || "unknown"], ["Helper", e.mode === "root" ? "root (uid 0, started through su)" : e.mode === "shell" ? "shell user (uid 2000, started over ADB)" : "checking for root…"], ["Paired", e.paired ? "yes" : "no"], ["Last address", e.endpoint || ""]])
+    var h = box("Wireless debugging", kv([["State", e.words || "unknown"], ["Helper", e.mode === "root" ? "root (uid 0, started through su)" : e.mode === "shell" ? "shell user (uid 2000, started over ADB)" : "checking for root…"], ["Paired", e.paired ? "yes" : "no"], ["USB debugging (port 5555)", e.usb ? "adb answers on port 5555" : "no answer"], ["Last address", e.endpoint || ""]])
       + '<div class="u-note">Pair opens Wireless debugging. Tap Pair device with pairing code there, then pull the notification shade down and type the six digits into Meridian Core\'s notification: Settings stays open.</div>'
-      + TW().acts('<button type="button" class="tw-b pri" data-pair="1">Pair</button><button type="button" class="tw-b" data-reconnect="1">Reconnect</button>')
+      + '<div class="u-note">No Wi-Fi, or no pairing code: turn on USB debugging in Developer options, connect the phone to a computer once and run <b>adb tcpip 5555</b> (it lasts until the phone restarts), unplug, then tap Connect over USB. The first time Android asks "Allow USB debugging?": tick Always allow.</div>'
+      + TW().acts('<button type="button" class="tw-b pri" data-pair="1">Pair</button><button type="button" class="tw-b" data-usb="1">Connect over USB</button><button type="button" class="tw-b" data-reconnect="1">Reconnect</button>')
       + (pairNote ? '<div class="u-note">' + esc(pairNote) + "</div>" : ""), e.state === 2 ? "running" : "");
     h += box("What it gives Core", '<div class="u-note">Shell rights without root: the full Platform profile (drivers, Vulkan, NPU, storage), the live readings (temperatures, clocks) and app control for Gaming. Every command goes through Core\'s guard and its log.</div>');
     return h;
@@ -908,6 +909,14 @@
       var pr0 = call("elev.pairStart", {}) || {};
       pairNote = pr0.ok ? "Wireless debugging is open: type the code into Meridian Core's notification." : (pr0.why || "Pairing did not start.");
       draw();
+      return;
+    }
+    if (b.hasAttribute("data-usb")) {
+      var ur = call("elev.usb", {}) || {};
+      pairNote = ur.ok ? (ur.note || "connecting over USB…") : (ur.why || "USB connect did not start.");
+      draw();
+      /* the state is read again while Core waits for the answer, so the page shows the result without a tap */
+      [4000, 12000, 30000, 50000].forEach(function (ms) { if (typeof W.setTimeout === "function") W.setTimeout(function () { if (panel === "security") draw(); }, ms); });
       return;
     }
     if (b.hasAttribute("data-reconnect")) { call("elev.reconnect", {}); pairNote = "reconnecting…"; draw(); return; }

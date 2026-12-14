@@ -294,6 +294,9 @@ public final class Elevation {
         connectAndStart(45_000L, true, false);
     }
 
+    /** Whether adb in TCP mode answers on this phone (port 5555): what Core's Security page shows. Not on the main thread. */
+    public boolean usbOpen() { return usbPortOpen(); }
+
     /** Whether anything listens on the phone's own port 5555 (adb in TCP mode). Not on the main thread. */
     private static boolean usbPortOpen() {
         java.net.Socket s = new java.net.Socket();
