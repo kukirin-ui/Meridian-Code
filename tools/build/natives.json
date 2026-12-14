@@ -21,6 +21,11 @@
     "lib": "libmeridian_spake2.so",
     "maven": "io.github.vvb2060.ndk:boringssl:20241024"
   },
+  "rust-core": {
+    "station": "kernel/rust",
+    "script": "native/build.sh",
+    "lib": "libmeridian_jni.so"
+  },
   "maven": {
     "org.apache.commons:commons-compress:1.27.1": {
       "url": "https://repo1.maven.org/maven2/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.jar",

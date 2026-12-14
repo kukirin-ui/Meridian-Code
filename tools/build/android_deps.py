@@ -86,6 +86,23 @@ def so_from_aar(path, libdir):
                 n += 1
     return n
 
+def rust_core(app, stations, out, libdir):
+    """the Rust core (kernel/rust's RustCore): every app whose stations include kernel/rust carries it, never skipped;
+    native/build.sh builds it with cargo-ndk (its contract: <out>/<abi>/libmeridian_jni.so)"""
+    rc = PIN["rust-core"]
+    if rc["station"] not in stations:
+        return
+    missing = [t for t, ok in (("ANDROID_NDK (the NDK)", os.environ.get("ANDROID_NDK")),
+                               ("cargo-ndk (sh tools/build/rust-toolchain.sh)", shutil.which("cargo-ndk"))) if not ok]
+    if missing:
+        sys.exit("%s needs %s from %s: set or install %s" % (app, rc["lib"], rc["station"], " and ".join(missing)))
+    import subprocess
+    built = os.path.join(out, "rust-build")
+    subprocess.check_call(["sh", os.path.join(ROOT, rc["script"]), built, "arm64-v8a"])
+    shutil.copyfile(os.path.join(built, "arm64-v8a", rc["lib"]), os.path.join(libdir, rc["lib"]))
+    print("native %s" % rc["lib"])
+
+
 def main():
     if len(sys.argv) != 4: sys.exit("usage: android_deps.py <start station> <out dir> <app>")
     start, out, app = sys.argv[1:]
@@ -147,8 +164,9 @@ def main():
             print("native %s" % sp["lib"])
         else:
             print("note: %s is in this app but ANDROID_NDK is not set, so %s is not in the APK" % (sp["station"], sp["lib"]))
+    rust_core(app, stations, out, libdir)
     if app == "core":
-        need = ["libmeridian_lang.so", "libmeridian_spake2.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
+        need = ["libmeridian_lang.so", "libmeridian_spake2.so", "libmeridian_jni.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
         missing = [n for n in need if not os.path.isfile(os.path.join(libdir, n))]
         if missing: sys.exit("core APK is missing " + ", ".join(missing))
 
