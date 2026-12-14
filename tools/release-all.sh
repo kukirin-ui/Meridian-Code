@@ -5,7 +5,8 @@
 #                                      (meridian-<app>-<version>-unsigned.apk, built from this commit), when CI cannot run
 # One typed "yes" runs: the five builds -> each signed on the phone with the family key (tools/sign-app.sh) ->
 # tools/release.sh (signatures checked against the pinned certificate, the release published, the website's What's new
-# and history, the releases README) -> Android's installer for each of the five, Core first (one Install tap each).
+# and history, the releases README) -> Android's installer for each of the five in turn, Core first: the next one
+# opens after Enter, and an app already at this build is skipped.
 # The key password is asked once and stays on the phone.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -84,9 +85,14 @@ sh "$ROOT/tools/release.sh"
 printf '\n[3/3] Install: Android asks once for each app (Core first); tap Install\n'
 DL="${MF_DEST:-$HOME/storage/downloads}"
 if command -v termux-open >/dev/null 2>&1; then
+  # one installer at a time: the next opens only after Enter here, once Play Protect and Install are done for this one;
+  # an app already at this build's versionCode is skipped
   for app in core chat gaming parallel nullcloud; do
-    termux-open "$DL/meridian-$app-$VNAME.apk" || echo "Open $DL/meridian-$app-$VNAME.apk yourself to install it." >&2
-    sleep 3
+    want=$(sed -n 's/^versionCode=//p' "$ROOT/front/$app/conf/version.properties")
+    have=$(cmd package list packages --show-versioncode "com.meridian.$app" 2>/dev/null | sed -n "s/^package:com\.meridian\.$app versionCode://p")
+    if [ -n "$want" ] && [ "$have" = "$want" ]; then echo "$app: already installed ($want)"; continue; fi
+    termux-open "$DL/meridian-$app-$VNAME.apk" || { echo "Open $DL/meridian-$app-$VNAME.apk yourself to install it." >&2; continue; }
+    printf '%s: tap Install, wait until it is installed, then press Enter here ' "$app"; IFS= read -r _
   done
 else
   echo "termux-open is missing (pkg install termux-tools): install the five from Download, Core first."
