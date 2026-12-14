@@ -1,9 +1,9 @@
 /* App shortcuts (long-press an app's icon) and the screen they open: front/shell meridian-open.js and Opener.java,
    each app's res/xml/shortcuts.xml, and the screens Chat, Parallel and Core hand in.
-   node tools/test_stations.js front/shell */
+   node tools/check/test_stations.js front/shell */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const root = path.join(__dirname, "..", "..", "..");
@@ -29,7 +29,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
   /* each app: its shortcuts, its manifest, the screen each opens */
   const apps = { chat: ["newchat", "aurora"], parallel: ["coder", "fixer", "media"], core: ["health", "aurora"] };
   /* the screens each page hands in: its shortcuts, and "aurora" in every app that carries her window (AuroraOpen) */
-  const screens = { chat: ["newchat", "aurora"], parallel: ["coder", "fixer", "media", "aurora"], core: ["health", "aurora"], gaming: ["aurora"], nullcloud: ["aurora"] };
+  const screens = { chat: ["newchat", "aurora"], parallel: ["coder", "fixer", "media", "aurora"], core: ["health", "aurora"], gaming: ["aurora"], nullcloud: ["aurora", "radar"] };   /* radar: Chat's "This morning" drawer (meridian://open/radar) */
   for (const name of Object.keys(apps)) {
     const xml = read("front/" + name + "/src/android/res/xml/shortcuts.xml");
     const ids = [...xml.matchAll(/android:shortcutId="([a-z]+)"/g)].map((m) => m[1]);
