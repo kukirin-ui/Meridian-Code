@@ -25,7 +25,36 @@ case "${1:-}" in
     # the APK zip as downloaded (meridian-apks-<version>_vN.zip): "zip" takes the newest in the phone's Download folder
     Z="$1"
     if [ "$Z" = zip ]; then
-      Z=$(find /storage/emulated/0/Download "$HOME/storage/downloads/" -maxdepth 3 -name 'meridian-apks-*.zip' -type f -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-)
+      # no find -printf: Termux's find does not have it, so the search came back empty and the
+      # release stopped even when meridian-apks-*.zip was sitting in Download
+      Z=$(python3 - << 'PY'
+import os
+home = os.environ.get("HOME", "")
+roots = [
+    os.path.join(home, "storage", "downloads"),
+    os.path.join(home, "storage", "shared", "Download"),
+    os.path.join(home, "storage", "shared", "Downloads"),
+    "/storage/emulated/0/Download",
+    "/storage/emulated/0/Downloads",
+    "/sdcard/Download",
+    "/sdcard/Downloads",
+]
+hits = []
+for r in roots:
+    if not r or not os.path.isdir(r):
+        continue
+    for dirpath, dirs, files in os.walk(r):
+        if dirpath[len(r):].count(os.sep) > 2:
+            dirs[:] = []
+            continue
+        for f in files:
+            if f.startswith("meridian-apks-") and f.endswith(".zip"):
+                hits.append(os.path.join(dirpath, f))
+if hits:
+    hits.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+    print(hits[0])
+PY
+)
       [ -n "$Z" ] || fail "No meridian-apks-*.zip in Download: download it from the chat first."
     fi
     [ -f "$Z" ] || fail "$Z is not there."
