@@ -5,6 +5,8 @@
 # The engine source is mozilla/translations (inference/) at the commit below, fetched once into $TRANSLATOR_SRC.
 # Change the commit only together with a check that the Croatian models in LangPack.java still load (models v1.0).
 set -e
+# cmake and ninja build the engine; make builds its PCRE2 (ssplit-cpp's ExternalProject runs CMake's default generator)
+for t in cmake ninja make; do command -v "$t" >/dev/null || { echo "$t is not installed" >&2; exit 1; }; done
 COMMIT=69c16b73f5e907466799d79e14b8df2241479c41
 OUT=${1:?out dir}
 MODE=${2:-android}
