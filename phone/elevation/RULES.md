@@ -18,3 +18,7 @@
    Checked by: LinkFailureTest.
 4. App priority changes only what the shell user may change, and "normal" puts it all back.  
    Checked by: AppPriorityTest.
+5. The helper's "read" and "write" requests touch only a file whose canonical path (every link resolved) is under
+   /sys/ or /proc/sys/, never through a shell, never create a file, and write only a value of 1 to 64 of
+   A-Z a-z 0-9 _ . , : @ + space and -.  
+   Checked by: gradle :phone:elevation:test (SysFileTest)
