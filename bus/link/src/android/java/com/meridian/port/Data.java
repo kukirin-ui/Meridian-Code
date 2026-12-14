@@ -23,6 +23,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+
+import meridian.bus.link.BoundedCalls;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -151,18 +153,22 @@ public final class Data {
         /* 2026-12-13 a search or a draw the page waits for (it is blocked while a bridge call runs) gets SEARCH_MS: past it the
            page goes on without it and the call finishes in Core on its own. Writes are never cut short. */
         if ("query".equals(op) || "rank".equals(op)) {
-            Future<Bundle> f = MIND.submit(() -> call("mind." + op, "mind", null, args));
-            try { Bundle b = f.get(SEARCH_MS, TimeUnit.MILLISECONDS); return b == null || b.getString("v") == null ? "" : b.getString("v"); }
-            catch (TimeoutException e) { return "{\"ok\":false,\"busy\":true,\"why\":\"Core is busy: the page did not wait\"}"; }
-            catch (Exception e) { return ""; }
+            return BoundedCalls.call(MIND, () -> {
+                Bundle b = call("mind." + op, "mind", null, args);
+                return b == null || b.getString("v") == null ? "" : b.getString("v");
+            }, SEARCH_MS, MIND_BUSY, "");
         }
         Bundle b = call("mind." + op, "mind", null, args);
         return b == null || b.getString("v") == null ? "" : b.getString("v");
     }
     static final long SEARCH_MS = 1500;
-    private static final ExecutorService MIND = Executors.newCachedThreadPool(new ThreadFactory() {
-        public Thread newThread(Runnable r) { Thread t = new Thread(r, "meridian-mind-call"); t.setDaemon(true); return t; }
-    });
+    static final String MIND_BUSY = "{\"ok\":false,\"busy\":true,\"why\":\"Core is busy: the page did not wait\"}";
+    /* 2026-12-14 bounded: at most two searches run and four wait; the rest answer busy at once (BoundedCalls) instead of a
+       new thread each while Core is slow. */
+    private static final ExecutorService MIND = BoundedCalls.lane("meridian-mind-call", 1, 2, 4);
+    /* translations, one at a time in order; a page that asks for more than sixteen at once gets busy for the rest */
+    private static final ExecutorService LANG = BoundedCalls.lane("meridian-lang", 1, 1, 16);
+    static final String LANG_BUSY = "{\"ok\":false,\"busy\":true,\"why\":\"Translator is busy: try again\"}";
 
     /**
      * 3.0.00: Core · Translator (window.MeridianLang, shared/web/meridian-lang.js). op: status, prepare, translate, detect;
@@ -226,12 +232,12 @@ public final class Data {
      */
     @JavascriptInterface public void langAsync(final String op, final String json, final String id) {
         if (id == null || !id.matches("[A-Za-z0-9_-]{1,40}")) return;
-        new Thread(new Runnable() { public void run() {
-            final String r = lang(op, json, true);
-            web.post(new Runnable() { public void run() {
-                try { web.evaluateJavascript("window.__meridianLang&&window.__meridianLang(" + Port.quote(id) + "," + Port.quote(r) + ")", null); } catch (Throwable t) { }
-            } });
-        } }, "meridian-lang").start();
+        if (!BoundedCalls.start(LANG, () -> langReply(id, lang(op, json, true)))) langReply(id, LANG_BUSY);
+    }
+    private void langReply(final String id, final String r) {
+        web.post(new Runnable() { public void run() {
+            try { web.evaluateJavascript("window.__meridianLang&&window.__meridianLang(" + Port.quote(id) + "," + Port.quote(r) + ")", null); } catch (Throwable t) { }
+        } });
     }
 
     /* 3.0.00: the castle of mirrors. Core's knowledge is one read-only shared memory region (MindService); this app maps it
