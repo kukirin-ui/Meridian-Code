@@ -325,6 +325,15 @@ public final class Elevation {
         return invoke(caller, "run", cmd, () -> requireHelper().runCommand(cmd));
     }
 
+    /** A typed operation (meridian.phone.elevation.Ops): refused with exit 2 and the reason before anything runs. */
+    @NonNull
+    public ElevationResult runOp(@NonNull String caller, @Nullable String op, @Nullable String[] args) {
+        final String cmd;
+        try { cmd = meridian.phone.elevation.Ops.command(op, args, caller, p -> new java.io.File(p).getCanonicalPath()); }
+        catch (meridian.phone.elevation.Ops.Rejected no) { return new ElevationResult(2, "", no.getMessage()); }
+        return invoke(caller, "op", op, () -> requireHelper().runCommand(cmd));
+    }
+
     @NonNull
     public ElevationResult forceStop(@NonNull String caller, @NonNull String pkg) {
         return invoke(caller, "forceStop", pkg, () -> requireHelper().forceStop(pkg));

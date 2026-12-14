@@ -36,4 +36,10 @@ interface IElevationService {
      * The result text is the phone's own command output.
      */
     ElevationResult setPriority(String pkg, String level);
+
+    /**
+     * One of Core's typed operations (meridian.phone.elevation.Ops): op names it, args are its arguments, each checked
+     * before Core builds the command from its own text. Last in this file so the older calls keep their numbers.
+     */
+    ElevationResult runOp(String op, in String[] args);
 }

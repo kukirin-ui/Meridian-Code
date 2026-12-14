@@ -101,6 +101,19 @@ public class CoreAsync {
         } catch (Throwable t) { return "{\"ok\":0,\"err\":" + q(String.valueOf(t)) + "}"; } finally { d.recycle(); r.recycle(); }
     }
 
+    /* IElevationService.runOp, the 8th call in the .aidl (FIRST_CALL_TRANSACTION + 7) */
+    private static String opNow(Context c, String op, String[] args) {
+        IBinder b = bind(c);
+        if (b == null) return "{\"ok\":0}";
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            d.writeInterfaceToken(DESC); d.writeString(op); d.writeStringArray(args); b.transact(8, d, r, 0); r.readException();
+            if (r.readInt() == 0) return "{\"ok\":0}";
+            int code = r.readInt(); String out = r.readString(), err = r.readString();
+            return "{\"ok\":1,\"exit\":" + code + ",\"code\":" + code + ",\"out\":" + q(out) + ",\"err\":" + q(err) + "}";
+        } catch (Throwable t) { return "{\"ok\":0,\"err\":" + q(String.valueOf(t)) + "}"; } finally { d.recycle(); r.recycle(); }
+    }
+
     private void reply(final String id, final String json) {
         web.post(new Runnable() { public void run() {
             try { web.evaluateJavascript("window.__coreAsync&&window.__coreAsync(" + q(id) + "," + json + ")", null); } catch (Throwable t) { }
@@ -128,5 +141,23 @@ public class CoreAsync {
     @JavascriptInterface
     public void live(final String id, final String script) {
         LIVE.execute(new Runnable() { public void run() { reply(id, runNow(ctx, script)); } });
+    }
+
+    /**
+     * One of Core's typed operations (meridian.phone.elevation.Ops): op names it, argsJson is a JSON array of strings.
+     * Core checks the operation and every argument; the page never sends a command. live: a reading on its own thread.
+     */
+    @JavascriptInterface
+    public void op(final String id, final String op, final String argsJson, final boolean live) {
+        final String[] args;
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(argsJson == null ? "[]" : argsJson);
+            args = new String[a.length()];
+            for (int i = 0; i < args.length; i++) {
+                if (!(a.get(i) instanceof String)) throw new org.json.JSONException("argument " + i + " is not text");
+                args[i] = a.getString(i);
+            }
+        } catch (org.json.JSONException bad) { reply(id, "{\"ok\":1,\"exit\":2,\"code\":2,\"out\":\"\",\"err\":" + q("bad arguments: " + bad.getMessage()) + "}"); return; }
+        (live ? LIVE : RUN).execute(new Runnable() { public void run() { String r = opNow(ctx, op, args); if (!live && r.indexOf("\"ok\":1") > 0) lastState = 1; reply(id, r); } });
     }
 }

@@ -108,5 +108,13 @@
     level: function () { return evaluate(); }, has: has, root: function () { evaluate(); return cap.level === "root"; }, shell: function () { evaluate(); return cap.shell; },
     onChange: function (f) { listeners.push(f); }, state: function () { evaluate(); return JSON.parse(JSON.stringify(cap)); }
   };
-  W.MeridianExec = { run: run, runP: runP };
+  /* one of Core's typed operations (Ops.java): the name and its arguments, never a command; same answer shape as run */
+  function op(name, args, cb, o) {
+    if (!W.MeridianAsync || typeof MeridianAsync.op !== "function") { cb({ ok: false, code: -1, out: "", err: "", via: "none", why: "Meridian Core's helper is not in this build." }); return; }
+    var id = "mprivop" + (++seq); waits[id] = function (r) { cb(norm(r, "core")); };
+    try { MeridianAsync.op(id, String(name), JSON.stringify((args || []).map(String)), !!(o && o.live)); }
+    catch (e) { delete waits[id]; cb({ ok: false, code: -1, out: "", err: "", via: "none", why: String(e && e.message || e) }); }
+  }
+  function opP(name, args, o) { return new Promise(function (res) { op(name, args, res, o); }); }
+  W.MeridianExec = { run: run, runP: runP, op: op, opP: opP };
 })();
