@@ -19,14 +19,17 @@
   /* 3.0.00: a translation runs in Core without holding the page (MeridianData.langAsync); an older bridge answers in place */
   var waiting = {}, seq = 0;
   W.__meridianLang = function (id, raw) { var f = waiting[id]; if (f) { delete waiting[id]; f(J(raw)); } };
+  var ASYNC_MS = 150000;
   function callAsync(op, args) {
     var D = bridge();
     if (!D) return Promise.resolve(null);
     if (typeof D.langAsync !== "function") return Promise.resolve(call(op, args));
     return new Promise(function (resolve) {
       var id = "l" + (++seq) + "-" + Date.now().toString(36);
-      waiting[id] = resolve;
-      try { D.langAsync(op, JSON.stringify(args || {}), id); } catch (e) { delete waiting[id]; resolve(null); }
+      /* Java answers within LANG_MS (120 s); past ASYNC_MS the page stops waiting, and a late answer finds no one */
+      var timer = setTimeout(function () { if (waiting[id]) { delete waiting[id]; resolve(null); } }, ASYNC_MS);
+      waiting[id] = function (r) { clearTimeout(timer); resolve(r); };
+      try { D.langAsync(op, JSON.stringify(args || {}), id); } catch (e) { clearTimeout(timer); delete waiting[id]; resolve(null); }
     });
   }
 

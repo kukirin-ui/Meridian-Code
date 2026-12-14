@@ -62,4 +62,31 @@ public class BoundedCallsTest {
         assertFalse(BoundedCalls.start(lane, ran::incrementAndGet));   // shut down with the page: refused, never run
         assertEquals(1, ran.get());
     }
+
+    /* L9: a pool grows past its core size only when the queue is full, so Mind's lane needs core 2 for two searches at once */
+    @Test public void twoCoreThreadsRunTwoSearchesAtOnce() throws Exception {
+        ThreadPoolExecutor one = BoundedCalls.lane("t-core1", 1, 2, 4), two = BoundedCalls.lane("t-core2", 2, 2, 4);
+        CountDownLatch hold = new CountDownLatch(1);
+        try {
+            for (ThreadPoolExecutor lane : new ThreadPoolExecutor[] { one, two })
+                for (int i = 0; i < 2; i++) assertTrue(BoundedCalls.start(lane, () -> { try { hold.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); /* The exception clears the interrupt flag; put it back. https://docs.oracle.com/javase/tutorial/essential/concurrency/interrupt.html */ } }));
+            Thread.sleep(100);
+            assertEquals(1, one.getActiveCount());
+            assertEquals(2, two.getActiveCount());
+            assertTrue(two.allowsCoreThreadTimeOut());
+        } finally { hold.countDown(); one.shutdown(); two.shutdown(); }
+    }
+
+    /* M5: the one translation thread waits on the call with a deadline, so a call that never returns frees it */
+    @Test public void aStuckCallDoesNotHoldTheLaneThatWaitsForIt() throws Exception {
+        ThreadPoolExecutor outer = BoundedCalls.lane("t-lang", 1, 1, 16), inner = BoundedCalls.lane("t-lang-call", 1, 2, 2);
+        CountDownLatch never = new CountDownLatch(1), second = new CountDownLatch(1);
+        String[] got = new String[1];
+        try {
+            assertTrue(BoundedCalls.start(outer, () -> got[0] = BoundedCalls.call(inner, () -> { never.await(); return "x"; }, 100, "late", "failed")));
+            assertTrue(BoundedCalls.start(outer, second::countDown));
+            assertTrue(second.await(2, TimeUnit.SECONDS));
+            assertEquals("late", got[0]);
+        } finally { never.countDown(); outer.shutdown(); inner.shutdown(); }
+    }
 }
