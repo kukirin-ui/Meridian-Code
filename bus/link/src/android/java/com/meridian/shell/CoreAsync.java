@@ -6,12 +6,12 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import meridian.bus.link.BindGate;
 
 /** 2.5.0 standalone: compiled into Chat, Gaming and Parallel by tools/build-app.sh and attached in each MainActivity.onCreate;
  * binds Meridian Core's elevation service (com.meridian.core, permission ELEVATION). Was the merged app's com.meridian.hub.CoreAsync.
@@ -21,8 +21,8 @@ import java.util.concurrent.TimeUnit;
  * state() answers at once from the last known value and refreshes it in the background.
  */
 public class CoreAsync {
+    private static final String TAG = "MeridianAsync";
     private static final String DESC = "com.meridian.core.elevation.IElevationService";
-    private static volatile IBinder binder;
     private static volatile int lastState = -1;
     private static volatile long stateAt = 0;
     private static final ExecutorService RUN = Executors.newSingleThreadExecutor();
@@ -40,20 +40,26 @@ public class CoreAsync {
         try { Object g = Class.forName("com.meridian.shell.GameScan").getConstructor(Context.class).newInstance(w.getContext().getApplicationContext()); w.addJavascriptInterface(g, "MeridianGames"); } catch (Throwable t) { }
     }
 
+    /* One registration for the whole process, through one connection (meridian.bus.link.BindGate): a refused or late bind is
+       unbound at once, a dead binding is released, and a disconnect waits for Android's own reconnect instead of binding again. */
+    private static volatile Context app;
+    private static final ServiceConnection CONN = new ServiceConnection() {
+        public void onServiceConnected(ComponentName n, IBinder x) { CORE.connected(x); }
+        public void onServiceDisconnected(ComponentName n) { CORE.disconnected(); }
+        @Override public void onBindingDied(ComponentName n) { CORE.died(); }
+        @Override public void onNullBinding(ComponentName n) { CORE.died(); }
+    };
+    private static final BindGate<IBinder> CORE = new BindGate<IBinder>(new BindGate.Host<IBinder>() {
+        public boolean bind() { return app.bindService(new Intent("com.meridian.core.elevation.BIND").setPackage("com.meridian.core"), CONN, Context.BIND_AUTO_CREATE); }
+        public void unbind() { app.unbindService(CONN); }
+        public boolean alive(IBinder b) { return b.isBinderAlive(); }
+    }, 3000);
+
     private static IBinder bind(Context c) {
-        IBinder b = binder;
-        if (b != null && b.isBinderAlive()) return b;
-        final CountDownLatch l = new CountDownLatch(1);
-        final IBinder[] got = new IBinder[1];
-        ServiceConnection sc = new ServiceConnection() {
-            public void onServiceConnected(ComponentName n, IBinder x) { got[0] = x; binder = x; l.countDown(); }
-            public void onServiceDisconnected(ComponentName n) { binder = null; }
-        };
-        try {
-            if (!c.bindService(new Intent("com.meridian.core.elevation.BIND").setPackage("com.meridian.core"), sc, 1)) return null;
-            l.await(3000, TimeUnit.MILLISECONDS);
-        } catch (Throwable t) { return null; }
-        return got[0];
+        app = c.getApplicationContext();
+        try { return CORE.get(); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
+        catch (RuntimeException e) { Log.w(TAG, "binding Core's elevation service failed", e); return null; }
     }
 
     private static int readState(Context c) {
