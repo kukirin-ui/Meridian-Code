@@ -70,6 +70,18 @@ public final class HelperClient implements AutoCloseable {
         catch (org.json.JSONException e) { throw new IOException(e); }
     }
 
+    /** The helper's typed "read" of a file under /sys or /proc/sys (SysFile): no shell. */
+    @NonNull public ElevationResult readSys(@NonNull String path) throws IOException {
+        try { return call("read", new JSONObject().put("path", path)); }
+        catch (org.json.JSONException e) { throw new IOException(e); }
+    }
+
+    /** The helper's typed "write" of a value to a file under /sys or /proc/sys (SysFile): no shell. */
+    @NonNull public ElevationResult writeSys(@NonNull String path, @NonNull String value) throws IOException {
+        try { return call("write", new JSONObject().put("path", path).put("value", value)); }
+        catch (org.json.JSONException e) { throw new IOException(e); }
+    }
+
     @NonNull public ElevationResult forceStop(@NonNull String pkg) throws IOException {
         try { return call("forceStop", new JSONObject().put("pkg", pkg)); }
         catch (org.json.JSONException e) { throw new IOException(e); }
