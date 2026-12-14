@@ -45,7 +45,7 @@ final class PhoneReader {
             h.post(new Runnable() { public void run() {
                 Handler me = h; if (me == null) return;
                 if (!on()) { stop(); if (whenIdle != null) whenIdle.run(); return; }
-                try { read(ac); } catch (Throwable ignored) { }
+                try { read(ac); } catch (Throwable ignored) { android.util.Log.w("core.work", "a phone reading was not taken", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 me.postDelayed(this, 2000);
             } });
         }
@@ -67,8 +67,8 @@ final class PhoneReader {
         } catch (Throwable ignored) { }   /* no helper: the app-level part below still goes out */
         if (j == null) j = new JSONObject().put("at", now);
         if (app == null) app = new PhoneRead(c);
-        try { j.put("probe", new JSONObject(app.probe())); } catch (Throwable ignored) { }
-        try { j.put("status", new JSONObject(app.status())); } catch (Throwable ignored) { }
+        try { j.put("probe", new JSONObject(app.probe())); } catch (Throwable ignored) { android.util.Log.w("core.work", "a phone reading was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        try { j.put("status", new JSONObject(app.status())); } catch (Throwable ignored) { android.util.Log.w("core.work", "a phone reading was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         /* memory in kB, as PhoneTlm writes it, when the helper gave none */
         JSONObject p = j.optJSONObject("probe");
         if (!j.has("memTotal") && p != null && p.optLong("memTotal") > 0) {

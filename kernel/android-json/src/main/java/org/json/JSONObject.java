@@ -162,7 +162,7 @@ public class JSONObject {
             if (o instanceof Boolean || o instanceof Byte || o instanceof Character || o instanceof Double || o instanceof Float
                 || o instanceof Integer || o instanceof Long || o instanceof Short || o instanceof String) return o;
             if (o.getClass().getPackage().getName().startsWith("java.")) return o.toString();
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* wrap returns null when the value is not a JSON type. https://developer.android.com/reference/org/json/JSONObject#wrap(java.lang.Object) */ }
         return null;
     }
 }

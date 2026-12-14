@@ -69,7 +69,7 @@ public final class Maintenance {
     }
 
     static void ledger(String event, String actor, String subject, String decision, String reason) {
-        try { MindApi.recorder().record(event, actor, subject, decision, reason.length() > 200 ? reason.substring(0, 200) : reason); } catch (Throwable ignored) { }
+        try { MindApi.recorder().record(event, actor, subject, decision, reason.length() > 200 ? reason.substring(0, 200) : reason); } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "the event was not recorded", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     /* ---------------------------------------------------------------- the facts */
@@ -83,14 +83,14 @@ public final class Maintenance {
             List<String> rs = new ArrayList<>(); Object r = h.get("reasons"); if (r instanceof List) for (Object x : (List<?>) r) rs.add(String.valueOf(x));
             f.reasons = rs;
             Object ck = h.get("checked"); f.deepCheckedAt = ck instanceof Number ? ((Number) ck).longValue() : 0;
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "the survival state was not read", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         try {
             JSONObject care = new JSONObject(Caretaker.last(c));
             JSONArray ran = care.optJSONObject("last") == null ? null : care.getJSONObject("last").optJSONArray("ran");
             List<String> failed = new ArrayList<>();
             if (ran != null) for (int i = 0; i < ran.length(); i++) if (!ran.getJSONObject(i).optBoolean("ok", true)) failed.add(ran.getJSONObject(i).optString("task") + ": " + ran.getJSONObject(i).optString("note"));
             f.careFailed = failed;
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         try {
             JSONObject setup = MeridianSetup.stateJson(c);
             JSONArray steps = setup.optJSONArray("steps");
@@ -104,7 +104,7 @@ public final class Maintenance {
                 if (s != null) inv.add(new String[] { s.optString("id"), s.optString("state"), s.optString("words") });
             }
             f.inventory = inv;
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "an entry was not added", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         try { c.getPackageManager().getPackageInfo("com.termux", 0); f.termuxInstalled = true; } catch (Throwable notInstalled) { f.termuxInstalled = false; }
         try { c.getPackageManager().getPackageInfo("com.termux.api", 0); f.termuxApi = true; } catch (Throwable notInstalled) { f.termuxApi = false; }
         f.termuxPermitted = c.checkSelfPermission("com.termux.permission.RUN_COMMAND") == PackageManager.PERMISSION_GRANTED;
@@ -118,9 +118,9 @@ public final class Maintenance {
         if (f.searchUp) try {   /* the search server's own reading of its build log (CorePorts.search: 8086's /health) */
             JSONObject b = new JSONObject(com.meridian.core.work.CorePorts.search(c)).optJSONObject("build");
             if (b != null && !b.optBoolean("running")) { f.indexProblem = b.optString("problem"); f.indexFix = f.indexProblem.isEmpty() ? "" : b.optString("fix"); }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         List<SelfCheck.Crash> crashes = new ArrayList<>();
-        for (String v : FamilyDataProvider.values(c, "crash")) try { JSONObject r = new JSONObject(v); crashes.add(new SelfCheck.Crash(r.optString("app"), r.optLong("at"), r.optString("what"))); } catch (Throwable ignored) { }
+        for (String v : FamilyDataProvider.values(c, "crash")) try { JSONObject r = new JSONObject(v); crashes.add(new SelfCheck.Crash(r.optString("app"), r.optLong("at"), r.optString("what"))); } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         f.crashes = crashes; f.crashSeen = crashSeen(c);
         f.errors = recentErrors(c);
         Map<String, Long> rep = new HashMap<>();
@@ -141,7 +141,7 @@ public final class Maintenance {
                 Pulse.Beat b = Pulse.parse(d.toString()); if (b == null) continue;
                 Pulse.State st = b.off ? Pulse.State.OFF : b.ok ? Pulse.State.OK : Pulse.State.FAILING;
                 nodes.add(new SelfCheck.Node(b.id, b.id, st, b.ok ? (b.note == null ? "" : b.note) : (b.err == null ? "" : b.err), BEAT_REPAIR.get(b.id), null));
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         f.pulse = nodes;
         return f;
@@ -159,7 +159,7 @@ public final class Maintenance {
                     String s = d.optString("state"), text = d.optString("err") + "\n" + d.optString("text");
                     boolean failed = "error".equals(s) || "timeout".equals(s) || ("done".equals(s) && d.optInt("code") != 0);
                     if (failed) all.add(new SelfCheck.Err(SelfCheck.name(app) + " · " + d.optString("kind", "job"), at, "timeout".equals(s) && text.trim().isEmpty() ? "timed out" : text));
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             }
         }
         for (String env : FamilyDataProvider.values(c, "port.evr.log")) {
@@ -167,11 +167,11 @@ public final class Maintenance {
                 JSONObject e = new JSONObject(env), d = e.optJSONObject("data"); if (d == null) continue;
                 long at = e.optLong("at"); String lv = d.optString("level", "info");
                 if (at > since && ("error".equals(lv) || "warn".equals(lv))) all.add(new SelfCheck.Err(SelfCheck.name(e.optString("from")) + " · log", at, d.optString("what")));
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         for (String v : FamilyDataProvider.values(c, "crash")) {
             try { JSONObject r = new JSONObject(v); long at = r.optLong("at"); if (at > since) all.add(new SelfCheck.Err(SelfCheck.name(r.optString("app")) + " · stopped", at, r.optString("what") + "\n" + r.optString("android"))); }
-            catch (Throwable ignored) { }
+            catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         return all;
     }
@@ -188,12 +188,12 @@ public final class Maintenance {
         try {
             long now = System.currentTimeMillis(), coreCode = 0; String coreName = "";
             PackageManager pm = c.getPackageManager();
-            try { PackageInfo me = pm.getPackageInfo(c.getPackageName(), 0); coreCode = me.getLongVersionCode(); coreName = me.versionName == null ? "" : me.versionName; } catch (PackageManager.NameNotFoundException ignored) { }
+            try { PackageInfo me = pm.getPackageInfo(c.getPackageName(), 0); coreCode = me.getLongVersionCode(); coreName = me.versionName == null ? "" : me.versionName; } catch (PackageManager.NameNotFoundException ignored) { /* The package is not installed; that is the answer, not a fault. https://developer.android.com/reference/android/content/pm/PackageManager#getPackageInfo(java.lang.String,%20int) */ }
             Map<String, Long> crashes = new HashMap<>();
-            for (String v : FamilyDataProvider.values(c, "crash")) try { JSONObject r = new JSONObject(v); String a = r.optString("app"); long at = r.optLong("at"); if (at > crashes.getOrDefault(a, 0L)) crashes.put(a, at); } catch (Throwable ignored) { }
+            for (String v : FamilyDataProvider.values(c, "crash")) try { JSONObject r = new JSONObject(v); String a = r.optString("app"); long at = r.optLong("at"); if (at > crashes.getOrDefault(a, 0L)) crashes.put(a, at); } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             JSONObject helpers = null;
             String suite = FamilyDataProvider.portData(c, "prm.suite", null);
-            if (suite != null) try { helpers = new JSONObject(suite).optJSONObject("helpers"); } catch (Throwable ignored) { }
+            if (suite != null) try { helpers = new JSONObject(suite).optJSONObject("helpers"); } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             JSONObject apps = new JSONObject();
             SharedPreferences sp = prefs(c);
             for (String app : SelfCheck.FAMILY) {
@@ -229,12 +229,12 @@ public final class Maintenance {
 
     /* ---------------------------------------------------------------- repairs */
 
-    static void progress(String id, String step) { JSONObject b = BUSY.get(id); if (b != null && step != null && !step.isEmpty()) try { b.put("step", step); } catch (Exception ignored) { } }
+    static void progress(String id, String step) { JSONObject b = BUSY.get(id); if (b != null && step != null && !step.isEmpty()) try { b.put("step", step); } catch (Exception ignored) { android.util.Log.w("care.maintenance", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
 
     public static JSONObject repair(Context c, String id, String by) {
         JSONObject busy = new JSONObject();
-        try { busy.put("since", System.currentTimeMillis()).put("by", by).put("step", "starting"); } catch (Exception ignored) { }
-        if (BUSY.putIfAbsent(id, busy) != null) { JSONObject r = new JSONObject(); try { r.put("ok", false).put("busy", true).put("why", "this repair is already running"); } catch (Exception ignored) { } return r; }
+        try { busy.put("since", System.currentTimeMillis()).put("by", by).put("step", "starting"); } catch (Exception ignored) { android.util.Log.w("care.maintenance", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        if (BUSY.putIfAbsent(id, busy) != null) { JSONObject r = new JSONObject(); try { r.put("ok", false).put("busy", true).put("why", "this repair is already running"); } catch (Exception ignored) { android.util.Log.w("care.maintenance", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } return r; }
         try { return repairOnce(c, id, by); } finally { BUSY.remove(id); publish(c); }
     }
 
@@ -307,7 +307,7 @@ public final class Maintenance {
         } catch (Exception t) {
             Recovery.Outcome o = Recovery.Outcome.INFRASTRUCTURE_ERROR;
             ledger("maint.repair", by, id, o.name(), Recovery.record(req, id, id, approval, o, tries(c, id), SelfCheck.MAX_AUTO_PER_DAY, String.valueOf(t.getMessage())));
-            try { r.put("ok", false).put("outcome", o.name()).put("why", String.valueOf(t.getMessage())); } catch (Exception ignored) { }
+            try { r.put("ok", false).put("outcome", o.name()).put("why", String.valueOf(t.getMessage())); } catch (Exception ignored) { android.util.Log.w("care.maintenance", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         return r;
     }
@@ -365,7 +365,7 @@ public final class Maintenance {
             for (Map.Entry<String, JSONObject> e : BUSY.entrySet()) busy.put(e.getKey(), new JSONObject(e.getValue().toString()));
             JSONObject lastAll = new JSONObject();
             for (Map.Entry<String, ?> e : prefs(c).getAll().entrySet())
-                if (e.getKey().startsWith("last:") && e.getValue() instanceof String) try { lastAll.put(e.getKey().substring(5), new JSONObject((String) e.getValue())); } catch (Exception ignored) { }
+                if (e.getKey().startsWith("last:") && e.getValue() instanceof String) try { lastAll.put(e.getKey().substring(5), new JSONObject((String) e.getValue())); } catch (Exception ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             /* a repair that ended UNRESOLVED gets its answer later: when its problem is gone, the ledger records that it held */
             Set<String> shown = new HashSet<>(); for (int i = 0; i < items.length(); i++) shown.add(items.getJSONObject(i).optString("id"));
             for (Iterator<String> ks = lastAll.keys(); ks.hasNext(); ) {
@@ -385,15 +385,15 @@ public final class Maintenance {
             } catch (Throwable t) { android.util.Log.w("MeridianMaint", "repair score", t); }
             o.put("busy", busy).put("last", lastAll).put("ok", true).put("mode", m).put("suspended", sus).put("summary", SelfCheck.summary(need, worth))
                 .put("needYou", need).put("worthALook", worth).put("items", items).put("left", left).put("at", System.currentTimeMillis());
-        } catch (Throwable t) { try { o.put("ok", false).put("why", String.valueOf(t.getMessage())); } catch (Exception ignored) { } }
+        } catch (Throwable t) { try { o.put("ok", false).put("why", String.valueOf(t.getMessage())); } catch (Exception ignored) { android.util.Log.w("care.maintenance", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
         return o;
     }
 
-    static void publish(Context c) { try { FamilyDataProvider.write(c, "health", "maint", state(c).toString()); } catch (Throwable ignored) { } }
+    static void publish(Context c) { try { FamilyDataProvider.write(c, "health", "maint", state(c).toString()); } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "the record was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
 
     /** one "seen" for crashes, shared with every app (Core data health/crashSeen) */
     static long crashSeen(Context c) {
-        long d = 0; try { d = Long.parseLong(FamilyDataProvider.read(c, "health", "crashSeen")); } catch (Throwable ignored) { }
+        long d = 0; try { d = Long.parseLong(FamilyDataProvider.read(c, "health", "crashSeen")); } catch (Throwable ignored) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String) */ }
         return Math.max(prefs(c).getLong("crashSeen", 0), d);
     }
     static void seeCrashes(Context c) {
@@ -445,7 +445,7 @@ public final class Maintenance {
             p.edit().putString("searchWhy", why == null ? "" : why).apply();
             if (why != null) ledger("maint.search", "core", "search by meaning", "not started", why);
             publish(c);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "the change was not saved", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     static final long SEARCH_WAIT_MS = 240_000;
@@ -473,7 +473,7 @@ public final class Maintenance {
                 if ("running".equals(j.optString("state"))) continue;
                 String v = SelfCheck.searchVerdict(text, j.optInt("code", -1), j.optString("err"));
                 return v == null && !searchUp() ? "Termux said READY, but Core cannot reach it." : v;
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         return searchUp() ? null : "Termux gave no answer in 4 minutes: open Termux once (so Android lets it run), then Repair again.";
     }

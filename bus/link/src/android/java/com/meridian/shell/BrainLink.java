@@ -24,8 +24,9 @@ public final class BrainLink {
                 return s == null ? "" : s;
             }
         } catch (Throwable ignored) {
+            android.util.Log.w("bus.link", "the row was not read", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */
         } finally {
-            if (c != null) try { c.close(); } catch (Throwable ignored) { }
+            if (c != null) try { c.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         }
         return "";
     }

@@ -104,9 +104,9 @@ public class JSONTokener {
                 long longValue = Long.parseLong(number, base);
                 if (longValue <= Integer.MAX_VALUE && longValue >= Integer.MIN_VALUE) return (int) longValue;
                 else return longValue;
-            } catch (NumberFormatException e) { }
+            } catch (NumberFormatException e) { /* The literal is not a long; the next line tries it as a double. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String,int) */ }
         }
-        try { return Double.valueOf(literal); } catch (NumberFormatException ignored) { }
+        try { return Double.valueOf(literal); } catch (NumberFormatException ignored) { /* The literal is not a double; it stays text. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Double.html#valueOf(java.lang.String) */ }
         return new String(literal);
     }
 

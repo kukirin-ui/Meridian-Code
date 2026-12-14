@@ -56,7 +56,7 @@ public final class TermuxStream {
         Result res = new Result();
         StringBuilder sb = new StringBuilder();
         String first = rd.readLine();
-        if (first != null && first.startsWith("pid ")) { try { int p = Integer.parseInt(first.substring(4).trim()); res.hadPid = true; if (l != null) l.pid(p); } catch (NumberFormatException e) { } }
+        if (first != null && first.startsWith("pid ")) { try { int p = Integer.parseInt(first.substring(4).trim()); res.hadPid = true; if (l != null) l.pid(p); } catch (NumberFormatException e) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String) */ } }
         else if (first != null) sb.append(first).append('\n');
         char[] buf = new char[8192]; int n; long last = 0;
         while ((n = rd.read(buf)) > 0) {

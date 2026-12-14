@@ -112,11 +112,11 @@ public final class NetEvidence {
             ContentResolver cr = ctx.getContentResolver();
             mode = Settings.Global.getString(cr, "private_dns_mode");
             spec = Settings.Global.getString(cr, "private_dns_specifier");
-        } catch (Throwable e) { }
+        } catch (Throwable e) { /* The setting is absent; the default already in the variables stands. https://developer.android.com/reference/android/provider/Settings.Global#getInt(android.content.ContentResolver,%20java.lang.String) */ }
         boolean active = false;
         String server = null;
         if (lp != null && Build.VERSION.SDK_INT >= 28) {
-            try { active = lp.isPrivateDnsActive(); server = lp.getPrivateDnsServerName(); } catch (Throwable e) { }
+            try { active = lp.isPrivateDnsActive(); server = lp.getPrivateDnsServerName(); } catch (Throwable e) { android.util.Log.w("front.parallel", "private DNS was not read", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         pd.put("mode", mode != null ? mode : "unknown");
         pd.put("host", server != null ? server : spec != null && "hostname".equals(mode) ? spec : JSONObject.NULL);
@@ -140,7 +140,7 @@ public final class NetEvidence {
             void work() throws Exception {
                 Socket s = net != null ? net.getSocketFactory().createSocket() : new Socket();
                 try { s.connect(new InetSocketAddress(InetAddress.getByAddress(new byte[] { 1, 1, 1, 1 }), PORT), LIMIT_MS); }
-                finally { try { s.close(); } catch (Throwable e) { } }
+                finally { try { s.close(); } catch (Throwable e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
             }
         };
         Thread a = resolve.start("meridian-netevidence-dns"), b = connect.start("meridian-netevidence-tcp");

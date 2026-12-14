@@ -175,7 +175,7 @@ public class Caretaker extends JobService {
         plan.put("pending", pending);
         String js = Json.json(plan);
         sp.edit().putString("last", js).apply();
-        try { FamilyDataProvider.publish(c, "tlm.care", js); } catch (Throwable ignored) { }
+        try { FamilyDataProvider.publish(c, "tlm.care", js); } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "the result was not published", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         List<String> bad = new ArrayList<>();
         for (Object r : ran) { Map<?, ?> x = (Map<?, ?>) r; if (!Boolean.TRUE.equals(x.get("ok"))) bad.add(x.get("task") + ": " + x.get("note")); }
         Beats.mark(c, "core.caretaker", bad.isEmpty(), System.currentTimeMillis() - t0,
@@ -195,13 +195,13 @@ public class Caretaker extends JobService {
 
     static CareRun.Moment moment(Context c) {
         CareRun.Moment m = new CareRun.Moment();
-        try { PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE); m.thermal = pm.getCurrentThermalStatus(); m.screenOn = pm.isInteractive(); } catch (Throwable t) { }
-        try { BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE); m.battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY); m.charging = bm.isCharging(); } catch (Throwable t) { }
+        try { PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE); m.thermal = pm.getCurrentThermalStatus(); m.screenOn = pm.isInteractive(); } catch (Throwable t) { android.util.Log.w("care.maintenance", "the screen state was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        try { BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE); m.battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY); m.charging = bm.isCharging(); } catch (Throwable t) { android.util.Log.w("care.maintenance", "the charge state was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         try {
             String w = FamilyDataProvider.portData(c, "tlm.watch", null);
             Object o = w == null ? null : Json.parse(w);
             if (o instanceof Map) { Map<?, ?> x = (Map<?, ?>) o; m.game = Boolean.TRUE.equals(x.get("on")) && x.get("game") instanceof String && !((String) x.get("game")).isEmpty(); }
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("care.maintenance", "the text was not valid", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         String front = frontApp(c);
         m.focus = m.game ? "gaming" : front.startsWith("com.meridian.parallel") || front.equals("com.termux") ? "building"
             : front.equals("com.meridian.chat") ? "thinking" : front.equals("com.meridian.nullcloud") ? "researching" : m.screenOn ? "using the phone" : "resting";
@@ -231,7 +231,7 @@ public class Caretaker extends JobService {
             for (int i = 0; i < 168 && i < u.size(); i++) r.use[i] = ((Number) u.get(i)).doubleValue();
             for (int i = 0; i < 168 && i < ch.size(); i++) r.charge[i] = ((Number) ch.get(i)).doubleValue();
             r.weeks = sp.getInt("hours", 0) / 168;
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("care.maintenance", "a number was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return r;
     }
 
@@ -308,7 +308,7 @@ public class Caretaker extends JobService {
                 .addAction(new Notification.Action.Builder(null, "Not now", act(c, "no")).build())
                 .setAutoCancel(true).build();
             nm.notify(NOTICE, n);
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("care.maintenance", "the notification channel was not created", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     private static PendingIntent act(Context c, String what) {
@@ -319,7 +319,7 @@ public class Caretaker extends JobService {
     /** The owner's answer (the notice or Core's page): once = this run; always = from now on; off = no longer; no = not now. */
     public static void answer(final Context c, String what) {
         SharedPreferences sp = c.getSharedPreferences(STORE, Context.MODE_PRIVATE);
-        try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NOTICE); } catch (Throwable t) { }
+        try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NOTICE); } catch (Throwable t) { android.util.Log.w("care.maintenance", "the notification was not cleared", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         if ("no".equals(what)) return;
         if ("always".equals(what)) sp.edit().putBoolean("allowFiles", true).apply();
         if ("off".equals(what)) { sp.edit().putBoolean("allowFiles", false).apply(); return; }

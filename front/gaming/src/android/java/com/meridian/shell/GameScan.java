@@ -53,12 +53,12 @@ public class GameScan {
                 }
                 boolean sys = a != null && (a.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
                 CharSequence l = null;
-                try { l = r.loadLabel(pm); } catch (Throwable t) { }
+                try { l = r.loadLabel(pm); } catch (Throwable t) { android.util.Log.w("front.gaming", "an app name was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 if (out.length() > 1) out.append(',');
                 out.append("{\"pkg\":").append(js(pkg)).append(",\"label\":").append(js(l == null ? pkg : l.toString()))
                    .append(",\"game\":").append(game).append(",\"sys\":").append(sys).append('}');
             }
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("front.gaming", "an app name was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return out.append(']').toString();
     }
 }

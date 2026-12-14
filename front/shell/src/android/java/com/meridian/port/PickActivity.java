@@ -34,7 +34,7 @@ public class PickActivity extends Activity {
                 while (in != null && (n = in.read(buf)) > 0 && o.size() <= MAX) o.write(buf, 0, n);
                 if (o.size() <= MAX) text = o.toString("UTF-8");
             } catch (Throwable t) { text = null; }
-            finally { try { if (in != null) in.close(); } catch (Throwable ignored) { } }
+            finally { try { if (in != null) in.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
         }
         Port.deliver(text);
         finish();

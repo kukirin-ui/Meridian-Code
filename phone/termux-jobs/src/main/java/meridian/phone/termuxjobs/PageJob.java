@@ -133,7 +133,7 @@ public final class PageJob {
             long until = System.currentTimeMillis() + ms;
             try {
                 while (!done && System.currentTimeMillis() < until) lock.wait(Math.min(500, until - System.currentTimeMillis()));
-            } catch (InterruptedException e) { }
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); /* The exception clears the interrupt flag; put it back so the caller can stop. https://docs.oracle.com/javase/tutorial/essential/concurrency/interrupt.html */ }
             if (!done) return "still running";
             return trim(out) + "\nexit " + code;
         }

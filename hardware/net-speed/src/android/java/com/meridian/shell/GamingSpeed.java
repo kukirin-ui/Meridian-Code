@@ -33,7 +33,7 @@ public final class GamingSpeed {
             if (n <= 0) throw new Exception("no bytes");
             return new long[] { n, bodyMs, totalMs };
         } finally {
-            try { if (in != null) in.close(); } catch (Exception ignored) { }
+            try { if (in != null) in.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             if (c != null) c.disconnect();
         }
     }
@@ -53,7 +53,7 @@ public final class GamingSpeed {
             if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
             return ms;
         } finally {
-            try { if (out != null) out.close(); } catch (Exception ignored) { }
+            try { if (out != null) out.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             if (c != null) c.disconnect();
         }
     }

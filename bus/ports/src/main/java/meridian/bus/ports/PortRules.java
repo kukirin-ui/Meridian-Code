@@ -88,7 +88,7 @@ public final class PortRules {
     public static long seqOf(String env) {
         if (env == null) return 0;
         try { Object o = parse(env); if (o instanceof Map) { Object s = ((Map<?, ?>) o).get("seq"); if (s instanceof Number) return ((Number) s).longValue(); } }
-        catch (IllegalArgumentException e) { }
+        catch (IllegalArgumentException e) { /* The stored text is not an envelope; seq is then 0. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/IllegalArgumentException.html */ }
         return 0;
     }
 

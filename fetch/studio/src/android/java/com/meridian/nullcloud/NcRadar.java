@@ -69,7 +69,7 @@ public final class NcRadar extends JobService {
     @Override
     public boolean onStartJob(final JobParameters p) {
         new Thread(new Runnable() { public void run() {
-            try { if (due(getApplicationContext())) collect(getApplicationContext()); } catch (Throwable ignored) { }
+            try { if (due(getApplicationContext())) collect(getApplicationContext()); } catch (Throwable ignored) { android.util.Log.w("fetch.studio", "the collection failed", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             jobFinished(p, false);
         } }, "nc-radar").start();
         return true;
@@ -82,7 +82,7 @@ public final class NcRadar extends JobService {
         Calendar now = Calendar.getInstance();
         if (now.get(Calendar.HOUR_OF_DAY) < 5) return false;
         long last = 0;
-        try { String v = list(c, "radar.meta").optString("last", ""); if (!v.isEmpty()) last = new JSONObject(v).optLong("at", 0); } catch (Throwable ignored) { }
+        try { String v = list(c, "radar.meta").optString("last", ""); if (!v.isEmpty()) last = new JSONObject(v).optLong("at", 0); } catch (Throwable ignored) { android.util.Log.w("fetch.studio", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         Calendar l = Calendar.getInstance(); l.setTimeInMillis(last);
         return last == 0 || l.get(Calendar.YEAR) != now.get(Calendar.YEAR) || l.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR);
     }
@@ -105,7 +105,7 @@ public final class NcRadar extends JobService {
             java.util.Iterator<String> it = old.keys();
             while (it.hasNext()) {
                 String k = it.next(); have.add(k);
-                try { if (now - new JSONObject(old.getString(k)).optLong("seen", now) > KEEP) del(c, "radar.item", k); } catch (Throwable ignored) { }
+                try { if (now - new JSONObject(old.getString(k)).optLong("seen", now) > KEEP) del(c, "radar.item", k); } catch (Throwable ignored) { android.util.Log.w("fetch.studio", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             }
             for (String[] f : FEEDS) {
                 try {
@@ -125,7 +125,7 @@ public final class NcRadar extends JobService {
             }
             report.put("at", now).put("added", added).put("sources", FEEDS.length).put("failed", new org.json.JSONArray(failed));
         } catch (Throwable t) {
-            try { report.put("at", now).put("added", added).put("why", String.valueOf(t.getMessage())); } catch (Throwable ignored) { }
+            try { report.put("at", now).put("added", added).put("why", String.valueOf(t.getMessage())); } catch (Throwable ignored) { android.util.Log.w("fetch.studio", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         put(c, "radar.meta", "last", report.toString());
         return report;
@@ -167,7 +167,7 @@ public final class NcRadar extends JobService {
                 java.text.SimpleDateFormat d = new java.text.SimpleDateFormat(f, java.util.Locale.US);
                 if (f.endsWith("'Z'")) d.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
                 return d.parse(s).getTime();
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { /* This date pattern did not match; the next pattern is tried. https://developer.android.com/reference/java/text/DateFormat#parse(java.lang.String) */ }
         }
         return dflt;
     }

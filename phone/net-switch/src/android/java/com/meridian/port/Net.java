@@ -55,7 +55,7 @@ public final class Net {
                 JSONObject d = new JSONObject(env).optJSONObject("data"), n = d == null ? null : d.optJSONObject("net");
                 if (n != null) m = n.optBoolean("master", true);
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         master = m; masterAt = now;
         return m;
     }
@@ -89,6 +89,6 @@ public final class Net {
         } catch (Throwable t) {
             try { return new JSONObject().put("reached", false).put("ms", System.currentTimeMillis() - t0).put("why", String.valueOf(t.getMessage() == null ? t : t.getMessage())).toString(); }
             catch (Throwable e) { return "{\"reached\":false}"; }
-        } finally { try { s.close(); } catch (Throwable ignored) { } }
+        } finally { try { s.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
     }
 }

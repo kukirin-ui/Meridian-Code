@@ -88,7 +88,7 @@ public final class RunNotice {
                 }
             }
             nm.notify(ID, b.build());
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { android.util.Log.w("front.shell", "the notice was not posted", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     /** Android 16 (API 36): the progress-centric style, reached by name (the apps are built against API 35) */
@@ -115,7 +115,7 @@ public final class RunNotice {
 
     /** the activity ends: its receiver goes, and so does a notification of a run still shown */
     public void close() {
-        try { if (stopper != null) act.unregisterReceiver(stopper); } catch (Exception ignored) { }
+        try { if (stopper != null) act.unregisterReceiver(stopper); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         stopper = null;
     }
 

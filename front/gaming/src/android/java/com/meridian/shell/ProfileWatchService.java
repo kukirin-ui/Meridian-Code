@@ -54,7 +54,7 @@ public final class ProfileWatchService extends Service {
         @Override public void run() {
             try {
                 tick();
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { android.util.Log.w("front.gaming", "the profile tick failed", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             handler.postDelayed(this, POLL_MS);
         }
     };
@@ -72,7 +72,7 @@ public final class ProfileWatchService extends Service {
         try {
             Context app = getApplicationContext();
             if (app != null) c = app;
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("front.gaming", "the application context was not available", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         store = c;
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Game profiles", NotificationManager.IMPORTANCE_LOW);
         channel.setDescription("Applies a game profile while that game is on screen. Interval 20 s.");
@@ -151,7 +151,7 @@ public final class ProfileWatchService extends Service {
                 JSONObject o = arr.optJSONObject(i);
                 if (o != null && pkg.equals(o.optString("pkg"))) return o;
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { android.util.Log.w("front.gaming", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return null;
     }
 
@@ -204,7 +204,7 @@ public final class ProfileWatchService extends Service {
                     }
                 }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { android.util.Log.w("front.gaming", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     /** the four Settings.System values p.c restores: brightness, autoBright, rotate, timeout */
@@ -241,7 +241,7 @@ public final class ProfileWatchService extends Service {
                 if (active != null && PKG.matcher(active).matches()) ShellRun.run(3, "cmd game mode 1 ".concat(active));
             }
             prefs().edit().remove(KEY_PREV).remove(KEY_ACTIVE).apply();
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { android.util.Log.w("front.gaming", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     private Intent bubble(String action) {

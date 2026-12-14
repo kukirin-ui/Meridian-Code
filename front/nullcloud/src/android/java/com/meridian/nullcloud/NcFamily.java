@@ -26,7 +26,7 @@ final class NcFamily {
                 String url = o.optString("url", "");
                 if (NcNet.isLocal(url) && up(url)) return url;
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("front.nullcloud", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         String own = ctx.getSharedPreferences("nullcloud", 0).getString("v16_endpoint", "");
         if (NcNet.isLocal(own) && up(own)) return own;
         return "";

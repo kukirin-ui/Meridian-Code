@@ -572,8 +572,7 @@ public class AdbConnection implements Closeable {
         for (AdbStream s : mOpenedStreams.values()) {
             try {
                 s.close();
-            } catch (IOException ignored) {
-            }
+            } catch (IOException ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         }
         mOpenedStreams.clear();
     }
@@ -593,13 +592,13 @@ public class AdbConnection implements Closeable {
         try {
             mConnectionThread.join();
         } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt(); /* The exception clears the interrupt flag; put it back so the caller can stop. https://docs.oracle.com/javase/tutorial/essential/concurrency/interrupt.html */
         }
 
         // Destroy keypair
         try {
             mKeyPair.destroy();
-        } catch (DestroyFailedException ignore) {
-        }
+        } catch (DestroyFailedException ignore) { Log.w(TAG, "the key was not destroyed", ignore); /* destroy() throws when the key material could not be cleared; close() still returns. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/javax/security/auth/Destroyable.html#destroy() */ }
     }
 
     void sendPacket(byte[] packet) throws IOException {

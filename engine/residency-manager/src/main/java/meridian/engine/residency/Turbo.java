@@ -151,7 +151,7 @@ public final class Turbo {
     public static List<Integer> on(String stateOut) {
         List<Integer> l = new ArrayList<>();
         if (stateOut == null) return l;
-        for (String x : stateOut.split("\n")) if (x.startsWith("TURBO-ON ")) try { l.add(Integer.parseInt(x.substring(9).trim())); } catch (NumberFormatException ignored) { }
+        for (String x : stateOut.split("\n")) if (x.startsWith("TURBO-ON ")) try { l.add(Integer.parseInt(x.substring(9).trim())); } catch (NumberFormatException ignored) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String) */ }
         return l;
     }
 }

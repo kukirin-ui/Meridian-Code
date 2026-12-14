@@ -32,12 +32,12 @@ public final class AgentPlan {
                 String id = o.getJSONObject("mark").optString("id", ""), status = o.getJSONObject("mark").optString("status", "done");
                 for (Step s : steps) if (id.equals(s.id)) { s.status = status; break; }
             }
-        } catch (Exception e) { }
+        } catch (Exception e) { java.util.logging.Logger.getLogger("agent.turn").log(java.util.logging.Level.WARNING, "a stored record was not JSON", e); /* Logger.warning records the failure; this module is plain Java, with no android.util.Log. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */ }
     }
 
     public synchronized JSONArray toJson() {
         JSONArray a = new JSONArray();
-        try { for (Step s : steps) a.put(new JSONObject().put("id", s.id).put("title", s.title).put("status", s.status)); } catch (Exception e) { }
+        try { for (Step s : steps) a.put(new JSONObject().put("id", s.id).put("title", s.title).put("status", s.status)); } catch (Exception e) { java.util.logging.Logger.getLogger("agent.turn").log(java.util.logging.Level.WARNING, "a field was not written", e); /* Logger.warning records the failure; this module is plain Java, with no android.util.Log. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */ }
         return a;
     }
 }

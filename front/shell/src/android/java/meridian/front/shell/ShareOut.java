@@ -60,7 +60,7 @@ public final class ShareOut {
 
     String chooser(Intent i, String title) {
         act.runOnUiThread(() -> {
-            try { act.startActivity(Intent.createChooser(i, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (Exception ignored) { }
+            try { act.startActivity(Intent.createChooser(i, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (Exception ignored) { android.util.Log.w("front.shell", "the screen did not open", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         });
         return "ok";
     }

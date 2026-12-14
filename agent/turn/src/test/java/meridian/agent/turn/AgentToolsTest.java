@@ -23,7 +23,7 @@ public final class AgentToolsTest {
         public void askParallel(String t, String id, String cmd) throws Exception {
             if (refuse) throw new Exception("no");
             asked = t + " " + cmd;
-            new Thread(() -> { try { Thread.sleep(50); } catch (InterruptedException e) { } ParallelWait.deliver(id, exit, "out", ran); }).start();
+            new Thread(() -> { try { Thread.sleep(50); } catch (InterruptedException e) { Thread.currentThread().interrupt(); /* The exception clears the interrupt flag; put it back so the caller can stop. https://docs.oracle.com/javase/tutorial/essential/concurrency/interrupt.html */ } ParallelWait.deliver(id, exit, "out", ran); }).start();
         }
     }
 

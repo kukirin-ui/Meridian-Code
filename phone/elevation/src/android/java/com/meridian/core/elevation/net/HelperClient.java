@@ -103,7 +103,7 @@ public final class HelperClient implements AutoCloseable {
     }
 
     @Override public void close() {
-        try { call("shutdown", new JSONObject()); } catch (Exception ignored) {}
+        try { call("shutdown", new JSONObject()); } catch (Exception ignored) { /* A failed shutdown must not skip closing the socket. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/net/Socket.html#close() */ }
         closeQuiet();
     }
 
@@ -113,8 +113,8 @@ public final class HelperClient implements AutoCloseable {
     }
 
     private void closeQuiet() {
-        try { in.close(); } catch (Exception ignored) {}
-        try { out.close(); } catch (Exception ignored) {}
-        try { socket.close(); } catch (Exception ignored) {}
+        try { in.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
+        try { out.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
+        try { socket.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
     }
 }

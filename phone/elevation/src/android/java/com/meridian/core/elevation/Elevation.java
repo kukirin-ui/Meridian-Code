@@ -277,7 +277,7 @@ public final class Elevation {
         } catch (Exception e) {
             return false;
         } finally {
-            try { s.close(); } catch (Exception ignored) { }
+            try { s.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         }
     }
 
@@ -294,7 +294,7 @@ public final class Elevation {
             closeHelper();
             clearHelperCreds();
             if (manager != null) {
-                try { manager.disconnect(); } catch (Exception ignored) {}
+                try { manager.disconnect(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             }
             setState(prefs.getBoolean("paired", false) ? STATE_PAIRED : STATE_IDLE, "disconnected");
         });
@@ -307,10 +307,10 @@ public final class Elevation {
         io.execute(() -> {
             closeHelper();
             if (manager != null) {
-                try { manager.close(); } catch (Exception ignored) {}
+                try { manager.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
                 manager = null;
             }
-            try { keyStore.forget(); } catch (Exception ignored) {}
+            try { keyStore.forget(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             endpoint = null;
             prefs.edit().putBoolean("paired", false).remove("pairedAt").remove("endpoint")
                     .remove("helperSocket").remove("helperToken").apply();
@@ -412,7 +412,7 @@ public final class Elevation {
                         if (attempt == 0 && dropped && manager != null) {
                             try {
                                 manager.disconnect();
-                            } catch (Exception ignored) { }
+                            } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
                             int fallback = prefs.getBoolean("paired", false) ? STATE_PAIRED : STATE_IDLE;
                             setState(fallback, "connecting…");
                             continue;
@@ -543,7 +543,7 @@ public final class Elevation {
         if (prop > 0 && prop != port && connectDirect("127.0.0.1", prop)) return true;
         try {
             manager.disconnect();
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         if (manager != null) manager.setTimeout(15, TimeUnit.SECONDS);
         return connectTlsAnyPort(timeoutMs);
     }
@@ -606,14 +606,14 @@ public final class Elevation {
         if (manager == null || port <= 0) return false;
         try {
             manager.disconnect();
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         try {
             manager.setTimeout(timeoutMs, TimeUnit.MILLISECONDS);
             return manager.connect(host, port);
         } catch (Exception ignored) {
             try {
                 manager.disconnect();
-            } catch (Exception ignored2) { }
+            } catch (Exception ignored2) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             return false;
         } finally {
             manager.setTimeout(15, TimeUnit.SECONDS);
@@ -688,7 +688,7 @@ public final class Elevation {
     /** Ask the helper to exit. Only for an explicit Disconnect or Forget. */
     private synchronized void closeHelper() {
         if (helper != null) {
-            try { helper.close(); } catch (Exception ignored) {}
+            try { helper.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             helper = null;
         }
     }
@@ -696,7 +696,7 @@ public final class Elevation {
     /** Forget our socket but leave the helper process running. */
     private synchronized void dropHelper() {
         if (helper != null) {
-            try { helper.abandon(); } catch (Exception ignored) {}
+            try { helper.abandon(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             helper = null;
         }
     }

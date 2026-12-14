@@ -22,21 +22,21 @@ final class JSON {
     static Double toDouble(Object value) {
         if (value instanceof Double) return (Double) value;
         if (value instanceof Number) return ((Number) value).doubleValue();
-        if (value instanceof String) { try { return Double.valueOf((String) value); } catch (NumberFormatException ignored) { } }
+        if (value instanceof String) { try { return Double.valueOf((String) value); } catch (NumberFormatException ignored) { /* A string that is not a number is not a number; the caller gets null. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Double.html#valueOf(java.lang.String) */ } }
         return null;
     }
 
     static Integer toInteger(Object value) {
         if (value instanceof Integer) return (Integer) value;
         if (value instanceof Number) return ((Number) value).intValue();
-        if (value instanceof String) { try { return (int) Double.parseDouble((String) value); } catch (NumberFormatException ignored) { } }
+        if (value instanceof String) { try { return (int) Double.parseDouble((String) value); } catch (NumberFormatException ignored) { /* A string that is not a number is not a number; the caller gets null. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Double.html#parseDouble(java.lang.String) */ } }
         return null;
     }
 
     static Long toLong(Object value) {
         if (value instanceof Long) return (Long) value;
         if (value instanceof Number) return ((Number) value).longValue();
-        if (value instanceof String) { try { return (long) Double.parseDouble((String) value); } catch (NumberFormatException ignored) { } }
+        if (value instanceof String) { try { return (long) Double.parseDouble((String) value); } catch (NumberFormatException ignored) { /* A string that is not a number is not a number; the caller gets null. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Double.html#parseDouble(java.lang.String) */ } }
         return null;
     }
 

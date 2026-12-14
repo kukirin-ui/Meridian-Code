@@ -39,9 +39,9 @@ public final class Ears {
     }
 
     public void permissionResult() { if (want && front && act.checkSelfPermission("android.permission.RECORD_AUDIO") == 0) { make(); listen(); } }
-    public void paused() { gen++; on = false; if (rec != null) try { rec.cancel(); } catch (Exception e) { } front = false; }
+    public void paused() { gen++; on = false; if (rec != null) try { rec.cancel(); } catch (Exception e) { android.util.Log.w("voice.ears", "the notification was not cleared", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } front = false; }
     public void resumed() { front = true; if (want && act.checkSelfPermission("android.permission.RECORD_AUDIO") == 0) { make(); listen(); } }
-    public void destroyed() { front = false; want = false; gen++; if (rec != null) try { rec.destroy(); } catch (Exception e) { } rec = null; }
+    public void destroyed() { front = false; want = false; gen++; if (rec != null) try { rec.destroy(); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } rec = null; }
 
     /** u */
     void make() {

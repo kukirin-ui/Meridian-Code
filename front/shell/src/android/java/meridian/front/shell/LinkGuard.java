@@ -26,9 +26,9 @@ public final class LinkGuard {
                 try {
                     Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
                     if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i); }
-                } catch (Throwable t) { }
+                } catch (Throwable t) { android.util.Log.w("front.shell", "the screen did not open", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             });
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("front.shell", "the screen did not open", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return true;
     }
 
@@ -37,7 +37,7 @@ public final class LinkGuard {
 
     public static boolean override(WebView v, WebResourceRequest r) {
         String url = null; boolean main = false, gesture = false;
-        try { if (r != null) { if (r.getUrl() != null) url = r.getUrl().toString(); main = r.isForMainFrame(); gesture = r.hasGesture(); } } catch (Throwable t) { }
+        try { if (r != null) { if (r.getUrl() != null) url = r.getUrl().toString(); main = r.isForMainFrame(); gesture = r.hasGesture(); } } catch (Throwable t) { android.util.Log.w("front.shell", "the link request was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return act(v, url, Links.decide(url, main, gesture));
     }
 
@@ -51,7 +51,8 @@ public final class LinkGuard {
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 v.getContext().startActivity(i);
             } catch (ActivityNotFoundException e) {
-            } catch (Throwable t) { }
+                android.util.Log.w("front.shell", "no app opens that link", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */
+            } catch (Throwable t) { android.util.Log.w("front.shell", "the screen did not open", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         return true;
     }

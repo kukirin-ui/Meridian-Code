@@ -62,7 +62,7 @@ public final class ChatShare {
             }
             ClipData c = in.getClipData();
             if (out.isEmpty() && c != null) for (int i = 0; i < c.getItemCount(); i++) { Uri u = c.getItemAt(i).getUri(); if (u != null) out.add(u); }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("front.chat", "an entry was not added", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return out;
     }
 }

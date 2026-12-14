@@ -399,7 +399,7 @@ public final class Platform {
             cl.put("n", ids.length);
             cl.put("minMHz", khzToMhz(f[2])); cl.put("maxMHz", khzToMhz(f[3]));
             cl.put("governor", f[4].trim()); cl.put("capacity", (long) num(f[5]));
-            String p = ""; try { p = part.getOrDefault(Integer.parseInt(ids[0]), ""); } catch (NumberFormatException e) { }
+            String p = ""; try { p = part.getOrDefault(Integer.parseInt(ids[0]), ""); } catch (NumberFormatException e) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String) */ }
             cl.put("part", p);
             out.clusters.add(cl);
             out.cores += ids.length;

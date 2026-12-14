@@ -175,7 +175,7 @@ public final class ShellRun {
         if (b != null && b.isBinderAlive()) return b;
         bind();
         if (Looper.myLooper() == Looper.getMainLooper()) return null;
-        try { latch.await(0xbb8L, TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) { }
+        try { latch.await(0xbb8L, TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); /* The exception clears the interrupt flag; put it back so the caller can stop. https://docs.oracle.com/javase/tutorial/essential/concurrency/interrupt.html */ }
         b = binder;
         return b != null && b.isBinderAlive() ? b : null;
     }

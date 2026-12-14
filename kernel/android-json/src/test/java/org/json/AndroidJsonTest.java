@@ -21,7 +21,7 @@ public final class AndroidJsonTest {
         assertEquals(3000000000L, o.getLong("e")); assertEquals(1, o.optInt("f")); assertEquals(1.5, o.getDouble("f"), 0);
         assertEquals("", o.optString("zz")); assertEquals("1", o.optString("a")); assertEquals(7, o.optInt("b", 7));
         assertEquals("true", o.optString("g"));
-        try { new JSONObject("[1]"); fail(); } catch (JSONException e) { }
+        try { new JSONObject("[1]"); fail(); } catch (JSONException e) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
         try { o.get("missing"); fail(); } catch (JSONException e) { assertEquals("No value for missing", e.getMessage()); }
     }
 }
