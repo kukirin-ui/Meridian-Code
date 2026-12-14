@@ -61,7 +61,18 @@ def csp(html):
         if "'unsafe-inline'" not in re.search(r"script-src([^;]*)", m.group(1)).group(1): return html
         rules = re.sub(r"(script-src[^;]*?)\s*'unsafe-inline'", lambda x: x.group(1) + (" " + hashes if hashes else ""), m.group(1))
         return html[:m.start()] + '<meta http-equiv="Content-Security-Policy" content="%s" />' % rules + html[m.end():]
-    rules = "script-src 'self'%s; object-src 'none'; base-uri 'none'; frame-src 'none'" % (" " + hashes if hashes else "")
+    rules = "; ".join([
+        "default-src 'self'",
+        "script-src 'self'%s" % (" " + hashes if hashes else ""),
+        "style-src 'self' 'unsafe-inline'",                  # style attributes and <style> blocks in every page
+        "img-src 'self' data: blob:",                        # inlined art, canvas snapshots, opened photos (meridian-media.js)
+        "media-src 'self' data: blob:",                      # opened movies and rendered sound (meridian-media.js)
+        "font-src 'self' data:",
+        # loopback model and search servers (127.0.0.1 and localhost, any port); Chat's two direct calls: the GitHub
+        # API (its GitHub link) and Hugging Face's whoami (checking a token); everything else online goes through Java
+        "connect-src 'self' http://127.0.0.1:* http://localhost:* https://api.github.com https://huggingface.co",
+        "worker-src 'self' blob:",
+        "object-src 'none'", "base-uri 'none'", "frame-src 'none'"])
     return re.sub(r"<head>", '<head>\n<meta http-equiv="Content-Security-Policy" content="%s" />' % rules, html, count=1)
 
 page = os.path.join(out, "index.html")
