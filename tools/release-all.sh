@@ -1,6 +1,8 @@
 #!/bin/sh
 # Termux: the whole Meridian release with one yes.
 #   sh tools/release-all.sh            the five CI builds of this exact commit (MF_CHANNEL=beta for a pre-release)
+#   sh tools/release-all.sh phone      builds the five on this phone first (tools/build/phone-build.sh, the kit from
+#                                      tools/build/phone-kit.sh), then releases them
 #   sh tools/release-all.sh DIR        the five unsigned APKs already on the phone, in DIR
 #                                      (meridian-<app>-<version>-unsigned.apk, built from this commit), when CI cannot run
 # One typed "yes" runs: the five builds -> each signed on the phone with the family key (tools/sign-app.sh) ->
@@ -12,6 +14,11 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 fail() { echo "ERROR: $*" >&2; exit 1; }
 LOCAL=""
+if [ "${1:-}" = phone ]; then
+  # build the five on this phone first (the kit: sh tools/build/phone-kit.sh), then release what was built
+  sh "$ROOT/tools/build/phone-build.sh" "$HOME/mapk" || fail "The build on the phone stopped."
+  set -- "$HOME/mapk"
+fi
 if [ -n "${1:-}" ]; then [ -d "$1" ] || fail "$1 is not a folder."; LOCAL=$(CDPATH= cd -- "$1" && pwd); fi
 cd "$ROOT"
 
