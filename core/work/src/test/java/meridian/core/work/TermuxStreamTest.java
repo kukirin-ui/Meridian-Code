@@ -3,6 +3,7 @@ package meridian.core.work;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -16,6 +17,15 @@ import org.junit.Test;
 
 /** The wrap in a real shell, through a real local socket: the token, the pid, the output and the exit code come back. */
 public class TermuxStreamTest {
+    /** the wrap needs netcat with -N (close after the end of input), as Termux's netcat-openbsd has; elsewhere the
+     *  real-socket cases are skipped with that reason, the rest still run */
+    static boolean ncHasN() {
+        try {
+            Process p = new ProcessBuilder("bash", "-c", "command -v nc >/dev/null && nc -h 2>&1 | grep -q -- '-N'").start();
+            return p.waitFor() == 0;
+        } catch (Exception e) { return false; }
+    }
+
     static TermuxStream.Result run(String script, String nc) throws Exception {
         try (ServerSocket ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))) {
             ss.setSoTimeout(15000);
@@ -32,6 +42,7 @@ public class TermuxStreamTest {
     }
 
     @Test public void outputAndExitCodeComeBack() throws Exception {
+        assumeTrue("needs nc with -N (netcat-openbsd), not installed here", ncHasN());
         TermuxStream.Result r = run("echo hello; echo err >&2; exit 3", "nc -N");
         assertEquals(3, r.code);
         assertTrue(r.text, r.text.startsWith("hello\nerr\n") && r.text.endsWith("\nexit 3\n"));
