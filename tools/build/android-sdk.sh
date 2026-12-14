@@ -15,7 +15,10 @@ SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 LIC="$ANDROID_HOME/licenses/android-sdk-license"
 mkdir -p "$ANDROID_HOME/licenses"
 for h in 24333f8a63b6825ea9c5514f83c2829b004d1fee d56f5187479451eabf01fb78af6dfcb131a6481e; do
-  grep -qx "$h" "$LIC" 2>/dev/null || printf '\n%s' "$h" >> "$LIC"
+  grep -qx "$h" "$LIC" 2>/dev/null && continue
+  # one hash a line; a file that does not end in a newline gets one first, a new file starts with the hash
+  [ -s "$LIC" ] && [ -n "$(tail -c 1 "$LIC")" ] && printf '\n' >> "$LIC"
+  printf '%s\n' "$h" >> "$LIC"
 done
 
 i=1
