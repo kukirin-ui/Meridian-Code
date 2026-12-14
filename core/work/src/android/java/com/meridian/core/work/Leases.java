@@ -37,8 +37,8 @@ final class Leases {
                 public void onServiceDisconnected(ComponentName n) { }
             };
             boolean bound = false;
-            try { bound = c.bindService(new Intent().setClassName(pkg, "com.meridian.port.Lease"), sc, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT); } catch (Throwable ignored) { }
-            if (!bound) { try { c.unbindService(sc); } catch (Throwable ignored) { } Log.w("MeridianWork", "lease: could not attach to " + pkg); return; }
+            try { bound = c.bindService(new Intent().setClassName(pkg, "com.meridian.port.Lease"), sc, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT); } catch (Throwable ignored) { /* bindService threw, so bound stays false and the lines below record that the lease did not attach. https://developer.android.com/reference/android/content/Context#bindService(android.content.Intent,%20android.content.ServiceConnection,%20int) */ }
+            if (!bound) { try { c.unbindService(sc); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } Log.w("MeridianWork", "lease: could not attach to " + pkg); return; }
             t = new Object[] { 0L, "", sc };
             TASKS.put(app, t);
         }
@@ -56,7 +56,7 @@ final class Leases {
 
     static void drop(Context c, String app) {
         Object[] t = TASKS.remove(app);
-        if (t != null) try { c.unbindService((ServiceConnection) t[2]); } catch (Throwable ignored) { }
+        if (t != null) try { c.unbindService((ServiceConnection) t[2]); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
     }
 
     static String text() {

@@ -176,7 +176,7 @@ public class CoreActivity extends Activity {
                     android.net.Uri u = android.net.Uri.parse(a.optString("url"));
                     if (!"https".equals(u.getScheme()) || u.getUserInfo() != null || !"huggingface.co".equals(u.getHost())) return no("only huggingface.co");
                     final android.net.Uri open = u;
-                    runOnUiThread(() -> { try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, open).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { } });
+                    runOnUiThread(() -> { try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, open).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { android.util.Log.w("front.core", "the screen did not open", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } });
                     return new JSONObject().put("ok", true).put("note", "opened Hugging Face").toString();
                 }
                 /* the live readings, leased like an app's (tlm.phone) */

@@ -60,7 +60,7 @@ public final class Survival {
             boolean dbOk = sp.getBoolean("dbOk", true), ledgerOk;
             try { ledgerOk = LedgerApi.get(c).verifyNew(); } catch (Throwable t) { ledgerOk = false; }
             long free = 0, total = 0;
-            try { StatFs fs = new StatFs(c.getFilesDir().getAbsolutePath()); free = fs.getAvailableBytes(); total = fs.getTotalBytes(); } catch (Throwable t) { }
+            try { StatFs fs = new StatFs(c.getFilesDir().getAbsolutePath()); free = fs.getAvailableBytes(); total = fs.getTotalBytes(); } catch (Throwable t) { android.util.Log.w("care.survival", "free space was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             List<String> reasons = new ArrayList<>();
             State s = Health.state(dbOk, ledgerOk, MirrorApi.ok(), free, total, reasons);
             if (s != state) MindApi.recorder().record("health.state", "core", "Survival Mode", state.name() + "->" + s.name(), String.join("; ", reasons));

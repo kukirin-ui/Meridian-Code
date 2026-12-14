@@ -30,7 +30,7 @@ public final class PartStoreTest {
         assertTrue(PartStore.validId("A_z-09"));
         assertEquals("", s.part("../etc/passwd", 0));
         assertEquals("", s.part("ok", -1));
-        try { s.write("a/b", 0, "x".toCharArray(), 1); fail(); } catch (java.io.IOException expected) { }
+        try { s.write("a/b", 0, "x".toCharArray(), 1); fail(); } catch (java.io.IOException expected) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
     }
 
     @Test public void dropTakesOneBodyClearTakesAll() throws Exception {

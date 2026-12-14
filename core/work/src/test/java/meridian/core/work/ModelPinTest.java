@@ -27,9 +27,9 @@ public final class ModelPinTest {
         };
         for (String[] row : bad) {
             try { ModelPin.script(row[0], row[1], row[2], 10); fail(row[0]); }
-            catch (IllegalArgumentException expected) { }
+            catch (IllegalArgumentException expected) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
         }
         try { ModelPin.script("Qwen3-0.6B.litertlm", URL, SHA, 0); fail("size"); }
-        catch (IllegalArgumentException expected) { }
+        catch (IllegalArgumentException expected) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
     }
 }

@@ -53,7 +53,7 @@ public final class Crash {
                     o.put("stack", stack(e));
                     o.put("saved", Download.text(c, CrashFile.name(app(c), at), CrashFile.text(e, why)));
                     write(new File(c.getFilesDir(), FILE), o.toString());
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { android.util.Log.w("care.health", "the crash was not saved", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 if (prev != null) prev.uncaughtException(t, e);   /* Android ends the app as it always does */
             }
         });
@@ -79,11 +79,11 @@ public final class Crash {
             goneAt = now; goneCount++;
             again = goneCount <= 2;
         }
-        try { if (w != null && w.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) w.getParent()).removeView(w); } catch (Throwable ignored) { }
-        try { if (w != null) w.destroy(); } catch (Throwable ignored) { }
+        try { if (w != null && w.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) w.getParent()).removeView(w); } catch (Throwable ignored) { /* removeView throws if the view is not attached; it is already gone. https://developer.android.com/reference/android/view/ViewManager#removeView(android.view.View) */ }
+        try { if (w != null) w.destroy(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         if (a == null) return true;
         new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() {
-            if (again) { try { a.recreate(); return; } catch (Throwable ignored) { } }
+            if (again) { try { a.recreate(); return; } catch (Throwable ignored) { android.util.Log.w("care.health", "the screen was not rebuilt", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
             safeMode(a);
         } });
         return true;
@@ -106,7 +106,7 @@ public final class Crash {
             retry.setText("Try again");
             retry.setOnClickListener(new android.view.View.OnClickListener() { public void onClick(android.view.View v) {
                 synchronized (Crash.class) { goneCount = 0; goneAt = 0L; }
-                try { a.recreate(); } catch (Throwable ignored) { }
+                try { a.recreate(); } catch (Throwable ignored) { android.util.Log.w("care.health", "the screen was not rebuilt", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             } });
             root.addView(retry);
             android.widget.Button close = new android.widget.Button(a);
@@ -114,7 +114,7 @@ public final class Crash {
             close.setOnClickListener(new android.view.View.OnClickListener() { public void onClick(android.view.View v) { a.finish(); } });
             root.addView(close);
             a.setContentView(root);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("care.health", "the screen was not rebuilt", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     public static void pageGone(WebView w, RenderProcessGoneDetail d) { pageGone(w, d, null); }
@@ -138,9 +138,9 @@ public final class Crash {
                 android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
                 android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi);
                 o.put("freeMB", mi.availMem >> 20); o.put("totalMB", mi.totalMem >> 20); o.put("lowMemory", mi.lowMemory);
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { android.util.Log.w("care.health", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             if (!send(c, o)) write(new File(c.getFilesDir(), FILE), o.toString());
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("care.health", "the application context was not available", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     /* at the start: the crash file from last time, then what Android kept about how the app ended */
@@ -148,7 +148,7 @@ public final class Crash {
         try {
             File f = new File(c.getFilesDir(), FILE);
             JSONObject java = null;
-            if (f.exists()) { try { java = new JSONObject(read(f)); } catch (Throwable ignored) { } }
+            if (f.exists()) { try { java = new JSONObject(read(f)); } catch (Throwable ignored) { android.util.Log.w("care.health", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
             SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             long seen = p.getLong("seen", 0), newest = seen;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -187,7 +187,7 @@ public final class Crash {
             if (java != null && !send(c, java)) return;
             if (f.exists()) f.delete();
             p.edit().putLong("seen", newest).apply();
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("care.health", "the exit report was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     /** one Download file for this crash time; Core not taking the record yet must not write it again on the next start */

@@ -108,7 +108,7 @@ public final class PoolTest {
         Conn w = new Conn("w");
         Pool<Conn> p = pool("t5", 1, w, new Conn("r"));
         p.tx(() -> { p.exec("INSERT a"); return null; });
-        try { p.tx(() -> { p.exec("INSERT b"); throw new Exception("no"); }); fail(); } catch (Exception expected) { }
+        try { p.tx(() -> { p.exec("INSERT b"); throw new Exception("no"); }); fail(); } catch (Exception expected) { /* This exception is the assertion; fail() runs only when it is not thrown. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20 */ }
         assertEquals(Arrays.asList("BEGIN IMMEDIATE", "INSERT a", "COMMIT", "BEGIN IMMEDIATE", "INSERT b", "ROLLBACK"), w.log);
     }
 }

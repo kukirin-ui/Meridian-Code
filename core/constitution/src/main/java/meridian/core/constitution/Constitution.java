@@ -23,7 +23,7 @@ public final class Constitution {
     @SuppressWarnings("unchecked")
     public Constitution(String text) {
         Map<String, Object> d = new LinkedHashMap<>(); String h = "";
-        if (text != null) try { Object o = Json.parse(text); if (o instanceof Map) { d = (Map<String, Object>) o; h = sha256(text); } } catch (IllegalArgumentException e) { }
+        if (text != null) try { Object o = Json.parse(text); if (o instanceof Map) { d = (Map<String, Object>) o; h = sha256(text); } } catch (IllegalArgumentException e) { java.util.logging.Logger.getLogger("core.constitution").log(java.util.logging.Level.WARNING, "the text was not valid", e); /* Logger.warning records the failure; this module is plain Java, with no android.util.Log. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */ }
         doc = d; hash = h;
     }
 

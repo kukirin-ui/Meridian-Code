@@ -57,14 +57,14 @@ public class CoreVpn extends VpnService {
             b.setSession("Meridian hard offline");
             b.addAddress("10.215.0.1", 32);
             b.addRoute("0.0.0.0", 0);
-            try { b.addAddress("fd15:215::1", 128); b.addRoute("::", 0); } catch (Throwable ignored) { }
+            try { b.addAddress("fd15:215::1", 128); b.addRoute("::", 0); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "an address was not added to the tunnel", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 for (String[] r : new String[][] { { "10.0.0.0", "8" }, { "172.16.0.0", "12" }, { "192.168.0.0", "16" }, { "169.254.0.0", "16" } }) {
-                    try { b.excludeRoute(new android.net.IpPrefix(java.net.InetAddress.getByName(r[0]), Integer.parseInt(r[1]))); } catch (Throwable ignored) { }
+                    try { b.excludeRoute(new android.net.IpPrefix(java.net.InetAddress.getByName(r[0]), Integer.parseInt(r[1]))); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "a private range was not excluded", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 }
             }
             /* Core is always installed, so the list is never empty: an empty list would route every app on the phone */
-            for (String p : packages()) { try { b.addAllowedApplication(p); } catch (PackageManager.NameNotFoundException ignored) { } }
+            for (String p : packages()) { try { b.addAllowedApplication(p); } catch (PackageManager.NameNotFoundException ignored) { /* The package is not installed, so it is not in the tunnel. https://developer.android.com/reference/android/net/VpnService.Builder#addAllowedApplication(java.lang.String) */ } }
             b.setBlocking(true);
             tun = b.establish();
             if (tun == null) { record(false); stopSelf(); return; }
@@ -73,7 +73,7 @@ public class CoreVpn extends VpnService {
             Thread drain = new Thread(() -> {
                 /* every packet is read and dropped, so the queue never fills; the loop ends when the tunnel closes */
                 byte[] buf = new byte[32767];
-                try (FileInputStream in = new FileInputStream(fd.getFileDescriptor())) { while (tun == fd && in.read(buf) >= 0) { } } catch (Throwable ignored) { }
+                try (FileInputStream in = new FileInputStream(fd.getFileDescriptor())) { while (tun == fd && in.read(buf) >= 0) { } } catch (Throwable ignored) { /* The read ends when the stream is closed; that exception stops the loop. https://developer.android.com/reference/java/io/FileInputStream#FileInputStream(java.io.File) */ }
             }, "meridian-offline");
             drain.setDaemon(true);
             drain.start();
@@ -82,10 +82,10 @@ public class CoreVpn extends VpnService {
 
     private static void close() {
         ParcelFileDescriptor t = tun; tun = null;
-        if (t != null) try { t.close(); } catch (Throwable ignored) { }
+        if (t != null) try { t.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
     }
 
-    private static void record(boolean on) { try { changed.accept(on); } catch (Throwable ignored) { } }
+    private static void record(boolean on) { try { changed.accept(on); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "the listener was not told", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
 
     /** another VPN took over, or the owner ended it in Android's settings */
     @Override public void onRevoke() { close(); record(false); stopSelf(); }
@@ -104,7 +104,7 @@ public class CoreVpn extends VpnService {
             o.put("reached", true); o.put("ms", (double) (System.currentTimeMillis() - t0));
         } catch (Throwable t) {
             o.put("reached", false); o.put("ms", (double) (System.currentTimeMillis() - t0)); o.put("why", String.valueOf(t.getMessage() == null ? t : t.getMessage()));
-        } finally { try { s.close(); } catch (Throwable ignored) { } }
+        } finally { try { s.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
         return o;
     }
 }

@@ -200,7 +200,7 @@ public final class PhoneRead {
                 o.put("height", Math.max(m.widthPixels, m.heightPixels));
                 o.put("dpi", m.densityDpi);
                 o.put("hz", Math.round(d.getRefreshRate()));
-            } catch (Exception e) { }
+            } catch (Exception e) { android.util.Log.w("hardware.system", "the screen size was not read", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             o.put("termux", termuxInstalled());
             o.put("allowed", ctx.checkSelfPermission("com.termux.permission.RUN_COMMAND") == 0);
             boolean api = false;
@@ -212,11 +212,11 @@ public final class PhoneRead {
             String power = "regular";
             try {
                 if (Settings.Global.getInt(ctx.getContentResolver(), "low_power", 0) == 1) power = "saver";
-            } catch (Exception e) { }
+            } catch (Exception e) { /* The setting is absent; the default already in the variables stands. https://developer.android.com/reference/android/provider/Settings.Global#getInt(android.content.ContentResolver,%20java.lang.String) */ }
             if (!"saver".equals(power)) {
                 try {
                     if (Settings.System.getInt(ctx.getContentResolver(), "high_performance_mode", 0) == 1) power = "fast";
-                } catch (Exception e) { }
+                } catch (Exception e) { /* The setting is absent; the default already in the variables stands. https://developer.android.com/reference/android/provider/Settings.Global#getInt(android.content.ContentResolver,%20java.lang.String) */ }
             }
             o.put("power", power);
             thermal(o);
@@ -239,7 +239,7 @@ public final class PhoneRead {
             try {
                 String n = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
                 if (n != null) app = n;
-            } catch (Exception e) { }
+            } catch (Exception e) { android.util.Log.w("hardware.system", "the package name was not read", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             JSONObject o = new JSONObject();
             o.put("model", Build.MODEL);
             o.put("brand", Build.BRAND);
@@ -338,7 +338,7 @@ public final class PhoneRead {
                     v = v.trim();
                     if (v.length() > 1 && !v.equals(Build.MODEL)) { shown = v; foundName = true; }
                 }
-            } catch (Exception e) { }
+            } catch (Exception e) { /* The setting is absent; the default already in the variables stands. https://developer.android.com/reference/android/provider/Settings.Global#getInt(android.content.ContentResolver,%20java.lang.String) */ }
         }
         if (!foundName) shown = Build.MODEL == null ? "" : Build.MODEL;
         o.put("shown", shown);
@@ -380,7 +380,7 @@ public final class PhoneRead {
                 headroom = h;
             }
             o.put("headroom", (double) headroom);
-        } catch (Exception e) { }
+        } catch (Exception e) { android.util.Log.w("hardware.system", "a field was not written", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     /** MainActivity.a. Stops at the first missing cpuN directory after cpu0. Also stores the live count for the next probe. */
@@ -403,7 +403,7 @@ public final class PhoneRead {
                 one.put("mhz", mhz);
                 out.put(one);
             }
-        } catch (Exception e) { }
+        } catch (Exception e) { /* The file is not on every phone; a missing node leaves the fallback. https://developer.android.com/reference/java/io/FileInputStream#FileInputStream(java.io.File) */ }
         return out;
     }
 
@@ -416,7 +416,7 @@ public final class PhoneRead {
             one.put("gov", gov);
             one.put("mhz", 0);
             out.put(one);
-        } catch (Exception e) { }
+        } catch (Exception e) { android.util.Log.w("hardware.system", "a field was not written", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return out;
     }
 
@@ -453,7 +453,7 @@ public final class PhoneRead {
             cpuIdle = idle;
         } catch (Exception e) {
             fromStat = 0;
-        } finally { try { if (r != null) r.close(); } catch (Exception e) { } }
+        } finally { try { if (r != null) r.close(); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
         int fromFreq = -1;
         File[] cpus = new File("/sys/devices/system/cpu").listFiles();
         if (cpus != null) {
@@ -495,8 +495,7 @@ public final class PhoneRead {
                 else if (line.startsWith("Buffers:")) v[5] = n;
                 else if (line.startsWith("MemFree:")) v[6] = n;
             }
-        } catch (Exception e) {
-        } finally { try { if (r != null) r.close(); } catch (Exception e) { } }
+        } catch (Exception e) { /* The file is not on every phone; a missing node leaves the fallback. https://developer.android.com/reference/java/io/FileInputStream#FileInputStream(java.io.File) */ } finally { try { if (r != null) r.close(); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
         for (int i = 0; i < v.length; i++) v[i] *= 1024L;
         return v;
     }
@@ -532,7 +531,7 @@ public final class PhoneRead {
                 if (n == 2 || n == 4 || n == 6 || n == 8 || n == 12) return 0x40000000L * n;
                 if (n == 0x800L || n == 0x1000L || n == 0x1800L || n == 0x2000L || n == 0x3000L) return 0x100000L * n;
             }
-        } catch (Exception e) { }
+        } catch (Exception e) { /* The setting is absent; the default already in the variables stands. https://developer.android.com/reference/android/provider/Settings.Global#getInt(android.content.ContentResolver,%20java.lang.String) */ }
         return 0;
     }
 
@@ -575,8 +574,7 @@ public final class PhoneRead {
                 if (c <= 0) continue;
                 return line.substring(c + 1).trim();
             }
-        } catch (Exception e) {
-        } finally { try { if (r != null) r.close(); } catch (Exception e) { } }
+        } catch (Exception e) { /* The file is not on every phone; a missing node leaves the fallback. https://developer.android.com/reference/java/io/FileInputStream#FileInputStream(java.io.File) */ } finally { try { if (r != null) r.close(); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
         return "";
     }
 
@@ -815,8 +813,7 @@ public final class PhoneRead {
                 dt += it;
                 found = true;
             }
-        } catch (Exception e) {
-        } finally { try { if (br != null) br.close(); } catch (Exception e) { } }
+        } catch (Exception e) { /* The file is not on every phone; a missing node leaves the fallback. https://developer.android.com/reference/java/io/FileInputStream#FileInputStream(java.io.File) */ } finally { try { if (br != null) br.close(); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
         if (found) dev = new long[] { dr, dt };
 
         long[][] src = { traffic, iface, sum, dev };
@@ -1015,7 +1012,7 @@ public final class PhoneRead {
             r.close();
             p.waitFor();
             if (line != null) out = line.trim();
-        } catch (Exception e) { }
+        } catch (Exception e) { android.util.Log.w("hardware.system", "the command did not run", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return out;
     }
 }

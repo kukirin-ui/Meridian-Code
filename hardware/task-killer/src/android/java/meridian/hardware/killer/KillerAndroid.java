@@ -50,25 +50,25 @@ public final class KillerAndroid {
     /** Y.c: what is never stopped: this app, home screens, keyboards, accessibility services, dialer, SMS, live wallpaper, device admins */
     Set<String> keep(PackageManager pm) {
         Set<String> s = new HashSet<>(); s.add(app.getPackageName());
-        try { for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) if (r.activityInfo != null) s.add(r.activityInfo.packageName); } catch (Exception ignored) { }
+        try { for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) if (r.activityInfo != null) s.add(r.activityInfo.packageName); } catch (Exception ignored) { android.util.Log.w("hardware.task-killer", "the home apps were not listed", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         try {
             InputMethodManager im = (InputMethodManager) app.getSystemService(Context.INPUT_METHOD_SERVICE);
             if (im != null) for (InputMethodInfo x : im.getEnabledInputMethodList()) s.add(x.getPackageName());
             String d = Settings.Secure.getString(app.getContentResolver(), "default_input_method");
             if (d != null && !d.isEmpty()) { ComponentName c = ComponentName.unflattenFromString(d); if (c != null) s.add(c.getPackageName()); }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* The setting is absent; the default already in the variables stands. https://developer.android.com/reference/android/provider/Settings.Global#getInt(android.content.ContentResolver,%20java.lang.String) */ }
         try {
             String a = Settings.Secure.getString(app.getContentResolver(), "enabled_accessibility_services");
             if (a != null) for (String x : a.split(":")) { if (x == null || x.isEmpty()) continue; ComponentName c = ComponentName.unflattenFromString(x); if (c != null) s.add(c.getPackageName()); }
-        } catch (Exception ignored) { }
-        try { TelecomManager t = (TelecomManager) app.getSystemService(Context.TELECOM_SERVICE); if (t != null && t.getDefaultDialerPackage() != null) s.add(t.getDefaultDialerPackage()); } catch (Exception ignored) { }
-        try { String sms = Telephony.Sms.getDefaultSmsPackage(app); if (sms != null) s.add(sms); } catch (Exception ignored) { }
-        try { WallpaperManager w = WallpaperManager.getInstance(app); if (w != null && w.getWallpaperInfo() != null) s.add(w.getWallpaperInfo().getPackageName()); } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* The setting is absent; the default already in the variables stands. https://developer.android.com/reference/android/provider/Settings.Global#getInt(android.content.ContentResolver,%20java.lang.String) */ }
+        try { TelecomManager t = (TelecomManager) app.getSystemService(Context.TELECOM_SERVICE); if (t != null && t.getDefaultDialerPackage() != null) s.add(t.getDefaultDialerPackage()); } catch (Exception ignored) { android.util.Log.w("hardware.task-killer", "the dialer was not read", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        try { String sms = Telephony.Sms.getDefaultSmsPackage(app); if (sms != null) s.add(sms); } catch (Exception ignored) { android.util.Log.w("hardware.task-killer", "an entry was not added", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        try { WallpaperManager w = WallpaperManager.getInstance(app); if (w != null && w.getWallpaperInfo() != null) s.add(w.getWallpaperInfo().getPackageName()); } catch (Exception ignored) { android.util.Log.w("hardware.task-killer", "the package name was not read", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         try {
             DevicePolicyManager d = (DevicePolicyManager) app.getSystemService(Context.DEVICE_POLICY_SERVICE);
             List<ComponentName> l = d == null ? null : d.getActiveAdmins();
             if (l != null) for (ComponentName c : l) s.add(c.getPackageName());
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { android.util.Log.w("hardware.task-killer", "the package name was not read", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return s;
     }
 
@@ -90,7 +90,7 @@ public final class KillerAndroid {
             requested = new JSONArray(json).length();
         } catch (Exception e) { return Killer.killAnswer(0, List.of(), Build.VERSION.SDK_INT); }
         ActivityManager am = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
-        if (am != null && Build.VERSION.SDK_INT < Killer.SDK_NO_KILL) for (String p : t) { try { am.killBackgroundProcesses(p); } catch (Exception ignored) { } }
+        if (am != null && Build.VERSION.SDK_INT < Killer.SDK_NO_KILL) for (String p : t) { try { am.killBackgroundProcesses(p); } catch (Exception ignored) { android.util.Log.w("hardware.task-killer", "a process was not stopped", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
         return Killer.killAnswer(requested, t, Build.VERSION.SDK_INT);
     }
 

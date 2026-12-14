@@ -29,7 +29,7 @@ public class AuroraOpen extends Activity {
         if (pkg != null) i.setClassName(pkg, "com.meridian.shell.MainActivity");
         else i.setClass(this, CoreActivity.class);
         try { startActivity(i); }
-        catch (Exception e) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(LINK)).setClass(this, CoreActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } }
+        catch (Exception e) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(LINK)).setClass(this, CoreActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { android.util.Log.w("front.core", "the screen did not open", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
         finish();
         overridePendingTransition(0, 0);
     }

@@ -37,7 +37,7 @@ public final class LocalPrompt {
                         if (f == null) continue;
                         Object args = parseArgs(f.optString("arguments", "{}"));
                         JSONObject c = new JSONObject();
-                        try { c.put("name", f.optString("name")).put("arguments", args); } catch (Exception e) { }
+                        try { c.put("name", f.optString("name")).put("arguments", args); } catch (Exception e) { java.util.logging.Logger.getLogger("agent.turn").log(java.util.logging.Level.WARNING, "a field was not written", e); /* Logger.warning records the failure; this module is plain Java, with no android.util.Log. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */ }
                         if (b.length() > 0) b.append('\n');
                         b.append("<tool_call>\n").append(c).append("\n</tool_call>");
                     }

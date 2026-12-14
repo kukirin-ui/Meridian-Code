@@ -51,7 +51,7 @@ public final class GameBubbleService extends Service {
         handler.removeCallbacks(tick);
         removePanel();
         if (bubble != null && window != null) {
-            try { window.removeView(bubble); } catch (Exception ignored) { }
+            try { window.removeView(bubble); } catch (Exception ignored) { /* removeView throws if the view is not attached; it is already gone. https://developer.android.com/reference/android/view/ViewManager#removeView(android.view.View) */ }
         }
         bubble = null;
         fpsText = "";
@@ -60,7 +60,7 @@ public final class GameBubbleService extends Service {
     /** b: drop the open panel only. */
     private void removePanel() {
         if (panel != null && window != null) {
-            try { window.removeView(panel); } catch (Exception ignored) { }
+            try { window.removeView(panel); } catch (Exception ignored) { /* removeView throws if the view is not attached; it is already gone. https://developer.android.com/reference/android/view/ViewManager#removeView(android.view.View) */ }
         }
         panel = null;
     }
@@ -104,7 +104,7 @@ public final class GameBubbleService extends Service {
             try {
                 Context app = getApplicationContext();
                 if (app != null) c = app;
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { android.util.Log.w("hardware.game-bubble", "the application context was not available", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             String raw = c.getSharedPreferences("game_profiles", 0).getString("profiles_json", "[]");
             if (raw == null || raw.length() == 0) raw = "[]";
             JSONArray arr = new JSONArray(raw);
@@ -112,7 +112,7 @@ public final class GameBubbleService extends Service {
                 JSONObject o = arr.optJSONObject(i);
                 if (o != null && packageName.equals(o.optString("pkg"))) return o;
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { android.util.Log.w("hardware.game-bubble", "the application context was not available", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return null;
     }
 
@@ -223,7 +223,7 @@ public final class GameBubbleService extends Service {
             int next = 1;
             if (nm.getCurrentInterruptionFilter() == 1) next = 2;
             nm.setInterruptionFilter(next);
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { android.util.Log.w("hardware.game-bubble", "do not disturb was not changed", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     /** o case 1. */
@@ -237,7 +237,7 @@ public final class GameBubbleService extends Service {
                 Intent i = new Intent("android.settings.DEVICE_INFO_SETTINGS");
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(i);
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { android.util.Log.w("hardware.game-bubble", "the screen did not open", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
     }
 
@@ -312,7 +312,7 @@ public final class GameBubbleService extends Service {
             try {
                 long v = Long.parseLong(cols[Math.min(12, cols.length - 1)].trim());
                 if (v > 0xf4240L) ts.add(Long.valueOf(v));
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String) */ }
         }
         if (ts.size() < 4) return null;
         int n = Math.min(ts.size(), 0x78);

@@ -35,7 +35,7 @@ public final class PlatformApp {
         kv(b, "model", Build.MODEL); kv(b, "manufacturer", Build.MANUFACTURER); kv(b, "brand", Build.BRAND);
         kv(b, "device", Build.DEVICE); kv(b, "product", Build.PRODUCT); kv(b, "board", Build.BOARD); kv(b, "hardware", Build.HARDWARE);
         kv(b, "bootloader", Build.BOOTLOADER);
-        try { kv(b, "radio", Build.getRadioVersion()); } catch (Throwable t) { }
+        try { kv(b, "radio", Build.getRadioVersion()); } catch (Throwable t) { android.util.Log.w("hardware.platform", "the radio version was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         kv(b, "display", Build.DISPLAY); kv(b, "fingerprint", Build.FINGERPRINT); kv(b, "type", Build.TYPE);
         kv(b, "release", Build.VERSION.RELEASE); kv(b, "sdk", String.valueOf(Build.VERSION.SDK_INT)); kv(b, "patch", Build.VERSION.SECURITY_PATCH);
         if (Build.VERSION.SDK_INT >= 31) {
@@ -52,7 +52,7 @@ public final class PlatformApp {
             kv(b, "ramTotal", String.valueOf(mi.totalMem));
             kv(b, "lowRam", am.isLowRamDevice() ? "yes" : "no");
             kv(b, "memClass", String.valueOf(am.getMemoryClass())); kv(b, "largeMemClass", String.valueOf(am.getLargeMemoryClass()));
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("hardware.platform", "a device fact was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         try {
             for (FeatureInfo f : c.getPackageManager().getSystemAvailableFeatures()) {
                 if (f.name == null) continue;
@@ -60,7 +60,7 @@ public final class PlatformApp {
                 else if (PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL.equals(f.name)) kv(b, "vkLevel", String.valueOf(f.version));
                 else if (PackageManager.FEATURE_VULKAN_HARDWARE_COMPUTE.equals(f.name)) kv(b, "vkCompute", String.valueOf(f.version));
             }
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("hardware.platform", "a device fact was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         display(b, c);
         props(b);
         file(b, "CPUINFO", "/proc/cpuinfo", "^(processor|CPU implementer|CPU part|CPU variant|Features|Hardware).*");
@@ -81,7 +81,7 @@ public final class PlatformApp {
             }
             if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroy();
             if (s.length() > 0) b.append("==PROPS\n").append(s);
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("hardware.platform", "the command did not run", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     private static void kv(StringBuilder b, String k, String v) {
@@ -108,7 +108,7 @@ public final class PlatformApp {
                 for (int x : hc.getSupportedHdrTypes()) t.add(x == 1 ? "Dolby Vision" : x == 2 ? "HDR10" : x == 3 ? "HLG" : x == 4 ? "HDR10+" : "type " + x);
                 kv(b, "hdr", String.join(", ", t));
             }
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("hardware.platform", "a device fact was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     private static void file(StringBuilder b, String sec, String path, String keep) {
@@ -146,7 +146,7 @@ public final class PlatformApp {
                 boolean hw = Build.VERSION.SDK_INT >= 29 ? i.isHardwareAccelerated() : !i.getName().toLowerCase(Locale.ROOT).startsWith("omx.google.") && !i.getName().toLowerCase(Locale.ROOT).startsWith("c2.android.");
                 for (String t : i.getSupportedTypes()) if (t.startsWith("video/")) s.append(i.getName()).append('|').append(t).append('|').append(i.isEncoder() ? "enc" : "dec").append('|').append(hw ? "hw" : "sw").append('\n');
             }
-        } catch (Throwable t) { }
+        } catch (Throwable t) { android.util.Log.w("hardware.platform", "the codec list was not read", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         if (s.length() > 0) b.append("==CODECS\n").append(s);
     }
 }

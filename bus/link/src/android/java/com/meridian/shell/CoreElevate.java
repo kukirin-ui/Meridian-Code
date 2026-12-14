@@ -84,7 +84,7 @@ public final class CoreElevate {
                 r.recycle();
             }
         } catch (Throwable t) {
-            try { o.put("code", -1); o.put("err", String.valueOf(t.getMessage())); } catch (Throwable ignored) { }
+            try { o.put("code", -1); o.put("err", String.valueOf(t.getMessage())); } catch (Throwable ignored) { android.util.Log.w("bus.link", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         return o.toString();
     }

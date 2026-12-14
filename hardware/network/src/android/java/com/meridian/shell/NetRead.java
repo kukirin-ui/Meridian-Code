@@ -73,7 +73,7 @@ public final class NetRead {
             try {
                 o.put("kind", "none");
                 o.put("level", 0);
-            } catch (Exception e2) { }
+            } catch (Exception e2) { android.util.Log.w("hardware.network", "a field was not written", e2); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         return o.toString();
     }
@@ -108,7 +108,7 @@ public final class NetRead {
                     if (op == null || op.trim().length() == 0) op = tm.getSimOperatorName();
                     if (op != null) name = op.trim();
                 }
-            } catch (Exception e) { }
+            } catch (Exception e) { android.util.Log.w("hardware.network", "the operator name was not read", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             if ("wifi".equals(kind)) { o.put("kind", "wifi"); o.put("name", "Wi-Fi"); }
             else if ("cell".equals(kind)) { o.put("kind", "cell"); o.put("name", name.length() > 0 ? name : "Mobile"); }
             else if ("ethernet".equals(kind)) { o.put("kind", "ethernet"); o.put("name", "Ethernet"); }
@@ -154,7 +154,7 @@ public final class NetRead {
             tcpListeners("/proc/net/tcp6", true, listeners);
             o.put("listeners", listeners);
         } catch (Exception e) {
-            try { o.put("error", "posture"); } catch (Exception e2) { }
+            try { o.put("error", "posture"); } catch (Exception e2) { android.util.Log.w("hardware.network", "a field was not written", e2); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         return o.toString();
     }
@@ -181,8 +181,7 @@ public final class NetRead {
                 if (port <= 0 || port > 0xffff) continue;
                 out.put(v6 ? "tcp6:" + port : ip + ":" + port);
             }
-        } catch (Exception e) {
-        } finally { try { if (r != null) r.close(); } catch (Exception e) { } }
+        } catch (Exception e) { /* A missing /proc node, or a line that is not a port number, ends this file; sockets already collected stay. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/io/FileReader.html https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String,int) */ } finally { try { if (r != null) r.close(); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
     }
 
     /** MainActivity.s. Eight little-endian hex digits, or "". */

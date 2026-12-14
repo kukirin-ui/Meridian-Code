@@ -61,7 +61,7 @@ public final class FamilyPrefs {
         JSONObject in = sanitize(json);
         for (java.util.Iterator<String> it = in.keys(); it.hasNext(); ) {
             String k = it.next();
-            try { out.put(k, in.get(k)); } catch (JSONException ignored) { }
+            try { out.put(k, in.get(k)); } catch (JSONException ignored) { android.util.Log.w("core.settings", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         sp.edit().putString(COL_JSON, out.toString()).putLong(COL_TS, ts).apply();
         Intent i = new Intent(ACTION_CHANGED);
@@ -82,7 +82,7 @@ public final class FamilyPrefs {
                 if (v instanceof Boolean) out.put(k, v);
                 else if (v instanceof String && ((String) v).length() <= 64) out.put(k, v);
             }
-        } catch (JSONException ignored) { }
+        } catch (JSONException ignored) { android.util.Log.w("core.settings", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return out;
     }
 
@@ -92,7 +92,7 @@ public final class FamilyPrefs {
         JSONObject out = new JSONObject();
         try {
             for (Map.Entry<String, Object> e : FamilyPrefsShape.filter(raw).entrySet()) out.put(e.getKey(), e.getValue());
-        } catch (JSONException ignored) { }
+        } catch (JSONException ignored) { android.util.Log.w("core.settings", "a value was not read", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return out;
     }
 

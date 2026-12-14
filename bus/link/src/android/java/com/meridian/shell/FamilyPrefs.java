@@ -44,7 +44,7 @@ public final class FamilyPrefs extends ContentProvider {
     static Object[] row(Context c, Uri u) {
         try (Cursor k = c.getContentResolver().query(u, null, null, null, null)) {
             if (k != null && k.moveToFirst()) return new Object[] { k.getString(0), k.getLong(1) };
-        } catch (Exception e) { }
+        } catch (Exception e) { android.util.Log.w("bus.link", "the row was not read", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return null;
     }
 
@@ -61,10 +61,10 @@ public final class FamilyPrefs extends ContentProvider {
                 IntentFilter f = new IntentFilter(FamilyPrefsRules.CHANGED);
                 if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(receiver, f, FamilyPrefsRules.PERMISSION, null, 2);
                 else a.registerReceiver(receiver, f, FamilyPrefsRules.PERMISSION, null);
-            } catch (Exception e) { }
+            } catch (Exception e) { android.util.Log.w("bus.link", "the receiver was not registered", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
 
-        public void close() { try { activity.unregisterReceiver(receiver); } catch (Exception e) { } }
+        public void close() { try { activity.unregisterReceiver(receiver); } catch (Exception e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
 
         @JavascriptInterface public String get() {
             Object[] core = row(activity, Uri.parse(FamilyPrefsRules.CORE_PREFS));
@@ -82,7 +82,7 @@ public final class FamilyPrefs extends ContentProvider {
             if (FamilyPrefsRules.same(in, FamilyPrefsRules.filter(sp.getString("json", "{}")))) return;
             long now = System.currentTimeMillis(); String text = Json.json(in);
             sp.edit().putString("json", text).putLong("ts", now).apply();
-            try { ContentValues v = new ContentValues(); v.put("json", text); v.put("ts", now); activity.getContentResolver().update(Uri.parse(FamilyPrefsRules.CORE_PREFS), v, null, null); } catch (Exception e) { }
+            try { ContentValues v = new ContentValues(); v.put("json", text); v.put("ts", now); activity.getContentResolver().update(Uri.parse(FamilyPrefsRules.CORE_PREFS), v, null, null); } catch (Exception e) { android.util.Log.w("bus.link", "the row was not saved", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             activity.sendBroadcast(new Intent(FamilyPrefsRules.CHANGED).putExtra("from", activity.getPackageName()), FamilyPrefsRules.PERMISSION);
         }
     }

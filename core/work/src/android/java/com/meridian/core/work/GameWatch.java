@@ -33,7 +33,7 @@ final class GameWatch {
 
     /** the tlm.watch port: watching or not, and the game whose profile is applied now ("" when none) */
     private void state(boolean watching, String game) {
-        try { FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching).put("game", game == null ? "" : game).toString()); } catch (Throwable ignored) { }
+        try { FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching).put("game", game == null ? "" : game).toString()); } catch (Throwable ignored) { android.util.Log.w("core.work", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
     }
 
     void set(boolean want) {
@@ -63,7 +63,7 @@ final class GameWatch {
                 if (next != null) { enter(fg, next); pkg = fg; }
             }
             guardCheck();
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("core.work", "the package name was not read", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         me.postDelayed(this, 5000);
     } };
 
@@ -102,7 +102,7 @@ final class GameWatch {
         try {
             JSONArray a = new JSONArray(String.valueOf(FamilyDataProvider.portData(s, "prm.games", null)));   /* Gaming's prm.games port */
             for (int i = 0; i < a.length(); i++) { JSONObject x = a.optJSONObject(i); if (x != null && p.equals(x.optString("pkg"))) return x; }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { android.util.Log.w("core.work", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         return null;
     }
 

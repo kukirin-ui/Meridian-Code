@@ -50,7 +50,7 @@ public final class Web {
         if (!(c instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { c.startActivity(i); }
         catch (Throwable t) {
-            try { Intent v = new Intent(Intent.ACTION_VIEW, Uri.parse(u)); v.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(v); } catch (Throwable t2) { }
+            try { Intent v = new Intent(Intent.ACTION_VIEW, Uri.parse(u)); v.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(v); } catch (Throwable t2) { android.util.Log.w("front.shell", "the screen did not open", t2); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
     }
 }

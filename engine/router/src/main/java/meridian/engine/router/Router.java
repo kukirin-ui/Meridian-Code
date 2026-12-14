@@ -101,7 +101,7 @@ public final class Router {
                 add(s, m.get("url"));
                 for (String k : new String[] { "helper", "judge", "reader" }) if (m.get(k) instanceof Map) add(s, ((Map<String, Object>) m.get(k)).get("url"));
             }
-        } catch (IllegalArgumentException ignored) { }
+        } catch (IllegalArgumentException ignored) { java.util.logging.Logger.getLogger("engine.router").log(java.util.logging.Level.WARNING, "the text was not valid", ignored); /* Logger.warning records the failure; this module is plain Java, with no android.util.Log. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */ }
         int[] out = new int[s.size()]; int i = 0;
         for (Integer p : s) out[i++] = p;
         return out;

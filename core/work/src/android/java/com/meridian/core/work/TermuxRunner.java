@@ -79,7 +79,7 @@ final class TermuxRunner {
             token = TermuxStream.token();
             allowed(c);
             String e = fire(c, TermuxStream.wrap(TermuxStream.NC) + ss.getLocalPort(), new String[] { "meridian", script, token });
-            if (e != null) { try { ss.close(); } catch (Throwable ignored) { } out.err = e; return out; }
+            if (e != null) { try { ss.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } out.err = e; return out; }
         } catch (Throwable t) { out.err = "Core could not open the job's channel (" + t.getMessage() + ")."; return out; }
         Socket so = null;
         try {
@@ -87,7 +87,7 @@ final class TermuxRunner {
             for (int i = 0; i < 3 && rd == null; i++) {   // only the job's own connection counts
                 so = ss.accept(); so.setSoTimeout(0);
                 rd = TermuxStream.accept(so.getInputStream(), token);
-                if (rd == null) { try { so.close(); } catch (Throwable ignored) { } so = null; }
+                if (rd == null) { try { so.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } so = null; }
             }
             if (rd == null) throw new java.io.IOException("wrong token");
             final boolean[] hadPid = { false };
@@ -102,8 +102,8 @@ final class TermuxRunner {
         } catch (Throwable t) { out.err = t.getClass().getSimpleName() + ": " + t.getMessage(); }
         finally {
             if (key != null) PIDS.remove(key);
-            try { if (so != null) so.close(); } catch (Throwable ignored) { }
-            try { ss.close(); } catch (Throwable ignored) { }
+            try { if (so != null) so.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
+            try { ss.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
         }
         return out;
     }
