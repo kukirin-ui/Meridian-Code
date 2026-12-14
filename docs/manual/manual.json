@@ -1202,6 +1202,12 @@
    "url": "meridian:station/fixer/recipes"
   },
   {
+   "id": "meridian-man-station-fixer-repro",
+   "title": "Repro (fixer/repro)",
+   "body": "# Repro The Fixer's Reproduce and Recipes pages: a failure kept as a package that runs again, made smaller and its fix proven, and what worked once turned into a recipe safe to run again. - Kind: service · state: planned · after: - ## Files Moved from Labs to the Fixer: they are repair tools, not Android tests. On Parallel's Fixer page they are the tabs Reproduce and Recipes, next to Fix (Parallel's page, the block parallel-fixer-tabs-js: the page composes its own pages). - `web/meridian-lab.js` (ParallelLab: the Recipe Compiler's and Repro Lab's pages) - `web/meridian-repro-train.js` - `web/meridian-repro.js`",
+   "url": "meridian:station/fixer/repro"
+  },
+  {
    "id": "meridian-man-station-fixer-sandbox",
    "title": "Sandbox (fixer/sandbox)",
    "body": "# Sandbox Parallel's fixer workflow: sandbox. - Kind: service · state: planned · after: - ## Files The Sandbox: generated programs run in Termux, queued by memory (meridian-sandbox.js, meridian-sandbox-run.js). Moved from Parallel's page unchanged. - `web/meridian-sandbox-run.js` - `web/meridian-sandbox.js`",
@@ -1486,7 +1492,7 @@
   {
    "id": "meridian-man-station-lab-lab",
    "title": "Lab (lab/lab)",
-   "body": "# Lab Android Lab: lab. - Kind: service · state: planned · after: - ## Files Labs: one place for testing on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Recipe and Repro pages) (meridian-lab*.js, meridian-android-gen.js, meridian-android-map.js). Moved from Parallel's page unchanged. - `web/meridian-android-gen.js` - `web/meridian-android-map.js` - `web/meridian-lab.js` - `web/meridian-labs-engine.js` - `web/meridian-labs-knowledge.js` - `web/meridian-labs-library.js` - `web/meridian-labs-runner.js` - `web/meridian-labs.js`",
+   "body": "# Lab Labs: Parallel's place for testing Android on this phone. - Kind: service · state: planned · after: - ## Files The test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, and the Android VM tab (lab/vm). Reproduce and Recipes are the Fixer's now (fixer/repro); a Lab that needs a repair hands the failure to the Fixer. - `web/meridian-android-gen.js` - `web/meridian-android-map.js` - `web/meridian-labs-engine.js` - `web/meridian-labs-knowledge.js` - `web/meridian-labs-library.js` - `web/meridian-labs-runner.js` - `web/meridian-labs.js`",
    "url": "meridian:station/lab/lab"
   },
   {
@@ -1494,12 +1500,6 @@
    "title": "Labs runner (lab/labs-runner)",
    "body": "# Labs runner Work a phone cannot do, on GitHub, started by Parallel's Labs (Labs › Test › Runner). - Kind: script · state: built · after: - - script/emulator.sh: boots a virtual Android phone on GitHub's KVM runner and tests it the way Labs tests a phone: boot time, services, HALs, SELinux, crashes, ANRs, packages, an app start and a second boot (EMULATOR evidence). - script/kernel.sh: builds the Android Common Kernel's GKI configuration (Image and modules) for this phone's branch with clang (HOST evidence). - script/result.py: adds one result to $OUT/results.json, the file Labs reads back. - .github/workflows/labs-runner.yml runs them, only when started (no Actions minutes on a push), with the inputs Labs sends: job (emulator or kernel), id, api and branch; each run uploads labs-<id>. How Labs uses it (lab/lab/web/meridian-labs-runner.js): in Termux, `gh workflow run labs-runner.yml -R <repo>`, then `gh run list` and `gh run download labs-<id>`. The repository is a setting in Labs, kukirin-ui/Meridian-Code by default. GitHub starts a dispatched workflow only from the repository's default branch, so it can be started once integration-audited is the default branch. Before Meridian-Code these were tools/labs-runner/ and the workflow in Clean-Meridian.",
    "url": "meridian:station/lab/labs-runner"
-  },
-  {
-   "id": "meridian-man-station-lab-repro",
-   "title": "Repro (lab/repro)",
-   "body": "# Repro Android Lab: repro. - Kind: service · state: planned · after: - ## Files Repro Lab and its training adapter (meridian-repro.js, meridian-repro-train.js). Moved from Parallel's page unchanged. - `web/meridian-repro-train.js` - `web/meridian-repro.js`",
-   "url": "meridian:station/lab/repro"
   },
   {
    "id": "meridian-man-station-lab-vm",

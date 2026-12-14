@@ -17,6 +17,7 @@ audit                              built     ladder
 program                            built     kernel/jscompat
 error-facts                        built     program, kernel/jscompat
 recipes                            built     -
+repro                              built     -
 sandbox                            built     -
 sbfl                               built     kernel/jscompat
 localize                           built     error-facts, program, sbfl, kernel/jscompat

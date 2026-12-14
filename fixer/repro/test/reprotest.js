@@ -2,7 +2,7 @@
    sanitizer (meridian-secrets.js): a failing program is captured with its files and fingerprint, replayed to the same
    failure, the fingerprint survives a new temp path and line number, a secret never reaches the log or the page, a fixed
    file makes the failure gone, and ddmin finds the smallest set of lines that still fails the same way.
-   node lab/repro/test/reprotest.js */
+   node fixer/repro/test/reprotest.js */
 "use strict";
 const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");

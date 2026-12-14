@@ -2,5 +2,4 @@
 android                            built     -
 lab                                built     -
 labs-runner                        built     -
-repro                              built     -
 vm                                 built     kernel/json, kernel/tasks

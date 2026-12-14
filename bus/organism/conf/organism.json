@@ -1044,6 +1044,19 @@
    "category": "processor"
   },
   {
+   "id": "fixer/repro",
+   "name": "Repro",
+   "kind": "service",
+   "state": "built",
+   "home": "parallel",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Reproduce and Recipes, the Fixer's pages for keeping a failure as a package that runs again and turning what worked into a recipe (meridian-repro.js, meridian-repro-train.js, meridian-lab.js). Moved from Labs to the Fixer.",
+   "depends": [],
+   "category": "processor"
+  },
+  {
    "id": "fixer/sandbox",
    "name": "Sandbox",
    "kind": "service",
@@ -1796,7 +1809,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Labs: one place for testing on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Recipe and Repro pages) (meridian-lab*.js, meridian-android-gen.js, meridian-android-map.js). Moved from Parallel's page unchanged.",
+   "purpose": "Labs: one place for testing Android on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Android VM) (meridian-labs*.js, meridian-android-gen.js, meridian-android-map.js). Reproduce and Recipes moved to the Fixer (fixer/repro).",
    "depends": [],
    "category": "processor"
   },
@@ -1810,19 +1823,6 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Work a phone cannot do, on GitHub, started by Parallel's Labs: a virtual Android phone booted and tested on the KVM runner, and the Android Common Kernel built for this phone's branch; each run's results.json comes back to Labs.",
-   "depends": [],
-   "category": "processor"
-  },
-  {
-   "id": "lab/repro",
-   "name": "Repro",
-   "kind": "service",
-   "state": "built",
-   "home": "parallel",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "Repro Lab and its training adapter (meridian-repro.js, meridian-repro-train.js). Moved from Parallel's page unchanged.",
    "depends": [],
    "category": "processor"
   },

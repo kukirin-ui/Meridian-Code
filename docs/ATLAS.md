@@ -155,7 +155,7 @@ a model's turn with tools (Chat's agent): plan, call tools, build the answer
 | `agent/rescue` Rescue | Parallel | built | When the answering model fails a job, a stronger teacher model is asked to rescue it; the rescue is logged as a lesson. | nothing |
 | `agent/turn` Turn | Parallel | built | a model's turn with tools (Chat's agent): turn. | `front/shell`, `phone/net-switch` |
 
-### `fixer` (29)
+### `fixer` (30)
 
 Parallel's fixer workflow: evidence, diagnosis, the fix ladder with the Sandbox as judge, the record of what worked, code on request
 
@@ -183,6 +183,7 @@ Parallel's fixer workflow: evidence, diagnosis, the fix ladder with the Sandbox 
 | `fixer/model-repair` Model repair | Parallel | built | Asks a model for a fix in a fixed block form (a GBNF grammar), samples several and lets the Sandbox decide (Agentless: sample, then test). | `fixer/code-slice`, `fixer/ladder`, `fixer/templates`, `kernel/jscompat`, `kernel/json` |
 | `fixer/program` Program | Parallel | built | A program as the repair engine reads it, in 10 languages: files as lines, strings and comments masked, the names in a line, functions and the scope of a line, names close to a misspelt one. | `kernel/jscompat` |
 | `fixer/recipes` Recipes | Parallel | built | The Recipe Compiler: from "it worked once" to a recipe safe to run again (meridian-recipes.js). Moved from Parallel's page unchanged. | nothing |
+| `fixer/repro` Repro | Parallel | built | Reproduce and Recipes, the Fixer's pages for keeping a failure as a package that runs again and turning what worked into a recipe (meridian-repro.js, meridian-repro-train.js, meridian-lab.js). Moved from Labs to the Fixer. | nothing |
 | `fixer/sandbox` Sandbox | Parallel | built | The Sandbox: generated programs run in Termux, queued by memory (meridian-sandbox.js, meridian-sandbox-run.js). Moved from Parallel's page unchanged. | nothing |
 | `fixer/sbfl` Spectrum fault localization | Parallel | built | Which line is suspicious from the runs that pass and fail through it (Ochiai), and the error's locations reweighed by it. | `kernel/jscompat` |
 | `fixer/struct` Structural retrieval | Parallel | built | Which proven fix looks most like this failure, model-free: code shape, TF-IDF cosine and BM25 over the cards; proven fixes of the same shape mined into templates. | `kernel/text`, `kernel/jscompat`, `fixer/sbfl`, `kernel/json` |
@@ -191,16 +192,15 @@ Parallel's fixer workflow: evidence, diagnosis, the fix ladder with the Sandbox 
 | `fixer/templates` Fix templates | Parallel | built | Every candidate fix, cheapest and most likely first (TBar): error-tied patterns, then generic mutations on the ranked lines weighed by suspicion and what the patterns learned; Core lessons filter out what failed before; the learned priors. | `fixer/localize`, `fixer/error-facts`, `fixer/program`, `fixer/sbfl`, `kernel/jscompat`, `kernel/json` |
 | `fixer/trace-debug` Trace debug | Parallel | built | Training traces for the owner's models (off by default) and the debugger engine (meridian-trace.js, meridian-debug.js). Moved from Parallel's page unchanged. | nothing |
 
-### `lab` (5)
+### `lab` (4)
 
 Android Lab: device profiles, cases, scenarios, engineering checks, repro
 
 | station | runs in | state | what it does | waits for |
 |---|---|---|---|---|
 | `lab/android` Android | Parallel | built | Android Lab: android. | nothing |
-| `lab/lab` Lab | Parallel | built | Labs: one place for testing on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Recipe and Repro pages) (meridian-lab*.js, meridian-android-gen.js, meridian-android-map.js). Moved from Parallel's page unchanged. | nothing |
+| `lab/lab` Lab | Parallel | built | Labs: one place for testing Android on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Android VM) (meridian-labs*.js, meridian-android-gen.js, meridian-android-map.js). Reproduce and Recipes moved to the Fixer (fixer/repro). | nothing |
 | `lab/labs-runner` Labs runner | Parallel | built | Work a phone cannot do, on GitHub, started by Parallel's Labs: a virtual Android phone booted and tested on the KVM runner, and the Android Common Kernel built for this phone's branch; each run's results.json comes back to Labs. | nothing |
-| `lab/repro` Repro | Parallel | built | Repro Lab and its training adapter (meridian-repro.js, meridian-repro-train.js). Moved from Parallel's page unchanged. | nothing |
 | `lab/vm` Android VM | Parallel | built | Parallel's Android VM lab, phase 0: whether this phone runs a virtual machine through Android's own Virtualization Framework (AVF), the two permissions granted through Meridian Core after you confirm, and a small Linux VM (Alpine's virt kernel and initramfs, downloaded and checked by SHA-256) booted with its console on the Labs tab. | `kernel/json`, `kernel/tasks` |
 
 ### `media` (4)
