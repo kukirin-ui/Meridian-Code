@@ -90,7 +90,7 @@ public final class BindGate<B> {
         if (!force && b != null && host.alive(b)) return;
         if (!bound.compareAndSet(true, false)) return;
         binder = null;
-        try { host.unbind(); } catch (RuntimeException ignored) { /* already unbound: nothing is left to release */ }
+        try { host.unbind(); } catch (RuntimeException ignored) { java.util.logging.Logger.getLogger("bus.link").log(java.util.logging.Level.WARNING, "the binding was already released", ignored); /* Logger.warning records the failure; this module is plain Java, with no android.util.Log. https://docs.oracle.com/en/java/javase/17/docs/api/java.logging/java/util/logging/Logger.html#log(java.util.logging.Level,java.lang.String,java.lang.Throwable) */ }
         generation.countDown();
     }
 }

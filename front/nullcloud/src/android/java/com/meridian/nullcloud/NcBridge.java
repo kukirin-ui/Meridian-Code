@@ -239,7 +239,7 @@ public final class NcBridge {
                 err = t.getClass().getSimpleName() + ": " + t.getMessage();
             } finally {
                 synchronized (live) { live.remove(id); }
-                if (c != null) try { c.disconnect(); } catch (Throwable ignored) { }
+                if (c != null) try { c.disconnect(); } catch (Throwable ignored) { /* A failure from disconnect during cleanup must not hide the call's own outcome. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             }
             cb("ncLlmDone", q(id), String.valueOf(code), q(err));
         }}, () -> cb("ncLlmDone", q(id), "0", q(BUSY)));
@@ -250,7 +250,7 @@ public final class NcBridge {
         final HttpURLConnection c;
         synchronized (live) { c = live.remove(id); }
         if (c == null) return;
-        Runnable cut = () -> { try { c.disconnect(); } catch (Throwable ignored) { } };
+        Runnable cut = () -> { try { c.disconnect(); } catch (Throwable ignored) { /* A failure from disconnect during cleanup must not hide the call's own outcome. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } };
         bg(cut, cut);   /* stopping frees the pool: with the pool full, the connection is cut right here */
     }
 

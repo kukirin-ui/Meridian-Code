@@ -236,7 +236,7 @@ public final class Data {
     }
     private void langReply(final String id, final String r) {
         web.post(new Runnable() { public void run() {
-            try { web.evaluateJavascript("window.__meridianLang&&window.__meridianLang(" + Port.quote(id) + "," + Port.quote(r) + ")", null); } catch (Throwable t) { }
+            try { web.evaluateJavascript("window.__meridianLang&&window.__meridianLang(" + Port.quote(id) + "," + Port.quote(r) + ")", null); } catch (Throwable t) { android.util.Log.w("bus.link", "the translation answer did not reach the page", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         } });
     }
 
