@@ -60,7 +60,7 @@ ok(!order.length, "every ladder is ordered inspect, repair, reconfigure, advance
   ch.push({ id: "t.hang", label: "a check that hangs", cmd: "sleep 30", family: "compile" });
   const script = D.probeScript(s, ch), f = path.join(os.tmpdir(), "md-probe-" + process.pid + ".sh"); fs.writeFileSync(f, script);
   const syn = cp.spawnSync("sh", ["-n", f]); ok(syn.status === 0, "the probe script is valid shell", String(syn.stderr).slice(0, 200));
-  const t0 = Date.now(), run = cp.spawnSync("bash", [f], { encoding: "utf8", timeout: 60000 }), took = (Date.now() - t0) / 1000;
+  const t0 = Date.now(), run = cp.spawnSync("bash", [f], { encoding: "utf8", timeout: 30000 }), took = (Date.now() - t0) / 1000;
   const pr = D.parseProbe(run.stdout), ids = Object.keys(pr.sections);
   ok(pr.ended && ids.length >= 11 + ch.length && ids.every(k => pr.sections[k].state !== "cut"), "it runs to the end and every check reports", ids.length + " sections in " + took.toFixed(1) + " s");
   ok(pr.sections["t.hang"].state === "timeout" && took < 15, "a check that hangs is cut off by its timeout", pr.sections["t.hang"].state + ", " + took.toFixed(1) + " s");

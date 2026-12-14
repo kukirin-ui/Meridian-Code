@@ -18,7 +18,7 @@ const need = (t, what) => { if (has(t)) return true; console.log("skip " + what 
 function goBuilds() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "mce-go-"));
   fs.writeFileSync(path.join(d, "go.mod"), "module probe\n\ngo 1.21\n"); fs.writeFileSync(path.join(d, "main.go"), "package main\n\nfunc main() {}\n");
-  const r = cp.spawnSync("go", ["vet", "./..."], { cwd: d, encoding: "utf8", timeout: 120000 });
+  const r = cp.spawnSync("go", ["vet", "./..."], { cwd: d, encoding: "utf8", timeout: 30000 });
   fs.rmSync(d, { recursive: true, force: true });
   if (r.status === 0) return true;
   console.log("skip the Go cases: go is installed but does not build a module here (" + String(r.stderr || r.error || "").trim().split("\n").pop().slice(0, 200) + ")");
