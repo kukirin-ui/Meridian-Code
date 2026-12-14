@@ -13,7 +13,7 @@ public final class BuildCardTest {
         return c;
     }
 
-    /** the id tools/test_pages.js expects from the page's writer for the same configuration */
+    /** the id tools/check/test_pages.js expects from the page's writer for the same configuration */
     @Test public void theSameConfigurationHasTheSameIdOnBothSides() {
         assertEquals("build-8080-" + Mind.sha256("8080\nchat\nQwen3.5-2B-Q4_K_M.gguf\n1300000000\npackage\nSM-S942B\n4096\n3\n6-8\n99\n-fa off").substring(0, 16), card("server").id());
         assertEquals("build-8080-12950fa1db133cd1", card("server").id());

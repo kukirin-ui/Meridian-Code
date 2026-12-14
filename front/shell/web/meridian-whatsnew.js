@@ -1,6 +1,6 @@
 /* MeridianWhatsNew: the first open after an update shows one card with up to three highlights of this version, once.
    The card's words come from whatsnew.json, which the build makes from docs/highlights/<version>.md, the same file the
-   release uses (tools/whatsnew_card.py, tools/build-app.sh); a version without highlights shows nothing. The very first
+   release uses (tools/build/whatsnew_card.py, tools/build/build-app.sh); a version without highlights shows nothing. The very first
    open of the app only remembers the version: there was no update. */
 (function (W) {
   "use strict";

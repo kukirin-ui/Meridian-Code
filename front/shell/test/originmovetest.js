@@ -1,6 +1,6 @@
 /* The move of the pages' saved data off file:// (meridian-origin-move.js), run against an in-memory localStorage and
    IndexedDB per origin and a bridge that keeps entries like OriginMove.java: export from the old origin, import into a
-   new one, read back, compare. node tools/test_stations.js front/shell */
+   new one, read back, compare. node tools/check/test_stations.js front/shell */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
 let fails = 0;

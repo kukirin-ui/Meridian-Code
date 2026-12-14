@@ -13,7 +13,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import meridian.bus.link.BindGate;
 
-/** 2.5.0 standalone: compiled into Chat, Gaming and Parallel by tools/build-app.sh and attached in each MainActivity.onCreate;
+/** 2.5.0 standalone: compiled into Chat, Gaming and Parallel by tools/build/build-app.sh and attached in each MainActivity.onCreate;
  * binds Meridian Core's elevation service (com.meridian.core, permission ELEVATION). Was the merged app's com.meridian.hub.CoreAsync.
  *
  * window.MeridianAsync in Chat, Gaming, Parallel and NullCloud: Core commands run on a background thread and the answer
