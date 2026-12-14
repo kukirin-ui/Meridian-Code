@@ -45,7 +45,7 @@ ok(T.util.verifyBreaks("??5??????   /data/data/com.termux/files/usr/lib/libz.so.
 /* 3. the script on THIS machine (real commands), when dpkg is here */
 let haveDpkg = false; try { execFileSync("sh", ["-c", "command -v dpkg && command -v ls"], { stdio: "ignore" }); haveDpkg = true; } catch (e) { haveDpkg = false; }
 if (haveDpkg) {
-  const live = T.parse(execFileSync("bash", ["-c", T.script(["ls", "no-such-program-xyz"])], { encoding: "utf8", timeout: 60000 }));
+  const live = T.parse(execFileSync("bash", ["-c", T.script(["ls", "no-such-program-xyz"])], { encoding: "utf8", timeout: 30000 }));
   ok(live.ended && live.cmds.ls && live.cmds.ls.pkg && live.cmds["no-such-program-xyz"].missing, "run here with real dpkg: ls has an owner package, an unknown program is reported not on PATH", live.cmds.ls && live.cmds.ls.pkg);
 } else console.log("skip the script on this machine: no dpkg here");
 
