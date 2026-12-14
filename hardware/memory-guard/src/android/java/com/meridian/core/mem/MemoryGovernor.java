@@ -170,13 +170,16 @@ public final class MemoryGovernor {
         beat(true, "free " + String.format(Locale.US, "%.0f", availPct) + "%, Core " + pss + " MB", null);
     }
 
-    /** the pulse: at most every 10 minutes while it is fine, at once when the readings fail; off the sampling thread */
+    /** the pulse: at most every 10 minutes while it is fine, at once when the readings fail; queued on the governor's own
+     *  thread after the reading that asked for it (no thread of its own) */
     private static void beat(boolean ok, String note, String err) {
-        final Context c = ctx; if (c == null) return;
+        final Context c = ctx; ScheduledExecutorService e = exec;
+        if (c == null || e == null) return;
         long now = System.currentTimeMillis();
         if (ok && now - lastBeat < 10 * 60_000L) return;
         lastBeat = now;
-        new Thread(() -> Beats.mark(c, "core.memgov", ok, 0, note, err), "meridian-mem-beat").start();
+        try { e.execute(() -> Beats.mark(c, "core.memgov", ok, 0, note, err)); }
+        catch (java.util.concurrent.RejectedExecutionException stopped) { Log.i(TAG, "no beat: the governor stopped"); }
     }
 
     private static boolean readSystem(ActivityManager am) {
