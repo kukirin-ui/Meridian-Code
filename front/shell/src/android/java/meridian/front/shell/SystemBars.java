@@ -16,8 +16,8 @@ import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
 
 /**
- * Target SDK 35 draws every app edge to edge, so the page would sit under the status bar. One place keeps the page
- * clear of the system bars for all five apps. The content view is padded by the bars and the cutout (the keyboard
+ * Target SDK 35 draws every app edge to edge. One place sets the window for all five apps: full screen, the system
+ * bars hidden until a swipe brings them back for a moment, and the page kept clear of whatever bars are showing. The content view is padded by the bars and the cutout (the keyboard
  * instead of the navigation bar while it is open). Those insets are passed on as zero, not consumed: a consumed inset
  * drops the next update, so the page never learns the status bar. env(safe-area-inset-*) therefore does not pad a
  * second time. The keyboard height is still told to the page in dp.
@@ -45,6 +45,14 @@ public final class SystemBars {
             WindowInsetsController c = w.getInsetsController();
             /* light icons on the dark page. 8 and 16 are APPEARANCE_LIGHT_STATUS_BARS and APPEARANCE_LIGHT_NAVIGATION_BARS. */
             if (c != null) c.setSystemBarsAppearance(0, 8 | 16);
+            /* full screen, as every family app was before 4.0 (Clean-Meridian HubActivity.immersive): the status and
+               navigation bars are hidden and come back for a moment with a swipe from the edge. Hidden bars give zero
+               insets, so the page fills the screen and only the cutout is kept clear. attach runs again on resume and when
+               the window gets the focus back (a dialog, the keyboard or the shade brought the bars back). */
+            if (c != null) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.systemBars());
+            }
         }
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = w.getAttributes();

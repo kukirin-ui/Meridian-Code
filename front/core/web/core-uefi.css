@@ -32,8 +32,12 @@ html[data-uefi] #page { height: 100%; display: flex; flex-direction: column; min
 .u-run { position: absolute; left: 0; bottom: 0; height: 1px; width: 34%; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--u-a), color-mix(in srgb, var(--u-a) 60%, #fff), transparent);
   box-shadow: 0 0 8px var(--u-a); animation: u-run 5.5s linear infinite; }
-.u-brand { display: flex; flex-direction: column; min-width: 0; }
-.u-brand b { font: 700 14px/1.1 var(--u-sans); letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; }
+.u-brand { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.u-brand b { font: 700 14px/1.1 var(--u-sans); letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a phone's width (or a large font) cannot hold the name, the readings, the clock and the mode on one line: the name gives
+   way first (tighter, then cut with …), the readings go below 400 px; nothing is drawn over anything else */
+@media (max-width: 520px) { .u-brand b { letter-spacing: .08em; font-size: 13px; } .u-hd { gap: 8px; } }
+@media (max-width: 400px) { .u-chips { display: none; } }
 .u-brand b i { font-style: normal; color: var(--u-a); }
 .u-brand span { font: 10px/1.3 var(--u-mono); color: var(--u-mut); letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .u-side { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }

@@ -73,18 +73,32 @@ public class FamilyDataProvider extends ContentProvider {
     public static final String AUTHORITY = "com.meridian.core.data";
     private static final String PERM = "com.meridian.permission.FAMILY_PREFS";
     private static final int KEEP = meridian.bus.ports.Namespace.KEEP;
-    private static long lastTick;
+    private static final java.util.concurrent.atomic.AtomicLong LAST_TICK = new java.util.concurrent.atomic.AtomicLong();
 
-    /** A row time that is never smaller than the one before it (the clock can stand still within a millisecond or step back). */
-    public static synchronized long tick() { long t = Math.max(System.currentTimeMillis(), lastTick + 1); lastTick = t; return t; }
+    /**
+     * A row time that is never smaller than the one before it (the clock can stand still within a millisecond or step back).
+     * Lock-free on purpose: port() asks for it inside a database transaction, and a lock shared with plain() (which waits
+     * for the database) deadlocked Core at start on 2026-12-14 (main: a transaction, then this lock; meridian-crash: this
+     * lock, then the database), and Android ended Core as not responding.
+     */
+    public static long tick() {
+        while (true) {
+            long last = LAST_TICK.get(), t = Math.max(System.currentTimeMillis(), last + 1);
+            if (LAST_TICK.compareAndSet(last, t)) return t;
+        }
+    }
     private Db db;
     private static Db shared;
     private static meridian.bus.ports.Namespace plain;
 
     /** the plain namespaces of the port database (every namespace no Owner keeps and that is not a port) */
-    static synchronized meridian.bus.ports.Namespace plain(Context c) {
-        if (plain == null) plain = new meridian.bus.ports.Namespace(new FrameworkDb(open(c).getWritableDatabase()), "data", FamilyDataProvider::tick, null, null);
-        return plain;
+    private static final Object PLAIN = new Object();   /* its own lock: the class lock is never held while the database is waited for */
+
+    static meridian.bus.ports.Namespace plain(Context c) {
+        synchronized (PLAIN) {
+            if (plain == null) plain = new meridian.bus.ports.Namespace(new FrameworkDb(open(c).getWritableDatabase()), "data", FamilyDataProvider::tick, null, null);
+            return plain;
+        }
     }
 
     /** One database for the provider and Core's own code (WorkService writes job progress here). */
