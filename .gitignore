@@ -16,6 +16,8 @@ __pycache__/
 .gradle/
 build/
 **/build/
+# tools/build is the build scripts, not Gradle output (tools is no Gradle project: settings.gradle)
+!/tools/build/
 tools/node_modules/
 
 # Local GGUF/model payloads are runtime data, never repository source.
