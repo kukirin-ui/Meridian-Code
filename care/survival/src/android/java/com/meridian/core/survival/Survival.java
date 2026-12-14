@@ -82,7 +82,7 @@ public final class Survival {
     static String databases() {
         String st = AndroidDb.split();
         if (st.startsWith("legacy")) return "one old file (" + st.substring(Math.min(st.length(), 8)).trim() + "): the four databases are not in use yet";
-        return "four databases (learning, fixes, knowledge, ledger), each 1 writer + 3 readers" + ("fresh".equals(st) ? ", started new" : "");
+        return "four databases (learning, fixes, knowledge, ledger), each 1 writer + " + AndroidDb.readers() + " readers" + ("fresh".equals(st) ? ", started new" : "");
     }
 
     /** the waits for Core's databases since Core started: slow ones are over 50 ms (kernel/db Pool) */

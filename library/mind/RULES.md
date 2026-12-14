@@ -46,7 +46,7 @@ What this station must always and never do, and what checks each rule.
    over the arms mind.outcome teaches. library/search and kernel/text share the one BM25 (Text.bm25Term).  
    Checked by: node tools/check/test_stations.js library/mind (oneenginetest.js); gradle test (MindRankTest, SameAsOldEngineTest)
 17. Core's knowledge is four databases, each with its owner (Split: learning, fixes, knowledge, ledger), each one writer
-   and three read-only readers (kernel/db Pool) in WAL with a busy timeout; synchronous NORMAL, the ledger FULL. No global
+   and 3 to 6 read-only readers, half the CPUs (kernel/db Pool.readerCount) in WAL with a busy timeout; synchronous NORMAL, the ledger FULL. No global
    lock: a writing Mind method holds its own database's writer, a reading one holds nothing; writes reach down the lock
    order only. The old single file is split once, counted per table and kept; a failed split leaves Core on the old file
    and says so in Survival, with the databases' waits.  

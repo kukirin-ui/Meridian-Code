@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * The one SQLite interface every store is written against. On the phone: androidx's bundled SQLite for Core's four
- * knowledge databases (library/mind AndroidDb, with FTS5, each one writer and three readers through kernel/db Pool) and the framework's for Core's port database (bus/ports); in the tests: Python's
+ * knowledge databases (library/mind AndroidDb, with FTS5, each one writer and half-the-CPUs readers, 3 to 6, through kernel/db Pool) and the framework's for Core's port database (bus/ports); in the tests: Python's
  * sqlite3, a real SQLite with FTS5 (library/test-db PyDb). The SQL is the same for all. Values: String, Long, Double or null.
  */
 public interface Db {
