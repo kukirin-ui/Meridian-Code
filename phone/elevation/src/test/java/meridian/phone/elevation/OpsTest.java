@@ -169,4 +169,13 @@ public class OpsTest {
         assertThrows(Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { "/sdcard/a.apk" }, "uid:2000", SAME));
         assertThrows(Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { "/sdcard/a.apk" }, APP, p -> "/data/app/a.apk"));
     }
+
+    @Test(timeout = 30000) public void onlyParallelIsGivenItsTwoVmPermissions() {
+        assertEquals(Ops.VM_GRANT, Ops.command("vm.grant", new String[0], "com.meridian.parallel", SAME));
+        assertEquals(Ops.VM_REVOKE, Ops.command("vm.revoke", new String[0], "com.meridian.parallel", SAME));
+        assertTrue(Ops.VM_GRANT.contains("MANAGE_VIRTUAL_MACHINE") && Ops.VM_GRANT.contains("USE_CUSTOM_VIRTUAL_MACHINE"));
+        for (String caller : new String[] { APP, "com.meridian.chat", "uid:2000", null })
+            assertThrows(String.valueOf(caller), Ops.Rejected.class, () -> Ops.command("vm.grant", new String[0], caller, SAME));
+        assertThrows(Ops.Rejected.class, () -> Ops.command("vm.grant", new String[] { "android.permission.WRITE_SECURE_SETTINGS" }, "com.meridian.parallel", SAME));
+    }
 }

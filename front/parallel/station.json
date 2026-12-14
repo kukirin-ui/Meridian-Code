@@ -14,7 +14,8 @@
   "fetch/fetch-page",
   "voice/ears",
   "hardware/system",
-  "hardware/battery"
+  "hardware/battery",
+  "lab/vm"
  ],
  "web_after": [
   "agent/coder",

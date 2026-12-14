@@ -26,16 +26,25 @@ On the phone (`src/android`): `VmLab` is the one Lab of Parallel's process, its 
 `lab.vm.streams` (the readers). `AvfHypervisor` boots a non-protected custom-image VM with one vCPU, the config of
 AOSP's Terminal app. `VmService` keeps the VM alive while the screen is gone.
 
-## The permissions
+## The page and the permissions
+
+Parallel › Labs › Android VM (`web/meridian-vm-lab.js`) shows four steps, each only when the one before it is done: this
+phone (Probe's report), the permissions, the test guest, the VM with its console. Its bridge, `VmBridge`
+(window.MeridianVm, registered by Parallel's shell), has narrow methods only: probe, status, console, prepare, start and
+stop; the page cannot name a file, a URL, a kernel or a command.
 
 MANAGE_VIRTUAL_MACHINE and USE_CUSTOM_VIRTUAL_MACHINE are not given to a sideloaded app; `pm grant` gives them for
-development. Meridian Core grants them through its shell-user helper after the owner confirms. A VM is never started
-without them: a VM started without them leaves its storage broken (android-avf-stubs' README).
+development. Parallel's manifest requests both (a permission an app does not request cannot be granted). Allow shows what
+Core will do; a second tap (Grant) sends Core's typed operation `vm.grant` (phone/elevation Ops: fixed text, only for
+Parallel as the caller); Take back sends `vm.revoke`. A VM is never started without them: a VM started without them
+leaves its storage broken (android-avf-stubs' README).
+
+The AVF classes come from the stubs `io.freund.adrian.android.virtualmachine:avf-stubs:1.0` (Maven Central, Apache-2.0),
+pinned in tools/build/natives.json as compile-only (`"dex": false`): neither their classes nor their native library go
+into the APK, as the stubs' README asks; the phone's own classes run.
 
 ## Not built yet
 
-- The Labs tab (Parallel › Labs › Android VM) and the bridge between it and `VmLab`.
-- Core's typed grant operation for the two permissions.
 - A full Android guest, and its GPU through a Termux render server (Mesa Venus).
 
 ## Sources

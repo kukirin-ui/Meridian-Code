@@ -122,7 +122,7 @@ def main():
                 print("maven %s" % name)
             else:
                 print("maven %s (no classes)" % name)
-            if kind == ".aar":
+            if kind == ".aar" and spec.get("dex", True):   # a compile-only library ships nothing: not its classes, not its .so
                 n = so_from_aar(path, libdir)
                 if n: print("jni %s (%d arm64 .so)" % (name, n))
     sh = PIN["sherpa-onnx"]

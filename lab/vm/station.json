@@ -10,6 +10,9 @@
   "kernel/json",
   "kernel/tasks"
  ],
+ "web_after": [
+  "phone/elevation"
+ ],
  "found": [],
  "runs": "on-demand",
  "every_min": 0,

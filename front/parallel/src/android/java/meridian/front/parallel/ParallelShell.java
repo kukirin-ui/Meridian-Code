@@ -6,10 +6,11 @@ import android.webkit.WebView;
 import com.meridian.shell.MainActivity;
 import com.meridian.shell.ParallelPhone;
 import meridian.front.shell.ShellApp;
+import meridian.lab.vm.VmBridge;
 import meridian.phone.files.FilesBridge;
 import meridian.voice.ears.Ears;
 
-/** What Parallel adds to the shared shell: its phone bridge. The page and the family link are the shell's. */
+/** What Parallel adds to the shared shell: its phone bridge and the Android VM lab's. The page and the family link are the shell's. */
 public final class ParallelShell implements ShellApp {
     public static final ShellApp APP = new ParallelShell();
     ParallelPhone phone;
@@ -20,6 +21,7 @@ public final class ParallelShell implements ShellApp {
         ears = new Ears(act, web);
         phone = new ParallelPhone(act, web, m.termux, new FilesBridge(act, m.page, m.termux), ears);
         web.addJavascriptInterface(phone, "MeridianPhone");
+        web.addJavascriptInterface(new VmBridge(act), "MeridianVm");   /* Labs › Android VM (lab/vm) */
     }
 
     public void resume(Activity act, WebView web) { if (ears != null) ears.resumed(); }

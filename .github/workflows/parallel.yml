@@ -80,6 +80,7 @@ on:
       - 'lab/android/**'
       - 'lab/lab/**'
       - 'lab/repro/**'
+      - 'lab/vm/**'
       - 'lang/translate/**'
       - 'library/card-search/**'
       - 'library/card/**'
