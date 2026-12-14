@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["javacompat", "learning", "retrieval", "meridian_jni"]
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.80"
+publish = false
+license = "LicenseRef-Proprietary"
+
+[workspace.dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+jni = "0.21.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+# unwinding stays on: meridian_jni catches panics with catch_unwind and turns them into Java exceptions
+panic = "unwind"

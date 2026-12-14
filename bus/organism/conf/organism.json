@@ -1707,6 +1707,19 @@
    "category": "board"
   },
   {
+   "id": "kernel/rust",
+   "name": "Rust core",
+   "kind": "rule",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Meridian's Rust core (native/, libmeridian_jni.so) seen from Java: the Learning Kernel (learning how you speak, the bandit of mind.rank and mind.outcome) and the Retrieval Engine (the fix library's query words and ranking, the Mind's hit ranking), the same answers as the Java they replaced, bit for bit.",
+   "depends": [],
+   "category": "board"
+  },
+  {
    "id": "kernel/tasks",
    "name": "Tasks",
    "kind": "rule",
@@ -1851,9 +1864,9 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "The fix library's search: query words (letters and digits, at most 12), the FTS MATCH text, and the score that ranks hits.",
+   "purpose": "The fix library's search rules: query words (letters and digits, at most 12), the FTS MATCH text and the score that ranks hits, now in the Retrieval Engine (kernel/rust); and the pages' card edits (meridian-cards.js).",
    "depends": [
-    "library/card"
+    "kernel/rust"
    ],
    "category": "storage"
   },
@@ -1903,7 +1916,7 @@
    "purpose": "The family's fix library in Core's Mind database: proven fixes and failed lessons, stored once, found by their error, merged, and the proven fixes written into the Knowledge Tree.",
    "depends": [
     "library/card",
-    "library/card-search",
+    "kernel/rust",
     "library/mind",
     "kernel/json",
     "kernel/text",
@@ -2039,7 +2052,8 @@
     "kernel/text",
     "kernel/bandit",
     "kernel/json",
-    "kernel/db"
+    "kernel/db",
+    "kernel/rust"
    ],
    "category": "storage"
   },
@@ -2575,7 +2589,8 @@
     "core/settings",
     "care/survival",
     "voice/wake",
-    "third/sherpa-onnx"
+    "third/sherpa-onnx",
+    "kernel/rust"
    ],
    "category": "sensors"
   },
@@ -3652,7 +3667,7 @@
   ],
   [
    "library/card-search",
-   "library/card"
+   "kernel/rust"
   ],
   [
    "library/card",
@@ -3684,7 +3699,7 @@
   ],
   [
    "library/fixes",
-   "library/card-search"
+   "kernel/rust"
   ],
   [
    "library/fixes",
@@ -3789,6 +3804,10 @@
   [
    "library/mind",
    "kernel/db"
+  ],
+  [
+   "library/mind",
+   "kernel/rust"
   ],
   [
    "library/mirror",
@@ -4009,6 +4028,10 @@
   [
    "voice/aurora",
    "third/sherpa-onnx"
+  ],
+  [
+   "voice/aurora",
+   "kernel/rust"
   ],
   [
    "voice/wake",

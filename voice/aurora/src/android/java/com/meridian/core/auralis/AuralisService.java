@@ -27,9 +27,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import meridian.kernel.rust.RustCore;
 import meridian.voice.aurora.Dsp;
-import meridian.voice.aurora.Learning;
 import meridian.voice.aurora.SpeechGate;
+import meridian.voice.aurora.TurnJson;
 
 /**
  * Aurora's ears, in Core. A foreground service of the microphone type: Android lets an app hear in the background only this
@@ -61,21 +62,23 @@ public class AuralisService extends Service {
     private volatile boolean on;
     private Thread thread;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
-    public final Learning.Learner learner = new Learning.Learner();
+    /** what Aurora learned of your voice (kernel/rust), from state.json; opened in onCreate, closed on the analysis lane when the service ends */
+    public volatile RustCore.Learner learner;
     public AuralisEars ears;
     public AuralisWake wake;
     public volatile boolean learning = true, ptt;
     volatile float level = -90f, floorDb = -90f, micDb = -120f, peakDb = -120f, gainDb = 0f;
     volatile boolean inTurn, aec, flushReq;
-    volatile Learning.TurnSummary lastTurn;
+    /** the last turn's measurements (the Learning Kernel's summary) */
+    volatile JSONObject lastTurn;
     private long lastPub, startedAt, peakAt;
     SpeechGate gate = new SpeechGate();
 
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public void onCreate() {
-        super.onCreate(); self = this;
-        AuralisStore.load(this, learner); applyLearned(); learning = prefs().getBoolean("learning", true);
+        super.onCreate(); learner = AuralisStore.open(this); self = this;
+        applyLearned(); learning = prefs().getBoolean("learning", true);
         ears = new AuralisEars(this); ears.attach();
         final Context me = this;
         wake = new AuralisWake(this, new AuralisWake.Host() {
@@ -108,7 +111,10 @@ public class AuralisService extends Service {
         on = false;
         try { if (thread != null) thread.join(500); } catch (InterruptedException ignored) { }
         if (ears != null) ears.detach(); ears = null; if (wakeFrames != null) frameListeners.remove(wakeFrames); wakeFrames = null; if (wake != null) wake.detach(); wake = null;
-        finishSession(); work.shutdown(); self = null; publish(true); super.onDestroy();
+        finishSession();
+        final RustCore.Learner l = learner;
+        work.execute(() -> { synchronized (l) { learner = null; l.close(); } });
+        work.shutdown(); self = null; publish(true); super.onDestroy();
     }
 
     private Notification note(String text) {
@@ -121,9 +127,17 @@ public class AuralisService extends Service {
 
     /** the learned settings you approved, used by the speech gate */
     public void applyLearned() {
-        Integer e = learner.profile().applied.get("endSilenceMs"), r = learner.profile().applied.get("riseDb");
-        if (e != null) gate.endSilenceMs = e;
-        if (r != null) gate.riseDb = r;
+        JSONObject st = status(); if (st == null) return;
+        JSONObject ap = st.optJSONObject("applied"); if (ap == null) return;
+        if (ap.has("endSilenceMs")) gate.endSilenceMs = ap.optInt("endSilenceMs");
+        if (ap.has("riseDb")) gate.riseDb = ap.optInt("riseDb");
+    }
+
+    /** the learner's revision, turns waiting, ledger size and applied settings; null once the service has ended */
+    JSONObject status() {
+        RustCore.Learner l = learner; if (l == null) return null;
+        try { synchronized (l) { return learner == l ? new JSONObject(l.call("status", "")) : null; } }
+        catch (Exception e) { Log.w("Auralis", "learner status", e); return null; }
     }
 
     private void begin() {
@@ -199,9 +213,13 @@ public class AuralisService extends Service {
     private void handOn(final SpeechGate.Turn t, final float[] pcm) {
         final boolean echo = speaking; final float floor = gate.floor();
         work.execute(() -> {
-            Learning.TurnSummary s = Learning.summarise(t, floor, echo, false);
-            lastTurn = s;
-            if (learning) synchronized (learner) { learner.observe(s); if (learner.ledger.size() % 10 == 0) AuralisStore.save(this, learner); }
+            String s = RustCore.call("summarise", TurnJson.summariseArgs(t, floor, echo, false));
+            try { lastTurn = new JSONObject(s); } catch (org.json.JSONException e) { Log.w("Auralis", "turn summary", e); }
+            final RustCore.Learner rl = learner;
+            if (learning && rl != null) synchronized (rl) {
+                rl.call("observe", "{\"turn\":" + s + "}");
+                try { if (new JSONObject(rl.call("status", "")).getInt("ledger") % 10 == 0) AuralisStore.save(this, rl); } catch (org.json.JSONException e) { Log.w("Auralis", "learner status", e); }
+            }
             for (TurnListener l : turnListeners) try { l.turn(t, pcm); } catch (Throwable ignored) { }
             publish(true);
         });
@@ -210,7 +228,12 @@ public class AuralisService extends Service {
     public void finishSession() {
         try {
             work.execute(() -> {
-                synchronized (learner) { if (learning && learner.pendingTurns() > 0) learner.finishSession(System.currentTimeMillis()); AuralisStore.save(this, learner); }
+                final RustCore.Learner l = learner; if (l == null) return;
+                synchronized (l) {
+                    try { if (learning && new JSONObject(l.call("status", "")).getInt("pending") > 0) l.call("finishSession", "{\"atMs\":" + System.currentTimeMillis() + "}"); }
+                    catch (org.json.JSONException e) { Log.w("Auralis", "learner status", e); }
+                    AuralisStore.save(this, l);
+                }
                 applyLearned(); publish(true);
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) { }
@@ -230,14 +253,14 @@ public class AuralisService extends Service {
     public JSONObject stateJson() {
         JSONObject o = new JSONObject();
         try {
-            Learning.TurnSummary t = lastTurn;
+            JSONObject t = lastTurn, st = status();
             o.put("on", on).put("wanted", AuralisKeep.wanted(this)).put("hearing", inTurn).put("level", (double) level).put("floor", (double) floorDb).put("learning", learning)
                 .put("echoCanceller", aec).put("mic", (double) micDb).put("micPeak3s", (double) peakDb).put("gainDb", (double) gainDb).put("endSilenceMs", gate.endSilenceMs).put("riseDb", (double) gate.riseDb)
-                .put("pending", learner.pendingTurns()).put("revision", learner.profile().revision).put("since", startedAt)
+                .put("pending", st == null ? 0 : st.optInt("pending")).put("revision", st == null ? 0 : st.optInt("revision")).put("since", startedAt)
                 .put("ears", ears == null ? JSONObject.NULL : ears.stateJson())
                 .put("wake", new JSONObject().put("status", wake == null ? "off" : wake.status).put("on", AuralisWake.on(this)).put("high", AuralisWake.high(this)));
-            o.put("lastTurn", t == null ? JSONObject.NULL : new JSONObject().put("at", t.atMs).put("ms", t.ms).put("decision", t.decision.name()).put("reasons", new JSONArray(t.reasons))
-                .put("pitchSt", t.pitchSt == null ? JSONObject.NULL : (Object) (double) t.pitchSt).put("snrDb", (double) t.snrDb).put("voiced", (double) t.voicedRatio));
+            o.put("lastTurn", t == null ? JSONObject.NULL : new JSONObject().put("at", t.getLong("atMs")).put("ms", t.getInt("ms")).put("decision", t.getString("decision")).put("reasons", t.getJSONArray("reasons"))
+                .put("pitchSt", t.opt("pitchSt")).put("snrDb", t.opt("snrDb")).put("voiced", t.opt("voicedRatio")));
         } catch (Exception ignored) { }
         return o;
     }

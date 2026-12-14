@@ -1,0 +1,12 @@
+[package]
+name = "learning"
+version = "1.0.0"
+description = "Meridian's Learning Kernel: learning how you speak (voice/aurora Learning), the Beta-Bernoulli bandit (kernel/bandit) and mind.rank's Thompson sampling"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+javacompat = { path = "../javacompat" }
+serde_json = { workspace = true }

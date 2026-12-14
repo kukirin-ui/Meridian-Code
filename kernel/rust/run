@@ -1,0 +1,4 @@
+#!/bin/sh
+# rust run
+echo "LIBRARY rust: used by other stations, nothing to run alone"
+exit 0

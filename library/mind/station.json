@@ -11,7 +11,8 @@
   "kernel/text",
   "kernel/bandit",
   "kernel/json",
-  "kernel/db"
+  "kernel/db",
+  "kernel/rust"
  ],
  "web_after": [
   "bus/ports",

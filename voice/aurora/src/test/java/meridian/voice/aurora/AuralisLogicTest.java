@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import meridian.kernel.rust.RustCore;
 import org.junit.Test;
 
 /**
@@ -77,13 +78,28 @@ public class AuralisLogicTest {
     static float[] tone() { float[] x = new float[16000]; for (int i = 4000; i < 12000; i++) x[i] = (float) (0.3 * Math.sin(2 * Math.PI * 150 * i / 16000.0)); return x; }
 
     @Test public void learningAppliesOnlyWhatYouApproveAndGoesBack() {
-        Learning.Learner L = new Learning.Learner();
-        assertNull(L.finishSession(1000));
-        assertTrue(L.profile().identity.isEmpty());
-        L.approve("endSilenceMs", 900, 2000);
-        assertEquals(Integer.valueOf(900), L.profile().applied.get("endSilenceMs"));
-        assertTrue(L.rollback(0, 3000)); assertTrue(L.profile().applied.isEmpty()); assertEquals(2, L.profile().revision);
-        L.reset(4000); assertEquals("RESET", L.ledger.get(L.ledger.size() - 1).type);
+        try (RustCore.Learner L = new RustCore.Learner("{}", "")) {
+            assertEquals("{\"session\":null}", L.call("finishSession", "{\"atMs\":1000}"));
+            assertTrue(L.call("profile", "").contains("\"identity\":{}"));
+            L.call("approve", "{\"key\":\"endSilenceMs\",\"value\":900,\"atMs\":2000}");
+            assertTrue(L.call("status", "").endsWith("\"applied\":{\"endSilenceMs\":900}}"));
+            assertEquals("{\"ok\":true}", L.call("rollback", "{\"to\":0,\"atMs\":3000}"));
+            assertTrue(L.call("status", "").matches("\\{\"revision\":2,.*\"applied\":\\{\\}\\}"));
+            L.call("reset", "{\"atMs\":4000}");
+            assertTrue(L.call("ledger", "{\"last\":1}").contains("\"type\":\"RESET\""));
+        }
         assertTrue(AuralisMatch.dtw(AuralisMatch.logmel(tone()), AuralisMatch.logmel(tone())) < 1e-3f);
+    }
+
+    @Test public void aTurnReachesTheLearningKernelAsTheSameFloats() {
+        List<Dsp.Frame> fr = new java.util.ArrayList<>();
+        for (int i = 0; i < 50; i++) fr.add(new Dsp.Frame(1000 + 20L * i, 0.05f + i * 1e-3f, 0.2f, i == 7 ? 0.01f : 0f, 0.1f, i % 3 == 0 ? null : 120f + i * 0.37f, 0.9f, 1500.25f, 0.3f));
+        SpeechGate.Turn turn = new SpeechGate.Turn(1000, fr, Arrays.asList(240, 410), 2000);
+        String sum = RustCore.call("summarise", TurnJson.summariseArgs(turn, 0.003f, false, false));
+        assertTrue(sum, sum.startsWith("{\"atMs\":1000,\"ms\":1000,"));
+        /* one clipped frame of 50: the float 1/50 and the centroid come back as the very same floats */
+        assertTrue(sum, sum.contains("\"clipped\":" + (double) (1f / 50) + ",") && sum.contains("\"centroidHz\":1500.25,"));
+        assertTrue(sum, sum.endsWith("\"pausesMs\":[240,410],\"decision\":\"REJECT\",\"reasons\":[\"CLIPPED\"]}"));
+        assertTrue(TurnJson.summariseArgs(turn, Float.NaN, false, false).contains("\"floor\":null"));
     }
 }
