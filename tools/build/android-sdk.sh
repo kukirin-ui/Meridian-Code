@@ -1,0 +1,32 @@
+#!/bin/sh
+# Installs Android SDK packages on a CI runner without answering any prompt: the licences are recorded first, the way
+# the SDK records them after "sdkmanager --licenses" ($ANDROID_HOME/licenses/<licence id>, one SHA-1 of the licence
+# text per line), and sdkmanager gets no input at all. A licence Google changed is never accepted silently: the step
+# stops and says which hash to renew.
+#   sh tools/build/android-sdk.sh "platforms;android-35" "build-tools;35.0.0" ["ndk;27.2.12479018"]
+# Three tries, 30 s apart, for the network; a licence refusal is not retried.
+set -u
+: "${ANDROID_HOME:?set ANDROID_HOME}"
+SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+[ -x "$SDKM" ] || { echo "no sdkmanager at $SDKM" >&2; exit 1; }
+
+# android-sdk-license covers platforms, build-tools and the NDK. Hashes already in the file (a runner image may carry
+# newer ones) are kept; ours are added when missing.
+LIC="$ANDROID_HOME/licenses/android-sdk-license"
+mkdir -p "$ANDROID_HOME/licenses"
+for h in 8933bad161af4178b1185d1a37fbf41ea5269c55 d56f5187479451eabf01fb78af6dfcb131a6481e 24333f8a63b6825ea9c5514f83c2829b004d1fee; do
+  grep -qx "$h" "$LIC" 2>/dev/null || printf '\n%s' "$h" >> "$LIC"
+done
+
+i=1
+while :; do
+  OUT=$("$SDKM" --install "$@" < /dev/null 2>&1); CODE=$?
+  if printf '%s\n' "$OUT" | grep -qiE 'not accepted|accept\? \(y/n\)'; then
+    printf '%s\n' "$OUT" | grep -iE 'licen[cs]e|accept' | tail -n 5
+    echo "::error::An Android SDK licence is not accepted: Google changed its text. Accept it once on a machine with the SDK (sdkmanager --licenses), copy the new hash from \$ANDROID_HOME/licenses/android-sdk-license into tools/build/android-sdk.sh, and run again."
+    exit 1
+  fi
+  [ "$CODE" = 0 ] && exit 0
+  if [ "$i" = 3 ]; then printf '%s\n' "$OUT" | tail -n 20; exit "$CODE"; fi
+  i=$((i + 1)); sleep 30
+done
