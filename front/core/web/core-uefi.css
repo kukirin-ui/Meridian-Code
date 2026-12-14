@@ -64,7 +64,21 @@ html[data-uefi] .tw-tabs button { all: unset; cursor: pointer; padding: 5px 10px
 html[data-uefi] .tw-tabs button.on { color: var(--u-fg); border-color: var(--u-a); background: var(--u-sel); }
 
 /* ---------- the body and its boxes ---------- */
-.u-main { flex: 1 1 0px; height: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: none; overscroll-behavior: contain; padding: 10px 12px 14px; position: relative; }
+/* the middle is positioned between the header and the footer. Flex plus zoom let it grow with the
+   cards, so they ran under the F7 bar and there was nothing to scroll. */
+html[data-uefi] #page { position: relative; }
+html[data-uefi] #page > .u-hd,
+html[data-uefi] #page > .u-tabs { position: relative; z-index: 4; }
+html[data-uefi] #page > .u-main {
+  position: absolute; left: 0; right: 0; z-index: 1;
+  top: var(--u-top, 120px); bottom: var(--u-foot, 96px); height: auto; flex: none;
+  overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: none;
+  overscroll-behavior: contain; padding: 10px 12px 14px;
+}
+html[data-uefi] #page > .u-ft {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  background: var(--u-bg);
+}
 html[data-uefi] .tw3 .tw-page, html[data-uefi] .tw-page { overflow: visible; gap: 7px; padding: 0; display: flex; flex-direction: column; }
 .u-box { position: relative; background: var(--u-panel); border: 1px solid var(--u-line); padding: 10px 11px; border-radius: 2px; }
 /* the lap is a 2 px line, not a layer over the card: a WebView that ignores mask-composite painted the rotating light across the whole box (Boot's 8080 card) */

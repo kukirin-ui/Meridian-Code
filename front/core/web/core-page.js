@@ -694,6 +694,7 @@
     var newMain = root.querySelector ? root.querySelector(".u-main") : null, newTabs = root.querySelector ? root.querySelector(".u-tabs") : null;
     if (newMain && y) newMain.scrollTop = y;
     if (newTabs && x) newTabs.scrollLeft = x;
+    placeScroll();
     paint();
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
   }
@@ -945,8 +946,17 @@
     if (W.MeridianData || !bridge()) return;
     W.MeridianData = { pub: function (port, json) { return MeridianCore.call("data.pub", JSON.stringify({ port: port, v: json })); } };
   }
-  /* CSS zoom on body (core-uefi.css --z) makes Android's WebView drop a drag, and flex:1 let .u-main grow with
-     its content so there was nothing to scroll: the body just clipped it. The drag is applied here, in layout pixels. */
+  /* header and footer heights vary (clock row, safe area). The middle is placed between them so a card
+     cannot sit under the F7 bar. */
+  function placeScroll() {
+    var page = W.document.getElementById("page");
+    if (!page) return;
+    var hd = page.querySelector(".u-hd"), tabs = page.querySelector(".u-tabs"), ft = page.querySelector(".u-ft");
+    var top = (hd ? hd.offsetHeight : 0) + (tabs ? tabs.offsetHeight : 0);
+    var bot = ft ? ft.offsetHeight : 0;
+    if (top) page.style.setProperty("--u-top", top + "px");
+    if (bot) page.style.setProperty("--u-foot", bot + "px");
+  }
   function armScroll() {
     var page = W.document.getElementById("page");
     if (!page || page._uScroll) return;
@@ -998,6 +1008,7 @@
     applyLook();
     if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); W.document.addEventListener("input", onInput); W.document.addEventListener("change", onInput); }
     armScroll();
+    if (W.addEventListener) W.addEventListener("resize", placeScroll);
     draw();
     startLive();
   }
