@@ -27,11 +27,28 @@ def write_file(path, text):
     open(path, "w", encoding="utf-8").write(text)
 
 
-def rust_station(root):
-    """a complete kernel/rust station (a copy of kernel/tasks) that Gaming needs, with no Rust step in gaming.yml"""
-    shutil.copytree(os.path.join(root, "kernel", "tasks"), os.path.join(root, "kernel", "rust"))
-    edit_json(os.path.join(root, "kernel", "rust", "station.json"), lambda d: d.update(id="rust", name="Rust core"))
-    edit_json(os.path.join(root, "front", "gaming", "station.json"), lambda d: d["after"].append("kernel/rust"))
+def rust_without_toolchain(root):
+    """Core builds the Rust core but core.yml loses its Rust step. Works whether kernel/rust exists or not: a stand-in
+    station (a copy of kernel/tasks) is made only when there is none, and Core needs it only when it does not already"""
+    rust = os.path.join(root, "kernel", "rust")
+    if not os.path.isdir(rust):
+        shutil.copytree(os.path.join(root, "kernel", "tasks"), rust)
+        edit_json(os.path.join(rust, "station.json"), lambda d: d.update(id="rust", name="Rust core"))
+    edit_json(os.path.join(root, "front", "core", "station.json"),
+              lambda d: None if "kernel/rust" in d["after"] else d["after"].append("kernel/rust"))
+    drop_step(os.path.join(root, ".github", "workflows", "core.yml"), "sh tools/build/rust-toolchain.sh")
+
+
+def drop_step(path, marker):
+    """removes the whole workflow step (from its "- " line to the next step) whose lines hold marker"""
+    lines = open(path, encoding="utf-8").read().split("\n")
+    at = next(i for i, l in enumerate(lines) if marker in l)
+    start = max(i for i in range(at + 1) if lines[i].lstrip().startswith("- "))
+    indent = len(lines[start]) - len(lines[start].lstrip())
+    end = at + 1
+    while end < len(lines) and lines[end].strip() and len(lines[end]) - len(lines[end].lstrip()) > indent:
+        end += 1
+    open(path, "w", encoding="utf-8").write("\n".join(lines[:start] + lines[end:]))
 
 
 def drop_line(path, line):
@@ -112,7 +129,7 @@ def cases(root):
         ("a stale workflow filter", lambda: drop_line(os.path.join(root, ".github", "workflows", "gaming.yml"), "      - 'front/gaming/**'"), "ci_paths: out of date"),
         ("Kotlin in native/", lambda: write_file(os.path.join(root, "native", "crates", "x", "Bad.kt"), "class Bad\n"), "native/ holds no Kotlin"),
         ("a found/ copy in native/", lambda: write_file(os.path.join(root, "native", "crates", "x", "found", "old.rs"), "fn old() {}\n"), "native/ holds no found/ copies"),
-        ("an app builds the Rust core but its workflow sets up no Rust", lambda: rust_station(root), "does not run sh tools/build/rust-toolchain.sh"),
+        ("an app builds the Rust core but its workflow sets up no Rust", lambda: rust_without_toolchain(root), "does not run sh tools/build/rust-toolchain.sh"),
     ]
 
 
