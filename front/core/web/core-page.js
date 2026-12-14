@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, fitTried = false;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -334,10 +334,9 @@
     var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
     var CM = W.CoreModels; if (CM) CM.load(modelsCtx());
     var up = s.ports.filter(function (p) { return p.health !== "DOWN"; }).length;
-    /* asked once per look: when Core cannot answer, fitOn stays unknown ("…"), and asking again on every redraw made the page
-       redraw itself without end, so a drag on it never got anywhere. "Look again" asks once more. */
-    if (fitOn === null && !fitAsk && !fitTried) { fitAsk = true; fitTried = true; start("ports.fit", {}, function (r) { fitAsk = false; if (r && r.ok) fitOn = !!r.on; if (panel === "boot") draw(); }); }
-    var fitWord = fitOn === null ? "…" : fitOn ? "on" : "off";
+    /* Fit is read once per look: a failed read leaves fitOn null, so re-asking on every draw redrew the page in a loop and reset its scroll */
+    if (fitOn === null && !fitAsk) { fitAsk = true; start("ports.fit", {}, function (r) { if (r && r.ok) fitOn = !!r.on; if (panel === "boot") draw(); }); }
+    var fitWord = fitOn === null ? "?" : fitOn ? "on" : "off";
     var ram = fitOn === false ? "Fit is off: Start does not check RAM." : "Start goes through Core's wake job: it checks the model fits in RAM before anything starts.";
     var h = box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. " + ram + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-ports="refresh">Look again</button><button type="button" class="tw-b" data-ports="deep">Read processes</button><button type="button" class="tw-b" data-ports="fit">Fit: ' + fitWord + "</button>"), deep ? "processes read" : "");
@@ -866,7 +865,7 @@
     if (b.hasAttribute("data-defaults")) { Object.keys(DEF).forEach(function (key) { if (String(look[key]) !== String(DEF[key])) pend["look." + key] = DEF[key]; else delete pend["look." + key]; }); applyLook(); draw(); return; }
     if (b.hasAttribute("data-ports")) {
       var pop = at("data-ports");
-      if (pop === "refresh") { note = ""; fitTried = false; draw(); return; }
+      if (pop === "refresh") { note = ""; if (fitOn === null) fitAsk = false; draw(); return; }
       if (pop === "fit") {
         var next = fitOn === false ? "on" : "off";
         note = next === "off" ? "turning Fit off…" : "turning Fit on…"; draw();
