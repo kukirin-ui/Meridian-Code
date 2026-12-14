@@ -22,4 +22,9 @@ it while threads were still allowed.
   ends at once with "Core is busy: ...".
 - `elevation.clients` (phone/elevation ElevationServer, the shell-user helper process): 4 threads, 4 waiting; stopped
   when the server closes. A refused client is told "busy: ..." and closed.
-- `nullcloud.bridge` (front/nullcloud NullShell): 4 threads, 16 waiting; stopped when the screen is destroyed.
+- `nullcloud.bridge` (front/nullcloud NullShell): 4 threads, 16 waiting; each screen takes one hold
+  (`Tasks.take`) and gives it back when destroyed (`release`); the pool stops when the last screen lets go, so an old
+  screen that ends after a new one started never stops the new one's pool.
+
+`stop()` gives back the tasks that were still waiting and never ran, so their owner can answer whoever waits for them
+(Core's WorkService ends each with an error, core/work WorkJob).
