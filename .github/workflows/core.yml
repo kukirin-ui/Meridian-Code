@@ -129,6 +129,16 @@ jobs:
           echo "AAPT2=$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt2" >> "$GITHUB_ENV"
           echo "APKSIGNER=$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" >> "$GITHUB_ENV"
           echo "ANDROID_NDK=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - name: Rust toolchain cache (~/.cargo, ~/.rustup, native/target)
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo
+            ~/.rustup
+            native/target
+          key: rust-${{ runner.os }}-${{ hashFiles('native/Cargo.lock', 'tools/build/rust-toolchain.sh') }}
+      - name: Rust toolchain for kernel/rust (pinned Rust, Android targets, cargo-ndk)
+        run: sh tools/build/rust-toolchain.sh
       - name: Build Meridian Core
         run: sh tools/build/build-core.sh out
       - name: The package, the page and the native libraries
@@ -138,6 +148,7 @@ jobs:
           "$AAPT2" dump badging "$APK" | head -n 1 | grep -F "package: name='com.meridian.core'"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libmeridian_lang.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libmeridian_spake2.so"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libmeridian_jni.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libsherpa-onnx-jni.so"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libonnxruntime.so"
           unzip -l "$APK" | grep -F "assets/www/index.html"

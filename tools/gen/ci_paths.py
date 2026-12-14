@@ -7,6 +7,8 @@ An app's inputs:
   - every station a file of its page comes from (front/<app>/web/assets.json, "www" and "include");
   - Core only: the stations its Termux bundle packs (update/setup/conf/termux-bundle.json) and ports/, the port list
     tools/build/topology_assets.py reads;
+  - an app whose stations include kernel/rust: native/, the Rust workspace native/build.sh builds its library from
+    (and its workflow must set up Rust with tools/build/rust-toolchain.sh, or the check fails);
   - tools/ (the build itself), docs/highlights/ (the version's What's new, tools/build/whatsnew_card.py) and the workflow.
 
 A manual run (workflow_dispatch) is never filtered. Usage:
@@ -17,6 +19,8 @@ import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 APPS = ["chat", "core", "gaming", "nullcloud", "parallel"]
+RUST = "kernel/rust"   # the station whose library native/build.sh builds (tools/build/natives.json "rust-core")
+RUST_STEP = "sh tools/build/rust-toolchain.sh"
 COMMON = ["tools/**", "docs/highlights/**"]
 
 
@@ -79,6 +83,8 @@ def inputs(app):
                 found.add(s)
         found.add("update/setup")
         extra.append("ports/**")
+    if RUST in found:
+        extra.append("native/**")
     return sorted(s + "/**" for s in found if not any(s.startswith(e[:-2]) for e in extra)) + extra + COMMON + [".github/workflows/%s.yml" % app]
 
 
@@ -99,6 +105,8 @@ def main():
         text = open(f, encoding="utf-8").read()
         if not PUSH.search(text):
             sys.exit("ci_paths: %s has no on.push" % f)
+        if RUST in closure("front/" + app) and RUST_STEP not in text:
+            sys.exit("ci_paths: %s builds %s's library but does not run %s" % (os.path.relpath(f, ROOT), RUST, RUST_STEP))
         new = PUSH.sub(lambda m: block(app), text, count=1)
         if new != text:
             stale.append(os.path.relpath(f, ROOT))

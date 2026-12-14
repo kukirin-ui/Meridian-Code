@@ -36,3 +36,29 @@ jobs:
         with: { gradle-version: '8.14.3', cache-provider: basic }
       - name: Every station with code builds and passes its tests
         run: gradle test --no-daemon
+  rust:
+    # the Rust workspace (native/, kernel/rust's library): its tests and clippy. Each step runs only when native/ is
+    # there (hashFiles is not allowed in a job's own if, only in a step's)
+    runs-on: ${{ vars.MF_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain cache (~/.cargo, ~/.rustup, native/target)
+        if: hashFiles('native/Cargo.lock') != ''
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo
+            ~/.rustup
+            native/target
+          key: rust-${{ runner.os }}-${{ hashFiles('native/Cargo.lock', 'tools/build/rust-toolchain.sh') }}
+      - name: Rust toolchain for kernel/rust (pinned Rust, Android targets, cargo-ndk)
+        if: hashFiles('native/Cargo.lock') != ''
+        run: sh tools/build/rust-toolchain.sh
+      - name: Rust tests
+        if: hashFiles('native/Cargo.lock') != ''
+        working-directory: native
+        run: cargo test --locked
+      - name: Clippy, every warning an error
+        if: hashFiles('native/Cargo.lock') != ''
+        working-directory: native
+        run: cargo clippy --locked -- -D warnings
