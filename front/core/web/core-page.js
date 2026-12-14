@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, fitTried = false;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -334,7 +334,9 @@
     var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
     var CM = W.CoreModels; if (CM) CM.load(modelsCtx());
     var up = s.ports.filter(function (p) { return p.health !== "DOWN"; }).length;
-    if (fitOn === null && !fitAsk) { fitAsk = true; start("ports.fit", {}, function (r) { fitAsk = false; if (r && r.ok) fitOn = !!r.on; if (panel === "boot") draw(); }); }
+    /* asked once per look: when Core cannot answer, fitOn stays unknown ("…"), and asking again on every redraw made the page
+       redraw itself without end, so a drag on it never got anywhere. "Look again" asks once more. */
+    if (fitOn === null && !fitAsk && !fitTried) { fitAsk = true; fitTried = true; start("ports.fit", {}, function (r) { fitAsk = false; if (r && r.ok) fitOn = !!r.on; if (panel === "boot") draw(); }); }
     var fitWord = fitOn === null ? "…" : fitOn ? "on" : "off";
     var ram = fitOn === false ? "Fit is off: Start does not check RAM." : "Start goes through Core's wake job: it checks the model fits in RAM before anything starts.";
     var h = box("Model ports", '<div class="u-note">' + up + " of " + s.ports.length + " answer now. " + ram + "</div>"
@@ -682,7 +684,16 @@
   }
   /* 2026-12-14: no bottom menu in Core. Its five tabs (Home, Models, Health, Aurora, Settings) only repeated the top tabs and
      the EZ/ADV switch, so Core has one menu: the tabs at the top, with EZ/ADV beside them. */
+  /* a redraw replaces the scrolling column, and a drag started on the old column ends there: so nothing redraws the page while a
+     finger is on it or it is still scrolling; the redraw waits for the finger to lift, then happens once. A tap (no scroll
+     before it) redraws at once. */
+  var touching = false, touchAt = 0, scrollAt = 0, drawWait = 0;
+  function moving() { var t = Date.now(); return (touching && t - touchAt < 1500) || t - scrollAt < 300; }
   function draw() {
+    if (moving()) { if (!drawWait && typeof W.setTimeout === "function") drawWait = W.setTimeout(function () { drawWait = 0; draw(); }, 150); return; }
+    drawNow();
+  }
+  function drawNow() {
     var root = W.document && W.document.getElementById ? W.document.getElementById("page") : null;
     if (!root || !W.MeridianTW) return;
     /* a redraw keeps where the page and the tab strip were scrolled, while the panel stays the same; before, every redraw
@@ -854,7 +865,7 @@
     if (b.hasAttribute("data-defaults")) { Object.keys(DEF).forEach(function (key) { if (String(look[key]) !== String(DEF[key])) pend["look." + key] = DEF[key]; else delete pend["look." + key]; }); applyLook(); draw(); return; }
     if (b.hasAttribute("data-ports")) {
       var pop = at("data-ports");
-      if (pop === "refresh") { note = ""; draw(); return; }
+      if (pop === "refresh") { note = ""; fitTried = false; draw(); return; }
       if (pop === "fit") {
         var next = fitOn === false ? "on" : "off";
         note = next === "off" ? "turning Fit off…" : "turning Fit on…"; draw();
@@ -950,8 +961,13 @@
     var first = firstPanel(call("setup.state", {}));
     if (first === "setup") { mode = "adv"; panel = "setup"; } else { mode = "ez"; panel = "main"; }
     applyLook();
-    if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); W.document.addEventListener("input", onInput); W.document.addEventListener("change", onInput); }
-    draw();
+    if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); W.document.addEventListener("input", onInput); W.document.addEventListener("change", onInput);
+      var down = function () { touching = true; touchAt = Date.now(); }, up = function () { touching = false; };
+      W.document.addEventListener("touchstart", down, { passive: true }); W.document.addEventListener("touchmove", down, { passive: true });
+      W.document.addEventListener("touchend", up, { passive: true }); W.document.addEventListener("touchcancel", up, { passive: true });
+      W.document.addEventListener("scroll", function () { scrollAt = Date.now(); }, true);
+    }
+    drawNow();
     startLive();
   }
   W.firstPanel = firstPanel;

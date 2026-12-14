@@ -51,7 +51,7 @@ function page(search) {
     const b = { value: String(value), getAttribute(k) { return k === attr ? path : null; }, hasAttribute(k) { return k === attr; }, closest() { return b; }, nextElementSibling: { textContent: "" } };
     inputs[type || "change"]({ type: type || "change", target: b });
   };
-  return { c, html: () => pageEl.innerHTML, attrs, classes, props, store };
+  return { c, html: () => pageEl.innerHTML, attrs, classes, props, store, inputs };
 }
 
 const p = page("?mock=1&ready=1");
@@ -165,6 +165,21 @@ p.c.click("data-au-power", "on");
 ok(/Start listening/.test(p.html()), "On again: she is where she was, nothing starts by itself");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
+/* Boot must stay scrollable: a failing answer from Core must not make the page redraw itself over and over, and nothing may
+   redraw the page while a finger is on it (a redraw replaces the scrolling column and cancels the drag) */
+(async function () {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms || 450));
+  const b = page("?mock=1&ready=1"), orig = b.c.MeridianCore.start; let asks = 0;
+  b.c.MeridianCore.start = function (method, args, cb) { if (method !== "ports.fit") return orig.call(this, method, args, cb); asks++; setTimeout(function () { b.c[cb](JSON.stringify({ ok: false, why: "Termux did not answer" })); }, 5); };
+  b.c.coreView("boot"); await wait(600);
+  ok(asks === 1, "Boot asks for Fit once, even when Core cannot answer (it asked " + asks + " times)");
+  b.c.coreMode("adv"); b.c.coreView("boot"); await wait(100);
+  const before = b.html(); b.inputs.touchstart({}); b.c.coreMode("ez"); await wait(50);
+  ok(b.html() === before, "while a finger is on the page, nothing redraws it");
+  b.inputs.touchend({}); await wait(400);
+  ok(b.html() !== before, "and the redraw that waited comes when the finger is lifted");
+})();
+
 /* Boot's model control (core-models.js): any model on any port, every change taken back from the app */
 (async function () {
   const wait = () => new Promise((r) => setTimeout(r, 450));
