@@ -1780,8 +1780,9 @@ let tune = { ready: false, scanning: false, access: { rish: null, su: null, core
 // the page sends a name and checked arguments, never a script. Gaming has no Termux route (Phase C; 3.0.30: Gaming's
 // manifest no longer asks for Termux's RUN_COMMAND permission).
 try { if (window.MeridianAsync) MeridianAsync.state(); } catch (e) { }
-function coreUp() { if (window.MeridianAsync) { try { return Number(MeridianAsync.state()) === 1; } catch (e) { } } try { return Number(MeridianPhone.coreElevationState()) === 1; } catch (e) { return false; } }
-function coreDiag() { try { return String(MeridianPhone.coreDiag()); } catch (e) { return "state=-1 bound=false err=" + e; } }
+/* Core's helper as MeridianAsync.state() reports it: 1 running, 0 ADB connected but the helper is off, -1 no link */
+function coreState() { try { return window.MeridianAsync ? Number(MeridianAsync.state()) : -1; } catch (e) { return -1; } }
+function coreUp() { return coreState() === 1; }
 function noAccessWhy(o) { const m = String(o || "").match(/CORE_WHY=(.*)/); return m ? " (" + m[1].trim() + ")" : ""; }
 function helpText(kind, v) { const k = "hlp" + kind + "_" + String(v).replace(/[^A-Za-z0-9_]/g, ""); const r = t(k); return r === k ? "" : r; }
 function tuneParse(out) {
@@ -2477,7 +2478,7 @@ function bindTune() {
 function coreWord() {
   if (!familyInstalled("com.meridian.core")) return t("coreMissing");
   if (coreUp()) return t("coreReady");
-  const d = coreDiag(); const m = d.match(/state=(-?\d+)/); const st = m ? m[1] : "-1";
+  const st = String(coreState());
   return t("coreNotReady") + " (" + (st === "0" ? t("coreHelperOff") : st === "-1" ? t("coreNoLink") : "state " + st) + ")";
 }
 

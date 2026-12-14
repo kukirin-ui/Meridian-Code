@@ -1,18 +1,11 @@
 /* This station's part of the Chat page (moved from the old apps/chat/web/chat.js; edited here from now on). */
 
-/* 2.3.2: Core commands run off the page thread (window.MeridianAsync); the page never waits for a shell command. */
-const __ca = {};
- let __caN = 0;
 /* ---------- Termux connect, same flow as Gaming and Parallel ---------- */
 const BOND = "mkdir -p ~/.termux && grep -q '^allow-external-apps' ~/.termux/termux.properties 2>/dev/null && sed -i 's/^allow-external-apps.*/allow-external-apps=true/' ~/.termux/termux.properties || echo 'allow-external-apps=true' >> ~/.termux/termux.properties; termux-reload-settings";
 let brainLast = "";
 
-function coreAsync(kind, script, cb) {
-  if (!window.MeridianAsync) return false;
-  const id = "c" + (++__caN); __ca[id] = cb || function () { };
-  try { MeridianAsync[kind](id, String(script || "")); return true; } catch (e) { delete __ca[id]; return false; }
-}
-function coreUpNow() { try { if (window.MeridianAsync) return Number(MeridianAsync.state()) === 1; return !!window.MeridianElevate && MeridianElevate.state() === 1; } catch (e) { return false; } }
+/* Core's helper, from window.MeridianAsync's last known state (it never waits) */
+function coreUpNow() { try { return !!window.MeridianAsync && Number(MeridianAsync.state()) === 1; } catch (e) { return false; } }
 function linkLine() {
   let id = ""; try { id = String(MeridianPhone.appId() || ""); } catch (e) {}
   if (!/^[A-Za-z0-9_.]+$/.test(id)) id = "com.meridian.chat";

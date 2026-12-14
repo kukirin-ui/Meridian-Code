@@ -22,10 +22,11 @@ import meridian.bus.link.BindGate;
 /** 2.5.0 standalone: compiled into Chat, Gaming and Parallel by tools/build/build-app.sh and attached in each MainActivity.onCreate;
  * binds Meridian Core's elevation service (com.meridian.core, permission ELEVATION). Was the merged app's com.meridian.hub.CoreAsync.
  *
- * window.MeridianAsync in Chat, Gaming, Parallel and NullCloud: Core commands run on a background thread and the answer
- * comes back with window.__coreAsync(id, json). The page never waits for a shell command (this froze Advanced tuning).
+ * window.MeridianAsync in Chat, Gaming, Parallel and NullCloud: calls to Core run on a background thread and the answer
+ * comes back with window.__coreAsync(id, json); the page never waits for Core (a blocking call froze Advanced tuning).
  * state() answers at once from the last known value and refreshes it in the background.
- * op() sends one of Core's typed operations; confirmRun() shows a command in a native dialog and only its Run button sends it.
+ * op() sends one of Core's typed operations; confirmRun() shows a command in a native dialog and only its Run button sends
+ * it. The page has no way to send a command of its own: Core refuses runCommand from any app but itself.
  */
 public class CoreAsync {
     private static final String TAG = "MeridianAsync";
@@ -96,18 +97,6 @@ public class CoreAsync {
         return o.append('"').toString();
     }
 
-    private static String runNow(Context c, String cmd) {
-        IBinder b = bind(c);
-        if (b == null) return "{\"ok\":0}";
-        Parcel d = Parcel.obtain(), r = Parcel.obtain();
-        try {
-            d.writeInterfaceToken(DESC); d.writeString(cmd); b.transact(2, d, r, 0); r.readException();
-            if (r.readInt() == 0) return "{\"ok\":0}";
-            int code = r.readInt(); String out = r.readString(), err = r.readString();
-            return "{\"ok\":1,\"exit\":" + code + ",\"code\":" + code + ",\"out\":" + q(out) + ",\"err\":" + q(err) + "}";
-        } catch (Throwable t) { return "{\"ok\":0,\"err\":" + q(String.valueOf(t)) + "}"; } finally { d.recycle(); r.recycle(); }
-    }
-
     /* IElevationService.runConfirmed, the 9th call in the .aidl (FIRST_CALL_TRANSACTION + 8) */
     private static String confirmedNow(Context c, String cmd) {
         IBinder b = bind(c);
@@ -149,18 +138,6 @@ public class CoreAsync {
             STATE.execute(new Runnable() { public void run() { lastState = readState(ctx); } });
         }
         return lastState;
-    }
-
-    /** A command the user started (Apply, Release RAM ...): runs in order on its own thread. */
-    @JavascriptInterface
-    public void run(final String id, final String script) {
-        RUN.execute(new Runnable() { public void run() { String r = runNow(ctx, script); if (r.indexOf("\"ok\":1") > 0) lastState = 1; reply(id, r); } });
-    }
-
-    /** A live reading: its own thread, so a slow reading never delays a button. */
-    @JavascriptInterface
-    public void live(final String id, final String script) {
-        LIVE.execute(new Runnable() { public void run() { reply(id, runNow(ctx, script)); } });
     }
 
     /**

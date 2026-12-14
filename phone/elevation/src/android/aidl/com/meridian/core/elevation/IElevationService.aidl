@@ -6,14 +6,17 @@ import com.meridian.core.elevation.ElevationResult;
 /**
  * Binder API published by Meridian Core to family apps (same signing cert,
  * guarded by the signature permission com.meridian.permission.ELEVATION).
- * Every call is forwarded to the shell-uid helper and logged locally.
+ * Every call is forwarded to Core's helper (the shell user, or root when Core runs as root) and logged locally.
  * Nothing runs unless the calling app triggered it from a user action.
  */
 interface IElevationService {
     /** 1 = helper up (shell uid), 0 = ADB connected but helper down, -1 = not connected. */
     int elevationState();
 
-    /** Run an arbitrary shell command as the shell uid. */
+    /**
+     * A shell command, run by the helper. Only for Meridian Core itself (its own uid): any other caller is refused and sends
+     * runOp or runConfirmed instead.
+     */
     ElevationResult runCommand(String command);
 
     /** am force-stop <pkg>. */

@@ -8,8 +8,9 @@ Shell rights for the family without root, the way Shizuku does it, inside Core.
   (HelperStarter); the helper answers on a local socket with a token (ElevationServer, TokenCheck). Wi-Fi may be off once
   it runs; after a reboot it is started again while wireless debugging is on.
 - Family apps bind to ElevationService (IElevationService.aidl, guarded by the signature permission
-  com.meridian.permission.ELEVATION): runCommand, forceStop, dumpsys, setGameMode, settingsPut, setPriority. Every call is
-  logged (CommandLog). The shell user cannot set CPU or GPU clocks.
+  com.meridian.permission.ELEVATION): runOp (a typed operation from the catalog, meridian.phone.elevation.Ops/Scripts),
+  runConfirmed (a command the user approved in the app's own native dialog), forceStop, dumpsys, setGameMode, settingsPut,
+  setPriority; runCommand is for Core itself only. Every call is logged (CommandLog). The shell user cannot set CPU or GPU clocks.
 - src/main/java: the parts with no Android (DebugPortPolicy, LinkFailure, LinkTokens, BinderState, AppPriority, TokenCheck,
   ShellStreams, Spake2Role), tested on the JVM with their old tests. src/android: the rest, libadb-android
   (io.github.muntashirakon.adb, third-party, conf/third_party), the AIDL and the native code.

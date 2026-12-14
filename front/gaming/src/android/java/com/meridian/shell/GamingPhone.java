@@ -41,7 +41,6 @@ public final class GamingPhone {
 
     final Activity act;
     final WebView web;
-    public final CoreElevate elevate;
     final DeviceBridge device;
     final AppsBridge apps;
     final KillerAndroid killer;
@@ -53,8 +52,8 @@ public final class GamingPhone {
     JSONObject benchCard;
     static final int SAVE_BENCH = 0x1c86;
 
-    public GamingPhone(Activity act, WebView web, CoreElevate elevate) {
-        this.act = act; this.web = web; this.elevate = elevate;
+    public GamingPhone(Activity act, WebView web) {
+        this.act = act; this.web = web;
         this.device = new DeviceBridge(act, web);
         this.apps = new AppsBridge(act);
         this.killer = new KillerAndroid(act);
@@ -125,13 +124,6 @@ public final class GamingPhone {
             String n = act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName;
             return n == null ? "" : n;
         } catch (Exception e) { return ""; }
-    }
-
-    @JavascriptInterface public int coreElevationState() { return elevate.state(); }
-
-    @JavascriptInterface public String coreDiag() {
-        int s = elevate.state();
-        return "state=" + s + " bound=" + (elevate.binder != null) + " err=";
     }
 
     @JavascriptInterface public String profilesLoad() {

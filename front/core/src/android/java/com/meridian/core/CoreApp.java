@@ -132,6 +132,28 @@ public final class CoreApp extends Application {
 
         Refresh.after(c -> { Maintenance.roster(c); Maintenance.auto(c); });
         Refresh.after(MeridianSetup::check);
+
+        /* cap.now (MeridianCap in every app): whether Core's helper runs, and whether as root (HelperMode, chosen once when
+           Core starts). Written now and on every helper state change; this is Elevation's one state listener. */
+        step("cap.now", () -> {
+            com.meridian.core.elevation.Elevation.get(app).setListener((state, detail) -> background("meridian-cap", () -> publishCap(app)));
+            background("meridian-cap", () -> publishCap(app));
+        });
+    }
+
+    /* "wake" is left out on purpose: with it the apps stop opening each other and leave that to Core (meridian-bus.js
+       coreWakes), a separate change */
+    static void publishCap(Context app) {
+        com.meridian.core.elevation.Elevation e = com.meridian.core.elevation.Elevation.get(app);
+        boolean shell = e.liveState() == com.meridian.core.elevation.Elevation.STATE_RUNNING;
+        boolean root = shell && meridian.phone.elevation.HelperMode.ROOT.equals(e.mode());
+        try {
+            JSONObject cap = new JSONObject().put("level", root ? "root" : shell ? "shell" : "none").put("shell", shell).put("root", root);
+            android.os.Bundle b = FamilyDataProvider.publish(app, "cap.now", cap.toString());
+            if (b != null && b.containsKey("err")) android.util.Log.w("MeridianCore", "cap.now was refused: " + b.getString("err"));
+        } catch (org.json.JSONException bad) {
+            android.util.Log.w("MeridianCore", "cap.now could not be built", bad);   /* Log.w keeps the failure: https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */
+        }
     }
 
     /** the nine mirror sections, each from the part that keeps it */

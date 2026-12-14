@@ -29,7 +29,6 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
   function dataUp() { try { return !!window.MeridianData && String(MeridianData.available()) === "1"; } catch (e) { return false; } }
   function helperUp() {
     try { if (window.MeridianAsync) return Number(MeridianAsync.state()) === 1; } catch (e) { }
-    try { if (window.MeridianElevate) return Number(MeridianElevate.state()) === 1; } catch (e) { }
     try { if (window.MeridianCoreLink) return String(MeridianCoreLink.state(true)) === "running"; } catch (e) { }
     return false;
   }

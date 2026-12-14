@@ -13,7 +13,7 @@ Old tree: Clean-Meridian `5cc46d73`, `apps/parallel/android/smali`. One `android
 | `FamilyPrefs$Link` | `bus/link` `FamilyPrefs.Link` |
 | `NetEvidence` | `com.meridian.shell.NetEvidence` (the old `build-java`, not the smali) |
 | `FamilyRun` | the manifest alias `FamilyRunEntry` targets `MainActivity`. The class is the old command entry, not a second activity |
-| `CoreBridge` `CoreConn` `CoreRes` | `bus/link` `CoreLink` and `CoreElevate`, attached by the shell and `ParallelShell` |
+| `CoreBridge` `CoreConn` `CoreRes` | `bus/link` `CoreLink` and `CoreAsync`, attached by the shell and `ParallelShell` |
 | `BiometricPrompt$AuthenticationCallback` | dropped. The stub is not shipped |
 
 ## The bridge
