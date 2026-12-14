@@ -195,14 +195,16 @@ public class CoreActivity extends Activity {
                         .put("mode", mode == null ? "checking" : mode)
                         .put("words", st == 2 ? ("root".equals(mode) ? "running: Core reads with root rights (uid 0)" : "running: Core reads with shell rights") : st == 1 ? "connected" : st == 0 ? "paired, not connected" : st == -2 ? "not supported on this phone" : "not paired").toString();
                 }
-                case "elev.pair": {
-                    String code = a.optString("code").replaceAll("\\D", "");
-                    if (code.length() != 6) return no("the pairing code has six digits");
-                    final java.util.concurrent.CountDownLatch l = new java.util.concurrent.CountDownLatch(1);
-                    final String[] got = { "no answer in 45 s" }; final boolean[] okk = { false };
-                    com.meridian.core.elevation.Elevation.get(c).pair(code, (ok, detail) -> { okk[0] = ok; got[0] = detail == null ? "" : detail; l.countDown(); });
-                    l.await(45, java.util.concurrent.TimeUnit.SECONDS);
-                    return new JSONObject().put("ok", okk[0]).put("note", got[0]).toString();
+                /* Pair: Settings at Wireless debugging, and the six digits typed into Core's notification (PairNotify): a code
+                   typed in this page cannot work, Android closes "Pair with device" as soon as Core comes to the front */
+                case "elev.pairStart": {
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        runOnUiThread(() -> requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 41));
+                        return no("Allow Meridian Core's notifications first: the pairing code is typed there. Then tap Pair again.");
+                    }
+                    PairNotify.listener = (ok, d) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.corePaired&&corePaired(" + ok + "," + JSONObject.quote(d) + ")", null); });
+                    String why = PairNotify.start(c);
+                    return why.isEmpty() ? "{\"ok\":true}" : no(why);
                 }
                 case "elev.reconnect": com.meridian.core.elevation.Elevation.get(c).reconnect(); return "{\"ok\":true}";
                 /* Aurora (voice/aurora Auralis): Core's page asks as Core; "permit" asks Android for the microphone */
@@ -259,7 +261,7 @@ public class CoreActivity extends Activity {
     }
 
     static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m)
-        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "elev.pair".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
+        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
 
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {

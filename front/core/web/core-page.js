@@ -9,6 +9,12 @@
   var LOOK_KEY = "meridian-core-uefi";
   var DEF = { style: "neon", scale: 85, motion: "auto", lights: "on" };
   var STYLES = [["neon", "Neon"], ["classic", "Classic"], ["amber", "Amber"], ["matrix", "Matrix"], ["light", "Light"]];
+  /* PairNotify (Core's notification) ends a pairing: say it, and build the full profile when it worked */
+  W.corePaired = function (ok, detail) {
+    pairNote = ok ? "Paired. Core builds the full profile now." : "Not paired: " + (detail || "no answer");
+    if (ok) start("platform.ensure", {}, function () { });
+    draw();
+  };
   var mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
@@ -606,9 +612,8 @@
     if (!bridge()) return disconnected();
     var e = call("elev.state", {}) || {};
     var h = box("Wireless debugging", kv([["State", e.words || "unknown"], ["Helper", e.mode === "root" ? "root (uid 0, started through su)" : e.mode === "shell" ? "shell user (uid 2000, started over ADB)" : "checking for root…"], ["Paired", e.paired ? "yes" : "no"], ["Last address", e.endpoint || ""]])
-      + '<div class="u-note">To pair: Settings › Developer options › Wireless debugging › Pair device with pairing code, then type the six digits here.</div>'
-      + '<div class="u-field"><input type="text" inputmode="numeric" maxlength="6" placeholder="000000" data-code="1" aria-label="Pairing code"/><button type="button" class="tw-b pri" data-pair="1">Pair</button></div>'
-      + TW().acts('<button type="button" class="tw-b" data-reconnect="1">Reconnect</button>')
+      + '<div class="u-note">Pair opens Wireless debugging. Tap Pair device with pairing code there, then pull the notification shade down and type the six digits into Meridian Core\'s notification: Settings stays open.</div>'
+      + TW().acts('<button type="button" class="tw-b pri" data-pair="1">Pair</button><button type="button" class="tw-b" data-reconnect="1">Reconnect</button>')
       + (pairNote ? '<div class="u-note">' + esc(pairNote) + "</div>" : ""), e.state === 2 ? "running" : "");
     h += box("What it gives Core", '<div class="u-note">Shell rights without root: the full Platform profile (drivers, Vulkan, NPU, storage), the live readings (temperatures, clocks) and app control for Gaming. Every command goes through Core\'s guard and its log.</div>');
     return h;
@@ -903,13 +908,9 @@
     }
     if (b.hasAttribute("data-pb")) { var pr = call("playbooks.check", {}); note = pr && pr.ok ? "Sent to Parallel: it opens and runs the four drills in its Sandbox." : (pr && pr.why) || "not sent"; if (mode === "ez") show("main"); else draw(); return; }
     if (b.hasAttribute("data-pair")) {
-      var inp = W.document.querySelector ? W.document.querySelector("[data-code]") : null, code = inp ? String(inp.value || "") : "";
-      pairNote = "pairing…"; draw();
-      start("elev.pair", { code: code }, function (r) {
-        pairNote = r && r.ok ? "Paired. Core builds the full profile now." : "Not paired: " + ((r && (r.note || r.why)) || "no answer");
-        draw();
-        if (r && r.ok) start("platform.ensure", {}, function () { });
-      });
+      var pr0 = call("elev.pairStart", {}) || {};
+      pairNote = pr0.ok ? "Wireless debugging is open: type the code into Meridian Core's notification." : (pr0.why || "Pairing did not start.");
+      draw();
       return;
     }
     if (b.hasAttribute("data-reconnect")) { call("elev.reconnect", {}); pairNote = "reconnecting…"; draw(); return; }
