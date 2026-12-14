@@ -9,6 +9,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -23,6 +24,7 @@ import com.meridian.port.Crash;
 
 import meridian.hardware.battery.BatteryTemp;
 import meridian.front.shell.SystemBars;
+import meridian.front.shell.AssetOrigin;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Opener;
 import meridian.front.shell.Page;
@@ -55,7 +57,7 @@ public class CoreActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);       // the page is assembled into android_asset/www
+        s.setAllowFileAccess(true);       // until the stored data has moved off file:// (AssetOrigin)
         s.setAllowContentAccess(false);   // no arbitrary content:// files in the WebView
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
@@ -63,6 +65,9 @@ public class CoreActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return LinkGuard.override(view, request);
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return AssetOrigin.serve(view.getContext(), request);
             }
         });
         web.addJavascriptInterface(new Bridge(), "MeridianCore");
@@ -73,7 +78,7 @@ public class CoreActivity extends Activity {
         web.addJavascriptInterface(opener, "MeridianOpen");
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
         MemoryGovernor.attachWebView(web);
-        web.loadUrl("file:///android_asset/www/index.html");
+        AssetOrigin.load(this, web);
         work.execute(() -> Maintenance.keepSearch(getApplicationContext()));
         opener.from(getIntent());
     }

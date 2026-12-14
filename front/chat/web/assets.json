@@ -524,10 +524,13 @@
   "speed-predict.js": "engine/speed-predictor/web/speed-predict.js",
   "storage-page.js": "engine/model-catalog/web/storage-page.js",
   "tweaks-llama.js": "engine/build-manager/web/tweaks-llama.js",
-  "tweaks-pro.js": "engine/build-manager/web/tweaks-pro.js"
+  "tweaks-pro.js": "engine/build-manager/web/tweaks-pro.js",
+  "meridian-origin-move.js": "front/shell/web/meridian-origin-move.js",
+  "meridian-origin-move.html": "front/shell/web/meridian-origin-move.html"
  },
  "lazy": {
-  "kt-qa.js": "chat-library-search.js"
+  "kt-qa.js": "chat-library-search.js",
+  "meridian-origin-move.js": "meridian-origin-move.html"
  },
  "include": {
   "meridian-page.js": "kernel/page/web/meridian-page.js",
