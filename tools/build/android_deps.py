@@ -122,18 +122,19 @@ def main():
                 src = tf.extractfile(member)
                 open(os.path.join(libdir, lib), "wb").write(src.read())
                 print("native %s" % lib)
+    # the Translator's engine: Core runs the Translator, so only Core carries it, with or without the NDK set here (the
+    # same APK locally and in CI); another app that compiles lang/translate's Java says it has no engine (Bergamot.ready)
     lang = PIN["lang"]
-    if lang["station"] in stations:
-        if app == "core" and not os.environ.get("ANDROID_NDK"):
+    if lang["station"] in stations and app == "core":
+        if not os.environ.get("ANDROID_NDK"):
             sys.exit("core needs libmeridian_lang.so: set ANDROID_NDK (the NDK) so %s can build it" % lang["script"])
-        if os.environ.get("ANDROID_NDK"):
-            import subprocess
-            built = os.path.join(out, "lang-build")
-            subprocess.check_call(["sh", os.path.join(ROOT, lang["script"]), built, "android"])
-            shutil.copyfile(os.path.join(built, lang["lib"]), os.path.join(libdir, lang["lib"]))
-            print("native %s" % lang["lib"])
-        else:
-            print("note: %s is in this app but ANDROID_NDK is not set, so %s is not in the APK" % (lang["station"], lang["lib"]))
+        import subprocess
+        built = os.path.join(out, "lang-build")
+        subprocess.check_call(["sh", os.path.join(ROOT, lang["script"]), built, "android"])
+        shutil.copyfile(os.path.join(built, lang["lib"]), os.path.join(libdir, lang["lib"]))
+        print("native %s" % lang["lib"])
+    elif lang["station"] in stations:
+        print("note: %s is only in Core's APK (Core runs the Translator)" % lang["lib"])
     sp = PIN.get("spake2")
     if sp and sp["station"] in stations:
         if app == "core" and not os.environ.get("ANDROID_NDK"):
