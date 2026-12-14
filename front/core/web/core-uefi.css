@@ -64,9 +64,9 @@ html[data-uefi] .tw-tabs button { all: unset; cursor: pointer; padding: 5px 10px
 html[data-uefi] .tw-tabs button.on { color: var(--u-fg); border-color: var(--u-a); background: var(--u-sel); }
 
 /* ---------- the body and its boxes ---------- */
-/* zoom on the body made this WebView drop the drag and let the cards run under the F7 bar.
-   The middle is a normal column between the header and the footer, and it scrolls on its own. */
-.u-main { flex: 1 1 0px; height: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; padding: 10px 12px 14px; }
+/* zoom stays on the scrolling middle only, as Chat does with .x-msgs. Zoom on the body made this
+   WebView drop the drag and lay the cards under the F7 bar. The header and the footer stay full size. */
+.u-main { flex: 1 1 0px; height: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; padding: 10px 12px 14px; zoom: var(--z, .85); }
 html[data-uefi] #page > .u-ft { position: static; z-index: auto; background: var(--u-bg); }
 html[data-uefi] .tw3 .tw-page, html[data-uefi] .tw-page { overflow: visible; gap: 7px; padding: 0; display: flex; flex-direction: column; }
 .u-box { position: relative; background: var(--u-panel); border: 1px solid var(--u-line); padding: 10px 11px; border-radius: 2px; }
