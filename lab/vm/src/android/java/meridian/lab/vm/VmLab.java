@@ -20,9 +20,9 @@ public final class VmLab {
 
     static final Tasks.Pool WORK = Tasks.pool("lab.vm.work", 1, 4);
     static final Tasks.Pool EVENTS = Tasks.pool("lab.vm.events", 1, 16);
-    /** The readers of a VM's console and log, one each for the VM's lifetime; 4 so a stopped VM's readers may still drain
+    /** The readers of a VM's console and log, one each for the VM's lifetime; 8 at once and 8 waiting, so the readers of earlier VMs may still drain
      *  while the next VM starts (Machine runs one VM at a time), bounded like every pool (kernel/tasks rule 1). */
-    static final Tasks.Pool STREAMS = Tasks.pool("lab.vm.streams", 4, 1);
+    static final Tasks.Pool STREAMS = Tasks.pool("lab.vm.streams", 8, 8);
     private static Lab lab;
 
     public static synchronized Lab get(Context c) {
