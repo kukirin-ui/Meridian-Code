@@ -1822,29 +1822,6 @@ function coreJob(script, done) { return execJob(script, "rish", done, !!coreJob.
 function privJob(line, done, level) { return execJob(line, level || "rish", done); }
 function anyJob(cmd, done) { return coreUp() ? coreJob("#core\n" + cmd, done) : false; }   /* reads go through Core's helper only */
 function helpText(kind, v) { const k = "hlp" + kind + "_" + String(v).replace(/[^A-Za-z0-9_]/g, ""); const r = t(k); return r === k ? "" : r; }
-function tuneProbeCmd() {
-  return [
-    'echo TUNE_BEGIN',
-    'r=0; [ -x "$HOME/rish" ] && r=1; command -v rish >/dev/null 2>&1 && r=1',
-    'u=0; [ "$(timeout 5 su -c "id -u" 2>/dev/null)" = 0 ] && u=1',
-    'echo "ACCESS|rish=$r|su=$u"',
-    'for p in /sys/devices/system/cpu/cpufreq/policy*; do [ -d "$p" ] || continue; i=${p##*/policy};',
-    '  echo "CPU|$i|gov=$(cat $p/scaling_governor 2>/dev/null)|govs=$(cat $p/scaling_available_governors 2>/dev/null)|max=$(cat $p/scaling_max_freq 2>/dev/null)|min=$(cat $p/scaling_min_freq 2>/dev/null)|cur=$(cat $p/scaling_cur_freq 2>/dev/null)|freqs=$(cat $p/scaling_available_frequencies 2>/dev/null)"; done',
-    'if [ -d /sys/kernel/gpu ]; then',
-    '  if [ -e /sys/kernel/gpu/sgpu_dgs_enable ] || [ -e /sys/kernel/gpu/sgpu_ifpo_disable ]; then echo "GPUKIND|sgpu"; else echo "GPUKIND|mali"; fi',
-    '  echo "GPU|path=/sys/kernel/gpu|gnode=gpu_governor|minnode=gpu_min_clock|maxnode=gpu_max_clock|curnode=gpu_clock|div=1000|gov=$(cat /sys/kernel/gpu/gpu_governor 2>/dev/null)|govs=$(cat /sys/kernel/gpu/gpu_available_governor 2>/dev/null)|min=$(cat /sys/kernel/gpu/gpu_min_clock 2>/dev/null)|max=$(cat /sys/kernel/gpu/gpu_max_clock 2>/dev/null)|cur=$(cat /sys/kernel/gpu/gpu_clock 2>/dev/null)|freqs=$(cat /sys/kernel/gpu/gpu_freq_table 2>/dev/null)"',
-    '  for x in gpu_cl_boost_disable sgpu_dgs_enable sgpu_ifpo_disable; do [ -e /sys/kernel/gpu/$x ] && echo "GPUX|$x|$(cat /sys/kernel/gpu/$x 2>/dev/null)"; done',
-    'elif [ -d /sys/class/kgsl/kgsl-3d0 ]; then echo "GPUKIND|adreno"',
-    '  echo "GPU|path=/sys/class/kgsl/kgsl-3d0/devfreq|gnode=governor|minnode=min_freq|maxnode=max_freq|curnode=/sys/class/kgsl/kgsl-3d0/gpuclk|div=1000000|gov=$(cat /sys/class/kgsl/kgsl-3d0/devfreq/governor 2>/dev/null)|govs=$(cat /sys/class/kgsl/kgsl-3d0/devfreq/available_governors 2>/dev/null)|min=$(cat /sys/class/kgsl/kgsl-3d0/devfreq/min_freq 2>/dev/null)|max=$(cat /sys/class/kgsl/kgsl-3d0/devfreq/max_freq 2>/dev/null)|cur=$(cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null)|freqs=$(cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies 2>/dev/null)"',
-    'else g=$(ls -d /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali* /sys/class/devfreq/*g3d* 2>/dev/null | head -1);',
-    '  if [ -n "$g" ]; then echo "GPUKIND|devfreq"; echo "GPU|path=$g|gnode=governor|minnode=min_freq|maxnode=max_freq|curnode=$g/cur_freq|div=1000000|gov=$(cat $g/governor 2>/dev/null)|govs=$(cat $g/available_governors 2>/dev/null)|min=$(cat $g/min_freq 2>/dev/null)|max=$(cat $g/max_freq 2>/dev/null)|cur=$(cat $g/cur_freq 2>/dev/null)|freqs=$(cat $g/available_frequencies 2>/dev/null)"; else echo "GPUKIND|none"; fi',
-    'fi',
-    'echo "THERMAL|$(cmd thermalservice 2>/dev/null | head -1)"',
-    'echo "ZRAM|$(cat /sys/block/zram0/disksize 2>/dev/null)"',
-    'echo "SOC|$(getprop ro.board.platform 2>/dev/null) $(getprop ro.hardware 2>/dev/null)"',
-    'echo TUNE_END'
-  ].join('\n');
-}
 function tuneParse(out) {
   const t = { ready: true, scanning: false, access: { rish: false, su: false, core: false }, kind: "none", soc: "",
     cpu: [], gpu: null, gpux: [], thermal: "", zram: "" };
@@ -1877,7 +1854,7 @@ function refreshTune(force) {
       tune.access.core = MeridianCap.has("shell"); tune.access.rish = false; tune.access.su = MeridianCap.has("root");
       if (view === "tools" && more === "tuning") render();
     };
-    if (coreUp()) { coreJob(tuneProbeCmd(), onProbe); return; }   /* the scan needs Core's helper (Phase C: no Termux in Gaming) */
+    if (coreUp()) { gameOp("tune.probe", [], onProbe); return; }   /* the scan needs Core's helper (Phase C: no Termux in Gaming) */
     if (++tries <= 12) { setTimeout(attempt, 500); return; }
     tune.scanning = false; const s = document.getElementById("tunestatus"); if (s) s.textContent = t("tuneBusy");
   })();
@@ -1909,6 +1886,28 @@ function needOf(level) {
   if (level === "rish") return "shell";
   return "";
 }
+/* one of Core's typed operations (Ops.java): a name and its arguments, never a script; the answer in execJob's text shape */
+function gameOp(op, args, done, live) {
+  MeridianExec.op(op, args, function (r) {
+    const text = r.via === "none" ? "MERIDIAN_NOACCESS\nCORE_WHY=" + r.why + "\nexit 1"
+      : r.out + (r.err ? "\n" + r.err : "") + "\nexit " + r.code;
+    try { done(cleanOut(clipOut(text))); } catch (e) { done(text); }
+  }, { live: !!live });
+  return true;
+}
+/* what a sysfs control needs from Core: "root" through su, else the shell user */
+function opLevel(level) { return needOf(level) === "root" ? "root" : "shell"; }
+/* a typed operation is confirmed like a command, but what it does is shown as text, not as an editable script */
+function askOp(title, what, why, runner) {
+  const el = document.getElementById("sheet");
+  if (!el) return;
+  el.innerHTML = '<div class="stack"><button class="ghost" type="button" id="askback">' + esc(t("back")) + '</button><article class="plate stack runsheet"><b>' + esc(title) + '</b>'
+    + (why ? '<p class="muted">' + esc(why) + '</p>' : '') + '<pre class="cmd">' + esc(what) + '</pre><button class="btn" type="button" id="askrun">' + esc(t("run")) + '</button></article></div>';
+  el.hidden = false; el.scrollTop = 0;
+  function close() { el.hidden = true; el.innerHTML = ""; }
+  const back = document.getElementById("askback"); if (back) back.onclick = close;
+  const run = document.getElementById("askrun"); if (run) run.onclick = function () { close(); runner(); };
+}
 /* the one privileged runner: MeridianExec, answer in the text shape the tuning screen already reads */
 function execJob(script, level, done, live) {
   const need = needOf(level) || "shell";
@@ -1918,21 +1917,6 @@ function execJob(script, level, done, live) {
     try { done(cleanOut(clipOut(text))); } catch (e) { done(text); }
   }, { live: !!live });
   return true;
-}
-function tuneWrite(level, path, val, read) {
-  const k = tuneKey(path);
-  return tunePrelude(level)
-    + ORIG_DIR
-    + 'if [ ! -f "$O/' + k + '" ]; then R "cat ' + path + '" > "$O/' + k + '" 2>/dev/null; echo "' + k + ' ' + path + '" >> "$O/.index"; fi\n'
-    + 'R "echo ' + val + ' > ' + path + '"\n'
-    + 'n=$(R "cat ' + (read || path) + '" 2>/dev/null); echo "NOW=$n"; [ "$n" = "' + val + '" ] || echo "MERIDIAN_REFUSED ' + path + '"\n';
-}
-function tuneRestore(level, path, read) {
-  const k = tuneKey(path);
-  return tunePrelude(level)
-    + 'O="$HOME/.meridian/tuning-orig"\n'
-    + 'if [ -f "$O/' + k + '" ]; then R "echo $(cat "$O/' + k + '") > ' + path + '"; fi\n'
-    + 'echo "NOW=$(R "cat ' + (read || path) + '" 2>/dev/null)"\n';
 }
 function parseNow(out) { const m = String(out || "").match(/NOW=([^\n]*)/); return m ? m[1].trim() : ""; }
 /* 2.5.0: the CPU policies as they are right now, from MClock (the reader every screen uses): Gaming's live reading when it
@@ -2005,7 +1989,7 @@ function tuneControls() {
     const g = tune.gpu, div = Number(g.div) || 1000, lvl = "core";
     list.push({ cat: "gpu", id: "gpulive", level: "noroot", name: t("ctlGpuLive"), desc: t("ctlGpuLiveD"),
       readonly: true, live: 2000, readCmd: gpuLiveCmd(g), pretty: function (o) { return prettyGpu(o, div); } });
-    list.push({ cat: "gpu", id: "gpuinfo", level: "noroot", name: t("pwGpuInfo"), desc: t("pwGpuInfoD"), readonly: true, readCmd: PW_GPUINFO });
+    list.push({ cat: "gpu", id: "gpuinfo", level: "noroot", name: t("pwGpuInfo"), desc: t("pwGpuInfoD"), readonly: true, readOp: ["gpu.info", []] });
     const govs = (g.govs || "").trim().split(/\s+/).filter(Boolean);
     let freqs = (g.freqs || "").trim().split(/\s+/).map(function (f) { return f.replace(/[^0-9]/g, ""); }).filter(Boolean);
     // Samsung lists the freq table in MHz but the clock nodes read and write kHz,
@@ -2291,7 +2275,6 @@ function pwBenchSet(v) {
     : 'if [ -f ' + f + ' ]; then read p m < ' + f + '; if [ "$p" = null ] || [ -z "$p" ]; then settings delete system peak_refresh_rate; else settings put system peak_refresh_rate $p; fi; if [ "$m" = null ] || [ -z "$m" ]; then settings delete system min_refresh_rate; else settings put system min_refresh_rate $m; fi; rm -f ' + f + '; fi; svc power stayon false\n')
     + PW_BENCH_READ + '\n';
 }
-const PW_GPUINFO = 'dumpsys gpu 2>/dev/null | head -n 45; echo "== properties =="; getprop | grep -iE "vulkan|ro.hardware.egl|ro.board.platform|sgpu|xclipse"';
 Object.keys(PW_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] || {}, PW_I18N[l]); });
 function shq(x) { return "'" + String(x).replace(/'/g, "'\\''") + "'"; }
 /* ---- no-root clock profiles (Samsung/Android settings, measured), heat guard v2, prime core ---- */
@@ -2517,17 +2500,19 @@ function tuneRead(id) {
       if (c.pretty) { if (raw && raw.indexOf("MERIDIAN_NOACCESS") < 0) el.innerHTML = c.pretty(raw); }
       else el.textContent = raw || "—";
     };
+    if (c.readOp) { if (coreUp()) gameOp(c.readOp[0], c.readOp[1], done, true); else liveBusy[id] = false; return; }   /* a reading Core names (Ops.java) */
     coreJob.live = true;
     try { if (!anyJob(c.readCmd, done)) liveBusy[id] = false; } finally { coreJob.live = false; }
     return;
   }
   const read = c.node || "";
   if (!read && !c.nowCmd) return;
-  const script = read ? tunePrelude(c.level) + 'echo "NOW=$(R "cat ' + read + '" 2>/dev/null)"\n' : (coreUp() ? "#core\n" : "") + c.nowCmd + "\n";
-  privJob(script, function (o) {
+  const shown = function (o) {
     const now = parseNow(o); const el = document.getElementById("cur-" + id);
     if (el) el.textContent = now ? (c.curfmt ? c.curfmt(now) : nowLabel(c, now)) : "—";
-  }, c.level);
+  };
+  if (read) gameOp("sysfs.read", [opLevel(c.level), read], function (o) { shown(String(o || "").replace(/^0=/m, "NOW=")); });
+  else privJob((coreUp() ? "#core\n" : "") + c.nowCmd + "\n", shown, c.level);
 }
 function tuneApply(id) {
   const c = tuneCtlById(id); if (!c || !accOk(c.level)) return;
@@ -2536,11 +2521,8 @@ function tuneApply(id) {
   if (c.number) val = String(Math.round(Number(val) * (c.number.scale || 1)));
   if (c.collect) val = c.collect();
   const note = document.getElementById("tunenote");
-  let cmd;
-  if (c.action) cmd = c.action(val);
-  else cmd = tuneWrite(c.level, c.node, val, c.node);
-  askRun(t("apply") + ": " + (c.name || id), cmd, t("tuneApplyWhy"), function (line) {
-    const ok = privJob(line, function (o) {
+  const title = t("apply") + ": " + (c.name || id);
+  const applied = function (o) {
       const now = parseNow(o);
       const el = document.getElementById("cur-" + id);
       if (el && (c.node || c.nowCmd)) el.textContent = now ? (c.curfmt ? c.curfmt(now) : nowLabel(c, now)) : el.textContent;
@@ -2550,25 +2532,21 @@ function tuneApply(id) {
       const den = String(o || "").match(/MERIDIAN_REFUSED (\S+)/g);
       if (den && note) { note.textContent = t("tuneRefused").replace("{p}", den.map(function (x) { return x.split(" ")[1]; }).join(", ")); return; }
       if (note) note.textContent = refused ? t("tuneFailAccess") + noAccessWhy(o) : (c.node && !same ? t("tuneMismatch").replace("{v}", c.curfmt ? c.curfmt(now) : now) : t("tuneApplied"));
-    }, c.level);
-    if (note) note.textContent = ok ? t("tuneApplying") : t("tuneBusy");
-  });
+  };
+  if (c.action) askRun(title, c.action(val), t("tuneApplyWhy"), function (line) { const ok = privJob(line, applied, c.level); if (note) note.textContent = ok ? t("tuneApplying") : t("tuneBusy"); });
+  else askOp(title, c.node + " = " + val, t("tuneApplyWhy"), function () { gameOp("sysfs.write", [opLevel(c.level), c.node, String(val)], applied); if (note) note.textContent = t("tuneApplying"); });
 }
 function tuneResetOne(id) {
   const c = tuneCtlById(id); if (!c || !accOk(c.level)) return;
   const note = document.getElementById("tunenote");
-  let cmd;
-  if (c.reset) cmd = c.reset();
-  else if (c.node) cmd = tuneRestore(c.level, c.node, c.node);
-  else return;
-  askRun(t("resetOne") + ": " + (c.name || id), cmd, t("tuneResetWhy"), function (line) {
-    const ok = privJob(line, function (o) {
-      const now = parseNow(o); const el = document.getElementById("cur-" + id);
-      if (el && c.node && now) el.textContent = c.curfmt ? c.curfmt(now) : now;
-      if (note) note.textContent = t("tuneResetDone");
-    }, c.level);
-    if (note) note.textContent = ok ? t("tuneApplying") : t("tuneBusy");
-  });
+  const title = t("resetOne") + ": " + (c.name || id);
+  const restored = function (o) {
+    const now = parseNow(o); const el = document.getElementById("cur-" + id);
+    if (el && c.node && now) el.textContent = c.curfmt ? c.curfmt(now) : now;
+    if (note) note.textContent = t("tuneResetDone");
+  };
+  if (c.reset) askRun(title, c.reset(), t("tuneResetWhy"), function (line) { const ok = privJob(line, restored, c.level); if (note) note.textContent = ok ? t("tuneApplying") : t("tuneBusy"); });
+  else if (c.node) askOp(title, c.node + " = " + t("resetOne"), t("tuneResetWhy"), function () { gameOp("sysfs.restore", [opLevel(c.level), c.node], restored); if (note) note.textContent = t("tuneApplying"); });
 }
 function tuneResetAll() {
   const note = document.getElementById("tunenote");
