@@ -1,4 +1,4 @@
-/* Core's four databases (2026-12-13): each owner on its own file, one writer and three readers each (kernel/db Pool), no
+/* Core's four databases (2026-12-13): each owner on its own file, one writer and half the CPUs (3 to 6) as readers each (kernel/db Pool), no
    global lock left, writes grouped on the right database, the old file split once and kept, and a page never waits long
    for a search. The pool and the split themselves are JVM-tested (PoolTest, SplitTest); this checks the phone side.
    node tools/check/test_stations.js library/mind */
@@ -19,7 +19,7 @@ for (const [st, db] of Object.entries(owner)) {
   ok(mine.length > 0 && mine.every(([, s]) => new RegExp("AndroidDb\\.get\\([a-zA-Z]+, Split\\." + db + "\\)").test(s)), st + " opens only its own database (" + db.toLowerCase() + ")");
 }
 const adb = R("library/mind/src/android/java/com/meridian/core/mind/AndroidDb.java");
-ok(/PRAGMA journal_mode=WAL/.test(adb) && /PRAGMA busy_timeout=5000/.test(adb) && /PRAGMA query_only=1/.test(adb) && /READERS = 3/.test(adb), "each file: WAL, a busy timeout, three readers that cannot write");
+ok(/PRAGMA journal_mode=WAL/.test(adb) && /PRAGMA busy_timeout=5000/.test(adb) && /PRAGMA query_only=1/.test(adb) && /READERS = Pool\.readerCount\(Runtime\.getRuntime\(\)\.availableProcessors\(\)\)/.test(adb), "each file: WAL, a busy timeout, readers sized from the CPUs that cannot write");
 ok(/full \? "PRAGMA synchronous=FULL" : "PRAGMA synchronous=NORMAL"/.test(adb) && /Split\.LEDGER\.equals\(name\)\)\);/.test(adb), "synchronous NORMAL, the ledger FULL");
 ok(/renameTo\(new File\(dir, BACKUP \+ ext\)\)/.test(adb) && /return "legacy: "/.test(adb) && /drop\(new File\(dir, Split\.file\(name\)\)\)/.test(adb), "the old file is split once and kept; a failed split leaves it in use and removes the new files");
 const api = R("library/mind/src/android/java/com/meridian/core/mind/MindApi.java");
