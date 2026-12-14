@@ -97,7 +97,7 @@
         if (!withSig.length) return Promise.resolve({ status: "NOT TESTED", evidence: "NONE", detail: ix.all.length + " phone cards, but none names a symptom that can be searched for in a log.", log: "" });
         var X = W.MeridianExec, lv = W.MeridianCap ? W.MeridianCap.level() : "none";
         if (!X || lv === "none") return Promise.resolve({ status: "BLOCKED", evidence: "NONE", detail: "Needs Meridian Core's helper (the shell user) to read the phone's logs.", log: "" });
-        return X.runP("logcat -d -b all 2>/dev/null | tail -n 8000; echo __DM; dmesg 2>/dev/null | tail -n 3000; echo __GP; getprop", "shell").then(function (r) {
+        return X.opP("logs.collect", []).then(function (r) {
           if (r.via === "none") return { status: "BLOCKED", evidence: "NONE", detail: r.why, log: "" };
           var hay = String(r.out || "").toLowerCase(), hits = [], when = Date.now();
           withSig.forEach(function (e) { var s = e.sigs.filter(function (g) { return hay.indexOf(g.toLowerCase()) >= 0; })[0]; if (s) { hits.push({ e: e, s: s }); mark(e.id, { at: when, found: s }); } else { var old = seen()[e.id]; if (old && old.found) mark(e.id, { at: when, found: "", was: old.found }); } });

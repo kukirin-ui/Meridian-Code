@@ -3414,7 +3414,6 @@ function pwBenchSet(v) {
     : 'if [ -f ' + f + ' ]; then read p m < ' + f + '; if [ "$p" = null ] || [ -z "$p" ]; then settings delete system peak_refresh_rate; else settings put system peak_refresh_rate $p; fi; if [ "$m" = null ] || [ -z "$m" ]; then settings delete system min_refresh_rate; else settings put system min_refresh_rate $m; fi; rm -f ' + f + '; fi; svc power stayon false\n')
     + PW_BENCH_READ + '\n';
 }
-const PW_GPUINFO = 'dumpsys gpu 2>/dev/null | head -n 45; echo "== properties =="; getprop | grep -iE "vulkan|ro.hardware.egl|ro.board.platform|sgpu|xclipse"';
 Object.keys(PW_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] || {}, PW_I18N[l]); });
 /* ---- no-root clock profiles (Samsung/Android settings, measured), heat guard v2, prime core ---- */
 const PROF_I18N = {
@@ -3570,6 +3569,9 @@ function coreAsync(kind, script, cb) {
 }
 try { if (window.MeridianAsync) MeridianAsync.state(); } catch (e) { }
 function phoneCoreUp() { if (window.MeridianAsync) { try { return Number(MeridianAsync.state()) === 1; } catch (e) { } } try { return Number(MeridianCoreLink.coreState()) === 1; } catch (e) { return false; } }
+function phoneOp(op, args, done) {   /* one of Core's typed operations (Ops.java): a name and arguments, never a script */
+  MeridianExec.op(op, args, function (r) { if (r.via === "none") { done(null); return; } done(r.out + (r.err ? "\n" + r.err : "")); });
+}
 function phoneRun(script, done) {   /* the suite's one privileged path (MeridianExec, Core's helper) */
   MeridianExec.run(String(script || ""), "shell", function (r) { if (r.via === "none") { done(null); return; } done(r.out + (r.err ? "\n" + r.err : "")); });
 }
@@ -3765,7 +3767,7 @@ function bindPhone() {
   document.querySelectorAll("[data-phread]").forEach(function (b) { b.onclick = function () { phRead(b.getAttribute("data-phread")); }; });
   document.querySelectorAll("[data-phapply]").forEach(function (b) { b.onclick = function () { phApply(b.getAttribute("data-phapply")); }; });
   const gi = document.getElementById("phgpuread");
-  if (gi) gi.onclick = function () { phoneRun(PW_GPUINFO, function (o) { const el = document.getElementById("phgpuinfo"); if (el) el.textContent = o == null ? t("phFail") : (o.trim() || "—"); }); };
+  if (gi) gi.onclick = function () { phoneOp("gpu.info", [], function (o) { const el = document.getElementById("phgpuinfo"); if (el) el.textContent = o == null ? t("phFail") : (o.trim() || "—"); }); };
   const cp = document.getElementById("phadbcopy");
   if (cp) cp.onclick = function () { try { MeridianPhone.clip(PH_ADB); } catch (e) {} try { toast(t("phCopied")); } catch (e) {} };
   if (phoneCoreUp()) phoneControls().forEach(function (c) { if (c.read) phRead(c.id); });
