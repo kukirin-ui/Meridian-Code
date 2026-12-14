@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
  * <li>sysfs.write LEVEL PATH VALUE: keeps the original (once) in $HOME/.meridian/tuning-orig, writes, reads back
  *     ("NOW=..."; "MERIDIAN_REFUSED PATH" when the kernel kept another value).</li>
  * <li>sysfs.restore LEVEL PATH: puts the kept original back, after checking it is a plain value.</li>
+ * <li>tune.probe: Gaming's tuning scan (CPU policies, the GPU and its nodes, thermal, zram, SoC), read only.</li>
  * </ul>
  * LEVEL is "shell" (Core's helper, the shell user) or "root" (through su on a rooted phone). A path must be absolute,
  * under /sys/ or /proc/sys/, made of [A-Za-z0-9_.,:@+-] segments without "." or "..", and still under those roots after
@@ -50,6 +51,15 @@ public final class Ops {
     static final String HOME = "for d in /data/local/tmp /sdcard; do if mkdir -p \"$d/.meridian\" 2>/dev/null && [ -w \"$d/.meridian\" ]; then HOME=$d; break; fi; done\n";
     static final String ORIG = "O=\"$HOME/.meridian/tuning-orig\"; if [ -z \"$HOME\" ] || [ \"$HOME\" = / ] || ! mkdir -p \"$O\" 2>/dev/null || [ ! -w \"$O\" ]; then echo \"MERIDIAN_NOACCESS\"; echo \"CORE_WHY=no writable folder to keep the original values\"; exit 1; fi\n";
 
+    /* Gaming's tuning scan, as the page built it before it moved here (read only: cat, getprop, cmd thermalservice) */
+    static final String PROBE = "echo TUNE_BEGIN\nr=0; [ -x \"$HOME/rish\" ] && r=1; command -v rish >/dev/null 2>&1 && r=1\nu=0; [ \"$(timeout 5 su -c \"id -u\" 2>/dev/null)\" = 0 ] && u=1\necho \"ACCESS|rish=$r|su=$u\"\nfor p in /sys/devices/system/cpu/cpufreq/policy*; do [ -d \"$p\" ] || continue; i=${p##*/policy};\n  echo \"CPU|$i|gov=$(cat $p/scaling_governor 2>/dev/null)|govs=$(cat $p/scaling_available_governors 2>/dev/null)|max=$(cat $p/scaling_max_freq 2>/dev/null)|min=$(cat $p/scaling_min_freq 2>/dev/null)|cur=$(cat $p/scaling_cur_freq 2>/dev/null)|freqs=$(cat $p/scaling_available_frequencies 2>/dev/null)\"; done\nif [ -d /sys/kernel/gpu ]; then\n  if [ -e /sys/kernel/gpu/sgpu_dgs_enable ] || [ -e /sys/kernel/gpu/sgpu_ifpo_disable ]; then echo \"GPUKIND|sgpu\"; else echo \"GPUKIND|mali\"; fi\n  echo \"GPU|path=/sys/kernel/gpu|gnode=gpu_governor|minnode=gpu_min_clock|maxnode=gpu_max_clock|curnode=gpu_clock|div=1000|gov=$(cat /sys/kernel/gpu/gpu_governor 2>/dev/null)|govs=$(cat /sys/kernel/gpu/gpu_available_governor 2>/dev/null)|min=$(cat /sys/kernel/gpu/gpu_min_clock 2>/dev/null)|max=$(cat /sys/kernel/gpu/gpu_max_clock 2>/dev/null)|cur=$(cat /sys/kernel/gpu/gpu_clock 2>/dev/null)|freqs=$(cat /sys/kernel/gpu/gpu_freq_table 2>/dev/null)\"\n  for x in gpu_cl_boost_disable sgpu_dgs_enable sgpu_ifpo_disable; do [ -e /sys/kernel/gpu/$x ] && echo \"GPUX|$x|$(cat /sys/kernel/gpu/$x 2>/dev/null)\"; done\nelif [ -d /sys/class/kgsl/kgsl-3d0 ]; then echo \"GPUKIND|adreno\"\n  echo \"GPU|path=/sys/class/kgsl/kgsl-3d0/devfreq|gnode=governor|minnode=min_freq|maxnode=max_freq|curnode=/sys/class/kgsl/kgsl-3d0/gpuclk|div=1000000|gov=$(cat /sys/class/kgsl/kgsl-3d0/devfreq/governor 2>/dev/null)|govs=$(cat /sys/class/kgsl/kgsl-3d0/devfreq/available_governors 2>/dev/null)|min=$(cat /sys/class/kgsl/kgsl-3d0/devfreq/min_freq 2>/dev/null)|max=$(cat /sys/class/kgsl/kgsl-3d0/devfreq/max_freq 2>/dev/null)|cur=$(cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null)|freqs=$(cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies 2>/dev/null)\"\nelse g=$(ls -d /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali* /sys/class/devfreq/*g3d* 2>/dev/null | head -1);\n  if [ -n \"$g\" ]; then echo \"GPUKIND|devfreq\"; echo \"GPU|path=$g|gnode=governor|minnode=min_freq|maxnode=max_freq|curnode=$g/cur_freq|div=1000000|gov=$(cat $g/governor 2>/dev/null)|govs=$(cat $g/available_governors 2>/dev/null)|min=$(cat $g/min_freq 2>/dev/null)|max=$(cat $g/max_freq 2>/dev/null)|cur=$(cat $g/cur_freq 2>/dev/null)|freqs=$(cat $g/available_frequencies 2>/dev/null)\"; else echo \"GPUKIND|none\"; fi\nfi\necho \"THERMAL|$(cmd thermalservice 2>/dev/null | head -1)\"\necho \"ZRAM|$(cat /sys/block/zram0/disksize 2>/dev/null)\"\necho \"SOC|$(getprop ro.board.platform 2>/dev/null) $(getprop ro.hardware 2>/dev/null)\"\necho TUNE_END";
+
+    /**
+     * The one place a checked value is written to a checked sysfs or /proc/sys path: an echo through R (the path and the
+     * value already passed sysPath and value). When Core's helper gets a typed write request, this method is the change.
+     */
+    static String write(String path, String value) { return "R 'echo " + value + " > " + path + "'\n"; }
+
     /** The command for op with args, called by caller (its package); throws Rejected for anything not accepted. */
     public static String command(String op, String[] args, String caller, Canon canon) {
         if (op == null) throw new Rejected("no operation");
@@ -58,6 +68,7 @@ public final class Ops {
         switch (op) {
             case "gpu.info": count(op, a, 0, 0); return GPU_INFO;
             case "logs.collect": count(op, a, 0, 0); return LOGS;
+            case "tune.probe": count(op, a, 0, 0); return PROBE;
             case "pm.install": {
                 count(op, a, 1, 1);
                 if (caller == null || !PACKAGE.matcher(caller).matches()) throw new Rejected("pm.install: the caller is not an app");
@@ -74,7 +85,7 @@ public final class Ops {
                 String r = runner(a[0]), p = sysPath(a[1], canon), v = value(a[2]), k = key(p);
                 return r + HOME + ORIG
                     + "if [ ! -f \"$O/" + k + "\" ]; then R 'cat " + p + "' > \"$O/" + k + "\" 2>/dev/null; echo '" + k + " " + p + "' >> \"$O/.index\"; fi\n"
-                    + "R 'echo " + v + " > " + p + "'\n"
+                    + write(p, v)
                     + "n=$(R 'cat " + p + "' 2>/dev/null); echo \"NOW=$n\"; [ \"$n\" = '" + v + "' ] || echo 'MERIDIAN_REFUSED " + p + "'\n";
             }
             case "sysfs.restore": {

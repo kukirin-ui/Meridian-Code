@@ -24,6 +24,9 @@ public class OpsTest {
     @Test public void fixedOperationsTakeNoArguments() {
         assertTrue(run("gpu.info").startsWith("dumpsys gpu"));
         assertTrue(run("logs.collect").startsWith("logcat -d -b all"));
+        assertTrue(run("tune.probe").startsWith("echo TUNE_BEGIN\n") && run("tune.probe").endsWith("echo TUNE_END"));
+        assertFalse(run("tune.probe").contains(" > /sys") || run("tune.probe").contains("echo 1 >"));
+        assertThrows(Ops.Rejected.class, () -> run("tune.probe", "/sys/x"));
         assertThrows(Ops.Rejected.class, () -> run("gpu.info", "x"));
         assertThrows(Ops.Rejected.class, () -> run("logs.collect", "; reboot"));
     }
@@ -55,7 +58,8 @@ public class OpsTest {
         String c = run("sysfs.write", "root", "/sys/kernel/gpu/gpu_max_clock", "800000");
         assertTrue(c.startsWith("R(){ su -c \"$1\"; }\n"));
         assertTrue(c.contains("R 'cat /sys/kernel/gpu/gpu_max_clock' > \"$O/_sys_kernel_gpu_gpu_max_clock\""));
-        assertTrue(c.contains("R 'echo 800000 > /sys/kernel/gpu/gpu_max_clock'"));
+        assertTrue(c.contains(Ops.write("/sys/kernel/gpu/gpu_max_clock", "800000")));
+        assertEquals("R 'echo 800000 > /sys/kernel/gpu/gpu_max_clock'\n", Ops.write("/sys/kernel/gpu/gpu_max_clock", "800000"));
         assertTrue(c.contains("echo 'MERIDIAN_REFUSED /sys/kernel/gpu/gpu_max_clock'"));
         assertTrue(run("sysfs.write", "shell", "/proc/sys/vm/swappiness", "60").startsWith("R(){ sh -c \"$1\"; }\n"));
         assertThrows(Ops.Rejected.class, () -> run("sysfs.write", "admin", "/proc/sys/vm/swappiness", "60"));
