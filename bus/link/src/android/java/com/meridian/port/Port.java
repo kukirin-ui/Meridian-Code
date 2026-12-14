@@ -2,6 +2,7 @@ package com.meridian.port;
 
 import android.content.Context;
 import android.content.Intent;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
@@ -16,18 +17,19 @@ import java.lang.ref.WeakReference;
  * Attached in each MainActivity.onCreate (tools/build-app.sh compiles it into all four apps).
  */
 public final class Port {
+    private static final String TAG = "MeridianPort";
     private static WeakReference<WebView> web = new WeakReference<WebView>(null);
 
     public static void attach(WebView w) {
         web = new WeakReference<WebView>(w);
-        try { Crash.start(w.getContext()); } catch (Throwable t) { }   /* 3.0.00: why the app stopped, shown in the app (see Crash) */
-        try { w.addJavascriptInterface(new Port(), "MeridianImport"); } catch (Throwable t) { }
-        try { w.addJavascriptInterface(new Data(w), "MeridianData"); } catch (Throwable t) { }   /* Core's shared data */
-        try { w.addJavascriptInterface(new Work(w), "MeridianWork"); } catch (Throwable t) { }   /* Core's work service */
-        try { w.addJavascriptInterface(new Cloud(w), "MeridianCloud"); } catch (Throwable t) { }   /* online models, through Chat */
-        try { w.addJavascriptInterface(new Update(w), "MeridianUpdate"); } catch (Throwable t) { }   /* the whole family from the release */
-        try { w.addJavascriptInterface(new Net(w), "MeridianNet"); } catch (Throwable t) { }   /* 3.0.00: this app's internet switch */
-        try { w.addJavascriptInterface(new Web(w), "MeridianWeb"); } catch (Throwable t) { }   /* 3.0.00: https pages over the app (Custom Tab) */
+        try { Crash.start(w.getContext()); } catch (Throwable t) { Log.w(TAG, "the crash report could not start", t); }   /* 3.0.00: why the app stopped, shown in the app (see Crash) */
+        try { w.addJavascriptInterface(new Port(), "MeridianImport"); } catch (Throwable t) { Log.w(TAG, "window.MeridianImport not attached", t); }
+        try { w.addJavascriptInterface(new Data(w), "MeridianData"); } catch (Throwable t) { Log.w(TAG, "window.MeridianData not attached", t); }   /* Core's shared data */
+        try { w.addJavascriptInterface(new Work(w), "MeridianWork"); } catch (Throwable t) { Log.w(TAG, "window.MeridianWork not attached", t); }   /* Core's work service */
+        try { w.addJavascriptInterface(new Cloud(w), "MeridianCloud"); } catch (Throwable t) { Log.w(TAG, "window.MeridianCloud not attached", t); }   /* online models, through Chat */
+        try { w.addJavascriptInterface(new Update(w), "MeridianUpdate"); } catch (Throwable t) { Log.w(TAG, "window.MeridianUpdate not attached", t); }   /* the whole family from the release */
+        try { w.addJavascriptInterface(new Net(w), "MeridianNet"); } catch (Throwable t) { Log.w(TAG, "window.MeridianNet not attached", t); }   /* 3.0.00: this app's internet switch */
+        try { w.addJavascriptInterface(new Web(w), "MeridianWeb"); } catch (Throwable t) { Log.w(TAG, "window.MeridianWeb not attached", t); }   /* 3.0.00: https pages over the app (Custom Tab) */
     }
 
     @JavascriptInterface

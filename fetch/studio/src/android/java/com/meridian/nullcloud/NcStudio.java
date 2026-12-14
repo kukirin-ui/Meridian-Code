@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -74,7 +75,7 @@ public final class NcStudio {
     }
 
     public static void attach(WebView w) {
-        try { w.addJavascriptInterface(new NcStudio(w), "MeridianStudio"); } catch (Throwable t) { }
+        try { w.addJavascriptInterface(new NcStudio(w), "MeridianStudio"); } catch (Throwable t) { Log.w("MeridianStudio", "window.MeridianStudio not attached", t); }
     }
 
     /* ---------------------------------------------------------------- 3.0.00: the Morning Radar (NcRadar) */
