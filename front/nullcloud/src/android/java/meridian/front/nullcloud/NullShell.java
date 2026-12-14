@@ -22,7 +22,7 @@ public final class NullShell implements ShellApp {
 
     public void attach(Activity act, WebView web) {
         MainActivity m = (MainActivity) act;
-        pool = Tasks.pool("nullcloud.bridge", BG_THREADS, BG_LINE);
+        pool = Tasks.take("nullcloud.bridge", BG_THREADS, BG_LINE);   /* one holder per screen */
         bridge = new NcBridge(act, m.page, pool.executor());
         phone = new NullPhone(act, web, m.page);
         web.addJavascriptInterface(bridge, "NC");
@@ -32,7 +32,9 @@ public final class NullShell implements ShellApp {
 
     public void resume(Activity act, WebView web) { }
     public void pause(Activity act, WebView web) { }
-    public void destroy(Activity act, WebView web) { if (pool != null) pool.stop(); }
+    /** this screen lets go; the pool stops only when no screen holds it (a new screen may have started first). APP is
+     *  one object for every screen, so each attach took one hold and each destroy gives one back on the same pool */
+    public void destroy(Activity act, WebView web) { if (pool != null) pool.release(); }
     public void activityResult(Activity act, int request, int result, Intent data) { NcBridge.onResult(act, request, result, data); }
     public void permissions(Activity act, int request, String[] perms, int[] grants) { NcBridge.onPerm(act, request, grants); }
 
