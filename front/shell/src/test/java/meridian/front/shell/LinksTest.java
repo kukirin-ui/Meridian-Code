@@ -8,6 +8,21 @@ import org.junit.Test;
 public final class LinksTest {
     @Test public void theOldNavGuardCasesAllPass() { assertEquals(0, LinksOld.run()); assertTrue(LinksOld.n > 50); }
 
+    @Test public void afterTheMoveFileAssetsAreNoLongerPages() {
+        String page = "file:///android_asset/www/index.html";
+        assertEquals(Links.ALLOW_IN_WEBVIEW, Links.decide(page));
+        try {
+            Links.moved(true);
+            assertEquals(Links.BLOCK, Links.decide(page));
+            assertEquals(Links.BLOCK, Links.decide("FILE:///android_asset/www/meridian-origin-move.html"));
+            assertEquals(Links.ALLOW_IN_WEBVIEW, Links.decide(AppAssets.START));
+            assertEquals(Links.OPEN_EXTERNAL, Links.decide("https://github.com/"));
+        } finally {
+            Links.moved(false);
+        }
+        assertEquals(Links.ALLOW_IN_WEBVIEW, Links.decide(page));
+    }
+
     @Test public void chatOpensOnlyItsSitesAndTheSupportMail() {
         assertTrue(Links.chatOpens("https://github.com/x"));
         assertTrue(Links.chatOpens(" https://en.wikipedia.org/wiki/X "));

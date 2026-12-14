@@ -11,13 +11,21 @@ import java.util.regex.Pattern;
  * <li>https://appassets.androidplatform.net/www/... stays in the WebView (the app's own pages since they left file://,
  *     AppAssets.path decides which); anything else on that host is dropped, never opened outside.</li>
  * <li>file:///android_asset/... stays in the WebView (the app's own pages until their stored data has moved, AssetOrigin),
- *     unless it has "..", an encoded dot or a backslash.</li>
+ *     unless it has "..", an encoded dot or a backslash. Once the move is done (moved(true)) it is dropped too: the
+ *     WebView serves android_asset even with file access off, and the old origin's storage is no longer the app's.</li>
  * <li>https://host... and mailto:... open in the browser or mail app only from the main frame after a user gesture.</li>
  * <li>Everything else is dropped: http (also 127.0.0.1), intent:, javascript:, data:, content:, blob:, about:, other file:, empty.</li>
  * </ul>
+ * Source: https://developer.android.com/reference/android/webkit/WebSettings#setAllowFileAccess(boolean) (file:///android_asset
+ * stays reachable when file access is off)
  */
 public final class Links {
     private Links() { }
+
+    private static volatile boolean moved;
+
+    /** The pages' stored data is on the asset origin now (OriginMove DONE): file: is no longer an app page. */
+    public static void moved(boolean done) { moved = done; }
 
     public static final int ALLOW_IN_WEBVIEW = 0;
     public static final int OPEN_EXTERNAL = 1;
@@ -46,6 +54,7 @@ public final class Links {
         if (s == null) return BLOCK;
         String low = s.toLowerCase(Locale.ROOT);
         if (low.startsWith("file:")) {
+            if (moved) return BLOCK;
             // scheme without case, the path exactly as the asset folder is named
             if (!s.startsWith("///android_asset/", 5)) return BLOCK;
             if (s.contains("..") || low.contains("%2e") || s.indexOf('\\') >= 0 || low.contains("%5c")) return BLOCK;

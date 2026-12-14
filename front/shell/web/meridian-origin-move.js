@@ -3,8 +3,10 @@
    window.MeridianOriginMove (AssetOrigin.Bridge, OriginMove.java) says which side this is:
      "export"  on file://: every localStorage item and every IndexedDB database (schema, then records) goes to Java,
                which stages it with its SHA-256;
-     "import"  on https: the staged entries are written here, then everything is read back and sent to Java, which
-               compares counts and hashes before the WebView's file access goes off.
+     "import"  on https: this origin is emptied first (what an earlier, abandoned import left must not mix in), the
+               staged entries are written, then everything is read back and sent to Java, which compares counts and
+               hashes before the WebView's file access goes off.
+   While it works the page calls alive() every few seconds, so Java's stall watch only fires when the page is stuck.
    Values move as text that turns back into the same value: strings, JSON data, Blob/File, ArrayBuffer and typed arrays.
    Any other value stops the move; the app then stays on the old origin with nothing lost.  All rights reserved. */
 (function (W) {
@@ -119,6 +121,22 @@
     }
   }
 
+  /* this origin emptied: every localStorage item and every IndexedDB database */
+  function wipe() {
+    W.localStorage.clear();
+    if (!IDB || typeof IDB.databases !== "function") return Promise.reject(new Error("this WebView cannot list its IndexedDB databases"));
+    return IDB.databases().then(function (list) {
+      return serial(list.map(function (d) { return d.name; }).filter(function (x) { return typeof x === "string" && x; }), function (name) {
+        return new Promise(function (ok, no) {
+          var r = IDB.deleteDatabase(name);
+          r.onsuccess = function () { ok(); };
+          r.onerror = function () { no(r.error || new Error("cannot delete " + name)); };
+          r.onblocked = function () { no(new Error(name + " is held open")); };
+        });
+      });
+    });
+  }
+
   /* the staged entries into this origin: localStorage items, then each database at its version with its records */
   function load() {
     var all = [], n = B.count(), i;
@@ -140,14 +158,16 @@
     });
   }
 
-  function say(e) { try { B.fail(String(e && e.message || e)); } catch (x) { } }
+  var beat = W.setInterval(function () { try { B.alive(); } catch (x) { } }, 5000);
+  function over() { W.clearInterval(beat); }
+  function say(e) { over(); try { B.fail(String(e && e.message || e)); } catch (x) { } }
   try {
     var mode = B.mode();
     if (mode === "export") {
       B.begin();
-      collect(function (k, s, key, v) { B.put(k, s, key, v); }).then(function (n) { B.end(n); }, say);
+      collect(function (k, s, key, v) { B.put(k, s, key, v); }).then(function (n) { over(); B.end(n); }, say);
     } else if (mode === "import") {
-      load().then(function () { B.checkBegin(); return collect(function (k, s, key, v) { B.check(k, s, key, v); }); }).then(function (n) { B.verify(n); }, say);
+      wipe().then(load).then(function () { B.checkBegin(); return collect(function (k, s, key, v) { B.check(k, s, key, v); }); }).then(function (n) { over(); B.verify(n); }, say);
     } else say("unknown move step " + mode);
   } catch (e) { say(e); }
 })(window);

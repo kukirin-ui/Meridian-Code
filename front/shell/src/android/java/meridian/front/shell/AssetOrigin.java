@@ -24,12 +24,18 @@ import java.util.Collections;
  * <p>
  * The move: the app's page meridian-origin-move.html (it runs meridian-origin-move.js) is opened first from
  * file:///android_asset/www/ (so it has the old origin's storage) to export, then from the asset origin to import and
- * read back; window.MeridianOriginMove exists only while it runs. If the page fails, stalls for STALL_MS or
- * the copy does not verify, the app opens on file:// as before and the move runs again at the next start.
+ * read back; window.MeridianOriginMove exists only while it runs. If the page fails, stalls for STALL_MS (the page sends
+ * alive() while it works) or the copy does not verify, the move is abandoned (OriginMove.abandon: back to EXPORT, staging
+ * dropped), the app opens on file:// as before, and the next start exports afresh. One OriginMove per process, and a
+ * new load() ends a move still running for an activity that is gone. Mixed content stays off (the WebView's default):
+ * a model server on this phone (http://127.0.0.1, localhost) is not mixed content, and http to other hosts is not
+ * allowed by the apps' network security config anyway.
  * Sources: https://developer.android.com/develop/ui/views/layout/webapps/load-local-content (appassets origin,
  * shouldInterceptRequest, setAllowFileAccess(false));
  * https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion;
- * https://developer.android.com/reference/android/webkit/WebSettings#setMixedContentMode(int)
+ * https://developer.android.com/reference/android/webkit/WebSettings#setMixedContentMode(int);
+ * https://www.w3.org/TR/mixed-content/#a-priori-authenticated-url (loopback is not mixed content);
+ * https://developer.android.com/privacy-and-security/security-config#CleartextTrafficPermitted
  */
 public final class AssetOrigin {
     private static final String TAG = "MeridianOrigin";
@@ -37,6 +43,9 @@ public final class AssetOrigin {
     private static final String OLD_BASE = "file:///android_asset/www/";
     private static final long STALL_MS = 30_000, TICK_MS = 5_000;
     private static final String PAGE = "meridian-origin-move.html";
+
+    private static OriginMove move;   // one per process (UI thread)
+    private static Run running;        // the move in progress, if any (UI thread)
 
     private AssetOrigin() { }
 
@@ -57,19 +66,18 @@ public final class AssetOrigin {
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
     }
 
-    /**
-     * Shows the app's page: on the asset origin with file access off once the move is done, else after the move.
-     * Pages on https may still reach a model server the user set on the local network over http (as they could from
-     * file://); their Content-Security-Policy keeps scripts to the page's own files.
-     */
+    /** Shows the app's page: on the asset origin with file access off once the move is done, else after the move. */
     public static void load(Activity a, WebView w) {
-        w.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        OriginMove move = new OriginMove(new MoveDir(new File(a.getFilesDir(), "origin-move")));
+        w.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (move == null) move = new OriginMove(new MoveDir(new File(a.getApplicationContext().getFilesDir(), "origin-move")));
+        if (running != null) { running.stop(); running = null; }
         if (move.settled() == OriginMove.Step.DONE) { open(w); return; }
-        new Run(a, w, move).start();
+        running = new Run(a, w, move);
+        running.start();
     }
 
     private static void open(WebView w) {
+        Links.moved(true);
         w.getSettings().setAllowFileAccess(false);
         w.loadUrl(AppAssets.START);
     }
@@ -84,6 +92,7 @@ public final class AssetOrigin {
         final Runnable watch = new Runnable() {
             @Override public void run() {
                 if (over) return;
+                if (gone()) { move.abandon(); stop(); return; }
                 if (SystemClock.uptimeMillis() - last > STALL_MS) failed("the move page stopped answering");
                 else ui.postDelayed(this, TICK_MS);
             }
@@ -126,7 +135,6 @@ public final class AssetOrigin {
         void failed(String why) {
             ui.post(() -> {
                 if (over) return;
-                if (move.step() == OriginMove.Step.EXPORT) move.exportFailed();
                 fallBack(why);
             });
         }
@@ -137,11 +145,19 @@ public final class AssetOrigin {
             over = true;
             ui.removeCallbacks(watch);
             w.removeJavascriptInterface(BRIDGE);
+            if (running == this) running = null;
         }
 
+        /** The move ends here. Already DONE (saved before something after it failed): the app opens on the asset origin,
+         *  never on file://, whose storage is no longer the one the app uses. Else the move is abandoned. */
         void fallBack(String why) {
             stop();
-            Log.w(TAG, "storage stays on file:// for this start (" + why + "); the move runs again at the next start");
+            if (move.abandon() == OriginMove.Step.DONE) {
+                Log.w(TAG, "the move was already done (" + why + "); opening " + AppAssets.ORIGIN);
+                if (!gone()) open(w);
+                return;
+            }
+            Log.w(TAG, "storage stays on file:// for this start (" + why + "); the move starts over at the next start");
             if (!gone()) w.loadUrl(OLD_BASE + "index.html");
         }
     }
@@ -168,5 +184,7 @@ public final class AssetOrigin {
         @JavascriptInterface public void check(String kind, String store, String key, String value) { guard(() -> { run.move.readBack(new OriginMove.Entry(kind, store, key, value)); return null; }); }
         @JavascriptInterface public void verify(int count) { guard(() -> { run.verified(run.move.verify(count)); return null; }); }
         @JavascriptInterface public void fail(String why) { run.failed("the move page: " + why); }
+        /** the page is still working (a long IndexedDB read or write between bridge calls) */
+        @JavascriptInterface public void alive() { run.touch(); }
     }
 }
