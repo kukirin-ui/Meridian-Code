@@ -25,7 +25,6 @@ needs first is written down, never implied by where it happens to sit.
     run            its program; exits 3 (NOTBUILT) until it is written
     check          0 = ready, anything else = not
     conf/ data/ log/
-    found/         the old code it recognized, copied untouched with where it came from (tools/harvest.py)
 
 What is connected, as of this note (docs/INVENTORY.md has every station's evidence; docs/OWNERSHIP.md who owns what):
 engine/router's `Ask` answers the pages' `engine.*` questions on Core's provider (`EngineApi`, installed by CoreApp):
@@ -64,5 +63,4 @@ The same job is done in two places today; each station's CONTEXT.md says which:
 
 ## Tools
 
-    python3 tools/harvest.py --old ../clean-meridian      refresh every found/ from the old code (fails on a piece it cannot find)
     python3 tools/check/check.py                                 check every station and rewrite ORDER

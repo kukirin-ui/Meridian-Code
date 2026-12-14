@@ -114,8 +114,6 @@ def cases(root):
         ("built with open work left", lambda: open(os.path.join(root, b, "TASK.md"), "w").write("# open work\n"), "built, but TASK.md"),
         ("built without its own rules", lambda: open(os.path.join(root, b, "RULES.md"), "w").write("# rules\n\n## Its own\n\nnothing yet\n"), "has no rules of its own"),
         ("built with a NOTBUILT check", lambda: open(os.path.join(root, b, "check"), "a").write('echo "NOTBUILT x"\n'), "still says NOTBUILT"),
-        ("a page ships a found/ copy", lambda: edit_json(os.path.join(root, "front", "core", "web", "assets.json"),
-                                                          lambda d: d["www"].update({"old.js": "library/pack/found/old.js"})), "ships a found/ reference copy"),
         ("a page needs a name nothing defines", lambda: open(os.path.join(root, KT), "a").write("\nfunction zzProbe() { return zzNoSuchName(); }\n"), "which nothing in the page defines"),
         ("a page reaches up into its app", lambda: open(os.path.join(root, KT), "a").write("\nfunction zzUp() { return paintPage(); }\n"), "which is wrong (upward)"),
         ("a page asks for a capability nobody hands in", lambda: open(os.path.join(root, KT), "a").write('\nfunction zzAsk() { return MeridianPage.need("app.go") && MeridianPage.need("zz.nothing"); }\n'), "not a capability in kernel/page CAPS"),
@@ -128,7 +126,6 @@ def cases(root):
         ("a stale atlas", lambda: edit_json(os.path.join(root, "bus", "organism", "conf", "atlas.json"), lambda d: d["areas"]["care"].update(what="changed")), "docs/ATLAS.md is stale"),
         ("a stale workflow filter", lambda: drop_line(os.path.join(root, ".github", "workflows", "gaming.yml"), "      - 'front/gaming/**'"), "ci_paths: out of date"),
         ("Kotlin in native/", lambda: write_file(os.path.join(root, "native", "crates", "x", "Bad.kt"), "class Bad\n"), "native/ holds no Kotlin"),
-        ("a found/ copy in native/", lambda: write_file(os.path.join(root, "native", "crates", "x", "found", "old.rs"), "fn old() {}\n"), "native/ holds no found/ copies"),
         ("an app builds the Rust core but its workflow sets up no Rust", lambda: rust_without_toolchain(root), "does not run sh tools/build/rust-toolchain.sh"),
     ]
 

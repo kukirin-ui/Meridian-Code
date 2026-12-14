@@ -12,7 +12,7 @@
    2. In the background (its own switch, off): after a local answer, one request asks the teacher for its own answer and
       a verdict; when the teacher's is better it is saved for that slot (outcome "teacher"). Never shown in the chat.
    3. Items for a slot (Adapters page): the teacher writes Q&A items in the library's form, saved to Download/meridian-qa;
-      Clean-Meridian's tools/qa_review.py checked them; Meridian-Code has no review tool for them yet (atlas/CARRIED.md: not now).
+      Clean-Meridian's tools/qa_review.py checked them; Meridian-Code has no review tool for them yet.
    Every request carries Settings' cost limit per turn (maxUsdPerTurn); nothing runs without an online seat with a key. */
 /* handed in to the lower parts of the page that ask for it (kernel/page CAPS) */
 MeridianPage.provide("app.busy", function () { return busy; });

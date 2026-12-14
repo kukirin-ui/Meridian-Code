@@ -14,37 +14,6 @@
   "kernel/page",
   "phone/elevation"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/gaming/android/smali/com/meridian/shell/Y.smali",
-   "symbols": [
-    "a",
-    "b",
-    "c",
-    "d",
-    "e",
-    "g",
-    "h"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/gaming/android/smali/com/meridian/shell/MainActivity$Deck.smali",
-   "symbols": [
-    "killApps",
-    "killTargets",
-    "killerList"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/gaming/android/smali/com/meridian/shell/X.smali",
-   "symbols": [
-    "compare"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

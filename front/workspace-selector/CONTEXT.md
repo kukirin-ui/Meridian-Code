@@ -8,7 +8,6 @@ The world the owner is working in; it changes what he edits, never where request
 
 - apps/chat/web/chat.js (workPort)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

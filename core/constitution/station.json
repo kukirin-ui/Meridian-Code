@@ -12,27 +12,6 @@
   "library/mind",
   "kernel/db"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Constitution.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Mind.java",
-   "symbols": [
-    "proof",
-    "verifyProof",
-    "coreProof",
-    "coreVerify",
-    "envNow"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "docs/constitution.json"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

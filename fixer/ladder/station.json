@@ -11,15 +11,6 @@
   "checks",
   "kernel/proof"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/parallel/web/meridian-diag.js",
-   "symbols": [
-    "UNDO_CMD"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

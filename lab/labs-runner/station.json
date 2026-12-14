@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "Work a phone cannot do, on GitHub, started by Parallel's Labs: a virtual Android phone booted and tested on the KVM runner, and the Android Common Kernel built for this phone's branch; each run's results.json comes back to Labs.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

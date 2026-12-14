@@ -10,30 +10,6 @@
   "engine/port-preset",
   "engine/start-port"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/port-windows.js",
-   "symbols": [
-    "SEM_DEF",
-    "semCfg",
-    "semModel",
-    "semFound",
-    "semScript",
-    "semWriteSoon",
-    "semStart",
-    "rerankScript",
-    "rerankVerdict"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "knowledge/pack/vector-search-server.py",
-   "symbols": [
-    "Reranker"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

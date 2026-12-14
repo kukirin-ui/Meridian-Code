@@ -10,7 +10,6 @@
   "words",
   "kernel/jscompat"
  ],
- "found": [],
  "from": {
   "repo": "clean-meridian",
   "path": "shared/web/meridian-knowledge.js",

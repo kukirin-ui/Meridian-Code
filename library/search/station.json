@@ -19,7 +19,6 @@
     "pack",
     "phone/termux-jobs"
   ],
-  "found": [],
   "from": {
     "repo": "clean-meridian",
     "path": "shared/web/meridian-knowledge.js",

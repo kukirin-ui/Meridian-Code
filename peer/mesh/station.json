@@ -13,35 +13,6 @@
  "web_after": [
   "kernel/page"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/peer/PeerMesh.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/peer/PeerMeshProtocol.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/peer/PeerModelTasks.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/peer/PeerModelTaskPolicy.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/app/meridian/core/bridge/CoreRuntime.kt"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/WorkService.java",
-   "symbols": [
-    "remoteModelFallback"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

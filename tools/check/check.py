@@ -2,14 +2,13 @@
 """Check every station and write each area's ORDER.
 
 A station is a folder with:
-    station.json   what it is (id, name, kind, state, purpose), what it needs first (after) and what it found in the old code
-    CONTEXT.md     the same in plain words: what the old code really does, inputs, outputs, open questions
+    station.json   what it is (id, name, kind, state, purpose) and what it needs first (after)
+    CONTEXT.md     the same in plain words: what it does, inputs, outputs, open questions
     RULES.md       what it must always and never do, and what checks each rule
     TASK.md        its open work, while it is not built
     run            its program (exit 3 = NOTBUILT while it is not written)
     check          says whether it is ready (0) or not
     conf/ data/ log/   its own settings, data and log, nobody else's
-    found/         the old code it recognized, set aside untouched (tools/harvest.py)
 
 The order: a station comes after every station named in its "after" ("name" in its own area, "area/name" in another
 area; a station of another area must exist, its order is that area's own). ORDER lists the stations so that each one follows
@@ -24,14 +23,14 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KINDS = {"service", "script", "converter", "store", "endpoint", "rule", "ui", "app"}
-STATES = {"found", "planned", "proposed", "merged", "built"}
+STATES = {"planned", "proposed", "merged", "built"}
 # every field a station.json may have; a new field is added here on purpose, so a typo ("aftre") is never silently ignored
-FIELDS = {"station", "area", "id", "name", "kind", "state", "purpose", "after", "found", "runs", "every_min", "repair", "manual",
+FIELDS = {"station", "area", "id", "name", "kind", "state", "purpose", "after", "runs", "every_min", "repair", "manual",
           "from", "test_with", "jvm_only", "android", "offers", "commands", "readings", "events", "parameters", "apk", "uses", "home",
           "termux_bundle", "into", "web_after"}
 RUNS = ("always", "on-demand", "daily", "weekly", "core-open", "dormant")
 # the only names a station folder may hold (build/ is Gradle's output and is not tracked)
-ALLOWED = {"script", "web", "station.json", "CONTEXT.md", "RULES.md", "TASK.md", "run", "check", "conf", "data", "log", "found", "src", "build",
+ALLOWED = {"script", "web", "station.json", "CONTEXT.md", "RULES.md", "TASK.md", "run", "check", "conf", "data", "log", "src", "build",
            "golden", "golden.js", "golden.py", "TRANSLATED.md", "test"}
 AREA_FILES = ("AGENTS.md", "RULES.md", "ROADMAP.md", "ORDER")
 
@@ -58,22 +57,11 @@ def main():
     # the secret shapes (core/secrets/conf/secret-rules.json) must match the page's and Core's generated copies
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "gensecrets.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # an app's page never ships a harvested reference copy: no assets.json entry may point into a found/ folder
-    for aj in sorted(glob.glob(os.path.join(ROOT, "*", "*", "web", "assets.json"))):
-        try:
-            txt = open(aj, encoding="utf-8").read()
-        except Exception:
-            continue
-        for mm in re.finditer(r'"([^"]*/found/[^"]*)"', txt):
-            errs.append(os.path.relpath(aj, ROOT) + ": ships a found/ reference copy: " + mm.group(1))
     # the pages' hidden coupling (docs/JS_COUPLING.md): no new undeclared call between stations' page code, and the list only shrinks
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "jsdeps.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # the page's SoC presets are what hardware/cpu-clusters/conf/soc-presets.json gives (tools/gen/gensoc.py)
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "gensoc.py"), "--check"], capture_output=True, text=True)
-    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # every old smali class's constants are held by the new code, or the class is listed as not carried over with why (tools/smalimap.py)
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "smalimap.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # Aurora's manual and her list of every station are what the stations and docs/manual give today (tools/gen/manual.py)
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "manual.py"), "--check"], capture_output=True, text=True)
@@ -103,13 +91,11 @@ def main():
     # Core's Boot list: the same port.json, preset.env, model.json and jobs.json the stations own
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build", "topology_assets.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
-    # native/: the Rust workspace, the one top-level folder that is code but no area; no reference copies and no Kotlin
+    # native/: the Rust workspace, the one top-level folder that is code but no area; no Kotlin
     nat = os.path.join(ROOT, "native")
     if os.path.isdir(nat):
         for dp, dn, fn in os.walk(nat):
             dn[:] = [d for d in dn if d != "target" or dp != nat]   # cargo's own output
-            for d in dn:
-                if d == "found": errs.append(os.path.relpath(os.path.join(dp, d), ROOT) + ": native/ holds no found/ copies")
             for f in fn:
                 if f.endswith((".kt", ".kts")): errs.append(os.path.relpath(os.path.join(dp, f), ROOT) + ": native/ holds no Kotlin")
     # each app's workflow builds again only when one of its own inputs changes (.github/workflows/<app>.yml on.push.paths)
@@ -183,7 +169,7 @@ def main():
             if m.get("kind") not in KINDS:
                 errs.append(where + ": kind must be one of " + ", ".join(sorted(KINDS)))
             if m.get("runs") not in RUNS:
-                errs.append(where + ": runs must be one of " + ", ".join(RUNS) + " (python3 tools/organism.py --apply)")
+                errs.append(where + ": runs must be one of " + ", ".join(RUNS))
             if not isinstance(m.get("every_min"), int) or m.get("every_min") < 0:
                 errs.append(where + ": every_min must be a whole number of minutes, 0 or more")
             elif m.get("runs") in ("daily", "weekly") and m.get("every_min") == 0:
@@ -231,8 +217,6 @@ def main():
             for sub in ("conf", "data", "log"):
                 if not os.path.isdir(os.path.join(d, sub)):
                     errs.append(where + ": " + sub + "/ missing")
-            if m.get("found") and not os.path.isdir(os.path.join(d, "found")):
-                errs.append(where + ": found/ missing (run tools/harvest.py)")
             st[name] = m
         for name, m in st.items():
             for fld in ("after", "web_after"):
@@ -269,7 +253,7 @@ def main():
     owner = {}
     for _, ap in areas():
         for dp, dn, fn in os.walk(ap):
-            if "/build" in dp or "/test/" in dp + "/" or "/found" in dp: continue
+            if "/build" in dp or "/test/" in dp + "/": continue
             for f in fn:
                 if not f.endswith(".java"): continue
                 path = os.path.join(dp, f); i = path.find("/java/")

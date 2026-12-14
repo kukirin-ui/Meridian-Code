@@ -17,7 +17,6 @@
   "kernel/page",
   "library/search"
  ],
- "found": [],
  "from": {
   "repo": "clean-meridian",
   "path": "apps/parallel/web/meridian-repair.js",

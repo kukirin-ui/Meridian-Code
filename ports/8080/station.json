@@ -10,26 +10,6 @@
   "engine/port-preset",
   "engine/start-port"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/moe.js",
-   "symbols": [
-    "gb",
-    "st",
-    "info",
-    "kvMB",
-    "parse",
-    "probe",
-    "tier",
-    "fit",
-    "masterModel",
-    "active",
-    "route",
-    "failed"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

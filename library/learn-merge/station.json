@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "Every day, in Termux, merges what the family learned in use (Core's exports in Download/meridian-train) into the training data in ~/.meridian/data/library-learn-merge/train: passed work only, no secrets, no row twice, a slot's new version only past its minimum; no repository clone is needed.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

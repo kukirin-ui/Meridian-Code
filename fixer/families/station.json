@@ -9,21 +9,6 @@
  "after": [
   "evidence"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/parallel/web/meridian-diag.js",
-   "symbols": [
-    "register",
-    "classify",
-    "ctxFor"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/parallel/web/meridian-diag-methods.js"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

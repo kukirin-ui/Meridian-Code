@@ -8,7 +8,6 @@ The model files on the phone: found, added, moved, sized; embedding and reranker
 
 - apps/chat/web/chat.js (meshPath, isEmbeddingModel, meshModels, meshName, scanModels, addModel, xferModel, autoSizeNext)
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 

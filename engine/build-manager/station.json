@@ -15,56 +15,6 @@
   "kernel/page",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/tweaks-pro.js",
-   "symbols": [
-    "launch",
-    "parse",
-    "compare",
-    "cmpModel"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/ports-page.js",
-   "symbols": [
-    "buildLog",
-    "bline",
-    "act",
-    "take"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/tweaks-pro.js",
-   "symbols": [
-    "all",
-    "cfg",
-    "problems",
-    "packages",
-    "cmakeArgs",
-    "script"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/ports-page.js",
-   "symbols": [
-    "dir",
-    "env",
-    "profile",
-    "setProfile",
-    "buildCfg",
-    "key",
-    "ensure",
-    "writeEnsure",
-    "statusScript",
-    "parse"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

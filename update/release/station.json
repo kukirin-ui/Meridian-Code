@@ -7,12 +7,6 @@
  "state": "built",
  "purpose": "Version and hash rules every family install checks: only a newer version, only the bytes that were announced.",
  "after": [],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/app/meridian/core/update/ReleasePolicy.java"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

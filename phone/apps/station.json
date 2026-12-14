@@ -12,30 +12,6 @@
  "web_after": [
   "front/chat-kit"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
-   "symbols": [
-    "appInstalled",
-    "open",
-    "openApp",
-    "openDeviceSettings"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/U.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/O.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/T.smali"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

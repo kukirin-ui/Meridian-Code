@@ -12,15 +12,6 @@
   "engine/port-preset",
   "chat-kit"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/chat.js",
-   "symbols": [
-    "workPort"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

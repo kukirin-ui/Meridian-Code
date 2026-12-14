@@ -12,51 +12,6 @@
   "kernel/json",
   "bus/ports"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Maintenance.java",
-   "symbols": [
-    "Finding",
-    "autoAllowed",
-    "summary",
-    "look",
-    "repairScore",
-    "beatFindings",
-    "recentErrors",
-    "errors",
-    "seenKey",
-    "stillShown",
-    "FIX_TEXT",
-    "stepOf",
-    "searchVerdict",
-    "plainWhy",
-    "STILL_LOADING",
-    "OFF",
-    "MAX_AUTO_PER_DAY"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/MaintRules.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Recovery.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Roster.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Health.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "shared/java/port/com/meridian/port/Crash.java"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

@@ -11,36 +11,6 @@
   "kernel/jscompat",
   "kernel/json"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/parallel/web/meridian-diag-fix.js",
-   "symbols": [
-    "locations",
-    "matchFile",
-    "indentOf",
-    "blank",
-    "kind",
-    "blockFrom",
-    "enclosing",
-    "defRe",
-    "calls",
-    "addSeg",
-    "merge",
-    "count",
-    "hitsOf",
-    "makeSlice",
-    "namedLines",
-    "outputLines",
-    "mainLine",
-    "fileOf",
-    "headName",
-    "defsOf",
-    "regionsFor",
-    "numbered"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

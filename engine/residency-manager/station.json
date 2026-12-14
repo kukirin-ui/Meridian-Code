@@ -20,37 +20,6 @@
   "kernel/page",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/Residency.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/work/WorkService.java",
-   "symbols": [
-    "WAKING",
-    "wake",
-    "wakeWait"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/chat.js",
-   "symbols": [
-    "fwTable",
-    "fwPorts",
-    "fwOf",
-    "fwState",
-    "fwSet",
-    "fwIdleScript",
-    "IDLE_WATCH",
-    "fwWatch",
-    "fwAlone",
-    "wakeWrite"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

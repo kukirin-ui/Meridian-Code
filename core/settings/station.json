@@ -11,21 +11,6 @@
   "library/mind",
   "bus/ports"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Suite.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Mind.java",
-   "symbols": [
-    "suiteState",
-    "netAllowed",
-    "suiteJson"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

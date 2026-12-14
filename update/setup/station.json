@@ -13,24 +13,6 @@
   "core/work",
   "bus/ports"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "shared/java/port/com/meridian/port/Update.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/setup/MeridianSetup.kt"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "tools/termux/meridian-setup.sh"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "tools/termux/models.json"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

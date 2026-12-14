@@ -11,24 +11,6 @@
   "kernel/jscompat",
   "kernel/json"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/parallel/web/meridian-diag-fix.js",
-   "symbols": [
-    "modelProfile",
-    "metricRead",
-    "metricWrite",
-    "modelName",
-    "modelKey",
-    "recordModelOutcome",
-    "calibrationRow",
-    "calibration",
-    "taskComplexity",
-    "recommendModels"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

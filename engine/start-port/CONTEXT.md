@@ -43,7 +43,7 @@ flags against its build's --help before it is saved, sleeping when idle.
 ## The one start (2026-12-08)
 
 The old Chat started llama-server from seven places (meshScript, roleScript, startDetached, the residency watcher, the port
-windows' semScript, ports-page ensure, live-gadget; see atlas/DUPLICATES-chat.txt). This script is the one start; those
+windows' semScript, ports-page ensure, live-gadget; see the duplicate list kept during the move, removed on 2026-12-14). This script is the one start; those
 places are to call it. What the old meshScript did that this did not, taken over:
 - the architecture check (3.0.33): ARCH_UNKNOWN when the port's build does not know the file's architecture;
 - the adapters: LORA in the preset (absolute .gguf paths), loaded unapplied, every one at scale 0 after the start,

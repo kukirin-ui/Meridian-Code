@@ -12,20 +12,6 @@
  "web_after": [
   "bus/ports"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/elevation/src/main/java/com/meridian/core/elevation/Elevation.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/elevation/src/main/aidl/com/meridian/core/elevation/IElevationService.aidl"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/elevation/src/main/cpp/spake2_jni.cpp"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

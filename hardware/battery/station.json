@@ -7,22 +7,6 @@
  "state": "built",
  "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): battery.",
  "after": [],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
-   "symbols": [
-    "batteryTemp"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/SysRead.smali",
-   "symbols": [
-    "batteryTemp"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

@@ -15,44 +15,6 @@
   "front/chat-kit",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/Bergamot.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/Lang.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/LangPack.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/LangProvider.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/lang/LangText.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/assets/lang/glossary.tsv"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "tools/translator/CMakeLists.txt"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "tools/translator/build.sh"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "tools/translator/meridian_lang.cpp"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

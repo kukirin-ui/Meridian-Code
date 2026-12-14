@@ -13,23 +13,6 @@
   "kernel/page",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "knowledge/pack/vector-search-server.py",
-   "symbols": [
-    "Index"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "knowledge/pack/vector-search-server.py",
-   "symbols": [
-    "Handler",
-    "main"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

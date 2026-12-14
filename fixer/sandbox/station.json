@@ -13,7 +13,6 @@
   "kernel/page",
   "library/mind"
  ],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

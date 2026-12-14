@@ -7,7 +7,6 @@
  "state": "built",
  "purpose": "Gaming's bench: the CPU, GPU and memory runs with the heat stop (GamingBench), and the bench card's signature in the Android key store (BenchKey). Moved from front/gaming unchanged.",
  "after": [],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

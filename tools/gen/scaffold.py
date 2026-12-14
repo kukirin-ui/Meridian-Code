@@ -27,7 +27,7 @@ SKIP = ("tools", "gradle", "build", "atlas", "native")
 ALL_RULES = [
     ("Uses only the stations named in `after` in station.json.", "Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (import scan, not written yet)."),
     ("Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.", "tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end)."),
-    ("The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.", "tools/coverage.py and this station's tests."),
+    ("The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.", "this station's tests."),
 ]
 KIND_RULES = {
     "store": ("Every read and write of its data goes through this station; nobody else opens its files or tables.", "not checked yet."),

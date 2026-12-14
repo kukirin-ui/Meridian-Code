@@ -9,7 +9,6 @@
  "after": [
   "phone/net-switch"
  ],
- "found": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

@@ -16,60 +16,6 @@
   "phone/net-switch",
   "phone/termux-jobs"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/a/g.smali",
-   "symbols": [
-    "n",
-    "f",
-    "h",
-    "j",
-    "l",
-    "m",
-    "e",
-    "g",
-    "p",
-    "q",
-    "b",
-    "k"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/a/e.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/a/f.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/a/c.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/a/d.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/J.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/K.smali"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/android/smali/com/meridian/shell/MainActivity$Deck.smali",
-   "symbols": [
-    "hfSearch",
-    "hfFiles",
-    "hfDir",
-    "hfNetBlocked"
-   ]
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

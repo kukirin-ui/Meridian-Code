@@ -13,28 +13,6 @@
  "web_after": [
   "kernel/page"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/data/PortRules.java",
-   "symbols": [
-    "check",
-    "checkKey",
-    "validate",
-    "envelope",
-    "seqOf"
-   ]
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/data/FamilyDataProvider.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "docs/ports.json",
-   "json": "ports"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

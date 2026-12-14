@@ -14,24 +14,6 @@
   "care/survival",
   "care/maintenance"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/Refresh.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/core/android/core/src/main/java/com/meridian/core/mind/RefreshReceiver.java"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "docs/history/releases.json"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "docs/manual/manual.json"
-  }
- ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",

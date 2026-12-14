@@ -10,24 +10,6 @@
   "engine/port-preset",
   "engine/start-port"
  ],
- "found": [
-  {
-   "repo": "clean-meridian",
-   "path": "knowledge/pack/scripts/search-up.sh"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/search-model.js"
-  },
-  {
-   "repo": "clean-meridian",
-   "path": "apps/chat/web/port-windows.js",
-   "symbols": [
-    "embedScript",
-    "embedVerdict"
-   ]
-  }
- ],
  "runs": "core-open",
  "every_min": 10,
  "repair": "search",

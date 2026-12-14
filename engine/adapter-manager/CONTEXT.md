@@ -9,7 +9,6 @@ LoRA adapters per base model: which files belong to a model, which adapter a req
 - apps/chat/web/chat.js (adapterBaseKey, adapterOwner, meshAdapters, adapterRecency, meshAdapterSet, adapterSwapLater, loraFor, turnRole)
 - shared/web/meridian-adapters.js
 
-The pieces are copied, untouched, into found/ (tools/harvest.py).
 
 ## What the code really does
 
