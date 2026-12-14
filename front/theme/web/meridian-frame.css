@@ -12,7 +12,6 @@
    html.mfx-q:root body … !important (mfx-design.js, injected later) and the pages' own rules. The suite theme reaches the
    frame through its variables (--th-accent, --th-accent2, --th-bg, --th-muted, --th-r, --th-text); with the frame on, the
    frame decides the window, tab bar and card edges, and frame "classic" hands everything back to the theme and the glass. */
-@property --mf-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
 html[data-mframe] {
   --mf-a: var(--th-accent, var(--mf-app, #4fd1ff));
@@ -38,18 +37,18 @@ html[data-mframe="vault"] { --mf-app: #22d3a6; }
 /* ---------- the header: a thin line with a light running along it ---------- */
 html[data-mframe][data-mframe][data-mframe]:root body > header, html[data-mframe][data-mframe][data-mframe]:root body #app > header.x-top {
   background: color-mix(in srgb, var(--mf-bg) 88%, transparent) !important; border-bottom: 1px solid var(--mf-line2) !important; box-shadow: none !important; }
-html[data-mframe][data-mframe][data-mframe]:root body .mf-run { position: absolute !important; left: 0 !important; bottom: -1px !important; height: 1px !important; width: 34% !important; z-index: 2 !important; pointer-events: none !important;
-  background: linear-gradient(90deg, transparent, var(--mf-a), color-mix(in srgb, var(--mf-a) 60%, #fff), transparent) !important;
-  box-shadow: 0 0 8px var(--mf-a) !important; animation: mf-run 5.5s linear infinite !important; }
+html[data-mframe][data-mframe][data-mframe]:root body .mf-run { position: absolute !important; left: 0 !important; right: 0 !important; bottom: -1px !important; height: 1px !important; z-index: 2 !important; pointer-events: none !important; opacity: 0 !important;
+  background: linear-gradient(90deg, transparent calc(var(--ml-x) - 14%), color-mix(in srgb, var(--mf-a) 60%, #fff) var(--ml-x), transparent calc(var(--ml-x) + 14%)) !important;
+  filter: drop-shadow(0 0 4px var(--mf-a)) !important; animation: ml-run var(--ml-p, 6s) linear infinite !important; }
 html[data-mframe][data-mframe][data-mframe]:root body > header :is(.ghost, .iconbtn), html[data-mframe][data-mframe][data-mframe]:root body .x-top .mcs-pill.in-header {
   border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line2) !important; background: transparent !important; box-shadow: none !important; }
 
 /* ---------- the window ---------- */
 html[data-mframe][data-mframe][data-mframe]:root body .win { border-radius: var(--mf-r) !important; border: 1px solid var(--mf-line) !important; background: var(--mf-panel) !important; box-shadow: none !important; animation: none !important; overflow: hidden !important; }
 html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-chase { position: absolute !important; inset: 0 !important; border-radius: inherit !important; padding: 1px !important; pointer-events: none !important; z-index: 4 !important;
-  background: conic-gradient(from var(--mf-ang), transparent 0 72%, color-mix(in srgb, var(--mf-a) 85%, #fff) 80%, transparent 88%) !important;
+  background: conic-gradient(from var(--ml-ang), transparent 0 72%, color-mix(in srgb, var(--mf-a) 85%, #fff) 80%, transparent 88%) !important;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important; -webkit-mask-composite: xor !important; mask-composite: exclude !important;
-  animation: mf-spin 9s linear infinite !important; }
+  opacity: 0 !important; animation: ml-lap var(--ml-p, 6s) linear infinite !important; }
 html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-corner { position: absolute !important; width: 9px !important; height: 9px !important; pointer-events: none !important; z-index: 5 !important; border: 0 solid var(--mf-a) !important; }
 html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-corner.tl { top: 0 !important; left: 0 !important; border-top-width: 1px !important; border-left-width: 1px !important; }
 html[data-mframe][data-mframe][data-mframe]:root body .win > .mf-corner.br { bottom: 0 !important; right: 0 !important; border-bottom-width: 1px !important; border-right-width: 1px !important; }
@@ -111,12 +110,9 @@ html[data-mframe="workbench"][data-mframe][data-mframe]:root body .win pre { bor
 
 /* ---------- NullCloud · VAULT ---------- */
 html[data-mframe="vault"][data-mframe][data-mframe]:root body .win { outline: 1px solid var(--mf-line) !important; outline-offset: 3px !important; }
-html[data-mframe="vault"][data-mframe][data-mframe]:root body .win > .mf-chase { animation-duration: 14s !important; }
 html[data-mframe="vault"][data-mframe][data-mframe]:root body .ambient-mist { opacity: .35 !important; }
 
 /* ---------- motion ---------- */
-@keyframes mf-spin { to { --mf-ang: 360deg; } }
-@keyframes mf-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 html.mf-still[data-mframe][data-mframe][data-mframe]:root body .mf-chase, html.mf-still[data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) { html[data-mframe][data-mframe][data-mframe][data-mframe]:root body .mf-chase, html[data-mframe][data-mframe][data-mframe][data-mframe]:root body .mf-run { animation: none !important; opacity: 0 !important; } }
 

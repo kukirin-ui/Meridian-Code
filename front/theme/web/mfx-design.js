@@ -13,12 +13,13 @@
   var A = 'var(--mfx-a, var(--accent, var(--x-a, #a78bfa)))';
   var Q = 'html.mfx-q:root body ';
   var LIGHT = function (sel) { return 'html.mfx-q.mfx-light:root body ' + sel + ',html.mfx-q[data-theme="light"]:root body ' + sel; };
-  /* a rim of light that travels round its box (pages and the tab bar) */
+  /* the one light round a page (meridian-nav.css: ml-lap, one period, in step in every app); with the frame on, the
+     frame's own .mf-chase draws it and this one stays hidden, so a window never has two */
   var RIM = 'content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;z-index:3;' +
-    'background:conic-gradient(from var(--q-ang),transparent 0 14%,color-mix(in srgb,' + A + ' 90%,#fff) 22%,transparent 34%,transparent 58%,' + A + ' 68%,transparent 80%,transparent);' +
+    'background:conic-gradient(from var(--ml-ang),transparent 0 72%,color-mix(in srgb,' + A + ' 85%,#fff) 80%,transparent 88%);' +
     '-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);' +
-    'animation:qspin 16s steps(240) infinite;opacity:.85';   /* 15 small steps a second: the same slow sweep, a quarter of the repaints of a 60 Hz animation */
-  var LINE = 'height:1px;box-shadow:none!important;opacity:1!important;background:linear-gradient(90deg,transparent,#fff,transparent) 22% 0/18% 100% no-repeat,linear-gradient(90deg,transparent,#fff,transparent) 78% 0/18% 100% no-repeat,color-mix(in srgb,' + A + ' 55%,transparent)!important;animation:qlights 7s steps(105) infinite alternate';
+    'animation:ml-lap var(--ml-p,6s) linear infinite;opacity:0';
+  var LINE = 'height:1px;box-shadow:none!important;opacity:1!important;background:linear-gradient(90deg,transparent,#fff,transparent) 22% 0/18% 100% no-repeat,linear-gradient(90deg,transparent,#fff,transparent) 78% 0/18% 100% no-repeat,color-mix(in srgb,' + A + ' 55%,transparent)!important';
   /* framed cells: every tile, icon, file, folder and list card of the family */
   var CELL = '.ico,.tile,.nmtile,.pmst,.nmst,.accordion,details.pmcat,.studio-card,.docrow,.tunecat,details.v16grp,.sugitem,.coregate,.pack,.idea';
   var CARD = '.plate,.hero,.readings>.plate';
@@ -36,14 +37,8 @@
   function all(list, pre) { return list.split(',').map(function (x) { return (pre || Q) + x; }).join(','); }
   function chat(list) { return all(list, 'html.mfx-q[data-family="chat"] '); }
   var css = [
-    '@property --q-ang{syntax:"<angle>";inherits:false;initial-value:0deg}',
-    '@keyframes qspin{to{--q-ang:360deg}}',
-    '@keyframes qsweep{0%{transform:translateX(-120%)}100%{transform:translateX(120%)}}',
-    '@keyframes qbreath{0%,100%{opacity:.55}50%{opacity:1}}',
     /* a framed cell breathes: its edge glow swells and settles */
-    '@keyframes qglow{0%,100%{box-shadow:inset 0 1px 0 var(--q-shine),0 0 3px -2px ' + A + '}50%{box-shadow:inset 0 1px 0 var(--q-shine),0 0 14px -2px ' + A + '}}',
     /* a section line carries two lights that cross from opposite ends */
-    '@keyframes qlights{0%{background-position:0% 0,100% 0,0 0}100%{background-position:100% 0,0% 0,0 0}}',
     'html.mfx-q{--q-edge:rgba(255,255,255,.085);--q-edge2:rgba(255,255,255,.15);--q-shine:rgba(255,255,255,.07);--q-text:#eef1f8;--q-mut:rgba(226,232,245,.66);--q-ink:0 1px 2px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.6);--q-field:rgba(8,10,16,.55);--q-bar:linear-gradient(180deg,rgba(10,12,20,.62),rgba(6,7,12,.78));--q-bar-sh:rgba(0,0,0,.75);--q-comp:linear-gradient(180deg,rgba(12,14,24,.62),rgba(7,8,14,.8));--q-me:rgba(12,14,24,.6);--q-me2:rgba(8,9,15,.7)}',
     'html.mfx-q.mfx-light,html.mfx-q[data-theme="light"]{--q-edge:rgba(20,24,40,.09);--q-edge2:rgba(20,24,40,.17);--q-shine:rgba(255,255,255,.7);--q-text:#141826;--q-mut:rgba(30,36,56,.66);--q-ink:0 1px 2px rgba(255,255,255,.85);--q-field:rgba(255,255,255,.72);--q-bar:linear-gradient(180deg,rgba(252,252,255,.74),rgba(238,240,248,.86));--q-bar-sh:rgba(20,24,40,.28);--q-comp:linear-gradient(180deg,rgba(252,252,255,.8),rgba(238,240,248,.9));--q-me:rgba(255,255,255,.7);--q-me2:rgba(238,240,248,.8)}',
     /* Meridian Glass tokens: the same in every app and every window */
@@ -64,26 +59,25 @@
 
     /* pages: no fill, no blur, the scene shows through; a rim of light travels round the edge */
     Q + '.win{background:transparent!important;border:0!important;border-radius:var(--g-r)!important;overflow:hidden;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;isolation:isolate}',
-    Q + '.win::after{' + RIM + '}',
+    Q + '.win::after{' + RIM + '}', 'html.mfx-q[data-mframe]:root body .win::after{display:none!important}',
     Q + '.winbody{text-shadow:var(--q-ink)}',
     Q + '.winbody .btn,' + Q + '.winbody code,' + Q + '.winbody pre,' + Q + '.winbody input,' + Q + '.winbody textarea,' + Q + '.winbody select{text-shadow:none}',
     /* title: lit text; the header line is a beam of light that fades at both ends */
     Q + '.wintop>b,' + Q + '.wintop b{background:linear-gradient(180deg,#fff,color-mix(in srgb,' + A + ' 70%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent!important;letter-spacing:.04em;text-shadow:none;filter:drop-shadow(0 0 12px color-mix(in srgb,' + A + ' 45%,transparent)) drop-shadow(0 1px 2px rgba(0,0,0,.8))}',
     LIGHT('.wintop>b') + '{background:linear-gradient(180deg,#141826,color-mix(in srgb,' + A + ' 80%,#141826));-webkit-background-clip:text;background-clip:text}',
-    Q + '.wintop::after{height:1px!important;background:linear-gradient(90deg,transparent,color-mix(in srgb,' + A + ' 70%,transparent) 30%,#fff 50%,color-mix(in srgb,' + A + ' 70%,transparent) 70%,transparent)!important;opacity:.5!important;box-shadow:0 0 14px ' + A + '!important;animation:qbreath 4s ease-in-out infinite!important}',
+    Q + '.wintop::after{height:1px!important;background:linear-gradient(90deg,transparent calc(var(--ml-x) - 14%),color-mix(in srgb,' + A + ' 60%,#fff) var(--ml-x),transparent calc(var(--ml-x) + 14%))!important;opacity:0;box-shadow:none!important;filter:drop-shadow(0 0 4px ' + A + ');animation:ml-run var(--ml-p,6s) linear infinite!important}',
     /* section lines run edge to edge in the accent, with two lights that mirror each other (they cross when Motion is on, rest when it is off) */
     Q + '.kv::before,' + Q + '.stack>.sec::before,' + Q + '.desk>.sec::before,' + Q + '.rowline::after,' + Q + '.setrow::before,' + Q + '.deskfoot::before,' + Q + '.bend{' + LINE + '}',
     /* a framed card or folder has its own border: a light line drawn on top of that border crossed it */
     'html.mfx-q:root .stack>.plate+.plate::before,' + Q + '.accordion::before{display:none!important}',
     Q + '.kv{border-top-color:transparent!important;border-bottom-color:transparent!important}',
     /* cards and tiles: a thin tint and a lit edge, no blur, so the scene stays visible behind them */
-    all(CELL) + '{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015))!important;border:1px solid var(--q-frame)!important;border-radius:var(--fam-r)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 var(--q-shine),0 0 9px -3px ' + A + ';animation:qglow 3.6s steps(27) infinite}',
+    all(CELL) + '{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015))!important;border:1px solid var(--q-frame)!important;border-radius:var(--fam-r)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 var(--q-shine),0 0 9px -3px ' + A + '',
     all(CARD) + '{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012))!important;border:1px solid color-mix(in srgb,' + A + ' 26%,var(--q-edge2))!important;border-radius:var(--fam-r)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 var(--q-shine)!important}',
     all('.ico:active,.tile:active,.nmtile:active') + '{transform:scale(.97);filter:brightness(1.2)}',
 
     /* buttons: glowing capsules; a chosen option carries the accent */
     Q + '.btn,' + Q + 'button.btn{border:0!important;border-radius:999px!important;color:#0b0d14!important;font-weight:700;text-shadow:none!important;background:linear-gradient(180deg,color-mix(in srgb,' + A + ' 70%,#fff),' + A + ')!important;box-shadow:0 10px 26px -10px ' + A + ',inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 6px rgba(0,0,0,.18)!important;position:relative;overflow:hidden}',
-    Q + '.btn::after{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-120%);animation:qsweep 4.5s ease-in-out infinite;pointer-events:none}',
     Q + '.ghost,' + Q + '.iconbtn{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.025))!important;border:1px solid var(--q-edge2)!important;border-radius:999px!important;color:var(--q-text)!important;box-shadow:inset 0 1px 0 var(--q-shine)}',
     Q + '.ghost.on,' + Q + '.ghost[aria-pressed="true"],' + Q + '.ghost[aria-selected="true"],' + Q + '.ghost[aria-checked="true"],' + Q + '.seg .on,' + Q + '.cpbtn.solid{background:linear-gradient(180deg,color-mix(in srgb,' + A + ' 36%,transparent),color-mix(in srgb,' + A + ' 18%,transparent))!important;border-color:color-mix(in srgb,' + A + ' 85%,transparent)!important;color:#fff!important;box-shadow:0 0 0 1px color-mix(in srgb,' + A + ' 45%,transparent),0 0 20px -6px ' + A + '!important;font-weight:650}',
     LIGHT('.ghost.on') + ',' + LIGHT('.ghost[aria-pressed="true"]') + '{color:#141826!important}',
@@ -105,7 +99,6 @@
        (N, 2026-12-13): rounded a little and raised (the theme's radius, 8 px by default), the current tab a dark ground
        with a glowing line at its start, standing highest (front/theme meridian-nav.css has the same look outside this mode) */
     Q + 'nav[aria-label="Main"]{box-sizing:border-box;background:var(--q-bar)!important;-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border-radius:calc(var(--th-r,8px) + 4px)!important;padding:2px!important;gap:4px!important;align-items:stretch!important;isolation:isolate;box-shadow:0 18px 50px -14px var(--q-bar-sh),inset 0 1px 0 var(--q-shine)!important}',
-    Q + 'nav[aria-label="Main"]::after{' + RIM + ';animation-duration:20s}',
     Q + 'nav[aria-label="Main"] button{box-sizing:border-box;flex:1 1 0;min-width:0;height:auto!important;min-height:0!important;margin:0!important;align-self:stretch;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid color-mix(in srgb,' + A + ' 24%,transparent)!important;background:transparent!important;border-radius:var(--th-r,8px)!important;color:var(--q-mut)!important;box-shadow:none!important;transition:color .25s,background .35s;position:relative}',
     '@media (max-width:719px) and (orientation:portrait){html.mfx-q:root body nav[aria-label="Main"]{gap:3px!important;padding:2px!important}html.mfx-q:root body nav[aria-label="Main"] button{font-size:10px!important;letter-spacing:-.01em;padding-left:0!important;padding-right:0!important;overflow:visible!important}}',
     Q + 'nav[aria-label="Main"] button.on{border-color:var(--q-frame)!important;color:#fff!important;background:rgba(0,0,0,.45)!important;text-shadow:0 0 12px ' + A + '}',

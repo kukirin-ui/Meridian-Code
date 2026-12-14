@@ -18,7 +18,7 @@
      fx       glass 0..1 (a lens at the card's edges that bends whatever lies behind, Meridian's own scene too),
               tilt 0..1 (cards lean with the gyroscope and toward the finger), depth 0..1 (cards and the tab bar float above
               the page and move against it), shadow 0..1 (shadows fall away from one light, so they move as the phone tilts),
-              glow "off" | "breathe" | "travel" | "aurora" (the living light round the screen's edge and over the menu;
+              glow "off" | "on" (the one light along the lines and round the boxes; an older saved choice reads as "on";
               no theme = "breathe")
      seed     the one colour a theme was made from (MeridianTheme.fromSeed): kept so the Studio can show it again
      apps     { chat|gaming|parallel|nullcloud|core: a partial theme for that app only }
@@ -84,7 +84,7 @@
   }
 
   /* ---------------------------------------------------------------- a theme as it may be: known parts, real colours, numbers in range */
-  var ENUM = { glow: ["off", "breathe", "travel", "aurora"], buttons: ["pill", "rounded", "sharp", "cut"], cards: ["glass", "solid", "outline"], family: ["system", "condensed", "serif", "mono"], space: ["compact", "regular", "roomy"],
+  var ENUM = { glow: ["off", "on"], buttons: ["pill", "rounded", "sharp", "cut"], cards: ["glass", "solid", "outline"], family: ["system", "condensed", "serif", "mono"], space: ["compact", "regular", "roomy"],
     pack: ["meridian", "lucide", "tabler", "phosphor"], kind: ["meridian", "aurora", "nebula", "mesh", "waves", "grid", "stars", "gradient", "solid"], mode: ["dark", "light"], frame: ["uefi", "classic"] };
   function num(v, a, b) { v = Number(v); return isFinite(v) ? Math.max(a, Math.min(b, v)) : undefined; }
   function one(v, list) { return list.indexOf(v) >= 0 ? v : undefined; }
@@ -252,7 +252,7 @@
     D.addEventListener("pointerup", up, true); D.addEventListener("pointercancel", up, true);
   }
   function effects(m) {
-    R.setAttribute("data-mglow", (m && m.fx && m.fx.glow) || "breathe");   /* meridian-nav.css draws it */
+    R.setAttribute("data-mglow", (m && m.fx && m.fx.glow) || "on");   /* meridian-nav.css draws the one light; "off" hides it */
     var f = m && m.fx, any = f && (f.glass > 0 || f.tilt > 0 || f.depth > 0 || f.shadow > 0);
     R.classList.toggle("mth-fx", !!any); lensSvg(any ? +f.glass || 0 : 0);
     FX.on = !!any; FX.f = f || null; fxPrefs();
@@ -260,6 +260,24 @@
     if (any && FX.gyro && !FX.raf) FX.raf = requestAnimationFrame(fxTick);
     if (!any) { if (FX.raf) cancelAnimationFrame(FX.raf); FX.raf = 0; R.style.removeProperty("--mth-mx"); R.style.removeProperty("--mth-my"); }
   }
+  /* the one light's clock (meridian-nav.css): every ml-run and ml-lap animation starts at the same wall-clock moment, so all
+     lights in all five apps travel together however late an element came. Checked after the page changes, at most 4 times a
+     second; an animation already in step is left alone. */
+  var ML_P = 6000, mlDue = 0;
+  function mlSync() {
+    mlDue = 0;
+    if (!D.getAnimations || !D.timeline || D.timeline.currentTime == null) return;
+    var want = D.timeline.currentTime - (Date.now() % ML_P);
+    D.getAnimations().forEach(function (a) {
+      if (a.animationName !== "ml-run" && a.animationName !== "ml-lap") return;
+      var d = a.startTime == null ? ML_P / 2 : (((a.startTime - want) % ML_P) + ML_P) % ML_P;
+      if (d > 20 && d < ML_P - 20) try { a.startTime = want; } catch (e) { }
+    });
+  }
+  function mlSoon() { if (!mlDue) mlDue = setTimeout(mlSync, 250); }
+  if (W.MutationObserver) new MutationObserver(mlSoon).observe(R, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-mglow", "data-mframe", "data-motion"] });
+  D.addEventListener("visibilitychange", function () { if (!D.hidden) mlSoon(); });
+  mlSoon();
   D.addEventListener("pointerdown", fxPress, true);
   D.addEventListener("visibilitychange", function () { if (!D.hidden && FX.on && FX.gyro && !FX.raf) FX.raf = requestAnimationFrame(fxTick); });
   W.addEventListener("storage", function (e) { if (e.key === "m-prefs" && FX.on) { fxPrefs(); if (FX.gyro && !FX.raf) FX.raf = requestAnimationFrame(fxTick); } });

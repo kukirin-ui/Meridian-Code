@@ -121,8 +121,8 @@
         h += title("Tilt") + rng(st, "fx.tilt", 0, 1, 0.05, 0, "") + note("Cards lean with the phone (gyroscope) and toward the finger that presses them.");
         h += title("Depth") + rng(st, "fx.depth", 0, 1, 0.05, 0, "") + note("Cards and the tab bar float above the page and move against it as the phone tilts.");
         h += title("Shadows") + rng(st, "fx.shadow", 0, 1, 0.05, 0, "") + note("One light for the whole page: shadows fall away from it and slide as the phone tilts.");
-        h += title("Glow") + seg(st, "fx.glow", [["off", "Off"], ["breathe", "Breathing"], ["travel", "Travelling"], ["aurora", "Aurora"]], "breathe")
-          + note({ off: "No light round the screen or over the menu.", breathe: "A soft light round the screen and over the menu, slowly brighter and dimmer.", travel: "A light runs round the screen's edge and along the menu.", aurora: "The accent colours drift slowly round the screen's edge and along the menu." }[get(st, "fx.glow") || "breathe"]);
+        h += title("Light") + seg(st, "fx.glow", [["on", "On"], ["off", "Off"]], "on")
+          + note(get(st, "fx.glow") === "off" ? "No moving light anywhere." : "One light travels along the lines and round the boxes, in step in every app.");
         break;
       case "shape":
         h += title("Corner radius") + rng(st, "shape.radius", 0, 32, 1, 18, " px");
