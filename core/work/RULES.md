@@ -19,3 +19,6 @@
    Checked by: WorkService.sender (Android; checked on the phone).
 5. Only Core restarts a port for Turbo (work kind "turbo": on, off, or job "state"): it changes Aurora's port only after Turbo's plan says it fits, says while it restarts that this takes 1 to 4 minutes, and ends with what it set and how long the restart took, or why it did not.  
    Checked by: TurboTest (the plan and the lines); the switch on Core's page: uefitest.js; in Aurora's window: voice/aurora turbotest.js
+6. When Core's work service ends, every job still waiting or running ends with an error its page sees, and the service
+   stops only if no newer start came in (stopSelfResult with the newest start id).  
+   Checked by: WorkJobTest (which jobs are answered, each once); the stop itself: WorkService (Android; checked on the phone).
