@@ -33,8 +33,13 @@
   S.games = S.games || {}; S.done = S.done || {}; S.never = S.never || []; S.ask = S.ask || []; S.fp = S.fp || null; S.guard = S.guard == null ? 43 : S.guard;
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
   function E(s) { return typeof W.esc === "function" ? W.esc(s) : String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function job(script) { return new Promise(function (res) { if (typeof W.coreJob !== "function" || !W.coreUp()) { res(null); return; } W.coreJob(script, function (out) { res(String(out || "")); }); }); }
-  function sq(v) { return "'" + String(v).replace(/'/g, "'\\''") + "'"; }
+  /* one of Core's typed operations (Ops.java, Scripts.java): its text, or null without Core or when Core refused it */
+  function op(name, args) {
+    return new Promise(function (res) {
+      if (!W.MeridianExec || !W.coreUp || !W.coreUp()) { res(null); return; }
+      MeridianExec.op(name, args, function (r) { res(r.via === "none" ? null : String(r.out || "")); });
+    });
+  }
   function Mind() { try { return W.MeridianMind && MeridianMind.available() ? MeridianMind : null; } catch (e) { return null; } }
   function game(pkg) { var g = S.games[pkg] || (S.games[pkg] = { sessions: [], tried: {}, accepted: {}, target: 0 }); return g; }
   function label(pkg) { try { var a = (W.gpApps() || []).filter(function (x) { return x.pkg === pkg; })[0]; if (a) return a.label; } catch (e) { } return pkg; }
@@ -110,14 +115,14 @@
   }
 
   /* ---------------------------------------------------------------- recordings from Core, read in parts */
-  var DIR = "/data/local/tmp/meridian-rec";
+  /* Core's recorder writes /data/local/tmp/meridian-rec/<package>.<time>.rec */
   function readFile(path) {
-    return job("wc -c < " + sq(path)).then(function (o) {
+    return op("rec.size", [path]).then(function (o) {
       var size = num(String(o || "").split("\n")[0]); if (!size) return "";
-      var parts = [], CH = 400000;
+      var parts = [], CH = 400000;   /* the size of one rec.part (Core's head -c 400000) */
       function next(off) {
         if (off >= size) return Promise.resolve(parts.join(""));
-        return job("tail -c +" + (off + 1) + " " + sq(path) + " | head -c " + CH).then(function (t) { parts.push(String(t || "").replace(/\nexit \d+\s*$/, "")); return next(off + CH); });
+        return op("rec.part", [path, String(off + 1)]).then(function (t) { parts.push(String(t || "")); return next(off + CH); });
       }
       return next(0);
     });
@@ -126,10 +131,10 @@
   function importNew() {
     if (importing || !W.coreUp || !W.coreUp()) return Promise.resolve(0);
     importing = true;
-    return job("ls -1 " + DIR + "/*.rec 2>/dev/null; true").then(function (o) {
+    return op("rec.list", []).then(function (o) {
       var files = String(o || "").split("\n").map(function (s) { return s.trim(); }).filter(function (s) { return /^\/data\/local\/tmp\/meridian-rec\/[A-Za-z0-9_.]+\.\d+\.rec$/.test(s) && !S.done[s]; });
       /* the newest file may still be written (the game is in front): only files the recorder has finished */
-      return job("cat /data/local/tmp/meridian-rec.pid 2>/dev/null; true").then(function (pid) {
+      return op("rec.pid", []).then(function (pid) {
         var live = String(pid || "").trim() ? files.sort().pop() : null, n = 0;
         if (live) files = files.filter(function (f) { return f !== live; });
         return files.reduce(function (p, f) { return p.then(function () { return readFile(f).then(function (t) { var s = analyze(t); s.file = f; S.done[f] = 1; if (s.pkg && s.frames) { addSession(s); n++; } save(); }); }); }, Promise.resolve()).then(function () { importing = false; return n; });
@@ -244,27 +249,17 @@
   /* ---------------------------------------------------------------- Silicon Fingerprint */
   var FP = { busy: false, log: [] };
   function fpPolicies() {
-    return job('for d in /sys/devices/system/cpu/cpufreq/policy*; do echo "POL ${d##*policy} $(cat $d/related_cpus) $(cat $d/cpuinfo_max_freq)"; done; echo "BST $(cat /sys/class/power_supply/battery/status)"').then(function (o) {
+    return op("fp.policies", []).then(function (o) {
       var pols = [], st = "";
       String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === "POL") pols.push({ id: num(p[1]), cpus: p.slice(2, -1).map(num), max: num(p[p.length - 1]) / 1000 }); else if (p[0] === "BST") st = p[1] || ""; });
       return { pols: pols, charging: /^Charging|^Full/i.test(st) };
     });
   }
   function maskOf(cpus) { return cpus.reduce(function (m, c) { return m + Math.pow(2, c); }, 0).toString(16); }
-  /* one run: k workers, each pinned to its own core of the group, hashing mb of zeros; power sampled while they run */
+  /* one run (Core's fp.run): k workers, each pinned to its own core of the group, hashing mb of zeros; power sampled while
+     they run */
   function fpRun(cpus, k, mb) {
-    var b = "/sys/class/power_supply/battery";
-    var sh = [
-      'b=' + b, 'I=""; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do I="$I $(cat $b/current_now)"; sleep 0.25; done; echo "IDLE $I $(cat $b/voltage_now)"',
-      'T0=$(cut -d" " -f1 /proc/uptime); B0=$(cat $b/temp)',
-    ];
-    /* Android's sh is mksh: no "jobs -r", so the workers' pids are watched in /proc; the size is in bytes (no suffixes in toybox) */
-    sh.push('P=""');
-    cpus.slice(0, k).forEach(function (c) { sh.push("taskset " + maskOf([c]) + " sh -c 'head -c " + Math.round(mb * 1048576) + " /dev/zero | md5sum >/dev/null' & P=\"$P $!\""); });
-    sh.push('alive() { for p in $P; do [ -d /proc/$p ] && return 0; done; return 1; }');
-    sh.push('R=""; F=""; while alive; do R="$R $(cat $b/current_now)"; F="$F $(cat /sys/devices/system/cpu/cpu' + cpus[0] + '/cpufreq/scaling_cur_freq)"; sleep 0.25; done; wait');
-    sh.push('echo "RUN $(cut -d" " -f1 /proc/uptime) $T0 $B0 $(cat $b/temp) $(cat $b/voltage_now)"; echo "CUR $R"; echo "FRQ $F"');
-    return job(sh.join("\n")).then(function (o) {
+    return op("fp.run", [String(Math.round(mb * 1048576))].concat(cpus.slice(0, k).map(String))).then(function (o) {
       var L = {}; String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); L[p[0]] = p.slice(1).map(num); });
       if (!L.RUN) return null;
       var secs = L.RUN[0] - L.RUN[1], uv = L.RUN[4], idleI = (L.IDLE || []).slice(0, -1), avg = function (a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; };
@@ -348,16 +343,16 @@
       W.gpSave(list);
       try { if (!W.gpStatus().watch) W.gpWatchSet(true); } catch (e) { }
       game(pkg).planned = prof.helper.key; save();
-      try { MeridianPhone.openApp(pkg); } catch (e) { job("monkey -p " + pkg + " -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; true"); }
+      try { MeridianPhone.openApp(pkg); } catch (e) { op("app.launch", [pkg]); }
     };
-    if (plan.models === "full" && W.G4 && G4.isoScript) {
+    if (plan.models === "full" && W.G4 && G4.isoArgs) {
       /* Full offload: everything else stops now (the owner's never-list and what Android needs stay), and Core tracks what comes back */
       var opt = G4.isoOpt ? G4.isoOpt() : { gms: true }; GH.msg = "Closing other apps…"; paint();
-      return job(G4.isoScript([pkg].concat(S.never), opt)).then(function (o) { var st = []; String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === "STOP" && p[1]) st.push(p[1]); }); GH.msg = st.length + " apps closed."; go(st); });
+      return op("iso.run", G4.isoArgs([pkg].concat(S.never), opt)).then(function (o) { var st = []; String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === "STOP" && p[1]) st.push(p[1]); }); GH.msg = st.length + " apps closed."; go(st); });
     }
     go([]); return Promise.resolve();
   }
-  function restrict(pkg, on) { return job("cmd appops set " + pkg + " RUN_ANY_IN_BACKGROUND " + (on ? "ignore" : "allow") + "; cmd appops get " + pkg + " RUN_ANY_IN_BACKGROUND"); }
+  function restrict(pkg, on) { return op("app.background", [pkg, on ? "ignore" : "allow"]); }
 
   /* ---------------------------------------------------------------- drawing */
   function coreMap() {

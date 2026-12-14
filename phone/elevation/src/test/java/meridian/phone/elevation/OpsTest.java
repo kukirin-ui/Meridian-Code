@@ -134,6 +134,32 @@ public class OpsTest {
         assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.restoreAll", new String[] { "/sys/a" }, k, o));
     }
 
+    @Test public void writeAllWritesEachPairInOrderAndKeepsEachOriginal() throws Exception {
+        FakeKernel k = new FakeKernel(); Kept o = new Kept();
+        k.files.put("/sys/p0/scaling_min_freq", "400"); k.files.put("/sys/p0/scaling_max_freq", "2000"); k.files.put("/sys/g/max", "900");
+        k.stuck = "/sys/g/max";
+        Ops.Answer a = Ops.kernel("sysfs.writeAll", new String[] { "/sys/p0/scaling_min_freq", "1500", "/sys/p0/scaling_max_freq", "1500", "/sys/g/max", "700" }, k, o);
+        assertEquals("MERIDIAN_REFUSED /sys/g/max\nNOW=done\n", a.out);
+        assertEquals("400", o.get("/sys/p0/scaling_min_freq"));
+        assertEquals("900", o.get("/sys/g/max"));
+        assertEquals("write /sys/p0/scaling_min_freq 1500", k.calls.get(1));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.writeAll", new String[] { "/sys/a" }, k, o));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.writeAll", new String[] { "/sys/a", "1", "/data/x", "1" }, k, o));
+        int before = k.calls.size();
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.writeAll", new String[] { "/sys/a", "1", "/sys/b", "1; reboot" }, k, o));
+        assertEquals("nothing is written when one pair is wrong", before, k.calls.size());
+    }
+
+    @Test public void dropCachesWritesThreeOnlyAndSaysWhenRefused() throws Exception {
+        FakeKernel k = new FakeKernel(); Kept o = new Kept();
+        assertEquals("MERIDIAN_REFUSED /proc/sys/vm/drop_caches\n", Ops.kernel("vm.dropCaches", new String[0], k, o).out);
+        k.files.put("/proc/sys/vm/drop_caches", "");
+        assertEquals("NOW=done\n", Ops.kernel("vm.dropCaches", new String[0], k, o).out);
+        assertEquals(List.of("write /proc/sys/vm/drop_caches 3", "write /proc/sys/vm/drop_caches 3"), k.calls);
+        assertTrue(o.paths().isEmpty());
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("vm.dropCaches", new String[] { "1" }, k, o));
+    }
+
     @Test public void installsOnlyApksFromTheAllowedFoldersAsTheCaller() {
         assertEquals("pm install -r -i com.meridian.gaming '/storage/emulated/0/Download/Meridian/meridian-core-4.0.0.apk' 2>&1 | tail -n 2",
             run("pm.install", "/storage/emulated/0/Download/Meridian/meridian-core-4.0.0.apk"));

@@ -1,5 +1,6 @@
-/* Gaming's tuning on Core's typed operations (Ops.java): the scan, a sysfs control's read, write and reset send an
-   operation name and arguments, never a script. node tools/check/test_stations.js front/gaming */
+/* Gaming on Core's typed operations (Ops.java and its script catalog Scripts.java): the scan, every control's read, apply
+   and reset, Reset all, the live reading, Isolate and the helper send an operation name and arguments, never a script.
+   node tools/check/test_stations.js front/gaming */
 "use strict";
 const fs = require("fs"), path = require("path");
 const K = require("../../../tools/check/testkit.js");
@@ -12,7 +13,7 @@ ok(/gameOp\("sysfs\.read", \[read\]/.test(src), "a control's value is read with 
 ok(/gameOp\("sysfs\.write", \[c\.node, String\(val\)\], applied\)/.test(src), "Apply on a sysfs control is sysfs.write with the path and the value");
 ok(/gameOp\("sysfs\.restore", \[c\.node\], restored\)/.test(src), "Reset on a sysfs control is sysfs.restore");
 ok(/readOp: \["gpu\.info", \[\]\]/.test(src) && !/PW_GPUINFO/.test(src), "the GPU card is the gpu.info reading; the page keeps no copy of its script");
-ok(/gameOp\("sysfs\.restoreAll", \[\]/.test(src), "Reset all also puts back every value Core kept (sysfs.restoreAll)");
+ok(/\[\["tune\.resetAll", \[\]\], \["sysfs\.restoreAll", \[\]\]\]/.test(src), "Reset all is Core's tune.resetAll, then every value Core kept put back (sysfs.restoreAll)");
 const a = K.app("gaming");
 a.run("window.__sent = []; MeridianExec.op = function (op, args, cb, o) { __sent.push([op, args, !!(o && o.live)]); cb({ ok: true, code: 0, out: '0=performance', err: '', via: 'core' }); }");
 a.run("window.__got = null; gameOp('sysfs.read', ['/sys/devices/system/cpu/cpufreq/policy0/scaling_governor'], function (o) { __got = o; })");
@@ -20,4 +21,38 @@ const sent = JSON.parse(a.run("JSON.stringify(__sent)"));
 ok(sent.length === 1 && sent[0][0] === "sysfs.read" && sent[0][1][0] === "/sys/devices/system/cpu/cpufreq/policy0/scaling_governor", "gameOp sends the name and the arguments", JSON.stringify(sent));
 ok(/0=performance\nexit 0/.test(String(a.run("__got"))), "the answer comes back in the tuning screen's text shape", a.run("__got"));
 ok(!/opLevel|\[\s*"(?:root|shell)",/.test(src), "the page sends no shell or root level: the helper writes the file itself");
+
+/* every operation the page and the helper name is one Core knows */
+const helper = fs.readFileSync(path.join(__dirname, "..", "web", "gaming-helper.js"), "utf8");
+const java = fs.readFileSync(path.join(__dirname, "..", "..", "..", "phone", "elevation", "src", "main", "java", "meridian", "phone", "elevation", "Scripts.java"), "utf8")
+  + fs.readFileSync(path.join(__dirname, "..", "..", "..", "phone", "elevation", "src", "main", "java", "meridian", "phone", "elevation", "Ops.java"), "utf8");
+const known = new Set([...java.matchAll(/add\("([a-z0-9.]+[A-Za-z0-9.]*)"/g)].map((m) => m[1]).concat([...java.matchAll(/"((?:sysfs|vm|gpu|logs|tune|pm)\.[A-Za-z.]+)"\.equals\(op\)|case "([a-z]+\.[A-Za-z.]+)":/g)].map((m) => m[1] || m[2])));
+const named = new Set([...(src + helper).matchAll(/(?:gameOp|MeridianExec\.op|\bop)\(\s*['"]([a-z]+\.[A-Za-z.]+)['"]|\[\s*['"]((?:tune|sysfs|vm|gpu|disp|game|iso|rec|fp|app)\.[A-Za-z.]+)['"]\s*,\s*\[/g)].map((m) => m[1] || m[2]));
+const unknown = [...named].filter((n) => !known.has(n));
+ok(named.size > 40 && !unknown.length, "every operation Gaming names is in Core's catalog or Ops (" + named.size + ")", unknown.join(", "));
+ok(!/MeridianExec\.run|coreAsync|askRun|privJob|coreJob|anyJob|execJob|tunePrelude|readCmd|nowCmd/.test(src), "the page has no script runner left: no MeridianExec.run, coreAsync, askRun or job functions");
+ok(!/W\.coreJob|\bjob\(|MeridianExec\.run/.test(helper), "the helper sends only operations");
+/* every control, built from a scan, reads and acts with operations only */
+a.run(String.raw`window.MeridianCap = Object.assign({}, window.MeridianCap, { has: function () { return true; } });
+  tune = tuneParse("ACCESS|rish=0|su=1\nCPU|0|gov=walt|govs=walt performance|max=1800000|min=300000|cur=900000|freqs=300000 900000 1500000 1800000\nGPUKIND|sgpu\nGPU|path=/sys/kernel/gpu|gnode=gpu_governor|minnode=gpu_min_clock|maxnode=gpu_max_clock|curnode=gpu_clock|div=1000|gov=Default|govs=Default|min=200000|max=900000|cur=400000|freqs=200 400 700 900\nZRAM|4294967296");
+  window.__ctl = tuneControls().map(function (c) {
+    var o = { id: c.id, read: c.readOp || c.nowOp || (c.node ? ["sysfs.read", [c.node]] : null) };
+    if (c.action) { var v = c.opts ? c.opts[c.opts.length - 1][0] : (c.collect ? { on: true, c: 200, g: "x", b: 10, act: "boil" } : ""); o.act = opList(c.action(v)); }
+    if (c.reset) o.undo = opList(c.reset());
+    return o; });`);
+const ctl = JSON.parse(a.run("JSON.stringify(__ctl)"));
+const isOps = (l) => Array.isArray(l) && l.every((o) => Array.isArray(o) && typeof o[0] === "string" && Array.isArray(o[1]) && o[1].every((x) => typeof x === "string"));
+const bad = ctl.filter((c) => (c.act && !isOps(c.act)) || (c.undo && !isOps(c.undo)) || (c.read && !isOps([c.read])));
+ok(ctl.length > 25 && !bad.length, "every control's reading, Apply and Reset are [name, [text args]] operations (" + ctl.length + " controls)", JSON.stringify(bad.slice(0, 3)));
+const used = new Set([].concat(...ctl.map((c) => [].concat(c.act || [], c.undo || [], c.read ? [c.read] : []).map((o) => o[0]))));
+ok([...used].every((n) => known.has(n)), "every control's operation is one Core knows", [...used].filter((n) => !known.has(n)).join(", "));
+const lock = ctl.filter((c) => c.id === "cpulock")[0].act[0];
+ok(lock[0] === "sysfs.writeAll" && lock[1].join(" ") === "/sys/devices/system/cpu/cpufreq/policy0/scaling_governor performance /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq 1800000 /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq 1800000",
+  "Lock clocks: the governor, max and min of each policy as sysfs.writeAll pairs from the scan", JSON.stringify(lock));
+const gcap = ctl.filter((c) => c.id === "gpucap")[0].act[0];
+ok(gcap[0] === "sysfs.writeAll" && gcap[1].join(" ") === "/sys/kernel/gpu/gpu_max_clock 400000", "GPU step-down: the third step from the top, in kHz like the node", JSON.stringify(gcap));
+const hg = ctl.filter((c) => c.id === "heatguard")[0].act[0];
+ok(hg[0] === "tune.heatguard" && hg[1].join(" ") === "110 80 30 gentle", "heat guard limits are clamped to what Core accepts before they are sent", JSON.stringify(hg));
+const drop = ctl.filter((c) => c.id === "drop")[0];
+ok(drop && drop.act.map((o) => o[0]).join(" ") === "tune.sync vm.dropCaches", "Drop caches: sync, then Core's typed drop_caches write", JSON.stringify(drop));
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
