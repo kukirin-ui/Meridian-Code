@@ -14,8 +14,8 @@ jobs:
     env:
       BUILD_TOOLS: "35.0.0"
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
       - name: Android SDK parts
         run: |
@@ -46,7 +46,7 @@ jobs:
           "$AAPT2" dump badging "$K/meridian-nullcloud-$VNAME.apk" | head -n 1
           cp "$K/meridian-nullcloud-$VNAME.apk" "out/meridian-nullcloud-$VNAME-test.apk"
           rm -rf "$K"; ls -l out
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: meridian-nullcloud
           path: out/*.apk
