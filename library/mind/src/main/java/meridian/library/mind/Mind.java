@@ -15,6 +15,8 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import meridian.kernel.bandit.Arm;
+import meridian.kernel.json.Json;
+import meridian.kernel.rust.RustCore;
 import meridian.kernel.text.Text;
 import meridian.kernel.trust.Env;
 import meridian.kernel.trust.Trust;
@@ -38,6 +40,8 @@ import meridian.kernel.trust.Trust;
 public final class Mind {
     public static final int CHUNK = 1200, MAX_LIMIT = 50;
     public static final double LAMBDA = 0.98;
+    /** java.util.Random uses 48 bits of its seed; those are what mind.rank passes on (a whole JSON number, exact) */
+    static final long SEED_BITS = (1L << 48) - 1;
     static final Pattern ID = Pattern.compile("[a-z][a-z0-9-]{2,63}");
     /** a record id an app may give (lower case, digits and dashes, 3..64) */
     public static boolean validId(String id) { return id != null && ID.matcher(id).matches(); }
@@ -141,35 +145,19 @@ public final class Mind {
     /* ---------------------------------------------------------------- query */
 
     public Map<String, Object> query(Map<String, Object> in) {
-        List<String> toks = Text.tokens(str(in, "q", ""));
-        int limit = (int) Math.max(1, Math.min(MAX_LIMIT, num(in, "limit", 10))), offset = (int) Math.max(0, num(in, "offset", 0));
-        Object kv = in.get("kinds"); Set<String> kinds = kv instanceof List ? new HashSet<>() : null;
-        if (kinds != null) for (Object k : (List<?>) kv) kinds.add(String.valueOf(k));
-        List<Map<String, Object>> hits = new ArrayList<>();
-        Map<String, Object> res = new LinkedHashMap<>(); res.put("ok", true); res.put("hits", hits);
-        String q = ftsQuery(toks, 24);
-        if (q.isEmpty()) return res;
-        Set<String> seen = new HashSet<>();
-        boolean quarantined = Boolean.TRUE.equals(in.get("quarantined"));
-        String env = here.get();
-        for (Map<String, Object> r : db.rows("SELECT d.id AS id, d.kind AS kind, d.title AS title, f.text AS text, d.trust AS trust, d.url AS url, d.env AS env, d.quarantine AS quarantine,"
-                + " -bm25(text_fts, 3.0, 1.0) AS s FROM text_fts f JOIN doc d ON d.id=f.doc WHERE text_fts MATCH ? ORDER BY bm25(text_fts, 3.0, 1.0) LIMIT ? OFFSET ?", q, (long) limit * 4, (long) offset)) {
-            if (kinds != null && !kinds.contains(r.get("kind"))) continue;
-            if (!seen.add(r.get("id") + "|" + String.valueOf(r.get("text")).hashCode())) continue;
-            /* the Knowledge Immune System: quarantined records are not advice unless asked for */
-            if (!quarantined && !str(r, "quarantine", "").isEmpty()) continue;
-            Trust stored = Trust.of((String) r.get("trust")), t = Env.scoped(stored, str(r, "env", ""), env);
-            String note = Env.scopeNote(stored, str(r, "env", ""), env);
-            double bm = ((Number) r.get("s")).doubleValue(), use = armMean("use:" + r.get("id")), score = bm * (1 + 0.15 * t.ordinal()) * (0.5 + use);
-            Map<String, Object> h = new LinkedHashMap<>();
-            h.put("id", r.get("id")); h.put("kind", r.get("kind")); h.put("title", r.get("title")); h.put("text", clip(String.valueOf(r.get("text")), 1200));
-            h.put("trust", t.name()); h.put("stored", stored.name()); h.put("scope", note); h.put("url", r.get("url")); h.put("score", round(score));
-            h.put("why", "bm25 " + round(bm) + " · trust " + t.name() + (note.isEmpty() ? "" : " (" + note + ")") + " · use " + round(use));
-            if (!str(r, "quarantine", "").isEmpty()) h.put("quarantine", r.get("quarantine"));
-            hits.add(h);
-        }
-        hits.sort((a, b) -> Double.compare((Double) b.get("score"), (Double) a.get("score")));
-        while (hits.size() > limit) hits.remove(hits.size() - 1);
+        /* the Retrieval Engine (kernel/rust) plans the words and ranks the rows; SQLite finds them (FTS5 bm25, title 3x) */
+        Map<?, ?> plan = (Map<?, ?>) Json.parse(RustCore.call("queryPlan", Json.json(in)));
+        String q = (String) plan.get("match");
+        if (q.isEmpty()) { Map<String, Object> res = new LinkedHashMap<>(); res.put("ok", true); res.put("hits", new ArrayList<>()); return res; }
+        List<Map<String, Object>> rows = db.rows("SELECT d.id AS id, d.kind AS kind, d.title AS title, f.text AS text, d.trust AS trust, d.url AS url, d.env AS env, d.quarantine AS quarantine,"
+            + " -bm25(text_fts, 3.0, 1.0) AS s FROM text_fts f JOIN doc d ON d.id=f.doc WHERE text_fts MATCH ? ORDER BY bm25(text_fts, 3.0, 1.0) LIMIT ? OFFSET ?",
+            q, ((Number) plan.get("rows")).longValue(), ((Number) plan.get("offset")).longValue());
+        /* how useful each record proved (its use:<id> arm), read once per record */
+        Map<String, Object> use = new LinkedHashMap<>();
+        for (Map<String, Object> r : rows) { String id = String.valueOf(r.get("id")); if (!use.containsKey(id)) use.put(id, armMean("use:" + id)); }
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("query", in); args.put("rows", rows); args.put("here", here.get()); args.put("use", use);
+        @SuppressWarnings("unchecked") Map<String, Object> res = (Map<String, Object>) Json.parse(RustCore.call("rankHits", Json.json(args)));
         return res;
     }
 
@@ -217,11 +205,11 @@ public final class Mind {
     /** a learner's Beta belief after one reward (forgets at LAMBDA); its mean */
     public double updateArm(String key, double reward) {
         List<Map<String, Object>> a = db.rows("SELECT alpha, beta, n FROM arm WHERE key=?", key);
-        Arm arm = a.isEmpty() ? new Arm(LAMBDA) : new Arm(((Number) a.get(0).get("alpha")).doubleValue(), ((Number) a.get(0).get("beta")).doubleValue(), LAMBDA);
-        arm.update(reward);
-        long n = a.isEmpty() ? 1 : ((Number) a.get(0).get("n")).longValue() + 1;
-        db.exec("INSERT OR REPLACE INTO arm (key, alpha, beta, n, at) VALUES (?,?,?,?,?)", key, arm.alpha, arm.beta, n, now.getAsLong());
-        return arm.mean();
+        Map<String, Object> args = new LinkedHashMap<>(); args.put("reward", reward);
+        if (!a.isEmpty()) args.put("arm", a.get(0));
+        Map<?, ?> s = (Map<?, ?>) Json.parse(RustCore.call("armUpdate", Json.json(args)));
+        db.exec("INSERT OR REPLACE INTO arm (key, alpha, beta, n, at) VALUES (?,?,?,?,?)", key, s.get("alpha"), s.get("beta"), ((Number) s.get("n")).longValue(), now.getAsLong());
+        return ((Number) s.get("mean")).doubleValue();
     }
     /**
      * The one Thompson sampling of the system (route mind.rank; kernel/bandit Arm): {learner?, actions: [...] (at most 32),
@@ -230,28 +218,19 @@ public final class Mind {
      * given). The pages keep no arms and sample nothing themselves (DUPLICATES.md, kernel primitives).
      */
     public Map<String, Object> rank(Map<String, Object> in, String caller, Random rnd) {
+        /* the stored arms of the asked actions (keys as mind.outcome writes them); the sampling and the checks are the Learning Kernel's */
         String learner = str(in, "learner", caller), c = clip(str(in, "ctx", ""), 64);
-        if (!learner.equals(caller) && !"core".equals(caller)) throw new IllegalArgumentException("a learner ranks only its own arms");
+        Map<String, Object> arms = new LinkedHashMap<>();
         Object av = in.get("actions");
-        if (!(av instanceof List) || ((List<?>) av).isEmpty() || ((List<?>) av).size() > 32) throw new IllegalArgumentException("actions: 1 to 32 names");
-        double pa = 1, pb = 1;
-        Object pv = in.get("prior");
-        if (pv instanceof List && ((List<?>) pv).size() == 2) {
-            pa = Math.max(1e-3, ((Number) ((List<?>) pv).get(0)).doubleValue()); pb = Math.max(1e-3, ((Number) ((List<?>) pv).get(1)).doubleValue());
+        if (av instanceof List && ((List<?>) av).size() <= 32) for (Object o : (List<?>) av) {
+            String key = learner + ":" + clip(String.valueOf(o), 120) + "|" + c;
+            List<Map<String, Object>> a = arms.containsKey(key) ? List.of() : db.rows("SELECT alpha, beta, n FROM arm WHERE key=?", key);
+            if (!a.isEmpty()) arms.put(key, a.get(0));
         }
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Object o : (List<?>) av) {
-            String action = clip(String.valueOf(o), 120);
-            if (action.isEmpty()) continue;
-            String key = learner + ":" + action + "|" + c;
-            List<Map<String, Object>> a = db.rows("SELECT alpha, beta, n FROM arm WHERE key=?", key);
-            Arm arm = a.isEmpty() ? new Arm(pa, pb, LAMBDA) : new Arm(((Number) a.get(0).get("alpha")).doubleValue(), ((Number) a.get(0).get("beta")).doubleValue(), LAMBDA);
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("action", action); r.put("p", arm.sample(rnd)); r.put("mean", round(arm.mean())); r.put("n", a.isEmpty() ? 0L : ((Number) a.get(0).get("n")).longValue());
-            out.add(r);
-        }
-        out.sort((x, y) -> Double.compare((Double) y.get("p"), (Double) x.get("p")));
-        Map<String, Object> res = new LinkedHashMap<>(); res.put("ok", true); res.put("ranked", out);
+        Map<String, Object> args = new LinkedHashMap<>(in);
+        args.put("caller", caller); args.put("arms", arms); args.put("seed", rnd.nextLong() & SEED_BITS);
+        @SuppressWarnings("unchecked") Map<String, Object> res = (Map<String, Object>) Json.parse(RustCore.call("mindRank", Json.json(args)));
+        for (Object o : (List<?>) res.get("ranked")) { @SuppressWarnings("unchecked") Map<String, Object> r = (Map<String, Object>) o; r.put("n", ((Number) r.get("n")).longValue()); }
         return res;
     }
 

@@ -1,0 +1,26 @@
+# cargo-deny 0.22.3 rules for native/ (CI: cargo deny --locked --config deny.toml check licenses advisories).
+# Config reference: https://embarkstudios.github.io/cargo-deny/checks/cfg.html
+
+[graph]
+# the targets the library is built for (native/build.sh) and the host the tests run on
+targets = ["aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android", "x86_64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+# RustSec advisory database (https://github.com/rustsec/advisory-db): every vulnerability, unmaintained or unsound crate
+# and every yanked version in Cargo.lock is an error; nothing is ignored
+db-urls = ["https://github.com/rustsec/advisory-db"]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# exactly the licences of the crates in Cargo.lock (cargo metadata, 2026-12-14); a new one has to be added here on purpose
+allow = ["MIT", "Apache-2.0", "Zlib", "Unlicense", "Unicode-3.0"]
+confidence-threshold = 0.93
+unused-allowed-license = "deny"
+
+[licenses.private]
+# Meridian's own crates (publish = false, LicenseRef-Proprietary) are private code, not third-party licences
+ignore = true

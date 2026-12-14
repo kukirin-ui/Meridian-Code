@@ -1,0 +1,18 @@
+[package]
+name = "meridian_jni"
+version = "1.0.0"
+description = "The JNI bridge of Meridian's Rust core: meridian.kernel.rust.RustCore (learning and retrieval, JSON in and out)"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+javacompat = { path = "../javacompat" }
+learning = { path = "../learning" }
+retrieval = { path = "../retrieval" }
+serde_json = { workspace = true }
+jni = { workspace = true }

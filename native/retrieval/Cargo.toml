@@ -1,0 +1,14 @@
+[package]
+name = "retrieval"
+version = "1.0.0"
+description = "Meridian's retrieval and ranking: query words, FTS match text, the card score (library/card-search), the Mind's hit ranking (library/mind query), trust labels (kernel/trust, library/card)"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+javacompat = { path = "../javacompat" }
+
+[dev-dependencies]
+serde_json = { workspace = true }
