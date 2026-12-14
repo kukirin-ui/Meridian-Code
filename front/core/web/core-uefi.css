@@ -19,7 +19,7 @@ html[data-uefi-style="light"] { --u-bg: #e9eef6; --u-bg2: #f4f7fb; --u-panel: rg
 
 html[data-uefi], html[data-uefi] body { background: var(--u-bg); color: var(--u-fg); }
 html[data-uefi] body.tw3 { zoom: var(--z); height: calc(100dvh / var(--z)); font: 13px/1.4 var(--u-sans); overflow: hidden; }
-html[data-uefi] #page { height: 100%; display: flex; flex-direction: column; min-height: 0;
+html[data-uefi] #page { height: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; min-height: 0;
   background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--u-a) 9%, transparent), transparent 60%),
               linear-gradient(var(--u-bg2), var(--u-bg));
   background-attachment: fixed; }
@@ -64,12 +64,13 @@ html[data-uefi] .tw-tabs button { all: unset; cursor: pointer; padding: 5px 10px
 html[data-uefi] .tw-tabs button.on { color: var(--u-fg); border-color: var(--u-a); background: var(--u-sel); }
 
 /* ---------- the body and its boxes ---------- */
-.u-main { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 14px; position: relative; }
+.u-main { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: scroll; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; padding: 10px 12px 14px; position: relative; }
 html[data-uefi] .tw3 .tw-page, html[data-uefi] .tw-page { overflow: visible; gap: 7px; padding: 0; display: flex; flex-direction: column; }
 .u-box { position: relative; background: var(--u-panel); border: 1px solid var(--u-line); padding: 10px 11px; border-radius: 2px; }
-.u-box::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
-  background: conic-gradient(from var(--ml-ang), transparent 0 72%, color-mix(in srgb, var(--u-a) 85%, #fff) 80%, transparent 88%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+/* the lap is a 2 px line, not a layer over the card: a WebView that ignores mask-composite painted the rotating light across the whole box (Boot's 8080 card) */
+.u-box::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; border-radius: 0; padding: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--u-a) 85%, #fff), transparent);
+  -webkit-mask: none; mask: none;
   opacity: 0; animation: ml-lap var(--ml-p, 6s) linear infinite; }
 .u-box > h3 { margin: 0 0 7px; font: 700 10.5px/1 var(--u-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--u-a); display: flex; align-items: center; gap: 6px; }
 .u-box > h3 span { margin-left: auto; color: var(--u-mut); letter-spacing: .04em; font: 10px/1 var(--u-mono); text-transform: none; }
