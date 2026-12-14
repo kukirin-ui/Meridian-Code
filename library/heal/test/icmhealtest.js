@@ -15,7 +15,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm"), assert = r
   fs.writeFileSync(path.join(h, "meridian-mesh-v2/mesh.json"), JSON.stringify({ models_dir: "~/models", roles: { scout: { model: "cpu_scout_0b5.gguf" }, lead: { model: "gpu_lead_7B.gguf" } } }));
   fs.symlinkSync("/etc", path.join(h, "meridian-sandbox/skills-workspace/link"));
   const f = path.join(h, "s.sh"); fs.writeFileSync(f, script);
-  const run = () => cp.spawnSync("bash", [f], { env: Object.assign({}, process.env, { HOME: h }), encoding: "utf8", timeout: 60000 }).stdout;
+  const run = () => cp.spawnSync("bash", [f], { env: Object.assign({}, process.env, { HOME: h }), encoding: "utf8", timeout: 30000 }).stdout;
   const out = run();
   const card = fs.readFileSync(path.join(sk, "references/M-09.md"), "utf8");
   assert.ok(["How it works", "What you can change", "How it is learned", "Proof of mastery", "Sources"].every(k => card.includes(k)) && card.split("Why it").length === 2, "a card gets the missing fields and keeps its own");
