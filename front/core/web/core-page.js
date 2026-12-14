@@ -694,7 +694,6 @@
     var newMain = root.querySelector ? root.querySelector(".u-main") : null, newTabs = root.querySelector ? root.querySelector(".u-tabs") : null;
     if (newMain && y) newMain.scrollTop = y;
     if (newTabs && x) newTabs.scrollLeft = x;
-    placeScroll();
     paint();
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
   }
@@ -946,69 +945,12 @@
     if (W.MeridianData || !bridge()) return;
     W.MeridianData = { pub: function (port, json) { return MeridianCore.call("data.pub", JSON.stringify({ port: port, v: json })); } };
   }
-  /* header and footer heights vary (clock row, safe area). The middle is placed between them so a card
-     cannot sit under the F7 bar. */
-  function placeScroll() {
-    var page = W.document.getElementById("page");
-    if (!page) return;
-    var hd = page.querySelector(".u-hd"), tabs = page.querySelector(".u-tabs"), ft = page.querySelector(".u-ft");
-    var top = (hd ? hd.offsetHeight : 0) + (tabs ? tabs.offsetHeight : 0);
-    var bot = ft ? ft.offsetHeight : 0;
-    if (top) page.style.setProperty("--u-top", top + "px");
-    if (bot) page.style.setProperty("--u-foot", bot + "px");
-  }
-  function armScroll() {
-    var page = W.document.getElementById("page");
-    if (!page || page._uScroll) return;
-    page._uScroll = true;
-    var box = null, y0 = 0, top0 = 0, dragged = false;
-    function mainOf(e) {
-      var t = e.target;
-      return t && t.closest ? t.closest(".u-main") : null;
-    }
-    function zoomOf() {
-      try {
-        var n = parseFloat(W.getComputedStyle(W.document.body).zoom);
-        if (n > 0) return n;
-      } catch (e) {}
-      return 1;
-    }
-    page.addEventListener("touchstart", function (e) {
-      var m = mainOf(e);
-      if (!m || !e.touches || !e.touches[0]) { box = null; return; }
-      box = m; y0 = e.touches[0].clientY; top0 = m.scrollTop; dragged = false;
-    }, { passive: true });
-    page.addEventListener("touchmove", function (e) {
-      if (!e.touches || !e.touches[0]) return;
-      if (!box || !box.isConnected) {
-        var fresh = mainOf(e);
-        if (box && fresh && !box.isConnected) fresh.scrollTop = box.scrollTop;
-        box = fresh;
-      }
-      if (!box) return;
-      var tag = e.target && e.target.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      var max = box.scrollHeight - box.clientHeight;
-      if (max < 1) return;
-      var dy = (y0 - e.touches[0].clientY) / zoomOf();
-      if (!dragged && Math.abs(dy) < 4) return;
-      dragged = true;
-      var next = top0 + dy;
-      if (next < 0) next = 0; else if (next > max) next = max;
-      box.scrollTop = next;
-      if (e.cancelable) e.preventDefault();
-    }, { passive: false });
-    page.addEventListener("touchend", function () { box = null; }, { passive: true });
-    page.addEventListener("touchcancel", function () { box = null; }, { passive: true });
-  }
   function boot() {
     dataShim();
     var first = firstPanel(call("setup.state", {}));
     if (first === "setup") { mode = "adv"; panel = "setup"; } else { mode = "ez"; panel = "main"; }
     applyLook();
     if (W.document.addEventListener) { W.document.addEventListener("click", onClick); W.document.addEventListener("keydown", onKey); W.document.addEventListener("input", onInput); W.document.addEventListener("change", onInput); }
-    armScroll();
-    if (W.addEventListener) W.addEventListener("resize", placeScroll);
     draw();
     startLive();
   }
