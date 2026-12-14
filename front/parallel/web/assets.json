@@ -109,6 +109,11 @@
   "img/apps/parallel.webp": "front/theme/web/img/apps/parallel.webp",
   "img/meridian-logo.webp": "front/theme/web/img/meridian-logo.webp",
   "meridian-diag-tools.js": "fixer/flow/web/meridian-diag-tools.js",
-  "meridian-gen-data.js": "fixer/autofeed/web/meridian-gen-data.js"
+  "meridian-gen-data.js": "fixer/autofeed/web/meridian-gen-data.js",
+  "meridian-origin-move.js": "front/shell/web/meridian-origin-move.js",
+  "meridian-origin-move.html": "front/shell/web/meridian-origin-move.html"
+ },
+ "lazy": {
+  "meridian-origin-move.js": "meridian-origin-move.html"
  }
 }

@@ -17,7 +17,8 @@
   "mfx-design.js": "front/theme/web/mfx-design.js"
  },
  "lazy": {
-  "meridian-licenses.js": "index.html"
+  "meridian-licenses.js": "index.html",
+  "meridian-origin-move.js": "meridian-origin-move.html"
  },
  "www": {
   "index.html": "front/nullcloud/web/index.html",
@@ -55,6 +56,8 @@
   "meridian-aurora.js": "voice/aurora/web/meridian-aurora.js",
   "meridian-licenses.js": "front/shell/web/meridian-licenses.js",
   "img/meridian-logo.webp": "front/theme/web/img/meridian-logo.webp",
-  "img/apps/nullcloud.webp": "front/theme/web/img/apps/nullcloud.webp"
+  "img/apps/nullcloud.webp": "front/theme/web/img/apps/nullcloud.webp",
+  "meridian-origin-move.js": "front/shell/web/meridian-origin-move.js",
+  "meridian-origin-move.html": "front/shell/web/meridian-origin-move.html"
  }
 }

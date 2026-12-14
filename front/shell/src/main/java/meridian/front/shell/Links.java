@@ -8,7 +8,10 @@ import java.util.regex.Pattern;
  * (clean-meridian shared/java/port, F-01, F-02, F-09), moved unchanged without its Android calls (those are LinkGuard in
  * src/android), and the old Chat shell's open() list from its smali (Deck.open: only these sites and the support mail).
  * <ul>
- * <li>file:///android_asset/... stays in the WebView (the app's own pages), unless it has "..", an encoded dot or a backslash.</li>
+ * <li>https://appassets.androidplatform.net/www/... stays in the WebView (the app's own pages since they left file://,
+ *     AppAssets.path decides which); anything else on that host is dropped, never opened outside.</li>
+ * <li>file:///android_asset/... stays in the WebView (the app's own pages until their stored data has moved, AssetOrigin),
+ *     unless it has "..", an encoded dot or a backslash.</li>
  * <li>https://host... and mailto:... open in the browser or mail app only from the main frame after a user gesture.</li>
  * <li>Everything else is dropped: http (also 127.0.0.1), intent:, javascript:, data:, content:, blob:, about:, other file:, empty.</li>
  * </ul>
@@ -48,6 +51,7 @@ public final class Links {
             if (s.contains("..") || low.contains("%2e") || s.indexOf('\\') >= 0 || low.contains("%5c")) return BLOCK;
             return ALLOW_IN_WEBVIEW;
         }
+        if (AppAssets.mine(s)) return AppAssets.path(s) != null ? ALLOW_IN_WEBVIEW : BLOCK;
         if (low.startsWith("https://")) {
             if (low.length() == 8 || low.charAt(8) == '/' || low.charAt(8) == '\\') return BLOCK;
             return OPEN_EXTERNAL;

@@ -51,6 +51,11 @@
   "img/battery/body-red.png": "front/gaming/web/img/battery/body-red.png",
   "img/battery/body-red@2x.png": "front/gaming/web/img/battery/body-red@2x.png",
   "img/battery/bolt.png": "front/gaming/web/img/battery/bolt.png",
-  "img/battery/bolt@2x.png": "front/gaming/web/img/battery/bolt@2x.png"
+  "img/battery/bolt@2x.png": "front/gaming/web/img/battery/bolt@2x.png",
+  "meridian-origin-move.js": "front/shell/web/meridian-origin-move.js",
+  "meridian-origin-move.html": "front/shell/web/meridian-origin-move.html"
+ },
+ "lazy": {
+  "meridian-origin-move.js": "meridian-origin-move.html"
  }
 }

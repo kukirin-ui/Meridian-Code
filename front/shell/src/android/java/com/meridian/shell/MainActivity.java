@@ -10,11 +10,13 @@ import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.util.ArrayList;
 import java.util.List;
+import meridian.front.shell.AssetOrigin;
 import meridian.front.shell.BackGesture;
 import meridian.front.shell.LinkGuard;
 import meridian.front.shell.Opener;
@@ -59,7 +61,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(true); s.setAllowContentAccess(false);
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(true);   /* until the stored data has moved off file:// (AssetOrigin) */ s.setAllowContentAccess(false);
         web.setWebChromeClient(new WebChromeClient() {
             /** the page may use the microphone (and nothing else) */
             @Override public void onPermissionRequest(final PermissionRequest r) {
@@ -74,6 +76,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { return com.meridian.port.Crash.recover(v, d); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return LinkGuard.override(v, r); }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return AssetOrigin.serve(v.getContext(), r); }
         });
         web.setFocusable(true); web.setFocusableInTouchMode(true);
 
@@ -93,7 +96,7 @@ public class MainActivity extends Activity {
         if (app != null) app.attach(this, web);
         com.meridian.port.Port.attach(web);
         CoreAsync.attach(web);
-        web.loadUrl("file:///android_asset/www/index.html");
+        AssetOrigin.load(this, web);
         setContentView(web);
         web.requestFocus();
         window();

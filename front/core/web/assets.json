@@ -23,6 +23,11 @@
   "motion.js": "front/theme/web/motion.js",
   "mfx-design.js": "front/theme/web/mfx-design.js",
   "mfx-gl.js": "front/theme/web/mfx-gl.js",
-  "mfx-sound.js": "front/theme/web/mfx-sound.js"
+  "mfx-sound.js": "front/theme/web/mfx-sound.js",
+  "meridian-origin-move.js": "front/shell/web/meridian-origin-move.js",
+  "meridian-origin-move.html": "front/shell/web/meridian-origin-move.html"
+ },
+ "lazy": {
+  "meridian-origin-move.js": "meridian-origin-move.html"
  }
 }
