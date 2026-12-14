@@ -945,29 +945,51 @@
     if (W.MeridianData || !bridge()) return;
     W.MeridianData = { pub: function (port, json) { return MeridianCore.call("data.pub", JSON.stringify({ port: port, v: json })); } };
   }
-  /* CSS zoom on the page (core-uefi.css --z) swallows a drag on Android's WebView, so the middle does not scroll.
-     The drag is applied here. A field still takes its own touch. */
+  /* CSS zoom on body (core-uefi.css --z) makes Android's WebView drop a drag, and flex:1 let .u-main grow with
+     its content so there was nothing to scroll: the body just clipped it. The drag is applied here, in layout pixels. */
   function armScroll() {
     var page = W.document.getElementById("page");
     if (!page || page._uScroll) return;
     page._uScroll = true;
-    var box = null, y0 = 0, top0 = 0;
+    var box = null, y0 = 0, top0 = 0, dragged = false;
+    function mainOf(e) {
+      var t = e.target;
+      return t && t.closest ? t.closest(".u-main") : null;
+    }
+    function zoomOf() {
+      try {
+        var n = parseFloat(W.getComputedStyle(W.document.body).zoom);
+        if (n > 0) return n;
+      } catch (e) {}
+      return 1;
+    }
     page.addEventListener("touchstart", function (e) {
-      var m = e.target && e.target.closest && e.target.closest(".u-main");
+      var m = mainOf(e);
       if (!m || !e.touches || !e.touches[0]) { box = null; return; }
-      box = m; y0 = e.touches[0].clientY; top0 = m.scrollTop;
+      box = m; y0 = e.touches[0].clientY; top0 = m.scrollTop; dragged = false;
     }, { passive: true });
     page.addEventListener("touchmove", function (e) {
-      if (!box || !e.touches || !e.touches[0]) return;
+      if (!e.touches || !e.touches[0]) return;
+      if (!box || !box.isConnected) {
+        var fresh = mainOf(e);
+        if (box && fresh && !box.isConnected) fresh.scrollTop = box.scrollTop;
+        box = fresh;
+      }
+      if (!box) return;
       var tag = e.target && e.target.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       var max = box.scrollHeight - box.clientHeight;
       if (max < 1) return;
-      var next = top0 + (y0 - e.touches[0].clientY);
+      var dy = (y0 - e.touches[0].clientY) / zoomOf();
+      if (!dragged && Math.abs(dy) < 4) return;
+      dragged = true;
+      var next = top0 + dy;
       if (next < 0) next = 0; else if (next > max) next = max;
       box.scrollTop = next;
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
+    page.addEventListener("touchend", function () { box = null; }, { passive: true });
+    page.addEventListener("touchcancel", function () { box = null; }, { passive: true });
   }
   function boot() {
     dataShim();
