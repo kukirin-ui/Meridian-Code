@@ -73,7 +73,7 @@ public final class PairNotify {
         channel(a);
         register(a);
         Notification.Builder b = new Notification.Builder(a, CH)
-            .setSmallIcon(R.drawable.ic_stat_meridian)
+            .setSmallIcon(icon(a))
             .setContentTitle(title).setContentText(text)
             .setStyle(new Notification.BigTextStyle().bigText(text))
             .setCategory(Notification.CATEGORY_STATUS).setAutoCancel(!ask).setOngoing(ask).setTimeoutAfter(ask ? 10 * 60 * 1000L : 15 * 1000L);
@@ -81,7 +81,7 @@ public final class PairNotify {
             PendingIntent pi = PendingIntent.getBroadcast(a, 1, new Intent(ACTION).setPackage(a.getPackageName()),
                 PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);   /* mutable: Android adds the typed reply */
             RemoteInput ri = new RemoteInput.Builder(KEY).setLabel("6-digit pairing code").build();
-            b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(a, R.drawable.ic_stat_meridian), "Enter code", pi)
+            b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(a, icon(a)), "Enter code", pi)
                 .addRemoteInput(ri).setAllowGeneratedReplies(false).build());
         }
         try { nm(a).notify(ID, b.build()); } catch (Throwable t) { }
@@ -121,5 +121,11 @@ public final class PairNotify {
             busy = false;
             show(a, "Meridian pairing failed", t + ". Try again.", true);
         }
+    }
+
+    /** The build does not generate R, so the icon is found by name; the app icon if it is missing. */
+    private static int icon(Context c) {
+        int id = c.getResources().getIdentifier("ic_stat_meridian", "drawable", c.getPackageName());
+        return id != 0 ? id : c.getApplicationInfo().icon;
     }
 }
