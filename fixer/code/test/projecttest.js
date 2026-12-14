@@ -2,7 +2,7 @@
    A stand-in model plans three programs (one needs the other two), the owner drops nothing and starts; each program is
    written through MeridianCodegen.write in the order its needs give, told the interface and the code of what it uses;
    run_all.sh fails once, is fixed once with the output, then prints PROJECT OK in the Sandbox. A bad plan is refused. */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.resolve(__dirname, ".."); let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (x !== undefined && x !== "" && !c ? "  | " + x : "")); if (!c) fails++; };

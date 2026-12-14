@@ -20,5 +20,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "The one registry: tools/registry.py writes it from every station.json; Registry answers what exists, where, and what blocks what."
+ "manual": "The one registry: tools/gen/registry.py writes it from every station.json; Registry answers what exists, where, and what blocks what."
 }

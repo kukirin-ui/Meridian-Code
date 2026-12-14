@@ -2,7 +2,7 @@
    seats picked from the bus's table, the model list without embedding models, the fix ladder's roles, the stores.
    node front/chat-kit/test/chatkittest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const a = K.app("chat");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

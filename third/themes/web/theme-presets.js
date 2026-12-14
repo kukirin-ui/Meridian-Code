@@ -1,4 +1,4 @@
-/* Built by tools/themepresets.py from each project's own files (see each preset's credit). Do not edit. */
+/* Built by tools/gen/themepresets.py from each project's own files (see each preset's credit). Do not edit. */
 window.MERIDIAN_THEME_PRESETS = [
 {
 "name": "Catppuccin Mocha",

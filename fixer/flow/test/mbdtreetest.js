@@ -11,7 +11,7 @@
    node tests/mbdheldout.js --data tests/diag-heldout2 --split heldout --merged --tree termux-tree.tree
    Also run here when dpkg exists: the script itself on this machine (real commands, read-only).
    node tests/mbdtreetest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const fs = require("fs"), path = require("path"), vm = require("vm"), { execFileSync } = require("child_process");
 const ROOT = path.resolve(__dirname, ".."), W = path.join(ROOT, "apps/parallel/web"), FX = path.join(__dirname, "diag-tree");
 const T = require(__K.web("meridian-mbd-tree.js")), M = require(__K.web("meridian-mbd.js"));

@@ -1,5 +1,5 @@
 "use strict";
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const fs = require("fs"), vm = require("vm"), path = require("path"), crypto = require("crypto");
 const source = fs.readFileSync(__K.web("meridian-sandbox.js"), "utf8");
 let failures = 0;

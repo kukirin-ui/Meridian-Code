@@ -15,7 +15,7 @@ Paketi 1–5. Na `adf42cd` Core i Chat su opet prošli:
 
 ## Paket 6, CI zelen na `108fb9d`
 
-`sh tools/build-app.sh gaming` i CI su složili nepotpisani APK: `package: name='com.meridian.shell.gaming'`, versionCode 52, versionName 4.0.0, `assets/www/index.html`, 193 Java datoteke. U njemu su `libonnxruntime.so` i `libsherpa-onnx-jni.so` jer `update/setup` vuče aurora. `libmeridian_lang.so` nije uvjet ovog APK-a (NDK je samo za Core).
+`sh tools/build/build-app.sh gaming` i CI su složili nepotpisani APK: `package: name='com.meridian.shell.gaming'`, versionCode 52, versionName 4.0.0, `assets/www/index.html`, 193 Java datoteke. U njemu su `libonnxruntime.so` i `libsherpa-onnx-jni.so` jer `update/setup` vuče aurora. `libmeridian_lang.so` nije uvjet ovog APK-a (NDK je samo za Core).
 
 - gaming https://github.com/kukirin-ui/Meridian-Code/actions/runs/48377776231
 - check https://github.com/kukirin-ui/Meridian-Code/actions/runs/48377775943
@@ -52,7 +52,7 @@ Svaki model port je jednom u `ports/<port>/conf/port.json`. Search index je u ta
 
 ## A3, Core's Termux bundle
 
-`tools/build-app.sh core` čita `update/setup/conf/termux-bundle.json` i stavlja u APK `assets/termux/meridian-termux.tgz`, `meridian-setup.sh`, `models.json` i `search-up.sh`. Svaka datoteka dolazi iz stanice koja je vodi, ne iz kopije. Arhiva zadržava putanje koje setup skripta već raspakuje (alati i knowledge pack). Portovi nisu upisani u alate: setup ih izveze, instalacija zapiše `~/.meridian/search-ports`, alati to čitaju. Reranker nema svoju skriptu; ostaje u poslužitelju pretrage.
+`tools/build/build-app.sh core` čita `update/setup/conf/termux-bundle.json` i stavlja u APK `assets/termux/meridian-termux.tgz`, `meridian-setup.sh`, `models.json` i `search-up.sh`. Svaka datoteka dolazi iz stanice koja je vodi, ne iz kopije. Arhiva zadržava putanje koje setup skripta već raspakuje (alati i knowledge pack). Portovi nisu upisani u alate: setup ih izveze, instalacija zapiše `~/.meridian/search-ports`, alati to čitaju. Reranker nema svoju skriptu; ostaje u poslužitelju pretrage.
 
 ## A2, stranica pita Core
 
@@ -62,11 +62,11 @@ Pita Core: pretraga i kartice za model (`engine.pack`), brzina (`engine.speed`),
 
 ## A4, pairing library
 
-`tools/build-spake2.sh` gradi `libmeridian_spake2.so` iz pina u `tools/natives.json` (BoringSSL prefab) i `tools/build-app.sh core` ga stavlja u APK. `Spake2Context` učitava tu biblioteku. Nema druge kopije razmjene.
+`tools/build/build-spake2.sh` gradi `libmeridian_spake2.so` iz pina u `tools/build/natives.json` (BoringSSL prefab) i `tools/build/build-app.sh core` ga stavlja u APK. `Spake2Context` učitava tu biblioteku. Nema druge kopije razmjene.
 
 ## A5, jedna funkcija na jednom mjestu
 
-`atlas/dups/SUMMARY.md` je stari inventar. Nijedna od tih putanja nije u ovom stablu, pa se tu nema što spajati. `atlas/dups/KEPT.md` imenuje svaku grupu i zašto ostaje. `node tools/duplicates.js <app>` piše `atlas/DUPLICATES-<app>.txt` za svaku aplikaciju. Isto tijelo u dvije učitane skripte je signal teme da je stranica zauzeta, čitanje caretaker reda, i poziv Repro ljuske; svako ostaje, iz razloga u KEPT. `TreeLink` je bio drugi primjerak `CardKnowledge`; sada ga zove. `HfClient.fit` je oznaka preuzimanja. `Fit` je može li model raditi. Činjenice agenta nisu Mind.
+`atlas/dups/SUMMARY.md` je stari inventar. Nijedna od tih putanja nije u ovom stablu, pa se tu nema što spajati. `atlas/dups/KEPT.md` imenuje svaku grupu i zašto ostaje. `node tools/check/duplicates.js <app>` piše `atlas/DUPLICATES-<app>.txt` za svaku aplikaciju. Isto tijelo u dvije učitane skripte je signal teme da je stranica zauzeta, čitanje caretaker reda, i poziv Repro ljuske; svako ostaje, iz razloga u KEPT. `TreeLink` je bio drugi primjerak `CardKnowledge`; sada ga zove. `HfClient.fit` je oznaka preuzimanja. `Fit` je može li model raditi. Činjenice agenta nisu Mind.
 
 ## C1, provjera prije setupa
 
@@ -134,7 +134,7 @@ Tri puta do `llama-server` se ne poklapaju. Setup (C4) piše `~/.meridian/bin/<P
 
 `Refresh.after` ne gleda telefon na svakom paljenju. Stranica bira Setup ili Health iz `termuxSetupVersion` prije nego što novi inventar stigne. Obrisan binarni poslije "gotovo" ostaje Health dok netko ne stisne Look again ili se ne promijeni `versionCode`.
 
-NEXT3 je u gitu. Usporedba slika i "jedan ekran po odjeljku" na telefonu nisu rađeni. `node tools/duplicates.js` za svaku aplikaciju ovdje nije ponovno pušten.
+NEXT3 je u gitu. Usporedba slika i "jedan ekran po odjeljku" na telefonu nisu rađeni. `node tools/check/duplicates.js` za svaku aplikaciju ovdje nije ponovno pušten.
 
 Lokalno, nije na `origin/work`: izmjene `core/CONTEXT.md`, `engine/CONTEXT.md`, `fixer/CONTEXT.md` i nepraćeni `README.md` (151 stanica, stanja, razlika inventar / built / spojeno). Ne tretiraj ih kao izvor. `front/core/station.json` i dalje zna biti `planned` iako se aplikacija slaže. `found/` se ne prepisuje.
 
@@ -143,7 +143,7 @@ Lokalno, nije na `origin/work`: izmjene `core/CONTEXT.md`, `engine/CONTEXT.md`, 
 1. Pričekaj šest CI na `fec7182`. Ako nešto padne, to je taj commit, ne C4/C5.
 2. Na telefonu spoji putanju. Jedan binarni po portu, tamo gdje `start.sh` stvarno gleda, ili `start.sh` neka čita `~/.meridian/bin/<PORT>/llama-server`. Isto za embedding poslužitelj. GPU build neka ponese i `.so` koje taj binarni traži. Ne upisuj portove ni zastavice u `meridian-setup.sh`.
 3. Tek onda dio B: backup ključa, potpis, Core pa ostale četiri, Health / Setup / Chat / pretraga / tri aplikacije u Apps in step. Što ne radi, tekst s Healtha ili slika.
-4. CONTEXT i README committaj samo ako brojke još drže `station.json`. `python3 tools/check.py --check` prije pusha. Push samo na `work`.
+4. CONTEXT i README committaj samo ako brojke još drže `station.json`. `python3 tools/check/check.py --check` prije pusha. Push samo na `work`.
 
 
 ## C4, svaki port svoj build — `207d673`
@@ -198,7 +198,7 @@ Tri puta do `llama-server` se ne poklapaju. Setup (C4) piše `~/.meridian/bin/<P
 
 `Refresh.after` ne gleda telefon na svakom paljenju. Stranica bira Setup ili Health iz `termuxSetupVersion` prije nego što novi inventar stigne. Obrisan binarni poslije "gotovo" ostaje Health dok netko ne stisne Look again ili se ne promijeni `versionCode`.
 
-NEXT3 je u gitu. Usporedba slika i "jedan ekran po odjeljku" na telefonu nisu rađeni. `node tools/duplicates.js` za svaku aplikaciju ovdje nije ponovno pušten.
+NEXT3 je u gitu. Usporedba slika i "jedan ekran po odjeljku" na telefonu nisu rađeni. `node tools/check/duplicates.js` za svaku aplikaciju ovdje nije ponovno pušten.
 
 Lokalno, nije na `origin/work`: izmjene `core/CONTEXT.md`, `engine/CONTEXT.md`, `fixer/CONTEXT.md` i nepraćeni `README.md` (151 stanica, stanja, razlika inventar / built / spojeno). Ne tretiraj ih kao izvor. `front/core/station.json` i dalje zna biti `planned` iako se aplikacija slaže. `found/` se ne prepisuje.
 
@@ -207,7 +207,7 @@ Lokalno, nije na `origin/work`: izmjene `core/CONTEXT.md`, `engine/CONTEXT.md`, 
 1. Pričekaj šest CI na `fec7182`. Ako nešto padne, to je taj commit, ne C4/C5.
 2. Na telefonu spoji putanju. Jedan binarni po portu, tamo gdje `start.sh` stvarno gleda, ili `start.sh` neka čita `~/.meridian/bin/<PORT>/llama-server`. Isto za embedding poslužitelj. GPU build neka ponese i `.so` koje taj binarni traži. Ne upisuj portove ni zastavice u `meridian-setup.sh`.
 3. Tek onda dio B: backup ključa, potpis, Core pa ostale četiri, Health / Setup / Chat / pretraga / tri aplikacije u Apps in step. Što ne radi, tekst s Healtha ili slika.
-4. CONTEXT i README committaj samo ako brojke još drže `station.json`. `python3 tools/check.py --check` prije pusha. Push samo na `work`.
+4. CONTEXT i README committaj samo ako brojke još drže `station.json`. `python3 tools/check/check.py --check` prije pusha. Push samo na `work`.
 
 
 
@@ -226,9 +226,9 @@ The phone-path gap from the previous section is now corrected in this working tr
 
 ### Local validation completed
 
-- `python3 tools/check.py --check` — passed.
-- `python3 tools/genports.py --check` — passed.
-- `python3 tools/termux_bundle.py --check` — passed.
+- `python3 tools/check/check.py --check` — passed.
+- `python3 tools/gen/genports.py --check` — passed.
+- `python3 tools/build/termux_bundle.py --check` — passed.
 - `bash -n` for setup, embedding and search scripts — passed.
 - `sh -n` for `engine/start-port/script/start.sh` — passed.
 - `node --check engine/port-preset/web/ports-page.js` — passed.
@@ -241,7 +241,7 @@ The phone-path gap from the previous section is now corrected in this working tr
 
 - Gradle/JUnit suites could not be run in this workspace because the Gradle executable/wrapper is not present (`gradle: command not found`). The Java tests were updated but are not claimed as executed here.
 - No Android SDK/NDK build, APK signing, APK installation, real Termux CMake build, GPU runtime load, or phone model response has been tested here.
-- `node tools/duplicates.js` could not run because the checked-in `tools/node_modules/acorn` dependency is absent in this workspace.
+- `node tools/check/duplicates.js` could not run because the checked-in `tools/node_modules/acorn` dependency is absent in this workspace.
 - Do not delete the Termux signing key. Follow the existing backup procedure before any Termux reset. Do not put keys or credentials in Git.
 
 
@@ -258,9 +258,9 @@ The phone-path gap from the previous section is now corrected in this working tr
 ### C7 local validation
 
 - `bash -n update/setup/src/main/resources/termux/meridian-setup.sh` — PASS.
-- `python3 tools/check.py --check` — PASS after regenerating the organism registry.
-- `python3 tools/genports.py --check` — PASS.
-- `python3 tools/termux_bundle.py --check` — PASS.
+- `python3 tools/check/check.py --check` — PASS after regenerating the organism registry.
+- `python3 tools/gen/genports.py --check` — PASS.
+- `python3 tools/build/termux_bundle.py --check` — PASS.
 - `sh -n engine/start-port/script/start.sh` — PASS.
 - `node --check engine/port-preset/web/ports-page.js` — PASS.
 - A local bare-Git fixture verified shallow pinned source checkout, per-port binary and `.so` placement, `--check` returning `ok`, runtime-library drift returning `old`, and a changed source pin returning `old`.

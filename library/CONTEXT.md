@@ -1,6 +1,6 @@
 # Library
 
-<!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
+<!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
 23 stations: 22 built, 1 merged. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 

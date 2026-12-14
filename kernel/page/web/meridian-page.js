@@ -16,7 +16,7 @@
    It is also how a part reaches one that an app may not load at all (the Sandbox, Diagnose: only Parallel has them).
 
    CAPS: cap -> [the station that hands it in ("app" = each app's own page: front/<app>, or front/chat-kit for Chat's
-   shared state), what it is]. tools/jsgraph.js reads every provide/need with a literal name; tools/jsdeps.py fails on a
+   shared state), what it is]. tools/check/jsgraph.js reads every provide/need with a literal name; tools/check/jsdeps.py fails on a
    name that is not in CAPS, on a provide from another station than CAPS says, and on a need nobody provides in any app.
    Loaded first in every app. */
 (function (W) {

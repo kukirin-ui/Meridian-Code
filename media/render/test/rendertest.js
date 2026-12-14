@@ -1,5 +1,5 @@
 /* The renderer paints a scene and nothing else. The same scene is the same picture.
-   node tools/test_stations.js media/render */
+   node tools/check/test_stations.js media/render */
 "use strict";
 const zlib = require("zlib");
 const path = require("path");

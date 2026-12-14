@@ -1,4 +1,4 @@
 #!/bin/sh
 # theme check: start | ready | alive
-echo "READY theme: tested (node tools/test_stations.js front/theme)"
+echo "READY theme: tested (node tools/check/test_stations.js front/theme)"
 exit 0

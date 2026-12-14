@@ -1,7 +1,7 @@
 /* Core's four databases (2026-12-13): each owner on its own file, one writer and three readers each (kernel/db Pool), no
    global lock left, writes grouped on the right database, the old file split once and kept, and a page never waits long
    for a search. The pool and the split themselves are JVM-tested (PoolTest, SplitTest); this checks the phone side.
-   node tools/test_stations.js library/mind */
+   node tools/check/test_stations.js library/mind */
 "use strict";
 const fs = require("fs"), path = require("path"), cp = require("child_process");
 const ROOT = path.join(__dirname, "..", "..", "..");

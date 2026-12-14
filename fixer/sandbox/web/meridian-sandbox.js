@@ -393,7 +393,7 @@ MeridianPage.provide("sandbox", function () { return window.MeridianSandbox; });
     setLimit: function (n) { cap = n === 1 ? 1 : LIMIT; pump(); return cap; },
     job: runJob,   /* one quiet job through the same runner, for modules that read proven/ back (meridian-router.js recheck) */
     _runSh: RUN_SH, _shortDiff: shortDiff,   /* for the integrator's smoke test */
-    _session: session, _ceiling: ceiling     /* for tools/test_pages.js: the queue and the ceiling without a Termux job */
+    _session: session, _ceiling: ceiling     /* for tools/check/test_pages.js: the queue and the ceiling without a Termux job */
   };
   /* the fix audit's oldest rows go to Termux through this runner (fixer/audit keeps no runner of its own) */
   if (W.MeridianFixAudit) W.MeridianFixAudit.archiveWith(function (cmd, maxMs) { return runJob(cmd, maxMs).catch(function () { return null; }); });

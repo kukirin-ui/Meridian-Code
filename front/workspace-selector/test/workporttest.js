@@ -2,7 +2,7 @@
    of the ports, else the main model's port from the bus's table. It changes what he edits, never where requests go.
    node front/workspace-selector/test/workporttest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const a = K.app("chat");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

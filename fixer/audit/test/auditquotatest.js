@@ -1,7 +1,7 @@
 /* 3.0.32 Parallel's audit chain (meridian-diag-fix.js) no longer stops the Sandbox when the page's storage is full: it keeps
    the newest rows, the base keeps the chain verifiable, the rows that leave go to Termux, tampering is still found.
    node tests/auditquotatest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 "use strict";
 const path = require("path"), WEB = path.join(__dirname, "../apps/parallel/web/");
 globalThis.window = globalThis;

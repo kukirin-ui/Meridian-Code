@@ -1,4 +1,4 @@
 #!/bin/sh
 # render check: start | ready | alive
-echo "READY render: tested (node tools/test_stations.js media/render)"
+echo "READY render: tested (node tools/check/test_stations.js media/render)"
 exit 0

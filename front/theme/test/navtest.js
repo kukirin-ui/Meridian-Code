@@ -1,11 +1,11 @@
 /* N the family's one bottom menu (meridian-nav.css): every app loads it and draws its tabs with it, in the owner's look
    (2026-12-13: rounded a little and raised, the current tab with a dark ground and a glowing line at its start), and the
-   living glow round the screen that Theme Studio's Glow picks. node tools/test_stations.js front/theme */
+   living glow round the screen that Theme Studio's Glow picks. node tools/check/test_stations.js front/theme */
 "use strict";
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..", "..", "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const css = read("front/theme/web/meridian-nav.css");

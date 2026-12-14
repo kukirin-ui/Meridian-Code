@@ -5,7 +5,7 @@
 1. Uses only the stations named in `after` in station.json.  
    Checked by: Java: Gradle dependencies (the build fails).
 2. Keeps its own files only in its own folder: conf/, data/, log/ here.  
-   Checked by: tools/check.py.
+   Checked by: tools/check/check.py.
 
 ## Its own
 

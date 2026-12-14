@@ -9,7 +9,7 @@
    - with no model, the engine works from the owner's spec: its examples become tests (each keeps its line), Core's
      proven program is reused only because it passes those tests, and one that fails them is not taken.
    node tests/fixerroutetest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 "use strict";
 let fails = 0, n = 0;
 const ok = (c, name, x) => { n++; console.log((c ? "ok   " : "FAIL ") + name + (!c && x !== undefined ? "  | " + String(x).slice(0, 500) : "")); if (!c) fails++; };

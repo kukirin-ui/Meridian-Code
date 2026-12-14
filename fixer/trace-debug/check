@@ -1,4 +1,4 @@
 #!/bin/sh
 # trace-debug check: start | ready | alive
-echo "READY trace-debug: tested (node tools/test_stations.js fixer/trace-debug)"
+echo "READY trace-debug: tested (node tools/check/test_stations.js fixer/trace-debug)"
 exit 0

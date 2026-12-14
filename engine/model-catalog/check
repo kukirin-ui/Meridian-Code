@@ -1,4 +1,4 @@
 #!/bin/sh
 # model-catalog check: start | ready | alive
-echo "READY model-catalog: tested (node tools/test_stations.js engine/model-catalog)"
+echo "READY model-catalog: tested (node tools/check/test_stations.js engine/model-catalog)"
 exit 0

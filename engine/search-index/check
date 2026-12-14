@@ -1,4 +1,4 @@
 #!/bin/sh
 # search-index check: start | ready | alive
-echo "READY search-index: tested (node tools/test_stations.js engine/search-index)"
+echo "READY search-index: tested (node tools/check/test_stations.js engine/search-index)"
 exit 0

@@ -1,7 +1,7 @@
 /* Model Intelligence contract: no model is required, three seats stay distinct, calibration uses Sandbox outcomes,
    identity matches the configured model names, and context guards never silently drop code/ICM data.
    node tests/modelintelligencetest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },

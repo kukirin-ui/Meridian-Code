@@ -1,6 +1,6 @@
 /* 3.0.00 Code on request builds web apps: the layout runs in Node's Sandbox, and check_page.js (added for the model)
    passes a real page and refuses one whose script uses an id the page lacks. node tests/codegenwebtest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 "use strict";
 const assert = require("assert"), fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 global.window = {};

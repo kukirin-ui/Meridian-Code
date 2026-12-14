@@ -1,4 +1,4 @@
 #!/bin/sh
 # speak check: start | ready | alive
-echo "READY speak: tested (node tools/test_stations.js voice/speak)"
+echo "READY speak: tested (node tools/check/test_stations.js voice/speak)"
 exit 0

@@ -3,7 +3,7 @@
    is a tap and every outcome reaches the caller, and without Core it says Core is needed.
    node voice/speak/test/voicetest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

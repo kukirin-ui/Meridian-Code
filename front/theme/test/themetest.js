@@ -3,7 +3,7 @@
    theme is kept for the next start, and the sound engine and background are
    there in every app.   node front/theme/test/themetest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 300) : "")); if (!c) fails++; };
 for (const app of ["chat", "gaming", "parallel", "nullcloud", "core"]) {

@@ -1,3 +1,0 @@
-# wrong page dependencies (upward, loops) that exist today (tools/jsdeps.py); this list may only shrink
-front/shell -> front/gaming (guarded)
-front/shell -> front/parallel (guarded)

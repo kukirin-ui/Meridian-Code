@@ -1,6 +1,6 @@
 # Engine
 
-<!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
+<!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
 17 stations: 16 built, 1 merged. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
@@ -8,7 +8,7 @@ Everything around running models: the worlds (one llama-server per port), how ea
 job goes where, when a world is kept, started or put to sleep, and the measurements. llama.cpp itself is not here; it
 stays upstream's.
 
-The counts above are generated from the stations (tools/genstations.py) and checked on every push; they replace the
+The counts above are generated from the stations (tools/gen/genstations.py) and checked on every push; they replace the
 hand-typed "31 stations: 24 found, 3 planned, 3 proposed, 1 merged", written when the model worlds were still engine
 stations (they are now ports/8080…8086). The order they come in is ORDER (generated: each station needs only the ones
 above it).
@@ -65,4 +65,4 @@ The same job is done in two places today; each station's CONTEXT.md says which:
 ## Tools
 
     python3 tools/harvest.py --old ../clean-meridian      refresh every found/ from the old code (fails on a piece it cannot find)
-    python3 tools/check.py                                 check every station and rewrite ORDER
+    python3 tools/check/check.py                                 check every station and rewrite ORDER

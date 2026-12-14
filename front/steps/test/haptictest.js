@@ -1,5 +1,5 @@
 /* J7 haptics: a tap on the steps pill, a confirm when a run ends well, a reject when it fails (meridian-steps.js feel,
-   the apps' phone bridge hapticKind), and a tap on Chat's Send. node tools/test_stations.js front/steps */
+   the apps' phone bridge hapticKind), and a tap on Chat's Send. node tools/check/test_stations.js front/steps */
 "use strict";
 const path = require("path"), fs = require("fs");
 globalThis.window = globalThis;

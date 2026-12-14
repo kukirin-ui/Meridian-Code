@@ -1,7 +1,7 @@
 # Meridian Family: the suite
 
 <!-- Aurora's manual. Every "## " section is one card in Core's Mind (id meridian-man-<file>-<section>), written by
-     tools/manual.py into docs/manual/manual.json, shipped inside Core and imported on every update (Refresh.java).
+     tools/gen/manual.py into docs/manual/manual.json, shipped inside Core and imported on every update (Refresh.java).
      Write plain sentences: Aurora says them as they are when no model runs. "<!-- covers: ... -->" lines are for
      tests/manualtest.js and never reach the card. -->
 

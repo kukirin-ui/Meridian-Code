@@ -1,5 +1,5 @@
 /* library/learn-merge: the daily merge runs from Meridian's own place, with no clone, and keeps only passed work without
-   secrets, no row twice, a new version only past the minimum.   node tools/test_stations.js library/learn-merge */
+   secrets, no row twice, a new version only past the minimum.   node tools/check/test_stations.js library/learn-merge */
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 let fails = 0;

@@ -39,6 +39,6 @@
   "aidl": "src/android/aidl",
   "cmake": "src/android/cpp/CMakeLists.txt",
   "prefab": true,
-  "native_build": "tools/build-spake2.sh (BoringSSL SPAKE2, arm64-v8a: libmeridian_spake2.so; the pin is tools/natives.json)"
+  "native_build": "tools/build/build-spake2.sh (BoringSSL SPAKE2, arm64-v8a: libmeridian_spake2.so; the pin is tools/build/natives.json)"
  }
 }

@@ -1,9 +1,9 @@
 /* Aurora in conversation (meridian-aurora.js, meridian-room.js): a question about any station is answered from that
    station's own words, not guessed; a short station name (Hub, Fit, Pdf) is an everyday word unless the question is about
    it; her model gets the conversation so far and is told to follow it, to talk warmly, to answer at length when needed,
-   and to say plainly when it does not know, never inventing a feature.   node tools/test_stations.js voice/aurora */
+   and to say plainly when it does not know, never inventing a feature.   node tools/check/test_stations.js voice/aurora */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 600) : "")); if (!c) fails++; };
 (async function () {

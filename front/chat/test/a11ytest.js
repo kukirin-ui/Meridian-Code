@@ -1,7 +1,7 @@
 /* J6 accessibility, the parts in Chat and the family's shared buttons: a touch area of 48 x 48 around the small buttons
    (their look unchanged), and the empty chat's tiles staying on screen at Android's large font sizes (WebView multiplies
    text by the system font scale). The labels and the contrast were measured in a real browser: see CONTEXT.md.
-   node tools/test_stations.js front/chat */
+   node tools/check/test_stations.js front/chat */
 "use strict";
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..", "..", "..");

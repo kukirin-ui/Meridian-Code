@@ -1,7 +1,7 @@
 /* Training traces (meridian-trace.js): off by default and silent, on records prompt + reply + Sandbox verdict, masks
    secrets, writes JSONL to Termux in base64 pieces, keeps the queue when Termux fails, and diag-fix attaches the trace.
    node tests/tracetest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 let fails = 0;

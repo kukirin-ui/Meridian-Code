@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Meridian Gaming, built from Meridian-Code (tools/build-app.sh gaming). The package, permissions, queries and
+<!-- Meridian Gaming, built from Meridian-Code (tools/build/build-app.sh gaming). The package, permissions, queries and
      component names are the old app's, so it installs over it. versionCode is in conf/version.properties (above 51). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.meridian.shell.gaming">
     <uses-permission android:name="android.permission.INTERNET"/>

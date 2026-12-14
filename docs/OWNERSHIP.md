@@ -3,11 +3,11 @@
 Each row names the station that decides, how others reach it, and where a copy must not exist. "Reach" is the public contract.
 - **Java callers** go through the station's classes and its `"after"` (Gradle refuses an undeclared Java dependency).
 - **Pages** go through Core's provider: `MeridianData.call("engine.…" | "fixer.…")`, `MeridianJobs`, and the family's `mind.*`, `lib.*`, `lang.*`, `auralis.*` and `peer.*` routes.
-- **Page-to-page dependencies** are read from the pages themselves (`tools/jsgraph.js`, a scope analysis of each app's document) and declared in each station's `"web_after"` (the page graph; `"after"` stays the Java graph). `tools/check.py` fails on an undeclared, upward or looping one, on a stale `web_after`, on a name nothing defines and on a page whose start-up throws (`docs/JS_COUPLING.md`).
+- **Page-to-page dependencies** are read from the pages themselves (`tools/check/jsgraph.js`, a scope analysis of each app's document) and declared in each station's `"web_after"` (the page graph; `"after"` stays the Java graph). `tools/check/check.py` fails on an undeclared, upward or looping one, on a stale `web_after`, on a name nothing defines and on a page whose start-up throws (`docs/JS_COUPLING.md`).
 
 ## Layers
 
-From the bottom up. A station may depend on its own layer or a lower one (`tools/jsdeps.py` LAYER):
+From the bottom up. A station may depend on its own layer or a lower one (`tools/check/jsdeps.py` LAYER):
 
 | layer | areas | holds |
 |---|---|---|
@@ -29,10 +29,10 @@ A page's lower part that needs a higher one (an engine page and Chat's port wind
 | Which server answers a job; fallback along a chain | `engine/router` `Router` + `Breaker`, run by `core/work` `WorkService` | WorkService `http` with `job`; `route` (read-only: which port answers a job) | page code (C1 resolved: Chat asks `route` before each answer and again after a failed one) | network calls; a route record | `ResidencyTest`, `RouterTest` (incl. `aRouteAfterADeadSeat1IsSeat2`) |
 | Memory and fit estimate | `engine/fit` `Memory`/`Fit` | `engine.memory`, `engine.fit` (Ask) | `moe.js` (resolved, C3) | none | `MemoryTest`, `FitTest`, `MoeFitContractTest` |
 | Speed prediction | `engine/speed-predictor` `Speed` | `engine.speed` | — | none | speed tests |
-| Starting and stopping a model server | `engine/start-port` script, woken by Core (`core/work` wake → `engine/residency-manager` `Wake`) | `MeridianEngine.start` → Core `wake` | page code (C6 resolved: without Core the page answers `NOCORE`, it starts nothing itself) | starts processes | `ResidencyTest`, `tools/test_pages.js` |
+| Starting and stopping a model server | `engine/start-port` script, woken by Core (`core/work` wake → `engine/residency-manager` `Wake`) | `MeridianEngine.start` → Core `wake` | page code (C6 resolved: without Core the page answers `NOCORE`, it starts nothing itself) | starts processes | `ResidencyTest`, `tools/check/test_pages.js` |
 | Per-port presets | `engine/port-preset` `Preset` + `ports/<PORT>/conf/preset.env` | `MeridianPreset` (page), `Preset` (Java) | — | writes `~/.meridian/ports/<PORT>/preset.env` | port-preset tests |
 | Starting points by SoC and by model | `hardware/cpu-clusters` (`conf/soc-presets.json`, generated `soc-presets.js`, `SocPresets`); `engine/proven-settings` (`conf/baselines.json`, `Tune`) | `SOC_PRESETS`, `SocPresets`, `Tune` | `tweaks-pro.js` BUILTIN names the S26 set by id (C4 resolved) | none | `SocPresetsTest`, `ProvenTest` |
-| Measuring speed | `engine/bench-runner` (`Bench`, `bench.sh`, `autotune.js`, `model-lab.js`); the result is a `library/mind` `BuildCard` | `MeridianBenchCard.put` (page), `BuildCard` (Java) | C5 resolved: two methods kept, one result shape (`method`), Model Lab writes and reads Core's cards | runs llama-bench; writes build cards | `BuildCardTest`, `tools/test_pages.js` |
+| Measuring speed | `engine/bench-runner` (`Bench`, `bench.sh`, `autotune.js`, `model-lab.js`); the result is a `library/mind` `BuildCard` | `MeridianBenchCard.put` (page), `BuildCard` (Java) | C5 resolved: two methods kept, one result shape (`method`), Model Lab writes and reads Core's cards | runs llama-bench; writes build cards | `BuildCardTest`, `tools/check/test_pages.js` |
 | Termux job execution | `phone/termux-jobs` (`MeridianJobs`, `termuxRun`, `jobStart`), executed by `core/work` `WorkService` | `MeridianJobs.run(kind, …)` | `front/chat/web/port-windows.js` still builds its own shell scripts (`shellScript`, `pollScript`); runs them through termux-jobs | runs shell commands | termux-jobs tests |
 | Is a command read-only | `fixer/checks` `ReadOnlyGuard` | Java; pages: `fixer.readonly` | `fixer/flow/web/meridian-diag.js` (resolved: it asks Core, 49 lines of its own guard deleted) | none | `ReadOnlyGuardTest`: 25 first-round refusals, 48 second-round adversarial cases, 31 reads that must stay allowed |
 | Error fingerprint | `fixer/fingerprint` `Fingerprint` | Java | — | none | `FingerprintTest` |
@@ -59,12 +59,12 @@ A page's lower part that needs a higher one (an engine page and Chat's port wind
 
 ## Hidden coupling found by this work
 
-The first count (181 calls, 121 left) came from a regex over function calls. It missed shared state (`X`, `busy`, `cfg`), writes into another station's variables and local names, so it was both too low and wrong in places. `tools/jsgraph.js` replaces it: acorn parses every script an app loads, eslint-scope (ESLint's analyser) finds each script's free names, and each name is resolved against the scripts of the same document.
+The first count (181 calls, 121 left) came from a regex over function calls. It missed shared state (`X`, `busy`, `cfg`), writes into another station's variables and local names, so it was both too low and wrong in places. `tools/check/jsgraph.js` replaces it: acorn parses every script an app loads, eslint-scope (ESLint's analyser) finds each script's free names, and each name is resolved against the scripts of the same document.
 
 What it found in Chat: 337 links between stations, 94 of them wrong (72 upward, 22 loops), and 3 names a page used that nothing defined. All are fixed:
 - **Ownership moved, code unchanged.** 228 declarations moved to the station that uses them (`tools/jsmove.js`: statements moved byte for byte). Chat's state, its saving, the model list's views and the page tools went to the new `front/chat-kit` (layer 1). Constants and flags used by one part went into that part.
 - **Handed in, not reached for.** The redraw (`paint`: the app fills it with `paintWith`), events (`chatFire`/`chatOn`: `cfg`, `engine`, `ports`, `model-file`) and slots (`chatSlot`/`chatCall`: `send`, `brief`, `rescue`) replace the calls that went up or round in a loop.
 - **Moved to its owner.** `mclock.js` moved from `front/theme` to `hardware/system`, which reads the clocks. `phone/termux-jobs` sits on layer 1: it is the one way to run a command in Termux.
-- **Proven the same.** `tools/pageload.js` loads each app's page before and after in a stand-in browser. Every global and its value after start-up is the same, except the functions changed on purpose.
+- **Proven the same.** `tools/check/pageload.js` loads each app's page before and after in a stand-in browser. Every global and its value after start-up is the same, except the functions changed on purpose.
 
 Now: 0 wrong, 0 undeclared, 0 undefined names. The 142 optional hooks (a guarded `typeof X` or `window.X` use of a higher station) are listed in `docs/JS_COUPLING.md`; they degrade, never break. The host contract (`mfConfirm`, `MERIDIAN_APP` …, defined by every app's own `index.html`) is used like a browser built-in.

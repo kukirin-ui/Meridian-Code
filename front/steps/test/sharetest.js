@@ -1,6 +1,6 @@
 /* The sheet's Share button (meridian-steps.js): the run as plain text, each step with its time, what failed and why;
    sent through Android's share sheet (front/shell ShareOut) and nowhere else.
-   node tools/test_stations.js front/steps */
+   node tools/check/test_stations.js front/steps */
 "use strict";
 const path = require("path"), fs = require("fs");
 globalThis.window = globalThis;

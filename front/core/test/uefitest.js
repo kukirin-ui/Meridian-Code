@@ -1,9 +1,9 @@
 /* Core's page in its UEFI frame (front/core/web/core-page.js), run against the mock bridge (mock-core.js) in a stand-in
    page: a finished setup opens EZ Mode; Advanced Mode has the tabs; the Platform tab shows the profile's sections and where
    each value came from; a row only the shell reads says so at app level; a look change waits for Save & Exit and Save keeps
-   it; the playbook check is sent to Parallel; the page reads no hardware itself.   node tools/test_stations.js front/core */
+   it; the playbook check is sent to Parallel; the page reads no hardware itself.   node tools/check/test_stations.js front/core */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 400) : "")); if (!c) fails++; };

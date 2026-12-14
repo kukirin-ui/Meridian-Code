@@ -16,16 +16,16 @@ jobs:
         with: { node-version: '22' }
       - name: The page analysis's tools (acorn, eslint-scope, globals)
         run: npm ci --prefix tools
-      - name: Pillow and NumPy for the icon art's check (tools/art.py)
+      - name: Pillow and NumPy for the icon art's check (tools/gen/art.py)
         run: python3 -m pip install --user --quiet pillow numpy
       - name: Every station is complete and the order is current
-        run: python3 tools/check.py --check
+        run: python3 tools/check/check.py --check
       - name: The checker catches every broken rule (negative tests)
-        run: python3 tools/test_check.py
+        run: python3 tools/check/test_check.py
       - name: The pages' own behaviour (the doctor and Core's read-only guard)
-        run: node tools/test_pages.js
+        run: node tools/check/test_pages.js
       - name: Station page tests (the old tests, carried over)
-        run: node tools/test_stations.js
+        run: node tools/check/test_stations.js
   code:
     runs-on: ${{ vars.MF_RUNNER || 'ubuntu-latest' }}
     steps:

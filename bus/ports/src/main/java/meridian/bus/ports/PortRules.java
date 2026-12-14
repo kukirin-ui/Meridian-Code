@@ -11,7 +11,7 @@ import java.util.Map;
  * Core (com.meridian.core.data.PortRules); its own JSON reader is now kernel/json's.
  *
  * Every write to a port (namespace "port.<name>" in FamilyDataProvider) is checked here first:
- *   - the port is declared in bus/ports/conf/ports.json (compiled into Ports.java by tools/genports.py)
+ *   - the port is declared in bus/ports/conf/ports.json (compiled into Ports.java by tools/gen/genports.py)
  *   - the calling app may write it: the owner for tlm/prm ports, any family app for cmd (send) and evr (log),
  *     only the owner may clear its own cmd port (take)
  *   - the value is JSON and matches the port's schema (type, required, properties, enum, minimum, maximum, maxLength, items)
@@ -38,7 +38,7 @@ public final class PortRules {
     /** The app that owns a port (a cmd port's reader), or null. */
     public static String ownerOf(String port) { String[] p = PORTS.get(port); return p == null ? null : p[1]; }
     public static boolean declared(String port) { return PORTS.containsKey(port); }
-    /** 3.0.15: the topology's fingerprint (tools/genports.py), the one an app's check-in is compared with (Roster) */
+    /** 3.0.15: the topology's fingerprint (tools/gen/genports.py), the one an app's check-in is compared with (Roster) */
     public static String topo() { return Ports.TOPO; }
     public static String typeOf(String port) { String[] p = PORTS.get(port); return p == null ? null : p[0]; }
     public static boolean keyed(String port) { String[] p = PORTS.get(port); return p != null && "1".equals(p[3]); }

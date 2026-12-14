@@ -1,4 +1,4 @@
 #!/bin/sh
 # workspace-selector check: start | ready | alive
-echo "READY workspace-selector: tested (node tools/test_stations.js front/workspace-selector)"
+echo "READY workspace-selector: tested (node tools/check/test_stations.js front/workspace-selector)"
 exit 0

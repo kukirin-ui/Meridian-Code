@@ -1,5 +1,5 @@
 /* J9 the start screen: every app uses Android's own SplashScreen (Android 12+) with its own icon on Meridian's dark ground,
-   and the same dark ground before that, so no white flash. node tools/test_stations.js front/shell */
+   and the same dark ground before that, so no white flash. node tools/check/test_stations.js front/shell */
 "use strict";
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..", "..", "..");

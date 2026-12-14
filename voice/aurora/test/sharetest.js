@@ -1,8 +1,8 @@
 /* Share → Ask Aurora (MeridianAurora.share): she says what was shared and keeps it in her field for a question; a file
    with no text is pointed to Meridian Chat; switched off, she does nothing.
-   node tools/test_stations.js voice/aurora */
+   node tools/check/test_stations.js voice/aurora */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 (async function () {

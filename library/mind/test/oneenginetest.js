@@ -1,9 +1,9 @@
 /* one engine (2026-12-13): the pages search and sample nothing themselves. MeridianMind.search asks Core's one search
    (mind.query) and MeridianMind.rank asks Core's one Thompson sampling (mind.rank, kernel/bandit); Chat's knowledge
-   answer and NullCloud's Studio keep no arms of their own. node tools/test_stations.js library/mind */
+   answer and NullCloud's Studio keep no arms of their own. node tools/check/test_stations.js library/mind */
 "use strict";
 const fs = require("fs"), path = require("path");
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const R = (p) => fs.readFileSync(path.join(__dirname, "..", "..", "..", p), "utf8");

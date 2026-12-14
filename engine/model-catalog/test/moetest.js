@@ -2,7 +2,7 @@
    Core's reading, and the fit by the part that must stay in real RAM (engine/fit's estimate; RAM Plus never counts).
    node engine/model-catalog/test/moetest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const a = K.app("chat");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

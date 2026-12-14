@@ -1,7 +1,7 @@
 /* The Coder on a real project folder: coder.py runs in a real shell (a stand-in for Termux, its own home folder) and a
    scripted model answers. It gathers by itself, plans, reads, a wrong edit is refused, a syntax-breaking edit is put back,
    finish waits for a passing check, the owner allows or refuses, a second model reviews, the outcome goes to Core, Undo
-   puts everything back, and nothing outside the project folder is read.   node tools/test_stations.js agent/coder */
+   puts everything back, and nothing outside the project folder is read.   node tools/check/test_stations.js agent/coder */
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 globalThis.window = globalThis;

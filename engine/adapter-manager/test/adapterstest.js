@@ -3,7 +3,7 @@
    last list when a read fails, nothing for a server that is not on the phone. Ports and jobs come from the bus's table.
    node engine/adapter-manager/test/adapterstest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const a = K.app("chat");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

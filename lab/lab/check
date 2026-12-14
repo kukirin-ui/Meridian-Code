@@ -1,4 +1,4 @@
 #!/bin/sh
 # lab check: start | ready | alive
-echo "READY lab: tested (node tools/test_stations.js lab/lab)"
+echo "READY lab: tested (node tools/check/test_stations.js lab/lab)"
 exit 0

@@ -1,6 +1,6 @@
 /* engine/bench-runner: a measured configuration as library/mind's BuildCard, written through Core (MeridianMind), so the
    page's benchmarks and Core's land in one shape (DUPLICATES.md C5). The id, the body and its Data line are the ones Java's
-   BuildCard makes for the same configuration (BuildCardTest and tools/test_pages.js pin the id on both sides).
+   BuildCard makes for the same configuration (BuildCardTest and tools/check/test_pages.js pin the id on both sides).
 
    MeridianBenchCard.put(r) -> Promise<{ ok, id } | { ok:false, why }>
      r: { method: "server" | "llama-bench", port, role, model (file name), modelBytes, build, ctx, threads, cores, ngl,

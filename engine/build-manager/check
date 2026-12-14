@@ -1,4 +1,4 @@
 #!/bin/sh
 # build-manager check: start | ready | alive
-echo "READY build-manager: tested (node tools/test_stations.js engine/build-manager)"
+echo "READY build-manager: tested (node tools/check/test_stations.js engine/build-manager)"
 exit 0

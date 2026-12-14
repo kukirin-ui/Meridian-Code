@@ -11,7 +11,7 @@ import meridian.kernel.json.Json;
 /**
  * The one table of model servers and jobs. Not kept anywhere as a list: assemble() builds it from each port's own folder
  * (ports/PORT/conf/port.json: role, owner, keep, idle; ports/PORT/conf/preset.env: the role it runs) and the router's
- * conf/jobs.json (which job goes to which ports). Checked with the old generator's rules (tools/genports.py), so a wrong
+ * conf/jobs.json (which job goes to which ports). Checked with the old generator's rules (tools/gen/genports.py), so a wrong
  * table is refused when it is loaded, not when a job meets it: a server's port, owner, keep (always, demand, manual) and
  * idle minutes; a job is a seat (one port) or a chain (ports in order), every port a declared server of the job's role
  * (chat unless the job says embedding or rerank); a process is steps, each a job or a tool.

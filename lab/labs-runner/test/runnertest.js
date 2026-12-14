@@ -1,7 +1,7 @@
 /* lab/labs-runner: the work a phone cannot do, on GitHub (a virtual Android phone, the Android Common Kernel build), started
    by Parallel's Labs with gh workflow run labs-runner.yml. Here: the scripts parse, a result lands in results.json the way
    Labs reads it, and the workflow takes exactly the inputs Labs sends and runs these scripts.
-   node tools/test_stations.js lab/labs-runner */
+   node tools/check/test_stations.js lab/labs-runner */
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 let fails = 0;

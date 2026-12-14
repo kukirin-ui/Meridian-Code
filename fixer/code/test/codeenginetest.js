@@ -6,7 +6,7 @@
    spec, tests first against a stub, a wrong first draft, a strict finding fixed, edge tests, a coverage gap filled; tests
    that check nothing are refused; a C program with undefined behaviour is fixed, and fuzzing is BLOCKED with its reason.
    node tests/codeenginetest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 let fails = 0, n = 0;

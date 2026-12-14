@@ -1,4 +1,4 @@
 #!/bin/sh
 # adapter-manager check: start | ready | alive
-echo "READY adapter-manager: tested (node tools/test_stations.js engine/adapter-manager)"
+echo "READY adapter-manager: tested (node tools/check/test_stations.js engine/adapter-manager)"
 exit 0

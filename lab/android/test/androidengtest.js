@@ -8,7 +8,7 @@
    Nothing here touches a device: no adb, no fastboot, no partition.
 
      node tests/androidengtest.js            exit 0 only when every check passed */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 "use strict";
 const vm = require("vm"), fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 const ROOT = path.join(__dirname, "..");

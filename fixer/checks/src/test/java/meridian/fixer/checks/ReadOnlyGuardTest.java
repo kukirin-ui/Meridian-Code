@@ -102,7 +102,7 @@ public class ReadOnlyGuardTest {
     }
 
     /**
-     * Every read-only step Parallel's doctor can offer (doctor-read-steps.txt, tools/doctor_steps.js) runs as a check, so
+     * Every read-only step Parallel's doctor can offer (doctor-read-steps.txt, tools/gen/doctor_steps.js) runs as a check, so
      * the doctor never sends its own reads to review; except the steps that run a program, which the guard cannot prove
      * read-only and so are shown first. That list is exact both ways.
      */

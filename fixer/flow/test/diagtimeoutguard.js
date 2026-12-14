@@ -1,5 +1,5 @@
 /* If Termux lacks the timeout utility, diagnostic probes must fail closed and never execute unbounded checks. */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const path = require("path"), fs = require("fs"), os = require("os"), cp = require("child_process");
 globalThis.window = globalThis;
 require(__K.web("meridian-diag.js"));

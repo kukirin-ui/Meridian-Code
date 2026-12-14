@@ -89,7 +89,7 @@ MeridianPage.provide("adapters", function () { return window.MeridianAdapters; }
       return l.map(function (a) { return { id: a.id, scale: a === hit ? 1 : 0 }; });
     });
   }
-  /* 3.0.30 the model servers and jobs are declared once, in docs/ports.json "models" (tools/genports.py writes Core's
+  /* 3.0.30 the model servers and jobs are declared once, in docs/ports.json "models" (tools/gen/genports.py writes Core's
      ModelRoles and the copy in MeridianBus). ROLES is a view of it by port: owner, name, what, and every job that may run
      there (a seat's or a chain's); portFor(job) is the first server of the job. Apps send the job; Core picks the server. */
   function table() { try { return W.MeridianBus && W.MeridianBus.models ? W.MeridianBus.models() : null; } catch (e) { return null; } }

@@ -19,7 +19,7 @@ import meridian.engine.router.Table;
 /**
  * The model servers and jobs Core routes by, read once from the files the app carries: assets/topology/ports/PORT/
  * {port.json, preset.env} (the repository's ports/PORT/conf) and assets/topology/jobs.json (engine/router/conf/jobs.json).
- * The same files every other copy is made from (tools/genports.py), so Core and the apps never disagree.
+ * The same files every other copy is made from (tools/gen/genports.py), so Core and the apps never disagree.
  */
 public final class Topology {
     private Topology() { }

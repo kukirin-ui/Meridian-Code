@@ -2,7 +2,7 @@
    Templates (the args pattern, no false progress), the block reply form, seat 1 (model + templates together), repeats and
    Core lessons, the debugger skipped for a program that does not build, "Not fixed" when every seat fails, and the
    generator's kind weights.   node tests/fixlooptest.js */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 "use strict";
 const path = require("path");   /* the audit chain (fixer/audit) is loaded first, as Parallel does: no repair is sent without it */
 globalThis.window = globalThis;

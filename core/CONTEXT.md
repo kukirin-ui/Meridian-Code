@@ -1,6 +1,6 @@
 # Core
 
-<!-- INVENTORY-BEGIN (tools/genstations.py writes this block) -->
+<!-- INVENTORY-BEGIN (tools/gen/genstations.py writes this block) -->
 7 stations: 6 built, 1 merged. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
@@ -21,4 +21,4 @@ after all of them are written.
 ## Build
 
     gradle test                      every station with code
-    python3 tools/check.py           every station complete, ORDER current
+    python3 tools/check/check.py           every station complete, ORDER current

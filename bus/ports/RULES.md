@@ -5,12 +5,12 @@
 1. Uses only the stations named in `after` in station.json.  
    Checked by: Java: Gradle dependencies (the build fails).
 2. Keeps its own files only in its own folder: conf/, data/, log/ here.  
-   Checked by: tools/check.py.
+   Checked by: tools/check/check.py.
 
 ## Its own
 
 1. A port exists only when conf/ports.json declares it; Ports.java and meridian-bus.js are never edited by hand.  
-   Checked by: tools/genports.py --check (run by tools/check.py).
+   Checked by: tools/gen/genports.py --check (run by tools/check/check.py).
 2. Only the owner publishes a tlm or prm port; any family app sends to a cmd port and logs to an evr port; only the owner
    clears its cmd port.  
    Checked by: PortRulesTest (onlyTheOwnerPublishes, perAppPortsBelongToThatApp, cmdAndEvr).

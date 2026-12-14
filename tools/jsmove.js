@@ -5,7 +5,7 @@
    finds the one top-level statement that declares it (function, class, var/let/const) in the app's scripts, takes it with
    the comment lines directly above it, and puts it at the top of the target file (after the file's opening comment), in
    the order the statements had. A var/let/const statement that declares several names is split when only some move.
-   The text of every statement is kept byte for byte, so the page runs the same code; tools/pageload.js proves it.
+   The text of every statement is kept byte for byte, so the page runs the same code; tools/check/pageload.js proves it.
 
    Usage: node tools/jsmove.js <app> <plan.json>            apply
           node tools/jsmove.js <app> <plan.json> --dry      say what would move */

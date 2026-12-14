@@ -4,7 +4,7 @@ Meridian Core: the family's IDE page, the manifest, and the stations the manifes
 
 - Kind: app · state: built · home: core
 - Package `com.meridian.core`, minSdk 26, targetSdk 35. versionCode is in conf/version.properties and must stay above 163.
-- Build: `sh tools/build-core.sh` (that is `tools/build-app.sh core`). CI: `.github/workflows/core.yml`.
+- Build: `sh tools/build/build-core.sh` (that is `tools/build/build-app.sh core`). CI: `.github/workflows/core.yml`.
 
 ## Not ported (do not add them until they exist)
 
@@ -26,7 +26,7 @@ health.repair, health.leave, health.mode, roster, setup.state, setup.run, diagno
 survival, net.probe, core.info. `diagnostics.run` runs the bundled Termux collector and writes a bounded, filtered report to Downloads when Termux shared-storage access exists, otherwise to `~/.meridian/diagnostics`. The long ones (health.repair, care.run, learn.run, setup.run, diagnostics.run) only run through start, on
 a worker thread. `?mock=1` still runs the page without Java.
 
-`phone/elevation`'s `libmeridian_spake2` is built by `tools/build-spake2.sh` from the BoringSSL pin in `tools/natives.json` and packed into Core's APK. `Spake2Context` loads it. Pairing does not keep a second copy of the exchange.
+`phone/elevation`'s `libmeridian_spake2` is built by `tools/build/build-spake2.sh` from the BoringSSL pin in `tools/build/natives.json` and packed into Core's APK. `Spake2Context` loads it. Pairing does not keep a second copy of the exchange.
 
 ## Page
 

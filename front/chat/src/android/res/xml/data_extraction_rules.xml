@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Written by tools/genbackup.py from core/secrets/conf/backup.json: do not edit. -->
+<!-- Written by tools/gen/genbackup.py from core/secrets/conf/backup.json: do not edit. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="familyprefs.xml" /><!-- the family's shared look: theme, language, motion, haptics, notices, refresh and VPN-only -->

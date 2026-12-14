@@ -1,4 +1,4 @@
 #!/bin/sh
 # autofeed check: start | ready | alive
-echo "READY autofeed: tested (node tools/test_stations.js fixer/autofeed)"
+echo "READY autofeed: tested (node tools/check/test_stations.js fixer/autofeed)"
 exit 0

@@ -1,4 +1,4 @@
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 let stored = null, hooked = null, calls = 0;
 const win = {

@@ -1,6 +1,6 @@
 /* The Fixer's model call goes through MeridianJobs. The repair step still sees the same errors: down, late, dropped,
    one retry when Core will not take the start, and a wake that still says READY or that the line was still starting.
-   node tools/test_stations.js fixer/flow */
+   node tools/check/test_stations.js fixer/flow */
 "use strict";
 const path = require("path");
 globalThis.window = globalThis;

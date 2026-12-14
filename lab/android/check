@@ -1,4 +1,4 @@
 #!/bin/sh
 # android check: start | ready | alive
-echo "READY android: tested (node tools/test_stations.js lab/android)"
+echo "READY android: tested (node tools/check/test_stations.js lab/android)"
 exit 0

@@ -4,7 +4,7 @@
    file makes the failure gone, and ddmin finds the smallest set of lines that still fails the same way.
    node lab/repro/test/reprotest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "repro-home-"));
 const store = {};

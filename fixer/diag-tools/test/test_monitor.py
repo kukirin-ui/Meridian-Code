@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for monitor.py (stdlib unittest; run: node tools/test_stations.js fixer/diag-tools)."""
+"""Tests for monitor.py (stdlib unittest; run: node tools/check/test_stations.js fixer/diag-tools)."""
 
 import io
 import json

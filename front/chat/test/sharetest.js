@@ -1,10 +1,10 @@
 /* Share → Meridian Chat and Share → Ask Aurora (ChatShare.java, chat-phone-files.js onShared, MeridianAurora.share):
    shared text lands in the message box and nothing is sent; Ask Aurora puts it in her field, or in Chat's box when she is
    off; files go through the attachment reader; the manifest offers both share targets.
-   node tools/test_stations.js front/chat */
+   node tools/check/test_stations.js front/chat */
 "use strict";
 const fs = require("fs"), path = require("path");
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const root = path.join(__dirname, "..", "..", "..");

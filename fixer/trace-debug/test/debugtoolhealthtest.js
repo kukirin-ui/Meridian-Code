@@ -1,5 +1,5 @@
 /* Debugger discovery must reject a binary that exists but cannot run, and fall back from a broken LLDB to usable GDB. */
-const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "testkit.js"));
+const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 globalThis.window = globalThis;
 require(__K.web("meridian-debug.js"));

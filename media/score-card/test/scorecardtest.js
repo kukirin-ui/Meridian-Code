@@ -1,5 +1,5 @@
 /* The score card (meridian-scorecard.js): only the run's own numbers, drawn by the media painter, shared through
-   Android's share sheet. node tools/test_stations.js media/score-card */
+   Android's share sheet. node tools/check/test_stations.js media/score-card */
 "use strict";
 const path = require("path"), fs = require("fs");
 globalThis.window = globalThis;

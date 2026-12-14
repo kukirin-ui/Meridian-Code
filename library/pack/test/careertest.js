@@ -1,8 +1,8 @@
 /* The Career Library in the Knowledge Tree (tools/career_library_import.py): 30 profession cards P-01..P-30, each linked into
    its ONE_TREE slot, unassessed, and their workflows and questions found by Chat's Knowledge Tree search.
-   node tools/test_stations.js library/pack */
+   node tools/check/test_stations.js library/pack */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const fs = require("fs");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

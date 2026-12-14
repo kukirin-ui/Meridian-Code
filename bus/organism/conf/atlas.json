@@ -1,5 +1,5 @@
 {
- "_doc": "The atlas: the system as it is now. Its only hand-kept part: the eight categories and what each area is for. Everything else in the map (every station, what it does, where it runs, what it depends on) comes from the stations themselves: tools/registry.py writes docs/ATLAS.md from this and every station.json, and tools/check.py fails while the map is stale.",
+ "_doc": "The atlas: the system as it is now. Its only hand-kept part: the eight categories and what each area is for. Everything else in the map (every station, what it does, where it runs, what it depends on) comes from the stations themselves: tools/gen/registry.py writes docs/ATLAS.md from this and every station.json, and tools/check/check.py fails while the map is stale.",
  "principle": "Every app works on its own with what it can do there (standalone). Connected, the apps become one suite: Core is the one engine for each job (the phone's readings, search, learning, models), an app reads and decides nothing itself that Core does, and whatever needs Core or ADB says so in plain words with a way to get it.",
  "categories": {
   "power": {

@@ -2,7 +2,7 @@
    what it refuses, the cmake arguments it gives, the build script's steps, the measured S26 preset filled from the one SoC
    file (hardware/cpu-clusters), and the port Tweaks edits.   node engine/build-manager/test/tweakstest.js */
 "use strict";
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 const a = K.app("chat");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };

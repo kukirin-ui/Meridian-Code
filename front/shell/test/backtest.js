@@ -1,8 +1,8 @@
 /* Android 13+'s predictive back: the page says whether Back has something to do (meridian-deck.js, each app's
-   meridianCanBack), and Java registers its callback only then (BackGesture). node tools/test_stations.js front/shell */
+   meridianCanBack), and Java registers its callback only then (BackGesture). node tools/check/test_stations.js front/shell */
 "use strict";
 const fs = require("fs"), path = require("path");
-const K = require("../../../tools/testkit.js");
+const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const root = path.join(__dirname, "..", "..", "..");

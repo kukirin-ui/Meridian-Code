@@ -1,4 +1,4 @@
 #!/bin/sh
 # flow check: start | ready | alive
-echo "READY flow: tested (node tools/test_stations.js fixer/flow)"
+echo "READY flow: tested (node tools/check/test_stations.js fixer/flow)"
 exit 0
