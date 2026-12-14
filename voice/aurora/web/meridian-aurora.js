@@ -691,7 +691,7 @@
   /* 3.0.15: Meridian's own release history, which Core puts into its Mind on every update (Refresh: context cards
      meridian-rel-<version> and meridian-whats-new, trust SOURCE): asked of Core each time, never kept here.
      3.0.31: and Aurora's manual (meridian-man-*: every part, page and control of the five apps, an answer for every problem
-     Health can show, and one card per station from that station's CONTEXT.md; docs/manual, tools/manual.py). For a question the manual comes first, the release notes after it. */
+     Health can show, and one card per station from that station's CONTEXT.md; docs/manual, tools/gen/manual.py). For a question the manual comes first, the release notes after it. */
   function meridianHits(q, news) {
     var d = data(); if (!d || typeof d.mind !== "function") return [];
     try {

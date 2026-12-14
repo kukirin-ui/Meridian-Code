@@ -4,7 +4,7 @@
    Interpretable Context Methodology layout in every Meridian knowledge folder: a card with any prefix gets the six fields
    (the ones it has are kept), every skill folder gets its contract (CONTEXT.md: Inputs, Process, Outputs) and output/, a
    tree gets a bibliography, an old role mesh.json becomes the model list. It never deletes a card and follows no link out
-   of the folder; a second run changes nothing (it prints "Fixes: 0."). Tested in tools/test_pages.js (the old
+   of the folder; a second run changes nothing (it prints "Fixes: 0."). Tested in tools/check/test_pages.js (the old
    tests/icmheal.py, in a temporary HOME). */
 (function (W) {
   "use strict";

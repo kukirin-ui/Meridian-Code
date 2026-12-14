@@ -14,7 +14,7 @@ import java.lang.ref.WeakReference;
  * window.MeridianImport in each of the four apps, for the one-time import from the merged Meridian Family app
  * (kit/port/port.js). pick() opens the system file picker (PickActivity); the chosen file's text comes back to the page as
  * window.__meridianImport(text), or null when nothing was picked. No storage permission: the picker grants this one file.
- * Attached in each MainActivity.onCreate (tools/build-app.sh compiles it into all four apps).
+ * Attached in each MainActivity.onCreate (tools/build/build-app.sh compiles it into all four apps).
  */
 public final class Port {
     private static final String TAG = "MeridianPort";
