@@ -14,7 +14,7 @@ SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 # newer ones) are kept; ours are added when missing.
 LIC="$ANDROID_HOME/licenses/android-sdk-license"
 mkdir -p "$ANDROID_HOME/licenses"
-for h in 8933bad161af4178b1185d1a37fbf41ea5269c55 d56f5187479451eabf01fb78af6dfcb131a6481e 24333f8a63b6825ea9c5514f83c2829b004d1fee; do
+for h in 24333f8a63b6825ea9c5514f83c2829b004d1fee d56f5187479451eabf01fb78af6dfcb131a6481e; do
   grep -qx "$h" "$LIC" 2>/dev/null || printf '\n%s' "$h" >> "$LIC"
 done
 
