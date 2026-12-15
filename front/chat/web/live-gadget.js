@@ -107,7 +107,9 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
             var bad = ot.filter(function (l) { return CRASH.test(l); })[0];
             if (bad) { lastStopped = true; termPush("error: " + bad); quick(KILL).then(function () { finish({ ok: false, crashed: bad, out: out.join("\n") + "\nCrashed: " + bad }); }); return; }
             if (/^EXIT stopped/.test(st)) { lastStopped = true; finish({ ok: false, stopped: true, out: out.join("\n") + "\nStopped" }); return; }
-            if (/^EXIT/.test(st)) { var code = Number(String(st).replace(/^EXIT\s*/, "")); finish({ ok: code === 0, out: out.join("\n") + "\n" + st.toLowerCase() }); return; }
+            var em = /^EXIT ([0-9]+)$/.exec(st);
+            if (em) { finish({ ok: Number(em[1]) === 0, out: out.join("\n") + "\n" + st.toLowerCase() }); return; }
+            if (/^EXIT\b/.test(st)) { finish({ ok: false, bad: true, out: out.join("\n") + "\nBad exit line" }); return; }
             if (/NONE/.test(st) && Date.now() - t0 > 10000) { finish({ ok: false, out: out.join("\n") + "\nThe test stopped without a result" }); return; }
             setTimeout(step, POLL);
           });

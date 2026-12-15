@@ -56,15 +56,20 @@ Auto-tweak and the search-model sweep run through `MeridianLive.run`. A job that
 
 Checked: `front/chat/test/livetest.js` (no answer, exit 1, exit 0).
 
-## This unit — Chat port stop
+## This unit — three open results (`a1f6762e` follow-up)
 
-Stop cleared the port's "up" record and saved that before it read Termux's answer. A missing answer also threw on `r.out`, so the failure line was never shown. The record is cleared only when the answer contains `STOPPED`.
+A bare `EXIT` was a success because `Number("")` is 0. Only `EXIT` plus a whole number is a code now: 0 succeeds, any other code fails, and anything else is a bad line. `EXIT stopped` is still a stop.
 
-Checked: `front/chat/test/livetest.js` (no answer leaves the port up, `STOPPED` clears it). The same run still passed the three live-benchmark cases.
+Auto-tweak stored a row as done when `pp > 0`, even if the run had failed or the write speed was missing. `measureState` requires a successful run and both speeds. `rank` keeps only `done`. The embedding sweep is the same rule for its one speed: a failed run does not keep the number.
+
+Stop appended `echo STOPPED` after `stop.sh`, so any Termux answer looked confirmed. The script's own line is the result. It prints `STOPPED` only after the process is gone, `NONE` when nothing was there, and `STILL` (exit 1) when a kill does not take. The port and the role stay up unless the line is `STOPPED` or `NONE` for that port.
+
+Checked: `front/chat/test/livetest.js` (timer queue, two reads, every exit shape, measure state, port and role). `engine/stop-port/test/stoptest.js` (NONE, STOPPED, STILL) and `sh engine/stop-port/check`. The six older Chat page tests still pass.
 
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 
 
 
