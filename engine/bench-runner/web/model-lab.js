@@ -70,11 +70,19 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
     if (!m) return Promise.resolve({ ok: false, why: "Add a local model first." });
     if (!W.MeridianJobs || !MeridianJobs.available()) return Promise.resolve({ ok: false, why: "The tests need Meridian Core (they run through its work service)." });
     /* 3.0.37 the Framework: the Lab runs alone, so the other on-demand ports stop first (Core starts them again when a job needs them) */
-    var alone = typeof MeridianPage.need("residency.alone") === "function" ? MeridianPage.need("residency.alone")() : Promise.resolve();
-    var gx = gX(); if (gx.mesh && gx.mesh.loaded === m.id) return alone.then(function () { return { ok: true }; });
-    if (typeof W.meshLoad !== "function") return Promise.resolve({ ok: false, why: "Load the model in Tweaks first." });
-    run.note = "Loading " + m.name + "…"; repaint();
-    return alone.then(function () { return W.meshLoad(m); }).then(function (r) { return r && r.ok ? { ok: true } : { ok: false, why: String((r && r.msg) || "The model did not start.").split("\n")[0] }; });
+    var alone = typeof MeridianPage.need("residency.alone") === "function" ? MeridianPage.need("residency.alone")() : Promise.resolve(true);
+    var gx = gX();
+    var loaded = gx.mesh && gx.mesh.loaded === m.id;
+    if (!loaded && typeof W.meshLoad !== "function") return Promise.resolve({ ok: false, why: "Load the model in Tweaks first." });
+    if (!loaded) { run.note = "Loading " + m.name + "…"; repaint(); }
+    return alone.then(function (ok) {
+      if (ok === false) return { ok: false, why: "A port did not stop, so this test did not start." };
+      if (loaded) return { ok: true };
+      return W.meshLoad(m);
+    }).then(function (r) {
+      if (r && r.ok === false) return { ok: false, why: r.why || String((r && r.msg) || "The model did not start.").split("\n")[0] };
+      return r && r.ok ? { ok: true } : { ok: false, why: String((r && r.msg) || "The model did not start.").split("\n")[0] };
+    });
   }
   /* one request; onPart(text, ms) while it streams; resolves {ok, text, code, ms}. Through MeridianJobs, the one way to
      Core's work service: no limit of its own beyond the Lab's longest test (an hour), Stop cancels it in Core */
@@ -814,7 +822,7 @@ MeridianPage.provide("bench.modellab", function () { return window.ModelLab; });
   /* 3.0.00: what this phone measured for a model's tool calls ({s10, s40, n, at} or null): Chat gives Meridian's tools
      (meridian-tools.js) only to a model that picked the right tool with exact arguments here */
   function toolScore(name) { var r = name && lab().results[name]; return r && r.tools && typeof r.tools.s10 === "number" ? r.tools : null; }
-  W.ModelLab = { body: body, wire: wire, badge: badge, scoreTool: scoreTool, toolCall: toolCall, checkFollow: checkFollow, checkJson: checkJson, sse: sse, toolScore: toolScore,
+  W.ModelLab = { body: body, wire: wire, badge: badge, scoreTool: scoreTool, toolCall: toolCall, checkFollow: checkFollow, checkJson: checkJson, sse: sse, toolScore: toolScore, ready: ready,
     cases: { tools: TOOL_CASES, core: CORE_TOOLS, extra: EXTRA_TOOLS, math: MATH_CASES, code: CODE_CASES, json: JSON_CASES, follow: FOLLOW_CASES }, shortlist: shortlist, passages: passages, report: report, indexCat: indexCat,
     board: board, picture: picture, lastNum: lastNum, version: INDEX_V };
 })();

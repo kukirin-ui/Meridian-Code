@@ -22,8 +22,17 @@ function fwSet(port, k, v) {
   saveX(); chatFire("engine");
   if (termuxFree()) termuxRun(fwIdleScript() + "echo OK", 40);
 }
-/* the Lab measures one model alone (docs/ports.json processes: lab, exclusive): the other on-demand Chat ports stop first */
-function fwAlone() { let c = Promise.resolve(); ROLE_KEYS.forEach(function (r) { if (fwOf(ROLES[r].port).keep === "demand") c = c.then(function () { return roleStop(r); }); }); return c; }
+/* the Lab measures one model alone. Demand ports stop in one chain. A false stop does not stop the next
+   port, and ready() must not load a model or report the test as started. */
+function fwAlone() {
+  const roles = ROLE_KEYS.filter(function (r) { return fwOf(ROLES[r].port).keep === "demand"; });
+  return roles.reduce(function (c, r) {
+    return c.then(function (prev) {
+      if (prev === false) return false;
+      return roleStop(r).then(function (ok) { return ok !== false; });
+    });
+  }, Promise.resolve(true));
+}
 function fwSyncSoon() {
   clearTimeout(fwSyncT);
   fwSyncT = setTimeout(function () {

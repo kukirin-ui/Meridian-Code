@@ -106,6 +106,48 @@ function poll(lines) {
   for (let i = 0; i < 6; i++) await turn();
   ok(a.run("__role") === false && a.run("pipeState().up.helper") === "old" && a.run("__sc").indexOf("echo STOPPED") < 0, "a role stays up when stop.sh says STILL", a.run("JSON.stringify([__role, pipeState().up.helper])"));
 
+  a.run("var hp = ROLES.helper.port, jp = ROLES.judge.port; X.framework = {}; X.framework[hp] = { keep: 'demand' }; X.framework[jp] = { keep: 'demand' };"
+    + "var p = pipeState(); p.up.helper = 'hold'; p.helper = 'next'; p.up.judge = 'jhold'; p.judge = 'jnext';"
+    + "window.__fires = []; window.__stops = []; window.chatFire = function (n) { __fires.push(n); };"
+    + "window.termuxRun = function (sc) { __stops.push(String(sc)); var port = String(sc).indexOf(' ' + hp + '\\n') >= 0 || String(sc).slice(-String(hp).length - 1) === ' ' + hp ? hp : jp;"
+    + "return Promise.resolve({ out: port === hp ? 'STILL ' + hp : 'STOPPED ' + port }); };"
+    + "window.__sync = null; pipeSync().then(function (v) { __sync = v; });");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__sync") === false && a.run("__stops.length") === 1 && a.run("__fires.indexOf('ports')") < 0
+    && a.run("pipeState().helper") === "hold" && a.run("pipeState().judge") === "jhold" && a.run("pipeState().up.judge") === "jhold",
+    "a failed stop does not stop the next role, does not publish, and puts both seats back",
+    a.run("JSON.stringify([__sync,__stops.length,__fires,pipeState().helper,pipeState().judge])"));
+
+  a.run("var hp = ROLES.helper.port, jp = ROLES.judge.port; var p = pipeState(); p.up.helper = 'hold'; p.helper = 'next'; p.up.judge = 'jhold'; p.judge = 'jnext';"
+    + "window.__fires = []; window.__stops = [];"
+    + "window.termuxRun = function (sc) { __stops.push(String(sc)); var m = String(sc).match(/(\\d+)\\s*$/); var port = m ? m[1] : ''; return Promise.resolve({ out: 'STOPPED ' + port }); };"
+    + "window.__sync = null; pipeSync().then(function (v) { __sync = v; });");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__sync") === true && a.run("__stops.length") === 2 && a.run("__fires.indexOf('ports')") >= 0
+    && a.run("pipeState().helper") === "next" && a.run("pipeState().up.helper") === "" && a.run("pipeState().up.judge") === "",
+    "both stops succeeding still publishes and keeps the new seats",
+    a.run("JSON.stringify([__sync,__stops.length,__fires,pipeState().helper,pipeState().up])"));
+
+  a.run("var hp = ROLES.helper.port, jp = ROLES.judge.port; X.framework[hp] = { keep: 'demand' }; X.framework[jp] = { keep: 'demand' };"
+    + "pipeState().up.helper = 'hold'; pipeState().up.judge = 'jhold'; window.__stops = [];"
+    + "window.termuxRun = function (sc) { __stops.push(String(sc)); var m = String(sc).match(/(\\d+)\\s*$/); return Promise.resolve({ out: 'STILL ' + (m ? m[1] : '') }); };"
+    + "window.__alone = null; fwAlone().then(function (v) { __alone = v; });");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__alone") === false && a.run("__stops.length") === 1 && a.run("pipeState().up.judge") === "jhold",
+    "the lab's stop chain ends at the first port that stays up", a.run("JSON.stringify([__alone,__stops.length])"));
+
+  a.run("window.__loaded = false; window.meshLoad = function () { __loaded = true; return Promise.resolve({ ok: true }); };"
+    + "window.MeridianJobs = { available: function () { return true; } };"
+    + "window.__ready = null; ModelLab.ready({ id: 'm', name: 'M', file: 'm.gguf' }).then(function (r) { __ready = r; });");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__ready && __ready.ok") === false && a.run("__loaded") === false && /did not stop/.test(String(a.run("__ready && __ready.why"))),
+    "the lab does not load a model when a port did not stop", a.run("JSON.stringify(__ready)"));
+
+  a.run("X.framework[ROLES.helper.port] = { keep: 'manual' }; X.framework[ROLES.judge.port] = { keep: 'manual' }; window.__loaded = false;"
+    + "window.__ready = null; ModelLab.ready({ id: 'm', name: 'M', file: 'm.gguf' }).then(function (r) { __ready = r; });");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__ready && __ready.ok") === true && a.run("__loaded") === true, "with no demand port to stop, the lab still loads the model", a.run("JSON.stringify(__ready)"));
+
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();
