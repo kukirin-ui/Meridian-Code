@@ -1,23 +1,21 @@
 # Audit progress
 
-Repo: `/workspace/m402`, `kukirin-ui/Meridian-Code`, branch `integration-audited`.
-This file is the running register. It is not a claim that the five apps are finished.
+Repo: `/workspace/m402`, branch `integration-audited`. Not a claim that the five apps are finished.
 
-## Closed units
+## Closed
 
-- `211a86fd` Core Setup packages. Install starts `setup.run`. A running step is what the page follows.
-- `7eefc729` Search index and the kit download. The index prints each card count and can fail. The kit writes sizes and `sdkmanager` output while they run.
-- `3d14ff5d` Core actions. Termux:API has Install. Out-of-date builds and the search index have Run setup. Aurora's download is read every second while it runs. `InventoryTest`: 14 tests, JUnit 4.13.2, OK (compiled and run here; there is no `gradlew`).
+- `211a86fd` Core Setup packages.
+- `7eefc729` Search index and kit download. `InventoryTest`: 14 JUnit tests, OK.
+- `3d14ff5d` Termux:API Install, Run setup on builds and the index, Aurora download polled.
+- `44265789` Core Knowledge opens the existing pack browser. `uefitest.js` passed.
 
-## This unit — Core Knowledge
+## This unit — Core Security and Health
 
-Core's Knowledge page showed counts only. The pack browser already exists (`library/pack/web/meridian-knowledge.js`) and Chat, Parallel and NullCloud open it. Core's page did not load it, and its WebView has `MeridianCore` rather than `MeridianData`, so the browser could not read the pack. The page now loads that same file. `knowledge.pack` returns `Pack.text()`, the one pack the mirror already serves. The button is Open the pack. There is no second tree.
+- Reconnect set the note to "reconnecting…" and never read the helper again. USB already re-read. Reconnect now uses that same wait, then drops the stuck note and shows the helper's state.
+- A Health repair stored its result and the Health page never drew it. The page now shows the outcome in words (`PASS: sample repair`), not the raw JSON.
 
-Checked: `uefitest.js` all passed, including a card from that pack drawn by the existing browser.
+Checked: `uefitest.js` all passed.
 
-Two agent runs were started for Chat and for Gaming, in separate worktrees. Both returned only an opening sentence and no diff. Those apps are not audited. The work above was done in this tree.
+## Agents
 
-## Not done
-
-- The rest of Core's pages, then Chat, Gaming, Parallel and NullCloud.
-- The five unsigned APKs wait until that scope is finished.
+Four agent runs (Chat, Gaming, then the same again) returned only an opening sentence and no diff. They are not counted as work. Chat, Gaming, Parallel and NullCloud are still open. The five APKs are not built.

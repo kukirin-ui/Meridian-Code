@@ -508,6 +508,7 @@
       h += TW().title("Left for a day");
       left.forEach(function (it) { h += healthRow(it, true); });
     }
+    if (note) h += TW().pre(note);
     return h;
   }
   function drawApps() {
@@ -641,7 +642,24 @@
     return h;
   }
 
-  /* ---------------------------------------------------------------- Security, Save & Exit */
+  function said(r) {
+    if (r == null) return "no answer";
+    if (typeof r === "string") return r;
+    if (r.ok === false && r.why) return r.why;
+    if (r.note) return (r.outcome ? r.outcome + ": " : "") + r.note;
+    if (r.outcome) return String(r.outcome);
+    return JSON.stringify(r, null, 2);
+  }
+  function followSecurity() {
+    [4000, 12000, 30000, 50000].forEach(function (ms) {
+      if (typeof W.setTimeout !== "function") return;
+      W.setTimeout(function () {
+        if (panel !== "security") return;
+        if (pairNote === "reconnecting…") pairNote = "";
+        draw();
+      }, ms);
+    });
+  }
   function drawSecurity() {
     if (!bridge()) return disconnected();
     var e = call("elev.state", {}) || {};
@@ -954,11 +972,16 @@
       var ur = call("elev.usb", {}) || {};
       pairNote = ur.ok ? (ur.note || "connecting over USB…") : (ur.why || "USB connect did not start.");
       draw();
-      /* the state is read again while Core waits for the answer, so the page shows the result without a tap */
-      [4000, 12000, 30000, 50000].forEach(function (ms) { if (typeof W.setTimeout === "function") W.setTimeout(function () { if (panel === "security") draw(); }, ms); });
+      followSecurity();
       return;
     }
-    if (b.hasAttribute("data-reconnect")) { call("elev.reconnect", {}); pairNote = "reconnecting…"; draw(); return; }
+    if (b.hasAttribute("data-reconnect")) {
+      call("elev.reconnect", {});
+      pairNote = "reconnecting…";
+      draw();
+      followSecurity();
+      return;
+    }
     if (b.hasAttribute("data-details")) {
       var fold = b.parentElement && b.parentElement.nextElementSibling;
       if (fold) fold.hidden = !fold.hidden;
@@ -967,7 +990,7 @@
     if (b.hasAttribute("data-repair")) {
       var id = at("data-repair");
       b.disabled = true;
-      start("health.repair", { id: id }, function (r) { note = JSON.stringify(r); draw(); });
+      start("health.repair", { id: id }, function (r) { note = said(r); draw(); });
       return;
     }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
@@ -990,7 +1013,7 @@
       start(method, {}, function (r) {
         jobBusy = "";
         if (method === "diagnostics.run") note = r && r.ok ? "The check finished." : "The check did not finish: " + ((r && (r.why || r.err)) || "no answer");
-        else note = typeof r === "string" ? r : JSON.stringify(r, null, 2);
+        else note = said(r);
         draw();
         if (method === "setup.run") watchSetup();
       });
