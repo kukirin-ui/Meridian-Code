@@ -65,4 +65,22 @@ const hg = ctl.filter((c) => c.id === "heatguard")[0].act[0];
 ok(hg[0] === "tune.heatguard" && hg[1].join(" ") === "110 80 30 gentle", "heat guard limits are clamped to what Core accepts before they are sent", JSON.stringify(hg));
 const drop = ctl.filter((c) => c.id === "drop")[0];
 ok(drop && drop.act.map((o) => o[0]).join(" ") === "tune.sync vm.dropCaches", "Drop caches: sync, then Core's typed drop_caches write", JSON.stringify(drop));
-console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
+(async function () {
+  a.run("window.coreUp = function () { return true; }; window.__ops = []; window.__launched = 0; window.gpLoad = function () { return []; }; window.gpSave = function () { __launched++; }; window.gpStatus = function () { return {}; }; window.gpWatchSet = function () {}; window.MeridianPhone = { openApp: function () { __launched += 10; } };"
+    + "MeridianExec.op = function (op, args, cb) { __ops.push(op); var out = op === 'iso.run' ? 'MERIDIAN_REFUSED am' : op === 'rec.list' ? 'MERIDIAN_NOACCESS' : op === 'fp.policies' ? 'POL 0 0 1 2000000\\nBST Discharging' : 'MERIDIAN_REFUSED fp'; cb({ ok: false, code: 1, out: out, err: '', via: 'core' }); };");
+  a.run("GHelper.play('com.example.game', { models: 'full', close: [] }); GHelper.importNew(); GHelper.fingerprint();");
+  for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
+  const ops = String(a.run("__ops.join(',')"));
+  ok(ops.indexOf("iso.run") >= 0 && ops.indexOf("app.launch") < 0 && Number(a.run("__launched")) === 0, "Full offload does not open the game when Isolate is refused", ops + " launched=" + a.run("__launched"));
+  ok(ops.split(",").filter((x) => x === "rec.pid").length === 0, "a refused recording list does not ask for the recorder", ops);
+  ok(ops.split(",").filter((x) => x === "fp.run").length === 1, "a refused fingerprint measurement does not start the next run", ops);
+  a.run("window.__ops = []; window.__launched = 0; GHelper.state().done = {}; MeridianExec.op = function (op, args, cb) { __ops.push(op); cb({ ok: false, code: 1, out: '', err: '', via: 'none', why: 'helper off' }); }; GHelper.play('com.example.game', { models: 'full', close: [] }); GHelper.importNew();");
+  for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r));
+  const down = String(a.run("__ops.join(',')"));
+  ok(down.indexOf("iso.run") >= 0 && down.indexOf("rec.pid") < 0 && Number(a.run("__launched")) === 0, "Full offload does not open the game when Core is not there", down);
+  a.run("window.__ops = []; window.__launched = 0; MeridianExec.op = function (op, args, cb) { __ops.push(op); var out = op === 'iso.run' ? 'MEMB 1000\\nSTOP com.example.other\\nMEMA 2000' : op === 'rec.list' ? '/data/local/tmp/meridian-rec/com.example.game.1.rec' : op === 'rec.pid' ? '' : op === 'rec.size' ? '12' : op === 'rec.part' ? 'H 1 com.example.game k m' : op === 'fp.policies' ? 'POL 0 0 1800000\\nBST Discharging' : 'IDLE 1\\nRUN 5 1 300 310 4000000\\nCUR 100\\nFRQ 1800000'; cb({ ok: true, code: 0, out: out, err: '', via: 'core' }); };"
+    + "GHelper.play('com.example.game', { models: 'full', close: [] }); GHelper.importNew();");
+  for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
+  ok(Number(a.run("__launched")) > 0 && String(a.run("__ops.join(',')")).indexOf("rec.pid") >= 0, "a finished Isolate opens the game, and a real recording list asks for the recorder", a.run("__ops.join(',')"));
+  console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
+})();

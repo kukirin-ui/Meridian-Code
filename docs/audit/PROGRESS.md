@@ -34,15 +34,26 @@ Reset all is `tune.resetAll`, then `sysfs.restoreAll`. `gameOps` ran the next op
 
 Checked: `front/gaming/test/tuneopstest.js` all passed.
 
-## This unit — Parallel phone control
+## This unit — Parallel phone control (`6d1f3acb`)
 
 Restore is `tune.resetAll`, then `sysfs.restoreAll`. `phoneOps` already stopped when Core did not answer, but a `MERIDIAN_REFUSED` or `MERIDIAN_NOACCESS` answer still started the next operation. It now stops, and the page still shows the refusal it already knew how to read.
 
 Checked: `front/parallel/test/phoneopstest.js` all passed. `front/gaming/test/tuneopstest.js` still passed after the Gaming chain change.
 
+## This unit — Gaming helper chains
+
+Full offload ran Isolate, then opened the game and saved the profile even when Isolate was refused or Core was not there. It now uses the same `isoRan` / `isoFail` as the Isolate screen, and the game stays closed.
+
+A refused recording list still asked for the recorder, and a refused chunk still asked for the next chunk. Both stop on `tuneFail`.
+
+A fingerprint measurement that Core refused or did not return still started the next run and the next CPU group. It stops, and a failed run is not stored as the phone's fingerprint.
+
+Checked: `front/gaming/test/tuneopstest.js` all passed (refusal, Core absent, and a finished Isolate).
+
 ## Not done
 
 Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 
 
 

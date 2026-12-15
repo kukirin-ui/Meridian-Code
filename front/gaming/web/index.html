@@ -4471,7 +4471,7 @@ mFamilyPrefsPull();
   };
 
   /* ===================== 7. hook into the Gaming pages ===================== */
-  G4.isoArgs = isoArgs; G4.isoOpt = isoOpt;   /* 3.0.00: Smart gaming's Full offload uses the same Isolate */
+  G4.isoArgs = isoArgs; G4.isoOpt = isoOpt; G4.isoRan = isoRan;   /* 3.0.00: Smart gaming's Full offload uses the same Isolate */
   G4.isoKeep = function (pkg) { var s = isoSel(); if (s.indexOf(pkg) < 0) s.push(pkg); lsSet('g4-iso-sel', s); };
   /* stop reading when the page is left (the subscribers remove themselves when their panel is gone) */
   setInterval(function () { if (T.on && !T.subs.length) T.stop(); }, 5000);
