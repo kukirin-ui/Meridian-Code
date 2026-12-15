@@ -1784,6 +1784,13 @@ try { if (window.MeridianAsync) MeridianAsync.state(); } catch (e) { }
 function coreState() { try { return window.MeridianAsync ? Number(MeridianAsync.state()) : -1; } catch (e) { return -1; } }
 function coreUp() { return coreState() === 1; }
 function noAccessWhy(o) { const m = String(o || "").match(/CORE_WHY=(.*)/); return m ? " (" + m[1].trim() + ")" : ""; }
+/* the same refusal Apply already reads. Empty means the answer was not a refusal. */
+function tuneFail(o) {
+  if (String(o || "").indexOf("MERIDIAN_NOACCESS") >= 0) return t("tuneFailAccess") + noAccessWhy(o);
+  const den = String(o || "").match(/MERIDIAN_REFUSED (\S+)/g);
+  if (den) return t("tuneRefused").replace("{p}", den.map(function (x) { return x.split(" ")[1]; }).join(", "));
+  return "";
+}
 function helpText(kind, v) { const k = "hlp" + kind + "_" + String(v).replace(/[^A-Za-z0-9_]/g, ""); const r = t(k); return r === k ? "" : r; }
 function tuneParse(out) {
   const t = { ready: true, scanning: false, access: { rish: false, su: false, core: false }, kind: "none", soc: "",
@@ -2423,12 +2430,10 @@ function tuneApply(id) {
       const now = parseNow(o);
       const el = document.getElementById("cur-" + id);
       if (el && (c.node || c.nowOp)) el.textContent = now ? (c.curfmt ? c.curfmt(now) : nowLabel(c, now)) : el.textContent;
-      const refused = String(o || "").indexOf("MERIDIAN_NOACCESS") >= 0;
+      const refused = tuneFail(o);
       const same = !now || String(now) === String(val) || (c.node === undefined && !c.nowOp);
-      if (c.result && note && String(o || "").indexOf("MERIDIAN_NOACCESS") < 0) { note.textContent = c.result(o); return; }
-      const den = String(o || "").match(/MERIDIAN_REFUSED (\S+)/g);
-      if (den && note) { note.textContent = t("tuneRefused").replace("{p}", den.map(function (x) { return x.split(" ")[1]; }).join(", ")); return; }
-      if (note) note.textContent = refused ? t("tuneFailAccess") + noAccessWhy(o) : (c.node && !same ? t("tuneMismatch").replace("{v}", c.curfmt ? c.curfmt(now) : now) : t("tuneApplied"));
+      if (c.result && note && !refused) { note.textContent = c.result(o); return; }
+      if (note) note.textContent = refused || (c.node && !same ? t("tuneMismatch").replace("{v}", c.curfmt ? c.curfmt(now) : now) : t("tuneApplied"));
   };
   if (c.action) { const ops = opList(c.action(val)); askOp(title, opsText(ops), t("tuneApplyWhy"), function () { gameOps(ops, applied); if (note) note.textContent = t("tuneApplying"); }); }
   else askOp(title, c.node + " = " + val, t("tuneApplyWhy"), function () { gameOp("sysfs.write", [c.node, String(val)], applied); if (note) note.textContent = t("tuneApplying"); });
@@ -2440,7 +2445,7 @@ function tuneResetOne(id) {
   const restored = function (o) {
     const now = parseNow(o); const el = document.getElementById("cur-" + id);
     if (el && c.node && now) el.textContent = c.curfmt ? c.curfmt(now) : now;
-    if (note) note.textContent = t("tuneResetDone");
+    if (note) note.textContent = tuneFail(o) || t("tuneResetDone");
   };
   if (c.reset) { const ops = opList(c.reset()); askOp(title, opsText(ops), t("tuneResetWhy"), function () { gameOps(ops, restored); if (note) note.textContent = t("tuneApplying"); }); }
   else if (c.node) askOp(title, c.node + " = " + t("resetOne"), t("tuneResetWhy"), function () { gameOp("sysfs.restore", [c.node], restored); if (note) note.textContent = t("tuneApplying"); });
@@ -2451,7 +2456,7 @@ function tuneResetAll() {
      heat guard, the Normal profile), then every sysfs value Core kept put back (sysfs.restoreAll) */
   const ops = [["tune.resetAll", []], ["sysfs.restoreAll", []]];
   askOp(t("tuneResetAll"), opsText(ops), t("tuneResetAllAsk"), function () {
-    gameOps(ops, function () { if (note) note.textContent = t("tuneResetAllDone"); setTimeout(function () { refreshTune(true); }, 300); });
+    gameOps(ops, function (o) { if (note) note.textContent = tuneFail(o) || t("tuneResetAllDone"); if (!tuneFail(o)) setTimeout(function () { refreshTune(true); }, 300); });
     if (note) note.textContent = t("tuneApplying");
   });
 }
