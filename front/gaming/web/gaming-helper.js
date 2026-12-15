@@ -118,11 +118,11 @@
   /* Core's recorder writes /data/local/tmp/meridian-rec/<package>.<time>.rec */
   function readFile(path) {
     return op("rec.size", [path]).then(function (o) {
-      var size = num(String(o || "").split("\n")[0]); if (!size) return "";
+      var size = num(String(o || "").split("\n")[0]); if (!size || o == null || tuneFail(o)) return "";
       var parts = [], CH = 400000;   /* the size of one rec.part (Core's head -c 400000) */
       function next(off) {
         if (off >= size) return Promise.resolve(parts.join(""));
-        return op("rec.part", [path, String(off + 1)]).then(function (t) { parts.push(String(t || "")); return next(off + CH); });
+        return op("rec.part", [path, String(off + 1)]).then(function (t) { if (t == null || tuneFail(t)) return parts.join(""); parts.push(String(t || "")); return next(off + CH); });
       }
       return next(0);
     });
@@ -132,9 +132,11 @@
     if (importing || !W.coreUp || !W.coreUp()) return Promise.resolve(0);
     importing = true;
     return op("rec.list", []).then(function (o) {
+      if (o == null || tuneFail(o)) { importing = false; return 0; }
       var files = String(o || "").split("\n").map(function (s) { return s.trim(); }).filter(function (s) { return /^\/data\/local\/tmp\/meridian-rec\/[A-Za-z0-9_.]+\.\d+\.rec$/.test(s) && !S.done[s]; });
       /* the newest file may still be written (the game is in front): only files the recorder has finished */
       return op("rec.pid", []).then(function (pid) {
+        if (pid == null || tuneFail(pid)) { importing = false; return 0; }
         var live = String(pid || "").trim() ? files.sort().pop() : null, n = 0;
         if (live) files = files.filter(function (f) { return f !== live; });
         return files.reduce(function (p, f) { return p.then(function () { return readFile(f).then(function (t) { var s = analyze(t); s.file = f; S.done[f] = 1; if (s.pkg && s.frames) { addSession(s); n++; } save(); }); }); }, Promise.resolve()).then(function () { importing = false; return n; });
@@ -260,6 +262,7 @@
      they run */
   function fpRun(cpus, k, mb) {
     return op("fp.run", [String(Math.round(mb * 1048576))].concat(cpus.slice(0, k).map(String))).then(function (o) {
+      if (o == null || tuneFail(o)) return { stop: tuneFail(o) || "Core did not run it." };
       var L = {}; String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); L[p[0]] = p.slice(1).map(num); });
       if (!L.RUN) return null;
       var secs = L.RUN[0] - L.RUN[1], uv = L.RUN[4], idleI = (L.IDLE || []).slice(0, -1), avg = function (a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; };
@@ -273,20 +276,23 @@
     return fpPolicies().then(function (info) {
       if (!info.pols.length) { FP.busy = false; FP.log.push("Core could not read the CPU groups."); paint(); return null; }
       if (info.charging) FP.log.push("The phone is charging: throughput is measured, watts are not (the charger feeds the battery current). Unplug for watts.");
-      var res = { at: Date.now(), charging: info.charging, groups: [] };
+      var res = { at: Date.now(), charging: info.charging, groups: [] }, stopped = "";
       return info.pols.reduce(function (p, pol) {
         return p.then(function () {
+          if (stopped) return;
           var grp = { id: pol.id, cpus: pol.cpus, max: pol.max, runs: [] }; res.groups.push(grp);
           FP.log.push("Group " + pol.id + " (cores " + pol.cpus.join(",") + ", up to " + Math.round(pol.max) + " MHz): calibrating…"); paint();
           /* calibrate so one run takes about 4 s on this group, then 1..n threads */
           return fpRun(pol.cpus, 1, 128).then(function (c) {
-            var mb = c && c.secs > 0 ? Math.max(64, 128 * 4 / c.secs) : 512;
+            if (!c || c.stop) { stopped = (c && c.stop) || "Core did not measure this group."; FP.log.push(stopped); paint(); return; }
+            var mb = c.secs > 0 ? Math.max(64, 128 * 4 / c.secs) : 512;
             return pol.cpus.reduce(function (q, _, i) {
               return q.then(function () { return fpRun(pol.cpus, i + 1, mb).then(function (r) { if (r) { grp.runs.push(r); FP.log.push("  " + (i + 1) + " thread" + (i ? "s" : "") + ": " + r.mbps.toFixed(0) + " MB/s" + (r.w != null ? " · " + r.w.toFixed(2) + " W · " + (r.mbps / Math.max(0.01, r.w)).toFixed(0) + " MB/s per W" : "") + " · " + Math.round(r.mhz) + " MHz"); paint(); } }); });
             }, Promise.resolve());
           });
         });
       }, Promise.resolve()).then(function () {
+        if (stopped) { FP.busy = false; paint(); return null; }
         res.groups.forEach(function (g) {
           var pw = g.runs.filter(function (r) { return r.w; });
           g.single = g.runs[0] ? g.runs[0].mbps : 0;
@@ -348,7 +354,10 @@
     if (plan.models === "full" && W.G4 && G4.isoArgs) {
       /* Full offload: everything else stops now (the owner's never-list and what Android needs stay), and Core tracks what comes back */
       var opt = G4.isoOpt ? G4.isoOpt() : { gms: true }; GH.msg = "Closing other apps…"; paint();
-      return op("iso.run", G4.isoArgs([pkg].concat(S.never), opt)).then(function (o) { var st = []; String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === "STOP" && p[1]) st.push(p[1]); }); GH.msg = st.length + " apps closed."; go(st); });
+      return op("iso.run", G4.isoArgs([pkg].concat(S.never), opt)).then(function (o) {
+        if (o == null || !G4.isoRan(o)) { GH.msg = (o && G4.isoFail(o)) || "Isolate did not finish."; paint(); return; }
+        var st = []; String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === "STOP" && p[1]) st.push(p[1]); }); GH.msg = st.length + " apps closed."; go(st);
+      });
     }
     go([]); return Promise.resolve();
   }
