@@ -16,7 +16,7 @@ const K = require("../../../tools/check/testkit.js");
 (async function () {
   const n = K.app("nullcloud");
   const wrote = n.run("(function () {\n"
-    + "var calls = 0;\n"
+    + "var calls = 0, puts = [], libs = [];\n"
     + "window.pickRoute = function () { return { ctx: 8192 }; };\n"
     + "window.llmStream = function () {\n"
     + "  calls++;\n"
@@ -24,19 +24,41 @@ const K = require("../../../tools/check/testkit.js");
     + "  if (calls === 2) return Promise.resolve({ ok: true, text: 'The phone uses four threads with the GPU [1].' });\n"
     + "  return Promise.resolve({ ok: false, error: 'model down' });\n"
     + "};\n"
-    + "window.MeridianMind = { available: function () { return true; }, query: function () { return { hits: [{ id: 'd1', title: 'Doc', url: 'http://x', text: 'The phone uses four threads with the GPU when the layers are offloaded.' }] }; }, putDoc: function () { return { id: 'doc' }; } };\n"
+    + "window.addToLibrary = function (d) { libs.push(d.title); };\n"
+    + "window.MeridianMind = { available: function () { return true; }, query: function () { return { hits: [{ id: 'd1', title: 'Doc', url: 'http://x', text: 'The phone uses four threads with the GPU when the layers are offloaded.' }] }; }, putDoc: function (rec) { puts.push(rec); return { ok: true, id: 'doc' }; } };\n"
+    + "function topic() { return NcStudio.state().topics.filter(function (t) { return t.kind === 'write'; })[0]; }\n"
     + "return NcStudio.plan('threads', 'report').then(function (p) {\n"
     + "  if (!p.ok) return { plan: p };\n"
     + "  return NcStudio.write(p.plan).then(function (w) {\n"
-    + "    var st = NcStudio.state();\n"
-    + "    var topic = st.topics.filter(function (t) { return t.kind === 'write'; }).pop();\n"
-    + "    return { planOk: true, ok: w.ok, why: w.why, status: topic && topic.status, text: w.text || '' };\n"
+    + "    var partial = { planOk: true, ok: w.ok, why: w.why, status: topic() && topic().status, text: w.text || '', puts: puts.length, libs: libs.length, draft: !!(NcStudio.state().draft && NcStudio.state().draft.text) };\n"
+    + "    calls = 0;\n"
+    + "    window.llmStream = function () {\n"
+    + "      calls++;\n"
+    + "      if (calls === 1) return Promise.resolve({ ok: true, text: '## Intro: one\\n## Body: two' });\n"
+    + "      return Promise.resolve({ ok: true, text: 'The phone uses four threads with the GPU [1].' });\n"
+    + "    };\n"
+    + "    return NcStudio.plan('threads', 'report').then(function (p2) {\n"
+    + "      return NcStudio.write(p2.plan).then(function (done) {\n"
+    + "        var full = { ok: done.ok, status: topic() && topic().status, puts: puts.length, libs: libs.length, trust: puts[0] && puts[0].trust };\n"
+    + "        window.MeridianMind.putDoc = function () { return { ok: false, why: 'disk full' }; };\n"
+    + "        calls = 0;\n"
+    + "        return NcStudio.plan('threads', 'report').then(function (p3) {\n"
+    + "          return NcStudio.write(p3.plan).then(function (bad) {\n"
+    + "            return { partial: partial, full: full, bad: { ok: bad.ok, why: bad.why, status: topic() && topic().status, libs: libs.length, draft: !!(NcStudio.state().draft && /Intro/.test(NcStudio.state().draft.text || '')) } };\n"
+    + "          });\n"
+    + "        });\n"
+    + "      });\n"
+    + "    });\n"
     + "  });\n"
     + "});\n"
     + "})()");
   const w = await wrote;
-  ok(w && w.planOk === true && w.ok === false && /section 2/.test(String(w.why)) && w.status === "stopped" && /## Intro/.test(w.text),
-    "a section the model did not write is not a finished report", JSON.stringify(w));
+  ok(w && w.partial && w.partial.planOk === true && w.partial.ok === false && /section 2/.test(String(w.partial.why)) && w.partial.status === "stopped" && /## Intro/.test(w.partial.text) && w.partial.puts === 0 && w.partial.libs === 0 && w.partial.draft === true,
+    "a stopped write stays in the draft and is not stored as a finished report", JSON.stringify(w && w.partial));
+  ok(w && w.full && w.full.ok === true && w.full.status === "done" && w.full.puts === 1 && w.full.libs === 1 && w.full.trust === "INFERRED",
+    "a finished write is stored once, as an inferred document", JSON.stringify(w && w.full));
+  ok(w && w.bad && w.bad.ok === false && /disk full/.test(String(w.bad.why)) && w.bad.status === "stopped" && w.bad.libs === 1 && w.bad.draft === true,
+    "a Mind refusal is shown and the library is not given a report Mind refused", JSON.stringify(w && w.bad));
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })().catch(function (e) { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });

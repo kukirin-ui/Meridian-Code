@@ -569,11 +569,27 @@
       var why = run.why || "The write stopped before every section.";
       draft.text = out + "## Sources\n\n" + draft.src.map(function (s, k) { return (k + 1) + ". " + s.title + (s.url ? " - " + s.url : ""); }).join("\n");
       draft.check = check(out, n);
+      draft.partial = stopped;
       note("Check: " + draft.check.unsourced.length + " sentences without a source, " + draft.check.dangling.length + " sources that do not exist.");
-      var M = Mind(); if (M) try { var r = M.putDoc({ title: draft.topic + (draft.style === "blog" ? " (blog)" : " (report)"), text: draft.text, trust: "INFERRED", tags: ["written", "topic:" + draft.topic] }); draft.doc = r && r.id; } catch (e) { }
-      if (typeof W.addToLibrary === "function") W.addToLibrary({ title: draft.topic, action: draft.style === "blog" ? "blog" : "report", url: "", output: draft.text });
-      end(draft.t, stopped ? "stopped" : "done");
-      return Promise.resolve(stopped ? { ok: false, why: why, text: draft.text, check: draft.check } : { ok: true, text: draft.text, check: draft.check });
+      /* A stopped write stays in this draft. It is not a finished report, so it is not put in Core's Mind or the library. */
+      if (stopped) { end(draft.t, "stopped"); return Promise.resolve({ ok: false, partial: true, why: why, text: draft.text, check: draft.check }); }
+      var mindId = "", storeWhy = "";
+      var M = Mind();
+      if (M) {
+        try {
+          var put = M.putDoc({ title: draft.topic + (draft.style === "blog" ? " (blog)" : " (report)"), text: draft.text, trust: "INFERRED", tags: ["written", "topic:" + draft.topic] });
+          if (!put || put.ok === false) storeWhy = (put && (put.why || put.error)) || "Core's Mind did not keep the report.";
+          else mindId = put.id || "";
+        } catch (e) { storeWhy = "Core's Mind did not keep the report."; }
+      }
+      if (!storeWhy && typeof W.addToLibrary === "function") {
+        try { W.addToLibrary({ title: draft.topic, action: draft.style === "blog" ? "blog" : "report", url: "", output: draft.text }); }
+        catch (e) { storeWhy = mindId ? "The report is in Core's Mind but the library did not take it." : "The library did not take the report."; }
+      }
+      if (storeWhy) { draft.doc = mindId; note(storeWhy); end(draft.t, "stopped"); return Promise.resolve({ ok: false, why: storeWhy, text: draft.text, check: draft.check }); }
+      draft.doc = mindId;
+      end(draft.t, "done");
+      return Promise.resolve({ ok: true, text: draft.text, check: draft.check });
     }
     return nextSec();
   }

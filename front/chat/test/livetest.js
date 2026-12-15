@@ -330,6 +330,39 @@ function poll(lines) {
   for (let i = 0; i < 6; i++) await turn();
   ok(a.run("__ready && __ready.ok") === true && a.run("__loaded") === true, "with no demand port to stop, the lab still loads the model", a.run("JSON.stringify(__ready)"));
 
+  a.run("window.__oldStart = startTurn; startTurn = function () { return Promise.resolve({ ok: true, content: '   ' }); };"
+    + "window.__empty = null; agentTurn([], { name: 'S' }).then(function () { __empty = 'ok'; }, function (e) { __empty = String(e && e.message); });");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__empty") === "The model wrote no answer.", "an empty completion is not an answer", a.run("JSON.stringify(__empty)"));
+  a.run("startTurn = function () { return Promise.resolve({ ok: true, content: 'Hello from the model' }); }; window.__empty = null;"
+    + "agentTurn([], { name: 'S' }).then(function (t) { __empty = t; }, function (e) { __empty = String(e && e.message); });");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__empty") === "Hello from the model", "a real completion is returned as written", a.run("JSON.stringify(__empty)"));
+  a.run("startTurn = __oldStart;");
+
+  a.run("window.__oldAsk = agentTurn; window.__oldWeb = webBlock; window.__asks = 0; window.__searched = 0;"
+    + "agentTurn = function () { __asks++; return Promise.resolve(__asks === 1 ? 'NEED_WEB: copper price' : 'SHOULD NOT ASK'); };"
+    + "webBlock = function () { __searched++; userStop = true; return { text: 'Web results\\n[1] x\\nhttp://x\\n', sources: [{ t: 'x', u: 'http://x' }], engine: 'DuckDuckGo' }; };"
+    + "X.choice = 'online'; X.mesh.on = false; X.web = 'on'; X.me = false; cfg.vpnOnly = false;"
+    + "cfg.seats = [{ id: 's1', name: 'Online', mode: 'online', provider: 'groq', model: 'm', stay: false }]; cfg.activeSeat = 's1';"
+    + "chats = []; view = { name: 'room', id: '' }; draft = 'What is the copper price today?'; busy = false; pendingAtt = []; userStop = false;"
+    + "window.__sent = null; sendMessage().then(function () { var c = chats[0]; __sent = { asks: __asks, searched: __searched, text: c && c.messages.filter(function (m) { return m.role === 'assistant'; }).map(function (m) { return m.content; }).join('\\n') }; }, function (e) { __sent = { err: String(e && e.message) }; });");
+  for (let i = 0; i < 30; i++) await turn();
+  ok(a.run("__sent && __sent.asks") === 1 && a.run("__sent.searched") === 1 && a.run("__sent.text") === "Stopped by you.",
+    "Stop during the web search does not ask the model again", a.run("JSON.stringify(__sent)"));
+
+  a.run("window.__asks = 0; window.__loads = 0; X.choice = 'local'; X.mesh.on = true; X.mesh.lock = ''; X.web = 'off'; X.me = false;"
+    + "X.mesh.models = [{ id: 'small', name: 'Small', file: 'small.gguf', on: true, params: 2, jobs: [1, 2, 3, 4] }, { id: 'big', name: 'Big', file: 'big.gguf', on: true, params: 8, jobs: [1, 2, 3, 4] }];"
+    + "X.mesh.loaded = 'small'; X.mesh.phase = 'running'; var p = pipeState(); p.fixer = ''; p.helper = ''; p.up.helper = ''; p.judge = ''; p.up.judge = '';"
+    + "agentTurn = function () { __asks++; return Promise.resolve('I do not know the answer to that.'); };"
+    + "meshLoad = function () { __loads++; return Promise.resolve({ ok: false, msg: 'Big did not start.' }); };"
+    + "chats = []; view = { name: 'room', id: '' }; draft = 'Why is the sky blue?'; busy = false; userStop = false; window.__sent = null;"
+    + "sendMessage().then(function () { var c = chats[0]; var a = c && c.messages.filter(function (m) { return m.role === 'assistant'; })[0]; __sent = { asks: __asks, loads: __loads, text: a && a.content }; }, function (e) { __sent = { err: String(e && e.message) }; });");
+  for (let i = 0; i < 30; i++) await turn();
+  ok(a.run("__sent && __sent.asks") === 1 && a.run("__sent.loads") === 1 && /I do not know/.test(String(a.run("__sent && __sent.text"))) && /did not start/.test(String(a.run("__sent && __sent.text"))),
+    "a bigger model that does not start leaves the answer the smaller one already gave", a.run("JSON.stringify(__sent)"));
+  a.run("agentTurn = __oldAsk; webBlock = __oldWeb;");
+
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();
