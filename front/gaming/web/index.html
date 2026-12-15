@@ -1858,8 +1858,9 @@ function needOf(level) {
    ending in "exit N", the shape the tuning screen reads */
 function gameOp(op, args, done, live) {
   MeridianExec.op(op, args, function (r) {
-    const text = r.via === "none" ? "MERIDIAN_NOACCESS\nCORE_WHY=" + r.why + "\nexit 1"
-      : r.out + (r.err ? "\n" + r.err : "") + "\nexit " + r.code;
+    const code = (r && r.code != null && r.code !== "" && Number.isFinite(Number(r.code)) && Number(r.code) >= 0) ? Number(r.code) : 1;
+    const text = !r || r.via === "none" ? "MERIDIAN_NOACCESS\nCORE_WHY=" + (r && r.why || "") + "\nexit 1"
+      : r.out + (r.err ? "\n" + r.err : "") + "\nexit " + code;
     try { done(cleanOut(clipOut(text))); } catch (e) { done(text); }
   }, { live: !!live });
   return true;

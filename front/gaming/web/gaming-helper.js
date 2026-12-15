@@ -33,13 +33,19 @@
   S.games = S.games || {}; S.done = S.done || {}; S.never = S.never || []; S.ask = S.ask || []; S.fp = S.fp || null; S.guard = S.guard == null ? 43 : S.guard;
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
   function E(s) { return typeof W.esc === "function" ? W.esc(s) : String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  /* one of Core's typed operations (Ops.java, Scripts.java): its text, or null without Core or when Core refused it */
+  /* one of Core's typed operations (Ops.java, Scripts.java): its text, or null without Core or when Core refused it.
+     A numeric code is kept on the last line, the same shape the tuning screen uses, so a non-zero exit is not a success. */
   function op(name, args) {
     return new Promise(function (res) {
       if (!W.MeridianExec || !W.coreUp || !W.coreUp()) { res(null); return; }
-      MeridianExec.op(name, args, function (r) { res(r.via === "none" ? null : String(r.out || "")); });
+      MeridianExec.op(name, args, function (r) {
+        if (!r || r.via === "none") { res(null); return; }
+        var code = (r.code != null && r.code !== "" && isFinite(Number(r.code)) && Number(r.code) >= 0) ? Number(r.code) : 1;
+        res(String(r.out || "") + (r.err ? "\n" + r.err : "") + "\nexit " + code);
+      });
     });
   }
+  function body(o) { return String(o || "").replace(/\n?exit -?\d+\s*$/, ""); }
   function Mind() { try { return W.MeridianMind && MeridianMind.available() ? MeridianMind : null; } catch (e) { return null; } }
   function game(pkg) { var g = S.games[pkg] || (S.games[pkg] = { sessions: [], tried: {}, accepted: {}, target: 0 }); return g; }
   function label(pkg) { try { var a = (W.gpApps() || []).filter(function (x) { return x.pkg === pkg; })[0]; if (a) return a.label; } catch (e) { } return pkg; }
@@ -118,11 +124,12 @@
   /* Core's recorder writes /data/local/tmp/meridian-rec/<package>.<time>.rec */
   function readFile(path) {
     return op("rec.size", [path]).then(function (o) {
-      var size = num(String(o || "").split("\n")[0]); if (!size || o == null || tuneFail(o)) return "";
+      if (o == null || tuneFail(o)) return null;
+      var size = num(body(o).split("\n")[0]); if (!size) return "";
       var parts = [], CH = 400000;   /* the size of one rec.part (Core's head -c 400000) */
       function next(off) {
         if (off >= size) return Promise.resolve(parts.join(""));
-        return op("rec.part", [path, String(off + 1)]).then(function (t) { if (t == null || tuneFail(t)) return parts.join(""); parts.push(String(t || "")); return next(off + CH); });
+        return op("rec.part", [path, String(off + 1)]).then(function (t) { if (t == null || tuneFail(t)) return null; parts.push(body(t)); return next(off + CH); });
       }
       return next(0);
     });
@@ -137,9 +144,9 @@
       /* the newest file may still be written (the game is in front): only files the recorder has finished */
       return op("rec.pid", []).then(function (pid) {
         if (pid == null || tuneFail(pid)) { importing = false; return 0; }
-        var live = String(pid || "").trim() ? files.sort().pop() : null, n = 0;
+        var live = body(pid).trim() ? files.sort().pop() : null, n = 0;
         if (live) files = files.filter(function (f) { return f !== live; });
-        return files.reduce(function (p, f) { return p.then(function () { return readFile(f).then(function (t) { var s = analyze(t); s.file = f; S.done[f] = 1; if (s.pkg && s.frames) { addSession(s); n++; } save(); }); }); }, Promise.resolve()).then(function () { importing = false; return n; });
+        return files.reduce(function (p, f) { return p.then(function () { return readFile(f).then(function (t) { if (t == null) return; var s = analyze(t); s.file = f; S.done[f] = 1; if (s.pkg && s.frames) { addSession(s); n++; } save(); }); }); }, Promise.resolve()).then(function () { importing = false; return n; });
       });
     }).catch(function () { importing = false; return 0; });
   }
@@ -252,8 +259,9 @@
   var FP = { busy: false, log: [] };
   function fpPolicies() {
     return op("fp.policies", []).then(function (o) {
+      if (o == null || tuneFail(o)) return { pols: [], charging: false };
       var pols = [], st = "";
-      String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === "POL") pols.push({ id: num(p[1]), cpus: p.slice(2, -1).map(num), max: num(p[p.length - 1]) / 1000 }); else if (p[0] === "BST") st = p[1] || ""; });
+      body(o).split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === "POL") pols.push({ id: num(p[1]), cpus: p.slice(2, -1).map(num), max: num(p[p.length - 1]) / 1000 }); else if (p[0] === "BST") st = p[1] || ""; });
       return { pols: pols, charging: /^Charging|^Full/i.test(st) };
     });
   }
@@ -263,7 +271,7 @@
   function fpRun(cpus, k, mb) {
     return op("fp.run", [String(Math.round(mb * 1048576))].concat(cpus.slice(0, k).map(String))).then(function (o) {
       if (o == null || tuneFail(o)) return { stop: tuneFail(o) || "Core did not run it." };
-      var L = {}; String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); L[p[0]] = p.slice(1).map(num); });
+      var L = {}; body(o).split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); L[p[0]] = p.slice(1).map(num); });
       if (!L.RUN) return null;
       var secs = L.RUN[0] - L.RUN[1], uv = L.RUN[4], idleI = (L.IDLE || []).slice(0, -1), avg = function (a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; };
       var wRun = watts(avg(L.CUR || []), uv), wIdle = watts(avg(idleI), uv);
@@ -287,7 +295,7 @@
             if (!c || c.stop) { stopped = (c && c.stop) || "Core did not measure this group."; FP.log.push(stopped); paint(); return; }
             var mb = c.secs > 0 ? Math.max(64, 128 * 4 / c.secs) : 512;
             return pol.cpus.reduce(function (q, _, i) {
-              return q.then(function () { return fpRun(pol.cpus, i + 1, mb).then(function (r) { if (r) { grp.runs.push(r); FP.log.push("  " + (i + 1) + " thread" + (i ? "s" : "") + ": " + r.mbps.toFixed(0) + " MB/s" + (r.w != null ? " · " + r.w.toFixed(2) + " W · " + (r.mbps / Math.max(0.01, r.w)).toFixed(0) + " MB/s per W" : "") + " · " + Math.round(r.mhz) + " MHz"); paint(); } }); });
+              return q.then(function () { if (stopped) return; return fpRun(pol.cpus, i + 1, mb).then(function (r) { if (!r || r.stop) { stopped = (r && r.stop) || "Core did not measure this group."; FP.log.push(stopped); paint(); return; } grp.runs.push(r); FP.log.push("  " + (i + 1) + " thread" + (i ? "s" : "") + ": " + r.mbps.toFixed(0) + " MB/s" + (r.w != null ? " · " + r.w.toFixed(2) + " W · " + (r.mbps / Math.max(0.01, r.w)).toFixed(0) + " MB/s per W" : "") + " · " + Math.round(r.mhz) + " MHz"); paint(); }); });
             }, Promise.resolve());
           });
         });
@@ -356,7 +364,7 @@
       var opt = G4.isoOpt ? G4.isoOpt() : { gms: true }; GH.msg = "Closing other apps…"; paint();
       return op("iso.run", G4.isoArgs([pkg].concat(S.never), opt)).then(function (o) {
         if (o == null || !G4.isoRan(o)) { GH.msg = (o && G4.isoFail(o)) || "Isolate did not finish."; paint(); return; }
-        var st = []; String(o || "").split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === "STOP" && p[1]) st.push(p[1]); }); GH.msg = st.length + " apps closed."; go(st);
+        var st = []; body(o).split("\n").forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === "STOP" && p[1]) st.push(p[1]); }); GH.msg = st.length + " apps closed."; go(st);
       });
     }
     go([]); return Promise.resolve();
@@ -522,7 +530,7 @@
     if (a("data-gh-sub") != null) { GH.sub = a("data-gh-sub"); GH.msg = ""; paint(); return; }
     if (a("data-gh-game") != null) { GH.sub = "game"; GH.pkg = a("data-gh-game"); GH.plan = null; GH.msg = ""; paint(); return; }
     if (a("data-gh-models") != null) { read(); GH.plan.models = a("data-gh-models"); if (GH.plan.models === "full") { GH.plan.fps = 0; GH.plan.gameMode = 2; } paint(); return; }
-    if (a("data-gh-restrict") != null) { var pk = a("data-gh-restrict"); restrict(pk, true).then(function (o) { b.textContent = /ignore/.test(o || "") ? "Restricted" : "Not changed"; b.disabled = true; }); return; }
+    if (a("data-gh-restrict") != null) { var pk = a("data-gh-restrict"); restrict(pk, true).then(function (o) { b.textContent = (o && !tuneFail(o) && /\bignore\b/.test(body(o))) ? "Restricted" : "Not changed"; b.disabled = true; }); return; }
     if (a("data-gh-never") != null || a("data-gh-ask") != null) {
       var lst = a("data-gh-never") != null ? "never" : "ask", pk2 = a("data-gh-" + lst), arr = S[lst], i = arr.indexOf(pk2);
       if (i >= 0) arr.splice(i, 1); else arr.push(pk2);
