@@ -209,7 +209,13 @@ function runTermux(job, auto) {
       clearInterval(t);
       if (!st || !st.done) jobCancel(j.id);
       const out = st && st.done ? String(st.out || "").slice(-6000) : "(no answer from Termux after 2 minutes)";
-      const code = st && st.code != null ? st.code : "?", passed = jobPassed(code, out);
+      const code = st && st.code != null ? st.code : "?";
+      /* Core never started it. The same words as toolExec. Not an exit, and not a result for the model. */
+      if (st && st.done && /Meridian Core is needed|Meridian Core did not take the request/.test(out)) {
+        toast(String(out).replace(/\nexit .*$/, "").trim() || "Meridian Core did not take the job");
+        return;
+      }
+      const passed = jobPassed(code, out);
       const row = trainOutcome(passed, String(out).trim().split("\n").filter(Boolean).slice(-2).join(" | ").slice(0, 200), jobTrace(J), "termux exit " + code + " · " + String(label).slice(0, 150));
       const normal = function (note) {
         draft = "Output of `" + label + "` (exit " + code + "):\n```\n" + out + "\n```\nContinue with this output.";
