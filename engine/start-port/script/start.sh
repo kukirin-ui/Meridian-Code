@@ -58,10 +58,16 @@ X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $S
 fi
 # a model server is a process named llama-server or litert-server (litert-server.py names itself).
 # kill -0 is not used on the old pid. It only says some process holds that number (kill(2), signal 0).
-# pidfd_open is not used: Termux's procps pkill dies with SIGSYS because Android blocks that syscall
-# (termux/termux-packages#31800, 2026-09-21). Before TERM and before KILL, the command line must still
-# be that server on this port. A reused pid fails the check and is not signalled. The gap between the
-# read and the signal remains, the same as engine/stop-port.
+# The cmdline check below does not close the race. same() reads the line, returns, and only then
+# does env kill run. A pid recycled in that gap still receives TERM. killtest.js "gap" shows that.
+# pidfd_send_signal(2) (man-pages 6.20, 2026-02-08) can use a fd from open("/proc/PID"), from
+# pidfd_open(2), or from clone(CLONE_PIDFD). open("/proc/PID") is an ordinary open and is not the
+# blocked call. Sending the signal still needs pidfd_send_signal. Termux's killall does not call
+# that syscall on Android (psmisc patch: !defined __ANDROID__, 2023-01-05). pidfd_open is blocked
+# by the app seccomp filter (termux/termux-packages#31800, 2026-09-21; golang drops pidfd on
+# Android after SIGSYS, termux#21265). A shell cannot make that syscall. An NDK helper would be a
+# second stop path, and where the syscall is blocked it dies with SIGSYS and the stop does not
+# happen. That helper is not added.
 PROC="${MERIDIAN_PROC:-/proc}"
 same() {
   p=$1
