@@ -465,7 +465,15 @@
     }
     function summary() { return (S.diag ? S.diag.findings.join(" ") + "\n" : "") + S.log.join("\n"); }
     function pending() { return S.queue.filter(function (id) { var s = S.states[id]; return !s || s.ask; }); }
-    function maybeFinish() { if (!pending().length && S.plan && !S.plan.done) finish(summary(), !!(S.diag && S.diag.ok)); }
+    function failedStep() { return S.log.some(function (line) { return line.charAt(0) === "✗"; }); }
+    function maybeFinish() {
+      if (pending().length || !S.plan || S.plan.done) return;
+      /* The headline Chat and NullCloud print is "fixed" whenever this is true.
+         The area can pass after a step that did not. That is not the step having fixed it. */
+      var areaOk = !!(S.diag && S.diag.ok);
+      if (areaOk && failedStep()) finish("The checks pass. A step did not.\n" + summary(), false);
+      else finish(summary(), areaOk);
+    }
     function check(area, then) {
       S.area = area; S.busy = true; S.diag = null; paint();
       diagnose(area, run, function (res) {
