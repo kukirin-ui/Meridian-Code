@@ -84,7 +84,8 @@
         { id: "termux:api", state: "ok", words: "Termux:API is installed." }
       ],
       old: mockOld.slice(), download: 9122816,
-      ready: qv("ready") === "1"
+      ready: qv("ready") === "1",
+      steps: qv("job") === "1" ? [{ id: "termuxsetup", state: "running", title: "Termux's part", detail: "Termux packages: model runtime", progress: null }] : []
     };
   }
   /* a sample profile in hardware/platform's shape (the values of its constructed test reads), and readings that move */
