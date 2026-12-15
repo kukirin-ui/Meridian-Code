@@ -3871,7 +3871,11 @@ function diagnosePage() { return ""; }   /* replaced below, with the fix rules a
 function doctorRun() {
   return {
     op: function (name, args, done) {   /* one of Core's operations by name; the exit code matters here: a fix that failed must say so */
-      MeridianExec.op(name, args, function (r) { if (r.via === "none") { done(null); return; } done(String(r.out || "") + (r.err ? "\n" + String(r.err) : "") + "\nexit " + Number(r.code || 0)); });
+      MeridianExec.op(name, args, function (r) {
+        if (!r || r.via === "none") { done(null); return; }
+        const code = (r.code != null && r.code !== "" && Number.isFinite(Number(r.code)) && Number(r.code) >= 0) ? Number(r.code) : 1;
+        done(String(r.out || "") + (r.err ? "\n" + String(r.err) : "") + "\nexit " + code);
+      });
     },
     termux: function (script, done) { quietRetry(script, function (o) { done(o); }, function () { done(null); }); },
     open: function (pkg) { try { MeridianPhone.openApp(pkg); } catch (e) {} }
@@ -4872,6 +4876,17 @@ function pjOut(r) {
   if (!/\nexit \d+\s*$/.test(out)) out += "\nexit " + (r.state === "done" && r.code >= 0 ? r.code : r.state === "cancelled" ? 130 : 1);
   return out;
 }
+/* The job's own code is the result. Termux uses -1 when it has no code. A missing line is not exit 0. */
+function jobExitCode(st, out) {
+  if (st && st.code != null && st.code !== "" && Number.isFinite(Number(st.code))) {
+    const n = Number(st.code);
+    return n < 0 ? 1 : n;
+  }
+  const m = String(out || "").match(/exit (-?\d+)\s*$/);
+  if (!m) return 1;
+  const n = Number(m[1]);
+  return n < 0 ? 1 : n;
+}
 /* What every job gets before it starts:
    - no terminal: this console cannot answer a prompt, so a command that asks a question reads "end of input" and moves on
      instead of waiting forever;
@@ -5143,7 +5158,7 @@ function exec(title, cmd, done, opt) {
     if (log.__job === h) delete log.__job;
     consoleStick = true;
     if (!JOBS.some(function (j) { return j.kind === "console"; })) { try { MeridianPhone.keepAwake(false); } catch (e) {} }
-    const code = (finalOut.match(/exit (\d+)\s*$/) || [0, "0"])[1];
+    const code = String(jobExitCode(st, finalOut));
     announce(code === "0" ? "Command finished." : "Command finished with exit code " + code + ".");
     if (!here && sessions.indexOf(log) >= 0) toast(sessionLabel(sessions.indexOf(log)) + (code === "0" ? " finished." : " finished with exit code " + code + "."));
     if (code !== "0") tap();
@@ -5611,22 +5626,42 @@ function scheduleRun(cmd) {
   }, function () { schedState.working = false; schedNote(t("schedBusy"), true); });
 }
 function stopAllJobsCmd() {
-  return 'command -v termux-job-scheduler >/dev/null 2>&1 || { echo "termux-job-scheduler is not installed, so no Parallel job can be scheduled."; exit 0; }\n'
-    + 'for id in ' + SCHED_RECIPES.map(function (r) { return r.id; }).join(" ") + '; do timeout 15 termux-job-scheduler --cancel --job-id "$id" >/dev/null 2>&1; done\n'
+  return 'command -v termux-job-scheduler >/dev/null 2>&1 || { echo MERIDIAN_NO_JOBAPI; echo "termux-job-scheduler is not installed, so no Parallel job can be scheduled."; exit 3; }\n'
+    + 'fail=0\n'
+    + 'for id in ' + SCHED_RECIPES.map(function (r) { return r.id; }).join(" ") + '; do timeout 15 termux-job-scheduler --cancel --job-id "$id" >/dev/null 2>&1 || fail=1; done\n'
+    + 'if [ "$fail" != 0 ]; then echo "A job was not cancelled. The saved list was left as it is."; exit 1; fi\n'
     + 'rm -f "$HOME/.meridian/jobs/"*.meta\n'
     + 'echo "Every Parallel job is cancelled. Nothing is scheduled and nothing comes back after a reboot."\n';
 }
+function jobExitFromOut(out) {
+  const m = String(out == null ? "" : out).match(/exit (-?\d+)\s*$/);
+  return m ? Number(m[1]) : 1;
+}
 function stopAllJobs() {
   askRun(t("stopAllJobs"), stopAllJobsCmd(), null, t("stopAllWhy"), function (line) {
-    quietRetry(line, function () { schedNote(t("schedStopped"), false); refreshJobs(true); }, function () { schedNote(t("schedBusy"), true); });
+    quietRetry(line, function (out) {
+      if (/MERIDIAN_NO_JOBAPI/.test(String(out || ""))) { schedState.need = "pkg"; schedNote(t("schedNeedApi"), true); return; }
+      if (jobExitFromOut(out) === 0) { schedNote(t("schedStopped"), false); refreshJobs(true); }
+      else schedNote(t("schedFail"), true);
+    }, function () { schedNote(t("schedBusy"), true); });
   });
 }
+function stopOneJobCmd(id) {
+  const n = Number(id);
+  return 'command -v termux-job-scheduler >/dev/null 2>&1 || { echo MERIDIAN_NO_JOBAPI; exit 3; }\n'
+    + 'timeout 15 termux-job-scheduler --cancel --job-id ' + n + ' >/dev/null 2>&1\n'
+    + 'c=$?\n'
+    + 'if [ "$c" -eq 0 ]; then rm -f "$HOME/.meridian/jobs/' + n + '.meta"; echo stopped; exit 0; fi\n'
+    + 'echo "The job was not cancelled."\n'
+    + 'exit "$c"\n';
+}
 function stopScheduled(id) {
-  const cmd = "timeout 15 termux-job-scheduler --cancel --job-id " + Number(id) + " >/dev/null 2>&1; rm -f \"$HOME/.meridian/jobs/" + Number(id) + ".meta\"; echo stopped";
+  const cmd = stopOneJobCmd(id);
   askRun(t("stopJobTitle"), cmd, null, t("stopJobWhy"), function (line) {
-    quietRetry(line, function () {
-      schedNote(t("schedStopped"), false);
-      refreshJobs(true);
+    quietRetry(line, function (out) {
+      if (/MERIDIAN_NO_JOBAPI/.test(String(out || ""))) { schedState.need = "pkg"; schedNote(t("schedNeedApi"), true); return; }
+      if (jobExitFromOut(out) === 0) { schedNote(t("schedStopped"), false); refreshJobs(true); }
+      else schedNote(t("schedFail"), true);
     }, function () { schedNote(t("schedBusy"), true); });
   });
 }
@@ -5770,12 +5805,16 @@ function openSheet(kind) {
   const mail = document.getElementById("sheetmail");
   if (mail) mail.onclick = function () { try { MeridianPhone.open("mailto:kalyx.solutions@proton.me"); } catch (e) {} };
 }
+function closeInterruptedSessions(list) {
+  (list || []).forEach(function (s) {
+    if (!s || !s.length) return;
+    const last = s[s.length - 1];
+    if (last && /^Connecting to Termux/.test(String(last.out || ""))) last.out = "The app was closed before Termux reported a result. It is not known whether the command finished.\nexit 1";
+  });
+}
 try { if (!userOff) bond = MeridianPhone.bond(); } catch (e) {}
 restoreSessions();
-sessions.forEach(function (s) {
-  // A session saved mid-command cannot be resumed after the WebView was torn down.
-  if (s.length && /^Connecting to Termux/.test(s[s.length - 1].out || "")) s[s.length - 1].out = "The app was closed while this ran. Termux may still have finished it.\nexit 0";
-});
+closeInterruptedSessions(sessions);
 (function keepEarlierLink() {
   if (termuxLinkedNow()) return;
   const ran = sessions.some(function (s) { return (s || []).some(function (b) { const o = String((b && b.out) || ""); return /(^|\n)exit 0\s*$/.test(o) && !/^Not connected/.test(o) && !/^Connecting to Termux/.test(o); }); });
