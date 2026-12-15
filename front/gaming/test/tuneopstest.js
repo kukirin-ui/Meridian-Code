@@ -75,7 +75,7 @@ ok(drop && drop.act.map((o) => o[0]).join(" ") === "tune.sync vm.dropCaches", "D
   const ops = String(a.run("__ops.join(',')"));
   ok(ops.indexOf("iso.run") >= 0 && ops.indexOf("app.launch") < 0 && Number(a.run("__launched")) === 0, "Full offload does not open the game when Isolate is refused", ops + " launched=" + a.run("__launched"));
   ok(ops.split(",").filter((x) => x === "rec.pid").length === 0, "a refused recording list does not ask for the recorder", ops);
-  ok(ops.split(",").filter((x) => x === "fp.run").length === 1, "a refused fingerprint measurement does not start the next run", ops);
+  ok(ops.split(",").filter((x) => x === "fp.run").length === 0, "a fingerprint listing that exits non-zero does not start a measurement", ops);
   a.run("window.__ops = []; window.__launched = 0; GHelper.state().done = {}; MeridianExec.op = function (op, args, cb) { __ops.push(op); cb({ ok: false, code: 1, out: '', err: '', via: 'none', why: 'helper off' }); }; GHelper.play('com.example.game', { models: 'full', close: [] }); GHelper.importNew();");
   for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r));
   const down = String(a.run("__ops.join(',')"));
@@ -84,5 +84,17 @@ ok(drop && drop.act.map((o) => o[0]).join(" ") === "tune.sync vm.dropCaches", "D
     + "GHelper.play('com.example.game', { models: 'full', close: [] }); GHelper.importNew();");
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
   ok(Number(a.run("__launched")) > 0 && String(a.run("__ops.join(',')")).indexOf("rec.pid") >= 0, "a finished Isolate opens the game, and a real recording list asks for the recorder", a.run("__ops.join(',')"));
+  a.run("GHelper.state().done = {}; GHelper.state().games = {}; window.__ops = [];"
+    + "MeridianExec.op = function (op, args, cb) { __ops.push(op); var bad = op === 'rec.part'; cb({ ok: !bad, code: bad ? 1 : 0, out: op === 'rec.list' ? '/data/local/tmp/meridian-rec/com.example.game.1.rec' : op === 'rec.pid' ? '' : op === 'rec.size' ? '12' : 'H 1 com.example.game k m', err: '', via: 'core' }); };"
+    + "GHelper.importNew();");
+  for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
+  ok(!a.run("GHelper.state().done['/data/local/tmp/meridian-rec/com.example.game.1.rec']") && Object.keys(JSON.parse(a.run("JSON.stringify(GHelper.state().games)"))).length === 0,
+    "a recording part that exits non-zero is not stored as imported", a.run("JSON.stringify(GHelper.state().done)"));
+  a.run("window.__ops = []; GHelper.state().fp = null;"
+    + "MeridianExec.op = function (op, args, cb) { __ops.push(op); var n = __ops.filter(function (x) { return x === 'fp.run'; }).length; var bad = op === 'fp.run' && n > 1; cb({ ok: !bad, code: bad ? 2 : 0, out: op === 'fp.policies' ? 'POL 0 0 1 2000000\\nBST Discharging' : 'IDLE 1\\nRUN 5 1 300 310 4000000\\nCUR 100\\nFRQ 1800000', err: '', via: 'core' }); };"
+    + "GHelper.fingerprint();");
+  for (let i = 0; i < 16; i++) await new Promise((r) => setImmediate(r));
+  const fpOps = String(a.run("__ops.join(',')"));
+  ok(fpOps.split(",").filter((x) => x === "fp.run").length === 2 && a.run("GHelper.state().fp") == null, "a failed fingerprint run does not start the next thread or save the result", fpOps);
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();

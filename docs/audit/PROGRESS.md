@@ -209,7 +209,15 @@ Checked here, not on a phone: `node /tmp/run-cjs.cjs engine/stop-port/test/stopt
 
 ## Not done
 
-The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. A server `start.sh` did start is stopped by its parent. Neither path was run on a phone.
+The rest of Chat, the rest of Gaming (the live screen against a phone), the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. A server `start.sh` did start is stopped by its parent. Neither path was run on a phone.
+
+## This unit — a failed recording is not an imported session
+
+Gaming's helper `op` in [gaming-helper.js](front/gaming/web/gaming-helper.js) kept Core's text and dropped the exit code. `tuneFail` only sees a refusal token or a trailing `exit N`, so a part that exited 1 was stored, and `importNew` set `done` for that file. It is not read again. The helper now keeps the code on the last line, the same shape `gameOp` uses. A missing code is 1. A failed size or part returns nothing and the file stays not imported. An empty pid still means the recorder is not writing: the exit line is stripped before that check, so a finished file is still read.
+
+A fingerprint listing that exits non-zero does not start a measurement. A later `fp.run` that fails does not start the next thread and does not save the fingerprint. Restrict says "Restricted" only when the answer is not a failure and the body contains the word `ignore`. `gameOp` no longer writes `exit undefined` when the code is missing.
+
+Checked here, not on a phone: `node /tmp/run-cjs.cjs front/gaming/test/tuneopstest.js` all passed. GitHub Actions was not run.
 
 ## This unit — a job with no code is not a success
 
