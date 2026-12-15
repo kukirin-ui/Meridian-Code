@@ -52,4 +52,6 @@ a.run("__els.phaskrun.onclick()");
 ok(Number(a.run("__ran")) === 1 && a.run("__els.sheet.hidden") === true, "Run closes the sheet and runs them");
 a.run("__sent.length = 0; window.__mon = null; phoneOps([['tune.mon', []], ['tune.thr', []]], function (o) { __mon = o; });");
 ok(a.run("JSON.stringify(__sent.map(function (x) { return x[0]; }))") === '["tune.mon","tune.thr"]', "the monitor reads tune.mon then tune.thr");
+a.run("__sent.length = 0; var _pop = MeridianExec.op; MeridianExec.op = function (op, args, cb) { __sent.push([op, args]); cb({ ok: false, code: 1, out: 'MERIDIAN_REFUSED scaling_governor', err: '', via: 'core' }); }; phoneOps([['tune.resetAll', []], ['sysfs.restoreAll', []]], function () {}); MeridianExec.op = _pop;");
+ok(a.run("JSON.stringify(__sent.map(function (x) { return x[0]; }))") === '["tune.resetAll"]', "a refused phone step does not start the next", a.run("JSON.stringify(__sent)"));
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
