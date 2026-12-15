@@ -10,7 +10,7 @@ const store = {};
 globalThis.window = globalThis;
 globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
 const outcomes = [], puts = [];
-globalThis.MeridianMind = { available: () => true, outcome: (o) => outcomes.push(o), put: (c) => puts.push(c) };
+globalThis.MeridianMind = { available: () => true, outcome: (o) => { outcomes.push(o); return { ok: true }; }, put: (c) => puts.push(c) };
 require(K.web("meridian-recipes.js"));
 const R = globalThis.MeridianRecipes;
 let fails = 0;
@@ -51,7 +51,22 @@ const go = (r, o) => new Promise((res) => R.run(r, run, o || {}, res));
   /* a precondition that does not hold: nothing runs, and it is not counted against the recipe */
   const pre = R.compile({ title: "pre", pre: ["test -e $HOME/does-not-exist"], steps: ["mkdir -p $HOME/never"] });
   r = await go(pre);
-  ok(!r.ok && !fs.existsSync(path.join(HOME, "never")) && pre.proofs.fail === 0, "a failed precondition runs nothing and counts nothing");
+  ok(!r.ok && !fs.existsSync(path.join(HOME, "never")) && pre.proofs.fail === 0 && outcomes.every((o) => o.action !== "recipe:" + pre.id), "a failed precondition runs nothing, counts nothing, and is not a failed reward");
+
+  /* output with no exit line is not a finished step */
+  const bare = { termux: (script, cb) => setTimeout(() => cb("the command printed this and nothing else\n"), 0) };
+  const dropped = R.compile({ title: "dropped", steps: ["echo hi"], post: ["true"] });
+  r = await new Promise((res) => R.run(dropped, bare, {}, res));
+  ok(!r.ok && /Not done/.test(r.log.join("\n")) && /exit -1/.test(r.log.join("\n")), "output with no exit line is not a finished step", r.log.join(" / "));
+
+  /* Core refusing the reward does not make the run proven and does not store the skill */
+  const keptMind = globalThis.MeridianMind;
+  const putsBefore = puts.length;
+  globalThis.MeridianMind = { available: () => true, outcome: () => ({ ok: false, why: "refused" }), put: (c) => puts.push(c) };
+  const refused = R.compile({ title: "refused reward", steps: ["echo x > $HOME/refused.txt"], post: ["test -s $HOME/refused.txt"] });
+  r = await go(refused);
+  ok(!r.ok && refused.proofs.ok === 0 && refused.status !== "proven" && puts.length === putsBefore && /Not recorded/.test(r.log.join("\n")), "a refused reward is not a proven run and the skill is not stored", r.log.join(" / "));
+  globalThis.MeridianMind = keptMind;
 
   /* an unknown command: the recipe needs its own yes */
   const unk = R.compile({ title: "unk", steps: ["frobnicate --all"], post: ["true"] });

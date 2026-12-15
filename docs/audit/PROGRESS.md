@@ -210,3 +210,11 @@ Checked here, not on a phone: `node /tmp/run-cjs.cjs engine/stop-port/test/stopt
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. A server `start.sh` did start is stopped by its parent. Neither path was run on a phone.
+
+## This unit — a missing exit line is not a finished Doctor step or recipe
+
+An earlier note in this file said Doctor and Recipe runners append an exit line, so a missing line is not what those callers see. That is true only for the phone job runner, which writes `\nexit N` when a command finishes. A caller that hands back a body with no such line was still treated as exit 0. Doctor `exitCode` in [meridian-doctor.js](fixer/flow/web/meridian-doctor.js) returned 0 when the match failed. Recipe `exitOf` in [meridian-recipes.js](fixer/recipes/web/meridian-recipes.js) did the same whenever the body was not null. `runRecipe` then set `ok: true`. A recipe step, post-test, and syntax check did the same, so a runner that never reported a code was a finished step.
+
+`exitCode` and `exitOf` now return -1 when the line is missing. `runRecipe` is done only when that code is 0. A null answer is still unavailable, not done. A recipe precondition that fails does not call `Mind.outcome` and does not change the proof counts. A run Core refuses (`outcome` returns `ok: false`) does not increment `proofs.ok`, does not store the skill, and the result is `ok: false` with "Not recorded", not "Done". A real failure still increments `proofs.fail`. If Core also refuses that failure record, the why says Core did not keep it. Three accepted clean runs and no failure are still what makes a recipe proven.
+
+Checked here, not on a phone: `node /tmp/run-cjs.cjs fixer/flow/test/doctorexittest.js` all passed (no exit line is not done, exit 1 is not done, exit 0 is done, a null answer is unavailable). `node /tmp/run-cjs.cjs fixer/recipes/test/recipestest.js` all passed (a body with no exit line is not a finished step; a refused reward is not a proven run and the skill is not stored; a failed precondition is not sent as a reward). GitHub Actions was not run.
