@@ -458,15 +458,29 @@
         + TW().acts('<button type="button" class="tw-b" data-au="proposals">What she wants to change</button>'));
       var packs = Object.keys(m).filter(function (k) { return m[k] && m[k].title; });
       var anyBusy = false;
+      var lastModelResult = typeof m.last === "string" ? m.last : "";
       if (packs.length) h += box("On the phone", packs.map(function (k) {
         var p = m[k];
         if (p.busy) anyBusy = true;
-        var mark = p.ready ? "ready" : p.busy ? (typeof p.progress === "number" ? "downloading " + Math.round(p.progress * 100) + " %" : "downloading") : p.mb + " MB";
-        return TW().row(p.title, mark, p.ready || p.busy ? "" : '<button type="button" class="tw-b" data-au-dl="' + esc(k) + '">Download</button>');
+        var result = lastModelResult.indexOf(p.title + ": ") === 0
+          ? lastModelResult.slice(p.title.length + 2) : "";
+        var mark = p.ready ? "Installed" : p.busy
+          ? (typeof p.progress === "number"
+            ? "Downloading · " + Math.round(p.progress * 100) + "%"
+            : "Downloading")
+          : result || (p.mb + " MB · Not installed");
+        var action = p.ready ? ""
+          : '<button type="button" class="tw-b" data-au-dl="' + esc(k) + '">' +
+            (result ? "Retry download" : "Download") + '</button>';
+        return TW().row(p.title, mark, action);
       }).join(""), "");
-      /* the download publishes its own fraction; this page was reading it once, so the percent stayed at the first answer */
-      if (anyBusy && !auWatch) auWatch = W.setTimeout(function () { auWatch = 0; if (panel === "aurora") draw(); }, 1000);
+      /* Refresh while a download is active. */
+      if (anyBusy && !auWatch) auWatch = W.setTimeout(function () {
+        auWatch = 0;
+        if (panel === "aurora") draw();
+      }, 1000);
     }
+    if (m && m.last) h += TW().pre(m.last);
     if (auNote) h += TW().pre(auNote);
     return h;
   }
@@ -893,7 +907,7 @@
     if (b.hasAttribute("data-au-high")) { au("wake", { high: at("data-au-high") === "high" }); draw(); return; }
     if (b.hasAttribute("data-au-barge")) { au("bargein", { on: at("data-au-barge") === "on" }); draw(); return; }
     if (b.hasAttribute("data-au-learn")) { au("learning", { on: at("data-au-learn") === "on" }); draw(); return; }
-    if (b.hasAttribute("data-au-dl")) { var dr = au("download", { id: at("data-au-dl") }); auNote = dr && dr.ok ? "Downloading." : (dr && dr.why) || "no answer"; draw(); return; }
+    if (b.hasAttribute("data-au-dl")) { var dr = au("download", { id: at("data-au-dl") }); auNote = dr && dr.ok ? "" : (dr && dr.why) || "no answer"; draw(); return; }
     if (b.hasAttribute("data-au-ok")) { var ar = au("approve", { key: at("data-au-ok"), value: Number(at("data-au-v")) }); auNote = ar && ar.ok ? "Approved." : (ar && ar.why) || "no answer"; draw(); return; }
     if (b.hasAttribute("data-au")) {
       var aop = at("data-au");
