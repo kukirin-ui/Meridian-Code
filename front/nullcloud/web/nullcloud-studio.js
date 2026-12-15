@@ -558,20 +558,22 @@
       var bd = budget(per), user = "TOPIC: " + draft.topic + "\nSECTION: " + sec + "\nSOURCES:\n" + packFor(draft.src, draft.topic + " " + sec, bd.sources);
       return ask([{ role: "system", content: sys }, { role: "user", content: user }], bd.answer, function (s) { draft.text = out + "## " + sec.split(":")[0] + "\n\n" + s; paintDraft(); })
         .then(function (r) {
-          if (!r.ok) { note("Stopped at section " + i + ": " + r.error); run.stop = true; return finish(); }
+          if (!r.ok) { run.why = "Stopped at section " + i + ": " + (r.error || "no answer"); note(run.why); run.stop = true; return finish(); }
           out += "## " + sec.split(":")[0] + "\n\n" + r.text.trim() + "\n\n";
           draft.text = out;
           return nextSec();
         });
     }
     function finish() {
+      var stopped = !!run.stop;
+      var why = run.why || "The write stopped before every section.";
       draft.text = out + "## Sources\n\n" + draft.src.map(function (s, k) { return (k + 1) + ". " + s.title + (s.url ? " - " + s.url : ""); }).join("\n");
       draft.check = check(out, n);
       note("Check: " + draft.check.unsourced.length + " sentences without a source, " + draft.check.dangling.length + " sources that do not exist.");
       var M = Mind(); if (M) try { var r = M.putDoc({ title: draft.topic + (draft.style === "blog" ? " (blog)" : " (report)"), text: draft.text, trust: "INFERRED", tags: ["written", "topic:" + draft.topic] }); draft.doc = r && r.id; } catch (e) { }
       if (typeof W.addToLibrary === "function") W.addToLibrary({ title: draft.topic, action: draft.style === "blog" ? "blog" : "report", url: "", output: draft.text });
-      end(draft.t, run.stop ? "stopped" : "done");
-      return Promise.resolve({ ok: true, text: draft.text, check: draft.check });
+      end(draft.t, stopped ? "stopped" : "done");
+      return Promise.resolve(stopped ? { ok: false, why: why, text: draft.text, check: draft.check } : { ok: true, text: draft.text, check: draft.check });
     }
     return nextSec();
   }

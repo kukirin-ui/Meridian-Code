@@ -298,6 +298,33 @@ function poll(lines) {
   ok(a.run("__ready && __ready.ok") === false && a.run("__loaded") === false && /did not stop/.test(String(a.run("__ready && __ready.why"))),
     "the lab does not load a model when a port did not stop", a.run("JSON.stringify(__ready)"));
 
+  const turnSrc = require("fs").readFileSync(require("path").join(__dirname, "../../../agent/turn/web/chat-agent-turn.js"), "utf8");
+  ok(!/X\.mesh\.loaded = ""/.test(turnSrc.slice(turnSrc.indexOf("stopped answering"), turnSrc.indexOf("stopped answering") + 500))
+    && !/X\.mesh\.loaded = ""; const lr = await meshLoad/.test(turnSrc),
+    "a reconnect and a context reload do not forget the running model before start.sh answers");
+
+  a.run("window.__oldNow = coreAnswerNow; window.__oldSlot = slotCall; window.__asked = 0;"
+    + "coreAnswerNow = function () { __asked++; return Promise.resolve({ ok: true, content: 'hi' }); };"
+    + "slotCall = function () { return Promise.resolve(false); };"
+    + "X.slotChat = ''; X.slotSaved = {};"
+    + "var lm = { id: 'm', file: 'model.gguf', name: 'M', tune: {} };"
+    + "X.slotSaved[slotFile(lm, 'c1')] = 1; view.id = 'c1'; window.__slot = null;"
+    + "coreAnswer({ messages: [] }, { name: 'M' }, {}, lm).then(function (r) { __slot = { ok: !!(r && r.ok), chat: X.slotChat, asked: __asked }; });");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__slot && __slot.ok") === true && a.run("__slot.chat") === "" && a.run("__slot.asked") === 1,
+    "a failed slot restore is not recorded as this chat, and the question is still asked", a.run("JSON.stringify(__slot)"));
+  a.run("slotCall = function () { return Promise.resolve(true); }; X.slotChat = ''; window.__slot = null;"
+    + "coreAnswer({ messages: [] }, { name: 'M' }, {}, { id: 'm', file: 'model.gguf', name: 'M', tune: {} }).then(function (r) { __slot = { ok: !!(r && r.ok), chat: X.slotChat }; });");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__slot && __slot.ok") === true && a.run("__slot.chat") === "c1",
+    "a finished slot restore is recorded as this chat", a.run("JSON.stringify(__slot)"));
+  a.run("X.slotSaved = {}; X.slotChat = ''; window.__slot = null;"
+    + "coreAnswer({ messages: [] }, { name: 'M' }, {}, { id: 'm', file: 'model.gguf', name: 'M', tune: {} }).then(function (r) { __slot = { chat: X.slotChat }; });");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__slot && __slot.chat") === "c1",
+    "a turn with no saved slot still records the chat the answer occupies", a.run("JSON.stringify(__slot)"));
+  a.run("coreAnswerNow = __oldNow; slotCall = __oldSlot; X.slotChat = ''; X.slotSaved = {};");
+
   a.run("X.framework[ROLES.helper.port] = { keep: 'manual' }; X.framework[ROLES.judge.port] = { keep: 'manual' }; window.__loaded = false;"
     + "window.__ready = null; ModelLab.ready({ id: 'm', name: 'M', file: 'm.gguf' }).then(function (r) { __ready = r; });");
   for (let i = 0; i < 6; i++) await turn();
