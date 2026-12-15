@@ -6,16 +6,16 @@
 #   NONE <port>    (0: nothing ran there)
 #   STILL <port>   (1: the same server is still at that pid after KILL)
 #   BADPORT        (2)
-# kill -0 is not used. It only says some process currently holds the number, not that it is the server we found.
-# Before each signal, and before STOPPED or STILL, /proc/<pid>/cmdline must still be llama-server or litert-server
-# and, for one port, must still contain "--port PORT ". A reused pid fails that check and is not signalled.
-# That check does not close the race: ours() reads the line, returns, and only then does env kill run.
-# A pid recycled in that gap still receives the signal.
-# pidfd_send_signal(2) (man-pages 6.20, 2026-02-08) accepts a fd from open("/proc/PID"). That open is
-# allowed. The send is a separate syscall. Termux's killall does not call it on Android
-# (psmisc: !defined __ANDROID__). pidfd_open is blocked for app processes (termux#31800, golang on
-# Android). A shell cannot call pidfd_send_signal, and an NDK helper is not added: where the syscall
-# is blocked the helper dies with SIGSYS and the stop does not happen. The gap remains.
+# A server start.sh started is the child of meridian-hold in that port's directory. This script does not signal
+# that server's pid. It writes stop.req and waits. The parent signals the child, and it has not waited yet, so
+# the kernel still holds the pid (wait(2), man-pages 6.20, 2026-06-05). The holder's pid is not signalled either:
+# after start.sh exits, that pid is not this script's child.
+# A server with no holder is stopped by its command line. kill -0 is not used. Signal 0 only says some process
+# holds the number (kill(2), same page). ours() reads the line and returns, and only then does env kill run.
+# A pid recycled in that gap is still signalled. That window stays for a server this tree did not start.
+# pidfd_send_signal(2) (man-pages 6.20, 2026-02-08) is not used. Termux's killall does not call it on Android
+# (psmisc: !defined __ANDROID__). pidfd_open is blocked for app processes (termux#31800, 2026-09-21). An NDK
+# helper is not added: where the syscall is blocked it dies with SIGSYS and the stop does not happen.
 PROC="${MERIDIAN_PROC:-/proc}"
 ours() {
   p=$1; want=$2
@@ -30,6 +30,41 @@ ours() {
     echo "$cmd" | grep -q -- "--port $want " || return 1
   fi
   return 0
+}
+holder_ok() {
+  hp=$1; port=$2
+  case "$hp" in ''|*[!0-9]*) return 1;; esac
+  [ -r "$PROC/$hp/cmdline" ] || return 1
+  cmd=$(tr "\0" " " < "$PROC/$hp/cmdline" 2>/dev/null) || return 1
+  case "$cmd" in *meridian-hold*) ;; *) return 1;; esac
+  case " $cmd " in *" $port "*) return 0;; esac
+  return 1
+}
+port_busy() {
+  want=$1
+  for p in $(pgrep -x 'llama-server|litert-server'); do ours "$p" "$want" && return 0; done
+  return 1
+}
+# 0: asked, and the server is gone. 1: no living holder. 2: the server is still there.
+ask_holder() {
+  port=$1
+  D="${MERIDIAN_PORTS:-$HOME/.meridian/ports}/$port"
+  hp=$(cat "$D/hold.pid" 2>/dev/null) || return 1
+  case "$hp" in ''|*[!0-9]*) return 1;; esac
+  holder_ok "$hp" "$port" || return 1
+  : > "$D/stop.req"
+  i=0
+  while [ "$i" -lt 50 ]; do
+    busy=0; hold=0
+    port_busy "$port" && busy=1
+    holder_ok "$hp" "$port" && hold=1
+    if [ "$busy" = 0 ] && [ "$hold" = 0 ]; then return 0; fi
+    if [ "$busy" = 1 ] && [ "$hold" = 0 ]; then return 2; fi
+    sleep 0.2
+    i=$((i+1))
+  done
+  port_busy "$port" || return 0
+  return 2
 }
 stop_these() {
   want=$1; shift
@@ -46,20 +81,45 @@ stop_these() {
   echo "STOPPED $want"
   exit 0
 }
+finish_clear() {
+  want=$1; rc=$2
+  if [ "$want" != all ]; then rm -f "${MERIDIAN_PORTS:-$HOME/.meridian/ports}/$want/up" 2>/dev/null; fi
+  if [ "$rc" -eq 0 ]; then echo "STOPPED $want"; exit 0; fi
+  echo "NONE $want"
+  exit 0
+}
 P="$1"
 if [ "$P" = all ]; then
-  OLD=$(pgrep -x 'llama-server|litert-server')
+  asked=0
+  base="${MERIDIAN_PORTS:-$HOME/.meridian/ports}"
+  if [ -d "$base" ]; then
+    for d in "$base"/*; do
+      [ -d "$d" ] || continue
+      port=${d##*/}
+      case "$port" in ''|*[!0-9]*) continue;; esac
+      ask_holder "$port"
+      rc=$?
+      [ "$rc" -eq 0 ] && asked=1
+    done
+  fi
   set --
-  for p in $OLD; do case "$p" in ''|*[!0-9]*) ;; *) set -- "$@" "$p";; esac; done
-  [ $# -gt 0 ] || { echo "NONE all"; exit 0; }
+  for p in $(pgrep -x 'llama-server|litert-server'); do
+    case "$p" in ''|*[!0-9]*) continue;; esac
+    set -- "$@" "$p"
+  done
+  if [ $# -eq 0 ]; then
+    if [ "$asked" -eq 1 ]; then finish_clear all 0; else finish_clear all 1; fi
+  fi
   stop_these all "$@"
 fi
 case "$P" in ''|*[!0-9]*) echo "BADPORT"; exit 2;; esac
 [ "$P" -gt 1024 ] && [ "$P" -lt 65536 ] || { echo "BADPORT"; exit 2; }
+ask_holder "$P"
+rc=$?
 set --
 for p in $(pgrep -x 'llama-server|litert-server'); do
   case "$p" in ''|*[!0-9]*) continue;; esac
   ours "$p" "$P" && set -- "$@" "$p"
 done
-[ $# -gt 0 ] || { echo "NONE $P"; exit 0; }
+if [ $# -eq 0 ]; then finish_clear "$P" "$rc"; fi
 stop_these "$P" "$@"

@@ -17,3 +17,5 @@ What this station must always and never do, and what checks each rule.
 
 1. Stops only the given port's server; another port is never touched; a bad port is refused  
    Checked by: PortHealthTest.stopEndsOnlyItsOwnPort (port-health's tests, sh against stand-in servers)
+2. A port whose meridian-hold is alive is stopped by stop.req, not by signalling the server pid. A port with no holder is stopped by its command line, and the check-to-signal window remains.  
+   Checked by: stoptest.js (owned pid is not signalled; a reused unowned pid is not KILL'd)

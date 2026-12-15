@@ -56,18 +56,17 @@ MOE=""; if [ "$ROLE" = chat ] && [ "$NGL" != 0 ] && head -c 64000000 "$MODEL" 2>
 fi
 X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $ARGS --host 127.0.0.1 --port "$PORT")
 fi
-# a model server is a process named llama-server or litert-server (litert-server.py names itself).
-# kill -0 is not used on the old pid. It only says some process holds that number (kill(2), signal 0).
-# The cmdline check below does not close the race. same() reads the line, returns, and only then
-# does env kill run. A pid recycled in that gap still receives TERM. killtest.js "gap" shows that.
-# pidfd_send_signal(2) (man-pages 6.20, 2026-02-08) can use a fd from open("/proc/PID"), from
-# pidfd_open(2), or from clone(CLONE_PIDFD). open("/proc/PID") is an ordinary open and is not the
-# blocked call. Sending the signal still needs pidfd_send_signal. Termux's killall does not call
-# that syscall on Android (psmisc patch: !defined __ANDROID__, 2023-01-05). pidfd_open is blocked
-# by the app seccomp filter (termux/termux-packages#31800, 2026-09-21; golang drops pidfd on
-# Android after SIGSYS, termux#21265). A shell cannot make that syscall. An NDK helper would be a
-# second stop path, and where the syscall is blocked it dies with SIGSYS and the stop does not
-# happen. That helper is not added.
+
+# A server this script starts is the child of one meridian-hold for this port. The holder is the parent.
+# It does not wait until it has signalled the child. wait(2) (man-pages 6.20, 2026-06-05): a terminated child
+# stays a zombie, and the kernel keeps that pid, until the parent waits. kill from that parent cannot hit a
+# recycled pid. Nothing can adopt a process it did not fork, so a server that is already running has no holder.
+# For that server the command line is read and then env kill runs. A pid recycled in that gap is still signalled.
+# kill -0 is not used on that pid. Signal 0 only asks whether some process holds the number (kill(2), same page).
+# pidfd_send_signal(2) (man-pages 6.20, 2026-02-08) would close it. Sending still needs that syscall. Termux's
+# killall does not call it on Android (psmisc: !defined __ANDROID__, 2023-01-05). pidfd_open is blocked by the
+# app seccomp filter (termux/termux-packages#31800, 2026-09-21). An NDK helper is not added: where the syscall
+# is blocked the helper dies with SIGSYS and the stop does not happen.
 PROC="${MERIDIAN_PROC:-/proc}"
 same() {
   p=$1
@@ -77,31 +76,143 @@ same() {
   case "$cmd" in *llama-server*|*litert-server*) ;; *) return 1;; esac
   echo "$cmd" | grep -q -- "--port $PORT " || return 1
 }
+port_busy() {
+  for p in $(pgrep -x 'llama-server|litert-server'); do same "$p" && return 0; done
+  return 1
+}
+holder_ok() {
+  hp=$1; port=$2
+  case "$hp" in ''|*[!0-9]*) return 1;; esac
+  [ -r "$PROC/$hp/cmdline" ] || return 1
+  cmd=$(tr "\0" " " < "$PROC/$hp/cmdline" 2>/dev/null) || return 1
+  case "$cmd" in *meridian-hold*) ;; *) return 1;; esac
+  case " $cmd " in *" $port "*) return 0;; esac
+  return 1
+}
+# 0: the holder was asked and this port's server is gone. 1: no living holder. 2: the server is still there.
+ask_holder() {
+  hp=$(cat "$D/hold.pid" 2>/dev/null) || return 1
+  case "$hp" in ''|*[!0-9]*) return 1;; esac
+  holder_ok "$hp" "$PORT" || return 1
+  : > "$D/stop.req"
+  i=0
+  while [ "$i" -lt 50 ]; do
+    busy=0; hold=0
+    port_busy && busy=1
+    holder_ok "$hp" "$PORT" && hold=1
+    if [ "$busy" = 0 ] && [ "$hold" = 0 ]; then return 0; fi
+    if [ "$busy" = 1 ] && [ "$hold" = 0 ]; then return 2; fi
+    sleep 0.2
+    i=$((i+1))
+  done
+  port_busy || return 0
+  return 2
+}
+# No holder. same() returns, then env kill runs. The gap between those two is the residual window.
+signal_old() {
+  for p in "$@"; do same "$p" && env kill "$p" 2>/dev/null; done
+  for p in "$@"; do
+    i=0
+    while same "$p" && [ "$i" -lt 20 ]; do sleep 0.5; i=$((i+1)); done
+    same "$p" && env kill -9 "$p" 2>/dev/null
+  done
+}
 OLD=""
 for p in $(pgrep -x 'llama-server|litert-server'); do
   [ -r "$PROC/$p/cmdline" ] || continue
   C=$(tr "\0" " " < "$PROC/$p/cmdline" 2>/dev/null) || continue
-  case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X ") curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac
+  case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X "*) curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac
 done
-for p in $OLD; do same "$p" && env kill "$p" 2>/dev/null; done
-for p in $OLD; do i=0; while same "$p" && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done; same "$p" && env kill -9 "$p" 2>/dev/null; done
+ask_holder
+rc=$?
+if [ "$rc" -ne 0 ] && [ -n "$OLD" ]; then signal_old $OLD; fi
+# The holder is written here, not installed as a second file. A holder already running has loaded its own copy.
+cat > "$D/meridian-hold" << 'MERIDIAN_HOLD'
+#!/bin/sh
+# Parent of one port's server. Arguments: port dir log command...
+# Stop only by stop.req, or by TERM to this process. Both are delivered to the child this process forked.
+# The child's pid cannot be reused until wait (wait(2)). kill is this shell's builtin, not a PATH kill:
+# the pid is our unreaped child, and a negative pid is its process group (kill(2)).
+PORT=$1; D=$2; L=$3; shift 3
+case "$PORT" in ''|*[!0-9]*) exit 2;; esac
+if [ -f "$D/stop.req" ]; then rm -f "$D/stop.req"; exit 0; fi
+printf '%s\n' $$ > "$D/hold.pid"
+trap '' HUP
+req=0
+trap 'req=1' TERM
+setsid nohup "$@" > "$L" 2>&1 < /dev/null &
+child=$!
+case "$child" in ''|*[!0-9]*) rm -f "$D/hold.pid"; exit 1;; esac
+printf '%s\n' "$child" > "$D/server.pid"
+state() {
+  # This child's proc entry, not MERIDIAN_PROC. The child is one this process forked.
+  # A test that points MERIDIAN_PROC at a stand-in must not make the parent lose that child.
+  [ -r "/proc/$child/stat" ] || { echo missing; return; }
+  sed 's/.*) //' "/proc/$child/stat" 2>/dev/null | awk '{ print $1; exit }'
+}
+leave() {
+  cur=$(cat "$D/hold.pid" 2>/dev/null || true)
+  if [ "$cur" = "$$" ]; then rm -f "$D/hold.pid" "$D/server.pid"; fi
+  rm -f "$D/stop.req"
+}
+end_child() {
+  # Group first, so a launcher that backgrounded the real server (litert-server) is stopped with it.
+  # Then the child itself. Both are safe: this process has not waited, so the pid is still its child.
+  kill -TERM -"$child" 2>/dev/null
+  kill -TERM "$child" 2>/dev/null
+  i=0
+  while [ "$i" -lt 50 ]; do
+    case "$(state)" in Z|missing|"") break;; esac
+    sleep 0.2
+    i=$((i+1))
+  done
+  case "$(state)" in Z|missing|"") ;; *) kill -KILL -"$child" 2>/dev/null; kill -KILL "$child" 2>/dev/null;; esac
+  wait "$child" 2>/dev/null
+}
+if [ -f "$D/stop.req" ] || [ "$req" = 1 ]; then end_child; leave; exit 0; fi
+while :; do
+  if [ "$req" = 1 ] || [ -f "$D/stop.req" ]; then end_child; leave; exit 0; fi
+  case "$(state)" in
+    Z|missing|"") wait "$child" 2>/dev/null; leave; exit 0;;
+  esac
+  sleep 0.2
+done
+MERIDIAN_HOLD
 TS=""; [ -n "$CORES" ] && command -v taskset >/dev/null 2>&1 && TS="taskset -c $CORES"
 termux-wake-lock 2>/dev/null
 set -f
-setsid nohup $TS "$BIN" $X > "$L" 2>&1 < /dev/null &
-S=$!
+rm -f "$D/stop.req"
+nohup sh "$D/meridian-hold" "$PORT" "$D" "$L" $TS "$BIN" $X > "$D/hold.log" 2>&1 < /dev/null &
+HP=$!
+S=""
+j=0
+while [ "$j" -lt 50 ]; do
+  if [ -f "$D/server.pid" ]; then
+    S=$(cat "$D/server.pid" 2>/dev/null)
+    case "$S" in ''|*[!0-9]*) S="";; *) break;; esac
+  fi
+  # HP is this shell's unreaped child. Signal 0 here cannot hit a recycled pid.
+  kill -0 "$HP" 2>/dev/null || break
+  sleep 0.1
+  j=$((j+1))
+done
+stop_child() {
+  : > "$D/stop.req"
+  kill -TERM "$HP" 2>/dev/null
+  wait "$HP" 2>/dev/null
+}
 i=0
 while [ $i -lt "$WAIT" ]; do
   if curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"'; then
     N=$(curl -s -m 3 "http://127.0.0.1:$PORT/props" 2>/dev/null | grep -o '"n_ctx":[0-9]*' | head -n 1 | grep -o '[0-9]*$')
     if [ "$ROLE" = embedding ]; then
       curl -s -m 30 -H "Content-Type: application/json" -d '{"input":"meridian"}' "http://127.0.0.1:$PORT/v1/embeddings" 2>/dev/null | grep -q '"embedding"' \
-        || { kill "$S" 2>/dev/null; echo "BADMODEL $PORT no vector from /v1/embeddings"; exit 6; }
+        || { stop_child; echo "BADMODEL $PORT no vector from /v1/embeddings"; exit 6; }
     elif [ "$ROLE" = rerank ]; then
       # the right document (index 1) must score above the wrong one and at least 0.5
       O=$(curl -s -m 30 -H "Content-Type: application/json" -d '{"query":"What is the capital of France?","documents":["Bananas are yellow.","Paris is the capital of France."]}' "http://127.0.0.1:$PORT/v1/rerank" 2>/dev/null \
         | tr '{' '\n' | awk '{ if (!match($0, /"index": *[0-9]+/)) next; i = substr($0, RSTART, RLENGTH); sub(/.*: */, "", i); if (!match($0, /"relevance_score": *[-0-9.eE+]+/)) next; v = substr($0, RSTART, RLENGTH); sub(/.*: */, "", v); s[i] = v + 0; n++ } END { if (n >= 2 && s[1] > s[0] && s[1] >= 0.5) print "ok"; else printf "scores %s %s\n", s[0], s[1] }')
-      [ "$O" = ok ] || { kill "$S" 2>/dev/null; echo "BADMODEL $PORT the test pair was not ordered (${O:-no answer from /v1/rerank})"; exit 6; }
+      [ "$O" = ok ] || { stop_child; echo "BADMODEL $PORT the test pair was not ordered (${O:-no answer from /v1/rerank})"; exit 6; }
     fi
     if [ "$BUILD" = litert ]; then
       echo "BACKEND $(curl -s -m 3 "http://127.0.0.1:$PORT/props" 2>/dev/null | grep -o '"backend": *"[a-z]*"' | grep -o '[a-z]*"$' | tr -d '"')"
