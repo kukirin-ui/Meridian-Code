@@ -88,9 +88,9 @@ public final class FamilyAsk extends ContentProvider {
                 return pdfText(r, p.truncated);
             }
             if (p.status >= 400 || p.status == 0) throw new Exception(p.status == 0 ? "The page did not answer." : "The page answered HTTP " + p.status + ".");
-            String text = NcNet.htmlToText(p.body);
-            if (p.truncated) text = "This download is incomplete. The rest was not read.\n\n" + text;
-            return text;
+            String page = NcNet.htmlToText(p.body);
+            if (p.truncated) page = "This download is incomplete. The rest was not read.\n\n" + page;
+            return page;
         }
         return "";
     }
