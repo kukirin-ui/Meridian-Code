@@ -594,11 +594,12 @@ function toolsFor(lm) {
 }
 function coreAnswer(req, who, cfg, lm) {
   const chatId = view.id, tu = lm ? meshTuneFor(lm) : null, l2 = !!turnLine2 && lm === turnLine2;
-  let pre = Promise.resolve(false);
+  let pre = Promise.resolve(false), restoring = false;
   /* the server was restarted (no chat in its slot) and this chat was saved before: restore it first (line 1 only: the saved
-     slots are 8080's; a line 2 turn leaves them alone) */
-  if (!l2 && lm && tu && slotsOn(tu) && !X.slotChat && X.slotSaved && X.slotSaved[slotFile(lm, chatId)]) pre = slotCall(lm, "restore", chatId);
-  return pre.then(function () { if (lm && !l2) { X.slotChat = chatId; saveX(); } return coreAnswerNow(req, who, cfg, lm); }).then(function (res) {
+     slots are 8080's; a line 2 turn leaves them alone). A restore that does not finish is not recorded as this chat's slot,
+     so the next message tries again. The question is still asked. */
+  if (!l2 && lm && tu && slotsOn(tu) && !X.slotChat && X.slotSaved && X.slotSaved[slotFile(lm, chatId)]) { restoring = true; pre = slotCall(lm, "restore", chatId); }
+  return pre.then(function (restored) { if (lm && !l2 && !(restoring && !restored)) { X.slotChat = chatId; saveX(); } return coreAnswerNow(req, who, cfg, lm); }).then(function (res) {
     /* 3.0.00: a reply that is all thinking and no answer is asked once more with thinking off */
     if (!(res && res.thinkingOnly)) return res;
     return coreAnswerNow(Object.assign({}, req, { noThink: true }), who, cfg, lm).then(function (r2) {
@@ -943,7 +944,6 @@ async function sendMessage() {
     if (meshPick && i === 0 && failed && /Failed to connect|ECONNREFUSED|Connection refused/i.test(String(reply))) {
       watchSay(meshPick.m.name + " stopped answering (Android may have closed it); starting it again", "warn");
       live = { id: "", text: "", status: "Starting " + meshPick.m.name + "…", seat: meshPick.m.name }; paint();
-      X.mesh.loaded = "";
       const lr = await meshLoad(meshPick.m);
       if (lr.ok) { reply = await ask(seat); } else { reply = lr.msg; failed = false; dead = true; }
     }
@@ -967,7 +967,7 @@ async function sendMessage() {
         if (cx && !grown && want > have) {
           grown = true; m0.tune = Object.assign({}, m0.tune || {}, { ctx: want }); saveX();
           live = { id: "", text: "", status: m0.name + " · context " + have + " → " + want + " · reloading…", seat: m0.name }; paint();
-          X.mesh.loaded = ""; const lr = await meshLoad(m0);
+          const lr = await meshLoad(m0);
           if (lr.ok) { notes.push(m0.name + "'s context was raised to " + want + " tokens"); reply = await ask(seat); continue; }
         }
         reply = cx ? m0.name + "'s context (" + have + " tokens) is too small for this message" + (want > have ? "" : " and cannot grow further") + ". Lower it in Tweaks or start a new chat; Chat stays on the model you chose."

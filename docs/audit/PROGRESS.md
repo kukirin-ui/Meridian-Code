@@ -84,6 +84,16 @@ The cmdline check does not make the first signal safe. `same()` reads the line a
 
 Checked: `engine/start-port/test/killtest.js` (reuse, gap, gone, stuck) and `engine/stop-port/test/stoptest.js`. Not run on a phone.
 
+## This unit — a failed restore and a failed section are not success (`14956d8f` follow-up)
+
+Chat's reconnect and context reload cleared `X.mesh.loaded` before `meshLoad`. A start that never reached the kill (`NOCORE`, `MISSING`) then looked like no model, even though `meshLoad` itself keeps the last confirmed id. Those two assignments are gone. `meshLoad` still clears the id only on `FAIL`, `SLOW` or `BADMODEL`.
+
+A saved slot that did not restore was still stored as this chat's slot, so the next message never tried again. The question is still asked. The slot is recorded only when no restore was needed, or the restore finished.
+
+NullCloud `write` returned `ok: true` after a section the model did not write, and the button only toasts when `ok` is false. A stopped write now returns `ok: false` and the topic stays `stopped`. The sections that were written stay in the draft.
+
+Checked: `front/chat/test/livetest.js` all passed. `front/nullcloud/test/savetexttest.js` all passed. `library/mind/test/oneenginetest.js` all passed. Not run on a phone.
+
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
