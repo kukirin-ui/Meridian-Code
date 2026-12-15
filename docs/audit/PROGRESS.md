@@ -157,6 +157,16 @@ Labs shows a checkbox and [the SDK agreement](https://developer.android.com/stud
 
 Checked: `node /tmp/run-cjs.cjs lab/lab/test/labstest.js` all passed. `sh -n` on `phone-kit.sh`, `phone-kit-guest.sh` and `android-sdk.sh`. Not run on a phone: proot, apt, sdkmanager `--install`, the NDK zip, clang. GitHub Actions was not run. If sdkmanager's package index is repository2-1, `--channel=1` still has no Linux ARM64 archive, and the existing `linux-arm64` directory check stops with that fact.
 
+## This unit — the preview licence is a separate yes
+
+NDK r31 uses `android-sdk-preview-license`. The SDK marker `~/meridian-kit/.sdk-licence-accepted` does not accept it. An empty SDK marker is not a yes. A non-empty SDK marker is the time of the SDK yes, not a hash, and not proof of the preview text.
+
+sdkmanager 19.0, with the two `android-sdk-license` hashes already stored and stdin closed, `--install "ndk;31.0.16996043" --channel=1` printed `License android-sdk-preview-license:` (the text begins "To get started with the Android SDK Preview") and `Accept? (y/N):`, then `Skipping following packages as the license is not accepted` and `can not be installed`. No zip was written. `--licenses --channel=1` on a fresh SDK said `7 of 8 SDK package licenses not accepted` and reviewed `android-googletv-license` first, so a blanket yes would accept other agreements. That path is not used.
+
+The phone kit now asks for the preview licence on its own, after the SDK question. Labs has a second checkbox. The word is `MF_SDK_PREVIEW=accepted` or `no`. The marker is `~/meridian-kit/.sdk-preview-licence-accepted`. The guest installs platforms and build-tools first, then stops before any NDK install if that word is missing. `tools/build/preview-accept.py` answers `y` only when the prompt's licence id is `android-sdk-preview-license`. Any other id is refused. sdkmanager writes the hash. This script does not. If a preview hash is already on disk and sdkmanager still prompts, the text changed: `y` is sent only when this run wrote the marker (`MF_SDK_PREVIEW_NEW=1`). Otherwise it refuses and the old hash stays.
+
+Checked: `node /tmp/run-cjs.cjs lab/lab/test/labstest.js` and `sh -n` on the kit scripts. Not run: a phone, proot, apt, a finished NDK download, clang, or a live `y` that was allowed to write the hash and download the zip (the refusal above was observed; the accept-and-download was not). GitHub Actions was not run.
+
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. The documented gap in `start.sh` (a recycled pid can still receive TERM) is unchanged.

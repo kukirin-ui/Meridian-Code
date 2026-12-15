@@ -226,7 +226,7 @@
   }
 
   /* ---------------- Android: the compiler kit on this phone ---------------- */
-  var KIT = { busy: "", out: "", row: null, watch: 0, agree: false };
+  var KIT = { busy: "", out: "", row: null, watch: 0, agree: false, preview: false };
   var KIT_LOG = '"$HOME/.meridian/labs/kit.log"';
   function kitHtml() {
     var r = KIT.row || {}, on = function (k) { return r[k] === "yes"; };
@@ -239,9 +239,10 @@
       + line("d8", on("d8"))
       + line("NDK clang", on("ndk"), r.clang || "");
     if (!on("lic")) h += '<label class="lbx-agree"><input type="checkbox" id="lbxagree"' + (KIT.agree ? " checked" : "") + '> I accept Google\'s <a href="https://developer.android.com/studio/terms" target="_blank" rel="noopener">Android SDK Licence Agreement</a>. The packages are downloaded from Google to this phone.</label>';
+    if (!on("preview")) h += '<label class="lbx-agree"><input type="checkbox" id="lbxpreview"' + (KIT.preview ? " checked" : "") + '> I accept the <a href="https://dl.google.com/android/repository/repository2-3.xml" target="_blank" rel="noopener">Android SDK Preview License</a> (android-sdk-preview-license). NDK r31 needs this. It is not the agreement above.</label>';
     if (KIT.busy) h += '<p class="lbx-busy">' + E(KIT.busy) + '</p>';
     h += '<div class="lbx-row"><button type="button" class="ghost" data-lbx="kit-look"' + (KIT.busy === "Looking…" ? " disabled" : "") + '>Look</button>'
-      + '<button type="button" class="btn" data-lbx="kit-install"' + (!on("repo") || KIT.busy || !(on("lic") || KIT.agree) ? " disabled" : "") + '>Install the kit</button>'
+      + '<button type="button" class="btn" data-lbx="kit-install"' + (!on("repo") || KIT.busy || !(on("lic") || KIT.agree) || !(on("preview") || KIT.preview) ? " disabled" : "") + '>Install the kit</button>'
       + '<button type="button" class="btn" data-lbx="kit-build"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Build the five apps</button>'
       + '<button type="button" class="ghost" data-lbx="kit-backup"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Backup to Download</button></div>';
     if (KIT.out) h += '<pre class="lbx-out" id="lbxkitout">' + E(KIT.out) + '</pre>';
@@ -251,7 +252,7 @@
   function paintKit() { var el = $("lbxbody"); if (el && cur() === "compile") el.innerHTML = kitHtml(); }
   function kitParse(o) {
     var g = function (k) { var m = String(o || "").match(new RegExp("^" + k + "=(.*)$", "m")); return m ? m[1].trim() : ""; };
-    KIT.row = { repo: g("repo"), env: g("env"), jar: g("jar"), d8: g("d8"), ndk: g("ndk"), lic: g("lic"), clang: g("clang"), disk: g("disk"), job: g("job") };
+    KIT.row = { repo: g("repo"), env: g("env"), jar: g("jar"), d8: g("d8"), ndk: g("ndk"), lic: g("lic"), preview: g("preview"), clang: g("clang"), disk: g("disk"), job: g("job") };
     var i = String(o || "").indexOf("__LOG"), j = String(o || "").indexOf("__OK");
     if (i >= 0 && j > i) KIT.out = o.slice(i + 5, j).trim();
   }
@@ -262,7 +263,8 @@
     var sh = [
       'R=no; [ -f "$HOME/Meridian-Code/tools/build/phone-kit.sh" ] && R=yes; echo "repo=$R"',
       'E=no; [ -s "$HOME/meridian-kit/env.sh" ] && E=yes; echo "env=$E"',
-      'L=no; [ -f "$HOME/meridian-kit/.sdk-licence-accepted" ] && L=yes; echo "lic=$L"',
+      'L=no; [ -s "$HOME/meridian-kit/.sdk-licence-accepted" ] && L=yes; echo "lic=$L"',
+      'P=no; [ -s "$HOME/meridian-kit/.sdk-preview-licence-accepted" ] && P=yes; echo "preview=$P"',
       'if [ "$E" = yes ]; then',
       '  . "$HOME/meridian-kit/env.sh"',
       '  J=no; [ -s "$ANDROID_JAR" ] && J=yes; echo "jar=$J"',
@@ -298,7 +300,7 @@
   function kitStart(which) {
     var sh, note;
     if (which === "install") {
-      sh = 'cd "$HOME/Meridian-Code" && MF_SDK_LICENCE=' + (KIT.agree ? "accepted" : "no") + ' setsid sh tools/build/phone-kit.sh >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
+      sh = 'cd "$HOME/Meridian-Code" && MF_SDK_LICENCE=' + (KIT.agree ? "accepted" : "no") + ' MF_SDK_PREVIEW=' + (KIT.preview ? "accepted" : "no") + ' setsid sh tools/build/phone-kit.sh >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
       note = "Installing. The phone is downloading the kit from Google. This page reads the log; nothing is copied into the app.";
     } else if (which === "build") {
       sh = 'cd "$HOME/Meridian-Code" && setsid sh tools/build/phone-build.sh "$HOME/mapk" >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
@@ -345,10 +347,11 @@
     var k = r.getAttribute("data-lbxset");
     if (k) { S.set[k] = Number(r.value); save(); var d = SET.filter(function (s) { return s.k === k; })[0], o = $("lbxv-" + k); if (o) o.textContent = r.value + " " + d.unit; if (k === "cap" && M.check) { var c = $("lbxmat"); if (c) paintMat(); } return; }
     if (r.id === "lbxagree") { KIT.agree = !!r.checked; paintKit(); }
+    if (r.id === "lbxpreview") { KIT.preview = !!r.checked; paintKit(); }
     if (r.id === "lbxsrc") M.src = r.value;
     if (r.id === "lbxkind") M.kind = r.value;
   });
-  D.addEventListener("change", function (ev) { if (ev.target && ev.target.id === "lbxkind") M.kind = ev.target.value; if (ev.target && ev.target.id === "lbxagree") { KIT.agree = !!ev.target.checked; paintKit(); } });
+  D.addEventListener("change", function (ev) { if (ev.target && ev.target.id === "lbxkind") M.kind = ev.target.value; if (ev.target && ev.target.id === "lbxagree") { KIT.agree = !!ev.target.checked; paintKit(); } if (ev.target && ev.target.id === "lbxpreview") { KIT.preview = !!ev.target.checked; paintKit(); } });
 
 
   /* ---------------- look: the Fixer's cards, the family's tokens ---------------- */
