@@ -438,7 +438,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     q("[data-fwidle]").forEach(function (el) { el.onchange = function () { var v = String(el.value || "").trim() || "0"; if (!/^\d{1,3}$/.test(v)) { toast("Minutes, 0 to 720"); return; } fwSet(el.getAttribute("data-fwidle"), "idle", v); paint(); }; });
     var ref = document.getElementById("pgref"); if (ref && window.MeridianTelemetry) ref.onclick = function () { MeridianTelemetry.next(function () { paint(); }); };
     var r1 = document.getElementById("pgrestart1");
-    if (r1) r1.onclick = function () { var m = focus(); if (!m || !termuxFree()) { toast("Termux is busy. Try again when it is free."); return; } r1.disabled = true; r1.textContent = "Restarting…"; X.mesh.loaded = ""; meshLoad(m).then(function (r) { if (!r.ok) toast(String(r.msg || "").split("\n")[0]); paint(); }); };
+    if (r1) r1.onclick = function () { var m = focus(); if (!m || !termuxFree()) { toast("Termux is busy. Try again when it is free."); return; } var hold = meshBusy(); if (hold) { toast(hold); return; } r1.disabled = true; r1.textContent = "Restarting…"; X.mesh.loaded = ""; meshLoad(m).then(function (r) { if (!r.ok) toast(String(r.msg || "").split("\n")[0]); paint(); }); };
     var rm = document.getElementById("pgrmmiss");
     if (rm) rm.onclick = function () {
       var gone = meshModels().filter(function (m) { return m.missing; }), n = 0, bad = "";

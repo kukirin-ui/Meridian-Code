@@ -189,6 +189,50 @@ function poll(lines) {
   ok(a.run("__drop && __drop.ok") === true && a.run("X.mesh.models.some(function (m) { return m.id === 'm2'; })") === false,
     "the removal that was in progress finishes and then takes the model off the list", a.run("JSON.stringify(__drop)"));
 
+  Q.length = 0;
+  a.run("X.mesh.models = [{ id: 'm3', name: 'Three', file: 'three.gguf' }, { id: 'm4', name: 'Four', file: 'four.gguf' }];"
+    + "X.mesh.loaded = 'm4'; X.mesh.lock = 'm4'; var p = pipeState(); p.fixer = 'm4'; p.helper = 'm3'; p.up.helper = 'm3'; p.judge = ''; p.up.judge = '';"
+    + "window.__rej = null; window.__starts = 0; window.__busy0 = roleBusy;"
+    + "window.MeridianEngine = window.MeridianEngine || {}; MeridianEngine.start = function () { __starts++; return Promise.resolve({ out: '' }); };"
+    + "window.termuxRun = function () { return new Promise(function (res, rej) { __rej = rej; }); };"
+    + "window.__fires = []; window.chatFire = function (n) { __fires.push(n); };"
+    + "window.__drop = null; window.__load = null; window.__role = null;"
+    + "var ms = X.mesh.models; meshDrop(ms[0]).then(function (r) { __drop = r; });"
+    + "meshLoad(ms[1]).then(function (r) { __load = r; }); roleStart('helper').then(function (r) { __role = r; });");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__load && __load.ok") === false && /being removed/.test(String(a.run("__load && __load.msg"))) && a.run("__starts") === 0
+    && a.run("__role && __role.ok") === false && a.run("roleBusy") === a.run("__busy0") && a.run("X.mesh.loaded") === "m4",
+    "a load and a role start do not run while a removal is stopping",
+    a.run("JSON.stringify([__load,__role,__starts,X.mesh.loaded])"));
+  a.run("__rej(new Error('no termux'));");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__drop && __drop.ok") === false && a.run("__drop.partial") === false && /did not finish/.test(String(a.run("__drop && __drop.why")))
+    && a.run("X.mesh.models.some(function (m) { return m.id === 'm3'; })") === true
+    && a.run("pipeState().up.helper") === "m3" && a.run("meshBusy()") === ""
+    && a.run("__fires.indexOf('engine')") >= 0 && a.run("__fires.indexOf('ports')") < 0,
+    "a stop that rejects before anything ends keeps the model, publishes the snapshot, and frees the removal",
+    a.run("JSON.stringify([__drop,__fires])"));
+
+  a.run("X.mesh.models = [{ id: 'm5', name: 'Five', file: 'five.gguf' }]; X.mesh.loaded = ''; X.mesh.lock = '';"
+    + "var p = pipeState(); p.fixer = ''; p.helper = 'm5'; p.up.helper = 'm5'; p.judge = 'm5'; p.up.judge = 'm5';"
+    + "var hp = ROLES.helper.port, jp = ROLES.judge.port; window.__fires = [];"
+    + "window.termuxRun = function (sc) { var m = String(sc).match(/(\\d+)\\s*$/); var port = m ? Number(m[1]) : 0;"
+    + "if (port === hp) return Promise.resolve({ out: 'STOPPED ' + port }); return Promise.reject(new Error('no termux')); };"
+    + "window.__drop = null; meshDrop(X.mesh.models[0]).then(function (r) { __drop = r; });");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__drop && __drop.ok") === false && a.run("__drop.partial") === true
+    && a.run("__drop.stopped.indexOf('helper')") >= 0 && a.run("__drop.still.indexOf('judge')") >= 0
+    && a.run("pipeState().up.helper") === "" && a.run("pipeState().up.judge") === "m5"
+    && a.run("X.mesh.models.some(function (m) { return m.id === 'm5'; })") === true
+    && a.run("meshBusy()") === "" && a.run("__fires.indexOf('ports')") < 0 && a.run("__fires.indexOf('engine')") >= 0,
+    "after one server stops, a rejected next stop keeps that server down and keeps the model",
+    a.run("JSON.stringify(__drop)"));
+  a.run("window.termuxRun = function (sc) { var m = String(sc).match(/(\\d+)\\s*$/); return Promise.resolve({ out: 'STOPPED ' + (m ? m[1] : '') }); };"
+    + "window.__again = null; meshDrop(X.mesh.models.filter(function (m) { return m.id === 'm5'; })[0]).then(function (r) { __again = r; });");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__again && __again.ok") === true && a.run("X.mesh.models.some(function (m) { return m.id === 'm5'; })") === false,
+    "a removal can be tried again after a rejected stop", a.run("JSON.stringify(__again)"));
+
   a.run("var hp = ROLES.helper.port, jp = ROLES.judge.port; X.framework[hp] = { keep: 'demand' }; X.framework[jp] = { keep: 'demand' };"
     + "pipeState().up.helper = 'hold'; pipeState().up.judge = 'jhold'; window.__stops = [];"
     + "window.termuxRun = function (sc) { __stops.push(String(sc)); var m = String(sc).match(/(\\d+)\\s*$/); return Promise.resolve({ out: 'STILL ' + (m ? m[1] : '') }); };"

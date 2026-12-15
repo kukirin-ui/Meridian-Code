@@ -56,21 +56,18 @@ Auto-tweak and the search-model sweep run through `MeridianLive.run`. A job that
 
 Checked: `front/chat/test/livetest.js` (no answer, exit 1, exit 0).
 
-## This unit — removal waits for the stop (`b0243a82` follow-up)
+## This unit — a removal holds the load (`c6b985f3` follow-up)
 
-The toast that a model was removed ran before `pipeSync`, and the list had already dropped the model. If the stop then failed, the seat was put back on that id, which was no longer in the list.
+`meshLoad` and `roleStart` could start a server while `meshDrop` was still stopping one. Restart, the fixer load and a context save could also clear `X.mesh.loaded` before that stop finished. The guard is `meshBusy()` inside `meshLoad` and `roleStart`, so every caller hits it, including the Lab, Fit, adapters and a turn. The three places that cleared `loaded` first now look before they clear. A scan, an export or a chat send is not blocked.
 
-`meshDrop` now stops the helper, the judge, and port 8080 when that model is the one running there. The list changes only after those stops return `STOPPED` or `NONE`. A failed stop leaves the model in the list and says which server is still running it. A second removal, and a seat change, wait while the first one is still stopping.
+A rejected stop used to free the id and return, without publishing and without recording which server had not answered. The rejection is taken by the next `then`'s onRejected ([MDN `Promise.prototype.then`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then): a handler that returns a rejected promise rejects the promise `then` returned, and the following onRejected receives it). The model stays in the list. A server that already returned `STOPPED` stays down. The one that rejected is `still`. `chatFire("engine")` runs once, `ports` does not, and `meshDropId` is cleared so the removal can be tried again.
 
-`pipeSync` puts a seat back only when that model is still in the list. It never writes a missing id and it never picks a different model. A port that did stop stays down. `roleStop` no longer publishes. `chatFire("engine")` is the snapshot, once, at the end, including a partial result. `chatFire("ports")` rewrites the start scripts and runs only when every stop returned true.
-
-`pidfd_open` is not used. A current phone kernel may have it, but nothing in this repo calls it, Termux's `kill` does not take a pidfd, and Chat cannot open one for a Termux process. The signal already runs inside Termux. A second native stop path is not worth the gap between the cmdline read and the signal. That gap stays written in `stop.sh`.
-
-Checked: `front/chat/test/livetest.js` (failed chain, ghost id, partial chain, both stops, removal refused, removal completed, removal in progress). `engine/stop-port/test/stoptest.js` and `sh engine/stop-port/check`. The six older Chat page tests still pass.
+Checked: `front/chat/test/livetest.js` (load and role start during a drop, rejection before the first stop, rejection after one stop, retry). `engine/stop-port/test/stoptest.js` and `sh engine/stop-port/check`. The six older Chat page tests still pass.
 
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 
 
 

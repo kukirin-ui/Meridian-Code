@@ -58,7 +58,11 @@ function quietFirst() { return MeridianPage.need("chat.phonefocus") && MeridianP
 
 const OLD_BUILTIN = ["q4", "q9", "g4"];
 
-function meshLoad(m) { return quietFirst().then(function () { return meshLoadNow(m); }); }
+function meshLoad(m) {
+  const hold = typeof meshBusy === "function" ? meshBusy() : "";
+  if (hold) return Promise.resolve({ ok: false, msg: hold });
+  return quietFirst().then(function () { return meshLoadNow(m); });
+}
 function meshLoadNow(m) {
   return new Promise(function (resolve) {
     if (live) { live.status = "Freeing RAM, then loading " + m.name + "…"; paint(); }
@@ -87,6 +91,8 @@ function meshLoadNow(m) {
 function roleStart(r) {
   const m = roleModel(r);
   if (!m) return Promise.resolve({ ok: true });
+  const hold = typeof meshBusy === "function" ? meshBusy() : "";
+  if (hold) return Promise.resolve({ ok: false, msg: hold });
   if (roleBusy) return Promise.resolve({ ok: false, msg: "Another model is starting." });
   roleBusy = r; meshFreeRam();
   return quietFirst().then(function () { return MeridianEngine.start(ROLES[r].port, MeridianPreset.forModel(ROLES[r].port, m)); }).then(function (res) {
