@@ -94,6 +94,26 @@ NullCloud `write` returned `ok: true` after a section the model did not write, a
 
 Checked: `front/chat/test/livetest.js` all passed. `front/nullcloud/test/savetexttest.js` all passed. `library/mind/test/oneenginetest.js` all passed. Not run on a phone.
 
+## This unit — a turn that stops, and a report that is not finished (`f6960e2f` follow-up)
+
+Chat, after the first model reply:
+
+- Stop or heat during the one web search does not start another answer. The message is "Stopped by you." It is not saved as a lesson, a web card, a training row, or a command.
+- A bigger model that fails to load does not replace the answer the smaller model already gave. The note says the bigger one did not start.
+- An empty completion is not an answer. `agentTurn` throws "The model wrote no answer." A real completion is returned as written.
+
+NullCloud Write:
+
+- A stopped draft stays on the page. `putDoc` and `addToLibrary` run only after every section is written.
+- A finished report is one inferred Mind document, then the library.
+- If Mind refuses, the library is not given that report, the draft stays, and the reason is shown.
+
+Checked: `front/chat/test/livetest.js` all passed. `front/nullcloud/test/savetexttest.js` all passed. `library/mind/test/oneenginetest.js` all passed. The turn tests drive `sendMessage` and `agentTurn` with the page loaded; the model and the search engine are the edges under test, not a second turn manager. Not run on a phone.
+
+Web extraction was not replaced. Trafilatura leads published article benchmarks (Sandia SAND2024-10208, mean F1 0.937; a 2026-10-14 ScrapingHub rerun, F1 0.955) and Readability is close. Both are Python or a large DOM port. NullCloud already scores a node by words capped at 350, paragraph lines, and link density, and learns the winning rule per site in Core. A second extractor is not justified on the phone.
+
+PDF text stays Android `PdfRenderer.getTextContents` (API 35). No OCR model was added. A scan still returns "no readable text". A document cut at 400,000 characters is not yet marked as cut.
+
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.

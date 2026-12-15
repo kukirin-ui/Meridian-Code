@@ -204,7 +204,9 @@ function visibleText(s){ return String(s||"").replace(/<tool_call>[\s\S]*?(<\/to
 
 function formatResult(res){
   if(!res.ok) return null;
-  let content = visibleText(res.content) || "(empty)";
+  const body = visibleText(res.content);
+  if(!body) return null;
+  let content = body;
   if(res.workLog && res.workLog.summary) content += "\n\n—" + res.workLog.summary;
   if(res.costUsd != null && res.costUsd > 0 && !window.__turnLocal) content += " · $" + Number(res.costUsd).toFixed(4);
   if(res.artifactPath) content += "\nFile: " + res.artifactPath;
@@ -216,7 +218,8 @@ async function agentTurn(history, seat){
   window.__lastRes = res;   /* 2.4.5: Chat reads the token count of the last answer (res.tokens) */
   const out = formatResult(res);
   if(out!=null) return out;
-  throw new Error(res.message || res.error || "Agent failed");
+  if(res && res.ok) throw new Error("The model wrote no answer.");
+  throw new Error(res && (res.message || res.error) || "Agent failed");
 }
 function seatsForTurn(){
   const all = cfg.seats || [];
@@ -939,8 +942,13 @@ async function sendMessage() {
     let seat = queue[i]; let reply;
     if (userStop && i > 0) break;   /* the owner stopped the turn: the other seats do not answer */
     reply = await ask(seat);
-    /* 3.0.00 Stop pressed by the owner: the turn ends here, said plainly (no bigger model, no library card) */
-    if (userStop) { reply = "Stopped by you."; failed = false; }
+    /* Stop or heat ends the turn. A later step must not ask again, and the stop is not a lesson or a command. */
+    const halt = function () {
+      if (userStop) { reply = "Stopped by you."; failed = false; return true; }
+      if (heat) { reply = "Stopped: " + heat.what + " at " + Math.round(heat.t) + " °C (Heat Guard limit " + heat.lim + " °C). Let the phone cool down, then ask again."; failed = false; return true; }
+      return false;
+    };
+    halt();
     if (meshPick && i === 0 && failed && /Failed to connect|ECONNREFUSED|Connection refused/i.test(String(reply))) {
       watchSay(meshPick.m.name + " stopped answering (Android may have closed it); starting it again", "warn");
       live = { id: "", text: "", status: "Starting " + meshPick.m.name + "…", seat: meshPick.m.name }; paint();
@@ -990,6 +998,7 @@ async function sendMessage() {
       meshTurnLevel = meshLevel(nx);
       seat = Object.assign({}, seat, { name: nx.name });
       reply = await ask(seat);
+      if (halt()) break;
     }
     /* 3.0.00 the last step of the chain: no local model could answer. An online seat with a key answers (said so above
        the answer); without one, the closest card from the library comes with the reason. The turn never ends empty. */
@@ -1005,9 +1014,9 @@ async function sendMessage() {
       } else reply = rescueCard(askText, String(reply));
     }
     if (rescueNote && i === 0) { reply = "_" + rescueNote + " · answered online by " + seat.name + "._\n\n" + reply; rescueNote = ""; }
-    if (heat) reply = "Stopped: " + heat.what + " at " + Math.round(heat.t) + " °C (Heat Guard limit " + heat.lim + " °C). Let the phone cool down, then ask again.";
-    /* NEED_WEB: one search and one retry, never more; the other seats do not get the hint */
-    if (i === 0 && needOk) {
+    /* NEED_WEB: one search and one retry, never more; the other seats do not get the hint.
+       Stop or heat during the search does not start another answer. */
+    if (i === 0 && needOk && !halt()) {
       needOk = false;
       turnPayload.text = String(turnPayload.text || "").replace("\n\n" + NEED_HINT, "").replace(NEED_HINT, "");
       const nm = String(reply).match(NEED_RX);
@@ -1015,13 +1024,17 @@ async function sendMessage() {
         const q = nm[1].replace(/[<>*`]/g, "").trim().slice(0, 200);
         live = { id: "", text: "", status: "Searching the web: " + q, seat: seat.name }; webBusy = true; paint();
         await new Promise(function (r) { setTimeout(r, 40); });
-        const wb = webBlock(q, !!ctx.noCard);
-        webBusy = false;
-        if (wb.text) {
-          turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + wb.text;
-          ctx.sources = wb.sources; ctx.web = true; ctx.query = q; ctx.engine = wb.engine;
-          reply = await ask(seat);
-        } else reply = String(reply).replace(NEED_ALL, "").trim() || ("Web search found nothing for \"" + q + "\" (" + wb.engine + ": " + String(wb.err).slice(0, 80) + ").");
+        if (!halt()) {
+          const wb = webBlock(q, !!ctx.noCard);
+          webBusy = false;
+          if (halt()) { /* stopped while the search ran */ }
+          else if (wb.text) {
+            turnPayload.text = (turnPayload.text ? turnPayload.text + "\n\n" : "") + wb.text;
+            ctx.sources = wb.sources; ctx.web = true; ctx.query = q; ctx.engine = wb.engine;
+            reply = await ask(seat);
+            halt();
+          } else reply = String(reply).replace(NEED_ALL, "").trim() || ("Web search found nothing for \"" + q + "\" (" + wb.engine + ": " + String(wb.err).slice(0, 80) + ").");
+        } else webBusy = false;
       }
     }
     /* 3.0.00 the small line 2 took an easy turn and was not sure: the big line 1 answers it (it is already loaded on 8080) */
@@ -1032,7 +1045,7 @@ async function sendMessage() {
       live = { id: "", text: "", status: path.join(" → ") + " · answering…", seat: turnLine1.m.name }; paint();
       let ready = X.mesh.loaded === turnLine1.m.id;
       if (!ready) { live.status = "Loading " + turnLine1.m.name + "…"; paint(); const lr = await meshLoad(turnLine1.m); ready = !!(lr && lr.ok); }
-      if (ready) reply = await ask(seat);
+      if (ready) { reply = await ask(seat); halt(); }
     }
     /* 3.0.00 line 1 was not sure (meshWeak: "I don't know", empty, too short for a hard question): line 2 answers, on its own
        server, no model swapped. This works with an answerer picked (locked), where the hops below never run. */
@@ -1048,6 +1061,7 @@ async function sendMessage() {
           seat = Object.assign({}, seat, { name: l2.name });
           live = { id: "", text: "", status: path.join(" → ") + " · answering…", seat: l2.name }; paint();
           reply = await ask(seat);
+          halt();
         }
       }
     }
@@ -1059,13 +1073,14 @@ async function sendMessage() {
       live = { id: "", text: "", status: path.concat([nx.name]).join(" → ") + " · loading…", seat: nx.name }; paint();
       let lr = await meshLoad(nx);
       while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; live.status = path.concat([nx.name]).join(" → ") + " · loading…"; paint(); lr = await meshLoad(nx); }
+      if (!lr.ok) { notes.push(nx.name + " did not start"); break; }
       path.push(nx.name);
       meshPick = { m: nx, why: meshPick.why.split(" · ")[0] + " · " + path.join(" → "), need: meshPick.need };
       meshTurnLevel = meshLevel(nx);
       if (!meshNext(nx) && turnPayload && turnPayload.text) turnPayload.text = turnPayload.text.replace(escHint, "");
-      if (!lr.ok) { reply = lr.msg; break; }
       seat = Object.assign({}, seat, { name: nx.name });
       reply = await ask(seat);
+      if (halt()) break;
     }
     if (meshPick && i === 0) reply = String(reply).replace(/^\s*ESCALATE\s*$/m, "").trim() || "(no answer)";
     reply = String(reply).replace(NEED_ALL, "").trim() || "(no answer)";
@@ -1095,18 +1110,18 @@ async function sendMessage() {
     const trainReply = String(enReply || shownReply).slice(0, 6000);   /* the answer as the model wrote it, before the mesh note */
     if (meshPick && i === 0 && notes.length && !failed && !heat) shownReply = "_" + notes.join("; ") + "; " + meshPick.m.name + " answered._\n\n" + shownReply;
     c.messages.push({ role: "assistant", content: shownReply, cmds: runCmds, open: lr ? lr.open.map(function (f) { return f.id; }) : [], learned: lr ? lr.saved.map(function (r) { return r.card.id; }) : [], ts: Date.now(), seat: seat.name, mesh: (meshPick && i === 0) ? "Mesh · " + meshPick.why : "", skills: i === 0 ? ctx.used : [], web: i === 0 ? ctx.sources : [], recipes: i === 0 ? (ctx.recipes || []) : [], route: i === 0 ? (ctx.route || null) : null, mind: i === 0 ? (ctx.mind || []) : [], examples: i === 0 ? (ctx.examples || []) : [], aurora: i === 0 ? (ctx.aurora || []) : [] });
-    if (i === 0) saveLessons(reply, text, (ctx.recipes || []).concat(ctx.used || []).filter(function (x) { return x !== "dictionary"; }));
+    if (i === 0 && !failed && !userStop && !heat) saveLessons(reply, text, (ctx.recipes || []).concat(ctx.used || []).filter(function (x) { return x !== "dictionary"; }));
     if (enReply) c.messages[c.messages.length - 1].en = enReply;
     /* M3 under the answer: llama.cpp's own speed when the phone answered ("offline"), or "online" for a cloud model */
     if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; }
-    if (i === 0 && ctx.web && ctx.noCard && !outBlock) saveWebCard(askText, enReply || shownReply, ctx, seat.name);
+    if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop && !heat) saveWebCard(askText, enReply || shownReply, ctx, seat.name);
     c.updated = Date.now(); saveChats(chats); paint();
-    if (i === 0 && !failed && !outBlock) meAuto = meAutoCmd(enReply || shownReply, ctx, att);
+    if (i === 0 && !failed && !outBlock && !userStop && !heat) meAuto = meAutoCmd(enReply || shownReply, ctx, att);
     /* without Me mode a ```build block is offered (the owner confirms); text from a page or a file never starts one */
-    if (i === 0 && !failed && !outBlock && !X.me && !(ctx && ctx.web) && !(att && att.length)) buildAsk = buildJob(enReply || shownReply);
-    if (i === 0 && !failed && !outBlock && !heat) trainLog({ t: Date.now(), role: curRole, model: meshPick ? meshPick.m.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") });
+    if (i === 0 && !failed && !outBlock && !userStop && !heat && !X.me && !(ctx && ctx.web) && !(att && att.length)) buildAsk = buildJob(enReply || shownReply);
+    if (i === 0 && !failed && !outBlock && !heat && !userStop) trainLog({ t: Date.now(), role: curRole, model: meshPick ? meshPick.m.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") });
     /* Teacher in the background: a local answer to the owner's own question (runs judge commands, so not those) */
-    if (i === 0 && !failed && !outBlock && !heat && !meAuto && !/^Output of `/.test(askText) && (meshPick || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
+    if (i === 0 && !failed && !outBlock && !heat && !userStop && !meAuto && !/^Output of `/.test(askText) && (meshPick || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
   }
   if (MeridianPage.need("chat.phonepage")) MeridianPage.need("chat.phonepage").guardStop();
   turnPayload = null; clearInterval(turnTimer); turnStart = 0;
