@@ -381,6 +381,9 @@
       h += box("Fix library", kv([["Proven fixes", String(num(f.total))]].concat(Object.keys(by).map(function (l) { return [l, String(num(by[l]))]; })).concat(Object.keys(src).map(function (x) { return ["from " + x, String(num(src[x]))]; })))
         + '<div class="u-note">The apps add them by themselves (the generator, Diagnose, Code on request); Plan and Diagnose look in them.</div>');
     }
+    h += box("The pack", '<div class="u-note">One pack, kept by Core. Chat, Parallel and NullCloud read this same pack. This opens their browser, not a second one.</div>'
+      + TW().acts('<button type="button" class="tw-b pri" data-pack="1">Open the pack</button>'));
+    if (note) h += TW().pre(note);
     return h;
   }
 
@@ -847,6 +850,13 @@
     if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) show(t[2][0][0]); return; }
     if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }
     if (b.hasAttribute("data-go")) { show(at("data-go")); return; }
+    if (b.hasAttribute("data-pack")) {
+      var Kp = W.MeridianKnowledge;
+      if (!Kp || typeof Kp.browse !== "function") { note = "The knowledge pack is not on this page."; draw(); return; }
+      try { Kp.browse({ app: "core" }); note = ""; }
+      catch (e1) { note = "The pack did not open: " + (e1 && e1.message ? e1.message : "error"); draw(); }
+      return;
+    }
     if (b.hasAttribute("data-key")) {
       var k = at("data-key");
       if (k === "mode") { mode = mode === "ez" ? "adv" : "ez"; draw(); }
@@ -996,7 +1006,17 @@
   /* the theme module publishes through MeridianData.pub; on Core's page that is Core's own bridge, for prm.theme only */
   function dataShim() {
     if (W.MeridianData || !bridge()) return;
-    W.MeridianData = { pub: function (port, json) { return MeridianCore.call("data.pub", JSON.stringify({ port: port, v: json })); } };
+    /* the pack browser (meridian-knowledge.js) reads the mirror. On Core's own page the bridge is MeridianCore, and the
+       pack is the one library/pack already serves. This is that read, not a second pack. */
+    W.MeridianData = {
+      pub: function (port, json) { return MeridianCore.call("data.pub", JSON.stringify({ port: port, v: json })); },
+      mirrorIndex: function () { return JSON.stringify({ sections: { pack: 1 } }); },
+      mirrorSection: function (name) {
+        if (name !== "pack") return "";
+        try { var o = JSON.parse(MeridianCore.call("knowledge.pack", "{}") || "null"); return o && o.cards ? JSON.stringify(o) : ""; }
+        catch (e) { return ""; }
+      }
+    };
   }
   function boot() {
     dataShim();

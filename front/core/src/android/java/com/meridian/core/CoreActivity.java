@@ -243,6 +243,8 @@ public class CoreActivity extends Activity {
                     try { o.put("fixes", new JSONObject(com.meridian.core.fixes.LibApi.lib(c).stats())); } catch (Throwable t) { o.put("fixes", new JSONObject().put("ok", false).put("why", String.valueOf(t.getMessage()))); }
                     return o.toString();
                 }
+                /* the one pack every app reads (library/pack). The page's browser is meridian-knowledge.js, the same one Chat uses. */
+                case "knowledge.pack": return meridian.library.pack.Pack.text();
                 /* the engineering playbooks Parallel keeps in the Mind (kind skill, pb-), and the owner's check: Parallel runs the drills */
                 case "playbooks.state": {
                     org.json.JSONArray arr = new org.json.JSONArray();

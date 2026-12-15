@@ -184,6 +184,7 @@
       else r = { ok: true };
     }
     else if (method === "data.pub") { if (a.port === "prm.theme") { mockTheme = JSON.parse(a.v); r = { ok: true }; } else r = { ok: false, why: "Core's page publishes only the theme here" }; }
+    else if (method === "knowledge.pack") r = { version: "test", cards: [{ id: "T-1", status: "proven", area: "meridian", kind: "note", title: "Core pack card", problem: "The pack was not on this page.", body: "# Core pack card\n- **Problem:** The pack was not on this page." }] };
     else if (method === "knowledge.state") r = { ok: true, mind: { ok: true, card: 412, ctx: 30, skill: 13, outcomes: 905, retired: 17 }, trust: { OBSERVED: 61, SOURCE: 140, UNVERIFIED: 220, VERIFIED: 4 },
       look: { oldOutcomes: 120, freeShare: 0.04, cards: 425, failing: 3, oldRetired: 2 }, fixes: { ok: true, total: 57, byLang: { python: 31, bash: 14, c: 12 }, bySource: { generator: 40, diagnose: 17 } } };
     else if (method === "ports.state") r = { ok: true, ports: [
