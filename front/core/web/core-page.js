@@ -563,8 +563,14 @@
     if (g.copy) h += TW().pre(g.copy);
     return h;
   }
-  /* a package's mark: installed, installing (while setup runs), to install, or failed */
-  function pkgMark(st) { return st === "ok" ? "installed" : st === "bad" ? "failed" : watch ? "installing" : st === "old" ? "to update" : "to install"; }
+  /* a package's mark comes from the inventory, except while Termux's part is actually running: then a missing package says installing.
+     That used to follow a 54-second page timer, so a long install fell back to "to install" while Termux was still working. */
+  function setupJob(s) {
+    var steps = (s && s.steps) || [];
+    for (var i = 0; i < steps.length; i++) if (steps[i] && steps[i].id === "termuxsetup" && steps[i].state === "running") return steps[i];
+    return null;
+  }
+  function pkgMark(st, job) { return st === "ok" ? "installed" : st === "bad" ? "failed" : job ? "installing" : st === "old" ? "to update" : "to install"; }
   function drawSetup() {
     var s = call("setup.state", {});
     if (!s || (!s.lines && !s.gate)) s = call("setup.check", {});
@@ -575,13 +581,18 @@
     var titles = [["termux", "Termux"], ["pkg", "Packages"], ["model", "Models"], ["bin", "Ports"], ["search", "Search"]];
     var h = "";
     if (s.why) h += TW().stat(s.why, "bad");
+    var job = setupJob(s);
+    if (job) h += '<div class="u-note">' + esc(job.detail || "Termux is working. This line is the step it last printed.") + "</div>";
     titles.forEach(function (pair) {
       var list = groups[pair[0]];
       h += TW().title(pair[1], list.length ? "" : "none");
       if (pair[0] === "pkg" && list.length) {
         var dl = s.download;
-        h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + "</div>";
-        list.forEach(function (it) { h += TW().row(it.words || it.id, pkgMark(it.state), ""); });
+        h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + " Install starts Termux's setup. It installs every package on this list that is not here yet, in one job.</div>";
+        list.forEach(function (it) {
+          var go = !job && it.state !== "ok" && it.state !== "bad";
+          h += TW().row(it.words || it.id, pkgMark(it.state, job), go ? '<button type="button" class="tw-b" data-start="setup.run">Install</button>' : "");
+        });
         return;
       }
       list.forEach(function (it) { h += TW().row(it.words || it.id, it.state || "", ""); });
@@ -597,6 +608,7 @@
     });
     if (note) h += TW().pre(note);
     h += TW().acts('<button type="button" class="tw-b pri" data-start="setup.run">Run setup</button><button type="button" class="tw-b" data-check="1">Look again</button>');
+    if (job && !watch) watchSetup();
     return h;
   }
   function drawValues(method, action) {
@@ -788,15 +800,15 @@
   }
   function watchSetup() {
     stopWatch();
-    var n = 0, seen = false, was = gateId(call("setup.state", {}));
+    var prev = "", idle = 0;
     watch = setInterval(function () {
       if (panel !== "setup") { stopWatch(); return; }
-      n++;
-      var s = call("setup.state", {});
-      var id = gateId(s), running = stepRunning(s);
-      if (running) seen = true;
-      if (id !== was || (seen && !running)) { stopWatch(); draw(); }
-      else if (n > 45) stopWatch();
+      var s = call("setup.state", {}) || {};
+      var job = setupJob(s), running = stepRunning(s);
+      var sig = (job ? String(job.detail || "") + "|" + (job.progress == null ? "" : job.progress) : "") + "|" + gateId(s) + "|" + (running ? "1" : "0");
+      if (sig !== prev) { prev = sig; idle = 0; draw(); return; }
+      /* nothing running: stop after a few quiet reads. A running job is followed until it changes, with no 54-second cut-off. */
+      if (!running && ++idle > 3) stopWatch();
     }, 1200);
   }
   /** Setup until this Core's inventory is ready; otherwise EZ Mode. No answer yet is Setup. */
