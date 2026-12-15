@@ -401,17 +401,24 @@
       S.count.cases++; if (v.pass) { S.count.fixed++; if (v.by === "ladder") S.count.byLadder++; else S.count.byFixer++; } else S.count.failed++;
       c.diff = diffAll(broken, v.files || lad.files);
       S.recent.push({ id: c.id, comp: comp, at: c.at, verdict: c.verdict, by: c.by, faults: faults.map(function (f) { return f.what + " (" + f.path.split("/").pop() + ")"; }), why: c.why, used: lad.used.map(function (u) { return u.rule; }) });
-      save(); step(v.pass ? 5 : 6, v.pass ? "kept: a card in Core's library" : c.why);
-      if (v.pass) return card(c, broken, v.files || lad.files, first).then(function () { return c; });
-      return c;
+      save();
+      if (!v.pass) { step(6, c.why); return c; }
+      return card(c, broken, v.files || lad.files, first).then(function (p) {
+        if (p && p.ok !== false && p.id) step(5, "kept: a card in Core's library");
+        else step(6, "The checks passed. Core did not keep the card" + (p && p.why ? ": " + String(p.why).slice(0, 160) : "."));
+        return c;
+      });
     });
   }
   function diffAll(a, b) { return a.map(function (f, i) { var g = b[i]; if (!g || g.text === f.text) return ""; var al = lines(f.text), bl = lines(g.text), out = ["--- " + f.path, "+++ " + f.path]; var n = Math.max(al.length, bl.length); for (var k = 0; k < n; k++) { if (al[k] !== bl[k]) { if (al[k] != null) out.push("-" + al[k]); if (bl[k] != null) out.push("+" + bl[k]); } } return out.join("\n"); }).filter(Boolean).join("\n"); }
   function card(c, broken, fixed, first) {
-    if (!W.MeridianLibrary || !W.MeridianLibrary.put) return Promise.resolve(null);
+    if (!W.MeridianLibrary || !W.MeridianLibrary.put) return Promise.resolve({ ok: false, why: "Core's library is not in this build" });
     var sig = first.findings.filter(function (x) { return x.level === "error"; }).map(function (x) { return x.rule; }).sort().join("+") || "android";
-    return W.MeridianLibrary.put({ kind: "fix", lang: "android-" + (c.comp.split(":")[0]), error: { signature: "android " + sig, message: first.findings.slice(0, 3).map(function (x) { return x.rule + ": " + x.msg; }).join(" | ").slice(0, 400) },
-      fixed: diffAll(broken, fixed).slice(0, 4000), source: "android-gen", tools: { repair: c.by === "ladder" ? "ladder:" + c.used.map(function (u) { return u.rule; }).join(",") : "fixer" }, case: c.id }).then(function (p) { c.card = p && p.id; return p; }, function () { return null; });
+    return Promise.resolve(W.MeridianLibrary.put({ kind: "fix", lang: "android-" + (c.comp.split(":")[0]), error: { signature: "android " + sig, message: first.findings.slice(0, 3).map(function (x) { return x.rule + ": " + x.msg; }).join(" | ").slice(0, 400) },
+      fixed: diffAll(broken, fixed).slice(0, 4000), source: "android-gen", tools: { repair: c.by === "ladder" ? "ladder:" + c.used.map(function (u) { return u.rule; }).join(",") : "fixer" }, case: c.id })).then(function (p) {
+      if (p && p.ok !== false && p.id) { c.card = p.id; return p; }
+      return { ok: false, why: (p && (p.why || p.err)) || "Core did not take the card" };
+    }, function (e) { return { ok: false, why: String((e && e.message) || e || "Core did not take the card") }; });
   }
   function next() {
     if (!run.on || run.busy) return;

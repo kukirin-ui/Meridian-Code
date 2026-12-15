@@ -207,9 +207,9 @@ A server that is already running cannot be adopted. `stop.sh` still reads the co
 
 Checked here, not on a phone: `node /tmp/run-cjs.cjs engine/stop-port/test/stoptest.js` all passed (owned stop and `all` do not call the PATH kill; a reused unowned pid is not KILL'd; a stuck server is STILL). `node /tmp/run-cjs.cjs engine/start-port/test/killtest.js` all passed (owned command line changes, PATH kill log empty; residual with no holder, TERM still delivered to the replaced line; an unreaped child stays state `Z` until `wait`; a real stand-in reaches READY, the same preset is UP, stop ends it with an empty PATH-kill log, a second stop is NONE, a changed preset replaces it the same way, and a server started with no holder is stopped through `env kill`). `sh -n` on both scripts. `sh engine/stop-port/check` printed `READY stop-port`. Gradle is not in this sandbox, so `StartPortTest` and `PortHealthTest` were not run. procps is not installed here; the live test supplied its own `pgrep` for those processes only.
 
-## Not done
+## Not done (this note is not the end of the file)
 
-The rest of Chat, the rest of Gaming (the live screen against a phone), the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. A server `start.sh` did start is stopped by its parent. Neither path was run on a phone.
+The rest of Chat, the rest of Gaming (the live screen against a phone), the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. A server `start.sh` did start is stopped by its parent. Neither path was run on a phone. Units after this one were reviewed later. The current remainder is the last "Not done" in this file.
 
 ## This unit — a failed recording is not an imported session
 
@@ -240,3 +240,24 @@ An earlier note in this file said Doctor and Recipe runners append an exit line,
 `exitCode` and `exitOf` now return -1 when the line is missing. `runRecipe` is done only when that code is 0. A null answer is still unavailable, not done. A recipe precondition that fails does not call `Mind.outcome` and does not change the proof counts. A run Core refuses (`outcome` returns `ok: false`) does not increment `proofs.ok`, does not store the skill, and the result is `ok: false` with "Not recorded", not "Done". A real failure still increments `proofs.fail`. If Core also refuses that failure record, the why says Core did not keep it. Three accepted clean runs and no failure are still what makes a recipe proven.
 
 Checked here, not on a phone: `node /tmp/run-cjs.cjs fixer/flow/test/doctorexittest.js` all passed (no exit line is not done, exit 1 is not done, exit 0 is done, a null answer is unavailable). `node /tmp/run-cjs.cjs fixer/recipes/test/recipestest.js` all passed (a body with no exit line is not a finished step; a refused reward is not a proven run and the skill is not stored; a failed precondition is not sent as a reward). GitHub Actions was not run.
+
+## Where this is written
+
+This file is the ledger. Source files do not carry a second copy of what was reviewed, what is left, or the rule. A comment in a function says what that function does. It does not list the audit.
+
+The rule for a result: a run that did not finish, a handoff, a missing exit line, and a reward or card Core did not take are not a success. Say what did happen (the Sandbox passed, the command was opened in Termux, Core refused). Do not say Done, kept, Applied, or recorded unless that part confirmed.
+
+## This unit — a card Core did not take is not kept
+
+Fixer Forge, `learn` in [meridian-forge.js](fixer/code/web/meridian-forge.js). The learn stage called `Mind.outcome` for every finished stage and then always wrote "N stage outcomes for the Learning Kernel" with status ok. The return was ignored. A refusal is now not that sentence. None taken is "Core did not take the N stage outcomes", status warn. Some taken names how many, and the rest as refused. All taken is the old sentence. A recipe card and the report document were already added to the evidence only when `put` returned ok. No Core is still "standalone: no Core to learn into". The product's own ok is still the Sandbox build, not this stage.
+
+Labs practice cases, `oneCase` in [meridian-android-gen.js](lab/lab/web/meridian-android-gen.js). A case the checks passed wrote "kept: a card in Core's library" and marked the last stage done before `MeridianLibrary.put` answered. No library, a refusal, and a put that rejects did not change that line. The note is now written after the answer. An id with `ok` not false is "kept". Anything else is stage "Not kept" and "The checks passed. Core did not keep the card." The case can still be `fixed`: that word is the checks, not the card.
+
+Checked here, not on a phone: `node /tmp/run-cjs.cjs fixer/code/test/forgelearntest.js` (refused, all taken, one of two, no Core). `node /tmp/run-cjs.cjs lab/lab/test/gencardtest.js` (a fixed vibrator case whose put returns disk full is not "kept"; the same seed whose put returns an id is). GitHub Actions was not run.
+
+Read and not changed. Codegen `runCode` returns the Sandbox's ok. The note says the tests passed in the Sandbox. It does not say Core kept the reward. Forge build evidence counts library ids from `putCards`, and a queued put has no id, so it is not called kept. Labs `toCore` sets `run.core` from the episode only. The test screen's PASS and FAIL are the test results. It does not say each outcome was recorded. Doctor `maybeFinish` tells Chat the area checks, not that every step exited 0. A failed step stays in the log as failed. That headline was left. Recipes already refuse an unaccepted proof (`716591b6`).
+
+## Not done
+
+Chat, NullCloud, Gaming, Parallel, and Core stay open: this file's units are the paths that were read, not a sign-off of an app. Fixer and Lab are the same. The five unsigned APKs wait. Nothing in this unit was run on a phone. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. The preview-licence hash was not re-checked against sdkmanager.
+
