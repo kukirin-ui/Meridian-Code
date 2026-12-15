@@ -67,7 +67,7 @@
       MeridianStudio.get(id, url, JSON.stringify(headers || {}));
     });
     /* an older NullCloud build: the reader's fetcher (HTML only, no headers) */
-    if (typeof W.fetchPage === "function" && !headers) return W.fetchPage(url).then(function (r) { return { status: r.status, url: r.url, type: r.kind === "pdf" ? "application/pdf" : "text/html", text: r.html || r.text || "", error: r.error }; });
+    if (typeof W.fetchPage === "function" && !headers) return W.fetchPage(url).then(function (r) { return { status: r.status, url: r.url, type: r.kind === "pdf" ? "application/pdf" : "text/html", text: r.html || r.text || "", error: r.error, truncated: !!r.truncated }; });
     return Promise.resolve({ status: 0, error: "This NullCloud build cannot fetch for the Studio." });
   }
 
@@ -137,7 +137,7 @@
       return get(P.url(q), P.headers ? P.headers() : null).then(function (r) {
         var list = [];
         if (r.status >= 200 && r.status < 300) try { list = P.parse(r); } catch (e) { list = []; }
-        var seen = {}; list = list.filter(function (x) { var u = String(x.url).split("#")[0]; if (seen[u]) return false; seen[u] = 1; return true; });
+        var seen = {}; list = list.filter(function (x) { var u = canon(x.url); if (!u || seen[u]) return false; x.url = u; seen[u] = 1; return true; });
         reward("search:" + k, list.length ? 1 : 0, list.length + " results, HTTP " + r.status);
         if (!list.length) { note(P.name + ": nothing (" + (r.error || "HTTP " + r.status) + ")."); return next(); }
         note(P.name + ": " + list.length + " results.");
@@ -150,6 +150,18 @@
   /* ---------------------------------------------------------------- extraction rules, learned per site */
   var RULES = ["article", "main", "[itemprop=articleBody]", "[role=main]", ".post-content", ".entry-content", ".article-body", "#content", "#mw-content-text", "densest"];
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+  /* RFC 3986 does not define one equality. Syntax-based steps that do not merge different resources: the fragment is
+     not part of the request, the scheme and host are case-insensitive, and the default port is optional. The query and
+     a trailing slash stay. www is not removed: it can be a different host until a redirect says otherwise. */
+  function canon(u) {
+    try {
+      var x = new URL(u);
+      if (x.protocol !== "http:" && x.protocol !== "https:") return "";
+      x.hash = "";
+      if ((x.protocol === "http:" && x.port === "80") || (x.protocol === "https:" && x.port === "443")) x.port = "";
+      return x.toString();
+    } catch (e) { return ""; }
+  }
   function densest(doc) {   /* the block with the most paragraph text: the rule that needs no knowledge of the site */
     var best = null, bs = 0;
     doc.querySelectorAll("div,section,td").forEach(function (d) {
@@ -194,7 +206,7 @@
   function links(doc, base) {
     var out = [], seen = {};
     doc.querySelectorAll("a[href]").forEach(function (a) {
-      try { var u = new URL(a.getAttribute("href"), base); u.hash = ""; var s = u.toString(); if (/^https?:/.test(s) && !seen[s]) { seen[s] = 1; out.push(s); } } catch (e) { }
+      try { var u = new URL(a.getAttribute("href"), base); var s = canon(u.toString()); if (s && !seen[s]) { seen[s] = 1; out.push(s); } } catch (e) { }
     });
     return out;
   }
@@ -240,10 +252,16 @@
   /* ---------------------------------------------------------------- storing: Core's Mind, or the research list alone */
   function keep(page, url, topic, factSeen) {
     var M = Mind(), out = { doc: "", facts: 0 };
+    if (!page || page.incomplete) { note("Incomplete download, not kept: " + url); return out; }
     page = { title: scrub(page.title), text: scrub(page.text), rule: page.rule, quality: page.quality };
+    var id = canon(url) || url;
+    var prev = null;
+    S.research.forEach(function (r) { if (r && (canon(r.url) || r.url) === id && r.doc && !r.incomplete) prev = r; });
+    if (prev) { out.doc = prev.doc; out.dup = true; return out; }
     if (M) {
       var r = M.putDoc({ title: page.title, url: url, text: page.text, trust: "SOURCE", tags: topic ? ["topic:" + topic] : [] });
       out.doc = r && r.ok ? r.id : "";
+      if (r && r.ok === false) { note("Core's Mind did not keep " + url + (r.why ? ": " + r.why : "")); return out; }
     }
     facts(page.text, topic).forEach(function (f) {
       var k = sig(f), seen = factSeen[k] || (factSeen[k] = { text: f, hosts: {} });
@@ -251,7 +269,7 @@
       out.facts++;
     });
     texts[url] = page.text;
-    S.research = S.research.filter(function (r) { return r.url !== url; });
+    S.research = S.research.filter(function (r) { return (canon(r.url) || r.url) !== id; });
     S.research.unshift({ url: url, title: page.title, at: Date.now(), topic: topic || "", chars: page.text.length, doc: out.doc });
     save();
     return out;
@@ -390,67 +408,106 @@
   function end(t, status) { run.on = false; if (t) { t.status = status; t.end = Date.now(); save(); } rerender(); }
   function rerender() { if (typeof state !== "undefined" && state.view === "studio" && typeof W.render === "function") W.render(); else paint(); }
 
-  /* Learn: search, then every result, three at a time */
+  /* Learn: search, then every result, three at a time. A stop, a short download or nothing kept is not a finished topic. */
   function learn(topic, resume) {
     topic = String(topic || "").trim(); if (!topic) return Promise.resolve({ ok: false, why: "Write a topic first." });
     if (!begin("learn")) return Promise.resolve({ ok: false, why: "Something is already running." });
-    var t = resume || topicRec("learn", topic), seen = {}, factSeen = {};
-    (t.done || []).forEach(function (u) { seen[u] = 1; });
+    var t = resume || topicRec("learn", topic), seen = {}, kept = {}, factSeen = {};
+    (t.done || []).forEach(function (u) { var c = canon(u); if (c) { seen[c] = 1; kept[c] = 1; } });
+    (t.missed || []).forEach(function (u) { var c = canon(u); if (c) seen[c] = 1; });
+    S.research.forEach(function (r) { if (r && !r.incomplete && r.url) { var c = canon(r.url); if (c) kept[c] = r.doc || 1; } });
     note("Learning: " + topic);
     return search(topic).then(function (s) {
+      if (run.stop) { note("Stopped."); end(t, "stopped"); return { ok: false, why: "Stopped.", sources: 0, facts: t.facts || 0 }; }
       if (!s.ok) { note(s.why); end(t, "stopped"); return { ok: false, why: s.why }; }
-      var queue = s.results.filter(function (r) { return !seen[r.url]; }), useful = 0, fetched = 0;
+      var queue = [];
+      (t.retry || []).concat(s.results || []).forEach(function (r) {
+        var u = canon(r.url || r); if (!u || seen[u]) return; seen[u] = 1; queue.push({ url: u, title: r.title || u });
+      });
+      var useful = 0, fetched = 0, retry = [];
       /* 3.0.00: the sites this phone found reliable first (a new site counts as even; with the Librarian off the order stays) */
       if (libOn()) queue = queue.map(function (r, i) { return { r: r, i: i, m: mean("source:" + host(r.url)) }; }).sort(function (a, b) { return b.m - a.m || a.i - b.i; }).map(function (x) { return x.r; });
+      function miss(u) { var c = canon(u); if (!c) return; t.missed = t.missed || []; if (t.missed.every(function (d) { return canon(d) !== c; })) t.missed.push(c); seen[c] = 1; }
       function worker() {
         if (run.stop || !queue.length) return Promise.resolve();
         var r = queue.shift();
+        if (kept[canon(r.url)]) { note("Already stored, not fetched again: " + r.url); t.done.push(r.url); return worker(); }
         return get(r.url).then(function (p) {
           fetched++;
-          if (!(p.status >= 200 && p.status < 300) || /pdf/.test(p.type || "")) { note("Skipped " + host(r.url) + " (" + (p.error || (/pdf/.test(p.type || "") ? "PDF: use Read" : "HTTP " + p.status)) + ")."); return; }
-          var page = extract(p.text, p.url || r.url);
-          if (page.quality < 0.3) { note("Thin page: " + host(r.url) + " (" + Math.round(page.quality * 100) + "%)."); return; }
-          var k = keep(page, p.url || r.url, topic, factSeen);
-          useful++; t.sources++; t.done.push(r.url); save();
+          if (run.stop || (p && p.error === "Stopped.")) { retry.push(r); note("Stopped before keeping " + r.url); return; }
+          var kind = !p ? "retry" : p.truncated ? "retry" : (p.status >= 400 ? "miss" : (!(p.status >= 200 && p.status < 300) ? "retry" : (p.error ? "retry" : "ok")));
+          if (p && p.status === 0 && p.error && /not on the public web|Only http/.test(p.error)) kind = "miss";
+          if (/pdf/.test((p && p.type) || "")) kind = "miss";
+          if (kind === "retry") { retry.push(r); note("Incomplete download, not kept: " + r.url + (p && p.error ? " (" + p.error + ")" : "")); return; }
+          if (kind === "miss") { miss(p && (p.url || r.url)); note("Skipped " + host(r.url) + " (" + (p && /pdf/.test(p.type || "") ? "PDF: use Read" : (p && (p.error || "HTTP " + p.status))) + ")."); return; }
+          var finalUrl = canon(p.url || r.url) || r.url;
+          seen[canon(r.url)] = 1; seen[finalUrl] = 1;
+          if (kept[finalUrl]) { note("Already stored, not indexed again: " + finalUrl); t.done.push(finalUrl); return; }
+          var page = extract(p.text, finalUrl);
+          if (page.quality < 0.3) { miss(finalUrl); note("Thin page: " + host(finalUrl) + " (" + Math.round(page.quality * 100) + "%)."); return; }
+          var k = keep(page, finalUrl, topic, factSeen);
+          if (k.dup) { note("Already stored, not indexed again: " + finalUrl); t.done.push(finalUrl); return; }
+          if (!k.doc && Mind()) { retry.push(r); return; }
+          kept[finalUrl] = k.doc || 1; useful++; t.sources++; t.done.push(finalUrl); save();
           note("Kept " + page.title + " · " + page.text.length + " chars · rule " + page.rule + " · " + k.facts + " facts");
         }).then(worker);
       }
       return Promise.all([worker(), worker(), worker()]).then(function () {
-        /* the provider's real worth: how many of its results gave usable text */
         if (fetched) reward("yield:" + s.provider, useful / fetched, useful + "/" + fetched + " usable");
         t.facts += keepFacts(topic, factSeen);
-        note((run.stop ? "Stopped. " : "Done. ") + useful + " sources, " + t.facts + " facts" + (Mind() ? " in Core's Mind." : " (Core is not here: kept in the research list)."));
-        end(t, run.stop ? "stopped" : "done");
-        return { ok: true, sources: useful, facts: t.facts };
+        t.retry = retry.map(function (r) { return r.url; });
+        var open = !!run.stop || retry.length > 0 || (useful === 0 && !(t.done && t.done.length));
+        note((open ? "Stopped. " : "Done. ") + useful + " sources, " + t.facts + " facts" + (Mind() ? " in Core's Mind." : " (Core is not here: kept in the research list)."));
+        end(t, open ? "stopped" : "done");
+        return { ok: !open, sources: useful, facts: t.facts, why: open ? (run.stop ? "Stopped." : "Nothing usable was kept.") : "" };
       });
     });
   }
 
-  /* Scrape: one page, or a site to the depth you choose (same site only) */
+  /* Scrape: one page, or a site to the depth you choose (same site only). An unfinished crawl is not a finished topic. */
   function scrape(url, depth, resume) {
-    url = String(url || "").trim(); depth = Math.max(0, Number(depth) || 0);
+    url = canon(url) || String(url || "").trim(); depth = Math.max(0, Number(depth) || 0);
     if (!/^https?:\/\//.test(url)) return Promise.resolve({ ok: false, why: "Give a link that starts with http." });
     if (!begin("scrape")) return Promise.resolve({ ok: false, why: "Something is already running." });
-    var t = resume || topicRec("scrape", url, { depth: depth }), site = host(url), seen = {}, rb = {}, pages = 0, factSeen = {};
-    var queue = resume && resume.queue && resume.queue.length ? resume.queue : [{ u: url, d: 0 }];
-    (t.done || []).forEach(function (u) { seen[u] = 1; }); queue.forEach(function (x) { seen[x.u] = 1; });
+    var t = resume || topicRec("scrape", url, { depth: depth }), site = host(url), seen = {}, kept = {}, rb = {}, pages = 0, factSeen = {}, retry = [];
+    var queue = resume && resume.queue && resume.queue.length ? resume.queue.map(function (x) { return { u: canon(x.u || x) || (x.u || x), d: x.d || 0 }; }) : [{ u: url, d: 0 }];
+    (t.done || []).forEach(function (u) { var c = canon(u); if (c) { seen[c] = 1; kept[c] = 1; } });
+    (t.missed || []).forEach(function (u) { var c = canon(u); if (c) seen[c] = 1; });
+    S.research.forEach(function (r) { if (r && !r.incomplete && r.url) { var c = canon(r.url); if (c) kept[c] = r.doc || 1; } });
+    queue.forEach(function (x) { var c = canon(x.u); if (c) seen[c] = 1; });
     note("Scraping " + url + (depth ? " to depth " + depth : ""));
+    function miss(u) { var c = canon(u); if (!c) return; t.missed = t.missed || []; if (t.missed.every(function (d) { return canon(d) !== c; })) t.missed.push(c); seen[c] = 1; }
     function step() {
       if (run.stop || !queue.length) {
-        t.queue = queue; t.facts += keepFacts(site, factSeen);
-        note((run.stop ? "Stopped. " : "Done. ") + pages + " pages kept.");
-        end(t, run.stop ? "stopped" : "done");
-        return Promise.resolve({ ok: true, pages: pages });
+        var left = [];
+        retry.concat(queue).forEach(function (x) { var c = canon(x.u); if (!c || left.some(function (y) { return canon(y.u) === c; })) return; left.push(x); });
+        t.queue = left; t.retry = retry.map(function (x) { return x.u; }); t.facts += keepFacts(site, factSeen);
+        var open = !!run.stop || left.length > 0 || (pages === 0 && !(t.done && t.done.length));
+        note((open ? "Stopped. " : "Done. ") + pages + " pages kept.");
+        end(t, open ? "stopped" : "done");
+        return Promise.resolve({ ok: !open, pages: pages, why: open ? (run.stop ? "Stopped." : "Nothing usable was kept.") : "" });
       }
       var x = queue.shift();
+      if (kept[canon(x.u)]) { note("Already stored, not fetched again: " + x.u); t.done.push(x.u); return step(); }
       return robots(x.u, rb).then(function (ok) {
-        if (!ok) { note("robots.txt asks not to: " + x.u); return; }
+        if (!ok) { miss(x.u); note("robots.txt asks not to: " + x.u); return; }
         return get(x.u).then(function (p) {
-          t.done.push(x.u);
-          if (!(p.status >= 200 && p.status < 300)) { note("HTTP " + p.status + ": " + x.u); return; }
-          var page = extract(p.text, p.url || x.u);
-          if (page.text.length > 40) { keep(page, p.url || x.u, site, factSeen); pages++; t.sources++; note("Kept " + page.title + " · rule " + page.rule + " · " + Math.round(page.quality * 100) + "%"); }
-          if (x.d < depth) page.links.forEach(function (l) { if (!seen[l] && host(l) === site) { seen[l] = 1; queue.push({ u: l, d: x.d + 1 }); } });
+          if (run.stop || (p && p.error === "Stopped.")) { retry.push(x); note("Stopped before keeping " + x.u); return; }
+          var kind = !p ? "retry" : p.truncated ? "retry" : (p.status >= 400 ? "miss" : (!(p.status >= 200 && p.status < 300) ? "retry" : (p.error ? "retry" : "ok")));
+          if (p && p.status === 0 && p.error && /not on the public web|Only http/.test(p.error)) kind = "miss";
+          if (kind === "retry") { retry.push(x); note("Incomplete download, not kept: " + x.u); return; }
+          if (kind === "miss") { miss(p && (p.url || x.u)); note("HTTP " + (p && p.status) + ": " + x.u); return; }
+          var finalUrl = canon(p.url || x.u) || x.u;
+          seen[canon(x.u)] = 1; seen[finalUrl] = 1;
+          if (kept[finalUrl]) { note("Already stored, not indexed again: " + finalUrl); t.done.push(finalUrl); return; }
+          var page = extract(p.text, finalUrl);
+          if (!(page.text && page.text.length > 40)) { miss(finalUrl); note("No usable text: " + finalUrl); return; }
+          var k = keep(page, finalUrl, site, factSeen);
+          if (k.dup) { note("Already stored, not indexed again: " + finalUrl); t.done.push(finalUrl); return; }
+          if (!k.doc && Mind()) { retry.push(x); return; }
+          kept[finalUrl] = k.doc || 1; pages++; t.sources++; t.done.push(finalUrl);
+          note("Kept " + page.title + " · rule " + page.rule + " · " + Math.round(page.quality * 100) + "%");
+          if (x.d < depth) (page.links || []).forEach(function (l) { var c = canon(l); if (c && !seen[c] && host(c) === site) { seen[c] = 1; queue.push({ u: c, d: x.d + 1 }); } });
           t.queue = queue; save();
         });
       }).then(step);
@@ -466,7 +523,7 @@
       ((q && q.hits) || []).forEach(function (h) { var u = h.url || h.id; if (!seen[u]) { seen[u] = 1; out.push({ title: h.title || u, url: h.url || "", text: String(h.text || h.body || h.snippet || "") }); } });
     } catch (e) { }
     S.research.filter(function (r) { return !r.topic || r.topic === topic || topic.toLowerCase().indexOf(String(r.topic).toLowerCase()) >= 0; })
-      .forEach(function (r) { if (!seen[r.url] && !r.pending) { seen[r.url] = 1; out.push({ title: r.title, url: r.url, text: texts[r.url] || "" }); } });
+      .forEach(function (r) { if (!seen[r.url] && !r.pending && !r.incomplete) { seen[r.url] = 1; out.push({ title: r.title, url: r.url, text: texts[r.url] || "" }); } });
     return out;
   }
   /* one context window, shared: the answer gets what its length needs (a third of the window with no target), the sources the rest */
@@ -790,7 +847,7 @@
     /* the reader's fetch (Read is not the Studio: OFF does not apply); null when this build has no Studio fetcher */
     fetch: function (url) { return W.MeridianStudio && MeridianStudio.get ? get(url, null, true) : null; },
     learn: learn, scrape: scrape, plan: plan, write: write, search: search, chain: chain, understand: understand, sayLine: sayLine,
-    extract: extract, facts: facts, check: check, robots: { parse: parseRobots, allowed: allowed },
+    extract: extract, facts: facts, check: check, canon: canon, robots: { parse: parseRobots, allowed: allowed },
     state: function () { return { mode: S.mode, running: run.on, log: run.log.slice(), topics: S.topics.slice(), research: S.research.slice(), arms: coreArms().filter(function (x) { return /^nullcloud:/.test(x.key); }), draft: draft }; },
     setMode: setMode, scrub: scrub,
     stop: function () { run.stop = true; cancelAll(); }

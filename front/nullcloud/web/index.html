@@ -636,7 +636,7 @@ const I18N = {
     sharedNote: "Theme, language, motion, haptics and notices are shared with the other Meridian apps on this phone.",
     about: "About", privacy: "Pages and answers stay on this phone. NullCloud has no account and no cloud AI. Internet is only used to open the link you give it and to download a model.", version: "Version",
     libLine: "Recipe library: {s} · Learned cards: {m}", libOn: "loaded ({n} cards)", libOff: "not loaded", libOpen: "Recipe library",
-    cut: "The source was cut to fit the model.", chars: "characters",
+    cut: "The source was cut to fit the model.", incomplete: "This source is incomplete.", chars: "characters",
     swapReader: "Switching Chat's model for reading:", e_missing: "Termux cannot find the model file:", e_noengine: "llama.cpp is not installed in Termux. Tap Install engine.",
     e_oldengine: "This model needs a newer engine. Termux has llama.cpp build {have}; this model needs build {need} or newer. Tap Update the engine. If Termux has no newer build yet, choose another model.", updateEngine: "Update the engine",
     presetsT: "Models", presetsIntro: "Three presets, picked for speed on phones. The one that fits this phone is marked.", fits: "Fits this phone", tooBig: "Needs more RAM than this phone has", speedL: "Speed", depthL: "Depth", licL: "License", e_fail: "The model did not start. Termux says:"
@@ -1176,24 +1176,39 @@ function setOut(text, status) {
   const st = document.getElementById("runstatus");
   if (st) st.textContent = state.status || "";
 }
+function sourceNote(kind) {
+  if (kind === "pdf") return "This PDF is incomplete. Extraction stopped at the phone's limit (400000 characters or 120 pages). The rest was not read.\n\n";
+  return "This download is incomplete. The rest was not read.\n\n";
+}
+function withIncomplete(text, kind, truncated) {
+  var body = text || "";
+  if (!truncated) return body;
+  var note = sourceNote(kind);
+  return body.indexOf(note) === 0 ? body : note + body;
+}
 async function getSource() {
   const raw = (document.getElementById("src") ? document.getElementById("src").value : state.src || "").trim();
   state.src = raw;
-  if (state.pdf) return { ok: true, title: state.pdf.name, text: state.pdf.text, url: "" };
+  if (state.pdf) return { ok: true, title: state.pdf.name, text: withIncomplete(state.pdf.text, "pdf", state.pdf.truncated), url: "", incomplete: !!state.pdf.truncated, pages: state.pdf.pages || 0 };
   const m = raw.match(/^https?:\/\/\S+$/i) || (raw.length < 600 ? raw.match(/https?:\/\/\S+/i) : null);
   if (m) {
     setOut("", t("fetching"));
     /* 3.0.00: the Studio's fetcher first (any size, the page's own charset); a PDF goes through the reader's fetcher */
     const sf = window.NcStudio ? NcStudio.fetch(m[0]) : null;
     let r = sf ? await sf : null;
-    if (r && r.status >= 200 && r.status < 400 && !/pdf/.test(r.type || "")) r = { status: r.status, url: r.url, kind: "html", html: r.text };
+    if (r && r.status >= 200 && r.status < 400 && !/pdf/.test(r.type || "") && r.kind !== "pdf") r = { status: r.status, url: r.url, kind: "html", html: r.text, truncated: !!r.truncated };
     else r = await fetchPage(m[0]);
-    if (!r || r.status === 0 || r.error && !r.text) return { ok: false, error: t("e_net") + ((r && r.error) || "offline") };
+    if (!r || r.status === 0 || r.error && !r.text && !r.html && !r.truncated) return { ok: false, error: t("e_net") + ((r && r.error) || "offline") };
     if (r.status >= 400) return { ok: false, error: t("e_net") + "HTTP " + r.status };
-    if (r.kind === "pdf") return r.text && r.text.trim().length > 20 ? { ok: true, title: m[0].split("/").pop(), text: r.text, url: r.url } : { ok: false, error: r.error || t("e_short") };
-    const p = pageToText(r.html || "", r.url || m[0]);
-    if (p.text.trim().length < 60) return { ok: false, error: t("e_short") };
-    return { ok: true, title: p.title, text: p.text, url: r.url || m[0] };
+    if (r.kind === "pdf" || /pdf/.test(r.type || "")) {
+      const body = r.text || "";
+      if (body.trim().length <= 20 && !r.truncated) return { ok: false, error: r.error || t("e_short") };
+      return { ok: true, title: (r.name || m[0].split("/").pop() || "PDF"), text: withIncomplete(body, "pdf", !!r.truncated), url: r.url || m[0], incomplete: !!r.truncated, pages: r.pages || 0 };
+    }
+    const p = pageToText(r.html || r.text || "", r.url || m[0]);
+    if (p.text.trim().length < 60 && !r.truncated) return { ok: false, error: t("e_short") };
+    if (p.text.trim().length < 60 && r.truncated) return { ok: false, error: "This download is incomplete and has almost no readable text." };
+    return { ok: true, title: p.title, text: withIncomplete(p.text, "html", !!r.truncated), url: r.url || m[0], incomplete: !!r.truncated };
   }
   if (raw.length >= 20) return { ok: true, title: raw.split("\n")[0].slice(0, 80), text: raw, url: "" };
   return { ok: false, error: t("e_input") };
@@ -1219,7 +1234,7 @@ async function runAction(action) {
   if (!src.ok) { state.running = false; setOut("", ""); toast(src.error); render(); return; }
   const limit = maxChars();
   let task = taskFor(state.action, q, lang) + nmCards(state.action, q);
-  state.meta = { title: src.title, url: src.url, chars: src.text.length, cut: false, route: routeLabel(state.route) };
+  state.meta = { title: src.title, url: src.url, chars: src.text.length, cut: false, incomplete: !!src.incomplete, route: routeLabel(state.route) };
   /* a phone problem in the source or the question: steps and answers may end with a Meridian Doctor plan for Parallel */
   state.doctor = "";
   if (window.MeridianDoctor && (state.action === "howto" || state.action === "ask") && MeridianDoctor.isProblem(src.text.slice(0, 6000) + " " + q)) task += "\n\n" + MeridianDoctor.skill();
@@ -1456,9 +1471,9 @@ function homeView() {
   return win("NullCloud", h + '</div>');
 }
 function readView() {
-  const pdf = state.pdf ? '<div class="row"><span>PDF · ' + esc(state.pdf.name) + ' · ' + state.pdf.text.length + ' ' + esc(t("chars")) + '</span><button class="ghost danger" type="button" id="clearpdf">' + esc(t("clear")) + '</button></div>' : "";
+  const pdf = state.pdf ? '<div class="row"><span>PDF · ' + esc(state.pdf.name) + (state.pdf.pages ? " · " + state.pdf.pages + " pages" : "") + " · " + state.pdf.text.length + " " + esc(t("chars")) + (state.pdf.truncated ? " · " + esc(t("incomplete")) : "") + '</span><button class="ghost danger" type="button" id="clearpdf">' + esc(t("clear")) + '</button></div>' : "";
   const ask = state.action === "ask" ? '<label class="f">' + esc(t("question")) + '<input id="q" autocomplete="off" /></label>' : "";
-  const meta = state.meta ? '<p class="muted">' + esc(state.meta.title || "") + " · " + state.meta.chars + " " + esc(t("chars")) + (state.meta.cut ? " · " + esc(t("cut")) : "") + (state.meta.route ? " · " + esc(state.meta.route) : "") + '</p>' : "";
+  const meta = state.meta ? '<p class="muted">' + esc(state.meta.title || "") + " · " + state.meta.chars + " " + esc(t("chars")) + (state.meta.incomplete ? " · " + esc(t("incomplete")) : "") + (state.meta.cut ? " · " + esc(t("cut")) : "") + (state.meta.route ? " · " + esc(state.meta.route) : "") + '</p>' : "";
   return win(t("readTitle"),
     '<div class="stack">' +
       '<article class="plate"><p class="sec">' + esc(t("source")) + '</p>' +
@@ -1840,9 +1855,10 @@ window.ncPdfText = function (json) {
   let o = {};
   try { o = JSON.parse(json) || {}; } catch (e) {}
   if (o.cancel) return;
-  if (o.error && !(o.text && o.text.trim().length > 20)) { toast(o.error); return; }
-  state.pdf = { name: o.name || "PDF", text: o.text || "", pages: o.pages || 0 };
+  if (o.error && !(o.text && String(o.text).trim().length > 20)) { toast(o.error); return; }
+  state.pdf = { name: o.name || "PDF", text: o.text || "", pages: o.pages || 0, truncated: !!o.truncated };
   state.view = "read";
+  if (o.truncated) toast(t("incomplete"));
   render();
 };
 window.ncModel = function (json) {

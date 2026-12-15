@@ -150,33 +150,60 @@ public final class NcStudio {
             }
             String type = c.getContentType() == null ? "" : c.getContentType().toLowerCase();
             o.put("status", code).put("url", u).put("type", type);
+            long expect = c.getContentLengthLong();
+            String range = c.getHeaderField("Content-Range");
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
             if (in == null) { c.disconnect(); o.put("parts", 0).put("chars", 0); return; }
-            Reader r = new InputStreamReader(in, charset(type));
+            Counting cin = new Counting(in);
+            Reader r = new InputStreamReader(cin, charset(type));
             char[] buf = new char[PART];
             int parts = 0;
             long chars = 0;
+            boolean cut = false;
+            String err = null;
             try {
                 while (true) {
                     int got = 0, n;
                     while (got < PART && (n = r.read(buf, got, PART - got)) > 0) got += n;
                     if (got == 0) break;
-                    if (cancelled.remove(id)) { o.put("error", "Stopped."); break; }
-                    if (store.nearlyFull()) { o.put("error", "Storage is nearly full: the page was stopped at " + chars + " characters."); break; }
+                    if (cancelled.remove(id)) { cut = true; err = "Stopped."; break; }
+                    if (store.nearlyFull()) { cut = true; err = "Storage is nearly full: the page was stopped at " + chars + " characters."; break; }
                     store.write(id, parts, buf, got);
                     parts++;
                     chars += got;
                     if (got < PART) break;
                 }
+            } catch (java.io.IOException io) {
+                cut = true;
+                err = "The connection ended before the page finished.";
             } finally {
                 try { r.close(); } catch (Throwable ignored) { }
                 c.disconnect();
                 live.remove(id);
             }
+            if (NcNet.bodyShort(code, range, expect, cin.n)) cut = true;
             o.put("parts", parts).put("chars", chars);
+            if (cut) o.put("truncated", true);
+            if (err != null) o.put("error", err);
             return;
         }
         throw new Exception("Too many redirects.");
+    }
+
+    /** Counts the bytes read so a short body can be told from a finished one. */
+    private static final class Counting extends java.io.FilterInputStream {
+        long n;
+        Counting(InputStream in) { super(in); }
+        @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+            int r = super.read(b, off, len);
+            if (r > 0) n += r;
+            return r;
+        }
+        @Override public int read() throws java.io.IOException {
+            int r = super.read();
+            if (r >= 0) n++;
+            return r;
+        }
     }
 
     static Charset charset(String type) {

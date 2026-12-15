@@ -572,8 +572,17 @@ function coreResult(rec) {
     let content = String(msg.content || "");
     if (Array.isArray(msg.tool_calls) && msg.tool_calls.length) {
       const blocks = window.MeridianTools ? MeridianTools.toBlocks(msg.tool_calls) : "";
-      const other = msg.tool_calls.map(function (t) { return (t && t.function && t.function.name) || ""; }).filter(function (n) { return n && !(window.MeridianTools && MeridianTools.names.indexOf(n) >= 0); });
-      content = (content.trim() ? content.trim() + "\n\n" : "") + blocks + (other.length ? (blocks ? "\n\n" : "") + "_The model asked for a tool Meridian does not have: " + other.join(", ") + "._" : "");
+      const bad = [];
+      if (window.MeridianTools) msg.tool_calls.forEach(function (t) {
+        const name = (t && t.function && t.function.name) || "tool";
+        const v = MeridianTools.validate(t);
+        if (!v.ok) bad.push(name + ": " + (v.errors || []).join("; "));
+      });
+      const unknown = bad.filter(function (s) { return /unknown tool/.test(s); });
+      const invalid = bad.filter(function (s) { return !/unknown tool/.test(s); });
+      content = (content.trim() ? content.trim() + "\n\n" : "") + blocks
+        + (invalid.length ? (blocks || content.trim() ? "\n\n" : "") + "_Not run: " + invalid.join("; ") + "._" : "")
+        + (unknown.length ? "\n\n_The model asked for a tool Meridian does not have: " + unknown.join(", ") + "._" : "");
     }
     /* 3.0.00: only thinking came back (the reply ran out inside the thinking) */
     if (!content.trim() && String(msg.reasoning_content || "").trim()) return { ok: false, thinkingOnly: true, message: "The model spent its reply tokens thinking and wrote no answer." };
@@ -929,6 +938,9 @@ async function sendMessage() {
   let failed = false;
   /* one answer from a seat; an error comes back as text with failed = true; repeated rules are taken out */
   let dead = false;
+  const toolRan = {};
+  let toolMiss = false;
+  let toolCap = false;
   const ask = async function (s2) {
     try {
       const t = await agentTurn(c.messages, s2); failed = false;
@@ -1088,6 +1100,45 @@ async function sendMessage() {
        contain it got the sum wrong (or skipped it), so the exact result is put under it, said plainly */
     reply = calcCheck(reply, ctx);
     if (i === 0 && !failed && !userStop && !heat) { try { const formatted = await formatSmallRole(text, reply); if (formatted) reply = formatted; } catch (e) {} }
+    /* A safe Me-mode command runs through the one Termux job and its output comes back into this same turn.
+       The model may ask for another safe command after it sees that output. Three commands is the limit for the turn
+       (the same cap as one reply). A command that needs a tap is left in the answer. It is not run, and the model
+       does not get a result for it. Past the limit, a further command stays in the answer for a tap. */
+    if (i === 0 && !failed && !userStop && !heat && X.me && !(ctx && ctx.web) && !(att && att.length) && typeof safeTermux === "function" && typeof toolExec === "function") {
+      let rounds = 0;
+      while (rounds < 3 && !userStop && !heat && !failed) {
+        const cmds = safeTermux(reply).filter(function (c) { return !toolRan[c]; });
+        const room = 3 - Object.keys(toolRan).length;
+        if (!cmds.length || room <= 0) { if (room <= 0 && cmds.length) toolCap = true; break; }
+        const batch = cmds.slice(0, room);
+        const lines = [];
+        let halted = false;
+        for (let k = 0; k < batch.length; k++) {
+          if (userStop || heat) { halted = true; break; }
+          live = { id: "", text: "", status: "Running " + batch[k].split("\n")[0].slice(0, 80), seat: seat.name }; paint();
+          const ran = await toolExec(batch[k], function () { return !!(userStop || heat); });
+          if (!ran || ran.stopped || userStop || heat) { halted = true; break; }
+          if (!ran.started) { notes.push(ran.why || "Termux did not take the job"); lines.push(batch[k] + " did not run: " + (ran.why || "Termux did not take the job")); break; }
+          toolRan[batch[k]] = 1;
+          lines.push("Output of `" + batch[k] + "` (exit " + ran.code + "):\n```\n" + (ran.out || "") + "\n```");
+        }
+        if (halted || userStop || heat) {
+          if (lines.length) { reply = lines.join("\n\n") + "\n\n" + (userStop ? "Stopped by you." : ("Stopped: " + (heat && heat.what || "heat"))); failed = false; }
+          else halt();
+          break;
+        }
+        if (!(lines.length && toolRan[batch[0]])) { if (lines.length) { reply = reply + "\n\n" + lines.join("\n\n"); toolMiss = true; } break; }
+        c.messages.push({ role: "assistant", content: reply, tool: true, ts: Date.now(), seat: seat.name });
+        c.messages.push({ role: "user", content: lines.join("\n\n") + "\nContinue with this output. Do not repeat a command that already returned.", tool: true, shown: "Tool result", ts: Date.now() });
+        turnPayload = { images: (turnPayload && turnPayload.images) || [], text: "" };
+        live = { id: "", text: "", status: "Reading the command's output…", seat: seat.name }; paint();
+        reply = await ask(seat);
+        rounds++;
+        if (halt()) break;
+      }
+      if (!toolCap && Object.keys(toolRan).length >= 3 && safeTermux(reply).some(function (c) { return !toolRan[c]; })) toolCap = true;
+      if (toolCap && !userStop && !heat) reply = String(reply).replace(/\s+$/, "") + "\n\n_Three commands already ran in this turn. Anything still in a command block waits for a tap._";
+    }
     live = null;
     const outBlock = contentBlocked(reply); if (outBlock) reply = outBlock;
     reply = String(reply).replace(new RegExp("^\\s*(" + (cfg.seats || []).map(function (x) { return String(x.name).replace(/[^\w ]/g, ""); }).filter(Boolean).join("|") + "):\\s*(?=\\S)"), "");
@@ -1110,16 +1161,22 @@ async function sendMessage() {
     const trainReply = String(enReply || shownReply).slice(0, 6000);   /* the answer as the model wrote it, before the mesh note */
     if (meshPick && i === 0 && notes.length && !failed && !heat) shownReply = "_" + notes.join("; ") + "; " + meshPick.m.name + " answered._\n\n" + shownReply;
     c.messages.push({ role: "assistant", content: shownReply, cmds: runCmds, open: lr ? lr.open.map(function (f) { return f.id; }) : [], learned: lr ? lr.saved.map(function (r) { return r.card.id; }) : [], ts: Date.now(), seat: seat.name, mesh: (meshPick && i === 0) ? "Mesh · " + meshPick.why : "", skills: i === 0 ? ctx.used : [], web: i === 0 ? ctx.sources : [], recipes: i === 0 ? (ctx.recipes || []) : [], route: i === 0 ? (ctx.route || null) : null, mind: i === 0 ? (ctx.mind || []) : [], examples: i === 0 ? (ctx.examples || []) : [], aurora: i === 0 ? (ctx.aurora || []) : [] });
-    if (i === 0 && !failed && !userStop && !heat) saveLessons(reply, text, (ctx.recipes || []).concat(ctx.used || []).filter(function (x) { return x !== "dictionary"; }));
+    if (i === 0 && !failed && !userStop && !heat && !toolMiss) saveLessons(reply, text, (ctx.recipes || []).concat(ctx.used || []).filter(function (x) { return x !== "dictionary"; }));
     if (enReply) c.messages[c.messages.length - 1].en = enReply;
     /* M3 under the answer: llama.cpp's own speed when the phone answered ("offline"), or "online" for a cloud model */
     if (!failed) { const lm = c.messages[c.messages.length - 1], lres = window.__lastRes; lm.net = window.__turnLocal ? "offline" : "online"; if (window.__turnLocal && lres && Number(lres.tps) > 0) lm.tps = Math.round(Number(lres.tps) * 10) / 10; }
     if (i === 0 && ctx.web && ctx.noCard && !outBlock && !failed && !userStop && !heat) saveWebCard(askText, enReply || shownReply, ctx, seat.name);
     c.updated = Date.now(); saveChats(chats); paint();
-    if (i === 0 && !failed && !outBlock && !userStop && !heat) meAuto = meAutoCmd(enReply || shownReply, ctx, att);
+    if (i === 0 && !failed && !outBlock && !userStop && !heat) {
+      const auto = meAutoCmd(enReply || shownReply, ctx, att);
+      const key = auto && typeof auto === "object" ? auto.cmd : auto;
+      const termuxAuto = typeof auto === "string" || (auto && auto.cmd && !auto.build && !/^write /.test(String(auto.label || "")));
+      if (toolCap && termuxAuto) { /* the fence stays; Run is a tap, not another automatic command */ }
+      else if (!(key && toolRan[key]) && !toolMiss) meAuto = auto;
+    }
     /* without Me mode a ```build block is offered (the owner confirms); text from a page or a file never starts one */
     if (i === 0 && !failed && !outBlock && !userStop && !heat && !X.me && !(ctx && ctx.web) && !(att && att.length)) buildAsk = buildJob(enReply || shownReply);
-    if (i === 0 && !failed && !outBlock && !heat && !userStop) trainLog({ t: Date.now(), role: curRole, model: meshPick ? meshPick.m.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") });
+    if (i === 0 && !failed && !outBlock && !heat && !userStop && !toolMiss) trainLog({ t: Date.now(), role: curRole, model: meshPick ? meshPick.m.name : seat.name, prompt: String(askText).slice(0, 4000), reply: trainReply, outcome: (/^Output of `/.test(askText) || meAuto ? null : "unknown") });
     /* Teacher in the background: a local answer to the owner's own question (runs judge commands, so not those) */
     if (i === 0 && !failed && !outBlock && !heat && !userStop && !meAuto && !/^Output of `/.test(askText) && (meshPick || seat.mode === "local" || seat.id === "localqwen")) teacherBackground(curRole, String(askText).slice(0, 4000), trainReply);
   }

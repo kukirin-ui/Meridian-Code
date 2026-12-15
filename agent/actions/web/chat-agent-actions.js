@@ -151,6 +151,43 @@ function meSafe(cmd) {
   });
 }
 function meHold(cmd) { return ME_HOLD.test(String(cmd || "")) || !meSafe(cmd); }
+/* The same Termux job as Run. A command that needs a tap is not started here.
+   The caller waits for the real exit. A stop cancels the job. An empty id is not a result. */
+function toolExec(cmd, stop) {
+  const j = jobStart(String(cmd || ""), true);
+  if (!j || !j.id) return Promise.resolve({ started: false, stopped: false, code: null, out: "", why: typeof termuxWhy === "function" ? (termuxWhy(j && j.r) || "Termux did not take the job") : "Termux did not take the job" });
+  return new Promise(function (resolve) {
+    let n = 0;
+    const t = setInterval(function () {
+      n++;
+      const halt = (typeof userStop !== "undefined" && userStop) || (typeof stop === "function" && stop());
+      if (halt) { clearInterval(t); jobCancel(j.id); resolve({ started: true, stopped: true, code: 143, out: "", why: "Stopped by you." }); return; }
+      const st = jobStatusOf(j.id);
+      if (st && st.lost) { clearInterval(t); resolve({ started: false, stopped: false, code: null, out: "", why: "That job is no longer running in this chat." }); return; }
+      if ((!st || !st.done) && n < 240) return;
+      clearInterval(t);
+      if (!st || !st.done) { jobCancel(j.id); resolve({ started: false, stopped: false, code: null, out: "", why: "Termux did not answer within 2 minutes" }); return; }
+      if (st.stopped) { resolve({ started: true, stopped: true, code: st.code, out: String(st.out || "").slice(-6000), why: "Stopped by you." }); return; }
+      const raw = String(st.out || "");
+      if (/Meridian Core is needed|Meridian Core did not take the request/.test(raw)) {
+        resolve({ started: false, stopped: false, code: null, out: "", why: raw.replace(/\nexit .*$/, "").trim() || "Meridian Core did not take the job" });
+        return;
+      }
+      resolve({ started: true, stopped: false, code: st.code, out: raw.slice(-6000), why: "" });
+    }, 500);
+  });
+}
+function safeTermux(reply) {
+  const out = [], seen = {}, re = /```termux[ \t]*\n([\s\S]*?)```/gi;
+  let m;
+  while ((m = re.exec(String(reply || "")))) {
+    const c = String(m[1] || "").trim();
+    if (!c || seen[c] || meHold(c)) continue;
+    seen[c] = 1; out.push(c);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
 function meLog(cmd, how) {
   try { const k = "meridian-chat-melog", a = JSON.parse(localStorage.getItem(k) || "[]"); a.push({ t: Date.now(), cmd: String(cmd).slice(0, 2000), how: how }); localStorage.setItem(k, JSON.stringify(a.slice(-300))); } catch (e) { }
 }

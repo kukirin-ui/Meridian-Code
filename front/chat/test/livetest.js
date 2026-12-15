@@ -361,7 +361,150 @@ function poll(lines) {
   for (let i = 0; i < 30; i++) await turn();
   ok(a.run("__sent && __sent.asks") === 1 && a.run("__sent.loads") === 1 && /I do not know/.test(String(a.run("__sent && __sent.text"))) && /did not start/.test(String(a.run("__sent && __sent.text"))),
     "a bigger model that does not start leaves the answer the smaller one already gave", a.run("JSON.stringify(__sent)"));
-  a.run("agentTurn = __oldAsk; webBlock = __oldWeb;");
+
+  function toolSeat() {
+    a.run("window.__jobs = []; window.__cancels = 0; window.__asks = 0; window.__jobMode = 'ok'; window.__onHeat = null; window.__replies = null;"
+      + "window.MeridianJobs = { available: function () { return true; }, cancel: function () { __cancels++; return Promise.resolve({ ok: true }); },"
+      + " run: function (kind, body, o) { __jobs.push(String(body && body.script || ''));"
+      + " if (o && o.onStart) o.onStart('c' + __jobs.length);"
+      + " if (__jobMode === 'hang') return new Promise(function () {});"
+      + " if (__jobMode === 'heat') { if (__onHeat) __onHeat({ what: 'CPU', t: 91, lim: 80 }); return new Promise(function () {}); }"
+      + " if (__jobMode === 'empty') return Promise.resolve({ ok: true, code: 0, text: '' });"
+      + " if (__jobMode === 'fail') return Promise.resolve({ ok: true, code: 1, text: 'no such file' });"
+      + " if (__jobMode === 'stop') { userStop = true; return new Promise(function () {}); }"
+      + " if (__jobMode === 'core') return Promise.resolve({ ok: false, text: '', code: 0, err: 'Meridian Core did not take the request.' });"
+      + " return Promise.resolve({ ok: true, code: 0, text: 'hello-from-termux' }); } };"
+      + "agentTurn = function () { __asks++; var list = window.__replies; return Promise.resolve(list && list.length ? (list[__asks - 1] || 'The command output is in the answer.') : (__asks === 1 ? __first : 'The command output is in the answer.')); };"
+      + "X.choice = 'online'; X.mesh.on = false; X.web = 'off'; X.me = true; cfg.vpnOnly = false;"
+      + "cfg.seats = [{ id: 's1', name: 'Online', mode: 'online', provider: 'groq', model: 'm', stay: false }]; cfg.activeSeat = 's1';"
+      + "chats = []; view = { name: 'room', id: '' }; busy = false; pendingAtt = []; userStop = false; meAuto = null; meChain = 0;");
+  }
+  async function sendTool(first, turns) {
+    a.run("window.__first = " + JSON.stringify(first) + "; draft = 'Run the safe check.'; window.__sent = null;"
+      + "sendMessage().then(function () { var c = chats[0]; var msgs = c && c.messages || [];"
+      + " __sent = { asks: __asks, jobs: __jobs.slice(), cancels: __cancels, texts: msgs.map(function (m) { return m.role + ':' + String(m.content).slice(0, 240); }),"
+      + " tools: msgs.filter(function (m) { return m.tool; }).length }; }, function (e) { __sent = { err: String(e && e.message || e) }; });");
+    for (let i = 0; i < (turns || 40); i++) await turn();
+  }
+
+  toolSeat();
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 2 && a.run("__sent.jobs.length") === 1 && a.run("__sent.jobs[0]") === "echo hi"
+    && a.run("__sent.tools") === 2 && /hello-from-termux/.test(String(a.run("__sent.texts.join('\\n')")))
+    && /The command output is in the answer/.test(String(a.run("__sent.texts.join('\\n')"))),
+    "a safe command runs in the same turn and its output is what the model answers from", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("window.__jobMode = 'empty';");
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 2 && /exit 0/.test(String(a.run("__sent.texts.join('\\n')"))) && a.run("__sent.jobs.length") === 1,
+    "an empty command result is a real exit 0, not a missing run", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("window.__jobMode = 'fail';");
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 2 && /exit 1/.test(String(a.run("__sent.texts.join('\\n')"))) && /no such file/.test(String(a.run("__sent.texts.join('\\n')"))),
+    "a non-zero exit is returned to the model and is not called a success by silence", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  await sendTool("```termux\necho one\n```\n\n```termux\necho two\n```");
+  ok(a.run("__sent && __sent.asks") === 2 && a.run("__sent.jobs.length") === 2 && a.run("__sent.jobs[0]") === "echo one" && a.run("__sent.jobs[1]") === "echo two",
+    "two safe commands in one reply both run before the model continues", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("window.__lessons = 0; window.__trains = 0; saveLessons = function () { __lessons++; }; trainLog = function () { __trains++; };");
+  await sendTool("```termux\nrm notes.txt\n```");
+  ok(a.run("__sent && __sent.asks") === 1 && a.run("__sent.jobs.length") === 0 && /rm notes\.txt/.test(String(a.run("__sent.texts.join('\\n')")))
+    && !/exit /.test(String(a.run("__sent.texts.join('\\n')"))) && a.run("__lessons") === 1,
+    "a command that needs a tap is left in the answer and is not run", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("window.__lessons = 0; window.__trains = 0; saveLessons = function () { __lessons++; }; trainLog = function () { __trains++; };"
+    + "MeridianJobs.available = function () { return false; }; window.MeridianPhone = window.MeridianPhone || {}; MeridianPhone.startJob = function () { return 'missing'; };");
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 1 && a.run("__jobs.length") === 0 && /did not run/.test(String(a.run("__sent.texts.join('\\n')"))) && a.run("__lessons") === 0 && a.run("__trains") === 0,
+    "Termux not taking the job is not a result, a lesson or a training row", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("window.__jobMode = 'stop';");
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 1 && a.run("__sent.text") == null && a.run("__sent.texts.join('\\n')") === "user:Run the safe check.\nassistant:Stopped by you." && a.run("__cancels") >= 1,
+    "Stop during a command cancels it and does not ask the model again", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("X.mesh.on = true; X.mesh.lock = ''; X.mesh.loaded = 'small'; X.mesh.phase = 'running';"
+    + "X.mesh.models = [{ id: 'small', name: 'Small', file: 'small.gguf', on: true, params: 2, jobs: [1, 2, 3, 4] }];"
+    + "var p = pipeState(); p.helper = ''; p.up.helper = ''; p.fixer = ''; p.up.fixer = '';"
+    + "meshLoad = function () { return Promise.resolve({ ok: true }); };"
+    + "var phone = MeridianPage.need('chat.phonepage'); phone.guardStart = function (fn) { __onHeat = fn; }; phone.guardStop = function () {};"
+    + "window.__jobMode = 'heat';");
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 1 && /Stopped: CPU/.test(String(a.run("__sent.texts.join('\\n')"))) && a.run("__cancels") >= 1 && a.run("__sent.jobs.length") === 1,
+    "Heat Guard during a command stops the turn and cancels the job", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("window.__jobMode = 'hang'; window.__lost = null; toolExec('echo hi').then(function (r) { __lost = r; }); JOBS.live = {}; JOBS.cur = 0;");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__lost && __lost.started") === false && /no longer running/.test(String(a.run("__lost && __lost.why"))),
+    "a job that is no longer this chat's is not reported as finished", a.run("JSON.stringify(__lost)"));
+
+  toolSeat();
+  a.run("window.__jobMode = 'hang'; window.__late = null; toolExec('echo hi').then(function (r) { __late = r; });");
+  for (let i = 0; i < 250; i++) await turn();
+  ok(a.run("__late && __late.started") === false && /2 minutes/.test(String(a.run("__late && __late.why"))) && a.run("__cancels") >= 1,
+    "a command that never answers is cancelled and is not a result", a.run("JSON.stringify(__late)"));
+
+  toolSeat();
+  a.run("window.__replies = ['```termux\\necho one\\n```', '```termux\\necho two\\n```', 'Both commands finished.'];");
+  await sendTool("```termux\necho one\n```", 60);
+  ok(a.run("__sent && __sent.asks") === 3 && a.run("__sent.jobs.length") === 2 && a.run("__sent.jobs[0]") === "echo one" && a.run("__sent.jobs[1]") === "echo two"
+    && /Both commands finished/.test(String(a.run("__sent.texts.join('\\n')"))),
+    "a later reply can ask for another command in the same turn", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("window.__replies = ['```termux\\necho 1\\n```', '```termux\\necho 2\\n```', '```termux\\necho 3\\n```', '```termux\\necho 4\\n```', 'should not be asked'];");
+  await sendTool("```termux\necho 1\n```", 80);
+  ok(a.run("__sent && __sent.asks") === 4 && a.run("__sent.jobs.length") === 3 && a.run("__sent.jobs.join('|')") === "echo 1|echo 2|echo 3"
+    && /waits for a tap/.test(String(a.run("__sent.texts.join('\\n')"))) && String(a.run("__sent.texts.join('\\n')")).indexOf("should not be asked") < 0,
+    "three commands is the limit; a fourth is not started", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("agentTurn = function () { __asks++; userStop = true; return Promise.resolve(__first); };");
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 1 && a.run("__sent.jobs.length") === 0 && /Stopped by you/.test(String(a.run("__sent.texts.join('\\n')"))) && !/exit /.test(String(a.run("__sent.texts.join('\\n')"))),
+    "Stop before a command runs does not start it", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("agentTurn = function () { __asks++; if (__asks >= 2) userStop = true; return Promise.resolve(__asks === 1 ? __first : 'should not remain'); };");
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 2 && a.run("__sent.jobs.length") === 1 && /hello-from-termux/.test(String(a.run("__sent.texts.join('\\n')")))
+    && /Stopped by you/.test(String(a.run("__sent.texts.join('\\n')"))) && String(a.run("__sent.texts.join('\\n')")).indexOf("should not remain") < 0,
+    "Stop after a command finished keeps the output and does not keep the next answer", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("window.__jobMode = 'core'; window.__lessons = 0; window.__trains = 0; saveLessons = function () { __lessons++; }; trainLog = function () { __trains++; };");
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 1 && /did not run/.test(String(a.run("__sent.texts.join('\\n')"))) && /did not take the request/.test(String(a.run("__sent.texts.join('\\n')")))
+    && a.run("__lessons") === 0 && a.run("__trains") === 0,
+    "Core refusing the job is not a result, a lesson or a training row", a.run("JSON.stringify(__sent)"));
+
+  toolSeat();
+  a.run("try { Object.defineProperty(document, 'hidden', { configurable: true, get: function () { return true; } }); } catch (e) {}");
+  await sendTool("```termux\necho hi\n```");
+  ok(a.run("__sent && __sent.asks") === 2 && a.run("__sent.jobs.length") === 1 && /hello-from-termux/.test(String(a.run("__sent.texts.join('\\n')"))) && a.run("__cancels") === 0,
+    "hiding Chat does not cancel a command or drop its result", a.run("JSON.stringify(__sent)"));
+
+  const badCall = JSON.stringify({ choices: [{ message: { role: "assistant", content: "", tool_calls: [
+    { type: "function", function: { name: "run_command", arguments: "{bad" } },
+    { type: "function", function: { name: "explode", arguments: "{}" } },
+    { type: "function", function: { name: "run_command", arguments: "{\"command\":\"echo ok\"}" } }
+  ] } }] });
+  a.run("window.__core = coreResult({ state: 'done', text: " + JSON.stringify(badCall) + ", code: 200 });");
+  ok(a.run("__core && __core.ok") === true && /Not run:/.test(String(a.run("__core && __core.content"))) && /unknown tool/.test(String(a.run("__core && __core.content")))
+    && /```termux\necho ok\n```/.test(String(a.run("__core && __core.content"))) && !/```termux\n\{bad/.test(String(a.run("__core && __core.content"))),
+    "invalid tool arguments and an unknown tool are not run; a valid command becomes the one block", a.run("JSON.stringify(__core)"));
+
+  a.run("agentTurn = __oldAsk; webBlock = __oldWeb; X.me = false;");
 
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);

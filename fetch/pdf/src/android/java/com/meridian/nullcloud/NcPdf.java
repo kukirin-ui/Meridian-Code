@@ -20,6 +20,7 @@ final class NcPdf {
         String text = "";
         int pages;
         String error;
+        boolean truncated;
     }
 
     static String[] meta(Context ctx, Uri u) {
@@ -50,29 +51,51 @@ final class NcPdf {
         }
         ParcelFileDescriptor fd = null;
         PdfRenderer pr = null;
+        StringBuilder sb = new StringBuilder();
+        boolean cut = false;
         try {
             fd = f != null ? ParcelFileDescriptor.open(f, 0x10000000) : ctx.getContentResolver().openFileDescriptor(u, "r");
             pr = new PdfRenderer(fd);
             int n = pr.getPageCount();
             r.pages = n;
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < n && i < MAX_PAGES && sb.length() < MAX_CHARS; i++) {
+            int last = Math.min(n, MAX_PAGES);
+            for (int i = 0; i < last && !cut; i++) {
+                if (sb.length() >= MAX_CHARS) { cut = true; break; }
                 PdfRenderer.Page pg = pr.openPage(i);
                 try {
                     List<PdfPageTextContent> parts = pg.getTextContents();
                     if (parts != null) for (PdfPageTextContent t : parts) {
                         String s = t.getText();
-                        if (s != null && s.length() > 0) sb.append(s).append('\n');
+                        if (s == null || s.length() == 0) continue;
+                        int room = MAX_CHARS - sb.length();
+                        if (room <= 0 || s.length() > room) {
+                            if (room > 0) sb.append(s, 0, room);
+                            cut = true;
+                            break;
+                        }
+                        sb.append(s);
+                        if (sb.length() < MAX_CHARS) sb.append('\n');
                     }
                 } finally {
                     pg.close();
                 }
-                sb.append('\n');
+                if (cut) break;
+                if (sb.length() < MAX_CHARS) sb.append('\n');
             }
+            if (n > MAX_PAGES) cut = true;
             r.text = sb.length() > MAX_CHARS ? sb.substring(0, MAX_CHARS) : sb.toString();
-            if (r.text.trim().length() < 20) r.error = "This PDF has no readable text (it may be scanned images).";
+            if (sb.length() > MAX_CHARS) cut = true;
+            r.truncated = cut;
+            if (!r.truncated && r.text.trim().length() < 20) r.error = "This PDF has no readable text (it may be scanned images).";
         } catch (Throwable t) {
-            r.error = "Could not read that PDF.";
+            String partial = sb.length() > MAX_CHARS ? sb.substring(0, MAX_CHARS) : sb.toString();
+            if (partial.trim().length() >= 20) {
+                r.text = partial;
+                r.truncated = true;
+                r.error = "Could not finish reading that PDF. The text kept here is incomplete.";
+            } else {
+                r.error = "Could not read that PDF.";
+            }
         } finally {
             if (pr != null) try { pr.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             if (fd != null) try { fd.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }

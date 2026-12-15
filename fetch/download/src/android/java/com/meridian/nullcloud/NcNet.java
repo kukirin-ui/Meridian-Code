@@ -24,6 +24,7 @@ final class NcNet {
         String type = "";
         String body = "";
         File pdfFile;
+        boolean truncated;
     }
 
     static boolean isLocal(String u) {
@@ -53,16 +54,46 @@ final class NcNet {
         }
     }
 
+    /** True when the body is not the whole resource. A 206 is partial unless Content-Range is the entire
+        representation (RFC 9110 §15.3.7: Content-Length on a 206 is the part, not the whole). A Content-Length
+        that is still present and larger than the bytes read is a short body. Android's HttpURLConnection clears
+        Content-Length when it decompresses gzip, so a missing length is not treated as a short body. */
+    static boolean bodyShort(int code, String range, long expect, long got) {
+        if (code == 206) {
+            if (range == null) return true;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)bytes\\s+(\\d+)-(\\d+)/(\\d+)").matcher(range);
+            if (!m.find()) return true;
+            long start = Long.parseLong(m.group(1));
+            long end = Long.parseLong(m.group(2));
+            long total = Long.parseLong(m.group(3));
+            return !(start == 0 && end + 1 == total && got >= total);
+        }
+        return expect > 0 && got < expect;
+    }
+
     static byte[] readAll(InputStream in, int max) throws Exception {
+        return readCap(in, max).data;
+    }
+
+    /** Reads at most max bytes. truncated is true only when another byte was still available. */
+    static final class Cap {
+        byte[] data = new byte[0];
+        boolean truncated;
+    }
+
+    static Cap readCap(InputStream in, int max) throws Exception {
+        Cap cap = new Cap();
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         byte[] buf = new byte[16384];
         int n;
         while ((n = in.read(buf)) > 0) {
-            bo.write(buf, 0, Math.min(n, Math.max(0, max - bo.size())));
-            if (bo.size() >= max) break;
+            int room = max - bo.size();
+            if (room <= 0 || n > room) { cap.truncated = true; if (room > 0) bo.write(buf, 0, room); break; }
+            bo.write(buf, 0, n);
         }
         in.close();
-        return bo.toByteArray();
+        cap.data = bo.toByteArray();
+        return cap;
     }
 
     /** True when every address the host resolves to is on the public internet: not this phone, the local network, a
@@ -108,6 +139,8 @@ final class NcNet {
             p.url = u;
             String type = c.getContentType();
             p.type = type == null ? "" : type.toLowerCase();
+            long expect = c.getContentLengthLong();
+            String range = c.getHeaderField("Content-Range");
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
             if (in == null) { c.disconnect(); return p; }
             boolean pdf = p.type.contains("application/pdf") || (p.type.contains("octet-stream") && u.toLowerCase().contains(".pdf"));
@@ -116,19 +149,34 @@ final class NcNet {
                 FileOutputStream fo = new FileOutputStream(f);
                 byte[] buf = new byte[65536];
                 int n;
-                while ((n = in.read(buf)) > 0) {
-                    fo.write(buf, 0, n);
-                    if (f.getUsableSpace() < RESERVE) break;
+                boolean cut = false;
+                long got = 0;
+                try {
+                    while ((n = in.read(buf)) > 0) {
+                        fo.write(buf, 0, n);
+                        got += n;
+                        if (f.getUsableSpace() < RESERVE) { cut = true; break; }
+                    }
+                } catch (java.io.IOException io) {
+                    cut = true;
                 }
                 fo.close();
                 in.close();
                 c.disconnect();
                 p.pdfFile = f;
+                p.truncated = cut || bodyShort(code, range, expect, got);
                 return p;
             }
-            byte[] raw = readAll(in, MAX_HTML);
+            Cap raw;
+            try {
+                raw = readCap(in, MAX_HTML);
+            } catch (java.io.IOException io) {
+                raw = new Cap();
+                raw.truncated = true;
+            }
             c.disconnect();
-            p.body = decode(raw, p.type);
+            p.body = decode(raw.data, p.type);
+            p.truncated = raw.truncated || bodyShort(code, range, expect, raw.data.length);
             return p;
         }
         throw new Exception("Too many redirects.");
