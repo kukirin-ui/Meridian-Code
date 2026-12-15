@@ -56,7 +56,15 @@ Auto-tweak and the search-model sweep run through `MeridianLive.run`. A job that
 
 Checked: `front/chat/test/livetest.js` (no answer, exit 1, exit 0).
 
-## This unit — the load holds the port (`3ef8de61` follow-up)
+## This unit — start.sh does not KILL a reused pid (`8fc81684` follow-up)
+
+`start.sh` waited with `kill -0` and then sent `KILL`. Signal 0 only means some process holds the number ([kill(2)](https://man7.org/linux/man-pages/man2/kill.2.html)). A pid can be reused after the old server exits ([Stack Overflow, 2024](https://stackoverflow.com/questions/78719974/how-to-avoid-races-with-process-ids-when-reading-proc)).
+
+`pidfd_open` would close that race, but Termux's `pkill` dies with `SIGSYS` when procps calls it, because Android's seccomp blocks the syscall ([termux/termux-packages#31800](https://github.com/termux/termux-packages/issues/31800), 2026-09-21). A second native stop path is not added. The same command-line check as `stop.sh` runs before `TERM` and before `KILL`. The health wait uses that check too, so a reused pid is not treated as a server that is still loading. The gap between the read and the signal stays.
+
+Checked: `engine/start-port/test/killtest.js` (reused pid is not KILL'd, a missing command line is not signalled, the same server is KILL'd). `sh -n` on `start.sh`. The phone's `start.sh` and the Gradle start-port test were not run.
+
+## This unit — the load holds the port (`8fc81684`)
 
 Core starts a port (`MeridianEngine.start` asks Core's wake, or the same `start.sh` when Core is absent). `X.mesh.loaded` is only Chat's memory of the last `READY`. It is not the process.
 
@@ -71,6 +79,8 @@ Not run on a phone: Core's wake, a real `start.sh`, Gaming, Parallel and NullClo
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
+
 
 
 

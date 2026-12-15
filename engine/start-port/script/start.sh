@@ -56,10 +56,29 @@ MOE=""; if [ "$ROLE" = chat ] && [ "$NGL" != 0 ] && head -c 64000000 "$MODEL" 2>
 fi
 X=$(set -f; echo -m "$MODEL" -c "$CTX" -t "$THREADS" -ngl "$NGL" $RF $MOE $LF $SF $ARGS --host 127.0.0.1 --port "$PORT")
 fi
-# a model server is a process named llama-server or litert-server (litert-server.py names itself)
-OLD=""; for p in $(pgrep -x 'llama-server|litert-server'); do C=$(tr "\0" " " < /proc/$p/cmdline 2>/dev/null); case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X ") curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac; done
-for p in $OLD; do kill "$p" 2>/dev/null; done
-for p in $OLD; do i=0; while kill -0 "$p" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done; kill -9 "$p" 2>/dev/null; done
+# a model server is a process named llama-server or litert-server (litert-server.py names itself).
+# kill -0 is not used on the old pid. It only says some process holds that number (kill(2), signal 0).
+# pidfd_open is not used: Termux's procps pkill dies with SIGSYS because Android blocks that syscall
+# (termux/termux-packages#31800, 2026-09-21). Before TERM and before KILL, the command line must still
+# be that server on this port. A reused pid fails the check and is not signalled. The gap between the
+# read and the signal remains, the same as engine/stop-port.
+PROC="${MERIDIAN_PROC:-/proc}"
+same() {
+  p=$1
+  case "$p" in ''|*[!0-9]*) return 1;; esac
+  [ -r "$PROC/$p/cmdline" ] || return 1
+  cmd=$(tr "\0" " " < "$PROC/$p/cmdline" 2>/dev/null) || return 1
+  case "$cmd" in *llama-server*|*litert-server*) ;; *) return 1;; esac
+  echo "$cmd" | grep -q -- "--port $PORT " || return 1
+}
+OLD=""
+for p in $(pgrep -x 'llama-server|litert-server'); do
+  [ -r "$PROC/$p/cmdline" ] || continue
+  C=$(tr "\0" " " < "$PROC/$p/cmdline" 2>/dev/null) || continue
+  case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X ") curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac
+done
+for p in $OLD; do same "$p" && env kill "$p" 2>/dev/null; done
+for p in $OLD; do i=0; while same "$p" && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done; same "$p" && env kill -9 "$p" 2>/dev/null; done
 TS=""; [ -n "$CORES" ] && command -v taskset >/dev/null 2>&1 && TS="taskset -c $CORES"
 termux-wake-lock 2>/dev/null
 set -f
@@ -89,10 +108,10 @@ while [ $i -lt "$WAIT" ]; do
     fi
     echo "READY $PORT ${N:-?}"; exit 0
   fi
-  kill -0 "$S" 2>/dev/null || break
+  same "$S" || break
   sleep 1; i=$((i+1))
 done
-kill -0 "$S" 2>/dev/null && { echo "SLOW $PORT"; exit 2; }
+same "$S" && { echo "SLOW $PORT"; exit 2; }
 B=$(grep -m1 -oE "invalid argument: [^ ]+|handling argument .[^ ]+|unknown argument: [^ ]+" "$L" | grep -oE -- "-[-A-Za-z0-9]+" | tail -n 1)
 tail -n 12 "$L"
 [ -n "$B" ] && { echo "BADFLAG $B"; exit 4; }
