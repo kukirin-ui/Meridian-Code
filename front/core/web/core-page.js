@@ -646,7 +646,7 @@
       return kindOf(it.id) === "termux" || it.id === "termux:api";
     });
     var h = box("Termux setup",
-      '<div class="u-note">Core currently exposes Termux installation and setup checks here. A direct linked-Termux handshake and job controls are not yet exposed by CoreActivity. Wireless debugging under Security is a separate ADB connection.</div>'
+      '<div class="u-note">Core exposes Termux installation and setup checks here. Core's worker can run Termux jobs submitted by suite apps, but this page does not yet expose the linked-Termux handshake or job controls. Wireless debugging under Security is a separate ADB connection.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>' + (tx.busy ? "Setting up…" : "Set up / check Termux") + '</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>'));
     if (s.gate && s.gate.id && (s.gate.id.indexOf("termux") === 0 || s.gate.id === "permission")) {
       h += gateRow(s.gate);
@@ -663,7 +663,7 @@
         return TW().row(label, state, acts);
       }).join(""));
     }
-    h += box("Connection status", kv([["Termux installer", "Available"], ["Linked Termux handshake", "Not wired in Core yet"], ["Termux job controls", "Not exposed in Core yet"], ["ADB wireless debugging", "Separate · Security"]]));
+    h += box("Connection status", kv([["Termux installer", "Available"], ["Suite Termux job worker", "Core service"], ["Linked-Termux controls", "Not exposed in Core yet"], ["ADB wireless debugging", "Separate · Security"]]));
     if (note) h += TW().pre(note);
     return h;
   }
