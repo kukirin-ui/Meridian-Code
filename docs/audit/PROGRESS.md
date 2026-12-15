@@ -255,9 +255,17 @@ Labs practice cases, `oneCase` in [meridian-android-gen.js](lab/lab/web/meridian
 
 Checked here, not on a phone: `node /tmp/run-cjs.cjs fixer/code/test/forgelearntest.js` (refused, all taken, one of two, no Core). `node /tmp/run-cjs.cjs lab/lab/test/gencardtest.js` (a fixed vibrator case whose put returns disk full is not "kept"; the same seed whose put returns an id is). GitHub Actions was not run.
 
-Read and not changed. Codegen `runCode` returns the Sandbox's ok. The note says the tests passed in the Sandbox. It does not say Core kept the reward. Forge build evidence counts library ids from `putCards`, and a queued put has no id, so it is not called kept. Labs `toCore` sets `run.core` from the episode only. The test screen's PASS and FAIL are the test results. It does not say each outcome was recorded. Doctor `maybeFinish` tells Chat the area checks, not that every step exited 0. A failed step stays in the log as failed. That headline was left. Recipes already refuse an unaccepted proof (`716591b6`).
+## This unit — a failed Doctor step is not "fixed"
+
+Parallel's plan result is the boolean Chat and NullCloud print as "fixed" or "Parallel fixed it." `maybeFinish` in [meridian-doctor.js](fixer/flow/web/meridian-doctor.js) sent that boolean from the area checks alone. A step could exit 1, the log kept the ✗, and the headline was still fixed once the same checks passed. A failed check did the same when the area had already been OK.
+
+The headline is now false when a step in this plan failed, and the text says the checks pass and a step did not. A step that exits 0 and whose checks then pass is still "fixed it". Skipping when the checks already pass is still OK: nothing failed. A step that ran and left the problem in place is still not fixed.
+
+Checked here, not on a phone: `node /tmp/run-cjs.cjs fixer/flow/test/doctorexittest.js` (no exit line, exit 1, exit 0, no answer; a failed step whose checks then pass is not fixed; a step that exits 0 and whose checks pass is; a failed check is not fixed because the area was already OK; a skip while the checks pass stays OK). GitHub Actions was not run.
+
+Closed, not a lie, not changed. Codegen `runCode` returns the Sandbox's ok, and the note says the tests passed in the Sandbox. It does not say Core kept the reward. Forge build evidence counts library ids from `putCards`. A queued put has no id, so it is not called kept. A refusal that still carried an id was not seen. Labs `toCore` sets `run.core` from the episode only. The test screen's PASS and FAIL are the test results. It does not say each outcome was recorded. Recipes already refuse an unaccepted proof (`716591b6`). That is the end of the Fixer and Lab paths this review opened. It is not a sign-off of either app.
 
 ## Not done
 
-Chat, NullCloud, Gaming, Parallel, and Core stay open: this file's units are the paths that were read, not a sign-off of an app. Fixer and Lab are the same. The five unsigned APKs wait. Nothing in this unit was run on a phone. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. The preview-licence hash was not re-checked against sdkmanager.
+Chat, NullCloud, Gaming, Parallel, and Core stay open: this file's units are the paths that were read, not a sign-off of an app. Fixer and Lab are the same. The paths named above are closed. The five unsigned APKs wait. Nothing in this unit was run on a phone. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. The preview-licence hash was not re-checked against sdkmanager.
 
