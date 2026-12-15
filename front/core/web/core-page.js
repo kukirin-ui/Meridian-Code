@@ -646,7 +646,7 @@
       return kindOf(it.id) === "termux" || it.id === "termux:api";
     });
     var h = box("Termux setup",
-      '<div class="u-note">Termux is managed through Core\'s Termux setup and job services. Wireless debugging under Security is a separate ADB connection, not the Termux connection.</div>'
+      '<div class="u-note">Core currently exposes Termux installation and setup checks here. A direct linked-Termux handshake and job controls are not yet exposed by CoreActivity. Wireless debugging under Security is a separate ADB connection.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>' + (tx.busy ? "Setting up…" : "Set up / check Termux") + '</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>'));
     if (s.gate && s.gate.id && (s.gate.id.indexOf("termux") === 0 || s.gate.id === "permission")) {
       h += gateRow(s.gate);
