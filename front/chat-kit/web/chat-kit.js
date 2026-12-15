@@ -76,6 +76,56 @@ const MAIN_PORT = 8080;
    running), Termux (the models) or the keyboard. "am kill-all" also ended the family's own pages in the background. */
 const ROLES = { helper: { port: rolePort("helper", 8081), log: "~/.meridian/llama-helper.log", title: "Helper · classify and help · any size", n: 2 }, judge: { port: rolePort("judge", 8082), log: "~/.meridian/llama-judge.log", title: "Judge · format and judge · any size", n: 3 } };
 const ROLE_KEYS = ["helper", "judge"];
+/* one removal at a time. The list changes only after every server of that model has stopped. */
+var meshDropId = "";
+function meshBusy() {
+  if (!meshDropId) return "";
+  const m = (X.mesh && X.mesh.models || []).find(function (x) { return x.id === meshDropId; });
+  return (m ? m.name : "A model") + " is being removed. Wait until that finishes.";
+}
+function meshDrop(m) {
+  if (!m || !(X.mesh && X.mesh.models || []).some(function (x) { return x.id === m.id; })) return Promise.resolve({ ok: false, why: "That model is not in the list." });
+  if (meshDropId) return Promise.resolve({ ok: false, why: meshBusy() });
+  meshDropId = m.id;
+  const p = pipeState();
+  const roles = ROLE_KEYS.filter(function (r) { return p.up[r] === m.id; });
+  const stopped = [], still = [];
+  let chain = Promise.resolve(true);
+  roles.forEach(function (r) {
+    chain = chain.then(function (prev) {
+      if (prev === false) { still.push(r); return false; }
+      return roleStop(r).then(function (ok) {
+        if (ok === false) { still.push(r); return false; }
+        stopped.push(r); return true;
+      });
+    });
+  });
+  return chain.then(function (ok) {
+    if (ok !== false && X.mesh && X.mesh.loaded === m.id) {
+      return termuxRun(killPort(MAIN_PORT), 40).then(function (res) {
+        if (!portStopResult(MAIN_PORT, res && res.out).gone) { still.push("fixer"); return false; }
+        X.mesh.loaded = ""; stopped.push("fixer"); return true;
+      });
+    }
+    return ok !== false;
+  }).then(function (ok) {
+    meshDropId = "";
+    if (ok === false) {
+      saveX(); chatFire("engine"); if (typeof paint === "function") paint();
+      const who = still.length ? still.join(" and ") : "the server";
+      return { ok: false, partial: stopped.length > 0, stopped: stopped.slice(), still: still.slice(), why: m.name + " was not removed. " + who + " is still running it." };
+    }
+    const i = X.mesh.models.findIndex(function (x) { return x.id === m.id; });
+    if (i >= 0) X.mesh.models.splice(i, 1);
+    if (X.mesh.lock === m.id) X.mesh.lock = "";
+    if (X.mesh.loaded === m.id) X.mesh.loaded = "";
+    ["fixer", "helper", "judge"].forEach(function (k) { if (p[k] === m.id) p[k] = ""; });
+    if (typeof chats !== "undefined") chats.forEach(function (c) { if (c.meshOn) delete c.meshOn[m.id]; });
+    if (typeof saveChats === "function" && typeof chats !== "undefined") saveChats(chats);
+    saveX(); chatFire("engine"); chatFire("ports"); if (typeof paint === "function") paint();
+    return { ok: true, partial: false, stopped: stopped.slice(), still: [], why: m.name + " was removed from the list. The file stays." };
+  }, function () { meshDropId = ""; return { ok: false, partial: stopped.length > 0, stopped: stopped.slice(), still: still.slice(), why: m.name + " was not removed. The stop did not finish." }; });
+}
 
 function loadPrefs(){ try{ return Object.assign({}, defaultPrefs, JSON.parse(localStorage.getItem(PREFS_KEY)||"{}")); }catch(e){ return Object.assign({}, defaultPrefs); } }
 function savePrefs(p, fromFamily){

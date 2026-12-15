@@ -56,19 +56,22 @@ Auto-tweak and the search-model sweep run through `MeridianLive.run`. A job that
 
 Checked: `front/chat/test/livetest.js` (no answer, exit 1, exit 0).
 
-## This unit — stop chain and who the pid is (`91b2dfa4` follow-up)
+## This unit — removal waits for the stop (`b0243a82` follow-up)
 
-`pipeSync` published the new seats even when a stop returned false, and went on to the next role. A false stop now ends the chain. The role that stayed up, and any role not reached, go back to the model that is still running. `chatFire("ports")` and `chatFire("engine")` run only when every stop returned true. Callers are `assign`, `clear` and `setSlot`.
+The toast that a model was removed ran before `pipeSync`, and the list had already dropped the model. If the stop then failed, the seat was put back on that id, which was no longer in the list.
 
-`fwAlone` did the same for the Lab. A false stop does not stop the next demand port. `ModelLab.ready` does not load the model and does not report the test as started. When every stop returns true, or there is no demand port, the load still runs.
+`meshDrop` now stops the helper, the judge, and port 8080 when that model is the one running there. The list changes only after those stops return `STOPPED` or `NONE`. A failed stop leaves the model in the list and says which server is still running it. A second removal, and a seat change, wait while the first one is still stopping.
 
-`stop.sh` no longer uses `kill -0`. Before each signal, and before `STOPPED` or `STILL`, the pid's command line must still be llama-server or litert-server and, for one port, still contain `--port PORT`. A missing cmdline or another program at that number is not `STILL` and is not signalled. `kill -0` cannot prove identity. There is no pidfd in this shell, so a reuse in the moment between the read and the signal cannot be closed.
+`pipeSync` puts a seat back only when that model is still in the list. It never writes a missing id and it never picks a different model. A port that did stop stays down. `roleStop` no longer publishes. `chatFire("engine")` is the snapshot, once, at the end, including a partial result. `chatFire("ports")` rewrites the start scripts and runs only when every stop returned true.
 
-Checked: `front/chat/test/livetest.js` (failed chain, successful chain, lab blocked, lab continues). `engine/stop-port/test/stoptest.js` (none, bad pid, gone pid, reused pid, still the same server, the other port untouched) and `sh engine/stop-port/check`. The six older Chat page tests still pass.
+`pidfd_open` is not used. A current phone kernel may have it, but nothing in this repo calls it, Termux's `kill` does not take a pidfd, and Chat cannot open one for a Termux process. The signal already runs inside Termux. A second native stop path is not worth the gap between the cmdline read and the signal. That gap stays written in `stop.sh`.
+
+Checked: `front/chat/test/livetest.js` (failed chain, ghost id, partial chain, both stops, removal refused, removal completed, removal in progress). `engine/stop-port/test/stoptest.js` and `sh engine/stop-port/check`. The six older Chat page tests still pass.
 
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 
 
 

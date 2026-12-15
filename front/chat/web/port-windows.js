@@ -132,6 +132,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   function say(port, line) { var a = S.out[port] = S.out[port] || []; String(line).split("\n").forEach(function (l) { a.push(l); }); while (a.length > 300) a.shift(); paintTerm(port); }
   function waitPoll() { return new Promise(function (res) { var n = 0, t = setInterval(function () { if (!S.inflight || ++n > 40) { clearInterval(t); res(); } }, 150); }); }
   function assign(port, m) {
+    var hold = meshBusy(); if (hold) { toast(hold); return; }
     port = Number(port); var s = seatOf(port), p = pipeState();
     if (s === "fixer") { p.fixer = m.id; setChoice("local"); X.mesh.lock = m.id; }
     else if (s) p[s] = m.id;
@@ -139,6 +140,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     p.note = ""; saveX(); if (s && s !== "fixer") pipeSync();
   }
   function clear(port) {
+    var hold = meshBusy(); if (hold) { toast(hold); return; }
     port = Number(port); var s = seatOf(port), p = pipeState();
     if (s === "fixer") { p.fixer = ""; X.mesh.lock = ""; } else if (s) p[s] = ""; else delete pmap("portModel")[port];
     saveX(); if (s && s !== "fixer") pipeSync();

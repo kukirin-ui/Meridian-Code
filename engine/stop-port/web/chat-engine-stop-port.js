@@ -34,7 +34,7 @@ function roleStop(r) {
   return termuxRun(killPort(port), 40).then(function (res) {
     const g = portStopResult(port, res && res.out);
     if (!g.gone) return false;
-    p.up[r] = ""; p.nctx[r] = 0; saveX(); chatFire("engine");
+    p.up[r] = ""; p.nctx[r] = 0; saveX();
     return true;
   });
 }
