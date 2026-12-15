@@ -81,7 +81,7 @@
         { id: "bin:8082", state: "old", words: "The cpu build is out of date." },
         { id: "search:index", state: "partial", words: "The search index is half built (1 of 2 cards)." },
         { id: "search:up", state: "down", words: "Search does not answer." },
-        { id: "termux:api", state: "ok", words: "Termux:API is installed." }
+        { id: "termux:api", state: qv("api") === "0" ? "missing" : "ok", words: qv("api") === "0" ? "Termux:API is not installed." : "Termux:API is installed." }
       ],
       old: mockOld.slice(), download: 9122816,
       ready: qv("ready") === "1",
@@ -170,7 +170,13 @@
       var aop = a.op, aa = a.args || {};
       if (!mockAu.enabled && ["power", "state", "models", "profile", "proposals", "ledger", "stop", "hush"].indexOf(aop) < 0) r = { ok: false, off: true, why: "Aurora is off. Turn her on in Core › Aurora." };
       else if (aop === "power") { mockAu.enabled = !!aa.on; if (!aa.on) mockAu.on = false; r = Object.assign({ ok: true }, mockAu); }
-      else if (aop === "state") r = Object.assign({ ok: true }, mockAu);
+      else if (aop === "state") {
+        if (qv("audl") === "1" && mockAu.models.voice) {
+          mockAu.models.voice.ready = false; mockAu.models.voice.busy = true;
+          mockAu.models.voice.progress = Math.round(((mockAu.models.voice.progress || 0.41) + 0.01) * 100) / 100;
+        }
+        r = Object.assign({ ok: true }, mockAu);
+      }
       else if (aop === "start") { mockAu.on = true; r = { ok: true }; }
       else if (aop === "stop") { mockAu.on = false; r = { ok: true }; }
       else if (aop === "wake") { if (aa.on != null) mockAu.wake.on = aa.on; if (aa.high != null) mockAu.wake.high = aa.high; r = { ok: true }; }

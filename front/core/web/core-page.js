@@ -426,6 +426,7 @@
       draw();
     })(0);
   }
+  var auWatch = 0;
   function au(op, args) { return call("aurora", { op: op, args: args || {} }); }
   function drawAurora() {
     if (!bridge()) return disconnected();
@@ -453,10 +454,15 @@
         + TW().seg([["on", "Learns"], ["off", "Paused"]], st.learning === false ? "off" : "on", "data-au-learn")
         + TW().acts('<button type="button" class="tw-b" data-au="proposals">What she wants to change</button>'));
       var packs = Object.keys(m).filter(function (k) { return m[k] && m[k].title; });
+      var anyBusy = false;
       if (packs.length) h += box("On the phone", packs.map(function (k) {
         var p = m[k];
-        return TW().row(p.title, p.ready ? "ready" : p.busy ? "downloading " + Math.round((p.progress || 0) * 100) + " %" : p.mb + " MB", p.ready || p.busy ? "" : '<button type="button" class="tw-b" data-au-dl="' + esc(k) + '">Download</button>');
+        if (p.busy) anyBusy = true;
+        var mark = p.ready ? "ready" : p.busy ? (typeof p.progress === "number" ? "downloading " + Math.round(p.progress * 100) + " %" : "downloading") : p.mb + " MB";
+        return TW().row(p.title, mark, p.ready || p.busy ? "" : '<button type="button" class="tw-b" data-au-dl="' + esc(k) + '">Download</button>');
       }).join(""), "");
+      /* the download publishes its own fraction; this page was reading it once, so the percent stayed at the first answer */
+      if (anyBusy && !auWatch) auWatch = W.setTimeout(function () { auWatch = 0; if (panel === "aurora") draw(); }, 1000);
     }
     if (auNote) h += TW().pre(auNote);
     return h;
@@ -487,7 +493,7 @@
     var s = call("health.state", {});
     if (!s) return disconnected();
     var h = TW().stat(s.summary || "");
-    h += TW().acts('<button type="button" class="tw-b pri" data-start="diagnostics.run">Run full check &amp; export log</button>');
+    h += TW().acts(goBtn("diagnostics.run", "Run full check & export log", true));
     var m = pend.hasOwnProperty("health.mode") ? pend["health.mode"] : s.mode;
     h += TW().seg([["read", "Read"], ["write", "Write"]], m, "data-mode");
     if (pend.hasOwnProperty("health.mode")) h += '<div class="u-note">Mode changes to ' + esc(m) + " on Save &amp; Exit.</div>";
@@ -516,6 +522,8 @@
   }
   function kindOf(id) {
     id = id || "";
+    /* termux:api is the Termux package, installed by setup, not the Termux app */
+    if (id === "termux:api") return "pkg";
     if (id.indexOf("termux") === 0) return "termux";
     if (id.indexOf("pkg:") === 0) return "pkg";
     if (id.indexOf("model:") === 0) return "model";
@@ -563,8 +571,10 @@
     if (g.copy) h += TW().pre(g.copy);
     return h;
   }
-  /* a package's mark comes from the inventory, except while Termux's part is actually running: then a missing package says installing.
-     That used to follow a 54-second page timer, so a long install fell back to "to install" while Termux was still working. */
+  var jobBusy = "";
+  function goBtn(method, label, pri) {
+    return '<button type="button" class="tw-b' + (pri ? " pri" : "") + '" data-start="' + esc(method) + '"' + (jobBusy ? " disabled" : "") + ">" + esc(label) + "</button>";
+  }
   function setupJob(s) {
     var steps = (s && s.steps) || [];
     for (var i = 0; i < steps.length; i++) if (steps[i] && steps[i].id === "termuxsetup" && steps[i].state === "running") return steps[i];
@@ -592,18 +602,22 @@
         h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + " Install starts Termux's setup. It installs every package on this list that is not here yet, in one job.</div>";
         list.forEach(function (it) {
           var go = !job && it.state !== "ok" && it.state !== "bad";
-          h += TW().row(it.words || it.id, pkgMark(it.state, job), go ? '<button type="button" class="tw-b" data-start="setup.run">Install</button>' : "");
+          h += TW().row(it.words || it.id, pkgMark(it.state, job), go ? goBtn("setup.run", "Install") : "");
         });
         return;
       }
       list.forEach(function (it) {
-        var go = !job && (pair[0] === "search" || pair[0] === "model") && it.state && it.state !== "ok";
-        h += TW().row(it.words || it.id, it.state || "", go ? '<button type="button" class="tw-b" data-start="setup.run">Run setup</button>' : "");
+        var setupable = pair[0] === "search" || pair[0] === "model" || pair[0] === "bin" || (it.id || "").indexOf("engine:") === 0;
+        var go = !job && setupable && it.state && it.state !== "ok";
+        h += TW().row(it.words || it.id, it.state || "", go ? goBtn("setup.run", "Run setup") : "");
       });
     });
     if (groups.other.length) {
       h += TW().title("Also");
-      groups.other.forEach(function (it) { h += TW().row(it.words || it.id, it.state || "", ""); });
+      groups.other.forEach(function (it) {
+        var go = !job && (it.id || "").indexOf("engine:") === 0 && it.state && it.state !== "ok";
+        h += TW().row(it.words || it.id, it.state || "", go ? goBtn("setup.run", "Run setup") : "");
+      });
     }
     var old = s.old || [];
     h += TW().title("Old leftovers", old.length ? "" : "none");
@@ -611,7 +625,7 @@
       h += TW().row(o.path, sizeOf(o.bytes) + (o.what ? " · " + o.what : ""), '<button type="button" class="tw-b" data-remove="' + esc(o.path) + '">Remove</button>');
     });
     if (note) h += TW().pre(note);
-    h += TW().acts('<button type="button" class="tw-b pri" data-start="setup.run">Run setup</button><button type="button" class="tw-b" data-check="1">Look again</button>');
+    h += TW().acts(goBtn("setup.run", "Run setup", true) + '<button type="button" class="tw-b" data-check="1">Look again</button>');
     if (job && !watch) watchSetup();
     return h;
   }
@@ -619,7 +633,7 @@
     if (!bridge()) return disconnected();
     var s = call(method, {});
     var h = s == null ? TW().empty("No answer", "") : valueRows(s);
-    if (action) h += TW().acts('<button type="button" class="tw-b pri" data-start="' + action + '">' + esc(action === "care.run" ? "Run upkeep" : "Export") + "</button>");
+    if (action) h += TW().acts(goBtn(action, action === "care.run" ? "Run upkeep" : "Export", true));
     if (note) h += TW().pre(note);
     return h;
   }
@@ -958,11 +972,15 @@
       return;
     }
     if (b.hasAttribute("data-start")) {
+      if (jobBusy) return;
       var method = at("data-start");
-      note = "working…";
+      jobBusy = method;
+      note = method === "diagnostics.run" ? "Running the check in Termux…" : method === "care.run" ? "Running upkeep…" : method === "learn.run" ? "Exporting what the apps learned…" : "working…";
       draw();
       start(method, {}, function (r) {
-        note = typeof r === "string" ? r : JSON.stringify(r, null, 2);
+        jobBusy = "";
+        if (method === "diagnostics.run") note = r && r.ok ? "The check finished." : "The check did not finish: " + ((r && (r.why || r.err)) || "no answer");
+        else note = typeof r === "string" ? r : JSON.stringify(r, null, 2);
         draw();
         if (method === "setup.run") watchSetup();
       });
