@@ -48,14 +48,29 @@ function meshWeak(reply, need) {
   return need >= 3 && r.length < 40;
 }
 function anyRoleUp() { const p = pipeState(); return ROLE_KEYS.some(function (r) { return !!p.up[r]; }); }
-/* after a seat changed in Ports: stop what is no longer picked; the rest starts when it is loaded or when Core starts it
-   for a job (the Framework) */
+/* after a seat changed in Ports: stop what is no longer picked. The stops are one chain. If one returns false,
+   the next role is not stopped and the seat that did not stop is put back to the model still running.
+   Roles not reached are put back the same way, without a Termux call. chatFire("ports") writes the new start
+   scripts and chatFire("engine") publishes the change; both run only when every stop returned true. */
 function pipeSync() {
   const p = pipeState();
-  let chain = Promise.resolve();
+  const jobs = [];
   ROLE_KEYS.forEach(function (r) {
     const m = roleModel(r);
-    if (p.up[r] && (!m || p.up[r] !== m.id)) chain = chain.then(function () { return roleStop(r); });
+    if (p.up[r] && (!m || p.up[r] !== m.id)) jobs.push(r);
   });
-  chain.then(function () { chatFire("engine"); chatFire("ports"); });
+  if (!jobs.length) { chatFire("engine"); chatFire("ports"); return Promise.resolve(true); }
+  return jobs.reduce(function (c, r) {
+    return c.then(function (prev) {
+      if (prev === false) { p[r] = p.up[r]; saveX(); return false; }
+      return roleStop(r).then(function (ok) {
+        if (ok === false) { p[r] = p.up[r]; saveX(); return false; }
+        return true;
+      });
+    });
+  }, Promise.resolve(true)).then(function (ok) {
+    if (ok === false) { if (typeof paint === "function") paint(); return false; }
+    chatFire("engine"); chatFire("ports");
+    return true;
+  });
 }

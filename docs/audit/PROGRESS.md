@@ -56,19 +56,20 @@ Auto-tweak and the search-model sweep run through `MeridianLive.run`. A job that
 
 Checked: `front/chat/test/livetest.js` (no answer, exit 1, exit 0).
 
-## This unit — three open results (`a1f6762e` follow-up)
+## This unit — stop chain and who the pid is (`91b2dfa4` follow-up)
 
-A bare `EXIT` was a success because `Number("")` is 0. Only `EXIT` plus a whole number is a code now: 0 succeeds, any other code fails, and anything else is a bad line. `EXIT stopped` is still a stop.
+`pipeSync` published the new seats even when a stop returned false, and went on to the next role. A false stop now ends the chain. The role that stayed up, and any role not reached, go back to the model that is still running. `chatFire("ports")` and `chatFire("engine")` run only when every stop returned true. Callers are `assign`, `clear` and `setSlot`.
 
-Auto-tweak stored a row as done when `pp > 0`, even if the run had failed or the write speed was missing. `measureState` requires a successful run and both speeds. `rank` keeps only `done`. The embedding sweep is the same rule for its one speed: a failed run does not keep the number.
+`fwAlone` did the same for the Lab. A false stop does not stop the next demand port. `ModelLab.ready` does not load the model and does not report the test as started. When every stop returns true, or there is no demand port, the load still runs.
 
-Stop appended `echo STOPPED` after `stop.sh`, so any Termux answer looked confirmed. The script's own line is the result. It prints `STOPPED` only after the process is gone, `NONE` when nothing was there, and `STILL` (exit 1) when a kill does not take. The port and the role stay up unless the line is `STOPPED` or `NONE` for that port.
+`stop.sh` no longer uses `kill -0`. Before each signal, and before `STOPPED` or `STILL`, the pid's command line must still be llama-server or litert-server and, for one port, still contain `--port PORT`. A missing cmdline or another program at that number is not `STILL` and is not signalled. `kill -0` cannot prove identity. There is no pidfd in this shell, so a reuse in the moment between the read and the signal cannot be closed.
 
-Checked: `front/chat/test/livetest.js` (timer queue, two reads, every exit shape, measure state, port and role). `engine/stop-port/test/stoptest.js` (NONE, STOPPED, STILL) and `sh engine/stop-port/check`. The six older Chat page tests still pass.
+Checked: `front/chat/test/livetest.js` (failed chain, successful chain, lab blocked, lab continues). `engine/stop-port/test/stoptest.js` (none, bad pid, gone pid, reused pid, still the same server, the other port untouched) and `sh engine/stop-port/check`. The six older Chat page tests still pass.
 
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 
 
 
