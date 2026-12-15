@@ -50,15 +50,22 @@ A fingerprint measurement that Core refused or did not return still started the 
 
 Checked: `front/gaming/test/tuneopstest.js` all passed (refusal, Core absent, and a finished Isolate).
 
-## This unit — Chat live benchmark
+## This unit — Chat live benchmark (`41f01388`)
 
-Auto-tweak and the search-model sweep run through `MeridianLive.run`. A job that ended `EXIT 1` was reported as a success, so the sweep stored it as done. The exit code is now the result: 0 is success, anything else is not. If Termux does not answer at the start, or a later read comes back empty, the window does not keep watching a job that is not running.
+Auto-tweak and the search-model sweep run through `MeridianLive.run`. A job that ended `EXIT 1` was reported as a success. The exit code is now the result: 0 is success, anything else is not. If Termux does not answer at the start, or a later read comes back empty, the window does not keep watching a job that is not running.
 
-Checked: `front/chat/test/livetest.js` all passed (no answer, exit 1, exit 0).
+Checked: `front/chat/test/livetest.js` (no answer, exit 1, exit 0).
+
+## This unit — Chat port stop
+
+Stop cleared the port's "up" record and saved that before it read Termux's answer. A missing answer also threw on `r.out`, so the failure line was never shown. The record is cleared only when the answer contains `STOPPED`.
+
+Checked: `front/chat/test/livetest.js` (no answer leaves the port up, `STOPPED` clears it). The same run still passed the three live-benchmark cases.
 
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 
 
 
