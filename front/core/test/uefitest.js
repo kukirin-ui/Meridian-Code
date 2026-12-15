@@ -243,12 +243,24 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Turbo is on\. Port 8080: 10 threads on cores 0-9, all layers on the GPU, context 32768/.test(t.html()), "On: Core's answer says what it set and how long the restart took", (t.html().match(/Turbo is[^<]{0,120}/) || [""])[0]);
   t.c.click("data-au-turbo", "off"); await wait();
   ok(/Turbo is off: port 8080 runs with its own preset again/.test(t.html()), "Off: the port's own preset again");
+  const ad = page("?mock=1&ready=1&audl=1");
+  ad.c.coreView("aurora");
+  await new Promise((r) => setTimeout(r, 30));
+  const got = Number((ad.html().match(/downloading (\d+) %/) || [])[1]);
+  ok(got > 0, "Aurora's download shows the fraction Core published", ad.html().match(/Her voice[\s\S]{0,80}/));
+  await new Promise((r) => setTimeout(r, 1100));
+  const next = Number((ad.html().match(/downloading (\d+) %/) || [])[1]);
+  ok(next === got + 1, "the page keeps reading that download, so the fraction moves", got + " -> " + next);
   /* Setup's packages in plain words, with a mark each and the download apt measured */
   const su = page("?mock=1");
   su.c.coreView("setup"); await wait(); su.c.coreView("setup");
   ok(/ordinary Termux packages from Termux\u2019s official repository\. To download: 8\.7 MB/.test(su.html()) && /Runs the AI models on the phone\. llama-cpp is installed/.test(su.html()) && /to install/.test(su.html()) && /installed/.test(su.html()) && /data-start="setup.run">Install/.test(su.html()),
     "Setup lists the packages in plain words, says they are Termux's own, marks each, and a missing one has Install", (su.html().match(/ordinary[^<]{0,180}/) || [""])[0]);
+  ok(/The cpu build is out of date[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a model build that is out of date has Run setup");
   ok(/Search does not answer[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a search index that is not built has Run setup, the job that builds it");
+  const api = page("?mock=1&api=0");
+  api.c.coreView("setup");
+  ok(/Termux:API is not installed[\s\S]{0,240}data-start="setup.run">Install/.test(api.html()), "Termux:API the package has Install; it is not the Termux app");
   const jb = page("?mock=1&job=1");
   jb.c.coreView("setup");
   ok(/5\/8 Search by meaning: reading every card once — 412 \/ 3553/.test(jb.html()) && /class="u-bar"/.test(jb.html()) && /installing/.test(jb.html()) && /llama-cpp is installed/.test(jb.html()),
