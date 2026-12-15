@@ -32,75 +32,42 @@ ok(J("MeridianLabsEngine.add({ id: 'zz-test', area: 'x', name: 'x', env: 'host',
 ok(/data-lbxtab="compile"/.test(a.run("MeridianLabs.html()")), "Labs has the Android tab: the phone compiles with its own kit");
 const kitSrc = require("fs").readFileSync(require("path").join(__dirname, "../web/meridian-labs.js"), "utf8");
 ok(/The log has not printed a step yet/.test(kitSrc) && /lines\[lines\.length - 1\]/.test(kitSrc), "a running kit job shows the last line of its log");
-/* Google's SDK licence: the page shows it and starts the install only after the box is ticked; the script never installs without a yes */
-ok(/id="lbxagree"/.test(kitSrc) && /developer\.android\.com\/studio\/terms/.test(kitSrc), "the Android tab shows Google's licence link with a box to tick");
-ok(/!on\("repo"\) \|\| KIT\.busy \|\| !\(on\("lic"\) \|\| KIT\.agree\)/.test(kitSrc), "Install the kit stays disabled until the licence is ticked (or was accepted before)");
-ok(/MF_SDK_LICENCE=' \+ \(KIT\.agree \? "accepted" : "no"\)/.test(kitSrc), "the page passes the answer to phone-kit.sh, and never 'accepted' without the box");
+/* Google's SDK licence: both texts, one explicit yes, no download of those packages before it */
+ok(/id="lbxkitagree"/.test(kitSrc) && /dl\.google\.com\/android\/repository\/repository2-3\.xml/.test(kitSrc) && !/studio\/terms/.test(kitSrc), "the Android tab links the repository that holds both licence texts");
+ok(/on\("repo"\) && \(on\("licence"\) \|\| KIT\.agree\) && !KIT\.busy/.test(kitSrc), "Install stays disabled until the repo is here and the licence is accepted");
+ok(/MF_SDK_LICENCE=accepted/.test(kitSrc) && !/MF_SDK_LICENCE=no/.test(kitSrc) && !/MF_SDK_PREVIEW/.test(kitSrc) && /if \(KIT\.busy\) return;/.test(kitSrc), "the page passes accepted only when it starts the install, and a busy page does not start another");
+ok(/24333f8a63b6825ea9c5514f83c2829b004d1fee/.test(kitSrc) && /84831b9409646a918e30573bab4c9c91346d8abd/.test(kitSrc), "Look accepts the marker only when both licence hashes are recorded");
 {
-  const cp = require("child_process"), fs = require("fs"), os = require("os"), path = require("path");
-  const sh = fs.readFileSync(path.join(__dirname, "../../../tools/build/phone-kit.sh"), "utf8");
-  const a0 = sh.indexOf('if [ ! -s "$KIT/.sdk-licence-accepted" ]; then'), b0 = sh.indexOf('echo "[3/3]');
-  ok(a0 > 0 && b0 > a0, "phone-kit.sh has the licence block before the download");
-  const block = 'fail() { echo "ERROR: $*" >&2; exit 1; }\n' + sh.slice(a0, b0) + 'echo PASSED\n';
-  const run = (env, input) => {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), "kit-")), f = path.join(d, "b.sh"); fs.writeFileSync(f, block);
-    const r = cp.spawnSync("sh", [f], { env: Object.assign({ PATH: process.env.PATH, KIT: d }, env), input: input || "", encoding: "utf8" });
-    return { out: r.stdout + r.stderr, code: r.status, marker: fs.existsSync(path.join(d, ".sdk-licence-accepted")) };
-  };
-  const no = run({}, ""), yes = run({ MF_SDK_LICENCE: "accepted" }, ""), word = run({ MF_SDK_LICENCE: "no" }, "yes\n");
-  ok(no.code !== 0 && !no.marker && !/PASSED/.test(no.out) && /no terminal/.test(no.out), "no terminal and no tick: it stops and nothing is accepted", no.out);
-  ok(yes.code === 0 && yes.marker && /PASSED/.test(yes.out), "the page's accepted answer lets it go on and is remembered", yes.out);
-  ok(word.code !== 0 && !word.marker, "MF_SDK_LICENCE=no never counts as a yes, and typed input without a terminal is not read", word.out);
-  const guest = cp.spawnSync("sh", [path.join(__dirname, "../../../tools/build/phone-kit-guest.sh"), "/tmp"], {
-    env: { PATH: process.env.PATH, KIT: os.tmpdir(), TERMUX_PREFIX: os.tmpdir() }, encoding: "utf8"
-  });
-  const gout = (guest.stderr || "") + (guest.stdout || "");
-  ok(guest.status !== 0 && /not accepted/.test(gout) && !/not found/.test(gout), "the guest refuses before any download when the licence was not passed in", gout);
-  const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "kit-"));
-  fs.writeFileSync(path.join(emptyDir, ".sdk-licence-accepted"), "");
-  const emptyFile = path.join(emptyDir, "b.sh");
-  fs.writeFileSync(emptyFile, block);
-  const empty = cp.spawnSync("sh", [emptyFile], { env: Object.assign({ PATH: process.env.PATH, KIT: emptyDir }), encoding: "utf8" });
-  const emptyOut = (empty.stdout || "") + (empty.stderr || "");
-  ok(empty.status !== 0 && !/PASSED/.test(emptyOut) && fs.statSync(path.join(emptyDir, ".sdk-licence-accepted")).size === 0, "an empty SDK marker is not a yes", emptyOut);
-  const p0 = sh.indexOf('if [ ! -s "$KIT/.sdk-preview-licence-accepted" ]; then'), p1 = sh.indexOf("proot-distro login");
-  ok(p0 > b0 && p1 > p0, "the preview question is a separate block, after the SDK question");
-  const pblock = 'fail() { echo "ERROR: $*" >&2; exit 1; }\nPREVIEW_NEW=0\n' + sh.slice(p0, p1) + 'echo PASSED\n';
-  const prun = (env, input) => {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), "kitp-")), f = path.join(d, "b.sh"); fs.writeFileSync(f, pblock);
-    const r = cp.spawnSync("sh", [f], { env: Object.assign({ PATH: process.env.PATH, KIT: d }, env), input: input || "", encoding: "utf8" });
-    const marker = path.join(d, ".sdk-preview-licence-accepted");
-    return { out: r.stdout + r.stderr, code: r.status, marker: fs.existsSync(marker) && fs.statSync(marker).size > 0 };
-  };
-  const pno = prun({}, ""), pyes = prun({ MF_SDK_PREVIEW: "accepted" }, ""), pword = prun({ MF_SDK_PREVIEW: "no" }, "yes\n");
-  ok(pno.code !== 0 && !pno.marker && /no terminal/.test(pno.out) && !/PASSED/.test(pno.out), "no preview yes and no terminal: the NDK is not accepted", pno.out);
-  ok(pyes.code === 0 && pyes.marker && /PASSED/.test(pyes.out), "the page's preview yes is remembered on its own marker", pyes.out);
-  ok(pword.code !== 0 && !pword.marker, "MF_SDK_PREVIEW=no is not a yes, and typed input without a terminal is not read", pword.out);
-  ok(/id="lbxpreview"/.test(kitSrc) && /android-sdk-preview-license/.test(kitSrc) && /MF_SDK_PREVIEW=' \+ \(KIT\.preview \? "accepted" : "no"\)/.test(kitSrc), "Labs has a separate preview checkbox and passes accepted or no");
-  ok(/!\(on\("preview"\) \|\| KIT\.preview\)/.test(kitSrc), "Install stays disabled until the preview licence is ticked or was accepted before");
+  const fs = require("fs"), path = require("path");
   const guestSrc = fs.readFileSync(path.join(__dirname, "../../../tools/build/phone-kit-guest.sh"), "utf8");
-  ok(/Nothing of the NDK was downloaded/.test(guestSrc) && /preview-accept.py/.test(guestSrc) && !/android-sdk.sh" "platforms;android-35" "build-tools;35.0.0" "ndk;/.test(guestSrc), "the NDK is not installed by the blind SDK installer");
-  const py = path.join(__dirname, "../../../tools/build/preview-accept.py");
-  const stub = path.join(os.tmpdir(), "sdkmanager-stub-" + process.pid);
-  fs.writeFileSync(stub, "#!/bin/sh\nprintf '%s\\n' \"License ${LICID:-android-sdk-preview-license}:\"\nprintf '%s' 'Accept? (y/N): '\nread -r ans\nprintf '%s' \"$ans\" > \"$STUB_OUT\"\ncase \"$ans\" in y|Y) exit 0 ;; *) printf '%s\\n' 'Skipping following packages as the license is not accepted'; exit 1 ;; esac\n");
-  fs.chmodSync(stub, 0o755);
-  const once = (env, licid) => {
-    const out = path.join(os.tmpdir(), "stub-out-" + Math.random().toString(16).slice(2));
-    const r = cp.spawnSync("python3", [py, stub], { env: Object.assign({ PATH: process.env.PATH, ANDROID_HOME: os.tmpdir(), STUB_OUT: out, LICID: licid || "android-sdk-preview-license" }, env), encoding: "utf8" });
-    let got = ""; try { got = fs.readFileSync(out, "utf8"); } catch (e) {}
-    return { code: r.status, got: got, err: (r.stderr || "") + (r.stdout || "") };
-  };
-  const refused = once({ MF_SDK_PREVIEW: "accepted" }, "android-sdk-license");
-  ok(refused.code === 2 && refused.got === "n", "a different licence id is not answered with yes", refused.err + " got=" + refused.got);
-  const noWord = once({ MF_SDK_PREVIEW: "no" });
-  ok(noWord.code === 2 && noWord.got === "", "without the preview word the installer is not started", noWord.err);
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "lic-"));
-  fs.mkdirSync(path.join(home, "licenses"));
-  fs.writeFileSync(path.join(home, "licenses", "android-sdk-preview-license"), "oldhash\n");
-  const changed = cp.spawnSync("python3", [py, stub], { env: { PATH: process.env.PATH, ANDROID_HOME: home, STUB_OUT: path.join(home, "o"), LICID: "android-sdk-preview-license", MF_SDK_PREVIEW: "accepted" }, encoding: "utf8" });
-  ok(changed.status === 3 && fs.readFileSync(path.join(home, "o"), "utf8") === "n", "a stored hash plus a new prompt is not silently accepted", (changed.stderr || "") + (changed.stdout || ""));
-  const fresh = once({ MF_SDK_PREVIEW: "accepted", MF_SDK_PREVIEW_NEW: "1" });
-  ok(fresh.code === 0 && fresh.got === "y", "a new preview yes answers only that prompt with y", fresh.err + " got=" + fresh.got);
+  const sh = fs.readFileSync(path.join(__dirname, "../../../tools/build/phone-kit.sh"), "utf8");
+  const apt = guestSrc.indexOf("apt-get update"), url = guestSrc.indexOf("repository2-3.xml", apt);
+  ok(apt > 0 && url > apt && guestSrc.slice(apt, url).split("\n").some((l) => l.trim() === "google_gate"), "the guest asks after apt and before Google's package list");
+  ok(!/\[\s*"\$\{MF_SDK_LICENCE:-}"\s*=\s*accepted\s*\]/.test(guestSrc.split("apt-get update")[0]), "the guest does not refuse Debian's packages for lack of the Google word");
+  ok(!/studio\/terms/.test(sh) && /MF_SDK_LICENCE="\$\{MF_SDK_LICENCE-\}"/.test(sh) && !/MF_SDK_LICENCE=accepted/.test(sh), "the outer script does not pretend a missing answer is a yes");
+  const html = () => a.run("MeridianLabs.kit.html()");
+  a.run('MeridianLabs.kit.agree(false); MeridianLabs.kit.busy(""); MeridianLabs.kit.out(""); MeridianLabs.kit.parse("repo=no\\nlicence=no\\n");');
+  let h = html();
+  ok(/id="lbxkitagree"/.test(h) && /repository2-3\.xml/.test(h) && /data-lbx="kit-install" disabled/.test(h), "unticked and no repo: the link is shown and Install is disabled", h.slice(0, 400));
+  a.run("MeridianLabs.kit.agree(true)");
+  h = html();
+  ok(/id="lbxkitagree" checked/.test(h) && /data-lbx="kit-install" disabled/.test(h), "the tick survives the next paint, and Install stays disabled without the repo");
+  a.run('MeridianLabs.kit.parse("repo=yes\\nlicence=no\\n")');
+  h = html();
+  ok(/data-lbx="kit-install">/.test(h) && /id="lbxkitagree" checked/.test(h), "a tick plus the repo enables Install");
+  a.run('MeridianLabs.kit.agree(false); MeridianLabs.kit.parse("repo=yes\\nlicence=yes\\n")');
+  h = html();
+  ok(!/lbxkitagree/.test(h) && /SDK licence/.test(h) && />accepted</.test(h) && /data-lbx="kit-install">/.test(h), "an already recorded licence hides the box and enables Install", h.slice(0, 500));
+  a.run('MeridianLabs.kit.busy("Installing. Termux and Debian come first.");');
+  h = html();
+  ok(/data-lbx="kit-install" disabled/.test(h) && /Termux and Debian come first/.test(h), "a running install disables the button and shows that text");
+  a.run('MeridianLabs.kit.busy(""); MeridianLabs.kit.parse("repo=yes\\nlicence=yes\\n__LOG\\nERROR: sdkmanager could not install the NDK\\n__OK\\n");');
+  h = html();
+  ok(/could not install the NDK/.test(h) && !/licence-gate-ok/.test(h), "a failed install stays in the log and is not called success");
+  a.run('MeridianLabs.kit.agree(false); MeridianLabs.kit.parse("repo=yes\\nlicence=no\\n"); MeridianLabs.kit.busy(""); MeridianLabs.kit.out(""); MeridianLabs.kit.start("install");');
+  ok(a.run("MeridianLabs.kit.out()") === "Google's SDK licence is not accepted. Tick the box. Nothing was started." && a.run("MeridianLabs.kit.busy()") === "", "install without a tick does not start", a.run("MeridianLabs.kit.out()"));
+  a.run('MeridianLabs.kit.busy("busy"); MeridianLabs.kit.out("kept"); MeridianLabs.kit.start("install");');
+  ok(a.run("MeridianLabs.kit.out()") === "kept" && a.run("MeridianLabs.kit.busy()") === "busy", "a second start while busy does nothing");
 }
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

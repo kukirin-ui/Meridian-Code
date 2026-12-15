@@ -226,23 +226,23 @@
   }
 
   /* ---------------- Android: the compiler kit on this phone ---------------- */
-  var KIT = { busy: "", out: "", row: null, watch: 0, agree: false, preview: false };
+  var KIT = { busy: "", out: "", row: null, watch: 0, agree: false };
   var KIT_LOG = '"$HOME/.meridian/labs/kit.log"';
   function kitHtml() {
     var r = KIT.row || {}, on = function (k) { return r[k] === "yes"; };
     var line = function (name, ok, extra) { return '<div class="lbx-check ' + (ok ? "ok" : "bad") + '"><b>' + E(name) + '</b> <span>' + E(ok ? (extra || "yes") : "not here") + '</span></div>'; };
     var h = '<section class="pmcard" id="lbxkit"><b class="pmlbl">Android on this phone</b>'
-      + '<p class="pmfine">NDK r31 is the compiler that runs on an ARM64 phone. It is not an Exynos package. This phone downloads it from Google into <code>~/meridian-kit</code> (about 2 GB down, about 4 GB on disk). A backup is a copy for you. Do not put the kit inside an app.</p>'
+      + '<p class="pmfine">Termux and Debian are installed first. They are not Google\'s SDK. NDK r31 is a beta (ndk;31.0.16996043, channel 1), not an Exynos package. Google\'s command-line tools, android.jar, build-tools and that NDK are fetched only after both licences are accepted, into <code>~/meridian-kit</code>. A backup is a copy for you. Do not put the kit inside an app.</p>'
       + line("Meridian-Code", on("repo"), r.repo === "yes" ? "~/Meridian-Code" : "clone it in Termux first")
       + line("Kit", on("env"), r.disk ? r.disk : "")
       + line("android.jar", on("jar"))
       + line("d8", on("d8"))
       + line("NDK clang", on("ndk"), r.clang || "");
-    if (!on("lic")) h += '<label class="lbx-agree"><input type="checkbox" id="lbxagree"' + (KIT.agree ? " checked" : "") + '> I accept Google\'s <a href="https://developer.android.com/studio/terms" target="_blank" rel="noopener">Android SDK Licence Agreement</a>. The packages are downloaded from Google to this phone.</label>';
-    if (!on("preview")) h += '<label class="lbx-agree"><input type="checkbox" id="lbxpreview"' + (KIT.preview ? " checked" : "") + '> I accept the <a href="https://dl.google.com/android/repository/repository2-3.xml" target="_blank" rel="noopener">Android SDK Preview License</a> (android-sdk-preview-license). NDK r31 needs this. It is not the agreement above.</label>';
+    if (on("licence")) h += line("SDK licence", true, "accepted");
+    else h += '<label class="lbx-agree"><input type="checkbox" id="lbxkitagree"' + (KIT.agree ? " checked" : "") + '> I accept <a href="https://dl.google.com/android/repository/repository2-3.xml" target="_blank" rel="noopener">android-sdk-license</a> and android-sdk-preview-license, the two texts in that package list. Android Studio\'s terms page is a different document. NDK r31 is a preview package, so both are required.</label>';
     if (KIT.busy) h += '<p class="lbx-busy">' + E(KIT.busy) + '</p>';
     h += '<div class="lbx-row"><button type="button" class="ghost" data-lbx="kit-look"' + (KIT.busy === "Looking…" ? " disabled" : "") + '>Look</button>'
-      + '<button type="button" class="btn" data-lbx="kit-install"' + (!on("repo") || KIT.busy || !(on("lic") || KIT.agree) || !(on("preview") || KIT.preview) ? " disabled" : "") + '>Install the kit</button>'
+      + '<button type="button" class="btn" data-lbx="kit-install"' + (on("repo") && (on("licence") || KIT.agree) && !KIT.busy ? "" : " disabled") + '>Install the kit</button>'
       + '<button type="button" class="btn" data-lbx="kit-build"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Build the five apps</button>'
       + '<button type="button" class="ghost" data-lbx="kit-backup"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Backup to Download</button></div>';
     if (KIT.out) h += '<pre class="lbx-out" id="lbxkitout">' + E(KIT.out) + '</pre>';
@@ -252,7 +252,7 @@
   function paintKit() { var el = $("lbxbody"); if (el && cur() === "compile") el.innerHTML = kitHtml(); }
   function kitParse(o) {
     var g = function (k) { var m = String(o || "").match(new RegExp("^" + k + "=(.*)$", "m")); return m ? m[1].trim() : ""; };
-    KIT.row = { repo: g("repo"), env: g("env"), jar: g("jar"), d8: g("d8"), ndk: g("ndk"), lic: g("lic"), preview: g("preview"), clang: g("clang"), disk: g("disk"), job: g("job") };
+    KIT.row = { repo: g("repo"), env: g("env"), jar: g("jar"), d8: g("d8"), ndk: g("ndk"), licence: g("licence"), clang: g("clang"), disk: g("disk"), job: g("job") };
     var i = String(o || "").indexOf("__LOG"), j = String(o || "").indexOf("__OK");
     if (i >= 0 && j > i) KIT.out = o.slice(i + 5, j).trim();
   }
@@ -263,8 +263,7 @@
     var sh = [
       'R=no; [ -f "$HOME/Meridian-Code/tools/build/phone-kit.sh" ] && R=yes; echo "repo=$R"',
       'E=no; [ -s "$HOME/meridian-kit/env.sh" ] && E=yes; echo "env=$E"',
-      'L=no; [ -s "$HOME/meridian-kit/.sdk-licence-accepted" ] && L=yes; echo "lic=$L"',
-      'P=no; [ -s "$HOME/meridian-kit/.sdk-preview-licence-accepted" ] && P=yes; echo "preview=$P"',
+      'L=no; F="$HOME/meridian-kit/.sdk-licence-accepted"; if grep -qx "android-sdk-license 24333f8a63b6825ea9c5514f83c2829b004d1fee" "$F" 2>/dev/null && grep -qx "android-sdk-preview-license 84831b9409646a918e30573bab4c9c91346d8abd" "$F" 2>/dev/null; then L=yes; fi; echo "licence=$L"',
       'if [ "$E" = yes ]; then',
       '  . "$HOME/meridian-kit/env.sh"',
       '  J=no; [ -s "$ANDROID_JAR" ] && J=yes; echo "jar=$J"',
@@ -298,10 +297,16 @@
     }, 5000);
   }
   function kitStart(which) {
+    if (KIT.busy) return;
     var sh, note;
     if (which === "install") {
-      sh = 'cd "$HOME/Meridian-Code" && MF_SDK_LICENCE=' + (KIT.agree ? "accepted" : "no") + ' MF_SDK_PREVIEW=' + (KIT.preview ? "accepted" : "no") + ' setsid sh tools/build/phone-kit.sh >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
-      note = "Installing. The phone is downloading the kit from Google. This page reads the log; nothing is copied into the app.";
+      if (!(KIT.row && KIT.row.licence === "yes") && !KIT.agree) {
+        KIT.out = "Google's SDK licence is not accepted. Tick the box. Nothing was started.";
+        paintKit();
+        return;
+      }
+      sh = 'cd "$HOME/Meridian-Code" && MF_SDK_LICENCE=accepted setsid sh tools/build/phone-kit.sh >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
+      note = "Installing. Termux and Debian come first. Google's SDK and NDK are fetched only after the licence check in the kit. This page reads the log; nothing is copied into the app.";
     } else if (which === "build") {
       sh = 'cd "$HOME/Meridian-Code" && setsid sh tools/build/phone-build.sh "$HOME/mapk" >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
       note = "Building the five apps into ~/mapk. They are unsigned until you sign them.";
@@ -346,12 +351,11 @@
     var r = ev.target; if (!r || !r.getAttribute) return;
     var k = r.getAttribute("data-lbxset");
     if (k) { S.set[k] = Number(r.value); save(); var d = SET.filter(function (s) { return s.k === k; })[0], o = $("lbxv-" + k); if (o) o.textContent = r.value + " " + d.unit; if (k === "cap" && M.check) { var c = $("lbxmat"); if (c) paintMat(); } return; }
-    if (r.id === "lbxagree") { KIT.agree = !!r.checked; paintKit(); }
-    if (r.id === "lbxpreview") { KIT.preview = !!r.checked; paintKit(); }
+    if (r.id === "lbxkitagree") { KIT.agree = !!r.checked; paintKit(); }
     if (r.id === "lbxsrc") M.src = r.value;
     if (r.id === "lbxkind") M.kind = r.value;
   });
-  D.addEventListener("change", function (ev) { if (ev.target && ev.target.id === "lbxkind") M.kind = ev.target.value; if (ev.target && ev.target.id === "lbxagree") { KIT.agree = !!ev.target.checked; paintKit(); } if (ev.target && ev.target.id === "lbxpreview") { KIT.preview = !!ev.target.checked; paintKit(); } });
+  D.addEventListener("change", function (ev) { if (ev.target && ev.target.id === "lbxkind") M.kind = ev.target.value; if (ev.target && ev.target.id === "lbxkitagree") { KIT.agree = !!ev.target.checked; paintKit(); } });
 
 
   /* ---------------- look: the Fixer's cards, the family's tokens ---------------- */
@@ -385,5 +389,6 @@
     settings: function () { return { cap: set("cap"), secs: set("secs"), lines: set("lines") }; },
     /* something Labs made in the sandbox (import/<kind>/<name>) becomes material like anything copied in */
     adopt: function (o) { if (!o || !KIND[o.kind] || !/^[\w.-]+$/.test(o.name || "")) return null; var x = S.items.filter(function (i) { return i.kind === o.kind && i.name === o.name && i.sid === sid(); })[0];
-      if (!x) { x = { id: "m" + Date.now().toString(36), sid: sid(), kind: o.kind, name: o.name }; S.items.push(x); } x.src = "made by Labs"; x.files = o.files || 0; x.at = Date.now(); save(); return x.id; } };
+      if (!x) { x = { id: "m" + Date.now().toString(36), sid: sid(), kind: o.kind, name: o.name }; S.items.push(x); } x.src = "made by Labs"; x.files = o.files || 0; x.at = Date.now(); save(); return x.id; },
+    kit: { html: function () { return kitHtml(); }, agree: function (v) { KIT.agree = !!v; }, parse: function (o) { kitParse(o); }, busy: function (s) { if (arguments.length) KIT.busy = s; return KIT.busy; }, out: function (s) { if (arguments.length) KIT.out = s; return KIT.out; }, start: function (w) { kitStart(w); } } };
 })(window);
