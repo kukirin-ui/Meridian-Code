@@ -159,6 +159,18 @@ Labs links the repository XML, one checkbox for both licences, Install disabled 
 
 Checked: `sh tools/build/test/phone-kit-licence.sh` all passed (no tty, bad env values, `accepted`, both-hash replay, old hash, timestamp, terminal `n`, terminal `yes`, terminal `y`, apt failure before any curl, apt success then refusal, failed Google download keeps the marker, NDK network / stable / beta / both-fail / beta licence refusal, repeated run, outer script stops on this x86_64 host before `pkg`). `node /tmp/run-cjs.cjs lab/lab/test/labstest.js` all passed. `sh -n` on the three shell scripts. Not run: a phone, proot, real apt, sdkmanager `--install`, the NDK zip, clang, GitHub Actions. `sdkmanager` is deprecated in favour of `android sdk`; the kit still vendors the command-line tools.
 
+## This unit — a confirm-path refusal is not a command result
+
+Same-turn Me mode already treats "Meridian Core did not take the request" as not a result (`toolExec` in [chat-agent-actions.js](agent/actions/web/chat-agent-actions.js)). Tap Run, and a Me-mode file write, use `runTermux` instead. `jobStart` still returns an id when Core is installed, then `MeridianJobs.run` resolves `ok: false` with that sentence and code 0. `jobStart` stores it as exit 1 (`r.code || 1`) plus the sentence. `runTermux` then set the draft to `Output of … (exit 1)` and called `send`, and `trainOutcome` marked the open row `fail`. The command had not run.
+
+`runTermux` now uses the same two sentences as `toolExec`. It toasts the reason and returns before `trainOutcome`, the teacher, and `send`. A real exit 0 and a real exit 1 still go back to the model. `write_file` and `build_program` stay on this confirm path. A command that needs a tap is still not started by the model.
+
+The Chat page test's timer queue had spliced the running interval out before `clearInterval`, so a finished callback kept being queued. The queue now marks the interval that is inside its callback. That is the test, not the phone.
+
+Checked: `node /tmp/run-cjs.cjs front/chat/test/livetest.js` all passed. Before the `runTermux` change, the new case failed: one draft `Output of \`write notes.txt …\` (exit 1)` containing `Meridian Core did not take the request` and `Continue with this output`, and the training row's outcome was `fail`. After the change that draft is empty, the toast is the refusal, and the outcome stays null. Exit 1 `no such file` and exit 0 `hello-from-termux` still continue. Not run on a phone. GitHub Actions was not run.
+
+Gaming `gameOps` and Parallel `phoneOps` still stop on `MERIDIAN_REFUSED` / `MERIDIAN_NOACCESS`. NullCloud `write` still returns `ok: false` when Mind or the library refuses, and a stopped draft is not stored. Those paths were read, not changed. Parallel's Playbook Lab still labels a Sandbox pass as `pass` when `Mind.outcome` does not accept the reward; the row's why says Core did not take it. Not changed.
+
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. The documented gap in `start.sh` (a recycled pid can still receive TERM) is unchanged.

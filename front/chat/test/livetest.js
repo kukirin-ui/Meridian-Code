@@ -9,8 +9,11 @@ const a = K.app("chat");
 a.ctx.btoa = (s) => Buffer.from(s, "binary").toString("base64");
 
 const Q = [];
-let seq = 1;
-function clearTimer(id) { const t = Q.find((x) => x.id === id); if (t) t.dead = true; }
+let seq = 1, running = null;
+function clearTimer(id) {
+  if (running && running.id === id) running.dead = true;
+  const t = Q.find((x) => x.id === id); if (t) t.dead = true;
+}
 a.ctx.setTimeout = (fn) => { const id = seq++; Q.push({ id, fn }); return id; };
 a.ctx.setInterval = (fn) => { const id = seq++; Q.push({ id, fn, every: true }); return id; };
 a.ctx.clearTimeout = clearTimer;
@@ -21,7 +24,9 @@ async function turn() {
   const batch = Q.splice(0, Q.length);
   for (const t of batch) {
     if (t.dead) continue;
+    running = t;
     t.fn();
+    running = null;
     if (t.every && !t.dead) Q.push(t);
   }
 }
@@ -487,6 +492,36 @@ function poll(lines) {
   ok(a.run("__sent && __sent.asks") === 1 && /did not run/.test(String(a.run("__sent.texts.join('\\n')"))) && /did not take the request/.test(String(a.run("__sent.texts.join('\\n')")))
     && a.run("__lessons") === 0 && a.run("__trains") === 0,
     "Core refusing the job is not a result, a lesson or a training row", a.run("JSON.stringify(__sent)"));
+
+  /* Run and Me-mode file writes use runTermux, not the same-turn loop. A refusal must not become "Continue with this output." */
+  toolSeat();
+  a.run("window.__oldToast = toast; window.__oldSend = chatSlots.send; window.__oldTrain = trainAll; X.teacher = false;"
+    + "window.__drafts = []; window.__toasts = []; window.__rows = [{ outcome: null, reply: 'please write notes.txt', role: 'chat', prompt: 'save it' }];"
+    + "trainAll = function () { return __rows; }; toast = function (m) { __toasts.push(String(m)); };"
+    + "chatSlots.send = function () { __drafts.push(String(draft).slice(0, 500)); };"
+    + "window.__jobMode = 'core'; busy = false; meChain = 0;"
+    + "runTermux({ cmd: 'printf %s hello > \"$HOME/notes.txt\"', label: 'write notes.txt (checked in the sandbox)', hold: false }, true);");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__drafts.length") === 0 && /did not take the request/.test(String(a.run("__toasts.join('\\n')")))
+    && a.run("__jobs.length") === 1 && a.run("__rows[0].outcome") == null
+    && !/Continue with this output/.test(String(a.run("__drafts.join('\\n')"))),
+    "a confirmed write that Core did not take is not sent back as command output", a.run("JSON.stringify({ drafts: __drafts, toasts: __toasts, jobs: __jobs.length, outcome: __rows[0].outcome })"));
+
+  toolSeat();
+  a.run("X.teacher = false; window.__drafts = []; window.__toasts = [];"
+    + "toast = function (m) { __toasts.push(String(m)); }; chatSlots.send = function () { __drafts.push(String(draft).slice(0, 500)); };"
+    + "window.__jobMode = 'fail'; busy = false; meChain = 0; runTermux('echo hi', true);");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__drafts.length") === 1 && /no such file/.test(String(a.run("__drafts[0]"))) && /Continue with this output/.test(String(a.run("__drafts[0]"))) && /exit 1/.test(String(a.run("__drafts[0]"))),
+    "a real non-zero exit on the confirm path still goes back to the model", a.run("JSON.stringify(__drafts)"));
+
+  toolSeat();
+  a.run("X.teacher = false; window.__drafts = []; chatSlots.send = function () { __drafts.push(String(draft).slice(0, 500)); };"
+    + "window.__jobMode = 'ok'; busy = false; meChain = 0; runTermux('echo hi', true);");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__drafts.length") === 1 && /hello-from-termux/.test(String(a.run("__drafts[0]"))) && /exit 0/.test(String(a.run("__drafts[0]"))),
+    "a real exit 0 on the confirm path still goes back to the model", a.run("JSON.stringify(__drafts)"));
+  a.run("toast = __oldToast; chatSlots.send = __oldSend; trainAll = __oldTrain;");
 
   toolSeat();
   a.run("try { Object.defineProperty(document, 'hidden', { configurable: true, get: function () { return true; } }); } catch (e) {}");
