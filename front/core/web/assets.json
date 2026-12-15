@@ -3,6 +3,7 @@
  "www": {
   "index.html": "front/core/web/index.html",
   "core-page.js": "front/core/web/core-page.js",
+  "meridian-knowledge.js": "library/pack/web/meridian-knowledge.js",
   "core-theme-studio.js": "front/core/web/core-theme-studio.js",
   "core-models.js": "front/core/web/core-models.js",
   "core-uefi.css": "front/core/web/core-uefi.css",

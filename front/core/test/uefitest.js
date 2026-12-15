@@ -112,6 +112,25 @@ p.c.click("data-port-fetch", "8087");
 ok(/downloading the model for 8087/.test(p.html()), "the download runs through Core");
 p.c.coreView("knowledge");
 ok(/The Mind/.test(p.html()) && /Proven fixes/.test(p.html()) && /OBSERVED/.test(p.html()) && /425 cards and skills/.test(p.html()), "Knowledge: the Mind by kind and trust, what upkeep would find, the fix library");
+{
+  const kp = page("?mock=1&ready=1");
+  function knode() {
+    const n = { id: "", innerHTML: "", textContent: "", value: "", style: {}, scrollTop: 0,
+      setAttribute() {}, addEventListener() {},
+      appendChild(ch) { (this.ch || (this.ch = [])).push(ch); },
+      querySelector(sel) { if (!this.kids) this.kids = {}; if (!this.kids[sel]) this.kids[sel] = knode(); return this.kids[sel]; } };
+    return n;
+  }
+  kp.c.document.body = knode();
+  kp.c.document.head = knode();
+  kp.c.document.createElement = function () { return knode(); };
+  vm.runInContext(fs.readFileSync(require("path").join(__dirname, "../../../library/pack/web/meridian-knowledge.js"), "utf8"), kp.c, { filename: "meridian-knowledge.js" });
+  kp.c.coreView("knowledge");
+  ok(/data-pack="1"/.test(kp.html()) && /One pack, kept by Core/.test(kp.html()), "Knowledge offers the one pack, not a second tree");
+  kp.c.click("data-pack", "1");
+  const box = (kp.c.document.body.ch || []).filter((x) => x.id === "mkb")[0];
+  ok(!!box && /Core pack card/.test((box.kids && box.kids[".mklist"] && box.kids[".mklist"].innerHTML) || ""), "Open the pack uses the existing browser and shows Core's card", box && box.kids && box.kids[".mklist"] && box.kids[".mklist"].innerHTML);
+}
 p.c.coreView("theme");
 ok(/Meridian(&#39;|')s own/.test(p.html()) && /Open-project palettes/.test(p.html()) && /Dracula/.test(p.html()) && /MIT/.test(p.html()), "Theme: Meridian's looks and the credited palettes with their licence");
 const di = (p.html().match(/data-look="(\d+)"[^>]*><b>[^<]*Dracula/) || [])[1];
