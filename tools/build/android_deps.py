@@ -146,10 +146,17 @@ def main():
         if not os.environ.get("ANDROID_NDK"):
             sys.exit("core needs libmeridian_lang.so: set ANDROID_NDK (the NDK) so %s can build it" % lang["script"])
         import subprocess
-        built = os.path.join(out, "lang-build")
-        subprocess.check_call(["sh", os.path.join(ROOT, lang["script"]), built, "android"])
-        shutil.copyfile(os.path.join(built, lang["lib"]), os.path.join(libdir, lang["lib"]))
-        print("native %s" % lang["lib"])
+        prebuilt = os.environ.get("MERIDIAN_LANG_PREBUILT")
+        if prebuilt:
+            if not os.path.isfile(prebuilt) or os.path.getsize(prebuilt) == 0:
+                sys.exit("invalid prebuilt Translator library: " + prebuilt)
+            shutil.copyfile(prebuilt, os.path.join(libdir, lang["lib"]))
+            print("native %s (reused verified prebuilt)" % lang["lib"])
+        else:
+            built = os.path.join(out, "lang-build")
+            subprocess.check_call(["sh", os.path.join(ROOT, lang["script"]), built, "android"])
+            shutil.copyfile(os.path.join(built, lang["lib"]), os.path.join(libdir, lang["lib"]))
+            print("native %s" % lang["lib"])
     elif lang["station"] in stations:
         print("note: %s is only in Core's APK (Core runs the Translator)" % lang["lib"])
     sp = PIN.get("spake2")

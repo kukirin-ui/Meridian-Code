@@ -157,7 +157,7 @@ esac
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -qq || fail "apt-get update failed (network?)."
-apt-get install -y -qq --no-install-recommends openjdk-21-jdk-headless python3 cmake ninja-build make git unzip curl \
+apt-get install -y -qq --no-install-recommends openjdk-21-jdk-headless python3 cmake ninja-build make build-essential git unzip curl \
   ca-certificates xz-utils bzip2 aidl >/dev/null || fail "apt-get could not install the build packages."
 java -version 2>&1 | head -n 1 | sed 's/^/  ok  /'
 ok "$(python3 --version) · $(cmake --version | head -n 1) · ninja $(ninja --version) · aidl"
