@@ -3815,6 +3815,8 @@ var engineHost = null;
 /* 3.0.17: Labs (meridian-labs.js): Repro Lab, the Android Engineering Engine, the Generator, test material and the Library
    in one page with one target bar and one sandbox session */
 function labsPage() {
+  /* Labs runs in Termux through MeridianRepro. That link used to be made only when a Forge problem was kept, so Look on the Android tab always said Termux did not answer. */
+  if (window.MeridianRepro) MeridianRepro.use(doctorRun());
   if (!window.MeridianLabs) return '<article class="plate stack"><b>Labs</b><p class="muted">meridian-labs.js did not load. Nothing was run.</p></article>';
   return MeridianLabs.html();
 }
@@ -5794,7 +5796,7 @@ setTimeout(function () {
 }, 1500);
 const startParams = new URLSearchParams(location.search);
 } catch (e) {}
-document.addEventListener("DOMContentLoaded", function () { render(); }, { once: true });   /* every script is loaded by then */
+document.addEventListener("DOMContentLoaded", function () { if (window.MeridianRepro) MeridianRepro.use(doctorRun()); render(); }, { once: true });   /* every script is loaded by then */
 /* the header mark: this app's own icon (I7) */
 function meridianMark() {
   /* the app's own icon, from the one shared place (front/theme meridian-frame.js MeridianFrame.mark) */
