@@ -22,14 +22,21 @@ Apply already read `MERIDIAN_NOACCESS` and `MERIDIAN_REFUSED`. Reset and Reset a
 
 Checked: `front/gaming/test/tuneopstest.js` all passed. The page loader needed `acorn`, `eslint-scope` and `globals` from `tools/package.json`. Installed here, not committed.
 
-## This unit — Gaming Isolate
+## This unit — Gaming Isolate (`8ac7f990`)
 
 A refused `iso.run` still drew 0 GB before and after and "Nothing else was running", then started the watch. It now says Core did not run it, and does not start the watch. A refused `iso.stop` no longer clears the watch. A refused watch is named on the result; the RAM reading from the run that did happen stays.
+
+Checked: `front/gaming/test/tuneopstest.js` all passed.
+
+## This unit — Gaming chained operations
+
+Reset all is `tune.resetAll`, then `sysfs.restoreAll`. `gameOps` ran the next operation even when the previous answer was a refusal. It now stops on `tuneFail`, the same check Apply and Reset already use. A chain that is not refused still runs every step.
 
 Checked: `front/gaming/test/tuneopstest.js` all passed.
 
 ## Not done
 
 Chat, the rest of Gaming, Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 
 
