@@ -211,6 +211,20 @@ Checked here, not on a phone: `node /tmp/run-cjs.cjs engine/stop-port/test/stopt
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. A server `start.sh` did start is stopped by its parent. Neither path was run on a phone.
 
+## This unit — a job with no code is not a success
+
+Parallel's console, in [index.html](front/parallel/web/index.html) `exec`, took the exit code from the last line of the output and used 0 when that line was missing. Termux's job record uses -1 when it has no code (`RunCommand`: the exit is -1 when none). The page's match did not accept a minus, so `exit -1` became exit 0, and a plan step was Done. The code on the job record is now the result. -1 and a missing line are exit 1. A trailing `exit 0` printed by the command does not override a non-zero record.
+
+A session saved while the block still said `Connecting to Termux.` was rewritten, on the next open, as exit 0 ("Termux may still have finished it"). That text no longer started with `Connecting to Termux`, so it also counted as proof the Termux link had worked (`markLinked`). The block is now exit 1: the app closed before Termux reported a result. It does not mark the link.
+
+Doctor steps go through `doctorRun`. A Core result with no numeric code was `Number(r.code || 0)`, which is 0. A missing code is exit 1. A real 0 stays 0. Core not answering is still not a finished step.
+
+`stop all` and `stop one job` ignored the scheduler's exit. The stop-all script exited 0 when `termux-job-scheduler` was not installed, then deleted `$HOME/.meridian/jobs/*.meta` and said every job was cancelled. One job did the same: cancel, delete the meta file, `echo stopped`, and the page always said stopped. `termux-job-scheduler` ([termux-api-package scripts/termux-job-scheduler.in](https://github.com/termux/termux-api-package/blob/master/scripts/termux-job-scheduler.in), `set -e`) and `JobSchedulerAPI.runCancelJobAction` print `No job N found` and return normally when that id is not pending, so a cancel of an id that was never scheduled is still exit 0. A non-zero cancel (the tool missing, or `timeout` 124) no longer deletes the meta file and the page says it failed. The tool missing is the same `MERIDIAN_NO_JOBAPI` / exit 3 the schedule path already uses.
+
+The Termux job script in [PageJob.java](phone/termux-jobs/src/main/java/meridian/phone/termuxjobs/PageJob.java) ended with `exit ${status:-0}`. A code file left by an earlier command was read after this run, so a runner that failed before writing a new code still exited 0. The old file is removed before the run. A missing or non-numeric code exits 1. A command that writes 3 still exits 3.
+
+Checked here, not on a phone: `node /tmp/run-cjs.cjs front/parallel/test/jobexittest.js` all passed. `node /tmp/run-cjs.cjs front/parallel/test/plansteptest.js` all passed. `node /tmp/run-cjs.cjs front/parallel/test/phoneopstest.js` all passed. `org.junit.runner.JUnitCore meridian.phone.termuxjobs.PageJobTest` OK (9 tests), including a stale code file and a missing code. Gradle was not run. GitHub Actions was not run.
+
 ## This unit — a missing exit line is not a finished Doctor step or recipe
 
 An earlier note in this file said Doctor and Recipe runners append an exit line, so a missing line is not what those callers see. That is true only for the phone job runner, which writes `\nexit N` when a command finishes. A caller that hands back a body with no such line was still treated as exit 0. Doctor `exitCode` in [meridian-doctor.js](fixer/flow/web/meridian-doctor.js) returned 0 when the match failed. Recipe `exitOf` in [meridian-recipes.js](fixer/recipes/web/meridian-recipes.js) did the same whenever the body was not null. `runRecipe` then set `ok: true`. A recipe step, post-test, and syntax check did the same, so a runner that never reported a code was a finished step.

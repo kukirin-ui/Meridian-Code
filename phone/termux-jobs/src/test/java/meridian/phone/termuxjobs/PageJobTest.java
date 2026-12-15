@@ -36,6 +36,21 @@ public final class PageJobTest {
         assertTrue(Files.readString(home.resolve("usr/etc/apt/apt.conf.d/99meridian")).contains("--force-confold"));
     }
 
+    @Test public void aPreviousCodeIsNotThisCommand() throws Exception {
+        assumeTrue(new File("/bin/bash").canExecute());
+        Path home = Files.createTempDirectory("tjhome");
+        Files.createDirectories(home.resolve(".meridian"));
+        Files.writeString(home.resolve(".meridian/code"), "0\n");
+        String sc = PageJob.script("echo should-not-run", 0, "t", "M");
+        sc = sc.replace("bash \"$HOME/.meridian/run.sh\" > \"$HOME/.meridian/live.log\" 2>&1; status=$?\n", "status=1\n");
+        String[] r = bash(sc, home);
+        assertFalse(r[0], r[0].contains("should-not-run"));
+        assertEquals("a stale exit 0 is not this run", "1", r[1]);
+        Path home2 = Files.createTempDirectory("tjhome");
+        String missing = PageJob.script("echo nope", 0, "t", "M").replace("bash \"$HOME/.meridian/run.sh\" > \"$HOME/.meridian/live.log\" 2>&1; status=$?\n", "status=\n");
+        assertEquals("a missing code is not exit 0", "1", bash(missing, home2)[1]);
+    }
+
     @Test public void theLiveOutputComesToTheSocketAfterTheToken() throws Exception {
         assumeTrue(new File("/bin/bash").canExecute() && (new File("/usr/bin/script").canExecute() || new File("/bin/script").canExecute()));
         assumeTrue(new File("/usr/bin/nc").canExecute() || new File("/bin/nc").canExecute());

@@ -48,6 +48,8 @@ public final class PageJob {
     /**
      * c: the script Termux runs for one command. port: the local socket the live output is sent to (0: none, the output
      * comes only with the result); token: the job's token, the first line on that socket; marker: the here-document's end.
+     * A code file left by an earlier command is removed before this one runs. If this run does not leave a numeric code,
+     * the script exits 1. A missing code is not a successful command (POSIX sh, ${parameter:-word} would have substituted 0).
      */
     public static String script(String cmd, int port, String token, String marker) {
         if (cmd == null) cmd = "";
@@ -60,7 +62,7 @@ public final class PageJob {
         return "export DEBIAN_FRONTEND=noninteractive; export DEBCONF_NONINTERACTIVE_SEEN=true; mkdir -p \"$PREFIX/etc/apt/apt.conf.d\" \"$PREFIX/etc/dpkg/dpkg.cfg.d\" \"$HOME/.meridian\" 2>/dev/null; printf \'%s\\n\' \'Dpkg::Options {\"--force-confdef\";\"--force-confold\";};\' > \"$PREFIX/etc/apt/apt.conf.d/99meridian\" 2>/dev/null; printf \'%s\\n\' \'force-confdef\' \'force-confold\' > \"$PREFIX/etc/dpkg/dpkg.cfg.d/99meridian\" 2>/dev/null; printf -- %s " + quote(cmd) + " > \"$HOME/.meridian/cmd.sh\"\ncat > \"$HOME/.meridian/run.sh\" << \'" + marker + "\'\nbash \"$HOME/.meridian/cmd.sh\" </dev/null & p=$!\necho $p > \"$HOME/.meridian/pid\"\nwait $p; rc=$?\nrm -f \"$HOME/.meridian/pid\"\necho $rc > \"$HOME/.meridian/code\"\n" + marker + "\n" + ping
             + "alive=0; for d in /proc/[0-9]*; do c=$(cat \"$d/comm\" 2>/dev/null) || continue; case \"$c\" in apt|apt-get|dpkg) alive=1;; esac; done; "
             + (cmd.matches("(?s).*(\\bpkg\\b|\\bapt-get\\b|\\bapt\\b|\\bdpkg\\b).*") ? "if [ \"$alive\" = 1 ]; then echo \'Another package command is still running in Termux. Wait for it, or stop it there, then run this again.\'; exit 75; fi; rm -f \"$PREFIX/var/lib/dpkg/lock-frontend\" \"$PREFIX/var/lib/dpkg/lock\" \"$PREFIX/var/cache/apt/archives/lock\" \"$PREFIX/var/lib/apt/lists/lock\"; dpkg --configure -a --force-confdef --force-confold || true\n" : "if [ \"$alive\" = 0 ] && { [ -e \"$PREFIX/var/lib/dpkg/lock-frontend\" ] || [ -e \"$PREFIX/var/lib/dpkg/lock\" ]; }; then rm -f \"$PREFIX/var/lib/dpkg/lock-frontend\" \"$PREFIX/var/lib/dpkg/lock\" \"$PREFIX/var/cache/apt/archives/lock\" \"$PREFIX/var/lib/apt/lists/lock\"; fi\n")
-            + ": > \"$HOME/.meridian/live.log\"\n" + run + "bytes=$(wc -c < \"$HOME/.meridian/live.log\" 2>/dev/null || echo 0)\nif [ \"$bytes\" -gt 40000 ]; then printf \'%s\\n\' \'[earlier output trimmed]\'; tail -c 40000 \"$HOME/.meridian/live.log\"; else cat \"$HOME/.meridian/live.log\"; fi\nif [ -f \"$HOME/.meridian/code\" ]; then status=$(cat \"$HOME/.meridian/code\"); fi\nexit ${status:-0}\n";
+            + "rm -f \"$HOME/.meridian/code\"\n: > \"$HOME/.meridian/live.log\"\n" + run + "bytes=$(wc -c < \"$HOME/.meridian/live.log\" 2>/dev/null || echo 0)\nif [ \"$bytes\" -gt 40000 ]; then printf \'%s\\n\' \'[earlier output trimmed]\'; tail -c 40000 \"$HOME/.meridian/live.log\"; else cat \"$HOME/.meridian/live.log\"; fi\nif [ -f \"$HOME/.meridian/code\" ]; then status=$(cat \"$HOME/.meridian/code\"); fi\ncase \"$status\" in ''|*[!0-9]*) exit 1;; *) exit \"$status\";; esac\n";
     }
 
     /* ---------------------------------------------------------------- the job's life */
