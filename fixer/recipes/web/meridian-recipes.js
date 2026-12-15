@@ -11,7 +11,7 @@
      - a post-test is required: one is derived from the steps when it can be (the package is installed, the setting reads
        back, the file exists); otherwise the recipe stays a draft until you add one
    Running: preconditions must all pass; a failing step rolls back what ran before it, in reverse; a failing post-test rolls
-   back everything. Three clean runs and no failure make a recipe proven; Core's Mind keeps it and its outcomes.
+   back everything. Three clean runs Core accepted, and no failure, make a recipe proven. A run Core refuses is not one of those three, and the skill is not stored. Core's Mind keeps a proven recipe only after it accepted the runs.
    Models are optional and only propose: the main model drafts steps from your words, the helper proposes an undo for a
    command the compiler does not know, the judge reviews the finished recipe. Nothing a model writes runs without the
    compiler's checks and your Run. */
@@ -163,7 +163,12 @@
   }
 
   /* ---------------------------------------------------------------- running (run: {termux(script, cb), core(script, cb)}, like the Doctor's) */
-  function exitOf(out) { var m = String(out == null ? "" : out).match(/\nexit (-?\d+)\s*$/); return out == null ? -1 : m ? Number(m[1]) : 0; }
+  function exitOf(out) {
+    /* null: the runner did not answer. A body with no "exit N" line is the same: the code was not reported, so it is not 0. */
+    if (out == null) return -1;
+    var m = ("\n" + String(out)).match(/\nexit (-?\d+)\s*$/);
+    return m ? Number(m[1]) : -1;
+  }
   function body(out) { return String(out || "").replace(/\n?exit -?\d+\s*$/, "").trim(); }
   function one(run, via, script, cb) {
     var f = run && run[via]; if (typeof f !== "function") { cb(null); return; }
@@ -194,13 +199,28 @@
     }
     /* notCounted: a precondition that does not hold says the phone is not ready, not that the recipe is wrong */
     function finish(ok, why, notCounted) {
-      if (!notCounted) { r.proofs.ok += ok ? 1 : 0; r.proofs.fail += ok ? 0 : 1; } r.lastRun = Date.now();
+      /* A precondition that does not hold is the phone, not the recipe: Core is not told it failed.
+         A run Core refuses is not one of the three that make a recipe proven, and the skill is not stored. */
+      var mind = W.MeridianMind && MeridianMind.available && MeridianMind.available();
+      var recorded = null;
+      if (!notCounted && mind) {
+        try {
+          recorded = MeridianMind.outcome({ learner: "parallel", action: "recipe:" + r.id, reward: ok ? 1 : 0, evidence: (ok ? "post-test passed" : why || "failed").slice(0, 200) }) || {};
+        } catch (e) { recorded = { ok: false, why: "Core did not answer" }; }
+      }
+      var kept = !mind || !!(recorded && recorded.ok);
+      if (!notCounted && ok && kept) r.proofs.ok += 1;
+      else if (!notCounted && !ok) r.proofs.fail += 1;
+      r.lastRun = Date.now();
       r.status = r.proofs.ok >= 3 && !r.proofs.fail ? "proven" : r.proofs.ok ? "tested" : r.status;
       store(r);
-      try { if (W.MeridianMind && MeridianMind.available()) MeridianMind.outcome({ learner: "parallel", action: "recipe:" + r.id, reward: ok ? 1 : 0, evidence: (ok ? "post-test passed" : why || "failed").slice(0, 200) }); } catch (e) { }
-      if (ok && r.status === "proven") try { if (W.MeridianMind && MeridianMind.available()) MeridianMind.put({ kind: "skill", title: "Recipe: " + r.title, body: describe(r), trust: "SOURCE", tags: ["recipe", r.id] }); } catch (e) { }
-      say(ok ? "Done: the post-test passed." : "Not done: " + why);
-      var clean = function () { one(run, "termux", "rm -rf " + ST + "/" + runId, function () { done({ ok: ok, log: log, why: why || "" }); }); };
+      if (ok && kept && mind && r.status === "proven") {
+        try { MeridianMind.put({ kind: "skill", title: "Recipe: " + r.title, body: describe(r), trust: "SOURCE", tags: ["recipe", r.id] }); } catch (e) { }
+      }
+      if (!ok && recorded && !recorded.ok) why = ((why || "failed") + " Core did not keep that: " + (recorded.why || "no answer")).slice(0, 300);
+      var reported = !!(ok && kept);
+      say(reported ? "Done: the post-test passed." : ok ? "Not recorded: the post-test passed, and Core did not take it." : "Not done: " + why);
+      var clean = function () { one(run, "termux", "rm -rf " + ST + "/" + runId, function () { done({ ok: reported, log: log, why: why || "" }); }); };
       if (r.steps.some(function (s) { return s.via === "core"; })) one(run, "core", "rm -rf " + STC + "/" + runId, clean); else clean();
     }
     (function pre(i) {

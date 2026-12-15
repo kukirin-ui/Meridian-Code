@@ -309,7 +309,11 @@
 
   /* ------------------------------------------------------------------ running */
   function facts(out) { var f = {}; String(out || "").replace(/^([A-Z][A-Z0-9_]*)=(.*)$/gm, function (_, k, v) { f[k] = v.trim(); return ""; }); return f; }
-  function exitCode(out) { var m = String(out || "").match(/\nexit (-?\d+)\s*$/); return m ? Number(m[1]) : 0; }
+  function exitCode(out) {
+    /* The runner's last line is "exit N". No such line is not success: the command's code was never reported. */
+    var m = ("\n" + String(out == null ? "" : out)).match(/\nexit (-?\d+)\s*$/);
+    return m ? Number(m[1]) : -1;
+  }
   function body(out) { return String(out || "").replace(/\n?exit -?\d+\s*$/, "").trim(); }
   /* run: { op(name, args, cb(out|null)) for Core's operations (out ends in "\nexit N"), termux(script, cb(out|null)), open(pkg) } */
   function opText(o) { return "Core operation " + o[0] + (o[1].length ? " " + o[1].join(" ") : ""); }
