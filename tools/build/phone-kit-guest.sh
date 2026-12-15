@@ -5,6 +5,8 @@ set -eu
 ROOT=${1:?repo}
 : "${KIT:?KIT}" "${TERMUX_PREFIX:?TERMUX_PREFIX}"
 fail() { echo "ERROR: $*" >&2; exit 1; }
+# The parent asks, then starts this with MF_SDK_LICENCE=accepted. fail() is already defined: a missing word stops here, before apt and before any Google URL.
+[ "${MF_SDK_LICENCE:-}" = accepted ] || fail "Google's SDK licence was not accepted: start this with tools/build/phone-kit.sh, which asks."
 ok() { echo "  ok  $*"; }
 # a download whose size is not known ahead of time: print the bytes on disk every few seconds, never a made-up percent
 fetch() {
@@ -53,8 +55,14 @@ PY
   unzip -q "$T/clt.zip" -d "$T/x" && mv "$T/x/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
   rm -rf "$T"
 fi
-NDK_VERSION="31.0.16996043"   # r31: the first NDK with a Linux ARM64 host (Google's package list, host-arch aarch64)
-sh "$ROOT/tools/build/android-sdk.sh" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION" || fail "sdkmanager could not install the SDK packages."
+NDK_VERSION="31.0.16996043"   # r31 beta 1: package id ndk;31.0.16996043 (no -beta1), channel-1. Linux aarch64 zip is in repository2-3.xml only. sdkmanager 19.0 does not list it on channel 0.
+# Stable first. Default channel is 0, so this NDK is missing there. Beta only if that host clang is not here.
+# The package uses android-sdk-preview-license. android-sdk.sh does not write that hash, so a prompt stops the install.
+sh "$ROOT/tools/build/android-sdk.sh" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION" || true
+if [ ! -x "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-arm64/bin/clang" ]; then
+  sh "$ROOT/tools/build/android-sdk.sh" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION" --channel=1 \
+    || fail "sdkmanager could not install the SDK packages (NDK $NDK_VERSION)."
+fi
 ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 D8="$ANDROID_HOME/build-tools/35.0.0/d8"
 ANDROID_NDK="$ANDROID_HOME/ndk/$NDK_VERSION"

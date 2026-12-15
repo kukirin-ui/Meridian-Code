@@ -141,6 +141,22 @@ NullCloud Learn and Scrape:
 
 Checked: `node /tmp/run-cjs.cjs front/chat/test/livetest.js` all passed. `front/nullcloud/test/learntest.js` all passed (includes a compiled `bodyShort`). `front/nullcloud/test/savetexttest.js` all passed. `library/mind/test/oneenginetest.js` all passed. Not run on a phone: `PdfRenderer`, a real Termux job, and a real HTTP body. GitHub Actions was not run.
 
+## This unit — the phone kit asks before it fetches Google's SDK
+
+The attached patch is applied on `53485085`. It was not a rebase of those two commits: they are not the parent of this tree.
+
+`phone-kit.sh` still installs Termux's `proot-distro` and `aapt2`, and the Debian rootfs, before the question. Those are not Google's SDK. The question is next, and it is before the Debian guest. The guest is where apt, the package list, the command-line tools, android.jar, build-tools and the NDK run. `fail()` in the guest is defined before the check. Without `MF_SDK_LICENCE=accepted` the guest stops there.
+
+A yes is typed at a terminal (`yes` / `y`) or passed as `MF_SDK_LICENCE=accepted` after the Labs checkbox. Anything else, and no terminal, stops with nothing written. The marker `~/meridian-kit/.sdk-licence-accepted` is the time of that yes. It is not a licence hash. After the gate the parent always starts the guest with `MF_SDK_LICENCE=accepted`. Labs starts the script with `setsid` and stdin closed, so a typed "yes" on that path is not read.
+
+NDK `31.0.16996043` is package id `ndk;31.0.16996043` (no `-beta1` on the id), `channelRef` channel-1, `uses-license` `android-sdk-preview-license`, revision preview 1. Fetched today: [repository2-1.xml](https://dl.google.com/android/repository/repository2-1.xml) has that id and only Linux x86_64, macOS and Windows. [repository2-3.xml](https://dl.google.com/android/repository/repository2-3.xml) also has `android-ndk-r31-beta1-linux-arm64.zip` (687475634 bytes, sha1 `be1d2d5505fcee614bb81e43b77abf06b8751be3`). sdkmanager 19.0 on this machine (`--list --channel=0`) does not list it. `--list --channel=1` lists `ndk;31.0.16996043` as `31.0.16996043 rc1`. [sdkmanager](https://developer.android.com/tools/sdkmanager) channel 0 is stable, 1 is beta, and a channel includes every lower one. The guest tries the stable install first. If `linux-arm64` clang is not there, it tries the same packages with `--channel=1`. A log line `Failed to find package` or `Unable to find package` is not slept on as a network error.
+
+The preview text is not the SDK agreement. In repository2-3.xml the SDK licence opens "This is the Android Software Development Kit License Agreement" and the preview licence opens "To get started with the Android SDK Preview". SHA-1 of those raw XML bodies is not the hash sdkmanager records (the SDK body does not hash to `24333f8a63b6825ea9c5514f83c2829b004d1fee`). This machine's `android-sdk-preview-license` file contains `84831b9409646168bb445078321428d8151c2705`. That is not the 2016 preview hash `84831b9409646a918e30573bab4c9c91346d8abd`. Neither hash was written into the kit. `android-sdk.sh` still records only the two `android-sdk-license` hashes. A licence prompt stops the install.
+
+Labs shows a checkbox and [the SDK agreement](https://developer.android.com/studio/terms). Install stays disabled until the repo is on the phone and the box is ticked, or the marker file is already there. The page passes `accepted` or `no`, never a hash. The checkbox does not accept the preview licence. The terminal prompt says the install stops if that text is not already accepted.
+
+Checked: `node /tmp/run-cjs.cjs lab/lab/test/labstest.js` all passed. `sh -n` on `phone-kit.sh`, `phone-kit-guest.sh` and `android-sdk.sh`. Not run on a phone: proot, apt, sdkmanager `--install`, the NDK zip, clang. GitHub Actions was not run. If sdkmanager's package index is repository2-1, `--channel=1` still has no Linux ARM64 archive, and the existing `linux-arm64` directory check stops with that fact.
+
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. The documented gap in `start.sh` (a recycled pid can still receive TERM) is unchanged.
