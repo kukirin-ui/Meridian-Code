@@ -176,11 +176,14 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     S.busy[port] = "stopping…"; say(port, "■ stop " + port); redrawAll(); paintCards();
     waitPoll().then(function () { return termuxRun(killPort(port) + "sleep 1; echo STOPPED", 40); }).then(function (r) {
       S.busy[port] = "";
-      if (s === "fixer") X.mesh.loaded = "";
-      else if (s) { p.up[s] = ""; p.nctx[s] = 0; if (typeof brainSync === "function") brainSync(); }
-      else delete pmap("portUp")[port];
-      saveX();
-      say(port, /STOPPED/.test(String(r.out || "")) ? "✓ nothing runs on " + port + " now" : "✗ " + String(r.out || "Termux did not answer"));
+      var out = String(r && r.out || ""), stopped = /STOPPED/.test(out);
+      if (stopped) {
+        if (s === "fixer") X.mesh.loaded = "";
+        else if (s) { p.up[s] = ""; p.nctx[s] = 0; if (typeof brainSync === "function") brainSync(); }
+        else delete pmap("portUp")[port];
+        saveX();
+      }
+      say(port, stopped ? "✓ nothing runs on " + port + " now" : "✗ " + (out || "Termux did not answer"));
       refreshStatus(); paint(); redrawAll();
     });
   }
