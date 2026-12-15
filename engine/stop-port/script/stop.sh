@@ -9,10 +9,13 @@
 # kill -0 is not used. It only says some process currently holds the number, not that it is the server we found.
 # Before each signal, and before STOPPED or STILL, /proc/<pid>/cmdline must still be llama-server or litert-server
 # and, for one port, must still contain "--port PORT ". A reused pid fails that check and is not signalled.
-# pidfd_open / pidfd_send_signal (Linux 5.3+) are not used. The kernel on a current phone may have them, but
-# this repo has no NDK wrapper, Termux's kill does not take a pidfd, and Chat cannot open a pidfd for a process
-# that belongs to Termux: that signal already runs inside Termux, as a shell script. A helper binary only to
-# close the gap between the cmdline read and the signal is not worth a second stop path. That gap remains.
+# That check does not close the race: ours() reads the line, returns, and only then does env kill run.
+# A pid recycled in that gap still receives the signal.
+# pidfd_send_signal(2) (man-pages 6.20, 2026-02-08) accepts a fd from open("/proc/PID"). That open is
+# allowed. The send is a separate syscall. Termux's killall does not call it on Android
+# (psmisc: !defined __ANDROID__). pidfd_open is blocked for app processes (termux#31800, golang on
+# Android). A shell cannot call pidfd_send_signal, and an NDK helper is not added: where the syscall
+# is blocked the helper dies with SIGSYS and the stop does not happen. The gap remains.
 PROC="${MERIDIAN_PROC:-/proc}"
 ours() {
   p=$1; want=$2

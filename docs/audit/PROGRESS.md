@@ -76,6 +76,14 @@ Checked: `front/chat/test/livetest.js` (claim during Quiet, removal refused, NOC
 
 Not run on a phone: Core's wake, a real `start.sh`, Gaming, Parallel and NullCloud screens.
 
+## This unit — the TERM gap stays open (`17080d75` follow-up)
+
+The cmdline check does not make the first signal safe. `same()` reads the line and returns. `env kill` runs after that. `killtest.js` case `gap` changes the command line in that window. TERM is still delivered to pid 4242 after the line is `sleep 1`. KILL is not sent, because the next read sees the new line. The test records the hole. It does not close it.
+
+`pidfd_send_signal(2)` (man-pages 6.20, 2026-02-08) accepts a descriptor from `open("/proc/PID")`. That open is allowed. The send is a different syscall. Termux's killall does not call it on Android (`psmisc` patch, `!defined __ANDROID__`, 2023-01-05). `pidfd_open` is blocked for app processes (termux#31800, 2026-09-21; Go disables pidfd on Android after SIGSYS, termux#21265). A shell cannot make the call. An NDK helper is not added: where the syscall is blocked the helper dies with SIGSYS and the stop does not happen. X had no posts on this. Reddit hits were about other seccomp errors, not this syscall.
+
+Checked: `engine/start-port/test/killtest.js` (reuse, gap, gone, stuck) and `engine/stop-port/test/stoptest.js`. Not run on a phone.
+
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
