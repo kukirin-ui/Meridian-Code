@@ -105,8 +105,11 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     return out;
   }
   function outcome(stage, ctx, reward, evidence) {
-    var M = MM(); if (!M) return;
-    try { M.outcome({ learner: "parallel", action: "forge:" + stage, ctx: String(ctx).slice(0, 64), reward: reward, evidence: String(evidence || "").slice(0, 200) }); } catch (e) { }
+    var M = MM(); if (!M || typeof M.outcome !== "function") return { ok: false, why: "no Core" };
+    try {
+      var r = M.outcome({ learner: "parallel", action: "forge:" + stage, ctx: String(ctx).slice(0, 64), reward: reward, evidence: String(evidence || "").slice(0, 200) });
+      return r || { ok: false, why: "Core did not answer" };
+    } catch (e) { return { ok: false, why: "Core did not answer" }; }
   }
   function armMean(key) {
     var M = MM(), m = M && M.mirror ? M.mirror() : null, best = null;
@@ -382,10 +385,16 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
   /* ---------------------------------------------------------------- learn */
 
   function learn(ctx, ok) {
-    var st = ctx.stage("learn"), M = MM(), r = ctx.report, n = 0;
+    var st = ctx.stage("learn"), M = MM(), r = ctx.report, n = 0, kept = 0;
     if (!M) { st.status = "skipped"; st.detail = "standalone: no Core to learn into"; ctx.emit(); return; }
     var c = r.kind + ":" + r.lang;
-    r.stages.forEach(function (s) { if (s.status === "ok" || s.status === "warn" || s.status === "fail") { outcome(s.id, c, s.status === "ok" ? 1 : s.status === "warn" ? 0.6 : 0, s.detail); n++; } });
+    r.stages.forEach(function (s) {
+      if (s.id === "learn") return;
+      if (s.status === "ok" || s.status === "warn" || s.status === "fail") {
+        var rec = outcome(s.id, c, s.status === "ok" ? 1 : s.status === "warn" ? 0.6 : 0, s.detail);
+        n++; if (rec && rec.ok) kept++;
+      }
+    });
     if (ok && r.architecture && r.architecture.parts) {
       var body = "Kind: " + r.kind + ". Language: " + NAME[r.lang] + ". Built and proven by the Forge (" + (r.build ? r.build.rounds : "?") + " Sandbox rounds).\n"
         + "Parts in build order:\n" + r.architecture.parts.map(function (p) { return "- " + p.path + ": " + p.what; }).join("\n")
@@ -393,7 +402,11 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
       try { var put = M.put({ kind: "skill", title: "Forge recipe: " + r.kindLabel + " in " + NAME[r.lang], body: body, trust: "SOURCE" }); if (put && put.ok) st.evidence.push("recipe card " + put.id + (put.dup ? " (already known: " + put.dup + ")" : "")); } catch (e) { }
     }
     try { var d = M.putDoc({ title: "Forge report: " + (ctx.spec.name || r.prompt), text: JSON.stringify(r, null, 1), trust: "SOURCE" }); if (d && d.ok) st.evidence.push("report kept in Core's Mind as " + d.id); } catch (e) { }
-    st.detail = n + " stage outcomes for the Learning Kernel"; st.status = "ok"; ctx.emit();
+    if (!n) { st.detail = "no finished stage to record"; st.status = "skipped"; }
+    else if (!kept) { st.detail = "Core did not take the " + n + " stage outcome" + (n === 1 ? "" : "s"); st.status = "warn"; }
+    else if (kept < n) { st.detail = kept + " of " + n + " stage outcomes kept. Core refused the rest."; st.status = "warn"; }
+    else { st.detail = n + " stage outcomes for the Learning Kernel"; st.status = "ok"; }
+    ctx.emit();
   }
 
   /* ---------------------------------------------------------------- the line */
@@ -594,6 +607,17 @@ MeridianPage.provide("forge", function () { return window.MeridianForge; });
     running: function () { return running; }, last: function () { return last; },
     stop: function () { stopped = true; var C = CG(); if (C) C.cancel(); },
     /* for tests: the model-free parts */
-    _kindOf: kindOf, _security: function (lang, files) { var r = { stage: function () { return { evidence: [] }; }, emit: function () { } }; return security(r, lang, files); }, _sha256: sha256, _offensive: function (s) { return OFFENSIVE.test(s); }, _coverage: coverage
+    _kindOf: kindOf, _security: function (lang, files) { var r = { stage: function () { return { evidence: [] }; }, emit: function () { } }; return security(r, lang, files); }, _sha256: sha256, _offensive: function (s) { return OFFENSIVE.test(s); }, _coverage: coverage,
+    _learn: function (report, spec, builtOk) {
+      var ctx = { report: report, spec: spec || {}, emit: function () {}, stage: function (id) {
+        var s = (report.stages || []).filter(function (x) { return x.id === id; })[0];
+        if (!s) { s = { id: id, status: "pending", detail: "", evidence: [] }; report.stages.push(s); }
+        if (!s.evidence) s.evidence = [];
+        if (s.status === "pending") s.status = "running";
+        return s;
+      } };
+      learn(ctx, !!builtOk);
+      return (report.stages || []).filter(function (x) { return x.id === "learn"; })[0];
+    }
   };
 })(typeof window !== "undefined" ? window : globalThis);
