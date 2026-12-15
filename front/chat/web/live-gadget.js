@@ -89,7 +89,7 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
       + 'setsid nohup sh go.sh > /dev/null 2>&1 < /dev/null &\necho STARTED';
     if (opt.cmd) termPush("$ " + opt.cmd);
     return W.termuxRun(start, 40).then(function (r) {
-      if (!/STARTED/.test(r.out || "")) return { ok: false, out: /BUSY/.test(r.out || "") ? "Another benchmark is still running in Termux." : String(r.out || "Termux did not start the test") };
+      if (!r || !/STARTED/.test(r.out || "")) return { ok: false, out: r && /BUSY/.test(r.out || "") ? "Another benchmark is still running in Termux." : String((r && r.out) || "Termux did not start the test") };
       var no = 0, out = [], t0 = Date.now(), max = (opt.max || 330) * 1000, me = RUN = { stop: "" };
       return new Promise(function (resolve) {
         var finish = function (r) { if (RUN === me) RUN = null; paint(); resolve(r); };
@@ -97,6 +97,7 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
           if (me.stop) { lastStopped = true; quick(KILL).then(function () { finish({ ok: false, stopped: true, out: out.join("\n") + "\n" + me.stop }); }); return; }
           if (Date.now() - t0 > max) { quick(KILL).then(function () { finish({ ok: false, out: out.join("\n") + "\nTimed out" }); }); return; }
           quick("cd " + LIVE + " 2>/dev/null || { echo NONE; exit 0; }\ncat state 2>/dev/null || echo NONE\necho ---OUT\nsed -n '" + (no + 1) + ",$p' out 2>/dev/null\necho ---END").then(function (r) {
+            if (!r) { finish({ ok: false, out: out.join("\n") + "\nTermux did not answer" }); return; }
             var t = String(r.out || ""), b = t.indexOf("---OUT\n"), c = t.lastIndexOf("---END");
             if (b < 0 || c < 0) { setTimeout(step, POLL); return; }
             var st = t.slice(0, b).trim(), ot = t.slice(b + 7, c).split("\n");
@@ -106,7 +107,7 @@ MeridianPage.provide("chat.live", function () { return window.MeridianLive; });
             var bad = ot.filter(function (l) { return CRASH.test(l); })[0];
             if (bad) { lastStopped = true; termPush("error: " + bad); quick(KILL).then(function () { finish({ ok: false, crashed: bad, out: out.join("\n") + "\nCrashed: " + bad }); }); return; }
             if (/^EXIT stopped/.test(st)) { lastStopped = true; finish({ ok: false, stopped: true, out: out.join("\n") + "\nStopped" }); return; }
-            if (/^EXIT/.test(st)) { finish({ ok: true, out: out.join("\n") + "\n" + st.toLowerCase() }); return; }
+            if (/^EXIT/.test(st)) { var code = Number(String(st).replace(/^EXIT\s*/, "")); finish({ ok: code === 0, out: out.join("\n") + "\n" + st.toLowerCase() }); return; }
             if (/NONE/.test(st) && Date.now() - t0 > 10000) { finish({ ok: false, out: out.join("\n") + "\nThe test stopped without a result" }); return; }
             setTimeout(step, POLL);
           });

@@ -40,7 +40,7 @@ Restore is `tune.resetAll`, then `sysfs.restoreAll`. `phoneOps` already stopped 
 
 Checked: `front/parallel/test/phoneopstest.js` all passed. `front/gaming/test/tuneopstest.js` still passed after the Gaming chain change.
 
-## This unit — Gaming helper chains
+## This unit — Gaming helper chains (`ea87d4c5`)
 
 Full offload ran Isolate, then opened the game and saved the profile even when Isolate was refused or Core was not there. It now uses the same `isoRan` / `isoFail` as the Isolate screen, and the game stays closed.
 
@@ -50,9 +50,16 @@ A fingerprint measurement that Core refused or did not return still started the 
 
 Checked: `front/gaming/test/tuneopstest.js` all passed (refusal, Core absent, and a finished Isolate).
 
+## This unit — Chat live benchmark
+
+Auto-tweak and the search-model sweep run through `MeridianLive.run`. A job that ended `EXIT 1` was reported as a success, so the sweep stored it as done. The exit code is now the result: 0 is success, anything else is not. If Termux does not answer at the start, or a later read comes back empty, the window does not keep watching a job that is not running.
+
+Checked: `front/chat/test/livetest.js` all passed (no answer, exit 1, exit 0).
+
 ## Not done
 
-Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 
 
 
