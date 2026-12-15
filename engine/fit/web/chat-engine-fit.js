@@ -45,7 +45,7 @@ function ctxRestart(m) {
   const want = meshTuneFor(m).ctx;
   /* a redraw replaces the toast, so the sheet is drawn first */
   if (X.mesh.loaded !== m.id) { paint(); toast("Saved. Context " + want + " applies when " + m.name + " loads next."); return; }
-  if (busy) { X.mesh.loaded = ""; saveX(); paint(); toast("Saved. " + m.name + " restarts with context " + want + " after this answer."); return; }
+  if (busy) { if (meshBusy()) { paint(); toast(meshBusy()); return; } X.mesh.loaded = ""; saveX(); paint(); toast("Saved. " + m.name + " restarts with context " + want + " after this answer."); return; }
   toast("Restarting " + m.name + " with context " + want + "…");
   meshLoad(m).then(function (r) { paint(); toast(r.ok ? m.name + " restarted. Real context: " + (m.nctx ? m.nctx + " tokens." : "not reported by llama-server.") : String(r.msg).split("\n")[0]); });
 }
