@@ -171,6 +171,14 @@ Checked: `node /tmp/run-cjs.cjs front/chat/test/livetest.js` all passed. Before 
 
 Gaming `gameOps` and Parallel `phoneOps` still stop on `MERIDIAN_REFUSED` / `MERIDIAN_NOACCESS`. NullCloud `write` still returns `ok: false` when Mind or the library refuses, and a stopped draft is not stored. Those paths were read, not changed. Parallel's Playbook Lab still labels a Sandbox pass as `pass` when `Mind.outcome` does not accept the reward; the row's why says Core did not take it. Not changed.
 
+## This unit — the teacher's fix is not an exit when Core did not take it
+
+`runTermux` no longer asks the teacher about a command Core refused. The teacher is still asked when a command did run and failed. Its own fix goes through `jobRun` in [chat-agent-rescue.js](agent/rescue/web/chat-agent-rescue.js). That runner treated the same refusal as a finished job: `done: true`, exit 1, output `Meridian Core did not take the request.` `teacherRescue` then said `its fix failed too (exit 1)`. It did not send that text on, and it did not write a training row. The command had not run, so it is not a failed fix.
+
+`jobRun` now returns `done: false` and the sentence, with no exit code, for the same two sentences `toolExec` already refuses. `teacherRescue` returns that sentence and does not call it a failed fix. A real exit 1 is still `its fix failed too`. A real exit 0 is still sent back to the model.
+
+Checked: `node /tmp/run-cjs.cjs front/chat/test/livetest.js` all passed. Before the change, the new case failed: `{"done":true,"out":"Meridian Core did not take the request.\\nexit 1","code":1}` and the rescue why was `its fix failed too (\`echo hi\`, exit 1)`. After the change, `done` is false, the why is the refusal, trains stay 0, and nothing is sent on. Exit 1 `no such file` is still a failed fix. Exit 0 `hello-from-termux` is still sent on. `node /tmp/run-cjs.cjs agent/rescue/test/rescuetest.js` all passed. Not run on a phone. GitHub Actions was not run.
+
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. The documented gap in `start.sh` (a recycled pid can still receive TERM) is unchanged.

@@ -539,6 +539,49 @@ function poll(lines) {
     && /```termux\necho ok\n```/.test(String(a.run("__core && __core.content"))) && !/```termux\n\{bad/.test(String(a.run("__core && __core.content"))),
     "invalid tool arguments and an unknown tool are not run; a valid command becomes the one block", a.run("JSON.stringify(__core)"));
 
+  toolSeat();
+  a.run("window.__jobMode = 'core'; window.__ran = null; jobRun('echo hi').then(function (r) { __ran = r; });");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__ran && __ran.done") === false && /did not take the request/.test(String(a.run("__ran && __ran.out"))) && a.run("__ran && __ran.code") == null,
+    "the teacher's runner does not report a Core refusal as a finished exit", a.run("JSON.stringify(__ran)"));
+
+  toolSeat();
+  a.run("window.__jobMode = 'fail'; window.__ran = null; jobRun('echo hi').then(function (r) { __ran = r; });");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__ran && __ran.done") === true && Number(a.run("__ran && __ran.code")) === 1 && /no such file/.test(String(a.run("__ran && __ran.out"))),
+    "a real non-zero exit is still a finished job for the teacher", a.run("JSON.stringify(__ran)"));
+
+  async function teach(mode) {
+    a.run("window.__jobMode = " + JSON.stringify(mode) + "; window.__teach = null; window.__trains = 0; window.__drafts = [];"
+      + "meTainted = false; X.me = true; busy = false; meChain = 0;"
+      + "trainLog = function () { __trains++; };"
+      + "chatSlots.send = function () { __drafts.push(String(draft).slice(0, 400)); };"
+      + "window.MeridianPhone = window.MeridianPhone || {}; MeridianPhone.hasProviderKey = function () { return true; };"
+      + "cfg.seats = [{ id: 's1', name: 'Online', mode: 'online', provider: 'groq', model: 'm' }];"
+      + "if (!window.__oldTeacherAsk) window.__oldTeacherAsk = teacherAsk;"
+      + "teacherAsk = function () { return Promise.resolve({ ok: true, text: '```termux\\necho hi\\n```' }); };"
+      + "teacherRescue({ prompt: 'save it', role: 'chat' }, 'echo hi', 'no such file', 1).then(function (r) { __teach = r; }, function (e) { __teach = { err: String(e && e.message || e) }; });");
+    for (let i = 0; i < 10; i++) await turn();
+  }
+  toolSeat();
+  await teach("core");
+  ok(a.run("__teach && __teach.ok") === false && /did not take the request/.test(String(a.run("__teach && __teach.why")))
+    && !/fix failed/.test(String(a.run("__teach && __teach.why"))) && a.run("__trains") === 0 && a.run("__drafts.length") === 0,
+    "a teacher fix that Core did not take is not a failed command and is not sent on", a.run("JSON.stringify({ teach: __teach, trains: __trains, drafts: __drafts })"));
+
+  toolSeat();
+  await teach("fail");
+  ok(a.run("__teach && __teach.ok") === false && /fix failed/.test(String(a.run("__teach && __teach.why"))) && /exit 1/.test(String(a.run("__teach && __teach.why")))
+    && a.run("__trains") === 0 && a.run("__drafts.length") === 0,
+    "a teacher fix that really exits 1 is a failed fix, not a Core refusal", a.run("JSON.stringify(__teach)"));
+
+  toolSeat();
+  await teach("ok");
+  ok(a.run("__teach && __teach.ok") === true && a.run("__drafts.length") === 1 && /hello-from-termux/.test(String(a.run("__drafts.join('\\n')")))
+    && /Continue with this output/.test(String(a.run("__drafts.join('\\n')"))) && a.run("__trains") === 1,
+    "a teacher fix that exits 0 still goes back to the model", a.run("JSON.stringify({ teach: __teach, drafts: __drafts, trains: __trains })"));
+  a.run("if (window.__oldTeacherAsk) teacherAsk = __oldTeacherAsk; if (window.__oldSend) chatSlots.send = __oldSend;");
+
   a.run("agentTurn = __oldAsk; webBlock = __oldWeb; X.me = false;");
 
   console.log(fails ? fails + " failed" : "all passed");

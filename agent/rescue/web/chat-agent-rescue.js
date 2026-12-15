@@ -70,7 +70,14 @@ function jobRun(cmd, polls) {
       if ((!st || !st.done) && n < (polls || 240)) return;
       clearInterval(t);
       if (!st || !st.done) jobCancel(j.id);
-      resolve({ done: !!(st && st.done), out: st && st.done ? String(st.out || "").slice(-6000) : "(no answer from Termux after 2 minutes)", code: st && st.code != null ? st.code : "?" });
+      const out = st && st.done ? String(st.out || "").slice(-6000) : "(no answer from Termux after 2 minutes)";
+      const code = st && st.code != null ? st.code : "?";
+      /* Core never started it. The same words as toolExec. Not an exit the teacher can call a failed fix. */
+      if (st && st.done && /Meridian Core is needed|Meridian Core did not take the request/.test(out)) {
+        resolve({ done: false, out: out.replace(/\nexit .*$/, "").trim() || "Meridian Core did not take the job", code: null });
+        return;
+      }
+      resolve({ done: !!(st && st.done), out: out, code: code });
     }, 500);
   });
 }
@@ -92,6 +99,12 @@ async function teacherRescue(row, label, out, code) {
   if (why) { live = null; busy = false; meLog("teacher " + seat.name + ": " + why, "teacher"); paint(); return { ok: false, why: why }; }
   live = { id: "", text: "", status: "Teacher · " + seat.name + " · running its fix…", seat: seat.name }; paint();
   const r = await jobRun(J.cmd), label2 = J.label || J.cmd;
+  if (!r.done && /Meridian Core is needed|Meridian Core did not take/.test(String(r.out || ""))) {
+    live = null; busy = false;
+    meLog(label2, "teacher " + seat.name + ": " + String(r.out).slice(0, 180));
+    paint();
+    return { ok: false, why: String(r.out).trim() };
+  }
   meLog(label2, "teacher " + seat.name + " · exit " + r.code);
   const passed = jobPassed(r.code, r.out);
   live = null; busy = false;
