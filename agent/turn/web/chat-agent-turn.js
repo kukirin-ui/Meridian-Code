@@ -871,7 +871,7 @@ async function sendMessage() {
     queue = [ms].concat(queue.filter(function (x) { return x.stay && x.id !== "localqwen" && x.provider !== "custom" && x.mode !== "local"; }));
     try { if (!MeridianPhone.hasProviderKey("custom")) MeridianPhone.saveProviderKey("custom", "local"); } catch (e) {}
     const tried = [];
-    while (meshPick && !turnLine2 && X.mesh.loaded !== meshPick.m.id) {
+    while (meshPick && !turnLine2 && (X.mesh.loaded !== meshPick.m.id || meshPick.m.dirty)) {
       live = { id: "", text: "", status: (tried.length ? tried.map(meshName).join(" → ") + " → " : "") + "Loading " + meshPick.m.name + "…", seat: meshPick.m.name }; turnStart = turnStart || Date.now(); paint();
       const lr0 = await meshLoad(meshPick.m);
       if (lr0.ok) { meshPick.lr = lr0; break; }

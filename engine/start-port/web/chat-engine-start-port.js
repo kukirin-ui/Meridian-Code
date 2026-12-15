@@ -58,10 +58,27 @@ function quietFirst() { return MeridianPage.need("chat.phonefocus") && MeridianP
 
 const OLD_BUILTIN = ["q4", "q9", "g4"];
 
+function startKilled(out) { return /^(FAIL|SLOW|BADMODEL)\b/m.test(String(out || "")); }
 function meshLoad(m) {
   const hold = typeof meshBusy === "function" ? meshBusy() : "";
   if (hold) return Promise.resolve({ ok: false, msg: hold });
-  return quietFirst().then(function () { return meshLoadNow(m); });
+  if (typeof loadBusy !== "undefined" && loadBusy) return Promise.resolve({ ok: false, msg: typeof meshStarting === "function" ? meshStarting() : "A model is starting." });
+  if (typeof loadBusy !== "undefined") loadBusy = m && m.id || "1";
+  if (X.mesh) X.mesh.phase = "starting";
+  return quietFirst().then(function () {
+    const again = typeof meshBusy === "function" ? meshBusy() : "";
+    if (again) return { ok: false, msg: again };
+    return meshLoadNow(m);
+  }).then(function (r) {
+    if (typeof loadBusy !== "undefined") loadBusy = "";
+    if (r && r.ok && X.mesh) X.mesh.phase = "running";
+    else if (X.mesh && X.mesh.phase === "starting") X.mesh.phase = X.mesh.loaded ? "unknown" : "unknown";
+    return r || { ok: false, msg: "The model did not start." };
+  }, function () {
+    if (typeof loadBusy !== "undefined") loadBusy = "";
+    if (X.mesh && X.mesh.phase === "starting") X.mesh.phase = "unknown";
+    return { ok: false, msg: "The load did not finish." };
+  });
 }
 function meshLoadNow(m) {
   return new Promise(function (resolve) {
@@ -77,8 +94,10 @@ function meshLoadNow(m) {
         m.specOn = sp ? sp[1] : ""; m.mtp = mt ? Number(mt[1]) : -1; m.vkinfo = vk ? vk[1].slice(0, 120) : (m.vkinfo || ""); m.moeOn = /MOE experts/.test(out);
         if (/SLOT_SAVED/.test(out) && X.slotPending) { X.slotSaved = X.slotSaved || {}; X.slotSaved[X.slotPending] = Date.now(); const ks = Object.keys(X.slotSaved).sort(function (a, b) { return X.slotSaved[b] - X.slotSaved[a]; }); ks.slice(50).forEach(function (k) { delete X.slotSaved[k]; }); }
         X.slotChat = ""; X.slotPending = "";
-        const nc = out.match(/NCTX (\d+)/); m.nctx = nc ? Number(nc[1]) : 0; m.ctxAsked = meshTuneFor(m).ctx; m.sig = tuneSig(meshTuneFor(m)); X.mesh.loaded = m.id; m.missing = false; m.ran = /BACKEND cpu\+gpu/.test(out) ? "CPU+GPU" : /BACKEND cpu/.test(out) ? "CPU" : "GPU"; m.note = (out.match(/NOTE ([^\n]*)/) || [])[1] || ""; saveX(); watchSay(m.name + " is running" + (m.ran ? " (" + m.ran + ")" : ""), "info"); resolve({ ok: true }); return; }
-      X.mesh.loaded = ""; saveX();
+        const nc = out.match(/NCTX (\d+)/); m.nctx = nc ? Number(nc[1]) : 0; m.ctxAsked = meshTuneFor(m).ctx; m.sig = tuneSig(meshTuneFor(m)); X.mesh.loaded = m.id; X.mesh.phase = "running"; m.dirty = false; m.missing = false; m.ran = /BACKEND cpu\+gpu/.test(out) ? "CPU+GPU" : /BACKEND cpu/.test(out) ? "CPU" : "GPU"; m.note = (out.match(/NOTE ([^\n]*)/) || [])[1] || ""; saveX(); watchSay(m.name + " is running" + (m.ran ? " (" + m.ran + ")" : ""), "info"); resolve({ ok: true }); return; }
+      if (startKilled(out)) { X.mesh.loaded = ""; X.mesh.phase = "stopped"; }
+      else X.mesh.phase = "unknown";
+      saveX();
       if (/MISSING/.test(out) && OLD_BUILTIN.indexOf(m.id) >= 0) { X.mesh.models = X.mesh.models.filter(function (x) { return x !== m; }); saveX(); resolve({ ok: false, missing: true, msg: m.name + " was a built-in example and its file is not on the phone, so it was removed from the list." }); }
       else if (/MISSING/.test(out)) { m.missing = true; saveX(); resolve({ ok: false, missing: true, msg: m.name + (": the file is not on the phone (" + meshPath(m.file) + "). Fix the path in Models, or remove it.") }); }
       else if (/^NOCORE/m.test(out)) { const why = String(res.why || "").trim() || "Meridian Core starts the model servers: install or open Meridian Core, then load the model again."; watchSay(m.name + " did not start", "error"); resolve({ ok: false, msg: m.name + " did not start. " + why }); }
@@ -93,10 +112,15 @@ function roleStart(r) {
   if (!m) return Promise.resolve({ ok: true });
   const hold = typeof meshBusy === "function" ? meshBusy() : "";
   if (hold) return Promise.resolve({ ok: false, msg: hold });
-  if (roleBusy) return Promise.resolve({ ok: false, msg: "Another model is starting." });
+  if (typeof roleBusy !== "undefined" && roleBusy) return Promise.resolve({ ok: false, msg: "Another model is starting." });
   roleBusy = r; meshFreeRam();
-  return quietFirst().then(function () { return MeridianEngine.start(ROLES[r].port, MeridianPreset.forModel(ROLES[r].port, m)); }).then(function (res) {
+  return quietFirst().then(function () {
+    const again = typeof meshBusy === "function" ? meshBusy() : "";
+    if (again) return { ok: false, msg: again, held: true };
+    return MeridianEngine.start(ROLES[r].port, MeridianPreset.forModel(ROLES[r].port, m));
+  }).then(function (res) {
     roleBusy = "";
+    if (res && res.held) return { ok: false, msg: res.msg };
     const out = String(res.out || ""), p = pipeState();
     if (/READY/.test(out)) {
       const nc = out.match(/NCTX (\d+)/);
@@ -106,10 +130,13 @@ function roleStart(r) {
       p.note = (out.match(/NOTE ([^\n]*)/) || [])[1] || ""; saveX(); chatFire("engine");
       return { ok: true };
     }
-    p.up[r] = ""; p.nctx[r] = 0;
+    if (startKilled(out)) { p.up[r] = ""; p.nctx[r] = 0; }
     if (/MISSING/.test(out)) { m.missing = true; p.note = m.name + ": the file is not on the phone."; }
     else p.note = m.name + " did not start as " + ROLES[r].title + ". " + (out.split("\n").filter(Boolean).slice(-2).join(" ").slice(0, 200) || res.out || "");
     saveX(); chatFire("engine");
     return { ok: false, msg: p.note };
+  }, function () {
+    roleBusy = "";
+    return { ok: false, msg: "The start did not finish." };
   });
 }

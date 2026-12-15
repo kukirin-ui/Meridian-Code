@@ -162,7 +162,7 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
     S.busy[port] = "loading " + m.name + "…"; say(port, "▶ load " + m.name + " on " + port); redrawAll(); paintCards();
     waitPoll().then(function () {
       if (isSem(port)) return semStart(port);
-      if (s === "fixer") { var hold = meshBusy(); if (hold) return Promise.resolve({ ok: false, msg: hold }); X.mesh.loaded = ""; return meshLoad(m); }
+      if (s === "fixer") { var hold = meshBusy() || meshStarting(); if (hold) return Promise.resolve({ ok: false, msg: hold }); return meshLoad(m); }
       return s ? roleStart(s) : extraStart(port, m);
     }).then(function (r) {
       r = r || {}; S.busy[port] = "";

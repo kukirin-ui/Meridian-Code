@@ -218,4 +218,9 @@ function termuxRun(script, maxPolls, tries, quiet) {
     }, 500);
   });
 }
-function termuxFree() { return !busy && !roleBusy && !benchBusy && !autoSizing && !(typeof fitUi === "object" && fitUi.busy); }
+function termuxFree() {
+  var g = typeof globalThis !== "undefined" ? globalThis : window;
+  var starting = g.meshStarting && g.meshStarting();
+  var dropping = g.meshBusy && g.meshBusy();
+  return !busy && !roleBusy && !starting && !dropping && !benchBusy && !autoSizing && !(typeof fitUi === "object" && fitUi.busy);
+}
