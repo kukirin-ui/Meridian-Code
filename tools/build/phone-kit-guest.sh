@@ -56,12 +56,21 @@ PY
   rm -rf "$T"
 fi
 NDK_VERSION="31.0.16996043"   # r31 beta 1: package id ndk;31.0.16996043 (no -beta1), channel-1. Linux aarch64 zip is in repository2-3.xml only. sdkmanager 19.0 does not list it on channel 0.
-# Stable first. Default channel is 0, so this NDK is missing there. Beta only if that host clang is not here.
-# The package uses android-sdk-preview-license. android-sdk.sh does not write that hash, so a prompt stops the install.
-sh "$ROOT/tools/build/android-sdk.sh" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION" || true
-if [ ! -x "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-arm64/bin/clang" ]; then
-  sh "$ROOT/tools/build/android-sdk.sh" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION" --channel=1 \
-    || fail "sdkmanager could not install the SDK packages (NDK $NDK_VERSION)."
+# Platforms and build-tools use android-sdk-license, which android-sdk.sh already records. The NDK is not in that call:
+# on channel 0 it is missing, and on channel 1 sdkmanager prints android-sdk-preview-license and skips the package
+# unless that one prompt is answered. A missing preview yes stops here, before any NDK install.
+sh "$ROOT/tools/build/android-sdk.sh" "platforms;android-35" "build-tools;35.0.0" || fail "sdkmanager could not install the SDK packages."
+[ "${MF_SDK_PREVIEW:-}" = accepted ] || fail "NDK r31 is under the Android SDK Preview licence, which is not the Android SDK licence already accepted. Nothing of the NDK was downloaded."
+CLANG_BIN="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-arm64/bin/clang"
+if [ ! -x "$CLANG_BIN" ]; then
+  # Stable once. Default channel is 0. A missing package returns immediately. This call has no stdin, so a prompt cannot be accepted.
+  sh "$ROOT/tools/build/android-sdk.sh" "ndk;$NDK_VERSION" || true
+fi
+if [ ! -x "$CLANG_BIN" ]; then
+  # --channel=1 includes stable and beta. preview-accept.py answers y only for android-sdk-preview-license, and only
+  # because the person already accepted that agreement. sdkmanager writes the hash. Any other licence id is refused.
+  python3 "$ROOT/tools/build/preview-accept.py" "$SDKM" --install "ndk;$NDK_VERSION" --channel=1 \
+    || fail "sdkmanager could not install NDK $NDK_VERSION."
 fi
 ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 D8="$ANDROID_HOME/build-tools/35.0.0/d8"
