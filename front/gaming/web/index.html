@@ -1871,7 +1871,7 @@ function gameOps(ops, done) {
   const outs = [];
   (function next(i) {
     if (i >= ops.length) { done(outs.join("\n")); return; }
-    gameOp(ops[i][0], ops[i][1], function (o) { outs.push(o); next(i + 1); });
+    gameOp(ops[i][0], ops[i][1], function (o) { outs.push(o); if (tuneFail(o)) { done(outs.join("\n")); return; } next(i + 1); });
   })(0);
   return true;
 }
