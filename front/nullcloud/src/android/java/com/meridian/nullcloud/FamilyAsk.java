@@ -77,8 +77,7 @@ public final class FamilyAsk extends ContentProvider {
             fo.close();
             NcPdf.Result r = NcPdf.extract(getContext(), null, f);
             f.delete();
-            if (r.error != null && r.text.trim().length() < 20) throw new Exception(r.error);
-            return r.text;
+            return pdfText(r, false);
         }
         String url = e.getString("url", "");
         if (url != null && url.length() > 0) {
@@ -86,13 +85,22 @@ public final class FamilyAsk extends ContentProvider {
             if (p.pdfFile != null) {
                 NcPdf.Result r = NcPdf.extract(getContext(), null, p.pdfFile);
                 p.pdfFile.delete();
-                if (r.error != null && r.text.trim().length() < 20) throw new Exception(r.error);
-                return r.text;
+                return pdfText(r, p.truncated);
             }
-            if (p.status >= 400) throw new Exception("The page answered HTTP " + p.status + ".");
-            return NcNet.htmlToText(p.body);
+            if (p.status >= 400 || p.status == 0) throw new Exception(p.status == 0 ? "The page did not answer." : "The page answered HTTP " + p.status + ".");
+            String text = NcNet.htmlToText(p.body);
+            if (p.truncated) text = "This download is incomplete. The rest was not read.\n\n" + text;
+            return text;
         }
         return "";
+    }
+
+    static String pdfText(NcPdf.Result r, boolean downloadCut) throws Exception {
+        if (r.error != null && r.text.trim().length() < 20) throw new Exception(r.error);
+        String text = r.text == null ? "" : r.text;
+        if (r.truncated) text = "This PDF is incomplete. Extraction stopped at the phone's limit (400000 characters or 120 pages). The rest was not read.\n\n" + text;
+        else if (downloadCut) text = "This PDF download is incomplete. The file on the phone is not the whole document. The rest was not read.\n\n" + text;
+        return text;
     }
 
     static String complete(String base, String task, String source) throws Exception {

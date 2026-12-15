@@ -112,11 +112,38 @@ Checked: `front/chat/test/livetest.js` all passed. `front/nullcloud/test/savetex
 
 Web extraction was not replaced. Trafilatura leads published article benchmarks (Sandia SAND2024-10208, mean F1 0.937; a 2026-10-14 ScrapingHub rerun, F1 0.955) and Readability is close. Both are Python or a large DOM port. NullCloud already scores a node by words capped at 350, paragraph lines, and link density, and learns the winning rule per site in Core. A second extractor is not justified on the phone.
 
-PDF text stays Android `PdfRenderer.getTextContents` (API 35). No OCR model was added. A scan still returns "no readable text". A document cut at 400,000 characters is not yet marked as cut.
+PDF text stays Android `PdfRenderer.getTextContents` (API 35). No OCR model was added. A scan still returns "no readable text". A document cut at 400,000 characters was not yet marked as cut; the next unit does that.
+
+## This unit — a tool result stays in the turn, a cut PDF stays cut, a stopped crawl stays stopped
+
+Chat, same turn, Me mode, through the existing Termux job (`jobStart` / `MeridianJobs.run("termux")`). No second executor.
+
+- A safe command runs, its real exit and output go back to the model, and the model answers again in that turn. A later reply may ask for another safe command. Three commands is the limit. A fourth stays in the answer for a tap and is not started.
+- Empty output with exit 0 is a result. A non-zero exit is returned and is not a success. Two safe commands in one reply both run before the model continues.
+- A command that needs a tap (`meHold`, including `rm`) stays in the answer. It is not run and it is not given an exit code.
+- Termux not taking the job, and Core answering "did not take the request", are not results. They are not lessons and not training rows.
+- Stop before a command does not start it. Stop during it cancels the job and does not ask again. Stop after it keeps the output and drops the next answer. Heat Guard cancels the job and says "Stopped: CPU".
+- A job that is no longer this chat's, and a job that does not answer within 2 minutes, are cancelled and are not results.
+- Invalid tool arguments and an unknown tool are not turned into a block. A valid `run_command` becomes the one ```termux block. `write_file` and `build_program` stay on the existing confirm path.
+- Hiding the page does not cancel a job Core already took, and the result is still saved. Closing the WebView while Core keeps running the job is not watched here: nothing writes a success after the page is gone, and the job is not cancelled by a second watcher.
+
+NullCloud PDF:
+
+- `NcPdf.extract` reads up to 120 pages and 400,000 characters, then sets `truncated`. An exact fill that finishes the document is not truncated. A throw after 20 characters of text keeps that text, sets `truncated`, and says the text is incomplete. A short complete document, including a scan with no text layer, stays "no readable text". No OCR.
+- The bridge, Family Ask, the reader, and the text the model sees carry that flag. The model-window cut (`t("cut")`) stays a different sentence from extraction truncation (`t("incomplete")`).
+
+NullCloud Learn and Scrape:
+
+- Canonical form drops the fragment and uses the URL parser for host case and the default port. The query, a trailing slash, and `www` stay. `https://example.com` and `https://example.com/` are the same serialization.
+- A redirect is stored once under the final URL. Both URLs are seen, so the target is not fetched again. The same page already stored by Learn is not fetched or stored again by Scrape.
+- A truncated download, status 0, and a connection error go to `retry`, not Mind. HTTP 404 and a thin page are remembered in `missed` and are not a success. Mind `ok: false` leaves the topic stopped.
+- A topic is `done` only when the crawl was not stopped, nothing is left to retry, and something was kept (or was already stored). Otherwise it is `stopped`.
+
+Checked: `node /tmp/run-cjs.cjs front/chat/test/livetest.js` all passed. `front/nullcloud/test/learntest.js` all passed (includes a compiled `bodyShort`). `front/nullcloud/test/savetexttest.js` all passed. `library/mind/test/oneenginetest.js` all passed. Not run on a phone: `PdfRenderer`, a real Termux job, and a real HTTP body. GitHub Actions was not run.
 
 ## Not done
 
-The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished. The documented gap in `start.sh` (a recycled pid can still receive TERM) is unchanged.
 
 
 

@@ -186,11 +186,13 @@ public final class NcBridge {
                     o.put("kind", "pdf");
                     o.put("text", r.text);
                     o.put("pages", r.pages);
+                    o.put("truncated", r.truncated || p.truncated);
                     if (r.error != null) o.put("error", r.error);
                     try { p.pdfFile.delete(); } catch (Throwable ignored) { }
                 } else {
                     o.put("kind", "html");
                     o.put("html", p.body);
+                    o.put("truncated", p.truncated);
                 }
             } catch (Throwable t) {
                 try { o.put("status", 0); o.put("error", String.valueOf(t.getMessage())); } catch (Throwable ignored) { }
@@ -321,6 +323,7 @@ public final class NcBridge {
                 o.put("name", meta[0]);
                 o.put("text", r.text);
                 o.put("pages", r.pages);
+                o.put("truncated", r.truncated);
                 if (r.error != null) o.put("error", r.error);
             } catch (Throwable t) {
                 try { o.put("error", "Could not read that PDF."); } catch (Throwable ignored) { }
