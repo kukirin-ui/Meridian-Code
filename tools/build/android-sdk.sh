@@ -10,8 +10,9 @@ set -u
 SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 [ -x "$SDKM" ] || { echo "no sdkmanager at $SDKM" >&2; exit 1; }
 
-# android-sdk-license covers platforms, build-tools and the NDK. Hashes already in the file (a runner image may carry
-# newer ones) are kept; ours are added when missing.
+# android-sdk-license covers platforms and build-tools. NDK r31 is on the beta channel and uses
+# android-sdk-preview-license, which is a different text. That hash is not written here: a prompt stops the step.
+# Hashes already in the file (a runner image may carry newer ones) are kept; ours are added when missing.
 LIC="$ANDROID_HOME/licenses/android-sdk-license"
 mkdir -p "$ANDROID_HOME/licenses"
 for h in 24333f8a63b6825ea9c5514f83c2829b004d1fee d56f5187479451eabf01fb78af6dfcb131a6481e; do
@@ -40,9 +41,11 @@ while :; do
   if [ "$c" -gt "$n" ]; then tail -c +"$((n + 1))" "$log"; fi
   if grep -qiE 'not accepted|accept\? \(y/n\)' "$log"; then
     grep -iE 'licen[cs]e|accept' "$log" | tail -n 5
-    echo "::error::An Android SDK licence is not accepted: Google changed its text. Accept it once on a machine with the SDK (sdkmanager --licenses), copy the new hash from \$ANDROID_HOME/licenses/android-sdk-license into tools/build/android-sdk.sh, and run again."
+    echo "::error::An Android SDK licence is not accepted. Platforms and build-tools use android-sdk-license (recorded above). NDK r31 uses android-sdk-preview-license, which this script does not record. Accept it once (sdkmanager --licenses), copy the new hash from \$ANDROID_HOME/licenses/ into tools/build/android-sdk.sh, and run again."
     exit 1
   fi
+  # a package that is not on this channel (NDK r31 is channel 1) is not a network fault: do not wait and retry it
+  if grep -qiE 'Failed to find package|Unable to find package' "$log"; then exit "$CODE"; fi
   [ "$CODE" = 0 ] && exit 0
   if [ "$i" = 3 ]; then tail -n 20 "$log"; exit "$CODE"; fi
   i=$((i + 1)); sleep 30

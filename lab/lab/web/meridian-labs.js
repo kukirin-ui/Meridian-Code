@@ -226,7 +226,7 @@
   }
 
   /* ---------------- Android: the compiler kit on this phone ---------------- */
-  var KIT = { busy: "", out: "", row: null, watch: 0 };
+  var KIT = { busy: "", out: "", row: null, watch: 0, agree: false };
   var KIT_LOG = '"$HOME/.meridian/labs/kit.log"';
   function kitHtml() {
     var r = KIT.row || {}, on = function (k) { return r[k] === "yes"; };
@@ -238,9 +238,10 @@
       + line("android.jar", on("jar"))
       + line("d8", on("d8"))
       + line("NDK clang", on("ndk"), r.clang || "");
+    if (!on("lic")) h += '<label class="lbx-agree"><input type="checkbox" id="lbxagree"' + (KIT.agree ? " checked" : "") + '> I accept Google\'s <a href="https://developer.android.com/studio/terms" target="_blank" rel="noopener">Android SDK Licence Agreement</a>. The packages are downloaded from Google to this phone.</label>';
     if (KIT.busy) h += '<p class="lbx-busy">' + E(KIT.busy) + '</p>';
     h += '<div class="lbx-row"><button type="button" class="ghost" data-lbx="kit-look"' + (KIT.busy === "Looking…" ? " disabled" : "") + '>Look</button>'
-      + '<button type="button" class="btn" data-lbx="kit-install"' + (!on("repo") || KIT.busy ? " disabled" : "") + '>Install the kit</button>'
+      + '<button type="button" class="btn" data-lbx="kit-install"' + (!on("repo") || KIT.busy || !(on("lic") || KIT.agree) ? " disabled" : "") + '>Install the kit</button>'
       + '<button type="button" class="btn" data-lbx="kit-build"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Build the five apps</button>'
       + '<button type="button" class="ghost" data-lbx="kit-backup"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Backup to Download</button></div>';
     if (KIT.out) h += '<pre class="lbx-out" id="lbxkitout">' + E(KIT.out) + '</pre>';
@@ -250,7 +251,7 @@
   function paintKit() { var el = $("lbxbody"); if (el && cur() === "compile") el.innerHTML = kitHtml(); }
   function kitParse(o) {
     var g = function (k) { var m = String(o || "").match(new RegExp("^" + k + "=(.*)$", "m")); return m ? m[1].trim() : ""; };
-    KIT.row = { repo: g("repo"), env: g("env"), jar: g("jar"), d8: g("d8"), ndk: g("ndk"), clang: g("clang"), disk: g("disk"), job: g("job") };
+    KIT.row = { repo: g("repo"), env: g("env"), jar: g("jar"), d8: g("d8"), ndk: g("ndk"), lic: g("lic"), clang: g("clang"), disk: g("disk"), job: g("job") };
     var i = String(o || "").indexOf("__LOG"), j = String(o || "").indexOf("__OK");
     if (i >= 0 && j > i) KIT.out = o.slice(i + 5, j).trim();
   }
@@ -261,6 +262,7 @@
     var sh = [
       'R=no; [ -f "$HOME/Meridian-Code/tools/build/phone-kit.sh" ] && R=yes; echo "repo=$R"',
       'E=no; [ -s "$HOME/meridian-kit/env.sh" ] && E=yes; echo "env=$E"',
+      'L=no; [ -f "$HOME/meridian-kit/.sdk-licence-accepted" ] && L=yes; echo "lic=$L"',
       'if [ "$E" = yes ]; then',
       '  . "$HOME/meridian-kit/env.sh"',
       '  J=no; [ -s "$ANDROID_JAR" ] && J=yes; echo "jar=$J"',
@@ -296,7 +298,7 @@
   function kitStart(which) {
     var sh, note;
     if (which === "install") {
-      sh = 'cd "$HOME/Meridian-Code" && setsid sh tools/build/phone-kit.sh >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
+      sh = 'cd "$HOME/Meridian-Code" && MF_SDK_LICENCE=' + (KIT.agree ? "accepted" : "no") + ' setsid sh tools/build/phone-kit.sh >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
       note = "Installing. The phone is downloading the kit from Google. This page reads the log; nothing is copied into the app.";
     } else if (which === "build") {
       sh = 'cd "$HOME/Meridian-Code" && setsid sh tools/build/phone-build.sh "$HOME/mapk" >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
@@ -342,10 +344,11 @@
     var r = ev.target; if (!r || !r.getAttribute) return;
     var k = r.getAttribute("data-lbxset");
     if (k) { S.set[k] = Number(r.value); save(); var d = SET.filter(function (s) { return s.k === k; })[0], o = $("lbxv-" + k); if (o) o.textContent = r.value + " " + d.unit; if (k === "cap" && M.check) { var c = $("lbxmat"); if (c) paintMat(); } return; }
+    if (r.id === "lbxagree") { KIT.agree = !!r.checked; paintKit(); }
     if (r.id === "lbxsrc") M.src = r.value;
     if (r.id === "lbxkind") M.kind = r.value;
   });
-  D.addEventListener("change", function (ev) { if (ev.target && ev.target.id === "lbxkind") M.kind = ev.target.value; });
+  D.addEventListener("change", function (ev) { if (ev.target && ev.target.id === "lbxkind") M.kind = ev.target.value; if (ev.target && ev.target.id === "lbxagree") { KIT.agree = !!ev.target.checked; paintKit(); } });
 
 
   /* ---------------- look: the Fixer's cards, the family's tokens ---------------- */
@@ -356,7 +359,7 @@
     + ".lbx-mini{margin-left:auto;min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--pm-edge);background:transparent;color:var(--fg);font-size:12px}.lbx-facts .lbx-mini{margin-left:6px;min-height:28px}"
     + ".lbx-facts{display:grid;grid-template-columns:minmax(78px,28%) minmax(0,1fr);gap:6px 10px;margin:0;font-size:12.5px}.lbx-facts dt{color:var(--muted)}.lbx-facts dd{margin:0;overflow-wrap:anywhere;color:var(--fg)}"
     + ".lbx-mono{font-family:ui-monospace,monospace;font-size:11.5px}.lbx-un{color:var(--muted);font-style:normal;opacity:.8}.lbx-fine{margin:8px 0 0;font-size:11px;color:var(--muted)}"
-    + ".lbx-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.lbx-tabs button{flex:none;min-height:42px;padding:6px 14px;border-radius:999px;border:1px solid var(--pm-edge);background:var(--pm-tile);color:var(--fg);font-size:13px;font-weight:600}"
+    + ".lbx-agree{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:12.5px;line-height:1.4;color:var(--fg)}.lbx-agree input{margin-top:3px;width:20px;height:20px;flex:none}.lbx-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.lbx-tabs button{flex:none;min-height:42px;padding:6px 14px;border-radius:999px;border:1px solid var(--pm-edge);background:var(--pm-tile);color:var(--fg);font-size:13px;font-weight:600}"
     + ".lbx-tabs button.on{background:var(--accent);border-color:var(--accent);color:#04121c}"
     + ".lbx-about{padding:12px 14px;border-radius:16px;background:var(--pm-tile);border:1px solid var(--pm-edge)}.lbx-about p{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--fg)}"
     + ".lbx-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}"

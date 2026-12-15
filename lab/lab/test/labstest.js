@@ -32,5 +32,30 @@ ok(J("MeridianLabsEngine.add({ id: 'zz-test', area: 'x', name: 'x', env: 'host',
 ok(/data-lbxtab="compile"/.test(a.run("MeridianLabs.html()")), "Labs has the Android tab: the phone compiles with its own kit");
 const kitSrc = require("fs").readFileSync(require("path").join(__dirname, "../web/meridian-labs.js"), "utf8");
 ok(/The log has not printed a step yet/.test(kitSrc) && /lines\[lines\.length - 1\]/.test(kitSrc), "a running kit job shows the last line of its log");
+/* Google's SDK licence: the page shows it and starts the install only after the box is ticked; the script never installs without a yes */
+ok(/id="lbxagree"/.test(kitSrc) && /developer\.android\.com\/studio\/terms/.test(kitSrc), "the Android tab shows Google's licence link with a box to tick");
+ok(/!on\("repo"\) \|\| KIT\.busy \|\| !\(on\("lic"\) \|\| KIT\.agree\)/.test(kitSrc), "Install the kit stays disabled until the licence is ticked (or was accepted before)");
+ok(/MF_SDK_LICENCE=' \+ \(KIT\.agree \? "accepted" : "no"\)/.test(kitSrc), "the page passes the answer to phone-kit.sh, and never 'accepted' without the box");
+{
+  const cp = require("child_process"), fs = require("fs"), os = require("os"), path = require("path");
+  const sh = fs.readFileSync(path.join(__dirname, "../../../tools/build/phone-kit.sh"), "utf8");
+  const a0 = sh.indexOf('if [ ! -f "$KIT/.sdk-licence-accepted" ]; then'), b0 = sh.indexOf('echo "[3/3]');
+  ok(a0 > 0 && b0 > a0, "phone-kit.sh has the licence block before the download");
+  const block = 'fail() { echo "ERROR: $*" >&2; exit 1; }\n' + sh.slice(a0, b0) + 'echo PASSED\n';
+  const run = (env, input) => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), "kit-")), f = path.join(d, "b.sh"); fs.writeFileSync(f, block);
+    const r = cp.spawnSync("sh", [f], { env: Object.assign({ PATH: process.env.PATH, KIT: d }, env), input: input || "", encoding: "utf8" });
+    return { out: r.stdout + r.stderr, code: r.status, marker: fs.existsSync(path.join(d, ".sdk-licence-accepted")) };
+  };
+  const no = run({}, ""), yes = run({ MF_SDK_LICENCE: "accepted" }, ""), word = run({ MF_SDK_LICENCE: "no" }, "yes\n");
+  ok(no.code !== 0 && !no.marker && !/PASSED/.test(no.out) && /no terminal/.test(no.out), "no terminal and no tick: it stops and nothing is accepted", no.out);
+  ok(yes.code === 0 && yes.marker && /PASSED/.test(yes.out), "the page's accepted answer lets it go on and is remembered", yes.out);
+  ok(word.code !== 0 && !word.marker, "MF_SDK_LICENCE=no never counts as a yes, and typed input without a terminal is not read", word.out);
+  const guest = cp.spawnSync("sh", [path.join(__dirname, "../../../tools/build/phone-kit-guest.sh"), "/tmp"], {
+    env: { PATH: process.env.PATH, KIT: os.tmpdir(), TERMUX_PREFIX: os.tmpdir() }, encoding: "utf8"
+  });
+  const gout = (guest.stderr || "") + (guest.stdout || "");
+  ok(guest.status !== 0 && /not accepted/.test(gout) && !/not found/.test(gout), "the guest refuses before any download when the licence was not passed in", gout);
+}
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
