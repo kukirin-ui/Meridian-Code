@@ -577,7 +577,19 @@ fi
 
 step 5 "Search by meaning: reading every card once (it continues where it stopped)"
 if index_done; then echo "OK index"
-else "$M/bin/meridian-embedding" build 2>&1 | grep -E "INDEXED|ERROR|DONE" | sed 's/^INDEXED \([0-9]*\) *\/ *\([0-9]*\).*/PROGRESS \1 \2/' || true
+else
+  # one line at a time: a pipe through grep holds the count until the build ends, so Core never saw it move
+  "$M/bin/meridian-embedding" build 2>&1 | while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      INDEXED\ *)
+        rest=${line#INDEXED }
+        echo "PROGRESS ${rest%% /*} ${rest##*/ }"
+        ;;
+      ERROR*|Incomplete*|DONE*) echo "$line" ;;
+    esac
+  done
+  code=${PIPESTATUS[0]}
+  [ "$code" = 0 ] && index_done || fail "the search index did not finish"
   echo "OK index"
 fi
 

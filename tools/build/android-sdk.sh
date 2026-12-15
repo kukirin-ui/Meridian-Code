@@ -22,14 +22,28 @@ for h in 24333f8a63b6825ea9c5514f83c2829b004d1fee d56f5187479451eabf01fb78af6dfc
 done
 
 i=1
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
 while :; do
-  OUT=$("$SDKM" --install "$@" < /dev/null 2>&1); CODE=$?
-  if printf '%s\n' "$OUT" | grep -qiE 'not accepted|accept\? \(y/n\)'; then
-    printf '%s\n' "$OUT" | grep -iE 'licen[cs]e|accept' | tail -n 5
+  : >"$log"
+  "$SDKM" --install "$@" < /dev/null >"$log" 2>&1 &
+  pid=$!
+  n=0
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 2
+    c=$(wc -c < "$log" | tr -d ' ')
+    if [ "$c" -gt "$n" ]; then tail -c +"$((n + 1))" "$log"; n=$c; fi
+  done
+  wait "$pid"
+  CODE=$?
+  c=$(wc -c < "$log" | tr -d ' ')
+  if [ "$c" -gt "$n" ]; then tail -c +"$((n + 1))" "$log"; fi
+  if grep -qiE 'not accepted|accept\? \(y/n\)' "$log"; then
+    grep -iE 'licen[cs]e|accept' "$log" | tail -n 5
     echo "::error::An Android SDK licence is not accepted: Google changed its text. Accept it once on a machine with the SDK (sdkmanager --licenses), copy the new hash from \$ANDROID_HOME/licenses/android-sdk-license into tools/build/android-sdk.sh, and run again."
     exit 1
   fi
   [ "$CODE" = 0 ] && exit 0
-  if [ "$i" = 3 ]; then printf '%s\n' "$OUT" | tail -n 20; exit "$CODE"; fi
+  if [ "$i" = 3 ]; then tail -n 20 "$log"; exit "$CODE"; fi
   i=$((i + 1)); sleep 30
 done

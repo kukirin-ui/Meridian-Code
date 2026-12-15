@@ -171,6 +171,18 @@ public class InventoryTest {
         assertEquals(Long.valueOf(0), inv.download);
     }
 
+    /** the index build must print each card count as it happens, and a failed build must not be reported as finished */
+    @Test public void indexBuildReportsAsItGoesAndCanFail() throws Exception {
+        String script = Files.readString(Path.of(SCRIPT));
+        int at = script.indexOf("reading every card once");
+        assertTrue(at > 0);
+        String step = script.substring(at, script.indexOf("step ", at + 10));
+        assertTrue(step.contains("echo \"PROGRESS "));
+        assertTrue(step.contains("the search index did not finish"));
+        assertFalse(step.contains("|| true"));
+        assertFalse(step.contains("| grep "));
+    }
+
     /** the daily learning merge (library/learn-merge) is an inventory item: missing until setup installs it, then ok */
     @Test public void learnMergeIsAnItem() throws Exception {
         Path a = Files.createTempDirectory("setup-learn-new"), b = Files.createTempDirectory("setup-learn-ok");

@@ -85,7 +85,7 @@
       ],
       old: mockOld.slice(), download: 9122816,
       ready: qv("ready") === "1",
-      steps: qv("job") === "1" ? [{ id: "termuxsetup", state: "running", title: "Termux's part", detail: "Termux packages: model runtime", progress: null }] : []
+      steps: qv("job") === "1" ? [{ id: "termuxsetup", state: "running", title: "Termux's part", detail: "5/8 Search by meaning: reading every card once — 412 / 3553", progress: 412 / 3553 }] : []
     };
   }
   /* a sample profile in hardware/platform's shape (the values of its constructed test reads), and readings that move */

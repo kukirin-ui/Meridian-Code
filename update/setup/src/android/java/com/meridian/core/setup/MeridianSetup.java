@@ -390,14 +390,19 @@ public final class MeridianSetup {
             Thread.sleep(1500);
             JSONObject d = work(c, id); if (d == null) continue;
             String text = d.optString("text"); String[] lines = text.split("\n");
-            String stepLine = null, failed = null; Double prog = null;
+            String stepLine = null, failed = null, counted = null; Double prog = null;
             for (String l : lines) {
                 if (l.startsWith("STEP ")) stepLine = l.substring(5);
                 if (l.startsWith("FAILED ")) failed = l.substring(7);
-                if (l.startsWith("PROGRESS ")) { String[] p = l.split(" "); try { prog = Double.parseDouble(p[1]) / Double.parseDouble(p[2]); } catch (Exception ignored) { } }
+                if (l.startsWith("PROGRESS ")) {
+                    String[] p = l.split(" ");
+                    try { prog = Double.parseDouble(p[1]) / Double.parseDouble(p[2]); counted = p[1] + " / " + p[2]; } catch (Exception ignored) { }
+                }
             }
-            if (preset == null) set(c, "termuxsetup", "running", stepLine, prog);
-            else { synchronized (state) { state.put("presetRun", new JSONObject().put("id", preset).put("detail", stepLine == null ? "" : stepLine).put("progress", prog == null ? JSONObject.NULL : prog)); } publish(c); }
+            String detail = stepLine;
+            if (counted != null) detail = (stepLine == null ? "Working" : stepLine) + " — " + counted;
+            if (preset == null) set(c, "termuxsetup", "running", detail, prog);
+            else { synchronized (state) { state.put("presetRun", new JSONObject().put("id", preset).put("detail", detail == null ? "" : detail).put("progress", prog == null ? JSONObject.NULL : prog)); } publish(c); }
             if ("running".equals(d.optString("state"))) continue;
             prefs(c).edit().putString("have", haveOf(text)).remove("busyPreset").apply();
             boolean ok = text.contains("SETUP_DONE");

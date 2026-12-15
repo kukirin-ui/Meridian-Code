@@ -583,6 +583,7 @@
     if (s.why) h += TW().stat(s.why, "bad");
     var job = setupJob(s);
     if (job) h += '<div class="u-note">' + esc(job.detail || "Termux is working. This line is the step it last printed.") + "</div>";
+    if (job && typeof job.progress === "number" && isFinite(job.progress)) h += bar(job.progress * 100);
     titles.forEach(function (pair) {
       var list = groups[pair[0]];
       h += TW().title(pair[1], list.length ? "" : "none");
@@ -595,7 +596,10 @@
         });
         return;
       }
-      list.forEach(function (it) { h += TW().row(it.words || it.id, it.state || "", ""); });
+      list.forEach(function (it) {
+        var go = !job && (pair[0] === "search" || pair[0] === "model") && it.state && it.state !== "ok";
+        h += TW().row(it.words || it.id, it.state || "", go ? '<button type="button" class="tw-b" data-start="setup.run">Run setup</button>' : "");
+      });
     });
     if (groups.other.length) {
       h += TW().title("Also");

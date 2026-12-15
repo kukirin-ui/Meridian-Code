@@ -248,10 +248,11 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   su.c.coreView("setup"); await wait(); su.c.coreView("setup");
   ok(/ordinary Termux packages from Termux\u2019s official repository\. To download: 8\.7 MB/.test(su.html()) && /Runs the AI models on the phone\. llama-cpp is installed/.test(su.html()) && /to install/.test(su.html()) && /installed/.test(su.html()) && /data-start="setup.run">Install/.test(su.html()),
     "Setup lists the packages in plain words, says they are Termux's own, marks each, and a missing one has Install", (su.html().match(/ordinary[^<]{0,180}/) || [""])[0]);
+  ok(/Search does not answer[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a search index that is not built has Run setup, the job that builds it");
   const jb = page("?mock=1&job=1");
   jb.c.coreView("setup");
-  ok(/Termux packages: model runtime/.test(jb.html()) && /installing/.test(jb.html()) && /llama-cpp is installed/.test(jb.html()),
-    "while Termux's part is running, the page shows that step and missing packages say installing");
+  ok(/5\/8 Search by meaning: reading every card once — 412 \/ 3553/.test(jb.html()) && /class="u-bar"/.test(jb.html()) && /installing/.test(jb.html()) && /llama-cpp is installed/.test(jb.html()),
+    "while the index is building, the page shows the real card count and a bar from that count");
   /* one tap: Termux and Termux:API from their GitHub releases, each step on the work-steps sheet */
   const g = page("?mock=1&gate=termux");
   const sheet = { steps: [], ends: [] };
