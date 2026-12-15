@@ -91,6 +91,30 @@ function load(core, sandbox) {
   ok(core.outcomes.some(o => o.reward === 0 && !o.card && /failed/.test(o.evidence)), "the failure is recorded as an outcome, not on the card");
   ok(core.docs["pb-regression-guard"].trust === "OBSERVED", "the other drills still pass");
 
+  /* a Sandbox pass whose reward Core refuses is not counted as a pass, and the card stays SOURCE */
+  core = fakeCore(); sb = realSandbox([]); P = load(core, sb);
+  const take = core.outcome.bind(core);
+  core.outcome = function (o) {
+    if (o && o.reward >= 0.999 && o.card === "pb-test-first-repair") return { ok: false, why: "disk full" };
+    return take(o);
+  };
+  const refused = await P.check();
+  const held = refused.filter(r => r.id === "pb-test-first-repair")[0];
+  ok(held && held.result === "not recorded" && /disk full/.test(held.why) && held.result !== "pass", "a refused reward is not a pass", JSON.stringify(held && { result: held.result, why: held.why }));
+  ok(core.docs["pb-test-first-repair"].trust === "SOURCE", "a refused reward leaves the playbook at SOURCE", core.docs["pb-test-first-repair"].trust);
+  ok(refused.filter(r => r.result === "pass").length === 3 && core.docs["pb-regression-guard"].trust === "OBSERVED", "only a reward Core accepted is a pass and OBSERVED");
+
+  /* a failed drill whose failure record Core refuses stays a fail, and says the record was not kept */
+  core = fakeCore(); sb = realSandbox(["pb-test-first-repair"]); P = load(core, sb);
+  const takeFail = core.outcome.bind(core);
+  core.outcome = function (o) {
+    if (o && o.reward <= 0.001) return { ok: false, why: "busy" };
+    return takeFail(o);
+  };
+  const lost = await P.check();
+  const flop = lost.filter(r => r.id === "pb-test-first-repair")[0];
+  ok(flop && flop.result === "fail" && /did not keep that failure/.test(flop.why) && /busy/.test(flop.why) && core.docs["pb-test-first-repair"].trust === "SOURCE", "a refused failure record is still a failed drill, and says Core did not keep it", flop && flop.why);
+
   /* a re-seed after the check keeps Core's trust */
   P.seed(true);
   ok(core.docs["pb-regression-guard"].trust === "OBSERVED", "storing the pack again keeps OBSERVED");

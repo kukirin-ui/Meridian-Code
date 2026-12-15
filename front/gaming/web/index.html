@@ -1789,6 +1789,8 @@ function tuneFail(o) {
   if (String(o || "").indexOf("MERIDIAN_NOACCESS") >= 0) return t("tuneFailAccess") + noAccessWhy(o);
   const den = String(o || "").match(/MERIDIAN_REFUSED (\S+)/g);
   if (den) return t("tuneRefused").replace("{p}", den.map(function (x) { return x.split(" ")[1]; }).join(", "));
+  const ex = String(o || "").match(/exit (-?\d+)\s*$/);
+  if (ex && ex[1] !== "0") return t("tuneExit").replace("{n}", ex[1]);
   return "";
 }
 function helpText(kind, v) { const k = "hlp" + kind + "_" + String(v).replace(/[^A-Za-z0-9_]/g, ""); const r = t(k); return r === k ? "" : r; }
@@ -2263,7 +2265,8 @@ Object.keys(PROF_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] 
 const CORE_TRY_I18N = {
   en: { accCoreTry: "No root · Core", accTryRoot: "No root · Core",
     tuneCoreNote: "Runs through Meridian Core without root. Some phones let only root change this; the value is read back, so you see whether it took. The Clock profile works without root on every phone.",
-    tuneRefused: "This phone refused it without root: {p}. The Clock profile changes the clocks without root." }
+    tuneRefused: "This phone refused it without root: {p}. The Clock profile changes the clocks without root.",
+    tuneExit: "Not applied (exit {n})." }
 };
 Object.keys(CORE_TRY_I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] || {}, CORE_TRY_I18N[l]); });
 /* ---- phone control helpers (Core = shell user; root items verified by read-back) ---- */

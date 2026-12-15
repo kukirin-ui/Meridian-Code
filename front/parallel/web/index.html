@@ -3488,14 +3488,25 @@ let phoneTimer = null, phoneBusy = false;
 try { if (window.MeridianAsync) MeridianAsync.state(); } catch (e) { }
 function phoneCoreUp() { if (window.MeridianAsync) { try { return Number(MeridianAsync.state()) === 1; } catch (e) { } } try { return Number(MeridianCoreLink.coreState()) === 1; } catch (e) { return false; } }
 function phoneOp(op, args, done) {   /* one of Core's typed operations (Ops.java): a name and arguments, never a script */
-  MeridianExec.op(op, args, function (r) { if (r.via === "none") { done(null); return; } done(r.out + (r.err ? "\n" + r.err : "")); });
+  MeridianExec.op(op, args, function (r) {
+    if (!r || r.via === "none") { done(null, r || null); return; }
+    done(String(r.out || "") + (r.err ? "\n" + r.err : ""), r);
+  });
+}
+/* a step that Core refused, did not accept, or finished with a non-zero code does not start the next one */
+function phoneStopped(text, r) {
+  if (text == null) return true;
+  if (/MERIDIAN_(?:NOACCESS|REFUSED)/.test(text)) return true;
+  if (r && r.ok === false) return true;
+  if (r && r.code != null && String(r.code) !== "0") return true;
+  return false;
 }
 /* several of Core's typed operations one after another; done gets their answers joined, or null when Core did not answer */
 function phoneOps(ops, done) {
   const outs = [];
   (function next(i) {
     if (i >= ops.length) { done(outs.join("\n")); return; }
-    phoneOp(ops[i][0], ops[i][1], function (o) { if (o == null) { done(null); return; } outs.push(o); if (/MERIDIAN_(?:NOACCESS|REFUSED)/.test(o)) { done(outs.join("\n")); return; } next(i + 1); });
+    phoneOp(ops[i][0], ops[i][1], function (o, r) { if (phoneStopped(o, r)) { if (o != null) outs.push(o); done(o == null ? null : outs.join("\n")); return; } outs.push(o); next(i + 1); });
   })(0);
 }
 function phOpsText(ops) { return ops.map(function (o) { return o[0] + (o[1].length ? " " + o[1].join(" ") : ""); }).join("\n"); }
@@ -5065,7 +5076,7 @@ function exec(title, cmd, done, opt) {
     try { r = String(MeridianPhone.openInTermux(cmd)); } catch (e) { r = "missing"; }
     goNav({ view: "console", more: "menu" }, { silent: true });
     const why = r === "ok"
-      ? "This command needs a keyboard and a live screen, so it was opened in the Termux app. Come back here when it is done.\nexit 0"
+      ? "This command needs a keyboard and a live screen, so it was opened in the Termux app. It has not finished here."
       : r === "asleep"
         ? "This command needs a keyboard and a live screen. Termux is asleep, so it could not be opened. Open Termux once, then try again.\nexit 1"
         : r === "refused"
@@ -5075,7 +5086,8 @@ function exec(title, cmd, done, opt) {
     rememberCmd(cmd);
     saveSessions();
     render();
-    finishExec(r === "ok" ? 0 : 1, cb, run);
+    /* Opening Termux is not the command finishing. Callers must not treat this as exit 0. */
+    finishExec(r === "ok" ? 126 : 1, cb, run);
     return;
   }
   if (!(planRun || /^(Plan|Fix)$/.test(String(title)) && view === "plan")) goNav({ view: "console", more: "menu" }, { silent: true });   /* a plan runs on the Plan page, its cards show each step */
@@ -5352,6 +5364,13 @@ function runStep(i, done) {
     stepState(i, "run", "Running…", "");
     exec("Plan", line, function (code) {
       const out = lastOut();
+      /* a screen command was handed to the Termux app; it has not finished, so later steps stay waiting */
+      if (/opened in the Termux app/.test(out)) {
+        step.fail = null;
+        stepState(i, "bad", "Opened in Termux. Not finished here.", tailOf(out));
+        done("open");
+        return;
+      }
       if (code === 0) { step.fail = null; stepState(i, "ok", "Done", tailOf(out)); done(true); return; }
       step.fail = { cmd: cmd, out: out.replace(/\n?exit -?\d+\s*$/, "") + "\nexit " + code, cwd: "" };
       const fx = planAutoFix() && typeof window.v16FixFor === "function" ? window.v16FixFor(cmd, out.replace(/\n?exit -?\d+\s*$/, "") + "\nexit " + code) : null;
@@ -5382,7 +5401,13 @@ function startAgent(from) {
     if (!planRun || !planRun.left.length) { const f = planRun ? planRun.failed : 0; planRun = null; toast(f ? f + " step" + (f > 1 ? "s" : "") + " failed." : t("planDone")); render(); return; }
     runStep(planRun.left.shift(), function (ok) {
       if (!planRun) return;
-      if (!ok) { planRun.failed++; if (!planAutoFix()) { planRun.left.forEach(function (i) { stepState(i, "wait", "Not run"); }); planRun = null; toast(t("planStopped")); return; } }
+      if (ok === "open" || (ok !== true && !planAutoFix())) {
+        planRun.left.forEach(function (i) { stepState(i, "wait", "Not run"); });
+        planRun = null;
+        toast(ok === "open" ? "Opened in Termux. The later steps were not run." : t("planStopped"));
+        return;
+      }
+      if (ok !== true) planRun.failed++;
       next();
     });
   };
@@ -9916,7 +9941,11 @@ familyRunCheck();
   function playbookCheck(runNow) {
     var P = mod("MeridianPlaybooks"); if (!P) { say("The playbooks are not loaded in Parallel."); return; }
     if (P.lab) { P.lab(!!runNow); return; }
-    if (runNow) P.check().then(function (res) { say("Playbooks: " + res.filter(function (r) { return r.result === "pass"; }).length + " drills passed."); });
+    if (runNow) P.check().then(function (res) {
+      var n = res.filter(function (r) { return r.result === "pass"; }).length;
+      var held = res.filter(function (r) { return r.result === "not recorded"; }).length;
+      say("Playbooks: " + n + " drills passed" + (held ? ". " + held + " passed in the Sandbox but Core did not keep the reward." : "."));
+    });
   }
   function famNext() {
     if (CS.busy || CS.fam || !FQ.length) return;
