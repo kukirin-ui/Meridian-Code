@@ -56,17 +56,22 @@ Auto-tweak and the search-model sweep run through `MeridianLive.run`. A job that
 
 Checked: `front/chat/test/livetest.js` (no answer, exit 1, exit 0).
 
-## This unit — a removal holds the load (`c6b985f3` follow-up)
+## This unit — the load holds the port (`3ef8de61` follow-up)
 
-`meshLoad` and `roleStart` could start a server while `meshDrop` was still stopping one. Restart, the fixer load and a context save could also clear `X.mesh.loaded` before that stop finished. The guard is `meshBusy()` inside `meshLoad` and `roleStart`, so every caller hits it, including the Lab, Fit, adapters and a turn. The three places that cleared `loaded` first now look before they clear. A scan, an export or a chat send is not blocked.
+Core starts a port (`MeridianEngine.start` asks Core's wake, or the same `start.sh` when Core is absent). `X.mesh.loaded` is only Chat's memory of the last `READY`. It is not the process.
 
-A rejected stop used to free the id and return, without publishing and without recording which server had not answered. The rejection is taken by the next `then`'s onRejected ([MDN `Promise.prototype.then`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then): a handler that returns a rejected promise rejects the promise `then` returned, and the following onRejected receives it). The model stays in the list. A server that already returned `STOPPED` stays down. The one that rejected is `still`. `chatFire("engine")` runs once, `ports` does not, and `meshDropId` is cleared so the removal can be tried again.
+`meshLoad` checked `meshBusy()` and then waited in `quietFirst()` without claiming the port. A removal could begin in that gap, and the load still started afterwards. `roleBusy` already does this for a helper or judge: it is set before the wait. The main load now sets `loadBusy` the same way, and both re-check `meshBusy()` after the wait, before `MeridianEngine.start`. `meshDrop` refuses while `meshStarting()` is set. `termuxFree` reads those same functions. No new service.
 
-Checked: `front/chat/test/livetest.js` (load and role start during a drop, rejection before the first stop, rejection after one stop, retry). `engine/stop-port/test/stoptest.js` and `sh engine/stop-port/check`. The six older Chat page tests still pass.
+Restart, the fixer load and a context save no longer clear `loaded` to mean "the process is gone". `start.sh` kills the old server only after `MISSING`, `NOBUILD` and `ARCH_UNKNOWN` have already returned. A `FAIL`, `SLOW` or `BADMODEL` line is the confirmation that the old server was stopped, and only then is `loaded` cleared and the phase set to `stopped`. Anything else leaves the last confirmed id and sets `unknown`. The card shows starting, stopping, running, stopped or not confirmed. `brainState` publishes `phase` on `prm.engine` for Core and NullCloud. Gaming and Parallel do not read `X.mesh.loaded`. A context change during an answer sets `dirty` instead of clearing `loaded`; the next turn reloads because of that flag.
+
+Checked: `front/chat/test/livetest.js` (claim during Quiet, removal refused, NOCORE keeps the id, FAIL clears it, helper held, MISSING keeps `up`). `engine/stop-port/test/stoptest.js` and `sh engine/stop-port/check`. The six older Chat page tests still pass. A direct call of `termuxFree` with `loadBusy` set returns false. The live test's earlier stub replaces `termuxFree`, so that assertion uses `meshStarting()`.
+
+Not run on a phone: Core's wake, a real `start.sh`, Gaming, Parallel and NullCloud screens.
 
 ## Not done
 
 The rest of Chat, the rest of Gaming, the rest of Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 
 
 

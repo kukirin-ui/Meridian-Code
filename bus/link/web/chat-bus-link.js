@@ -35,6 +35,7 @@ function brainState() {
     const ps = pipeState();
     ROLE_KEYS.forEach(function (r) { const m = roleModel(r); if (m) o[r] = { url: "http://127.0.0.1:" + ROLES[r].port + "/v1", name: m.name, ctx: (ps.up[r] === m.id && ps.nctx[r]) || meshTuneFor(m).ctx, up: ps.up[r] === m.id, think: !!meshTuneFor(m).think }; });
     o.tune = meshTune();
+    o.phase = typeof meshPhase === "function" ? meshPhase() : (X.mesh.loaded ? "running" : "unknown");
     o.framework = fwState();   /* 3.0.37 the owner's keep and idle per port: Core starts and keeps ports by it */
   } else if (/^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(cfg.baseUrl || "")) {
     o.url = String(cfg.baseUrl).replace(/\/+$/, ""); if (!/\/v1$/.test(o.url)) o.url += "/v1"; o.name = "Local model";

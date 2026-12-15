@@ -233,6 +233,56 @@ function poll(lines) {
   ok(a.run("__again && __again.ok") === true && a.run("X.mesh.models.some(function (m) { return m.id === 'm5'; })") === false,
     "a removal can be tried again after a rejected stop", a.run("JSON.stringify(__again)"));
 
+  Q.length = 0;
+  a.run("X.mesh.models = [{ id: 'old', name: 'Old', file: 'old.gguf' }, { id: 'new', name: 'New', file: 'new.gguf' }];"
+    + "X.mesh.loaded = 'old'; X.mesh.phase = 'running'; X.mesh.lock = ''; X.mesh.on = true;"
+    + "var p = pipeState(); p.fixer = ''; p.helper = ''; p.up.helper = ''; p.judge = ''; p.up.judge = '';"
+    + "window.__go = null; window.quietFirst = function () { return new Promise(function (r) { __go = r; }); };"
+    + "window.__load = null; window.__drop = null;"
+    + "meshLoad(X.mesh.models[1]).then(function (r) { __load = r; });");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("loadBusy") === "new" && a.run("meshPhase()") === "starting" && a.run("X.mesh.loaded") === "old" && !!a.run("meshStarting()"),
+    "a load claims the port before Quiet the phone returns, and does not clear the model that is still running",
+    a.run("JSON.stringify([loadBusy, meshPhase(), X.mesh.loaded, meshStarting()])"));
+  a.run("meshDrop(X.mesh.models[0]).then(function (r) { __drop = r; });");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__drop && __drop.ok") === false && /is starting/.test(String(a.run("__drop && __drop.why")))
+    && a.run("X.mesh.loaded") === "old" && a.run("X.mesh.models.some(function (m) { return m.id === 'old'; })") === true,
+    "a removal does not start while a load is past its first check and still in Quiet the phone",
+    a.run("JSON.stringify(__drop)"));
+  a.run("window.MeridianEngine = window.MeridianEngine || {}; MeridianEngine.start = function () { return Promise.resolve({ ok: false, out: 'NOCORE no', why: 'Core did not answer' }); }; __go();");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__load && __load.ok") === false && a.run("X.mesh.loaded") === "old" && a.run("meshPhase()") === "unknown" && a.run("loadBusy") === "",
+    "a start that never reached the kill leaves the last confirmed model and says it is not confirmed",
+    a.run("JSON.stringify([__load, X.mesh.loaded, meshPhase(), loadBusy])"));
+
+  a.run("X.mesh.loaded = 'old'; X.mesh.phase = 'running'; window.__go = null; window.__load = null;"
+    + "MeridianEngine.start = function () { return Promise.resolve({ ok: false, out: 'FAIL 8080' }); };"
+    + "meshLoad(X.mesh.models[1]).then(function (r) { __load = r; });");
+  for (let i = 0; i < 4; i++) await turn();
+  a.run("__go();");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__load && __load.ok") === false && a.run("X.mesh.loaded") === "" && a.run("meshPhase()") === "stopped",
+    "FAIL means start.sh already stopped the old server, so the port is stopped",
+    a.run("JSON.stringify([__load, X.mesh.loaded, meshPhase()])"));
+
+  a.run("X.mesh.models = [{ id: 'old', name: 'Old', file: 'old.gguf' }]; X.mesh.loaded = ''; X.mesh.lock = ''; X.mesh.phase = 'stopped';"
+    + "var p = pipeState(); p.fixer = ''; p.helper = 'old'; p.up.helper = 'old'; p.judge = ''; p.up.judge = '';"
+    + "window.__go = null; window.__role = null; window.__drop = null;"
+    + "window.termuxRun = function () { return new Promise(function () {}); };"
+    + "roleStart('helper').then(function (r) { __role = r; });");
+  for (let i = 0; i < 4; i++) await turn();
+  a.run("window.__drop = null; meshDrop(X.mesh.models[0]).then(function (r) { __drop = r; });");
+  for (let i = 0; i < 3; i++) await turn();
+  ok(a.run("roleBusy") === "helper" && a.run("__drop && __drop.ok") === false && /is starting/.test(String(a.run("__drop && __drop.why"))) && a.run("pipeState().up.helper") === "old",
+    "a helper start holds the role across Quiet the phone, and a removal waits",
+    a.run("JSON.stringify([roleBusy, __drop, pipeState().up.helper])"));
+  a.run("MeridianEngine.start = function () { return Promise.resolve({ ok: false, out: 'MISSING /nope' }); }; __go();");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__role && __role.ok") === false && a.run("pipeState().up.helper") === "old" && a.run("roleBusy") === "",
+    "MISSING is before the kill, so the helper that was up stays up",
+    a.run("JSON.stringify([__role, pipeState().up.helper, roleBusy])"));
+
   a.run("var hp = ROLES.helper.port, jp = ROLES.judge.port; X.framework[hp] = { keep: 'demand' }; X.framework[jp] = { keep: 'demand' };"
     + "pipeState().up.helper = 'hold'; pipeState().up.judge = 'jhold'; window.__stops = [];"
     + "window.termuxRun = function (sc) { __stops.push(String(sc)); var m = String(sc).match(/(\\d+)\\s*$/); return Promise.resolve({ out: 'STILL ' + (m ? m[1] : '') }); };"

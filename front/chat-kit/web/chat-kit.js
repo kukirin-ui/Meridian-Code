@@ -78,6 +78,29 @@ const ROLES = { helper: { port: rolePort("helper", 8081), log: "~/.meridian/llam
 const ROLE_KEYS = ["helper", "judge"];
 /* one removal at a time. The list changes only after every server of that model has stopped. */
 var meshDropId = "";
+var loadBusy = "";
+function meshStarting() {
+  if (loadBusy) {
+    const m = (X.mesh && X.mesh.models || []).find(function (x) { return x.id === loadBusy; });
+    return (m ? m.name : "A model") + " is starting. Wait until that finishes.";
+  }
+  if (typeof roleBusy !== "undefined" && roleBusy) return "A model is starting. Wait until that finishes.";
+  return "";
+}
+function meshPhase() {
+  if (loadBusy) return "starting";
+  if (meshDropId) return "stopping";
+  const p = X.mesh && X.mesh.phase;
+  if (p === "running" || p === "stopped" || p === "unknown") return p;
+  return X.mesh && X.mesh.loaded ? "running" : "unknown";
+}
+function meshMark(m) {
+  if (!m) return "";
+  if (loadBusy === m.id) return "starting";
+  if (meshDropId === m.id) return "stopping";
+  if (X.mesh && X.mesh.loaded === m.id) return meshPhase() === "unknown" ? "not confirmed" : "running";
+  return meshPhase() === "stopped" ? "stopped" : "";
+}
 function meshBusy() {
   if (!meshDropId) return "";
   const m = (X.mesh && X.mesh.models || []).find(function (x) { return x.id === meshDropId; });
@@ -86,6 +109,8 @@ function meshBusy() {
 function meshDrop(m) {
   if (!m || !(X.mesh && X.mesh.models || []).some(function (x) { return x.id === m.id; })) return Promise.resolve({ ok: false, why: "That model is not in the list." });
   if (meshDropId) return Promise.resolve({ ok: false, why: meshBusy() });
+  const startHold = meshStarting();
+  if (startHold) return Promise.resolve({ ok: false, why: startHold });
   meshDropId = m.id;
   const p = pipeState();
   const roles = ROLE_KEYS.filter(function (r) { return p.up[r] === m.id; });
@@ -104,6 +129,8 @@ function meshDrop(m) {
   });
   const fail = function (why) {
     if (step && stopped.indexOf(step) < 0 && still.indexOf(step) < 0) still.push(step);
+    if (X.mesh.loaded) X.mesh.phase = still.indexOf("fixer") >= 0 ? "unknown" : "running";
+    else X.mesh.phase = still.length ? "unknown" : "stopped";
     meshDropId = "";
     saveX(); chatFire("engine"); if (typeof paint === "function") paint();
     return { ok: false, partial: stopped.length > 0, stopped: stopped.slice(), still: still.slice(), why: why };
@@ -129,6 +156,7 @@ function meshDrop(m) {
     ["fixer", "helper", "judge"].forEach(function (k) { if (p[k] === m.id) p[k] = ""; });
     if (typeof chats !== "undefined") chats.forEach(function (c) { if (c.meshOn) delete c.meshOn[m.id]; });
     if (typeof saveChats === "function" && typeof chats !== "undefined") saveChats(chats);
+    if (!X.mesh.loaded) X.mesh.phase = "stopped";
     meshDropId = "";
     saveX(); chatFire("engine"); chatFire("ports"); if (typeof paint === "function") paint();
     return { ok: true, partial: false, stopped: stopped.slice(), still: [], why: m.name + " was removed from the list. The file stays." };
