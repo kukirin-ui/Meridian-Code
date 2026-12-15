@@ -20,10 +20,21 @@ function slotCall(lm, action, chatId) {
     }, 250);
   });
 }
-/* engine/stop-port is the one stop: the Termux line that runs its stop.sh (a port, or "all" before a llama-bench run) */
+/* engine/stop-port is the one stop: the Termux line that runs its stop.sh (a port, or "all" before a llama-bench run).
+   The script's own line is the result. STOPPED and NONE mean nothing is left. A wrapper must not print STOPPED itself. */
 function killPort(port) { return 'sh "$HOME/.meridian/engine/stop-port/script/stop.sh" ' + (port === "all" ? "all" : Number(port)) + '\n'; }
+function portStopResult(port, out) {
+  const line = String(out || "").trim().split("\n").filter(Boolean).pop() || "";
+  const id = port === "all" ? "all" : String(Number(port));
+  return { line: line, gone: line === "STOPPED " + id || line === "NONE " + id };
+}
 function roleStop(r) {
   const p = pipeState(); if (!p.up[r]) return Promise.resolve(true);
-  p.up[r] = ""; p.nctx[r] = 0; saveX(); chatFire("engine");
-  return termuxRun(killPort(ROLES[r].port) + "echo STOPPED", 40).then(function (res) { return /STOPPED/.test(String(res.out || "")); });
+  const port = ROLES[r].port;
+  return termuxRun(killPort(port), 40).then(function (res) {
+    const g = portStopResult(port, res && res.out);
+    if (!g.gone) return false;
+    p.up[r] = ""; p.nctx[r] = 0; saveX(); chatFire("engine");
+    return true;
+  });
 }

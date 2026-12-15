@@ -296,9 +296,17 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
       + (s.ncmoe != null && s.ncmoe !== "" ? " · experts of " + s.ncmoe + " layers on the CPU" : "") + (s.nommap ? " · held in memory" : "") + (s.b ? " · batch " + s.b : "") + (s.poll != null && s.poll !== "" ? " · poll " + s.poll : "") + (s.prio ? " · priority " + s.prio : "") + (s.strict ? " · strict cores" : "") + (s.bin ? " · " + binName(s.bin) : "") + " · " + s.threads + " threads" + (s.cpumask ? " · cores " + s.cpumask : "") + (s.ub ? " · ub " + s.ub : "") + (s.fa && s.fa !== "auto" ? " · FA " + s.fa : "") + (s.sme === "off" ? " · SME2 off" : ""); }
   function models() { return (typeof meshModels === "function" ? meshModels() : []).filter(function (m) { return m && m.file && !m.missing; }); }
   function picked(def) { var id = ST.modelId || store().pick, L = models(); return L.filter(function (m) { return m.id === id; })[0] || def || L[0] || null; }
-  function rank(list) { return list.filter(function (t) { return t.r && score(t.r) < Infinity; }).sort(function (a, b) { return (a.r.hot - b.r.hot) || (score(a.r) - score(b.r)); }); }
+  function rank(list) { return list.filter(function (t) { return t.state === "done" && t.r && score(t.r) < Infinity; }).sort(function (a, b) { return (a.r.hot - b.r.hot) || (score(a.r) - score(b.r)); }); }
   function markBest() { var r = rank(ST.tests.filter(function (t) { return t.stage !== "C"; })); ST.best = r[0] || null; }
 
+  /* a measurement is done only when the run itself succeeded and both speeds came back. A prompt number from a failed run is not a result. */
+  function measureState(res, r) {
+    r = r || {};
+    var failed = !res || res.ok === false || res.bad || res.crashed;
+    if (failed && !r.err) r.err = String((res && res.out) || "the run did not finish").slice(0, 160);
+    if (failed || !(r.pp > 0 && r.tg > 0) || r.err) return "fail";
+    return "done";
+  }
   /* run tests[i..] one by one, painting after each */
   function runAll(m, d, list, reps, repaint) {
     var i = 0;
@@ -315,12 +323,12 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
         if (ST.stop) return next();
         /* 3.0.33 Stop in the live window ends the whole run, not just this test */
         if (res.stopped && !res.crashed) { ST.stop = true; t.state = "skip"; return next(); }
-        var r = parseOne(res.out); r.cap = res.cap || 0; r.cool = cooled; if (res.crashed) r.err = "Crashed: " + String(res.crashed).slice(0, 140); if (!res.ok && !r.err) r.err = String(res.out || "Termux did not answer").slice(0, 160);
+        var r = parseOne(res.out); r.cap = res.cap || 0; r.cool = cooled; if (res.crashed) r.err = "Crashed: " + String(res.crashed).slice(0, 140);
         r.hot = !!(ST.cap0 && r.cap && r.cap < ST.cap0 * 0.97); r.reps = reps;
-        t.r = r; t.state = r.err && !(r.pp > 0) ? "fail" : "done"; ST.cur = -1;
-        if (!r.err || r.pp > 0) { ST.done.push(r.secs || 0); }
+        t.r = r; t.state = measureState(res, r); ST.cur = -1;
+        if (t.state === "done") ST.done.push(r.secs || 0);
         markBest();
-        if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").result({ label: t.label.replace(/^Confirm: /, ""), side: sideOf(t.s), bin: binName(t.s.bin), pp: r.pp || 0, tg: r.tg || 0, pp2: r.pp2 || 0, tg2: r.tg2 || 0, err: r.err && !(r.pp > 0) ? r.err : "" });
+        if (MeridianPage.need("chat.live")) MeridianPage.need("chat.live").result({ label: t.label.replace(/^Confirm: /, ""), side: sideOf(t.s), bin: binName(t.s.bin), pp: r.pp || 0, tg: r.tg || 0, pp2: r.pp2 || 0, tg2: r.tg2 || 0, err: t.state === "fail" ? (r.err || "did not finish") : "" });
         if (repaint) repaint();
         return next();
       });
@@ -526,5 +534,5 @@ MeridianPage.provide("bench.autotune", function () { return window.MeridianAutoT
     (document.head || document.documentElement).appendChild(st);
   }
   W.MeridianAutoTune = { DETECT: DETECT, parseDetect: parseDetect, clusters: clusters, groups: groups, mask: mask, match: match, resolve: resolve, fitCtx: fitCtx, args: args, script: script,
-    parseOne: parseOne, score: score, placements: placements, grid: grid, more: more, start: start, stop: stop, undo: undo, card: card, wire: wire, use: use, label: label, binLine: binLine, state: function () { return ST; } };
+    parseOne: parseOne, measureState: measureState, rank: rank, score: score, placements: placements, grid: grid, more: more, start: start, stop: stop, undo: undo, card: card, wire: wire, use: use, label: label, binLine: binLine, state: function () { return ST; } };
 })(window);

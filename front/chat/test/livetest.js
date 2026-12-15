@@ -1,4 +1,5 @@
-/* A live benchmark that Termux did not start, or that ended with a non-zero exit, is not a success and is not watched.
+/* Live benchmark exits, Auto-tweak's done state, and a port stop that believes only stop.sh.
+   The poll is a real timer queue: each turn fires one scheduled read, it does not call waitPoll by hand.
    node tools/check/test_stations.js front/chat */
 "use strict";
 const K = require("../../../tools/check/testkit.js");
@@ -6,32 +7,104 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const a = K.app("chat");
 a.ctx.btoa = (s) => Buffer.from(s, "binary").toString("base64");
-a.ctx.setTimeout = (fn) => { fn(); return 1; };
-a.ctx.setInterval = (fn) => { fn(); return 1; };
 
-function arm(answer) {
-  a.run("window.__n = 0; window.termuxRun = function (sc) { __n++; return Promise.resolve(" + answer + "); }; MeridianLive.POLL = 0; window.__res = null;");
+const Q = [];
+let seq = 1;
+function clearTimer(id) { const t = Q.find((x) => x.id === id); if (t) t.dead = true; }
+a.ctx.setTimeout = (fn) => { const id = seq++; Q.push({ id, fn }); return id; };
+a.ctx.setInterval = (fn) => { const id = seq++; Q.push({ id, fn, every: true }); return id; };
+a.ctx.clearTimeout = clearTimer;
+a.ctx.clearInterval = clearTimer;
+
+async function turn() {
+  await new Promise((r) => setTimeout(r, 0));
+  const batch = Q.splice(0, Q.length);
+  for (const t of batch) {
+    if (t.dead) continue;
+    t.fn();
+    if (t.every && !t.dead) Q.push(t);
+  }
 }
+
+function poll(lines) {
+  let n = 0;
+  a.run("window.__n = 0; window.__reads = 0; window.__res = null; window.__sc = ''; MeridianLive.POLL = 1;"
+    + "window.termuxRun = function (sc) { __n++; __sc = String(sc); if (String(sc).indexOf('setsid') >= 0) return Promise.resolve({ ok: true, out: 'STARTED' }); __reads++; return Promise.resolve({ ok: true, out: " + JSON.stringify(lines) + "[__reads - 1] }); };"
+    + "MeridianLive.run('echo hi', {}).then(function (r) { __res = r; });");
+}
+
 (async function () {
-  arm("null");
-  a.run("MeridianLive.run('echo hi', {}).then(function (r) { __res = r; });");
-  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 20));
-  ok(a.run("__res && __res.ok") === false && Number(a.run("__n")) === 1 && a.run("MeridianLive.polling()") === false, "Termux not answering does not start a watched job", a.run("JSON.stringify(__res)"));
+  poll(["EXIT 0\n---OUT\nok\n---END"]);
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__res && __res.ok") === true && Number(a.run("__reads")) === 1, "EXIT 0 is a success after a real poll", a.run("JSON.stringify(__res)"));
 
-  a.run("window.__n = 0; window.__res = null; window.termuxRun = function (sc) { __n++; if (String(sc).indexOf('setsid') >= 0) return Promise.resolve({ ok: true, out: 'STARTED' }); return Promise.resolve({ ok: true, out: 'EXIT 1\\n---OUT\\nboom\\n---END' }); }; MeridianLive.POLL = 0; MeridianLive.run('echo hi', {}).then(function (r) { __res = r; });");
-  for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 30));
-  ok(a.run("__res && __res.ok") === false && /exit 1/.test(String(a.run("__res && __res.out"))), "a non-zero exit is not a successful benchmark", a.run("JSON.stringify(__res)"));
+  poll(["RUNNING\n---OUT\npartial\n---END", "EXIT 0\n---OUT\ndone\n---END"]);
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__res && __res.ok") === true && Number(a.run("__reads")) === 2, "a running read is polled again, then EXIT 0 finishes it", a.run("JSON.stringify([__reads,__res])"));
 
-  a.run("window.__res = null; window.termuxRun = function (sc) { __n++; if (String(sc).indexOf('setsid') >= 0) return Promise.resolve({ ok: true, out: 'STARTED' }); return Promise.resolve({ ok: true, out: 'EXIT 0\\n---OUT\\nok\\n---END' }); }; MeridianLive.run('echo hi', {}).then(function (r) { __res = r; });");
-  for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 30));
-  ok(a.run("__res && __res.ok") === true, "exit 0 is still a success", a.run("JSON.stringify(__res)"));
+  poll(["EXIT 2\n---OUT\nboom\n---END"]);
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__res && __res.ok") === false && a.run("__res && __res.bad") !== true && /exit 2/.test(String(a.run("__res && __res.out"))), "a non-zero exit code is a failure", a.run("JSON.stringify(__res)"));
 
-  a.run("window.termuxFree = function () { return true; }; window.waitPoll = function () { return Promise.resolve(); }; window.termuxRun = function () { return Promise.resolve(null); }; X.portUp = { 19999: 'm1' }; MeridianPortWin.stop(19999);");
-  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 20));
-  ok(a.run("X.portUp[19999]") === "m1", "a port stays up when Termux does not answer the stop", a.run("JSON.stringify(X.portUp)"));
-  a.run("window.termuxRun = function () { return Promise.resolve({ out: 'STOPPED' }); }; X.portUp = { 19999: 'm1' }; MeridianPortWin.stop(19999);");
-  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 20));
-  ok(a.run("X.portUp[19999]") == null, "a port is cleared only after STOPPED", a.run("JSON.stringify(X.portUp)"));
+  poll(["EXIT\n---OUT\n\n---END"]);
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__res && __res.ok") === false && a.run("__res && __res.bad") === true, "a bare EXIT is a bad line, not a success", a.run("JSON.stringify(__res)"));
+
+  poll(["EXIT nope\n---OUT\n\n---END"]);
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__res && __res.ok") === false && a.run("__res && __res.bad") === true, "EXIT with a word is a bad line", a.run("JSON.stringify(__res)"));
+
+  poll(["EXIT stopped\n---OUT\n\n---END"]);
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__res && __res.ok") === false && a.run("__res && __res.stopped") === true, "EXIT stopped stays a stop, not a success and not a bad line", a.run("JSON.stringify(__res)"));
+
+  a.run("window.__n = 0; window.__res = null; window.termuxRun = function () { __n++; return Promise.resolve(null); }; MeridianLive.run('echo hi', {}).then(function (r) { __res = r; });");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__res && __res.ok") === false && Number(a.run("__n")) === 1 && a.run("MeridianLive.polling()") === false, "no Termux answer does not start a watched job", a.run("JSON.stringify(__res)"));
+
+  const speeds = '{"n_prompt":8,"avg_ts":10}\\n{"n_gen":4,"avg_ts":5}\\n';
+  const partial = '{"n_prompt":8,"avg_ts":10}\\n';
+  a.run("window.__full = MeridianAutoTune.parseOne('" + speeds + "'); window.__part = MeridianAutoTune.parseOne('" + partial + "');"
+    + "window.__bad = MeridianAutoTune.parseOne('" + speeds + "');"
+    + "window.__stFull = MeridianAutoTune.measureState({ ok: true, out: 'exit 0' }, __full);"
+    + "window.__stFail = MeridianAutoTune.measureState({ ok: false, out: 'exit 1' }, __bad);"
+    + "window.__stPart = MeridianAutoTune.measureState({ ok: true, out: 'exit 0' }, __part);"
+    + "window.__ranked = MeridianAutoTune.rank([{ state: 'fail', r: { pp: 10, tg: 5, hot: 0 } }, { state: 'done', r: { pp: 3, tg: 3, hot: 0 } }]);");
+  ok(a.run("__stFull") === "done", "both speeds and a successful run are done");
+  ok(a.run("__stFail") === "fail" && !!a.run("__bad.err"), "speeds from a failed run are not a finished measurement", a.run("JSON.stringify([__stFail,__bad.err])"));
+  ok(a.run("__stPart") === "fail", "a prompt speed without a write speed is not done", a.run("__stPart"));
+  ok(a.run("__ranked.length") === 1 && a.run("__ranked[0].state") === "done", "rank keeps only a done measurement", a.run("JSON.stringify(__ranked)"));
+
+  a.ctx.__benchOut = '{"avg_ts":40}';
+  a.run("window.__emb = MeridianSearchModel.readBench({ ok: false, out: __benchOut }); window.__embOk = MeridianSearchModel.readBench({ ok: true, out: __benchOut });");
+  ok(a.run("__emb.pp") === 0 && !!a.run("__emb.err"), "a failed embedding bench does not keep its speed", a.run("JSON.stringify(__emb)"));
+  ok(a.run("__embOk.pp") === 40 && a.run("__embOk.err") === "", "a successful embedding bench keeps its read speed", a.run("JSON.stringify(__embOk)"));
+
+  async function stopWith(out) {
+    const lit = out === null ? "null" : JSON.stringify({ out: out });
+    a.run("window.termuxFree = function () { return true; }; window.__sc = '';"
+      + "window.termuxRun = function (sc) { __sc = String(sc); return Promise.resolve(" + lit + "); };"
+      + "X.portUp = { 19999: 'm1' }; MeridianPortWin.stop(19999);");
+    for (let i = 0; i < 8; i++) await turn();
+  }
+  await stopWith(null);
+  ok(a.run("X.portUp[19999]") === "m1" && a.run("__sc").indexOf("echo STOPPED") < 0, "no answer leaves the port up and does not invent STOPPED", a.run("__sc").slice(0, 80));
+  await stopWith("STOPPED");
+  ok(a.run("X.portUp[19999]") === "m1", "a bare STOPPED is not a confirmed stop", a.run("JSON.stringify(X.portUp)"));
+  await stopWith("STILL 19999");
+  ok(a.run("X.portUp[19999]") === "m1", "STILL leaves the port up", a.run("JSON.stringify(X.portUp)"));
+  await stopWith("NONE 19999");
+  ok(a.run("X.portUp[19999]") == null, "NONE means the port is clear", a.run("JSON.stringify(X.portUp)"));
+  await stopWith("STOPPED 19999");
+  a.run("X.portUp = { 19999: 'm1' };");
+  await stopWith("STOPPED 19999");
+  ok(a.run("X.portUp[19999]") == null, "STOPPED with this port clears it", a.run("JSON.stringify(X.portUp)"));
+
+  a.run("pipeState().up.helper = 'old'; window.__role = null;"
+    + "window.termuxRun = function (sc) { __sc = String(sc); return Promise.resolve({ out: 'STILL 8081' }); };"
+    + "roleStop('helper').then(function (v) { __role = v; });");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__role") === false && a.run("pipeState().up.helper") === "old" && a.run("__sc").indexOf("echo STOPPED") < 0, "a role stays up when stop.sh says STILL", a.run("JSON.stringify([__role, pipeState().up.helper])"));
 
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);

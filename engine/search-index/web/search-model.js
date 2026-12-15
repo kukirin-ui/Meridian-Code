@@ -112,16 +112,25 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
           + 'timeout 240 "$LB" -m "$F" ' + bench(t.s) + ' -o jsonl 2>/tmp/sm.err | while IFS= read -r l; do case "$l" in "{"*) echo "$l";; esac; done\ngrep -iE "error|fail|unknown" /tmp/sm.err | tail -n 1 | sed "s/^/ERR|/"';
         var go = MeridianPage.need("chat.live") ? MeridianPage.need("chat.live").run(sc, { max: 300, cmd: "llama-bench -m Qwen3-Embedding-0.6B " + bench(t.s) }) : run(sc, 600);
         go.then(function (r) {
-          var o = String(r.out || ""), j = null; o.split("\n").forEach(function (l) { if (l.charAt(0) === "{") try { j = JSON.parse(l); } catch (x) { } });
-          t.pp = j ? Number(j.avg_ts) || 0 : 0; t.err = t.pp ? "" : /MISSING/.test(o) ? "the 0.6B model is not in ~/models" : /NOBENCH/.test(o) ? "llama-bench is not installed" : ((o.match(/^ERR\|(.*)$/m) || [])[1] || "no result");
-          if (MeridianPage.need("chat.live") && t.pp) MeridianPage.need("chat.live").result({ label: t.label, tg: 0, pp: t.pp });
+          var g = readBench(r);
+          t.pp = g.pp; t.err = g.err;
+          if (MeridianPage.need("chat.live") && t.pp && !t.err) MeridianPage.need("chat.live").result({ label: t.label, tg: 0, pp: t.pp });
           repaint(); step();
         });
       };
       step();
     });
   }
-  function rank() { return ST.tests.filter(function (t) { return t.pp > 0; }).sort(function (a, b) { return b.pp - a.pp; }); }
+  function rank() { return ST.tests.filter(function (t) { return t.pp > 0 && !t.err; }).sort(function (a, b) { return b.pp - a.pp; }); }
+  /* an embedding bench has only a read speed. That number counts only when the run itself succeeded. */
+  function readBench(r) {
+    var o = String(r && r.out || ""), j = null;
+    o.split("\n").forEach(function (l) { if (l.charAt(0) === "{") try { j = JSON.parse(l); } catch (x) { } });
+    var failed = !r || r.ok === false || r.bad;
+    var pp = !failed && j ? Number(j.avg_ts) || 0 : 0;
+    var err = pp ? "" : failed ? ((o.match(/^ERR\|(.*)$/m) || [])[1] || "the run did not finish") : /MISSING/.test(o) ? "the 0.6B model is not in ~/models" : /NOBENCH/.test(o) ? "llama-bench is not installed" : ((o.match(/^ERR\|(.*)$/m) || [])[1] || "no result");
+    return { pp: pp, err: err };
+  }
   function use(i, repaint) {
     var t = ST.tests[i]; if (!t) return; var c = cfg();
     c.threads = t.s.threads; c.cores = t.s.cores; c.ngl = t.s.ngl; c.batch = t.s.batch; c.ubatch = t.s.ubatch; c.off = false; saveX();
@@ -185,5 +194,5 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
       + ".sm-res{display:grid;gap:6px;margin-top:8px}.sm-r{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;padding:8px;border-radius:10px;border:1px solid var(--x-line,#333)}.sm-r.best{border-color:var(--x-acc,#48d8ff)}.sm-r span{font-size:12.5px}.sm-r .btn,.sm-r small{grid-column:1/-1}.sm-r .btn{min-height:42px}";
     (document.head || document.documentElement).appendChild(s);
   }
-  W.MeridianSearchModel = { card: card, wire: wire, apply: apply, check: check, tune: tune, conf: function () { return confText(cfg()); }, clean: clean, starter: function () { return starterText(); }, state: function () { return ST; } };
+  W.MeridianSearchModel = { card: card, wire: wire, apply: apply, check: check, tune: tune, readBench: readBench, conf: function () { return confText(cfg()); }, clean: clean, starter: function () { return starterText(); }, state: function () { return ST; } };
 })(window);
