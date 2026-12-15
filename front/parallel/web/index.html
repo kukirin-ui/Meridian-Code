@@ -9517,6 +9517,33 @@ familyRunCheck();
     var D = mod("MeridianDiag"), k = ""; try { k = D && D.readError ? D.readError(t).keyLine : ""; } catch (e) { k = ""; }
     return k || t.split("\n").filter(function (l) { return l.trim() && !/^Node\.js v\d/.test(l.trim()); }).pop() || "";
   }
+  /* A Sandbox pass is not a stored card. stored is Core's put (ok and an id). kept is the Sandbox file only. */
+  function cardOf(v) {
+    v = v || {};
+    var pass = v.pass != null ? !!v.pass : !!v.ok;
+    var id = typeof v.card === "string" ? v.card : v.cardId || (v.card && v.card.id) || "";
+    var stored = !!(pass && v.stored && id);
+    var kept = !!(pass && v.kept);
+    var line = !pass ? "Nothing stored" : stored ? "Stored as a proven card" : kept ? "Passed in the Sandbox. Core did not take the card." : "Passed in the Sandbox. Not kept.";
+    return { pass: pass, id: stored ? id : "", stored: stored, kept: kept, line: line };
+  }
+  function applyVerdict(v) {
+    v = v || {};
+    var card = cardOf(v), c = v.case || v.caseObj || {}, lang = c.lang || (R.cur && R.cur.lang) || "", pass = card.pass;
+    R.verdict = { pass: pass, stored: card.stored, kept: card.kept, ms: Number(v.ms) || (R.cur ? Date.now() - R.cur.at : 0), note: v.note || v.diff || "", steps: v.steps || "" };
+    R.st[2] = pass ? "Passed: output matches" : "Failed" + (R.verdict.note ? ": " + String(R.verdict.note).split("\n")[0].slice(0, 80) : "");
+    R.st[3] = card.line;
+    lg(pass ? "ok" : "no", (pass ? "PASS " : "FAIL ") + (R.verdict.ms / 1000).toFixed(1) + " s" + (R.verdict.steps ? " · " + R.verdict.steps : ""));
+    if (!pass && R.verdict.note) lg("out", String(R.verdict.note).split("\n").slice(0, 3).join("\n"));
+    R.phase = "";
+    if (pass) { R.counts.fixed++; if (R.counts.by[lang]) R.counts.by[lang].fixed++; } else R.counts.failed++;
+    if (card.stored) { R.fixes.unshift({ id: card.id, lang: lang, sig: (R.cur && R.cur.err || "").slice(0, 80), at: Date.now() }); R.fixes = R.fixes.slice(0, 8); }
+    return card;
+  }
+  W._feedVerdict = function (v) {
+    var n = R.fixes.length, card = applyVerdict(v);
+    return { line: R.st[3], stored: card.stored, pass: card.pass, kept: card.kept, added: R.fixes.length > n, stage: stageHtml(false), live: liveHtml() };
+  };
   /* ---------- Auto feed events ---------- */
   function hook() {
     var A = mod("MeridianAutoFeed"); if (!A || R.hooked || typeof A.on !== "function") return;
@@ -9543,18 +9570,7 @@ familyRunCheck();
       lg("fix", "Fix by " + by + (f.note ? ": " + f.note : "")); if (f.slice) lg("code", String(f.slice));
       lg("try", "Sandbox runs the whole program"); livePaint();
     });
-    A.on("verdict", function (v) {
-      v = v || {}; var pass = v.pass != null ? !!v.pass : !!v.ok, c = v.case || v.caseObj || {}, lang = c.lang || (R.cur && R.cur.lang) || "";
-      R.verdict = { pass: pass, ms: Number(v.ms) || (R.cur ? Date.now() - R.cur.at : 0), note: v.note || v.diff || "", steps: v.steps || "" };
-      R.st[2] = pass ? "Passed: output matches" : "Failed" + (R.verdict.note ? ": " + String(R.verdict.note).split("\n")[0].slice(0, 80) : "");
-      R.st[3] = pass ? "Stored as a proven card" : "Nothing stored";
-      lg(pass ? "ok" : "no", (pass ? "PASS " : "FAIL ") + (R.verdict.ms / 1000).toFixed(1) + " s" + (R.verdict.steps ? " · " + R.verdict.steps : "")); if (!pass && R.verdict.note) lg("out", String(R.verdict.note).split("\n").slice(0, 3).join("\n"));
-      R.phase = "";
-      if (pass) { R.counts.fixed++; if (R.counts.by[lang]) R.counts.by[lang].fixed++; } else R.counts.failed++;
-      var id = typeof v.card === "string" ? v.card : v.cardId || (v.card && v.card.id) || "";   /* meridian-autofeed.js: verdict.card is the stored card's id */
-      if (pass && id) { R.fixes.unshift({ id: id, lang: lang, sig: (R.cur && R.cur.err || "").slice(0, 80), at: Date.now() }); R.fixes = R.fixes.slice(0, 8); }
-      livePaint();
-    });
+    A.on("verdict", function (v) { applyVerdict(v); livePaint(); });
     A.on("error", function (e) { R.err = String((e && (e.message || e.text || e.error)) || e || "Error"); R.phase = ""; lg("no", "Error: " + R.err); livePaint(); });
     A.on("idle", function () { R.phase = ""; livePaint(); });
   }
@@ -9634,12 +9650,12 @@ familyRunCheck();
     var p = String(R.phase || ""), at = -1;
     if (R.verdict && !p) at = 3; else if (/Sandbox runs the whole/.test(p)) at = 2; else if (/template|model|line|debugger|Trying|fix/i.test(p)) at = 1; else if (/Making a case|New case/.test(p)) at = 0;
     if (!on && !R.verdict) at = -1;
-    var names = ["Write the case", "Fix it", "Prove it in the Sandbox", R.verdict ? (R.verdict.pass ? "Kept as a card" : "Not kept") : "Keep what passed"];
+    var names = ["Write the case", "Fix it", "Prove it in the Sandbox", R.verdict ? (R.verdict.stored ? "Kept as a card" : "Not kept") : "Keep what passed"];
     var det = [R.st[0] || (at === 0 ? "Writing a program with faults" : ""), at === 1 ? R.phase : R.st[1], at === 2 ? (R.st[2] || "Running the whole program") : R.st[2], R.st[3]];
     var term = R.log.length ? '<pre class="gnterm" aria-label="What the current case is doing">' + R.log.slice(-14).map(function (l) {
       return '<span class="gt-' + l.k + '">' + (l.t == null ? "        " : ("+" + l.t.toFixed(1) + "s").padStart(7) + " ") + E(l.x) + '</span>';
     }).join("\n") + '</pre>' : on ? '<pre class="gnterm"><span class="gt-try">  Waiting for the first case…</span></pre>' : "";
-    return '<ol class="gnstages" aria-label="Steps of the current case">' + names.map(function (n, i) { return '<li class="' + (i < at ? "done" : i === at ? "now" + (i === 3 && R.verdict && !R.verdict.pass ? " no" : "") : "") + '"><span>' + (i + 1) + '</span>' + E(n) + (det[i] ? '<small>' + E(det[i]) + '</small>' : "") + '</li>'; }).join("") + '</ol>' + term;
+    return '<ol class="gnstages" aria-label="Steps of the current case">' + names.map(function (n, i) { return '<li class="' + (i < at ? "done" : i === at ? "now" + (i === 3 && R.verdict && !R.verdict.stored ? " no" : "") : "") + '"><span>' + (i + 1) + '</span>' + E(n) + (det[i] ? '<small>' + E(det[i]) + '</small>' : "") + '</li>'; }).join("") + '</ol>' + term;
   }
   function kv(k, v, raw) { return '<div class="dgkv"><span>' + E(k) + '</span><b>' + (raw ? v : E(v)) + '</b></div>'; }
   function liveHtml() {
