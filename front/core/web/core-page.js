@@ -645,7 +645,7 @@
     var lines = (s.lines || []).filter(function (it) {
       return kindOf(it.id) === "termux" || it.id === "termux:api";
     });
-    var h = box("Termux integration",
+    var h = box("Termux setup",
       '<div class="u-note">Termux is managed through Core\'s Termux setup and job services. Wireless debugging under Security is a separate ADB connection, not the Termux connection.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>' + (tx.busy ? "Setting up…" : "Set up / check Termux") + '</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>'));
     if (s.gate && s.gate.id && (s.gate.id.indexOf("termux") === 0 || s.gate.id === "permission")) {
@@ -663,7 +663,7 @@
         return TW().row(label, state, acts);
       }).join(""));
     }
-    h += box("Connection model", kv([["Termux setup", "Core-managed"], ["ADB wireless debugging", "Separate · Security"], ["Termux jobs", "Queued through the shared job service"]]));
+    h += box("Connection status", kv([["Termux installer", "Available"], ["Linked Termux handshake", "Not wired in Core yet"], ["Termux job controls", "Not exposed in Core yet"], ["ADB wireless debugging", "Separate · Security"]]));
     if (note) h += TW().pre(note);
     return h;
   }
