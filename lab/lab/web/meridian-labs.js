@@ -278,7 +278,9 @@
     run(sh).then(function (o) {
       if (o == null || o.indexOf("__OK") < 0) { KIT.busy = ""; if (sayMiss) say("Termux did not answer."); paintKit(); return; }
       kitParse(o);
-      KIT.busy = KIT.row.job ? (held && held !== "Looking…" ? held : "Running. This page reads the log.") : "";
+      var phase = "";
+      if (KIT.out) { var lines = KIT.out.split("\n").filter(function (l) { return l.trim(); }); phase = lines.length ? lines[lines.length - 1] : ""; }
+      KIT.busy = KIT.row.job ? (phase || "Running. The log has not printed a step yet.") : "";
       if (KIT.row.job) kitWatch();
       paintKit();
     });

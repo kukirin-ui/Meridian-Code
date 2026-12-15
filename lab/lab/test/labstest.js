@@ -30,5 +30,7 @@ ok(man.length === 1 && /android\.hardware\.power/.test(JSON.stringify(man)), "a 
 ok(J("MeridianLabsEngine.add({ id: 'zz-test', area: 'x', name: 'x', env: 'host', run: function () {} })") === true && J("MeridianLabsEngine.add({ id: 'zz-test', area: 'x', name: 'x' })") === false, "another module adds a test once, never twice");
 /* the knowledge part runs only reading commands */
 ok(/data-lbxtab="compile"/.test(a.run("MeridianLabs.html()")), "Labs has the Android tab: the phone compiles with its own kit");
+const kitSrc = require("fs").readFileSync(require("path").join(__dirname, "../web/meridian-labs.js"), "utf8");
+ok(/The log has not printed a step yet/.test(kitSrc) && /lines\[lines\.length - 1\]/.test(kitSrc), "a running kit job shows the last line of its log");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

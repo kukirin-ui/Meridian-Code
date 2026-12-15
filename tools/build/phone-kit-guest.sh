@@ -6,6 +6,17 @@ ROOT=${1:?repo}
 : "${KIT:?KIT}" "${TERMUX_PREFIX:?TERMUX_PREFIX}"
 fail() { echo "ERROR: $*" >&2; exit 1; }
 ok() { echo "  ok  $*"; }
+# a download whose size is not known ahead of time: print the bytes on disk every few seconds, never a made-up percent
+fetch() {
+  label=$1 dest=$2 url=$3
+  curl -fsSL -o "$dest" "$url" &
+  p=$!
+  while kill -0 "$p" 2>/dev/null; do
+    if [ -f "$dest" ]; then echo "$label: $(wc -c < "$dest" | tr -d ' ') bytes"; fi
+    sleep 2
+  done
+  wait "$p" || fail "Could not download $label."
+}
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -qq || fail "apt-get update failed (network?)."
@@ -24,7 +35,7 @@ export ANDROID_HOME="$KIT/android-sdk"
 SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 if [ ! -x "$SDKM" ]; then
   T=$(mktemp -d)
-  curl -fsSL -o "$T/repo.xml" https://dl.google.com/android/repository/repository2-3.xml || fail "Could not read Google's package list."
+  fetch "Google's package list" "$T/repo.xml" https://dl.google.com/android/repository/repository2-3.xml
   set -- $(python3 - "$T/repo.xml" <<'PY'
 import re, sys
 s = open(sys.argv[1], encoding="utf-8").read()
@@ -36,7 +47,7 @@ for a in re.finditer(r"<archive>(.*?)</archive>", b, re.S):
 PY
 )
   [ -n "${1:-}" ] && [ -n "${2:-}" ] || fail "Google's package list has no command-line tools for Linux."
-  curl -fsSL -o "$T/clt.zip" "https://dl.google.com/android/repository/$1" || fail "Could not download $1."
+  fetch "command-line tools" "$T/clt.zip" "https://dl.google.com/android/repository/$1"
   echo "$2  $T/clt.zip" | sha1sum -c --quiet - || fail "$1 does not match the SHA-1 in Google's package list."
   mkdir -p "$ANDROID_HOME/cmdline-tools" && rm -rf "$ANDROID_HOME/cmdline-tools/latest" "$T/x"
   unzip -q "$T/clt.zip" -d "$T/x" && mv "$T/x/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
