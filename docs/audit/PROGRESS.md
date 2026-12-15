@@ -16,15 +16,20 @@ Repo: `/workspace/m402`, branch `integration-audited`. Not a claim that the five
 
 Checked: `uefitest.js` all passed.
 
-## This unit — Gaming tuning
+## This unit — Gaming tuning (`5d6304b1`)
 
 Apply already read `MERIDIAN_NOACCESS` and `MERIDIAN_REFUSED`. Reset and Reset all always said they were done. They now use that same check (`tuneFail`). A refused reset is not called done, and Reset all does not scan again after a refusal.
 
 Checked: `front/gaming/test/tuneopstest.js` all passed. The page loader needed `acorn`, `eslint-scope` and `globals` from `tools/package.json`. Installed here, not committed.
 
-Agents are not called again. The earlier runs returned an opening sentence and no diff.
+## This unit — Gaming Isolate
+
+A refused `iso.run` still drew 0 GB before and after and "Nothing else was running", then started the watch. It now says Core did not run it, and does not start the watch. A refused `iso.stop` no longer clears the watch. A refused watch is named on the result; the RAM reading from the run that did happen stays.
+
+Checked: `front/gaming/test/tuneopstest.js` all passed.
 
 ## Not done
 
 Chat, the rest of Gaming, Parallel, NullCloud, and a last pass over Core. The five unsigned APKs wait until that is finished.
+
 

@@ -24,6 +24,9 @@ ok(!/opLevel|\[\s*"(?:root|shell)",/.test(src), "the page sends no shell or root
 ok(/function tuneFail\(o\)/.test(src) && /tuneFail\(o\) \|\| t\("tuneResetDone"\)/.test(src) && /tuneFail\(o\) \|\| t\("tuneResetAllDone"\)/.test(src), "Reset and Reset all use the same refusal check as Apply");
 a.run("window.__fail = tuneFail('MERIDIAN_NOACCESS\\nCORE_WHY=helper off\\nexit 1'); window.__deny = tuneFail('MERIDIAN_REFUSED scaling_governor\\nexit 1'); window.__okf = tuneFail('NOW=walt\\nexit 0')");
 ok(/helper off/.test(String(a.run("__fail"))) && /scaling_governor/.test(String(a.run("__deny"))) && a.run("__okf") === "", "a refused reset is not called done", a.run("__fail") + " | " + a.run("__deny"));
+a.run("window.__iso = G4.isoFail('MERIDIAN_NOACCESS\\nCORE_WHY=helper off\\nexit 1'); window.__isook = G4.isoFail('MEMB 100\\nSTOP com.example.app\\nMEMA 200\\nexit 0')");
+ok(/helper off/.test(String(a.run("__iso"))) && a.run("__isook") === "", "Isolate names Core's refusal and does not call a real run a failure", a.run("__iso"));
+ok(/if \(!isoRan\(out\)\)/.test(src) && /ISO\.res\.watchFail = wf/.test(src), "a refused Isolate does not draw a zero result or start the watch");
 
 /* every operation the page and the helper name is one Core knows */
 const helper = fs.readFileSync(path.join(__dirname, "..", "web", "gaming-helper.js"), "utf8");
