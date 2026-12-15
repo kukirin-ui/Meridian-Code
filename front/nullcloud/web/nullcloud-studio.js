@@ -640,7 +640,10 @@
         } catch (e) { storeWhy = "Core's Mind did not keep the report."; }
       }
       if (!storeWhy && typeof W.addToLibrary === "function") {
-        try { W.addToLibrary({ title: draft.topic, action: draft.style === "blog" ? "blog" : "report", url: "", output: draft.text }); }
+        try {
+          var keptLib = W.addToLibrary({ title: draft.topic, action: draft.style === "blog" ? "blog" : "report", url: "", output: draft.text });
+          if (keptLib === false) storeWhy = mindId ? "The report is in Core's Mind but the library did not take it." : "The library did not take the report.";
+        }
         catch (e) { storeWhy = mindId ? "The report is in Core's Mind but the library did not take it." : "The library did not take the report."; }
       }
       if (storeWhy) { draft.doc = mindId; note(storeWhy); end(draft.t, "stopped"); return Promise.resolve({ ok: false, why: storeWhy, text: draft.text, check: draft.check }); }

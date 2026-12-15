@@ -231,11 +231,14 @@
           phase(p, "core", "passed; giving the result to Core");
           var r = M.outcome({ learner: "parallel", action: "playbook:check", ctx: "sandbox", scope: "sandbox", reward: 1, card: p.id,
             evidence: ("sandbox drill " + p.id + " passed: exit 0, stdout as expected, " + (v.ms || 0) + " ms").slice(0, 200) }) || {};
-          push(Object.assign({ id: p.id, title: p.title, result: "pass", trust: r.trust || "", why: r.ok ? "" : (r.why || "Core did not take the result") }, got));
+          /* A Sandbox pass is not a recorded pass unless Core accepts the reward. Trust stays where Core left it. */
+          var kept = !!(r && r.ok);
+          push(Object.assign({ id: p.id, title: p.title, result: kept ? "pass" : "not recorded", trust: kept ? (r.trust || "") : "SOURCE", why: kept ? "" : (r.why || "Core did not take the result") }, got));
         } else {
           var why = String(v.error || v.diff || "failed").slice(0, 300);
           /* not on the card: a failed drill leaves the playbook at SOURCE */
-          M.outcome({ learner: "parallel", action: "playbook:check", ctx: "sandbox", reward: 0, evidence: ("sandbox drill " + p.id + " failed: " + why).slice(0, 200) });
+          var rec = M.outcome({ learner: "parallel", action: "playbook:check", ctx: "sandbox", reward: 0, evidence: ("sandbox drill " + p.id + " failed: " + why).slice(0, 200) }) || {};
+          if (!rec.ok) why = (why + " Core did not keep that failure: " + (rec.why || "no answer")).slice(0, 300);
           push(Object.assign({ id: p.id, title: p.title, result: "fail", trust: "SOURCE", why: why }, got));
         }
         return step();
@@ -276,7 +279,7 @@
     + "#pblab .pbl-d small{display:block;opacity:.6;margin-top:10px}#pblab pre{margin:4px 0 0;padding:8px 10px;border-radius:10px;background:#05070d;border:1px solid #1a2133;white-space:pre-wrap;word-break:break-word;font:12px/1.4 ui-monospace,monospace;max-height:40vh;overflow:auto}"
     + "#pblab .pbl-log{margin:0 10px calc(env(safe-area-inset-bottom,0px) + 10px);height:22vh;min-height:110px;overflow:auto}";
   function rowHtml(p, n, r, trust) {
-    var st = r ? r.result : "waiting", cls = { pass: "s-pass", fail: "s-fail", "not run": "s-notrun", "no check": "s-nocheck", running: "s-run" }[st] || "";
+    var st = r ? r.result : "waiting", cls = { pass: "s-pass", fail: "s-fail", "not run": "s-notrun", "not recorded": "s-notrun", "no check": "s-nocheck", running: "s-run" }[st] || "";
     var label = st === "running" ? "running " + Math.round((Date.now() - r.t0) / 1000) + " s" : st === "pass" ? "passed" : st === "fail" ? "failed" : st;
     var d = '<small>What it is</small><div>' + (p.drill ? "A worked drill (Python). The Sandbox runs it once; it passes when it exits 0 and prints exactly the expected lines." : "A review method: prose with no code in it, so nothing runs. It stays SOURCE in Core.") + '</div>';
     if (p.drill) {
@@ -316,8 +319,8 @@
       onPhase: function (p, k, t) { rows[p.id] = { result: "running", t0: (rows[p.id] && rows[p.id].t0) || Date.now() }; log(p.title + ": " + t); paintRows(); },
       onRow: function (r) { rows[r.id] = r; log(r.title + ": " + (r.result === "pass" ? "passed in " + ((r.ms || 0) / 1000).toFixed(1) + " s, Core holds it " + (r.trust || "?") : r.result + (r.why ? " · " + r.why : ""))); paintRows(); }
     }).then(function (res) {
-      var pass = res.filter(function (r) { return r.result === "pass"; }).length, fail = res.filter(function (r) { return r.result === "fail" || r.result === "not run"; }).length;
-      log("Done: " + pass + " passed, " + fail + " failed or not run, " + res.filter(function (r) { return r.result === "no check"; }).length + " review methods without code."); paintRows(); env();
+      var pass = res.filter(function (r) { return r.result === "pass"; }).length, held = res.filter(function (r) { return r.result === "fail" || r.result === "not run" || r.result === "not recorded"; }).length;
+      log("Done: " + pass + " passed, " + held + " failed, not run, or not recorded, " + res.filter(function (r) { return r.result === "no check"; }).length + " review methods without code."); paintRows(); env();
     });
     paintRows();
   }
