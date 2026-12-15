@@ -144,6 +144,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     return roleBusy === (n === 2 ? "helper" : n === 3 ? "judge" : "") ? "starting…" : "off";
   }
   function setSlot(m, n) {
+    var hold = meshBusy(); if (hold) { toast(hold); return; }
     var p = pipeState(), cur = slotOf(m);
     if (n === 1 && pickSend && (draft || "").trim() && window.__useLocal) { p.fixer = m.id; saveX(); window.__useLocal(m); return; }
     /* 2.6.58: a model shown as 1 only because it is loaded (fixerModel's fallback) is not chosen yet: a tap on its 1 chooses it
@@ -428,14 +429,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     q("[data-pgrm]").forEach(function (bt) {
       bt.onclick = function () {
         var i = Number(bt.getAttribute("data-pgrm")), m = X.mesh.models[i]; if (!m) return;
-        var go = function () {
-          X.mesh.models.splice(i, 1);
-          if (X.mesh.lock === m.id) X.mesh.lock = ""; if (X.mesh.loaded === m.id) X.mesh.loaded = "";
-          var pp = pipeState(); ["fixer", "helper", "judge"].forEach(function (k) { if (pp[k] === m.id) pp[k] = ""; });
-          if (typeof chats !== "undefined") chats.forEach(function (c) { if (c.meshOn) delete c.meshOn[m.id]; });
-          if (typeof saveChats === "function") saveChats(chats);
-          saveX(); pipeSync(); paint(); toast(m.name + " removed from the list. The file stays.");
-        };
+        var go = function () { meshDrop(m).then(function (r) { toast(r.why); paint(); }); };
         if (window.mfConfirm) window.mfConfirm("Remove " + m.name + " from the list? The file stays on the phone.", { ok: "Remove", danger: true }).then(function (ok) { if (ok) go(); }); else go();
       };
     });
@@ -447,11 +441,10 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     if (r1) r1.onclick = function () { var m = focus(); if (!m || !termuxFree()) { toast("Termux is busy. Try again when it is free."); return; } r1.disabled = true; r1.textContent = "Restarting…"; X.mesh.loaded = ""; meshLoad(m).then(function (r) { if (!r.ok) toast(String(r.msg || "").split("\n")[0]); paint(); }); };
     var rm = document.getElementById("pgrmmiss");
     if (rm) rm.onclick = function () {
-      var gone = meshModels().filter(function (m) { return m.missing; }), ids = gone.map(function (m) { return m.id; });
-      X.mesh.models = X.mesh.models.filter(function (m) { return !m.missing; });
-      if (ids.indexOf(X.mesh.lock) >= 0) X.mesh.lock = ""; if (ids.indexOf(X.mesh.loaded) >= 0) X.mesh.loaded = "";
-      var pp = X.pipe; if (pp) ["fixer", "helper", "judge"].forEach(function (k) { if (ids.indexOf(pp[k]) >= 0) pp[k] = ""; });
-      saveX(); paint(); toast("Removed " + gone.length + " from the list (no files were deleted)");
+      var gone = meshModels().filter(function (m) { return m.missing; }), n = 0, bad = "";
+      gone.reduce(function (c, m) { return c.then(function () { return meshDrop(m).then(function (r) { if (r.ok) n++; else if (!bad) bad = r.why; }); }); }, Promise.resolve()).then(function () {
+        toast(bad || ("Removed " + n + " from the list (no files were deleted)")); paint();
+      });
     };
     if (!pg.scanned && !(X.mesh.scan || {}).busy && typeof scanModels === "function") { pg.scanned = true; setTimeout(function () { if (xsheet === "phone" && !busy) scanModels(); }, 600); }
     var fit = document.getElementById("pgfit"); if (fit) fit.onclick = function () { xsheet = "fit"; paint(); };

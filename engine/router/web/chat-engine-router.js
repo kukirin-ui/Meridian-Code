@@ -49,9 +49,12 @@ function meshWeak(reply, need) {
 }
 function anyRoleUp() { const p = pipeState(); return ROLE_KEYS.some(function (r) { return !!p.up[r]; }); }
 /* after a seat changed in Ports: stop what is no longer picked. The stops are one chain. If one returns false,
-   the next role is not stopped and the seat that did not stop is put back to the model still running.
-   Roles not reached are put back the same way, without a Termux call. chatFire("ports") writes the new start
-   scripts and chatFire("engine") publishes the change; both run only when every stop returned true. */
+   the next role is not stopped. A role that did stop stays down: nothing here starts it again.
+   A role that did not stop is put back to the model that is still running, but only when that model is
+   still in the list. A missing id is never written into a seat, and no other model is chosen instead.
+   chatFire("ports") rewrites start scripts and means the whole change landed. It runs only when every
+   stop returned true. chatFire("engine") is the snapshot of what is actually up, sent once at the end,
+   including when the result is only partial. roleStop itself does not publish. */
 function pipeSync() {
   const p = pipeState();
   const jobs = [];
@@ -59,18 +62,30 @@ function pipeSync() {
     const m = roleModel(r);
     if (p.up[r] && (!m || p.up[r] !== m.id)) jobs.push(r);
   });
-  if (!jobs.length) { chatFire("engine"); chatFire("ports"); return Promise.resolve(true); }
+  if (!jobs.length) { chatFire("engine"); chatFire("ports"); return Promise.resolve({ ok: true, partial: false, stopped: [], still: [] }); }
+  const stopped = [], still = [];
   return jobs.reduce(function (c, r) {
     return c.then(function (prev) {
-      if (prev === false) { p[r] = p.up[r]; saveX(); return false; }
+      if (prev === false) { still.push(r); seatBack(r); return false; }
       return roleStop(r).then(function (ok) {
-        if (ok === false) { p[r] = p.up[r]; saveX(); return false; }
+        if (ok === false) { still.push(r); seatBack(r); return false; }
+        stopped.push(r);
         return true;
       });
     });
   }, Promise.resolve(true)).then(function (ok) {
-    if (ok === false) { if (typeof paint === "function") paint(); return false; }
-    chatFire("engine"); chatFire("ports");
-    return true;
+    const result = { ok: ok === true, partial: stopped.length > 0 && ok !== true, stopped: stopped.slice(), still: still.slice() };
+    p.sync = result; saveX();
+    if (result.ok) { chatFire("engine"); chatFire("ports"); return result; }
+    chatFire("engine");
+    if (typeof paint === "function") paint();
+    return result;
   });
+}
+function seatBack(r) {
+  const p = pipeState();
+  const running = p.up[r];
+  if (running && pipeModel(running)) p[r] = running;
+  else if (!pipeModel(p[r])) p[r] = "";
+  saveX();
 }

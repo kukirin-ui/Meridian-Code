@@ -9,8 +9,10 @@
 # kill -0 is not used. It only says some process currently holds the number, not that it is the server we found.
 # Before each signal, and before STOPPED or STILL, /proc/<pid>/cmdline must still be llama-server or litert-server
 # and, for one port, must still contain "--port PORT ". A reused pid fails that check and is not signalled.
-# The number can still be reused in the moment between the read and the signal. This shell has no pidfd, so that
-# moment cannot be closed. A missing or unreadable cmdline counts as "not our server", never as STILL.
+# pidfd_open / pidfd_send_signal (Linux 5.3+) are not used. The kernel on a current phone may have them, but
+# this repo has no NDK wrapper, Termux's kill does not take a pidfd, and Chat cannot open a pidfd for a process
+# that belongs to Termux: that signal already runs inside Termux, as a shell script. A helper binary only to
+# close the gap between the cmdline read and the signal is not worth a second stop path. That gap remains.
 PROC="${MERIDIAN_PROC:-/proc}"
 ours() {
   p=$1; want=$2

@@ -106,27 +106,88 @@ function poll(lines) {
   for (let i = 0; i < 6; i++) await turn();
   ok(a.run("__role") === false && a.run("pipeState().up.helper") === "old" && a.run("__sc").indexOf("echo STOPPED") < 0, "a role stays up when stop.sh says STILL", a.run("JSON.stringify([__role, pipeState().up.helper])"));
 
-  a.run("var hp = ROLES.helper.port, jp = ROLES.judge.port; X.framework = {}; X.framework[hp] = { keep: 'demand' }; X.framework[jp] = { keep: 'demand' };"
+  Q.length = 0;
+  a.run("X.mesh.models = [{ id: 'hold', name: 'Hold', file: 'hold.gguf' }, { id: 'next', name: 'Next', file: 'next.gguf' }, { id: 'jhold', name: 'JHold', file: 'jhold.gguf' }, { id: 'jnext', name: 'JNext', file: 'jnext.gguf' }];"
+    + "var hp = ROLES.helper.port, jp = ROLES.judge.port; X.framework = {}; X.framework[hp] = { keep: 'demand' }; X.framework[jp] = { keep: 'demand' };"
     + "var p = pipeState(); p.up.helper = 'hold'; p.helper = 'next'; p.up.judge = 'jhold'; p.judge = 'jnext';"
     + "window.__fires = []; window.__stops = []; window.chatFire = function (n) { __fires.push(n); };"
-    + "window.termuxRun = function (sc) { __stops.push(String(sc)); var port = String(sc).indexOf(' ' + hp + '\\n') >= 0 || String(sc).slice(-String(hp).length - 1) === ' ' + hp ? hp : jp;"
-    + "return Promise.resolve({ out: port === hp ? 'STILL ' + hp : 'STOPPED ' + port }); };"
+    + "window.termuxRun = function (sc) { __stops.push(String(sc)); var m = String(sc).match(/(\\d+)\\s*$/); var port = m ? Number(m[1]) : 0;"
+    + "return Promise.resolve({ out: port === hp ? 'STILL ' + port : 'STOPPED ' + port }); };"
     + "window.__sync = null; pipeSync().then(function (v) { __sync = v; });");
   for (let i = 0; i < 8; i++) await turn();
-  ok(a.run("__sync") === false && a.run("__stops.length") === 1 && a.run("__fires.indexOf('ports')") < 0
+  ok(a.run("__sync && __sync.ok") === false && a.run("__sync.partial") === false && a.run("__stops.filter(function (s) { return s.indexOf('stop.sh') >= 0; }).length") === 1
+    && a.run("__fires.indexOf('ports')") < 0 && a.run("__fires.filter(function (x) { return x === 'engine'; }).length") === 1
     && a.run("pipeState().helper") === "hold" && a.run("pipeState().judge") === "jhold" && a.run("pipeState().up.judge") === "jhold",
-    "a failed stop does not stop the next role, does not publish, and puts both seats back",
+    "a failed stop does not stop the next role, does not rewrite scripts, and puts seats back only to models still in the list",
     a.run("JSON.stringify([__sync,__stops.length,__fires,pipeState().helper,pipeState().judge])"));
+
+  a.run("X.mesh.models = []; var p = pipeState(); p.up.helper = 'ghost'; p.helper = 'also-gone'; p.up.judge = ''; p.judge = '';"
+    + "window.__stops = []; window.termuxRun = function (sc) { __stops.push(String(sc)); var m = String(sc).match(/(\\d+)\\s*$/); return Promise.resolve({ out: 'STILL ' + (m ? m[1] : '') }); };"
+    + "window.__sync = null; pipeSync().then(function (v) { __sync = v; });");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("pipeState().helper") === "" && a.run("pipeState().up.helper") === "ghost",
+    "a seat is not put back on a model that is no longer in the list", a.run("JSON.stringify([pipeState().helper, pipeState().up.helper])"));
+
+  Q.length = 0;
+  a.run("X.mesh.models = [{ id: 'hold', name: 'Hold', file: 'hold.gguf' }, { id: 'next', name: 'Next', file: 'next.gguf' }, { id: 'jhold', name: 'JHold', file: 'jhold.gguf' }, { id: 'jnext', name: 'JNext', file: 'jnext.gguf' }];"
+    + "var hp = ROLES.helper.port, jp = ROLES.judge.port; var p = pipeState(); p.up.helper = 'hold'; p.helper = 'next'; p.up.judge = 'jhold'; p.judge = 'jnext';"
+    + "window.__fires = []; window.__stops = [];"
+    + "window.termuxRun = function (sc) { __stops.push(String(sc)); var m = String(sc).match(/(\\d+)\\s*$/); var port = m ? Number(m[1]) : 0;"
+    + "return Promise.resolve({ out: port === hp ? 'STOPPED ' + port : 'STILL ' + port }); };"
+    + "window.__sync = null; pipeSync().then(function (v) { __sync = v; });");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__sync && __sync.partial") === true && a.run("__sync.ok") === false && a.run("__stops.filter(function (s) { return s.indexOf('stop.sh') >= 0; }).length") === 2
+    && a.run("__fires.indexOf('ports')") < 0 && a.run("__fires.filter(function (x) { return x === 'engine'; }).length") === 1
+    && a.run("pipeState().up.helper") === "" && a.run("pipeState().helper") === "next"
+    && a.run("pipeState().up.judge") === "jhold" && a.run("pipeState().judge") === "jhold",
+    "the port that stopped stays down, the one that did not is put back, and only the snapshot is published",
+    a.run("JSON.stringify([__sync,__fires,pipeState().helper,pipeState().up,pipeState().judge])"));
 
   a.run("var hp = ROLES.helper.port, jp = ROLES.judge.port; var p = pipeState(); p.up.helper = 'hold'; p.helper = 'next'; p.up.judge = 'jhold'; p.judge = 'jnext';"
     + "window.__fires = []; window.__stops = [];"
     + "window.termuxRun = function (sc) { __stops.push(String(sc)); var m = String(sc).match(/(\\d+)\\s*$/); var port = m ? m[1] : ''; return Promise.resolve({ out: 'STOPPED ' + port }); };"
     + "window.__sync = null; pipeSync().then(function (v) { __sync = v; });");
   for (let i = 0; i < 8; i++) await turn();
-  ok(a.run("__sync") === true && a.run("__stops.length") === 2 && a.run("__fires.indexOf('ports')") >= 0
+  ok(a.run("__sync && __sync.ok") === true && a.run("__stops.length") === 2 && a.run("__fires.indexOf('ports')") >= 0
     && a.run("pipeState().helper") === "next" && a.run("pipeState().up.helper") === "" && a.run("pipeState().up.judge") === "",
-    "both stops succeeding still publishes and keeps the new seats",
+    "both stops succeeding still rewrites scripts and keeps the new seats",
     a.run("JSON.stringify([__sync,__stops.length,__fires,pipeState().helper,pipeState().up])"));
+
+  a.run("X.mesh.models = [{ id: 'm1', name: 'One', file: 'one.gguf' }]; X.mesh.loaded = ''; X.mesh.lock = '';"
+    + "var p = pipeState(); p.helper = 'm1'; p.up.helper = 'm1'; p.judge = ''; p.up.judge = '';"
+    + "window.__toasts = []; window.toast = function (s) { __toasts.push(s); };"
+    + "window.termuxRun = function (sc) { var m = String(sc).match(/(\\d+)\\s*$/); return Promise.resolve({ out: 'STILL ' + (m ? m[1] : '') }); };"
+    + "window.__drop = null; meshDrop(X.mesh.models[0]).then(function (r) { __drop = r; });");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__drop && __drop.ok") === false && /was not removed/.test(String(a.run("__drop && __drop.why")))
+    && a.run("X.mesh.models.some(function (m) { return m.id === 'm1'; })") === true
+    && a.run("pipeState().helper") === "m1" && a.run("pipeState().up.helper") === "m1",
+    "a model stays in the list when its server does not stop, and the reason says so",
+    a.run("JSON.stringify(__drop)"));
+
+  a.run("window.__toasts = []; window.termuxRun = function (sc) { var m = String(sc).match(/(\\d+)\\s*$/); return Promise.resolve({ out: 'STOPPED ' + (m ? m[1] : '') }); };"
+    + "window.__drop = null; var m = X.mesh.models.filter(function (x) { return x.id === 'm1'; })[0]; meshDrop(m).then(function (r) { __drop = r; });");
+  for (let i = 0; i < 8; i++) await turn();
+  ok(a.run("__drop && __drop.ok") === true && /was removed/.test(String(a.run("__drop && __drop.why")))
+    && a.run("X.mesh.models.some(function (m) { return m.id === 'm1'; })") === false
+    && a.run("pipeState().helper") === "" && a.run("pipeState().up.helper") === "",
+    "the model leaves the list only after the server has stopped",
+    a.run("JSON.stringify(__drop)"));
+
+  a.run("X.mesh.models = [{ id: 'm2', name: 'Two', file: 'two.gguf' }]; var p = pipeState(); p.helper = 'm2'; p.up.helper = 'm2'; p.judge = 'keep';"
+    + "window.__gate = null; window.termuxRun = function () { return new Promise(function (res) { __gate = res; }); };"
+    + "window.__drop = null; window.__second = null; var m = X.mesh.models[0];"
+    + "meshDrop(m).then(function (r) { __drop = r; }); meshDrop(m).then(function (r) { __second = r; });"
+    + "PhonePage.setSlot(m, 3);");
+  for (let i = 0; i < 4; i++) await turn();
+  ok(a.run("__second && __second.ok") === false && /being removed/.test(String(a.run("__second && __second.why")))
+    && a.run("pipeState().judge") === "keep" && a.run("X.mesh.models.some(function (m) { return m.id === 'm2'; })") === true,
+    "a second removal and a seat change wait while the first removal is still stopping",
+    a.run("JSON.stringify([__second, pipeState().judge])"));
+  a.run("var hp = ROLES.helper.port; __gate({ out: 'STOPPED ' + hp });");
+  for (let i = 0; i < 6; i++) await turn();
+  ok(a.run("__drop && __drop.ok") === true && a.run("X.mesh.models.some(function (m) { return m.id === 'm2'; })") === false,
+    "the removal that was in progress finishes and then takes the model off the list", a.run("JSON.stringify(__drop)"));
 
   a.run("var hp = ROLES.helper.port, jp = ROLES.judge.port; X.framework[hp] = { keep: 'demand' }; X.framework[jp] = { keep: 'demand' };"
     + "pipeState().up.helper = 'hold'; pipeState().up.judge = 'jhold'; window.__stops = [];"
