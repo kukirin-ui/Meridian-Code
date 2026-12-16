@@ -47,5 +47,13 @@ ok(/const active = !document\.hidden && \(view === "hardware" \|\| view === "bat
 ok(/window\.addEventListener\("pagehide", function \(\) \{[\s\S]*?MeridianTelemetry\.want\(false\)/.test(gamingPage), "Gaming releases its Core telemetry request when the page is left");
 ok(/function restoreNav\(s\) \{[\s\S]*?paintTlm\(\);/.test(gamingPage), "Gaming reconciles Core telemetry immediately on client-side navigation");
 ok(!/setInterval\(paintTlm/.test(gamingPage), "Gaming does not poll just to detect screen navigation");
+const gamingHelper = R("front/gaming/web/gaming-helper.js");
+ok(/var active = !D\.hidden && !!D\.getElementById\("gh"\) && GH\.sub === "home"/.test(gamingHelper), "Smart gaming subscribes only while its live home panel is visible");
+ok(/function releaseTelemetry\(\)[\s\S]*?G4\.tele\.unsub\(painting\)/.test(gamingHelper) && /unbind: releaseTelemetry/.test(gamingHelper), "leaving Smart gaming releases its telemetry subscription immediately");
+ok(/function paint\(\)[\s\S]*?syncTelemetry\(\)/.test(gamingHelper), "Smart gaming re-evaluates telemetry ownership after its own navigation");
+ok(/T\.unsub = function \(f\)[\s\S]*?if \(!T\.subs\.length\) T\.stop\(\)/.test(gamingPage), "the last Gaming telemetry subscriber stops the reader immediately");
+ok(/D\.addEventListener\('visibilitychange', function \(\)[\s\S]*?if \(D\.hidden\) T\.stop\(\)[\s\S]*?else if \(T\.subs\.length && !T\.on\) T\.start\(T\.every\)/.test(gamingPage), "Gaming telemetry pauses in background and resumes only for active subscribers");
+ok(/GHelper\.unbind\(\)/.test(gamingPage) && /GHelper\.unbind = releaseTelemetry/.test(gamingHelper), "leaving the helper route releases its subscription before the next page renders");
+ok(!/setInterval\(function \(\) \{ if \(T\.on && !T\.subs\.length\) T\.stop\(\); \}, 5000\)/.test(gamingPage), "the five-second cleanup poll is removed");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
