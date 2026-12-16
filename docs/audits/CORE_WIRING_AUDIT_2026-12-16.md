@@ -51,3 +51,19 @@ A review of `CoreActivity` and `Maintenance.keepSearch()` found that both startu
 ### Validation boundary
 
 Static source review confirms both upkeep submissions use the maintenance executor and the bridge still uses the page-work executor. Android compilation and on-device concurrency timing remain unverified; the next Termux build/device check should open Core while search is down, trigger a long bridge action, and confirm the action starts without waiting for the search startup window.
+
+
+## Confirmed lifecycle defect repaired: shared phone-reader idle callback
+
+The shared `PhoneReader` can be started by Core's Wake path without an idle callback. If an app later acquired a phone-reading lease, the existing handler thread kept the callback captured by the first invocation (possibly `null`). When the final lease expired, the reader stopped without notifying WorkService that it could finish its foreground state. The callback was also captured before later lease renewals, so it could belong to an older service instance.
+
+### Change
+
+- Added a small pure-Java `IdleCallback` holder. A later non-null service callback replaces the earlier one; a null Wake callback cannot erase it; taking the callback consumes it exactly once.
+- Every phone lease updates the shared callback when it has one.
+- The reader now checks lease state and stops under the same class lock used by lease changes. This closes a race where a new lease could arrive between the idle check and stop, then be cleared by the old reader.
+- The latest callback is invoked after the reader stops, outside the lock.
+
+### Validation boundary
+
+Added JVM tests for callback replacement, null non-erasure, and one-shot consumption. These tests are plain Java and can run without Android APIs. The Android HandlerThread lifecycle still requires device validation; no Android build/runtime test is claimed.
