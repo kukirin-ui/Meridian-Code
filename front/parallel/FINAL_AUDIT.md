@@ -24,7 +24,7 @@ No files under `fixer/*`, `kernel/*`, `phone/termux-jobs`, Core, or other shared
 | Fixer Undo | `dgUndo` → shared execution bridge → rollback exit code | Exit 0 marks the step undone and clears a successful verdict. Failed rollback remains failed, preserves the repair verdict and keeps the Undo retry action. Busy/replay guards remain in place. |
 | Debugger | approve sheet → debugger API → shared job lifecycle | Commands require explicit approval; session output/status and cleanup paths are present. |
 | Labs / Coder / Media | Parallel navigation and owning station scripts via `assets.json` | Parallel delegates rather than duplicating these engines. Their known shared-owner gaps are listed below. |
-| PDF export | `data-pdf` handler → `MeridianPhone.savePdf` → Android document picker → `window.onPdfSaved` | Save/cancel/fail is reported to the page; input is bounded and only one picker request is pending. The follow-up uses Android's Unicode-capable system font and `PdfDocument` text layout, wraps text to page width, paginates long reports, and includes the notes heading and disclaimer already supplied by the page. |
+| PDF export | `data-pdf` handler → `MeridianPhone.savePdf` → Android document picker → `window.onPdfSaved` | Save/cancel/fail is reported to the page; input is bounded and only one picker request is pending. The follow-up uses Android's Unicode-capable system font and `PdfDocument` text layout, wraps text to page width, paginates long reports, and includes the notes heading, each note entry from the supplied JSON array, and the disclaimer already supplied by the page. |
 
 ### Undo and redo semantics
 
@@ -44,7 +44,7 @@ The source uses explicit confirmation for risky Planner commands (`rm -rf` and `
 
 ## Parallel-owned issue fixed in this follow-up
 
-The existing PDF writer used `T*` without setting text leading, so lines could overlap. It encoded content as US-ASCII, losing Croatian diacritics, and ignored the `head` and `footer` fields supplied by the page. The follow-up replaces the handwritten PDF syntax with Android `PdfDocument`, uses the system sans-serif font for Unicode text, wraps to the actual page width, paginates long reports, includes the notes heading and disclaimer, and bounds the rendered line count. Regression source-contract checks were added.
+The existing PDF writer used `T*` without setting text leading, so lines could overlap. It encoded content as US-ASCII, losing Croatian diacritics, and ignored the `head` and `footer` fields supplied by the page. The follow-up replaces the handwritten PDF syntax with Android `PdfDocument`, uses the system sans-serif font for Unicode text, wraps to the actual page width, paginates long reports, includes the notes heading, renders each note array item as its own readable entry, includes the disclaimer, and bounds the rendered line count. Regression source-contract checks were added.
 
 ## Shared-owner integration debt — record for the shared phase
 
@@ -74,7 +74,7 @@ The current Parallel test directory contains nine JavaScript regression files:
 - `plansteptest.js`
 - `playbookstest.js`
 
-The requested command `node tools/check/test_stations.js front/parallel` and the complete nine-file runner were **not executable in the available runtime**: no local Meridian-Code checkout or source archive is mounted, and the runtime cannot resolve GitHub for a clone. The remote GitHub source API was used for source inspection, not as a substitute for running the repository's Node test runner. All nine current test files were syntax-parsed in the available JavaScript runtime. Three source-backed regression scripts (`androidbridgeaudit-test.js`, `fixerundostate-test.js`, `plancancel-test.js`) were executed against the fetched branch source through an in-memory filesystem shim: 17 Android bridge/PDF assertions, 13 Fixer Undo assertions, and 13 Planner cancellation assertions passed. The other six tests require the repository testkit/browser/runtime and were not executed. The complete station runner remains pending.
+The requested command `node tools/check/test_stations.js front/parallel` and the complete nine-file runner were **not executable in the available runtime**: no local Meridian-Code checkout or source archive is mounted, and the runtime cannot resolve GitHub for a clone. The remote GitHub source API was used for source inspection, not as a substitute for running the repository's Node test runner. All nine current test files were syntax-parsed in the available JavaScript runtime. Three source-backed regression scripts (`androidbridgeaudit-test.js`, `fixerundostate-test.js`, `plancancel-test.js`) were executed against the fetched branch source through an in-memory filesystem shim: 18 Android bridge/PDF assertions, 13 Fixer Undo assertions, and 13 Planner cancellation assertions passed. The other six tests require the repository testkit/browser/runtime and were not executed. The complete station runner remains pending.
 
 Also not run: Android/Gradle compilation, APK build, Android WebView/Termux interaction, device-side document picker, TTS lifecycle on hardware, and touch/IME/performance tests. No hosted CI was requested or relied upon.
 
