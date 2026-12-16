@@ -33,7 +33,7 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
     "OFF settles the active Learn operation as stopped, not completed");
 
   n.run("ncStudioGot(" + JSON.stringify(pendingId) + ", {status:200, parts:1})");
-  ok(n.run("__drops.indexOf(" + JSON.stringify(pendingId) + ")") >= 0,
+  ok(n.run("__drops.filter(function (id) { return id === " + JSON.stringify(pendingId) + "; }).length") === 2,
     "a late callback after cancellation is ignored and its native body is dropped");
 
   const check = n.run("NcStudio.check('A claim without a source. Another claim [3].', 1)");
