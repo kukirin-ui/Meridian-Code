@@ -29,7 +29,7 @@
 7. SurfaceFlinger timestats capture is exposed only through fixed no-argument enable/dump/disable operations; no caller-supplied command or flags.  
    Checked by: `ScriptsTest` catalog completeness, exact command text and `sh -n` validation.
 
-8. Pairing is one-shot and cancellable: cancellation must invalidate queued attempts, stop discovery, close the active pairing socket, release the multicast lock and never call success after cancellation.  
+8. Pairing is one-shot and cancellable: cancellation must invalidate queued attempts, stop discovery (which releases the shared mDNS multicast lock), close the active pairing socket and never call success after cancellation.  
    Checked by: `pairing-lifecycle-test.js` source contracts; device pairing test remains required.
 9. Every SPAKE2/native and TLS pairing secret has one owner and a cleanup path on success, failure and cancellation; JNI temporary buffers are cleansed before return.  
    Checked by: `pairing-lifecycle-test.js`; `gradle :phone:elevation:test` and native build/device pairing are still required.
