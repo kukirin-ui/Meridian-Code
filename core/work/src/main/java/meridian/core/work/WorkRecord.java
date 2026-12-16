@@ -16,12 +16,18 @@ import meridian.kernel.json.Json;
 public final class WorkRecord {
     private WorkRecord() { }
 
-    public static final int ERR = 4000, WHY = 400, TRIED = 80;
+    public static final int ERR = 4000, WHY = 400, TRIED = 80, MAX_TEXT = 120000;
+    private static final String TRUNCATED = "Response exceeded the 120000-character output limit; text was truncated.";
 
     public static String json(String state, String kind, String text, int code, String err, long ms, long at, Map<String, Object> gate, Map<String, Object> route) {
         Map<String, Object> o = new LinkedHashMap<>();
         String e = err == null ? "" : err;
-        o.put("state", state); o.put("kind", kind); o.put("text", text == null ? "" : text); o.put("code", (double) code);
+        String raw = text == null ? "" : text;
+        boolean cut = raw.length() > MAX_TEXT;
+        int end = MAX_TEXT;
+        if (cut && end > 0 && Character.isHighSurrogate(raw.charAt(end - 1)) && Character.isLowSurrogate(raw.charAt(end))) end--;
+        if (cut) { raw = raw.substring(0, end); state = "error"; e = e.isEmpty() ? TRUNCATED : e + "; " + TRUNCATED; }
+        o.put("state", state); o.put("kind", kind); o.put("text", raw); o.put("code", (double) code);
         o.put("err", e.length() > ERR ? e.substring(e.length() - ERR) : e); o.put("ms", (double) ms); o.put("at", (double) at);
         if (gate != null) o.put("gate", gate);
         if (route != null) o.put("route", route);
