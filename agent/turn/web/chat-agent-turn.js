@@ -16,6 +16,7 @@ let turnSteps = [], turnStart = 0, turnTimer = 0;
 /* Optional small-role protocols: the shared helper seat classifies routing hints; the shared judge seat formats only when explicitly requested.
    Deterministic routing remains authoritative and both roles are fail-open. */
 const ROLE_CLASSIFY_TIMEOUT_MS = 2500, ROLE_FORMAT_TIMEOUT_MS = 12000, ROLE_CALL_MAX_CHARS = 1800;
+const NATIVE_AGENT_TIMEOUT_MS = 900000;
 const CLASSIFY_SYSTEM = "Classify the user's message for routing only. Return strict JSON: {\"intent\":\"smalltalk|question|task|code|diagnose|creative|research\",\"needs_card\":boolean,\"needs_web\":boolean,\"format\":\"none|steps|code|table|json\"}. Do not answer the user, invent details, or include markdown.";
 const FORMAT_SYSTEM = "Reformat the supplied response only into the format explicitly requested by the user. Preserve all facts, caveats, commands, and uncertainty. Do not add, remove, correct, or invent content. Return only the reformatted response.";
 const EXPLICIT_FORMAT_RX = /\b(format|formatted|formatting|as json|json format|as a table|in a table|bullet points|checklist|step[- ]by[- ]step|in steps|u tablicu|tablica|u json|u koracima|kao popis|lista)\b/i;
@@ -553,7 +554,16 @@ function startTurn(history, seat) {
   catch (e) { return Promise.resolve({ ok: false, message: "Agent bridge unavailable" }); }
   live = { id: id, text: "", status: "Starting…", seat: who ? who.name : seatName(cfg.activeSeat) };
   paint();
-  return new Promise(function (resolve) { pending[id] = { resolve: resolve }; });
+  return new Promise(function (resolve) {
+    const timer = setTimeout(function () {
+      const job = pending[id];
+      if (!job) return;
+      delete pending[id];
+      try { MeridianPhone.agentCancel(id); } catch (e) {}
+      job.resolve({ ok: false, message: "Agent request timed out." });
+    }, NATIVE_AGENT_TIMEOUT_MS);
+    pending[id] = { resolve: resolve, timer: timer };
+  });
 }
 function corePending(list) { if (list) { try { localStorage.setItem(CORE_PENDING, JSON.stringify(list)); } catch (e) {} return list; } try { return JSON.parse(localStorage.getItem(CORE_PENDING) || "[]"); } catch (e) { return []; } }
 function coreResult(rec) {
