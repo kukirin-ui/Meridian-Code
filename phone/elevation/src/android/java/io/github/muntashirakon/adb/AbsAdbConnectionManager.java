@@ -512,17 +512,18 @@ public abstract class AbsAdbConnectionManager implements Closeable {
         return pair(mHostAddress, port, pairingCode);
     }
 
+    /** Current cancellation generation; a PairingSession must retain the value it was created with. */
+    public long pairingEpoch() { return mPairingEpoch.get(); }
+
     /**
      * Pair with an ADB daemon given host address, port number and pairing code.
      *
-     * @param host        Host address to use instead of taking it from the {@link #getHostAddress()}
+     * @param host        Host address to use instead of taking it from {@link #getHostAddress()}
      * @param port        Port number
      * @param pairingCode The six-digit pairing code as string
-     * @return {@code true} if the pairing is successful and {@code false} otherwise.
-     * @throws Exception If pairing failed for some reason.
+     * @return {@code true} if pairing is successful.
+     * @throws Exception If pairing failed or was cancelled.
      */
-    public long pairingEpoch() { return mPairingEpoch.get(); }
-
     @WorkerThread
     @RequiresApi(Build.VERSION_CODES.GINGERBREAD)
     public boolean pair(@NonNull String host, int port, @NonNull String pairingCode) throws Exception {
