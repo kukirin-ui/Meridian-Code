@@ -48,6 +48,7 @@ public final class PairNotify {
             if (!open(a, new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))) open(a, new Intent(Settings.ACTION_SETTINGS));
             return "Developer options are off. Open About phone › Software information, tap Build number 7 times, then tap Pair again.";
         }
+        if (!register(a)) return "Core could not register the pairing notification reply. Restart Core and try again.";
         show(a, "Meridian pairing", "In Wireless debugging tap \"Pair device with pairing code\". Then pull this shade down, tap Enter code and type the 6 digits. Settings stays open.", true);
         if (open(a, new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless"))) return "";
         if (open(a, new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))) return "";
@@ -87,8 +88,8 @@ public final class PairNotify {
         try { nm(a).notify(ID, b.build()); } catch (Throwable t) { }
     }
 
-    private static synchronized void register(final Context a) {
-        if (registered) return;
+    private static synchronized boolean register(final Context a) {
+        if (registered) return true;
         BroadcastReceiver r = new BroadcastReceiver() {
             @Override public void onReceive(Context ctx, Intent intent) {
                 String code = "";
@@ -110,8 +111,10 @@ public final class PairNotify {
                 a.registerReceiver(r, filter, "com.meridian.permission.CORE", null);
             }
             registered = true;
+            return true;
         } catch (Throwable t) {
             android.util.Log.e("front.core", "pairing reply receiver could not be registered", t);
+            return false;
         }
     }
 
