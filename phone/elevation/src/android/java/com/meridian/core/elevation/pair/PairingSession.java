@@ -35,6 +35,8 @@ public final class PairingSession {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Object lifecycleLock = new Object();
     private final AtomicBoolean terminal = new AtomicBoolean(false);
+    @Nullable private volatile String terminalFailure;
+    private volatile boolean paired;
     @Nullable private volatile AdbMdns mdns;
     private volatile boolean cancelled;
     private boolean started;
@@ -49,7 +51,7 @@ public final class PairingSession {
     public void pairWithCode(@NonNull String code, long timeoutMs, @NonNull Callback cb) {
         if (cancelled) return;
         if (code == null || !code.matches("\\d{6}")) {
-            fail(cb, "code must be 6 digits");
+            if (terminal.compareAndSet(false, true)) cb.onFailed("code must be 6 digits");
             io.shutdown();
             return;
         }
@@ -124,11 +126,15 @@ public final class PairingSession {
                 } catch (RuntimeException ignored) { }
                 finally {
                     io.shutdown();
+                    if (!cancelled) {
+                        if (paired) cb.onPaired();
+                        else if (terminalFailure != null) cb.onFailed(terminalFailure);
+                    }
                 }
             }
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
-            if (!cancelled) fail(cb, "pairing session is no longer available");
+            if (!cancelled && terminal.compareAndSet(false, true)) cb.onFailed("pairing session is no longer available");
         }
     }
 
@@ -149,14 +155,14 @@ public final class PairingSession {
     private void fail(@NonNull Callback cb, @NonNull String reason) {
         synchronized (lifecycleLock) {
             if (cancelled || !terminal.compareAndSet(false, true)) return;
+            terminalFailure = reason;
         }
-        cb.onFailed(reason);
     }
 
     private void succeed(@NonNull Callback cb) {
         synchronized (lifecycleLock) {
             if (cancelled || !terminal.compareAndSet(false, true)) return;
+            paired = true;
         }
-        cb.onPaired();
     }
 }
