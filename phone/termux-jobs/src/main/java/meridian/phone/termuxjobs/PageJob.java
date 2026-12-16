@@ -122,7 +122,7 @@ public final class PageJob {
 
     long stoppedAtMs() { synchronized (lock) { return stoppedAtMs; } }
 
-    /** jobStatus: {done, out (with "\nexit CODE" when done), code}; a done job frees the slot */
+    /** jobStatus: {done, out (with "\nexit CODE" when done), code}; a done job frees the slot after any cancellation kill grace period */
     public String status() {
         boolean d; String o; int c;
         synchronized (lock) { d = done; o = out; c = code; }
