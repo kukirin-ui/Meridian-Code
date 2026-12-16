@@ -22,10 +22,12 @@ public final class NullPhone {
     final Page page;
     final AppsBridge apps;
     final DeviceBridge device;
+    final NcBridge bridge;
 
-    public NullPhone(Activity act, WebView web, Page page) {
+    public NullPhone(Activity act, WebView web, Page page, NcBridge bridge) {
         this.act = act;
         this.page = page;
+        this.bridge = bridge;
         this.apps = new AppsBridge(act);
         this.device = new DeviceBridge(act, web);
     }
@@ -85,7 +87,7 @@ public final class NullPhone {
             page.call("window.ncShared && window.ncShared(" + JSONObject.quote(text) + "," + JSONObject.quote(subject) + ")");
         } else if ("application/pdf".equalsIgnoreCase(type)) {
             Uri u = stream(in);
-            if (u != null) NcBridge.pdfFromUri(act, u);
+            if (u != null && bridge != null) bridge.pdfFromUri(act, u);
         } else {
             return;
         }
