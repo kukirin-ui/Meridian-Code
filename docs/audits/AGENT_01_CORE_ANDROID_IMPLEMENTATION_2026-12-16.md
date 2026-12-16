@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-16  
 **Repository:** `kukirin-ui/Meridian-Code`  
-**Base:** `integration-audited` at `feb7bea2533b650aee93b47cc39ed1eddb88c257`  
+**Original base:** `integration-audited` at `feb7bea2533b650aee93b47cc39ed1eddb88c257`  
+**Latest integration sync:** `integration-audited` at `6224c0cc62656838cffdbc3966b5fa4d06884699` (merged into the work branch without force-pushing)  
 **Work branch:** `engineering/core-android-bridge-hardening`
 
 ## Scope
