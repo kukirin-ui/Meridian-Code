@@ -55,6 +55,7 @@ public class AdbMdns {
     private final OnAdbDaemonDiscoveredListener mAdbDaemonDiscoveredListener;
     private final NsdManager.DiscoveryListener mDiscoveryListener;
     private final NsdManager mNsdManager;
+    @Nullable private final WifiManager.MulticastLock mMulticastLock;
 
     private volatile boolean mRegistered;
     private volatile boolean mRunning;
