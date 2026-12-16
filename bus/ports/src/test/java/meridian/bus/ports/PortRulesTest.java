@@ -113,6 +113,15 @@ public class PortRulesTest {
         assertTrue(m.containsKey("z") && m.get("z") == null);
     }
 
+    @Test public void parserBoundsNestingWithoutStackOverflow() {
+        String accepted = "[".repeat(128) + "0" + "]".repeat(128);
+        assertTrue(Json.parse(accepted) instanceof java.util.List);
+        String tooDeep = "[".repeat(129) + "0" + "]".repeat(129);
+        boolean refused = false;
+        try { Json.parse(tooDeep); } catch (IllegalArgumentException expected) { refused = true; }
+        assertTrue("parser accepted excessive JSON nesting", refused);
+    }
+
     @Test public void envelopeCarriesSeq() {
         String e = PortRules.envelope(7, 1000, "chat", ENGINE);
         assertEquals(7, PortRules.seqOf(e));
