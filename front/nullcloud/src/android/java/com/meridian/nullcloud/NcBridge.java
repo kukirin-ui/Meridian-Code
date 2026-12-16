@@ -485,8 +485,8 @@ public final class NcBridge {
 
     String askPermission(String script, boolean bg, String job) {
         synchronized (this) {
-            if (closed) return "closed";
-            if (permissionPending) return "busy";
+            if (closed) return "blocked";
+            if (permissionPending) return "blocked";
             pendingScript = script;
             pendingBg = bg;
             pendingJob = job;
