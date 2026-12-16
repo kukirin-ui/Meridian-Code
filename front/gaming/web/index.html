@@ -3045,12 +3045,14 @@ function benchProbeSnap() {
   return { temp: n ? temp / n : null, clock: cn ? clock / cn : null, heat: p };
 }
 function benchHeatStop(snap) {
+  const lim = heatLimit();
+  if (lim == null) return false;
   try {
-    const lim = heatLimit();
-    if (lim == null) return false;
     const s = snap || benchProbeSnap();
-    return s.temp == null || s.temp >= lim;
-  } catch (e) { return false; }
+    const temp = s && Number(s.temp);
+    /* A configured guard must never fail open on malformed, missing or unreadable sensor data. */
+    return !s || s.temp == null || !Number.isFinite(temp) || temp >= lim;
+  } catch (e) { return true; }
 }
 function benchLog(msg) {
   const el = document.getElementById("benchlog");
