@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0; setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = ""; healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0; elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -146,6 +146,33 @@
     return h + details(obj);
   }
 
+  function requestHealthState() {
+    if (healthStatePending) return;
+    healthStatePending = true;
+    start("health.state", {}, function (r) {
+      healthStatePending = false;
+      healthStateAt = Date.now();
+      if (r && (Array.isArray(r.items) || typeof r.summary === "string")) { healthState = r; healthStateError = ""; }
+      else { healthStateError = (r && r.why) || "Core did not return health state"; }
+      if (panel === "main" || panel === "health") draw();
+    });
+  }
+  function stopHealthStateWatch() {
+    if (healthStateWatch) { clearInterval(healthStateWatch); healthStateWatch = 0; }
+  }
+  function keepHealthStateFresh() {
+    if ((panel !== "health") && (panel !== "main" || mode !== "ez")) { stopHealthStateWatch(); return; }
+    if (!healthStateWatch && typeof setInterval === "function") healthStateWatch = setInterval(function () {
+      if ((panel !== "health") && (panel !== "main" || mode !== "ez")) { stopHealthStateWatch(); return; }
+      if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
+    }, 2000);
+    if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
+  }
+  function currentHealthState() {
+    keepHealthStateFresh();
+    return healthState;
+  }
+
   function requestElevationState() {
     if (elevationStatePending) return;
     elevationStatePending = true;
@@ -179,7 +206,7 @@
     if (!bridge()) return disconnected();
     var info = call("core.info", {}) || {}, prof = caps(), c = prof ? prof.caps : {}, r = call("tlm.phone", {});
     if (r && r.at) take(r); else r = lastR;
-    var hs = call("health.state", {}) || {}, el = currentElevationState() || {};
+    var hs = currentHealthState() || {}, el = currentElevationState() || {};
     var cl = (c.clusters || []).map(function (x) { return x.n + "×" + (x.maxMHz ? (x.maxMHz / 1000).toFixed(2) + " GHz" : "?"); }).join(" + ");
     var h = '<div class="u-grid">';
     h += box("System", kv([["Phone", c.name || c.model || ""], ["SoC", (c.socMaker ? c.socMaker + " " : "") + (c.soc || "")], ["Core", info.version || ""], ["Profile", prof ? prof.level === "shell" ? "full (shell)" : "app level" : "not built"]]), "", "wide");
@@ -189,7 +216,7 @@
     h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used</small></div>" + bar(mp, "mem") + kv([["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""]]) + graph("mem"), "");
     var dk = r && r.disk, du = dk && dk.dataTotal ? (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100 : null;
     h += box("Storage", '<div class="u-big">' + (du == null ? "—" : du.toFixed(0)) + "<small>% used</small></div>" + bar(du) + kv([["Type", c.storage || ""], ["/data free", dk && dk.dataFree ? (dk.dataFree / 1048576).toFixed(1) + " GB" : ""]]), "");
-    h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || "No answer") + "</div>"
+    h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || (healthStatePending ? "Checking health…" : healthStateError || "Checking health…")) + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="health">Open Health</button>'), "", "");
     h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + "%" : ""]]) + graph("bat"), "temperature");
     h += box("Wireless debugging", '<div><span class="u-dot ' + (el.state === 2 ? "ok" : el.paired ? "warn" : "") + '"></span> ' + esc(el.words || "unknown") + "</div>"
@@ -350,10 +377,31 @@
     }
     return false;
   }
+  function requestPortsState() {
+    if (portsStatePending) return;
+    portsStatePending = true;
+    start("ports.state", {}, function (r) {
+      portsStatePending = false;
+      if (r && r.ports) { portsState = r; portsStateAt = Date.now(); portsStateError = ""; }
+      else { portsStateError = (r && r.why) || "no answer"; }
+      if (panel === "boot") draw();
+    });
+  }
+  function stopPortStateWatch() {
+    if (portStateWatch) { clearInterval(portStateWatch); portStateWatch = 0; }
+  }
   function drawBoot() {
     if (!bridge()) return disconnected();
-    var s = call("ports.state", {});
-    if (!s || !s.ports) return TW().empty("No answer", (s && s.why) || "");
+    if (!portStateWatch && typeof setInterval === "function") portStateWatch = setInterval(function () {
+      if (panel !== "boot") { stopPortStateWatch(); return; }
+      if (!portsStatePending && Date.now() - portsStateAt > 5000) requestPortsState();
+    }, 1000);
+    if (!portsState || !portsState.ports) {
+      requestPortsState();
+      return TW().empty("Checking model ports", portsStateError || "Core is checking the local model servers.");
+    }
+    if (!portsStatePending && Date.now() - portsStateAt > 5000) requestPortsState();
+    var s = portsState;
     var dl = call("ports.progress", {}), progress = dl && dl.progress ? dl.progress : {};
     if (!fetchWatch && Object.keys(progress).length) fetchWatch = setInterval(function () { if (panel !== "boot") { stopFetchWatch(); return; } draw(); }, 1000);
     var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
@@ -530,10 +578,10 @@
     return h;
   }
   function drawHealth() {
-    var s = call("health.state", {});
-    if (!s) return disconnected();
+    var s = currentHealthState();
+    if (!s) return TW().empty(healthStatePending ? "Checking health" : "Health unavailable", healthStateError || "Core is collecting the health, database, and Termux search state.");
     var h = TW().stat(s.summary || "");
-    h += TW().acts(goBtn("diagnostics.run", "Run full check & export log", true));
+    h += TW().acts(goBtn("diagnostics.run", "Run full check & export log", true) + '<button type="button" class="tw-b" data-health-refresh="1">Refresh</button>');
     var m = pend.hasOwnProperty("health.mode") ? pend["health.mode"] : s.mode;
     h += TW().seg([["read", "Read"], ["write", "Write"]], m, "data-mode");
     if (pend.hasOwnProperty("health.mode")) h += '<div class="u-note">Mode changes to ' + esc(m) + " on Save &amp; Exit.</div>";
@@ -624,7 +672,22 @@
   function pkgMark(st, job) { return st === "ok" ? "installed" : st === "bad" ? "failed" : job ? "installing" : st === "old" ? "to update" : "to install"; }
   function drawSetup() {
     var s = call("setup.state", {});
-    if (!s || (!s.lines && !s.gate)) s = call("setup.check", {});
+    if (!s || (!s.lines && !s.gate)) {
+      if (setupCheckResult) s = setupCheckResult;
+      else {
+        if (!setupCheckBusy && !setupCheckAttempted) {
+          setupCheckAttempted = true;
+          setupCheckBusy = true;
+          start("setup.check", {}, function (r) {
+            setupCheckBusy = false;
+            setupCheckResult = r && (r.lines || r.gate) ? r : null;
+            setupCheckError = setupCheckResult ? "" : ((r && r.why) || "Termux did not return setup inventory");
+            if (panel === "setup") draw();
+          });
+        }
+        return TW().empty(setupCheckBusy ? "Checking setup" : "Setup inventory unavailable", setupCheckError || "Core is checking the Termux inventory.");
+      }
+    }
     if (!s) return disconnected();
     if (s.gate && s.gate.id) return gateRow(s.gate) + (s.why ? TW().stat(s.why, "bad") : "") + (note ? TW().pre(note) : "");
     var groups = { termux: [], pkg: [], model: [], bin: [], search: [], other: [] };
@@ -939,7 +1002,7 @@
   function firstPanel(state) {
     return state && state.ready === true ? "main" : "setup";
   }
-  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopFetchWatch(); stopElevationStateWatch(); draw(); }
+  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopFetchWatch(); stopPortStateWatch(); stopHealthStateWatch(); stopElevationStateWatch(); draw(); }
   function stage(k, v) {
     var cur = k.indexOf("look.") === 0 ? look[k.slice(5)] : null;
     if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
@@ -1012,7 +1075,7 @@
     if (b.hasAttribute("data-defaults")) { Object.keys(DEF).forEach(function (key) { if (String(look[key]) !== String(DEF[key])) pend["look." + key] = DEF[key]; else delete pend["look." + key]; }); applyLook(); draw(); return; }
     if (b.hasAttribute("data-ports")) {
       var pop = at("data-ports");
-      if (pop === "refresh") { note = ""; if (fitOn === null) fitAsk = false; draw(); return; }
+      if (pop === "refresh") { note = ""; portsStateAt = 0; if (fitOn === null) fitAsk = false; draw(); return; }
       if (pop === "fit") {
         var next = fitOn === false ? "on" : "off";
         note = next === "off" ? "turning Fit off…" : "turning Fit on…"; draw();
@@ -1026,6 +1089,7 @@
     if (W.CoreModels && W.CoreModels.click(b, modelsCtx())) return;
     if (searchClick(b)) return;
     if (b.hasAttribute("data-port-start")) {
+      portsStateAt = 0;
       var sp = Number(at("data-port-start")), sr = call("ports.start", { port: sp });
       var sn = sr && sr.ok ? (fitOn === false ? "Fit is off: Core starts " + sp + " without a RAM check" : sr.note) : "";
       note = sr && sr.ok ? sn + " (job " + sr.id + ")." : "Not started: " + ((sr && sr.why) || "no answer"); draw(); return;
@@ -1041,7 +1105,7 @@
     if (b.hasAttribute("data-port-stop")) {
       var tp = Number(at("data-port-stop"));
       if (stopArm !== tp) { stopArm = tp; draw(); return; }
-      stopArm = 0; note = "stopping " + tp + "…"; draw();
+      stopArm = 0; portsStateAt = 0; note = "stopping " + tp + "…"; draw();
       start("ports.stop", { port: tp }, function (r) { note = r && r.ok ? r.note : "Not stopped: " + ((r && r.why) || "no answer"); deep = null; draw(); });
       return;
     }
@@ -1084,10 +1148,34 @@
       start("health.repair", { id: id }, function (r) { note = said(r); draw(); });
       return;
     }
+    if (b.hasAttribute("data-health-refresh")) { healthStateAt = 0; requestHealthState(); draw(); return; }
     if (b.hasAttribute("data-elev-refresh")) { elevationStateAt = 0; requestElevationState(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
-    if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: at("data-remove") }); draw(); return; }
-    if (b.hasAttribute("data-check")) { note = ""; call("setup.check", {}); draw(); return; }
+    if (b.hasAttribute("data-remove")) {
+      if (setupCheckBusy) return;
+      var removePath = at("data-remove");
+      setupCheckBusy = true; note = "Removing the checked Termux leftover…"; draw();
+      start("setup.removeOld", { path: removePath }, function (r) {
+        setupCheckBusy = false;
+        setupCheckResult = r && (r.lines || r.gate) ? r : null;
+        setupCheckError = setupCheckResult ? "" : ((r && r.why) || "The leftover was not removed");
+        note = r && r.ok ? "Removed: " + removePath : setupCheckError;
+        draw();
+      });
+      return;
+    }
+    if (b.hasAttribute("data-check")) {
+      if (setupCheckBusy) return;
+      setupCheckBusy = true; setupCheckAttempted = true; setupCheckResult = null; setupCheckError = ""; note = "Checking Termux inventory…"; draw();
+      start("setup.check", {}, function (r) {
+        setupCheckBusy = false;
+        setupCheckResult = r && (r.lines || r.gate) ? r : null;
+        setupCheckError = setupCheckResult ? "" : ((r && r.why) || "Termux did not return setup inventory");
+        note = setupCheckResult ? "" : setupCheckError;
+        draw();
+      });
+      return;
+    }
     if (b.hasAttribute("data-termux-connect")) {
       if (termuxConnectBusy) return;
       termuxConnectBusy = true; termuxConnectWhy = ""; termuxConnected = null; draw();
