@@ -1,0 +1,64 @@
+# Agent 01 — Core Android implementation note
+
+**Date:** 2026-12-16  
+**Repository:** `kukirin-ui/Meridian-Code`  
+**Base:** `integration-audited` at `feb7bea2533b650aee93b47cc39ed1eddb88c257`  
+**Work branch:** `engineering/core-android-bridge-hardening`
+
+## Scope
+
+This focused change is limited to the Core-owned Android host and its station test:
+
+- `front/core/src/android/java/com/meridian/core/CoreActivity.java`
+- `front/core/test/bridge-contract-test.js`
+
+No shared capability module, port contract, database, provider, or other app was modified.
+
+## Verified finding and repair
+
+The `MeridianCore` JavaScript interface accepts method names, JSON argument strings, and callback names from the WebView. Before this change, the bridge had no explicit size bound for method/argument strings, and the callback validation had no maximum length. The theme route had its own payload limit, but the general bridge parsed the supplied JSON before any global input-size check.
+
+The Core-owned bridge now:
+
+- limits method identifiers to 128 characters and a conservative identifier grammar;
+- limits serialized arguments to 131,072 characters, checking the bound before JSON parsing;
+- limits callback identifiers to 64 characters and the existing safe identifier grammar;
+- returns bounded-input errors through the asynchronous callback when the callback identifier itself is valid;
+- retains `JSONObject.quote` when returning data to JavaScript.
+
+The argument bound is 128 KiB so a theme payload at the existing 64 KiB route limit can still fit with its JSON envelope.
+
+## WebView hardening
+
+Core continues to allow local file access because the current asset-loading path requires it. It now explicitly disables file-URL access to other file origins and universal access from file URLs, rejects mixed content, disables JavaScript-created windows and multiple-window support, and enables Safe Browsing. Existing navigation continues through the shared `LinkGuard`, and existing asset requests continue through `AssetOrigin`.
+
+## Test added
+
+`front/core/test/bridge-contract-test.js` is discovered by the repository's existing `tools/check/test_stations.js` runner. It checks that:
+
+- bridge input bounds and identifier grammars are present;
+- argument bounds are applied before JSON parsing;
+- asynchronous validation failures are returned through the callback;
+- callback payloads remain JSON-string escaped;
+- all intended WebView hardening settings remain enabled.
+
+## Validation boundary
+
+The repository's test runner and Android build could not be executed in this session because there is no local Git checkout / Android build toolchain attached to this execution environment. The test file was committed to the work branch but **has not been executed**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
+
+The next local validation should run:
+
+```sh
+node tools/check/test_stations.js front/core
+sh tools/build/build-core.sh
+```
+
+The owner separately handles the Termux/Android build workflow. The bridge hardening does not change public method names or shared contracts.
+
+## Integration debt for Agent 11
+
+No shared API change is required. The change remains within Agent 01 ownership. The 128 KiB argument ceiling is a Core bridge policy; if another first-party Core page operation later needs a larger serialized payload, it must be reviewed deliberately rather than silently bypassing the bound.
+
+## Status
+
+**PASS WITH LIMITATIONS** for the focused source change only, pending execution of the new station test and Android compilation. This is not a claim that the full Core Android mission or Meridian Suite is complete.
