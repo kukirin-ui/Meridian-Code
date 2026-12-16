@@ -125,7 +125,7 @@ public final class GamingPhone {
             catch (RuntimeException e) {
                 saveWorker = null;
                 savePending.set(false);
-                if (!stopped.get() && web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(\\\"fail\\\")", null);
+                if (!stopped.get() && web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(" + JSONObject.quote("fail") + ")", null);
             }
             return;
         }
