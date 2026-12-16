@@ -25,13 +25,22 @@ public final class ChatShare {
     static final int MAX_FILES = 10;
     private static final int MAX_SHARED_TEXT = 100000;
     private final Activity act; private final Page page; private final FilesBridge files;
+    /* All reads/writes happen on the Activity UI thread. Do not consume an Intent until JS can receive its event. */
+    private boolean pageReady;
 
     public ChatShare(Activity act, Page page, FilesBridge files) { this.act = act; this.page = page; this.files = files; }
 
     /** the page is up: deliver a share that opened or reached the app */
-    @JavascriptInterface public void ready() { act.runOnUiThread(this::deliver); }
+    @JavascriptInterface public void ready() {
+        act.runOnUiThread(() -> {
+            pageReady = true;
+            deliver();
+        });
+    }
 
     public void deliver() {
+        /* onNewIntent can arrive while the first page is still loading. Leave the Intent untouched so ready() can retry. */
+        if (!pageReady) return;
         Intent in = act.getIntent();
         if (in == null) return;
         String action = in.getAction();
