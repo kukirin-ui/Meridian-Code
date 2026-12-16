@@ -47,10 +47,10 @@ public class WorkRecordTest {
         assertFalse(Character.isHighSurrogate(full.charAt(full.length() - 1)));
 
         StringBuilder roomForOne = new StringBuilder();
-        for (int i = 0; i < WorkRecord.MAX_TEXT - 2; i++) roomForOne.append('x');
+        for (int i = 0; i < WorkRecord.MAX_TEXT - 1; i++) roomForOne.append('x');
         char[] pair = { (char) 0xD83D, (char) 0xDE00 };
         assertTrue(WorkRecord.append(roomForOne, pair, pair.length));
-        assertEquals(WorkRecord.MAX_TEXT - 2, roomForOne.length());
+        assertEquals(WorkRecord.MAX_TEXT - 1, roomForOne.length());
     }
 
     @Test public void aRefusedRecordSaysWhy() {
