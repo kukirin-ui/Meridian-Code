@@ -1,6 +1,7 @@
 package meridian.core.work;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
@@ -34,6 +35,22 @@ public class WorkRecordTest {
         assertEquals(WorkRecord.MAX_TEXT, ((String) row.get("text")).length());
         assertTrue(((String) row.get("err")).contains("truncated"));
         assertTrue(json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 900000);
+    }
+
+    @Test public void responseChunkLimitNeverSplitsSurrogatePairs() {
+        StringBuilder full = new StringBuilder();
+        char[] endsWithHigh = new char[WorkRecord.MAX_TEXT];
+        java.util.Arrays.fill(endsWithHigh, 'x');
+        endsWithHigh[endsWithHigh.length - 1] = (char) 0xD83D;
+        assertTrue(WorkRecord.append(full, endsWithHigh, endsWithHigh.length));
+        assertEquals(WorkRecord.MAX_TEXT - 1, full.length());
+        assertFalse(Character.isHighSurrogate(full.charAt(full.length() - 1)));
+
+        StringBuilder roomForOne = new StringBuilder();
+        for (int i = 0; i < WorkRecord.MAX_TEXT - 2; i++) roomForOne.append('x');
+        char[] pair = { (char) 0xD83D, (char) 0xDE00 };
+        assertTrue(WorkRecord.append(roomForOne, pair, pair.length));
+        assertEquals(WorkRecord.MAX_TEXT - 2, roomForOne.length());
     }
 
     @Test public void aRefusedRecordSaysWhy() {
