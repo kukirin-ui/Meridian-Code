@@ -29,6 +29,10 @@ assert(bridge.includes("if (!validBridgeCallback(cb)) return;"), "start must rej
 assert(bridge.includes('deliver(cb, no("invalid bridge method"))'), "start must return validation errors through its callback");
 assert(bridge.includes('deliver(cb, no("bridge arguments are too large"))'), "start must return size errors through its callback");
 assert(bridge.includes("JSONObject.quote(out)"), "callback payload must remain JSON-string escaped");
+assert(source.includes("private boolean closing() { return isFinishing() || isDestroyed(); }"), "the bridge must detect Activity teardown");
+assert(bridge.includes('if (closing()) return no("Core is closing");'), "synchronous bridge calls must reject teardown");
+assert(bridge.includes("if (closing()) return;"), "asynchronous bridge calls must not enqueue work during teardown");
+assert(bridge.includes("catch (RejectedExecutionException closing)"), "a shutdown race must be converted into a bridge error");
 
 const webSettings = section("        WebSettings s = web.getSettings();", "        web.setWebViewClient");
 for (const setting of [
