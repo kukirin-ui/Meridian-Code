@@ -9,25 +9,23 @@ import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.net.URI;
 import java.net.URL;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 
-/** One-request loopback HTTP proxy pinned to already-resolved public addresses. */
+/**
+ * One-request loopback HTTP CONNECT proxy pinned to already-resolved public addresses.
+ * TLS remains end-to-end: the original HTTPS URL preserves SNI and certificate verification.
+ */
 final class PinnedProxy {
     private PinnedProxy() { }
 
     static Proxy start(URL original, InetAddress[] targets, int connectMs, int readMs) throws IOException {
-        if (!"http".equalsIgnoreCase(original.getProtocol()) && !"https".equalsIgnoreCase(original.getProtocol()))
-            throw new IOException("unsupported proxy protocol");
+        if (!"https".equalsIgnoreCase(original.getProtocol())) throw new IOException("HTTPS required for public hosts");
         if (targets == null || targets.length == 0) throw new IOException("no resolved addresses");
         ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
         server.setSoTimeout(Math.max(1000, connectMs + 1000));
         int localPort = server.getLocalPort();
         Thread worker = new Thread(() -> serve(server, original, targets, effectivePort(original), connectMs, readMs),
-            "meridian-pinned-http-proxy");
+            "meridian-pinned-https-proxy");
         worker.setDaemon(true);
         worker.start();
         return new Proxy(Proxy.Type.HTTP, new InetSocketAddress(InetAddress.getByName("127.0.0.1"), localPort));
@@ -80,38 +78,22 @@ final class PinnedProxy {
             String line = readLine(fromClient);
             if (line == null) return;
             String[] request = line.split(" ", 3);
-            if (request.length != 3) { status(toClient, 400, "Bad Request"); return; }
-            if ("CONNECT".equalsIgnoreCase(request[0])) {
-                readHeaders(fromClient);
-                if (!authority(original).equalsIgnoreCase(request[1])) { status(toClient, 400, "Bad Request"); return; }
-                Socket upstream;
-                try { upstream = connect(targets, port, connectMs, readMs); }
-                catch (IOException e) { status(toClient, 502, "Bad Gateway"); return; }
-                try (Socket remote = upstream) {
-                    toClient.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: Meridian\r\n\r\n".getBytes("ISO-8859-1"));
-                    toClient.flush();
-                    tunnel(client, remote);
-                }
-            } else {
-                if (!"GET".equalsIgnoreCase(request[0]) && !"HEAD".equalsIgnoreCase(request[0])) { status(toClient, 405, "Method Not Allowed"); return; }
-                String path = requestPath(request[1], original);
-                if (path == null) { status(toClient, 400, "Bad Request"); return; }
-                List<String> headers = readHeaders(fromClient);
-                Socket upstream;
-                try { upstream = connect(targets, port, connectMs, readMs); }
-                catch (IOException e) { status(toClient, 502, "Bad Gateway"); return; }
-                try (Socket remote = upstream) {
-                    OutputStream toRemote = remote.getOutputStream();
-                    toRemote.write((request[0] + " " + path + " " + request[2] + "\r\n").getBytes("ISO-8859-1"));
-                    for (String h : headers) {
-                        String lower = h.toLowerCase(Locale.ROOT);
-                        if (lower.startsWith("host:") || lower.startsWith("connection:") || lower.startsWith("proxy-connection:")) continue;
-                        toRemote.write((h + "\r\n").getBytes("ISO-8859-1"));
-                    }
-                    toRemote.write(("Host: " + authority(original) + "\r\nConnection: close\r\n\r\n").getBytes("ISO-8859-1"));
-                    toRemote.flush();
-                    copy(remote.getInputStream(), toClient);
-                }
+            if (request.length != 3 || !"CONNECT".equalsIgnoreCase(request[0])) {
+                status(toClient, 405, "Method Not Allowed");
+                return;
+            }
+            readHeaders(fromClient);
+            if (!authority(original).equalsIgnoreCase(request[1])) {
+                status(toClient, 400, "Bad Request");
+                return;
+            }
+            Socket upstream;
+            try { upstream = connect(targets, port, connectMs, readMs); }
+            catch (IOException e) { status(toClient, 502, "Bad Gateway"); return; }
+            try (Socket remote = upstream) {
+                toClient.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: Meridian\r\n\r\n".getBytes("ISO-8859-1"));
+                toClient.flush();
+                tunnel(client, remote);
             }
         } catch (Throwable ignored) {
             // The caller observes a connection failure/timeout; never turn this local proxy into an error-data channel.
@@ -170,30 +152,15 @@ final class PinnedProxy {
         return b.size() == 0 ? null : b.toString("ISO-8859-1");
     }
 
-    private static List<String> readHeaders(InputStream in) throws IOException {
-        List<String> headers = new ArrayList<>();
+    private static void readHeaders(InputStream in) throws IOException {
         int bytes = 0;
         while (true) {
             String line = readLine(in);
             if (line == null) throw new IOException("incomplete proxy headers");
             bytes += line.length() + 2;
             if (bytes > 32768) throw new IOException("proxy headers too large");
-            if (line.isEmpty()) return headers;
-            headers.add(line);
+            if (line.isEmpty()) return;
         }
-    }
-
-    private static String requestPath(String target, URL original) {
-        if (target.startsWith("http://") || target.startsWith("https://")) {
-            try {
-                URL u = URI.create(target).toURL();
-                if (!u.getHost().equalsIgnoreCase(original.getHost()) || effectivePort(u) != effectivePort(original)
-                        || !u.getProtocol().equalsIgnoreCase(original.getProtocol())) return null;
-                String file = u.getFile();
-                return file.isEmpty() ? "/" : file;
-            } catch (Exception e) { return null; }
-        }
-        return target.startsWith("/") ? target : null;
     }
 
     private static int effectivePort(URL u) { return u.getPort() >= 0 ? u.getPort() : u.getDefaultPort(); }
