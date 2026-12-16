@@ -14,7 +14,7 @@ function section(start, end) {
 }
 
 assert(source.includes("MAX_BRIDGE_METHOD_CHARS = 128"), "bridge method length must be bounded");
-assert(source.includes("MAX_BRIDGE_ARGS_CHARS = 65_536"), "bridge argument length must be bounded");
+assert(source.includes("MAX_BRIDGE_ARGS_CHARS = 131_072"), "bridge argument length must be bounded");
 assert(source.includes("MAX_BRIDGE_CALLBACK_CHARS = 64"), "bridge callback length must be bounded");
 assert(source.includes('method.matches("[A-Za-z][A-Za-z0-9_.-]*")'), "method names must use the bridge identifier grammar");
 assert(source.includes('cb.matches("[A-Za-z0-9_]+")'), "callback names must use the safe identifier grammar");
