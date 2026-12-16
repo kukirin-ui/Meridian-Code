@@ -54,7 +54,7 @@ public final class GameBubbleService extends Service {
     /** A probe owns one shell process at a time; stale generations may never update the overlay. */
     private void startProbe(String target) {
         if (!probeBusy.compareAndSet(false, true)) return;
-        final long generation = probeGeneration.get();
+        final long generation = probeGeneration.incrementAndGet();
         final ShellRun.Cancellation cancellation = new ShellRun.Cancellation();
         probeCancellation.set(cancellation);
         Thread worker = new Thread(() -> {
