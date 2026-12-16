@@ -33,7 +33,8 @@ final class PinnedProxy {
 
     static InetAddress[] resolvePublic(String host) throws IOException {
         if (host == null || host.isEmpty()) throw new IOException("host");
-        InetAddress[] addresses = InetAddress.getAllByName(host);
+        String lookup = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        InetAddress[] addresses = InetAddress.getAllByName(lookup);
         if (addresses.length == 0) throw new IOException("host did not resolve");
         for (InetAddress address : addresses)
             if (!isPublicAddress(address)) throw new IOException("non-public address: " + address.getHostAddress());
