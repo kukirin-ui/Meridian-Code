@@ -24,7 +24,7 @@ PREBUILT="$HOME/.cache/meridian/lang-debug/libmeridian_lang.so"
 mkdir -p "$OUT"
 OUT=$(CDPATH= cd -- "$OUT" && pwd)
 
-proot-distro login debian --shared-tmp --bind "$HOME:$HOME" --bind "$PREFIX:$PREFIX" -- \
+if proot-distro login debian --shared-tmp --bind "$HOME:$HOME" --bind "$PREFIX:$PREFIX" -- \
   env KIT="$KIT" ROOT="$ROOT" OUT="$OUT" PREBUILT="$PREBUILT" TERMUX_PREFIX="$PREFIX" MODE="$MODE" \
   /bin/bash -s <<'DEBIAN'
 set -euo pipefail
@@ -99,6 +99,8 @@ cat "$OUT/SHA256SUMS.txt"
 echo "BUILD SUCCESS: $MODE"
 echo "Output: $OUT"
 DEBIAN
-
-rc=$?
-[ "$rc" -eq 0 ] || fail "Build stopped. Existing kit and prior APKs were not removed."
+then
+  :
+else
+  fail "Build stopped. Existing kit and prior APKs were not removed."
+fi
