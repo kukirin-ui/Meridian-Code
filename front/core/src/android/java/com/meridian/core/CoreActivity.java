@@ -46,7 +46,9 @@ public class CoreActivity extends Activity {
     private WebView web;
     private Opener opener;
     private RunNotice notice;
+    /* UI bridge jobs must never queue behind upkeep: keepSearch may wait up to four minutes for Termux. */
     private final ExecutorService work = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-page"); t.setDaemon(true); return t; });
+    private final ExecutorService maintenance = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-maintenance"); t.setDaemon(true); return t; });
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -79,7 +81,7 @@ public class CoreActivity extends Activity {
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
         MemoryGovernor.attachWebView(web);
         AssetOrigin.load(this, web);
-        work.execute(() -> Maintenance.keepSearch(getApplicationContext()));
+        maintenance.execute(() -> Maintenance.keepSearch(getApplicationContext()));
         opener.from(getIntent());
     }
 
@@ -108,6 +110,7 @@ public class CoreActivity extends Activity {
 
     @Override protected void onDestroy() {
         work.shutdownNow();
+        maintenance.shutdownNow();
         if (notice != null) notice.close();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
