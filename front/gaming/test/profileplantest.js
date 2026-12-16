@@ -15,6 +15,7 @@ ok(/ProfilePlan\.keep\(savedFor, pkg\)/.test(own), "standalone saves the owner's
 ok(/ProfileWatchState\.needsRestore\(savedFor, pkg, next != null\)/.test(own), "a restarted watcher reconciles its persisted active profile against the foreground package");
 ok(/eventCursor > 0[\s\S]*BOOTSTRAP_WINDOW_MS/.test(own) && /foregroundState\.resumed\(pkg, activity\)/.test(own) && /foregroundState\.paused\(pkg, activity\)/.test(own), "foreground events are retained between polls instead of expiring after 60 seconds");
 ok(/if \(!restore\(\)\)/.test(own) && /displaySet/.test(own) && /dndSet/.test(own), "a refused restore keeps the original settings snapshot and does not apply another profile");
+ok(/GameModeSnapshot\.currentMode\(listed\)/.test(own) && /GameModeSnapshot\.restoreMode\(prev\.optString\("gameMode", "standard"\)\)/.test(own), "standalone restores the previously active Game Mode instead of always forcing standard");
 ok(/sp\.edit\(\)\.putBoolean\("watch_on", was\)\.apply\(\)/.test(phone) && /return "fail";/.test(phone), "a failed start/stop request rolls back the persisted watcher preference");
 ok(/MeridianPhone\.profilesWatch\("0"\); \} catch \(e\) \{\}   \/\* one watcher: Core's \*\//.test(R("front/gaming/web/index.html")), "connected, only Core's watcher runs");
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
