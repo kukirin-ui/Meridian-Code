@@ -23,6 +23,6 @@ Meridian Gaming is the gaming dashboard loaded from `front/gaming/web/index.html
 - Without the privileged shell path, the bubble reports `Display Hz`. This is the display refresh rate, not game FPS.
 - Core's `hardware/profiles/GamePosture` flight recorder separately captures per-layer SurfaceFlinger frame timestamps when the target layer is found. That is frame-time evidence, not an FPS cap.
 - `hardware/profiles` can apply an FPS cap as a profile setting. A requested cap is not a measured live FPS value.
-- The speed test is an external Cloudflare transfer test, not offline phone telemetry. Gaming suppresses stale results after cancellation, but the shared HTTP worker cannot yet be forcibly disconnected; see `INTEGRATION_DEBT.md`.
+- The speed test is an external Cloudflare transfer test, not offline phone telemetry. `hardware/net-speed` owns the active HTTP connection and disconnects it when Gaming calls Stop; `SpeedRunGate` separately prevents stale publication and overlapping workers.
 
 Package: `com.meridian.shell.gaming`. Version code: 52 (above the legacy app's 51).
