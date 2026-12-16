@@ -15,6 +15,7 @@ import java.util.List;
 final class NcPdf {
     static final int MAX_PAGES = 120;
     static final int MAX_CHARS = 400000;
+    static final long MAX_BYTES = 100L * 1024 * 1024;
 
     static final class Result {
         String text = "";
@@ -55,6 +56,13 @@ final class NcPdf {
         boolean cut = false;
         try {
             fd = f != null ? ParcelFileDescriptor.open(f, 0x10000000) : ctx.getContentResolver().openFileDescriptor(u, "r");
+            if (fd == null) throw new java.io.IOException("No PDF file descriptor.");
+            long bytes = fd.getStatSize();
+            if (bytes > MAX_BYTES) {
+                r.truncated = true;
+                r.error = "This PDF exceeds the 100 MB import limit.";
+                return r;
+            }
             pr = new PdfRenderer(fd);
             int n = pr.getPageCount();
             r.pages = n;

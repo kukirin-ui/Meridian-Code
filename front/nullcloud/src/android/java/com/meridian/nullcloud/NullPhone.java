@@ -2,6 +2,8 @@ package com.meridian.nullcloud;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ClipData;
+import android.os.Build;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -20,10 +22,13 @@ public final class NullPhone {
     final Page page;
     final AppsBridge apps;
     final DeviceBridge device;
+    final NcBridge bridge;
+    volatile boolean pageReady;
 
-    public NullPhone(Activity act, WebView web, Page page) {
+    public NullPhone(Activity act, WebView web, Page page, NcBridge bridge) {
         this.act = act;
         this.page = page;
+        this.bridge = bridge;
         this.apps = new AppsBridge(act);
         this.device = new DeviceBridge(act, web);
     }
@@ -67,27 +72,40 @@ public final class NullPhone {
     }
 
     /** the page is up: deliver a share that opened the app */
-    @JavascriptInterface public void ready() { act.runOnUiThread(this::deliverShare); }
+    @JavascriptInterface public void ready() {
+        act.runOnUiThread(() -> { pageReady = true; deliverShare(); });
+    }
 
     /** The old MainActivity.c: text becomes window.ncShared, a PDF is read, and the intent is consumed once. */
     public void deliverShare() {
+        if (!pageReady) return;
         Intent in = act.getIntent();
         if (in == null || !Intent.ACTION_SEND.equals(in.getAction())) return;
         String type = in.getType();
         if (type == null) type = "";
         if (type.startsWith("text/")) {
-            String text = in.getStringExtra(Intent.EXTRA_TEXT);
-            String subject = in.getStringExtra(Intent.EXTRA_SUBJECT);
-            if (text == null) text = "";
-            if (subject == null) subject = "";
+            CharSequence sharedText = in.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            CharSequence sharedSubject = in.getCharSequenceExtra(Intent.EXTRA_SUBJECT);
+            String text = sharedText == null ? "" : sharedText.toString();
+            String subject = sharedSubject == null ? "" : sharedSubject.toString();
             page.call("window.ncShared && window.ncShared(" + JSONObject.quote(text) + "," + JSONObject.quote(subject) + ")");
-        } else if ("application/pdf".equals(type)) {
+        } else if ("application/pdf".equalsIgnoreCase(type)) {
             Uri u = stream(in);
-            if (u != null) NcBridge.pdfFromUri(act, u);
+            if (u != null && bridge != null) bridge.pdfFromUri(act, u);
+        } else {
+            return;
         }
         in.setAction(Intent.ACTION_MAIN);
     }
 
     @SuppressWarnings("deprecation")
-    static Uri stream(Intent in) { return in.getParcelableExtra(Intent.EXTRA_STREAM); }
+    static Uri stream(Intent in) {
+        Uri u = null;
+        if (Build.VERSION.SDK_INT >= 33) u = in.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+        else u = in.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (u != null) return u;
+        ClipData clip = in.getClipData();
+        if (clip == null || clip.getItemCount() == 0) return null;
+        return clip.getItemAt(0).getUri();
+    }
 }
