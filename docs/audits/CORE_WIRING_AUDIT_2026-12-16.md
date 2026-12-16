@@ -51,3 +51,19 @@ A review of `CoreActivity` and `Maintenance.keepSearch()` found that both startu
 ### Validation boundary
 
 Static source review confirms both upkeep submissions use the maintenance executor and the bridge still uses the page-work executor. Android compilation and on-device concurrency timing remain unverified; the next Termux build/device check should open Core while search is down, trigger a long bridge action, and confirm the action starts without waiting for the search startup window.
+
+
+## Confirmed responsiveness defect repaired: Setup inventory refresh
+
+The Setup page's `Look again` action called `setup.check` through the synchronous bridge. `MeridianSetup.check()` calls `lookTermux()`, which runs a Termux inventory job with a 45-second bound. The fallback path in `drawSetup()` did the same synchronous call whenever the cached setup state was missing. Both paths could hold the page's JavaScript execution while Termux responded.
+
+### Change
+
+- Added `setup.check` to the long/asynchronous bridge routes.
+- The Setup fallback now starts the inventory check through `MeridianCore.start` and renders a checking state until the callback returns.
+- The manual `Look again` action uses the same asynchronous path, retains the returned inventory, and displays a useful error if Termux does not answer.
+- The mock bridge and UEFI test cover the fallback, the manual refresh, and the long-route classification.
+
+### Validation boundary
+
+The exact new UEFI test was added to the branch but not run from a full current checkout. The pre-change TAR is stale and does not contain this version of the page/test. No Android compile or device test is claimed.
