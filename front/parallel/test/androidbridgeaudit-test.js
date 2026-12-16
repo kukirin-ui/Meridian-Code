@@ -1,0 +1,46 @@
+"use strict";
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+const root = path.resolve(__dirname, "../../..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+const phone = read("front/parallel/src/android/java/com/meridian/shell/ParallelPhone.java");
+const shell = read("front/parallel/src/android/java/meridian/front/parallel/ParallelShell.java");
+const platforms = read("front/parallel/src/android/java/com/meridian/shell/Platforms.java");
+
+let checks = 0;
+function check(condition, message) {
+  assert.ok(condition, message);
+  checks++;
+}
+
+check(/public void destroy\(Activity act, WebView web\)\s*\{\s*if \(phone != null\) phone\.destroyed\(\);/.test(shell),
+  "ParallelShell releases its phone bridge on WebView destruction");
+check(/public void destroyed\(\)[\s\S]*?ttsGeneration\+\+;[\s\S]*?pendingSpeech = "";[\s\S]*?old\.stop\(\)[\s\S]*?old\.shutdown\(\)[\s\S]*?tts = null;/.test(phone),
+  "ParallelPhone shuts down TTS and drops pending bridge state");
+check(/pendingSpeech = line;[\s\S]*?new TextToSpeech[\s\S]*?generation != ttsGeneration[\s\S]*?ttsReady = true;/.test(phone),
+  "TTS requests are queued until initialization and stale callbacks are ignored");
+check(/if \(status != TextToSpeech\.SUCCESS\)[\s\S]*?tts = null;[\s\S]*?failed\.shutdown\(\)/.test(phone),
+  "failed TTS initialization releases the failed engine so a later request can retry");
+check(/raw == null \|\| raw\.length\(\) > MAX_PDF_JSON/.test(phone),
+  "PDF export input is bounded before JSON parsing");
+check(/synchronized \(this\)[\s\S]*?if \(pendingPdf != null\) return "fail";[\s\S]*?pendingPdf = raw;/.test(phone),
+  "only one pending PDF picker request is accepted");
+check(/notifyPdfSaved\("cancel"\)/.test(phone) && /notifyPdfSaved\(state\)/.test(phone),
+  "PDF cancellation and background save result are returned to the page");
+check(/window\.onPdfSaved && window\.onPdfSaved\(/.test(phone),
+  "PDF result callback is dispatched to the WebView");
+check(/plain\.length > 0x10000 - 28/.test(platforms),
+  "encrypted platform payload fits the exact 64 KiB load limit including nonce and GCM tag");
+check(/new FileOutputStream\(tmp\)[\s\S]*?out\.getFD\(\)\.sync\(\)/.test(platforms),
+  "platform key data is flushed to a temporary file before replacement");
+check(/Files\.move\(tmp\.toPath\(\), f\.toPath\(\), StandardCopyOption\.ATOMIC_MOVE, StandardCopyOption\.REPLACE_EXISTING\)/.test(platforms),
+  "platform key replacement uses an atomic move when supported");
+check(/catch \(AtomicMoveNotSupportedException e\)[\s\S]*?Files\.move\(tmp\.toPath\(\), f\.toPath\(\), StandardCopyOption\.REPLACE_EXISTING\)/.test(platforms),
+  "platform key replacement has a same-directory fallback when atomic move is unavailable");
+check(!/new FileOutputStream\(f\)/.test(platforms),
+  "the previous encrypted platform file is never truncated before the new file is ready");
+
+console.log(checks + " Parallel Android bridge audit checks passed");
