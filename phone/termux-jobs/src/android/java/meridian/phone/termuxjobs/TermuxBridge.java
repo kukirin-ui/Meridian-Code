@@ -68,8 +68,38 @@ public final class TermuxBridge {
         return "ok";
     }
 
-    @JavascriptInterface public String jobStatus() {
+    @JavascriptInterface public String startOwnedJob(String owner, String cmd) {
+        if (!PageJob.validOwner(owner)) return "{\"ok\":false,\"why\":\"owner\"}";
+        String no = PageJob.refuse(cmd);
+        if (no != null) return "{\"ok\":false,\"why\":" + PageJob.json(no) + "}";
+        if (!installed()) return "{\"ok\":false,\"why\":\"missing\"}";
+        if (!linked()) return "{\"ok\":false,\"why\":\"setup\"}";
+        if (JOB.busy) return "{\"ok\":false,\"why\":\"busy\"}";
+        JOB.busy = true;
+        int generation = run(cmd, owner);
+        return "{\"ok\":true,\"id\":\"" + generation + "\"}";
+    }
+
+    @JavascriptInterface public String jobStatusOwned(String owner, String rawId) {
+        int generation;
+        try { generation = Integer.parseInt(rawId); } catch (Exception e) { return "{\"done\":true,\"out\":\"invalid job id\",\"code\":1}"; }
+        if (!JOB.owns(owner, generation)) return "{\"done\":true,\"out\":\"This page no longer owns that Termux job.\",\"code\":1}";
         try { return JOB.status(); } catch (Exception e) { return "{\"done\":true,\"out\":\"status error\",\"code\":1}"; }
+    }
+
+    @JavascriptInterface public String cancelOwnedJob(String owner, String rawId) {
+        int generation;
+        try { generation = Integer.parseInt(rawId); } catch (Exception e) { return "none"; }
+        synchronized (JOB.lock) {
+            if (!JOB.owns(owner, generation) || JOB.done) return "none";
+        }
+        boolean sent = send(intent(PageJob.KILL, true));
+        synchronized (JOB.lock) {
+            if (JOB.owns(owner, generation)) JOB.stopped(generation, owner);
+            closeSocket();
+        }
+        JOB.busy = false;
+        return sent ? "ok" : "none";
     }
 
     @JavascriptInterface public String cancelJob() {
@@ -171,12 +201,14 @@ public final class TermuxBridge {
 
     /* ------------------------------------------------------------------ c: one job */
 
-    void run(String cmd) {
-        int g = JOB.begin();
+    void run(String cmd) { run(cmd, "legacy"); }
+
+    int run(String cmd, String owner) {
+        int g = JOB.begin(owner);
         if (!allowed()) {
             ask(false); tell("permission", "");
             synchronized (JOB.lock) { JOB.end(PageJob.PERMISSION_OFF, 1); }
-            return;
+            return g;
         }
         JOB.started = false; JOB.token = PageJob.token(random);
         int port = 0;
@@ -192,16 +224,17 @@ public final class TermuxBridge {
         Intent back = new Intent(act, receiver).setAction(RESULT_ACTION).putExtra("gen", g);
         i.putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", PendingIntent.getBroadcast(act, 1000 + g % 50, back, flags()));
         final int p = port;
-        if (send(i)) { if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) tell("timeout", ""); }, 20000); return; }
+        if (send(i)) { if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) tell("timeout", ""); }, 20000); return g; }
         openTermuxApp();
         try { Thread.sleep(1200); } catch (InterruptedException e) { }
         if (send(i)) {
             act.runOnUiThread(this::backToFront);
             if (p > 0) ui.postDelayed(() -> { if (JOB.timeout(g)) tell("timeout", ""); }, 20000);
-            return;
+            return g;
         }
         act.runOnUiThread(this::backToFront);
         synchronized (JOB.lock) { JOB.end(PageJob.ASLEEP, 1); }
+        return g;
     }
 
     /** t(1): connections to the job's socket; only one that starts with the token is read */
