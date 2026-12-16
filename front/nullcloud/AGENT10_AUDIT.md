@@ -49,6 +49,7 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 - The app Library's quota recovery previously popped oldest entries until any write succeeded. If the new item alone exceeded available storage, this could remove every previous item and then persist an empty library.
 - The save path now preserves its original in-memory list when the newest item cannot fit; `addToLibrary` restores the pre-add list on failure. Older entries are evicted only when the new item can actually be persisted after eviction.
 - Added a regression test that simulates quota failure for the new item and asserts the existing saved entry remains in both memory and localStorage.
+- Legacy-note migration now uses repeatable entry IDs and marks migration complete only after the new library state is saved, so a quota failure does not permanently skip migration.
 - This is NullCloud's local Library frontend/storage code; no shared storage implementation was changed.
 
 ## Write source availability finding and fix
