@@ -80,8 +80,16 @@ public final class Json {
             if (exponent == i[0]) throw new IllegalArgumentException("exponent digit expected at " + start);
         }
         try {
-            double value = Double.parseDouble(s.substring(start, i[0]));
+            String token = s.substring(start, i[0]);
+            double value = Double.parseDouble(token);
             if (Double.isInfinite(value)) throw new IllegalArgumentException("number out of range at " + start);
+            if (value == 0.0) {
+                int end = token.length();
+                int exponent = Math.max(token.indexOf('e'), token.indexOf('E'));
+                if (exponent >= 0) end = exponent;
+                for (int j = 0; j < end; j++) if (token.charAt(j) >= '1' && token.charAt(j) <= '9')
+                    throw new IllegalArgumentException("number underflow at " + start);
+            }
             return value;
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("bad number at " + start);
@@ -125,6 +133,7 @@ public final class Json {
         if (v instanceof Number) {
             double d = ((Number) v).doubleValue();
             if (Double.isNaN(d) || Double.isInfinite(d)) b.append("null");
+            else if (d == 0.0 && Double.doubleToRawLongBits(d) == Long.MIN_VALUE) b.append("-0");
             else if (d == Math.rint(d) && Math.abs(d) < 9e15) b.append((long) d);   /* counts, lines and times stay whole numbers */
             else b.append(d);
             return;
