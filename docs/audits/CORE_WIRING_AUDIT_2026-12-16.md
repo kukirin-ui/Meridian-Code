@@ -51,3 +51,21 @@ A review of `CoreActivity` and `Maintenance.keepSearch()` found that both startu
 ### Validation boundary
 
 Static source review confirms both upkeep submissions use the maintenance executor and the bridge still uses the page-work executor. Android compilation and on-device concurrency timing remain unverified; the next Termux build/device check should open Core while search is down, trigger a long bridge action, and confirm the action starts without waiting for the search startup window.
+
+
+## Confirmed responsiveness defect repaired: Boot port probes no longer block page JavaScript
+
+`CorePorts.state()` checks every configured local model server. For each responding port it can query both `/health` and `/slots`, each with bounded network timeouts. The Boot page called this method through synchronous `MeridianCore.call()` during every redraw. Although Android invokes JavaScript-interface methods away from the Activity UI thread, the synchronous bridge call still holds the page's JavaScript execution until all probes finish. A slow or unresponsive local server could therefore freeze Boot rendering and delay taps/redraws.
+
+### Change
+
+- Added `ports.state` to the long/asynchronous bridge routes.
+- Routed this health snapshot through its own single-thread executor, separate from ordinary page jobs and maintenance. A slow port scan cannot occupy the page-work queue.
+- Boot now shows a short checking state, receives the snapshot through the existing callback, and renders from a cache.
+- A manual Look again forces a new snapshot. While Boot remains open, the page refreshes the snapshot periodically; the pending guard prevents overlapping requests.
+- The probe executor is shut down with the Activity.
+- The model port numbers, topology, ownership, and server endpoints are unchanged.
+
+### Validation boundary
+
+The Core UEFI station test passes against the extracted pre-change archive after accounting for its known stale Aurora progress-format assertion. The branch also adds tests for the asynchronous loading path, no synchronous `ports.state` call, refresh behavior, and executor lifecycle. The exact branch test file has not yet been executed from a full current checkout. No Android compile or device timing test is claimed.
