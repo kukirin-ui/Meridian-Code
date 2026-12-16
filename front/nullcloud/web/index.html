@@ -1306,6 +1306,8 @@ function readNoModel(src, q) {
 }
 function stopRun() {
   state.runId++;
+  /* Read may be waiting on the Studio bridge for page content; cancel that fetch separately from model streaming. */
+  if (window.NcStudio && NcStudio.cancelFetches) NcStudio.cancelFetches("Stopped.");
   if (state.liveId && ncCore[state.liveId]) { try { MeridianWork.cancel(state.liveId); } catch (e) {} }
   else if (state.liveId && NC) NC.stop(state.liveId);
   state.running = false; state.status = "";
