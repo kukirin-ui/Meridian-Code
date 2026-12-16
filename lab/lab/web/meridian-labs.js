@@ -296,8 +296,9 @@
     KIT.job = null;
     KIT.busy = "";
     var out = result && result.text != null ? String(result.text) : "";
-    if (result && result.err) out += (out ? "\\n" : "") + String(result.err);
-    if (result && result.code != null && !/\\nexit -?\\d+\\s*$/.test(out)) out += (out ? "\\n" : "") + "exit " + result.code;
+    if (result && result.err) out += (out ? "\n" : "") + String(result.err);
+    var lastLine = out.trim().split("\n").pop();
+    if (result && result.code != null && !/^exit -?\d+$/.test(lastLine)) out += (out ? "\n" : "") + "exit " + result.code;
     KIT.out = out || (result && result.why) || "(empty)";
     if (kind === "core") S.kitJob = "";
     else S.kitPhoneJob = false;
@@ -361,6 +362,7 @@
     try { started = phone && typeof phone.startJob === "function" ? String(phone.startJob(sh)) : "missing"; } catch (e) { started = "missing"; }
     if (started !== "ok") {
       KIT.job = null; KIT.busy = "";
+      S.kitJob = ""; S.kitPhoneJob = false; save();
       KIT.out = started === "busy" ? "Termux is already running another app-owned job. Wait for it to finish, then try again." :
         started === "setup" ? "Link Termux to Parallel first." : "The shared Termux job bridge is not available: " + started;
       paintKit();
