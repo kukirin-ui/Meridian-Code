@@ -172,7 +172,8 @@ New Chat tests committed (46 assertions in total):
 - Evaluated the port-contract source checks: all 7 conditions passed, including no numeric port references in the Chat turn owner.
 - Evaluated the event-driven activity checks: all 4 conditions passed.
 - Evaluated the conversation-control wiring scan: 30 emitted `data-*` controls, zero missing event bindings; Send and Stop handlers are present.
-- Verified the model-free branch is reachable after removing the early model-picker return; its full `K.app()` regression test remains unexecuted because the local station test workspace is unavailable.
+- Executed the actual `sendMessage()` model-free branch in an isolated V8 harness: all 7 checks passed (chat creation, user/assistant transcript, model-free label, no model response claim, draft clear, `busy` release, and payload cleanup). The committed `K.app()` regression test remains unexecuted because the local station test workspace is unavailable.
+- Executed the actual `renderRoom()` and shared `md()` functions in an isolated V8 rendering harness with controlled page stubs: all 4 checks passed for user HTML escaping, assistant Markdown with raw HTML escaped, message order, and Stop visibility while busy with no live job ID. The committed full `K.app()` rendering test remains unexecuted.
 - Queried the current Git tree: all 38 `chat.load.json` entries, 527 `www` paths, 15 `include` paths, and both lazy alias pairs exist.
 - The full `node tools/check/test_stations.js front/chat` command has not been executed. The repository source archive is visible in Library, but raw-byte materialization into this execution container was denied; individual GitHub text files are available for inspection/commit, not for running the complete local test workspace.
 - No Gradle build was run and no hosted CI was triggered.
