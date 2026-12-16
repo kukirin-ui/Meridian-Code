@@ -110,8 +110,17 @@ public final class CorePorts {
         } catch (IllegalArgumentException e) {
             return new JSONObject().put("ok", false).put("why", e.getMessage()).toString();
         }
-        TermuxRunner.Streamed s = TermuxRunner.stream(c, null, script, null, 20000);
-        if (s.err.length() > 0) return new JSONObject().put("ok", false).put("why", s.err).toString();
+        PROGRESS.put(port, "0 " + m.optLong("size") + " " + m.optString("name"));
+        final String file = m.optString("name");
+        TermuxRunner.Streamed s = TermuxRunner.stream(c, null, script, new TermuxStream.Listener() {
+            public void pid(int pid) { }
+            public void text(String soFar) {
+                String progressLine = lastLine(soFar);
+                if (progressLine.startsWith("PROGRESS ")) PROGRESS.put(port, progressLine.substring(9) + " " + file);
+            }
+        }, 20000);
+        if (s.err.length() > 0) { PROGRESS.remove(port); return new JSONObject().put("ok", false).put("why", s.err).toString(); }
+        PROGRESS.remove(port);
         String last = "";
         for (String l : s.text.split("\n")) { String t = l.trim(); if (!t.isEmpty()) last = t; }
         if (last.startsWith("OK ")) return new JSONObject().put("ok", true).put("note", last).toString();

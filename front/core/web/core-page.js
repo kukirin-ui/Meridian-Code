@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -327,6 +327,8 @@
     if (!bridge()) return disconnected();
     var s = call("ports.state", {});
     if (!s || !s.ports) return TW().empty("No answer", (s && s.why) || "");
+    var dl = call("ports.progress", {}), progress = dl && dl.progress ? dl.progress : {};
+    if (!fetchWatch && Object.keys(progress).length) fetchWatch = setInterval(function () { if (panel !== "boot") { stopFetchWatch(); return; } draw(); }, 1000);
     var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
     var CM = W.CoreModels; if (CM) CM.load(modelsCtx());
     var up = s.ports.filter(function (p) { return p.health !== "DOWN"; }).length;
@@ -345,7 +347,13 @@
       if (d) rows.push(["Running", d.pid > 0 ? "pid " + d.pid + " · ctx " + d.ctx + " · " + d.anonMb + " MB RAM" + (d.model ? " · " + d.model : "") : d.foreign ? "another program holds the port" : "nothing"]);
       var acts = hl === "DOWN" ? '<button type="button" class="tw-b pri" data-port-start="' + p.port + '">Start</button>' : "";
       if (hl !== "DOWN") acts += '<button type="button" class="tw-b" data-port-stop="' + p.port + '">' + (stopArm === p.port ? "Tap again to stop" : "Stop") + "</button>";
-      if (p.pinned) acts += '<button type="button" class="tw-b" data-port-fetch="' + p.port + '">Download model</button>';
+      if (p.pinned) {
+        acts += '<button type="button" class="tw-b" data-port-fetch="' + p.port + '"' + (fetchingPort === p.port || !!progress[p.port] ? " disabled" : "") + '>' + (fetchingPort === p.port || !!progress[p.port] ? "Downloading…" : "Download model") + "</button>";
+        if (progress[p.port]) {
+          var bits = String(progress[p.port]).split(" "), got = Number(bits[0]) || 0, total = Number(bits[1]) || 0;
+          acts += '<div class="u-note">' + esc(bits.slice(2).join(" ")) + (total > 0 ? " · " + sizeOf(got) + " / " + sizeOf(total) : " · " + sizeOf(got)) + "</div>" + bar(total > 0 ? got / total * 100 : 0);
+        }
+      }
       if (CM) acts += CM.acts(p);
       h += box(p.port + " · " + (p.name || p.role), '<div class="u-note"><span class="u-dot ' + cls + '"></span> ' + esc(p.what || "") + "</div>" + kv(rows) + TW().acts(acts), p.role || "");
       if (CM) h += CM.panel(p);
@@ -880,6 +888,7 @@
 
   /* ---------------------------------------------------------------- setup's watch (as before) */
   function stopWatch() { if (watch) { clearInterval(watch); watch = 0; } }
+  function stopFetchWatch() { if (fetchWatch) { clearInterval(fetchWatch); fetchWatch = 0; } fetchingPort = 0; }
   function gateId(s) { return s && s.gate && s.gate.id ? s.gate.id : ""; }
   function stepRunning(s) {
     var steps = (s && s.steps) || [];
@@ -903,7 +912,7 @@
   function firstPanel(state) {
     return state && state.ready === true ? "main" : "setup";
   }
-  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); draw(); }
+  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopFetchWatch(); draw(); }
   function stage(k, v) {
     var cur = k.indexOf("look.") === 0 ? look[k.slice(5)] : null;
     if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
@@ -996,8 +1005,10 @@
     }
     if (b.hasAttribute("data-port-fetch")) {
       var fp = Number(at("data-port-fetch"));
-      note = "downloading the model for " + fp + "…"; draw();
-      start("ports.fetch", { port: fp }, function (r) { note = r && r.ok ? r.note : "Not downloaded: " + ((r && r.why) || "no answer"); draw(); });
+      if (fetchingPort) return;
+      fetchingPort = fp; note = "downloading the model for " + fp + "…"; draw();
+      fetchWatch = setInterval(function () { if (panel !== "boot" || !fetchingPort) { stopFetchWatch(); return; } draw(); }, 1000);
+      start("ports.fetch", { port: fp }, function (r) { stopFetchWatch(); note = r && r.ok ? r.note : "Not downloaded: " + ((r && r.why) || "no answer"); draw(); });
       return;
     }
     if (b.hasAttribute("data-port-stop")) {
