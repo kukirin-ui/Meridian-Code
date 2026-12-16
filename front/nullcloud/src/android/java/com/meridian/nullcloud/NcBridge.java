@@ -425,6 +425,7 @@ public final class NcBridge {
             if (url == null) return "err:bad url";
             Uri source = Uri.parse(url);
             if (!"https".equalsIgnoreCase(source.getScheme()) || source.getHost() == null
+                    || !"huggingface.co".equalsIgnoreCase(source.getHost())
                     || source.getUserInfo() != null || (source.getPort() != -1 && source.getPort() != 443))
                 return "err:bad url";
             if (name == null || !name.matches("[A-Za-z0-9._-]{3,160}")) return "err:bad name";
