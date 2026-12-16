@@ -50,6 +50,7 @@ public final class ProfileWatchService extends Service {
     private static final int EVENT_FOREGROUND = 1;
     private static final int EVENT_BACKGROUND = 2;
     private static final int EVENT_STOPPED = 23;
+    private static final int EVENT_DEVICE_SHUTDOWN = 26;
     private static final Pattern PKG = Pattern.compile("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$");
 
     private HandlerThread watcherThread;
@@ -61,7 +62,7 @@ public final class ProfileWatchService extends Service {
             try {
                 tick();
             } catch (Exception ignored) { android.util.Log.w("front.gaming", "the profile tick failed", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
-            handler.postDelayed(this, POLL_MS);
+            if (prefs().getBoolean(KEY_WATCH, false)) handler.postDelayed(this, POLL_MS);
         }
     };
     private Context store;
@@ -165,7 +166,10 @@ public final class ProfileWatchService extends Service {
             int type = ev.getEventType();
             String pkg = ev.getPackageName();
             String activity = ev.getClassName();
-            if (type == EVENT_FOREGROUND) foregroundState.resumed(pkg, activity);
+            if (type == EVENT_DEVICE_SHUTDOWN) {
+                // Android explicitly says to treat all activities as stopped at device shutdown.
+                foregroundState.clear();
+            } else if (type == EVENT_FOREGROUND) foregroundState.resumed(pkg, activity);
             else if (type == EVENT_BACKGROUND || type == EVENT_STOPPED) foregroundState.paused(pkg, activity);
         }
         eventCursor = now;
