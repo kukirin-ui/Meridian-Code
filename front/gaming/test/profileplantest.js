@@ -7,9 +7,14 @@ const R = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const own = R("front/gaming/src/android/java/com/meridian/shell/ProfileWatchService.java"), core = R("core/work/src/android/java/com/meridian/core/work/GameWatch.java");
+const phone = R("front/gaming/src/android/java/com/meridian/shell/GamingPhone.java");
 ok(/ProfilePlan\.settings\(/.test(own) && /Settings\.System\.putInt\(store\.getContentResolver\(\), e\.getKey\(\), e\.getValue\(\)\)/.test(own), "standalone: Gaming writes the one plan with Android's own API");
 ok(/ProfilePlan\.shell\(ProfilePlan\.settings\(/.test(core) && !/settings put system screen_brightness_mode "\)/.test(core), "connected: Core writes the same plan through its helper");
 ok(!/0x3a98|Math\.max\(10000, prof/.test(own + core), "no second set of limits left in either watcher");
 ok(/ProfilePlan\.keep\(savedFor, pkg\)/.test(own), "standalone saves the owner's settings once a game (a restart mid-game keeps them)");
+ok(/ProfileWatchState\.needsRestore\(savedFor, pkg, next != null\)/.test(own), "a restarted watcher reconciles its persisted active profile against the foreground package");
+ok(/eventCursor > 0[\s\S]*BOOTSTRAP_WINDOW_MS/.test(own) && /foregroundState\.resumed\(pkg, activity\)/.test(own) && /foregroundState\.paused\(pkg, activity\)/.test(own), "foreground events are retained between polls instead of expiring after 60 seconds");
+ok(/if \(!restore\(\)\)/.test(own) && /displaySet/.test(own) && /dndSet/.test(own), "a refused restore keeps the original settings snapshot and does not apply another profile");
+ok(/sp\.edit\(\)\.putBoolean\("watch_on", was\)\.apply\(\)/.test(phone) && /return "fail";/.test(phone), "a failed start/stop request rolls back the persisted watcher preference");
 ok(/MeridianPhone\.profilesWatch\("0"\); \} catch \(e\) \{\}   \/\* one watcher: Core's \*\//.test(R("front/gaming/web/index.html")), "connected, only Core's watcher runs");
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
