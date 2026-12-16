@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -146,13 +146,40 @@
     return h + details(obj);
   }
 
+  function requestHealthState() {
+    if (healthStatePending) return;
+    healthStatePending = true;
+    start("health.state", {}, function (r) {
+      healthStatePending = false;
+      healthStateAt = Date.now();
+      if (r && r.ok) { healthState = r; healthStateError = ""; }
+      else { healthStateError = (r && r.why) || "Core did not return health state"; }
+      if (panel === "main" || panel === "health") draw();
+    });
+  }
+  function stopHealthStateWatch() {
+    if (healthStateWatch) { clearInterval(healthStateWatch); healthStateWatch = 0; }
+  }
+  function keepHealthStateFresh() {
+    if (panel !== "main" && panel !== "health") { stopHealthStateWatch(); return; }
+    if (!healthStateWatch && typeof setInterval === "function") healthStateWatch = setInterval(function () {
+      if (panel !== "main" && panel !== "health") { stopHealthStateWatch(); return; }
+      if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
+    }, 2000);
+    if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
+  }
+  function currentHealthState() {
+    keepHealthStateFresh();
+    return healthState;
+  }
+
   /* ---------------------------------------------------------------- EZ mode */
   function caps() { var p = call("platform.profile", {}); return p && p.caps ? p : null; }
   function drawEz() {
     if (!bridge()) return disconnected();
     var info = call("core.info", {}) || {}, prof = caps(), c = prof ? prof.caps : {}, r = call("tlm.phone", {});
     if (r && r.at) take(r); else r = lastR;
-    var hs = call("health.state", {}) || {}, el = call("elev.state", {}) || {};
+    var hs = currentHealthState() || {}, el = call("elev.state", {}) || {};
     var cl = (c.clusters || []).map(function (x) { return x.n + "×" + (x.maxMHz ? (x.maxMHz / 1000).toFixed(2) + " GHz" : "?"); }).join(" + ");
     var h = '<div class="u-grid">';
     h += box("System", kv([["Phone", c.name || c.model || ""], ["SoC", (c.socMaker ? c.socMaker + " " : "") + (c.soc || "")], ["Core", info.version || ""], ["Profile", prof ? prof.level === "shell" ? "full (shell)" : "app level" : "not built"]]), "", "wide");
@@ -162,7 +189,7 @@
     h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used</small></div>" + bar(mp, "mem") + kv([["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""]]) + graph("mem"), "");
     var dk = r && r.disk, du = dk && dk.dataTotal ? (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100 : null;
     h += box("Storage", '<div class="u-big">' + (du == null ? "—" : du.toFixed(0)) + "<small>% used</small></div>" + bar(du) + kv([["Type", c.storage || ""], ["/data free", dk && dk.dataFree ? (dk.dataFree / 1048576).toFixed(1) + " GB" : ""]]), "");
-    h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || "No answer") + "</div>"
+    h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || (healthStatePending ? "Checking health…" : healthStateError || "Checking health…")) + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="health">Open Health</button>'), "", "");
     h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + "%" : ""]]) + graph("bat"), "temperature");
     h += box("Wireless debugging", '<div><span class="u-dot ' + (el.state === 2 ? "ok" : el.paired ? "warn" : "") + '"></span> ' + esc(el.words || "unknown") + "</div>"
@@ -503,10 +530,10 @@
     return h;
   }
   function drawHealth() {
-    var s = call("health.state", {});
-    if (!s) return disconnected();
+    var s = currentHealthState();
+    if (!s) return TW().empty(healthStatePending ? "Checking health" : "Health unavailable", healthStateError || "Core is collecting the health, database, and Termux search state.");
     var h = TW().stat(s.summary || "");
-    h += TW().acts(goBtn("diagnostics.run", "Run full check & export log", true));
+    h += TW().acts(goBtn("diagnostics.run", "Run full check & export log", true) + '<button type="button" class="tw-b" data-health-refresh="1">Refresh</button>');
     var m = pend.hasOwnProperty("health.mode") ? pend["health.mode"] : s.mode;
     h += TW().seg([["read", "Read"], ["write", "Write"]], m, "data-mode");
     if (pend.hasOwnProperty("health.mode")) h += '<div class="u-note">Mode changes to ' + esc(m) + " on Save &amp; Exit.</div>";
@@ -912,7 +939,7 @@
   function firstPanel(state) {
     return state && state.ready === true ? "main" : "setup";
   }
-  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopFetchWatch(); draw(); }
+  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopFetchWatch(); stopHealthStateWatch(); draw(); }
   function stage(k, v) {
     var cur = k.indexOf("look.") === 0 ? look[k.slice(5)] : null;
     if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
@@ -1058,6 +1085,7 @@
       return;
     }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
+    if (b.hasAttribute("data-health-refresh")) { healthStateAt = 0; requestHealthState(); draw(); return; }
     if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: at("data-remove") }); draw(); return; }
     if (b.hasAttribute("data-check")) { note = ""; call("setup.check", {}); draw(); return; }
     if (b.hasAttribute("data-termux-connect")) {
