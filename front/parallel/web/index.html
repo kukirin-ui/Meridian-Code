@@ -5112,6 +5112,7 @@ function exec(title, cmd, done, opt) {
   if (h === "full") { toast(PAR_MAX + " commands are already running. Wait for one to finish, or press Stop in its session."); finishExec(1, cb, run); return; }
   if (h === "missing") { pushBlock(log, { title: title, cmd: cmd, out: "Termux is not installed.\nexit 1" }); render(); finishExec(1, cb, run); return; }
   if (!h || typeof h === "string") { pushBlock(log, { title: title, cmd: cmd, out: String(h) + "\nexit 1" }); render(); finishExec(1, cb, run); return; }
+  if (typeof opt.onStarted === "function") { try { opt.onStarted(h); } catch (e) {} }
   log.__job = h;
   rememberCmd(cmd);
   if (prefs.keepAwake) { try { MeridianPhone.keepAwake(true); } catch (e) {} }
@@ -5372,13 +5373,22 @@ function planCheckHtml() {
 function planCheckPaint() { const el = document.getElementById("plancheck"); if (el) { el.hidden = !planCheck; el.innerHTML = planCheckHtml(); } }
 function tailOf(out) { return String(out || "").replace(/\n?exit -?\d+\s*$/, "").trim().split("\n").slice(-4).join("\n"); }
 function lastOut() { const b = blocks && blocks.length ? blocks[blocks.length - 1] : null; return b ? String(b.out || "") : ""; }
+function planExec(title, cmd, done) {
+  const run = planRun;
+  let started = null;
+  const opt = run ? { onStarted: function (h) { started = h; if (run.cancelled || planRun !== run) jobCancel(h); else run.job = h; } } : undefined;
+  exec(title, cmd, function (code) { if (run && run.job === started) run.job = null; done(code); }, opt);
+}
 function runStep(i, done) {
   const step = planSteps[i]; if (!step || !step.cmd.trim()) { done(true); return; }
+  const run = planRun;
   const cmd = step.cmd.trim(), line = onlyMissing(cmd);
   const go = function () {
+    if (run && (run.cancelled || planRun !== run)) { done("cancelled"); return; }
     stepState(i, "run", "Running…", "");
-    exec("Plan", line, function (code) {
+    planExec("Plan", line, function (code) {
       const out = lastOut();
+      if (run && (run.cancelled || planRun !== run)) { stepState(i, "bad", "Stopped", tailOf(out)); done("cancelled"); return; }
       /* a screen command was handed to the Termux app; it has not finished, so later steps stay waiting */
       if (/opened in the Termux app/.test(out)) {
         step.fail = null;
@@ -5392,10 +5402,14 @@ function runStep(i, done) {
       if (!fx || fx.label === "Diagnose" || !fx.script) { stepState(i, "bad", "Failed (exit " + code + ")" + (planAutoFix() ? ", no known fix" : ""), tailOf(out)); done(false); return; }
       stepState(i, "fix", "Fixing: " + fx.label + "…", tailOf(out));
       const reruns = fx.script.indexOf(cmd) >= 0;
-      exec("Fix", fx.script, function (c2) {
+      planExec("Fix", fx.script, function (c2) {
+        if (run && (run.cancelled || planRun !== run)) { stepState(i, "bad", "Stopped", tailOf(lastOut())); done("cancelled"); return; }
         const end = function (c, o) { if (c === 0) step.fail = null; else step.fail = { cmd: cmd, out: String(o || "").replace(/\n?exit -?\d+\s*$/, "") + "\nexit " + c, cwd: "" }; stepState(i, c === 0 ? "ok" : "bad", c === 0 ? "Fixed: " + fx.label : "Failed after " + fx.label + " (exit " + c + ")", tailOf(o)); done(c === 0); };
         if (reruns || c2 !== 0) { end(c2, lastOut()); return; }
-        exec("Plan", line, function (c3) { end(c3, lastOut()); });
+        planExec("Plan", line, function (c3) {
+          if (run && (run.cancelled || planRun !== run)) { stepState(i, "bad", "Stopped", tailOf(lastOut())); done("cancelled"); return; }
+          end(c3, lastOut());
+        });
       });
     });
   };
@@ -5411,7 +5425,8 @@ function startAgent(from) {
   if (!idx.length) { toast(t("noSteps")); return; }
   try { const a = document.activeElement; if (a && a.blur) a.blur(); MeridianPhone.hideKeyboard(); } catch (e) {}
   idx.forEach(function (i) { stepState(i, "wait", "Waiting", ""); });
-  planRun = { left: idx, failed: 0 };
+  planRun = { left: idx, failed: 0, cancelled: false, job: null };
+  render();
   const next = function () {
     if (!planRun || !planRun.left.length) { const f = planRun ? planRun.failed : 0; planRun = null; toast(f ? f + " step" + (f > 1 ? "s" : "") + " failed." : t("planDone")); render(); return; }
     runStep(planRun.left.shift(), function (ok) {
@@ -5420,6 +5435,7 @@ function startAgent(from) {
         planRun.left.forEach(function (i) { stepState(i, "wait", "Not run"); });
         planRun = null;
         toast(ok === "open" ? "Opened in Termux. The later steps were not run." : t("planStopped"));
+        render();
         return;
       }
       if (ok !== true) planRun.failed++;
@@ -5428,14 +5444,24 @@ function startAgent(from) {
   };
   next();
 }
+function stopPlan() {
+  const run = planRun; if (!run) return;
+  run.cancelled = true;
+  planRun = null;
+  if (run.job) jobCancel(run.job);
+  run.left.forEach(function (i) { stepState(i, "wait", "Not run", ""); });
+  toast("Plan stopped. The active Termux command was asked to stop; its final exit status will still be recorded.");
+  render();
+}
 function stepsHtml() {
   if (!planSteps.length) return "";
   return '<p class="muted">' + planSteps.length + ' step' + (planSteps.length === 1 ? "" : "s") + '. Nothing runs until you press Run. Installs only add what is missing.</p>' + planSteps.map(function (x, i) {
     return '<article class="plate stack pstep"><div class="psh"><b>' + (i + 1) + '</b><span class="pstat ' + esc(x.st || "") + '" data-pstat="' + i + '">' + esc(x.txt || "") + '</span></div><p class="muted">' + esc(whyFor(x.cmd)) + '</p>' + cmdField(x.cmd, ' data-step="' + i + '"')
       + '<pre class="ptail" data-ptail="' + i + '"' + (x.tail ? "" : " hidden") + '>' + esc(x.tail || "") + '</pre>'
-      + '<div class="tools"><button class="ghost" type="button" data-runstep="' + i + '">Run</button><button class="ghost" type="button" data-runfrom="' + i + '">Run from here</button><button class="ghost" type="button" data-pdiag="' + i + '"' + (x.st === "bad" && x.fail ? "" : " hidden") + '>Diagnose</button></div></article>';
+      + '<div class="tools"><button class="ghost" type="button" data-runstep="' + i + '"' + (planRun ? " disabled" : "") + '>Run</button><button class="ghost" type="button" data-runfrom="' + i + '"' + (planRun ? " disabled" : "") + '>Run from here</button><button class="ghost" type="button" data-pdiag="' + i + '"' + (x.st === "bad" && x.fail ? "" : " hidden") + '>Diagnose</button></div></article>';
   }).join("") + '<article class="plate stack" id="plancheck"' + (planCheck ? "" : " hidden") + '>' + planCheckHtml() + '</article>'
-    + '<div class="planbar"><button class="btn" type="button" id="runplan">' + esc(t("runThePlan")) + '</button><button class="ghost" type="button" id="plancheckgo">Check first</button>'
+    + '<div class="planbar"><button class="btn" type="button" id="runplan"' + (planRun ? " disabled" : "") + '>' + esc(t("runThePlan")) + '</button><button class="ghost" type="button" id="plancheckgo"' + (planRun ? " disabled" : "") + '>Check first</button>'
+    + (planRun ? '<button class="ghost danger" type="button" id="planstop">Stop plan</button>' : "")
     + '<label class="planfix"><input type="checkbox" id="planfix"' + (planAutoFix() ? " checked" : "") + '> Fix failed steps and go on</label></div>';
 }
 function showSteps(steps) {
@@ -5452,8 +5478,10 @@ function showSteps(steps) {
 }
 /* the step cards are re-drawn with the page, so their buttons answer through the document */
 document.addEventListener("click", function (ev) {
-  const b = ev.target && ev.target.closest ? ev.target.closest("[data-runstep],[data-runfrom],#runplan,#plancheckgo,[data-pdiag]") : null;
-  if (!b || planRun) return;
+  const b = ev.target && ev.target.closest ? ev.target.closest("[data-runstep],[data-runfrom],#runplan,#plancheckgo,#planstop,[data-pdiag]") : null;
+  if (!b) return;
+  if (b.id === "planstop") { stopPlan(); return; }
+  if (planRun) return;
   if (b.id === "plancheckgo") { planPreflight(); return; }
   if (b.hasAttribute("data-pdiag")) { const st = planSteps[Number(b.getAttribute("data-pdiag"))]; if (st && st.fail && window.pmDiagnose) window.pmDiagnose(st.fail); return; }
   if (b.id === "runplan") startAgent(0);
@@ -8199,8 +8227,17 @@ familyRunCheck();
     if (dgBusy()) return;
     dg.busyFix = i; dgPaint();
     exec("Fix", f.undoCmd, function (code) {
-      f.tail = dgTail(); f.status = "undone"; f.note = code === 0 ? "Undone: this step was rolled back." : ("The undo ended with exit " + code + ". Check the output.");
-      if (rec.verdict && rec.verdict.ok) rec.verdict = null;
+      f.tail = dgTail();
+      if (code === 0) {
+        f.status = "undone";
+        f.note = "Undone: this step was rolled back.";
+        if (rec.verdict && rec.verdict.ok) rec.verdict = null;
+      } else {
+        /* A failed rollback is not an undo. Keep the successful repair verdict and expose
+           the failure so the user can inspect the output or retry the rollback. */
+        f.status = "failed";
+        f.note = "Rollback failed (exit " + code + "). The repair may still be applied; inspect the output before continuing.";
+      }
       dgBack();
     });
   }
