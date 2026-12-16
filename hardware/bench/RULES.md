@@ -15,5 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. Gaming's bench and its signed card: Android code compiled into Gaming  
-   Checked by: CI: the gaming job; phone check: docs/REPOSITORY_AUDIT.md item 14
+1. Gaming's bench and its signed card: Android code compiled into Gaming. Unknown thermal state must fail closed; an empty or malformed sensor set is never interpreted as 0 °C.  
+   Checked by: `gradle :hardware:bench:test` (`ThermalLimitTest`) plus supported-device thermal sensor validation. Hosted CI must not be used.
