@@ -17,5 +17,7 @@ check(/if \(page != null\) page\.close\(\)/.test(host) && /onDestroy\(\)[\s\S]*?
 check(/public void signal\(\) \{ if \(page == null \|\| !page\.alive\(\)\)/.test(host) &&
   /if \(page != null && page\.alive\(\)\) web\.evaluateJavascript/.test(host),
   "network and link notifications suppress callbacks after WebView teardown");
+check(/v -> \{ if \(page == null \|\| !page\.alive\(\)\) return;/.test(host),
+  "late asynchronous Back result is discarded after the Page has closed");
 console.log(failed ? failed + " failed" : "all passed");
 process.exit(failed ? 1 : 0);
