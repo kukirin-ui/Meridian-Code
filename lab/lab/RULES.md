@@ -20,5 +20,5 @@ What this station must always and never do, and what checks each rule.
 2. The test engine's tests have ids, areas and names; another module adds a test once; the knowledge part runs only reading commands  
    Checked by: node tools/check/test_stations.js lab/lab (labstest.js)
 
-5. Long-running Lab kit install/build/backup must run through the shared Termux job owner and expose Stop; no detached `setsid` process or Lab-specific scheduler.  
+3. Long-running Lab kit install/build/backup must run through the shared Termux job owner and expose Stop; no detached `setsid` process or Lab-specific scheduler.  
    Checked by: `labstest.js` verifies Core `MeridianJobs.run/wait/cancel`, the shared phone-bridge fallback, Stop UI and absence of detached kit launch commands.
