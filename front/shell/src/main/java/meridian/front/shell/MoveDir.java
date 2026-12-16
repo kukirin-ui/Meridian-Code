@@ -24,6 +24,8 @@ import java.util.Locale;
  * folder's own fsync after a rename: https://man7.org/linux/man-pages/man2/fsync.2.html
  */
 public final class MoveDir implements OriginMove.Staging {
+    /* Negative marker distinguishes lossless UTF-16 code-unit records from the original length-prefixed UTF-8 format. */
+    private static final int UTF16_FORMAT = -2;
     private final File dir, entries, stepFile;
     private int count = -1;
 
@@ -59,10 +61,10 @@ public final class MoveDir implements OriginMove.Staging {
         int i = count();
         java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeInt(UTF16_FORMAT);
             for (String f : new String[] { e.kind, e.store, e.key, e.value }) {
-                byte[] b = f.getBytes(StandardCharsets.UTF_8);
-                out.writeInt(b.length);
-                out.write(b);
+                out.writeInt(f.length());
+                out.writeChars(f);
             }
         } catch (IOException x) {
             throw new UncheckedIOException(x);
@@ -83,10 +85,20 @@ public final class MoveDir implements OriginMove.Staging {
     @Override public OriginMove.Entry get(int i) {
         try (DataInputStream in = new DataInputStream(new FileInputStream(new File(entries, name(i))))) {
             String[] f = new String[4];
+            int first = in.readInt();
+            boolean utf16 = first == UTF16_FORMAT;
             for (int k = 0; k < 4; k++) {
-                byte[] b = new byte[in.readInt()];
-                in.readFully(b);
-                f[k] = new String(b, StandardCharsets.UTF_8);
+                int length = k == 0 && !utf16 ? first : in.readInt();
+                if (length < 0) throw new IOException("negative field length " + length);
+                if (utf16) {
+                    char[] chars = new char[length];
+                    for (int j = 0; j < length; j++) chars[j] = in.readChar();
+                    f[k] = new String(chars);
+                } else {
+                    byte[] b = new byte[length];
+                    in.readFully(b);
+                    f[k] = new String(b, StandardCharsets.UTF_8);
+                }
             }
             return new OriginMove.Entry(f[0], f[1], f[2], f[3]);
         } catch (IOException e) {
