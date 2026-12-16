@@ -94,4 +94,4 @@ assert(opener.includes("catch (Exception e)"), "Aurora opener must handle a host
 assert(manifest.includes("android.permission.BIND_QUICK_SETTINGS_TILE"), "tile service must be protected by BIND_QUICK_SETTINGS_TILE");
 assert(manifest.includes("android:name=\"com.meridian.core.AuroraOpen\""), "manifest must declare AuroraOpen");
 
-console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle, generated widget port, widget PendingIntent lifecycle, Aurora host routing, and Quick Settings tile security)");
+console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle and notification-delivery checks, generated widget port, widget PendingIntent lifecycle, Aurora host routing, and Quick Settings tile security)");
