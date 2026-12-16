@@ -327,8 +327,7 @@ public final class NcBridge {
             c = live.remove(id);
         }
         if (c == null) return;
-        Runnable cut = () -> { try { c.disconnect(); } catch (Throwable ignored) { /* A failure from disconnect during cleanup must not hide the call's own outcome. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } };
-        bg(cut, cut);   /* stopping frees the pool: with the pool full, the connection is cut right here */
+        try { c.disconnect(); } catch (Throwable ignored) { /* A failure from disconnect during cleanup must not hide the call's own outcome. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
     }
 
     // ---------------------------------------------------------------- pick a model / pick a PDF
