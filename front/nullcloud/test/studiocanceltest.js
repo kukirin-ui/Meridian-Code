@@ -76,6 +76,23 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
     && studioState.draft === null && studioState.running === false,
     "late successful model response cannot publish a draft after Stop");
 
+  /* A quota failure caused by the new item must not erase the existing Library. */
+  n.run(`window.__librarySetItem = localStorage.setItem;
+  localStorage.setItem = function (key, value) {
+    if (key === "nc16-library" && JSON.parse(value).some(function (x) { return x.title === "oversized regression"; })) {
+      var e = new Error("quota"); e.name = "QuotaExceededError"; e.code = 22; throw e;
+    }
+    return window.__librarySetItem.call(localStorage, key, value);
+  };
+  state.library = [{id:"existing-note",title:"Existing saved note",action:"report",url:"",output:"safe",at:""}];
+  localStorage.setItem("nc16-library", JSON.stringify(state.library));`);
+  const librarySaved = n.run("addToLibrary({title:'oversized regression',action:'report',output:'large'})");
+  const libraryAfter = n.run("JSON.parse(localStorage.getItem('nc16-library'))");
+  ok(librarySaved === false && libraryAfter.length === 1 && libraryAfter[0].id === "existing-note"
+    && n.run("state.library.length") === 1 && n.run("state.library[0].id") === "existing-note",
+    "failed oversized Library save preserves existing saved entries");
+  n.run("localStorage.setItem = window.__librarySetItem");
+
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })().catch(function (e) { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });
