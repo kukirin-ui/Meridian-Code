@@ -52,8 +52,8 @@ function meshModels() { return ((X.mesh && X.mesh.models) || []).filter(function
    A step runs only when the one before failed the Sandbox (f_k = F(x,e); h = H(x,e,f*,D); j = J(x,e,f*,h,D)).
    Every model runs with its own full llama.cpp settings (its card in Tweaks). 3.0.37: Core starts a line a job needs
    (the Framework below), from ~/.meridian/ports/<port>/start.sh, which Chat writes with every model job. */
-/* 3.0.30 the servers come from the one table (docs/ports.json models, MeridianBus.models()): Chat starts its helper and judge
-   on the ports named there; any model size (the owner's choice, no limit) */
+/* 3.0.30 the seats come from the generated server/job topology: main/helper are named servers, Chat's judge uses
+   the router's format seat; any model size (the owner's choice, no limit) */
 function rolePort(name, fallback) {
   try {
     const m = window.MeridianBus && MeridianBus.models();
