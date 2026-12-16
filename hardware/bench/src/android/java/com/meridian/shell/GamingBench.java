@@ -34,18 +34,19 @@ public final class GamingBench {
         status = abort.get() ? "aborted" : "done";
     }
 
-    /** D.a: hottest thermal zone in °C is at or over the limit. A failed read counts as 0, so it does not stop the run. */
+    /** Unknown thermal state is unsafe for a heat-limited run. */
     boolean tooHot(float heatC) {
-        double hottest = 0;
-        try {
-            JSONArray zones = thermalZones();
-            for (int i = 0; i < zones.length(); i++) {
-                JSONObject z = zones.optJSONObject(i);
-                double c = z == null ? 0 : z.optDouble("c", 0);
-                if (c > hottest) hottest = c;
-            }
-        } catch (Exception e) { hottest = 0; }
-        return hottest >= heatC;
+        JSONArray zones = thermalZones();
+        double[] readings = new double[zones.length()];
+        int count = 0;
+        for (int i = 0; i < zones.length(); i++) {
+            JSONObject zone = zones.optJSONObject(i);
+            if (zone == null) continue;
+            double value = zone.optDouble("c", Double.NaN);
+            if (Double.isNaN(value) || Double.isInfinite(value)) continue;
+            readings[count++] = value;
+        }
+        return ThermalLimit.reached(Arrays.copyOf(readings, count), heatC);
     }
 
     /** MainActivity.R: up to 24 thermal_zone entries, {name, c}, millidegrees become °C, one decimal. */
@@ -59,9 +60,10 @@ public final class GamingBench {
                 if (!z.getName().startsWith("thermal_zone")) continue;
                 String raw = firstLine(new File(z, "temp").getPath());
                 if (raw.length() == 0) continue;
-                long n = leadingLong(raw);
+                long n;
+                try { n = Long.parseLong(raw.trim()); } catch (NumberFormatException malformed) { continue; }
                 double c = n;
-                if (n > 1000) c = n / 1000.0;
+                if (n > 1000 || n < -1000) c = n / 1000.0;
                 String type = firstLine(new File(z, "type").getPath());
                 if (type.length() == 0) type = z.getName();
                 JSONObject o = new JSONObject();
