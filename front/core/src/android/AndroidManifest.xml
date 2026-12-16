@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Meridian Core, built from Meridian-Code (tools/build/build-core.sh). Package, permissions and the family's signature
-     permissions are the old Core's, so a phone that already has the family finds it. Component class names are the
-     stations that now hold them (see the table in the handoff). OpenPairing and InstallStatusReceiver are not here:
-     they are not ported; front/core/CONTEXT.md lists them. -->
+<!-- Meridian Core, built from Meridian-Code (tools/build/build-core.sh). The package and signature permissions preserve
+     the installed family's identity. Runtime components are declared here and implemented by front/core or their owning
+     stations. OpenPairing is an activity-alias below, targeting CoreActivity; InstallStatusReceiver is intentionally
+     absent because update/setup registers its receiver for each install session. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.meridian.core">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
