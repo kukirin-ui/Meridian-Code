@@ -50,7 +50,7 @@
       var port = key.slice(3), value = buf[key].join("\n");
       if (key.indexOf("LOG") === 0) logs[port] = value; else builds[port] = value;
     });
-    return { logs: logs, builds: builds, status: status.join("\n") };
+    return { logs: logs, builds: builds, status: status.join("\n"), hasStatus: status.length > 0 };
   }
   W.MeridianPortConsole = { shellScript: shellScript, pollScript: pollScript, parsePoll: parsePoll };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianPortConsole;
