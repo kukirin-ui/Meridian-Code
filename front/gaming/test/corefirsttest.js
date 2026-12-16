@@ -108,5 +108,14 @@ ok(gamingPage.includes('if (bench.running && !(view === "tools" && more === "ben
   "leaving the Benchmark route aborts active benchmark work");
 ok(gamingPage.includes('ctx.fillText("Meridian Gaming · " + benchKindLabel(r.kind), 48, 80);'),
   "benchmark exports use the same truthful measurement label as the UI");
+/* The phone reader emits {name,c}; Core's elevated reader may emit {n,t,type}. */
+a.run(`window.MeridianPhone = { probe: function () { return JSON.stringify({ memTotal: 8e9, zones: [{ name: "cpu", c: 43 }, { name: "gpu", c: 76 }] }); },
+  status: function () { return "{}"; } };
+  window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 0; probeCache = {};`);
+let heatSnap = J("benchProbeSnap()");
+ok(heatSnap.temp === 76, "standalone thermal zones read the existing c field and select the hottest zone", JSON.stringify(heatSnap));
+a.run(`window.MeridianTelemetry.fresh = function () { return { probe: { memTotal: 8e9, zones: [{ n: "cpu", t: 81, type: 0 }, { n: "gpu", t: 43, type: 1 }] } }; probeAt = 0; probeCache = {};`);
+heatSnap = J("benchProbeSnap()");
+ok(heatSnap.temp === 81, "Core thermal zones read the t field and select the hottest zone", JSON.stringify(heatSnap));
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
