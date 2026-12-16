@@ -675,7 +675,7 @@ function coreAnswerNow(req, who, cfg, lm) {
   });
 }
 function coreAnswerOnce(req, who, cfg, lm) {
-  if (!req.baseUrl && (!Number.isInteger(MAIN_PORT) || MAIN_PORT < 1024 || MAIN_PORT > 65535)) return Promise.resolve({ ok: false, message: "Chat's main model seat is missing from the shared port registry." });
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(req.baseUrl || "") && (!Number.isInteger(MAIN_PORT) || MAIN_PORT < 1024 || MAIN_PORT > 65535)) return Promise.resolve({ ok: false, message: "Chat's main model seat is missing from the shared port registry." });
   const base = /^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(req.baseUrl || "") ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:" + MAIN_PORT + "/v1";
   const n = lm ? Number(meshTuneFor(lm).n) || 0 : 0;
   const body = { model: req.model || "local", messages: req.messages, stream: false, cache_prompt: true };
