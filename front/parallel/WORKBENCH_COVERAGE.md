@@ -20,6 +20,23 @@ This is a source-based inventory of the Parallel composition root and its shared
 
 The page also contains setup, support, settings, build, and lab internal view states; these are not all top-level data-view navigation entries.
 
+## UI event → API → visible result map
+
+| Surface / event | API and execution path | Visible result / guard |
+|---|---|---|
+| Console command submit / Stop | `exec` → `jobOpen` / `jobPoll` / `jobCancel` / `jobDrop`; `finishExec` normalizes exit status | Output and exact exit status are shown; a missing exit code is not success; Stop targets the active session job |
+| Planner Run / Run from here / Stop plan | `startAgent` → `runStep` → `planExec` → `exec`; dangerous commands use `mfConfirm`; Stop uses `jobCancel` | Each step reports done/fail/opened/not-run; cancellation blocks queued steps, delayed confirmation, automatic Fix and verification |
+| Diagnose / Fix / Undo | `dgReportHtml` or `mbHtml`; evidence → `MeridianMBD.session` → CHECK probe → REPAIR step via `exec`; `dgUndo` runs the stored undo command | Evidence sources and weak evidence are distinguished; diagnosis probabilities and reasoning are shown; repairs are offered only by the engine with its confidence/confirmed-by data; command result and rollback result are explicit |
+| Debugger Run / Step / Pause / Stop | `approve` → `dbgRun` → shared job open/poll/cancel/drop; `MeridianDebug` parser/session model | Commands not approved are refused; source location/status and session output are shown; timeouts, Core loss and leaving the Debugger trigger cleanup |
+| Playbook check / lab | Core inbox `cmd.parallel` receives `playbook-check` or `playbook-lab`; `playbookCheck` → `MeridianPlaybooks.lab/check` → `MeridianSandbox.verify` → `MeridianMind.outcome` | 13 SOURCE playbooks are seeded; four drills can become OBSERVED after a Sandbox pass; nine prose-only review methods remain SOURCE; a Sandbox pass never becomes phone-VERIFIED; Stop waits for the current drill to finish |
+| Phone controls / Restore | `phAsk` displays typed `[operation, args]` pairs; Run → `MeridianExec.op` / `phoneOps` → Core | The sheet is non-editable and nothing runs before Run; each step's Core response is checked before the next operation |
+| Scheduler controls | `askRun` → `termux-job-scheduler`; cancel uses `timeout 15` and exit-code checks | Scheduled jobs are refreshed from Termux; a failed cancellation leaves metadata intact and is reported as failure |
+| Coder / Forge | `MeridianCodegen.write` → model stages → tests-first stub → Sandbox → repair/verification; `MeridianCodegen.cancel` cancels live work | Stages, test results, failures and output are shown; tests are locked after they run; successful code is based on Sandbox evidence |
+| Media | `MeridianMedia.wire` → `solve` / `ask` → knowledge lookup → `MeridianJobs.model` → `MeridianRender` / `MeridianDiagram` | Progress and renderer/model errors are shown; static demo scenes explicitly state that no model was asked; see cancellation and `.blend` integration debt below |
+| Labs | `MeridianLabs` panels → Termux run bridge; `kitStart` launches detached install/build/backup jobs | Log/status is shown through `kitWatch`; no Stop action is exposed for those detached jobs (shared-owner debt below) |
+
+Diagnosis wording is intentionally evidence-led: `mbHtml` shows the most-likely posterior percentage, alternative diagnoses, the engine's own explanation, the next discriminating CHECK, and REPAIR's confidence plus `confirmedBy` evidence. Error-text parsing and learned-card hits are explicitly labelled weak evidence; a diagnosis is not a claim that the cause is certain.
+
 ## Ownership and asset routing
 
 - front/parallel/web/index.html is the Parallel composition root.
