@@ -58,7 +58,7 @@ public final class ChatShare {
      */
     @SuppressWarnings("deprecation")
     static List<Uri> streams(Intent in) {
-        Set<Uri> unique = new LinkedHashSet<>();
+        LinkedHashSet<Uri> unique = new LinkedHashSet<>();
         if (in == null) return new ArrayList<>();
         if (Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())) {
             try {
