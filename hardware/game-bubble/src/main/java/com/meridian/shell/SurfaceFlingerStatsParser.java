@@ -17,19 +17,17 @@ public final class SurfaceFlingerStatsParser {
         ArrayList<Double> candidates = new ArrayList<Double>();
         String[] lines = dump.split("\\r?\\n");
         boolean matching = false;
-        boolean preferred = false;
         long totalFrames = -1L;
         Double average = null;
         for (String line : lines) {
             String trimmed = line.trim();
             if (trimmed.regionMatches(true, 0, "layerName", 0, "layerName".length())) {
-                if (matching && average != null && totalFrames != 0L) {
+                if (matching && average != null && totalFrames > 0L) {
                     candidates.add(average);
                 }
                 int equals = trimmed.indexOf('=');
                 String layer = equals < 0 ? "" : trimmed.substring(equals + 1).trim();
                 matching = containsExactPackage(layer, packageName);
-                preferred = matching && (layer.contains("SurfaceView[") || layer.contains("BLASTBufferQueue("));
                 totalFrames = -1L;
                 average = null;
                 continue;
@@ -51,8 +49,7 @@ public final class SurfaceFlingerStatsParser {
         }
         if (matching && average != null && totalFrames != 0L) candidates.add(average);
         if (candidates.isEmpty()) return null;
-        // A dump may contain multiple layers for one package. Prefer an unambiguous app render surface.
-        // If there are multiple candidate values, refusing is safer than reporting an arbitrary layer.
+        // A dump may contain multiple layers for one package. Refuse ambiguity instead of reporting an arbitrary layer.
         if (candidates.size() != 1) return null;
         return candidates.get(0);
     }
