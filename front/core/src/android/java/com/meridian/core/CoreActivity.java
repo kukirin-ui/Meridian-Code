@@ -140,6 +140,19 @@ public class CoreActivity extends Activity {
                 case "roster": return Maintenance.roster(c).toString();
                 case "setup.state": return MeridianSetup.stateJson(c).toString();
                 case "setup.check": return MeridianSetup.check(c).toString();
+                case "termux.connect": {
+                    JSONObject check = MeridianSetup.check(c);
+                    JSONObject steps = check.optJSONObject("state");
+                    boolean connected = false;
+                    org.json.JSONArray list = check.optJSONArray("steps");
+                    if (list != null) for (int i = 0; i < list.length(); i++) {
+                        JSONObject item = list.optJSONObject(i);
+                        if (item != null && "termux".equals(item.optString("id")) && "done".equals(item.optString("state"))) { connected = true; break; }
+                    }
+                    return new JSONObject().put("ok", connected).put("connected", connected)
+                        .put("why", connected ? "" : check.optString("why", "Termux handshake failed"))
+                        .put("checkedAt", System.currentTimeMillis()).toString();
+                }
                 case "setup.removeOld": return MeridianSetup.removeOld(c, a.optString("path")).toString();
                 case "setup.permit": runOnUiThread(() -> requestPermissions(new String[] { "com.termux.permission.RUN_COMMAND" }, 41)); return "{\"ok\":true}";
                 case "setup.run": MeridianSetup.tick(c, false); return MeridianSetup.stateJson(c).toString();
@@ -269,7 +282,7 @@ public class CoreActivity extends Activity {
     }
 
     static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m)
-        || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
+        || "termux.connect".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
 
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {
