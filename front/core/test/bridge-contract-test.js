@@ -57,4 +57,8 @@ assert(pairNotify.includes("Context.RECEIVER_NOT_EXPORTED"), "API 33+ pairing re
 assert(pairNotify.includes('a.registerReceiver(r, filter, "com.meridian.permission.CORE", null)'), "pre-33 pairing receiver must be protected by the signature permission");
 assert(pairNotify.includes("if (!register(a)) return"), "pairing must report receiver registration failure instead of silently opening Settings");
 
+const manifest = fs.readFileSync(path.resolve(__dirname, "../src/android/AndroidManifest.xml"), "utf8");
+assert(manifest.includes('<permission android:name="com.meridian.permission.CORE" android:protectionLevel="signature"/>'), "the legacy pairing receiver permission must be signature-protected");
+assert(manifest.includes('<uses-permission android:name="com.meridian.permission.CORE"/>'), "Core must hold the signature permission used to protect its legacy pairing receiver");
+
 console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API 26-27 version fallback, API 26-32 protected receiver registration, API 33+ non-exported receiver, and Activity-owned pairing listener cleanup)");
