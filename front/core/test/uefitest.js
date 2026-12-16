@@ -7,8 +7,6 @@ const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 400) : "")); if (!c) fails++; };
-const coreBridge = fs.readFileSync(require("path").join(K.root, "front/core/src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
-ok(/"health\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-health-state/.test(coreBridge) && /healthState\.shutdownNow\(\)/.test(coreBridge), "Core routes health aggregation to its own worker and shuts it down with the Activity");
 
 /* the theme engine's own colour arithmetic (contrast, fixes, one-colour palettes, the cleaner), from the real module */
 function engine() {
@@ -198,6 +196,11 @@ const st2 = JSON.parse(p.c.MeridianCore.call("aurora", JSON.stringify({ op: "sta
 ok(st2.ok === false && st2.off === true, "while she is off, Core refuses to start her");
 p.c.click("data-au-power", "on");
 ok(/Start listening/.test(p.html()), "On again: she is where she was, nothing starts by itself");
+const bridgeJava = fs.readFileSync(require("path").join(K.root, "front/core/src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
+ok(/"ports\.state"\.equals\(m\)/.test(bridgeJava) && /meridian-core-port-state/.test(bridgeJava) && /portState\.shutdownNow\(\)/.test(bridgeJava), "Core routes model-port probes to their own worker and shuts it down with the Activity");
+const coreBridge = fs.readFileSync(require("path").join(K.root, "front/core/src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
+ok(/"setup\.check"\.equals\(m\)/.test(coreBridge) && /"setup\.removeOld"\.equals\(m\)/.test(coreBridge) && /meridian-core-setup-state/.test(coreBridge) && /setupState\.execute\(job\)/.test(coreBridge) && /setupState\.shutdownNow\(\)/.test(coreBridge), "Core isolates setup inventory/removal on its own worker and shuts it down with the Activity");
+ok(/"health\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-health-state/.test(coreBridge) && /healthState\.execute\(job\)/.test(coreBridge) && /healthState\.shutdownNow\(\)/.test(coreBridge), "Core routes health aggregation to its own worker and shuts it down with the Activity");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
 /* Boot must stay scrollable: a failing answer from Core must not make the page redraw itself over and over, and nothing may
@@ -231,6 +234,72 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Checking health/.test(home.html()) && homeHealthChecks === 1, "EZ home also requests health asynchronously without a synchronous bridge call");
   await wait(120);
   ok(!/Checking health/.test(home.html()), "EZ home receives its health summary through the callback");
+  const setup = page("?mock=1&ready=1");
+  const setupCall = setup.c.MeridianCore.call, setupStart = setup.c.MeridianCore.start;
+  let setupChecks = 0;
+  setup.c.MeridianCore.call = function (method, args) {
+    if (method === "setup.check") throw new Error("setup.check must not use synchronous call");
+    if (method === "setup.state") return JSON.stringify({});
+    return setupCall.call(this, method, args);
+  };
+  setup.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "setup.check") { setupChecks++; setTimeout(function () { setup.c[cb](setupCall.call(setup.c, method, args)); }, 80); return "setup-check"; }
+    return setupStart.call(this, method, args, cb);
+  };
+  setup.c.coreView("setup");
+  ok(/Checking setup/.test(setup.html()) && setupChecks === 1, "Setup fallback inventory check starts asynchronously");
+  await wait(120);
+  ok(/Packages/.test(setup.html()) && setupChecks === 1, "Setup renders inventory after its asynchronous check returns");
+  const remove = page("?mock=1&ready=1");
+  const removeCall = remove.c.MeridianCore.call, removeStart = remove.c.MeridianCore.start;
+  let removeChecks = 0;
+  remove.c.MeridianCore.call = function (method, args) {
+    if (method === "setup.removeOld") throw new Error("setup.removeOld must not use synchronous call");
+    return removeCall.call(this, method, args);
+  };
+  remove.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "setup.removeOld") { removeChecks++; setTimeout(function () { remove.c[cb](removeCall.call(remove.c, method, args)); }, 80); return "remove-old"; }
+    return removeStart.call(this, method, args, cb);
+  };
+  remove.c.coreView("setup");
+  const leftover = "/data/data/com.termux/files/home/.meridian/reranker-old.sh";
+  ok(remove.html().includes(leftover), "Setup lists the checked Termux leftover");
+  remove.c.click("data-remove", leftover);
+  ok(removeChecks === 1 && /Removing the checked Termux leftover/.test(remove.html()), "Remove starts asynchronously and leaves the page responsive");
+  await wait(120);
+  ok(!remove.html().includes(leftover) && /Removed:/.test(remove.html()), "the page redraws after Core removes the leftover");
+  const failedSetup = page("?mock=1&ready=1");
+  const failedCall = failedSetup.c.MeridianCore.call;
+  let failedChecks = 0;
+  failedSetup.c.MeridianCore.call = function (method, args) { return method === "setup.state" ? JSON.stringify({}) : failedCall.call(this, method, args); };
+  failedSetup.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "setup.check") { failedChecks++; setTimeout(function () { failedSetup.c[cb](JSON.stringify({ ok: false, why: "Termux offline" })); }, 20); return "failed-check"; }
+    return "unexpected";
+  };
+  failedSetup.c.coreView("setup"); await wait(80);
+  ok(failedChecks === 1 && /Termux offline/.test(failedSetup.html()), "a failed fallback check reports the error without retrying in a redraw loop");
+  const delayed = page("?mock=1&ready=1");
+  const originalCall = delayed.c.MeridianCore.call, originalStart = delayed.c.MeridianCore.start;
+  let portStateCalls = 0;
+  delayed.c.MeridianCore.call = function (method, args) {
+    if (method === "ports.state") throw new Error("ports.state must not use synchronous call");
+    return originalCall.call(this, method, args);
+  };
+  delayed.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "ports.state") {
+      portStateCalls++;
+      setTimeout(function () { delayed.c[cb](originalCall.call(delayed.c, method, args)); }, 80);
+      return "probe";
+    }
+    return originalStart.call(this, method, args, cb);
+  };
+  delayed.c.coreView("boot");
+  ok(/Checking model ports/.test(delayed.html()) && portStateCalls === 1, "Boot starts the port probe asynchronously without blocking the page");
+  await wait(120);
+  ok(/8080 · main/.test(delayed.html()) && portStateCalls === 1, "Boot draws port results when the asynchronous probe returns without duplicate probes");
+  delayed.c.click("data-ports", "refresh");
+  ok(portStateCalls === 2, "Look again starts a fresh asynchronous port probe");
+  await wait(120);
   const b = page("?mock=1&ready=1"), orig = b.c.MeridianCore.start; let asks = 0;
   b.c.MeridianCore.start = function (method, args, cb) { if (method !== "ports.fit") return orig.call(this, method, args, cb); asks++; setTimeout(function () { b.c[cb](JSON.stringify({ ok: false, why: "Termux did not answer" })); }, 5); };
   b.c.coreView("boot"); await wait(600);
