@@ -58,5 +58,12 @@ ok(/MAX_BYTES = 100L \* 1024 \* 1024/.test(pdf) && /fd\.getStatSize\(\)/.test(pd
   "PDF import rejects documents larger than the bounded input size");
 ok(/MAX_PDF_BYTES = 100L \* 1024 \* 1024/.test(net) && /long room = MAX_PDF_BYTES - got/.test(net),
   "fetched PDF cache writes stop at the same bounded input size");
+ok(/getCharSequenceExtra\(Intent\.EXTRA_TEXT\)/.test(phone), "text share accepts CharSequence payloads");
+ok(/a\.runOnUiThread\(\(\) -> \{[\s\S]*a\.requestPermissions/.test(bridge) &&
+   /permissionPending/.test(bridge), "Termux permission prompts are serialized and dispatched on the UI thread");
+ok(/source\.getScheme\(\)/.test(bridge) && /source\.getUserInfo\(\)/.test(bridge),
+  "model downloads reject non-HTTPS and credential-bearing URLs");
+ok(/s\.bridge\.onPerm\(act, request, grants\)/.test(shell),
+  "permission results are delivered to the matching Activity bridge");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
