@@ -421,7 +421,12 @@
     if (KIT.job.kind === "core") {
       try { if (W.MeridianJobs && W.MeridianJobs.cancel) W.MeridianJobs.cancel(KIT.job.id); } catch (e) { }
     } else {
-      try { if (W.MeridianPhone && W.MeridianPhone.cancelOwnedJob) W.MeridianPhone.cancelOwnedJob("lab-kit", KIT.job.id); } catch (e) { }
+      var stopped = "none";
+      try { if (W.MeridianPhone && W.MeridianPhone.cancelOwnedJob) stopped = String(W.MeridianPhone.cancelOwnedJob("lab-kit", KIT.job.id)); } catch (e) { }
+      if (stopped !== "ok") {
+        KIT.busy = "Termux did not accept Stop. The kit job is still running; check the Termux permission and try again.";
+        paintKit();
+      }
     }
   }
   D.addEventListener("click", function (ev) {
