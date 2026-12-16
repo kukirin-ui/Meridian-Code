@@ -1,6 +1,11 @@
 package com.meridian.shell;
 
 import android.app.Activity;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.pdf.PdfDocument;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -16,11 +21,14 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileReader;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import meridian.fetch.page.PageReader;
 import meridian.hardware.battery.BatteryTemp;
 import meridian.hardware.system.SysFiles;
@@ -390,30 +398,109 @@ public final class ParallelPhone {
         } catch (Exception e) { return ""; }
     }
 
-    /** a one-page PDF of the report the page handed over (title, lines, notes) */
+    /** Render a paginated Unicode PDF using Android's system font and text layout. */
     static byte[] pdf(String raw) {
-        String title = "report", body = "";
+        String title = "report";
+        List<String> lines = new ArrayList<>();
         try {
-            JSONObject o = new JSONObject(raw);
+            JSONObject o = new JSONObject(raw == null ? "{}" : raw);
             title = o.optString("title", "report");
-            StringBuilder b = new StringBuilder();
-            JSONArray lines = o.optJSONArray("lines");
-            if (lines != null) for (int i = 0; i < lines.length(); i++) {
-                JSONArray row = lines.optJSONArray(i);
-                if (row != null && row.length() >= 2) b.append(row.optString(0)).append(": ").append(row.optString(1)).append('\n');
+            addPdfLines(lines, title);
+            JSONArray rows = o.optJSONArray("lines");
+            if (rows != null) for (int i = 0; i < rows.length(); i++) {
+                JSONArray row = rows.optJSONArray(i);
+                if (row != null && row.length() >= 2)
+                    addPdfLines(lines, row.optString(0) + ": " + row.optString(1));
             }
-            if (o.optString("notes", "").length() > 0) b.append('\n').append(o.optString("notes"));
-            body = b.toString();
-        } catch (Exception e) { body = raw == null ? "" : raw; }
-        String text = (title + "\n" + body).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)");
-        if (text.length() > 2000) text = text.substring(0, 2000);
-        String stream = "BT /F1 12 Tf 72 740 Td (" + text.replace("\n", ") Tj T* (") + ") Tj ET";
-        byte[] s = stream.getBytes(StandardCharsets.US_ASCII);
-        String objs = "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
-            + "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
-            + "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n"
-            + "4 0 obj << /Length " + s.length + " >> stream\n" + stream + "\nendstream endobj\n"
-            + "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n";
-        return ("%PDF-1.1\n" + objs + "trailer << /Root 1 0 R >>\n%%EOF\n").getBytes(StandardCharsets.US_ASCII);
+            String head = o.optString("head", "");
+            JSONArray notes = o.optJSONArray("notes");
+            String notesText = o.optString("notes", "");
+            if ((notes != null && notes.length() > 0) || (!notesText.isEmpty() && notes == null)) {
+                if (!head.isEmpty()) addPdfLines(lines, "");
+                if (!head.isEmpty()) addPdfLines(lines, head);
+                if (notes != null) {
+                    for (int i = 0; i < notes.length(); i++) addPdfLines(lines, notes.optString(i));
+                } else {
+                    addPdfLines(lines, notesText);
+                }
+            }
+            String footer = o.optString("footer", "");
+            if (!footer.isEmpty()) {
+                addPdfLines(lines, "");
+                addPdfLines(lines, footer);
+            }
+        } catch (Exception e) {
+            addPdfLines(lines, raw == null ? "" : raw);
+        }
+        if (lines.isEmpty()) addPdfLines(lines, title);
+        if (lines.size() > 500) {
+            lines = new ArrayList<>(lines.subList(0, 499));
+            lines.add("[Content truncated]");
+        }
+
+        PdfDocument document = new PdfDocument();
+        try {
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setColor(Color.BLACK);
+            paint.setTextSize(11f);
+            paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            PdfDocument.Page page = null;
+            Canvas canvas = null;
+            int pageNumber = 0;
+            float y = 52f;
+            for (String source : lines) {
+                if (source.isEmpty()) {
+                    if (page == null || y > 748f) {
+                        if (page != null) document.finishPage(page);
+                        page = document.startPage(new PdfDocument.PageInfo.Builder(612, 792, ++pageNumber).create());
+                        canvas = page.getCanvas();
+                        y = 52f;
+                    }
+                    y += 14f;
+                    continue;
+                }
+                String rest = source;
+                while (!rest.isEmpty()) {
+                    if (page == null || y > 748f) {
+                        if (page != null) document.finishPage(page);
+                        page = document.startPage(new PdfDocument.PageInfo.Builder(612, 792, ++pageNumber).create());
+                        canvas = page.getCanvas();
+                        y = 52f;
+                    }
+                    int count = paint.breakText(rest, true, 516f, null);
+                    if (count <= 0) count = 1;
+                    canvas.drawText(rest.substring(0, count), 48f, y, paint);
+                    rest = rest.substring(count).replaceFirst("^\\s+", "");
+                    y += 15f;
+                }
+            }
+            if (page == null) {
+                page = document.startPage(new PdfDocument.PageInfo.Builder(612, 792, ++pageNumber).create());
+                canvas = page.getCanvas();
+                canvas.drawText(title, 48f, 52f, paint);
+            }
+            document.finishPage(page);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.writeTo(out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not render the Parallel PDF", e);
+        } finally {
+            document.close();
+        }
+    }
+
+    private static void addPdfLines(List<String> lines, String value) {
+        String clean = String.valueOf(value == null ? "" : value).replace('\r', '\n').replace('\t', ' ')
+            .replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]", " ");
+        for (String paragraph : clean.split("\n", -1)) {
+            while (paragraph.length() > 180) {
+                int cut = paragraph.lastIndexOf(' ', 180);
+                if (cut < 40) cut = 180;
+                lines.add(paragraph.substring(0, cut));
+                paragraph = paragraph.substring(cut).trim();
+            }
+            lines.add(paragraph);
+        }
     }
 }
