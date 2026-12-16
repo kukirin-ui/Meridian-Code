@@ -32,6 +32,11 @@ public final class UsageForegroundState {
         }
     }
 
+    /** Device shutdown invalidates every activity still present in the event stream. */
+    public void clear() {
+        active.clear();
+    }
+
     /** Most recently resumed activity that has not subsequently paused or stopped. */
     public String foreground() {
         Active latest = null;
