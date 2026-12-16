@@ -250,12 +250,8 @@ public class CoreActivity extends Activity {
                     pairingListener = listener;
                     PairNotify.listener = listener;
                     String why = PairNotify.start(c);
-                    if (!why.isEmpty()) {
-                        if (PairNotify.listener == listener) PairNotify.listener = null;
-                        pairingListener = null;
-                        return no(why);
-                    }
-                    return "{\"ok\":true}";
+                    /* Keep the callback if Settings could not be opened: the owner can open it manually and still reply. */
+                    return why.isEmpty() ? "{\"ok\":true}" : no(why);
                 }
                 case "elev.reconnect": com.meridian.core.elevation.Elevation.get(c).reconnect(); return "{\"ok\":true}";
                 /* Connect over USB debugging: adb in TCP mode ("adb tcpip 5555", run once from a computer over USB); Core connects to
