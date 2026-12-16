@@ -89,8 +89,6 @@ The isolated helper harness validates the new pure-Java state logic only. It doe
 - Branch: `engineering/gaming-android-device-audit-20261216`.
 - Base: `integration-audited` at `feb7bea2533b650aee93b47cc39ed1eddb88c257`.
 - PR: https://github.com/kukirin-ui/Meridian-Code/pull/40 (draft, open, mergeable).
-- PR head: `ef82bc9015dfabf718488e2989e328b42c82bfb0`.
-- The branch is 26 commits ahead of the base and 0 commits behind at the time of this report.
 
 ## Final status
 
