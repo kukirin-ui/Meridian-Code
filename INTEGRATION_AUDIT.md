@@ -1,6 +1,8 @@
 # Historical multi-app integration audit — superseded
 
-> Historical record only. This report describes an earlier `work`-branch snapshot and a five-app audit. It is not the current status of `integration-audited`, and it must not be used as the current Core audit. The Core-only documentation and source review is maintained in `docs/audits/CORE_AUDIT_2026-12-16.md`.\n\n## Historical source baseline
+> Historical record only. This report describes an earlier `work`-branch snapshot and a five-app audit. It is not the current status of `integration-audited`, and it must not be used as the current Core audit. The Core-only documentation and source review is maintained in `docs/audits/CORE_AUDIT_2026-12-16.md`.
+
+## Historical source baseline
 
 - Source archive: `Meridian-Code-work-completed-continuation.zip` supplied/produced in this conversation.
 - Branch context from `HANDOFF.md`: `work`, handoff commit `55aafdf`, preceding head `fec7182`.
