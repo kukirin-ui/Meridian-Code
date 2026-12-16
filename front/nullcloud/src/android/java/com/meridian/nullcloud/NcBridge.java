@@ -385,10 +385,15 @@ public final class NcBridge {
     @JavascriptInterface
     public String download(String url, String name) {
         try {
-            if (url == null || !url.startsWith("https://")) return "err:bad url";
+            if (url == null) return "err:bad url";
+            Uri source = Uri.parse(url);
+            if (!"https".equalsIgnoreCase(source.getScheme()) || source.getHost() == null
+                    || source.getUserInfo() != null || (source.getPort() != -1 && source.getPort() != 443))
+                return "err:bad url";
             if (name == null || !name.matches("[A-Za-z0-9._-]{3,160}")) return "err:bad name";
             DownloadManager dm = (DownloadManager) a.getSystemService("download");
-            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+            if (dm == null) return "err:download service unavailable";
+            DownloadManager.Request r = new DownloadManager.Request(source);
             r.setDestinationInExternalPublicDir("Download", "MeridianModels/" + name);
             r.setNotificationVisibility(1);
             r.setTitle(name);
