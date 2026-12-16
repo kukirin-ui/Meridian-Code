@@ -16,6 +16,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.Socket;
+import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.security.InvalidKeyException;
@@ -60,17 +61,21 @@ public final class PairingConnectionCtx implements Closeable {
     private final SSLContext mSslContext;
     private final Role mRole = Role.Client;
 
-    private DataInputStream mInputStream;
-    private DataOutputStream mOutputStream;
-    private PairingAuthCtx mPairingAuthCtx;
-    private State mState = State.Ready;
+    private final Object mCloseLock = new Object();
+    @Nullable private volatile Socket mSocket;
+    @Nullable private volatile SSLSocket mTlsSocket;
+    @Nullable private volatile DataInputStream mInputStream;
+    @Nullable private volatile DataOutputStream mOutputStream;
+    @Nullable private volatile PairingAuthCtx mPairingAuthCtx;
+    private volatile State mState = State.Ready;
+    private boolean mClosed;
 
     public PairingConnectionCtx(@NonNull String host, int port, @NonNull byte[] pswd, @NonNull KeyPair keyPair,
                                 @NonNull String deviceName)
             throws NoSuchAlgorithmException, KeyManagementException, InvalidKeyException {
         this.mHost = Objects.requireNonNull(host);
         this.mPort = port;
-        this.mPswd = Objects.requireNonNull(pswd);
+        this.mPswd = Objects.requireNonNull(pswd).clone();
         this.mPeerInfo = new PeerInfo(PeerInfo.ADB_RSA_PUB_KEY, AndroidPubkey.encodeWithName((RSAPublicKey)
                 keyPair.getPublicKey(), Objects.requireNonNull(deviceName)));
         this.mSslContext = SslUtils.getSslContext(keyPair);
@@ -84,11 +89,11 @@ public final class PairingConnectionCtx implements Closeable {
     }
 
     public void start() throws IOException {
-        if (mState != State.Ready) {
-            throw new IOException("Connection is not ready yet.");
+        synchronized (mCloseLock) {
+            if (mClosed) throw new IOException("Connection was cancelled.");
+            if (mState != State.Ready) throw new IOException("Connection is not ready yet.");
+            mState = State.ExchangingMsgs;
         }
-
-        mState = State.ExchangingMsgs;
 
         // Start worker
         setupTlsConnection();
@@ -121,36 +126,78 @@ public final class PairingConnectionCtx implements Closeable {
     }
 
     private void setupTlsConnection() throws IOException {
-        Socket socket;
-        if (mRole == Role.Server) {
-            SSLServerSocket sslServerSocket = (SSLServerSocket) mSslContext.getServerSocketFactory().createServerSocket(mPort);
-            socket = sslServerSocket.accept();
-            // TODO: Write automated test scripts after removing Conscrypt dependency.
-        } else { // role == Role.Client
-            socket = new Socket(mHost, mPort);
+        Socket socket = new Socket();
+        synchronized (mCloseLock) {
+            if (mClosed) {
+                closeQuietly(socket);
+                throw new IOException("Pairing cancelled.");
+            }
+            mSocket = socket;
         }
-        socket.setTcpNoDelay(true);
+        socket.connect(new InetSocketAddress(mHost, mPort), 15_000);
+        if (isClosed()) throw new IOException("Pairing cancelled.");
 
-        // We use custom SSLContext to allow any SSL certificates
         SSLSocket sslSocket = (SSLSocket) mSslContext.getSocketFactory().createSocket(socket, mHost, mPort, true);
+        synchronized (mCloseLock) {
+            if (mClosed) {
+                closeQuietly(sslSocket);
+                throw new IOException("Pairing cancelled.");
+            }
+            mTlsSocket = sslSocket;
+        }
+        sslSocket.setTcpNoDelay(true);
+        sslSocket.setSoTimeout(15_000);
         sslSocket.startHandshake();
+        if (isClosed()) throw new IOException("Pairing cancelled.");
         Log.d(TAG, "Handshake succeeded.");
 
-        mInputStream = new DataInputStream(sslSocket.getInputStream());
-        mOutputStream = new DataOutputStream(sslSocket.getOutputStream());
-
-        // To ensure the connection is not stolen while we do the PAKE, append the exported key material from the
-        // tls connection to the password.
-        byte[] keyMaterial = exportKeyingMaterial(sslSocket, EXPORT_KEY_SIZE);
-        byte[] passwordBytes = new byte[mPswd.length + keyMaterial.length];
-        System.arraycopy(mPswd, 0, passwordBytes, 0, mPswd.length);
-        System.arraycopy(keyMaterial, 0, passwordBytes, mPswd.length, keyMaterial.length);
-
-        PairingAuthCtx pairingAuthCtx = PairingAuthCtx.createAlice(passwordBytes);
-        if (pairingAuthCtx == null) {
-            throw new IOException("Unable to create PairingAuthCtx.");
+        DataInputStream input = new DataInputStream(sslSocket.getInputStream());
+        DataOutputStream output = new DataOutputStream(sslSocket.getOutputStream());
+        synchronized (mCloseLock) {
+            if (mClosed) {
+                closeQuietly(input);
+                closeQuietly(output);
+                throw new IOException("Pairing cancelled.");
+            }
+            mInputStream = input;
+            mOutputStream = output;
         }
-        this.mPairingAuthCtx = pairingAuthCtx;
+
+        byte[] keyMaterial = exportKeyingMaterial(sslSocket, EXPORT_KEY_SIZE);
+        if (keyMaterial == null || keyMaterial.length == 0) throw new IOException("TLS exporter returned no key material.");
+        byte[] passwordBytes = new byte[mPswd.length + keyMaterial.length];
+        try {
+            System.arraycopy(mPswd, 0, passwordBytes, 0, mPswd.length);
+            System.arraycopy(keyMaterial, 0, passwordBytes, mPswd.length, keyMaterial.length);
+            PairingAuthCtx auth = PairingAuthCtx.createAlice(passwordBytes);
+            if (auth == null) throw new IOException("Unable to create PairingAuthCtx.");
+            synchronized (mCloseLock) {
+                if (mClosed) {
+                    auth.destroy();
+                    throw new IOException("Pairing cancelled.");
+                }
+                mPairingAuthCtx = auth;
+            }
+        } finally {
+            Arrays.fill(keyMaterial, (byte) 0);
+            Arrays.fill(passwordBytes, (byte) 0);
+        }
+    }
+
+    private boolean isClosed() {
+        synchronized (mCloseLock) { return mClosed; }
+    }
+
+    private static void closeQuietly(@Nullable java.io.Closeable closeable) {
+        if (closeable == null) return;
+        try { closeable.close(); } catch (IOException ignored) { }
+    }
+
+    private PairingAuthCtx auth() throws IOException {
+        synchronized (mCloseLock) {
+            if (mClosed || mPairingAuthCtx == null) throw new IOException("Pairing context is closed.");
+            return mPairingAuthCtx;
+        }
     }
 
     @SuppressLint("PrivateApi") // Conscrypt is a stable private API
@@ -183,14 +230,18 @@ public final class PairingConnectionCtx implements Closeable {
                 .order(ByteOrder.BIG_ENDIAN);
         header.writeTo(buffer);
 
-        mOutputStream.write(buffer.array());
-        mOutputStream.write(payload);
+        DataOutputStream output = mOutputStream;
+        if (output == null) throw new IOException("Pairing output stream is closed.");
+        output.write(buffer.array());
+        output.write(payload);
     }
 
     @Nullable
     private PairingPacketHeader readHeader() throws IOException {
         byte[] bytes = new byte[PairingPacketHeader.PAIRING_PACKET_HEADER_SIZE];
-        mInputStream.readFully(bytes);
+        DataInputStream input = mInputStream;
+        if (input == null) throw new IOException("Pairing input stream is closed.");
+        input.readFully(bytes);
         ByteBuffer buffer = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
         return PairingPacketHeader.readFrom(buffer);
     }
@@ -209,82 +260,101 @@ public final class PairingConnectionCtx implements Closeable {
     }
 
     private boolean doExchangeMsgs() throws IOException {
-        byte[] msg = mPairingAuthCtx.getMsg();
+        PairingAuthCtx auth = auth();
+        byte[] msg = auth.getMsg();
+        try {
+            PairingPacketHeader ourHeader = createHeader(PairingPacketHeader.SPAKE2_MSG, msg.length);
+            writeHeader(ourHeader, msg);
+        } finally {
+            Arrays.fill(msg, (byte) 0);
+        }
 
-        PairingPacketHeader ourHeader = createHeader(PairingPacketHeader.SPAKE2_MSG, msg.length);
-        // Write our SPAKE2 msg
-        writeHeader(ourHeader, msg);
-
-        // Read the peer's SPAKE2 msg header
         PairingPacketHeader theirHeader = readHeader();
         if (theirHeader == null || !checkHeaderType(PairingPacketHeader.SPAKE2_MSG, theirHeader.type)) return false;
-
-        // Read the SPAKE2 msg payload and initialize the cipher for encrypting the PeerInfo and certificate.
         byte[] theirMsg = new byte[theirHeader.payloadSize];
-        mInputStream.readFully(theirMsg);
-
         try {
-            return mPairingAuthCtx.initCipher(theirMsg);
-        } catch (Exception e) {
-            Log.e(TAG, "Unable to initialize pairing cipher");
-            //noinspection UnnecessaryInitCause
-            throw (IOException) new IOException().initCause(e);
+            DataInputStream input = mInputStream;
+            if (input == null) throw new IOException("Pairing input stream is closed.");
+            input.readFully(theirMsg);
+            return auth.initCipher(theirMsg);
+        } finally {
+            Arrays.fill(theirMsg, (byte) 0);
         }
     }
 
     private boolean doExchangePeerInfo() throws IOException {
-        // Encrypt PeerInfo
+        PairingAuthCtx auth = auth();
         ByteBuffer buffer = ByteBuffer.allocate(PeerInfo.MAX_PEER_INFO_SIZE).order(ByteOrder.BIG_ENDIAN);
-        mPeerInfo.writeTo(buffer);
-        byte[] outBuffer = mPairingAuthCtx.encrypt(buffer.array());
+        byte[] outBuffer;
+        try {
+            mPeerInfo.writeTo(buffer);
+            outBuffer = auth.encrypt(buffer.array());
+        } finally {
+            Arrays.fill(buffer.array(), (byte) 0);
+        }
         if (outBuffer == null) {
             Log.e(TAG, "Failed to encrypt peer info");
             return false;
         }
 
-        // Write out the packet header
-        PairingPacketHeader ourHeader = createHeader(PairingPacketHeader.PEER_INFO, outBuffer.length);
-        // Write out the encrypted payload
-        writeHeader(ourHeader, outBuffer);
+        try {
+            PairingPacketHeader ourHeader = createHeader(PairingPacketHeader.PEER_INFO, outBuffer.length);
+            writeHeader(ourHeader, outBuffer);
 
-        // Read in the peer's packet header
-        PairingPacketHeader theirHeader = readHeader();
-        if (theirHeader == null || !checkHeaderType(PairingPacketHeader.PEER_INFO, theirHeader.type)) return false;
-
-        // Read in the encrypted peer certificate
-        byte[] theirMsg = new byte[theirHeader.payloadSize];
-        mInputStream.readFully(theirMsg);
-
-        // Try to decrypt the certificate
-        byte[] decryptedMsg = mPairingAuthCtx.decrypt(theirMsg);
-        if (decryptedMsg == null) {
-            Log.e(TAG, "Unsupported payload while decrypting peer info.");
-            return false;
+            PairingPacketHeader theirHeader = readHeader();
+            if (theirHeader == null || !checkHeaderType(PairingPacketHeader.PEER_INFO, theirHeader.type)) return false;
+            byte[] theirMsg = new byte[theirHeader.payloadSize];
+            try {
+                DataInputStream input = mInputStream;
+                if (input == null) throw new IOException("Pairing input stream is closed.");
+                input.readFully(theirMsg);
+                byte[] decryptedMsg = auth.decrypt(theirMsg);
+                if (decryptedMsg == null) {
+                    Log.e(TAG, "Unsupported payload while decrypting peer info.");
+                    return false;
+                }
+                try {
+                    if (decryptedMsg.length != PeerInfo.MAX_PEER_INFO_SIZE) {
+                        Log.e(TAG, "Got size=" + decryptedMsg.length + " PeerInfo.size=" + PeerInfo.MAX_PEER_INFO_SIZE);
+                        return false;
+                    }
+                    PeerInfo theirPeerInfo = PeerInfo.readFrom(ByteBuffer.wrap(decryptedMsg));
+                    Log.d(TAG, theirPeerInfo.toString());
+                    return true;
+                } finally {
+                    Arrays.fill(decryptedMsg, (byte) 0);
+                }
+            } finally {
+                Arrays.fill(theirMsg, (byte) 0);
+            }
+        } finally {
+            Arrays.fill(outBuffer, (byte) 0);
         }
-
-        // The decrypted message should contain the PeerInfo.
-        if (decryptedMsg.length != PeerInfo.MAX_PEER_INFO_SIZE) {
-            Log.e(TAG, "Got size=" + decryptedMsg.length + " PeerInfo.size=" + PeerInfo.MAX_PEER_INFO_SIZE);
-            return false;
-        }
-
-        PeerInfo theirPeerInfo = PeerInfo.readFrom(ByteBuffer.wrap(decryptedMsg));
-        Log.d(TAG, theirPeerInfo.toString());
-        return true;
     }
 
     @Override
     public void close() {
-        Arrays.fill(mPswd, (byte) 0);
-        try {
-            mInputStream.close();
-        } catch (IOException ignore) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
-        try {
-            mOutputStream.close();
-        } catch (IOException ignore) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
-        if (mState != State.Ready) {
-            mPairingAuthCtx.destroy();
+        Socket socket;
+        SSLSocket tlsSocket;
+        DataInputStream input;
+        DataOutputStream output;
+        PairingAuthCtx auth;
+        synchronized (mCloseLock) {
+            if (mClosed) return;
+            mClosed = true;
+            mState = State.Stopped;
+            socket = mSocket; mSocket = null;
+            tlsSocket = mTlsSocket; mTlsSocket = null;
+            input = mInputStream; mInputStream = null;
+            output = mOutputStream; mOutputStream = null;
+            auth = mPairingAuthCtx; mPairingAuthCtx = null;
         }
+        Arrays.fill(mPswd, (byte) 0);
+        if (auth != null) auth.destroy();
+        closeQuietly(input);
+        closeQuietly(output);
+        closeQuietly(tlsSocket);
+        closeQuietly(socket);
     }
 
     private static class PeerInfo {

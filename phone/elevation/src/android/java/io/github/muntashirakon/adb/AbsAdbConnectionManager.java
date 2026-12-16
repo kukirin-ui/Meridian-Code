@@ -17,6 +17,8 @@ import java.io.UnsupportedEncodingException;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.util.Objects;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,6 +31,8 @@ import io.github.muntashirakon.adb.android.AdbMdns;
 @SuppressWarnings("unused")
 public abstract class AbsAdbConnectionManager implements Closeable {
     private final Object mLock = new Object();
+    @Nullable private volatile PairingConnectionCtx mPairingClient;
+    private final AtomicLong mPairingEpoch = new AtomicLong();
     @Nullable
     private AdbConnection mAdbConnection;
     private String mHostAddress = "127.0.0.1";
@@ -238,40 +242,63 @@ public abstract class AbsAdbConnectionManager implements Closeable {
         synchronized (mLock) {
             AtomicInteger atomicPort = new AtomicInteger(-1);
             AtomicReference<String> atomicHostAddress = new AtomicReference<>(null);
+            AtomicInteger discoveryFailures = new AtomicInteger(0);
+            AtomicReference<String> discoveryError = new AtomicReference<>();
             CountDownLatch resolveHostAndPort = new CountDownLatch(1);
 
-            AdbMdns adbMdnsTcp = new AdbMdns(context, AdbMdns.SERVICE_TYPE_ADB, (hostAddress, port) -> {
-                if (hostAddress != null && port > 0) {
-                    atomicHostAddress.set(hostAddress.getHostAddress());
-                    atomicPort.set(port);
-                    resolveHostAndPort.countDown();
+            AdbMdns.OnAdbDaemonDiscoveredListener tcpListener = new AdbMdns.OnAdbDaemonDiscoveredListener() {
+                @Override public void onPortChanged(java.net.InetAddress hostAddress, int port) {
+                    if (hostAddress != null && port > 0) {
+                        atomicHostAddress.set(hostAddress.getHostAddress());
+                        atomicPort.set(port);
+                        resolveHostAndPort.countDown();
+                    }
                 }
-            });
-            adbMdnsTcp.start();
-
-            AdbMdns adbMdnsTls = new AdbMdns(context, AdbMdns.SERVICE_TYPE_TLS_CONNECT, (hostAddress, port) -> {
-                if (hostAddress != null && port > 0) {
-                    atomicHostAddress.set(hostAddress.getHostAddress());
-                    atomicPort.set(port);
-                    resolveHostAndPort.countDown();
+                @Override public void onDiscoveryFailed(int errorCode) {
+                    discoveryError.set("Android NSD error " + errorCode);
+                    if (discoveryFailures.incrementAndGet() >= 2) resolveHostAndPort.countDown();
                 }
-            });
-            adbMdnsTls.start();
+            };
+            AdbMdns.OnAdbDaemonDiscoveredListener tlsListener = new AdbMdns.OnAdbDaemonDiscoveredListener() {
+                @Override public void onPortChanged(java.net.InetAddress hostAddress, int port) {
+                    if (hostAddress != null && port > 0) {
+                        atomicHostAddress.set(hostAddress.getHostAddress());
+                        atomicPort.set(port);
+                        resolveHostAndPort.countDown();
+                    }
+                }
+                @Override public void onDiscoveryFailed(int errorCode) {
+                    discoveryError.set("Android NSD error " + errorCode);
+                    if (discoveryFailures.incrementAndGet() >= 2) resolveHostAndPort.countDown();
+                }
+            };
+            AdbMdns adbMdnsTcp = new AdbMdns(context, AdbMdns.SERVICE_TYPE_ADB, tcpListener);
+            AdbMdns adbMdnsTls = new AdbMdns(context, AdbMdns.SERVICE_TYPE_TLS_CONNECT, tlsListener);
 
             try {
+                try { adbMdnsTcp.start(); }
+                catch (RuntimeException e) {
+                    discoveryError.set(e.getClass().getSimpleName() + ": " + e.getMessage());
+                    discoveryFailures.incrementAndGet();
+                }
+                try { adbMdnsTls.start(); }
+                catch (RuntimeException e) {
+                    discoveryError.set(e.getClass().getSimpleName() + ": " + e.getMessage());
+                    if (discoveryFailures.incrementAndGet() >= 2) resolveHostAndPort.countDown();
+                }
                 if (!resolveHostAndPort.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
                     throw new InterruptedException("Timed out while trying to find a valid host address and port");
                 }
             } finally {
-                adbMdnsTcp.stop();
-                adbMdnsTls.stop();
+                try { adbMdnsTcp.stop(); }
+                finally { adbMdnsTls.stop(); }
             }
 
             String host = atomicHostAddress.get();
             int port = atomicPort.get();
-
-            if (host == null || port == -1) {
-                throw new IOException("Could not find any valid host address or port");
+            if (host == null || port <= 0) {
+                String reason = discoveryError.get();
+                throw new IOException(reason == null ? "Could not find any valid host address or port" : "mDNS discovery failed: " + reason);
             }
 
             mHostAddress = host;
@@ -292,18 +319,26 @@ public abstract class AbsAdbConnectionManager implements Closeable {
         synchronized (mLock) {
             AtomicInteger atomicPort = new AtomicInteger(-1);
             AtomicReference<String> atomicHostAddress = new AtomicReference<>(null);
+            AtomicReference<String> discoveryError = new AtomicReference<>();
             CountDownLatch resolveHostAndPort = new CountDownLatch(1);
 
-            AdbMdns adbMdns = new AdbMdns(context, serviceType, (hostAddress, port) -> {
-                if (hostAddress != null && port > 0) {
-                    atomicHostAddress.set(hostAddress.getHostAddress());
-                    atomicPort.set(port);
+            AdbMdns adbMdns = new AdbMdns(context, serviceType, new AdbMdns.OnAdbDaemonDiscoveredListener() {
+                @Override public void onPortChanged(java.net.InetAddress hostAddress, int port) {
+                    if (hostAddress != null && port > 0) {
+                        atomicHostAddress.set(hostAddress.getHostAddress());
+                        atomicPort.set(port);
+                        resolveHostAndPort.countDown();
+                    }
+                }
+                @Override public void onDiscoveryFailed(int errorCode) {
+                    discoveryError.set("Android NSD error " + errorCode);
                     resolveHostAndPort.countDown();
                 }
             });
-            adbMdns.start();
 
             try {
+                try { adbMdns.start(); }
+                catch (RuntimeException e) { throw new IOException("mDNS discovery failed: " + e.getMessage(), e); }
                 if (!resolveHostAndPort.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
                     throw new InterruptedException("Timed out while trying to find a valid host address and port");
                 }
@@ -313,9 +348,9 @@ public abstract class AbsAdbConnectionManager implements Closeable {
 
             String host = atomicHostAddress.get();
             int port = atomicPort.get();
-
-            if (host == null || port == -1) {
-                throw new IOException("Could not find any valid host address or port");
+            if (host == null || port <= 0) {
+                String reason = discoveryError.get();
+                throw new IOException(reason == null ? "Could not find any valid host address or port" : "mDNS discovery failed: " + reason);
             }
 
             mHostAddress = host;
@@ -397,6 +432,7 @@ public abstract class AbsAdbConnectionManager implements Closeable {
      * @throws IOException If the underlying socket fails to close
      */
     public void disconnect() throws IOException {
+        cancelPairing();
         synchronized (mLock) {
             if (mAdbConnection != null) {
                 mAdbConnection.close();
@@ -476,28 +512,61 @@ public abstract class AbsAdbConnectionManager implements Closeable {
         return pair(mHostAddress, port, pairingCode);
     }
 
+    /** Current cancellation generation; a PairingSession must retain the value it was created with. */
+    public long pairingEpoch() { return mPairingEpoch.get(); }
+
     /**
      * Pair with an ADB daemon given host address, port number and pairing code.
      *
-     * @param host        Host address to use instead of taking it from the {@link #getHostAddress()}
+     * @param host        Host address to use instead of taking it from {@link #getHostAddress()}
      * @param port        Port number
      * @param pairingCode The six-digit pairing code as string
-     * @return {@code true} if the pairing is successful and {@code false} otherwise.
-     * @throws Exception If pairing failed for some reason.
+     * @return {@code true} if pairing is successful.
+     * @throws Exception If pairing failed or was cancelled.
      */
     @WorkerThread
     @RequiresApi(Build.VERSION_CODES.GINGERBREAD)
     public boolean pair(@NonNull String host, int port, @NonNull String pairingCode) throws Exception {
+        return pair(host, port, pairingCode, mPairingEpoch.get());
+    }
+
+    @WorkerThread
+    @RequiresApi(Build.VERSION_CODES.GINGERBREAD)
+    public boolean pair(@NonNull String host, int port, @NonNull String pairingCode, long expectedEpoch) throws Exception {
+        final long pairingEpoch = expectedEpoch;
         synchronized (mLock) {
+            if (mPairingEpoch.get() != pairingEpoch) throw new IOException("Pairing cancelled.");
             KeyPair keyPair = getAdbKeyPair();
-            try (PairingConnectionCtx pairingClient = new PairingConnectionCtx(Objects.requireNonNull(host), port,
-                    StringCompat.getBytes(Objects.requireNonNull(pairingCode), "UTF-8"), keyPair, getDeviceName())) {
-                // TODO: 5/12/21 Return true/false instead of only exceptions
-                pairingClient.start();
+            byte[] password = StringCompat.getBytes(Objects.requireNonNull(pairingCode), "UTF-8");
+            PairingConnectionCtx client = null;
+            try {
+                final PairingConnectionCtx active = new PairingConnectionCtx(Objects.requireNonNull(host), port, password, keyPair, getDeviceName());
+                client = active;
+                mPairingClient = active;
+                if (mPairingEpoch.get() != pairingEpoch) {
+                    active.close();
+                    throw new IOException("Pairing cancelled.");
+                }
+                try (PairingConnectionCtx pairingClient = active) {
+                    pairingClient.start();
+                }
+                if (mPairingEpoch.get() != pairingEpoch) throw new IOException("Pairing cancelled.");
+                return true;
+            } finally {
+                if (mPairingClient == client) mPairingClient = null;
+                if (client != null) client.close();
+                Arrays.fill(password, (byte) 0);
             }
-            return true;
         }
     }
+
+    /** Interrupt the active pairing socket without waiting for the manager's pairing lock. */
+    public void cancelPairing() {
+        mPairingEpoch.incrementAndGet();
+        PairingConnectionCtx client = mPairingClient;
+        if (client != null) client.close();
+    }
+
 
     /**
      * Close the underlying {@link AdbConnection} and destroy the private key.
@@ -506,6 +575,7 @@ public abstract class AbsAdbConnectionManager implements Closeable {
      */
     @Override
     public void close() throws IOException {
+        cancelPairing();
         try {
             getPrivateKey().destroy();
         } catch (DestroyFailedException | NoSuchMethodError e) {

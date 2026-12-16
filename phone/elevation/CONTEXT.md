@@ -22,3 +22,14 @@ Moved unchanged from Clean-Meridian's Core elevation module (apps/core/android/e
 
 - `sf.timestats.enable`, `sf.timestats.dump` and `sf.timestats.disable` are fixed, no-argument catalog operations. They expose only the documented capture lifecycle; callers cannot supply shell text or flags.
 - `ScriptsTest` includes each operation in the full catalog sample map and shell-syntax validation.
+
+## Pairing lifecycle and secret cleanup
+
+- `PairingSession` is one-shot and owns its mDNS listener; the shared `AdbMdns` owns the Wi-Fi multicast lock for every discovery client and releases it on stop/failure. PairingSession can be cancelled while discovering or while the pairing socket is active.
+- `Elevation` invalidates queued pair requests when the owner cancels, disconnects, forgets or starts a reconnect. `AbsAdbConnectionManager` uses a pairing epoch so a cancellation that arrives before socket registration cannot be lost.
+- `PairingConnectionCtx.close()` is idempotent, closes the raw/TLS sockets and streams, destroys the SPAKE2 context, and wipes the password, TLS exporter, derived key input, SPAKE2 messages and peer-info buffers.
+- `PairingAuthCtx` destroys native contexts when construction fails and wipes Java key/message buffers. The JNI layer cleanses password/message inputs and stack key/message outputs on every return path.
+- `AdbMdns` reports discovery start failures and stops a late-started listener if cancellation won the race.
+- Source-contract regression checks: `node tools/check/test_stations.js phone/elevation` (`pairing-lifecycle-test.js`). Android socket/mDNS behavior still needs a device run.
+
+- The shared ADB manager also observes asynchronous NSD start failures for both TLS-connect and TCP discovery; it only fails early when both routes fail and always stops both listeners in cleanup.
