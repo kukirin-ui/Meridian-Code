@@ -10,6 +10,8 @@ const ok = (v, name, detail) => {
 };
 const read = p => fs.readFileSync(path.resolve(__dirname, p), "utf8");
 const bridge = read("../src/android/java/com/meridian/nullcloud/NcBridge.java");
+const pdf = read("../../../fetch/pdf/src/android/java/com/meridian/nullcloud/NcPdf.java");
+const net = read("../../../fetch/download/src/android/java/com/meridian/nullcloud/NcNet.java");
 const phone = read("../src/android/java/com/meridian/nullcloud/NullPhone.java");
 const shell = read("../src/android/java/meridian/front/nullcloud/NullShell.java");
 const manifest = read("../src/android/AndroidManifest.xml");
