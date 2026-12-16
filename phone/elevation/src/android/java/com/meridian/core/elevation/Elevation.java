@@ -237,13 +237,12 @@ public final class Elevation {
                         notifyState(state, "found " + host + ":" + port);
                     }
                     @Override public void onPaired() {
-                        if (pairingRequests.get() != request) return;
                         clearPairing(active);
                         prefs.edit().putBoolean("paired", true)
                                 .putLong("pairedAt", System.currentTimeMillis()).apply();
                         setState(STATE_PAIRED, "paired");
                         if (cb != null) cb.onResult(true, "paired");
-                        connectAndStart();
+                        if (pairingRequests.get() == request) connectAndStart();
                     }
                     @Override public void onFailed(@NonNull String reason) {
                         if (pairingRequests.get() != request) return;
