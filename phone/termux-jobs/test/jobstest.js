@@ -10,6 +10,18 @@ globalThis.MeridianWork = { available: () => "1", app: () => "parallel", start: 
 globalThis.MeridianBus = { read: (port, id) => (recs[id] ? { data: recs[id] } : null), subscribe: () => () => {} };
 require(path.join(__dirname, "..", "web", "meridian-jobs.js"));
 const J = globalThis.MeridianJobs;
+require(path.join(__dirname, "..", "web", "port-console.js"));
+const C = globalThis.MeridianPortConsole;
+const shell = C.shellScript(8080, "$HOME/a b", "echo ok");
+ok(shell.includes("mkdir -p $HOME/.meridian/ports/8080") && shell.includes("cd '$HOME/a b'") && shell.includes("@@RC $RC"), "phone layer builds a per-port shell session");
+const poll = C.pollScript([{port:8080,page:"home"},{port:8081,page:"build"},{port:8082,page:"state"},{port:8083,page:"home",min:true}], 4, {
+  logPath: p => "$HOME/.meridian/ports/" + p + "/server.log",
+  buildLog: p => p === 8081 ? {state:"$HOME/build.state",log:"$HOME/build.log"} : null,
+  statusScript: () => "echo STATUS"
+});
+ok(poll.includes("@@LOG 8080") && poll.includes("@@BLD 8081") && poll.includes("@@ST") && !poll.includes("@@LOG 8083") && poll.endsWith("@@END"), "phone layer builds live port polling scripts", poll);
+const parsed = C.parsePoll("@@LOG 8080\\nline one\\n@@BLD 8081\\nRUNNING 123 waiting\\nline two\\n@@ST\\nCPU 2\\n@@END");
+ok(parsed.logs["8080"] === "line one" && parsed.builds["8081"] === "RUNNING 123 waiting\\nline two" && parsed.status === "CPU 2", "phone layer parses the console marker protocol", parsed);
 ok(J.ANSWER === 65536 && J.cap(0) === 65536 && J.cap(500) === 500 && J.cap(100000) === 65536 && J.cap("x") === 65536, "the answer ceiling is 65536; a smaller ask stays smaller");
 ok(J.words(JSON.stringify({ choices: [{ message: { content: "<think>hm</think>\nTOOL: map" } }] })) === "TOOL: map" && J.words("plain") === "plain" && J.words("a</think> b") === "b", "an answer's words, without the thinking");
 (async function () {
