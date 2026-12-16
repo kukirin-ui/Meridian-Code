@@ -43,6 +43,9 @@ public final class NcBridge {
     final Page page;
     final ExecutorService pool;
     final Map<String, HttpURLConnection> live = new HashMap<String, HttpURLConnection>();
+    BroadcastReceiver jobReceiver;
+    boolean receiverRegistered;
+    volatile boolean closed;
     String pendingScript;
     boolean pendingBg;
     String pendingJob;
@@ -55,7 +58,7 @@ public final class NcBridge {
         this.pool = pool;
         inst = this;
         try {
-            BroadcastReceiver rx = new BroadcastReceiver() {
+            jobReceiver = new BroadcastReceiver() {
                 public void onReceive(Context c, Intent i) {
                     String id = i.getStringExtra("ncJob");
                     Bundle r = i.getBundleExtra("result");
@@ -70,13 +73,15 @@ public final class NcBridge {
                 }
             };
             IntentFilter f = new IntentFilter(JOB_ACTION);
-            if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(rx, f, 4); else a.registerReceiver(rx, f);
+            if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(jobReceiver, f, 4); else a.registerReceiver(jobReceiver, f);
+            receiverRegistered = true;
         } catch (Throwable ignored) { }
     }
 
     static String q(String s) { return JSONObject.quote(s == null ? "" : s); }
 
     void cb(String fn, String... args) {
+        if (closed) return;
         try {
             StringBuilder sb = new StringBuilder("window.").append(fn).append(" && window.").append(fn).append('(');
             for (int i = 0; i < args.length; i++) { if (i > 0) sb.append(','); sb.append(args[i]); }
@@ -93,7 +98,27 @@ public final class NcBridge {
      * Source: https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html ("Rejected tasks")
      */
     void bg(Runnable job, Runnable busy) {
+        if (closed) return;
         if (!BoundedCalls.start(pool, job)) busy.run();
+    }
+
+    /** Release Activity-owned callbacks and sockets before the shared shell destroys its WebView. */
+    void close() {
+        if (closed) return;
+        closed = true;
+        synchronized (live) {
+            for (HttpURLConnection c : live.values()) {
+                if (c != null) try { c.disconnect(); } catch (Throwable ignored) { }
+            }
+            live.clear();
+        }
+        if (receiverRegistered && jobReceiver != null) {
+            try { a.unregisterReceiver(jobReceiver); } catch (IllegalArgumentException ignored) { }
+            receiverRegistered = false;
+        }
+        pendingScript = null;
+        pendingJob = null;
+        if (inst == this) inst = null;
     }
 
     // ---------------------------------------------------------------- device
@@ -289,7 +314,7 @@ public final class NcBridge {
     /** The shell's activity result. True when the picker was ours. */
     public static boolean onResult(Activity act, int req, int res, Intent data) {
         final NcBridge b = inst;
-        if (b == null || (req != REQ_MODEL && req != REQ_PDF)) return false;
+        if (b == null || b.closed || (req != REQ_MODEL && req != REQ_PDF)) return false;
         final Uri u = (res == -1 && data != null) ? data.getData() : null;
         if (req == REQ_MODEL) {
             JSONObject o = new JSONObject();
@@ -314,7 +339,7 @@ public final class NcBridge {
     /** Also used for PDFs shared into NullCloud. */
     public static void pdfFromUri(final Activity act, final Uri u) {
         final NcBridge b = inst;
-        if (b == null) return;
+        if (b == null || b.closed) return;
         b.bg(new Runnable() { public void run() {
             JSONObject o = new JSONObject();
             try {
@@ -470,7 +495,7 @@ public final class NcBridge {
     /** The shell's permission result for Termux. */
     public static boolean onPerm(Activity act, int req, int[] grants) {
         NcBridge b = inst;
-        if (b == null || req != REQ_TERMUX) return false;
+        if (b == null || b.closed || req != REQ_TERMUX) return false;
         boolean ok = grants != null && grants.length > 0 && grants[0] == 0;
         String s = b.pendingScript, job = b.pendingJob;
         b.pendingScript = null;
