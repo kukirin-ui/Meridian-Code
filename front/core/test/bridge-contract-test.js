@@ -140,10 +140,10 @@ const directCalls = new Set();
 const directStarts = new Set();
 for (const file of corePageFiles) {
   const pageSource = fs.readFileSync(path.resolve(__dirname, "../web/" + file), "utf8");
-  for (const match of pageSource.matchAll(/\\bcall\\(\\s*["']([^"']+)["']/g)) directCalls.add(match[1]);
-  for (const match of pageSource.matchAll(/\\bstart\\(\\s*["']([^"']+)["']/g)) directStarts.add(match[1]);
+  for (const match of pageSource.matchAll(/\bcall\(\s*["']([^"']+)["']/g)) directCalls.add(match[1]);
+  for (const match of pageSource.matchAll(/\bstart\(\s*["']([^"']+)["']/g)) directStarts.add(match[1]);
 }
-const nativeRoutes = new Set([...source.matchAll(/case\\s+"([^"]+)"\\s*:/g)].map((match) => match[1]));
+const nativeRoutes = new Set([...source.matchAll(/case\s+"([^"]+)"\s*:/g)].map((match) => match[1]));
 for (const method of [...directCalls, ...directStarts]) assert(nativeRoutes.has(method), "Core page method has no native route: " + method);
 const longRoutes = section("    static boolean isLong(String m)", "    private final class Bridge");
 for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'), "Core page start target is not classified long-running: " + method);
