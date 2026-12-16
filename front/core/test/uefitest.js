@@ -196,12 +196,36 @@ const st2 = JSON.parse(p.c.MeridianCore.call("aurora", JSON.stringify({ op: "sta
 ok(st2.ok === false && st2.off === true, "while she is off, Core refuses to start her");
 p.c.click("data-au-power", "on");
 ok(/Start listening/.test(p.html()), "On again: she is where she was, nothing starts by itself");
+const bridgeJava = fs.readFileSync(require("path").join(K.root, "front/core/src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
+ok(/"ports\.state"\.equals\(m\)/.test(bridgeJava) && /meridian-core-port-state/.test(bridgeJava) && /portState\.shutdownNow\(\)/.test(bridgeJava), "Core routes model-port probes to their own worker and shuts it down with the Activity");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
 /* Boot must stay scrollable: a failing answer from Core must not make the page redraw itself over and over, and nothing may
    redraw the page while a finger is on it (a redraw replaces the scrolling column and cancels the drag) */
 (async function () {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms || 450));
+  const delayed = page("?mock=1&ready=1");
+  const originalCall = delayed.c.MeridianCore.call, originalStart = delayed.c.MeridianCore.start;
+  let portStateCalls = 0;
+  delayed.c.MeridianCore.call = function (method, args) {
+    if (method === "ports.state") throw new Error("ports.state must not use synchronous call");
+    return originalCall.call(this, method, args);
+  };
+  delayed.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "ports.state") {
+      portStateCalls++;
+      setTimeout(function () { delayed.c[cb](originalCall.call(delayed.c, method, args)); }, 80);
+      return "probe";
+    }
+    return originalStart.call(this, method, args, cb);
+  };
+  delayed.c.coreView("boot");
+  ok(/Checking model ports/.test(delayed.html()) && portStateCalls === 1, "Boot starts the port probe asynchronously without blocking the page");
+  await wait(120);
+  ok(/8080 · main/.test(delayed.html()) && portStateCalls === 1, "Boot draws port results when the asynchronous probe returns without duplicate probes");
+  delayed.c.click("data-ports", "refresh");
+  ok(portStateCalls === 2, "Look again starts a fresh asynchronous port probe");
+  await wait(120);
   const b = page("?mock=1&ready=1"), orig = b.c.MeridianCore.start; let asks = 0;
   b.c.MeridianCore.start = function (method, args, cb) { if (method !== "ports.fit") return orig.call(this, method, args, cb); asks++; setTimeout(function () { b.c[cb](JSON.stringify({ ok: false, why: "Termux did not answer" })); }, 5); };
   b.c.coreView("boot"); await wait(600);
