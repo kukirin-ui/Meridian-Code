@@ -2,7 +2,6 @@
 package com.meridian.core.elevation.pair;
 
 import android.content.Context;
-import android.net.wifi.WifiManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -63,17 +62,9 @@ public final class PairingSession {
         if (duplicate) return;
         try {
             io.execute(() -> {
-            WifiManager.MulticastLock multicastLock = null;
             AdbMdns discovery = null;
             try {
                 if (cancelled) return;
-                WifiManager wifi = (WifiManager) app.getSystemService(Context.WIFI_SERVICE);
-                if (wifi != null) {
-                    multicastLock = wifi.createMulticastLock("MeridianAdbPairing");
-                    multicastLock.setReferenceCounted(false);
-                    multicastLock.acquire();
-                }
-
                 AtomicReference<InetAddress> hostRef = new AtomicReference<>();
                 AtomicInteger portRef = new AtomicInteger(-1);
                 AtomicReference<String> discoveryFailure = new AtomicReference<>();
@@ -132,9 +123,6 @@ public final class PairingSession {
                     }
                 } catch (RuntimeException ignored) { }
                 finally {
-                    try {
-                        if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
-                    } catch (RuntimeException ignored) { }
                     io.shutdown();
                 }
             }
