@@ -4,9 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
@@ -18,34 +18,6 @@ import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 
 public class PinnedProxyTest {
-    @Test public void httpProxyPinsTargetAndPreservesHost() throws Exception {
-        try (ServerSocket target = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
-            final String[] request = { "" };
-            Thread server = new Thread(() -> {
-                try (Socket s = target.accept()) {
-                    BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.ISO_8859_1));
-                    String line = r.readLine();
-                    StringBuilder b = new StringBuilder(line);
-                    while ((line = r.readLine()) != null && !line.isEmpty()) b.append("\n").append(line);
-                    request[0] = b.toString();
-                    OutputStream o = s.getOutputStream();
-                    o.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK".getBytes(StandardCharsets.ISO_8859_1));
-                    o.flush();
-                } catch (Exception e) { throw new RuntimeException(e); }
-            });
-            server.start();
-            URL url = URI.create("http://example.test:" + target.getLocalPort() + "/hello?q=1").toURL();
-            HttpURLConnection c = (HttpURLConnection) url.openConnection(PinnedProxy.start(url,
-                new InetAddress[] { InetAddress.getByName("127.0.0.1") }, 1000, 2000));
-            c.setConnectTimeout(2000); c.setReadTimeout(2000);
-            assertEquals(200, c.getResponseCode());
-            assertEquals("OK", new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
-            c.disconnect(); server.join(2000);
-            assertTrue(request[0].startsWith("GET /hello?q=1 HTTP/1.1"));
-            assertTrue(request[0].contains("Host: example.test:" + target.getLocalPort()));
-        }
-    }
-
     @Test public void connectProxyTunnelsToPinnedTarget() throws Exception {
         try (ServerSocket target = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             Thread server = new Thread(() -> {
@@ -71,6 +43,14 @@ public class PinnedProxyTest {
             }
             server.join(2000);
         }
+    }
+
+    @Test public void rejectsPublicCleartextHttp() throws Exception {
+        URL url = URI.create("http://example.test/").toURL();
+        boolean rejected = false;
+        try { PinnedProxy.start(url, new InetAddress[] { InetAddress.getByName("8.8.8.8") }, 1000, 1000); }
+        catch (IOException expected) { rejected = true; }
+        assertTrue(rejected);
     }
 
     @Test public void rejectsPrivateSharedAndDocumentationAddressRanges() throws Exception {
