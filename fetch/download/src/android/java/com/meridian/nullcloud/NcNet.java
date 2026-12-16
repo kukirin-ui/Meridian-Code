@@ -1,5 +1,7 @@
 package com.meridian.nullcloud;
 
+import com.meridian.port.PinnedHttps;
+
 import android.content.Context;
 
 import java.io.ByteArrayOutputStream;
@@ -38,13 +40,14 @@ final class NcNet {
         boolean local = isLocal(url);
         if (!local && !"https".equalsIgnoreCase(url.getProtocol()))
             throw new java.io.IOException("Public links must use HTTPS; cleartext HTTP is allowed only for loopback.");
-        java.net.Proxy proxy = local ? java.net.Proxy.NO_PROXY
-            : PinnedProxy.start(url, PinnedProxy.resolvePublic(url.getHost()), connectMs, readMs);
-        HttpURLConnection c = (HttpURLConnection) url.openConnection(proxy);
-        c.setConnectTimeout(connectMs);
-        c.setReadTimeout(readMs);
-        c.setInstanceFollowRedirects(false);
-        return c;
+        if (local) {
+            HttpURLConnection c = (HttpURLConnection) url.openConnection(java.net.Proxy.NO_PROXY);
+            c.setConnectTimeout(connectMs);
+            c.setReadTimeout(readMs);
+            c.setInstanceFollowRedirects(false);
+            return c;
+        }
+        return PinnedHttps.open(url, connectMs, readMs);
     }
 
     static String quickGet(String u, int ms) {
@@ -105,10 +108,7 @@ final class NcNet {
     }
 
     /** True only when every DNS result is globally routable. Resolution is repeated and pinned for each request. */
-    static boolean publicHost(String host) {
-        try { PinnedProxy.resolvePublic(host); return true; }
-        catch (Throwable t) { return false; }
-    }
+    static boolean publicHost(String host) { return PinnedHttps.publicHost(host); }
 
     /** GET a public HTTPS page. Follows up to 6 redirects, each checked again. PDFs are saved to the app's cache. */
     static Page get(String start, Context ctx) throws Exception {
