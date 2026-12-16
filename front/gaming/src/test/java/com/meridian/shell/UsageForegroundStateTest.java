@@ -37,4 +37,20 @@ public final class UsageForegroundStateTest {
         state.paused("com.game.a", null);
         assertEquals("com.game.b", state.foreground());
     }
+
+    @Test public void deviceShutdownClearsAllPreviouslyResumedActivities() {
+        UsageForegroundState state = new UsageForegroundState();
+        state.resumed("com.game.a", "A");
+        state.resumed("com.game.b", "B");
+        state.clear();
+        assertEquals("", state.foreground());
+    }
+
+    @Test public void activityCanResumeNormallyAfterShutdownReset() {
+        UsageForegroundState state = new UsageForegroundState();
+        state.resumed("com.game.a", "A");
+        state.clear();
+        state.resumed("com.game.b", "B");
+        assertEquals("com.game.b", state.foreground());
+    }
 }
