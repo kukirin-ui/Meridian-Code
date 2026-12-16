@@ -140,19 +140,7 @@ public class CoreActivity extends Activity {
                 case "roster": return Maintenance.roster(c).toString();
                 case "setup.state": return MeridianSetup.stateJson(c).toString();
                 case "setup.check": return MeridianSetup.check(c).toString();
-                case "termux.connect": {
-                    JSONObject check = MeridianSetup.check(c);
-                    JSONObject steps = check.optJSONObject("state");
-                    boolean connected = false;
-                    org.json.JSONArray list = check.optJSONArray("steps");
-                    if (list != null) for (int i = 0; i < list.length(); i++) {
-                        JSONObject item = list.optJSONObject(i);
-                        if (item != null && "termux".equals(item.optString("id")) && "done".equals(item.optString("state"))) { connected = true; break; }
-                    }
-                    return new JSONObject().put("ok", connected).put("connected", connected)
-                        .put("why", connected ? "" : check.optString("why", "Termux handshake failed"))
-                        .put("checkedAt", System.currentTimeMillis()).toString();
-                }
+                case "termux.connect": return MeridianSetup.connectionCheck(c).toString();
                 case "setup.removeOld": return MeridianSetup.removeOld(c, a.optString("path")).toString();
                 case "setup.permit": runOnUiThread(() -> requestPermissions(new String[] { "com.termux.permission.RUN_COMMAND" }, 41)); return "{\"ok\":true}";
                 case "setup.run": MeridianSetup.tick(c, false); return MeridianSetup.stateJson(c).toString();
