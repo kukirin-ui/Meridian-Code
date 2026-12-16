@@ -282,9 +282,13 @@ public final class PairingConnectionCtx implements Closeable {
     private boolean doExchangePeerInfo() throws IOException {
         PairingAuthCtx auth = auth();
         ByteBuffer buffer = ByteBuffer.allocate(PeerInfo.MAX_PEER_INFO_SIZE).order(ByteOrder.BIG_ENDIAN);
-        mPeerInfo.writeTo(buffer);
-        byte[] outBuffer = auth.encrypt(buffer.array());
-        Arrays.fill(buffer.array(), (byte) 0);
+        byte[] outBuffer;
+        try {
+            mPeerInfo.writeTo(buffer);
+            outBuffer = auth.encrypt(buffer.array());
+        } finally {
+            Arrays.fill(buffer.array(), (byte) 0);
+        }
         if (outBuffer == null) {
             Log.e(TAG, "Failed to encrypt peer info");
             return false;
