@@ -45,6 +45,8 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
     "only content-provider URIs with an authority are accepted; file paths are not reinterpreted");
   ok(/new ChatShare\(act, m\.page, files\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")) && /share\.deliver\(\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")),
     "Chat's shell delivers a share at start and when Chat is already open");
+  ok(/for \(Uri u : take\) files\.readShared\(u\)/.test(j) && !/new Thread\(/.test(j), "shared attachments are handed directly to the bounded FilesBridge queue");
+  ok(/destroy\(Activity act, WebView web\)[^{]*\{[^}]*files\.close\(\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")), "Chat closes FilesBridge when its shell is destroyed");
   ok(/MeridianShare\.ready\(\)/.test(read("front/chat/web/chat-main.js")) && /ev\.type === "share-text"/.test(read("front/chat/web/chat-main.js")), "the page asks for the share once it is ready");
   for (const app of ["chat", "parallel", "gaming", "nullcloud", "core"])
     ok(!/READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE|READ_MEDIA_/.test(read("front/" + app + "/src/android/AndroidManifest.xml")), app + " asks for no broad storage permission");
