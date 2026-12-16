@@ -29,6 +29,28 @@ A fresh branch was created directly from the then-current `integration-audited` 
 - The active Advanced Mode category now has the only `tabindex="0"`; category buttons expose `aria-selected` and `aria-controls`, and the content panel has a matching `role="tabpanel"` and label.
 - Left/Right navigation no longer steals arrow keys from inputs, textareas, selects, contenteditable elements or textbox-role controls. Shared sub-tabs keep their own arrow-key behavior. When a top-level category tab itself is focused, navigation restores focus to the newly selected category after redraw. Mouse/touch activation also restores focus.
 
+## Route and control coverage
+
+| Route / surface | Status | Evidence / notes |
+|---|---|---|
+| EZ overview and Advanced Mode grouped navigation | Implemented | Nine current categories; stable selected-tab semantics and labelled panel. |
+| Main: Overview, Look, About | Implemented | Existing page routes retained; staged look changes are saved or discarded through Save & Exit. |
+| Device: Platform, Monitor | Implemented | Uses Core profile and telemetry contracts; no frontend hardware probing added. |
+| Models: Model ports / Boot | Implemented | Existing CoreModels module owns model actions, fit checks, download, trash/restore and Undo. |
+| Health: Health, Survival | Implemented | Existing health state/repair and Survival routes remain in place. |
+| Knowledge | Implemented | Uses the existing shared Mind/Knowledge page capability; no local Core knowledge store added. |
+| Apps | Implemented | Existing Core app registry/state route retained. |
+| Theme: Suite theme / Theme Studio | Implemented | Core editor delegates to the existing shared Theme Engine; publish remains staged until Save & Exit. |
+| Voice: Aurora | Implemented | Existing Aurora state and controls retained. |
+| System: Termux, Setup, Upkeep, Learning | Implemented | Existing Core bridge methods and asynchronous setup/upkeep actions retained. |
+| System: Network | Repaired; native handoff pending | Frontend now uses asynchronous `start("net.probe")`, pending/error/result states and retry. Agent 01 still needs to classify `net.probe` in `CoreActivity.isLong()`. |
+| System: Security | Implemented | Existing Elevation/pairing state and actions retained; shared pairing lifecycle findings remain with Agent 01/Agent 11. |
+| Save & Exit | Repaired | Failed Health-mode/theme operations remain pending for retry; independent look saves still persist. |
+| Clipboard Copy | Repaired | Async Clipboard API, legacy WebView fallback, cleanup and truthful failure feedback. |
+| Keyboard/focus accessibility | Repaired | Roving top-level tabs, editor-safe arrow keys, focus restoration, F7/F10 and visible focus rings. |
+
+No Core-owned route was removed. The blocked items are external to this frontend patch: native `net.probe` long-operation classification, exact-current-branch station execution, Android compilation and physical-device/WebView validation.
+
 ## Save, Discard and Undo
 
 - Save & Exit now retains a failed `health.mode` update or failed `MeridianTheme.publish` operation in the pending list for retry. A thrown Theme Engine publisher exception is also caught and reported instead of escaping the save handler.
