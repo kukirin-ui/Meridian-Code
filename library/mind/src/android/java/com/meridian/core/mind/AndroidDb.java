@@ -16,6 +16,7 @@ import java.util.concurrent.Callable;
 import meridian.kernel.db.Db;
 import meridian.kernel.db.Pool;
 import meridian.library.mind.Split;
+import meridian.library.mind.WalCheckpoint;
 
 /**
  * Core's knowledge on the phone (2026-12-13): four databases, each with its owner (library/mind Split: learning, fixes,
@@ -94,38 +95,58 @@ public final class AndroidDb implements Db {
         return new Pool<>(name, rank, w, readers, RUN);
     }
 
-    /** the old file split into four, once; any failure leaves the old file in use and the new files gone */
+    /** Split without ever moving the only recoverable copy of the legacy database. */
     private static String split(Context app) {
-        File old = app.getDatabasePath(Split.OLD), dir = old.getParentFile(), done = new File(dir, DONE);
-        if (done.exists()) return "split";
-        if (!old.exists()) {
-            if (new File(dir, BACKUP).exists() || new File(dir, Split.file(Split.KNOWLEDGE)).exists()) return "split";
-            write(done, "fresh");
-            return "fresh";
+        File old = app.getDatabasePath(Split.OLD), dir = old.getParentFile();
+        File done = new File(dir, DONE), backup = new File(dir, BACKUP);
+        if (done.exists()) {
+            String state = read(done);
+            if ("fresh".equals(state)) return "fresh";
+            if (state.startsWith("split") && targetsHealthy(dir)) return "split";
+            /* A marker is not proof that all four files survived. Rebuild from a surviving source. */
+            done.delete();
         }
         try {
+            if (!old.exists() && backup.exists()) copyFile(backup, old);
+            if (!old.exists()) {
+                boolean otherSplitFile = false;
+                for (String name : Split.NAMES) otherSplitFile |= new File(dir, Split.file(name)).exists();
+                if (otherSplitFile) throw new IllegalStateException("legacy source and its backup are missing");
+                if (!writeMarker(done, "fresh")) throw new IllegalStateException("could not save the fresh-database marker");
+                return "fresh";
+            }
+
+            /* Checkpoint and close before copying; the source remains at its original path throughout migration. */
             SQLiteConnection o = DRIVER.open(old.getPath());
-            try { step(o, "PRAGMA wal_checkpoint(TRUNCATE)"); } finally { o.close(); }
+            try {
+                WalCheckpoint.verify(rows(o, "PRAGMA wal_checkpoint(TRUNCATE)"), "legacy database");
+                List<Map<String, Object>> check = rows(o, "PRAGMA quick_check");
+                if (check.isEmpty() || !"ok".equals(String.valueOf(check.get(0).values().iterator().next())))
+                    throw new IllegalStateException("legacy database failed quick_check: " + check);
+            } finally { o.close(); }
+
             StringBuilder note = new StringBuilder();
             for (String name : Split.NAMES) {
-                File f = new File(dir, Split.file(name));
-                drop(f);
-                SQLiteConnection c = DRIVER.open(f.getPath());
+                File target = new File(dir, Split.file(name));
+                drop(target);
+                SQLiteConnection db = DRIVER.open(target.getPath());
                 try {
-                    step(c, "PRAGMA journal_mode=WAL");
-                    Map<String, Long> counts = Split.copy(one(c), old.getPath(), name);
-                    long rows = 0; for (long v : counts.values()) rows += v;
-                    note.append(name).append(' ').append(rows).append(" rows; ");
-                    step(c, "PRAGMA wal_checkpoint(TRUNCATE)");
-                    List<Map<String, Object>> ok = rows(c, "PRAGMA quick_check");
-                    if (ok.isEmpty() || !"ok".equals(String.valueOf(ok.get(0).values().iterator().next()))) throw new IllegalStateException(name + ": quick_check " + ok);
-                } finally { c.close(); }
+                    step(db, "PRAGMA journal_mode=WAL");
+                    Map<String, Long> counts = Split.copy(one(db), old.getPath(), name);
+                    long rowsCopied = 0;
+                    for (long n : counts.values()) rowsCopied += n;
+                    note.append(name).append(' ').append(rowsCopied).append(" rows; ");
+                    WalCheckpoint.verify(rows(db, "PRAGMA wal_checkpoint(TRUNCATE)"), name);
+                    List<Map<String, Object>> check = rows(db, "PRAGMA quick_check");
+                    if (check.isEmpty() || !"ok".equals(String.valueOf(check.get(0).values().iterator().next())))
+                        throw new IllegalStateException(name + ": quick_check " + check);
+                } finally { db.close(); }
             }
-            for (String ext : new String[] { "", "-wal", "-shm" }) {
-                File a = new File(dir, Split.OLD + ext);
-                if (a.exists() && !a.renameTo(new File(dir, BACKUP + ext))) throw new IllegalStateException("could not keep the old file as " + BACKUP + ext);
-            }
-            write(done, note.toString());
+
+            /* Backup is a durable copy, not a sequence of renames that can strand the only source midway. */
+            copyFile(old, backup);
+            if (!targetsHealthy(dir)) throw new IllegalStateException("one or more split databases failed final verification");
+            if (!writeMarker(done, "split\n" + note)) throw new IllegalStateException("could not commit the split marker");
             return "split";
         } catch (Throwable e) {
             for (String name : Split.NAMES) drop(new File(dir, Split.file(name)));
@@ -133,9 +154,63 @@ public final class AndroidDb implements Db {
         }
     }
 
-    private static void drop(File f) { for (String ext : new String[] { "", "-wal", "-shm", "-journal" }) { File x = new File(f.getPath() + ext); if (x.exists()) x.delete(); } }
-    private static void write(File f, String text) {
-        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (Exception ignored) { }
+    private static boolean targetsHealthy(File dir) {
+        for (String name : Split.NAMES) {
+            File file = new File(dir, Split.file(name));
+            if (!file.isFile() || file.length() == 0) return false;
+            SQLiteConnection db = null;
+            try {
+                db = DRIVER.open(file.getPath());
+                List<Map<String, Object>> check = rows(db, "PRAGMA quick_check");
+                if (check.isEmpty() || !"ok".equals(String.valueOf(check.get(0).values().iterator().next()))) return false;
+            } catch (Throwable bad) { return false; }
+            finally { if (db != null) try { db.close(); } catch (Throwable ignored) { } }
+        }
+        return true;
+    }
+
+    private static void copyFile(File source, File target) throws java.io.IOException {
+        File temp = new File(target.getPath() + ".tmp");
+        try (java.io.FileInputStream in = new java.io.FileInputStream(source);
+             java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
+            byte[] buffer = new byte[32768];
+            int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            out.getFD().sync();
+        } catch (java.io.IOException e) {
+            temp.delete();
+            throw e;
+        }
+        if (target.exists() && !target.delete()) { temp.delete(); throw new java.io.IOException("could not replace " + target); }
+        if (!temp.renameTo(target)) { temp.delete(); throw new java.io.IOException("could not install " + target); }
+    }
+
+    private static boolean writeMarker(File marker, String value) {
+        File temp = new File(marker.getPath() + ".tmp");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
+            out.write(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.getFD().sync();
+        } catch (Exception e) { temp.delete(); return false; }
+        if (marker.exists() && !marker.delete()) { temp.delete(); return false; }
+        if (!temp.renameTo(marker)) { temp.delete(); return false; }
+        return true;
+    }
+
+    private static String read(File file) {
+        try {
+            byte[] b = new byte[(int) Math.min(file.length(), 4096)];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+                int n = in.read(b);
+                return n <= 0 ? "" : new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8).trim();
+            }
+        } catch (Exception e) { return ""; }
+    }
+
+    private static void drop(File f) {
+        for (String ext : new String[] { "", "-wal", "-shm", "-journal" }) {
+            File x = new File(f.getPath() + ext);
+            if (x.exists()) x.delete();
+        }
     }
 
     /** a Db over one connection, for the split (one thread) */
