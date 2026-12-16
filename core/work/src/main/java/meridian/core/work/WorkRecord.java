@@ -17,7 +17,7 @@ public final class WorkRecord {
     private WorkRecord() { }
 
     public static final int ERR = 4000, WHY = 400, TRIED = 80, MAX_TEXT = 120000;
-    private static final String TRUNCATED = "Response exceeded the 120000-character output limit; text was truncated.";
+    public static final String TRUNCATED = "Response exceeded the 120000-character output limit; text was truncated.";
 
     public static String json(String state, String kind, String text, int code, String err, long ms, long at, Map<String, Object> gate, Map<String, Object> route) {
         Map<String, Object> o = new LinkedHashMap<>();
