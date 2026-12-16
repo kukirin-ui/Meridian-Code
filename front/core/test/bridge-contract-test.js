@@ -94,4 +94,43 @@ assert(opener.includes("catch (Exception e)"), "Aurora opener must handle a host
 assert(manifest.includes("android.permission.BIND_QUICK_SETTINGS_TILE"), "tile service must be protected by BIND_QUICK_SETTINGS_TILE");
 assert(manifest.includes("android:name=\"com.meridian.core.AuroraOpen\""), "manifest must declare AuroraOpen");
 
-console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle and notification-delivery checks, generated widget port, widget PendingIntent lifecycle, Aurora host routing, and Quick Settings tile security)");
+
+/* Composition root and cross-station contracts: verify Core consumes the owners rather than cloning them. */
+const coreApp = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/CoreApp.java"), "utf8");
+assert(coreApp.includes("attachBaseContext(Context base)") && coreApp.includes("wire(this);"), "Core composition must be wired before providers are used");
+assert(coreApp.includes('step("LedgerApi.install"') && coreApp.includes('step("MindApi') === false, "Core must install the existing Trust Ledger before dependent parts");
+assert(coreApp.includes('FamilyDataProvider.extend("mind."') && coreApp.includes("MindApi.handle(app, method, x, caller)"), "Core must route Mind methods to the existing Mind owner");
+assert(coreApp.includes('MirrorApi.rows("cards"') && coreApp.includes('MirrorApi.text("trust"'), "Core mirror must read existing cards and Trust Ledger sources");
+assert(coreApp.includes("MemoryGovernor.init(this)") && coreApp.includes("Caretaker.schedule(this)"), "Core onCreate must initialize the existing memory and caretaker services");
+
+const setup = fs.readFileSync(path.resolve(__dirname, "../../../update/setup/src/android/java/com/meridian/core/setup/MeridianSetup.java"), "utf8");
+assert(setup.includes('jobDoc(c, "termux-connect-", "echo MERIDIAN_OK", 45_000, false)'), "Termux connect must use the bounded real RUN_COMMAND handshake");
+assert(setup.includes("if (!permitted(c))") && setup.includes('contains("MERIDIAN_OK")'), "Termux permission alone must not count as a successful connection");
+assert(setup.includes('putExtra("kind", "termux")') && setup.includes('putExtra("stream", stream)'), "setup jobs must use Core WorkService rather than a second Termux runner");
+
+const termuxRunner = fs.readFileSync(path.resolve(__dirname, "../../../core/work/src/android/java/com/meridian/core/work/TermuxRunner.java"), "utf8");
+assert(termuxRunner.includes("RunCommand.ACTION") && termuxRunner.includes("RunCommand.PATH") && termuxRunner.includes("RunCommand.ARGUMENTS"), "TermuxRunner must use the shared RUN_COMMAND contract");
+assert(termuxRunner.includes('"com.termux.RUN_COMMAND_PENDING_INTENT"') && termuxRunner.includes("PendingIntent.FLAG_MUTABLE"), "Termux result PendingIntent must permit Termux to return its result");
+const termuxDone = fs.readFileSync(path.resolve(__dirname, "../../../core/work/src/android/java/com/meridian/core/work/TermuxDone.java"), "utf8");
+assert(termuxDone.includes("RunCommand.RESULT") && termuxDone.includes("RunCommand.RESULT_LONG") && termuxDone.includes("RunCommand.read"), "TermuxDone must decode both documented result bundles");
+assert(termuxDone.includes('WorkService.put(c, app, id, ran ? "done" : "error"'), "Termux results must return through Core's existing work record");
+
+const elevationService = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/ElevationService.java"), "utf8");
+assert(elevationService.includes('checkCallingOrSelfPermission("com.meridian.permission.ELEVATION")'), "Elevation Binder calls must enforce the signature permission");
+assert(elevationService.includes("Binder.getCallingUid() != android.os.Process.myUid()"), "raw runCommand must be restricted to Core's own UID");
+assert(elevationService.includes("runOp(") && elevationService.includes("runConfirmed("), "family clients must use typed or explicitly confirmed operations");
+const elevation = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/Elevation.java"), "utf8");
+assert(elevation.includes("new PairingSession(app, manager)") && elevation.includes("session.pairWithCode(code, 30_000L"), "Elevation must delegate wireless pairing to the existing session");
+const pairingSession = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/pair/PairingSession.java"), "utf8");
+assert(pairingSession.includes('code.matches("\\\\d{6}")') && pairingSession.includes("AdbMdns.SERVICE_TYPE_TLS_PAIRING"), "pairing must validate the six-digit code and discover the pairing service");
+assert(pairingSession.includes("discovery.start()") && pairingSession.includes("discovery.stop()") && pairingSession.includes("manager.pair(hostStr, port, code)"), "pairing must use mDNS discovery and the existing ADB pairing manager");
+const pairingAuth = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/io/github/muntashirakon/adb/PairingAuthCtx.java"), "utf8");
+assert(pairingAuth.includes("new Spake2Context") && pairingAuth.includes("mSpake2Ctx.destroy()") && pairingAuth.includes("Arrays.fill(mSecretKey"), "SPAKE2 context and derived secret are destroyed on normal pairing cleanup");
+const spake = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/crypto/Spake2Context.java"), "utf8");
+assert(spake.includes('System.loadLibrary("meridian_spake2")') && spake.includes("nativeFree(handle)") && spake.includes("handle = 0"), "SPAKE2 JNI handle must be released and invalidated");
+const nativeSpake = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/cpp/spake2_jni.cpp"), "utf8");
+assert(nativeSpake.includes("SPAKE2_generate_msg") && nativeSpake.includes("SPAKE2_process_msg") && nativeSpake.includes("OPENSSL_cleanse(key"), "native SPAKE2 must use BoringSSL and cleanse the derived key buffer");
+const pairingConnection = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/io/github/muntashirakon/adb/PairingConnectionCtx.java"), "utf8");
+assert(pairingConnection.includes("mPairingAuthCtx.destroy()"), "ADB pairing connection must destroy the SPAKE2 context on connection cleanup");
+
+console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle and notification-delivery checks, generated widget port, widget PendingIntent lifecycle, Aurora routing, Core composition, Termux RUN_COMMAND, Elevation Binder and SPAKE2 security)");
