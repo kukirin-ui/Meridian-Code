@@ -1,6 +1,5 @@
 package meridian.front.shell;
 
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
@@ -60,7 +59,14 @@ public final class OriginMove {
         public String hash() {
             try {
                 MessageDigest d = MessageDigest.getInstance("SHA-256");
-                byte[] h = d.digest((identity() + '|' + value.length() + ':' + value).getBytes(StandardCharsets.UTF_8));
+                String text = identity() + '|' + value.length() + ':' + value;
+                /* Hash UTF-16 code units directly: UTF-8's default replacement would collide distinct lone surrogates. */
+                for (int i = 0; i < text.length(); i++) {
+                    char c = text.charAt(i);
+                    d.update((byte) (c >>> 8));
+                    d.update((byte) c);
+                }
+                byte[] h = d.digest();
                 StringBuilder b = new StringBuilder(64);
                 for (byte x : h) b.append(Character.forDigit((x >> 4) & 15, 16)).append(Character.forDigit(x & 15, 16));
                 return b.toString();
