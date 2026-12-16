@@ -121,7 +121,12 @@ public final class GamingPhone {
                 });
             }, "bench-card-save");
             saveWorker = worker;
-            worker.start();
+            try { worker.start(); }
+            catch (RuntimeException e) {
+                saveWorker = null;
+                savePending.set(false);
+                if (!stopped.get() && web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(\\\"fail\\\")", null);
+            }
             return;
         }
         savePending.set(false);
@@ -309,6 +314,7 @@ public final class GamingPhone {
             try {
                 if (!stopped.get() && !Thread.currentThread().isInterrupted()) bench.run(k, ms, limit);
             } catch (Exception e) {
+                bench.abort.set(true);
                 android.util.Log.w("front.gaming", "the native benchmark worker did not finish normally", e);
             } finally {
                 benchBusy.set(false);
