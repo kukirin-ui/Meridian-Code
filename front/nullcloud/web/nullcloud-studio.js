@@ -592,8 +592,9 @@
       var r = list.shift(); if (!r || run.stop) return Promise.resolve();
       note("Reading " + r.title + "…");
       return get(r.url).then(function (p) {
-        if (p.status >= 200 && p.status < 300 && !/pdf/.test(p.type || "")) { var page = extract(p.text, p.url || r.url); if (page.text.length > 40) { keep(page, p.url || r.url, topic, {}); return; } }
-        r.pending = false; r.unread = true; save(); note("Could not read " + r.url + " (" + (p.error || "HTTP " + p.status) + ").");
+        if (p.status >= 200 && p.status < 300 && !p.truncated && !p.incomplete && !/pdf/.test(p.type || "")) { var page = extract(p.text, p.url || r.url); if (page.text.length > 40) { keep(page, p.url || r.url, topic, {}); return; } }
+        r.pending = false; r.unread = true; save();
+        note(p.truncated || p.incomplete ? "Incomplete download, not kept: " + r.url : "Could not read " + r.url + " (" + (p.error || "HTTP " + p.status) + ").");
       }).then(one);
     }
     return one();
