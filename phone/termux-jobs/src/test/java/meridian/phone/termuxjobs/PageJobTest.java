@@ -122,16 +122,40 @@ public final class PageJobTest {
         assertTrue(PageJob.visible("ls 'a'").contains("printf -- %s 'ls '\\''a'\\''' > \"$HOME/.meridian/open.sh\""));
     }
 
-    @Test public void theKillScriptStopsTheJobAndItsChildren() throws Exception {
+    @Test public void theKillScriptStopsTheOwnedProcessTreeAndRejectsStalePidFiles() throws Exception {
         assumeTrue(new File("/bin/bash").canExecute());
-        Path home = Files.createTempDirectory("tjhome"); Files.createDirectories(home.resolve(".meridian"));
-        Process p = new ProcessBuilder("bash", "-c", "sleep 300 & wait").redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-        Thread.sleep(300);
-        Files.writeString(home.resolve(".meridian/pid"), String.valueOf(p.pid()));
-        String[] r = bash(PageJob.KILL, home);
-        assertEquals("0", r[1]); assertTrue(p.waitFor(5, TimeUnit.SECONDS));
+        Path home = Files.createTempDirectory("tjhome");
+        Path meridian = Files.createDirectories(home.resolve(".meridian"));
+        Path command = meridian.resolve("cmd.sh");
+        Path childPidFile = meridian.resolve("child.pid");
+        String childScript = "sleep 300 & echo $! > " + childPidFile + "; wait";
+        Files.writeString(command, "bash -c " + PageJob.quote(childScript) + " & wait\n");
+        Process parent = new ProcessBuilder("bash", command.toString()).start();
+        long until = System.currentTimeMillis() + 3000L;
+        while (!Files.exists(childPidFile) && System.currentTimeMillis() < until) Thread.sleep(25L);
+        assertTrue("nested child started", Files.exists(childPidFile));
+        long childPid = Long.parseLong(Files.readString(childPidFile).trim());
+        Files.writeString(meridian.resolve("pid"), String.valueOf(parent.pid()));
+        String[] result = bash(PageJob.KILL, home);
+        assertEquals("0", result[1]);
+        assertTrue(parent.waitFor(5, TimeUnit.SECONDS));
+        Path childProc = java.nio.file.Paths.get("/proc/" + childPid);
+        long childUntil = System.currentTimeMillis() + 5000L;
+        while (Files.exists(childProc) && System.currentTimeMillis() < childUntil) Thread.sleep(50L);
+        assertFalse("grandchild process must also be gone", Files.exists(childProc));
+
+        Process unrelated = new ProcessBuilder("sleep", "300").start();
+        try {
+            Files.writeString(meridian.resolve("pid"), String.valueOf(unrelated.pid()));
+            bash(PageJob.KILL, home);
+            assertTrue("a stale pid file must not kill an unrelated process", unrelated.isAlive());
+        } finally {
+            unrelated.destroy();
+            unrelated.waitFor(2, TimeUnit.SECONDS);
+        }
         assertEquals("0", bash(PageJob.KILL, Files.createTempDirectory("tjhome"))[1]);
     }
+
     @Test public void ownerScopedJobsCannotBeStoppedByAnotherPage() {
         PageJob j = new PageJob();
         int lab = j.begin("lab-kit");
