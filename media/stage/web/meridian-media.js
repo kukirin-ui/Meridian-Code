@@ -229,7 +229,12 @@
     if (kind === "svg" || kind === "svg-bad") return "Tool: MeridianSandbox.run. The checker looks for one svg and no script.";
     return "Not JavaScript or SVG, so it was not checked.";
   }
-  function coreAsk(user, system, onRunning) {
+  function cancelJob(id) {
+    var J = W.MeridianJobs;
+    if (!id || !J || typeof J.cancel !== "function") return false;
+    try { J.cancel(String(id)); return true; } catch (e) { return false; }
+  }
+  function coreAsk(user, system, onRunning, onStart, onEnd) {
     var J = W.MeridianJobs;
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
     var capN = typeof J.cap === "function" ? J.cap() : 65536;   /* the family ceiling (meridian-jobs.js); the model stops sooner when done */
@@ -238,7 +243,7 @@
       { role: "user", content: String(user || "") }
     ]};
     var told = false;
-    return J.model("media", "/v1/chat/completions", body, { prefix: "md", onProgress: function () { if (told || !onRunning) return; told = true; onRunning(); } }).then(function (r) {
+    return J.model("media", "/v1/chat/completions", body, { prefix: "md", onStart: onStart, onEnd: onEnd, onProgress: function () { if (told || !onRunning) return; told = true; onRunning(); } }).then(function (r) {
       if (!r || !r.ok) return { ok: false, why: String((r && r.err) || "The model did not answer").slice(0, 200) };
       var text = textOf(r.text);
       return text.trim() ? { ok: true, text: text } : { ok: false, why: "The model sent an empty answer" };
@@ -252,9 +257,10 @@
     wk.tell(20, skill && skill.unknown ? "No named card matched. " + skill.id + " " + skill.title + " is the card for a kind this list does not name." : skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + "." : skill ? "Graphics card " + skill.id + " matched. Its text is not on this page." : "No graphics card matched this question.");
     wk.tell(40, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
     var asked;
-    try { asked = hooks.model ? hooks.model(q, skill) : coreAsk(q + skillBlock(q, skill), "Answer in plain words. If a graphics card is attached, use it and name its id. Do not claim a file or a picture was made. If you do not know, say so.", function () { wk.tell(40, "Core's media job is running. No text yet."); }); }
+    try { asked = hooks.model ? hooks.model(q, skill) : coreAsk(q + skillBlock(q, skill), "Answer in plain words. If a graphics card is attached, use it and name its id. Do not claim a file or a picture was made. If you do not know, say so.", function () { wk.tell(40, "Core's media job is running. No text yet."); }, function (id) { if (hooks.onJobStart) hooks.onJobStart(id); }, function (id) { if (hooks.onJobEnd) hooks.onJobEnd(id); }); }
     catch (e) { asked = { ok: false, why: "No model answered" }; }
     return Promise.resolve(asked).then(function (ans) {
+      if (typeof hooks.cancelled === "function" && hooks.cancelled()) { wk.tell(100, "Stopped.", false); return { ok: false, why: "Stopped.", skill: skill, work: wk.log }; }
       ans = ans || {};
       if (!ans.ok) { wk.tell(100, ans.why || "No answer.", false); return { ok: false, why: ans.why || "No answer.", skill: skill, work: wk.log }; }
       var text = String(ans.text || "");
@@ -362,12 +368,15 @@
     if (KINDS.indexOf(kind) < 0) return Promise.resolve({ ok: false, why: "not a media kind" });
     hooks = hooks || {};
     var wk = workStart(hooks, (NAMES[kind] || kind) + ": " + String(ask || "").slice(0, 120));
+    function stopped() { try { return typeof hooks.cancelled === "function" && hooks.cancelled(); } catch (e) { return false; } }
+    function stoppedResult(cards) { wk.tell(100, "Stopped.", false); return { ok: false, why: "Stopped.", steps: steps, cards: cards || [], work: wk.log }; }
     var sc = parse(kind, ask), steps = [{ name: "Task", note: sc.partial
       ? "The stage does not know this sentence. It draws only a word it knows. The model is asked for the source."
       : "Kind " + NAMES[kind] + ". The stage can draw the words it was given." }];
     wk.tell(15, "Task. Kind " + (NAMES[kind] || kind) + ".");
     wk.tell(20, "Looking up cards. " + treeTool(hooks));
     return packOf(ask, hooks).then(function (got) {
+      if (stopped()) return { stopped: true, result: stoppedResult(got.cards) };
       steps.push({ name: "Knowledge tree", note: treeNote(got) });
       wk.tell(35, treeNote(got));
       var skill = skillFor(ask);
@@ -375,10 +384,11 @@
       wk.tell(45, skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + ". Its text goes with the task." : skill ? "Graphics card " + skill.id + " matched, but its text is not on this page." : "No graphics card matched this task.");
       wk.tell(50, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
       var asked;
-      try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards), "", function () { wk.tell(50, "Core's media job is running. No text yet."); }); }
+      try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards), "", function () { wk.tell(50, "Core's media job is running. No text yet."); }, function (id) { if (hooks.onJobStart) hooks.onJobStart(id); }, function (id) { if (hooks.onJobEnd) hooks.onJobEnd(id); }); }
       catch (e) { asked = { ok: false, why: "No model answered" }; }
-      return Promise.resolve(asked).then(function (ans) { return { cards: got.cards, ans: ans || { ok: false, why: "No model answered" } }; }, function () { return { cards: got.cards, ans: { ok: false, why: "No model answered" } }; });
+      return Promise.resolve(asked).then(function (ans) { return stopped() ? { stopped: true, result: stoppedResult(got.cards) } : { cards: got.cards, ans: ans || { ok: false, why: "No model answered" } }; }, function () { return stopped() ? { stopped: true, result: stoppedResult(got.cards) } : { cards: got.cards, ans: { ok: false, why: "No model answered" } }; });
     }).then(function (got) {
+      if (got && got.stopped) return got.result;
       var ans = got.ans || {}, reply = ans.ok ? splitReply(ans.text) : null;
       wk.tell(65, ans.ok ? "The answer came back." : (ans.why || "No answer."));
       if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered." + (skillFor(ask) ? " Graphics card " + skillFor(ask).id + "." : "") + " The code is shown." });
@@ -404,7 +414,7 @@
           wk.tell(88, "The renderer said: " + trouble + " Asking the model once more with those words. " + (hooks.model ? "The caller is answering." : "Tool: MeridianJobs.model, job media."));
           var fix = "\n\nYour last SCENE could not be painted as given. The renderer said: " + trouble + "\nReply again in the same three parts. Use only the listed ops and fields.";
           var a2;
-          try { a2 = hooks.model ? hooks.model(ask, got.cards, { repair: trouble }) : coreAsk(promptFor(kind, ask, got.cards) + fix, ""); } catch (e) { a2 = { ok: false, why: "No model answered" }; }
+          try { a2 = hooks.model ? hooks.model(ask, got.cards, { repair: trouble }) : coreAsk(promptFor(kind, ask, got.cards) + fix, "", null, function (id) { if (hooks.onJobStart) hooks.onJobStart(id); }, function (id) { if (hooks.onJobEnd) hooks.onJobEnd(id); }); } catch (e) { a2 = { ok: false, why: "No model answered" }; }
           return Promise.resolve(a2).then(function (r2) {
             var w2 = r2 && r2.ok ? takeScene(r2.text) : null, t2 = sceneTrouble(w2);
             if (w2 && w2.scene && !t2) { steps.push({ name: "Repair", note: "The renderer refused the first scene (" + trouble + "). The model's second scene paints cleanly and is used." }); return w2; }
@@ -413,6 +423,7 @@
           }, function () { return sceneWrap; });
         })() : Promise.resolve(sceneWrap);
         return again.then(function (sceneWrap) {
+          if (stopped()) return stoppedResult(got.cards);
           if (sceneWrap && sceneWrap.scene) {
             var painted = W.MeridianRender.render(sceneWrap.scene);
             if (painted.ok) {
@@ -463,7 +474,7 @@
     h += '<div class="tools" data-media-demos>' + DEMOS.map(function (d) { return '<button type="button" class="ghost" data-media-demo="' + d.name + '">' + d.name + "</button>"; }).join("") + "</div>";
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
     h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
-    h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><button type="button" class="ghost" data-media-diagram="1">Diagram</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
+    h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-stop="1" hidden>Stop</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><button type="button" class="ghost" data-media-diagram="1">Diagram</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
     h += '<textarea data-media-q rows="2" placeholder="Ask about the picture, the light, the edit" aria-label="A question"></textarea>';
     h += '<div class="tools"><button type="button" class="ghost" data-media-question="1">Ask</button></div><p data-media-answer></p>';
     h += '<i class="phbar" data-media-bar style="height:4px;border-radius:2px;background:rgba(127,127,127,.25);overflow:hidden;display:block;margin:8px 0"><b data-media-pct style="display:block;height:100%;width:0%;background:currentColor;opacity:.6"></b></i>';
@@ -616,6 +627,7 @@
     });
     Array.prototype.forEach.call(box.querySelectorAll("[data-media-demo]"), function (b) {
       b.onclick = function () {
+        if (activeRun) return;
         var name = b.getAttribute("data-media-demo"), d = null, i, R = W.MeridianRender, join = box.querySelector("[data-media-join]");
         for (i = 0; i < DEMOS.length; i++) if (DEMOS[i].name === name) d = DEMOS[i];
         if (!d || !R || typeof R.render !== "function") return;
@@ -631,13 +643,57 @@
         show(box, pic);
       };
     });
-    var seq = 0;
+    var seq = 0, activeRun = null;
+    var stopButton = box.querySelector("[data-media-stop]");
+    function updateStop() {
+      if (!stopButton) return;
+      var visible = !!(activeRun && (activeRun.waitingForModel || activeRun.jobId));
+      stopButton.hidden = !visible;
+      stopButton.disabled = !!(activeRun && activeRun.cancelled);
+      stopButton.textContent = activeRun && activeRun.cancelled ? "Stopping…" : "Stop";
+    }
+    function beginRun() {
+      if (activeRun) return null;
+      activeRun = { jobId: null, cancelled: false, waitingForModel: true };
+      updateStop();
+      return activeRun;
+    }
+    function onJobStart(run, id) {
+      if (activeRun !== run || run.cancelled) { cancelJob(id); return; }
+      run.waitingForModel = false;
+      run.jobId = id;
+      updateStop();
+    }
+    function onJobEnd(run, id) {
+      if (run.jobId === id) run.jobId = null;
+      run.waitingForModel = false;
+      updateStop();
+    }
+    function finishRun(run) {
+      if (activeRun === run) activeRun = null;
+      updateStop();
+    }
+    if (stopButton) stopButton.onclick = function () {
+      if (!activeRun || activeRun.cancelled) return;
+      activeRun.cancelled = true;
+      if (activeRun.jobId) cancelJob(activeRun.jobId);
+      updateStop();
+      var note = box.querySelector("[data-media-note]");
+      if (note) note.textContent = "Stopping the active Core media job…";
+    };
     var go = box.querySelector("[data-media-go]");
     if (go) go.onclick = function () {
+      var run = beginRun();
+      if (!run) return;
       var n = ++seq, ask = (box.querySelector("[data-media-ask]") || {}).value || "", note = box.querySelector("[data-media-note]");
       if (note) note.textContent = "Working.";
       showWork(box, [{ pct: 15, line: "Task. Kind " + (NAMES[kind] || kind) + "." }]);
-      solve(kind, ask, { work: function (row, log) { showWork(box, log); } }).then(function (r) { if (n === seq) show(box, r); });
+      solve(kind, ask, {
+        work: function (row, log) { showWork(box, log); },
+        cancelled: function () { return run.cancelled; },
+        onJobStart: function (id) { onJobStart(run, id); },
+        onJobEnd: function (id) { onJobEnd(run, id); }
+      }).then(function (r) { if (activeRun !== run) return; finishRun(run); if (n === seq) show(box, r); });
     };
     var play = box.querySelector("[data-media-play]");
     if (play) play.onclick = function () {
@@ -654,6 +710,7 @@
     if (join) join.onclick = function () { box.__join = !box.__join; join.setAttribute("aria-pressed", box.__join ? "true" : "false"); if (box.__media) show(box, box.__media); };
     var file = box.querySelector("[data-media-file]");
     if (file) file.onchange = function () {
+      if (activeRun) return;
       var f = file.files && file.files[0]; if (!f) return;
       showWork(box, [{ pct: 10, line: "Reading " + f.name + "." }]);
       var reader = new W.FileReader();
@@ -662,9 +719,18 @@
     };
     var question = box.querySelector("[data-media-question]");
     if (question) question.onclick = function () {
+      var run = beginRun();
+      if (!run) return;
       var q = (box.querySelector("[data-media-q]") || {}).value || "", ans = box.querySelector("[data-media-answer]");
       if (ans) ans.textContent = "Asking.";
-      ask(photoLine(box.__photo) + q, { work: function (row, log) { showWork(box, log); } }).then(function (r) {
+      ask(photoLine(box.__photo) + q, {
+        work: function (row, log) { showWork(box, log); },
+        cancelled: function () { return run.cancelled; },
+        onJobStart: function (id) { onJobStart(run, id); },
+        onJobEnd: function (id) { onJobEnd(run, id); }
+      }).then(function (r) {
+        if (activeRun !== run) return;
+        finishRun(run);
         if (!ans) return;
         if (!r || !r.ok) { ans.textContent = r && r.why ? r.why : "No answer."; return; }
         ans.textContent = (r.skill ? r.skill.id + " · " + r.skill.title + "\n" : "") + r.answer;
@@ -679,5 +745,5 @@
     };
   }
 
-  W.MeridianMedia = { make: make, solve: solve, ask: ask, skillFor: skillFor, ready: function () { return DEMOS; }, colourOf: colourOf, photoLine: photoLine, openFile: openFile, html: html, wire: wire, KINDS: KINDS };
+  W.MeridianMedia = { make: make, solve: solve, ask: ask, cancel: cancelJob, skillFor: skillFor, ready: function () { return DEMOS; }, colourOf: colourOf, photoLine: photoLine, openFile: openFile, html: html, wire: wire, KINDS: KINDS };
 })(typeof window === "undefined" ? globalThis : window);
