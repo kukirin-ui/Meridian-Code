@@ -38,7 +38,7 @@ The main page is front/gaming/web/index.html; the Smart Gaming helper is front/g
 - No estimated FPS, frame times, temperature samples or benchmark scores are presented as measured data.
 - CPU load missing from the probe is rendered as unavailable (—), not 0%.
 - Missing thermal/clock samples stay null and render as —; export charts omit missing temperature samples.
-- The configured benchmark heat guard fails closed when its temperature sample is unavailable.
+- The configured benchmark heat guard compares the hottest reported thermal zone (not a cross-zone average) and fails closed on missing, malformed, or throwing sensor reads.
 - WebGL FPS is named explicitly and disclosed as WebView rendering throughput, not a native GPU compute score.
 - Throttle Forecast is derived from recorded history and must remain identified as a forecast.
 
