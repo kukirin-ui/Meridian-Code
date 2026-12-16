@@ -41,6 +41,32 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
     && check.verification === "not_performed" && check.supportVerified === false,
     "citation structure is checked without claiming semantic source verification");
 
+  /* Stop while pending web-pane sources are being read: planning must not continue into the model. */
+  n.run("NcStudio.setMode('ACTIVE')");
+  n.run("NcStudio.add({url:'https://example.com/pending',title:'Pending source'})");
+  const pendingRead = n.run("NcStudio.plan('pending source','report')");
+  const readId = n.run("__pending");
+  n.run("NcStudio.stop()");
+  const readStopped = await pendingRead;
+  ok(!!readId && readStopped && readStopped.ok === false && /Stopped/.test(readStopped.why || ""),
+    "Stop during pending-source reading prevents Write planning from continuing");
+  
+  /* A model callback that arrives after Stop must not create a successful draft. */
+  n.run(`window.MeridianMind = {
+    available: function () { return true; },
+    query: function () { return { hits: [{ title: "Source", url: "https://example.org/source", text: "A sufficiently long source paragraph describing the subject and its relevant details for a research report." }] }; }
+  };
+  window.pickRoute = function () { return { ctx: 8192 }; };
+  window.llmStream = function () { return new Promise(function (resolve) { window.__resolveLLM = resolve; }); };`);
+  const planning = n.run("NcStudio.plan('late model response','report')");
+  n.run("NcStudio.stop()");
+  n.run("__resolveLLM({ok:true,text:'## A plan: details'})");
+  const planStopped = await planning;
+  const studioState = n.run("NcStudio.state()");
+  ok(planStopped && planStopped.ok === false && /Stopped/.test(planStopped.why || "")
+    && studioState.draft === null && studioState.running === false,
+    "late successful model response cannot publish a draft after Stop");
+
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })().catch(function (e) { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });
