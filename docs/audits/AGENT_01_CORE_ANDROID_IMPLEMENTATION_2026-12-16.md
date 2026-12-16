@@ -10,6 +10,7 @@
 This focused change is limited to the Core-owned Android host and its station test:
 
 - `front/core/src/android/java/com/meridian/core/CoreActivity.java`
+- `front/core/src/android/java/com/meridian/core/PairNotify.java`
 - `front/core/test/bridge-contract-test.js`
 
 No shared capability module, port contract, database, provider, or other app was modified.
@@ -17,6 +18,11 @@ No shared capability module, port contract, database, provider, or other app was
 ## Verified finding and repair
 
 The `MeridianCore` JavaScript interface accepts method names, JSON argument strings, and callback names from the WebView. Before this change, the bridge had no explicit size bound for method/argument strings, and the callback validation had no maximum length. The theme route had its own payload limit, but the general bridge parsed the supplied JSON before any global input-size check.
+
+Two additional minimum-SDK compatibility defects were found during the Android source audit:
+
+- `PairNotify` used the API 33 three-argument `Context.registerReceiver` overload unconditionally, although Core declares minSdk 26. On Android 8–12 this can fail with a missing-method linkage error, leaving the RemoteInput pairing flow without a registered receiver. Registration now uses `RECEIVER_NOT_EXPORTED` on API 33+ and the older four-argument overload protected by Core's signature-level `com.meridian.permission.CORE` permission on API 26–32. A registration failure is logged and surfaced to the owner rather than silently proceeding.
+- `core.info` called `PackageInfo.getLongVersionCode()` unconditionally, although that method was added in API 28. It now uses the long accessor on API 28+ and the legacy `versionCode` field on API 26–27.
 
 The Core-owned bridge now:
 
@@ -40,11 +46,13 @@ Core continues to allow local file access because the current asset-loading path
 - argument bounds are applied before JSON parsing;
 - asynchronous validation failures are returned through the callback;
 - callback payloads remain JSON-string escaped;
-- all intended WebView hardening settings remain enabled.
+- all intended WebView hardening settings remain enabled;
+- package-version access remains compatible with API 26–27;
+- pairing receiver registration selects the correct API overload and keeps the pre-33 receiver behind the signature permission.
 
 ## Validation boundary
 
-The repository's Node test runner and Android build could not be executed in this session because there is no local Git checkout / Android build toolchain attached to this execution environment. I independently executed the 20 source-contract assertions represented by the new test against the branch's fetched Java and test files; all 20 passed. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
+The repository's Node test runner and Android build could not be executed in this session because there is no local Git checkout / Android build toolchain attached to this execution environment. I independently executed 24 source-contract assertions against the branch's fetched Java and test files; all 24 passed. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
 
 The next local validation should run:
 
