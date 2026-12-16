@@ -94,7 +94,7 @@ public final class PairingSession {
                 if (cancelled) return;
                 String failed = discoveryFailure.get();
                 if (failed != null) {
-                    fail(cb, "pairing discovery failed: " + failed);
+                    fail("pairing discovery failed: " + failed);
                     return;
                 }
                 if (!found || hostRef.get() == null || portRef.get() <= 0) {
@@ -109,7 +109,7 @@ public final class PairingSession {
                 if (cancelled) return;
                 manager.pair(host, port, code, pairingEpoch);
                 if (cancelled) return;
-                succeed(cb);
+                succeed();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 if (!cancelled) fail(cb, "pairing interrupted");
@@ -152,14 +152,14 @@ public final class PairingSession {
         io.shutdownNow();
     }
 
-    private void fail(@NonNull Callback cb, @NonNull String reason) {
+    private void fail(@NonNull String reason) {
         synchronized (lifecycleLock) {
             if (cancelled || !terminal.compareAndSet(false, true)) return;
             terminalFailure = reason;
         }
     }
 
-    private void succeed(@NonNull Callback cb) {
+    private void succeed() {
         synchronized (lifecycleLock) {
             if (cancelled || !terminal.compareAndSet(false, true)) return;
             paired = true;
