@@ -20,7 +20,7 @@ ok(a.run(`chatCall("t-sum", 2, 3)`) === 5, "a filled slot is called with its arg
 ok(/nothing fills the page's slot t-none/.test(a.run(`(function () { try { chatCall("t-none"); } catch (e) { return e.message; } })()`)), "an empty slot throws, naming it");
 ok(["send", "brief", "rescue"].every((s) => a.run(`typeof chatSlots[${JSON.stringify(s)}]`) === "function"), "Chat's own page fills send, brief and rescue at start-up");
 /* the seats come from the bus's table */
-ok(J("MAIN_PORT") === 8080 && J("rolePort('helper', 0)") === J("ROLES.helper.port") && J("rolePort('no-such-role', 4242)") === 4242, "a role's port is the table's, the fallback only for a role it does not name", J("ROLES.helper.port"));
+ok(J("MAIN_PORT") === 8080 && J("rolePort('helper', 0)") === J("ROLES.helper.port") && J("rolePort('judge')") === J("ROLES.judge.port") && J("ROLES.judge.port") === 8082 && J("rolePort('no-such-role', 4242)") === 4242, "main/helper use server names, Chat's judge resolves through the router's format seat, and fallback is only for unknown roles", J("ROLES.judge.port"));
 /* the model list: embedding models and rerankers never chat */
 a.run(`X.mesh = Object.assign({}, X.mesh || {}, { dir: "/m", models: [{ id: "a", name: "Qwen3.5-4B", file: "q.gguf" }, { id: "e", name: "bge-m3 embedding", file: "bge-m3-embedding.gguf" }, { id: "r", name: "x", file: "jina-reranker.gguf" }, { id: "b", name: "Gemma", file: "g.gguf" }] });`);
 ok(J("meshModels().map(function (m) { return m.id; })").join() === "a,b", "embedding models and rerankers are not chat models");
