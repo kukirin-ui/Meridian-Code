@@ -52,6 +52,12 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 - Legacy-note migration now uses repeatable entry IDs and marks migration complete only after the new library state is saved, so a quota failure does not permanently skip migration.
 - This is NullCloud's local Library frontend/storage code; no shared storage implementation was changed.
 
+## Write pending-source completeness
+
+- Pending pages added from the Read/web pane were extracted and kept without checking the native response's `truncated`/`incomplete` flags. A partial response could therefore be saved as a normal SOURCE document.
+- Pending-source ingestion now rejects truncated or incomplete responses, marks the entry unread, and keeps it out of the Write source set. The user can retry the source rather than receiving a false complete-source state.
+- Added a regression test that supplies a successful-but-truncated native response and verifies it is not kept or offered to Write.
+
 ## Write source availability finding and fix
 
 - The research list intentionally persists metadata rather than extracted page bodies. After an app restart (or when a pending web-pane read failed), a local entry could still be selected by Write with an empty body; the prompt packer could then fall back to its title and allow the model to cite a source it had not actually read.
