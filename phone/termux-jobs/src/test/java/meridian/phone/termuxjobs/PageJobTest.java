@@ -138,6 +138,7 @@ public final class PageJobTest {
         assertTrue(j.owns("lab-kit", lab));
         assertFalse(j.owns("parallel", lab));
         assertFalse(j.stopped(lab, "parallel"));
+        assertFalse(j.stopped(lab, "legacy"));
         assertTrue(j.owns("lab-kit", lab));
         assertTrue(j.stopped(lab, "lab-kit"));
         assertFalse(j.owns("lab-kit", lab));
