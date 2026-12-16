@@ -54,7 +54,24 @@ function meshModels() { return ((X.mesh && X.mesh.models) || []).filter(function
    (the Framework below), from ~/.meridian/ports/<port>/start.sh, which Chat writes with every model job. */
 /* 3.0.30 the servers come from the one table (docs/ports.json models, MeridianBus.models()): Chat starts its helper and judge
    on the ports named there; any model size (the owner's choice, no limit) */
-function rolePort(name, fallback) { try { const m = window.MeridianBus && MeridianBus.models(); const p = m && Object.keys(m.servers).find(function (k) { return m.servers[k].owner === "chat" && m.servers[k].name === name; }); return p ? Number(p) : fallback; } catch (e) { return fallback; } }
+function rolePort(name, fallback) {
+  try {
+    const m = window.MeridianBus && MeridianBus.models();
+    const servers = m && m.servers || {};
+    const serverPort = Object.keys(servers).find(function (k) {
+      return servers[k].owner === "chat" && servers[k].name === name;
+    });
+    if (serverPort) return Number(serverPort);
+    /* Chat's judge is the router's format seat. The router's judge job belongs to Fixer/Forge review. */
+    const routeName = name === "judge" ? "format" : name;
+    const job = m && m.jobs && m.jobs[routeName];
+    if (job && job.kind === "seat" && Array.isArray(job.ports) && job.ports.length === 1) {
+      const port = Number(job.ports[0]), seat = servers[String(port)];
+      if (Number.isInteger(port) && port >= 1024 && port <= 65535 && seat && seat.owner === "chat") return port;
+    }
+  } catch (e) { }
+  return fallback === undefined ? -1 : fallback;
+}
 function pipeState() {
   if (!X.pipe || typeof X.pipe !== "object") X.pipe = {};
   const p = X.pipe;
@@ -70,11 +87,11 @@ function fixerModel() { const p = pipeState(); return pipeModel(p.fixer) || pipe
 function roleModel(r) { const m = pipeModel(pipeState()[r]), f = fixerModel(), spec = ROLES[r]; return m && !m.missing && spec && !(f && f.id === m.id) ? m : null; }
 /* Termux's home folder: models live in ~/models unless the person picks another folder */
 const TERMUX_HOME = "/data/data/com.termux/files/home", TERMUX_MODELS = TERMUX_HOME + "/models";
-/* 2.6.7: the model that answers (and fixes) listens on 8080; the pipeline's reader is a second llama-server on 8081 */
-const MAIN_PORT = 8080;
+/* The main seat and role seats are resolved from the generated server/job topology; no numeric port copy lives here. */
+const MAIN_PORT = rolePort("main");
 /* 3.0.32 Free RAM: background apps are stopped one by one, but never the Meridian family (its pages and Core's work keep
    running), Termux (the models) or the keyboard. "am kill-all" also ended the family's own pages in the background. */
-const ROLES = { helper: { port: rolePort("helper", 8081), log: "~/.meridian/llama-helper.log", title: "Helper · classify and help · any size", n: 2 }, judge: { port: rolePort("judge", 8082), log: "~/.meridian/llama-judge.log", title: "Judge · format and judge · any size", n: 3 } };
+const ROLES = { helper: { port: rolePort("helper"), log: "~/.meridian/llama-helper.log", title: "Helper · classify and help · any size", n: 2 }, judge: { port: rolePort("judge"), log: "~/.meridian/llama-judge.log", title: "Judge · format and judge · any size", n: 3 } };
 const ROLE_KEYS = ["helper", "judge"];
 /* one removal at a time. The list changes only after every server of that model has stopped. */
 var meshDropId = "";
