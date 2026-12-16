@@ -2,7 +2,7 @@
 
 Labs: Parallel's place for testing Android on this phone.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: -
 
 ## Files
 
@@ -17,3 +17,9 @@ failure to the Fixer.
 - `web/meridian-labs-library.js`
 - `web/meridian-labs-runner.js`
 - `web/meridian-labs.js`
+
+## Long-running Android kit jobs
+
+- Kit install, five-app build and backup run as foreground Termux jobs, not detached `setsid` processes.
+- When Core is available, `MeridianJobs.run/wait/cancel` owns the job id and its six-hour limit. Without Core, the existing `MeridianPhone.startJob/jobStatus/cancelJob` TermuxBridge one-slot fallback owns it.
+- The Lab page stores only the active job id/type for reconnecting its own view. It does not create another scheduler, PID registry or shell process-group manager.
