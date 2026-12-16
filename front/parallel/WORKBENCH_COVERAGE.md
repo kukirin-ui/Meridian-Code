@@ -9,7 +9,7 @@ This is a source-based inventory of the Parallel composition root and its shared
 | Home (home) | Workbench landing and navigation | Parallel navigation state and shared shell/theme capabilities |
 | Console (console) | Termux command entry, output, history and job controls | Parallel command/job bridge; shared Termux job service; command status is based on reported exit state |
 | Files (files) | Browse and operate on project/device files | File operations through the phone/file and Termux bridge; modifying operations remain subject to the existing approval path |
-| Planner (plan) | Plan/work-item workspace | Parallel-owned presentation and navigation; shared project/code tools are separate station assets |
+| Planner (plan) | Plan/work-item workspace | `planGoal` builds local/library/online plans; `startAgent` runs steps sequentially through `exec`; failed steps can use the existing Fixer recipe; preflight uses read-only `MeridianDiag.probeScript` checks. A Stop plan control now cancels the active shared job and prevents later steps from starting |
 | Diagnose / Fixer (diagnose) | Evidence intake, diagnostic ladder, repair and rollback | fixer/flow + fixer/mbd; repair execution through the existing execution bridge; verification determines repair verdict |
 | Debugger (debug) | Source inspection, breakpoints, stepping, pause/stop and one-shot run | fixer/trace-debug engine and shared job open/poll/cancel/drop bridge |
 | Labs (labs, plus lab internal view) | Lab modules, Android/lab runners and knowledge | lab/lab, lab/android, lab/vm |
@@ -37,11 +37,15 @@ The page also contains setup, support, settings, build, and lab internal view st
 - Debugger sessions are watched for app navigation and Core loss. The source documents that live stepping needs Meridian Core; without Core, the Debugger falls back to one-command-at-a-time / one-shot operation.
 - Debugger operations include explicit time limits and cleanup paths for lost or stopped sessions.
 - Console/job state uses reported exit codes; a missing exit code is not treated as success (covered by the existing jobexittest.js test).
+- Coder's Generator/Forge exposes Stop controls through its owning code/Forge APIs; the code engine has a cancel path for live jobs. Debugger sessions have explicit stop, idle and per-action time limits.
+- Media's `MeridianMedia.wire` has no Stop control for a model-backed solve or question. Its `coreAsk` calls `MeridianJobs.model` without an `onStart` job-id callback or cancel handle; the shared job service therefore falls back to its 900-second default timeout. The owner is `media/stage`, so this is recorded as integration debt rather than patched in Parallel.
+- Labs' `kitStart` starts detached `setsid` build/install/backup jobs and `kitWatch` only schedules a one-shot log refresh; no Stop/cancel action is exposed for those long-running jobs. The owner is `lab/lab`, so this is recorded as integration debt rather than patched in Parallel.
+- Media's file picker advertises `.blend`, but `openBytes` treats a `blend` result as unsupported. This input-filter/reader mismatch belongs to `media/stage`.
 - Source contains explicitly labelled future/coming-soon catalogue entries. These are roadmap entries, not evidence that the underlying capability is currently implemented.
 
 ## Focused regression
 
-front/parallel/test/fixerundostate-test.js checks the rollback state transition in the Parallel UI source. The check is designed for the existing station test runner:
+`front/parallel/test/fixerundostate-test.js` checks Fixer rollback state, retry visibility, and busy/replay guards. `front/parallel/test/plancancel-test.js` checks the Plan cancellation lifecycle and UI binding. Both are designed for the existing station test runner:
 
     node tools/check/test_stations.js front/parallel
 
@@ -55,7 +59,7 @@ front/parallel/test/fixerundostate-test.js checks the rollback state transition 
 ## Validation boundary
 
 - Source-level inspection performed against the working branch and integration-audited.
-- Ran `node --check` on the committed rollback regression test: passed. Ran the committed test script in a temporary local fixture using the exact `dgUndo` function and Undo-rendering condition extracted from the branch: all 13 assertions passed.
+- Ran `node --check` on both committed regression test files: passed. Ran the Fixer test in a temporary local fixture using the exact `dgUndo` function and Undo-rendering condition extracted from the branch: all 13 assertions passed. Ran the Plan cancellation test in a temporary local fixture containing the exact Plan cancellation/handler source fragments: all 12 assertions passed.
 - Checked all 110 normal `include` + `www` asset mappings in `assets.json` against the repository tree: all 110 target paths exist. The `lazy` entry intentionally maps a script name to its HTML loader and is not a direct file path.
 - The full Node station runner was not run: a local Git checkout could not be obtained because this container has no DNS/network access to GitHub, and the supplied `Gazda` source archive was not present (only the Agent 08 instruction file was mounted). The focused test ran against a temporary fixture; this is not a substitute for the full station runner. No hosted CI was requested or relied upon.
 - Android/WebView and Termux hardware validation was not run because no Android device runtime is attached to this execution environment.
