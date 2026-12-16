@@ -227,14 +227,18 @@ public final class PairingConnectionCtx implements Closeable {
                 .order(ByteOrder.BIG_ENDIAN);
         header.writeTo(buffer);
 
-        mOutputStream.write(buffer.array());
-        mOutputStream.write(payload);
+        DataOutputStream output = mOutputStream;
+        if (output == null) throw new IOException("Pairing output stream is closed.");
+        output.write(buffer.array());
+        output.write(payload);
     }
 
     @Nullable
     private PairingPacketHeader readHeader() throws IOException {
         byte[] bytes = new byte[PairingPacketHeader.PAIRING_PACKET_HEADER_SIZE];
-        mInputStream.readFully(bytes);
+        DataInputStream input = mInputStream;
+        if (input == null) throw new IOException("Pairing input stream is closed.");
+        input.readFully(bytes);
         ByteBuffer buffer = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
         return PairingPacketHeader.readFrom(buffer);
     }
