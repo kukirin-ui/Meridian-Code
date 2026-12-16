@@ -34,25 +34,19 @@ public final class GamingBench {
         status = abort.get() ? "aborted" : "done";
     }
 
-    /** A missing, malformed, or unreadable thermal set is unsafe for a heat-limited run. */
+    /** Unknown thermal state is unsafe for a heat-limited run. */
     boolean tooHot(float heatC) {
-        return thermalLimitReached(thermalZones(), heatC);
-    }
-
-    /** Package-visible for deterministic policy tests without reading device sysfs. */
-    static boolean thermalLimitReached(JSONArray zones, float heatC) {
-        if (Float.isNaN(heatC) || Float.isInfinite(heatC) || zones == null) return true;
-        double hottest = Double.NEGATIVE_INFINITY;
-        boolean known = false;
+        JSONArray zones = thermalZones();
+        double[] readings = new double[zones.length()];
+        int count = 0;
         for (int i = 0; i < zones.length(); i++) {
             JSONObject zone = zones.optJSONObject(i);
             if (zone == null) continue;
             double value = zone.optDouble("c", Double.NaN);
             if (Double.isNaN(value) || Double.isInfinite(value)) continue;
-            known = true;
-            if (value > hottest) hottest = value;
+            readings[count++] = value;
         }
-        return !known || hottest >= heatC;
+        return ThermalLimit.reached(Arrays.copyOf(readings, count), heatC);
     }
 
     /** MainActivity.R: up to 24 thermal_zone entries, {name, c}, millidegrees become °C, one decimal. */
