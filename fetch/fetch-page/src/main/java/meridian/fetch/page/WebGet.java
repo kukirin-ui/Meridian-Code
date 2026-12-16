@@ -24,6 +24,7 @@ public final class WebGet {
 
     private static String get(String url, String header, String value, String[] allowed, boolean pinned) {
         if (url == null) return "ERR no url";
+        if (url.length() > 2048) return "ERR url too long";
         String current = url;
         for (int hop = 0; hop <= 5; hop++) {
             boolean ok = false;
@@ -46,6 +47,7 @@ public final class WebGet {
                     c.disconnect(); c = null;
                     if (location == null || hop == 5) return "ERR too many redirects";
                     current = u.toURI().resolve(location).toString();
+                    if (current.length() > 2048) return "ERR url too long";
                     continue;
                 }
                 if (code >= 400) return "ERR HTTP " + code;
