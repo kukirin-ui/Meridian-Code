@@ -8,4 +8,5 @@ Meridian Parallel is the Android workbench app. Its page composes the Console, F
 - `web/assets.json` maps shipped assets to their owning stations. Edit the owner file, not a copied/generated asset.
 - Fixer diagnosis and repair use `fixer/flow`; code generation and Forge use `fixer/code`; Reproduce and Recipes use `fixer/repro`; debugger behavior uses `fixer/trace-debug`; Android tests use `lab/android` and `lab/lab`; media uses `media/stage`; project-agent behavior uses `agent/coder`.
 - Termux execution is mediated by the phone bridge and shared job services. Keep explicit user confirmation for commands that can modify the device or project.
+- Sequential Planner runs expose Stop plan and cancel only their active shared job; cancellation blocks queued steps, delayed confirmation callbacks, automatic Fix and verification from starting afterward.
 - Run the station checks with `node tools/check/test_stations.js front/parallel` and the repository-wide checks before integration.
