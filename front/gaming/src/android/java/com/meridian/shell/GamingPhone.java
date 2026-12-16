@@ -16,6 +16,7 @@ import java.net.URL;
 import java.util.Locale;
 import io.nayuki.qrcodegen.QrCode;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 import meridian.front.shell.Links;
 import meridian.hardware.killer.KillerAndroid;
 import meridian.phone.apps.AppsBridge;
@@ -47,7 +48,15 @@ public final class GamingPhone {
     final SpeedRunGate speedRuns = new SpeedRunGate();
     volatile Thread speedWorker;
     final GamingBench bench = new GamingBench();
-    volatile boolean benchBusy;
+    final AtomicBoolean benchBusy = new AtomicBoolean(false);
+    volatile Thread benchWorker;
+    volatile Thread saveWorker;
+    volatile Thread downloadsWorker;
+    final AtomicReference<OutputStream> saveOutput = new AtomicReference<OutputStream>();
+    final AtomicReference<HttpURLConnection> downloadsConnection = new AtomicReference<HttpURLConnection>();
+    final AtomicBoolean downloadsBusy = new AtomicBoolean(false);
+    final AtomicBoolean savePending = new AtomicBoolean(false);
+    final AtomicBoolean stopped = new AtomicBoolean(false);
     JSONObject benchCard;
     static final int SAVE_BENCH = 0x1c86;
 
@@ -59,30 +68,71 @@ public final class GamingPhone {
         this.read = new PhoneRead(act);
     }
 
-    public void stop() { stopSpeed(); }
+    /** Stop every worker owned by this bridge before its Activity/WebView is released. */
+    public void stop() {
+        if (!stopped.compareAndSet(false, true)) return;
+        stopSpeed();
+        bench.abort.set(true);
+        bench.result = null;
+        bench.status = "aborted";
+        Thread bw = benchWorker;
+        if (bw != null) bw.interrupt();
+        Thread sw = saveWorker;
+        if (sw != null) sw.interrupt();
+        OutputStream out = saveOutput.getAndSet(null);
+        if (out != null) try { out.close(); } catch (Exception ignored) { }
+        HttpURLConnection connection = downloadsConnection.getAndSet(null);
+        if (connection != null) connection.disconnect();
+        Thread dw = downloadsWorker;
+        if (dw != null) dw.interrupt();
+        benchCard = null;
+        savePending.set(false);
+    }
 
     public void result(int request, int result, Intent data) {
-        if (request != SAVE_BENCH) return;
+        if (request != SAVE_BENCH || stopped.get()) return;
         JSONObject card = benchCard;
         benchCard = null;
         if (result == Activity.RESULT_OK && data != null && data.getData() != null && card != null) {
             final android.net.Uri uri = data.getData();
             final JSONObject kept = card;
-            new Thread(() -> {
+            Thread worker = new Thread(() -> {
                 String state = "fail";
+                OutputStream out = null;
                 try {
-                    OutputStream out = act.getContentResolver().openOutputStream(uri);
-                    try {
-                        out.write(Base64.decode(kept.optString("b64"), 0));
-                    } finally { if (out != null) out.close(); }
+                    if (stopped.get() || Thread.currentThread().isInterrupted()) return;
+                    out = act.getContentResolver().openOutputStream(uri);
+                    if (out == null) throw new java.io.IOException("The selected document could not be opened.");
+                    saveOutput.set(out);
+                    if (stopped.get() || Thread.currentThread().isInterrupted()) return;
+                    out.write(Base64.decode(kept.optString("b64"), 0));
+                    if (stopped.get() || Thread.currentThread().isInterrupted()) return;
                     state = "saved";
                 } catch (Exception e) { state = "fail"; }
+                finally {
+                    if (out != null) {
+                        saveOutput.compareAndSet(out, null);
+                        try { out.close(); } catch (Exception ignored) { }
+                    }
+                    if (saveWorker == Thread.currentThread()) saveWorker = null;
+                    savePending.set(false);
+                }
                 final String s = state;
-                act.runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(" + JSONObject.quote(s) + ")", null); });
-            }).start();
+                if (!stopped.get()) act.runOnUiThread(() -> {
+                    if (!stopped.get() && web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(" + JSONObject.quote(s) + ")", null);
+                });
+            }, "bench-card-save");
+            saveWorker = worker;
+            try { worker.start(); }
+            catch (RuntimeException e) {
+                saveWorker = null;
+                savePending.set(false);
+                if (!stopped.get() && web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(" + JSONObject.quote("fail") + ")", null);
+            }
             return;
         }
-        if (web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(\"cancel\")", null);
+        savePending.set(false);
+        if (!stopped.get() && web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(\"cancel\")", null);
     }
 
     @JavascriptInterface public boolean appInstalled(String pkg) { return apps.appInstalled(pkg); }
@@ -255,22 +305,44 @@ public final class GamingPhone {
 
     /** d + E. Duration is clamped to 1s..60s. Heat at or under 0 becomes 45 °C, which is what the old method did. */
     @JavascriptInterface public String benchNativeStart(String kind, int n, float heat) {
-        if (benchBusy) return "busy";
+        if (stopped.get()) return "stopped";
         if (kind == null) kind = "";
         if (!"cpu1".equals(kind) && !"cpuN".equals(kind) && !"ram".equals(kind)) return "bad";
+        if (!benchBusy.compareAndSet(false, true)) return "busy";
         final String k = kind;
         final long ms = Math.max(1000, Math.min(60000, n));
         final float limit = heat > 0 ? heat : 45f;
-        benchBusy = true;
-        new Thread(() -> {
-            try { bench.run(k, ms, limit); }
-            catch (Exception e) { }
-            finally { benchBusy = false; }
-        }, "bench-native").start();
-        return "started";
+        Thread worker = new Thread(() -> {
+            try {
+                if (!stopped.get() && !Thread.currentThread().isInterrupted()) bench.run(k, ms, limit);
+            } catch (Exception e) {
+                bench.abort.set(true);
+                bench.result = null;
+                bench.status = "aborted";
+                android.util.Log.w("front.gaming", "the native benchmark worker did not finish normally", e);
+            } finally {
+                benchBusy.set(false);
+                if (benchWorker == Thread.currentThread()) benchWorker = null;
+            }
+        }, "bench-native");
+        benchWorker = worker;
+        try {
+            worker.start();
+            return "started";
+        } catch (RuntimeException e) {
+            benchWorker = null;
+            benchBusy.set(false);
+            return "fail";
+        }
     }
 
-    @JavascriptInterface public void benchNativeAbort() { bench.abort.set(true); }
+    @JavascriptInterface public void benchNativeAbort() {
+        bench.abort.set(true);
+        bench.result = null;
+        bench.status = "aborted";
+        Thread worker = benchWorker;
+        if (worker != null) worker.interrupt();
+    }
 
     @JavascriptInterface public String benchNativeStatus() {
         try {
@@ -293,36 +365,42 @@ public final class GamingPhone {
 
     /** F: the system file picker. "asked" means the picker was posted to the UI thread, not that the user chose a file. */
     @JavascriptInterface public String saveBenchCard(String json) {
+        if (stopped.get() || !savePending.compareAndSet(false, true)) return "busy";
         try {
             JSONObject o = new JSONObject(json);
             String file = o.optString("file", "bench.png").replaceAll("[^A-Za-z0-9._-]", "_");
             String mime = o.optString("mime", "image/png");
-            if (o.optString("b64", "").length() == 0) return "fail";
+            if (o.optString("b64", "").length() == 0) { savePending.set(false); return "fail"; }
             benchCard = o;
             final String name = file, type = mime;
             act.runOnUiThread(() -> {
                 try {
                     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type);
                     i.putExtra(Intent.EXTRA_TITLE, name);
+                    if (stopped.get()) { benchCard = null; savePending.set(false); return; }
                     act.startActivityForResult(i, SAVE_BENCH);
-                } catch (Exception e) { benchCard = null; }
+                } catch (Exception e) { benchCard = null; savePending.set(false); }
             });
             return "asked";
-        } catch (Exception e) { return "fail"; }
+        } catch (Exception e) { savePending.set(false); return "fail"; }
     }
 
     /** L: GitHub release assets whose name ends in .apk, summed, at most five pages. The page hears window.onDownloads. */
     @JavascriptInterface public void loadDownloads() {
-        new Thread(() -> {
+        if (stopped.get() || !downloadsBusy.compareAndSet(false, true)) return;
+        Thread worker = new Thread(() -> {
             String shown = null;
             String url = "https://api.github.com/repos/kukirin-ui/Meridian/releases?per_page=100";
             long total = 0;
             try {
                 for (int page = 0; page < 5 && url != null; page++) {
+                    if (stopped.get() || Thread.currentThread().isInterrupted()) { shown = null; break; }
                     if (!githubReleases(url)) { shown = null; break; }
                     HttpURLConnection c = null;
                     try {
                         c = (HttpURLConnection) new URL(url).openConnection();
+                        downloadsConnection.set(c);
+                        if (stopped.get() || Thread.currentThread().isInterrupted()) { c.disconnect(); break; }
                         c.setInstanceFollowRedirects(false);
                         c.setConnectTimeout(8000);
                         c.setReadTimeout(8000);
@@ -348,16 +426,31 @@ public final class GamingPhone {
                     } catch (Exception e) {
                         shown = null;
                         break;
-                    } finally { if (c != null) c.disconnect(); }
+                    } finally {
+                        if (c != null) {
+                            downloadsConnection.compareAndSet(c, null);
+                            c.disconnect();
+                        }
+                    }
                 }
             } catch (Exception e) { shown = null; }
+            finally {
+                downloadsBusy.set(false);
+                if (downloadsWorker == Thread.currentThread()) downloadsWorker = null;
+            }
             final String n = shown;
-            act.runOnUiThread(() -> {
-                if (web == null) return;
+            if (!stopped.get()) act.runOnUiThread(() -> {
+                if (stopped.get() || web == null) return;
                 String q = n == null ? "\"\"" : JSONObject.quote(n);
                 web.evaluateJavascript("window.onDownloads && window.onDownloads(" + q + ")", null);
             });
-        }).start();
+        }, "gaming-release-downloads");
+        downloadsWorker = worker;
+        try { worker.start(); }
+        catch (RuntimeException e) {
+            downloadsWorker = null;
+            downloadsBusy.set(false);
+        }
     }
 
     /** MainActivity.L: only this repo's release list, no userinfo, space or backslash. */
