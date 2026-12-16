@@ -37,8 +37,9 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
     "a late callback after cancellation is ignored and its native body is dropped");
 
   const check = n.run("NcStudio.check('A claim without a source. Another claim [3].', 1)");
-  ok(check && check.unsourced.length === 1 && check.dangling.length === 1 && check.dangling[0] === 3,
-    "claim checking reports unsupported sentences and citations outside the source list");
+  ok(check && check.unsourced.length === 1 && check.dangling.length === 1 && check.dangling[0] === 3
+    && check.verification === "not_performed" && check.supportVerified === false,
+    "citation structure is checked without claiming semantic source verification");
 
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);

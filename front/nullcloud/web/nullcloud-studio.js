@@ -575,7 +575,7 @@
       l.split(/(?<=[.!?])\s+/).forEach(function (s) { if (s.trim().length > 25 && !/\[\d+\]/.test(s)) unsourced.push(s.trim()); });
       (l.match(/\[(\d+)\]/g) || []).forEach(function (m) { var k = Number(m.slice(1, -1)); if (k < 1 || k > n) dangling[k] = 1; });
     });
-    return { unsourced: unsourced, dangling: Object.keys(dangling).map(Number) };
+    return { unsourced: unsourced, dangling: Object.keys(dangling).map(Number), verification: "not_performed", supportVerified: false };
   }
   function ask(messages, max, onText) {
     if (typeof W.pickRoute !== "function" || typeof W.llmStream !== "function") return Promise.resolve({ ok: false, error: "No model in this build." });
@@ -763,7 +763,7 @@
       h += '<div id="studiodraft" class="out">' + (draft.text && typeof W.md === "function" ? W.md(draft.text) : "") + '</div>';
       if (draft.check) h += '<p class="sec">Check</p>' + (draft.check.unsourced.length || draft.check.dangling.length
         ? '<ul>' + draft.check.unsourced.map(function (s) { return "<li>No source: " + E(s) + "</li>"; }).join("") + draft.check.dangling.map(function (k) { return "<li>[" + k + "] points at no source</li>"; }).join("") + '</ul>'
-        : '<p class="muted">Every sentence has a source.</p>') + '<button class="ghost" type="button" data-studio="discard">Close</button>';
+        : '<p class="muted">Citation markers are structurally valid. Claim support has not been independently verified.</p>') + '<p class="muted">Source presence is not proof that a source supports a claim.</p><button class="ghost" type="button" data-studio="discard">Close</button>';
       h += '</article>';
     }
     var res = S.research.slice(0, 40);
