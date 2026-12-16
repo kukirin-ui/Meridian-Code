@@ -13,8 +13,6 @@ import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The one shell runner the old class b used (b.a, b.d, b.e, b.f) and the elevation binder it asked first (g).
@@ -60,11 +58,11 @@ public final class ShellRun {
 
     /** b.d. op and args: Core's operation; cmd: the same command for the local fallbacks. timeoutSec bounds the read and the wait. */
     public static String run(int timeoutSec, String op, String[] args, String cmd) {
-        return run(timeoutSec, op, args, cmd, new Cancellation());
+        return run(timeoutSec, op, args, cmd, new ShellProcessCancellation());
     }
 
     /** Cancellable variant used by short-lived overlay probes. */
-    public static String run(int timeoutSec, String op, String[] args, String cmd, Cancellation cancellation) {
+    public static String run(int timeoutSec, String op, String[] args, String cmd, ShellProcessCancellation cancellation) {
         if (cancellation == null || cancellation.isCancelled()) return null;
         String elev = elevText(op, args);
         if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()) return null;
@@ -87,39 +85,6 @@ public final class ShellRun {
             if (out != null) return out;
         }
         return null;
-    }
-
-    /** Owns the one local process started for a cancellable shell operation. */
-    public static final class Cancellation {
-        private final AtomicBoolean cancelled = new AtomicBoolean(false);
-        private final AtomicReference<Process> active = new AtomicReference<Process>();
-
-        public boolean isCancelled() { return cancelled.get(); }
-
-        void track(Process process) throws InterruptedException {
-            if (cancelled.get()) {
-                process.destroy();
-                throw new InterruptedException("Shell operation cancelled");
-            }
-            if (!active.compareAndSet(null, process)) {
-                process.destroy();
-                throw new IllegalStateException("A shell process is already active");
-            }
-            if (cancelled.get()) {
-                if (active.compareAndSet(process, null)) process.destroy();
-                throw new InterruptedException("Shell operation cancelled");
-            }
-        }
-
-        void clear(Process process) {
-            if (process != null) active.compareAndSet(process, null);
-        }
-
-        public void cancel() {
-            cancelled.set(true);
-            Process process = active.getAndSet(null);
-            if (process != null) process.destroy();
-        }
     }
 
     private static String quote(String s) {
