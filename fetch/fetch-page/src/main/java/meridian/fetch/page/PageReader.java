@@ -107,7 +107,9 @@ public final class PageReader {
     public static boolean publicHost(String h) {
         if (h == null) return false;
         h = h.toLowerCase(Locale.US);
-        if (h.isEmpty() || h.indexOf('.') < 0 || h.indexOf(':') >= 0) return false;
+        if (h.startsWith("[") && h.endsWith("]")) h = h.substring(1, h.length() - 1);
+        if (h.indexOf(':') >= 0) return PinnedHttps.publicHost(h); // IPv6 literal; the shared transport classifies it.
+        if (h.isEmpty() || h.indexOf('.') < 0) return false;
         if (h.equals("localhost") || h.endsWith(".local")) return false;
         if (h.matches("[0-9.]+")) {
             String[] p = h.split("\\.", -1);
