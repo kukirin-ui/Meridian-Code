@@ -25,7 +25,7 @@ These were documentation defects, not evidence that the corresponding runtime co
 | Merged Hub retained stale planned-state rules and description | `core/hub/station.json` has `state: merged`, `into: front/core` | Updated Hub's context, rules and station purpose as a migration record, not a runtime service. |
 | Core page fallback still said native methods were not wired | `front/core/web/core-page.js` | Corrected the fallback copy: the installed app has the bridge; the stand-in preview does not. |
 | Manifest comment incorrectly said OpenPairing was absent | `front/core/src/android/AndroidManifest.xml` declares the activity-alias | Corrected the comment: the alias targets CoreActivity; the per-session install receiver is owned by update/setup. |
-| Previous top-level integration audit could be mistaken for current status | `INTEGRATION_AUDIT.md` describes an earlier `work` branch and a five-app audit | Marked it explicitly historical and pointed to this Core-only report. |
+| FamilyPrefs comment omitted the VPN-only shared key | `FamilyPrefsShape.KEYS` includes `vpnOnly` | Updated the comment to match the canonical shared-key list. |\n| Previous top-level integration audit could be mistaken for current status | `INTEGRATION_AUDIT.md` describes an earlier `work` branch and a five-app audit | Marked it explicitly historical and pointed to this Core-only report. |
 | Core manual described the old ModelGate/3D portal home | Current Core page and `front/core/CONTEXT.md` describe the UEFI-style EZ/Advanced page and shared router | Updated the manual's opening description. |
 
 ## Core station state
@@ -42,10 +42,10 @@ These were documentation defects, not evidence that the corresponding runtime co
 
 ## Code-comment review
 
-Reviewed comments and docstrings in the Core domain Java sources, Core's `CoreActivity` and `CoreApp`, Core page scripts and the Android manifest. Two comments/messages were demonstrably stale and corrected:
+Reviewed comments and docstrings in the Core domain Java sources, Core's `CoreActivity` and `CoreApp`, Core page scripts and the Android manifest. Three comments/messages were demonstrably stale and corrected:
 
 - The manifest's opening comment incorrectly described the OpenPairing alias as absent.
-- The Core page's disconnected-state message suggested the Java methods had not yet been wired.
+- The Core page's disconnected-state message suggested the Java methods had not yet been wired.\n- The family-preferences class comment omitted the `vpnOnly` key present in its canonical shape.
 
 Historical references to Clean-Meridian, old serialized formats and compatibility behavior were retained where they explain migration or preserve an existing on-device contract. They are labelled as historical context rather than current ownership. No broad comment rewrite was made where the comment still accurately explains a compatibility constraint.
 
