@@ -67,3 +67,8 @@ The Setup page's `Look again` action called `setup.check` through the synchronou
 ### Validation boundary
 
 The exact new UEFI test was added to the branch but not run from a full current checkout. The pre-change TAR is stale and does not contain this version of the page/test. No Android compile or device test is claimed.
+
+
+### Additional Setup action moved off the synchronous bridge: remove leftover
+
+The Setup page's Remove button also called `setup.removeOld` synchronously. That route runs a Termux deletion job and then refreshes the inventory, each with a bounded wait. It now uses `start`, displays a removing state, and redraws with the result. The bridge classifies it as long-running, and the UEFI test covers the removal callback and refreshed list.
