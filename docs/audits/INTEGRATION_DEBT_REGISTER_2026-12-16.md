@@ -1,100 +1,96 @@
-# Integration Debt Register — 2026-12-16 closeout
+# Integration Debt Register — updated 2026-12-17
 
 **Repository:** `kukirin-ui/Meridian-Code`  
 **Default branch:** `integration-audited`  
-**Purpose:** Record verified cross-owner defects and device/build validation gaps found during the ten-agent closeout. This register does not authorize app agents to duplicate or patch shared capabilities.
+**PR state at update:** 69 total, 67 merged, 2 closed without merge, 0 open.  
+**Purpose:** Track cross-owner issues and distinguish source-level remediation from device/build verification. This register does not claim that source fixes prove runtime behavior.
 
 ## Priority 0 — safety, authority and data integrity
 
-### ID-01 — Thermal guard must fail closed on unknown sensor state
+### ID-01 — Thermal guard: resolved in source; device validation pending
 
-- **Owner:** `hardware/bench` (shared hardware owner); Agent 11 coordinates.
-- **Evidence:** `GamingBench.tooHot()` initializes the hottest reading to 0 °C and can reset it to 0 on an exception. Missing/unreadable thermal zones can therefore look like a safe cold device.
-- **Risk:** Heat-limited benchmarks may continue when the temperature is unknown.
-- **Required work:** Represent thermal state as known/unknown; refuse or abort a heat-limited benchmark when no trustworthy sensor reading exists. Add tests for empty zones, unreadable paths, exceptions, malformed values, and below/at/above threshold readings.
-- **Source handoff:** `front/gaming/INTEGRATION_DEBT.md` (G-INT-03).
-- **Status:** OPEN — no shared implementation change was made in the app PRs.
+- **Owner:** `hardware/bench`.
+- **Original defect:** Empty/unreadable thermal-zone lists could be interpreted as a safe 0 °C reading.
+- **Current implementation:** `GamingBench.tooHot()` passes only finite parsed readings to `ThermalLimit.reached()`; null/empty/all-invalid samples and invalid limits fail closed. CPU and RAM runs abort on unknown/hot state.
+- **Regression coverage:** `ThermalLimitTest` covers null, empty, NaN/infinite, invalid limit, below/at/above threshold and valid negative temperatures.
+- **Status:** **SOURCE RESOLVED**. Representative device thermal sensor behavior and benchmark abort still require physical-device verification.
 
-### ID-02 — Core elevation pairing lifecycle and SPAKE2 cleanup
+### ID-02 — Elevation pairing lifecycle and SPAKE2 cleanup: resolved in source
 
-- **Owner:** `phone/elevation` shared owner; Agent 01 supplies the audit evidence; Agent 11 coordinates.
-- **Evidence:** Pairing discovery has no explicit multicast-lock lifecycle for affected Android releases; PairingSession executor/discovery cleanup is not guaranteed on every completion, timeout, interruption, failure and replacement path; SPAKE2 factory construction can leak a native context if PairingAuthCtx construction fails.
-- **Required work:** Acquire/release multicast lock only around discovery; stop discovery and close/cancel the previous session deterministically in finally paths; destroy native SPAKE2 context on every factory failure path. Add deterministic JVM/native lifecycle tests.
-- **Source handoff:** PR #39 audit document, Integration debt section.
-- **Status:** OPEN — inspected, not changed by Core app PR.
+- **Owner:** `phone/elevation`.
+- **Original defects:** Missing multicast-lock lifecycle; discovery/executor cleanup gaps; SPAKE2 native context could leak when PairingAuthCtx construction failed.
+- **Current implementation:** `AdbMdns` acquires a non-reference-counted multicast lock around discovery and releases it on stop/start failure/discovery failure. `PairingSession` stops discovery in finally, shuts down its one-shot executor, and cancellation stops discovery, closes the active pairing path and invalidates the pairing epoch. `Elevation` stops the previous session before replacing it. `PairingAuthCtx.createAlice/createBob` destroy the native context unless ownership transfers successfully.
+- **Status:** **SOURCE RESOLVED**. Android NSD/multicast, cancellation races and native cleanup still need device/native build verification.
 
-### ID-03 — Core-authorized VM grant/revoke contract
+### ID-03 — Core-authorized AVF grant/revoke: source hardened; device validation pending
 
-- **Owner:** Core privilege/elevation owner and `lab/vm` owner; Agent 11 coordinates.
-- **Evidence:** Parallel's AVF path depends on Core typed grant/revoke authorization. Agent 07 records a Core-owned revoke-marker issue; the target device permission/AVF path remains UNKNOWN / NOT PROBED.
-- **Required work:** Verify caller identity, operation type, confirmation and revoke marker semantics; ensure failed/partial grants are revoked or reported explicitly. Add contract tests and perform the target-device AVF permission/start/revoke check.
-- **Source handoff:** PR #48 `ANDROID_WORKBENCH_AUDIT.md` and `androidvmcontract-test.js`.
-- **Status:** OPEN — source-contract evidence exists; device availability is unverified.
+- **Owner:** Core privilege/elevation and `lab/vm`.
+- **Changes:** PR #66 adds fail-closed Binder package identity resolution (rejects zero, blank or multiple package names rather than trusting `packagesForUid()[0]`) and rollback if either AVF grant fails. PR #69 changes revoke to attempt both permissions and emit `NOW=revoked` only if both succeed; otherwise it emits `NOW=failed` and exits non-zero.
+- **Regression coverage:** `CallerIdentityTest`, `OpsTest` grant/revoke contract assertions.
+- **Validation performed:** Isolated caller-identity harness; shell syntax and simulated grant/revoke success/failure paths.
+- **Status:** **SOURCE RESOLVED**. Actual permission grant, partial failure, revoke marker and AVF boot/start/stop remain **NOT PROBED** on the target device.
 
 ## Priority 1 — shared runtime lifecycle and telemetry correctness
 
-### ID-04 — Game Bubble FPS parser and worker lifecycle
+### ID-04 — Game Bubble FPS parser and worker lifecycle: source resolved
 
-- **Owner:** `hardware/game-bubble`; Agent 11 coordinates.
-- **Evidence:** Gaming audit reports incorrect fixed-column assumptions for gfxinfo/FrameTimeline output and SurfaceFlinger timestats parsing that does not match an exact layer. Follow-up found an untracked FPS probe thread that can publish after hide/destroy.
-- **Required work:** Parse captured formats by header/known layout; match the exact layer; use a documented capture/dump lifecycle; track/cancel the probe worker and suppress stale UI updates. Add fixture-driven parser and lifecycle tests.
-- **Source handoff:** `front/gaming/INTEGRATION_DEBT.md` GD-01/GD-03 and PR #51 follow-up.
-- **Status:** OPEN — no shared overlay code changed.
+- **Owner:** `hardware/game-bubble`.
+- **Current implementation:** Header-name-based `FrameCompleted` parsing; fixture support for legacy and FrameTimeline layouts; exact SurfaceFlinger layer matching with explicit clear/enable/dump/disable lifecycle; single-flight probe generation and process cancellation on hide/destroy/retarget; stale publication suppressed.
+- **Regression coverage:** `FrameStatsParserTest`, `SurfaceFlingerStatsParserTest`, `ShellProcessCancellationTest`.
+- **Status:** **SOURCE RESOLVED**. FPS accuracy across SurfaceView/Vulkan/UI renderers and synchronous Core Binder cancellation still require device verification.
 
-### ID-05 — Shared speed-test cancellation
+### ID-05 — Shared speed-test cancellation: source resolved
 
-- **Owner:** `hardware/net-speed`; Agent 11 coordinates.
-- **Evidence:** GamingSpeed performs blocking HTTP reads and does not expose a cancellation token/active-connection handle. Gaming's SpeedRunGate prevents stale publication and overlapping workers, but interrupt alone cannot guarantee cancellation.
-- **Required work:** Add a shared cancellable API that disconnects active connections, checks cancellation between phases, bounds total elapsed time, and tests cancellation during connect/read/upload.
-- **Source handoff:** `front/gaming/INTEGRATION_DEBT.md` GD-02.
-- **Status:** OPEN — app-side mitigation is integrated; shared contract remains incomplete.
+- **Owner:** `hardware/net-speed`.
+- **Current implementation:** `SpeedTestCancellation` owns the active connection, disconnects it on cancellation, checks state around phases and cleans up completed connections. `GamingSpeed.measure(token)` passes one owner through warmup, ping, download and upload; compatibility overload remains.
+- **Regression coverage:** `SpeedTestCancellationTest`.
+- **Status:** **SOURCE RESOLVED**. Cancellation during real device/network connect/read/upload and total elapsed-time behavior remain to be verified on device.
 
-### ID-06 — Chat model-role registry alignment
+### ID-06 — Chat model-role registry alignment: source resolved
 
-- **Owner:** `bus/ports` / port registry owner; Agent 11 coordinates.
-- **Evidence:** Chat audit reports registry naming mismatch: 8081 is `helper`, 8082 is `cpu`, while Chat requests `judge`; `MAIN_PORT = 8080` remains in the shared Chat kit.
-- **Required work:** Reconcile intended roles against authoritative `bus/ports` topology and generated registry. Update consumers and contract tests without hardcoding numeric port assignments.
-- **Source handoff:** PR #46 `FINAL_CONVERSATION_AUDIT_2026-12-16.md`.
-- **Status:** OPEN — app code did not modify shared registry.
+- **Owner:** `bus/ports` / Chat role consumer.
+- **Current implementation:** The generated `MeridianBus.models()` resolves main/helper by server name and judge/formatter by router `format` seat. The Fixer/Forge `judge` workflow remains distinct from the model-server helper seat. Numeric model-port assumptions are not to be reintroduced.
+- **Source evidence:** `bus/ports/CONTEXT.md`.
+- **Status:** **SOURCE RESOLVED**. Validate against generated topology after local assembly; do not change authoritative registry without a topology decision.
 
-### ID-07 — Shared Studio / fetch cancellation and bounded ownership
+### ID-07 — Studio / fetch cancellation: partially resolved
 
-- **Owner:** `fetch/studio`, `fetch/fetch-page` and relevant Android fetch owners; Agent 11 coordinates.
-- **Evidence:** NullCloud frontend Stop/OFF now settles JS waiters and calls native cancellation, but physical cancellation depends on native executor/connection behavior. Legacy `fetchPage` cancellation remains incomplete. Mind query limit is clamped at 50 with no paging cursor.
-- **Required work:** Ensure cancellation reaches active sockets/readers and cannot publish stale cache content; add deterministic tests for cancellation and late callbacks. Treat Mind paging as a separate C7-compatible design decision; do not change Knowledge Tree/Mind limits in this workstream.
-- **Source handoff:** PR #49 `AGENT10_AUDIT.md`.
-- **Status:** OPEN — frontend mitigation integrated; shared cancellation and paging constraints documented.
+- **Owner:** `fetch/studio`, `fetch/fetch-page`.
+- **PR #67:** Native Studio Stop disconnects the active connection synchronously rather than queueing behind blocked fetch workers, closes the check/open/register race, and preserves cancellation state through response streaming. Regression source test added.
+- **Remaining:** Legacy `PageReader.read` and `WebGet.get` are synchronous bounded readers without a caller-owned cancellation handle. They must be assessed at their call sites before introducing a shared cancellable API.
+- **Mind paging:** Separate C7-compatible design decision. No Knowledge Tree/Mind limits, schemas or stores were changed.
+- **Status:** **PARTIAL**. Studio physical cancellation source fix is merged; fetch-page cancellation and late-callback behavior still require a separately scoped shared change and device/integration tests.
 
-### ID-08 — Parallel shared job cancellation gaps
+### ID-08 — Parallel shared job cancellation: source resolved with explicit unsupported-format boundary
 
-- **Owner:** `media/stage`, `lab/lab`, shared job bridge owners; Agent 11 coordinates.
-- **Evidence:** Parallel audit records no Stop/cancel handle for model-backed media solve/question; detached install/build/backup jobs lack Stop/cancel; log refresh is one-shot. The `.blend` picker/reader contract is inconsistent.
-- **Required work:** Define job ownership, cancellation and terminal states through the shared job lifecycle; connect UI Stop to the owning job; reconcile the `.blend` picker/reader contract. Do not add Parallel-local job engines.
-- **Source handoff:** PR #47 `FINAL_AUDIT.md`.
-- **Status:** OPEN — findings documented, shared implementations untouched.
+- **Owner:** `media/stage`, `lab/lab`, shared job lifecycle.
+- **Current implementation:** Media solve/Ask use shared `MeridianJobs` callbacks and cancel only their returned job id. Lab install/build/backup use foreground Termux jobs with shared Core job ownership or the existing owner/generation fallback. No Parallel-local queue or PID registry was introduced.
+- **Format boundary:** `.blend` is intentionally not advertised or read; supported formats are explicit in Media Stage CONTEXT. This is a documented unsupported format, not a picker/reader mismatch.
+- **Status:** **SOURCE RESOLVED**. Runtime job cancellation, reconnect and fallback behavior still need local/device verification.
 
 ## Priority 2 — shared shell/files lifecycle and validation
 
-### ID-09 — Shared WebView and FilesBridge lifecycle
+### ID-09 — FilesBridge and WebView lifecycle: Files source resolved; generic WebView guard remains open
 
-- **Owner:** `front/shell` / `phone/files`; Agent 11 coordinates.
-- **Evidence:** Chat Android follow-up notes `Page.call` does not guard a destroyed WebView; `FilesBridge.readShared` has no cancellation/completion handle and can forward provider exception messages. Real URI-grant lifetime needs device coverage.
-- **Required work:** Guard bridge calls against destroyed WebViews; make shared-file reads cancellable/settled exactly once; sanitize provider errors; verify URI grant lifecycle across warm intents and Activity recreation.
-- **Source handoff:** PR #43 audit note.
-- **Status:** OPEN — Chat-side readiness race fixed; shared contracts unchanged.
+- **Owner:** `phone/files` and `front/shell`.
+- **PR #68:** FilesBridge now uses a bounded attachment queue, enforces 10 MiB while streaming (at most one byte beyond the limit), posts events on the main thread, suppresses stale callbacks after closure/destruction and exposes idempotent close. ChatShell calls `files.close()` on destroy; ChatShare submits directly to the bounded queue without a second thread.
+- **Regression coverage:** `phone/files/test/files-bridge-test.js` and extended `front/chat/test/sharetest.js`.
+- **Remaining:** Generic `Page.call`/WebView destroyed-instance guard and provider URI grant lifetime across warm intents/recreation still need a shared-shell fix and device tests.
+- **Status:** **PARTIAL**. Files/Chat source lifecycle is implemented; shared WebView and URI-grant validation remain open.
 
-### ID-10 — Full local validation and physical-device matrix
+### ID-10 — Full local validation and physical-device matrix: open
 
-- **Owner:** Agent 11 coordinates; app and station owners execute their respective checks.
-- **Evidence:** PR descriptions consistently state that full current-branch station tests, Gradle/JUnit tests, APK builds and device checks were not run in the GitHub-only agent sessions. No hosted CI is permitted by project policy.
-- **Required work:** On a current checkout of the merged default branch, install the repository's pinned test dependencies, run the repository checker and all station tests, run Gradle tests and all five app builds. Then test share/URI grants, pairing, Termux, PDF export, TTS, benchmark abort, Isolate confirmation, AVF availability, Studio Stop/OFF and network cancellation on supported Android devices.
-- **Status:** OPEN — no current-branch full test/build/device evidence exists.
+- **Owner:** Agent 11 coordinates; app/station owners execute their respective checks.
+- **Environment boundary:** The available `Meridian-Code.tar` is older than the current Git branch. This runtime does not have the current Git checkout, Gradle wrapper/runtime, Android SDK/NDK, adb or physical device. Hosted CI/GitHub Actions are prohibited by project policy.
+- **Required local validation:** On a fresh checkout of `integration-audited`, run repository checker, every station test, Gradle/JUnit tasks and all five app builds using the pinned local toolchain. Do not treat source-contract review or tests against the stale archive as current-branch PASS.
+- **Required device matrix:** Share/URI grants, pairing/mDNS, Termux, PDF export, TTS, benchmark thermal abort, Isolate confirmation, AVF permission/start/revoke, Studio Stop/OFF, speed-test cancellation and WebView destruction.
+- **Status:** **OPEN** — current-branch full tests, APK builds and physical-device checks are not yet evidenced.
 
-## Rules for closing debt
+## Rules
 
-1. The named station owner implements the shared fix; app agents must not create local duplicates.
-2. Update the owning station's `CONTEXT.md`, `RULES.md`, tests and ownership documentation together.
+1. Shared owners implement shared contracts; app agents must not create local duplicates.
+2. Update owning station CONTEXT/RULES/tests and ownership documentation together.
 3. Run focused station tests first, then cross-app tests and relevant Gradle tests.
 4. Record exact commands and observed output. Do not convert source inspection into a runtime PASS.
-5. Keep Knowledge Tree, Mind, Cards, Library and Trust Ledger unchanged unless a separately approved task explicitly authorizes that work.
+5. Keep Knowledge Tree, Mind, Cards, Library and Trust Ledger unchanged unless separately authorized.
 6. Do not use hosted CI or GitHub Actions; the project has no CI minutes.
