@@ -6,7 +6,6 @@ import android.net.wifi.WifiManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.WorkerThread;
 
 import java.net.InetAddress;
 import java.util.concurrent.CountDownLatch;
@@ -53,15 +52,18 @@ public final class PairingSession {
             io.shutdown();
             return;
         }
+        boolean duplicate;
         synchronized (lifecycleLock) {
             if (cancelled) return;
-            if (started) {
-                fail(cb, "pairing session already started");
-                return;
-            }
-            started = true;
+            duplicate = started;
+            if (!duplicate) started = true;
         }
-        io.execute(() -> {
+        if (duplicate) {
+            fail(cb, "pairing session already started");
+            return;
+        }
+        try {
+            io.execute(() -> {
             WifiManager.MulticastLock multicastLock = null;
             AdbMdns discovery = null;
             try {
@@ -122,19 +124,24 @@ public final class PairingSession {
             } catch (Exception e) {
                 if (!cancelled) fail(cb, e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
             } finally {
-                if (discovery != null) {
-                    synchronized (lifecycleLock) {
-                        if (mdns == discovery) mdns = null;
+                try {
+                    if (discovery != null) {
+                        synchronized (lifecycleLock) {
+                            if (mdns == discovery) mdns = null;
+                        }
+                        discovery.stop();
                     }
-                    discovery.stop();
+                } catch (RuntimeException ignored) { }
+                finally {
+                    try {
+                        if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
+                    } catch (RuntimeException ignored) { }
+                    io.shutdown();
                 }
-                if (multicastLock != null) {
-                    try { if (multicastLock.isHeld()) multicastLock.release(); }
-                    catch (RuntimeException ignored) { }
-                }
-                io.shutdown();
-            }
-        });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            if (!cancelled) fail(cb, "pairing session is no longer available");
+        }
     }
 
     /** Cancel discovery and close the active pairing socket, if one exists. Safe to call more than once. */
@@ -146,8 +153,8 @@ public final class PairingSession {
             discovery = mdns;
             mdns = null;
         }
-        if (discovery != null) discovery.stop();
-        manager.cancelPairing();
+        try { if (discovery != null) discovery.stop(); } catch (RuntimeException ignored) { }
+        try { manager.cancelPairing(); } catch (RuntimeException ignored) { }
         io.shutdownNow();
     }
 
