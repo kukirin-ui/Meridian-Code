@@ -19,7 +19,7 @@ Meridian Gaming is the gaming dashboard loaded from `front/gaming/web/index.html
 
 ## Measurement boundaries
 
-- The shared `hardware/game-bubble` service attempts live frame-rate measurement using `dumpsys gfxinfo framestats`, a `gfxinfo` text fallback, and SurfaceFlinger time statistics. It needs the Core/Shizuku/root shell path. Its current parsers have unresolved correctness issues recorded in `INTEGRATION_DEBT.md`; do not present its numeric output as device-validated FPS until those are fixed and tested.
+- The shared `hardware/game-bubble` service attempts live frame-rate measurement using `dumpsys gfxinfo framestats`, a `gfxinfo` text fallback, and SurfaceFlinger time statistics. It needs the Core/Shizuku/root shell path. `FrameStatsParser` now reads the named `FrameCompleted` column, and the overlay cancels local shell workers on hide/restart. SurfaceFlinger exact-layer/capture semantics and device validation remain open; do not present numeric output as device-validated FPS.
 - Without the privileged shell path, the bubble reports `Display Hz`. This is the display refresh rate, not game FPS.
 - Core's `hardware/profiles/GamePosture` flight recorder separately captures per-layer SurfaceFlinger frame timestamps when the target layer is found. That is frame-time evidence, not an FPS cap.
 - `hardware/profiles` can apply an FPS cap as a profile setting. A requested cap is not a measured live FPS value.
