@@ -18,6 +18,7 @@ import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.util.Objects;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -31,6 +32,7 @@ import io.github.muntashirakon.adb.android.AdbMdns;
 public abstract class AbsAdbConnectionManager implements Closeable {
     private final Object mLock = new Object();
     @Nullable private volatile PairingConnectionCtx mPairingClient;
+    private final AtomicLong mPairingEpoch = new AtomicLong();
     @Nullable
     private AdbConnection mAdbConnection;
     private String mHostAddress = "127.0.0.1";
@@ -491,7 +493,9 @@ public abstract class AbsAdbConnectionManager implements Closeable {
     @WorkerThread
     @RequiresApi(Build.VERSION_CODES.GINGERBREAD)
     public boolean pair(@NonNull String host, int port, @NonNull String pairingCode) throws Exception {
+        final long pairingEpoch = mPairingEpoch.get();
         synchronized (mLock) {
+            if (mPairingEpoch.get() != pairingEpoch) throw new IOException("Pairing cancelled.");
             KeyPair keyPair = getAdbKeyPair();
             byte[] password = StringCompat.getBytes(Objects.requireNonNull(pairingCode), "UTF-8");
             PairingConnectionCtx client = null;
@@ -499,9 +503,14 @@ public abstract class AbsAdbConnectionManager implements Closeable {
                 final PairingConnectionCtx active = new PairingConnectionCtx(Objects.requireNonNull(host), port, password, keyPair, getDeviceName());
                 client = active;
                 mPairingClient = active;
+                if (mPairingEpoch.get() != pairingEpoch) {
+                    active.close();
+                    throw new IOException("Pairing cancelled.");
+                }
                 try (PairingConnectionCtx pairingClient = active) {
                     pairingClient.start();
                 }
+                if (mPairingEpoch.get() != pairingEpoch) throw new IOException("Pairing cancelled.");
                 return true;
             } finally {
                 if (mPairingClient == client) mPairingClient = null;
@@ -513,6 +522,7 @@ public abstract class AbsAdbConnectionManager implements Closeable {
 
     /** Interrupt the active pairing socket without waiting for the manager's pairing lock. */
     public void cancelPairing() {
+        mPairingEpoch.incrementAndGet();
         PairingConnectionCtx client = mPairingClient;
         if (client != null) client.close();
     }
