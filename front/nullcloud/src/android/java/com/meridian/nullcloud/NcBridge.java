@@ -24,11 +24,14 @@ import org.json.JSONObject;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
-import meridian.bus.link.BoundedCalls;
 import meridian.front.shell.Page;
+import meridian.kernel.tasks.Tasks;
 
 /** NullCloud v16 bridge, exposed to the page as window.NC. Everything runs on this phone. */
 public final class NcBridge {
@@ -37,26 +40,31 @@ public final class NcBridge {
     static final int REQ_TERMUX = 0x2d;
     static final String RUN_COMMAND = "com.termux.permission.RUN_COMMAND";
 
-    static NcBridge inst;
-
     final Activity a;
     final Page page;
-    final ExecutorService pool;
+    final Tasks.Pool pool;
     final Map<String, HttpURLConnection> live = new HashMap<String, HttpURLConnection>();
+    final Set<String> cancelled = new HashSet<String>();
+    final Set<String> pending = new HashSet<String>();
+    BroadcastReceiver jobReceiver;
+    boolean receiverRegistered;
+    boolean permissionPending;
+    volatile boolean closed;
     String pendingScript;
     boolean pendingBg;
     String pendingJob;
-    int jobSeq = 100;
     static final String JOB_ACTION = "com.meridian.nullcloud.JOB";
+    static final AtomicInteger JOB_SEQ = new AtomicInteger(100);
+    final String sessionId = UUID.randomUUID().toString();
 
-    public NcBridge(Activity a, Page page, ExecutorService pool) {
+    public NcBridge(Activity a, Page page, Tasks.Pool pool) {
         this.a = a;
         this.page = page;
         this.pool = pool;
-        inst = this;
         try {
-            BroadcastReceiver rx = new BroadcastReceiver() {
+            jobReceiver = new BroadcastReceiver() {
                 public void onReceive(Context c, Intent i) {
+                    if (!sessionId.equals(i.getStringExtra("ncSession"))) return;
                     String id = i.getStringExtra("ncJob");
                     Bundle r = i.getBundleExtra("result");
                     JSONObject o = new JSONObject();
@@ -70,13 +78,18 @@ public final class NcBridge {
                 }
             };
             IntentFilter f = new IntentFilter(JOB_ACTION);
-            if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(rx, f, 4); else a.registerReceiver(rx, f);
+            if (Build.VERSION.SDK_INT >= 33)
+                a.registerReceiver(jobReceiver, f, "com.meridian.permission.FAMILY_RUN", null, 4);
+            else
+                a.registerReceiver(jobReceiver, f, "com.meridian.permission.FAMILY_RUN", null);
+            receiverRegistered = true;
         } catch (Throwable ignored) { }
     }
 
     static String q(String s) { return JSONObject.quote(s == null ? "" : s); }
 
     void cb(String fn, String... args) {
+        if (closed) return;
         try {
             StringBuilder sb = new StringBuilder("window.").append(fn).append(" && window.").append(fn).append('(');
             for (int i = 0; i < args.length; i++) { if (i > 0) sb.append(','); sb.append(args[i]); }
@@ -93,7 +106,31 @@ public final class NcBridge {
      * Source: https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html ("Rejected tasks")
      */
     void bg(Runnable job, Runnable busy) {
-        if (!BoundedCalls.start(pool, job)) busy.run();
+        if (closed) return;
+        if (pool == null || pool.run(job) != null) busy.run();
+    }
+
+    /** Release Activity-owned callbacks and sockets before the shared shell destroys its WebView. */
+    void close() {
+        if (closed) return;
+        closed = true;
+        synchronized (live) {
+            for (HttpURLConnection c : live.values()) {
+                if (c != null) try { c.disconnect(); } catch (Throwable ignored) { }
+            }
+            live.clear();
+            cancelled.clear();
+            pending.clear();
+        }
+        if (receiverRegistered && jobReceiver != null) {
+            try { a.unregisterReceiver(jobReceiver); } catch (IllegalArgumentException ignored) { }
+            receiverRegistered = false;
+        }
+        synchronized (this) {
+            pendingScript = null;
+            pendingJob = null;
+            permissionPending = false;
+        }
     }
 
     // ---------------------------------------------------------------- device
@@ -174,10 +211,25 @@ public final class NcBridge {
 
     @JavascriptInterface
     public void fetch(final String id, final String url) {
+        synchronized (live) { cancelled.remove(id); pending.add(id); }
         bg(new Runnable() { public void run() {
+            if (closed) return;
             JSONObject o = new JSONObject();
             try {
-                NcNet.Page p = NcNet.get(url, a);
+                NcNet.Page p = NcNet.get(url, a, new NcNet.ConnectionObserver() {
+                    public void opened(HttpURLConnection c) {
+                        synchronized (live) {
+                            if (closed || cancelled.contains(id)) c.disconnect();
+                            else live.put(id, c);
+                        }
+                    }
+                    public void closed(HttpURLConnection c) {
+                        synchronized (live) { if (live.get(id) == c) live.remove(id); }
+                    }
+                    public boolean cancelled() {
+                        synchronized (live) { return closed || NcBridge.this.cancelled.contains(id); }
+                    }
+                });
                 o.put("status", p.status);
                 o.put("url", p.url);
                 o.put("type", p.type);
@@ -197,8 +249,12 @@ public final class NcBridge {
             } catch (Throwable t) {
                 try { o.put("status", 0); o.put("error", String.valueOf(t.getMessage())); } catch (Throwable ignored) { }
             }
+            synchronized (live) { cancelled.remove(id); pending.remove(id); }
             cb("ncFetched", q(id), o.toString());
-        }}, () -> cb("ncFetched", q(id), "{\"status\":0,\"busy\":true,\"error\":" + JSONObject.quote(BUSY) + "}"));
+        }}, () -> {
+            synchronized (live) { cancelled.remove(id); pending.remove(id); }
+            cb("ncFetched", q(id), "{\"status\":0,\"busy\":true,\"error\":" + JSONObject.quote(BUSY) + "}");
+        });
     }
 
     // ---------------------------------------------------------------- model server (llama-server, OpenAI style)
@@ -212,13 +268,21 @@ public final class NcBridge {
     @JavascriptInterface
     public void llm(final String id, final String endpoint, final String body) {
         if (!NcNet.isLocal(endpoint)) { cb("ncLlmDone", q(id), "0", q("Only a model on this phone is allowed.")); return; }
+        synchronized (live) { cancelled.remove(id); pending.add(id); }
         bg(new Runnable() { public void run() {
+            if (closed) return;
             int code = 0;
             String err = "";
             HttpURLConnection c = null;
             try {
+                synchronized (live) {
+                    if (closed || cancelled.contains(id)) throw new java.io.IOException("Request cancelled.");
+                }
                 c = NcNet.open(endpoint, 5000, 900000);
-                synchronized (live) { live.put(id, c); }
+                synchronized (live) {
+                    if (closed || cancelled.contains(id)) throw new java.io.IOException("Request cancelled.");
+                    live.put(id, c);
+                }
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json");
@@ -240,20 +304,30 @@ public final class NcBridge {
             } catch (Throwable t) {
                 err = t.getClass().getSimpleName() + ": " + t.getMessage();
             } finally {
-                synchronized (live) { live.remove(id); }
+                synchronized (live) {
+                    if (live.get(id) == c) live.remove(id);
+                    cancelled.remove(id);
+                    pending.remove(id);
+                }
                 if (c != null) try { c.disconnect(); } catch (Throwable ignored) { /* A failure from disconnect during cleanup must not hide the call's own outcome. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             }
             cb("ncLlmDone", q(id), String.valueOf(code), q(err));
-        }}, () -> cb("ncLlmDone", q(id), "0", q(BUSY)));
+        }}, () -> {
+            synchronized (live) { cancelled.remove(id); pending.remove(id); }
+            cb("ncLlmDone", q(id), "0", q(BUSY));
+        });
     }
 
     @JavascriptInterface
     public void stop(String id) {
         final HttpURLConnection c;
-        synchronized (live) { c = live.remove(id); }
+        synchronized (live) {
+            if (!pending.contains(id)) return;
+            cancelled.add(id);
+            c = live.remove(id);
+        }
         if (c == null) return;
-        Runnable cut = () -> { try { c.disconnect(); } catch (Throwable ignored) { /* A failure from disconnect during cleanup must not hide the call's own outcome. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } };
-        bg(cut, cut);   /* stopping frees the pool: with the pool full, the connection is cut right here */
+        try { c.disconnect(); } catch (Throwable ignored) { /* A failure from disconnect during cleanup must not hide the call's own outcome. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
     }
 
     // ---------------------------------------------------------------- pick a model / pick a PDF
@@ -287,9 +361,9 @@ public final class NcBridge {
     }
 
     /** The shell's activity result. True when the picker was ours. */
-    public static boolean onResult(Activity act, int req, int res, Intent data) {
-        final NcBridge b = inst;
-        if (b == null || (req != REQ_MODEL && req != REQ_PDF)) return false;
+    public boolean onResult(Activity act, int req, int res, Intent data) {
+        final NcBridge b = this;
+        if (b.closed || (req != REQ_MODEL && req != REQ_PDF)) return false;
         final Uri u = (res == -1 && data != null) ? data.getData() : null;
         if (req == REQ_MODEL) {
             JSONObject o = new JSONObject();
@@ -312,10 +386,11 @@ public final class NcBridge {
     }
 
     /** Also used for PDFs shared into NullCloud. */
-    public static void pdfFromUri(final Activity act, final Uri u) {
-        final NcBridge b = inst;
-        if (b == null) return;
+    public void pdfFromUri(final Activity act, final Uri u) {
+        final NcBridge b = this;
+        if (b.closed) return;
         b.bg(new Runnable() { public void run() {
+            if (b.closed) return;
             JSONObject o = new JSONObject();
             try {
                 String[] meta = NcPdf.meta(act, u);
@@ -356,10 +431,16 @@ public final class NcBridge {
     @JavascriptInterface
     public String download(String url, String name) {
         try {
-            if (url == null || !url.startsWith("https://")) return "err:bad url";
+            if (url == null) return "err:bad url";
+            Uri source = Uri.parse(url);
+            if (!"https".equalsIgnoreCase(source.getScheme()) || source.getHost() == null
+                    || !"huggingface.co".equalsIgnoreCase(source.getHost())
+                    || source.getUserInfo() != null || (source.getPort() != -1 && source.getPort() != 443))
+                return "err:bad url";
             if (name == null || !name.matches("[A-Za-z0-9._-]{3,160}")) return "err:bad name";
             DownloadManager dm = (DownloadManager) a.getSystemService("download");
-            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+            if (dm == null) return "err:download service unavailable";
+            DownloadManager.Request r = new DownloadManager.Request(source);
             r.setDestinationInExternalPublicDir("Download", "MeridianModels/" + name);
             r.setNotificationVisibility(1);
             r.setTitle(name);
@@ -408,12 +489,8 @@ public final class NcBridge {
     @JavascriptInterface
     public String termux(String script, boolean bg) {
         try { a.getPackageManager().getPackageInfo("com.termux", 0); } catch (Throwable t) { return "no-termux"; }
-        if (a.checkSelfPermission(RUN_COMMAND) != 0) {
-            pendingScript = script;
-            pendingBg = bg;
-            a.requestPermissions(new String[]{RUN_COMMAND}, REQ_TERMUX);
-            return "asking";
-        }
+        if (script == null || script.length() == 0) return "err:empty command";
+        if (a.checkSelfPermission(RUN_COMMAND) != 0) return askPermission(script, bg, null);
         return send(script, bg);
     }
 
@@ -421,14 +498,40 @@ public final class NcBridge {
     @JavascriptInterface
     public String termuxJob(String id, String script) {
         try { a.getPackageManager().getPackageInfo("com.termux", 0); } catch (Throwable t) { return "no-termux"; }
-        if (a.checkSelfPermission(RUN_COMMAND) != 0) {
-            pendingScript = script;
-            pendingBg = true;
-            pendingJob = id;
-            a.requestPermissions(new String[]{RUN_COMMAND}, REQ_TERMUX);
-            return "asking";
-        }
+        if (id == null || id.length() == 0 || id.length() > 128 || script == null || script.length() == 0) return "err:bad job";
+        if (a.checkSelfPermission(RUN_COMMAND) != 0) return askPermission(script, true, id);
         return sendJob(id, script);
+    }
+
+    String askPermission(String script, boolean bg, String job) {
+        synchronized (this) {
+            if (closed) return "blocked";
+            if (permissionPending) return "blocked";
+            pendingScript = script;
+            pendingBg = bg;
+            pendingJob = job;
+            permissionPending = true;
+        }
+        a.runOnUiThread(() -> {
+            if (closed) {
+                synchronized (NcBridge.this) {
+                    pendingScript = null;
+                    pendingJob = null;
+                    permissionPending = false;
+                }
+                return;
+            }
+            try { a.requestPermissions(new String[]{RUN_COMMAND}, REQ_TERMUX); }
+            catch (RuntimeException e) {
+                synchronized (NcBridge.this) {
+                    pendingScript = null;
+                    pendingJob = null;
+                    permissionPending = false;
+                }
+                cb("ncTermuxResult", q("blocked"), q(job == null ? "" : job));
+            }
+        });
+        return "asking";
     }
 
     String sendJob(String id, String script) {
@@ -436,7 +539,8 @@ public final class NcBridge {
             Intent ri = new Intent(JOB_ACTION);
             ri.setPackage(a.getPackageName());
             ri.putExtra("ncJob", id);
-            PendingIntent pi = PendingIntent.getBroadcast(a, ++jobSeq, ri, 0x02000000 | 0x08000000);
+            ri.putExtra("ncSession", sessionId);
+            PendingIntent pi = PendingIntent.getBroadcast(a, JOB_SEQ.incrementAndGet(), ri, 0x02000000 | 0x08000000);
             Intent i = new Intent("com.termux.RUN_COMMAND");
             i.setClassName("com.termux", "com.termux.app.RunCommandService");
             i.putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash");
@@ -468,14 +572,21 @@ public final class NcBridge {
     }
 
     /** The shell's permission result for Termux. */
-    public static boolean onPerm(Activity act, int req, int[] grants) {
-        NcBridge b = inst;
-        if (b == null || req != REQ_TERMUX) return false;
+    public boolean onPerm(Activity act, int req, int[] grants) {
+        NcBridge b = this;
+        if (b.closed || req != REQ_TERMUX) return false;
         boolean ok = grants != null && grants.length > 0 && grants[0] == 0;
-        String s = b.pendingScript, job = b.pendingJob;
-        b.pendingScript = null;
-        b.pendingJob = null;
-        String r = !ok || s == null ? "denied" : (job != null ? b.sendJob(job, s) : b.send(s, b.pendingBg));
+        String s, job;
+        boolean bg;
+        synchronized (b) {
+            s = b.pendingScript;
+            job = b.pendingJob;
+            bg = b.pendingBg;
+            b.pendingScript = null;
+            b.pendingJob = null;
+            b.permissionPending = false;
+        }
+        String r = !ok || s == null ? "denied" : (job != null ? b.sendJob(job, s) : b.send(s, bg));
         b.cb("ncTermuxResult", q(r), q(job == null ? "" : job));
         return true;
     }
@@ -485,6 +596,7 @@ public final class NcBridge {
     @JavascriptInterface
     public String saveText(String name, String text) {
         try {
+            if (Build.VERSION.SDK_INT < 29) return "err:export requires Android 10 or later";
             if (name == null || !name.matches("[\\w .()-]{1,120}\\.(md|txt)")) return "err:bad name";
             ContentValues v = new ContentValues();
             v.put("_display_name", name);
