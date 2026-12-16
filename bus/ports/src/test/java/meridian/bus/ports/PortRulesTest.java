@@ -116,7 +116,7 @@ public class PortRulesTest {
     }
 
     @Test public void parserRejectsNumbersOutsideRfc8259Grammar() {
-        for (String number : new String[] { "+1", "01", "-01", ".5", "1.", "1e", "1e+", "--1", "1e9999" }) {
+        for (String number : new String[] { "+1", "01", "-01", ".5", "1.", "1e", "1e+", "--1", "1e9999", "1e-9999" }) {
             boolean refused = false;
             try { Json.parse(number); } catch (IllegalArgumentException expected) { refused = true; }
             assertTrue("accepted invalid JSON number: " + number, refused);
@@ -126,6 +126,8 @@ public class PortRulesTest {
         assertEquals(1.25, ((Number) Json.parse("1.25")).doubleValue(), 0);
         assertEquals(100.0, ((Number) Json.parse("1e2")).doubleValue(), 0);
         assertEquals(0.01, ((Number) Json.parse("1E-2")).doubleValue(), 0);
+        assertEquals("-0", Json.json(Json.parse("-0")));
+        assertEquals(0.0, ((Number) Json.parse("0e-9999")).doubleValue(), 0);
     }
 
     @Test public void envelopeCarriesSeq() {
