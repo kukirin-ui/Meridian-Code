@@ -7,7 +7,8 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + x : "")); if (!c) fails++; };
 const a = K.app("chat");
 const source = fs.readFileSync(path.join(__dirname, "..", "..", "..", "agent", "turn", "web", "chat-agent-turn.js"), "utf8");
-ok(/finally\s*\{\s*if\s*\(turnUserSaved\s*&&\s*stampMedia\(mediaRoom\)\)[\s\S]*else if\s*\(!turnUserSaved\)\s*turnMedia\s*=\s*null/.test(source), "media from an unsent or stopped-before-save turn cannot be attached to the previous assistant answer");
+ok(/finally\s*\{\s*if\s*\(turnStarted\)\s*\{\s*if\s*\(turnUserSaved\s*&&\s*stampMedia\(mediaRoom\)\)[\s\S]*else if\s*\(!turnUserSaved\)\s*turnMedia\s*=\s*null/.test(source), "media finalization is scoped to the turn that acquired the busy lock");
+ok(/turnStarted\s*=\s*false/.test(source) && /busy\s*=\s*true;\s*turnStarted\s*=\s*true;/.test(source), "an early duplicate-send return cannot clear media owned by the active turn");
 ok(/catch\s*\(error\)\s*\{\s*recoverTurnFailure\(error, mediaRoom, turnAttachments, turnUserSaved\);\s*\}\s*finally/.test(source),
   "sendMessage catches rejected async stages before its media-finally block");
 a.run("window.__guardStops = 0; window.__cleared = []; window.__painted = 0;"
