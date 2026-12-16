@@ -2,7 +2,7 @@
 
 **Repository:** `kukirin-ui/Meridian-Code`  
 **Default branch:** `integration-audited`  
-**PR state at update:** 71 total, 69 merged, 2 closed without merge, 0 open.  
+**PR state at update:** 73 total, 71 merged, 2 closed without merge, 0 open.  
 **Purpose:** Track cross-owner issues and distinguish source-level remediation from device/build verification. This register does not claim that source fixes prove runtime behavior.
 
 ## Priority 0 — safety, authority and data integrity
@@ -73,7 +73,8 @@
 ### ID-09 — FilesBridge and WebView lifecycle: source implementation resolved; URI-grant device validation pending
 
 - **Owner:** `phone/files` and `front/shell`.
-- **PR #68:** FilesBridge now uses a bounded attachment queue, enforces 10 MiB while streaming (at most one byte beyond the limit), posts events on the main thread, suppresses stale callbacks after closure/destruction and exposes idempotent close. ChatShell calls `files.close()` on destroy; ChatShare submits directly to the bounded queue without a second thread.
+- **PR #68:** FilesBridge uses a bounded attachment queue, enforces 10 MiB while streaming (at most one byte beyond the limit), posts events on the main thread and exposes idempotent close. ChatShell calls `files.close()` on destroy; ChatShare submits directly to the bounded queue.
+- **PR #73:** Tracks and synchronously closes the active provider InputStream on teardown, closes the open/register race, and sanitizes provider exceptions before they reach the page.
 - **PR #71:** Shared `Page.call` checks Activity/WebView liveness before queueing and again on the UI thread, closes at the start of MainActivity teardown, and guards late network/link/Back callbacks.
 - **Regression coverage:** `phone/files/test/files-bridge-test.js`, extended `front/chat/test/sharetest.js`, and `front/shell/test/page-lifecycle-test.js`.
 - **Remaining:** Verify provider URI grant lifetime across warm intents, Activity recreation and picker/share return paths on supported Android versions.
