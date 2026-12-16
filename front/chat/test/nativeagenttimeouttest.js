@@ -16,7 +16,7 @@ const ok = (condition, name, detail) => {
     + "window.MeridianOffline = function () { return ''; };"
     + "window.setTimeout = function (fn, ms) { window.__agentTimers.push({ fn: fn, ms: ms, id: 700 + window.__agentTimers.length }); return 700 + window.__agentTimers.length - 1; };"
     + "window.clearTimeout = function (id) { window.__clearedAgentTimers.push(id); };");
-  await a.run("window.__nativeTimeoutPromise = startTurn([{ role: 'user', content: 'question' }],"
+  a.run("window.__nativeTimeoutPromise = startTurn([{ role: 'user', content: 'question' }],"
     + "{ id: 'online', name: 'Online', mode: 'online', provider: 'openrouter', model: 'test-model' });");
   ok(a.run("pending['native-timeout-1'] && pending['native-timeout-1'].timer === 700"),
     "native bridge waits register a bounded timer alongside the resolver");
@@ -29,7 +29,7 @@ const ok = (condition, name, detail) => {
     + " && !Object.prototype.hasOwnProperty.call(pending, 'native-timeout-1')"),
     "the timed-out native job is cancelled and removed from pending");
 
-  await a.run("window.__nativeDonePromise = startTurn([{ role: 'user', content: 'second question' }],"
+  a.run("window.__nativeDonePromise = startTurn([{ role: 'user', content: 'second question' }],"
     + "{ id: 'online', name: 'Online', mode: 'online', provider: 'openrouter', model: 'test-model' });");
   a.run("__meridianEvent({ type: 'agent-done', id: 'native-timeout-2', result: { ok: true, content: 'done' } });");
   await a.run("window.__nativeDonePromise.then(function (result) { window.__nativeDoneResult = result; });");
