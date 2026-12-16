@@ -569,9 +569,9 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   const changed = ws.c.CoreThemeStudio.click({ getAttribute: (n) => (n === "data-ts" ? "wallpaper" : null), hasAttribute: () => false }, st);
   ok(changed === true && st.draft.name === "Wallpaper" && st.draft.seed && /#6a4cff/i.test(st.msg) && !st.draft.meridian && st.draft.colors && st.draft.colors.accent, "a tap makes the palette from the wallpaper's colour, staged (Save uses it)", JSON.stringify(st.draft).slice(0, 160));
   ok(/case "wallpaper\.colour": \{\s*if \(android\.os\.Build\.VERSION\.SDK_INT < 31\)/.test(rd("java/com/meridian/core/CoreActivity.java")) && /system_accent1_500/.test(rd("java/com/meridian/core/CoreActivity.java")), "Core reads Android 12+'s wallpaper accent, and says so on older Android");
+  const uefiCss = fs.readFileSync(K.web("core-uefi.css"), "utf8");
+  ok(uefiCss.includes("html[data-uefi] a:focus-visible") && uefiCss.includes("outline: 2px solid var(--u-a)"), "UEFI links keep a visible keyboard focus ring");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();
 
-const uefiCss = fs.readFileSync(K.web("core-uefi.css"), "utf8");
-ok(uefiCss.includes("html[data-uefi] a:focus-visible") && uefiCss.includes("outline: 2px solid var(--u-a)"), "UEFI links keep a visible keyboard focus ring");
