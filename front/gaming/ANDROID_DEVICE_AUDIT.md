@@ -62,11 +62,11 @@ Official Android guidance describes SurfaceFlinger per-layer `averageFPS` and th
 ### Executed
 
 - Compiled the four pure-Java state helpers with `javac --release 11 -Xlint:all -Werror`.
-- Executed 18 equivalent test methods in a local JUnit-compatible harness covering profile restart/transition decisions, activity event retention/pause/shutdown behavior, speed-run cancellation/single-worker behavior, and Game Mode parsing/restoration: **38 assertions passed**. This is not a substitute for the repository's Gradle/JUnit task.
+- Executed all 22 Gaming Java test methods represented by the four new test classes plus the existing `Utf8LimitedReaderTest` in a local JUnit-compatible harness: **43 assertions passed**. The four existing UTF-8 reader test cases also passed. This is not a substitute for the repository's actual Gradle/JUnit task.
 
 ### Not executed
 
-- `gradle :front:gaming:test`: Gradle is not installed in the supplied execution environment.
+- `gradle :front:gaming:test`: Gradle is not installed in the supplied execution environment; all five Gaming Java test classes were instead exercised through the local lightweight JUnit-compatible harness.
 - `node tools/check/test_stations.js front/gaming` and `node tools/check/pageload.js --check gaming`: the repository checkout is not mounted in the execution environment, so repository-relative scripts could not be run.
 - The project-referenced `Gazda` source archive was not present in this agent workspace (`/mnt/data` contained only the assigned Markdown prompt); no archive path could be inspected or compared.
 - `sh tools/build/build-app.sh gaming`: no Android SDK, `ANDROID_JAR`, D8, or AAPT2 is available.
