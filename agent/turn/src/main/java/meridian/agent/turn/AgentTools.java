@@ -1,5 +1,7 @@
 package meridian.agent.turn;
 
+import com.meridian.port.PinnedHttps;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
@@ -141,19 +143,46 @@ public final class AgentTools {
     String fetch(String url) throws Exception {
         if (blank(url)) return "Missing url.";
         if (!allow.permits(url)) return FetchAllowlist.REFUSAL;
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000); c.setReadTimeout(20000);
-        c.setRequestProperty("User-Agent", "MeridianChat/1.1");
-        int code = c.getResponseCode();
-        StringBuilder b = new StringBuilder();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(code >= 400 ? c.getErrorStream() : c.getInputStream(), StandardCharsets.UTF_8))) {
-            char[] buf = new char[4096]; int n;
-            while ((n = r.read(buf)) >= 0) { b.append(buf, 0, n); if (b.length() > 80000) break; }
+        URL current = new URL(url);
+        if (!"https".equalsIgnoreCase(current.getProtocol())) return "fetch_url only supports public HTTPS links.";
+        String originalHost = current.getHost();
+        for (int hop = 0; hop <= 5; hop++) {
+            if (!"https".equalsIgnoreCase(current.getProtocol())) return "fetch_url only supports public HTTPS links.";
+            if (!current.getHost().equalsIgnoreCase(originalHost) && !allow.permits(current.toString())) return FetchAllowlist.REFUSAL;
+            HttpURLConnection c = PinnedHttps.open(current, 15000, 20000);
+            try {
+                c.setRequestProperty("User-Agent", "MeridianChat/1.1");
+                int code = c.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String location = c.getHeaderField("Location");
+                    if (location == null || hop == 5) return "fetch_url stopped after too many redirects.";
+                    URL next = new URL(current, location);
+                    if (!next.getHost().equalsIgnoreCase(originalHost) && !allow.permits(next.toString())) return FetchAllowlist.REFUSAL;
+                    current = next;
+                    continue;
+                }
+                java.io.InputStream stream = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                StringBuilder b = new StringBuilder();
+                if (stream != null) try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    char[] buf = new char[4096]; int n;
+                    while (b.length() < 80001 && (n = reader.read(buf, 0, Math.min(buf.length, 80001 - b.length()))) >= 0) {
+                        if (n == 0) continue;
+                        b.append(buf, 0, n);
+                    }
+                }
+                int end = Math.min(80000, b.length());
+                if (end > 0 && end < b.length() && Character.isHighSurrogate(b.charAt(end - 1)) && Character.isLowSurrogate(b.charAt(end))) end--;
+                String t = b.substring(0, end).replaceAll("(?is)<script[^>]*>.*?</script>", " ").replaceAll("(?is)<style[^>]*>.*?</style>", " ").replaceAll("(?is)<[^>]+>", " ").replaceAll("\\s+", " ").trim();
+                if (t.length() > 12000) {
+                    int cut = 12000;
+                    if (cut < t.length() && Character.isHighSurrogate(t.charAt(cut - 1)) && Character.isLowSurrogate(t.charAt(cut))) cut--;
+                    t = t.substring(0, cut) + "…";
+                }
+                allow.addUrl(url);
+                return "HTTP " + code + " from " + url + "\n" + t;
+            } finally { c.disconnect(); }
         }
-        String t = b.toString().replaceAll("(?is)<script[^>]*>.*?</script>", " ").replaceAll("(?is)<style[^>]*>.*?</style>", " ").replaceAll("(?is)<[^>]+>", " ").replaceAll("\\s+", " ").trim();
-        if (t.length() > 12000) t = t.substring(0, 12000) + "…";
-        allow.addUrl(url);
-        return "HTTP " + code + " from " + url + "\n" + t;
+        return "fetch_url stopped after too many redirects.";
     }
 
     /* ---------------------------------------------------------------- create_artifact */
