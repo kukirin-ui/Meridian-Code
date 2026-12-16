@@ -133,4 +133,20 @@ assert(nativeSpake.includes("SPAKE2_generate_msg") && nativeSpake.includes("SPAK
 const pairingConnection = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/io/github/muntashirakon/adb/PairingConnectionCtx.java"), "utf8");
 assert(pairingConnection.includes("mPairingAuthCtx.destroy()"), "ADB pairing connection must destroy the SPAKE2 context on connection cleanup");
 
-console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle and notification-delivery checks, generated widget port, widget PendingIntent lifecycle, Aurora routing, Core composition, Termux RUN_COMMAND, Elevation Binder and SPAKE2 security)");
+
+/* Every literal page call/start must have a native route; every start target must be classified long-running. */
+const corePageFiles = ["core-page.js", "core-models.js", "core-theme-studio.js", "mock-core.js"];
+const directCalls = new Set();
+const directStarts = new Set();
+for (const file of corePageFiles) {
+  const pageSource = fs.readFileSync(path.resolve(__dirname, "../web/" + file), "utf8");
+  for (const match of pageSource.matchAll(/\\bcall\\(\\s*["']([^"']+)["']/g)) directCalls.add(match[1]);
+  for (const match of pageSource.matchAll(/\\bstart\\(\\s*["']([^"']+)["']/g)) directStarts.add(match[1]);
+}
+const nativeRoutes = new Set([...source.matchAll(/case\\s+"([^"]+)"\\s*:/g)].map((match) => match[1]));
+for (const method of [...directCalls, ...directStarts]) assert(nativeRoutes.has(method), "Core page method has no native route: " + method);
+const longRoutes = section("    static boolean isLong(String m)", "    private final class Bridge");
+for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'), "Core page start target is not classified long-running: " + method);
+assert(directCalls.size >= 27 && directStarts.size >= 20, "Core bridge inventory must include the complete literal page call/start surface");
+
+console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle and notification-delivery checks, generated widget port, widget PendingIntent lifecycle, Aurora routing, Core composition, Termux RUN_COMMAND, Elevation Binder, SPAKE2 and full page-route inventory)");
