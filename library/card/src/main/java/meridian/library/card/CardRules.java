@@ -61,7 +61,7 @@ public final class CardRules {
     @SuppressWarnings("unchecked")
     public static Card check(String json, String app, long now) {
         if (json == null) throw new IllegalArgumentException("no card");
-        if (json.length() > MAX_CARD) throw new IllegalArgumentException("card over " + MAX_CARD + " bytes");
+        if (json.getBytes(StandardCharsets.UTF_8).length > MAX_CARD) throw new IllegalArgumentException("card over " + MAX_CARD + " bytes");
         Object v;
         try { v = Json.parse(json); } catch (IllegalArgumentException e) { throw new IllegalArgumentException("not JSON: " + e.getMessage()); }
         if (!(v instanceof Map)) throw new IllegalArgumentException("a card is a JSON object");
@@ -107,6 +107,8 @@ public final class CardRules {
         m.put("icm", icm(in.get("icm"), kind, lang, sig, file, source, (Map<String, Object>) m.get("tools"), t2));
         m.put("source", source); m.put("app", app == null ? "" : app); m.put("at", (double) now);
         m.put("count", 1.0); m.put("first", (double) now);
+        if (Json.json(m).getBytes(StandardCharsets.UTF_8).length > MAX_CARD)
+            throw new IllegalArgumentException("normalized card over " + MAX_CARD + " bytes");
         return new Card(m, kind, lang, sig, etext, file, wrong + "\n" + changed, source, key, ckey);
     }
 
