@@ -17,5 +17,7 @@ What the smali shows (repo facts):
 - Stopping used ActivityManager.killBackgroundProcesses, and only below Android 14 (SDK 34). On the owner's S26
   (Android 16) it stopped nothing and answered asked 0.
 
-Next (proposed, not built): stop through phone/elevation (`am force-stop`, the shell user may), so it works on Android 14+.
+The shared Focus action is a separate, already-built path: `hardware/task-killer/web/meridian-stop-apps.js` sends Core's validated `apps.stop` operation, and `phone/elevation` runs the fixed `am force-stop` / `am kill` script as the shell user. `front/chat/web/phone-page.js` only supplies the Phone page UI wrapper.
+
+Next (proposed, not built): migrate this station's legacy Gaming `KillerAndroid` direct `ActivityManager.killBackgroundProcesses` path to the same Core/elevation operation, so the Gaming task-killer UI also works on Android 14+.
 The rules above stay the same; only the last step changes.
