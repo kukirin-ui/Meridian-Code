@@ -229,7 +229,7 @@
     if (kind === "svg" || kind === "svg-bad") return "Tool: MeridianSandbox.run. The checker looks for one svg and no script.";
     return "Not JavaScript or SVG, so it was not checked.";
   }
-  function coreAsk(user, system, onRunning) {
+  function coreAsk(user, system, onRunning, onStart, onEnd) {
     var J = W.MeridianJobs;
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
     var capN = typeof J.cap === "function" ? J.cap() : 65536;   /* the family ceiling (meridian-jobs.js); the model stops sooner when done */
@@ -238,7 +238,7 @@
       { role: "user", content: String(user || "") }
     ]};
     var told = false;
-    return J.model("media", "/v1/chat/completions", body, { prefix: "md", onProgress: function () { if (told || !onRunning) return; told = true; onRunning(); } }).then(function (r) {
+    return J.model("media", "/v1/chat/completions", body, { prefix: "md", onStart: onStart, onEnd: onEnd, onProgress: function () { if (told || !onRunning) return; told = true; onRunning(); } }).then(function (r) {
       if (!r || !r.ok) return { ok: false, why: String((r && r.err) || "The model did not answer").slice(0, 200) };
       var text = textOf(r.text);
       return text.trim() ? { ok: true, text: text } : { ok: false, why: "The model sent an empty answer" };
@@ -252,9 +252,10 @@
     wk.tell(20, skill && skill.unknown ? "No named card matched. " + skill.id + " " + skill.title + " is the card for a kind this list does not name." : skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + "." : skill ? "Graphics card " + skill.id + " matched. Its text is not on this page." : "No graphics card matched this question.");
     wk.tell(40, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
     var asked;
-    try { asked = hooks.model ? hooks.model(q, skill) : coreAsk(q + skillBlock(q, skill), "Answer in plain words. If a graphics card is attached, use it and name its id. Do not claim a file or a picture was made. If you do not know, say so.", function () { wk.tell(40, "Core's media job is running. No text yet."); }); }
+    try { asked = hooks.model ? hooks.model(q, skill) : coreAsk(q + skillBlock(q, skill), "Answer in plain words. If a graphics card is attached, use it and name its id. Do not claim a file or a picture was made. If you do not know, say so.", function () { wk.tell(40, "Core's media job is running. No text yet."); }, function (id) { if (hooks.onJobStart) hooks.onJobStart(id); }, function (id) { if (hooks.onJobEnd) hooks.onJobEnd(id); }); }
     catch (e) { asked = { ok: false, why: "No model answered" }; }
     return Promise.resolve(asked).then(function (ans) {
+      if (typeof hooks.cancelled === "function" && hooks.cancelled()) { wk.tell(100, "Stopped.", false); return { ok: false, why: "Stopped.", skill: skill, work: wk.log }; }
       ans = ans || {};
       if (!ans.ok) { wk.tell(100, ans.why || "No answer.", false); return { ok: false, why: ans.why || "No answer.", skill: skill, work: wk.log }; }
       var text = String(ans.text || "");
@@ -362,12 +363,15 @@
     if (KINDS.indexOf(kind) < 0) return Promise.resolve({ ok: false, why: "not a media kind" });
     hooks = hooks || {};
     var wk = workStart(hooks, (NAMES[kind] || kind) + ": " + String(ask || "").slice(0, 120));
+    function stopped() { try { return typeof hooks.cancelled === "function" && hooks.cancelled(); } catch (e) { return false; } }
+    function stoppedResult(cards) { wk.tell(100, "Stopped.", false); return { ok: false, why: "Stopped.", steps: steps, cards: cards || [], work: wk.log }; }
     var sc = parse(kind, ask), steps = [{ name: "Task", note: sc.partial
       ? "The stage does not know this sentence. It draws only a word it knows. The model is asked for the source."
       : "Kind " + NAMES[kind] + ". The stage can draw the words it was given." }];
     wk.tell(15, "Task. Kind " + (NAMES[kind] || kind) + ".");
     wk.tell(20, "Looking up cards. " + treeTool(hooks));
     return packOf(ask, hooks).then(function (got) {
+      if (stopped()) return { stopped: true, result: stoppedResult(got.cards) };
       steps.push({ name: "Knowledge tree", note: treeNote(got) });
       wk.tell(35, treeNote(got));
       var skill = skillFor(ask);
@@ -375,10 +379,11 @@
       wk.tell(45, skill && skill.body ? "Graphics card " + skill.id + " " + skill.title + ". Its text goes with the task." : skill ? "Graphics card " + skill.id + " matched, but its text is not on this page." : "No graphics card matched this task.");
       wk.tell(50, hooks.model ? "The caller is answering. Core's job was not used." : "Waiting on Core. Tool: MeridianJobs.model, job media.");
       var asked;
-      try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards), "", function () { wk.tell(50, "Core's media job is running. No text yet."); }); }
+      try { asked = hooks.model ? hooks.model(ask, got.cards) : coreAsk(promptFor(kind, ask, got.cards), "", function () { wk.tell(50, "Core's media job is running. No text yet."); }, function (id) { if (hooks.onJobStart) hooks.onJobStart(id); }, function (id) { if (hooks.onJobEnd) hooks.onJobEnd(id); }); }
       catch (e) { asked = { ok: false, why: "No model answered" }; }
-      return Promise.resolve(asked).then(function (ans) { return { cards: got.cards, ans: ans || { ok: false, why: "No model answered" } }; }, function () { return { cards: got.cards, ans: { ok: false, why: "No model answered" } }; });
+      return Promise.resolve(asked).then(function (ans) { return stopped() ? { stopped: true, result: stoppedResult(got.cards) } : { cards: got.cards, ans: ans || { ok: false, why: "No model answered" } }; }, function () { return stopped() ? { stopped: true, result: stoppedResult(got.cards) } : { cards: got.cards, ans: { ok: false, why: "No model answered" } }; });
     }).then(function (got) {
+      if (got && got.stopped) return got.result;
       var ans = got.ans || {}, reply = ans.ok ? splitReply(ans.text) : null;
       wk.tell(65, ans.ok ? "The answer came back." : (ans.why || "No answer."));
       if (ans.ok && reply && (reply.code || reply.draw)) steps.push({ name: "Model", note: "Core's media job answered." + (skillFor(ask) ? " Graphics card " + skillFor(ask).id + "." : "") + " The code is shown." });
@@ -404,7 +409,7 @@
           wk.tell(88, "The renderer said: " + trouble + " Asking the model once more with those words. " + (hooks.model ? "The caller is answering." : "Tool: MeridianJobs.model, job media."));
           var fix = "\n\nYour last SCENE could not be painted as given. The renderer said: " + trouble + "\nReply again in the same three parts. Use only the listed ops and fields.";
           var a2;
-          try { a2 = hooks.model ? hooks.model(ask, got.cards, { repair: trouble }) : coreAsk(promptFor(kind, ask, got.cards) + fix, ""); } catch (e) { a2 = { ok: false, why: "No model answered" }; }
+          try { a2 = hooks.model ? hooks.model(ask, got.cards, { repair: trouble }) : coreAsk(promptFor(kind, ask, got.cards) + fix, "", null, function (id) { if (hooks.onJobStart) hooks.onJobStart(id); }, function (id) { if (hooks.onJobEnd) hooks.onJobEnd(id); }); } catch (e) { a2 = { ok: false, why: "No model answered" }; }
           return Promise.resolve(a2).then(function (r2) {
             var w2 = r2 && r2.ok ? takeScene(r2.text) : null, t2 = sceneTrouble(w2);
             if (w2 && w2.scene && !t2) { steps.push({ name: "Repair", note: "The renderer refused the first scene (" + trouble + "). The model's second scene paints cleanly and is used." }); return w2; }
@@ -413,6 +418,7 @@
           }, function () { return sceneWrap; });
         })() : Promise.resolve(sceneWrap);
         return again.then(function (sceneWrap) {
+          if (stopped()) return stoppedResult(got.cards);
           if (sceneWrap && sceneWrap.scene) {
             var painted = W.MeridianRender.render(sceneWrap.scene);
             if (painted.ok) {
