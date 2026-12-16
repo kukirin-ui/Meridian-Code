@@ -24,6 +24,12 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 - Added regression coverage for cancellation during pending-source reads and for a late successful model response after Stop.
 - This is a NullCloud frontend lifecycle defect; no shared model-routing or bridge implementation was changed.
 
+## Read duplicate-fetch handling
+
+- Read previously retried every non-successful response from the Studio fetch bridge through the legacy `fetchPage` path. A definitive HTTP failure could therefore trigger a second network request for the same URL.
+- Read now uses the legacy path only when the Studio fetch bridge is unavailable or a successful response is a PDF that requires the reader's PDF extraction path. A definitive failed response is reported once.
+- Added a regression test that simulates an HTTP 404 and asserts the fallback is not called.
+
 ## Read cancellation boundary
 
 - Read fetches page content through the Studio's native bridge with the explicit reader flag; that path intentionally remains usable when Research Studio is OFF.
