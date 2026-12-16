@@ -43,4 +43,17 @@ check(/catch \(AtomicMoveNotSupportedException e\)[\s\S]*?Files\.move\(tmp\.toPa
 check(!/new FileOutputStream\(f\)/.test(platforms),
   "the previous encrypted platform file is never truncated before the new file is ready");
 
+const pdfStart = phone.indexOf("static byte[] pdf(String raw)");
+const pdf = pdfStart >= 0 ? phone.slice(pdfStart) : "";
+check(pdf.includes("paint.breakText") && pdf.includes("canvas.drawText") && pdf.includes("y > 748f"),
+  "PDF text wraps and advances onto a new page instead of overlapping");
+check(pdf.includes("new PdfDocument()") && pdf.includes('Typeface.create("sans-serif"'),
+  "PDF export uses Android's Unicode-capable system font");
+check(pdf.includes('o.optString("head"') && pdf.includes('o.optString("footer"'),
+  "PDF export includes the notes heading and report disclaimer");
+check(pdf.includes("paint.breakText") && pdf.includes("canvas.drawText") && pdf.includes("document.writeTo(out)"),
+  "PDF text wraps to the page width and Android writes the PDF structure");
+
+check(pdf.includes('o.optJSONArray("notes")') && /notes\.optString\(i\)/.test(pdf),
+  "PDF export renders each note entry instead of serializing the JSON array");
 console.log(checks + " Parallel Android bridge audit checks passed");
