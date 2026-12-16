@@ -18,6 +18,11 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 - The Write UI no longer describes citation-marker presence as proof that a source supports a claim.
 - Added `studiocanceltest.js` for OFF-before-request, OFF-during-request, late callbacks, and citation-verification semantics.
 
+## Storage quota behaviour
+
+- Local research metadata is stored in localStorage. On quota pressure, only finished topic summaries are eligible for removal; running topics are retained. The frontend now displays a warning when metadata is pruned or saving still fails. Core Mind documents are not deleted by this recovery.
+- The native fetch cache uses PartStore and reserves 512 MiB for Android/suite needs. Its implementation is shared and was not changed.
+
 ## Findings reserved for the shared phase (not changed here)
 
 1. `library/mind/web/meridian-mind.js` exposes `query(q, opts)` with a default limit of 8. NullCloud now requests the Mind API's maximum 50 source hits for Write. Core's Mind implementation clamps every query to `Mind.MAX_LIMIT = 50`, and the frontend wrapper exposes no paging cursor. This is a shared C7 gap: the Mind owner must design a capacity-based/paged retrieval contract; this PR does not change Mind or invent a new API.
