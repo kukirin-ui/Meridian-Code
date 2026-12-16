@@ -8,8 +8,7 @@
 #             These are the packages that need Google's licence. Termux and Debian are not those
 #             packages and are installed first. The guest asks before the first Google URL.
 #   Rust      the pinned toolchain (native/rust-toolchain.toml), the Android targets and cargo-ndk (tools/build/rust-toolchain.sh)
-# Everything lives in ~/meridian-kit (about 4 GB); ~/meridian-kit/env.sh says where. Run it again to repair or update:
-# what is already there is kept. Building: sh tools/build/phone-build.sh, or the whole release: sh tools/release-all.sh phone
+# Everything lives in ~/meridian-kit (about 4 GB); ~/meridian-kit/env.sh records the kit. A complete existing SDK/NDK is reused; on ARM64 the guest never runs Google's x86_64 sdkmanager.\n# Builds: sh tools/build/phone-build-core.sh (Core only) or sh tools/build/phone-build.sh (all five).\n# Release after all five APKs pass: sh tools/release-all.sh ~/mapk
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 fail() { echo "ERROR: $*" >&2; exit 1; }
