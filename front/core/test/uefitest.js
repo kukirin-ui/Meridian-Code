@@ -436,6 +436,11 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   h.c.click("data-repair", "notify");
   await wait();
   ok(/PASS: sample repair/.test(h.html()) && !/\{"ok":true/.test(h.html()), "a repair says the outcome in words, not the raw JSON");
+  const asyncElevMock = page("?mock=1&ready=1");
+  let asyncElevResult = null;
+  asyncElevMock.c.MeridianCore.start("elev.state", "{}", function (r) { asyncElevResult = JSON.parse(r); });
+  await wait();
+  ok(asyncElevResult && asyncElevResult.state === 2 && /running: Core reads with shell rights/.test(asyncElevResult.words), "the mock bridge returns the live elevation result through start");
   const sec = page("?mock=1&ready=1");
   sec.c.coreView("security");
   sec.c.click("data-reconnect");
