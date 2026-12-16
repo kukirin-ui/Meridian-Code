@@ -45,6 +45,7 @@ public final class NcBridge {
     final Tasks.Pool pool;
     final Map<String, HttpURLConnection> live = new HashMap<String, HttpURLConnection>();
     final Set<String> cancelled = new HashSet<String>();
+    final Set<String> pending = new HashSet<String>();
     BroadcastReceiver jobReceiver;
     boolean receiverRegistered;
     boolean permissionPending;
@@ -119,6 +120,7 @@ public final class NcBridge {
             }
             live.clear();
             cancelled.clear();
+            pending.clear();
         }
         if (receiverRegistered && jobReceiver != null) {
             try { a.unregisterReceiver(jobReceiver); } catch (IllegalArgumentException ignored) { }
@@ -209,7 +211,7 @@ public final class NcBridge {
 
     @JavascriptInterface
     public void fetch(final String id, final String url) {
-        synchronized (live) { cancelled.remove(id); }
+        synchronized (live) { cancelled.remove(id); pending.add(id); }
         bg(new Runnable() { public void run() {
             if (closed) return;
             JSONObject o = new JSONObject();
@@ -247,9 +249,12 @@ public final class NcBridge {
             } catch (Throwable t) {
                 try { o.put("status", 0); o.put("error", String.valueOf(t.getMessage())); } catch (Throwable ignored) { }
             }
-            synchronized (live) { cancelled.remove(id); }
+            synchronized (live) { cancelled.remove(id); pending.remove(id); }
             cb("ncFetched", q(id), o.toString());
-        }}, () -> cb("ncFetched", q(id), "{\"status\":0,\"busy\":true,\"error\":" + JSONObject.quote(BUSY) + "}"));
+        }}, () -> {
+            synchronized (live) { cancelled.remove(id); pending.remove(id); }
+            cb("ncFetched", q(id), "{\"status\":0,\"busy\":true,\"error\":" + JSONObject.quote(BUSY) + "}");
+        });
     }
 
     // ---------------------------------------------------------------- model server (llama-server, OpenAI style)
@@ -262,8 +267,8 @@ public final class NcBridge {
 
     @JavascriptInterface
     public void llm(final String id, final String endpoint, final String body) {
-        synchronized (live) { cancelled.remove(id); }
         if (!NcNet.isLocal(endpoint)) { cb("ncLlmDone", q(id), "0", q("Only a model on this phone is allowed.")); return; }
+        synchronized (live) { cancelled.remove(id); pending.add(id); }
         bg(new Runnable() { public void run() {
             if (closed) return;
             int code = 0;
@@ -302,17 +307,22 @@ public final class NcBridge {
                 synchronized (live) {
                     if (live.get(id) == c) live.remove(id);
                     cancelled.remove(id);
+                    pending.remove(id);
                 }
                 if (c != null) try { c.disconnect(); } catch (Throwable ignored) { /* A failure from disconnect during cleanup must not hide the call's own outcome. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
             }
             cb("ncLlmDone", q(id), String.valueOf(code), q(err));
-        }}, () -> cb("ncLlmDone", q(id), "0", q(BUSY)));
+        }}, () -> {
+            synchronized (live) { cancelled.remove(id); pending.remove(id); }
+            cb("ncLlmDone", q(id), "0", q(BUSY));
+        });
     }
 
     @JavascriptInterface
     public void stop(String id) {
         final HttpURLConnection c;
         synchronized (live) {
+            if (!pending.contains(id)) return;
             cancelled.add(id);
             c = live.remove(id);
         }
