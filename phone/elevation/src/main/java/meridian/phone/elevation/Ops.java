@@ -55,7 +55,7 @@ public final class Ops {
     static final Pattern PACKAGE = Pattern.compile("[a-zA-Z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+");
     static final int MAX_READS = 32;
     static final String PARALLEL = "com.meridian.parallel";
-    static final String VM_GRANT = "pm grant com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE && pm grant com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE && echo NOW=granted";
+    static final String VM_GRANT = "pm grant com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE && pm grant com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE && echo NOW=granted || { pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE >/dev/null 2>&1; pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE >/dev/null 2>&1; echo NOW=failed; exit 1; }";
     static final String VM_REVOKE = "pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE; pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE; echo NOW=revoked";
 
     static final String GPU_INFO = "dumpsys gpu 2>/dev/null | head -n 45; echo \"== properties ==\"; getprop | grep -iE \"vulkan|ro.hardware.egl|ro.board.platform|sgpu|xclipse\"";
