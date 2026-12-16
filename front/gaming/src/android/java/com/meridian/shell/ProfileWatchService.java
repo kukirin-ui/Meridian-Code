@@ -117,7 +117,7 @@ public final class ProfileWatchService extends Service {
         return START_STICKY;
     }
 
-    /** ProfileWatchService.a — one pass. The runnable keeps posting this every 20 s either way. */
+    /** ProfileWatchService.a — one pass. The runnable reposts only while watching remains enabled. */
     private void tick() {
         if (!prefs().getBoolean(KEY_WATCH, false)) return;
         String pkg = foreground();
