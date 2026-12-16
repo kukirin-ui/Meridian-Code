@@ -821,6 +821,14 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
   turnTimer = 0;
   turnStart = 0;
   turnPayload = null;
+  turnLine1 = null;
+  turnLine2 = null;
+  turnRoute = null;
+  turnSteps = [];
+  turnStart = 0;
+  meshTurnLevel = 0;
+  pendingFacts = "";
+  userStop = false;
   live = null;
   webBusy = false;
   busy = false;
