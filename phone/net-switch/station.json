@@ -5,7 +5,7 @@
  "name": "Net switch",
  "kind": "service",
  "state": "built",
- "purpose": "what Android and Termux give: net switch.",
+ "purpose": "Android internet switch and shared DNS-pinned public HTTPS transport; rejects non-public address ranges and preserves end-to-end TLS.",
  "after": [
   "bus/ports"
  ],
@@ -18,5 +18,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "what Android and Termux give: net switch."
+ "manual": "Internet switch plus PinnedHttps: resolve all DNS answers, reject private/shared/reserved addresses, connect to the validated IP through a loopback-only HTTPS CONNECT tunnel, and keep TLS verification against the original host. Public cleartext HTTP remains disabled."
 }
