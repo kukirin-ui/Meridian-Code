@@ -903,12 +903,14 @@ async function sendMessage() {
   curRole = turnRole(text);
   const blocked = contentBlocked(text);
   const att = pendingAtt.slice(); pendingAtt = []; turnAttachments = att;
+  busy = true; userStop = false; live = null; paint();
   // Project files ride along with every message in that project.
   const p = proj();
   const projFiles = p ? (p.files || []).map(function (fid) { return X.files.find(function (f) { return f.id === fid; }); }).filter(Boolean) : [];
   const images = [], texts = [], imageNames = [];
   for (const a of att.concat(projFiles.filter(function (f) { return !att.some(function (x) { return x.id === f.id; }); }))) {
     const body = await fget(a.id);
+    if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
     if (!body) continue;
     if (a.kind === "image") { images.push(body); imageNames.push(a.name || "photo.jpg"); }
     else texts.push(body);
@@ -920,6 +922,7 @@ async function sendMessage() {
     busy = true; paint();
     try { await chatMedia(text, images, imageNames, drawing); }
     catch (e) { pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + "Media did not finish: " + (e && e.message ? e.message : e); }
+    if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
   }
   turnPayload = { images: images, text: (pendingFacts ? pendingFacts + (texts.length ? "\n\n" : "") : "") + (texts.length ? "Attached files:\n" + texts.join("\n\n").slice(0, 400000) : "") };
   pendingFacts = "";
@@ -965,7 +968,7 @@ async function sendMessage() {
     const l2 = line2For(meshPick, text, images.length > 0, texts.length > 0);
     if (l2) {
       let up = pipeState().up.helper === l2.id;
-      if (!up) { live = { id: "", text: "", status: "Starting line 2 (" + l2.name + ") for this harder question…", seat: l2.name }; turnStart = turnStart || Date.now(); paint(); const rs = await roleStart("helper"); up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; if (!up) toast("Line 2 did not start, line 1 answers: " + String((rs && rs.msg) || "").slice(0, 100)); }
+      if (!up) { live = { id: "", text: "", status: "Starting line 2 (" + l2.name + ") for this harder question…", seat: l2.name }; turnStart = turnStart || Date.now(); paint(); const rs = await roleStart("helper"); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; if (!up) toast("Line 2 did not start, line 1 answers: " + String((rs && rs.msg) || "").slice(0, 100)); }
       if (up) { turnLine1 = meshPick; turnLine2 = l2; meshPick = { m: l2, why: "line 2 · " + (paramsOf(l2) > paramsOf(turnLine1.m) ? (jobName(meshNeed(text, false, texts.length > 0)) || "harder").toLowerCase() : "quick"), need: meshNeed(text, false, texts.length > 0) }; meshTurnLevel = meshPick.need; }
     }
   }
@@ -979,6 +982,7 @@ async function sendMessage() {
     while (meshPick && !turnLine2 && (X.mesh.loaded !== meshPick.m.id || meshPick.m.dirty)) {
       live = { id: "", text: "", status: (tried.length ? tried.map(meshName).join(" → ") + " → " : "") + "Loading " + meshPick.m.name + "…", seat: meshPick.m.name }; turnStart = turnStart || Date.now(); paint();
       const lr0 = await meshLoad(meshPick.m);
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
       if (lr0.ok) { meshPick.lr = lr0; break; }
       tried.push(meshPick.m.id);
       /* 2.4.5: a model that does not start hands over to the next bigger one */
@@ -1003,11 +1007,13 @@ async function sendMessage() {
   if (meshPick && !shownLabel && text && window.MeridianLang && MeridianLang.ready()) {
     live = { id: "", text: "", status: "Translating for the model…", seat: meshPick.m.name }; paint();
     const fm = await MeridianLang.forModel(text);
+    if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
     const um = c.messages[c.messages.length - 1];
     if (fm.ok && fm.from && fm.from !== "en" && um && um.role === "user") { um.en = fm.text; langFrom = fm.from; askText = fm.text; }
   }
   let ctx = { text: "", used: [], sources: [] };
   if (!shownLabel) { try { ctx = await gatherContext(askText, meshPick && meshPick.m ? paramsOf(meshPick.m) : 0, att.length > 0, !!(meshPick && smallModel(meshPick.m)), !!meshPick); } catch (e) {} }
+  if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
   /* 3.0.00 the route decides per request whether the model may think (turnThinks) */
   turnRoute = ctx.route || null;
   if (ctx.text) turnPayload.text = ctx.text + (turnPayload.text ? "\n\n" + turnPayload.text : "");
@@ -1057,6 +1063,7 @@ async function sendMessage() {
       watchSay(meshPick.m.name + " stopped answering (Android may have closed it); starting it again", "warn");
       live = { id: "", text: "", status: "Starting " + meshPick.m.name + "…", seat: meshPick.m.name }; paint();
       const lr = await meshLoad(meshPick.m);
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
       if (lr.ok) { reply = await ask(seat); } else { reply = lr.msg; failed = false; dead = true; }
     }
     const path = [meshPick ? meshPick.m.name : ""], notes = [];
@@ -1080,6 +1087,7 @@ async function sendMessage() {
           grown = true; m0.tune = Object.assign({}, m0.tune || {}, { ctx: want }); saveX();
           live = { id: "", text: "", status: m0.name + " · context " + have + " → " + want + " · reloading…", seat: m0.name }; paint();
           const lr = await meshLoad(m0);
+          if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
           if (lr.ok) { notes.push(m0.name + "'s context was raised to " + want + " tokens"); reply = await ask(seat); continue; }
         }
         reply = cx ? m0.name + "'s context (" + have + " tokens) is too small for this message" + (want > have ? "" : " and cannot grow further") + ". Lower it in Tweaks or start a new chat; Chat stays on the model you chose."
@@ -1095,7 +1103,8 @@ async function sendMessage() {
       }
       live = { id: "", text: "", status: path.concat([nx.name]).join(" → ") + " · loading…", seat: nx.name }; paint();
       let lr = await meshLoad(nx);
-      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; lr = await meshLoad(nx); }
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
+      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; lr = await meshLoad(nx); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; }
       if (!lr.ok) { reply = why + ". " + String(lr.msg).split("\n")[0]; failed = false; dead = true; break; }
       notes.push(why); path.push(nx.name);
       meshPick = { m: nx, why: meshPick.why.split(" · ")[0] + " · " + path.join(" → "), need: meshPick.need };
@@ -1148,7 +1157,7 @@ async function sendMessage() {
       meshPick = { m: turnLine1.m, why: "line 2 not sure → line 1", need: meshPick.need }; seat = Object.assign({}, seat, { name: turnLine1.m.name });
       live = { id: "", text: "", status: path.join(" → ") + " · answering…", seat: turnLine1.m.name }; paint();
       let ready = X.mesh.loaded === turnLine1.m.id;
-      if (!ready) { live.status = "Loading " + turnLine1.m.name + "…"; paint(); const lr = await meshLoad(turnLine1.m); ready = !!(lr && lr.ok); }
+      if (!ready) { live.status = "Loading " + turnLine1.m.name + "…"; paint(); const lr = await meshLoad(turnLine1.m); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; ready = !!(lr && lr.ok); }
       if (ready) { reply = await ask(seat); halt(); }
     }
     /* 3.0.00 line 1 was not sure (meshWeak: "I don't know", empty, too short for a hard question): line 2 answers, on its own
@@ -1157,7 +1166,7 @@ async function sendMessage() {
       const l2 = roleModel("helper");
       if (l2 && !l2.missing && l2.id !== meshPick.m.id && paramsOf(l2) > paramsOf(meshPick.m)) {
         let up = pipeState().up.helper === l2.id;
-        if (!up) { live = { id: "", text: "", status: meshPick.m.name + " was not sure · starting line 2 (" + l2.name + ")…", seat: l2.name }; paint(); const rs = await roleStart("helper"); up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; }
+        if (!up) { live = { id: "", text: "", status: meshPick.m.name + " was not sure · starting line 2 (" + l2.name + ")…", seat: l2.name }; paint(); const rs = await roleStart("helper"); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; }
         if (up) {
           turnLine2 = l2; path.push(l2.name);
           notes.push(meshPick.m.name + " was not sure, so line 2 answered");
@@ -1176,7 +1185,8 @@ async function sendMessage() {
       hops++;
       live = { id: "", text: "", status: path.concat([nx.name]).join(" → ") + " · loading…", seat: nx.name }; paint();
       let lr = await meshLoad(nx);
-      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; live.status = path.concat([nx.name]).join(" → ") + " · loading…"; paint(); lr = await meshLoad(nx); }
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
+      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; live.status = path.concat([nx.name]).join(" → ") + " · loading…"; paint(); lr = await meshLoad(nx); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; }
       if (!lr.ok) { notes.push(nx.name + " did not start"); break; }
       path.push(nx.name);
       meshPick = { m: nx, why: meshPick.why.split(" · ")[0] + " · " + path.join(" → "), need: meshPick.need };
@@ -1191,7 +1201,7 @@ async function sendMessage() {
     /* 3.0.00 Chat checks the model's arithmetic: the calculator's exact result was in the material; an answer that does not
        contain it got the sum wrong (or skipped it), so the exact result is put under it, said plainly */
     reply = calcCheck(reply, ctx);
-    if (i === 0 && !failed && !userStop && !heat) { try { const formatted = await formatSmallRole(text, reply); if (formatted) reply = formatted; } catch (e) {} }
+    if (i === 0 && !failed && !userStop && !heat) { try { const formatted = await formatSmallRole(text, reply); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; if (formatted) reply = formatted; } catch (e) {} }
     /* A safe Me-mode command runs through the one Termux job and its output comes back into this same turn.
        The model may ask for another safe command after it sees that output. Three commands is the limit for the turn
        (the same cap as one reply). A command that needs a tap is left in the answer. It is not run, and the model
