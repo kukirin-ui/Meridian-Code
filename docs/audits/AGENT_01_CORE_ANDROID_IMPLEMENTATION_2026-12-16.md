@@ -42,7 +42,7 @@ The Core-owned bridge now:
 - returns bounded-input errors through the asynchronous callback when the callback identifier itself is valid;
 - retains `JSONObject.quote` when returning data to JavaScript.
 
-The argument bound is 128 KiB so a theme payload at the existing 64 KiB route limit can still fit with its JSON envelope.
+The argument ceiling is 131,072 Java UTF-16 code units (the MAX_BRIDGE_ARGS_CHARS contract), leaving room for the theme route's payload and JSON envelope. This is a character-unit ceiling, not a byte-accurate UTF-8 limit.
 
 ## WebView hardening
 
