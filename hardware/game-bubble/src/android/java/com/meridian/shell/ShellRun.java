@@ -137,14 +137,15 @@ public final class ShellRun {
             }, "game-bubble-shell-output");
             drain.setDaemon(true);
             drain.start();
-            if (!owned.waitFor(Math.max(1, timeoutSec), TimeUnit.SECONDS)) owned.destroy();
+            boolean finished = owned.waitFor(Math.max(1, timeoutSec), TimeUnit.SECONDS);
+            if (!finished) owned.destroy();
             if (owned.isAlive() && !owned.waitFor(250L, TimeUnit.MILLISECONDS)) owned.destroyForcibly();
             drain.join(500L);
             if (drain.isAlive()) {
                 try { input.close(); } catch (Exception ignored) { }
                 drain.join(200L);
             }
-            if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()) return null;
+            if (!finished || cancellation.isCancelled() || Thread.currentThread().isInterrupted()) return null;
             synchronized (output) { return output.toString(); }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
