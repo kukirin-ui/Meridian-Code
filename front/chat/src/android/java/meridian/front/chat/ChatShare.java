@@ -7,7 +7,9 @@ import android.net.Uri;
 import android.webkit.JavascriptInterface;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import meridian.front.shell.Page;
 import meridian.phone.files.FilesBridge;
@@ -49,20 +51,44 @@ public final class ChatShare {
         in.setAction(Intent.ACTION_MAIN);   /* delivered once */
     }
 
+    /**
+     * Android shares may expose the same item through EXTRA_STREAM and ClipData. Merge both sources in order and
+     * de-duplicate by Uri so a provider that populates both does not create duplicate attachments. Read each source
+     * independently: a malformed parcelable in one must not discard valid ClipData entries from the other.
+     */
     @SuppressWarnings("deprecation")
     static List<Uri> streams(Intent in) {
-        List<Uri> out = new ArrayList<>();
-        try {
-            if (Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())) {
-                ArrayList<Uri> l = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-                if (l != null) for (Uri u : l) if (u != null) out.add(u);
-            } else {
-                Uri u = in.getParcelableExtra(Intent.EXTRA_STREAM);
-                if (u != null) out.add(u);
+        Set<Uri> unique = new LinkedHashSet<>();
+        if (in == null) return new ArrayList<>();
+        if (Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())) {
+            try {
+                ArrayList<Uri> shared = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (shared != null) for (Uri uri : shared) addUri(unique, uri);
+            } catch (RuntimeException e) {
+                android.util.Log.w("front.chat", "Could not read shared stream list");
             }
-            ClipData c = in.getClipData();
-            if (out.isEmpty() && c != null) for (int i = 0; i < c.getItemCount(); i++) { Uri u = c.getItemAt(i).getUri(); if (u != null) out.add(u); }
-        } catch (Throwable ignored) { android.util.Log.w("front.chat", "an entry was not added", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
-        return out;
+        } else if (Intent.ACTION_SEND.equals(in.getAction())) {
+            try {
+                addUri(unique, (Uri) in.getParcelableExtra(Intent.EXTRA_STREAM));
+            } catch (RuntimeException e) {
+                android.util.Log.w("front.chat", "Could not read shared stream");
+            }
+        }
+        try {
+            ClipData clip = in.getClipData();
+            if (clip != null) {
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    try { addUri(unique, clip.getItemAt(i).getUri()); }
+                    catch (RuntimeException e) { android.util.Log.w("front.chat", "Could not read a shared clip item"); }
+                }
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("front.chat", "Could not read shared clip data");
+        }
+        return new ArrayList<>(unique);
+    }
+
+    private static void addUri(Set<Uri> target, Uri uri) {
+        if (uri != null) target.add(uri);
     }
 }
