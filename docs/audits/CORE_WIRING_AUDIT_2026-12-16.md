@@ -36,3 +36,18 @@ The Core Boot tab exposed a Download model action for pinned models, and `CoreAc
 ## Validation boundary
 
 Source inspection confirms the method names and the progress data path. The new page test was added but could not be executed in this session. No Android compile, APK install, phone runtime test, or full station test run is claimed. The user will compile through Termux; the next device check should verify that the pinned model download advances visibly, completes with its checksum verification, and re-enables the button afterward.
+
+
+## Confirmed responsiveness defect repaired: upkeep isolated from the page bridge
+
+A review of `CoreActivity` and `Maintenance.keepSearch()` found that both startup and resume submitted upkeep to the same single-thread executor used by `MeridianCore.start()`. `keepSearch()` can wait up to `SEARCH_WAIT_MS = 240_000` while Termux starts the search services. During that wait, page operations queued behind it—including model-port actions and other long bridge requests—could remain pending for as long as four minutes. This was a real queue-coupling issue, not just a theoretical style concern.
+
+### Change
+
+- Added a dedicated single-thread `maintenance` executor for `Maintenance.keepSearch()` at both startup and resume.
+- Kept the `work` executor exclusively for page bridge jobs, preserving their serial execution.
+- Both executors are shut down in `onDestroy()`.
+
+### Validation boundary
+
+Static source review confirms both upkeep submissions use the maintenance executor and the bridge still uses the page-work executor. Android compilation and on-device concurrency timing remain unverified; the next Termux build/device check should open Core while search is down, trigger a long bridge action, and confirm the action starts without waiting for the search startup window.
