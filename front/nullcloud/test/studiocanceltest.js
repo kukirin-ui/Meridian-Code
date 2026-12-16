@@ -51,6 +51,15 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
   ok(!!readId && readStopped && readStopped.ok === false && /Stopped/.test(readStopped.why || ""),
     "Stop during pending-source reading prevents Write planning from continuing");
   
+  n.run(`window.MeridianMind = { available: function () { return false; } };
+  window.__llmCalls = 0;
+  window.pickRoute = function () { return { ctx: 8192 }; };
+  window.llmStream = function () { window.__llmCalls++; return Promise.resolve({ok:true,text:"## Unsupported plan"}); };`);
+  const unreadOnly = await n.run("NcStudio.plan('pending source','report')");
+  ok(unreadOnly && unreadOnly.ok === false && /No sources/.test(unreadOnly.why || "")
+    && n.run("__llmCalls") === 0,
+    "unread or contentless local research entries are never passed to Write as sources");
+
   /* A model callback that arrives after Stop must not create a successful draft. */
   n.run(`window.MeridianMind = {
     available: function () { return true; },
