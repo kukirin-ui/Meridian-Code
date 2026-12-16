@@ -77,7 +77,7 @@ public class PortRulesTest {
 
     @Test public void sizeLimitCountsUtf8BytesNotUtf16CodeUnits() {
         StringBuilder b = new StringBuilder("{\"url\":\"x\",\"name\":\"y\",\"extra\":\"");
-        for (int i = 0; i < 17000; i++) b.append("\\uD83D\\uDE00");
+        for (int i = 0; i < 17000; i++) b.append("\uD83D\uDE00");
         String json = b.append("\"}").toString();
         assertTrue(json.length() < PortRules.MAX_BYTES);
         assertTrue(json.getBytes(StandardCharsets.UTF_8).length > PortRules.MAX_BYTES);
