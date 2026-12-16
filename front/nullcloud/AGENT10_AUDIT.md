@@ -24,6 +24,13 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 - Added regression coverage for cancellation during pending-source reads and for a late successful model response after Stop.
 - This is a NullCloud frontend lifecycle defect; no shared model-routing or bridge implementation was changed.
 
+## Write source availability finding and fix
+
+- The research list intentionally persists metadata rather than extracted page bodies. After an app restart (or when a pending web-pane read failed), a local entry could still be selected by Write with an empty body; the prompt packer could then fall back to its title and allow the model to cite a source it had not actually read.
+- Write now uses a local research-list entry only when its extracted body is present in the current session and the entry is neither pending, unread, nor incomplete. Core Mind query hits remain the durable source path.
+- Added regression coverage proving an unread/contentless local entry does not enter the Write source set or trigger a model call.
+- This is a NullCloud frontend trust-boundary issue. The Core Mind persistence contract was not changed.
+
 ## Storage quota behaviour
 
 - Local research metadata is stored in localStorage. On quota pressure, only finished topic summaries are eligible for removal; running topics are retained. The frontend now displays a warning when metadata is pruned or saving still fails. Core Mind documents are not deleted by this recovery.
