@@ -13,7 +13,7 @@ function sayHere(text, reply) {
   paint();
 }
 let turnSteps = [], turnStart = 0, turnTimer = 0;
-/* Optional small-role protocols: 8081 classifies routing hints; 8082 formats only when the user explicitly requests a format.
+/* Optional small-role protocols: the shared helper seat classifies routing hints; the shared judge seat formats only when explicitly requested.
    Deterministic routing remains authoritative and both roles are fail-open. */
 const ROLE_CLASSIFY_TIMEOUT_MS = 2500, ROLE_FORMAT_TIMEOUT_MS = 12000, ROLE_CALL_MAX_CHARS = 1800;
 const CLASSIFY_SYSTEM = "Classify the user's message for routing only. Return strict JSON: {\"intent\":\"smalltalk|question|task|code|diagnose|creative|research\",\"needs_card\":boolean,\"needs_web\":boolean,\"format\":\"none|steps|code|table|json\"}. Do not answer the user, invent details, or include markdown.";
@@ -45,18 +45,18 @@ var turnRoute = null, userStop = false;   /* var: read by coreResult, which can 
 /* 3.0.00 a maths or logic problem in words (numbers and a question of quantity, or "solve", "prove") thinks too: model cards
    recommend thinking mode for reasoning tasks, and a word problem is where a small model guesses without it */
 const THINK_MATH_RX = /\b(solve|prove|equation|probability|how many|how much|how long|how far|average|ratio|percent(age)?|riješi|dokaži|jednadžb|vjerojatnost|koliko|prosjek|omjer|postot)/i;
-/* Seat 2 is Seat 1's backup (docs/ports.json models: chat is a chain 8080 -> 8081), and Core decides which one answers
+/* Seat 2 is Seat 1's backup (docs/ports.json model chain), and Core decides which one answers
    (engine/router, DUPLICATES.md C1): Chat asks Core where the turn goes (WorkService "route"), builds the request for that
    port's model (its adapters, sampling and thinking) and sends it there. When the answer fails, Chat asks again: a Seat 1
    that does not take the connection is down for Core's probe and cooled by its breaker, so Core answers Seat 2, and the
    same turn goes once to Seat 2's model, and Chat says so. A turn the owner stopped is not retried. */
-/* Meridian model servers (docs/ports.json models, 3.0.30): 8080 primary Seat (Chat's main model); 8081 helper (classify and
-   help); 8082 judge (format and judge); 8083 NullCloud's own model. Every server takes a model of any size (the owner's
-   choice). The primary Seat on 8080 is model-agnostic and remains optional; 8081/8082 stay optional as well.
-   Other apps never name these ports: they send a job and Core's ModelGate picks the server.
-   The local pipeline routing: line 1 (primary on 8080) answers, line 2 (8081) handles its existing auxiliary turn.
+/* Meridian model servers are resolved through the shared Chat/ports contract (MAIN_PORT and ROLES).
+   The primary seat, helper and judge are optional. Chat consumes those published values rather than owning a second
+   port map; Core/ModelGate remains the shared job-routing authority.
+   Other apps never name Chat's local ports: they submit a job and Core's ModelGate picks the server.
+   The local pipeline routing: line 1 (primary seat) answers, line 2 (helper seat) handles its existing auxiliary turn.
    Hard-turn text: code, long or step-by-step messages and files (meshNeed 3
-   or more). Line 2 is started once and stays up beside line 1, so a hard turn never swaps a model in and out of 8080 (a
+   or more). Line 2 is started once and stays up beside line 1, so a hard turn never swaps the primary model in and out (a
    reload costs seconds to minutes). No line 2 picked, or line 2 not bigger than line 1: everything stays on line 1, as before.
    No line 3 in Chat. */
 let turnLine2 = null, turnLine1 = null;
@@ -64,7 +64,6 @@ let curRole = "chat";
 let lastFit = null, lastBrief = "";
 const TPL_RX = /roles must alternate|system role|system message|raise_exception|conversation roles|chat template|jinja/i;
 /* ---------- how Chat answers: chosen by you on the Phone page (phone-page.js), nothing loads before ---------- */
-let pickSend = false;
 let pendingFacts = "";
 let turnMedia = null;
 
@@ -292,14 +291,14 @@ function roleCompletion(port, model, system, user, maxTokens, timeoutMs) {
 }
 async function classifySmallRole(text) {
   const model = classifyRoleModel(); if (!model || smallTalk(text)) return null;
-  const raw = await roleCompletion(8081, model, CLASSIFY_SYSTEM, text, 128, ROLE_CLASSIFY_TIMEOUT_MS);
+  const raw = await roleCompletion(ROLES.helper.port, model, CLASSIFY_SYSTEM, text, 128, ROLE_CLASSIFY_TIMEOUT_MS);
   if (!raw) return null;
   try { const m = raw.match(/\{[\s\S]*\}/), v = m && JSON.parse(m[0]); if (!v || !/^(smalltalk|question|task|code|diagnose|creative|research)$/.test(v.intent) || typeof v.needs_card !== "boolean" || typeof v.needs_web !== "boolean" || !/^(none|steps|code|table|json)$/.test(v.format)) return null; return v; } catch (e) { return null; }
 }
 async function formatSmallRole(text, reply) {
   if (!EXPLICIT_FORMAT_RX.test(text) || contentBlocked(reply)) return null;
   const model = formatRoleModel(); if (!model) return null;
-  const raw = await roleCompletion(8082, model, FORMAT_SYSTEM, "User request: " + String(text).slice(0, 1200) + "\n\nResponse to reformat:\n" + String(reply || "").slice(0, ROLE_CALL_MAX_CHARS), 512, ROLE_FORMAT_TIMEOUT_MS);
+  const raw = await roleCompletion(ROLES.judge.port, model, FORMAT_SYSTEM, "User request: " + String(text).slice(0, 1200) + "\n\nResponse to reformat:\n" + String(reply || "").slice(0, ROLE_CALL_MAX_CHARS), 512, ROLE_FORMAT_TIMEOUT_MS);
   if (!raw || raw.length < 10 || raw.length > Math.max(ROLE_CALL_MAX_CHARS * 2, String(reply || "").length * 2) || /(?:I cannot|I can't|I am unable) (?:reformat|format)/i.test(raw)) return null;
   const blocks = function (v) { return (String(v || "").match(/```[\s\S]*?```/g) || []).map(function (x) { return x.replace(/\r/g, "").trim(); }); };
   const inlineCode = function (v) { return (String(v || "").match(/(?<!`)`[^`\n]+`(?!`)/g) || []).map(function (x) { return x.trim(); }); };
@@ -438,7 +437,7 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
   /* no card and no web results: the model is told NO CARD (discovery only) */
   if (kNo && noCard && !web) parts.unshift(kNo);
   if (calc) { parts.unshift("Calculator (exact, worked out by Meridian, use this result): " + calc.expr + " = " + calc.value); used.push("calculator"); }
-  if (roleClass) parts.push("Optional 8081 classification (advisory only; deterministic routing above is authoritative): " + JSON.stringify(roleClass));
+  if (roleClass) parts.push("Optional helper-seat classification (advisory only; deterministic routing above is authoritative): " + JSON.stringify(roleClass));
   return { text: parts.join("\n\n"), used: used, sources: sources, recipes: recipes, web: web, noCard: noCard, query: query, engine: engine, route: route, mind: mind, examples: examples, aurora: aurora };
 }
 
@@ -608,7 +607,7 @@ function coreAnswer(req, who, cfg, lm) {
   const chatId = view.id, tu = lm ? meshTuneFor(lm) : null, l2 = !!turnLine2 && lm === turnLine2;
   let pre = Promise.resolve(false), restoring = false;
   /* the server was restarted (no chat in its slot) and this chat was saved before: restore it first (line 1 only: the saved
-     slots are 8080's; a line 2 turn leaves them alone). A restore that does not finish is not recorded as this chat's slot,
+     slots belong to the primary seat; a line 2 turn leaves them alone). A restore that does not finish is not recorded as this chat's slot,
      so the next message tries again. The question is still asked. */
   if (!l2 && lm && tu && slotsOn(tu) && !X.slotChat && X.slotSaved && X.slotSaved[slotFile(lm, chatId)]) { restoring = true; pre = slotCall(lm, "restore", chatId); }
   return pre.then(function (restored) { if (lm && !l2 && !(restoring && !restored)) { X.slotChat = chatId; saveX(); } return coreAnswerNow(req, who, cfg, lm); }).then(function (res) {
@@ -664,7 +663,7 @@ function coreAnswerNow(req, who, cfg, lm) {
   });
 }
 function coreAnswerOnce(req, who, cfg, lm) {
-  const base = /^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(req.baseUrl || "") ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:8080/v1";
+  const base = /^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(req.baseUrl || "") ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:" + MAIN_PORT + "/v1";
   const n = lm ? Number(meshTuneFor(lm).n) || 0 : 0;
   const body = { model: req.model || "local", messages: req.messages, stream: false, cache_prompt: true };
   const lora = loraFor(lm, curRole); if (lora) body.lora = lora;
@@ -702,6 +701,7 @@ function coreAnswerOnce(req, who, cfg, lm) {
         coreWaits[id] = settle;
         live = { id: id, text: "", status: "Answering through Meridian Core…", seat: who ? who.name : seatName(cfg.activeSeat) };
         paint();
+        if (userStop) cancelTurn(id);   /* Stop may have been tapped before Core returned the job id. */
       }
     }).then(function (r) {
       if (settled) return;
@@ -792,12 +792,109 @@ function errShort(er) {
   return (m ? m[1] : String(er).replace(/^[^:\n]{1,40}:\s*/, "").replace(/\{[\s\S]*\}/, "").trim() || "no answer").slice(0, 120);
 }
 
+/* Stop can be tapped while Chat is preparing a turn and has no cancellable job id yet.
+   In that case the current await is allowed to settle, then this cooperative stop closes the turn cleanly. */
+function finishStoppedTurn(room, attachments, userSaved) {
+  if (!userStop) return false;
+  if (Array.isArray(attachments) && attachments.length && !userSaved) {
+    try {
+      const restored = [], seen = new Set();
+      attachments.concat(pendingAtt || []).forEach(function (a) {
+        if (a && !seen.has(a.id)) { restored.push(a); seen.add(a.id); }
+      });
+      pendingAtt = restored;   /* original send order first; files added while stopping follow */
+    } catch (e) {}
+  }
+  try {
+    if (userSaved && room && Array.isArray(room.messages)) {
+      const last = room.messages[room.messages.length - 1];
+      if (!last || last.role !== "assistant" || last.tool) {
+        room.messages.push({ role: "assistant", content: "Stopped by you.", ts: Date.now(), seat: "Meridian" });
+      }
+      room.updated = Date.now();
+      try { saveChats(chats); } catch (e) {}
+    } else {
+      try { toast("Stopped. Your draft and attachments are ready to retry."); } catch (e) {}
+    }
+  } catch (e) {}
+  try {
+    const phone = MeridianPage.need("chat.phonepage");
+    if (phone && typeof phone.guardStop === "function") phone.guardStop();
+  } catch (e) {}
+  try { clearInterval(turnTimer); } catch (e) {}
+  turnTimer = 0;
+  turnStart = 0;
+  turnPayload = null;
+  turnLine1 = null;
+  turnLine2 = null;
+  turnRoute = null;
+  turnSteps = [];
+  meshTurnLevel = 0;
+  pendingFacts = "";
+  userStop = false;
+  live = null;
+  webBusy = false;
+  busy = false;
+  meAuto = null;
+  buildAsk = null;
+  try { paint(); } catch (e) {}
+  return true;
+}
+
+/* A rejected optional/async stage must never strand the composer in busy state.
+   Keep the error deliberately generic: provider and bridge internals belong in diagnostics, not the chat transcript. */
+function recoverTurnFailure(error, room, attachments, userSaved) {
+  if (Array.isArray(attachments) && attachments.length && !userSaved) {
+    try {
+      const restored = [], seen = new Set();
+      attachments.concat(pendingAtt || []).forEach(function (a) {
+        if (a && !seen.has(a.id)) { restored.push(a); seen.add(a.id); }
+      });
+      pendingAtt = restored;   /* original send order first; files added while stopping follow */
+    } catch (e) {}
+  }
+  try {
+    if (userSaved && room && Array.isArray(room.messages)) {
+      const last = room.messages[room.messages.length - 1];
+      if (!last || last.role !== "assistant" || last.tool) {
+        room.messages.push({ role: "assistant", content: "This turn could not finish. Please try again.", ts: Date.now(), seat: "Meridian" });
+      }
+      room.updated = Date.now();
+      try { saveChats(chats); } catch (e) {}
+    } else if (!userSaved) {
+      try { toast("Couldn't prepare this message. Your draft and attachments are ready to retry."); } catch (e) {}
+    }
+  } catch (e) {}
+  try {
+    const phone = MeridianPage.need("chat.phonepage");
+    if (phone && typeof phone.guardStop === "function") phone.guardStop();
+  } catch (e) {}
+  try { clearInterval(turnTimer); } catch (e) {}
+  turnTimer = 0;
+  turnStart = 0;
+  turnPayload = null;
+  turnLine1 = null;
+  turnLine2 = null;
+  turnRoute = null;
+  turnSteps = [];
+  meshTurnLevel = 0;
+  pendingFacts = "";
+  userStop = false;
+  live = null;
+  webBusy = false;
+  busy = false;
+  meAuto = null;
+  buildAsk = null;
+  try { paint(); } catch (e) {}
+}
+
 /* ---------- send ---------- */
 async function sendMessage() {
-  let mediaRoom = null;
+  let mediaRoom = null, turnAttachments = [], turnUserSaved = false, turnStarted = false;
   try {
   if (busy) return;
-  if (!X.choice) { pickSend = true; xsheet = "phone"; paint(); toast("Choose a model first"); return; }
+  if (attBusy) { toast("Wait until the attachment is ready, then send again."); return; }
+  /* No selected model is valid: the model-free Concierge/card path below still answers without activating a provider. */
   if (X.choice === "local" && !meshUsable().length) { toast("Add a model first (Local models)."); xsheet = "mesh"; paint(); return; }
   if (listening) stopVoice();
   if (!view.id || !chats.some(function (x) { return x.id === view.id; })) {
@@ -811,13 +908,15 @@ async function sendMessage() {
   if (!meFromRun) { meChain = 0; meTainted = false; } meFromRun = false;
   curRole = turnRole(text);
   const blocked = contentBlocked(text);
-  const att = pendingAtt.slice(); pendingAtt = [];
+  const att = pendingAtt.slice(); pendingAtt = []; turnAttachments = att;
+  busy = true; turnStarted = true; userStop = false; live = null; paint();
   // Project files ride along with every message in that project.
   const p = proj();
   const projFiles = p ? (p.files || []).map(function (fid) { return X.files.find(function (f) { return f.id === fid; }); }).filter(Boolean) : [];
   const images = [], texts = [], imageNames = [];
   for (const a of att.concat(projFiles.filter(function (f) { return !att.some(function (x) { return x.id === f.id; }); }))) {
     const body = await fget(a.id);
+    if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
     if (!body) continue;
     if (a.kind === "image") { images.push(body); imageNames.push(a.name || "photo.jpg"); }
     else texts.push(body);
@@ -829,6 +928,7 @@ async function sendMessage() {
     busy = true; paint();
     try { await chatMedia(text, images, imageNames, drawing); }
     catch (e) { pendingFacts = (pendingFacts ? pendingFacts + "\n" : "") + "Media did not finish: " + (e && e.message ? e.message : e); }
+    if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
   }
   turnPayload = { images: images, text: (pendingFacts ? pendingFacts + (texts.length ? "\n\n" : "") : "") + (texts.length ? "Attached files:\n" + texts.join("\n\n").slice(0, 400000) : "") };
   pendingFacts = "";
@@ -841,6 +941,7 @@ async function sendMessage() {
     if (pm.kanswer && !pm.kanswerDone) { const q = c.messages[j - 1]; ChatMind.knowledgeResult(pm.kanswer, q && ChatMind.sameQuestion(q.content, text) ? 0 : 1); pm.kanswerDone = true; }
     break; } }
   c.messages.push({ role: "user", content: text || "(see attachments)", shown: shownLabel || text, tool: !!shownLabel, ts: Date.now(), att: att.map(function (a) { return { name: a.name, size: a.size, kind: a.kind, count: a.count, thumb: a.thumb }; }) });
+  turnUserSaved = true;
   if (c.messages.length === 1 && !c.named) c.title = (text || att.map(function (a) { return a.name; }).join(", ")).slice(0, 40);
   c.updated = Date.now(); saveChats(chats); paint();
   if (blocked) {
@@ -873,20 +974,21 @@ async function sendMessage() {
     const l2 = line2For(meshPick, text, images.length > 0, texts.length > 0);
     if (l2) {
       let up = pipeState().up.helper === l2.id;
-      if (!up) { live = { id: "", text: "", status: "Starting line 2 (" + l2.name + ") for this harder question…", seat: l2.name }; turnStart = turnStart || Date.now(); paint(); const rs = await roleStart("helper"); up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; if (!up) toast("Line 2 did not start, line 1 answers: " + String((rs && rs.msg) || "").slice(0, 100)); }
+      if (!up) { live = { id: "", text: "", status: "Starting line 2 (" + l2.name + ") for this harder question…", seat: l2.name }; turnStart = turnStart || Date.now(); paint(); const rs = await roleStart("helper"); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; if (!up) toast("Line 2 did not start, line 1 answers: " + String((rs && rs.msg) || "").slice(0, 100)); }
       if (up) { turnLine1 = meshPick; turnLine2 = l2; meshPick = { m: l2, why: "line 2 · " + (paramsOf(l2) > paramsOf(turnLine1.m) ? (jobName(meshNeed(text, false, texts.length > 0)) || "harder").toLowerCase() : "quick"), need: meshNeed(text, false, texts.length > 0) }; meshTurnLevel = meshPick.need; }
     }
   }
   if (meshPick) {
     const base = (cfg.seats || []).find(function (x) { return x.id === "localqwen"; }) || { id: "localqwen", name: "Local" };
     const ms = Object.assign({}, base, { id: "localqwen", name: meshPick.m.name, mode: "online", provider: "custom", model: "local" });
-    if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || "")) { cfg.baseUrl = "http://127.0.0.1:8080/v1"; try { saveCfg(cfg); } catch (e) {} }
+    if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || "")) { cfg.baseUrl = "http://127.0.0.1:" + MAIN_PORT + "/v1"; try { saveCfg(cfg); } catch (e) {} }
     queue = [ms].concat(queue.filter(function (x) { return x.stay && x.id !== "localqwen" && x.provider !== "custom" && x.mode !== "local"; }));
     try { if (!MeridianPhone.hasProviderKey("custom")) MeridianPhone.saveProviderKey("custom", "local"); } catch (e) {}
     const tried = [];
     while (meshPick && !turnLine2 && (X.mesh.loaded !== meshPick.m.id || meshPick.m.dirty)) {
       live = { id: "", text: "", status: (tried.length ? tried.map(meshName).join(" → ") + " → " : "") + "Loading " + meshPick.m.name + "…", seat: meshPick.m.name }; turnStart = turnStart || Date.now(); paint();
       const lr0 = await meshLoad(meshPick.m);
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
       if (lr0.ok) { meshPick.lr = lr0; break; }
       tried.push(meshPick.m.id);
       /* 2.4.5: a model that does not start hands over to the next bigger one */
@@ -911,11 +1013,13 @@ async function sendMessage() {
   if (meshPick && !shownLabel && text && window.MeridianLang && MeridianLang.ready()) {
     live = { id: "", text: "", status: "Translating for the model…", seat: meshPick.m.name }; paint();
     const fm = await MeridianLang.forModel(text);
+    if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
     const um = c.messages[c.messages.length - 1];
     if (fm.ok && fm.from && fm.from !== "en" && um && um.role === "user") { um.en = fm.text; langFrom = fm.from; askText = fm.text; }
   }
   let ctx = { text: "", used: [], sources: [] };
   if (!shownLabel) { try { ctx = await gatherContext(askText, meshPick && meshPick.m ? paramsOf(meshPick.m) : 0, att.length > 0, !!(meshPick && smallModel(meshPick.m)), !!meshPick); } catch (e) {} }
+  if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
   /* 3.0.00 the route decides per request whether the model may think (turnThinks) */
   turnRoute = ctx.route || null;
   if (ctx.text) turnPayload.text = ctx.text + (turnPayload.text ? "\n\n" + turnPayload.text : "");
@@ -965,6 +1069,7 @@ async function sendMessage() {
       watchSay(meshPick.m.name + " stopped answering (Android may have closed it); starting it again", "warn");
       live = { id: "", text: "", status: "Starting " + meshPick.m.name + "…", seat: meshPick.m.name }; paint();
       const lr = await meshLoad(meshPick.m);
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
       if (lr.ok) { reply = await ask(seat); } else { reply = lr.msg; failed = false; dead = true; }
     }
     const path = [meshPick ? meshPick.m.name : ""], notes = [];
@@ -988,6 +1093,7 @@ async function sendMessage() {
           grown = true; m0.tune = Object.assign({}, m0.tune || {}, { ctx: want }); saveX();
           live = { id: "", text: "", status: m0.name + " · context " + have + " → " + want + " · reloading…", seat: m0.name }; paint();
           const lr = await meshLoad(m0);
+          if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
           if (lr.ok) { notes.push(m0.name + "'s context was raised to " + want + " tokens"); reply = await ask(seat); continue; }
         }
         reply = cx ? m0.name + "'s context (" + have + " tokens) is too small for this message" + (want > have ? "" : " and cannot grow further") + ". Lower it in Tweaks or start a new chat; Chat stays on the model you chose."
@@ -1003,7 +1109,8 @@ async function sendMessage() {
       }
       live = { id: "", text: "", status: path.concat([nx.name]).join(" → ") + " · loading…", seat: nx.name }; paint();
       let lr = await meshLoad(nx);
-      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; lr = await meshLoad(nx); }
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
+      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; lr = await meshLoad(nx); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; }
       if (!lr.ok) { reply = why + ". " + String(lr.msg).split("\n")[0]; failed = false; dead = true; break; }
       notes.push(why); path.push(nx.name);
       meshPick = { m: nx, why: meshPick.why.split(" · ")[0] + " · " + path.join(" → "), need: meshPick.need };
@@ -1049,14 +1156,14 @@ async function sendMessage() {
         } else webBusy = false;
       }
     }
-    /* 3.0.00 the small line 2 took an easy turn and was not sure: the big line 1 answers it (it is already loaded on 8080) */
+    /* 3.0.00 the small line 2 took an easy turn and was not sure: the big line 1 answers it (it is already loaded in its primary seat) */
     if (turnLine2 && turnLine1 && i === 0 && !heat && !failed && !userStop && paramsOf(turnLine2) < paramsOf(turnLine1.m) && meshWeak(reply, meshPick.need)) {
       const small = turnLine2; turnLine2 = null; path.push(turnLine1.m.name);
       notes.push(small.name + " was not sure, so line 1 answered");
       meshPick = { m: turnLine1.m, why: "line 2 not sure → line 1", need: meshPick.need }; seat = Object.assign({}, seat, { name: turnLine1.m.name });
       live = { id: "", text: "", status: path.join(" → ") + " · answering…", seat: turnLine1.m.name }; paint();
       let ready = X.mesh.loaded === turnLine1.m.id;
-      if (!ready) { live.status = "Loading " + turnLine1.m.name + "…"; paint(); const lr = await meshLoad(turnLine1.m); ready = !!(lr && lr.ok); }
+      if (!ready) { live.status = "Loading " + turnLine1.m.name + "…"; paint(); const lr = await meshLoad(turnLine1.m); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; ready = !!(lr && lr.ok); }
       if (ready) { reply = await ask(seat); halt(); }
     }
     /* 3.0.00 line 1 was not sure (meshWeak: "I don't know", empty, too short for a hard question): line 2 answers, on its own
@@ -1065,7 +1172,7 @@ async function sendMessage() {
       const l2 = roleModel("helper");
       if (l2 && !l2.missing && l2.id !== meshPick.m.id && paramsOf(l2) > paramsOf(meshPick.m)) {
         let up = pipeState().up.helper === l2.id;
-        if (!up) { live = { id: "", text: "", status: meshPick.m.name + " was not sure · starting line 2 (" + l2.name + ")…", seat: l2.name }; paint(); const rs = await roleStart("helper"); up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; }
+        if (!up) { live = { id: "", text: "", status: meshPick.m.name + " was not sure · starting line 2 (" + l2.name + ")…", seat: l2.name }; paint(); const rs = await roleStart("helper"); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; up = !!(rs && rs.ok) && pipeState().up.helper === l2.id; }
         if (up) {
           turnLine2 = l2; path.push(l2.name);
           notes.push(meshPick.m.name + " was not sure, so line 2 answered");
@@ -1084,7 +1191,8 @@ async function sendMessage() {
       hops++;
       live = { id: "", text: "", status: path.concat([nx.name]).join(" → ") + " · loading…", seat: nx.name }; paint();
       let lr = await meshLoad(nx);
-      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; live.status = path.concat([nx.name]).join(" → ") + " · loading…"; paint(); lr = await meshLoad(nx); }
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
+      while (!lr.ok && lr.missing) { const n2 = meshNext(nx); if (!n2) break; nx = n2; live.status = path.concat([nx.name]).join(" → ") + " · loading…"; paint(); lr = await meshLoad(nx); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; }
       if (!lr.ok) { notes.push(nx.name + " did not start"); break; }
       path.push(nx.name);
       meshPick = { m: nx, why: meshPick.why.split(" · ")[0] + " · " + path.join(" → "), need: meshPick.need };
@@ -1099,7 +1207,7 @@ async function sendMessage() {
     /* 3.0.00 Chat checks the model's arithmetic: the calculator's exact result was in the material; an answer that does not
        contain it got the sum wrong (or skipped it), so the exact result is put under it, said plainly */
     reply = calcCheck(reply, ctx);
-    if (i === 0 && !failed && !userStop && !heat) { try { const formatted = await formatSmallRole(text, reply); if (formatted) reply = formatted; } catch (e) {} }
+    if (i === 0 && !failed && !userStop && !heat) { try { const formatted = await formatSmallRole(text, reply); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return; if (formatted) reply = formatted; } catch (e) {} }
     /* A safe Me-mode command runs through the one Termux job and its output comes back into this same turn.
        The model may ask for another safe command after it sees that output. Three commands is the limit for the turn
        (the same cap as one reply). A command that needs a tap is left in the answer. It is not run, and the model
@@ -1155,6 +1263,7 @@ async function sendMessage() {
     if (langFrom && i === 0 && !failed && !outBlock && window.MeridianLang) {
       live = { id: "", text: "", status: "Translating the answer…", seat: seat.name }; paint();
       const fo = await MeridianLang.forOwner(shownReply, langFrom);
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
       live = null;
       if (fo.ok) { enReply = shownReply; shownReply = fo.text; }
     }
@@ -1185,8 +1294,13 @@ async function sendMessage() {
   busy = false; haptic(); paint();
   if (meAuto) { const m = meAuto; meAuto = null; if (++meChain <= 6) (m.build ? runBuild(m, true) : runTermux(m, true)); else { meLog(m.label || m, "stopped after 6 in a row"); toast("Me mode: 6 commands in a row, tap Run to go on"); } }
   else if (buildAsk) { const bq = buildAsk; buildAsk = null; runBuild(bq, false); }
+  } catch (error) {
+    recoverTurnFailure(error, mediaRoom, turnAttachments, turnUserSaved);
   } finally {
-    if (stampMedia(mediaRoom)) { mediaRoom.updated = Date.now(); saveChats(chats); paint(); }
+    if (turnStarted) {
+      if (turnUserSaved && stampMedia(mediaRoom)) { mediaRoom.updated = Date.now(); saveChats(chats); paint(); }
+      else if (!turnUserSaved) turnMedia = null;  /* never attach an unsent turn's media to the previous assistant answer */
+    }
   }
 }
 /* a Run button under a reply: show what will run, wait for yes, then the same path as typing it */
