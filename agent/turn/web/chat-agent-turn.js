@@ -792,6 +792,52 @@ function errShort(er) {
   return (m ? m[1] : String(er).replace(/^[^:\n]{1,40}:\s*/, "").replace(/\{[\s\S]*\}/, "").trim() || "no answer").slice(0, 120);
 }
 
+/* Stop can be tapped while Chat is preparing a turn and has no cancellable job id yet.
+   In that case the current await is allowed to settle, then this cooperative stop closes the turn cleanly. */
+function finishStoppedTurn(room, attachments, userSaved) {
+  if (!userStop) return false;
+  if (Array.isArray(attachments) && attachments.length && !userSaved) {
+    try {
+      const have = new Set((pendingAtt || []).map(function (a) { return a && a.id; }));
+      attachments.forEach(function (a) { if (a && !have.has(a.id)) { pendingAtt.push(a); have.add(a.id); } });
+    } catch (e) {}
+  }
+  try {
+    if (userSaved && room && Array.isArray(room.messages)) {
+      const last = room.messages[room.messages.length - 1];
+      if (!last || last.role !== "assistant" || last.tool) {
+        room.messages.push({ role: "assistant", content: "Stopped by you.", ts: Date.now(), seat: "Meridian" });
+      }
+      room.updated = Date.now();
+      try { saveChats(chats); } catch (e) {}
+    } else {
+      try { toast("Stopped. Your draft and attachments are ready to retry."); } catch (e) {}
+    }
+  } catch (e) {}
+  try {
+    const phone = MeridianPage.need("chat.phonepage");
+    if (phone && typeof phone.guardStop === "function") phone.guardStop();
+  } catch (e) {}
+  try { clearInterval(turnTimer); } catch (e) {}
+  turnTimer = 0;
+  turnStart = 0;
+  turnPayload = null;
+  turnLine1 = null;
+  turnLine2 = null;
+  turnRoute = null;
+  turnSteps = [];
+  meshTurnLevel = 0;
+  pendingFacts = "";
+  userStop = false;
+  live = null;
+  webBusy = false;
+  busy = false;
+  meAuto = null;
+  buildAsk = null;
+  try { paint(); } catch (e) {}
+  return true;
+}
+
 /* A rejected optional/async stage must never strand the composer in busy state.
    Keep the error deliberately generic: provider and bridge internals belong in diagnostics, not the chat transcript. */
 function recoverTurnFailure(error, room, attachments, userSaved) {
