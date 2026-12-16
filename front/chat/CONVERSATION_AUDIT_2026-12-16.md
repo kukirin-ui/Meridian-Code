@@ -157,9 +157,9 @@ Existing Chat tests inspected:
 - `front/chat/test/speedtest.js` — speed and online/offline labels.
 - `front/chat/test/a11ytest.js` — touch targets and accessibility.
 
-New Chat tests committed (51 assertions in total):
+New Chat tests committed (52 assertions in total):
 
-- `front/chat/test/turnfailuretest.js` — 13 assertions.
+- `front/chat/test/turnfailuretest.js` — 14 assertions.
 - `front/chat/test/turnstoptest.js` — 11 assertions.
 - `front/chat/test/portcontracttest.js` — 7 assertions.
 - `front/chat/test/brainactivitytest.js` — 4 assertions.
@@ -173,6 +173,7 @@ New Chat tests committed (51 assertions in total):
 - Parsed the changed JavaScript source files and all eight new test files with an isolated V8 syntax check (11 files checked in the latest pass).
 - Executed isolated state-transition harnesses against the actual `recoverTurnFailure()` and `finishStoppedTurn()` function bodies. The checks passed for busy/live/payload reset, timer cancellation, heat-guard stop, transient route/mesh reset, safe failure text, attachment restoration, draft preservation, and explicit stopped response.
 - Executed the actual `stampMedia()` function with the finalizer guard: all 3 checks passed. An unsent turn's media is discarded without touching the previous answer, while a saved turn's media is still attached to its own assistant answer.
+- Executed the actual `sendMessage()` early-busy-return path with an active turn's pending media: all 4 checks passed. A duplicate Send call leaves the active turn's media, `busy`, live job, and payload untouched.
 - Evaluated the port-contract source checks: all 7 conditions passed, including no numeric port references in the Chat turn owner.
 - Evaluated the event-driven activity checks: all 4 conditions passed.
 - Evaluated the conversation-control wiring scan: 30 emitted `data-*` controls, zero missing event bindings; Send and Stop handlers are present.
@@ -193,4 +194,4 @@ Other already-recorded ownership items from `docs/OWNERSHIP.md` are listed in th
 
 ## Status
 
-`IMPLEMENTED — LOCAL SUITE PENDING` — conversation flow audit, failure recovery, Stop handling (including answer translation), attachment-read/send race protection, model-free first conversation, port-contract consumption, control-wiring audit, and redundant polling removal are committed. Isolated source checks passed. The full station suite and Android/Gradle build remain unverified until the repository can be mounted as a local working tree.
+`IMPLEMENTED — LOCAL SUITE PENDING` — conversation flow audit, failure recovery, Stop handling (including answer translation), attachment-read/send race protection, media finalizer isolation, model-free first conversation, port-contract consumption, control-wiring audit, and redundant polling removal are committed. Isolated source checks passed. The full station suite and Android/Gradle build remain unverified until the repository can be mounted as a local working tree.
