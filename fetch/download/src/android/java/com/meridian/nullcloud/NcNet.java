@@ -116,7 +116,7 @@ final class NcNet {
         Page p = new Page();
         String u = start == null ? "" : start.trim();
         for (int hop = 0; hop < 7; hop++) {
-            if (!(u.startsWith("https://") || u.startsWith("http://"))) throw new Exception("Only http and https links.");
+            if (!u.startsWith("https://")) throw new Exception("Public links must use HTTPS; cleartext HTTP is loopback-only.");
             if (!publicHost(new URL(u).getHost())) throw new Exception("That address is not on the public web.");
             com.meridian.port.Net.check(ctx, u);   /* NullCloud's internet switch and the family's master switch */
             HttpURLConnection c = open(u, 15000, 45000);
