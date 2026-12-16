@@ -34,7 +34,7 @@ public final class PinnedHttps {
         catch (IOException e) { return false; }
     }
 
-    private static Proxy proxy(URL original, InetAddress[] targets, int connectMs, int readMs) throws IOException {
+    static Proxy proxy(URL original, InetAddress[] targets, int connectMs, int readMs) throws IOException {
         if (targets.length == 0) throw new IOException("no resolved addresses");
         ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
         server.setSoTimeout(Math.max(1000, connectMs + 1000));
@@ -46,7 +46,7 @@ public final class PinnedHttps {
         return new Proxy(Proxy.Type.HTTP, new InetSocketAddress(InetAddress.getByName("127.0.0.1"), localPort));
     }
 
-    private static InetAddress[] resolvePublic(String host) throws IOException {
+    static InetAddress[] resolvePublic(String host) throws IOException {
         if (host == null || host.isEmpty()) throw new IOException("host");
         String lookup = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
         InetAddress[] addresses = InetAddress.getAllByName(lookup);
