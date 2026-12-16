@@ -39,6 +39,7 @@ import org.json.JSONObject;
  */
 public final class ParallelPhone {
     static final int SAVE_PDF = 0x1c85;
+    private static final int MAX_PDF_JSON = 0x10000;
     final Activity act;
     final WebView web;
     final TermuxBridge termux;
@@ -46,9 +47,12 @@ public final class ParallelPhone {
     final AppsBridge apps;
     final DeviceBridge device;
     final Ears ears;
-    String pendingPdf;
+    volatile String pendingPdf;
     TextToSpeech tts;
     String voices = "[]";
+    private int ttsGeneration;
+    private boolean ttsReady;
+    private String pendingSpeech = "";
 
     public ParallelPhone(Activity act, WebView web, TermuxBridge termux, FilesBridge files, Ears ears) {
         this.act = act; this.web = web; this.termux = termux; this.files = files; this.ears = ears;
@@ -59,14 +63,49 @@ public final class ParallelPhone {
     public void result(int request, int result, Intent data) {
         if (files.result(request, result, data)) return;
         if (request != SAVE_PDF) return;
-        String raw = pendingPdf; pendingPdf = null;
-        if (result != Activity.RESULT_OK || data == null || data.getData() == null || raw == null) return;
-        Uri uri = data.getData();
+        final String raw;
+        synchronized (this) { raw = pendingPdf; pendingPdf = null; }
+        if (raw == null) return;
+        if (result != Activity.RESULT_OK || data == null || data.getData() == null) {
+            notifyPdfSaved("cancel");
+            return;
+        }
+        final Uri uri = data.getData();
         new Thread(() -> {
+            String state = "fail";
             try (java.io.OutputStream out = act.getContentResolver().openOutputStream(uri)) {
-                if (out != null) out.write(pdf(raw));
-            } catch (Exception e) { }
+                if (out != null) {
+                    out.write(pdf(raw));
+                    out.flush();
+                    state = "saved";
+                }
+            } catch (Exception e) { android.util.Log.w("front.parallel", "the PDF could not be saved", e); }
+            notifyPdfSaved(state);
         }, "meridian-pdf").start();
+    }
+
+    /** Release Activity-owned services and pending document data when the shared WebView is destroyed. */
+    public void destroyed() {
+        act.runOnUiThread(() -> {
+            ttsGeneration++;
+            pendingSpeech = "";
+            ttsReady = false;
+            synchronized (this) { pendingPdf = null; }
+            TextToSpeech old = tts;
+            tts = null;
+            if (old != null) {
+                try { old.stop(); } catch (Exception e) { }
+                try { old.shutdown(); } catch (Exception e) { }
+            }
+        });
+    }
+
+    private void notifyPdfSaved(String state) {
+        final String value = JSONObject.quote(state);
+        act.runOnUiThread(() -> {
+            try { if (web != null) web.evaluateJavascript("window.onPdfSaved && window.onPdfSaved(" + value + ")", null); }
+            catch (RuntimeException e) { android.util.Log.w("front.parallel", "the PDF result could not be shown", e); }
+        });
     }
 
     @JavascriptInterface public String startJob(String cmd) { return termux.startJob(cmd); }
@@ -245,25 +284,55 @@ public final class ParallelPhone {
         if (said.isEmpty()) return;
         final String line = said;
         act.runOnUiThread(() -> {
-            if (tts == null) tts = new TextToSpeech(act, s -> { if (s == TextToSpeech.SUCCESS) tts.speak(line, TextToSpeech.QUEUE_FLUSH, null, "meridian-mesh"); });
-            else tts.speak(line, TextToSpeech.QUEUE_FLUSH, null, "meridian-mesh");
+            if (tts == null) {
+                pendingSpeech = line;
+                ttsReady = false;
+                final int generation = ++ttsGeneration;
+                tts = new TextToSpeech(act, status -> {
+                    if (generation != ttsGeneration || tts == null) return;
+                    if (status != TextToSpeech.SUCCESS) {
+                        pendingSpeech = "";
+                        ttsReady = false;
+                        TextToSpeech failed = tts;
+                        tts = null;
+                        if (failed != null) try { failed.shutdown(); } catch (Exception e) { }
+                        return;
+                    }
+                    ttsReady = true;
+                    String pending = pendingSpeech;
+                    pendingSpeech = "";
+                    if (!pending.isEmpty() && tts != null)
+                        tts.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "meridian-mesh");
+                });
+            } else if (ttsReady) {
+                tts.speak(line, TextToSpeech.QUEUE_FLUSH, null, "meridian-mesh");
+            } else {
+                pendingSpeech = line;
+            }
         });
     }
 
     @JavascriptInterface public String meshVoiceList() { return voices == null ? "[]" : voices; }
 
     @JavascriptInterface public String savePdf(String raw) {
+        if (raw == null || raw.length() > MAX_PDF_JSON) return "fail";
         try {
             JSONObject o = new JSONObject(raw);
             String file = o.optString("file", "report.pdf").replaceAll("[^A-Za-z0-9._-]", "_");
-            pendingPdf = raw;
+            synchronized (this) {
+                if (pendingPdf != null) return "fail";
+                pendingPdf = raw;
+            }
             final String name = file;
             act.runOnUiThread(() -> {
                 try {
                     Intent i = new Intent("android.intent.action.CREATE_DOCUMENT").addCategory("android.intent.category.OPENABLE").setType("application/pdf");
                     i.putExtra("android.intent.extra.TITLE", name);
                     act.startActivityForResult(i, SAVE_PDF);
-                } catch (Exception e) { pendingPdf = null; }
+                } catch (Exception e) {
+                    synchronized (this) { pendingPdf = null; }
+                    notifyPdfSaved("fail");
+                }
             });
             return "asked";
         } catch (Exception e) { return "fail"; }
