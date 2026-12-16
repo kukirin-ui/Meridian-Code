@@ -14,7 +14,7 @@ Meridian Gaming is the gaming dashboard loaded from `front/gaming/web/index.html
 - The standalone watcher uses `UsageStatsManager` activity events. It rebuilds active activity state on startup, then consumes incremental events; a resumed activity remains active until its matching pause/stop event rather than expiring after 60 seconds. A null UsageStats result is treated as unknown, not as evidence that no game is active. Usage Access is required.
 - The standalone watcher is on-demand and uses a foreground service. Display changes require Modify System Settings; DND and overlay behavior require their respective access. If restoration cannot complete, the saved owner-settings snapshot is retained rather than overwritten.
 - When Core is connected, Core's `GameWatch` is the only profile watcher. Gaming's page turns off its standalone watcher; the regression test checks this ownership boundary.
-- Standalone Game Mode retains the legacy `cmd game mode 2` / `cmd game mode 1` behavior. Core's `hardware/profiles/GamePosture.applyCmd()` is a different contract and is not called by this standalone watcher.
+- Standalone Game Mode records the current mode reported by `cmd game list-modes` before applying performance mode, then restores that mode when the command is available. Older snapshots without a recorded mode fall back to standard. Core's `hardware/profiles/GamePosture.applyCmd()` is a different contract and is not called by this standalone watcher.
 
 ## Measurement boundaries
 
