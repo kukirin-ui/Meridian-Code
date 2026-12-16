@@ -399,6 +399,7 @@ public abstract class AbsAdbConnectionManager implements Closeable {
      * @throws IOException If the underlying socket fails to close
      */
     public void disconnect() throws IOException {
+        cancelPairing();
         synchronized (mLock) {
             if (mAdbConnection != null) {
                 mAdbConnection.close();
