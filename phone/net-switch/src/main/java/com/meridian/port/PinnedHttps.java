@@ -31,7 +31,7 @@ public final class PinnedHttps {
 
     public static boolean publicHost(String host) {
         try { resolvePublic(host); return true; }
-        catch (IOException e) { return false; }
+        catch (Exception e) { return false; }
     }
 
     static Proxy proxy(URL original, InetAddress[] targets, int connectMs, int readMs) throws IOException {
