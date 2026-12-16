@@ -33,7 +33,7 @@
     });
     if (wantStatus && Number(tick) % 4 === 0 && typeof api.statusScript === "function") {
       var status = api.statusScript();
-      if (status) parts.push('echo "@@ST"', status);
+      parts.push('echo "@@ST"', String(status || ""));
     }
     return parts.length ? parts.join("\n") + '\necho "@@END"' : "";
   }
