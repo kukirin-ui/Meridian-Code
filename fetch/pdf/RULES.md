@@ -4,16 +4,11 @@ What this station must always and never do, and what checks each rule.
 
 ## For every station
 
-1. Uses only the stations named in `after` in station.json.  
-   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (import scan, not written yet).
-2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
-   Checked by: tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
-3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
-   Checked by: this station's tests.
-4. When it dies it is restarted by its rule; past its limit it stays stopped and the stop is recorded.  
-   Checked by: os/supervisor (built; wired at the end).
-
-## Its own
-
-1. PDF text with Android's own reader: Android code compiled into NullCloud  
-   Checked by: CI: the nullcloud job; phone check: docs/REPOSITORY_AUDIT.md item 14
+1. Uses only the stations named in `after` in `station.json`.  
+   Checked by: Gradle's declared station dependencies and `python3 tools/check/check.py --check`.
+2. Keeps its own implementation in the owning station; callers use the declared NullCloud/fetch interfaces.  
+   Checked by: `python3 tools/check/check.py --check` and ownership review.
+3. PDF extraction is bounded to 100 MB when the provider reports a known size, 120 pages and 400,000 output characters. Android versions below API 35 return an explicit unsupported result.  
+   Checked by: `node tools/check/test_stations.js front/nullcloud` (`androidbridgetest.js`) and focused Android PDF tests.
+4. Missing descriptors, renderer failures and truncation are reported; incomplete extraction is never presented as complete text.  
+   Checked by: NullCloud PDF import regression tests and device validation.
