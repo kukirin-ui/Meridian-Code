@@ -106,7 +106,7 @@ Implemented:
 - Added `finishStoppedTurn()` to close a cooperative stop, restore attachments if the user message was not saved, or append `Stopped by you.` after the user message was saved.
 - Preparation awaits check for Stop before advancing: attachment reads, media preparation, helper/model startup, Translator, context gathering, and optional formatting.
 - Stop clears the same transient state and heat guard as the failure path. A preparation operation without an abort contract is allowed to settle; it is not falsely described as immediately cancelled.
-- Added `front/chat/test/turnstoptest.js` with 9 assertions for early busy locking, Stop without a job id, cooperative stop, draft/attachment preservation, saved-turn status, and the Core job-id race.
+- Added `front/chat/test/turnstoptest.js` with 10 assertions for early busy locking, Stop without a job id, cooperative stop, draft/attachment preservation, saved-turn status, the Core job-id race, and Stop during answer translation.
 
 ### 3. Model-free first conversation was blocked by an obsolete guard
 
