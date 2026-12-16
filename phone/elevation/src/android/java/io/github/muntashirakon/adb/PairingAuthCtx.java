@@ -52,22 +52,32 @@ class PairingAuthCtx implements Destroyable {
 
     @Nullable
     public static PairingAuthCtx createAlice(byte[] password) {
-        Spake2Context spake25519 = new Spake2Context(Spake2Role.Alice, CLIENT_NAME, SERVER_NAME);
+        Spake2Context context = new Spake2Context(Spake2Role.Alice, CLIENT_NAME, SERVER_NAME);
+        boolean transferred = false;
         try {
-            return new PairingAuthCtx(spake25519, password);
+            PairingAuthCtx result = new PairingAuthCtx(context, password);
+            transferred = true;
+            return result;
         } catch (IllegalArgumentException | IllegalStateException e) {
             return null;
+        } finally {
+            if (!transferred) context.destroy();
         }
     }
 
     @VisibleForTesting
     @Nullable
     public static PairingAuthCtx createBob(byte[] password) {
-        Spake2Context spake25519 = new Spake2Context(Spake2Role.Bob, SERVER_NAME, CLIENT_NAME);
+        Spake2Context context = new Spake2Context(Spake2Role.Bob, SERVER_NAME, CLIENT_NAME);
+        boolean transferred = false;
         try {
-            return new PairingAuthCtx(spake25519, password);
+            PairingAuthCtx result = new PairingAuthCtx(context, password);
+            transferred = true;
+            return result;
         } catch (IllegalArgumentException | IllegalStateException e) {
             return null;
+        } finally {
+            if (!transferred) context.destroy();
         }
     }
 
@@ -77,41 +87,48 @@ class PairingAuthCtx implements Destroyable {
         mMsg = mSpake2Ctx.generateMessage(password);
     }
 
-    public byte[] getMsg() {
-        return mMsg;
+    public synchronized byte[] getMsg() {
+        if (mIsDestroyed) throw new IllegalStateException("Pairing auth context destroyed");
+        return mMsg.clone();
     }
 
-    public boolean initCipher(byte[] theirMsg) throws IllegalArgumentException, IllegalStateException {
+    public synchronized boolean initCipher(byte[] theirMsg) throws IllegalArgumentException, IllegalStateException {
         if (mIsDestroyed) return false;
         byte[] keyMaterial = mSpake2Ctx.processMessage(theirMsg);
         if (keyMaterial == null) return false;
-        HKDFBytesGenerator hkdf = new HKDFBytesGenerator(new SHA256Digest());
-        hkdf.init(new HKDFParameters(keyMaterial, null, INFO));
-        hkdf.generateBytes(mSecretKey, 0, mSecretKey.length);
-        return true;
+        try {
+            HKDFBytesGenerator hkdf = new HKDFBytesGenerator(new SHA256Digest());
+            hkdf.init(new HKDFParameters(keyMaterial, null, INFO));
+            hkdf.generateBytes(mSecretKey, 0, mSecretKey.length);
+            return true;
+        } finally {
+            Arrays.fill(keyMaterial, (byte) 0);
+        }
     }
 
     @Nullable
-    public byte[] encrypt(@NonNull byte[] in) {
+    public synchronized byte[] encrypt(@NonNull byte[] in) {
         return encryptDecrypt(true, in, ByteBuffer.allocate(GCM_IV_LENGTH)
                 .order(ByteOrder.LITTLE_ENDIAN).putLong(mEncIv++).array());
     }
 
     @Nullable
-    public byte[] decrypt(@NonNull byte[] in) {
+    public synchronized byte[] decrypt(@NonNull byte[] in) {
         return encryptDecrypt(false, in, ByteBuffer.allocate(GCM_IV_LENGTH)
                 .order(ByteOrder.LITTLE_ENDIAN).putLong(mDecIv++).array());
     }
 
     @Override
-    public boolean isDestroyed() {
+    public synchronized boolean isDestroyed() {
         return mIsDestroyed;
     }
 
     @Override
-    public void destroy() {
+    public synchronized void destroy() {
+        if (mIsDestroyed) return;
         mIsDestroyed = true;
         Arrays.fill(mSecretKey, (byte) 0);
+        Arrays.fill(mMsg, (byte) 0);
         mSpake2Ctx.destroy();
     }
 
@@ -126,6 +143,7 @@ class PairingAuthCtx implements Destroyable {
         try {
             cipher.doFinal(out, newOffset);
         } catch (InvalidCipherTextException e) {
+            Arrays.fill(out, (byte) 0);
             return null;
         }
         return out;
