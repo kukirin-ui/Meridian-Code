@@ -6,7 +6,6 @@ Run from any working directory:
 """
 from pathlib import Path
 import json
-import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,6 +51,7 @@ require("ModelGate" not in manual,
 require("3D hub" not in manual,
         "Core manual still describes the old 3D portal home")
 
+built_count = merged_count = 0
 for station in ("constitution", "ledger", "reasoner", "secrets", "settings", "work", "hub"):
     meta_text = read(f"core/{station}/station.json")
     try:
@@ -61,11 +61,24 @@ for station in ("constitution", "ledger", "reasoner", "secrets", "settings", "wo
         continue
     require(meta.get("area") == "core" and meta.get("id") == station,
             f"core/{station}/station.json identity mismatch")
-    if meta.get("state") == "merged":
+    state = meta.get("state")
+    context = read(f"core/{station}/CONTEXT.md")
+    if state == "built":
+        built_count += 1
+        require("state: built" in context,
+                f"core/{station}/CONTEXT.md does not match built station state")
+    elif state == "merged":
+        merged_count += 1
+        require("state: merged" in context,
+                f"core/{station}/CONTEXT.md does not match merged station state")
         require(meta.get("into") == "front/core",
                 f"core/{station} is merged but does not point to front/core")
+    else:
+        errors.append(f"core/{station} has unexpected state: {state}")
+require(built_count == 6 and merged_count == 1,
+        f"expected 6 built and 1 merged Core stations, got {built_count} built and {merged_count} merged")
 
 if errors:
     print("\n".join(f"FAIL: {e}" for e in errors))
     sys.exit(1)
-print(f"Core documentation consistency: PASS ({len(rows)} stations; 6 built, 1 merged)")
+print(f"Core documentation consistency: PASS ({len(rows)} stations; {built_count} built, {merged_count} merged)")
