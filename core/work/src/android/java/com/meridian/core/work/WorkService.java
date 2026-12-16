@@ -316,7 +316,7 @@ public class WorkService extends Service {
                         Reader rd = new InputStreamReader(is, "UTF-8");
                         char[] buf = new char[8192]; int n; long last = 0;
                         while ((n = rd.read(buf)) > 0) {
-                            sb.append(buf, 0, n);
+                            if (WorkRecord.append(sb, buf, n)) { err = WorkRecord.TRUNCATED; break; }
                             long now = System.currentTimeMillis();
                             if (stream && now - last > 250) { last = now; put(WorkService.this, app, id, "running", "http", sb.toString(), code, "", now - t0, null, route); }
                         }
