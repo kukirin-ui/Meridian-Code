@@ -26,8 +26,9 @@ import org.json.JSONObject;
  *              "connect":{"ip":"1.1.1.1","port":443,"ok","ms","error"}}
  *
  * A result is reused for FRESH_MS; after that the next poll() starts a new measurement. The name lookup and the TCP connect
- * run at the same time, each on its own daemon thread, and each is given up after LIMIT_MS (a lookup Android cannot cancel
- * is left to finish on its daemon thread and is reported as timed out). Nothing is sent: the connect opens a TCP socket to
+ * run at the same time, each on its own daemon thread, and each is given up after LIMIT_MS. Android cannot cancel a name
+ * lookup, so a process-wide single-flight gate permits at most one live DNS resolver; later polls report that resolver as
+ * busy instead of spawning another stuck thread. Nothing is sent: the connect opens a TCP socket to
  * 1.1.1.1:443 and closes it at once. Needs INTERNET and ACCESS_NETWORK_STATE (both in Parallel's manifest).
  */
 public final class NetEvidence {
@@ -38,6 +39,8 @@ public final class NetEvidence {
     static final long FRESH_MS = 2000;
 
     private static final Object LOCK = new Object();
+    /* InetAddress.getAllByName has no reliable cancellation. Permit only one live DNS resolver per process. */
+    private static final SingleFlightGate DNS_GATE = new SingleFlightGate();
     private static String last = null;
     private static long lastAt = 0;
     private static boolean running = false;
@@ -71,14 +74,44 @@ public final class NetEvidence {
         volatile String error = null;
         volatile long ms = -1;
         volatile boolean finished = false;
+        private boolean ownsDnsGate = false;
         abstract void work() throws Exception;
         public void run() {
             long t0 = System.nanoTime();
-            try { work(); ok = true; } catch (Throwable e) { error = e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : ""); }
-            ms = (System.nanoTime() - t0) / 1000000L;
-            finished = true;
+            try { work(); ok = true; }
+            catch (Throwable e) { error = e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : ""); }
+            finally {
+                ms = (System.nanoTime() - t0) / 1000000L;
+                finished = true;
+                releaseDnsGate();
+            }
         }
-        Thread start(String name) { Thread t = new Thread(this, name); t.setDaemon(true); t.start(); return t; }
+        Thread start(String name, boolean dns) {
+            if (dns) {
+                if (!DNS_GATE.tryAcquire()) {
+                    error = "previous DNS lookup is still running";
+                    ms = 0;
+                    finished = true;
+                    return null;
+                }
+                ownsDnsGate = true;
+            }
+            try {
+                Thread t = new Thread(this, name);
+                t.setDaemon(true);
+                t.start();
+                return t;
+            } catch (RuntimeException | Error e) {
+                releaseDnsGate();
+                throw e;
+            }
+        }
+        private void releaseDnsGate() {
+            if (ownsDnsGate) {
+                ownsDnsGate = false;
+                DNS_GATE.release();
+            }
+        }
         JSONObject json(String key, Object value, boolean withPort) throws Exception {
             JSONObject o = new JSONObject();
             o.put(key, value);
@@ -143,10 +176,10 @@ public final class NetEvidence {
                 finally { try { s.close(); } catch (Throwable e) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
             }
         };
-        Thread a = resolve.start("meridian-netevidence-dns"), b = connect.start("meridian-netevidence-tcp");
+        Thread a = resolve.start("meridian-netevidence-dns", true), b = connect.start("meridian-netevidence-tcp", false);
         long until = System.currentTimeMillis() + LIMIT_MS + 200;
-        a.join(Math.max(1, until - System.currentTimeMillis()));
-        b.join(Math.max(1, until - System.currentTimeMillis()));
+        if (a != null) a.join(Math.max(1, until - System.currentTimeMillis()));
+        if (b != null) b.join(Math.max(1, until - System.currentTimeMillis()));
         out.put("resolve", resolve.json("host", HOST, false));
         out.put("connect", connect.json("ip", IP, true));
         return out.toString();
