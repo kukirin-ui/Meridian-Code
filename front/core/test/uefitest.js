@@ -220,6 +220,16 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Checking setup/.test(setup.html()) && setupChecks === 1, "Setup fallback inventory check starts asynchronously");
   await wait(120);
   ok(/Packages/.test(setup.html()) && setupChecks === 1, "Setup renders inventory after its asynchronous check returns");
+  const failedSetup = page("?mock=1&ready=1");
+  const failedCall = failedSetup.c.MeridianCore.call;
+  let failedChecks = 0;
+  failedSetup.c.MeridianCore.call = function (method, args) { return method === "setup.state" ? JSON.stringify({}) : failedCall.call(this, method, args); };
+  failedSetup.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "setup.check") { failedChecks++; setTimeout(function () { failedSetup.c[cb](JSON.stringify({ ok: false, why: "Termux offline" })); }, 20); return "failed-check"; }
+    return "unexpected";
+  };
+  failedSetup.c.coreView("setup"); await wait(80);
+  ok(failedChecks === 1 && /Termux offline/.test(failedSetup.html()), "a failed fallback check reports the error without retrying in a redraw loop");
   setup.c.click("data-check", "1");
   ok(setupChecks === 2, "Look again starts another asynchronous setup check");
   await wait(120);
