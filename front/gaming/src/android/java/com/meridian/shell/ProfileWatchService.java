@@ -133,9 +133,12 @@ public final class ProfileWatchService extends Service {
             catch (RuntimeException e) { android.util.Log.w("front.gaming", "the game bubble could not be hidden", e); }
         }
         if (pkg.equals(current)) return;
-        current = pkg;
         if (next != null) {
-            apply(pkg);
+            if (!apply(pkg)) {
+                post("Profile apply pending: retrying");
+                return; // Do not mark the package current until its profile application completes.
+            }
+            current = pkg;
             if (Settings.canDrawOverlays(store)) {
                 Intent show = bubble(ACTION_BUBBLE_SHOW);
                 show.putExtra("pkg", pkg);
@@ -144,6 +147,7 @@ public final class ProfileWatchService extends Service {
             }
             post("Profile on: ".concat(pkg));
         } else {
+            current = pkg;
             post("Watching for game profiles");
         }
     }
@@ -199,9 +203,9 @@ public final class ProfileWatchService extends Service {
      * The apply block inlined in ProfileWatchService.a (it calls p.a / p.b, it is not a method on p).
      * Looks the profile up again. Brightness / rotation / timeout stay here. Game mode is the smali shell.
      */
-    private void apply(String pkg) {
+    private boolean apply(String pkg) {
         JSONObject prof = profile(pkg);
-        if (prof == null) return;
+        if (prof == null) return false;
         try {
             NotificationManager nm = (NotificationManager) store.getSystemService("notification");
             /* the owner's settings are saved once a game (ProfilePlan.keep): after a restart mid-game the screen shows the
@@ -257,7 +261,11 @@ public final class ProfileWatchService extends Service {
                     }
                 }
             }
-        } catch (Exception ignored) { android.util.Log.w("front.gaming", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+            return true;
+        } catch (Exception ignored) {
+            android.util.Log.w("front.gaming", "the game profile could not be fully applied; it will be retried", ignored);
+            return false;
+        }
     }
 
     /** the four Settings.System values p.c restores: brightness, autoBright, rotate, timeout */
