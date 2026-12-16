@@ -2,94 +2,162 @@
 
 ## Scope and source identity
 
-- Repository: `kukirin-ui/Meridian-Code`
-- Audited source branch: `integration-audited`
-- Audited source commit: `feb7bea2533b650aee93b47cc39ed1eddb88c257`
-- Working branch created for this agent: `engineering/chat-frontend-2026-12-16`
-- Ownership: `front/chat` and Chat-owned frontend files only. Shared `agent/*`, `engine/*`, `phone/*`, `front/shell`, `library/*` implementations were inspected as contracts, not modified.
+- Repository: `kukirin-ui/Meridian-Code`.
+- Audited source branch: `integration-audited`.
+- Audited source commit: `feb7bea2533b650aee93b47cc39ed1eddb88c257`.
+- Working branch: `engineering/chat-frontend-2026-12-16`.
+- Agent 04 owns the Chat conversation frontend and its turn orchestration. Shared `front/chat-kit`, `bus/ports`, `engine/router`, `phone/*`, Core Java/Kotlin, and shell services were inspected as contracts, not changed.
 - Hosted CI was not used, in accordance with the project instruction.
 
 ## Frontend load graph
 
-The page entry point is `front/chat/web/index.html`; its scripts are assembled from `front/chat/web/assets.json` and ordered by `front/chat/web/chat.load.json`. The current load list has 38 entries and ends with `front/chat/web/chat-main.js`.
+The page entry point is `front/chat/web/index.html`; assets are declared by `front/chat/web/assets.json` and script order is declared by `front/chat/web/chat.load.json`.
 
-The conversation-related ownership path is:
+- `chat.load.json`: 38 ordered script entries; `chat-main.js` is last.
+- `assets.json`: 527 `www` entries.
+- The current Git tree contains every one of the 38 load entries and all 527 manifest paths; no missing paths were found.
+- The Chat load list and asset manifest were not changed by Agent 04.
 
-1. `front/chat/web/chat-main.js` — initializes persisted Chat state, installs page-level events, receives Android share/attachment and agent events, and starts page services.
-2. `front/chat/web/chat-front-chat.js` — owns conversation presentation, composer wiring, message rendering, chat list/actions, export, drawers/starters, and frontend event handlers.
-3. `agent/turn/web/chat-agent-turn.js` — supplies the turn implementation loaded into Chat: attachment/context preparation, knowledge-first path, model request, response/fallback handling, tool continuation, persistence, and completion.
-4. `agent/actions/web/chat-agent-actions.js` — supplies action/command interpretation and guarded execution helpers consumed by the turn.
-5. `agent/rescue/web/chat-agent-rescue.js` — supplies online-seat rescue/teacher helpers consumed by the turn.
-6. Shared contracts consumed rather than reimplemented: `MeridianJobs` / Core WorkService for local model jobs, `MeridianPage` capabilities, Chat's port-window contract, Mind/Knowledge, language translation, media, phone bridge, and shared shell/share services.
+Conversation ownership path:
 
-## End-to-end conversation path
+1. `front/chat/web/chat-main.js` initializes Chat state, installs page-level events, receives Android share/attachment and agent events, and starts page services.
+2. `front/chat/web/chat-front-chat.js` owns conversation presentation, composer wiring, message rendering, chat list/actions, export, drawers/starters, and frontend event handlers.
+3. `agent/turn/web/chat-agent-turn.js` owns the Chat turn: input preparation, attachment/context handling, knowledge-first paths, model requests, fallback/retry, tool continuation, persistence, and completion.
+4. `agent/actions/web/chat-agent-actions.js` owns action/command interpretation and guarded execution helpers consumed by the turn.
+5. `agent/rescue/web/chat-agent-rescue.js` supplies rescue/teacher helpers consumed by the turn.
+6. Shared contracts consumed rather than reimplemented: `MeridianJobs` / Core WorkService, `MeridianPage`, `MeridianBus`, Chat's shared port-window state, Mind/Knowledge, language translation, media, phone bridge, and shell/share services.
 
-- Send control: `#send` invokes `doSend()`; `doSend()` handles family commands and NullCloud handoff before delegating ordinary messages to `sendMessage()`.
-- Input and attachments: `sendMessage()` snapshots pending attachments, reads Chat-owned stored bodies, adds project files, separates images from text, and builds `turnPayload`.
-- Pre-model paths: content-block response, Concierge/Knowledge answer, and model-free card answer can finish without a model request.
-- Model path: the selected/mesh seat is resolved, optional helper role is started, translation/context gathering is attempted, and the turn uses the existing agent/Core job interface.
-- Completion: response is normalized, optional web retry/formatting/tool continuation is handled, metadata is attached, the assistant message is persisted, and the page is repainted.
-- Local job ownership: Core's `MeridianJobs.http` starts/waits for the local model job; Chat tracks pending IDs so a result can be recovered after the page is closed. Chat does not own a parallel model router or memory database.
+## End-to-end conversation flow
 
-## Control and behavior coverage
+```text
+Composer #send
+  -> doSend()
+     -> family command / NullCloud handoff, when matched
+     -> sendMessage()
+        -> lock composer (busy) before first async attachment read
+        -> read pending and project files from Chat storage
+        -> media path, if image/drawing request
+        -> persist the user message
+        -> content-block / Concierge knowledge / model-free response, when applicable
+        -> choose active seat or local mesh
+        -> optional helper start and Core Translator
+        -> gatherContext() / Intelligence Router / knowledge cards / web context
+        -> startTurn()
+           -> local: Core route lookup + MeridianJobs.http / WorkService
+           -> non-local: MeridianPhone.agentStart() bridge
+        -> ask() + retry/fallback + web retry + formatting
+        -> guarded tool continuation / Parallel build handoff, when applicable
+        -> persist assistant answer and repaint
+```
 
-| Surface | Current implementation / evidence | Audit result |
+Details confirmed in source:
+
+- `doSend()` handles family roster commands and NullCloud handoff before normal conversation turns.
+- `sendMessage()` snapshots `pendingAtt`, reads each Chat file body with `fget`, adds project files, separates images from text, and builds `turnPayload`.
+- Pre-model completion paths include blocked-content responses, `ChatMind.answerFromKnowledge()`, and model-free card responses.
+- Local mesh selection can load a model and optional helper line. The Translator may prepare English input; `gatherContext()` calls the Intelligence Router and gathers cards/web context.
+- `startTurn()` uses Core's `route` job and `MeridianJobs.http` for local work when available; the native bridge path uses `MeridianPhone.agentStart()`.
+- `agentTurn()` validates/normalizes the result. The turn handles bounded retries, web retry, explicit formatting, and safe tool continuation.
+- `agent/actions` owns guarded command/build helpers; `buildInbox()` receives Parallel progress/results over the existing bus.
+- `saveChats()` persists the conversation. The turn wrapper also publishes the recent chat transcript through the existing `MeridianData` contract.
+- Stop cancels a real live job through `MeridianWork.cancel()` or `MeridianPhone.agentCancel()`; preparation stages without a job id are stopped cooperatively at await boundaries.
+
+## UI control coverage
+
+Source wiring was inspected in `front/chat/web/chat-front-chat.js` and `front/chat/web/chat-main.js`. This is a wiring map, not a claim that every control has a browser automation test.
+
+| Control group | Source wiring | Coverage / notes |
 |---|---|---|
-| Composer / Send | `#draft`, `#send`, `doSend()`, `sendMessage()` | Wired |
-| Stop | `#stop` sets `userStop` and calls `cancelTurn(live.id)`; Core jobs cancel through Work, native agent jobs through the phone bridge | Wired; stop during phases without a live job ID is cooperative, not immediate |
-| Attachments | `attach-picked`, Chat file storage, image/text split, project-file inclusion | Wired in source; Android share test covers reader and limits |
-| Android Share / Ask Aurora | `share-text` handler and `ChatShare.java`; text is staged in composer, not auto-sent | Covered by `front/chat/test/sharetest.js` |
-| Message rendering / persistence | Chat renderer and `saveChats()`; Core pending-result recovery | Present; full renderer/browser integration not executed in this environment |
-| Export | `chatMarkdown()`, `exportChat()`, Android ShareOut | Covered by `front/chat/test/exporttest.js` |
-| Model selection | Provider/model controls and local mesh selection; port selection via existing page/service contracts | Wired; no new port constants added |
-| Retry / fallback | Mesh model escalation, Core route retry, online rescue | Present in turn implementation |
-| Tool/action execution | Guarded Me-mode command path, proposal/run path, bounded command rounds | Present; Chat consumes shared guard/action contracts |
-| Error states | Model failures become fallback/card responses; several optional paths are fail-open | Gap identified below: thrown async errors can bypass cleanup |
-| Empty-state starters | Capability-gated starters; no automatic send | Covered by `front/chat/test/starterstest.js` |
-| Drawers / Morning Radar | Start, Status, This morning; one remembered drawer | Covered by `front/chat/test/shelvestest.js` |
-| Accessibility | Touch target and labels checks | Covered by `front/chat/test/a11ytest.js` |
-| Speed / online-offline label | Uses llama-server `timings.predicted_per_second`; online label only for online seat | Covered by `front/chat/test/speedtest.js` |
+| Composer | `#draft`, `#send`, `#stop`, voice input | Send and Stop both use the same turn state; Stop now works before a cancellable job id exists. |
+| Chat history | `[data-open]`, `[data-xren]`, `[data-xexp]`, `[data-xdel]`, `#xundo` | Open, rename, export, delete, undo handlers present. Export behavior is covered by `exporttest.js`. |
+| Message actions | `[data-xcopymsg]`, `[data-xdoctor]`, `[data-xrun]`, `[data-xurl]`, `[data-xroute]`, `[data-xorig]` | Copy, diagnose, proposal/run, URL/route/original-answer actions are wired. |
+| Android share and attachments | `attach-picked`, `share-text`; `onPicked()` / `onShared()` | Text is staged, not auto-sent; file/image/zip handling is present. `sharetest.js` covers share/reader/limits. |
+| Model seats | `[data-seat]`, `[data-stay]`, `[data-smode]`, `[data-sprov]`, `[data-smodel]`, `#seat-add` | Seat selection, stay, mode, provider, model and add controls are wired. |
+| Navigation and drawers | `[data-xnav]`, `[data-xgo]`, `[data-xshelf]`, `[data-xfold]`, `[data-xnews]` | Main nav, app drawer, shelves, fold state and Morning Radar actions are wired; `shelvestest.js` covers drawers. |
+| Model/phone tools | `[data-xmtune]`, `[data-xmload]`, `[data-xmbench]`, `[data-xmsweep]`, `[data-xmxfer]`, and related selectors | Model tuning, loading, benchmarking, cleanup and transfer controls are wired in the Chat UI. |
+| Voice and agent stream | `meridianMesh.onSpeech`; `agent-status`, `agent-token`, `agent-done` | Draft updates from speech; live status/tokens/results flow through the page event handler. |
+| Empty state and accessibility | capability-gated starters; shared button labels/touch areas | `starterstest.js` and `a11ytest.js` cover these selected behaviors. |
 
-## Confirmed Chat-owned defect — asynchronous turn exception cleanup
+## Implemented repairs
 
-In `agent/turn/web/chat-agent-turn.js`, `sendMessage()` wraps the full turn in `try { ... } finally { stampMedia(...) }`. The normal completion path resets `busy`, `live`, `turnPayload`, the timer, and the phone guard. The `finally` block only stamps/persists media; it does not perform that cleanup and there is no outer `catch`.
+### 1. Rejected async turn stages no longer strand Chat
 
-Several awaited operations in the main turn path are not locally protected by a catch at the call site, including optional language translation and helper/model startup paths. If one rejects, the returned promise rejects to the event handler, the media-only `finally` runs, and the normal completion cleanup is skipped. The Chat UI can remain in its busy/live state and reject subsequent sends until the page is restarted.
+Before the repair, `sendMessage()` had a media-stamping `finally` but no outer failure path. Rejected awaited stages could bypass normal completion and leave `busy`, live state, timer, or the phone heat guard active.
 
 Implemented in `agent/turn/web/chat-agent-turn.js`:
-- Added `recoverTurnFailure(error, room)` as the single Chat-owned recovery path for rejected turn stages.
-- The recovery path records a generic visible failure only when no assistant answer is already the last message; raw provider/bridge exception text is not exposed in the transcript.
-- It stops the phone heat guard, clears the timer and transient turn state, releases `busy`, clears live/web state, and repaints.
-- `sendMessage()` now catches rejected async stages and calls this recovery path; the existing media-stamping `finally` remains intact.
-- Added `front/chat/test/turnfailuretest.js` with eight assertions covering catch wiring, busy/live/payload cleanup, timer and guard cleanup, safe user-visible error, repaint, and duplicate prevention.
 
-The regression test has been added to the station's automatically discovered `front/chat/test/*.js` suite. The source and test files both passed JavaScript syntax parsing in an isolated V8 check. The recovery helper also passed an isolated state-transition harness covering busy/live/payload reset, timer cancellation, guard stop, visible error persistence, and repaint. The repository's full `node tools/check/test_stations.js front/chat` command has not yet been executed because the checkout and its Node test workspace are not mounted here.
+- Added `recoverTurnFailure(error, room, attachments, userSaved)`.
+- When the user message was already saved, the recovery path adds a bounded generic failure response, without exposing raw provider/bridge exception text. It avoids duplicating a final assistant answer, but does not mistake an intermediate `tool` message for a completed answer.
+- When failure occurs before the user message is saved, the unsent draft stays in the composer and pending attachments are restored for retry; no misleading transcript turn is created.
+- Recovery stops the phone heat guard, clears the timer and transient route/mesh/tool state, releases `busy`, clears live/web/payload state, and repaints.
+- The existing media-stamping `finally` remains intact.
+- Added `front/chat/test/turnfailuretest.js` with 12 assertions for catch wiring, cleanup, visible failure, duplicate protection, tool-output handling, and pre-send draft/attachment recovery.
 
-## Existing tests identified
+### 2. Stop and duplicate-send behavior during preparation
 
-- `front/chat/test/livetest.js` — live jobs, polling, model/port state and related turn behavior.
+Inspection found that `busy` was previously set only after attachment reads and media preparation. A second tap could start another `sendMessage()` while the first was awaiting `fget()`. The Stop button also did nothing when `live` was null or had no job id.
+
+Implemented:
+
+- `busy` is now set and the page repainted immediately after input validation and attachment snapshot, before the first asynchronous file read. This blocks duplicate sends while preparation is running.
+- The Stop handler always sets `userStop` while busy. It cancels a real job id when present; otherwise it tells the owner that stopping will happen after the current preparation step.
+- Added `finishStoppedTurn()` to close a cooperative stop, restore attachments if the user message was not saved, or append `Stopped by you.` after the user message was saved.
+- Preparation awaits check for Stop before advancing: attachment reads, media preparation, helper/model startup, Translator, context gathering, and optional formatting.
+- Stop clears the same transient state and heat guard as the failure path. A preparation operation without an abort contract is allowed to settle; it is not falsely described as immediately cancelled.
+- Added `front/chat/test/turnstoptest.js` with 8 assertions for early busy locking, Stop without a job id, cooperative stop, draft/attachment preservation, and saved-turn status.
+
+### 3. Chat consumes the existing model-port contract
+
+Implemented in Chat-owned files:
+
+- `agent/turn/web/chat-agent-turn.js` now calls the classifier and formatter through `ROLES.helper.port` and `ROLES.judge.port`, rather than passing duplicate `8081` / `8082` literals.
+- Local model URL fallbacks in the turn engine and `front/chat/web/chat-main.js` now use the shared `MAIN_PORT` constant.
+- Added `front/chat/test/portcontracttest.js` with 6 assertions.
+- The shared `MAIN_PORT = 8080` constant and helper/judge compatibility fallback values remain in `front/chat-kit/web/chat-kit.js`. This is recorded as shared integration debt for Agent 11; Agent 04 did not edit the shared kit or port registry.
+
+### 4. Removed redundant recurring engine-state polling
+
+`chat-main.js` previously woke every four seconds to call `brainSync()`, even though `brainSync()` publishes only when the snapshot changes and the engine already emits `chatFire("engine")` notifications. The recurring timer was removed; the one-time startup snapshot and `chatOn("engine", brainSync)` subscription remain.
+
+- Added `front/chat/test/brainactivitytest.js` with 4 assertions for event-driven publication and absence of the recurring poll.
+
+## Regression tests
+
+Existing Chat tests inspected:
+
+- `front/chat/test/livetest.js` — live jobs, polling, model/port state.
 - `front/chat/test/sharetest.js` — Android share and attachment contract.
 - `front/chat/test/exporttest.js` — Markdown export.
 - `front/chat/test/starterstest.js` — capability-gated starters.
-- `front/chat/test/shelvestest.js` — empty-chat drawers and Morning Radar.
-- `front/chat/test/speedtest.js` — truthful speed/network labels.
-- `front/chat/test/a11ytest.js` — touch targets and accessibility checks.
+- `front/chat/test/shelvestest.js` — drawers and Morning Radar.
+- `front/chat/test/speedtest.js` — speed and online/offline labels.
+- `front/chat/test/a11ytest.js` — touch targets and accessibility.
+
+New Chat tests committed:
+
+- `front/chat/test/turnfailuretest.js` — 12 assertions.
+- `front/chat/test/turnstoptest.js` — 8 assertions.
+- `front/chat/test/portcontracttest.js` — 6 assertions.
+- `front/chat/test/brainactivitytest.js` — 4 assertions.
 
 ## Validation actually performed
 
-- Read current GitHub branch metadata and confirmed the audited commit SHA.
-- Read Chat `CONTEXT.md`, `RULES.md`, `station.json`, `chat.load.json`, `assets.json`, ownership policy, branch policy, repository audit and status docs.
-- Retrieved and inspected the Chat entrypoint, frontend conversation module, agent turn module, action/rescue modules, and all seven Chat-owned test files.
-- Created the isolated task branch named above.
-- No local source checkout, project archive bytes, Node dependency tree, or Linux test workspace is mounted in this execution environment. Therefore no local test command or source build was run. No hosted CI was triggered. The source change and regression test are committed, but their runtime result is unverified.
+- Parsed the changed JavaScript source files and the four new test files with an isolated V8 syntax check.
+- Executed an isolated state-transition harness against the actual `recoverTurnFailure()` and `finishStoppedTurn()` function bodies. The checks passed for busy/live/payload reset, timer cancellation, heat-guard stop, transient route/mesh reset, safe failure text, attachment restoration, draft preservation, and explicit stopped response.
+- Evaluated the port-contract assertions against the fetched source: all 6 passed.
+- Evaluated the event-driven activity assertions against the fetched source: all 4 passed.
+- Queried the Git tree for the current branch and confirmed all 38 `chat.load.json` entries and all 527 `assets.json` paths exist; no missing paths.
+- The full `node tools/check/test_stations.js front/chat` command has not been executed. The repository source archive is visible in Library, but raw-byte materialization into this execution container was denied; individual GitHub text files are available for inspection/commit, not for running the complete local test workspace.
+- No Gradle build was run and no hosted CI was triggered.
 
 ## Integration debt for Agent 11
 
-- No shared implementation defect is asserted from this review. The exception-cleanup defect belongs to the Chat turn owner.
-- Keep Core WorkService / MeridianJobs as the sole local-job lifecycle owner.
-- Keep port discovery and model routing behind the existing Core/port contracts; do not introduce port literals in Chat.
-- Preserve the current `chat.load.json` and `assets.json` ownership graph when repairing the turn path.
+See `front/chat/INTEGRATION_DEBT_2026-12-16.md` for the detailed handoff.
+
+Key item: the shared `front/chat-kit/web/chat-kit.js` still owns the primary numeric `MAIN_PORT = 8080`, and helper/judge have numeric fallback values even though their actual port lookup uses `MeridianBus.models()`. Agent 04 removed duplicate runtime literals from Chat-owned callers and now consumes `MAIN_PORT` / `ROLES.*.port`; Agent 11 should make the primary port a generated/discovered contract.
+
+Other already-recorded ownership items from `docs/OWNERSHIP.md` are listed in the handoff: the `engine.*` dispatcher forwards library/care routes, and the engine build-manager still contains some UI page code. Agent 04 did not modify those shared areas.
 
 ## Status
 
-`IMPLEMENTED — VALIDATION PENDING` — audit completed; exception recovery is implemented and the regression test is committed. Isolated syntax and recovery-helper checks passed. The full station test command and source build remain pending because the repository is not available as a local working tree in this session.
+`IMPLEMENTED — LOCAL SUITE PENDING` — conversation flow audit, failure recovery, preparation Stop handling, port-contract consumption, and redundant polling removal are committed. Isolated checks passed. The full station suite and Android/Gradle build remain unverified until the repository can be mounted as a local working tree.
