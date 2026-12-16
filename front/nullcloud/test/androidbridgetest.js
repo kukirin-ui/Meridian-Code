@@ -50,5 +50,12 @@ ok(/android:mimeType="text\/plain"/.test(manifest) &&
 ok(/android:name="com\.meridian\.shell\.TermuxResult" android:exported="false"/.test(manifest),
   "manifest Termux receiver is not exported");
 
+ok(/cancelled\\.add\\(id\\)/.test(bridge), "NC.stop records cancellation before a worker opens its socket");
+ok(/ConnectionObserver/.test(net) && /observer\\.cancelled\\(\\)/.test(net) &&
+   /observer\\.closed\\(c\\)/.test(net), "public fetches observe cancellation and release each HTTP connection");
+ok(/MAX_BYTES = 100L \\* 1024 \\* 1024/.test(pdf) && /fd\\.getStatSize\\(\\)/.test(pdf),
+  "PDF import rejects documents larger than the bounded input size");
+ok(/MAX_PDF_BYTES = 100L \\* 1024 \\* 1024/.test(net) && /long room = MAX_PDF_BYTES - got/.test(net),
+  "fetched PDF cache writes stop at the same bounded input size");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
