@@ -7,7 +7,7 @@
 
 ## Executive result
 
-All ten app-domain agents have completed their submitted implementation/audit work. The outstanding app follow-ups were reviewed and merged through pull requests. The default branch now has **zero open PRs**. This is an integration closeout, not a claim that the five APKs have been built or that physical-device validation has passed.
+All ten app-domain agents have completed their submitted implementation/audit work. The outstanding app follow-ups were reviewed and merged through pull requests. The default branch now has **zero open PRs**. Two small Agent 11 documentation follow-ups (#53 and #54) also merged after the initial closeout. This is an integration closeout, not a claim that the five APKs have been built or that physical-device validation has passed.
 
 The repository's default branch is `integration-audited`; the user-facing request to merge to the main line was applied to that actual default branch. No separate `main` branch was assumed or created.
 
@@ -49,7 +49,7 @@ The earlier app integrations (#36, #37, #38, #40, #41, #42) and Gaming audit PR 
 - PR #50 changes the existing `fetch/download` and `fetch/pdf` station implementations in addition to the NullCloud bridge. It reuses the owning stations and does not add a NullCloud-local duplicate. Those shared changes are explicitly tracked for focused owner-level regression validation in the debt register.
 - No change was made to Knowledge Tree/Mind, Cards, Library, Trust Ledger, shared model routing, or the shared port registry during this closeout.
 - PR #39 and #45 jointly complete the asynchronous Core `net.probe` contract: the page uses `start`, and the native bridge classifies the operation as long-running.
-- PR #51 is no longer based on the separate Gaming audit branch; it is integrated directly into the default branch.
+- PR #51 is no longer based on the separate Gaming audit branch; it is integrated directly into the default branch. PR #54 corrected stale fetch/download and fetch/pdf station documentation and the NcNet PDF-cap comment discovered during the post-merge review.
 
 ## Validation actually performed for this closeout
 
