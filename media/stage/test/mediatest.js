@@ -61,6 +61,11 @@ ok(/MeridianJobs/.test(src) && /forModelAsync/.test(src) && /65536/.test(src) &&
 ok(/8 to 2048/.test(src) && /1024 ops/.test(src) && !/8 to 320/.test(src) && /maxEdge/.test(src), "the stage uses the painter's size and mark budget, not a second 320 wall");
 const page = M.html();
 ok(/data-media-stage/.test(page) && /data-media-join/.test(page) && /data-media-q/.test(page) && /data-media-diagram/.test(page), "the page has a stage, a join button, a box to ask, and a diagram of the work already written");
+ok(/data-media-stop/.test(page) && /onStart: onStart/.test(src) && /onEnd: onEnd/.test(src), "Solve and Ask expose a Stop control tied to the shared Core job lifecycle");
+let cancelledJob = "";
+globalThis.MeridianJobs = { cancel: function (id) { cancelledJob = id; } };
+ok(M.cancel("media-job-1") && cancelledJob === "media-job-1", "Stop delegates to MeridianJobs.cancel instead of adding another scheduler");
+delete globalThis.MeridianJobs;
 ok(/fromWork/.test(src), "Diagram uses the work lines already written, and adds none");
 ok(/phbar/.test(page) && /data-media-work/.test(page), "the page uses the same bar as the phone clock");
 const pickerPage = M.html();
