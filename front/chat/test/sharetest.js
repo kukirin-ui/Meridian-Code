@@ -49,6 +49,6 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
   for (const app of ["chat", "parallel", "gaming", "nullcloud", "core"])
     ok(!/READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE|READ_MEDIA_/.test(read("front/" + app + "/src/android/AndroidManifest.xml")), app + " asks for no broad storage permission");
   ok(/android\.provider\.action\.PICK_IMAGES/.test(read("phone/files/src/android/java/meridian/phone/files/FilesBridge.java")) && /SDK_INT >= 33/.test(read("phone/files/src/android/java/meridian/phone/files/FilesBridge.java")), "a picture comes from Android's photo picker on Android 13+");
-  ok(/private boolean pageReady/.test(j) && /pageReady = true;[\\s\\S]*?deliver\\(\\)/.test(j) && /if \\(!pageReady\\) return;/.test(j), "an intent received before the page is ready stays pending instead of being consumed");
+  ok(/private boolean pageReady/.test(j) && /pageReady = true;[\s\S]*?deliver\(\)/.test(j) && /if \(!pageReady\) return;/.test(j), "an intent received before the page is ready stays pending instead of being consumed");
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })();
