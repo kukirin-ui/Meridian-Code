@@ -47,7 +47,7 @@ public final class SurfaceFlingerStatsParser {
                 } catch (NumberFormatException ignored) { average = null; }
             }
         }
-        if (matching && average != null && totalFrames != 0L) candidates.add(average);
+        if (matching && average != null && totalFrames > 0L) candidates.add(average);
         if (candidates.isEmpty()) return null;
         // A dump may contain multiple layers for one package. Refuse ambiguity instead of reporting an arbitrary layer.
         if (candidates.size() != 1) return null;
