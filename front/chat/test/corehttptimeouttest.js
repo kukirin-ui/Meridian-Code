@@ -12,7 +12,8 @@ const ok = (condition, name, detail) => {
   a.run("window.__cancelledCoreJobs = []; window.__coreTimeoutResult = null;"
     + "window.MeridianWork = window.MeridianWork || {};"
     + "MeridianWork.cancel = function (id) { window.__cancelledCoreJobs.push(id); };"
-    + "MeridianJobs.http = function (request, options) { options.onStart('chat-timeout-job'); return Promise.reject(new Error('simulated timeout')); };"
+    + "window.loraFor = function () { return null; };"
+    + "window.MeridianJobs = { available: function () { return true; }, http: function (request, options) { options.onStart('chat-timeout-job'); return Promise.reject(new Error('simulated timeout')); } };"
     + "corePending([]);");
   await a.run("coreAnswerOnce({ baseUrl: 'http://127.0.0.1:8080/v1', model: 'local', messages: [] },"
     + "{ name: 'Primary' }, cfg, null).then(function (result) { window.__coreTimeoutResult = result; });");
