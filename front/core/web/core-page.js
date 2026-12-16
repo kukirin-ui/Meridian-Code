@@ -328,6 +328,7 @@
     var s = call("ports.state", {});
     if (!s || !s.ports) return TW().empty("No answer", (s && s.why) || "");
     var dl = call("ports.progress", {}), progress = dl && dl.progress ? dl.progress : {};
+    if (!fetchWatch && Object.keys(progress).length) fetchWatch = setInterval(function () { if (panel !== "boot") { stopFetchWatch(); return; } draw(); }, 1000);
     var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
     var CM = W.CoreModels; if (CM) CM.load(modelsCtx());
     var up = s.ports.filter(function (p) { return p.health !== "DOWN"; }).length;
@@ -347,7 +348,7 @@
       var acts = hl === "DOWN" ? '<button type="button" class="tw-b pri" data-port-start="' + p.port + '">Start</button>' : "";
       if (hl !== "DOWN") acts += '<button type="button" class="tw-b" data-port-stop="' + p.port + '">' + (stopArm === p.port ? "Tap again to stop" : "Stop") + "</button>";
       if (p.pinned) {
-        acts += '<button type="button" class="tw-b" data-port-fetch="' + p.port + '"' + (fetchingPort === p.port ? " disabled" : "") + '>' + (fetchingPort === p.port ? "Downloading…" : "Download model") + "</button>";
+        acts += '<button type="button" class="tw-b" data-port-fetch="' + p.port + '"' + (fetchingPort === p.port || !!progress[p.port] ? " disabled" : "") + '>' + (fetchingPort === p.port || !!progress[p.port] ? "Downloading…" : "Download model") + "</button>";
         if (progress[p.port]) {
           var bits = String(progress[p.port]).split(" "), got = Number(bits[0]) || 0, total = Number(bits[1]) || 0;
           acts += '<div class="u-note">' + esc(bits.slice(2).join(" ")) + (total > 0 ? " · " + sizeOf(got) + " / " + sizeOf(total) : " · " + sizeOf(got)) + "</div>" + bar(total > 0 ? got / total * 100 : 0);
