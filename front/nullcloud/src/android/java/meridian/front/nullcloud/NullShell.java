@@ -34,7 +34,11 @@ public final class NullShell implements ShellApp {
     public void pause(Activity act, WebView web) { }
     /** this screen lets go; the pool stops only when no screen holds it (a new screen may have started first). APP is
      *  one object for every screen, so each attach took one hold and each destroy gives one back on the same pool */
-    public void destroy(Activity act, WebView web) { if (pool != null) pool.release(); }
+    public void destroy(Activity act, WebView web) {
+        if (bridge != null) { bridge.close(); bridge = null; }
+        phone = null;
+        if (pool != null) { pool.release(); pool = null; }
+    }
     public void activityResult(Activity act, int request, int result, Intent data) { NcBridge.onResult(act, request, result, data); }
     public void permissions(Activity act, int request, String[] perms, int[] grants) { NcBridge.onPerm(act, request, grants); }
 
