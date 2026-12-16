@@ -173,7 +173,7 @@ public final class ShellRun {
             drain.setDaemon(true);
             drain.start();
             if (!owned.waitFor(Math.max(1, timeoutSec), TimeUnit.SECONDS)) owned.destroy();
-            if (owned.isAlive()) owned.destroy();
+            if (owned.isAlive() && !owned.waitFor(250L, TimeUnit.MILLISECONDS)) owned.destroyForcibly();
             drain.join(500L);
             if (drain.isAlive()) {
                 try { input.close(); } catch (Exception ignored) { }
