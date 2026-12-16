@@ -6,7 +6,7 @@
  "kind": "service",
  "state": "built",
  "purpose": "NullCloud's work: fetch page.",
- "after": [],
+ "after": ["phone/net-switch"],
  "web_after": [
   "front/chat-kit",
   "kernel/text",
