@@ -11,6 +11,7 @@ This focused change is limited to the Core-owned Android host, its station test,
 
 - `front/core/src/android/java/com/meridian/core/CoreActivity.java`
 - `front/core/src/android/java/com/meridian/core/PairNotify.java`
+- `front/core/src/android/java/com/meridian/core/AuroraWidget.java`
 - `front/core/test/bridge-contract-test.js`
 - `docs/audits/AGENT_01_CORE_ANDROID_IMPLEMENTATION_2026-12-16.md`
 
@@ -25,6 +26,8 @@ Two additional minimum-SDK compatibility defects were found during the Android s
 - `PairNotify` used the API 33 three-argument `Context.registerReceiver` overload unconditionally, although Core declares minSdk 26. On Android 8–12 this can fail with a missing-method linkage error, leaving the RemoteInput pairing flow without a registered receiver. Registration now uses `RECEIVER_NOT_EXPORTED` on API 33+ and the older four-argument overload protected by Core's signature-level `com.meridian.permission.CORE` permission on API 26–32. A registration failure is logged and surfaced to the owner rather than silently proceeding.
 - `core.info` called `PackageInfo.getLongVersionCode()` unconditionally, although that method was added in API 28. It now uses the long accessor on API 28+ and the legacy `versionCode` field on API 26–27.
 - `CoreActivity` stored the Activity-capturing pairing callback in `PairNotify.listener`, a static field, without clearing it when the Activity was destroyed. The Activity now owns the listener and clears only its own listener on destroy. If Settings cannot be launched automatically, the listener remains active so the owner can open Settings manually and still receive the pairing result.
+
+The remaining Core-owned Android component review found that `AuroraWidget` hardcoded model port `8080`, despite `docs/OWNERSHIP.md` assigning port topology to `bus/ports` and the generated `Ports` registry. The widget now resolves the `main` server through `Ports.named("main")`; the station contract test checks that the widget imports and uses the generated registry and contains no numeric `MAIN_PORT` literal.
 
 A final lifecycle pass also found that a JavaScript bridge call could race with `onDestroy()`: the Activity shuts down its executors before destroying the WebView, so a late `start()` could submit to a closed executor and throw `RejectedExecutionException` on the bridge thread. The bridge now refuses new calls once the Activity is finishing/destroyed and turns executor rejection into a bounded callback error.
 
@@ -50,6 +53,7 @@ Core continues to allow local file access because the current asset-loading path
 - argument bounds are applied before JSON parsing;
 - asynchronous validation failures are returned through the callback;
 - callback payloads remain JSON-string escaped;
+- the Aurora home-screen widget resolves its main model port from generated `Ports` topology rather than hardcoding a port number;
 - all intended WebView hardening settings remain enabled;
 - package-version access remains compatible with API 26–27;
 - pairing receiver registration selects the correct API overload, verifies the manifest's signature-permission declaration/grant, and keeps the pre-33 receiver behind that permission;
@@ -58,7 +62,7 @@ Core continues to allow local file access because the current asset-loading path
 
 ## Validation boundary
 
-The supplied `Gazda` source archive was not present in the conversation file surface, and no local Git checkout was mounted. The repository's Node test runner and Android build therefore could not be executed against a full checkout in this session. I independently executed 32 source-contract assertions against the branch's fetched Java and test files; all 37 passed. I also compared the 38 literal bridge methods used by the current Core page's direct `call(...)` and `start(...)` sites with the Android switch routes: all 38 have matching native routes, and the 14 directly started long routes are classified for asynchronous dispatch. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
+The supplied `Gazda` source archive was not present in the conversation file surface, and no local Git checkout was mounted. The repository's Node test runner and Android build therefore could not be executed against a full checkout in this session. I independently executed 37 source-contract assertions against the branch's fetched Java and test files; all 37 passed. I also compared the 38 literal bridge methods used by the current Core page's direct `call(...)` and `start(...)` sites with the Android switch routes: all 38 have matching native routes, and the 14 directly started long routes are classified for asynchronous dispatch. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
 
 The next local validation should run:
 
