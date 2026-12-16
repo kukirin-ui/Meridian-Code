@@ -8199,8 +8199,17 @@ familyRunCheck();
     if (dgBusy()) return;
     dg.busyFix = i; dgPaint();
     exec("Fix", f.undoCmd, function (code) {
-      f.tail = dgTail(); f.status = "undone"; f.note = code === 0 ? "Undone: this step was rolled back." : ("The undo ended with exit " + code + ". Check the output.");
-      if (rec.verdict && rec.verdict.ok) rec.verdict = null;
+      f.tail = dgTail();
+      if (code === 0) {
+        f.status = "undone";
+        f.note = "Undone: this step was rolled back.";
+        if (rec.verdict && rec.verdict.ok) rec.verdict = null;
+      } else {
+        /* A failed rollback is not an undo. Keep the successful repair verdict and expose
+           the failure so the user can inspect the output or retry the rollback. */
+        f.status = "failed";
+        f.note = "Rollback failed (exit " + code + "). The repair may still be applied; inspect the output before continuing.";
+      }
       dgBack();
     });
   }
