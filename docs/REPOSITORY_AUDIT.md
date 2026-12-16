@@ -33,7 +33,7 @@
 
 | | work | done here | open |
 |---|---|---|---|
-| A | baseline | branch relation recorded; `work` merged so nothing on it can be lost; checks and CI IDs recorded; two local-only test failures explained (one fixed) | `third/qrcodegen` fails `-Werror` on JDK 20+ (vendored upstream code) |
+| A | baseline | branch relation recorded; `work` merged so nothing on it can be lost; checks and CI IDs recorded; two local-only test failures explained (one fixed) | `third/qrcodegen`'s JDK 20+ `-Werror` narrowing warnings are fixed in draft PR #27; merge and full Gradle verification remain open |
 | B | ownership | `docs/OWNERSHIP.md`; one layer file enforced on every `after`, `web_after` and page use; the page graph read by a scope analysis; 228 declarations moved to their owners, upward and looping uses replaced by a redraw slot, events and slots (`front/chat-kit`); the 143 guarded upward uses ("optional hooks") are gone: data moved down to its owner, and where a lower part needs a higher one the higher part hands it in through `kernel/page` (60 named capabilities, each with its owner, checked) | the MASTER corrections still open are listed in OWNERSHIP |
 | C | six overlaps | C1, C3, C4, C5, C6 resolved and tested; C2 decided as intentionally separate; Parallel's second read-only guard removed | — |
 | D | contracts, integrated | contracts written for the boundaries changed here: `fixer.readonly`, the `engine.memory` consumer test; "connected" in the engine's CONTEXT now says only what code calls | no `integrated` state: the inventory's "used by" is structural only, and a station counts as integrated when a test shows the call (stated in `tools/gen/genstations.py`) |
