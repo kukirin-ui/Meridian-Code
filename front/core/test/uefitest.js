@@ -117,7 +117,7 @@ ok(/8087 · litert/.test(p.html()) && /NPU present, not usable/.test(p.html()) &
 ok(/data-port-fetch="8087"/.test(p.html()), "Boot: the pinned LiteRT-LM model has a download");
 {
   const dl = page("?mock=1&ready=1&progress=1"); dl.c.coreView("boot");
-  ok(/524288 bytes \/ 1\.0 MB/.test(dl.html()) && /Qwen3-0\.6B\.litertlm/.test(dl.html()), "Boot shows live progress for a pinned model download");
+  ok(/512\.0 KB \/ 1\.0 MB/.test(dl.html()) && /Qwen3-0\.6B\.litertlm/.test(dl.html()), "Boot shows live progress for a pinned model download");
 }
 p.c.click("data-port-fetch", "8087");
 ok(/downloading the model for 8087/.test(p.html()), "the download runs through Core");
