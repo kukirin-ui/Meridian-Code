@@ -4,20 +4,26 @@ What this station must always and never do, and what checks each rule.
 
 ## For every station
 
-1. Uses only the stations named in `after` in station.json.  
-   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (import scan, not written yet).
-2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
-   Checked by: tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
-3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
-   Checked by: this station's tests.
-4. When it dies it is restarted by its rule; past its limit it stays stopped and the stop is recorded.  
-   Checked by: os/supervisor (built; wired at the end).
+1. Uses only the stations named in `station.json`.  
+   Checked by: `python3 tools/check/check.py --check` and Gradle's declared station dependencies.
+2. Keeps its own implementation and persistent state in its station; shared capabilities are called through their declared owner.  
+   Checked by: `python3 tools/check/check.py --check`; device-side storage behavior still requires Android validation.
+3. Behavior changes include regression tests with the owning station.  
+   Checked by: `node tools/check/test_stations.js front/gaming` and `gradle :front:gaming:test`.
+4. The app does not claim device/runtime validation from static checks.  
+   Checked by: the completion report records actual local checks separately from physical-device validation.
 
-## Its own
+## Gaming-specific rules
 
-1. Gaming's page starts without an error  
-   Checked by: tools/check/pageload.js --check gaming
-2. Gaming builds into its APK with its stations (bench, speed, bubble, network)  
-   Checked by: CI: the gaming job
-3. Gaming reads the phone from Core first: the chip and GPU from Core's profile, memory, swap and the GPU clock from Core's readings while fresh; its own reader only for what Core does not publish and when Core is not there. Each value says where it came from.  
-   Checked by: node tools/check/test_stations.js front/gaming (corefirsttest.js)
+1. Gaming's page starts without an error.  
+   Checked by: `node tools/check/pageload.js --check gaming`.
+2. Gaming builds with its declared stations into an unsigned APK.  
+   Checked by: `sh tools/build/build-app.sh gaming` when the Android SDK build tools and required dependencies are available. Hosted CI must not be used or required.
+3. With Core connected, Gaming consumes fresh Core phone readings first and does not start a duplicate local reader. Standalone mode may use the shared `PhoneRead` implementation.  
+   Checked by: `node tools/check/test_stations.js front/gaming` (`corefirsttest.js`).
+4. Foreground tracking retains a resumed activity until its pause/stop event, and a persisted profile is restored after a watcher restart or game transition. A failed restore must not discard the owner's saved settings or overwrite them with another profile.  
+   Checked by: `gradle :front:gaming:test` (`UsageForegroundStateTest`, `ProfileWatchStateTest`) plus Android permission/lifecycle validation.
+5. A stopped speed test cannot publish a stale result or overlap a still-running HTTP worker.  
+   Checked by: `gradle :front:gaming:test` (`SpeedRunGateTest`). The underlying shared HTTP request remains non-cancellable until `hardware/net-speed` exposes a cancellation contract.
+6. FPS caps and FPS measurements are distinct. A profile cap must never be displayed as measured live FPS.  
+   Checked by source/provenance review; actual FPS measurement requires a supported device data source and physical-device evidence.
