@@ -4,6 +4,8 @@
    it; the playbook check is sent to Parallel; the page reads no hardware itself.   node tools/check/test_stations.js front/core */
 "use strict";
 const K = require("../../../tools/check/testkit.js");
+const coreBridge = fs.readFileSync(require("path").join(K.root, "front/core/src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
+ok(/"setup\\.check"\\.equals\\(m\\)/.test(coreBridge), "Core classifies setup.check as long-running bridge work");
 const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 400) : "")); if (!c) fails++; };
