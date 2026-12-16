@@ -65,6 +65,7 @@ public class NamespaceTest {
             Map<String, Object> refused = (Map<String, Object>) Json.parse(tooLarge);
             assertEquals(0, ((List<Object>) refused.get("rows")).size());
             assertEquals(false, refused.get("more"));
+            assertEquals("0|", refused.get("next"));  // do not silently advance past a row the caller could not receive
             assertTrue(String.valueOf(refused.get("err")).contains("use get for the individual row"));
             assertTrue(tooLarge.getBytes(StandardCharsets.UTF_8).length <= Namespace.SINCE_BUDGET);
         }
