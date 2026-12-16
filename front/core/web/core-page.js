@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, setupCheckBusy = false, setupCheckResult = null, setupCheckError = "";
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -600,7 +600,8 @@
     if (!s || (!s.lines && !s.gate)) {
       if (setupCheckResult) s = setupCheckResult;
       else {
-        if (!setupCheckBusy) {
+        if (!setupCheckBusy && !setupCheckAttempted) {
+          setupCheckAttempted = true;
           setupCheckBusy = true;
           start("setup.check", {}, function (r) {
             setupCheckBusy = false;
@@ -609,7 +610,7 @@
             if (panel === "setup") draw();
           });
         }
-        return TW().empty("Checking setup", setupCheckError || "Core is checking the Termux inventory.");
+        return TW().empty(setupCheckBusy ? "Checking setup" : "Setup inventory unavailable", setupCheckError || "Core is checking the Termux inventory.");
       }
     }
     if (!s) return disconnected();
@@ -1075,7 +1076,7 @@
     if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: at("data-remove") }); draw(); return; }
     if (b.hasAttribute("data-check")) {
       if (setupCheckBusy) return;
-      setupCheckBusy = true; setupCheckResult = null; setupCheckError = ""; note = "Checking Termux inventory…"; draw();
+      setupCheckBusy = true; setupCheckAttempted = true; setupCheckResult = null; setupCheckError = ""; note = "Checking Termux inventory…"; draw();
       start("setup.check", {}, function (r) {
         setupCheckBusy = false;
         setupCheckResult = r && (r.lines || r.gate) ? r : null;
