@@ -110,3 +110,27 @@ The shared `PhoneReader` can be started by Core's Wake path without an idle call
 ### Validation boundary
 
 Added JVM tests for callback replacement, null non-erasure, and one-shot consumption. These tests are plain Java and can run without Android APIs. The Android HandlerThread lifecycle still requires device validation; no Android build/runtime test is claimed.
+
+
+## Confirmed responsiveness defect repaired: Setup inventory refresh
+
+The Setup page's `Look again` action called `setup.check` through the synchronous bridge. `MeridianSetup.check()` calls `lookTermux()`, which runs a Termux inventory job with a 45-second bound. The fallback path in `drawSetup()` did the same synchronous call whenever the cached setup state was missing. Both paths could hold the page's JavaScript execution while Termux responded.
+
+### Change
+
+- Added `setup.check` to the long/asynchronous bridge routes.
+- The Setup fallback now starts the inventory check through `MeridianCore.start` and renders a checking state until the callback returns.
+- The manual `Look again` action uses the same asynchronous path, retains the returned inventory, and displays a useful error if Termux does not answer.
+- The mock bridge and UEFI test cover the fallback, the manual refresh, and the long-route classification.
+
+### Validation boundary
+
+The exact new UEFI test was added to the branch but not run from a full current checkout. The pre-change TAR is stale and does not contain this version of the page/test. No Android compile or device test is claimed.
+
+
+### Additional Setup action moved off the synchronous bridge: remove leftover
+
+The Setup page's Remove button also called `setup.removeOld` synchronously. That route runs a Termux deletion job and then refreshes the inventory, each with a bounded wait. It now uses `start`, displays a removing state, and redraws with the result. The bridge classifies it as long-running, and the UEFI test covers the removal callback and refreshed list.
+
+
+Setup inventory checks and leftover removal now use a dedicated single-thread executor, so a long Termux inventory/removal job also cannot occupy the ordinary Core page-work queue.
