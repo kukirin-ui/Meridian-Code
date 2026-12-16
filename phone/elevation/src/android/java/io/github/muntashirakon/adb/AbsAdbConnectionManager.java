@@ -242,27 +242,50 @@ public abstract class AbsAdbConnectionManager implements Closeable {
         synchronized (mLock) {
             AtomicInteger atomicPort = new AtomicInteger(-1);
             AtomicReference<String> atomicHostAddress = new AtomicReference<>(null);
+            AtomicInteger discoveryFailures = new AtomicInteger(0);
+            AtomicReference<String> discoveryError = new AtomicReference<>();
             CountDownLatch resolveHostAndPort = new CountDownLatch(1);
 
-            AdbMdns adbMdnsTcp = new AdbMdns(context, AdbMdns.SERVICE_TYPE_ADB, (hostAddress, port) -> {
-                if (hostAddress != null && port > 0) {
-                    atomicHostAddress.set(hostAddress.getHostAddress());
-                    atomicPort.set(port);
-                    resolveHostAndPort.countDown();
+            AdbMdns.OnAdbDaemonDiscoveredListener tcpListener = new AdbMdns.OnAdbDaemonDiscoveredListener() {
+                @Override public void onPortChanged(java.net.InetAddress hostAddress, int port) {
+                    if (hostAddress != null && port > 0) {
+                        atomicHostAddress.set(hostAddress.getHostAddress());
+                        atomicPort.set(port);
+                        resolveHostAndPort.countDown();
+                    }
                 }
-            });
-            adbMdnsTcp.start();
-
-            AdbMdns adbMdnsTls = new AdbMdns(context, AdbMdns.SERVICE_TYPE_TLS_CONNECT, (hostAddress, port) -> {
-                if (hostAddress != null && port > 0) {
-                    atomicHostAddress.set(hostAddress.getHostAddress());
-                    atomicPort.set(port);
-                    resolveHostAndPort.countDown();
+                @Override public void onDiscoveryFailed(int errorCode) {
+                    discoveryError.set("Android NSD error " + errorCode);
+                    if (discoveryFailures.incrementAndGet() >= 2) resolveHostAndPort.countDown();
                 }
-            });
-            adbMdnsTls.start();
+            };
+            AdbMdns.OnAdbDaemonDiscoveredListener tlsListener = new AdbMdns.OnAdbDaemonDiscoveredListener() {
+                @Override public void onPortChanged(java.net.InetAddress hostAddress, int port) {
+                    if (hostAddress != null && port > 0) {
+                        atomicHostAddress.set(hostAddress.getHostAddress());
+                        atomicPort.set(port);
+                        resolveHostAndPort.countDown();
+                    }
+                }
+                @Override public void onDiscoveryFailed(int errorCode) {
+                    discoveryError.set("Android NSD error " + errorCode);
+                    if (discoveryFailures.incrementAndGet() >= 2) resolveHostAndPort.countDown();
+                }
+            };
+            AdbMdns adbMdnsTcp = new AdbMdns(context, AdbMdns.SERVICE_TYPE_ADB, tcpListener);
+            AdbMdns adbMdnsTls = new AdbMdns(context, AdbMdns.SERVICE_TYPE_TLS_CONNECT, tlsListener);
 
             try {
+                try { adbMdnsTcp.start(); }
+                catch (RuntimeException e) {
+                    discoveryError.set(e.getClass().getSimpleName() + ": " + e.getMessage());
+                    discoveryFailures.incrementAndGet();
+                }
+                try { adbMdnsTls.start(); }
+                catch (RuntimeException e) {
+                    discoveryError.set(e.getClass().getSimpleName() + ": " + e.getMessage());
+                    if (discoveryFailures.incrementAndGet() >= 2) resolveHostAndPort.countDown();
+                }
                 if (!resolveHostAndPort.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
                     throw new InterruptedException("Timed out while trying to find a valid host address and port");
                 }
@@ -273,9 +296,9 @@ public abstract class AbsAdbConnectionManager implements Closeable {
 
             String host = atomicHostAddress.get();
             int port = atomicPort.get();
-
-            if (host == null || port == -1) {
-                throw new IOException("Could not find any valid host address or port");
+            if (host == null || port <= 0) {
+                String reason = discoveryError.get();
+                throw new IOException(reason == null ? "Could not find any valid host address or port" : "mDNS discovery failed: " + reason);
             }
 
             mHostAddress = host;
@@ -296,18 +319,26 @@ public abstract class AbsAdbConnectionManager implements Closeable {
         synchronized (mLock) {
             AtomicInteger atomicPort = new AtomicInteger(-1);
             AtomicReference<String> atomicHostAddress = new AtomicReference<>(null);
+            AtomicReference<String> discoveryError = new AtomicReference<>();
             CountDownLatch resolveHostAndPort = new CountDownLatch(1);
 
-            AdbMdns adbMdns = new AdbMdns(context, serviceType, (hostAddress, port) -> {
-                if (hostAddress != null && port > 0) {
-                    atomicHostAddress.set(hostAddress.getHostAddress());
-                    atomicPort.set(port);
+            AdbMdns adbMdns = new AdbMdns(context, serviceType, new AdbMdns.OnAdbDaemonDiscoveredListener() {
+                @Override public void onPortChanged(java.net.InetAddress hostAddress, int port) {
+                    if (hostAddress != null && port > 0) {
+                        atomicHostAddress.set(hostAddress.getHostAddress());
+                        atomicPort.set(port);
+                        resolveHostAndPort.countDown();
+                    }
+                }
+                @Override public void onDiscoveryFailed(int errorCode) {
+                    discoveryError.set("Android NSD error " + errorCode);
                     resolveHostAndPort.countDown();
                 }
             });
-            adbMdns.start();
 
             try {
+                try { adbMdns.start(); }
+                catch (RuntimeException e) { throw new IOException("mDNS discovery failed: " + e.getMessage(), e); }
                 if (!resolveHostAndPort.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
                     throw new InterruptedException("Timed out while trying to find a valid host address and port");
                 }
@@ -317,9 +348,9 @@ public abstract class AbsAdbConnectionManager implements Closeable {
 
             String host = atomicHostAddress.get();
             int port = atomicPort.get();
-
-            if (host == null || port == -1) {
-                throw new IOException("Could not find any valid host address or port");
+            if (host == null || port <= 0) {
+                String reason = discoveryError.get();
+                throw new IOException(reason == null ? "Could not find any valid host address or port" : "mDNS discovery failed: " + reason);
             }
 
             mHostAddress = host;
