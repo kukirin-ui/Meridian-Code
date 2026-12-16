@@ -19,3 +19,8 @@ The phone clock's bar (`phbar`) is on this page. Its width is the share of the s
 A scene may name up to 240 frames and 10 minutes of sound, cut only when it would not fit in memory. With sound plays them together. Open reads a photograph, a WAV, an mp4 and an OBJ mesh. The picker offers only those supported formats; Blender files are not advertised or read. Code that asks the network is not run.
 
 - Kind: service · state: built · after: -
+## Model job cancellation
+
+- Solve and Ask expose one Stop control while their Core media job is active (or while the task is waiting to start it).
+- The page passes MeridianJobs `onStart`/`onEnd` callbacks and cancels only the returned job id through `MeridianJobs.cancel`. It does not create a second queue, timeout or job registry.
+- A cancelled solve returns a stopped result and does not continue to checking/rendering the cancelled model response. The one optional renderer repair request uses the same shared job lifecycle.
