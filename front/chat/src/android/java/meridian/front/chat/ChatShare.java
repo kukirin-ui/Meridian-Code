@@ -56,7 +56,7 @@ public final class ChatShare {
             else {
                 final List<Uri> take = uris.size() > MAX_FILES ? uris.subList(0, MAX_FILES) : uris;
                 if (uris.size() > MAX_FILES) page.event("share-text", "text", "", "subject", "", "aurora", false, "skipped", uris.size() - MAX_FILES);
-                new Thread(() -> { for (Uri u : take) files.readShared(u); }, "meridian-share").start();
+                for (Uri u : take) files.readShared(u);
             }
         }
         in.setAction(Intent.ACTION_MAIN);   /* delivered once */
