@@ -46,6 +46,7 @@ public class CoreActivity extends Activity {
     private WebView web;
     private Opener opener;
     private RunNotice notice;
+    private PairNotify.Listener pairingListener;
     private static final int MAX_BRIDGE_METHOD_CHARS = 128;
     private static final int MAX_BRIDGE_ARGS_CHARS = 131_072;
     private static final int MAX_BRIDGE_CALLBACK_CHARS = 64;
@@ -126,6 +127,8 @@ public class CoreActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (PairNotify.listener == pairingListener) PairNotify.listener = null;
+        pairingListener = null;
         work.shutdownNow();
         maintenance.shutdownNow();
         healthState.shutdownNow();
@@ -243,9 +246,16 @@ public class CoreActivity extends Activity {
                         runOnUiThread(() -> requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 41));
                         return no("Allow Meridian Core's notifications first: the pairing code is typed there. Then tap Pair again.");
                     }
-                    PairNotify.listener = (ok, d) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.corePaired&&corePaired(" + ok + "," + JSONObject.quote(d) + ")", null); });
+                    PairNotify.Listener listener = (ok, d) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.corePaired&&corePaired(" + ok + "," + JSONObject.quote(d) + ")", null); });
+                    pairingListener = listener;
+                    PairNotify.listener = listener;
                     String why = PairNotify.start(c);
-                    return why.isEmpty() ? "{\"ok\":true}" : no(why);
+                    if (!why.isEmpty()) {
+                        if (PairNotify.listener == listener) PairNotify.listener = null;
+                        pairingListener = null;
+                        return no(why);
+                    }
+                    return "{\"ok\":true}";
                 }
                 case "elev.reconnect": com.meridian.core.elevation.Elevation.get(c).reconnect(); return "{\"ok\":true}";
                 /* Connect over USB debugging: adb in TCP mode ("adb tcpip 5555", run once from a computer over USB); Core connects to
