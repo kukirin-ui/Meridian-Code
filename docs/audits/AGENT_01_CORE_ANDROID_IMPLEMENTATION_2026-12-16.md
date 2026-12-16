@@ -23,6 +23,7 @@ Two additional minimum-SDK compatibility defects were found during the Android s
 
 - `PairNotify` used the API 33 three-argument `Context.registerReceiver` overload unconditionally, although Core declares minSdk 26. On Android 8–12 this can fail with a missing-method linkage error, leaving the RemoteInput pairing flow without a registered receiver. Registration now uses `RECEIVER_NOT_EXPORTED` on API 33+ and the older four-argument overload protected by Core's signature-level `com.meridian.permission.CORE` permission on API 26–32. A registration failure is logged and surfaced to the owner rather than silently proceeding.
 - `core.info` called `PackageInfo.getLongVersionCode()` unconditionally, although that method was added in API 28. It now uses the long accessor on API 28+ and the legacy `versionCode` field on API 26–27.
+- `CoreActivity` stored the Activity-capturing pairing callback in `PairNotify.listener`, a static field, without clearing it when the Activity was destroyed or when pairing setup returned an error. The Activity now owns the listener, clears only its own listener on destroy, and releases it on setup failure.
 
 The Core-owned bridge now:
 
@@ -48,11 +49,12 @@ Core continues to allow local file access because the current asset-loading path
 - callback payloads remain JSON-string escaped;
 - all intended WebView hardening settings remain enabled;
 - package-version access remains compatible with API 26–27;
-- pairing receiver registration selects the correct API overload and keeps the pre-33 receiver behind the signature permission.
+- pairing receiver registration selects the correct API overload and keeps the pre-33 receiver behind the signature permission;
+- the static pairing callback no longer retains a destroyed CoreActivity.
 
 ## Validation boundary
 
-The repository's Node test runner and Android build could not be executed in this session because there is no local Git checkout / Android build toolchain attached to this execution environment. I independently executed 24 source-contract assertions against the branch's fetched Java and test files; all 24 passed. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
+The repository's Node test runner and Android build could not be executed in this session because there is no local Git checkout / Android build toolchain attached to this execution environment. I independently executed 27 source-contract assertions against the branch's fetched Java and test files; all 27 passed. I also compared the 38 literal bridge methods used by the current Core page's direct `call(...)` and `start(...)` sites with the Android switch routes: all 38 have matching native routes, and the 14 directly started long routes are classified for asynchronous dispatch. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
 
 The next local validation should run:
 
@@ -65,7 +67,9 @@ The owner separately handles the Termux/Android build workflow. The bridge harde
 
 ## Integration debt for Agent 11
 
-No shared API change is required. The change remains within Agent 01 ownership. The 128 KiB argument ceiling is a Core bridge policy; if another first-party Core page operation later needs a larger serialized payload, it must be reviewed deliberately rather than silently bypassing the bound.
+One cross-owner responsiveness issue remains for Agent 11 to coordinate with Agent 02: `front/core/web/core-page.js` renders the Network panel through `drawValues("net.probe")`, which uses synchronous `MeridianCore.call`. The current shared `CoreVpn.probe()` opens a socket to `1.1.1.1:443` with a 3-second connect timeout. This can hold the page's JavaScript execution for up to that timeout. Agent 02 should move the Network panel to the existing asynchronous `start` bridge path; Agent 01 can then classify `net.probe` as long-running and dispatch it off the general page executor. This agent did not modify the frontend or shared `phone/net-switch` implementation.
+
+The 128 KiB argument ceiling is a Core bridge policy; if another first-party Core page operation later needs a larger serialized payload, it must be reviewed deliberately rather than silently bypassing the bound.
 
 ## Status
 
