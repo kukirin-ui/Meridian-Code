@@ -121,7 +121,7 @@ public class PortRulesTest {
         try { Json.parse(tooDeep); } catch (IllegalArgumentException expected) { refused = true; }
         assertTrue("parser accepted excessive JSON nesting", refused);
 
-        String objectDepth = "{\\\"a\\\":".repeat(129) + "0" + "}".repeat(129);
+        String objectDepth = "{\"a\":".repeat(129) + "0" + "}".repeat(129);
         refused = false;
         try { Json.parse(objectDepth); } catch (IllegalArgumentException expected) { refused = true; }
         assertTrue("parser accepted excessive object nesting", refused);
