@@ -76,7 +76,7 @@
     o.text = text; p(o);
   };
   function get(url, headers, reader) {
-    if (run.stop) return Promise.resolve({ status: 0, error: "Stopped.", cancelled: true });
+    if (run.stop && !reader) return Promise.resolve({ status: 0, error: "Stopped.", cancelled: true });
     if (S.mode === "OFF" && !reader) return Promise.resolve({ status: 0, error: "The Studio is OFF: no network requests." });
     if (W.MeridianStudio && MeridianStudio.get) return new Promise(function (resolve) {
       var id = "s" + (++seq) + "_" + Date.now(); waiting[id] = resolve; inflight[id] = 1;
@@ -874,6 +874,7 @@
     extract: extract, facts: facts, check: check, canon: canon, robots: { parse: parseRobots, allowed: allowed },
     state: function () { return { mode: S.mode, running: run.on, log: run.log.slice(), topics: S.topics.slice(), research: S.research.slice(), arms: coreArms().filter(function (x) { return /^nullcloud:/.test(x.key); }), draft: draft }; },
     setMode: setMode, scrub: scrub,
+    cancelFetches: function (reason) { cancelAll(reason || "Stopped."); },
     stop: function () { stopCurrent("Stopped."); }
   };
 })();
