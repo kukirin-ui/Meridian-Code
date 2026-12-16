@@ -272,7 +272,7 @@ public class CoreActivity extends Activity {
         } catch (Throwable t) { return no(String.valueOf(t.getMessage())); }
     }
 
-    static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m)
+    static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "diagnostics.run".equals(m)
         || "termux.connect".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
 
     private final class Bridge {
