@@ -243,7 +243,8 @@ public final class ProfileWatchService extends Service {
                         prev.put("gameMode", previousMode);
                         prefs().edit().putString(KEY_PREV, prev.toString()).apply();
                         String set = ShellRun.run(3, "game.set", new String[] { pkg, "2" }, "cmd game mode 2 " + pkg);
-                        if (set != null && !set.toLowerCase().contains("unknown") && !set.toLowerCase().contains("error")) {
+                        if (set != null && !set.toLowerCase().contains("unknown") && !set.toLowerCase().contains("error")
+                                && !set.toLowerCase().contains("not supported")) {
                             prev.put("gameModeSet", true);
                             prefs().edit().putString(KEY_PREV, prev.toString()).apply();
                         } else {
@@ -305,7 +306,7 @@ public final class ProfileWatchService extends Service {
                 String result = ShellRun.run(3, "game.set", new String[] { active, previousMode },
                     "cmd game mode ".concat(previousMode).concat(" ").concat(active));
                 if (result == null || result.toLowerCase().contains("unknown") || result.toLowerCase().contains("error")
-                        || result.toLowerCase().contains("not found")) return false;
+                        || result.toLowerCase().contains("not found") || result.toLowerCase().contains("not supported")) return false;
             }
             prefs().edit().remove(KEY_PREV).remove(KEY_ACTIVE).apply();
             return true;
