@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * from the old shell's smali (agent/FetchAllowlist). A host the owner wrote in a message is allowed too.
  */
 public final class FetchAllowlist {
-    public static final String REFUSAL = "fetch_url can only open links the user shared or URLs returned by search in this conversation. Search first, then fetch one of the returned URLs exactly as given.";
+    public static final String REFUSAL = "fetch_url can only open public HTTPS links the user shared or URLs returned by search in this conversation. Search first, then fetch one of the returned URLs exactly as given.";
     private static final Pattern HTTP = Pattern.compile("https?://[^\\s<>\"'()\\[\\]]+", Pattern.CASE_INSENSITIVE);
     private static final Pattern PARTS = Pattern.compile("^https?://([^/?#\\s]+)([^?#\\s]*)(\\?[^#\\s]*)?", Pattern.CASE_INSENSITIVE);
 

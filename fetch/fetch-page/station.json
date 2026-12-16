@@ -5,8 +5,8 @@
  "name": "Fetch page",
  "kind": "service",
  "state": "built",
- "purpose": "NullCloud's work: fetch page.",
- "after": [],
+ "purpose": "Shared public HTTPS page reader and allowlisted search-service GET helper for Chat and Parallel.",
+ "after": ["phone/net-switch"],
  "web_after": [
   "front/chat-kit",
   "kernel/text",
@@ -18,5 +18,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "NullCloud's work: fetch page."
+ "manual": "Public HTTPS only. PageReader and WebGet use PinnedHttps to validate and pin DNS results, revalidate redirects, and cap response bodies. Public cleartext HTTP remains disabled."
 }
