@@ -17,8 +17,14 @@ ok(turn.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"'),
   "the local model fallback URL uses the shared main-port constant");
 ok(main.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"') && !main.includes("http://127.0.0.1:8080/v1"),
   "Chat startup defaults use the shared main-port constant");
-ok(kit.includes("MeridianBus.models()") && kit.includes('rolePort("helper"') && kit.includes('rolePort("judge"'),
-  "Chat consumes the shared kit role-port values for helper and judge; registry name alignment remains Agent 11 debt");
+ok(kit.includes("MeridianBus.models()") && kit.includes('rolePort("helper")') && kit.includes('rolePort("judge")') && kit.includes('const MAIN_PORT = rolePort("main")'),
+  "Chat resolves main and helper from server names and judge from the shared model topology");
+ok(turn.includes("Chat's main model seat is missing from the shared port registry") && main.includes("MAIN_PORT >= 1024 && MAIN_PORT <= 65535"),
+  "missing main-seat registry data fails closed instead of creating an invalid localhost URL");
+ok(/const routeName = name === "judge" \? "format" : name/.test(kit) && /job\.kind === "seat"/.test(kit),
+  "Chat's judge role resolves through the router's Chat formatter seat rather than a hardcoded 8082 fallback");
+ok(/function registeredChatPort\(port\)[\s\S]*?port < 1024[\s\S]*?port > 65535/.test(turn) && /!registeredChatPort\(port\)/.test(turn),
+  "role completion refuses ports that are not registered Chat server seats");
 ok(!turn.includes("http://127.0.0.1:8080/v1"),
   "the turn engine contains no duplicate primary-seat URL literal");
 console.log(fails ? fails + " failed" : "all passed");
