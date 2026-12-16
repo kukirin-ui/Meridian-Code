@@ -52,6 +52,9 @@ assert(coreInfo.includes("p.getLongVersionCode()") && coreInfo.includes("p.versi
 const pairingRoute = section('                case "elev.pairStart": {', '                case "elev.reconnect":');
 assert(pairingRoute.includes("pairingListener = listener;") && pairingRoute.includes("PairNotify.listener = listener;"), "the active Activity must own its pairing listener");
 assert(pairingRoute.includes("Keep the callback if Settings could not be opened"), "manual Settings fallback must retain the pairing callback");
+assert(pairingRoute.indexOf("Build.VERSION.SDK_INT >= 33") >= 0, "Android 13+ notification permission must be checked before pairing");
+assert(pairingRoute.indexOf("checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)") >= 0, "pairing must check notification permission before relying on RemoteInput");
+assert(pairingRoute.indexOf("requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }") >= 0, "pairing must request notification permission when missing");
 const destroy = section("    @Override protected void onDestroy()", "    /* before Android 13");
 assert(destroy.includes("if (PairNotify.listener == pairingListener) PairNotify.listener = null;"), "destroyed Activity must release only its own pairing listener");
 
@@ -72,5 +75,18 @@ assert(widget.includes('import meridian.bus.ports.Ports;'), "widget must use the
 assert(widget.includes('MAIN_PORT = Ports.named("main")'), "widget main model port must come from generated topology");
 assert(!/MAIN_PORT\s*=\s*\d+/.test(widget), "widget must not hardcode a model port number");
 assert(ports.includes('public static int named(String name)'), "generated port registry must expose named model lookup");
+assert(widget.includes("goAsync()") && widget.includes("finally { done.finish(); }"), "widget refresh must finish its asynchronous broadcast on every path");
+assert(widget.includes("PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT"), "widget activity PendingIntent must be immutable");
+assert(widget.includes("new Intent(REFRESH).setPackage(c.getPackageName())"), "widget refresh broadcast must be package-scoped");
+const tile = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/AuroraTile.java"), "utf8");
+assert(tile.includes("if (Build.VERSION.SDK_INT >= 34)"), "Android 14+ tile collapse must use the PendingIntent overload");
+assert(tile.includes("startActivityAndCollapse(PendingIntent.getActivity"), "Android 14+ tile must collapse with a PendingIntent");
+assert(tile.includes("if (isLocked()) unlockAndRun(go); else go.run();"), "locked devices must unlock before opening Aurora");
+const opener = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/AuroraOpen.java"), "utf8");
+assert(opener.includes("\"com.meridian.chat\", \"com.meridian.parallel\", \"com.meridian.shell.gaming\", \"com.meridian.nullcloud\""), "Aurora opener must preserve the documented host order");
+assert(opener.includes("else i.setClass(this, CoreActivity.class);"), "Aurora opener must fall back to Core when no host is installed");
+assert(opener.includes("catch (Exception e)"), "Aurora opener must handle a host that cannot be launched");
+assert(manifest.includes("android.permission.BIND_QUICK_SETTINGS_TILE"), "tile service must be protected by BIND_QUICK_SETTINGS_TILE");
+assert(manifest.includes("android:name=\"com.meridian.core.AuroraOpen\""), "manifest must declare AuroraOpen");
 
 console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API 26-27 version fallback, API 26-32 protected receiver registration, API 33+ non-exported receiver, and Activity-owned pairing listener cleanup)");
