@@ -16,6 +16,7 @@ public final class PageJob {
     /** D out, E gen, F code, G done, H busy, J token, K started (a line came back) */
     public volatile String out = "", token = "", owner = "legacy";
     public volatile int gen = 0, code = -1;
+    private long stoppedAtMs = 0L;
     public volatile boolean done = false, busy = false, started = false;
 
     public static final int MAX_CMD = 100000, MAX_OUT = 24000, KEEP_OUT = 23975;
@@ -78,7 +79,7 @@ public final class PageJob {
     /** Start a generation for a named page owner. */
     public int begin(String owner) {
         if (!validOwner(owner)) throw new IllegalArgumentException("owner");
-        synchronized (lock) { gen++; this.owner = owner; done = false; out = ""; code = -1; started = false; return gen; }
+        synchronized (lock) { gen++; this.owner = owner; done = false; out = ""; code = -1; started = false; stoppedAtMs = 0L; return gen; }
     }
 
     /** True only while this exact generation is still held by the named owner. */
@@ -106,11 +107,26 @@ public final class PageJob {
         }
     }
 
+    /** Release the one-slot fallback after a cancellation's kill command has had time to reach Termux. */
+    public boolean releaseIfReady() { return releaseIfReady(System.currentTimeMillis()); }
+
+    /** Clock-injected form for tests; a cancelled slot has a short grace period to avoid overlapping its kill. */
+    boolean releaseIfReady(long nowMs) {
+        synchronized (lock) {
+            if (!done) return false;
+            if (code == 130 && stoppedAtMs > 0L && nowMs - stoppedAtMs < 1500L) return false;
+            busy = false;
+            return true;
+        }
+    }
+
+    long stoppedAtMs() { synchronized (lock) { return stoppedAtMs; } }
+
     /** jobStatus: {done, out (with "\nexit CODE" when done), code}; a done job frees the slot */
     public String status() {
         boolean d; String o; int c;
         synchronized (lock) { d = done; o = out; c = code; }
-        if (d) busy = false;
+        releaseIfReady();
         String t = trim(o);
         return "{\"done\":" + d + ",\"out\":" + json(d ? t + "\nexit " + c : t) + ",\"code\":" + c + "}";
     }
@@ -126,7 +142,7 @@ public final class PageJob {
     public boolean stopped(int g, String owner) {
         synchronized (lock) {
             if (g != gen || done || !validOwner(owner) || !this.owner.equals(owner)) return false;
-            out = out + "\n[stopped by you]"; code = 130; done = true; gen++; lock.notifyAll(); return true;
+            out = out + "\n[stopped by you]"; code = 130; done = true; stoppedAtMs = System.currentTimeMillis(); gen++; lock.notifyAll(); return true;
         }
     }
 
