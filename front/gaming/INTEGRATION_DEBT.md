@@ -25,7 +25,7 @@ This register contains issues found while auditing Gaming that belong to shared 
 - **Owner:** Agent 11 / relevant hardware station owners.
 - **Evidence:** `GamePosture.recorderScript()` samples the selected SurfaceFlinger layer through `--latency`; the Game Bubble service samples every four seconds through privileged shell commands.
 - **Requested work:** Validate layer discovery and reported values on representative Android devices and render paths (SurfaceView, Vulkan and UI-rendered games). Keep measured, estimated, unavailable and display-refresh values distinct in the UI and telemetry schema.
-- **Additional lifecycle evidence:** `GameBubbleService.tick` starts an untracked `fps-probe` thread every four seconds. `hideBubble()` removes the scheduled tick and views, but it does not cancel an in-flight probe; that probe can post a UI update after hide or service teardown. Track/cancel the probe worker and suppress stale UI publication as part of the shared overlay fix.
+- **Resolved in PR #59:** `GameBubbleService` now enforces a single in-flight probe, owns a cancellation token, cancels the local shell process and worker on hide/destroy/retarget, and checks a generation before UI publication. `ShellRun` now uses a bounded process wait and a shared process cancellation owner. Core's synchronous elevation Binder transaction cannot be forcibly terminated; physical lifecycle validation remains open.
 - **Boundary:** No physical device or ADB session was available during Agent 05's run.
 
 ## GD-04 — Keep Core and standalone watcher ownership separate
