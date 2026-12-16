@@ -18,7 +18,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: HomeFilesTest.writeListReadAndMakeInBash.
 3. An attachment, picked or shared to Chat, is read up to 10 MiB and given to the page as an attach-picked event. Oversized input is rejected after at most one byte beyond the limit; the bridge does not buffer the full oversized provider stream.  
    Checked by: `node tools/check/test_stations.js phone/files` (`files-bridge-test.js`).
-4. Attachment work uses a bounded queue. Callbacks are posted to the main thread and suppressed after FilesBridge.close(); the owning Activity must invoke close during teardown.  
+4. Attachment work uses a bounded queue. close() closes the active provider stream, interrupts queued work, and suppresses main-thread callbacks after teardown. Provider exception text is sanitized before it reaches the page; the owning Chat shell invokes close().  
    Checked by: `files-bridge-test.js`; Android lifecycle/device test remains required.
 5. A picture is picked with Android's photo picker on Android 13+ (no storage permission; only the picture picked can be read), else the file picker; no app asks for broad storage permissions.  
    Checked by: manifest source checks and Android picker/device test.
