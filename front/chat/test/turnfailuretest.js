@@ -33,6 +33,10 @@ a.run("window.__room.messages.push({ role: 'assistant', content: 'answer already
   + "recoverTurnFailure(new Error('late optional failure'), window.__room, [], true);");
 ok(a.run("window.__room.messages.length === __before"),
   "a late failure does not append a duplicate error after an answer was saved");
+a.run("window.__toolRoom = { id: 'tool-room', messages: [{ role: 'user', content: 'question' }, { role: 'assistant', content: 'command output', tool: true }] };"
+  + "busy = true; recoverTurnFailure(new Error('late tool-stage failure'), window.__toolRoom, [], true);");
+ok(a.run("window.__toolRoom.messages.length === 3 && window.__toolRoom.messages[2].content === 'This turn could not finish. Please try again.'"),
+  "an intermediate tool message is not mistaken for a completed assistant answer");
 a.run("pendingAtt = []; busy = true; turnPayload = { text: 'partial' }; turnTimer = 72; turnStart = 200;"
   + "window.__retryAtt = [{ id: 'att-1', name: 'notes.txt' }, { id: 'att-2', name: 'photo.jpg' }];"
   + "recoverTurnFailure(new Error('attachment read failed'), window.__room, window.__retryAtt, false);");
