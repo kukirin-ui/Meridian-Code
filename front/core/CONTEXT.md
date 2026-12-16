@@ -22,9 +22,10 @@ budgets; the provider's events (refresh and search at start, wake-on-send, the r
 refresh the roster and the automatic repairs. onCreate starts the memory governor and the Caretaker's schedule.
 
 `com.meridian.core.CoreActivity` answers the page's methods, each one line into the part that owns it: health.state,
-health.repair, health.leave, health.mode, roster, setup.state, setup.run, diagnostics.run, care.last, care.run, learn.state, learn.run,
-survival, net.probe, core.info. `diagnostics.run` runs the bundled Termux collector and writes a bounded, filtered report to Downloads when Termux shared-storage access exists, otherwise to `~/.meridian/diagnostics`. The long ones (health.repair, care.run, learn.run, setup.run, diagnostics.run) only run through start, on
-a worker thread. `?mock=1` still runs the page without Java.
+health.repair, health.leave, health.mode, roster, setup.state, setup.check, termux.connect, setup.run, diagnostics.run, care.last, care.run, learn.state, learn.run,
+survival, net.probe, core.info. `diagnostics.run` runs the bundled Termux collector and writes a bounded, filtered report to Downloads when Termux shared-storage access exists, otherwise to `~/.meridian/diagnostics`. The long ones (health.repair, care.run, learn.run, setup.run, diagnostics.run, termux.connect) only run through start, on
+a worker thread. `termux.connect` uses MeridianSetup.connectionCheck: a bounded `echo MERIDIAN_OK` job through the existing
+Core WorkService/RUN_COMMAND path; installed status alone never counts as a successful connection. `?mock=1` still runs the page without Java.
 
 `phone/elevation`'s `libmeridian_spake2` is built by `tools/build/build-spake2.sh` from the BoringSSL pin in `tools/build/natives.json` and packed into Core's APK. `Spake2Context` loads it. Pairing does not keep a second copy of the exchange.
 
@@ -32,7 +33,7 @@ a worker thread. `?mock=1` still runs the page without Java.
 
 `web/assets.json` points at front/theme (including the shared Tweaks scheme, meridian-tw.css and meridian-tw.js), front/shell's watch and core/secrets. It does not copy those files. The page is one screen per section: Health, Apps, Setup, Upkeep, System. Core's WebView uses the shared LinkGuard for navigation and the shared Crash renderer-recovery circuit breaker; content:// access is disabled. Secrets are loaded before the watch. `core.info` includes the memory line and the battery temperature in tenths of a degree (`BatteryTemp.read`, −1000 when unknown).
 
-The page is drawn as a UEFI setup screen (`web/core-page.js`, styles in `web/core-uefi.css`): EZ Mode, then Advanced Mode tabs (Main, Platform, Monitor, Boot, Health, Knowledge, Apps, Theme, Aurora, Setup, Upkeep, Network, Security, Save & Exit).
+The page is drawn as a UEFI setup screen (`web/core-page.js`, styles in `web/core-uefi.css`): EZ Mode, then Advanced Mode tabs (Main, Platform, Monitor, Boot, Health, Knowledge, Apps, Theme, Aurora, System, Setup, Upkeep, Network, Security, Save & Exit). The System › Termux panel exposes Connect/Reconnect, a real RUN_COMMAND handshake status, and the last check time; ADB wireless debugging remains separate under Security.
 
 ### Theme tab: Theme Studio
 
