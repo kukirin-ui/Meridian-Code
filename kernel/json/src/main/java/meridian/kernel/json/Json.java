@@ -51,12 +51,43 @@ public final class Json {
         if (s.startsWith("true", i[0])) { i[0] += 4; return Boolean.TRUE; }
         if (s.startsWith("false", i[0])) { i[0] += 5; return Boolean.FALSE; }
         if (s.startsWith("null", i[0])) { i[0] += 4; return null; }
-        int b = i[0];
-        if (i[0] < s.length() && s.charAt(i[0]) == '-') i[0]++;
-        while (i[0] < s.length() && "0123456789.eE+-".indexOf(s.charAt(i[0])) >= 0) i[0]++;
-        if (b == i[0]) throw new IllegalArgumentException("unexpected " + c + " at " + b);
-        try { return Double.valueOf(s.substring(b, i[0])); } catch (NumberFormatException e) { throw new IllegalArgumentException("bad number at " + b); }
+        if (c == '-' || (c >= '0' && c <= '9')) return number(s, i);
+        throw new IllegalArgumentException("unexpected " + c + " at " + i[0]);
     }
+    private static Double number(String s, int[] i) {
+        int start = i[0];
+        if (s.charAt(i[0]) == '-') i[0]++;
+        if (i[0] >= s.length()) throw new IllegalArgumentException("bad number at " + start);
+        char first = s.charAt(i[0]);
+        if (first == '0') {
+            i[0]++;
+            if (i[0] < s.length() && s.charAt(i[0]) >= '0' && s.charAt(i[0]) <= '9')
+                throw new IllegalArgumentException("leading zero at " + start);
+        } else if (first >= '1' && first <= '9') {
+            while (i[0] < s.length() && s.charAt(i[0]) >= '0' && s.charAt(i[0]) <= '9') i[0]++;
+        } else throw new IllegalArgumentException("bad number at " + start);
+        if (i[0] < s.length() && s.charAt(i[0]) == '.') {
+            i[0]++;
+            int fraction = i[0];
+            while (i[0] < s.length() && s.charAt(i[0]) >= '0' && s.charAt(i[0]) <= '9') i[0]++;
+            if (fraction == i[0]) throw new IllegalArgumentException("fraction digit expected at " + start);
+        }
+        if (i[0] < s.length() && (s.charAt(i[0]) == 'e' || s.charAt(i[0]) == 'E')) {
+            i[0]++;
+            if (i[0] < s.length() && (s.charAt(i[0]) == '+' || s.charAt(i[0]) == '-')) i[0]++;
+            int exponent = i[0];
+            while (i[0] < s.length() && s.charAt(i[0]) >= '0' && s.charAt(i[0]) <= '9') i[0]++;
+            if (exponent == i[0]) throw new IllegalArgumentException("exponent digit expected at " + start);
+        }
+        try {
+            double value = Double.parseDouble(s.substring(start, i[0]));
+            if (Double.isInfinite(value)) throw new IllegalArgumentException("number out of range at " + start);
+            return value;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("bad number at " + start);
+        }
+    }
+
     private static String str(String s, int[] i) {
         StringBuilder o = new StringBuilder(); i[0]++;
         while (i[0] < s.length()) {
