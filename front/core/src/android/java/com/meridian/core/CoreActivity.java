@@ -46,6 +46,9 @@ public class CoreActivity extends Activity {
     private WebView web;
     private Opener opener;
     private RunNotice notice;
+    private static final int MAX_BRIDGE_METHOD_CHARS = 128;
+    private static final int MAX_BRIDGE_ARGS_CHARS = 65_536;
+    private static final int MAX_BRIDGE_CALLBACK_CHARS = 64;
     /* UI bridge jobs must never queue behind upkeep: keepSearch may wait up to four minutes for Termux. */
     private final ExecutorService work = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-page"); t.setDaemon(true); return t; });
     private final ExecutorService maintenance = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-maintenance"); t.setDaemon(true); return t; });
@@ -67,8 +70,14 @@ public class CoreActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);       // until the stored data has moved off file:// (AssetOrigin)
+        s.setAllowFileAccess(true);       // local Core assets still use file:// (AssetOrigin)
         s.setAllowContentAccess(false);   // no arbitrary content:// files in the WebView
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSupportMultipleWindows(false);
+        s.setSafeBrowsingEnabled(true);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 return Crash.recover(view, detail);
@@ -143,7 +152,23 @@ public class CoreActivity extends Activity {
     static String no(String why) { try { return new JSONObject().put("ok", false).put("why", why).toString(); } catch (Exception e) { return "{\"ok\":false}"; } }
 
     /** the page's methods; long ones are only reached through start, on the worker */
+    static boolean validBridgeMethod(String method) {
+        return method != null && method.length() > 0 && method.length() <= MAX_BRIDGE_METHOD_CHARS
+            && method.matches("[A-Za-z][A-Za-z0-9_.-]*");
+    }
+
+    static boolean validBridgeArgs(String argsJson) {
+        return argsJson == null || argsJson.isEmpty() || argsJson.length() <= MAX_BRIDGE_ARGS_CHARS;
+    }
+
+    static boolean validBridgeCallback(String cb) {
+        return cb != null && cb.length() > 0 && cb.length() <= MAX_BRIDGE_CALLBACK_CHARS
+            && cb.matches("[A-Za-z0-9_]+");
+    }
+
     String answer(String method, String argsJson) {
+        if (!validBridgeMethod(method)) return no("invalid bridge method");
+        if (!validBridgeArgs(argsJson)) return no("bridge arguments are too large");
         final android.content.Context c = getApplicationContext();
         try {
             JSONObject a = argsJson == null || argsJson.isEmpty() ? new JSONObject() : new JSONObject(argsJson);
@@ -288,21 +313,29 @@ public class CoreActivity extends Activity {
         || "termux.connect".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
 
     private final class Bridge {
+        private void deliver(final String cb, final String out) {
+            runOnUiThread(() -> {
+                if (web == null) return;
+                /* JSONObject.quote makes it a safe JS string (quotes, backslashes, newlines, U+2028/9). */
+                String q = JSONObject.quote(out).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+                web.evaluateJavascript("window['" + cb + "'] && window['" + cb + "'](" + q + ")", null);
+            });
+        }
+
         @JavascriptInterface public String call(String method, String argsJson) {
+            if (!validBridgeMethod(method)) return no("invalid bridge method");
+            if (!validBridgeArgs(argsJson)) return no("bridge arguments are too large");
             if (isLong(method)) return no(method + " runs with start");
             return answer(method, argsJson);
         }
 
         @JavascriptInterface public void start(final String method, final String argsJson, final String cb) {
-            if (cb == null || !cb.matches("[A-Za-z0-9_]+")) return;
+            if (!validBridgeCallback(cb)) return;
+            if (!validBridgeMethod(method)) { deliver(cb, no("invalid bridge method")); return; }
+            if (!validBridgeArgs(argsJson)) { deliver(cb, no("bridge arguments are too large")); return; }
             Runnable job = () -> {
                 final String out = answer(method, argsJson);
-                runOnUiThread(() -> {
-                    if (web == null) return;
-                    /* JSONObject.quote makes it a safe JS string (quotes, backslashes, newlines, U+2028/9) */
-                    String q = JSONObject.quote(out).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
-                    web.evaluateJavascript("window['" + cb + "'] && window['" + cb + "'](" + q + ")", null);
-                });
+                deliver(cb, out);
             };
             if ("setup.check".equals(method) || "setup.removeOld".equals(method)) setupState.execute(job);
             else if ("ports.state".equals(method)) portState.execute(job);
