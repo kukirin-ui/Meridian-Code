@@ -17,5 +17,8 @@ ok(html.includes("<b>Bold answer</b>") && html.includes("&lt;img src=x onerror=a
   "assistant Markdown is rendered while raw HTML remains escaped");
 ok(html.indexOf("&lt;script&gt;") < html.indexOf("<b>Bold answer</b>"),
   "conversation rendering preserves message order");
+a.run("busy = true; live = null;");
+const preparing = a.run("renderRoom()");
+ok(preparing.includes('id="stop"') && !preparing.includes('id="send"'), "the composer exposes Stop while busy before a live job id exists");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
