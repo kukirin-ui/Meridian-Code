@@ -17,3 +17,10 @@ Gaming's overlay bubble over a game (GameBubbleService: FPS, the kill list, the 
 - Invalid, duplicate, non-increasing, incomplete or too-short samples produce no FPS value; the UI may then use the separately labelled fallback path.
 - `FrameStatsParser` is the single parser implementation. Regression fixtures cover the legacy 14-column layout and a 17-column FrameTimeline-style layout.
 - SurfaceFlinger timestats layer selection/capture and in-flight worker cancellation remain separate open work; no device-validated FPS claim is made by this parser change.
+
+## Probe lifecycle contract
+
+- The four-second overlay tick is single-flight; it never creates another FPS worker while a previous probe is still active.
+- Hiding, destroying or retargeting the bubble invalidates the probe generation, disconnects its owned local shell process, interrupts the worker and suppresses late UI publication.
+- `ShellProcessCancellation` owns at most one local process. `ShellRun` uses a bounded wait, terminates timed-out work and drains output off the service thread.
+- Core's synchronous elevation Binder transaction cannot be forcibly terminated by the local process token; late results are still suppressed after cancellation. Physical Binder/device lifecycle validation remains required.
