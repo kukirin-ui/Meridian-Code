@@ -235,6 +235,16 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 }
 {
   const retry = page("?mock=1&ready=1");
+  retry.c.coreView("theme");
+  const themeId = (retry.html().match(/data-look="([0-9]+)"[^>]*><b>[^<]*Dracula/) || [])[1];
+  retry.c.click("data-look", themeId); retry.c.coreView("exit");
+  retry.c.MeridianTheme.publish = () => { throw new Error("fixture exception"); };
+  retry.c.click("data-save", "1");
+  ok(/The theme was not published: fixture exception/.test(retry.html()) && /● 1/.test(retry.html()),
+    "a thrown theme publisher exception is reported and the theme remains pending");
+}
+{
+  const retry = page("?mock=1&ready=1");
   retry.c.coreView("health"); retry.c.click("data-mode", "write"); retry.c.coreView("exit");
   const original = retry.c.MeridianCore.call;
   retry.c.MeridianCore.call = function (method, args) {
