@@ -421,14 +421,8 @@ MeridianPage.provide("chat.portwin", function () { return window.MeridianPortWin
   /* ---------------------------------------------------------------- the shell and the tests */
   /* the port window's own reads and shell commands are shown in the window itself, not in the family's Termux window too */
   function quiet() { try { if (W.MeridianWatch) MeridianWatch.quiet(); } catch (x) { } }
-  function sh(v) { return typeof sq === "function" ? sq(v) : "'" + String(v).replace(/'/g, "'\\''") + "'"; }
-  /* the command runs in this shell (not a pipe), so cd and export stay; they are kept for the next command */
   function shellScript(port, cwd, cmd) {
-    var P = pdir(port), E = P + "/.shell.env", O = P + "/.shell.out";
-    return 'mkdir -p ' + P + '; cd ' + (cwd ? sh(cwd) : P) + ' 2>/dev/null || cd ' + P + '\n[ -f ' + E + ' ] && . ' + E + ' 2>/dev/null\n'
-      + 'PD=' + P + '; [ -x $PD/bin/llama-server ] && export PATH="$PD/bin:$PATH"\n'
-      + '{\n' + cmd + '\n} > ' + O + ' 2>&1 < /dev/null; RC=$?\ntail -n 300 ' + O + '\necho "@@RC $RC"; echo "@@CWD $(pwd)"\n'
-      + 'export -p 2>/dev/null | grep -vE "^export (PATH|PWD|OLDPWD|SHLVL|_)=" > ' + E + '\n';
+    return W.MeridianPortConsole.shellScript(port, cwd, cmd);
   }
   function shellRun(port, cmd) {
     var w = win(port); cmd = String(cmd || "").trim(); if (!cmd || !w) return;
@@ -514,32 +508,24 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
 
   /* ---------------------------------------------------------------- live reads */
   function pollScript() {
-    var parts = [], wantSt = false;
-    S.wins.forEach(function (w) {
-      if (w.min) return;
-      if (w.page === "home") parts.push('echo "@@LOG ' + w.port + '"; tail -n 80 ' + logPath(w.port) + ' 2>/dev/null | cut -c1-240');
-      if (w.page === "build" && MP()) { var bl = MP().buildLog(w.port); if (bl) parts.push('echo "@@BLD ' + w.port + '"; head -n 1 ' + bl.state + ' 2>/dev/null; tail -n 40 ' + bl.log + ' 2>/dev/null | cut -c1-240'); }
-      if (w.page === "state" || w.page === "build" || w.page === "home") wantSt = true;
+    return W.MeridianPortConsole.pollScript(S.wins, S.tick, {
+      logPath: logPath,
+      buildLog: function (port) { return MP() ? MP().buildLog(port) : null; },
+      statusScript: function () { return MP() ? MP().statusScript() : ""; }
     });
-    if (wantSt && MP() && S.tick % 4 === 0) parts.push('echo "@@ST"', MP().statusScript());
-    return parts.length ? parts.join("\n") + '\necho "@@END"' : "";
   }
   function take(out) {
-    var cur = null, buf = {}, st = [];
-    String(out || "").split("\n").forEach(function (l) {
-      var m = l.match(/^@@(LOG|BLD) (\d+)$/); if (m) { cur = m[1] + m[2]; buf[cur] = []; return; }
-      if (l === "@@ST" || l === "@@END") { cur = l === "@@ST" ? "ST" : null; return; }
-      if (cur === "ST") st.push(l); else if (cur) buf[cur].push(l);
-    });
+    var parsed = W.MeridianPortConsole.parsePoll(out);
     S.log = S.log || {}; S.blog = S.blog || {};
-    Object.keys(buf).forEach(function (k) { var port = k.slice(3); if (k.indexOf("LOG") === 0) S.log[port] = buf[k].join("\n"); else S.blog[port] = buf[k].join("\n").replace(/^RUNNING (\d+)( waiting)?/, function (_, t, wt) { return "building" + (wt ? ", waiting for another build" : "") + " · started " + new Date(Number(t) * 1000).toLocaleTimeString(); }).replace(/^EXIT 0 (\d+)/, "done").replace(/^EXIT (\d+) \d+/, "failed (exit $1)"); });
-    if (st.length && MP()) MP().take(st.join("\n"));
+    Object.keys(parsed.logs).forEach(function (port) { S.log[port] = parsed.logs[port]; });
+    Object.keys(parsed.builds).forEach(function (port) { S.blog[port] = parsed.builds[port].replace(/^RUNNING (\d+)( waiting)?/, function (_, t, wt) { return "building" + (wt ? ", waiting for another build" : "") + " · started " + new Date(Number(t) * 1000).toLocaleTimeString(); }).replace(/^EXIT 0 (\d+)/, "done").replace(/^EXIT (\d+) \d+/, "failed (exit $1)"); });
+    if (parsed.hasStatus && MP()) MP().take(parsed.status);
     S.wins.forEach(function (w) {
       if (w.min) return;
       if (w.page === "home") paintTerm(w.port);
       else if (w.page === "build") { var el = D.querySelector('[data-pwblog="' + w.port + '"]'); if (el) { var end = el.scrollTop + el.clientHeight >= el.scrollHeight - 30; el.textContent = S.blog[w.port] || "(nothing yet)"; if (end) el.scrollTop = el.scrollHeight; } }
     });
-    if (st.length) { paintCards(); redrawAll(true); }
+    if (parsed.hasStatus) { paintCards(); redrawAll(true); }
   }
   function poll() {
     S.tick++;

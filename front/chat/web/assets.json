@@ -114,6 +114,7 @@
   "moe.js": "engine/model-catalog/web/moe.js",
   "one-tree.js": "library/pack/web/one-tree.js",
   "phone-page.js": "front/chat/web/phone-page.js",
+  "port-console.js": "phone/termux-jobs/web/port-console.js",
   "port-windows.js": "front/chat/web/port-windows.js",
   "ports-page.js": "engine/port-preset/web/ports-page.js",
   "preset-from-page.js": "engine/port-preset/web/preset-from-page.js",
