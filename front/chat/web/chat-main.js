@@ -204,7 +204,7 @@ window.__meridianEvent = function (ev) {
   if (ev.type === "share-text") { onShared(ev); return; }
   if(ev.type==="agent-status" && live && live.id===ev.id){ live.status=ev.text||""; paintLive(); }
   else if(ev.type==="agent-token" && live && live.id===ev.id){ live.text += ev.text||""; paintLive(); }
-  else if(ev.type==="agent-done"){ const p=pending[ev.id]; delete pending[ev.id]; if(p) p.resolve(ev.result||{ok:false,message:"no result"}); }
+  else if(ev.type==="agent-done"){ const p=pending[ev.id]; delete pending[ev.id]; if(p){ if(p.timer) clearTimeout(p.timer); p.resolve(ev.result||{ok:false,message:"no result"}); } }
   else if(ev.type==="hf-search"){ hfUi.busy=false; hfUi.msg=ev.ok?"":(ev.message||"Search failed"); hfUi.repos=ev.ok?(ev.repos||[]):hfUi.repos; hfRepaint(); }
   else if(ev.type==="hf-files"){ hfUi.busy=false; if(ev.ok){ hfUi.repo=ev.repo; hfUi.files=ev.files||[]; hfUi.msg=""; } else hfUi.msg=ev.message||"Could not list files"; hfRepaint(); }
 };
