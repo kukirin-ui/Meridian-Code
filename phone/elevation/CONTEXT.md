@@ -17,3 +17,8 @@ Shell rights for the family without root, the way Shizuku does it, inside Core.
 - Android libraries it needs (station.json "android"): androidx.annotation, Bouncy Castle, Conscrypt, BoringSSL (prefab).
 
 Moved unchanged from Clean-Meridian's Core elevation module (apps/core/android/elevation) and its third_party notices.
+
+## SurfaceFlinger typed operations
+
+- `sf.timestats.enable`, `sf.timestats.dump` and `sf.timestats.disable` are fixed, no-argument catalog operations. They expose only the documented capture lifecycle; callers cannot supply shell text or flags.
+- `ScriptsTest` includes each operation in the full catalog sample map and shell-syntax validation.
