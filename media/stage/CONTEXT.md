@@ -16,6 +16,6 @@ The stage's own marks (red circle, a spinning box, a tone's wave) are scenes too
 
 The phone clock's bar (`phbar`) is on this page. Its width is the share of the steps that have finished, not a timer. Each line names the tool that was actually called and the cards that came back. A step that has not happened is not given a percent. A ready picture says that no model was asked, then that MeridianRender painted it. Sound, a grade, a codec, captions and frame rate use G-27, the video card, which already says those things. A question that matches no card uses G-36, the card for a kind the list does not name. A plain mark such as "red circle" is not given a card.
 
-A scene may name up to 240 frames and 10 minutes of sound, cut only when it would not fit in memory. With sound plays them together. Open reads a photograph, a WAV, an mp4 and an OBJ mesh. A Blender file is not read. Code that asks the network is not run.
+A scene may name up to 240 frames and 10 minutes of sound, cut only when it would not fit in memory. With sound plays them together. Open reads a photograph, a WAV, an mp4 and an OBJ mesh. The picker offers only those supported formats; Blender files are not advertised or read. Code that asks the network is not run.
 
 - Kind: service · state: built · after: -
