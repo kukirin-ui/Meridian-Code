@@ -20,9 +20,12 @@ public final class SpeedTestCancellation {
             connection.disconnect();
             throw new InterruptedException("Speed test cancelled");
         }
-        active.set(connection);
-        if (cancelled.get() && active.compareAndSet(connection, null)) {
+        if (!active.compareAndSet(null, connection)) {
             connection.disconnect();
+            throw new IllegalStateException("A speed-test connection is already active");
+        }
+        if (cancelled.get()) {
+            if (active.compareAndSet(connection, null)) connection.disconnect();
             throw new InterruptedException("Speed test cancelled");
         }
     }
