@@ -5388,6 +5388,7 @@ function runStep(i, done) {
     stepState(i, "run", "Running…", "");
     planExec("Plan", line, function (code) {
       const out = lastOut();
+      if (run && (run.cancelled || planRun !== run)) { stepState(i, "bad", "Stopped", tailOf(out)); done("cancelled"); return; }
       /* a screen command was handed to the Termux app; it has not finished, so later steps stay waiting */
       if (/opened in the Termux app/.test(out)) {
         step.fail = null;
@@ -5402,9 +5403,13 @@ function runStep(i, done) {
       stepState(i, "fix", "Fixing: " + fx.label + "…", tailOf(out));
       const reruns = fx.script.indexOf(cmd) >= 0;
       planExec("Fix", fx.script, function (c2) {
+        if (run && (run.cancelled || planRun !== run)) { stepState(i, "bad", "Stopped", tailOf(lastOut())); done("cancelled"); return; }
         const end = function (c, o) { if (c === 0) step.fail = null; else step.fail = { cmd: cmd, out: String(o || "").replace(/\n?exit -?\d+\s*$/, "") + "\nexit " + c, cwd: "" }; stepState(i, c === 0 ? "ok" : "bad", c === 0 ? "Fixed: " + fx.label : "Failed after " + fx.label + " (exit " + c + ")", tailOf(o)); done(c === 0); };
         if (reruns || c2 !== 0) { end(c2, lastOut()); return; }
-        planExec("Plan", line, function (c3) { end(c3, lastOut()); });
+        planExec("Plan", line, function (c3) {
+          if (run && (run.cancelled || planRun !== run)) { stepState(i, "bad", "Stopped", tailOf(lastOut())); done("cancelled"); return; }
+          end(c3, lastOut());
+        });
       });
     });
   };
