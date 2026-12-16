@@ -315,6 +315,8 @@ public final class GamingPhone {
                 if (!stopped.get() && !Thread.currentThread().isInterrupted()) bench.run(k, ms, limit);
             } catch (Exception e) {
                 bench.abort.set(true);
+                bench.result = null;
+                bench.status = "aborted";
                 android.util.Log.w("front.gaming", "the native benchmark worker did not finish normally", e);
             } finally {
                 benchBusy.set(false);
