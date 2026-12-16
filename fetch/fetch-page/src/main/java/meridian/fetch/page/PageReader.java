@@ -32,7 +32,7 @@ public final class PageReader {
         for (int hop = 0; hop <= 5; hop++) {
             HttpURLConnection c = null;
             try {
-                URL u = new URL(current);
+                URL u = java.net.URI.create(current).toURL();
                 String protocol = u.getProtocol();
                 if (pinned ? !"https".equalsIgnoreCase(protocol)
                         : !("https".equalsIgnoreCase(protocol) || "http".equalsIgnoreCase(protocol))) return CANNOT;
@@ -48,7 +48,7 @@ public final class PageReader {
                     c.disconnect();
                     c = null;
                     if (location == null || hop == 5) return CANNOT;
-                    current = new URL(u, location).toString();
+                    current = u.toURI().resolve(location).toString();
                     continue;
                 }
                 if (code < 200 || code >= 300) return "That page returned " + code + ".";
