@@ -47,6 +47,7 @@ Java_com_meridian_core_elevation_crypto_Spake2Context_nativeGenerateMessage(
     if (pw == nullptr) return nullptr;
     int ok = SPAKE2_generate_msg(ctxFrom(handle), out, &outLen, sizeof(out),
                                  reinterpret_cast<const uint8_t *>(pw), static_cast<size_t>(pwLen));
+    OPENSSL_cleanse(pw, static_cast<size_t>(pwLen));
     env->ReleaseByteArrayElements(password, pw, JNI_ABORT);
     if (!ok) {
         OPENSSL_cleanse(out, sizeof(out));
@@ -71,6 +72,7 @@ Java_com_meridian_core_elevation_crypto_Spake2Context_nativeProcessMessage(
     if (msg == nullptr) return nullptr;
     int ok = SPAKE2_process_msg(ctxFrom(handle), key, &keyLen, sizeof(key),
                                 reinterpret_cast<const uint8_t *>(msg), static_cast<size_t>(msgLen));
+    OPENSSL_cleanse(msg, static_cast<size_t>(msgLen));
     env->ReleaseByteArrayElements(theirMsg, msg, JNI_ABORT);
     if (!ok) {
         OPENSSL_cleanse(key, sizeof(key));
