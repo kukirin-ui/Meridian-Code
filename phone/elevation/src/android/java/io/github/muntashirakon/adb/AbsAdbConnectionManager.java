@@ -17,6 +17,7 @@ import java.io.UnsupportedEncodingException;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.util.Objects;
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,6 +30,7 @@ import io.github.muntashirakon.adb.android.AdbMdns;
 @SuppressWarnings("unused")
 public abstract class AbsAdbConnectionManager implements Closeable {
     private final Object mLock = new Object();
+    @Nullable private volatile PairingConnectionCtx mPairingClient;
     @Nullable
     private AdbConnection mAdbConnection;
     private String mHostAddress = "127.0.0.1";
@@ -490,14 +492,29 @@ public abstract class AbsAdbConnectionManager implements Closeable {
     public boolean pair(@NonNull String host, int port, @NonNull String pairingCode) throws Exception {
         synchronized (mLock) {
             KeyPair keyPair = getAdbKeyPair();
-            try (PairingConnectionCtx pairingClient = new PairingConnectionCtx(Objects.requireNonNull(host), port,
-                    StringCompat.getBytes(Objects.requireNonNull(pairingCode), "UTF-8"), keyPair, getDeviceName())) {
-                // TODO: 5/12/21 Return true/false instead of only exceptions
-                pairingClient.start();
+            byte[] password = StringCompat.getBytes(Objects.requireNonNull(pairingCode), "UTF-8");
+            PairingConnectionCtx client = null;
+            try {
+                client = new PairingConnectionCtx(Objects.requireNonNull(host), port, password, keyPair, getDeviceName());
+                mPairingClient = client;
+                try (PairingConnectionCtx pairingClient = client) {
+                    pairingClient.start();
+                }
+                return true;
+            } finally {
+                if (mPairingClient == client) mPairingClient = null;
+                if (client != null) client.close();
+                Arrays.fill(password, (byte) 0);
             }
-            return true;
         }
     }
+
+    /** Interrupt the active pairing socket without waiting for the manager's pairing lock. */
+    public void cancelPairing() {
+        PairingConnectionCtx client = mPairingClient;
+        if (client != null) client.close();
+    }
+
 
     /**
      * Close the underlying {@link AdbConnection} and destroy the private key.
@@ -506,6 +523,7 @@ public abstract class AbsAdbConnectionManager implements Closeable {
      */
     @Override
     public void close() throws IOException {
+        cancelPairing();
         try {
             getPrivateKey().destroy();
         } catch (DestroyFailedException | NoSuchMethodError e) {
