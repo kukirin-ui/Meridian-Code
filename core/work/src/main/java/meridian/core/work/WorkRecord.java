@@ -19,6 +19,15 @@ public final class WorkRecord {
     public static final int ERR = 4000, WHY = 400, TRIED = 80, MAX_TEXT = 120000;
     public static final String TRUNCATED = "Response exceeded the 120000-character output limit; text was truncated.";
 
+    /** Appends as much as fits, never splitting a valid UTF-16 surrogate pair; true means input was truncated. */
+    public static boolean append(StringBuilder target, char[] chars, int count) {
+        int take = Math.min(count, MAX_TEXT - target.length());
+        if (take > 0 && take < count && Character.isHighSurrogate(chars[take - 1]) && Character.isLowSurrogate(chars[take])) take--;
+        if (take > 0 && target.length() + take == MAX_TEXT && Character.isHighSurrogate(chars[take - 1])) take--;
+        if (take > 0) target.append(chars, 0, take);
+        return take < count;
+    }
+
     public static String json(String state, String kind, String text, int code, String err, long ms, long at, Map<String, Object> gate, Map<String, Object> route) {
         Map<String, Object> o = new LinkedHashMap<>();
         String e = err == null ? "" : err;
