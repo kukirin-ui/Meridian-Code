@@ -25,9 +25,10 @@ public final class Budget {
         StringBuilder b = new StringBuilder("["); int size = 2;
         for (Map<String, Object> r : rows) {
             String j = Json.json(r);
-            if (size + j.length() + 1 > budget) break;
+            int bytes = j.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (size + bytes + 1 > budget) break;
             if (b.length() > 1) b.append(',');
-            b.append(j); size += j.length() + 1;
+            b.append(j); size += bytes + 1;
         }
         return b.append(']').toString();
     }
