@@ -541,8 +541,9 @@
       var q = M.query(topic, { limit: 50, kinds: ["doc", "card"] });
       ((q && q.hits) || []).forEach(function (h) { var u = h.url || h.id; if (!seen[u]) { seen[u] = 1; out.push({ title: h.title || u, url: h.url || "", text: String(h.text || h.body || h.snippet || "") }); } });
     } catch (e) { }
-    S.research.filter(function (r) { return !r.topic || r.topic === topic || topic.toLowerCase().indexOf(String(r.topic).toLowerCase()) >= 0; })
-      .forEach(function (r) { if (!seen[r.url] && !r.pending && !r.incomplete) { seen[r.url] = 1; out.push({ title: r.title, url: r.url, text: texts[r.url] || "" }); } });
+    S.research.filter(function (r) { return (!r.topic || r.topic === topic || topic.toLowerCase().indexOf(String(r.topic).toLowerCase()) >= 0)
+      && !r.pending && !r.incomplete && !r.unread && typeof texts[r.url] === "string" && texts[r.url].length > 0; })
+      .forEach(function (r) { if (!seen[r.url]) { seen[r.url] = 1; out.push({ title: r.title, url: r.url, text: texts[r.url] }); } });
     return out;
   }
   /* one context window, shared: the answer gets what its length needs (a third of the window with no target), the sources the rest */
