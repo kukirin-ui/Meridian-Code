@@ -49,7 +49,9 @@ public final class PairNotify {
             return "Developer options are off. Open About phone › Software information, tap Build number 7 times, then tap Pair again.";
         }
         if (!register(a)) return "Core could not register the pairing notification reply. Restart Core and try again.";
-        show(a, "Meridian pairing", "In Wireless debugging tap \"Pair device with pairing code\". Then pull this shade down, tap Enter code and type the 6 digits. Settings stays open.", true);
+        if (!show(a, "Meridian pairing", "In Wireless debugging tap \"Pair device with pairing code\". Then pull this shade down, tap Enter code and type the 6 digits. Settings stays open.", true)) {
+            return "Core could not show the pairing notification. Enable Meridian Core notifications and its Pairing channel, then tap Pair again.";
+        }
         if (open(a, new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless"))) return "";
         if (open(a, new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))) return "";
         open(a, new Intent(Settings.ACTION_SETTINGS));
@@ -60,19 +62,28 @@ public final class PairNotify {
         try { a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Exception e) { return false; }
     }
 
-    private static void channel(Context a) {
+    private static boolean channel(Context a) {
         try {
+            NotificationManager manager = nm(a);
+            if (manager == null) return false;
             NotificationChannel ch = new NotificationChannel(CH, "Pairing", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("Type the Wireless debugging pairing code here");
-            nm(a).createNotificationChannel(ch);
-        } catch (Throwable t) { }
+            manager.createNotificationChannel(ch);
+            return true;
+        } catch (Throwable t) {
+            android.util.Log.e("front.core", "pairing notification channel could not be created", t);
+            return false;
+        }
     }
 
     /** shows or updates the notification; ask = with the code field */
-    static void show(Context c, String title, String text, boolean ask) {
+    static boolean show(Context c, String title, String text, boolean ask) {
         Context a = c.getApplicationContext();
-        channel(a);
-        register(a);
+        if (!channel(a) || !register(a)) return false;
+        NotificationManager manager = nm(a);
+        if (manager == null || !manager.areNotificationsEnabled()) return false;
+        NotificationChannel current = manager.getNotificationChannel(CH);
+        if (current != null && current.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
         Notification.Builder b = new Notification.Builder(a, CH)
             .setSmallIcon(icon(a))
             .setContentTitle(title).setContentText(text)
@@ -85,7 +96,13 @@ public final class PairNotify {
             b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(a, icon(a)), "Enter code", pi)
                 .addRemoteInput(ri).setAllowGeneratedReplies(false).build());
         }
-        try { nm(a).notify(ID, b.build()); } catch (Throwable t) { }
+        try {
+            manager.notify(ID, b.build());
+            return true;
+        } catch (Throwable t) {
+            android.util.Log.e("front.core", "pairing notification could not be shown", t);
+            return false;
+        }
     }
 
     private static synchronized boolean register(final Context a) {
