@@ -13,7 +13,7 @@ function sayHere(text, reply) {
   paint();
 }
 let turnSteps = [], turnStart = 0, turnTimer = 0;
-/* Optional small-role protocols: 8081 classifies routing hints; 8082 formats only when the user explicitly requests a format.
+/* Optional small-role protocols: the shared helper seat classifies routing hints; the shared judge seat formats only when explicitly requested.
    Deterministic routing remains authoritative and both roles are fail-open. */
 const ROLE_CLASSIFY_TIMEOUT_MS = 2500, ROLE_FORMAT_TIMEOUT_MS = 12000, ROLE_CALL_MAX_CHARS = 1800;
 const CLASSIFY_SYSTEM = "Classify the user's message for routing only. Return strict JSON: {\"intent\":\"smalltalk|question|task|code|diagnose|creative|research\",\"needs_card\":boolean,\"needs_web\":boolean,\"format\":\"none|steps|code|table|json\"}. Do not answer the user, invent details, or include markdown.";
@@ -45,18 +45,18 @@ var turnRoute = null, userStop = false;   /* var: read by coreResult, which can 
 /* 3.0.00 a maths or logic problem in words (numbers and a question of quantity, or "solve", "prove") thinks too: model cards
    recommend thinking mode for reasoning tasks, and a word problem is where a small model guesses without it */
 const THINK_MATH_RX = /\b(solve|prove|equation|probability|how many|how much|how long|how far|average|ratio|percent(age)?|riješi|dokaži|jednadžb|vjerojatnost|koliko|prosjek|omjer|postot)/i;
-/* Seat 2 is Seat 1's backup (docs/ports.json models: chat is a chain 8080 -> 8081), and Core decides which one answers
+/* Seat 2 is Seat 1's backup (docs/ports.json model chain), and Core decides which one answers
    (engine/router, DUPLICATES.md C1): Chat asks Core where the turn goes (WorkService "route"), builds the request for that
    port's model (its adapters, sampling and thinking) and sends it there. When the answer fails, Chat asks again: a Seat 1
    that does not take the connection is down for Core's probe and cooled by its breaker, so Core answers Seat 2, and the
    same turn goes once to Seat 2's model, and Chat says so. A turn the owner stopped is not retried. */
-/* Meridian model servers (docs/ports.json models, 3.0.30): 8080 primary Seat (Chat's main model); 8081 helper (classify and
-   help); 8082 judge (format and judge); 8083 NullCloud's own model. Every server takes a model of any size (the owner's
-   choice). The primary Seat on 8080 is model-agnostic and remains optional; 8081/8082 stay optional as well.
-   Other apps never name these ports: they send a job and Core's ModelGate picks the server.
-   The local pipeline routing: line 1 (primary on 8080) answers, line 2 (8081) handles its existing auxiliary turn.
+/* Meridian model servers are resolved through the shared Chat/ports contract (MAIN_PORT and ROLES).
+   The primary seat, helper and judge are optional. Chat consumes those published values rather than owning a second
+   port map; Core/ModelGate remains the shared job-routing authority.
+   Other apps never name Chat's local ports: they submit a job and Core's ModelGate picks the server.
+   The local pipeline routing: line 1 (primary seat) answers, line 2 (helper seat) handles its existing auxiliary turn.
    Hard-turn text: code, long or step-by-step messages and files (meshNeed 3
-   or more). Line 2 is started once and stays up beside line 1, so a hard turn never swaps a model in and out of 8080 (a
+   or more). Line 2 is started once and stays up beside line 1, so a hard turn never swaps the primary model in and out (a
    reload costs seconds to minutes). No line 2 picked, or line 2 not bigger than line 1: everything stays on line 1, as before.
    No line 3 in Chat. */
 let turnLine2 = null, turnLine1 = null;
@@ -438,7 +438,7 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
   /* no card and no web results: the model is told NO CARD (discovery only) */
   if (kNo && noCard && !web) parts.unshift(kNo);
   if (calc) { parts.unshift("Calculator (exact, worked out by Meridian, use this result): " + calc.expr + " = " + calc.value); used.push("calculator"); }
-  if (roleClass) parts.push("Optional 8081 classification (advisory only; deterministic routing above is authoritative): " + JSON.stringify(roleClass));
+  if (roleClass) parts.push("Optional helper-seat classification (advisory only; deterministic routing above is authoritative): " + JSON.stringify(roleClass));
   return { text: parts.join("\n\n"), used: used, sources: sources, recipes: recipes, web: web, noCard: noCard, query: query, engine: engine, route: route, mind: mind, examples: examples, aurora: aurora };
 }
 
@@ -608,7 +608,7 @@ function coreAnswer(req, who, cfg, lm) {
   const chatId = view.id, tu = lm ? meshTuneFor(lm) : null, l2 = !!turnLine2 && lm === turnLine2;
   let pre = Promise.resolve(false), restoring = false;
   /* the server was restarted (no chat in its slot) and this chat was saved before: restore it first (line 1 only: the saved
-     slots are 8080's; a line 2 turn leaves them alone). A restore that does not finish is not recorded as this chat's slot,
+     slots belong to the primary seat; a line 2 turn leaves them alone). A restore that does not finish is not recorded as this chat's slot,
      so the next message tries again. The question is still asked. */
   if (!l2 && lm && tu && slotsOn(tu) && !X.slotChat && X.slotSaved && X.slotSaved[slotFile(lm, chatId)]) { restoring = true; pre = slotCall(lm, "restore", chatId); }
   return pre.then(function (restored) { if (lm && !l2 && !(restoring && !restored)) { X.slotChat = chatId; saveX(); } return coreAnswerNow(req, who, cfg, lm); }).then(function (res) {
@@ -1151,7 +1151,7 @@ async function sendMessage() {
         } else webBusy = false;
       }
     }
-    /* 3.0.00 the small line 2 took an easy turn and was not sure: the big line 1 answers it (it is already loaded on 8080) */
+    /* 3.0.00 the small line 2 took an easy turn and was not sure: the big line 1 answers it (it is already loaded in its primary seat) */
     if (turnLine2 && turnLine1 && i === 0 && !heat && !failed && !userStop && paramsOf(turnLine2) < paramsOf(turnLine1.m) && meshWeak(reply, meshPick.need)) {
       const small = turnLine2; turnLine2 = null; path.push(turnLine1.m.name);
       notes.push(small.name + " was not sure, so line 1 answered");
