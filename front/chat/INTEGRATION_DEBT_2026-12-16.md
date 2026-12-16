@@ -4,19 +4,20 @@ This note is for Agent 11's shared integration pass. It records ownership bounda
 
 ## 1. Primary model port still has a shared numeric owner
 
-**Observed**
-- `front/chat-kit/web/chat-kit.js` owns `MAIN_PORT = 8080`.
-- The same shared file resolves helper and judge through `MeridianBus.models()` in `rolePort()`, but keeps numeric fallback values for helper (`8081`) and judge (`8082`).
-- Chat's turn engine now calls `ROLES.helper.port` and `ROLES.judge.port` for classifier/formatter requests, and uses `MAIN_PORT` for the local model URL.
-- Chat startup (`front/chat/web/chat-main.js`) also uses `MAIN_PORT`; duplicate runtime URL literals were removed from the Chat-owned turn and startup files.
+**Observed (verified against the generated bus topology and server descriptors)**
+- `front/chat-kit/web/chat-kit.js` owns `MAIN_PORT = 8080`; it does not resolve the primary port from `MeridianBus.models().servers`.
+- The shared `rolePort(name, fallback)` helper looks up a server by `owner === "chat"` and exact `name`.
+- `ports/8081/conf/port.json` declares `name: "helper"`, so helper lookup can resolve from the generated topology.
+- `ports/8082/conf/port.json` declares `name: "cpu"`, not `"judge"`. Therefore `rolePort("judge", 8082)` does not match the generated server and always takes its numeric fallback. The shared UI calls this seat "judge", while the server descriptor calls it "cpu".
+- Chat's turn engine now calls `ROLES.helper.port` and `ROLES.judge.port` for classifier/formatter requests, and uses `MAIN_PORT` for the local model URL. Chat startup also uses `MAIN_PORT`; duplicate runtime URL literals were removed from Chat-owned callers.
 - `engine/router` remains the runtime authority for the `chat` job route; Chat asks Core with `MeridianJobs.run("route", { job: "chat" })` and retries route discovery after a failed first-seat request.
 
 **Required shared follow-up**
-- Make the primary Chat seat port discoverable from the generated port topology/service contract, rather than a numeric literal in `front/chat-kit`.
-- Decide whether helper/judge fallback values are permitted as a compatibility fallback or should also be removed after the topology contract is guaranteed.
+- Resolve the primary server from the generated topology using the declared owner/name pair (currently Chat / `main`) instead of `MAIN_PORT = 8080`.
+- Align the judge role lookup with the generated server descriptor (`cpu`) or rename the server descriptor and regenerate the topology consistently. Do not mask the mismatch with another Chat-local port constant.
 - Keep the route decision in Core/engine; do not duplicate route selection in Chat.
 
-**Owner to coordinate:** `front/chat-kit` + `bus/ports` + `engine/router`, under Agent 11 integration.
+**Owner to coordinate:** `front/chat-kit` + `bus/ports` + `ports/*/conf/port.json` + `engine/router`, under Agent 11 integration.
 
 ## 2. Existing ownership items relevant to the wider integration pass
 
