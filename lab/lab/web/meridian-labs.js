@@ -292,7 +292,7 @@
   }
   function kitFinish(kind, id, result) {
     if (kind === "core" && (!KIT.job || KIT.job.kind !== "core" || KIT.job.id !== id)) return;
-    if (kind === "phone" && (!KIT.job || KIT.job.kind !== "phone")) return;
+    if (kind === "phone" && (!KIT.job || KIT.job.kind !== "phone" || String(KIT.job.id) !== String(id))) return;
     KIT.job = null;
     KIT.busy = "";
     var out = result && result.text != null ? String(result.text) : "";
@@ -314,8 +314,8 @@
   }
   function kitPhonePoll() {
     if (!KIT.job || KIT.job.kind !== "phone") return;
-    var phone = W.MeridianPhone, status = null;
-    try { status = phone && JSON.parse(String(phone.jobStatus())); } catch (e) { }
+    var phone = W.MeridianPhone, status = null, id = String(KIT.job.id || "");
+    try { status = phone && JSON.parse(String(phone.jobStatusOwned("lab-kit", id))); } catch (e) { }
     if (!status) {
       KIT.out = "The shared Termux bridge did not return a job status.";
       KIT.busy = "";
@@ -326,7 +326,7 @@
       return;
     }
     KIT.out = String(status.out || "");
-    if (status.done) { kitFinish("phone", "", { text: status.out || "", code: status.code }); return; }
+    if (status.done) { kitFinish("phone", id, { text: status.out || "", code: status.code }); return; }
     paintKit();
     KIT.poll = W.setTimeout(function () { KIT.poll = 0; kitPhonePoll(); }, 1000);
   }
@@ -341,13 +341,13 @@
       return;
     }
     if (S.kitJob) { KIT.busy = "A Core Termux job is recorded, but MeridianJobs is not available in this view."; paintKit(); return; }
-    if (S.kitPhoneJob && W.MeridianPhone && typeof W.MeridianPhone.jobStatus === "function") {
-      KIT.job = { kind: "phone" };
+    if (S.kitPhoneJob && W.MeridianPhone && typeof W.MeridianPhone.jobStatusOwned === "function") {
+      KIT.job = { kind: "phone", id: String(S.kitPhoneJob) };
       KIT.busy = "Following the existing Termux job…";
       kitPhonePoll();
       return;
     }
-    if (S.kitPhoneJob) { KIT.busy = "A Termux job is recorded, but the shared phone bridge is not available."; paintKit(); }
+    if (S.kitPhoneJob) { KIT.busy = "A Termux job is recorded, but the owner-scoped phone bridge is not available."; paintKit(); }
   }
   function kitWatch() {
     if (KIT.watch || KIT.job) return;
@@ -358,18 +358,19 @@
     }, 5000);
   }
   function kitStartPhone(sh, note) {
-    var phone = W.MeridianPhone, started = "";
-    try { started = phone && typeof phone.startJob === "function" ? String(phone.startJob(sh)) : "missing"; } catch (e) { started = "missing"; }
-    if (started !== "ok") {
+    var phone = W.MeridianPhone, reply = null;
+    try { reply = phone && typeof phone.startOwnedJob === "function" ? JSON.parse(String(phone.startOwnedJob("lab-kit", sh))) : null; } catch (e) { }
+    if (!reply || !reply.ok || reply.id == null) {
+      var why = reply && reply.why ? String(reply.why) : "missing";
       KIT.job = null; KIT.busy = "";
       S.kitJob = ""; S.kitPhoneJob = false; save();
-      KIT.out = started === "busy" ? "Termux is already running another app-owned job. Wait for it to finish, then try again." :
-        started === "setup" ? "Link Termux to Parallel first." : "The shared Termux job bridge is not available: " + started;
+      KIT.out = why === "busy" ? "Termux is already running another app-owned job. Wait for it to finish, then try again." :
+        why === "setup" ? "Link Termux to Parallel first." : "The shared owner-scoped Termux bridge is not available: " + why;
       paintKit();
       return false;
     }
-    KIT.job = { kind: "phone" };
-    S.kitPhoneJob = true; S.kitJob = ""; save();
+    KIT.job = { kind: "phone", id: String(reply.id) };
+    S.kitPhoneJob = String(reply.id); S.kitJob = ""; save();
     KIT.busy = note;
     paintKit();
     kitPhonePoll();
@@ -420,7 +421,7 @@
     if (KIT.job.kind === "core") {
       try { if (W.MeridianJobs && W.MeridianJobs.cancel) W.MeridianJobs.cancel(KIT.job.id); } catch (e) { }
     } else {
-      try { if (W.MeridianPhone && W.MeridianPhone.cancelJob) W.MeridianPhone.cancelJob(); } catch (e) { }
+      try { if (W.MeridianPhone && W.MeridianPhone.cancelOwnedJob) W.MeridianPhone.cancelOwnedJob("lab-kit", KIT.job.id); } catch (e) { }
     }
   }
   D.addEventListener("click", function (ev) {
