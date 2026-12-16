@@ -308,7 +308,7 @@
   function kitProgress(record) {
     if (!KIT.job || KIT.job.kind !== "core" || !record) return;
     var out = String(record.text || "");
-    if (record.err) out += (out ? "\\n" : "") + String(record.err);
+    if (record.err) out += (out ? "\n" : "") + String(record.err);
     KIT.out = out.slice(-40000);
     paintKit();
   }
