@@ -24,5 +24,13 @@ ok(/Rollback failed \(exit /.test(body), "rollback failure explains that the rep
 ok(clearVerdict > successBranch && clearVerdict < failureBranch, "successful repair verdict is cleared only after successful rollback");
 ok(!/f\.undoCmd\s*=/.test(body), "rollback failure does not discard the undo command");
 ok(/f\.undoCmd/.test(body), "undo command remains available for a retry");
+const renderStart = page.indexOf("if (f.status) h +=");
+const renderEnd = page.indexOf("if (!dg.replay) {", renderStart);
+const undoRender = renderStart >= 0 && renderEnd > renderStart ? page.slice(renderStart, renderEnd) : "";
+ok(undoRender.includes('f.status === "failed"') && undoRender.includes("f.undoCmd"), "failed rollback still renders the Undo retry action");
+ok(undoRender.includes('f.status === "verified"') && undoRender.includes('f.status === "ran"') && !undoRender.includes('f.status === "undone"'), "Undo is offered only for states where rollback remains available");
+ok(undoRender.includes('(dg.busyFix >= 0 ? " disabled" : "")'), "Undo retry is disabled while another Fixer action is running");
+ok(body.includes("dg.busyFix >= 0 || dg.replay"), "rollback refuses concurrent actions and replay mode");
+ok(body.includes("if (dgBusy()) return;"), "rollback refuses to run while the Console is busy");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
