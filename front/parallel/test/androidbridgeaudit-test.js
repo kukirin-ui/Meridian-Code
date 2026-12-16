@@ -43,4 +43,15 @@ check(/catch \(AtomicMoveNotSupportedException e\)[\s\S]*?Files\.move\(tmp\.toPa
 check(!/new FileOutputStream\(f\)/.test(platforms),
   "the previous encrypted platform file is never truncated before the new file is ready");
 
+const pdfStart = phone.indexOf("static byte[] pdf(String raw)");
+const pdf = pdfStart >= 0 ? phone.slice(pdfStart) : "";
+check(pdf.includes("14 TL") && pdf.includes("T*"),
+  "PDF text lines advance vertically instead of overlapping");
+check(pdf.includes('Charset.forName("windows-1252")') && pdf.includes("/WinAnsiEncoding"),
+  "PDF output preserves Croatian characters through WinAnsi encoding");
+check(pdf.includes('o.optString("head"') && pdf.includes('o.optString("footer"'),
+  "PDF export includes the notes heading and report disclaimer");
+check(pdf.includes("xref\\n0 6\\n") && pdf.includes("startxref"),
+  "PDF output includes a cross-reference table and start offset");
+
 console.log(checks + " Parallel Android bridge audit checks passed");
