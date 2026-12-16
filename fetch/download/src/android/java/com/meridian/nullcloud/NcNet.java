@@ -33,6 +33,8 @@ final class NcNet {
 
     public static HttpURLConnection open(String u, int connectMs, int readMs) throws Exception {
         URL url = java.net.URI.create(u).toURL();
+        if (!"http".equalsIgnoreCase(url.getProtocol()) && !"https".equalsIgnoreCase(url.getProtocol()))
+            throw new java.io.IOException("Only http and https links.");
         java.net.Proxy proxy = isLocal(url) ? java.net.Proxy.NO_PROXY
             : PinnedProxy.start(url, PinnedProxy.resolvePublic(url.getHost()), connectMs, readMs);
         HttpURLConnection c = (HttpURLConnection) url.openConnection(proxy);
