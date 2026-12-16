@@ -792,6 +792,35 @@ function errShort(er) {
   return (m ? m[1] : String(er).replace(/^[^:\n]{1,40}:\s*/, "").replace(/\{[\s\S]*\}/, "").trim() || "no answer").slice(0, 120);
 }
 
+/* A rejected optional/async stage must never strand the composer in busy state.
+   Keep the error deliberately generic: provider and bridge internals belong in diagnostics, not the chat transcript. */
+function recoverTurnFailure(error, room) {
+  try {
+    if (room && Array.isArray(room.messages)) {
+      const last = room.messages[room.messages.length - 1];
+      if (!last || last.role !== "assistant") {
+        room.messages.push({ role: "assistant", content: "This turn could not finish. Please try again.", ts: Date.now(), seat: "Meridian" });
+      }
+      room.updated = Date.now();
+      try { saveChats(chats); } catch (e) {}
+    }
+  } catch (e) {}
+  try {
+    const phone = MeridianPage.need("chat.phonepage");
+    if (phone && typeof phone.guardStop === "function") phone.guardStop();
+  } catch (e) {}
+  try { clearInterval(turnTimer); } catch (e) {}
+  turnTimer = 0;
+  turnStart = 0;
+  turnPayload = null;
+  live = null;
+  webBusy = false;
+  busy = false;
+  meAuto = null;
+  buildAsk = null;
+  try { paint(); } catch (e) {}
+}
+
 /* ---------- send ---------- */
 async function sendMessage() {
   let mediaRoom = null;
@@ -1185,6 +1214,8 @@ async function sendMessage() {
   busy = false; haptic(); paint();
   if (meAuto) { const m = meAuto; meAuto = null; if (++meChain <= 6) (m.build ? runBuild(m, true) : runTermux(m, true)); else { meLog(m.label || m, "stopped after 6 in a row"); toast("Me mode: 6 commands in a row, tap Run to go on"); } }
   else if (buildAsk) { const bq = buildAsk; buildAsk = null; runBuild(bq, false); }
+  } catch (error) {
+    recoverTurnFailure(error, mediaRoom);
   } finally {
     if (stampMedia(mediaRoom)) { mediaRoom.updated = Date.now(); saveChats(chats); paint(); }
   }
