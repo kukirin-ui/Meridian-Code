@@ -1277,6 +1277,7 @@ function restoreNav(s) {
   view = s.view;
   more = s.more;
   openCmd = s.openCmd;
+  paintTlm();
 }
 /* one labelled Back at the top of an inner page; pages that draw their own Back keep theirs */
 function backPill(body) {
@@ -1518,11 +1519,9 @@ function paintTlm() {
   const el = document.querySelector("[data-k='H-TEMP']"); if (el) el.textContent = tlmLine();
 }
 if (window.MeridianTelemetry) MeridianTelemetry.on(paintTlm);
-/* Navigation is client-side, so reconcile the telemetry request after each screen change. */
-const tlmTimer = setInterval(paintTlm, 2000);
+/* Navigation is client-side: restoreNav reconciles screen changes; visibility handles app backgrounding. */
 document.addEventListener("visibilitychange", paintTlm);
 window.addEventListener("pagehide", function () {
-  clearInterval(tlmTimer);
   if (window.MeridianTelemetry) MeridianTelemetry.want(false);
 });
 function paintHardware() {
