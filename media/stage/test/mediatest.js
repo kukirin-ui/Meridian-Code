@@ -64,7 +64,7 @@ ok(/data-media-stage/.test(page) && /data-media-join/.test(page) && /data-media-
 ok(/fromWork/.test(src), "Diagram uses the work lines already written, and adds none");
 ok(/phbar/.test(page) && /data-media-work/.test(page), "the page uses the same bar as the phone clock");
 const pickerPage = M.html();
-ok(/accept="image\\/\\*,video\\/\\*,audio\\/wav,\\.obj"/.test(pickerPage) && !/accept=[^>]*\\.blend/.test(pickerPage), "Open picker advertises only the supported photo, video, WAV and OBJ formats");
+ok(/accept="image\\/\\*,video\\/\\*,audio\\/wav,\.obj"/.test(pickerPage) && !/accept=[^>]*\.blend/.test(pickerPage), "Open picker advertises only the supported photo, video, WAV and OBJ formats");
 
 const disc = M.ready()[0];
 const ready = globalThis.MeridianRender.render(disc.scene);
