@@ -752,7 +752,6 @@ function bind() {
   const useLocal = function (m) {
     if (busy) { toast("Wait for the answer to finish"); return; }
     setChoice("local"); X.mesh.lock = m ? m.id : ""; saveX();
-    if (pickSend && (draft || "").trim()) { pickSend = false; xsheet = null; paint(); doSend(); return; }
     paint();
     if (!m) { toast("Auto: the smallest model that can answer"); return; }
     if (X.mesh.loaded === m.id) { toast(m.name + " is answering"); return; }
