@@ -111,7 +111,7 @@ public final class ShellRun {
         } catch (Exception e) { return false; }
     }
 
-    private static String process(String[] argv, int timeoutSec, Cancellation cancellation) {
+    private static String process(String[] argv, int timeoutSec, ShellProcessCancellation cancellation) {
         Process process = null;
         BufferedReader reader = null;
         Thread drain = null;
