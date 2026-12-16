@@ -47,11 +47,11 @@ const pdfStart = phone.indexOf("static byte[] pdf(String raw)");
 const pdf = pdfStart >= 0 ? phone.slice(pdfStart) : "";
 check(pdf.includes("14 TL") && pdf.includes("T*"),
   "PDF text lines advance vertically instead of overlapping");
-check(pdf.includes('Charset.forName("windows-1252")') && pdf.includes("/WinAnsiEncoding"),
-  "PDF output preserves Croatian characters through WinAnsi encoding");
+check(pdf.includes("new PdfDocument()") && pdf.includes('Typeface.create("sans-serif"'),
+  "PDF export uses Android's Unicode-capable system font");
 check(pdf.includes('o.optString("head"') && pdf.includes('o.optString("footer"'),
   "PDF export includes the notes heading and report disclaimer");
-check(pdf.includes("xref\\n0 6\\n") && pdf.includes("startxref"),
-  "PDF output includes a cross-reference table and start offset");
+check(pdf.includes("paint.breakText") && pdf.includes("canvas.drawText") && pdf.includes("document.writeTo(out)"),
+  "PDF text wraps to the page width and Android writes the PDF structure");
 
 console.log(checks + " Parallel Android bridge audit checks passed");
