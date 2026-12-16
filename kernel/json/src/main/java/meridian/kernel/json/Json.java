@@ -121,6 +121,10 @@ public final class Json {
                 case '\n': b.append("\\n"); break; case '\r': b.append("\\r"); break; case '\t': b.append("\\t"); break;
                 default:
                     if (c < 0x20 || c == 0x2028 || c == 0x2029) b.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+                    else if (Character.isHighSurrogate(c)) {
+                        if (i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1))) b.append(c).append(s.charAt(++i));
+                        else b.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+                    } else if (Character.isLowSurrogate(c)) b.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
                     else b.append(c);
             }
         }
