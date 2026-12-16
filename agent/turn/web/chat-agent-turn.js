@@ -280,8 +280,19 @@ function roomBrief(seat, small) {
 }
 function classifyRoleModel() { const m = roleModel("helper"); return m && pipeState().up.helper === m.id ? m : null; }
 function formatRoleModel() { const m = roleModel("judge"); return m && pipeState().up.judge === m.id ? m : null; }
+function registeredChatPort(port) {
+  port = Number(port);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) return false;
+  try {
+    const m = window.MeridianBus && MeridianBus.models();
+    const seat = m && m.servers && m.servers[String(port)];
+    return !!seat && seat.owner === "chat";
+  } catch (e) { return false; }
+}
+
 function roleCompletion(port, model, system, user, maxTokens, timeoutMs) {
-  if (!model || !window.MeridianJobs) return Promise.resolve(null);
+  port = Number(port);
+  if (!model || !window.MeridianJobs || !registeredChatPort(port)) return Promise.resolve(null);
   /* Chat owns these seats, so the address stays the one the caller already chose; MeridianJobs only starts and waits. */
   const url = "http://127.0.0.1:" + port + "/v1/chat/completions";
   const body = { model: model.name || "local", messages: [{ role: "system", content: system }, { role: "user", content: String(user || "").slice(0, ROLE_CALL_MAX_CHARS) }], stream: false, temperature: 0, max_tokens: maxTokens || 160, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } };
@@ -652,6 +663,7 @@ function chatRoute() {
   return MeridianJobs.run("route", { job: "chat" }, { timeoutMs: 8000, prefix: "route" }).then(function (r) { return r && r.ok ? Number(r.text) || 0 : 0; }, function () { return 0; });
 }
 function coreAnswerNow(req, who, cfg, lm) {
+  if (!registeredChatPort(MAIN_PORT)) return Promise.resolve({ ok: false, message: "Chat's main model seat is missing from the shared port registry." });
   const base = String(req.baseUrl || "http://127.0.0.1:" + MAIN_PORT + "/v1");
   /* a turn for another seat (line 2, a role) or one already moved: sent as it is */
   if (req.noBackup || !new RegExp("^http://(127\\.0\\.0\\.1|localhost):" + MAIN_PORT + "\\b").test(base)) return coreAnswerOnce(req, who, cfg, lm);
@@ -673,7 +685,9 @@ function coreAnswerNow(req, who, cfg, lm) {
   });
 }
 function coreAnswerOnce(req, who, cfg, lm) {
-  const base = /^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(req.baseUrl || "") ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:" + MAIN_PORT + "/v1";
+  const local = /^http:\/\/(127\.0\.0\.1|localhost):(\d+)/.exec(req.baseUrl || "");
+  if (local ? !registeredChatPort(Number(local[2])) : !registeredChatPort(MAIN_PORT)) return Promise.resolve({ ok: false, message: "The requested local model port is missing from the shared port registry." });
+  const base = local ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:" + MAIN_PORT + "/v1";
   const n = lm ? Number(meshTuneFor(lm).n) || 0 : 0;
   const body = { model: req.model || "local", messages: req.messages, stream: false, cache_prompt: true };
   const lora = loraFor(lm, curRole); if (lora) body.lora = lora;
