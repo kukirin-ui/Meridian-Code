@@ -51,6 +51,23 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
   ok(!!readId && readStopped && readStopped.ok === false && /Stopped/.test(readStopped.why || ""),
     "Stop during pending-source reading prevents Write planning from continuing");
   
+  /* Read is separate from the Studio's OFF/stop state, but its own Stop must cancel its active bridge fetch. */
+  n.run("NcStudio.setMode('ACTIVE')");
+  const stoppedLearnForRead = n.run("NcStudio.learn('reader after Studio stop')");
+  const learnForReadId = n.run("__pending");
+  n.run("NcStudio.stop()");
+  await stoppedLearnForRead;
+  n.run("NcStudio.setMode('OFF')");
+  const beforeReaderGet = n.run("__gets.length");
+  const readerFetch = n.run("NcStudio.fetch('https://example.com/read-after-stop')");
+  const readerId = n.run("__pending");
+  const afterReaderGet = n.run("__gets.length");
+  n.run("NcStudio.cancelFetches('Read stopped.')");
+  const readerStopped = await readerFetch;
+  ok(!!learnForReadId && !!readerId && afterReaderGet === beforeReaderGet + 1
+    && readerStopped && readerStopped.cancelled === true && /Read stopped/.test(readerStopped.error || ""),
+    "Read can fetch after a Studio Stop/OFF, and its own Stop cancels the bridge request");
+
   n.run(`window.MeridianMind = { available: function () { return false; } };
   window.__llmCalls = 0;
   window.pickRoute = function () { return { ctx: 8192 }; };
