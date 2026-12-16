@@ -38,8 +38,6 @@ public final class NcBridge {
     static final int REQ_TERMUX = 0x2d;
     static final String RUN_COMMAND = "com.termux.permission.RUN_COMMAND";
 
-    static NcBridge inst;
-
     final Activity a;
     final Page page;
     final Tasks.Pool pool;
@@ -59,7 +57,6 @@ public final class NcBridge {
         this.a = a;
         this.page = page;
         this.pool = pool;
-        inst = this;
         try {
             jobReceiver = new BroadcastReceiver() {
                 public void onReceive(Context c, Intent i) {
@@ -125,7 +122,6 @@ public final class NcBridge {
             pendingJob = null;
             permissionPending = false;
         }
-        if (inst == this) inst = null;
     }
 
     // ---------------------------------------------------------------- device
@@ -344,9 +340,9 @@ public final class NcBridge {
     }
 
     /** The shell's activity result. True when the picker was ours. */
-    public static boolean onResult(Activity act, int req, int res, Intent data) {
-        final NcBridge b = inst;
-        if (b == null || b.closed || (req != REQ_MODEL && req != REQ_PDF)) return false;
+    public boolean onResult(Activity act, int req, int res, Intent data) {
+        final NcBridge b = this;
+        if (b.closed || (req != REQ_MODEL && req != REQ_PDF)) return false;
         final Uri u = (res == -1 && data != null) ? data.getData() : null;
         if (req == REQ_MODEL) {
             JSONObject o = new JSONObject();
@@ -369,9 +365,9 @@ public final class NcBridge {
     }
 
     /** Also used for PDFs shared into NullCloud. */
-    public static void pdfFromUri(final Activity act, final Uri u) {
-        final NcBridge b = inst;
-        if (b == null || b.closed) return;
+    public void pdfFromUri(final Activity act, final Uri u) {
+        final NcBridge b = this;
+        if (b.closed) return;
         b.bg(new Runnable() { public void run() {
             JSONObject o = new JSONObject();
             try {
@@ -552,9 +548,9 @@ public final class NcBridge {
     }
 
     /** The shell's permission result for Termux. */
-    public static boolean onPerm(Activity act, int req, int[] grants) {
-        NcBridge b = inst;
-        if (b == null || b.closed || req != REQ_TERMUX) return false;
+    public boolean onPerm(Activity act, int req, int[] grants) {
+        NcBridge b = this;
+        if (b.closed || req != REQ_TERMUX) return false;
         boolean ok = grants != null && grants.length > 0 && grants[0] == 0;
         String s, job;
         boolean bg;
