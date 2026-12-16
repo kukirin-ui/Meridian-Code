@@ -1263,10 +1263,12 @@
     if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
       var target = ev.target, tag = target && String(target.tagName || "").toLowerCase();
       var role = target && target.getAttribute ? target.getAttribute("role") : "";
+      var topLevelTab = target && target.hasAttribute && target.hasAttribute("data-tab-ui");
       if (tag === "input" || tag === "textarea" || tag === "select" || role === "textbox"
-          || (target && (target.isContentEditable === true || target.contentEditable === "true"))) return;
+          || (target && (target.isContentEditable === true || target.contentEditable === "true"))
+          || (role === "tab" && !topLevelTab)) return;
       if (ev.preventDefault) ev.preventDefault();
-      var focusedTab = target && target.hasAttribute && target.hasAttribute("data-tab-ui");
+      var focusedTab = topLevelTab;
       var i = TABS.indexOf(tabOf(panel));
       if (ev.key === "ArrowRight") {
         if (focusedTab) focusCategoryAfterDraw = true;
