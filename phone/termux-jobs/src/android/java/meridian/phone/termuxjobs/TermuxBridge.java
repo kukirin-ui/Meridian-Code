@@ -71,6 +71,11 @@ public final class TermuxBridge {
         return "ok";
     }
 
+    @JavascriptInterface public String jobStatus() {
+        if (!JOB.owns("legacy", JOB.gen)) return "{\"done\":true,\"out\":\"No legacy Termux job is owned by this page.\",\"code\":1}";
+        try { return JOB.status(); } catch (Exception e) { return "{\"done\":true,\"out\":\"status error\",\"code\":1}"; }
+    }
+
     @JavascriptInterface public String startOwnedJob(String owner, String cmd) {
         if (!PageJob.validOwner(owner)) return "{\"ok\":false,\"why\":\"owner\"}";
         String no = PageJob.refuse(cmd);
@@ -108,12 +113,10 @@ public final class TermuxBridge {
     }
 
     @JavascriptInterface public String cancelJob() {
-        boolean sent = false; int g;
-        synchronized (JOB.lock) { g = JOB.done ? -1 : JOB.gen; }
-        if (g >= 0) {
-            sent = send(intent(PageJob.KILL, true));
-            synchronized (JOB.lock) { JOB.stopped(g); closeSocket(); }
-        }
+        int g = JOB.gen;
+        synchronized (JOB.lock) { if (!JOB.owns("legacy", g) || JOB.done) return "none"; }
+        boolean sent = send(intent(PageJob.KILL, true));
+        synchronized (JOB.lock) { JOB.stopped(g, "legacy"); closeSocket(); }
         return sent ? "ok" : "none";
     }
 
