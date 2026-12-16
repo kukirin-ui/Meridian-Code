@@ -3,25 +3,50 @@ package meridian.front.shell;
 import android.app.Activity;
 import android.webkit.WebView;
 import org.json.JSONObject;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The shell's two ways to the page, written in Java from the old Chat shell's smali (MainActivity.s, t and the runnable
- * v): a call of page script on the UI thread, and an event {type, key: value, ...} to window.__meridianEvent.
+ * The shell's two ways to the page: a UI-thread script call and a window.__meridianEvent event.
+ * The owner closes this bridge before WebView teardown; queued callbacks re-check liveness on the UI thread.
  */
-public final class Page {
-    final Activity act; final WebView web;
+public final class Page implements AutoCloseable {
+    final Activity act;
+    final WebView web;
+    private final AtomicBoolean closed = new AtomicBoolean(false);
 
     public Page(Activity act, WebView web) { this.act = act; this.web = web; }
 
-    /** v: run this script in the page */
-    public void call(final String js) { act.runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); }); }
+    /** Whether a page callback can still be delivered. */
+    public boolean alive() {
+        return !closed.get() && !act.isFinishing() && !act.isDestroyed() && web != null;
+    }
 
-    /** t and s: window.__meridianEvent({type, k1: v1, ...}) */
+    /** Called by the owning Activity before destroying its WebView. */
+    @Override public void close() { closed.set(true); }
+
+    /** Run this script in the page. A callback queued before onDestroy is discarded after close. */
+    public void call(final String js) {
+        if (!alive() || js == null) return;
+        try {
+            act.runOnUiThread(() -> {
+                if (!alive()) return;
+                try { web.evaluateJavascript(js, null); }
+                catch (RuntimeException e) { android.util.Log.w("front.shell", "page callback was not delivered", e); }
+            });
+        } catch (RuntimeException e) {
+            android.util.Log.w("front.shell", "page callback could not be queued", e);
+        }
+    }
+
+    /** window.__meridianEvent({type, k1: v1, ...}) */
     public void event(String type, Object... kv) {
+        if (!alive()) return;
         try {
             JSONObject o = new JSONObject().put("type", type);
             for (int i = 0; i + 1 < kv.length; i += 2) o.put(String.valueOf(kv[i]), kv[i + 1]);
             call("window.__meridianEvent&&window.__meridianEvent(" + o + ")");
-        } catch (Exception e) { android.util.Log.w("front.shell", "the event was not sent", e); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        } catch (Exception e) {
+            android.util.Log.w("front.shell", "the event was not sent", e);
+        }
     }
 }

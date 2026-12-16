@@ -41,3 +41,6 @@ What this station must always and never do, and what checks each rule.
    (docs/highlights/<version>.md, the release's own file, put in each app as whatsnew.json by the build), once; the very
    first open and a version without highlights show nothing.  
    Checked by: node tools/check/test_stations.js front/shell (whatsnewtest.js)
+
+8. Page callbacks never evaluate JavaScript after the owning Activity begins teardown. Calls check liveness before enqueue and again on the UI thread; MainActivity closes Page before dependent bridges are destroyed.  
+   Checked by: `node tools/check/test_stations.js front/shell` (`page-lifecycle-test.js`); WebView process destruction still requires device validation.
