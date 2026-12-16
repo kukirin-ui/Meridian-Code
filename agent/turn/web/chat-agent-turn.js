@@ -702,6 +702,7 @@ function coreAnswerOnce(req, who, cfg, lm) {
         coreWaits[id] = settle;
         live = { id: id, text: "", status: "Answering through Meridian Core…", seat: who ? who.name : seatName(cfg.activeSeat) };
         paint();
+        if (userStop) cancelTurn(id);   /* Stop may have been tapped before Core returned the job id. */
       }
     }).then(function (r) {
       if (settled) return;
