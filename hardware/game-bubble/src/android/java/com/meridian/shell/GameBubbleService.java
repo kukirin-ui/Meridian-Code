@@ -17,6 +17,9 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
@@ -36,18 +39,62 @@ public final class GameBubbleService extends Service {
     private String pkg = "";
     private String fpsText = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean probeBusy = new AtomicBoolean(false);
+    private final AtomicLong probeGeneration = new AtomicLong(0L);
+    private final AtomicReference<ShellProcessCancellation> probeCancellation = new AtomicReference<ShellProcessCancellation>();
+    private volatile Thread probeWorker;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (bubble == null) return;
-            final String target = pkg;
-            new Thread(() -> probe(target), "fps-probe").start();
+            startProbe(pkg);
             handler.postDelayed(this, 4000L);
         }
     };
 
+    /** A probe owns one shell process at a time; stale generations may never update the overlay. */
+    private void startProbe(String target) {
+        if (!probeBusy.compareAndSet(false, true)) return;
+        final long generation = probeGeneration.incrementAndGet();
+        final ShellProcessCancellation cancellation = new ShellProcessCancellation();
+        probeCancellation.set(cancellation);
+        Thread worker = new Thread(() -> {
+            String shown = null;
+            try {
+                shown = probe(target, cancellation);
+            } finally {
+                probeCancellation.compareAndSet(cancellation, null);
+                probeBusy.set(false);
+                if (probeWorker == Thread.currentThread()) probeWorker = null;
+            }
+            if (shown != null && !cancellation.isCancelled() && generation == probeGeneration.get()) {
+                final String value = shown;
+                handler.post(() -> {
+                    if (bubble != null && generation == probeGeneration.get() && !cancellation.isCancelled()) showFps(value);
+                });
+            }
+        }, "fps-probe");
+        probeWorker = worker;
+        try {
+            worker.start();
+        } catch (RuntimeException failure) {
+            probeCancellation.compareAndSet(cancellation, null);
+            probeBusy.set(false);
+            probeWorker = null;
+        }
+    }
+
+    private void cancelProbe() {
+        probeGeneration.incrementAndGet();
+        ShellProcessCancellation cancellation = probeCancellation.getAndSet(null);
+        if (cancellation != null) cancellation.cancel();
+        Thread worker = probeWorker;
+        if (worker != null) worker.interrupt();
+    }
+
     /** a: drop the tick, the panel and the bubble. */
     private void hideBubble() {
         handler.removeCallbacks(tick);
+        cancelProbe();
         removePanel();
         if (bubble != null && window != null) {
             try { window.removeView(bubble); } catch (Exception ignored) { /* removeView throws if the view is not attached; it is already gone. https://developer.android.com/reference/android/view/ViewManager#removeView(android.view.View) */ }
@@ -130,6 +177,7 @@ public final class GameBubbleService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        cancelProbe();
         String extra = intent.getStringExtra("pkg");
         pkg = extra;
         if (extra == null) pkg = "";
@@ -249,23 +297,24 @@ public final class GameBubbleService extends Service {
         startActivity(i);
     }
 
-    /** l case 1, then post l case 0. */
-    private void probe(String target) {
+    /** l case 1: a cancellable probe; publication is owned by startProbe(). */
+    private String probe(String target, ShellProcessCancellation cancellation) {
+        if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()) return null;
         String text;
         if (ShellRun.ready()) {
             Double fps = null;
-            if (target != null && PKG.matcher(target).matches() && ShellRun.ready()) {
-                fps = frameStats(target);
-                if (fps == null) fps = gfxInfo(target);
-                if (fps == null) fps = surfaceFlinger(target);
+            if (target != null && PKG.matcher(target).matches() && !cancellation.isCancelled()) {
+                fps = frameStats(target, cancellation);
+                if (fps == null && !cancellation.isCancelled()) fps = gfxInfo(target, cancellation);
+                if (fps == null && !cancellation.isCancelled()) fps = surfaceFlinger(target, cancellation);
             }
+            if (cancellation.isCancelled()) return null;
             if (fps != null && !fps.isNaN() && fps.doubleValue() > 0d) text = String.format(Locale.US, "FPS %.0f", fps);
             else text = "FPS \u2014";
         } else {
             text = displayHz();
         }
-        final String shown = text;
-        handler.post(() -> showFps(shown));
+        return cancellation.isCancelled() ? null : text;
     }
 
     private void showFps(String text) {
@@ -296,13 +345,13 @@ public final class GameBubbleService extends Service {
     }
 
     /** FrameCompleted is selected by the actual gfxinfo header, not a fixed column. */
-    private static Double frameStats(String target) {
-        String out = ShellRun.run(4, "gfx.frames", new String[] { target }, "dumpsys gfxinfo " + target + " framestats");
+    private static Double frameStats(String target, ShellProcessCancellation cancellation) {
+        String out = ShellRun.run(4, "gfx.frames", new String[] { target }, "dumpsys gfxinfo " + target + " framestats", cancellation);
         return FrameStatsParser.fps(out);
     }
 
-    private static Double gfxInfo(String target) {
-        String out = ShellRun.run(4, "gfx.info", new String[] { target }, "dumpsys gfxinfo ".concat(target));
+    private static Double gfxInfo(String target, ShellProcessCancellation cancellation) {
+        String out = ShellRun.run(4, "gfx.info", new String[] { target }, "dumpsys gfxinfo ".concat(target), cancellation);
         if (out == null) return null;
         Matcher m = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*frames/s").matcher(out);
         if (!m.find()) return null;
@@ -310,8 +359,8 @@ public final class GameBubbleService extends Service {
         catch (Exception e) { return null; }
     }
 
-    private static Double surfaceFlinger(String target) {
-        String out = ShellRun.run(5, "sf.timestats", new String[0], "dumpsys SurfaceFlinger --timestats");
+    private static Double surfaceFlinger(String target, ShellProcessCancellation cancellation) {
+        String out = ShellRun.run(5, "sf.timestats", new String[0], "dumpsys SurfaceFlinger --timestats", cancellation);
         if (out == null) return null;
         int i = out.indexOf(target);
         if (i < 0) i = 0;

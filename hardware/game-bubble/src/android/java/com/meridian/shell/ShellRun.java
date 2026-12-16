@@ -58,7 +58,14 @@ public final class ShellRun {
 
     /** b.d. op and args: Core's operation; cmd: the same command for the local fallbacks. timeoutSec bounds the read and the wait. */
     public static String run(int timeoutSec, String op, String[] args, String cmd) {
+        return run(timeoutSec, op, args, cmd, new ShellProcessCancellation());
+    }
+
+    /** Cancellable variant used by short-lived overlay probes. */
+    public static String run(int timeoutSec, String op, String[] args, String cmd, ShellProcessCancellation cancellation) {
+        if (cancellation == null || cancellation.isCancelled()) return null;
         String elev = elevText(op, args);
+        if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()) return null;
         if (elev != null) return elev;
         ArrayList<String[]> tries = new ArrayList<String[]>();
         String rish = rishPath();
@@ -70,10 +77,11 @@ public final class ShellRun {
                 + q + "; elif command -v su >/dev/null 2>&1; then su -c " + q + "; else exit 127; fi";
             tries.add(new String[] { bash.getPath(), "-lc", script });
         }
-        if (hasSu()) tries.add(new String[] { "su", "-c", cmd });
+        if (!cancellation.isCancelled() && hasSu()) tries.add(new String[] { "su", "-c", cmd });
         if (tries.isEmpty()) return null;
-        for (int i = 0; i < tries.size(); i++) {
-            String out = process(tries.get(i), timeoutSec);
+        for (int i = 0; i < tries.size() && !cancellation.isCancelled(); i++) {
+            String out = process(tries.get(i), timeoutSec, cancellation);
+            if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()) return null;
             if (out != null) return out;
         }
         return null;
@@ -103,24 +111,52 @@ public final class ShellRun {
         } catch (Exception e) { return false; }
     }
 
-    private static String process(String[] argv, int timeoutSec) {
+    private static String process(String[] argv, int timeoutSec, ShellProcessCancellation cancellation) {
+        Process process = null;
+        BufferedReader reader = null;
+        Thread drain = null;
+        StringBuilder output = new StringBuilder();
         try {
-            Process p = new ProcessBuilder(argv).redirectErrorStream(true).start();
-            StringBuilder sb = new StringBuilder();
-            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
-            try {
-                char[] buf = new char[0x1000];
-                long deadline = System.currentTimeMillis() + timeoutSec * 1000L;
-                while (System.currentTimeMillis() < deadline) {
-                    int n = r.read(buf);
-                    if (n < 0) break;
-                    sb.append(buf, 0, n);
-                    if (sb.length() > 0x30d40) break;
-                }
-            } finally { r.close(); }
-            if (!p.waitFor(timeoutSec, TimeUnit.SECONDS)) p.destroy();
-            return sb.toString();
-        } catch (Exception e) { return null; }
+            if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()) return null;
+            process = new ProcessBuilder(argv).redirectErrorStream(true).start();
+            cancellation.track(process);
+            final Process owned = process;
+            reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+            final BufferedReader input = reader;
+            drain = new Thread(() -> {
+                try {
+                    char[] buffer = new char[0x1000];
+                    for (int n; (n = input.read(buffer)) >= 0; ) {
+                        synchronized (output) {
+                            int room = 0x30d40 - output.length();
+                            if (room <= 0) break;
+                            output.append(buffer, 0, Math.min(n, room));
+                        }
+                    }
+                } catch (Exception ignored) { }
+            }, "game-bubble-shell-output");
+            drain.setDaemon(true);
+            drain.start();
+            boolean finished = owned.waitFor(Math.max(1, timeoutSec), TimeUnit.SECONDS);
+            if (!finished) owned.destroy();
+            if (owned.isAlive() && !owned.waitFor(250L, TimeUnit.MILLISECONDS)) owned.destroyForcibly();
+            drain.join(500L);
+            if (drain.isAlive()) {
+                try { input.close(); } catch (Exception ignored) { }
+                drain.join(200L);
+            }
+            if (!finished || cancellation.isCancelled() || Thread.currentThread().isInterrupted()) return null;
+            synchronized (output) { return output.toString(); }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            cancellation.clear(process);
+            if (process != null && process.isAlive()) process.destroy();
+            if (reader != null) try { reader.close(); } catch (Exception ignored) { }
+        }
     }
 
     private static String elevText(String op, String[] args) {
