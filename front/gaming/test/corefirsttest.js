@@ -45,5 +45,7 @@ ok(/new PhoneRead\(act\)/.test(R("front/gaming/src/android/java/com/meridian/she
 const gamingPage = R("front/gaming/web/index.html");
 ok(/const active = !document\.hidden && \(view === "hardware" \|\| view === "battery"\)/.test(gamingPage), "Gaming requests Core telemetry only while Hardware or Battery is visible");
 ok(/window\.addEventListener\("pagehide", function \(\) \{[\s\S]*?MeridianTelemetry\.want\(false\)/.test(gamingPage), "Gaming releases its Core telemetry request when the page is left");
+ok(/function restoreNav\(s\) \{[\s\S]*?paintTlm\(\);/.test(gamingPage), "Gaming reconciles Core telemetry immediately on client-side navigation");
+ok(!/setInterval\(paintTlm/.test(gamingPage), "Gaming does not poll just to detect screen navigation");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
