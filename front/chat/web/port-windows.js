@@ -519,13 +519,13 @@ echo "DIMS $(echo "$R" | grep -o '"embedding":\[[^]]*\]' | head -n 1 | tr ',' '
     S.log = S.log || {}; S.blog = S.blog || {};
     Object.keys(parsed.logs).forEach(function (port) { S.log[port] = parsed.logs[port]; });
     Object.keys(parsed.builds).forEach(function (port) { S.blog[port] = parsed.builds[port].replace(/^RUNNING (\d+)( waiting)?/, function (_, t, wt) { return "building" + (wt ? ", waiting for another build" : "") + " · started " + new Date(Number(t) * 1000).toLocaleTimeString(); }).replace(/^EXIT 0 (\d+)/, "done").replace(/^EXIT (\d+) \d+/, "failed (exit $1)"); });
-    if (parsed.status && MP()) MP().take(parsed.status);
+    if (parsed.hasStatus && MP()) MP().take(parsed.status);
     S.wins.forEach(function (w) {
       if (w.min) return;
       if (w.page === "home") paintTerm(w.port);
       else if (w.page === "build") { var el = D.querySelector('[data-pwblog="' + w.port + '"]'); if (el) { var end = el.scrollTop + el.clientHeight >= el.scrollHeight - 30; el.textContent = S.blog[w.port] || "(nothing yet)"; if (end) el.scrollTop = el.scrollHeight; } }
     });
-    if (parsed.status) { paintCards(); redrawAll(true); }
+    if (parsed.hasStatus) { paintCards(); redrawAll(true); }
   }
   function poll() {
     S.tick++;
