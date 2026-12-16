@@ -13,6 +13,7 @@ const javaTest = path.join(__dirname, "java/com/meridian/shell/SingleFlightGateT
 
 assert.ok(/compareAndSet\(false, true\)/.test(gate), "gate acquisition must be atomic");
 assert.ok(/if \(!DNS_GATE\.tryAcquire\(\)\)/.test(net), "a still-running DNS resolver must prevent another DNS worker");
+assert.ok(/if \(!DNS_GATE\.tryAcquire\(\)\) \{[\s\S]*?finished = true;[\s\S]*?return null;/.test(net), "a busy resolver is reported without creating a replacement thread");
 assert.ok(/finally \{[\s\S]*?releaseDnsGate\(\);/.test(net), "the DNS gate is released when the resolver actually finishes");
 assert.ok(/catch \(RuntimeException \| Error e\)[\s\S]*?releaseDnsGate\(\);/.test(net), "thread-start failure must not leak the DNS gate");
 assert.ok(/resolve\.start\("meridian-netevidence-dns", true\)/.test(net), "only DNS takes the single-flight gate");
@@ -35,7 +36,7 @@ try {
   const run = cp.spawnSync("java", ["-cp", out, "com.meridian.shell.SingleFlightGateTest"], { encoding: "utf8", timeout: 15000 });
   assert.strictEqual(run.status, 0, "Java regression failed: " + run.stdout + run.stderr);
   assert.match(run.stdout, /PASS SingleFlightGateTest/);
-  console.log("PASS Parallel NetEvidence single-flight source contract (7 checks)");
+  console.log("PASS Parallel NetEvidence single-flight source contract (8 checks)");
   process.stdout.write(run.stdout);
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
