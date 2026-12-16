@@ -2,7 +2,8 @@
 
 Date: 2026-12-16  
 Owner: Agent 07 — Parallel Android Workbench Engineer  
-Branch: `agent-07/parallel-android-workbench-audit-20261216`
+PR #42 integration: `integration-audited` at `cf51012b6fe0bca68bc224672b914ab0590a47c9`  
+Agent 07 follow-up: [PR #48](https://github.com/kukirin-ui/Meridian-Code/pull/48)
 
 ## Scope reviewed
 
@@ -20,7 +21,7 @@ Branch: `agent-07/parallel-android-workbench-audit-20261216`
 ## Existing boundaries confirmed
 
 - Parallel delegates Termux, files, apps, device actions, page fetch, voice capture, system and battery reads to their owning shared stations.
-- `NetEvidence.poll()` returns cached evidence and performs bounded DNS/TCP work on daemon workers; it does not run Termux commands or claim a full network scan.
+- `NetEvidence.poll()` returns cached evidence and performs its measurement off the caller thread. TCP connect is bounded; DNS lookup is not cancellable, so the Agent 07 follow-up enforces one live resolver per process and refuses to spawn additional DNS workers while it remains stuck.
 - The API-platform key file is not included in Android backup/data-transfer rules, avoiding restoration of ciphertext without its non-exportable Android Keystore key.
 - The Parallel page does not directly call `meshSpeak` / `meshVoiceList`; those remain unused bridge surface rather than a claimed active UI feature.
 - No shared station implementation or Core code was modified.
@@ -28,10 +29,12 @@ Branch: `agent-07/parallel-android-workbench-audit-20261216`
 ## Validation
 
 - Added `test/androidbridgeaudit-test.js` with source-contract checks for PDF callbacks and bounds, TTS lifecycle, and atomic encrypted-key replacement.
-- The same 13 source-contract assertions were checked against the live branch content in the available runtime.
-- Full Parallel station tests, Java/Gradle compilation, APK build, Android WebView/Termux interaction and physical-device lifecycle checks were not run here. No hosted CI was used.
+- The 13 source-contract assertions in `androidbridgeaudit-test.js` were executed under Node 22.16 in an isolated source fixture assembled from the integrated branch files.
+- Follow-up PR #48 adds and executes `netevidencegate-test.js`: seven source-contract assertions plus a Java 8-target concurrency regression (48 contenders, exactly one gate owner).
+- Focused JDK harnesses exercised the AVF Probe decision cases and Core's existing VM grant/revoke caller gate; these were not Gradle/JUnit task executions.
+- Full `node tools/check/test_stations.js front/parallel`, Android Java compilation, APK build, Android WebView/Termux interaction and physical-device lifecycle/AVF checks were not run here. No hosted CI was used.
 
-Status: **PASS WITH LIMITATIONS** for the focused Android bridge changes. Final build and device validation remain with the owner.
+Status: **PARTIAL — SOURCE CHECKS PASS; FULL ANDROID VALIDATION PENDING.**
 
 
 ## Platform gate not signed off
