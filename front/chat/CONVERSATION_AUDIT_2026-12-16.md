@@ -60,7 +60,7 @@ Details confirmed in source:
 - `agentTurn()` validates/normalizes the result. The turn handles bounded retries, web retry, explicit formatting, and safe tool continuation.
 - `agent/actions` owns guarded command/build helpers; `buildInbox()` receives Parallel progress/results over the existing bus.
 - `saveChats()` persists the conversation. The turn wrapper also publishes the recent chat transcript through the existing `MeridianData` contract.
-- Stop cancels a real live job through `MeridianWork.cancel()` or `MeridianPhone.agentCancel()`; preparation stages without a job id are stopped cooperatively at await boundaries.
+- Stop cancels a real live job through `MeridianWork.cancel()` or `MeridianPhone.agentCancel()`. If Stop is tapped before Core returns its job id, the Core `onStart` callback sees the pending stop and cancels as soon as the id is registered; preparation stages without a job id are stopped cooperatively at await boundaries.
 
 ## UI control coverage
 
@@ -104,7 +104,7 @@ Implemented:
 - Added `finishStoppedTurn()` to close a cooperative stop, restore attachments if the user message was not saved, or append `Stopped by you.` after the user message was saved.
 - Preparation awaits check for Stop before advancing: attachment reads, media preparation, helper/model startup, Translator, context gathering, and optional formatting.
 - Stop clears the same transient state and heat guard as the failure path. A preparation operation without an abort contract is allowed to settle; it is not falsely described as immediately cancelled.
-- Added `front/chat/test/turnstoptest.js` with 8 assertions for early busy locking, Stop without a job id, cooperative stop, draft/attachment preservation, and saved-turn status.
+- Added `front/chat/test/turnstoptest.js` with 9 assertions for early busy locking, Stop without a job id, cooperative stop, draft/attachment preservation, saved-turn status, and the Core job-id race.
 
 ### 3. Chat consumes the existing model-port contract
 
@@ -136,7 +136,7 @@ Existing Chat tests inspected:
 New Chat tests committed:
 
 - `front/chat/test/turnfailuretest.js` — 12 assertions.
-- `front/chat/test/turnstoptest.js` — 8 assertions.
+- `front/chat/test/turnstoptest.js` — 9 assertions.
 - `front/chat/test/portcontracttest.js` — 6 assertions.
 - `front/chat/test/brainactivitytest.js` — 4 assertions.
 
