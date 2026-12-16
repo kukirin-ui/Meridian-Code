@@ -35,6 +35,15 @@ Android must allow Core to run commands in Termux. Core › Settings › Termux 
 Android Settings › Apps › Meridian Core › Permissions › Additional permissions › Run commands in Termux. Parallel, Chat and
 Gaming need the same permission for their own Termux work.
 
+## Termux is installed but Core cannot connect
+<!-- covers: termux:connection -->
+Open Core › Settings › System › Termux and tap Connect Termux or Reconnect Termux. Core sends a real
+`echo MERIDIAN_OK` command through its existing Termux worker; CONNECTED means Termux returned the expected result.
+If the page says Termux is missing, install Termux and Termux:API. If it asks for permission, allow Core's
+Run commands in Termux permission in Android app permissions. If it reports that external commands are disabled,
+open Termux and enable `allow-external-apps`, then reconnect. DISCONNECTED is not the same as ADB wireless debugging:
+ADB pairing under Core › Settings › Security does not grant Termux command access.
+
 ## A download waits for Wi-Fi, or Core's internet is off
 <!-- covers: setup:mobile, setup:offline, offline -->
 Models download by themselves on Wi-Fi. Core › Settings › Meridian setup › Download now uses mobile data instead. If Core's
