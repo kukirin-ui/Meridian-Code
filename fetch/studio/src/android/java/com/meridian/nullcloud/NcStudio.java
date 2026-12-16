@@ -101,6 +101,8 @@ public final class NcStudio {
     @JavascriptInterface
     public void get(final String id, final String url, final String headers) {
         if (!meridian.fetch.cache.PartStore.validId(id)) return;
+        // A reused request id starts a fresh generation; cancellation after this point belongs to this run.
+        cancelled.remove(id);
         pool.execute(new Runnable() { public void run() {
             JSONObject o = new JSONObject();
             long t0 = System.currentTimeMillis();
@@ -125,9 +127,15 @@ public final class NcStudio {
             URL url = new URL(u);
             if (!NcNet.publicHost(url.getHost())) throw new Exception("That address is not on the public web.");
             com.meridian.port.Net.check(app, u);   /* 3.0.00: NullCloud's internet switch and the family's master switch */
-            if (cancelled.remove(id)) throw new Exception("Stopped.");
+            if (cancelled.contains(id)) throw new Exception("Stopped.");
             HttpURLConnection c = NcNet.open(u, 15000, 60000);
             live.put(id, c);
+            // Close the check/open/register race: cancel() may run after the check but before live.put().
+            if (cancelled.contains(id)) {
+                live.remove(id, c);
+                c.disconnect();
+                throw new Exception("Stopped.");
+            }
             c.setConnectTimeout(15000);
             c.setReadTimeout(60000);
             c.setInstanceFollowRedirects(false);
@@ -166,7 +174,7 @@ public final class NcStudio {
                     int got = 0, n;
                     while (got < PART && (n = r.read(buf, got, PART - got)) > 0) got += n;
                     if (got == 0) break;
-                    if (cancelled.remove(id)) { cut = true; err = "Stopped."; break; }
+                    if (cancelled.contains(id)) { cut = true; err = "Stopped."; break; }
                     if (store.nearlyFull()) { cut = true; err = "Storage is nearly full: the page was stopped at " + chars + " characters."; break; }
                     store.write(id, parts, buf, got);
                     parts++;
@@ -175,7 +183,7 @@ public final class NcStudio {
                 }
             } catch (java.io.IOException io) {
                 cut = true;
-                err = "The connection ended before the page finished.";
+                err = cancelled.contains(id) ? "Stopped." : "The connection ended before the page finished.";
             } finally {
                 try { r.close(); } catch (Throwable ignored) { }
                 c.disconnect();
@@ -219,8 +227,12 @@ public final class NcStudio {
     public void cancel(String id) {
         if (!meridian.fetch.cache.PartStore.validId(id)) return;
         cancelled.add(id);
-        final HttpURLConnection c = live.remove(id);
-        if (c != null) pool.execute(new Runnable() { public void run() { try { c.disconnect(); } catch (Throwable ignored) { } } });
+        HttpURLConnection c = live.remove(id);
+        // Do not queue disconnect on the same bounded pool as blocking fetches: every worker may be
+        // blocked in connect/read, which would put cancellation behind the work it must stop.
+        if (c != null) {
+            try { c.disconnect(); } catch (Throwable ignored) { }
+        }
     }
 
     @JavascriptInterface

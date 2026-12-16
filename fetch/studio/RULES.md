@@ -15,5 +15,11 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. The Studio bridge and the Morning Radar: Android code compiled into NullCloud; its fetched pages are fetch/cache's (tested)  
-   Checked by: CI: the nullcloud job; fetch/cache PartStoreTest; phone check: docs/REPOSITORY_AUDIT.md item 14
+1. The Studio bridge and Morning Radar compile into NullCloud; fetched bodies are owned by fetch/cache.  
+   Checked by: NullCloud Android build and fetch/cache PartStoreTest.
+2. A request ID has one active fetch owner. Cancellation must close the active HTTP connection immediately; it must not queue disconnect work behind the same pool's blocking fetch tasks.  
+   Checked by: `node tools/check/test_stations.js fetch/studio` (`studio-cancel-test.js`).
+3. Cancellation racing with connection creation/registration must still stop the newly opened connection before request processing continues.  
+   Checked by: `studio-cancel-test.js` check/open/register race contract.
+4. An IOException caused by explicit cancellation is reported as `Stopped.`, not as an ordinary network interruption.  
+   Checked by: `studio-cancel-test.js`.
