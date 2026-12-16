@@ -31,7 +31,7 @@ public final class WebGet {
             if (!ok) return "ERR host not allowed";
             HttpURLConnection c = null;
             try {
-                URL u = new URL(current);
+                URL u = java.net.URI.create(current).toURL();
                 if (pinned && !"https".equalsIgnoreCase(u.getProtocol())) return "ERR public links require HTTPS";
                 c = pinned ? PinnedHttps.open(u, 15000, 20000) : (HttpURLConnection) u.openConnection();
                 c.setConnectTimeout(15000);
@@ -45,7 +45,7 @@ public final class WebGet {
                     String location = c.getHeaderField("Location");
                     c.disconnect(); c = null;
                     if (location == null || hop == 5) return "ERR too many redirects";
-                    current = new URL(u, location).toString();
+                    current = u.toURI().resolve(location).toString();
                     continue;
                 }
                 if (code >= 400) return "ERR HTTP " + code;
