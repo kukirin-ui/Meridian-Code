@@ -23,8 +23,8 @@ refresh the roster and the automatic repairs. onCreate starts the memory governo
 
 `com.meridian.core.CoreActivity` answers the page's methods, each one line into the part that owns it: health.state,
 health.repair, health.leave, health.mode, roster, setup.state, setup.check, termux.connect, setup.run, diagnostics.run, care.last, care.run, learn.state, learn.run,
-survival, net.probe, core.info. `diagnostics.run` runs the bundled Termux collector and writes a bounded, filtered report to Downloads when Termux shared-storage access exists, otherwise to `~/.meridian/diagnostics`. The long ones (health.repair, care.run, learn.run, setup.run, diagnostics.run, termux.connect, net.probe) only run through start, on
-a worker thread. `termux.connect` uses MeridianSetup.connectionCheck: a bounded `echo MERIDIAN_OK` job through the existing
+survival, net.probe, core.info. `diagnostics.run` runs the bundled Termux collector and writes a bounded, filtered report to Downloads when Termux shared-storage access exists, otherwise to `~/.meridian/diagnostics`. The long ones (health.repair, care.run, learn.run, setup.run, diagnostics.run, termux.connect) only run through start, on
+a worker thread. The Network panel also invokes `net.probe` through start because the shared probe may block; Agent 01 must add it to `CoreActivity.isLong()` so synchronous `call()` rejects it as well. `termux.connect` uses MeridianSetup.connectionCheck: a bounded `echo MERIDIAN_OK` job through the existing
 Core WorkService/RUN_COMMAND path; installed status alone never counts as a successful connection. `?mock=1` still runs the page without Java.
 
 `phone/elevation`'s `libmeridian_spake2` is built by `tools/build/build-spake2.sh` from the BoringSSL pin in `tools/build/natives.json` and packed into Core's APK. `Spake2Context` loads it. Pairing does not keep a second copy of the exchange.
