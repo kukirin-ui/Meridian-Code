@@ -297,7 +297,7 @@
     KIT.busy = "";
     var out = result && result.text != null ? String(result.text) : "";
     if (result && result.err) out += (out ? "\\n" : "") + String(result.err);
-    if (result && result.code != null) out += (out ? "\\n" : "") + "exit " + result.code;
+    if (result && result.code != null && !/\\nexit -?\\d+\\s*$/.test(out)) out += (out ? "\\n" : "") + "exit " + result.code;
     KIT.out = out || (result && result.why) || "(empty)";
     if (kind === "core") S.kitJob = "";
     else S.kitPhoneJob = false;
@@ -356,6 +356,23 @@
       kitLook(false);
     }, 5000);
   }
+  function kitStartPhone(sh, note) {
+    var phone = W.MeridianPhone, started = "";
+    try { started = phone && typeof phone.startJob === "function" ? String(phone.startJob(sh)) : "missing"; } catch (e) { started = "missing"; }
+    if (started !== "ok") {
+      KIT.job = null; KIT.busy = "";
+      KIT.out = started === "busy" ? "Termux is already running another app-owned job. Wait for it to finish, then try again." :
+        started === "setup" ? "Link Termux to Parallel first." : "The shared Termux job bridge is not available: " + started;
+      paintKit();
+      return false;
+    }
+    KIT.job = { kind: "phone" };
+    S.kitPhoneJob = true; S.kitJob = ""; save();
+    KIT.busy = note;
+    paintKit();
+    kitPhonePoll();
+    return true;
+  }
   function kitStart(which) {
     if (KIT.busy || KIT.job) return;
     var sh, note;
@@ -383,23 +400,16 @@
       J.run("termux", { script: sh, stream: true }, {
         id: id, timeoutMs: 6 * 3600 * 1000, prefix: "labkit",
         onProgress: kitProgress
-      }).then(function (result) { kitFinish("core", id, result); });
+      }).then(function (result) {
+        var why = String(result && (result.err || result.text) || "");
+        if (!result || !result.ok) {
+          if (/Termux did not take the job/i.test(why) && kitStartPhone(sh, note)) { S.kitJob = ""; save(); return; }
+        }
+        kitFinish("core", id, result);
+      });
       return;
     }
-    var phone = W.MeridianPhone, started = "";
-    try { started = phone && typeof phone.startJob === "function" ? String(phone.startJob(sh)) : "missing"; } catch (e) { started = "missing"; }
-    if (started !== "ok") {
-      KIT.job = null; KIT.busy = "";
-      KIT.out = started === "busy" ? "Termux is already running another app-owned job. Wait for it to finish, then try again." :
-        started === "setup" ? "Link Termux to Parallel first." : "The shared Termux job bridge is not available: " + started;
-      paintKit();
-      return;
-    }
-    KIT.job = { kind: "phone" };
-    S.kitPhoneJob = true; S.kitJob = ""; save();
-    KIT.busy = note;
-    paintKit();
-    kitPhonePoll();
+    kitStartPhone(sh, note);
   }
   function kitStop() {
     if (!KIT.job) return;
