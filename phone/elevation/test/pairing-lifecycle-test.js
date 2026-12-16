@@ -26,6 +26,10 @@ ok(session.includes("manager.pair(host, port, code, pairingEpoch)") && manager.i
   "a cancelled request cannot start a later socket using a fresh cancellation epoch");
 ok(session.includes("terminal.compareAndSet(false, true)") && session.includes("synchronized (lifecycleLock)"),
   "pair success/failure callbacks are one-shot and serialized with cancellation");
+const discoveryStopAt = session.indexOf("discovery.stop()");
+const terminalCallbackAt = session.lastIndexOf("cb.onPaired()");
+ok(discoveryStopAt >= 0 && terminalCallbackAt > discoveryStopAt && session.lastIndexOf("io.shutdown()") < terminalCallbackAt,
+  "terminal callbacks run after discovery and executor cleanup");
 ok(elevation.includes("pairingRequests.incrementAndGet()") && elevation.includes("stopCurrentPairing()") &&
   elevation.includes("clearPairing(active)") && elevation.includes("cancelPairing();"),
   "Core invalidates queued pair requests and clears the active session on terminal paths");
