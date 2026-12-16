@@ -24,6 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Public façade of the elevation engine. Family apps bind to
@@ -90,6 +91,7 @@ public final class Elevation {
     @Nullable private volatile String mode;
     @Nullable private volatile String endpoint;
     private final AtomicBoolean connecting = new AtomicBoolean(false);
+    private final AtomicLong pairingRequests = new AtomicLong();
     /* 2.5.8: a tap on "Connect over USB" while another attempt runs is kept and runs right after it, never dropped */
     private volatile boolean usbWanted;
     private final Runnable watchTick = new Runnable() {
@@ -216,13 +218,18 @@ public final class Elevation {
      * on a background thread — safe to block a worker waiting on it; do not call from UI.
      */
     public void pair(@NonNull String code, @Nullable PairCallback cb) {
-        cancelPairing();
+        final long request = pairingRequests.incrementAndGet();
+        stopCurrentPairing();
         io.execute(() -> {
-            cancelPairing();
+            if (pairingRequests.get() != request) return;
+            stopCurrentPairing();
+            if (pairingRequests.get() != request) return;
             PairingSession session = null;
             try {
                 ensureManager();
+                if (pairingRequests.get() != request) return;
                 session = new PairingSession(app, manager);
+                if (pairingRequests.get() != request) { session.cancel(); return; }
                 pairingSession = session;
                 final PairingSession active = session;
                 active.pairWithCode(code, 30_000L, new PairingSession.Callback() {
@@ -230,6 +237,7 @@ public final class Elevation {
                         notifyState(state, "found " + host + ":" + port);
                     }
                     @Override public void onPaired() {
+                        if (pairingRequests.get() != request) return;
                         clearPairing(active);
                         prefs.edit().putBoolean("paired", true)
                                 .putLong("pairedAt", System.currentTimeMillis()).apply();
@@ -238,6 +246,7 @@ public final class Elevation {
                         connectAndStart();
                     }
                     @Override public void onFailed(@NonNull String reason) {
+                        if (pairingRequests.get() != request) return;
                         clearPairing(active);
                         notifyState(state, reason);
                         if (cb != null) cb.onResult(false, reason);
@@ -245,6 +254,7 @@ public final class Elevation {
                 });
             } catch (Throwable e) {
                 if (session != null) clearPairing(session);
+                if (pairingRequests.get() != request) return;
                 String msg = e.getClass().getSimpleName() + ": " + e.getMessage();
                 notifyState(state, msg);
                 if (cb != null) cb.onResult(false, msg);
@@ -257,6 +267,11 @@ public final class Elevation {
     }
 
     private void cancelPairing() {
+        pairingRequests.incrementAndGet();
+        stopCurrentPairing();
+    }
+
+    private void stopCurrentPairing() {
         PairingSession active = pairingSession;
         pairingSession = null;
         if (active != null) active.cancel();
