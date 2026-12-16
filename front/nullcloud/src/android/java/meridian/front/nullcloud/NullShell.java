@@ -23,7 +23,7 @@ public final class NullShell implements ShellApp {
     public void attach(Activity act, WebView web) {
         MainActivity m = (MainActivity) act;
         pool = Tasks.take("nullcloud.bridge", BG_THREADS, BG_LINE);   /* one holder per screen */
-        bridge = new NcBridge(act, m.page, pool.executor());
+        bridge = new NcBridge(act, m.page, pool);
         phone = new NullPhone(act, web, m.page);
         web.addJavascriptInterface(bridge, "NC");
         web.addJavascriptInterface(phone, "MeridianPhone");
