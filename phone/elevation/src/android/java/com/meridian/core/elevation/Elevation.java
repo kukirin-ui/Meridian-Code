@@ -357,7 +357,6 @@ public final class Elevation {
         connecting.set(false);
         cancelPairing();
         io.execute(() -> {
-            cancelPairing();
             closeHelper();
             clearHelperCreds();
             if (manager != null) {
