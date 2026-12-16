@@ -80,9 +80,9 @@ public final class Elevation {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
 
-    @Nullable private AdbConnectionManager manager;
+    @Nullable private volatile AdbConnectionManager manager;
     @Nullable private HelperClient helper;
-    @Nullable private PairingSession pairingSession;
+    @Nullable private volatile PairingSession pairingSession;
     @Nullable private Listener listener;
     @Nullable private CommandHook commandHook;
     private volatile int state = STATE_IDLE;
@@ -216,16 +216,21 @@ public final class Elevation {
      * on a background thread — safe to block a worker waiting on it; do not call from UI.
      */
     public void pair(@NonNull String code, @Nullable PairCallback cb) {
+        cancelPairing();
         io.execute(() -> {
+            cancelPairing();
+            PairingSession session = null;
             try {
                 ensureManager();
-                PairingSession session = new PairingSession(app, manager);
+                session = new PairingSession(app, manager);
                 pairingSession = session;
-                session.pairWithCode(code, 30_000L, new PairingSession.Callback() {
+                final PairingSession active = session;
+                active.pairWithCode(code, 30_000L, new PairingSession.Callback() {
                     @Override public void onDiscovered(@NonNull String host, int port) {
                         notifyState(state, "found " + host + ":" + port);
                     }
                     @Override public void onPaired() {
+                        clearPairing(active);
                         prefs.edit().putBoolean("paired", true)
                                 .putLong("pairedAt", System.currentTimeMillis()).apply();
                         setState(STATE_PAIRED, "paired");
@@ -233,16 +238,32 @@ public final class Elevation {
                         connectAndStart();
                     }
                     @Override public void onFailed(@NonNull String reason) {
+                        clearPairing(active);
                         notifyState(state, reason);
                         if (cb != null) cb.onResult(false, reason);
                     }
                 });
-            } catch (Throwable e) {   /* Throwable: a missing class or native library (an Error) ended Core during pairing; now it is reported */
+            } catch (Throwable e) {
+                if (session != null) clearPairing(session);
                 String msg = e.getClass().getSimpleName() + ": " + e.getMessage();
                 notifyState(state, msg);
                 if (cb != null) cb.onResult(false, msg);
             }
         });
+    }
+
+    private void clearPairing(@NonNull PairingSession session) {
+        if (pairingSession == session) pairingSession = null;
+    }
+
+    private void cancelPairing() {
+        PairingSession active = pairingSession;
+        pairingSession = null;
+        if (active != null) active.cancel();
+        else {
+            AdbConnectionManager current = manager;
+            if (current != null) current.cancelPairing();
+        }
     }
 
     /**
@@ -319,7 +340,9 @@ public final class Elevation {
     public void disconnect() {
         main.removeCallbacks(watchTick);
         connecting.set(false);
+        cancelPairing();
         io.execute(() -> {
+            cancelPairing();
             closeHelper();
             clearHelperCreds();
             if (manager != null) {
@@ -333,7 +356,9 @@ public final class Elevation {
     public void forget() {
         main.removeCallbacks(watchTick);
         connecting.set(false);
+        cancelPairing();
         io.execute(() -> {
+            cancelPairing();
             closeHelper();
             if (manager != null) {
                 try { manager.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
@@ -427,6 +452,7 @@ public final class Elevation {
     }
 
     private void connectAndStart(long timeoutMs, boolean usbOnly, boolean quiet) {
+        cancelPairing();
         if (keepRunningHelper()) return;
         if (!connecting.compareAndSet(false, true)) return;
         final boolean userUsb = usbOnly && !quiet;
