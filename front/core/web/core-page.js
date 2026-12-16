@@ -161,9 +161,9 @@
     if (healthStateWatch) { clearInterval(healthStateWatch); healthStateWatch = 0; }
   }
   function keepHealthStateFresh() {
-    if (panel !== "main" && panel !== "health") { stopHealthStateWatch(); return; }
+    if ((panel !== "health") && (panel !== "main" || mode !== "ez")) { stopHealthStateWatch(); return; }
     if (!healthStateWatch && typeof setInterval === "function") healthStateWatch = setInterval(function () {
-      if (panel !== "main" && panel !== "health") { stopHealthStateWatch(); return; }
+      if ((panel !== "health") && (panel !== "main" || mode !== "ez")) { stopHealthStateWatch(); return; }
       if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
     }, 2000);
     if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
