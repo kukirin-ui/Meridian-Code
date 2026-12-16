@@ -138,6 +138,11 @@ Implemented in Chat-owned files:
 - All 30 emitted `data-*` control names have matching event bindings; no unmatched data control was found.
 - Added `front/chat/test/controlwiringtest.js` with 4 assertions to guard this coverage, including explicit Send and Stop binding checks.
 
+### 7. Message rendering and HTML safety
+
+- Added `front/chat/test/renderingtest.js` with 3 `K.app("chat")` assertions for user-message escaping, assistant Markdown formatting with raw HTML escaped, and transcript ordering.
+- The full browser-like `K.app()` test has not run because the local station test workspace is unavailable.
+
 ## Regression tests
 
 Existing Chat tests inspected:
@@ -150,7 +155,7 @@ Existing Chat tests inspected:
 - `front/chat/test/speedtest.js` — speed and online/offline labels.
 - `front/chat/test/a11ytest.js` — touch targets and accessibility.
 
-New Chat tests committed (42 assertions in total):
+New Chat tests committed (45 assertions in total):
 
 - `front/chat/test/turnfailuretest.js` — 12 assertions.
 - `front/chat/test/turnstoptest.js` — 10 assertions.
@@ -158,10 +163,11 @@ New Chat tests committed (42 assertions in total):
 - `front/chat/test/brainactivitytest.js` — 4 assertions.
 - `front/chat/test/controlwiringtest.js` — 4 assertions.
 - `front/chat/test/modelfreetest.js` — 5 assertions.
+- `front/chat/test/renderingtest.js` — 3 assertions.
 
 ## Validation actually performed
 
-- Parsed the changed JavaScript source files and all six new test files with an isolated V8 syntax check (9 files checked in the latest pass).
+- Parsed the changed JavaScript source files and all seven new test files with an isolated V8 syntax check (10 files checked in the latest pass).
 - Executed an isolated state-transition harness against the actual `recoverTurnFailure()` and `finishStoppedTurn()` function bodies. The checks passed for busy/live/payload reset, timer cancellation, heat-guard stop, transient route/mesh reset, safe failure text, attachment restoration, draft preservation, and explicit stopped response.
 - Evaluated the port-contract source checks: all 7 conditions passed, including no numeric port references in the Chat turn owner.
 - Evaluated the event-driven activity checks: all 4 conditions passed.
