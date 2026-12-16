@@ -1,19 +1,20 @@
 # Settings
 
-The owner's family settings: one record for all five apps, published by Core on prm.suite.
+The shared family settings model. Core stores the canonical record and publishes it on `prm.suite`; the apps consume that shared state.
 
-- Kind: rule · state: built · after: kernel/json
-- Suite.java: helpers (one switch per app's model-free helper, and Core's Translator, off until turned on), heat (Heat
-  Guard: the owner's limits for battery, CPU, GPU and AP in °C; a model pauses at a limit), safe (Safeguard: the readings
-  a paused model waits for; always at least 2 °C under Heat Guard), net (master for the whole family, core for Core's own
-  requests, hard for Android's VPN that routes everything to nowhere). The limits are safety guards, not a helper:
-  switching a helper off never switches them off.
-- json(state) and read(stored): the stored and published form; anything missing or out of range keeps its default.
-- netAllowed(state, url): loopback always; the internet only while master and Core's switch are on.
+- Kind: rule · state: built
+- Dependencies: `kernel/json`, `library/mind`, `bus/ports` (see `station.json`).
 
-The defaults live here only; an app shows what Core publishes. From Clean-Meridian's Core: mind/Suite.java with
-SuiteTest and SuiteTranslatorTest, and the parts of Mind.java that read, wrote and applied it.
-- change(state, set, caller, what): an app's change, refused whole when any part is wrong; hard offline only from Core.
-- src/android SettingsApi: kept in Core's preferences, published on prm.suite from Core's start (so every app reads the
-  same values, defaults included), mind.suite {set} for any family app (the owner's tap), each change a ledger record.
+## Settings contract
 
+- `Suite` owns the defaults, validation, serialization and internet-allowance rule.
+- Helper switches are independent of Heat Guard and Safeguard.
+- Heat Guard limits cover battery, CPU, GPU and AP temperatures. Safeguard's resume thresholds remain at least 2 °C below the corresponding Heat Guard limits.
+- Network switches are `master`, `core` and `hard`. Loopback destinations are local and do not require internet access; external requests require the applicable family/Core switches.
+- `FamilyPrefsShape` defines the separate small cross-app preference contract (theme, language, motion, haptics, notices, refresh and VPN-only state). It is not the same record as `prm.suite`.
+
+## Android integration
+
+`SettingsApi` stores and publishes the shared settings, accepts validated changes and records changes through the Core recorder. `FamilyPrefs` and `FamilyPrefsProvider` implement the small family preference provider contract.
+
+Run `gradle :core:settings:test`.
