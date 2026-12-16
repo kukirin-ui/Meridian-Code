@@ -1,0 +1,37 @@
+/* A rejected Chat turn always releases the composer, stops its guard and leaves a visible failure.
+   node tools/check/test_stations.js front/chat */
+"use strict";
+const K = require("../../../tools/check/testkit.js");
+const fs = require("fs"), path = require("path");
+let fails = 0;
+const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + x : "")); if (!c) fails++; };
+const a = K.app("chat");
+const source = fs.readFileSync(path.join(__dirname, "..", "..", "..", "agent", "turn", "web", "chat-agent-turn.js"), "utf8");
+ok(/catch\s*\(error\)\s*\{\s*recoverTurnFailure\(error, mediaRoom\);\s*\}\s*finally/.test(source),
+  "sendMessage catches rejected async stages before its media-finally block");
+a.run("window.__guardStops = 0; window.__cleared = []; window.__painted = 0;"
+  + "MeridianPage.stub('chat.phonepage', { guardStop: function () { window.__guardStops++; } });"
+  + "clearInterval = function (id) { window.__cleared.push(id); };"
+  + "paint = function () { window.__painted++; };"
+  + "window.__room = { id: 'failure-room', updated: 0, messages: [{ role: 'user', content: 'test' }] };"
+  + "busy = true; live = { id: 'job-1', text: 'partial', status: 'answering' };"
+  + "turnPayload = { text: 'private context', images: [] }; webBusy = true;"
+  + "turnTimer = 71; turnStart = 100; meAuto = 'pending'; buildAsk = 'pending';");
+a.run("recoverTurnFailure(new Error('provider secret / raw bridge detail'), window.__room);");
+ok(a.run("busy === false && live === null && turnPayload === null && webBusy === false"),
+  "a rejected turn releases busy/live/payload/web state");
+ok(a.run("turnTimer === 0 && turnStart === 0 && window.__cleared.indexOf(71) >= 0"),
+  "the turn timer is stopped and reset");
+ok(a.run("window.__guardStops === 1"), "the phone heat guard is stopped");
+ok(a.run("window.__room.messages.length === 2 && window.__room.messages[1].role === 'assistant'"),
+  "the failed user turn gets one visible assistant response");
+ok(a.run("window.__room.messages[1].content === 'This turn could not finish. Please try again.'"),
+  "the user sees a safe message, not provider or bridge internals");
+ok(a.run("window.__room.messages[1].content.indexOf('provider secret') < 0 && window.__painted > 0"),
+  "internal exception text stays out of the transcript and the page repaints");
+a.run("window.__room.messages.push({ role: 'assistant', content: 'answer already saved' }); var __before = window.__room.messages.length;"
+  + "recoverTurnFailure(new Error('late optional failure'), window.__room);");
+ok(a.run("window.__room.messages.length === __before"),
+  "a late failure does not append a duplicate error after an answer was saved");
+console.log(fails ? fails + " failed" : "all passed");
+process.exit(fails ? 1 : 0);
