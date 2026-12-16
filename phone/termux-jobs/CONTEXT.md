@@ -42,3 +42,6 @@ own records (Android Lab).
 - Legacy `startJob/jobStatus/cancelJob` remain unchanged for existing pages.
 - New `startOwnedJob/jobStatusOwned/cancelOwnedJob` bind a generation to a validated page owner and id. A page may only read or cancel its own active generation; a stale handle cannot stop a later app's job.
 - Parallel exposes these methods through `ParallelPhone`; Lab uses owner `lab-kit` for the no-Core fallback. Core-backed jobs continue through `MeridianJobs`.
+
+- The no-Core PageJob fallback also has owner-scoped `startOwnedJob`, `jobStatusOwned` and `cancelOwnedJob` methods. They bind each call to a validated owner plus generation id; stale views cannot cancel a later page's process.
+- A cancelled one-slot job keeps the slot reserved for a short kill grace period. A new job cannot overlap the Termux kill command even if the old page stops polling.
