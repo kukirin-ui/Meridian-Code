@@ -1,0 +1,38 @@
+# Agent 10 — NullCloud frontend / Research Studio audit
+
+Branch: `agent-10/nullcloud-frontend-research-studio-20261216`
+Base: `integration-audited` at `cf51012b6fe0bca68bc224672b914ab0590a47c9`
+
+## Scope and boundaries
+
+This work is limited to `front/nullcloud/web/` and frontend regression tests under `front/nullcloud/test/`. Constitution C7 is unchanged. No Learn/Scrape operation limits are introduced or changed. No implementation under `library/mind`, `fetch/*`, shared Studio, or model routing is modified.
+
+## Changes made
+
+- Stop and OFF now cancel every tracked native Studio fetch, settle its JavaScript promise immediately, and remove its waiter/in-flight entry.
+- Late native callbacks after cancellation are ignored; any late cache body is dropped.
+- Search refuses to advance to another provider after Stop or OFF.
+- Android bridge invocation errors are converted into ordinary failed fetch results instead of leaving a pending promise.
+- The model stream stop hook is invoked through the same stop path when a live route exists.
+- Citation checking now explicitly reports `verification: not_performed` and `supportVerified: false`.
+- The Write UI no longer describes citation-marker presence as proof that a source supports a claim.
+- Added `studiocanceltest.js` for OFF-before-request, OFF-during-request, late callbacks, and citation-verification semantics.
+
+## Findings reserved for the shared phase (not changed here)
+
+1. `library/mind/web/meridian-mind.js` exposes `query(q, opts)` with a default limit of 8. NullCloud requests 24 source hits for Write. The current frontend wrapper exposes no paging cursor for this query. Any C7-complete unbounded retrieval/paging contract must be designed with the Mind owner; this PR does not change Mind or invent a new API.
+2. `fetch/studio/.../NcStudio.java` schedules `HttpURLConnection.disconnect()` on the same bounded executor used for fetch work. Under a saturated executor, physical disconnect may be delayed. This is shared Studio/Android bridge work and is intentionally not changed in this frontend PR.
+3. The older `fetchPage` compatibility fallback has no cancellation handle exposed to this frontend. The supported `MeridianStudio` bridge path is cancellable; a shared fetch API contract is needed before claiming physical cancellation for the fallback.
+4. OFF is the Research Studio mode. The existing Read page deliberately calls the Studio fetch bridge with its reader flag and bypasses the Studio OFF guard. Whether OFF should also disable the separate Read experience is a product-policy decision; no broader app networking policy is silently changed here.
+5. The current checker validates citation markers and dangling indices, not semantic entailment. The UI now says this plainly. Independent claim-to-source verification requires a Core/Mind verifier contract and must not be inferred from a citation marker or a SOURCE trust label.
+
+## Validation status
+
+Not run in this GitHub-only editing session: `node tools/check/test_stations.js front/nullcloud`, the full station test suite, Gradle tests/builds, and on-device cancellation/storage checks. The new regression test is committed as test source but is not claimed to pass until executed in a real checkout. No CI run has been fabricated or represented as a pass.
+
+## Remaining Agent 10 verification
+
+- Full Home/Read/Library/model-page control and Android bridge call audit.
+- Full Learn/Scrape/Write progress, extraction, storage-quota recovery, and lifecycle review.
+- Execute focused and full station tests from a real checkout.
+- Review actual runtime cancellation and quota behaviour on Android.
