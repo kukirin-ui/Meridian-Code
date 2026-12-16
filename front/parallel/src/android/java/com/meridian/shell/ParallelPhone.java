@@ -413,11 +413,16 @@ public final class ParallelPhone {
                     addPdfLines(lines, row.optString(0) + ": " + row.optString(1));
             }
             String head = o.optString("head", "");
-            String notes = o.optString("notes", "");
-            if (!notes.isEmpty()) {
+            JSONArray notes = o.optJSONArray("notes");
+            String notesText = o.optString("notes", "");
+            if ((notes != null && notes.length() > 0) || (!notesText.isEmpty() && notes == null)) {
                 if (!head.isEmpty()) addPdfLines(lines, "");
                 if (!head.isEmpty()) addPdfLines(lines, head);
-                addPdfLines(lines, notes);
+                if (notes != null) {
+                    for (int i = 0; i < notes.length(); i++) addPdfLines(lines, notes.optString(i));
+                } else {
+                    addPdfLines(lines, notesText);
+                }
             }
             String footer = o.optString("footer", "");
             if (!footer.isEmpty()) {
