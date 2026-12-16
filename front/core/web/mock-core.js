@@ -242,6 +242,7 @@
     setTimeout(function () {
       delete busy[id];
       var r;
+      if (method === "elev.state") r = JSON.parse(call(method, argsJson));
       if (method === "health.state") r = health();
       if (method === "health.repair" && String(a.id).indexOf("index:") === 0) r = { ok: true, outcome: "UNRESOLVED", note: "building the index for embeddinggemma-300M-Q8_0.gguf" };
       else if (method === "health.repair") {

@@ -151,3 +151,20 @@ The Home and Health views called `health.state` synchronously. That route builds
 ### Validation boundary
 
 The branch adds UEFI tests for the Health page, EZ Home, the refresh action, and the Java bridge route/lifecycle. The exact branch test was added but not executed from a full current checkout. No Android compile or device timing test is claimed.
+
+
+## Confirmed responsiveness defect repaired: live elevation state off the page thread
+
+Home and Security called `elev.state` synchronously. That route uses `Elevation.liveState()`, which may try to reattach to the saved local helper. The helper client uses a socket connect timeout and a much longer read timeout for its initial ping. A helper that accepts a socket but does not answer could therefore hold the WebView's JavaScript execution for many seconds.
+
+### Change
+
+- Classify `elev.state` as long-running bridge work.
+- Route live helper attachment/ping through a dedicated elevation-state executor, separate from other page work.
+- Home and Security render the last known state (or a checking state initially), then update through the asynchronous callback.
+- Refresh the cached state periodically while Home/Security is visible and provide a manual Refresh state action in Security.
+- Shut down the executor with the Activity.
+
+### Validation boundary
+
+The branch adds UEFI coverage for the Security page, manual refresh, and Java bridge route/lifecycle. The exact current UEFI test was added but not run from a full checkout. No Android compile or device test is claimed.

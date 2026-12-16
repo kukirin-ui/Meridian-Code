@@ -201,12 +201,31 @@ ok(/"ports\.state"\.equals\(m\)/.test(bridgeJava) && /meridian-core-port-state/.
 const coreBridge = fs.readFileSync(require("path").join(K.root, "front/core/src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
 ok(/"setup\.check"\.equals\(m\)/.test(coreBridge) && /"setup\.removeOld"\.equals\(m\)/.test(coreBridge) && /meridian-core-setup-state/.test(coreBridge) && /setupState\.execute\(job\)/.test(coreBridge) && /setupState\.shutdownNow\(\)/.test(coreBridge), "Core isolates setup inventory/removal on its own worker and shuts it down with the Activity");
 ok(/"health\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-health-state/.test(coreBridge) && /healthState\.execute\(job\)/.test(coreBridge) && /healthState\.shutdownNow\(\)/.test(coreBridge), "Core routes health aggregation to its own worker and shuts it down with the Activity");
+ok(/"elev\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-elevation-state/.test(coreBridge) && /elevationState\.execute\(job\)/.test(coreBridge) && /elevationState\.shutdownNow\(\)/.test(coreBridge), "Core routes live elevation probes to their own worker and shuts it down with the Activity");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
 /* Boot must stay scrollable: a failing answer from Core must not make the page redraw itself over and over, and nothing may
    redraw the page while a finger is on it (a redraw replaces the scrolling column and cancels the drag) */
 (async function () {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms || 450));
+  const security = page("?mock=1&ready=1");
+  const elevCall = security.c.MeridianCore.call, elevStart = security.c.MeridianCore.start;
+  let elevChecks = 0;
+  security.c.MeridianCore.call = function (method, args) {
+    if (method === "elev.state") throw new Error("elev.state must not use synchronous call");
+    return elevCall.call(this, method, args);
+  };
+  security.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "elev.state") { elevChecks++; setTimeout(function () { security.c[cb](elevCall.call(security.c, method, args)); }, 80); return "elevation-state"; }
+    return elevStart.call(this, method, args, cb);
+  };
+  security.c.coreView("security");
+  ok(/checking/.test(security.html()) && elevChecks === 1, "Security renders while live elevation state is checked asynchronously");
+  await wait(120);
+  ok(/running: Core reads with shell rights/.test(security.html()) && elevChecks === 1, "Security receives the live elevation result through its callback");
+  security.c.click("data-elev-refresh", "1");
+  ok(elevChecks === 2, "Security refresh starts a new asynchronous elevation check");
+  await wait(120);
   const health = page("?mock=1&ready=1");
   const healthCall = health.c.MeridianCore.call, healthStart = health.c.MeridianCore.start;
   let healthChecks = 0;
