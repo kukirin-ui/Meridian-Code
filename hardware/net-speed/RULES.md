@@ -15,5 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. Gaming's speed test: Android code compiled into Gaming  
-   Checked by: CI: the gaming job; phone check: docs/REPOSITORY_AUDIT.md item 14
+1. Gaming's speed test uses one cancellation owner per run; Stop disconnects the active HTTP connection and no stale result is published.  
+   Checked by: `gradle :hardware:net-speed:test` (`SpeedTestCancellationTest`) and `gradle :front:gaming:test` (`SpeedRunGateTest`), plus Android cancellation during connect/read/upload. Hosted CI must not be used.
