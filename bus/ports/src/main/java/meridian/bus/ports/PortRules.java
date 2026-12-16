@@ -74,7 +74,7 @@ public final class PortRules {
         } else return "unknown op " + op;
         if (json == null) return "no value";
         int max = maxBytes(port);
-        if (json.length() > max) return "value over " + max + " bytes";
+        if (json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > max) return "value over " + max + " bytes";
         Object v;
         try { v = parse(json); } catch (IllegalArgumentException e) { return "not JSON: " + e.getMessage(); }
         return validate(SCHEMA.get(port), v, "$");
