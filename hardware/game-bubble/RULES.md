@@ -15,5 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. The bubble over a game and the shell runner: Android code compiled into Gaming; frame stats use the named `FrameCompleted` header, and FPS probes are single-flight, cancellable and stale-result safe.  
-   Checked by: `gradle :hardware:game-bubble:test` (`FrameStatsParserTest`, `ShellProcessCancellationTest`) and supported-device FPS/Binder lifecycle validation. Hosted CI must not be used.
+1. The bubble over a game and the shell runner: Android code compiled into Gaming; frame stats use the named `FrameCompleted` header, SurfaceFlinger capture/dump is lifecycle-managed and exact-layer filtered, and FPS probes are single-flight, cancellable and stale-result safe.  
+   Checked by: `gradle :hardware:game-bubble:test` (`FrameStatsParserTest`, `SurfaceFlingerStatsParserTest`, `ShellProcessCancellationTest`) and supported-device FPS/Binder lifecycle validation. Hosted CI must not be used.
