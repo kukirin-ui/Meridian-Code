@@ -5,6 +5,7 @@ package io.github.muntashirakon.adb.android;
 import android.content.Context;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
@@ -66,6 +67,9 @@ public class AdbMdns {
         mServiceType = String.format("_%s._tcp", Objects.requireNonNull(serviceType));
         mAdbDaemonDiscoveredListener = Objects.requireNonNull(portChangeListener);
         mNsdManager = (NsdManager) context.getSystemService(Context.NSD_SERVICE);
+        WifiManager wifi = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        mMulticastLock = wifi == null ? null : wifi.createMulticastLock("MeridianAdbMdns");
+        if (mMulticastLock != null) mMulticastLock.setReferenceCounted(false);
         mDiscoveryListener = new DiscoveryListener(this);
     }
 
@@ -74,23 +78,32 @@ public class AdbMdns {
         if (mNsdManager == null) throw new IllegalStateException("Android NSD service is unavailable.");
         mRunning = true;
         try {
+            if (mMulticastLock != null && !mMulticastLock.isHeld()) mMulticastLock.acquire();
             if (!mRegistered) mNsdManager.discoverServices(mServiceType, NsdManager.PROTOCOL_DNS_SD, mDiscoveryListener);
         } catch (RuntimeException e) {
             mRunning = false;
             mRegistered = false;
+            releaseMulticastLock();
             throw e;
         }
     }
 
     public void stop() {
         mRunning = false;
-        if (mRegistered && mNsdManager != null) {
-            try {
-                mNsdManager.stopServiceDiscovery(mDiscoveryListener);
-            } catch (IllegalArgumentException | IllegalStateException ignored) {
-                mRegistered = false;
+        try {
+            if (mRegistered && mNsdManager != null) {
+                try { mNsdManager.stopServiceDiscovery(mDiscoveryListener); }
+                catch (IllegalArgumentException | IllegalStateException ignored) { mRegistered = false; }
             }
+        } finally {
+            releaseMulticastLock();
         }
+    }
+
+    private void releaseMulticastLock() {
+        try {
+            if (mMulticastLock != null && mMulticastLock.isHeld()) mMulticastLock.release();
+        } catch (RuntimeException ignored) { }
     }
 
     public boolean isRunning() {
@@ -102,17 +115,20 @@ public class AdbMdns {
         if (!mRunning && mNsdManager != null) {
             try { mNsdManager.stopServiceDiscovery(mDiscoveryListener); }
             catch (IllegalArgumentException | IllegalStateException ignored) { mRegistered = false; }
+            releaseMulticastLock();
         }
     }
 
     private void onDiscoveryFailed(int errorCode) {
         mRunning = false;
         mRegistered = false;
+        releaseMulticastLock();
         mAdbDaemonDiscoveredListener.onDiscoveryFailed(errorCode);
     }
 
     private void onDiscoverStop() {
         mRegistered = false;
+        if (!mRunning) releaseMulticastLock();
     }
 
     private void onServiceFound(NsdServiceInfo serviceInfo) {
@@ -173,6 +189,7 @@ public class AdbMdns {
         @Override
         public void onStopDiscoveryFailed(String serviceType, int errorCode) {
             mAdbMdns.mRegistered = false;
+            if (!mAdbMdns.mRunning) mAdbMdns.releaseMulticastLock();
         }
 
         @Override
