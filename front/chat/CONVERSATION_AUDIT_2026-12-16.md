@@ -63,7 +63,7 @@ Implemented in `agent/turn/web/chat-agent-turn.js`:
 - `sendMessage()` now catches rejected async stages and calls this recovery path; the existing media-stamping `finally` remains intact.
 - Added `front/chat/test/turnfailuretest.js` with eight assertions covering catch wiring, busy/live/payload cleanup, timer and guard cleanup, safe user-visible error, repaint, and duplicate prevention.
 
-The regression test has been added to the station's automatically discovered `front/chat/test/*.js` suite. It has not yet been executed in this session.
+The regression test has been added to the station's automatically discovered `front/chat/test/*.js` suite. The source and test files both passed JavaScript syntax parsing in an isolated V8 check. The recovery helper also passed an isolated state-transition harness covering busy/live/payload reset, timer cancellation, guard stop, visible error persistence, and repaint. The repository's full `node tools/check/test_stations.js front/chat` command has not yet been executed because the checkout and its Node test workspace are not mounted here.
 
 ## Existing tests identified
 
@@ -92,4 +92,4 @@ The regression test has been added to the station's automatically discovered `fr
 
 ## Status
 
-`IMPLEMENTED — VALIDATION PENDING` — audit completed; exception recovery is implemented and the regression test is committed. Runtime test execution and source build remain pending because the repository is not available as a local working tree in this session.
+`IMPLEMENTED — VALIDATION PENDING` — audit completed; exception recovery is implemented and the regression test is committed. Isolated syntax and recovery-helper checks passed. The full station test command and source build remain pending because the repository is not available as a local working tree in this session.
