@@ -1545,7 +1545,7 @@ function presetCard(m, rec, ram) {
       '<button class="presetlic" type="button" data-lic="' + m.lic + '" aria-label="' + esc(t("licL") + ": " + lic.name) + '">' + esc(lic.name) + '</button></div>' +
     (big ? '<p class="presetwarn">' + esc(t("tooBig")) + '</p>' : "") + prog +
     (dl ? '<button class="ghost danger" type="button" id="dlcancel">' + esc(t("stopRun")) + '</button>'
-        : active ? "" : '<button class="' + (rec ? "btn" : "ghost") + '" type="button" data-dl="' + m.id + '">' + esc(t("download")) + ' · ' + esc(m.size) + '</button>') +
+        : active ? "" : cfg.dl ? '<button class="ghost" type="button" disabled>Another download is running</button>' : '<button class="' + (rec ? "btn" : "ghost") + '" type="button" data-dl="' + m.id + '">' + esc(t("download")) + ' · ' + esc(m.size) + '</button>') +
   '</div>';
 }
 /* the .gguf files already on this phone: Termux ~/models first, then Download and Documents (one background Termux job) */
@@ -1776,6 +1776,7 @@ function useSource(text, action) {
 function startDownload(id) {
   const m = CATALOG.filter(function (x) { return x.id === id; })[0];
   if (!m || !NC) return;
+  if (cfg.dl) { toast("A model download is already running. Cancel it before starting another."); return; }
   const r = window.MeridianOffline && MeridianOffline(m.url) ? "err:" + MeridianOffline(m.url) : NC.download(m.url, m.file);
   if (String(r).indexOf("err") === 0) { toast(t("dlFail") + ": " + r.slice(4)); return; }
   cfg.dl = { id: m.id, dm: r };
