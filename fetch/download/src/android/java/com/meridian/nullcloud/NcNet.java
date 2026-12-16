@@ -7,10 +7,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.InetAddress;
 import java.net.URL;
 
-/** Small HTTP helpers. Pages are fetched by the phone itself; no proxy, no cloud. */
+/** Small HTTP helpers. Pages are fetched directly by the phone through a loopback-only, DNS-pinned proxy; no cloud. */
 final class NcNet {
     static final int MAX_HTML = 2500000;
     /** A PDF has no size cap; the download stops only when it would leave less than this free on the phone. */
