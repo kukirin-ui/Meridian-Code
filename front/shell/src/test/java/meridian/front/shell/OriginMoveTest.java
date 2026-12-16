@@ -47,6 +47,38 @@ public class OriginMoveTest {
         return m.verify(back.size());
     }
 
+    @Test public void stagingPreservesUnpairedUtf16Surrogates() throws IOException {
+        MoveDir d = new MoveDir(dir());
+        d.clear();
+        String exact = "before-" + (char) 0xD800 + "-middle-" + (char) 0xDC00 + "-after";
+        Entry source = new Entry("ls", exact, exact, exact);
+        d.add(source);
+        Entry restored = d.get(0);
+        assertEquals(exact, restored.store);
+        assertEquals(exact, restored.key);
+        assertEquals(exact, restored.value);
+        assertEquals(source.hash(), restored.hash());
+    }
+
+    @Test public void stagingStillReadsLegacyUtf8Entries() throws IOException {
+        File entries = new File(dir(), "entries");
+        assertTrue(entries.mkdirs());
+        String[] fields = { "ls", "store", "key", "legacy value" };
+        try (java.io.DataOutputStream out = new java.io.DataOutputStream(
+                new java.io.FileOutputStream(new File(entries, "00000000")))) {
+            for (String field : fields) {
+                byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
+                out.writeInt(bytes.length);
+                out.write(bytes);
+            }
+        }
+        Entry restored = new MoveDir(dir()).get(0);
+        assertEquals(fields[0], restored.kind);
+        assertEquals(fields[1], restored.store);
+        assertEquals(fields[2], restored.key);
+        assertEquals(fields[3], restored.value);
+    }
+
     @Test public void aNewInstallStartsAtExport() throws IOException {
         assertEquals(Step.EXPORT, fresh().step());
     }
