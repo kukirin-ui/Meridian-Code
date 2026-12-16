@@ -167,15 +167,25 @@ AAPT2="$TERMUX_PREFIX/bin/aapt2"
 "$AAPT2" version >/dev/null 2>&1 || fail "Termux's aapt2 does not run inside Debian ($AAPT2)."
 ok "aapt2 ($("$AAPT2" version 2>&1 | head -n 1))"
 
-google_gate
-
-# Google's sdkmanager, from Google, checked against the SHA-1 Google's own package list gives
 export ANDROID_HOME="$KIT/android-sdk"
+ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+D8="$ANDROID_HOME/build-tools/35.0.0/d8"
+ANDROID_NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
 SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-if [ ! -x "$SDKM" ]; then
-  T=$(mktemp -d)
-  fetch "Google's package list" "$T/repo.xml" https://dl.google.com/android/repository/repository2-3.xml
-  set -- $(python3 - "$T/repo.xml" <<'PY'
+CLANG="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-arm64/bin/clang"
+
+# The phone's successful build already has these packages. Reuse them; never invoke Google's
+# x86_64 command-line-tools binary from this ARM64 Debian guest.
+if [ -s "$ANDROID_JAR" ] && [ -x "$D8" ] &&
+   [ -f "$ANDROID_NDK/build/cmake/android.toolchain.cmake" ] && [ -x "$CLANG" ]; then
+  ok "existing Android 35, Build Tools 35.0.0 and NDK $NDK_VERSION reused; sdkmanager skipped"
+else
+  [ "$(uname -m)" != aarch64 ] || fail "Android SDK/NDK is incomplete. The installed Google command-line tools are x86_64 and cannot run in this ARM64 guest; refusing to reinstall or replace the working kit."
+  google_gate
+  if [ ! -x "$SDKM" ]; then
+    T=$(mktemp -d)
+    fetch "Google's package list" "$T/repo.xml" https://dl.google.com/android/repository/repository2-3.xml
+    set -- $(python3 - "$T/repo.xml" <<'PY'
 import re, sys
 s = open(sys.argv[1], encoding="utf-8").read()
 b = re.search(r'<remotePackage path="cmdline-tools;latest">(.*?)</remotePackage>', s, re.S).group(1)
@@ -185,24 +195,20 @@ for a in re.finditer(r"<archive>(.*?)</archive>", b, re.S):
         print(re.search(r"<url>([^<]+)</url>", x).group(1), re.search(r'<checksum type="sha1">(\w+)', x).group(1)); break
 PY
 )
-  [ -n "${1:-}" ] && [ -n "${2:-}" ] || fail "Google's package list has no command-line tools for Linux."
-  fetch "command-line tools" "$T/clt.zip" "https://dl.google.com/android/repository/$1"
-  echo "$2  $T/clt.zip" | sha1sum -c --quiet - || fail "$1 does not match the SHA-1 in Google's package list."
-  mkdir -p "$ANDROID_HOME/cmdline-tools" && rm -rf "$ANDROID_HOME/cmdline-tools/latest" "$T/x"
-  unzip -q "$T/clt.zip" -d "$T/x" && mv "$T/x/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-  rm -rf "$T"
+    [ -n "${1:-}" ] && [ -n "${2:-}" ] || fail "Google's package list has no command-line tools for Linux."
+    fetch "command-line tools" "$T/clt.zip" "https://dl.google.com/android/repository/$1"
+    echo "$2  $T/clt.zip" | sha1sum -c --quiet - || fail "$1 does not match the SHA-1 in Google's package list."
+    mkdir -p "$ANDROID_HOME/cmdline-tools" && rm -rf "$ANDROID_HOME/cmdline-tools/latest" "$T/x"
+    unzip -q "$T/clt.zip" -d "$T/x" && mv "$T/x/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+    rm -rf "$T"
+  fi
+  sh "$ROOT/tools/build/android-sdk.sh" "platforms;android-35" "build-tools;35.0.0" \
+    || fail "sdkmanager could not install platforms or build-tools."
+  install_ndk
 fi
-# Platforms and build-tools only. android-sdk.sh retries a network fault and does not pass --channel.
-# The NDK is installed next, stable first, and the preview hash is written only after the gate above.
-sh "$ROOT/tools/build/android-sdk.sh" "platforms;android-35" "build-tools;35.0.0" \
-  || fail "sdkmanager could not install platforms or build-tools."
-install_ndk
-ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
-D8="$ANDROID_HOME/build-tools/35.0.0/d8"
-ANDROID_NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+
 [ -s "$ANDROID_JAR" ] || fail "android.jar is missing."
 "$D8" --version >/dev/null 2>&1 || fail "d8 does not run."
-# tools that still look only for the x86_64 host folder (cargo-ndk among them) find the ARM64 one under that name too
 P="$ANDROID_NDK/toolchains/llvm/prebuilt"
 [ -d "$P/linux-arm64" ] || fail "This NDK has no Linux ARM64 host tools ($P)."
 [ -e "$P/linux-x86_64" ] || ln -s linux-arm64 "$P/linux-x86_64"
@@ -210,7 +216,6 @@ CLANG="$P/linux-arm64/bin/clang"
 "$CLANG" --version >/dev/null 2>&1 || fail "The NDK's clang does not run on this phone ($CLANG)."
 printf 'int main(void){return 0;}\n' > /tmp/kit-probe.c && "$CLANG" --target=aarch64-linux-android26 -o /tmp/kit-probe /tmp/kit-probe.c \
   || fail "The NDK cannot build for Android here."
-ok "android.jar 35 · d8 $("$D8" --version 2>&1 | head -n 1 | awk '{print $NF}') · NDK $NDK_VERSION"
 
 # Rust: the pinned toolchain, the Android targets and cargo-ndk, kept in the kit. Not Google's SDK.
 # It runs only after the Google packages, because env.sh below describes a finished kit.
