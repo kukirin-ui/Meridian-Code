@@ -71,7 +71,7 @@ ok(/24333f8a63b6825ea9c5514f83c2829b004d1fee/.test(kitSrc) && /84831b9409646a918
 }
 /* Long-running kit work is owned by the shared Termux job service, not detached setsid processes. */
 ok(kitSrc.includes('J.run("termux"') && kitSrc.includes("MeridianJobs.wait") && kitSrc.includes("MeridianJobs.cancel"), "Core kit jobs use the shared run/wait/cancel lifecycle");
-ok(kitSrc.includes("startOwnedJob") && kitSrc.includes("jobStatusOwned") && kitSrc.includes("cancelOwnedJob"), "the no-Core path reuses the existing TermuxBridge job owner");
+ok(kitSrc.includes('startOwnedJob("lab-kit"') && kitSrc.includes('jobStatusOwned("lab-kit"') && kitSrc.includes('cancelOwnedJob("lab-kit"'), "the no-Core path reuses the existing TermuxBridge job owner");
 ok(kitSrc.includes('data-lbx="kit-stop"') && kitSrc.includes("function kitStop"), "the Android kit exposes a Stop action");
 ok(!kitSrc.includes("setsid sh tools/build/phone-kit.sh") && !kitSrc.includes("setsid sh tools/build/phone-build.sh"), "kit install and build are no longer detached shell processes");
 
