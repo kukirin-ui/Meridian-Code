@@ -74,8 +74,11 @@ public final class TermuxBridge {
         if (no != null) return "{\"ok\":false,\"why\":" + PageJob.json(no) + "}";
         if (!installed()) return "{\"ok\":false,\"why\":\"missing\"}";
         if (!linked()) return "{\"ok\":false,\"why\":\"setup\"}";
-        if (JOB.busy) return "{\"ok\":false,\"why\":\"busy\"}";
-        JOB.busy = true;
+        synchronized (JOB.lock) {
+            if (JOB.done) JOB.busy = false;
+            if (JOB.busy) return "{\"ok\":false,\"why\":\"busy\"}";
+            JOB.busy = true;
+        }
         int generation = run(cmd, owner);
         return "{\"ok\":true,\"id\":\"" + generation + "\"}";
     }
