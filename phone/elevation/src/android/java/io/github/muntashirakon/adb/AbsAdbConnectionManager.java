@@ -498,6 +498,8 @@ public abstract class AbsAdbConnectionManager implements Closeable {
         return pair(host, port, pairingCode, mPairingEpoch.get());
     }
 
+    @WorkerThread
+    @RequiresApi(Build.VERSION_CODES.GINGERBREAD)
     public boolean pair(@NonNull String host, int port, @NonNull String pairingCode, long expectedEpoch) throws Exception {
         final long pairingEpoch = expectedEpoch;
         synchronized (mLock) {
