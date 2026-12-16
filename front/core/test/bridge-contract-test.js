@@ -47,7 +47,7 @@ assert(coreInfo.includes("p.getLongVersionCode()") && coreInfo.includes("p.versi
 
 const pairingRoute = section('                case "elev.pairStart": {', '                case "elev.reconnect":');
 assert(pairingRoute.includes("pairingListener = listener;") && pairingRoute.includes("PairNotify.listener = listener;"), "the active Activity must own its pairing listener");
-assert(pairingRoute.includes("if (PairNotify.listener == listener) PairNotify.listener = null;"), "failed pairing setup must release the static listener");
+assert(pairingRoute.includes("Keep the callback if Settings could not be opened"), "manual Settings fallback must retain the pairing callback");
 const destroy = section("    @Override protected void onDestroy()", "    /* before Android 13");
 assert(destroy.includes("if (PairNotify.listener == pairingListener) PairNotify.listener = null;"), "destroyed Activity must release only its own pairing listener");
 
