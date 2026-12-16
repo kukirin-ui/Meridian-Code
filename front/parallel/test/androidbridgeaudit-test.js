@@ -57,7 +57,11 @@ check(pdf.includes("paint.breakText") && pdf.includes("canvas.drawText") && pdf.
 
 check(pdf.includes('o.optJSONArray("notes")') && /notes\.optString\(i\)/.test(pdf),
   "PDF export renders each note entry instead of serializing the JSON array");
-  "ParallelPhone exposes owner-scoped Termux start/status/cancel methods");
-console.log(checks + " Parallel Android bridge audit checks passed");
 
 check(/startOwnedJob\(String owner, String cmd\)/.test(phone) && /jobStatusOwned\(String owner, String id\)/.test(phone) && /cancelOwnedJob\(String owner, String id\)/.test(phone),
+  "ParallelPhone exposes owner-scoped Termux start/status/cancel methods");
+check(/startOwnedJob\(String owner, String cmd\)/.test(termuxBridge) && /jobStatusOwned\(String owner, String rawId\)/.test(termuxBridge) && /cancelOwnedJob\(String owner, String rawId\)/.test(termuxBridge),
+  "TermuxBridge implements owner-scoped start/status/cancel calls");
+check(/jobStatus\(\)[\s\S]*?JOB\.owns\("legacy", JOB\.gen\)/.test(termuxBridge) && /cancelJob\(\)[\s\S]*?JOB\.owns\("legacy", g\)/.test(termuxBridge),
+  "legacy unscoped page calls cannot read or cancel an owner-scoped job");
+console.log(checks + " Parallel Android bridge audit checks passed");
