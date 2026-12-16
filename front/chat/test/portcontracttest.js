@@ -23,8 +23,8 @@ ok(turn.includes("Chat's main model seat is missing from the shared port registr
   "missing main-seat registry data fails closed instead of creating an invalid localhost URL");
 ok(/const routeName = name === "judge" \? "format" : name/.test(kit) && /job\.kind === "seat"/.test(kit),
   "Chat's judge role resolves through the router's Chat formatter seat rather than a hardcoded 8082 fallback");
-ok(/Number\.isInteger\(port\).*port < 1024.*port > 65535/.test(turn),
-  "role completion refuses an absent or invalid registry port before making a local HTTP request");
+ok(/function registeredChatPort\(port\)[\s\S]*?port < 1024[\s\S]*?port > 65535/.test(turn) && /!registeredChatPort\(port\)/.test(turn),
+  "role completion refuses ports that are not registered Chat server seats");
 ok(!turn.includes("http://127.0.0.1:8080/v1"),
   "the turn engine contains no duplicate primary-seat URL literal");
 console.log(fails ? fails + " failed" : "all passed");
