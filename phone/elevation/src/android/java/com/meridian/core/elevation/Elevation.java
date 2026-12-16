@@ -372,7 +372,6 @@ public final class Elevation {
         connecting.set(false);
         cancelPairing();
         io.execute(() -> {
-            cancelPairing();
             closeHelper();
             if (manager != null) {
                 try { manager.close(); } catch (Exception ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
