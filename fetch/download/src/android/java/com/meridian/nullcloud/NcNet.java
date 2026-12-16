@@ -35,7 +35,10 @@ final class NcNet {
         URL url = java.net.URI.create(u).toURL();
         if (!"http".equalsIgnoreCase(url.getProtocol()) && !"https".equalsIgnoreCase(url.getProtocol()))
             throw new java.io.IOException("Only http and https links.");
-        java.net.Proxy proxy = isLocal(url) ? java.net.Proxy.NO_PROXY
+        boolean local = isLocal(url);
+        if (!local && !"https".equalsIgnoreCase(url.getProtocol()))
+            throw new java.io.IOException("Public links must use HTTPS; cleartext HTTP is allowed only for loopback.");
+        java.net.Proxy proxy = local ? java.net.Proxy.NO_PROXY
             : PinnedProxy.start(url, PinnedProxy.resolvePublic(url.getHost()), connectMs, readMs);
         HttpURLConnection c = (HttpURLConnection) url.openConnection(proxy);
         c.setConnectTimeout(connectMs);
@@ -107,7 +110,7 @@ final class NcNet {
         catch (Throwable t) { return false; }
     }
 
-    /** GET a public http(s) page. Follows up to 6 redirects, each checked again. PDFs are saved to the app's cache. */
+    /** GET a public HTTPS page. Follows up to 6 redirects, each checked again. PDFs are saved to the app's cache. */
     static Page get(String start, Context ctx) throws Exception {
         File cacheDir = ctx.getCacheDir();
         Page p = new Page();
