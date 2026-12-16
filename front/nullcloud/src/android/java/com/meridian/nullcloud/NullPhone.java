@@ -2,6 +2,8 @@ package com.meridian.nullcloud;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ClipData;
+import android.os.Build;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -81,13 +83,23 @@ public final class NullPhone {
             if (text == null) text = "";
             if (subject == null) subject = "";
             page.call("window.ncShared && window.ncShared(" + JSONObject.quote(text) + "," + JSONObject.quote(subject) + ")");
-        } else if ("application/pdf".equals(type)) {
+        } else if ("application/pdf".equalsIgnoreCase(type)) {
             Uri u = stream(in);
             if (u != null) NcBridge.pdfFromUri(act, u);
+        } else {
+            return;
         }
         in.setAction(Intent.ACTION_MAIN);
     }
 
     @SuppressWarnings("deprecation")
-    static Uri stream(Intent in) { return in.getParcelableExtra(Intent.EXTRA_STREAM); }
+    static Uri stream(Intent in) {
+        Uri u = null;
+        if (Build.VERSION.SDK_INT >= 33) u = in.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+        else u = in.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (u != null) return u;
+        ClipData clip = in.getClipData();
+        if (clip == null || clip.getItemCount() == 0) return null;
+        return clip.getItemAt(0).getUri();
+    }
 }
