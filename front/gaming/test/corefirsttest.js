@@ -71,6 +71,12 @@ a.run(`window.__benchOwn = 0;
 const coreBenchSnap = J("benchProbeSnap()");
 ok(a.run("window.__benchOwn") === 0 && coreBenchSnap.temp === 44.5 && coreBenchSnap.clock === 1800,
   "benchmark samples fresh Core phone telemetry before calling GamingPhone", JSON.stringify(coreBenchSnap));
+a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), probe: {
+  zones: [{ temp: 43 }, { temp: 76 }], clocks: [], coresLive: [{ hz: 1200000 }]
+} }; }; probeAt = 0;`);
+const hottestBenchSnap = J("benchProbeSnap()");
+ok(hottestBenchSnap.temp === 76 && hottestBenchSnap.clock === 1200,
+  "benchmark heat guard uses the hottest sensor zone and falls back to core clocks when the clocks array is empty", JSON.stringify(hottestBenchSnap));
 a.run(`window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 0;`);
 const ownBenchSnap = J("benchProbeSnap()");
 ok(a.run("window.__benchOwn") === 1 && ownBenchSnap.temp === 39 && ownBenchSnap.clock === 1200,
