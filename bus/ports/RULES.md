@@ -16,3 +16,6 @@
    Checked by: PortRulesTest (onlyTheOwnerPublishes, perAppPortsBelongToThatApp, cmdAndEvr).
 3. A value that does not match its port's schema, or is over maxBytes, is refused with the reason.  
    Checked by: PortRulesTest (schema tests, phoneReadingAsCoreWritesIt).
+
+4. Apps must resolve logical model roles from the generated server/job topology, not copy a port number or confuse a Chat role with a router job of the same name.  
+   Checked by: Chat's `portcontracttest.js` and `chatkittest.js`.
