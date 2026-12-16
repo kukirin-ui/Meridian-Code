@@ -18,7 +18,7 @@ What this station must always and never do, and what checks each rule.
 1. Gaming's page starts without an error.  
    Checked by: `node tools/check/pageload.js --check gaming`.
 2. Gaming builds with its declared stations into an unsigned APK.  
-   Checked by: `sh tools/build/build-app.sh gaming` when the Android SDK build tools and required dependencies are available. Hosted CI must not be used or required.
+   Checked by: `sh tools/build/build-app.sh gaming ~/mapk` when the Android SDK build tools and required dependencies are available, followed by APK package/assets inspection. Hosted CI must not be used or required.
 3. With Core connected, Gaming consumes fresh Core phone readings first and does not start a duplicate local reader. Standalone mode may use the shared `PhoneRead` implementation.  
    Checked by: `node tools/check/test_stations.js front/gaming` (`corefirsttest.js`).
 4. Foreground tracking retains a resumed activity until its pause/stop event, and a persisted profile is restored after a watcher restart or game transition. A failed restore must not discard the owner's saved settings or overwrite them with another profile.  
