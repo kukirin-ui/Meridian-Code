@@ -5,10 +5,10 @@
  "name": "Net speed",
  "kind": "service",
  "state": "built",
- "purpose": "Gaming's speed test: ping (the lowest of three small downloads), down (2 MB) and up (256 KiB to Cloudflare) (GamingSpeed). Moved from front/gaming unchanged.",
+ "purpose": "Gaming's speed test: ping, download and upload phases with one shared cancellation owner that disconnects the active HTTP connection.",
  "after": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Gaming's speed test: ping (the lowest of three small downloads), down (2 MB) and up (256 KiB to Cloudflare) (GamingSpeed). Moved from front/gaming unchanged."
+ "manual": "Gaming's speed test: ping, download and upload phases with one shared cancellation owner that disconnects the active HTTP connection."
 }
