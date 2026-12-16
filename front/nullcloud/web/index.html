@@ -1349,16 +1349,22 @@ function loadLibrary() {
 }
 /* 3.0.00: the library keeps what this phone's storage holds (C7); when a save no longer fits, the oldest item goes, and you are told */
 function saveLibrary() {
+  const original = state.library.slice();
   for (let dropped = 0; ; dropped++) {
     try { localStorage.setItem(LIB_KEY, JSON.stringify(state.library)); if (dropped) toast(dropped + " oldest library item" + (dropped > 1 ? "s" : "") + " removed: storage is full"); return true; }
-    catch (e) { if (!(e && (e.name === "QuotaExceededError" || e.code === 22)) || !state.library.length) return false; state.library.pop(); }
+    catch (e) {
+      if (!(e && (e.name === "QuotaExceededError" || e.code === 22)) || state.library.length <= 1) { state.library = original; return false; }
+      state.library.pop();
+    }
   }
 }
 function addToLibrary(it) {
   loadLibrary();
+  const previous = state.library.slice();
   const row = { id: "i" + Date.now().toString(36), title: it.title || "Result", action: it.action, url: it.url || "", output: it.output, at: it.at || new Date().toISOString() };
   state.library.unshift(row);
   const stored = saveLibrary();
+  if (!stored) state.library = previous;
   const kept = !!(stored && state.library.some(function (x) { return x.id === row.id; }));
   toast(kept ? t("savedLib") : "Not saved: this phone's storage is full.");
   return kept;
