@@ -1,13 +1,28 @@
 # Gaming
 
-Meridian Gaming. The page is the old one (front/gaming/web/index.html), loaded through web/assets.json so shared scripts stay in the station that owns them. The screen is front/shell's MainActivity. This station adds GamingShell, the phone bridge, the bench, the profile watcher and the bubble.
+Meridian Gaming is the gaming dashboard loaded from `front/gaming/web/index.html`. The shared Android screen is `front/shell`'s `MainActivity`; this station contributes `GamingShell`, `GamingPhone`, `GameScan`, and the standalone profile watcher. The benchmark, speed-test, bubble, network, profile-plan, and common phone readers remain in their owning stations.
 
-- Kind: app · state: planned · after: front/shell, phone/apps, phone/device-actions, phone/net-switch, update/setup, hardware/task-killer, hardware/system, hardware/battery, third/qrcodegen
+- Kind: app · state: built · after: front/shell, phone/apps, phone/device-actions, hardware/task-killer, hardware/system, hardware/battery, third/qrcodegen, hardware/bench, hardware/net-speed, hardware/game-bubble, hardware/network, hardware/profiles
+- Web dependencies: theme, kernel/page, phone/elevation (from `web_after` in `station.json`).
 
-The shell's Port attaches Update and Net, so those two stations are in after. That also brings what they need (including voice/aurora and lang/translate). Gaming's own Java does not call them.
+`station.json` is authoritative for the Java dependency graph. Gaming does not own or duplicate the shared shell, app/device-action bridges, killer, phone reader, battery reader, benchmark engine, network reader, speed-test implementation, bubble, or profile plan.
 
-What is not copied again: FamilyPrefs (bus/link), the killer (hardware/task-killer), the QR encoder (third/qrcodegen, Nayuki's Java), window and keyboard (front/shell). The shell runner the watcher and the bubble both use is GamingShellRun, once.
+## Android behavior
 
-Game mode in the watcher is the old text (`cmd game mode 2` / `cmd game mode 1`). hardware/profiles GamePosture.applyCmd() is a different command and is not called from here.
+- `GamingShell` attaches `GamingPhone` and `GameScan` to the shared WebView.
+- `GameScan` lists launcher-visible activities and labels Android's game category/flag when package metadata provides it. This is not a complete list of every installed package or proof that an app is currently running.
+- The standalone watcher uses `UsageStatsManager` activity events. It rebuilds active activity state on startup, then consumes incremental events; a resumed activity remains active until its matching pause/stop event rather than expiring after 60 seconds. A null UsageStats result is treated as unknown, not as evidence that no game is active. Usage Access is required. Device-shutdown events clear all reconstructed activities so stale pre-reboot foreground state cannot survive a reboot.
+- A profile package is marked current only after its apply pass succeeds; transient apply failures remain eligible for the next polling retry. The watcher stops rescheduling its poll after the watch preference is disabled.
+- The standalone watcher is on-demand and uses a foreground service. Display changes require Modify System Settings; DND and overlay behavior require their respective access. If restoration cannot complete, the saved owner-settings snapshot is retained rather than overwritten.
+- When Core is connected, Core's `GameWatch` is the only profile watcher. Gaming's page turns off its standalone watcher; the regression test checks this ownership boundary.
+- Standalone Game Mode records the current mode reported by `cmd game list-modes` before applying performance mode, then restores that mode when the command is available. Older snapshots without a recorded mode fall back to standard. Core's `hardware/profiles/GamePosture.applyCmd()` is a different contract and is not called by this standalone watcher.
 
-versionCode 52 is above the old Gaming app's 51. Package com.meridian.shell.gaming.
+## Measurement boundaries
+
+- The shared `hardware/game-bubble` service attempts live frame-rate measurement using `dumpsys gfxinfo framestats`, a `gfxinfo` text fallback, and SurfaceFlinger time statistics. It needs the Core/Shizuku/root shell path. Its current parsers have unresolved correctness issues recorded in `INTEGRATION_DEBT.md`; do not present its numeric output as device-validated FPS until those are fixed and tested.
+- Without the privileged shell path, the bubble reports `Display Hz`. This is the display refresh rate, not game FPS.
+- Core's `hardware/profiles/GamePosture` flight recorder separately captures per-layer SurfaceFlinger frame timestamps when the target layer is found. That is frame-time evidence, not an FPS cap.
+- `hardware/profiles` can apply an FPS cap as a profile setting. A requested cap is not a measured live FPS value.
+- The speed test is an external Cloudflare transfer test, not offline phone telemetry. Gaming suppresses stale results after cancellation, but the shared HTTP worker cannot yet be forcibly disconnected; see `INTEGRATION_DEBT.md`.
+
+Package: `com.meridian.shell.gaming`. Version code: 52 (above the legacy app's 51).

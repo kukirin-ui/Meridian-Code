@@ -44,7 +44,8 @@ public final class GamingPhone {
     final KillerAndroid killer;
     final PhoneRead read;
     final AtomicReference<String> speed = new AtomicReference<String>(null);
-    volatile boolean speedStop;
+    final SpeedRunGate speedRuns = new SpeedRunGate();
+    volatile Thread speedWorker;
     final GamingBench bench = new GamingBench();
     volatile boolean benchBusy;
     JSONObject benchCard;
@@ -58,7 +59,7 @@ public final class GamingPhone {
         this.read = new PhoneRead(act);
     }
 
-    public void stop() { speedStop = true; }
+    public void stop() { stopSpeed(); }
 
     public void result(int request, int result, Intent data) {
         if (request != SAVE_BENCH) return;
@@ -159,11 +160,16 @@ public final class GamingPhone {
 
     @JavascriptInterface public String profilesWatch(String on) {
         boolean start = "1".equals(on) || "true".equalsIgnoreCase(on);
-        act.getSharedPreferences(PREFS, 0).edit().putBoolean("watch_on", start).apply();
+        android.content.SharedPreferences sp = act.getSharedPreferences(PREFS, 0);
+        boolean was = sp.getBoolean("watch_on", false);
+        sp.edit().putBoolean("watch_on", start).apply();
         Intent i = new Intent(act, ProfileWatchService.class).setAction(start ? "com.meridian.shell.gaming.WATCH_START" : "com.meridian.shell.gaming.WATCH_STOP");
         try {
             if (start) act.startForegroundService(i); else act.startService(i);
-        } catch (Throwable t) { }
+        } catch (RuntimeException t) {
+            sp.edit().putBoolean("watch_on", was).apply();
+            return "fail";
+        }
         return start ? "on" : "off";
     }
 
@@ -199,9 +205,25 @@ public final class GamingPhone {
     }
 
     @JavascriptInterface public String startSpeed() {
-        if ("run".equals(speed.get())) return "run";
-        speed.set("run"); speedStop = false;
-        Thread t = new Thread(() -> { if (!speedStop) speed.set(GamingSpeed.measure()); }, "meridian-speed");
+        final long run;
+        synchronized (speed) {
+            run = speedRuns.begin();
+            if (run < 0) return "run".equals(speed.get()) ? "run" : "busy";
+            speed.set("run");
+        }
+        Thread t = new Thread(() -> {
+            String measured = null;
+            try {
+                if (speedRuns.isCurrent(run)) measured = GamingSpeed.measure();
+            } finally {
+                synchronized (speed) {
+                    boolean publish = speedRuns.finish(run);
+                    if (publish && measured != null) speed.set(measured);
+                }
+                if (speedWorker == Thread.currentThread()) speedWorker = null;
+            }
+        }, "meridian-speed");
+        speedWorker = t;
         t.start();
         return "run";
     }
@@ -212,7 +234,13 @@ public final class GamingPhone {
     }
 
     @JavascriptInterface public void stopSpeed() {
-        if ("run".equals(speed.get())) speed.set("{\"ok\":false,\"error\":\"The test timed out.\"}");
+        synchronized (speed) {
+            if (speedRuns.cancel()) {
+                Thread worker = speedWorker;
+                if (worker != null) worker.interrupt();
+                speed.set("{\"ok\":false,\"error\":\"The test timed out.\"}");
+            }
+        }
     }
 
     @JavascriptInterface public String probe() { return read.probe(); }

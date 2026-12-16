@@ -35,6 +35,14 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
   const j = read("front/chat/src/android/java/meridian/front/chat/ChatShare.java");
   ok(/MAX_FILES = 10/.test(j) && /files\.readShared\(u\)/.test(j) && /in\.setAction\(Intent\.ACTION_MAIN\)/.test(j) && !/http|URL|Socket/.test(j.replace(/\/\*[\s\S]*?\*\//g, "")),
     "files go through the 10 MB attachment reader, at most 10, the share is delivered once, and no network is used");
+  ok(/LinkedHashSet<Uri>/.test(j) && /item instanceof Uri/.test(j) && /addUri\(unique, \(Uri\) item\)/.test(j) && /addUri\(unique, clip\.getItemAt\(i\)\.getUri\(\)\)/.test(j),
+    "EXTRA_STREAM and ClipData are merged, non-URI extras ignored, and duplicates removed");
+  ok(/Could not read shared stream list/.test(j) && /Could not read shared clip data/.test(j),
+    "a malformed stream parcel does not prevent independent ClipData processing");
+  ok(/getCharSequenceExtra\(key\)/.test(j) && /MAX_SHARED_TEXT = 100000/.test(j),
+    "shared text and subject accept CharSequence and are capped before String materialization");
+  ok(/"content"\.equalsIgnoreCase\(uri\.getScheme\(\)\)/.test(j) && /uri\.getAuthority\(\) == null/.test(j),
+    "only content-provider URIs with an authority are accepted; file paths are not reinterpreted");
   ok(/new ChatShare\(act, m\.page, files\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")) && /share\.deliver\(\)/.test(read("front/chat/src/android/java/meridian/front/chat/ChatShell.java")),
     "Chat's shell delivers a share at start and when Chat is already open");
   ok(/MeridianShare\.ready\(\)/.test(read("front/chat/web/chat-main.js")) && /ev\.type === "share-text"/.test(read("front/chat/web/chat-main.js")), "the page asks for the share once it is ready");
