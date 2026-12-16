@@ -25,7 +25,7 @@ Moved unchanged from Clean-Meridian's Core elevation module (apps/core/android/e
 
 ## Pairing lifecycle and secret cleanup
 
-- `PairingSession` is one-shot. It owns the mDNS listener and Wi-Fi multicast lock, releases both in `finally`, and can be cancelled while discovering or while the pairing socket is active.
+- `PairingSession` is one-shot and owns its mDNS listener; the shared `AdbMdns` owns the Wi-Fi multicast lock for every discovery client and releases it on stop/failure. PairingSession can be cancelled while discovering or while the pairing socket is active.
 - `Elevation` invalidates queued pair requests when the owner cancels, disconnects, forgets or starts a reconnect. `AbsAdbConnectionManager` uses a pairing epoch so a cancellation that arrives before socket registration cannot be lost.
 - `PairingConnectionCtx.close()` is idempotent, closes the raw/TLS sockets and streams, destroys the SPAKE2 context, and wipes the password, TLS exporter, derived key input, SPAKE2 messages and peer-info buffers.
 - `PairingAuthCtx` destroys native contexts when construction fails and wipes Java key/message buffers. The JNI layer cleanses password/message inputs and stack key/message outputs on every return path.
