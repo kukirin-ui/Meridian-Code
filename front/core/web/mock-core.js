@@ -162,7 +162,7 @@
     else if (method === "core.info") r = { version: "4.0.0", code: 165, package: "com.meridian.core", upMs: 120000, memory: "NORMAL, 2310 of 11400 MB free (20.3%), Core 212 MB", battery: 312 };
     else if (method === "platform.profile") r = mockPlat;
     else if (method === "ports.catalog") r = { ok: true, models: mdlCat };
-    else if (method === "ports.progress") r = { ok: true, progress: {} };
+    else if (method === "ports.progress") r = { ok: true, progress: qv("progress") === "1" ? { 8087: "524288 1048576 Qwen3-0.6B.litertlm" } : {} };
     else if (method === "ports.browse") r = /^https:\/\/huggingface\.co\//.test(String(a.url || "")) && String(a.url).indexOf("@") < 0 ? { ok: true, note: "opened Hugging Face" } : { ok: false, why: "only huggingface.co" };
     else if (method === "theme.current") r = mockTheme;
     else if (method === "wallpaper.colour") r = { ok: true, hex: "#6a4cff" };   /* J10: what Android 12+ would give */
