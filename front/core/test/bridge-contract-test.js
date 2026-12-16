@@ -70,7 +70,7 @@ const widget = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/
 const ports = fs.readFileSync(path.resolve(__dirname, "../../../bus/ports/src/main/java/meridian/bus/ports/Ports.java"), "utf8");
 assert(widget.includes('import meridian.bus.ports.Ports;'), "widget must use the generated port registry");
 assert(widget.includes('MAIN_PORT = Ports.named("main")'), "widget main model port must come from generated topology");
-assert(!/MAIN_PORT\\s*=\\s*\\d+/.test(widget), "widget must not hardcode a model port number");
+assert(!/MAIN_PORT\s*=\s*\d+/.test(widget), "widget must not hardcode a model port number");
 assert(ports.includes('public static int named(String name)'), "generated port registry must expose named model lookup");
 
 console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API 26-27 version fallback, API 26-32 protected receiver registration, API 33+ non-exported receiver, and Activity-owned pairing listener cleanup)");
