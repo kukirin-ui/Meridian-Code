@@ -26,6 +26,8 @@ Two additional minimum-SDK compatibility defects were found during the Android s
 - `core.info` called `PackageInfo.getLongVersionCode()` unconditionally, although that method was added in API 28. It now uses the long accessor on API 28+ and the legacy `versionCode` field on API 26–27.
 - `CoreActivity` stored the Activity-capturing pairing callback in `PairNotify.listener`, a static field, without clearing it when the Activity was destroyed. The Activity now owns the listener and clears only its own listener on destroy. If Settings cannot be launched automatically, the listener remains active so the owner can open Settings manually and still receive the pairing result.
 
+A final lifecycle pass also found that a JavaScript bridge call could race with `onDestroy()`: the Activity shuts down its executors before destroying the WebView, so a late `start()` could submit to a closed executor and throw `RejectedExecutionException` on the bridge thread. The bridge now refuses new calls once the Activity is finishing/destroyed and turns executor rejection into a bounded callback error.
+
 The Core-owned bridge now:
 
 - limits method identifiers to 128 characters and a conservative identifier grammar;
@@ -51,11 +53,12 @@ Core continues to allow local file access because the current asset-loading path
 - all intended WebView hardening settings remain enabled;
 - package-version access remains compatible with API 26–27;
 - pairing receiver registration selects the correct API overload, verifies the manifest's signature-permission declaration/grant, and keeps the pre-33 receiver behind that permission;
-- the static pairing callback no longer retains a destroyed CoreActivity, while manual Settings fallback keeps its result callback active.
+- the static pairing callback no longer retains a destroyed CoreActivity, while manual Settings fallback keeps its result callback active;
+- bridge calls are rejected during Activity teardown, and executor shutdown races return a safe error instead of escaping the bridge thread.
 
 ## Validation boundary
 
-The supplied `Gazda` source archive was not present in the conversation file surface, and no local Git checkout was mounted. The repository's Node test runner and Android build therefore could not be executed against a full checkout in this session. I independently executed 32 source-contract assertions against the branch's fetched Java and test files; all 32 passed. I also compared the 38 literal bridge methods used by the current Core page's direct `call(...)` and `start(...)` sites with the Android switch routes: all 38 have matching native routes, and the 14 directly started long routes are classified for asynchronous dispatch. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
+The supplied `Gazda` source archive was not present in the conversation file surface, and no local Git checkout was mounted. The repository's Node test runner and Android build therefore could not be executed against a full checkout in this session. I independently executed 32 source-contract assertions against the branch's fetched Java and test files; all 37 passed. I also compared the 38 literal bridge methods used by the current Core page's direct `call(...)` and `start(...)` sites with the Android switch routes: all 38 have matching native routes, and the 14 directly started long routes are classified for asynchronous dispatch. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
 
 The next local validation should run:
 
