@@ -290,8 +290,8 @@ public abstract class AbsAdbConnectionManager implements Closeable {
                     throw new InterruptedException("Timed out while trying to find a valid host address and port");
                 }
             } finally {
-                adbMdnsTcp.stop();
-                adbMdnsTls.stop();
+                try { adbMdnsTcp.stop(); }
+                finally { adbMdnsTls.stop(); }
             }
 
             String host = atomicHostAddress.get();
