@@ -25,6 +25,17 @@ public class WorkRecordTest {
         assertEquals(WorkRecord.TRIED, ((String) ((java.util.List<Object>) route.get("tried")).get(0)).length());
         assertEquals("waiting", ((Map<String, Object>) r.get("gate")).get("state"));
     }
+    @Test public void hugeResponseTextIsBoundedAndMarkedAsTruncated() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < WorkRecord.MAX_TEXT + 1; i++) text.append('\u0001');
+        String json = WorkRecord.json("done", "http", text.toString(), 200, "", 1, 2, null, null);
+        @SuppressWarnings("unchecked") Map<String, Object> row = (Map<String, Object>) Json.parse(json);
+        assertEquals("error", row.get("state"));
+        assertEquals(WorkRecord.MAX_TEXT, ((String) row.get("text")).length());
+        assertTrue(((String) row.get("err")).contains("truncated"));
+        assertTrue(json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 900000);
+    }
+
     @Test public void aRefusedRecordSaysWhy() {
         assertTrue(WorkRecord.refused("termux", 0, 1, 2, "value over 900000 bytes").contains("Core could not keep the result: value over 900000 bytes"));
     }
