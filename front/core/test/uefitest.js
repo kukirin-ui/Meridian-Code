@@ -259,6 +259,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   nav.c.key("ArrowRight", { tagName: "DIV", isContentEditable: true });
   nav.c.key("ArrowLeft", { tagName: "DIV", getAttribute(name) { return name === "role" ? "textbox" : null; } });
   ok(/data-tab-ui="device"[^>]*class="on"/.test(nav.html()), "arrow keys in textareas, selects and editable text stay with the control");
+  nav.c.key("ArrowRight", { tagName: "BUTTON", getAttribute(name) { return name === "role" ? "tab" : null; }, hasAttribute() { return false; } });
+  ok(/data-tab-ui="device"[^>]*class="on"/.test(nav.html()), "shared sub-tabs retain their own arrow-key navigation");
   nav.c.key("ArrowRight");
   ok(/data-tab-ui="models"[^>]*class="on"/.test(nav.html()), "arrow keys outside editors continue category navigation");
   nav.c.key("ArrowRight", { tagName: "BUTTON", getAttribute(name) { return name === "role" ? "tab" : null; }, hasAttribute(name) { return name === "data-tab-ui"; } });
