@@ -21,4 +21,12 @@ ok(/if \(!restore\(\)\)/.test(own) && /displaySet/.test(own) && /dndSet/.test(ow
 ok(/GameModeSnapshot\.currentMode\(listed\)/.test(own) && /GameModeSnapshot\.restoreMode\(prev\.optString\("gameMode", "standard"\)\)/.test(own), "standalone restores the previously active Game Mode instead of always forcing standard");
 ok(/sp\.edit\(\)\.putBoolean\("watch_on", was\)\.apply\(\)/.test(phone) && /return "fail";/.test(phone), "a failed start/stop request rolls back the persisted watcher preference");
 ok(/MeridianPhone\.profilesWatch\("0"\); \} catch \(e\) \{\}   \/\* one watcher: Core's \*\//.test(R("front/gaming/web/index.html")), "connected, only Core's watcher runs");
+
+ok(/final AtomicBoolean stopped = new AtomicBoolean\(false\)/.test(phone) && /if \(!stopped\.compareAndSet\(false, true\)\) return;/.test(phone), "GamingPhone stop is idempotent and closes its bridge lifecycle");
+ok(/bench\.abort\.set\(true\)/.test(phone) && /Thread bw = benchWorker;[\s\S]*bw\.interrupt\(\)/.test(phone), "Activity teardown aborts and interrupts the native benchmark worker");
+ok(/downloadsConnection\.getAndSet\(null\)/.test(phone) && /connection\.disconnect\(\)/.test(phone) && /downloadsBusy\.compareAndSet\(false, true\)/.test(phone), "release downloads have a single worker and disconnect their active HTTP request on teardown");
+ok(/saveOutput\.getAndSet\(null\)/.test(phone) && /savePending\.compareAndSet\(false, true\)/.test(phone) && /savePending\.set\(false\)/.test(phone), "benchmark-card export tracks its pending picker and closes its output stream on teardown");
+const gamingWeb = R("front/gaming/web/index.html");
+ok(/askOp\('Confirm Isolate'[\s\S]*gameOp\('iso\.run'/.test(gamingWeb), "Isolate requires explicit confirmation before Core force-stop operations");
+ok(/force-stop other running apps[\s\S]*may lose unsaved work/.test(gamingWeb), "Isolate confirmation explains the impact on other running apps");
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
