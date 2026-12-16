@@ -15,6 +15,7 @@ const runStep = g >= 0 && h > g ? page.slice(g, h) : "";
 ok(!!planExec, "plan execution wrapper exists");
 ok(planExec.includes("onStarted: function (h)") && planExec.includes("run.job = h"), "active job handle is captured from the execution bridge");
 ok(planExec.includes("run.cancelled || planRun !== run") && planExec.includes("jobCancel(h)"), "a job started after cancellation is immediately cancelled");
+ok((runStep.match(/run.cancelled \\|\\| planRun !== run/g) || []).length >= 4, "Plan checks cancellation before start and after command, Fix, and verification callbacks");
 ok(runStep.includes("run.cancelled || planRun !== run"), "a pending danger-confirmation cannot start a step after Plan cancellation");
 ok(runStep.includes('planExec("Plan"') && runStep.includes('planExec("Fix"'), "Plan commands and automatic Fix steps both use the cancellable wrapper");
 ok(stopPlan.includes("run.cancelled = true") && stopPlan.includes("planRun = null"), "Stop marks the run cancelled before clearing active state");
