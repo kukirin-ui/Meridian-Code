@@ -20,6 +20,8 @@ final class PinnedProxy {
     private PinnedProxy() { }
 
     static Proxy start(URL original, InetAddress[] targets, int connectMs, int readMs) throws IOException {
+        if (!"http".equalsIgnoreCase(original.getProtocol()) && !"https".equalsIgnoreCase(original.getProtocol()))
+            throw new IOException("unsupported proxy protocol");
         if (targets == null || targets.length == 0) throw new IOException("no resolved addresses");
         ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
         server.setSoTimeout(Math.max(1000, connectMs + 1000));
