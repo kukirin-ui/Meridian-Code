@@ -50,8 +50,9 @@ public final class NcBridge {
     String pendingScript;
     boolean pendingBg;
     String pendingJob;
-    int jobSeq = 100;
     static final String JOB_ACTION = "com.meridian.nullcloud.JOB";
+    static final AtomicInteger JOB_SEQ = new AtomicInteger(100);
+    final String sessionId = UUID.randomUUID().toString();
 
     public NcBridge(Activity a, Page page, Tasks.Pool pool) {
         this.a = a;
@@ -60,6 +61,7 @@ public final class NcBridge {
         try {
             jobReceiver = new BroadcastReceiver() {
                 public void onReceive(Context c, Intent i) {
+                    if (!sessionId.equals(i.getStringExtra("ncSession"))) return;
                     String id = i.getStringExtra("ncJob");
                     Bundle r = i.getBundleExtra("result");
                     JSONObject o = new JSONObject();
@@ -522,7 +524,8 @@ public final class NcBridge {
             Intent ri = new Intent(JOB_ACTION);
             ri.setPackage(a.getPackageName());
             ri.putExtra("ncJob", id);
-            PendingIntent pi = PendingIntent.getBroadcast(a, ++jobSeq, ri, 0x02000000 | 0x08000000);
+            ri.putExtra("ncSession", sessionId);
+            PendingIntent pi = PendingIntent.getBroadcast(a, JOB_SEQ.incrementAndGet(), ri, 0x02000000 | 0x08000000);
             Intent i = new Intent("com.termux.RUN_COMMAND");
             i.setClassName("com.termux", "com.termux.app.RunCommandService");
             i.putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash");
