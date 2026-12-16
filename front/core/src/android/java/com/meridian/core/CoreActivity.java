@@ -100,7 +100,7 @@ public class CoreActivity extends Activity {
         if (web != null) { web.onResume(); web.resumeTimers(); }
         if (notice != null) notice.shown(true);
         if (web != null) SystemBars.attach(this, web);
-        work.execute(() -> Maintenance.keepSearch(getApplicationContext()));   /* at most every 5 minutes, by its own rule */
+        maintenance.execute(() -> Maintenance.keepSearch(getApplicationContext()));   /* at most every 5 minutes, by its own rule */
     }
 
     @Override public void onWindowFocusChanged(boolean has) {
