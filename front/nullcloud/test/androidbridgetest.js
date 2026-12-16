@@ -32,19 +32,21 @@ ok(/BroadcastReceiver jobReceiver/.test(bridge) &&
    /unregisterReceiver\(jobReceiver\)/.test(bridge), "dynamic Termux result receiver is owned and unregistered");
 ok(/volatile boolean closed/.test(bridge) &&
    /if \(closed\) return;/.test(bridge) &&
-   /if \(inst == this\) inst = null/.test(bridge), "closed bridge drops callbacks and clears only its own singleton");
-ok(/bridge\.close\(\)/.test(shell) && /pool\.release\(\)/.test(shell), "NullShell releases bridge and pool on destroy");
+   !/static NcBridge inst/.test(bridge), "closed bridge drops callbacks without a process-wide Activity singleton");
+ok(/Map<Activity, Session>/.test(shell) && /sessions\.remove\(act\)/.test(shell) &&
+   /s\.bridge\.close\(\)/.test(shell) && /s\.pool\.release\(\)/.test(shell),
+  "NullShell releases the matching Activity session and its pool hold");
 ok(/Intent\.ACTION_SEND/.test(phone) &&
    /Intent\.EXTRA_TEXT/.test(phone) &&
    /window\.ncShared/.test(phone), "text share is delivered to the page");
 ok(/application\/pdf/.test(phone) &&
-   /NcBridge\.pdfFromUri\(act, u\)/.test(phone), "shared PDF is routed through the existing PDF extractor");
+   /bridge\.pdfFromUri\(act, u\)/.test(phone), "shared PDF is routed through the existing PDF extractor");
 ok(/getParcelableExtra\(Intent\.EXTRA_STREAM, Uri\.class\)/.test(phone) &&
    /getClipData\(\)/.test(phone), "shared PDF supports typed Android 13+ extras and ClipData fallback");
 ok(/in\.setAction\(Intent\.ACTION_MAIN\)/.test(phone), "a handled share is consumed once");
 ok(/app\.newIntent\(this, i\)/.test(activity) &&
    /linkedFrom\(getIntent\(\)\)/.test(activity), "cold-start and already-open share intents reach ShellApp");
-ok(/NcBridge\.onResult\(act, request, result, data\)/.test(shell), "picker results route through the shell activity result");
+ok(/s\.bridge\.onResult\(act, request, result, data\)/.test(shell), "picker results route through the shell activity result");
 ok(/android:mimeType="text\/plain"/.test(manifest) &&
    /android:mimeType="application\/pdf"/.test(manifest), "manifest advertises text and PDF shares");
 ok(/android:name="com\.meridian\.shell\.TermuxResult" android:exported="false"/.test(manifest),
