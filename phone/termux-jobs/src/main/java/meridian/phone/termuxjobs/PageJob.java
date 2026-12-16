@@ -133,9 +133,7 @@ public final class PageJob {
 
     /** cancelJob's state step: a running job of generation g is stopped by the owner (130); whether one was running */
     public boolean stopped(int g) {
-        String current;
-        synchronized (lock) { current = owner; }
-        return stopped(g, current);
+        return stopped(g, "legacy");
     }
 
     /** Owner-scoped stop: a stale page cannot cancel a later page's generation. */
