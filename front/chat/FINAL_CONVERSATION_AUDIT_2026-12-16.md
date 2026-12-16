@@ -60,6 +60,12 @@ No shared port files were changed.
 - `front/chat-kit/web/chat-kit.js` still defines `MAIN_PORT = 8080`; Chat-owned callers consume that shared constant.
 - Agent 11 / shared integration must align the declared judge/cpu role and resolve the primary port from generated topology. Do not mask this in Chat-local code.
 
+### Additional shared-contract handoff
+
+- `MeridianJobs.http()` is a shared Core job helper. Chat now handles its rejected Promise locally, but the shared contract should explicitly guarantee that every request settles on success, error, timeout, and cancellation. A helper that leaves its Promise pending can still strand any consuming app.
+- `MeridianPhone.agentStart()/agentCancel()` and the `agent-done` event form the native bridge contract. Chat now has a bounded local wait if the terminal event is lost. Agent 09 / shared Android integration should verify that cancellation, bridge exceptions, process death, and timeout all produce a terminal event (or document that callers must apply their own timeout). No Android bridge implementation was changed here.
+- These are recorded as shared-phase follow-ups, not Chat-local changes to the shared service implementations.
+
 ## Validation
 
 ### Executed in this session
