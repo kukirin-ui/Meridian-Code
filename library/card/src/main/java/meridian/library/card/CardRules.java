@@ -107,6 +107,8 @@ public final class CardRules {
         m.put("icm", icm(in.get("icm"), kind, lang, sig, file, source, (Map<String, Object>) m.get("tools"), t2));
         m.put("source", source); m.put("app", app == null ? "" : app); m.put("at", (double) now);
         m.put("count", 1.0); m.put("first", (double) now);
+        if (Json.json(m).getBytes(StandardCharsets.UTF_8).length > MAX_CARD)
+            throw new IllegalArgumentException("normalized card over " + MAX_CARD + " bytes");
         return new Card(m, kind, lang, sig, etext, file, wrong + "\n" + changed, source, key, ckey);
     }
 
