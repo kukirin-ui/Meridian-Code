@@ -79,6 +79,7 @@ A fresh branch was created directly from the then-current `integration-audited` 
 ## Validation and limitations
 
 - JavaScript parser validation in the connected execution environment passed for `core-page.js`, `core-models.js`, `core-theme-studio.js`, `mock-core.js` and `uefitest.js`.
+- The current `uefitest.js` contains 150 assertions, including the new save-rejection/exception, navigation, focus, hotkey and clipboard regression cases.
 - All 38 literal bridge methods were checked against `CoreActivity.answer()`; none were missing.
 - All 20 page script references were checked against `assets.json`.
 - The requested command `node tools/check/test_stations.js front/core` was run locally against the available `Meridian-Code-audit.tar.gz` snapshot. It ran one Core station test file and reported two Aurora download-progress failures (`got` unavailable, comparison `NaN -> NaN`); the newly added save-failure and clipboard failure-path assertions passed in that snapshot. The archive predates the current `integration-audited` source, so this is not a pass/fail result for this branch.
