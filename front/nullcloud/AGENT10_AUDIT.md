@@ -24,6 +24,14 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 - Added regression coverage for cancellation during pending-source reads and for a late successful model response after Stop.
 - This is a NullCloud frontend lifecycle defect; no shared model-routing or bridge implementation was changed.
 
+## Read cancellation boundary
+
+- Read fetches page content through the Studio's native bridge with the explicit reader flag; that path intentionally remains usable when Research Studio is OFF.
+- The Read page's Stop previously invalidated the UI run and stopped the model stream, but did not cancel an in-flight Studio-backed page fetch. Also, the Studio's shared stop flag could block a later reader fetch after a Learn/Scrape stop.
+- Added a dedicated `NcStudio.cancelFetches()` bridge-waiter cancellation method. Read's Stop invokes it independently of model cancellation, and the shared fetch guard now applies the Studio run-stop flag only to non-reader requests. Reader mode still bypasses Studio OFF by existing design.
+- Added regression coverage for starting a reader fetch after Studio Stop/OFF and cancelling that reader fetch independently.
+- No shared Android bridge or global networking policy was changed.
+
 ## Library quota data-preservation finding and fix
 
 - The app Library's quota recovery previously popped oldest entries until any write succeeded. If the new item alone exceeded available storage, this could remove every previous item and then persist an empty library.
