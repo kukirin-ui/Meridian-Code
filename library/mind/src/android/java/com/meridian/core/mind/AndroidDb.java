@@ -106,6 +106,7 @@ public final class AndroidDb implements Db {
             /* A marker is not proof that all four files survived. Rebuild from a surviving source. */
             done.delete();
         }
+        boolean sourceVerified = false;
         try {
             if (!old.exists() && backup.exists()) copyFile(backup, old);
             if (!old.exists()) {
@@ -123,6 +124,7 @@ public final class AndroidDb implements Db {
                 List<Map<String, Object>> check = rows(o, "PRAGMA quick_check");
                 if (check.isEmpty() || !"ok".equals(String.valueOf(check.get(0).values().iterator().next())))
                     throw new IllegalStateException("legacy database failed quick_check: " + check);
+                sourceVerified = true;
             } finally { o.close(); }
 
             StringBuilder note = new StringBuilder();
@@ -149,7 +151,8 @@ public final class AndroidDb implements Db {
             if (!writeMarker(done, "split\n" + note)) throw new IllegalStateException("could not commit the split marker");
             return "split";
         } catch (Throwable e) {
-            for (String name : Split.NAMES) drop(new File(dir, Split.file(name)));
+            /* Never delete partial split files unless the legacy source passed integrity checks. They may be the only salvageable copy. */
+            if (sourceVerified) for (String name : Split.NAMES) drop(new File(dir, Split.file(name)));
             return "legacy: " + (e.getMessage() == null ? e.toString() : e.getMessage());
         }
     }
