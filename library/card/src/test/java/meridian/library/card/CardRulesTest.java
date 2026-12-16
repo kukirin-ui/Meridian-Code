@@ -1,6 +1,8 @@
 package meridian.library.card;
 
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,27 @@ public class CardRulesTest {
         assertTrue(json.length() < CardRules.MAX_CARD);
         assertTrue(json.getBytes(StandardCharsets.UTF_8).length > CardRules.MAX_CARD);
         refused(json, "card over " + CardRules.MAX_CARD + " bytes");
+    }
+
+    @Test public void normalizedCardMustAlsoFitThePortLimit() {
+        Map<String, Object> input = new LinkedHashMap<>();
+        input.put("kind", "fix"); input.put("tier", "proven"); input.put("lang", "python");
+        Map<String, Object> error = new LinkedHashMap<>();
+        error.put("signature", "E".repeat(300)); error.put("text", "t".repeat(4000)); input.put("error", error);
+        input.put("wrong", "w".repeat(14600)); input.put("fixed", "f".repeat(14600));
+        input.put("file", "a".repeat(400)); input.put("line", 1.0);
+        List<Object> lines = new ArrayList<>();
+        for (int i = 0; i < CardRules.MAX_LINES; i++) lines.add(123456789012.0);
+        input.put("lines", lines);
+        Map<String, Object> test = new LinkedHashMap<>();
+        test.put("cmd", "c".repeat(1000)); test.put("hash", "h".repeat(128)); input.put("test", test);
+        Map<String, Object> tools = new LinkedHashMap<>();
+        for (int i = 0; i < CardRules.MAX_TOOLS; i++)
+            tools.put(String.format("k%02d", i) + "x".repeat(61), "v".repeat(64));
+        input.put("tools", tools); input.put("source", "user");
+        String json = Json.json(input);
+        assertTrue(json.getBytes(StandardCharsets.UTF_8).length <= CardRules.MAX_CARD);
+        refused(json, "normalized card over " + CardRules.MAX_CARD + " bytes");
     }
 
     @Test public void coreSetsIdAppAndCount() {
