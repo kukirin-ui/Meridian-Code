@@ -1,3 +1,5 @@
+> **Historical handoff — not current repository status.** This file records an earlier `work`-branch continuation. The current default branch is `integration-audited`; use `docs/REPOSITORY_STATUS.md` for the dated repository snapshot and `README.md` for the entry point.
+
 # HANDOFF
 
 Grana: `work`

@@ -1,3 +1,5 @@
+> **Historical audit work log.** Entries below record earlier work and may refer to an old workspace path, branch head or environment. They are evidence of individual work units, not a current completion report. Use `docs/REPOSITORY_STATUS.md` and `docs/REPOSITORY_AUDIT.md` for current repository orientation.
+
 # Audit progress
 
 Repo: `/workspace/m402`, branch `integration-audited`. Not a claim that the five apps are finished.

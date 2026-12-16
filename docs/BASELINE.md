@@ -1,3 +1,5 @@
+> **Historical baseline (2026-12-11).** The branch names, commit IDs, station counts and CI run IDs below describe the baseline at that date, not the current repository head. Current repository orientation: `docs/REPOSITORY_STATUS.md`.
+
 # Baseline — the state this work starts from (MASTER.md, workstream A)
 
 Recorded on 2026-12-11. Every later report names its own base and new commit, measured against this one.
