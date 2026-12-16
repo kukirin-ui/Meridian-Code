@@ -21,7 +21,13 @@ function engine() {
 
 function page(search) {
   const store = {}, attrs = {}, classes = new Set(), props = {};
-  const pageEl = { innerHTML: "" };
+  const pageEl = { innerHTML: "", focused: "", querySelector(sel) {
+    if (sel === ".u-main") return { scrollTop: 0 };
+    if (sel === ".u-tabs") return { scrollLeft: 0 };
+    const m = /^\[data-tab-ui="([^"]+)"\]$/.exec(sel);
+    if (m && this.innerHTML.indexOf('data-tab-ui="' + m[1] + '"') >= 0) return { focus: () => { this.focused = m[1]; } };
+    return null;
+  } };
   const root = { setAttribute(k, v) { attrs[k] = String(v); }, removeAttribute(k) { delete attrs[k]; }, style: { setProperty(k, v) { props[k] = v; } },
     classList: { toggle(c, on) { if (on) classes.add(c); else classes.delete(c); } } };
   let clicks = null; const inputs = {};
@@ -43,15 +49,17 @@ function page(search) {
     const re = new RegExp("<button[^>]*" + attr + '="' + (val || '[^"]*') + '"[^>]*>');
     const m = pageEl.innerHTML.match(re); if (!m) throw new Error("no button " + attr + "=" + val);
     const at = {}; m[0].replace(/([\w-]+)="([^"]*)"/g, function (_, k, v) { at[k] = v.replace(/&quot;/g, '"').replace(/&amp;/g, "&"); });
-    const b = { disabled: / disabled/.test(m[0]), getAttribute(k) { return at[k]; }, hasAttribute(k) { return k in at; }, closest() { return b; } };
+    const b = { disabled: / disabled/.test(m[0]), textContent: "Copy", getAttribute(k) { return at[k]; }, hasAttribute(k) { return k in at; }, closest() { return b; } };
     clicks({ target: b });
+    return b;
   };
+  c.key = function (key, target) { if (inputs.keydown) inputs.keydown({ key, target: target || { tagName: "BODY" }, preventDefault() { this.prevented = true; } }); };
   /* a slider or colour as the page's input/change handlers see it */
   c.input = function (attr, path, value, type) {
     const b = { value: String(value), getAttribute(k) { return k === attr ? path : null; }, hasAttribute(k) { return k === attr; }, closest() { return b; }, nextElementSibling: { textContent: "" } };
     inputs[type || "change"]({ type: type || "change", target: b });
   };
-  return { c, html: () => pageEl.innerHTML, attrs, classes, props, store, inputs };
+  return { c, html: () => pageEl.innerHTML, attrs, classes, props, store, inputs, focused: () => pageEl.focused };
 }
 
 const p = page("?mock=1&ready=1");
@@ -100,6 +108,7 @@ p.c.coreView("health"); p.c.click("data-mode", "write");
 ok(/Mode changes to write on Save/.test(p.html()), "the health mode waits for Save & Exit too");
 p.c.coreView("exit"); p.c.click("data-discard", "1");
 ok(!/u-pend/.test(p.html()) && /Discarded/.test(p.html()), "Discard drops it");
+
 
 p.c.coreView("main"); p.c.click("data-pb", "check");
 ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
@@ -209,6 +218,112 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
    redraw the page while a finger is on it (a redraw replaces the scrolling column and cancels the drag) */
 (async function () {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms || 450));
+
+/* Save must retain any staged operation which the native bridge or shared theme publisher rejects. */
+{
+  const retry = page("?mock=1&ready=1");
+  retry.c.coreView("look"); retry.c.click("data-look-style", "amber");
+  retry.c.coreView("theme");
+  const themeId = (retry.html().match(/data-look="([0-9]+)"[^>]*><b>[^<]*Dracula/) || [])[1];
+  retry.c.click("data-look", themeId);
+  retry.c.coreView("exit");
+  retry.c.MeridianTheme.publish = () => ({ ok: false, why: "fixture failure" });
+  retry.c.click("data-save", "1");
+  ok(/The theme was not published: fixture failure/.test(retry.html()) && /● 1/.test(retry.html())
+    && JSON.parse(retry.store["meridian-core-uefi"]).style === "amber",
+    "failed theme publication stays pending while independent look changes save");
+}
+{
+  const retry = page("?mock=1&ready=1");
+  retry.c.coreView("theme");
+  const themeId = (retry.html().match(/data-look="([0-9]+)"[^>]*><b>[^<]*Dracula/) || [])[1];
+  retry.c.click("data-look", themeId); retry.c.coreView("exit");
+  retry.c.MeridianTheme.publish = () => { throw new Error("fixture exception"); };
+  retry.c.click("data-save", "1");
+  ok(/The theme was not published: fixture exception/.test(retry.html()) && /● 1/.test(retry.html()),
+    "a thrown theme publisher exception is reported and the theme remains pending");
+}
+{
+  const retry = page("?mock=1&ready=1");
+  retry.c.coreView("health"); retry.c.click("data-mode", "write"); retry.c.coreView("exit");
+  const original = retry.c.MeridianCore.call;
+  retry.c.MeridianCore.call = function (method, args) {
+    if (method === "health.mode") return JSON.stringify({ ok: false, why: "fixture failure" });
+    return original(method, args);
+  };
+  retry.c.click("data-save", "1");
+  ok(/Health mode was not saved: fixture failure/.test(retry.html()) && /● 1/.test(retry.html()),
+    "failed health-mode update stays pending for retry");
+}
+
+/* Tab semantics, editor-native arrows, focus restoration and the advertised UEFI hotkeys. */
+{
+  const nav = page("?mock=1&ready=1"); nav.c.coreMode("adv"); nav.c.coreView("platform");
+  ok(/id="core-tab-device"[^>]*role="tab"[^>]*tabindex="0"[^>]*aria-controls="core-panel"[^>]*aria-selected="true"/.test(nav.html())
+    && /id="core-panel" role="tabpanel" tabindex="0" aria-labelledby="core-tab-device"/.test(nav.html()),
+    "the selected UEFI category exposes a labelled tab panel");
+  nav.c.key("ArrowRight", { tagName: "INPUT" });
+  ok(/data-tab-ui="device"[^>]*class="on"/.test(nav.html()), "arrow keys in inputs stay with the native editor");
+  nav.c.key("ArrowRight", { tagName: "TEXTAREA" });
+  nav.c.key("ArrowLeft", { tagName: "SELECT" });
+  nav.c.key("ArrowRight", { tagName: "DIV", isContentEditable: true });
+  nav.c.key("ArrowLeft", { tagName: "DIV", getAttribute(name) { return name === "role" ? "textbox" : null; } });
+  ok(/data-tab-ui="device"[^>]*class="on"/.test(nav.html()), "arrow keys in textareas, selects and editable text stay with the control");
+  nav.c.key("ArrowRight", { tagName: "BUTTON", getAttribute(name) { return name === "role" ? "tab" : null; }, hasAttribute() { return false; } });
+  ok(/data-tab-ui="device"[^>]*class="on"/.test(nav.html()), "shared sub-tabs retain their own arrow-key navigation");
+  nav.c.key("ArrowRight");
+  ok(/data-tab-ui="models"[^>]*class="on"/.test(nav.html()), "arrow keys outside editors continue category navigation");
+  nav.c.key("ArrowRight", { tagName: "BUTTON", getAttribute(name) { return name === "role" ? "tab" : null; }, hasAttribute(name) { return name === "data-tab-ui"; } });
+  ok(nav.focused() === "health", "keyboard category navigation restores focus to the selected tab");
+  nav.c.click("data-tab-ui", "apps");
+  ok(nav.focused() === "apps", "activating a category tab restores focus after redraw");
+  nav.c.key("F7");
+  ok(/EZ Mode/.test(nav.html()) && !/role="tablist"/.test(nav.html()), "F7 switches from Advanced to EZ Mode");
+  nav.c.key("F7");
+  ok(/role="tablist"/.test(nav.html()), "F7 switches back to Advanced Mode");
+  nav.c.key("F10");
+  ok(/Save &amp; Exit/.test(nav.html()), "F10 opens Save & Exit from Advanced Mode");
+  const ez = page("?mock=1&ready=1"); ez.c.key("F10");
+  ok(/Save &amp; Exit/.test(ez.html()), "F10 also opens Save & Exit from EZ Mode");
+}
+
+/* Clipboard success is reported only after a successful write; WebView fallback is tried on rejection. */
+{
+  const cp = page("?mock=1&gate=external"); cp.c.coreView("setup");
+  let copied = "";
+  cp.c.navigator.clipboard = { writeText(value) { copied = value; return Promise.resolve(); } };
+  const btn = cp.c.click("data-copy");
+  await Promise.resolve();
+  ok(btn.textContent === "Copied" && copied.length > 0, "Copy reports success after asynchronous clipboard completion");
+}
+{
+  const cp = page("?mock=1&gate=external"); cp.c.coreView("setup");
+  let added = 0, removed = 0;
+  cp.c.document.body = { appendChild(el) { added++; el.parentNode = this; }, removeChild(el) { removed++; el.parentNode = null; } };
+  cp.c.document.createElement = () => ({ style: {}, setAttribute() {}, focus() {}, select() {}, value: "" });
+  cp.c.document.execCommand = (command) => command === "copy";
+  const btn = cp.c.click("data-copy");
+  ok(btn.textContent === "Copied" && added === 1 && removed === 1, "Copy falls back to a temporary textarea and cleans it up");
+}
+{
+  const cp = page("?mock=1&gate=external"); cp.c.coreView("setup");
+  cp.c.navigator.clipboard = { writeText() { return Promise.reject(new Error("permission denied")); } };
+  cp.c.document.body = { appendChild(el) { el.parentNode = this; }, removeChild(el) { el.parentNode = null; } };
+  cp.c.document.createElement = () => ({ style: {}, setAttribute() {}, focus() {}, select() {}, value: "" });
+  cp.c.document.execCommand = () => true;
+  const btn = cp.c.click("data-copy");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  ok(btn.textContent === "Copied", "a rejected clipboard write falls back to the WebView copy path");
+}
+{
+  const cp = page("?mock=1&gate=external"); cp.c.coreView("setup");
+  cp.c.document.body = { appendChild(el) { el.parentNode = this; }, removeChild(el) { el.parentNode = null; } };
+  cp.c.document.createElement = () => ({ style: {}, setAttribute() {}, focus() {}, select() {}, value: "" });
+  cp.c.document.execCommand = () => false;
+  const btn = cp.c.click("data-copy");
+  ok(btn.textContent === "Copy unavailable", "Copy reports failure when both clipboard paths fail");
+}
+
   const security = page("?mock=1&ready=1");
   const elevCall = security.c.MeridianCore.call, elevStart = security.c.MeridianCore.start;
   let elevChecks = 0;
@@ -339,6 +454,28 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 /* Boot's model control (core-models.js): any model on any port, every change taken back from the app */
 (async function () {
   const wait = () => new Promise((r) => setTimeout(r, 450));
+  /* Network probe is potentially blocking in CoreVpn; the page must use start(), never call(). */
+  const net = page("?mock=1&ready=1");
+  const netCall = net.c.MeridianCore.call, netStart = net.c.MeridianCore.start;
+  let netCalls = 0, netStarts = 0;
+  net.c.MeridianCore.call = function (method, args) {
+    if (method === "net.probe") { netCalls++; throw new Error("net.probe must not use synchronous call"); }
+    return netCall.call(this, method, args);
+  };
+  net.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "net.probe") {
+      netStarts++;
+      setTimeout(function () { net.c[cb](JSON.stringify({ wifi: true, dns: "127.0.0.1", note: "async test" })); }, 80);
+      return "network-probe";
+    }
+    return netStart.call(this, method, args, cb);
+  };
+  net.c.coreMode("adv"); net.c.coreView("net");
+  ok(netCalls === 0 && netStarts === 1 && /Checking network/.test(net.html()), "Network starts its probe asynchronously without blocking the WebView");
+  await wait();
+  ok(netCalls === 0 && netStarts === 1 && /127\.0\.0\.1/.test(net.html()), "Network renders the asynchronous result without a duplicate probe");
+  net.c.click("data-net-refresh", "1");
+  ok(netCalls === 0 && netStarts === 2, "Run again starts a fresh asynchronous network probe");
   const m = page("?mock=1&ready=1");
   m.c.coreView("boot"); await wait(); m.c.coreView("boot");
   ok(/Model \(on the phone\)/.test(m.html()) && /Models on the phone/.test(m.html()) && /data-mdl-pick="8087"/.test(m.html()), "Boot: each port's own model, and the model folder", (m.html().match(/8087 · litert[\s\S]{0,900}/) || [""])[0]);
@@ -466,6 +603,9 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   const changed = ws.c.CoreThemeStudio.click({ getAttribute: (n) => (n === "data-ts" ? "wallpaper" : null), hasAttribute: () => false }, st);
   ok(changed === true && st.draft.name === "Wallpaper" && st.draft.seed && /#6a4cff/i.test(st.msg) && !st.draft.meridian && st.draft.colors && st.draft.colors.accent, "a tap makes the palette from the wallpaper's colour, staged (Save uses it)", JSON.stringify(st.draft).slice(0, 160));
   ok(/case "wallpaper\.colour": \{\s*if \(android\.os\.Build\.VERSION\.SDK_INT < 31\)/.test(rd("java/com/meridian/core/CoreActivity.java")) && /system_accent1_500/.test(rd("java/com/meridian/core/CoreActivity.java")), "Core reads Android 12+'s wallpaper accent, and says so on older Android");
+  const uefiCss = fs.readFileSync(K.web("core-uefi.css"), "utf8");
+  ok(uefiCss.includes("html[data-uefi] a:focus-visible") && uefiCss.includes("outline: 2px solid var(--u-a)"), "UEFI links keep a visible keyboard focus ring");
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })();
+

@@ -53,6 +53,16 @@ html[data-uefi] #page { height: 100%; display: flex; flex-direction: column; min
 .u-mode button.on { color: var(--u-bg); background: var(--u-a); }
 .u-pend { all: unset; cursor: pointer; font: 10px/1 var(--u-mono); color: var(--u-warn); border: 1px solid color-mix(in srgb, var(--u-warn) 50%, transparent); padding: 4px 6px; }
 
+/* Keyboard focus remains visible on links and controls, including UEFI-reset elements. */
+html[data-uefi] a:focus-visible,
+html[data-uefi] button:focus-visible,
+html[data-uefi] input:focus-visible,
+html[data-uefi] textarea:focus-visible,
+html[data-uefi] select:focus-visible,
+html[data-uefi] [tabindex]:focus-visible {
+  outline: 2px solid var(--u-a);
+  outline-offset: 3px;
+}
 /* ---------- the tab line and the sub-tabs ---------- */
 .u-tabs { flex: none; display: flex; flex-wrap: nowrap; gap: 0; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; overscroll-behavior-x: contain; overscroll-behavior-y: none; scrollbar-width: none; border-bottom: 1px solid var(--u-line); padding: 0 6px; margin-top: 4px; }   /* Horizontal-only tab strip: vertical gestures belong to the page, not navigation. */
 .u-tabs::-webkit-scrollbar { display: none; }
