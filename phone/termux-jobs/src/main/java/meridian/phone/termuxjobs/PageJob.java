@@ -14,7 +14,7 @@ public final class PageJob {
     /** the old MainActivity.C: one lock for all job state */
     public final Object lock = new Object();
     /** D out, E gen, F code, G done, H busy, J token, K started (a line came back) */
-    public volatile String out = "", token = "";
+    public volatile String out = "", token = "", owner = "legacy";
     public volatile int gen = 0, code = -1;
     public volatile boolean done = false, busy = false, started = false;
 
@@ -26,6 +26,11 @@ public final class PageJob {
         if (cmd != null && cmd.indexOf(0) >= 0) return "That command contains a character the shell cannot run.";
         if (cmd != null && cmd.length() > MAX_CMD) return "That command is too long to run from here.";
         return null;
+    }
+
+    /** Stable page-owner key for the optional owner-scoped bridge methods. */
+    public static boolean validOwner(String owner) {
+        return owner != null && owner.matches("[A-Za-z0-9._-]{1,48}");
     }
 
     /** q: the output the page gets, its end kept when it is long */
@@ -67,8 +72,19 @@ public final class PageJob {
 
     /* ---------------------------------------------------------------- the job's life */
 
-    /** c's start: a new generation, nothing out yet */
-    public int begin() { synchronized (lock) { gen++; done = false; out = ""; code = -1; started = false; return gen; } }
+    /** c's start: a new generation, nothing out yet; legacy callers retain the legacy owner. */
+    public int begin() { return begin("legacy"); }
+
+    /** Start a generation for a named page owner. */
+    public int begin(String owner) {
+        if (!validOwner(owner)) throw new IllegalArgumentException("owner");
+        synchronized (lock) { gen++; this.owner = owner; done = false; out = ""; code = -1; started = false; return gen; }
+    }
+
+    /** True only while this exact generation is still held by the named owner. */
+    public boolean owns(String owner, int generation) {
+        synchronized (lock) { return validOwner(owner) && this.owner.equals(owner) && gen == generation; }
+    }
 
     /** the job ends with this text and code (a refusal before the start) */
     public void end(String text, int c) { synchronized (lock) { out = text; code = c; done = true; lock.notifyAll(); } }
@@ -101,8 +117,15 @@ public final class PageJob {
 
     /** cancelJob's state step: a running job of generation g is stopped by the owner (130); whether one was running */
     public boolean stopped(int g) {
+        String current;
+        synchronized (lock) { current = owner; }
+        return stopped(g, current);
+    }
+
+    /** Owner-scoped stop: a stale page cannot cancel a later page's generation. */
+    public boolean stopped(int g, String owner) {
         synchronized (lock) {
-            if (g != gen || done) return false;
+            if (g != gen || done || !validOwner(owner) || !this.owner.equals(owner)) return false;
             out = out + "\n[stopped by you]"; code = 130; done = true; gen++; lock.notifyAll(); return true;
         }
     }
