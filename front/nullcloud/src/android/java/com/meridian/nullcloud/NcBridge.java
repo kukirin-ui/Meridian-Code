@@ -207,6 +207,7 @@ public final class NcBridge {
     public void fetch(final String id, final String url) {
         synchronized (live) { cancelled.remove(id); }
         bg(new Runnable() { public void run() {
+            if (closed) return;
             JSONObject o = new JSONObject();
             try {
                 NcNet.Page p = NcNet.get(url, a, new NcNet.ConnectionObserver() {
@@ -260,6 +261,7 @@ public final class NcBridge {
         synchronized (live) { cancelled.remove(id); }
         if (!NcNet.isLocal(endpoint)) { cb("ncLlmDone", q(id), "0", q("Only a model on this phone is allowed.")); return; }
         bg(new Runnable() { public void run() {
+            if (closed) return;
             int code = 0;
             String err = "";
             HttpURLConnection c = null;
@@ -372,6 +374,7 @@ public final class NcBridge {
         final NcBridge b = this;
         if (b.closed) return;
         b.bg(new Runnable() { public void run() {
+            if (b.closed) return;
             JSONObject o = new JSONObject();
             try {
                 String[] meta = NcPdf.meta(act, u);
