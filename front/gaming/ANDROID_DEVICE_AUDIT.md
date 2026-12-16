@@ -16,7 +16,7 @@
 
 ## Work completed
 
-1. Reworked standalone foreground-game tracking. The previous implementation queried only the last 60 seconds of UsageEvents, so a game whose single RESUMED event aged out could be treated as no longer foreground. The watcher now reconstructs active activities from a three-day bootstrap history and then consumes incremental events, retaining a resumed activity until its pause/stop event. A null UsageStats result is treated as unknown, not as a reason to undo a profile. Polling and shell work now run on a dedicated HandlerThread rather than the main looper. Device-shutdown events clear reconstructed activity state, and the polling runnable no longer reschedules itself after the watch preference is disabled.
+1. Reworked standalone foreground-game tracking. The previous implementation queried only the last 60 seconds of UsageEvents, so a game whose single RESUMED event aged out could be treated as no longer foreground. The watcher now reconstructs active activities from a three-day bootstrap history and then consumes incremental events, retaining a resumed activity until its pause/stop event. A null UsageStats result is treated as unknown, not as a reason to undo a profile. Polling and shell work now run on a dedicated HandlerThread rather than the main looper. Device-shutdown events clear reconstructed activity state, and the polling runnable no longer reschedules itself after the watch preference is disabled. A game is marked current only after its profile apply pass succeeds; transient failures are retried on the next poll.
 2. Added restart reconciliation for saved game profiles. The watcher compares the persisted active package with the observed foreground package and the current profile. If a previous profile must be restored but Android access is unavailable, the original owner-settings snapshot is retained and a different profile is not applied over it.
 3. Added explicit `displaySet` and `dndSet` markers for new profile snapshots. Restoration checks required access and the result of Settings.System writes before deleting the snapshot. Legacy snapshots without markers retain conservative compatibility behavior.
 4. Hardened the Gaming speed-test lifecycle. A cancelled run cannot publish a stale result, and a second run cannot overlap a worker whose blocking HTTP request has not returned. The worker is interrupted as a best effort, but the shared HTTP implementation still lacks a reliable disconnect/cancellation API.
@@ -83,6 +83,7 @@ The isolated helper harness validates the new pure-Java state logic only. It doe
 - A speed-test stop invalidates the result and blocks overlap, but cannot forcibly disconnect the shared HTTP request until the owning station adds cancellation.
 - The live FPS parser defects belong to the shared `hardware/game-bubble` owner and are recorded for Agent 11; this agent did not modify that station.
 - Physical device permission, lifecycle, FPS and thermal behavior remains unverified.
+- The profile-apply retry path is covered by the station's source-level regression check; it still needs Android permission and service validation.
 
 ## Branch and review
 
