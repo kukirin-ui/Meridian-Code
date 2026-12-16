@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -323,10 +323,24 @@
     }
     return false;
   }
+  function requestPortsState() {
+    if (portsStatePending) return;
+    portsStatePending = true;
+    start("ports.state", {}, function (r) {
+      portsStatePending = false;
+      if (r && r.ports) { portsState = r; portsStateAt = Date.now(); portsStateError = ""; }
+      else { portsStateError = (r && r.why) || "no answer"; }
+      if (panel === "boot") draw();
+    });
+  }
   function drawBoot() {
     if (!bridge()) return disconnected();
-    var s = call("ports.state", {});
-    if (!s || !s.ports) return TW().empty("No answer", (s && s.why) || "");
+    if (!portsState || !portsState.ports) {
+      requestPortsState();
+      return TW().empty("Checking model ports", portsStateError || "Core is checking the local model servers.");
+    }
+    if (!portsStatePending && Date.now() - portsStateAt > 5000) requestPortsState();
+    var s = portsState;
     var dl = call("ports.progress", {}), progress = dl && dl.progress ? dl.progress : {};
     if (!fetchWatch && Object.keys(progress).length) fetchWatch = setInterval(function () { if (panel !== "boot") { stopFetchWatch(); return; } draw(); }, 1000);
     var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
@@ -985,7 +999,7 @@
     if (b.hasAttribute("data-defaults")) { Object.keys(DEF).forEach(function (key) { if (String(look[key]) !== String(DEF[key])) pend["look." + key] = DEF[key]; else delete pend["look." + key]; }); applyLook(); draw(); return; }
     if (b.hasAttribute("data-ports")) {
       var pop = at("data-ports");
-      if (pop === "refresh") { note = ""; if (fitOn === null) fitAsk = false; draw(); return; }
+      if (pop === "refresh") { note = ""; portsStateAt = 0; if (fitOn === null) fitAsk = false; draw(); return; }
       if (pop === "fit") {
         var next = fitOn === false ? "on" : "off";
         note = next === "off" ? "turning Fit off…" : "turning Fit on…"; draw();
