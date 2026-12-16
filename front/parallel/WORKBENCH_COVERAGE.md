@@ -55,7 +55,7 @@ front/parallel/test/fixerundostate-test.js checks the rollback state transition 
 ## Validation boundary
 
 - Source-level inspection performed against the working branch and integration-audited.
-- Ran `node --check` on the committed rollback regression test: passed. Ran the committed test script in a temporary local harness containing the exact `dgUndo` function extracted from the branch: all eight assertions passed.
+- Ran `node --check` on the committed rollback regression test: passed. Ran the committed test script in a temporary local fixture using the exact `dgUndo` function and Undo-rendering condition extracted from the branch: all 13 assertions passed.
 - Checked all 110 normal `include` + `www` asset mappings in `assets.json` against the repository tree: all 110 target paths exist. The `lazy` entry intentionally maps a script name to its HTML loader and is not a direct file path.
-- The full Node station runner was not run: this execution environment has no checkout of Meridian-Code, and the Agent 08 Gazda archive was not present in the mounted files. No hosted CI is used or required by this task.
+- The full Node station runner was not run: a local Git checkout could not be obtained because this container has no DNS/network access to GitHub, and the supplied `Gazda` source archive was not present (only the Agent 08 instruction file was mounted). The focused test ran against a temporary fixture; this is not a substitute for the full station runner. No hosted CI was requested or relied upon.
 - Android/WebView and Termux hardware validation was not run because no Android device runtime is attached to this execution environment.
