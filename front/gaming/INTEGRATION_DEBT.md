@@ -32,3 +32,11 @@ This register contains issues found while auditing Gaming that belong to shared 
 - **Owner:** Agent 11 integration review; Core implementation remains with the Core agent.
 - **Evidence:** Core has its own `GameWatch` in `core/work`; Gaming's standalone `ProfileWatchService` is separate. Gaming's connected-mode test asserts that its own watcher is turned off when Core is present.
 - **Requested work:** Preserve a single active watcher in connected mode and test profile restoration across Core/Gaming lifecycle transitions. Agent 05 did not modify Core.
+
+## G-INT-03 — Treat unreadable thermal sensors as unknown, not 0 °C
+
+- **Owner:** `hardware/bench` (shared hardware phase; Agent 11 to assign the station owner).
+- **Evidence:** `GamingBench.tooHot(float heatC)` initializes `hottest = 0`, reads `thermalZones()`, and resets `hottest = 0` on an exception. `thermalZones()` also returns an empty array when `/sys/class/thermal` is missing/unreadable, and individual zones with missing or malformed temperature values are skipped or parsed as 0.
+- **Impact:** A failed or unavailable temperature read is indistinguishable from a genuine 0 °C reading. Since the stop condition is `hottest >= heatC`, a benchmark can continue under a configured heat limit when the thermal state is actually unknown. This is fail-open thermal protection.
+- **Requested work:** Model thermal state explicitly as known / unknown; do not convert an empty, failed, malformed, or unreadable sensor set to 0 °C. Define and test the policy for unknown temperature (recommended: refuse or abort a heat-limited benchmark unless a trustworthy temperature source is available). Add tests for empty zones, read exceptions, malformed values, and a valid temperature below/at/above the threshold.
+- **Boundary:** Agent 05 only inspected and recorded this issue. No file under `hardware/bench` was changed in the Gaming audit.

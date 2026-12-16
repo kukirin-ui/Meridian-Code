@@ -94,3 +94,65 @@ The isolated helper harness validates the new pure-Java state logic only. It doe
 ## Final status
 
 **PASS WITH LIMITATIONS** — Gaming-owned source changes and documentation are committed on the task branch. Full repository tests, APK build and device validation remain outstanding for the reasons above.
+
+---
+
+## Final post-merge Android audit — 2026-12-16
+
+### Repository state
+
+- PR #40 is **merged** into `integration-audited`.
+- Merge commit: `b2f91bcba47cfdbb166a33f4ed5bf63be36365ad`.
+- This audit inspected the merged source at that commit. It did not modify any shared `hardware/*` implementation.
+- A follow-up documentation-only branch records this audit and the requested shared debt item.
+
+### Component review
+
+| Area | Source review result | Acceptance |
+|---|---|---|
+| `GamingShell` / `GamingPhone` | `GamingShell.attach()` installs `MeridianPhone` and `MeridianGames`; `activityResult()` forwards the benchmark-card picker result; `destroy()` calls `phone.stop()`. | Partial: bridge wiring is present, but shutdown does not stop every owned worker (see lifecycle findings). |
+| Game discovery | `GameScan.games()` queries launcher activities, de-duplicates package names, excludes Gaming itself, safely quotes JSON strings, and reports Android game category/flag plus system-app metadata. Manifest package-visibility query includes MAIN/LAUNCHER. Frontend adds known-game/publisher heuristics. | Source-reviewed; physical package-visibility behavior and actual device results untested. This is launcher-visible discovery, not a complete installed-app inventory. |
+| Profile watcher | Foreground service, dedicated `HandlerThread`, bounded UsageEvents bootstrap plus incremental cursor, shutdown reset, 20-second poll, and no repost after `watch_on=false`. | Source-reviewed; Android runtime lifecycle and Usage Access behavior untested. |
+| Profile persistence / Core watcher | Saved owner settings survive watcher restart; restore is attempted before switching profiles; permission-denied restore preserves the snapshot; profile apply failures remain retryable. Frontend regression test asserts connected Core disables Gaming's standalone watcher. | Source-reviewed; Core/Gaming process transitions and real Settings/DND/Game Mode restoration untested. |
+| Benchmark bridge | Native CPU/RAM benchmark starts on a worker, clamps duration to 1–60 seconds, exposes status and abort, and returns result data. GPU benchmark remains in WebView. | Partial: explicit abort works while the page is alive, but `GamingPhone.stop()` does not call `benchNativeAbort()`; Activity destruction can leave the benchmark running. G-INT-03 remains open in the shared owner. |
+| Tuning permissions / confirmation | Tuning checks the capability level with `accOk()`; mutating operations pass through typed Core operations and an `askOp()` confirmation sheet showing the operation and arguments. Read-only controls are separately marked. | Source-reviewed; real Core/Shizuku/root grants and refusals require device validation. |
+| Isolate permissions / confirmation | Isolate is disabled unless Core is available and at least one app is selected; execution and watch operations go through Core typed operations and refusal results are surfaced. | **Gap:** the `Isolate now` click handler calls `iso.run` directly; unlike tuning, it does not show a final confirmation sheet describing the apps that will be force-stopped. This is a Gaming frontend follow-up, not a shared-hardware change. |
+| Overlay | Manifest declares `SYSTEM_ALERT_WINDOW`; profile watcher checks `Settings.canDrawOverlays()` before requesting bubble display. Bubble service removes its polling callback and views on hide/destroy. | Partial: overlay permission revocation races, actual WindowManager behavior, and service survival on modern Android need device validation. A currently running FPS probe thread is not explicitly cancelled when the bubble is hidden. Shared owner was not modified. |
+| Background work / resource release | Profile watcher removes callbacks and quits its HandlerThread; bubble removes its scheduled tick and attached views; speed test invalidates stale results and blocks overlapping workers. | **Gap:** `GamingPhone.stop()` only calls `stopSpeed()`. Benchmark work is not aborted on Activity destruction. Save-card and release-download threads are not tracked/cancelled and may retain Activity/WebView references until their I/O returns. |
+| Java API compatibility | Source uses Java lambdas and Android APIs including UsageEvents, foreground-service APIs, Settings access and overlay APIs. Manifest declares special-use foreground service metadata and package visibility. | **Not certified:** no Android compile against the repository's configured compileSdk/minSdk was possible in this environment. |
+| Java and station tests | Existing pure-Java tests and station test sources were inspected. The previous 22-method / 43-assertion local harness result remains historical evidence only. | **Not rerun:** see validation block below. |
+
+### Shared integration debt: G-INT-03
+
+`hardware/bench/GamingBench.tooHot(float heatC)` initializes `hottest` to 0 °C and also resets it to 0 °C when thermal-zone reading throws. An empty/unreadable thermal-zone set can therefore be interpreted as a cool device, allowing a heat-limited benchmark to continue. This is fail-open behavior.
+
+- Owner: `hardware/bench`, for the shared hardware phase / Agent 11 assignment.
+- Required direction: represent thermal readings as known or unknown; never turn missing, malformed, or failed readings into 0 °C; define a safe unknown-temperature policy and test empty, unreadable, malformed, below-limit, at-limit and above-limit cases.
+- Agent 05 made no changes under `hardware/bench`. The item is recorded in `front/gaming/INTEGRATION_DEBT.md`.
+
+### Tests and environment
+
+The following repository commands were **not run**:
+
+- `gradle :front:gaming:test` — Gradle is not installed in the available execution environment.
+- `node tools/check/test_stations.js front/gaming` — the repository checkout and `tools/check/testkit.js` are not mounted; the station runner cannot execute from isolated file snippets.
+- `node tools/check/pageload.js --check gaming` — repository checkout and required shared web assets are unavailable.
+- `sh tools/build/build-app.sh gaming` — no Android SDK / build-tools (AAPT2, D8) or `ANDROID_HOME` is installed.
+- Android device tests — no ADB executable or connected device is available.
+- Hosted CI — intentionally not triggered, per the no-CI-minutes instruction.
+
+A direct `git clone` attempt was blocked because this environment cannot resolve `github.com`. Java 21 and Node 22 are present, but their presence does not substitute for the missing repository checkout, Gradle, or Android SDK. No repository Java or station test is claimed as passed in this final audit.
+
+### Device-only validation still required
+
+1. Install the merged Gaming APK on supported Android versions; verify launcher visibility and GameScan results against installed games and apps with/without Android game metadata.
+2. Grant/revoke Usage Access, Modify System Settings, DND access and overlay access while the watcher is running; verify the UI state, restore-pending behavior and notification/service lifecycle.
+3. Exercise watcher start/stop, process death, service recreation, device reboot, game transitions, multi-window and Core reconnect; verify no duplicate watcher and exact owner-setting restoration.
+4. Start CPU/RAM benchmark, abort it, destroy the Activity and verify worker shutdown; repeat with thermal sensor access unavailable.
+5. Exercise overlay show/hide, permission revocation, app transition and service destruction; verify no attached views or continuing probe work.
+6. Verify Tuning through each supported capability level and confirm every write/reset requires explicit user confirmation; add a final Isolate confirmation before force-stop operations.
+7. Validate FPS only with supported privileged sources and known game/render paths; do not treat display refresh rate as FPS.
+
+### Final status
+
+**BLOCKED — not ready for final acceptance.** PR #40 is merged and the source-level behavior described above is present, but actual repository Java/station tests and Android compilation could not be executed here. The audit also found Gaming-owned worker-lifecycle gaps and a missing final Isolate confirmation. G-INT-03 is recorded for the shared hardware phase and was not changed by Agent 05.
