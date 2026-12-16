@@ -51,12 +51,51 @@ public final class Json {
         if (s.startsWith("true", i[0])) { i[0] += 4; return Boolean.TRUE; }
         if (s.startsWith("false", i[0])) { i[0] += 5; return Boolean.FALSE; }
         if (s.startsWith("null", i[0])) { i[0] += 4; return null; }
-        int b = i[0];
-        if (i[0] < s.length() && s.charAt(i[0]) == '-') i[0]++;
-        while (i[0] < s.length() && "0123456789.eE+-".indexOf(s.charAt(i[0])) >= 0) i[0]++;
-        if (b == i[0]) throw new IllegalArgumentException("unexpected " + c + " at " + b);
-        try { return Double.valueOf(s.substring(b, i[0])); } catch (NumberFormatException e) { throw new IllegalArgumentException("bad number at " + b); }
+        if (c == '-' || (c >= '0' && c <= '9')) return number(s, i);
+        throw new IllegalArgumentException("unexpected " + c + " at " + i[0]);
     }
+    private static Double number(String s, int[] i) {
+        int start = i[0];
+        if (s.charAt(i[0]) == '-') i[0]++;
+        if (i[0] >= s.length()) throw new IllegalArgumentException("bad number at " + start);
+        char first = s.charAt(i[0]);
+        if (first == '0') {
+            i[0]++;
+            if (i[0] < s.length() && s.charAt(i[0]) >= '0' && s.charAt(i[0]) <= '9')
+                throw new IllegalArgumentException("leading zero at " + start);
+        } else if (first >= '1' && first <= '9') {
+            while (i[0] < s.length() && s.charAt(i[0]) >= '0' && s.charAt(i[0]) <= '9') i[0]++;
+        } else throw new IllegalArgumentException("bad number at " + start);
+        if (i[0] < s.length() && s.charAt(i[0]) == '.') {
+            i[0]++;
+            int fraction = i[0];
+            while (i[0] < s.length() && s.charAt(i[0]) >= '0' && s.charAt(i[0]) <= '9') i[0]++;
+            if (fraction == i[0]) throw new IllegalArgumentException("fraction digit expected at " + start);
+        }
+        if (i[0] < s.length() && (s.charAt(i[0]) == 'e' || s.charAt(i[0]) == 'E')) {
+            i[0]++;
+            if (i[0] < s.length() && (s.charAt(i[0]) == '+' || s.charAt(i[0]) == '-')) i[0]++;
+            int exponent = i[0];
+            while (i[0] < s.length() && s.charAt(i[0]) >= '0' && s.charAt(i[0]) <= '9') i[0]++;
+            if (exponent == i[0]) throw new IllegalArgumentException("exponent digit expected at " + start);
+        }
+        try {
+            String token = s.substring(start, i[0]);
+            double value = Double.parseDouble(token);
+            if (Double.isInfinite(value)) throw new IllegalArgumentException("number out of range at " + start);
+            if (value == 0.0) {
+                int end = token.length();
+                int exponent = Math.max(token.indexOf('e'), token.indexOf('E'));
+                if (exponent >= 0) end = exponent;
+                for (int j = 0; j < end; j++) if (token.charAt(j) >= '1' && token.charAt(j) <= '9')
+                    throw new IllegalArgumentException("number underflow at " + start);
+            }
+            return value;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("bad number at " + start);
+        }
+    }
+
     private static String str(String s, int[] i) {
         StringBuilder o = new StringBuilder(); i[0]++;
         while (i[0] < s.length()) {
@@ -94,6 +133,7 @@ public final class Json {
         if (v instanceof Number) {
             double d = ((Number) v).doubleValue();
             if (Double.isNaN(d) || Double.isInfinite(d)) b.append("null");
+            else if (d == 0.0 && Double.doubleToRawLongBits(d) == Long.MIN_VALUE) b.append("-0");
             else if (d == Math.rint(d) && Math.abs(d) < 9e15) b.append((long) d);   /* counts, lines and times stay whole numbers */
             else b.append(d);
             return;
