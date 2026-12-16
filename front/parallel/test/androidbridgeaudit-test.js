@@ -54,4 +54,6 @@ check(pdf.includes('o.optString("head"') && pdf.includes('o.optString("footer"')
 check(pdf.includes("paint.breakText") && pdf.includes("canvas.drawText") && pdf.includes("document.writeTo(out)"),
   "PDF text wraps to the page width and Android writes the PDF structure");
 
+check(pdf.includes('o.optJSONArray("notes")') && /notes\.optString\(i\)/.test(pdf),
+  "PDF export renders each note entry instead of serializing the JSON array");
 console.log(checks + " Parallel Android bridge audit checks passed");
