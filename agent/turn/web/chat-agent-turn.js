@@ -707,6 +707,11 @@ function coreAnswerOnce(req, who, cfg, lm) {
       if (settled) return;
       if (!id) { settle({ ok: false, message: (r && r.err) || "Meridian Core did not take the request." }); return; }
       settle(coreResult(jobRecord(r)));
+    }).catch(function () {
+      /* A rejected wait must settle the outer Promise too; otherwise sendMessage stays busy forever. */
+      if (settled) return;
+      if (id) { try { MeridianWork.cancel(id); } catch (e) {} }
+      settle({ ok: false, message: "Meridian Core request failed or timed out." });
     });
   });
 }
