@@ -345,13 +345,13 @@ public final class GameBubbleService extends Service {
     }
 
     /** FrameCompleted is selected by the actual gfxinfo header, not a fixed column. */
-    private static Double frameStats(String target) {
-        String out = ShellRun.run(4, "gfx.frames", new String[] { target }, "dumpsys gfxinfo " + target + " framestats");
+    private static Double frameStats(String target, ShellRun.Cancellation cancellation) {
+        String out = ShellRun.run(4, "gfx.frames", new String[] { target }, "dumpsys gfxinfo " + target + " framestats", cancellation);
         return FrameStatsParser.fps(out);
     }
 
-    private static Double gfxInfo(String target) {
-        String out = ShellRun.run(4, "gfx.info", new String[] { target }, "dumpsys gfxinfo ".concat(target));
+    private static Double gfxInfo(String target, ShellRun.Cancellation cancellation) {
+        String out = ShellRun.run(4, "gfx.info", new String[] { target }, "dumpsys gfxinfo ".concat(target), cancellation);
         if (out == null) return null;
         Matcher m = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*frames/s").matcher(out);
         if (!m.find()) return null;
@@ -359,8 +359,8 @@ public final class GameBubbleService extends Service {
         catch (Exception e) { return null; }
     }
 
-    private static Double surfaceFlinger(String target) {
-        String out = ShellRun.run(5, "sf.timestats", new String[0], "dumpsys SurfaceFlinger --timestats");
+    private static Double surfaceFlinger(String target, ShellRun.Cancellation cancellation) {
+        String out = ShellRun.run(5, "sf.timestats", new String[0], "dumpsys SurfaceFlinger --timestats", cancellation);
         if (out == null) return null;
         int i = out.indexOf(target);
         if (i < 0) i = 0;
