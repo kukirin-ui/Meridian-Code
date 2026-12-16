@@ -1196,8 +1196,9 @@ async function getSource() {
     /* 3.0.00: the Studio's fetcher first (any size, the page's own charset); a PDF goes through the reader's fetcher */
     const sf = window.NcStudio ? NcStudio.fetch(m[0]) : null;
     let r = sf ? await sf : null;
-    if (r && r.status >= 200 && r.status < 400 && !/pdf/.test(r.type || "") && r.kind !== "pdf") r = { status: r.status, url: r.url, kind: "html", html: r.text, truncated: !!r.truncated };
-    else r = await fetchPage(m[0]);
+    if (!r) r = await fetchPage(m[0]);
+    else if (r.status >= 200 && r.status < 400 && (/pdf/.test(r.type || "") || r.kind === "pdf")) r = await fetchPage(m[0]);
+    else if (r.status >= 200 && r.status < 400) r = { status: r.status, url: r.url, kind: "html", html: r.text, truncated: !!r.truncated };
     if (!r || r.status === 0 || r.error && !r.text && !r.html && !r.truncated) return { ok: false, error: t("e_net") + ((r && r.error) || "offline") };
     if (r.status >= 400) return { ok: false, error: t("e_net") + "HTTP " + r.status };
     if (r.kind === "pdf" || /pdf/.test(r.type || "")) {
