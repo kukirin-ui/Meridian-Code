@@ -70,6 +70,24 @@ public class NamespaceTest {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    @Test public void sincePreservesThe500RowPageBoundary() throws Exception {
+        try (PyDb db = new PyDb()) {
+            AtomicLong tick = new AtomicLong(100);
+            Namespace n = new Namespace(db, "data", tick::incrementAndGet, null, null);
+            for (int i = 0; i < Namespace.SINCE_ROWS; i++) n.call("put", "bulk", "k" + i, "v", null);
+            String first = (String) n.call("since", "bulk", "", null, null).get("v");
+            Map<String, Object> page = (Map<String, Object>) Json.parse(first);
+            assertEquals(Namespace.SINCE_ROWS, ((List<Object>) page.get("rows")).size());
+            assertEquals(false, page.get("more"));
+            n.call("put", "bulk", "last", "v", null);
+            String next = (String) n.call("since", "bulk", (String) page.get("next"), null, null).get("v");
+            Map<String, Object> tail = (Map<String, Object>) Json.parse(next);
+            assertEquals(1, ((List<Object>) tail.get("rows")).size());
+            assertEquals(false, tail.get("more"));
+        }
+    }
+
     @Test public void addKeepsTheNewestAndReportsWhatItDrops() throws Exception {
         try (PyDb db = new PyDb()) {
             AtomicLong t = new AtomicLong(100);
