@@ -3035,17 +3035,20 @@ function benchCanonical(o) {
 }
 function benchProbeSnap() {
   /* Use live(): Core's fresh tlm.phone reading wins; PhoneRead is fallback only when Core is absent/stale. */
-  const p = live() || {};
+  let p = {};
+  try { p = live() || {}; } catch (e) { return { temp: null, clock: null, heat: p }; }
   let temp = null, clock = 0, cn = 0;
   /* Guard against the hottest reported zone; averaging zones can hide a single hot component. */
-  (p.zones || []).forEach(function (z) {
-    const t = Number(z.temp);
+  const zones = Array.isArray(p.zones) ? p.zones : [];
+  zones.forEach(function (z) {
+    const t = Number(z && z.temp);
     if (Number.isFinite(t) && t > 0) temp = temp == null ? t : Math.max(temp, t);
   });
-  const clocks = p.clocks && p.clocks.length ? p.clocks : (p.coresLive || []);
+  const clocks = Array.isArray(p.clocks) && p.clocks.length ? p.clocks : (Array.isArray(p.coresLive) ? p.coresLive : []);
   clocks.forEach(function (c) {
-    const hz = Number(c.hz || c.cur || c);
-    if (hz > 1000) { clock += hz / 1000; cn++; } else if (hz > 0) { clock += hz; cn++; }
+    const hz = Number(c && (c.hz || c.cur || c));
+    if (Number.isFinite(hz) && hz > 1000) { clock += hz / 1000; cn++; }
+    else if (Number.isFinite(hz) && hz > 0) { clock += hz; cn++; }
   });
   return { temp: temp, clock: cn ? clock / cn : null, heat: p };
 }
