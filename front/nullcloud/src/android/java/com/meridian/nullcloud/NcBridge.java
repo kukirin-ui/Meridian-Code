@@ -73,7 +73,10 @@ public final class NcBridge {
                 }
             };
             IntentFilter f = new IntentFilter(JOB_ACTION);
-            if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(jobReceiver, f, 4); else a.registerReceiver(jobReceiver, f);
+            if (Build.VERSION.SDK_INT >= 33)
+                a.registerReceiver(jobReceiver, f, "com.meridian.permission.FAMILY_RUN", null, 4);
+            else
+                a.registerReceiver(jobReceiver, f, "com.meridian.permission.FAMILY_RUN", null);
             receiverRegistered = true;
         } catch (Throwable ignored) { }
     }
