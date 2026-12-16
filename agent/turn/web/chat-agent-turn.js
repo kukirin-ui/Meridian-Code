@@ -281,7 +281,8 @@ function roomBrief(seat, small) {
 function classifyRoleModel() { const m = roleModel("helper"); return m && pipeState().up.helper === m.id ? m : null; }
 function formatRoleModel() { const m = roleModel("judge"); return m && pipeState().up.judge === m.id ? m : null; }
 function roleCompletion(port, model, system, user, maxTokens, timeoutMs) {
-  if (!model || !window.MeridianJobs) return Promise.resolve(null);
+  port = Number(port);
+  if (!model || !window.MeridianJobs || !Number.isInteger(port) || port < 1024 || port > 65535) return Promise.resolve(null);
   /* Chat owns these seats, so the address stays the one the caller already chose; MeridianJobs only starts and waits. */
   const url = "http://127.0.0.1:" + port + "/v1/chat/completions";
   const body = { model: model.name || "local", messages: [{ role: "system", content: system }, { role: "user", content: String(user || "").slice(0, ROLE_CALL_MAX_CHARS) }], stream: false, temperature: 0, max_tokens: maxTokens || 160, reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } };
