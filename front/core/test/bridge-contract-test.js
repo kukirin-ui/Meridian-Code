@@ -146,6 +146,7 @@ for (const file of corePageFiles) {
 const nativeRoutes = new Set([...source.matchAll(/case\s+"([^"]+)"\s*:/g)].map((match) => match[1]));
 for (const method of [...directCalls, ...directStarts]) assert(nativeRoutes.has(method), "Core page method has no native route: " + method);
 const longRoutes = section("    static boolean isLong(String m)", "    private final class Bridge");
+assert(longRoutes.includes('"net.probe".equals(m)'), "network probe must use the asynchronous worker bridge");
 for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'), "Core page start target is not classified long-running: " + method);
 assert(directCalls.size >= 27 && directStarts.size >= 20, "Core bridge inventory must include the complete literal page call/start surface");
 
