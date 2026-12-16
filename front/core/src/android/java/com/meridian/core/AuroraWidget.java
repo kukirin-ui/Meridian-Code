@@ -13,7 +13,7 @@ import meridian.bus.ports.Ports;
 
 /**
  * Core's home-screen widget (M6): "Ask Aurora" (opens her window where she lives, AuroraOpen), the phone's temperature
- * (hardware/battery BatteryTemp) and the main model's state (care/health PortProbe on 8080), in plain words from
+ * (hardware/battery BatteryTemp) and the main model's state (care/health PortProbe on the generated main-model port), in plain words from
  * care/health Glance. Android refreshes it every 30 minutes and a tap on it refreshes it; the readings are taken off the
  * main thread.
  */
