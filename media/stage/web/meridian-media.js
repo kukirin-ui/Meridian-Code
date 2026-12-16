@@ -229,6 +229,11 @@
     if (kind === "svg" || kind === "svg-bad") return "Tool: MeridianSandbox.run. The checker looks for one svg and no script.";
     return "Not JavaScript or SVG, so it was not checked.";
   }
+  function cancelJob(id) {
+    var J = W.MeridianJobs;
+    if (!id || !J || typeof J.cancel !== "function") return false;
+    try { J.cancel(String(id)); return true; } catch (e) { return false; }
+  }
   function coreAsk(user, system, onRunning, onStart, onEnd) {
     var J = W.MeridianJobs;
     if (!J || typeof J.model !== "function") return Promise.resolve({ ok: false, why: "Core is not in this page" });
@@ -469,7 +474,7 @@
     h += '<div class="tools" data-media-demos>' + DEMOS.map(function (d) { return '<button type="button" class="ghost" data-media-demo="' + d.name + '">' + d.name + "</button>"; }).join("") + "</div>";
     h += '<div class="tools">' + KINDS.map(function (k) { return '<button type="button" class="ghost" data-media-kind="' + k + '">' + NAMES[k] + "</button>"; }).join("") + "</div>";
     h += '<textarea data-media-ask rows="3" placeholder="red circle, a spinning box, 220 Hz, or the task they gave you" aria-label="The task"></textarea>';
-    h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><button type="button" class="ghost" data-media-diagram="1">Diagram</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
+    h += '<div class="tools"><button type="button" class="btn" data-media-go="1">Solve</button><button type="button" class="ghost" data-media-stop="1" hidden>Stop</button><button type="button" class="ghost" data-media-play="1">Play the tone</button><button type="button" class="ghost" data-media-join="1" aria-pressed="false">With sound</button><button type="button" class="ghost" data-media-diagram="1">Diagram</button><label class="ghost">Open<input data-media-file type="file" accept="image/*,video/*,audio/wav,.obj" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>';
     h += '<textarea data-media-q rows="2" placeholder="Ask about the picture, the light, the edit" aria-label="A question"></textarea>';
     h += '<div class="tools"><button type="button" class="ghost" data-media-question="1">Ask</button></div><p data-media-answer></p>';
     h += '<i class="phbar" data-media-bar style="height:4px;border-radius:2px;background:rgba(127,127,127,.25);overflow:hidden;display:block;margin:8px 0"><b data-media-pct style="display:block;height:100%;width:0%;background:currentColor;opacity:.6"></b></i>';
@@ -622,6 +627,7 @@
     });
     Array.prototype.forEach.call(box.querySelectorAll("[data-media-demo]"), function (b) {
       b.onclick = function () {
+        if (activeRun) return;
         var name = b.getAttribute("data-media-demo"), d = null, i, R = W.MeridianRender, join = box.querySelector("[data-media-join]");
         for (i = 0; i < DEMOS.length; i++) if (DEMOS[i].name === name) d = DEMOS[i];
         if (!d || !R || typeof R.render !== "function") return;
@@ -637,13 +643,57 @@
         show(box, pic);
       };
     });
-    var seq = 0;
+    var seq = 0, activeRun = null;
+    var stopButton = box.querySelector("[data-media-stop]");
+    function updateStop() {
+      if (!stopButton) return;
+      var visible = !!(activeRun && (activeRun.waitingForModel || activeRun.jobId));
+      stopButton.hidden = !visible;
+      stopButton.disabled = !!(activeRun && activeRun.cancelled);
+      stopButton.textContent = activeRun && activeRun.cancelled ? "Stopping…" : "Stop";
+    }
+    function beginRun() {
+      if (activeRun) return null;
+      activeRun = { jobId: null, cancelled: false, waitingForModel: true };
+      updateStop();
+      return activeRun;
+    }
+    function onJobStart(run, id) {
+      if (activeRun !== run || run.cancelled) { cancelJob(id); return; }
+      run.waitingForModel = false;
+      run.jobId = id;
+      updateStop();
+    }
+    function onJobEnd(run, id) {
+      if (run.jobId === id) run.jobId = null;
+      run.waitingForModel = false;
+      updateStop();
+    }
+    function finishRun(run) {
+      if (activeRun === run) activeRun = null;
+      updateStop();
+    }
+    if (stopButton) stopButton.onclick = function () {
+      if (!activeRun || activeRun.cancelled) return;
+      activeRun.cancelled = true;
+      if (activeRun.jobId) cancelJob(activeRun.jobId);
+      updateStop();
+      var note = box.querySelector("[data-media-note]");
+      if (note) note.textContent = "Stopping the active Core media job…";
+    };
     var go = box.querySelector("[data-media-go]");
     if (go) go.onclick = function () {
+      var run = beginRun();
+      if (!run) return;
       var n = ++seq, ask = (box.querySelector("[data-media-ask]") || {}).value || "", note = box.querySelector("[data-media-note]");
       if (note) note.textContent = "Working.";
       showWork(box, [{ pct: 15, line: "Task. Kind " + (NAMES[kind] || kind) + "." }]);
-      solve(kind, ask, { work: function (row, log) { showWork(box, log); } }).then(function (r) { if (n === seq) show(box, r); });
+      solve(kind, ask, {
+        work: function (row, log) { showWork(box, log); },
+        cancelled: function () { return run.cancelled; },
+        onJobStart: function (id) { onJobStart(run, id); },
+        onJobEnd: function (id) { onJobEnd(run, id); }
+      }).then(function (r) { if (activeRun !== run) return; finishRun(run); if (n === seq) show(box, r); });
     };
     var play = box.querySelector("[data-media-play]");
     if (play) play.onclick = function () {
@@ -660,6 +710,7 @@
     if (join) join.onclick = function () { box.__join = !box.__join; join.setAttribute("aria-pressed", box.__join ? "true" : "false"); if (box.__media) show(box, box.__media); };
     var file = box.querySelector("[data-media-file]");
     if (file) file.onchange = function () {
+      if (activeRun) return;
       var f = file.files && file.files[0]; if (!f) return;
       showWork(box, [{ pct: 10, line: "Reading " + f.name + "." }]);
       var reader = new W.FileReader();
@@ -668,9 +719,18 @@
     };
     var question = box.querySelector("[data-media-question]");
     if (question) question.onclick = function () {
+      var run = beginRun();
+      if (!run) return;
       var q = (box.querySelector("[data-media-q]") || {}).value || "", ans = box.querySelector("[data-media-answer]");
       if (ans) ans.textContent = "Asking.";
-      ask(photoLine(box.__photo) + q, { work: function (row, log) { showWork(box, log); } }).then(function (r) {
+      ask(photoLine(box.__photo) + q, {
+        work: function (row, log) { showWork(box, log); },
+        cancelled: function () { return run.cancelled; },
+        onJobStart: function (id) { onJobStart(run, id); },
+        onJobEnd: function (id) { onJobEnd(run, id); }
+      }).then(function (r) {
+        if (activeRun !== run) return;
+        finishRun(run);
         if (!ans) return;
         if (!r || !r.ok) { ans.textContent = r && r.why ? r.why : "No answer."; return; }
         ans.textContent = (r.skill ? r.skill.id + " · " + r.skill.title + "\n" : "") + r.answer;
@@ -685,5 +745,5 @@
     };
   }
 
-  W.MeridianMedia = { make: make, solve: solve, ask: ask, skillFor: skillFor, ready: function () { return DEMOS; }, colourOf: colourOf, photoLine: photoLine, openFile: openFile, html: html, wire: wire, KINDS: KINDS };
+  W.MeridianMedia = { make: make, solve: solve, ask: ask, cancel: cancelJob, skillFor: skillFor, ready: function () { return DEMOS; }, colourOf: colourOf, photoLine: photoLine, openFile: openFile, html: html, wire: wire, KINDS: KINDS };
 })(typeof window === "undefined" ? globalThis : window);
