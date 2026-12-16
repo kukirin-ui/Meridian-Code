@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicBoolean;
 import meridian.front.shell.Page;
 import meridian.phone.termuxjobs.TermuxBridge;
@@ -29,6 +30,7 @@ public final class FilesBridge implements AutoCloseable {
     final TermuxBridge termux;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final AtomicReference<InputStream> activeInput = new AtomicReference<>();
     private final ThreadPoolExecutor reads = new ThreadPoolExecutor(
             1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<Runnable>(4),
             r -> { Thread t = new Thread(r, "meridian-attach"); t.setDaemon(true); return t; },
@@ -119,14 +121,25 @@ public final class FilesBridge implements AutoCloseable {
             } catch (Exception ignored) { }
             ByteArrayOutputStream bo = new ByteArrayOutputStream(32 * 1024);
             byte[] buf = new byte[16 * 1024];
-            try (InputStream in = cr.openInputStream(u)) {
-                if (in == null) throw new Exception("Could not open the selected file.");
+            InputStream in = cr.openInputStream(u);
+            if (in == null) throw new Exception("Could not open the selected file.");
+            activeInput.set(in);
+            // Close the open/register race with close(): if teardown won while the provider opened the stream,
+            // do not begin reading it after the owner has gone away.
+            if (closed.get()) {
+                activeInput.compareAndSet(in, null);
+                try { in.close(); } catch (Exception ignored) { }
+                return;
+            }
+            try (InputStream owned = in) {
                 int n;
-                while (!closed.get() && (n = in.read(buf, 0, Math.min(buf.length, MAX_ATTACH + 1 - bo.size()))) != -1) {
+                while (!closed.get() && (n = owned.read(buf, 0, Math.min(buf.length, MAX_ATTACH + 1 - bo.size()))) != -1) {
                     if (n == 0) continue;
-                    if (bo.size() + n > MAX_ATTACH) throw new Exception("File is larger than 10 MB.");
+                    if (bo.size() + n > MAX_ATTACH) throw new AttachmentTooLargeException();
                     bo.write(buf, 0, n);
                 }
+            } finally {
+                activeInput.compareAndSet(in, null);
             }
             if (closed.get()) return;
             byte[] b = bo.toByteArray();
@@ -136,11 +149,17 @@ public final class FilesBridge implements AutoCloseable {
                 if (!closed.get() && !act.isFinishing() && !act.isDestroyed())
                     page.event("attach-picked", "ok", Boolean.TRUE, "name", resultName, "mime", resultMime, "size", b.length, "b64", encoded);
             });
+        } catch (AttachmentTooLargeException e) {
+            if (!closed.get()) event(false, "File is larger than 10 MB.");
+        } catch (SecurityException e) {
+            if (!closed.get()) event(false, "Permission to read the selected file was denied.");
         } catch (Exception e) {
-            if (closed.get()) return;
-            String m = e.getMessage();
-            event(false, m == null ? "Could not read the file." : m);
+            if (!closed.get()) event(false, "Could not read the selected file.");
         }
+    }
+
+    private static final class AttachmentTooLargeException extends Exception {
+        private static final long serialVersionUID = 1L;
     }
 
     private void event(final boolean ok, final String message) {
@@ -154,6 +173,10 @@ public final class FilesBridge implements AutoCloseable {
     /** Call from the owning Activity/WebView teardown. Pending reads are interrupted and no later page events fire. */
     @Override public void close() {
         if (!closed.compareAndSet(false, true)) return;
+        InputStream in = activeInput.getAndSet(null);
+        if (in != null) {
+            try { in.close(); } catch (Exception ignored) { }
+        }
         reads.shutdownNow();
     }
 }
