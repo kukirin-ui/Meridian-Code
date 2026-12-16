@@ -16,6 +16,7 @@ import java.util.concurrent.Callable;
 import meridian.kernel.db.Db;
 import meridian.kernel.db.Pool;
 import meridian.library.mind.Split;
+import meridian.library.mind.WalCheckpoint;
 
 /**
  * Core's knowledge on the phone (2026-12-13): four databases, each with its owner (library/mind Split: learning, fixes,
@@ -118,7 +119,7 @@ public final class AndroidDb implements Db {
             /* Checkpoint and close before copying; the source remains at its original path throughout migration. */
             SQLiteConnection o = DRIVER.open(old.getPath());
             try {
-                step(o, "PRAGMA wal_checkpoint(TRUNCATE)");
+                WalCheckpoint.verify(rows(o, "PRAGMA wal_checkpoint(TRUNCATE)"), "legacy database");
                 List<Map<String, Object>> check = rows(o, "PRAGMA quick_check");
                 if (check.isEmpty() || !"ok".equals(String.valueOf(check.get(0).values().iterator().next())))
                     throw new IllegalStateException("legacy database failed quick_check: " + check);
@@ -135,7 +136,7 @@ public final class AndroidDb implements Db {
                     long rowsCopied = 0;
                     for (long n : counts.values()) rowsCopied += n;
                     note.append(name).append(' ').append(rowsCopied).append(" rows; ");
-                    step(db, "PRAGMA wal_checkpoint(TRUNCATE)");
+                    WalCheckpoint.verify(rows(db, "PRAGMA wal_checkpoint(TRUNCATE)"), name);
                     List<Map<String, Object>> check = rows(db, "PRAGMA quick_check");
                     if (check.isEmpty() || !"ok".equals(String.valueOf(check.get(0).values().iterator().next())))
                         throw new IllegalStateException(name + ": quick_check " + check);
