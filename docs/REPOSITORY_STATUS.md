@@ -1,42 +1,39 @@
 # Repository status
 
-**Snapshot date:** 2026-12-16  
+**Snapshot date:** 2026-12-17  
 **Repository:** `kukirin-ui/Meridian-Code`  
 **Default branch:** `integration-audited`
 
-This is a dated closeout snapshot, not a live counter. The default branch is authoritative; there is no assumption that a branch named `main` exists.
+This is a dated snapshot, not a live counter. The default branch is authoritative; there is no assumption that a branch named `main` exists.
 
-## GitHub snapshot after the ten-agent integration closeout
+## GitHub snapshot after shared-platform remediation
 
 | Item | Observed |
 |---|---:|
-| Pull requests (all states) | 54 |
-| Merged pull requests | 52 |
+| Pull requests (all states) | 69 |
+| Merged pull requests | 67 |
 | Closed without merge | 2 |
 | Open pull requests | 0 |
 
-The final closeout integrated PRs #39, #43, #45, #46, #47, #48, #49, #50 and #51. The documentation closeout PRs #52 and #53, and the fetch station contract-alignment PR #54, are also merged. Existing app integrations #36, #37, #38, #40, #41 and #42 were already present. PR #44 supplied the Gaming audit/debt handoff and was already merged. The default branch advanced 218 commits from the previously audited baseline `cf51012b6fe0bca68bc224672b914ab0590a47c9` in the comparison performed for this closeout.
+PRs #66–#69 were merged as ordinary merge commits:
+- #66: fail-closed Binder caller identity and rollback on partial AVF grant.
+- #67: immediate, race-safe NullCloud Studio connection cancellation.
+- #68: bounded FilesBridge attachment reading, main-thread callbacks, teardown, and Chat lifecycle wiring.
+- #69: accurate AVF permission revoke status with both permissions attempted.
 
-Merged PRs do not imply that source branches were automatically deleted. No remote branches were deleted as part of this closeout.
+The earlier ten-agent integration and Agent 11 documentation closeout are recorded in [the final integration audit](audits/AGENT_11_FINAL_INTEGRATION_AUDIT_2026-12-16.md). Shared-platform source status and remaining verification are recorded in [the updated Integration Debt Register](audits/INTEGRATION_DEBT_REGISTER_2026-12-16.md).
 
-## Current integration evidence
+## Current evidence and limitations
 
-- Per-agent status, merged PRs, commit hashes, test evidence and limitations: [Agent 11 final integration audit](audits/AGENT_11_FINAL_INTEGRATION_AUDIT_2026-12-16.md).
-- Shared-platform and cross-app work still outstanding: [Integration Debt Register](audits/INTEGRATION_DEBT_REGISTER_2026-12-16.md).
-- Capability ownership: [docs/OWNERSHIP.md](OWNERSHIP.md).
-- Architecture and integration findings: [docs/REPOSITORY_AUDIT.md](REPOSITORY_AUDIT.md).
+- Source-level remediation is recorded separately from runtime/device verification.
+- Thermal guard, Elevation pairing/SPAKE2 lifecycle, Game Bubble parser/worker lifecycle, speed-test cancellation, Chat role resolution, Parallel shared job ownership, Studio cancellation, FilesBridge bounds and Chat teardown have source implementations and focused regression coverage.
+- Remaining shared work: legacy `fetch-page` cancellation contract; generic `Page.call`/WebView destroyed-instance guard; and physical URI-grant validation.
+- Full current-branch station tests, Gradle/JUnit tests, all five APK builds and supported-device tests remain unverified in this runtime. The mounted `Meridian-Code.tar` is older than the current Git branch; this environment does not provide the current checkout, Gradle/Android SDK/NDK/adb or a physical device.
+- No hosted CI or GitHub Actions were used.
 
 ## Branch preservation
 
-Do not delete remote branches merely because their PRs are merged or closed. The earlier preservation-review candidates remain unverified in this closeout:
-
-- `audit/documentation-alignment-2026-12-15`
-- `engineering/meridian-audit-2026-12-16`
-- `audit/fix-device-actions-station-docs-20261216` (PR #29 was closed without merge; PR #33 is a later integration attempt)
-- `audit/fix-json-nesting-depth-limit-20261216` (PR #26 was closed without merge; PR #32 is a later integration attempt)
-- `claude/cleanup-ci-mesh-setup-tools`
-
-Preserve these refs until unique content and provenance are compared against the default branch. A divergent history alone is not proof of unique useful content.
+Do not delete remote branches merely because their PRs are merged or closed. Preserve unverified branches until unique content and provenance are compared against `integration-audited`. A divergent history alone is not proof of unique useful content.
 
 ## Safe cleanup principles
 
@@ -47,9 +44,9 @@ Preserve these refs until unique content and provenance are compared against the
 5. Do not force-delete unmerged branches until their unique commits and file contents have been reviewed.
 6. Keep the default branch protected by process: task branches, reviewed diffs, and one controlled integration path.
 
-## Important scope distinction
+## Inventory distinction
 
-The generated inventory counts stations/capabilities, not every repository file. A station count must not be presented as a total file count. To measure total tracked files, use Git against the exact commit being audited, for example:
+The generated inventory counts stations/capabilities, not every repository file. A station count must not be presented as a total file count. To measure tracked files, use Git against the exact commit being audited:
 
 ```sh
 git ls-tree -r --name-only integration-audited | wc -l
