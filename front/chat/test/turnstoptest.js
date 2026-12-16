@@ -22,6 +22,7 @@ ok(front.includes('if(live && live.id) cancelTurn(live.id)') && front.includes('
 ok(body.includes("if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;"),
   "preparation awaits check for Stop before advancing the turn");
 ok(turn.includes("if (userStop) cancelTurn(id);"), "a Core job is cancelled if Stop was tapped before Core returned its job id");
+ok(body.includes("const fo = await MeridianLang.forOwner(shownReply, langFrom);\n      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;"), "Stop during answer translation cannot append a stale translated answer");
 ok(body.includes("await formatSmallRole(text, reply); if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;"),
   "Stop during optional formatting cannot fall through to a final response");
 a.run("window.__guardStops = 0; window.__painted = 0; window.__toasts = []; paint = function () { window.__painted++; }; toast = function (m) { window.__toasts.push(m); };"
