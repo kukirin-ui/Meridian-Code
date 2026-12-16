@@ -35,3 +35,6 @@ What this station must always and never do, and what checks each rule.
 
 9. The optional owner-scoped page bridge must bind status and cancellation to both owner and generation; stale/foreign ids cannot cancel another page's job.  
    Checked by: `PageJobTest.ownerScopedJobsCannotBeStoppedByAnotherPage`, `aLaterGenerationCannotBeStoppedByAStaleOwnerHandle`, and `ownerNamesAreRestricted`.
+
+10. A cancelled TermuxBridge PageJob must keep its one-slot lock through the kill grace period; new starts may reuse the slot only after `releaseIfReady`.  
+   Checked by: `PageJobTest.cancelledOneSlotWaitsForKillGraceBeforeReuse`.
