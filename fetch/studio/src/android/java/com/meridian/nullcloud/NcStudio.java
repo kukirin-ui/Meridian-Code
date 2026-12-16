@@ -121,7 +121,7 @@ public final class NcStudio {
         String u = start == null ? "" : start.trim();
         JSONObject h = headers == null || headers.isEmpty() ? new JSONObject() : new JSONObject(headers);
         for (int hop = 0; hop < 10; hop++) {
-            if (!(u.startsWith("https://") || u.startsWith("http://"))) throw new Exception("Only http and https links.");
+            if (!u.startsWith("https://")) throw new Exception("Public links must use HTTPS; cleartext HTTP is loopback-only.");
             URL url = new URL(u);
             if (!NcNet.publicHost(url.getHost())) throw new Exception("That address is not on the public web.");
             com.meridian.port.Net.check(app, u);   /* 3.0.00: NullCloud's internet switch and the family's master switch */
