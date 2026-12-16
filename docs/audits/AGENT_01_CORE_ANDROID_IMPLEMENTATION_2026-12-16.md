@@ -24,7 +24,7 @@ Two additional minimum-SDK compatibility defects were found during the Android s
 
 - `PairNotify` used the API 33 three-argument `Context.registerReceiver` overload unconditionally, although Core declares minSdk 26. On Android 8–12 this can fail with a missing-method linkage error, leaving the RemoteInput pairing flow without a registered receiver. Registration now uses `RECEIVER_NOT_EXPORTED` on API 33+ and the older four-argument overload protected by Core's signature-level `com.meridian.permission.CORE` permission on API 26–32. A registration failure is logged and surfaced to the owner rather than silently proceeding.
 - `core.info` called `PackageInfo.getLongVersionCode()` unconditionally, although that method was added in API 28. It now uses the long accessor on API 28+ and the legacy `versionCode` field on API 26–27.
-- `CoreActivity` stored the Activity-capturing pairing callback in `PairNotify.listener`, a static field, without clearing it when the Activity was destroyed or when pairing setup returned an error. The Activity now owns the listener, clears only its own listener on destroy, and releases it on setup failure.
+- `CoreActivity` stored the Activity-capturing pairing callback in `PairNotify.listener`, a static field, without clearing it when the Activity was destroyed. The Activity now owns the listener and clears only its own listener on destroy. If Settings cannot be launched automatically, the listener remains active so the owner can open Settings manually and still receive the pairing result.
 
 The Core-owned bridge now:
 
@@ -51,7 +51,7 @@ Core continues to allow local file access because the current asset-loading path
 - all intended WebView hardening settings remain enabled;
 - package-version access remains compatible with API 26–27;
 - pairing receiver registration selects the correct API overload and keeps the pre-33 receiver behind the signature permission;
-- the static pairing callback no longer retains a destroyed CoreActivity.
+- the static pairing callback no longer retains a destroyed CoreActivity, while manual Settings fallback keeps its result callback active.
 
 ## Validation boundary
 
