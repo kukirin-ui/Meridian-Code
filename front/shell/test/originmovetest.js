@@ -9,6 +9,14 @@ const root = path.join(__dirname, "..", "..", "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const SRC = read("front/shell/web/meridian-origin-move.js");
 
+/* Node 22 structuredClone currently turns a File into a Blob. IndexedDB's structured clone must preserve File metadata. */
+function clone(v) {
+  if (typeof File !== "undefined" && v instanceof File)
+    return new File([v], v.name, { type: v.type, lastModified: v.lastModified });
+  if (typeof Blob !== "undefined" && v instanceof Blob) return new Blob([v], { type: v.type });
+  return structuredClone(v);
+}
+
 function storage() {
   const m = new Map();
   return { get length() { return m.size; }, key(i) { return [...m.keys()][i] ?? null; }, getItem(k) { return m.has(k) ? m.get(k) : null; },
@@ -26,11 +34,11 @@ function idb() {
       index(n) { return Object.assign({}, st.indexes.get(n)); },
       createIndex(n, kp, o) { st.indexes.set(n, { keyPath: kp, unique: !!(o && o.unique), multiEntry: !!(o && o.multiEntry) }); },
       getAllKeys() { return tx.req(() => [...st.data.values()].sort((a, b) => cmp(a[0], b[0])).map((e) => e[0])); },
-      getAll() { return tx.req(() => [...st.data.values()].sort((a, b) => cmp(a[0], b[0])).map((e) => structuredClone(e[1]))); },
+      getAll() { return tx.req(() => [...st.data.values()].sort((a, b) => cmp(a[0], b[0])).map((e) => clone(e[1]))); },
       put(v, k) {
         if (tx.mode !== "readwrite") throw new Error("ReadOnlyError");
         const key = st.keyPath == null ? k : v[st.keyPath];
-        return tx.req(() => { st.data.set(JSON.stringify(key), [key, structuredClone(v)]); return key; });
+        return tx.req(() => { st.data.set(JSON.stringify(key), [key, clone(v)]); return key; });
       }
     };
   }
