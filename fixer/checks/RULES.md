@@ -19,5 +19,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :fixer:checks:test (ReadOnlyGuardTest readsPass, writesAndHiddenProgramsAreRefused, allowedProgramsWithWritingOrRunningOptionsAreRefused, whatTheShellExpandsIsJudged)
 2. Toolchains only with a version-only option; readelf as the static ELF reader.  
    Checked by: gradle :fixer:checks:test (ReadOnlyGuardTest aToolchainsVersionOnlyAndAStaticElfReader, readingFormsOfTheHardenedToolsStayAllowed)
-3. A check must be read-only; Parallel's doctor asks this guard (no copy) and its own read steps run as checks.  
+3. An allowlisted command must not be able to launch another program through a subcommand; ip is restricted to read-only address, route, link, neighbor and rule queries; awk rejects whitespace variants of system() and source-loading directives; sort rejects external compressors and explicit temporary directories.  
+   Checked by: gradle :fixer:checks:test (ReadOnlyGuardTest allowedProgramsWithWritingOrRunningOptionsAreRefused, readingFormsOfTheHardenedToolsStayAllowed).
+4. A check must be read-only; Parallel's doctor asks this guard (no copy) and its own read steps run as checks.  
    Checked by: gradle :fixer:checks:test (ReadOnlyGuardTest aCheckMustBeReadOnly, parallelsDoctorAsksThisGuardAndHasNoCopy, theDoctorsOwnReadStepsRunAsChecks)

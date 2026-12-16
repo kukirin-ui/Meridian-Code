@@ -17,3 +17,4 @@ src/main/java/meridian/fixer/checks, tested in src/test/java (CI: gradle test).
 ## Notes
 
 - The old guard let these through: env rm, command rm, sed -i, > file, >> file, xargs, background jobs. Each is a test here and is refused.
+- ip is restricted to known read-only query objects/actions. ip netns exec could launch an arbitrary program despite the ip command being allowlisted; it is now refused. Awk system() calls with whitespace before the parenthesis and @include were also command-execution paths; both are now refused. GNU sort's --compress-program can invoke an external executable when temporary runs are needed, so that option and explicit temporary-directory options are refused too.

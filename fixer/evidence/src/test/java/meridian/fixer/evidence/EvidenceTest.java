@@ -11,6 +11,22 @@ public class EvidenceTest {
         assertFalse(t.contains("abcdefghijklmnopqrstuvwxyz"));
         assertFalse(t.contains("hunter2pass"));
         assertFalse(t.contains("supersecret99"));
+        String inline = Redactor.redact("env MY_SESSION_ID=session-value-123 command");
+        assertFalse(inline.contains("session-value-123"));
+        assertTrue(inline.contains("command"));
+        assertEquals("[redacted]", Redactor.redact("SESSION_ID", "session-value-123"));
+        Snapshot snapshot = Snapshot.builder("PH-SECRET", "t")
+            .cmd("env MY_SESSION_ID=session-value-123 command")
+            .cwd("/tmp/COOKIE=private-cookie-value")
+            .fact("API_TOKEN", "plain-token-value")
+            .build();
+        assertFalse(snapshot.cmd().contains("session-value-123"));
+        assertFalse(snapshot.cwd().contains("private-cookie-value"));
+        assertEquals("[redacted]", snapshot.facts().get("API_TOKEN"));
+        Snapshot prose = Snapshot.builder("PH-PROSE", "t").out("the process reported exit 2").missing("API_TOKEN=plain-token-value").build();
+        assertNull(prose.exit());
+        assertEquals("the process reported exit 2", prose.body());
+        assertFalse(prose.missing().toString().contains("plain-token-value"));
     }
     @Test public void theFirstRealErrorIsTheKey() {
         ErrorReader.Reading r = ErrorReader.read("warning: unused x\nfoo.c:3:10: fatal error: 'zlib.h' file not found\nmake: *** [all] Error 1");
