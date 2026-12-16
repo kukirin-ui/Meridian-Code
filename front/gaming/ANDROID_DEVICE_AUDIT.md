@@ -156,3 +156,24 @@ A direct `git clone` attempt was blocked because this environment cannot resolve
 ### Final status
 
 **BLOCKED — not ready for final acceptance.** PR #40 is merged and the source-level behavior described above is present, but actual repository Java/station tests and Android compilation could not be executed here. The audit also found Gaming-owned worker-lifecycle gaps and a missing final Isolate confirmation. G-INT-03 is recorded for the shared hardware phase and was not changed by Agent 05.
+
+---
+
+## Follow-up implementation by Agent 05 — 2026-12-16
+
+The Gaming-owned findings from the first final audit were addressed on `engineering/gaming-lifecycle-isolate-confirm-20261216`:
+
+- `GamingPhone.stop()` is now idempotent and marks the bridge closed before releasing work.
+- Activity teardown aborts and interrupts the native benchmark worker. If its interrupted wait exits exceptionally, the wrapper sets the shared benchmark abort flag so CPU worker loops observe cancellation.
+- Benchmark-card export tracks the pending document picker, prevents overlapping exports, closes an active output stream on teardown, and suppresses callbacks after bridge shutdown.
+- Release-download work is single-flight, tracks the active `HttpURLConnection`, disconnects it on teardown, and suppresses callbacks after shutdown.
+- Invalid benchmark kinds are rejected before acquiring the single-run gate.
+- Isolate now opens the existing typed-operation confirmation sheet before `iso.run`. It lists selected apps and the Play services / extra-app / keep-isolated options, and warns that other running apps may lose unsaved work.
+- `front/gaming/test/profileplantest.js` gained static regression assertions for bridge teardown, benchmark abort, export/download cleanup and Isolate confirmation.
+
+### Remaining limitations
+
+- Interrupting a provider-backed document write and disconnecting an HTTP request are best-effort platform cancellation; physical Android validation is still required.
+- The shared `hardware/net-speed` measurement still lacks a cancellation-aware disconnect API (GD-02); Agent 05 did not modify it.
+- The native benchmark uses the shared `hardware/bench` implementation unchanged. G-INT-03 remains open.
+- No repository Gradle or station runner, Android build, or physical-device test was run in this environment. The new station assertions are added but are not claimed as executed by `tools/check/test_stations.js`.
