@@ -44,6 +44,16 @@ The page also contains setup, support, settings, build, and lab internal view st
 - Media's file picker advertises `.blend`, but `openBytes` treats a `blend` result as unsupported. This input-filter/reader mismatch belongs to `media/stage`.
 - Source contains explicitly labelled future/coming-soon catalogue entries. These are roadmap entries, not evidence that the underlying capability is currently implemented.
 
+## Mobile, accessibility and performance review
+
+- The document declares `width=device-width`, `viewport-fit=cover`, and permits user scaling up to 5x.
+- The page contains 34 responsive media queries and 11 reduced-motion checks. The OS reduced-motion preference is honored unless the user explicitly selects full motion.
+- Static accessibility scan found 39 `aria-label` attributes, three tablists/four tab roles, a labelled terminal `role=log`, and no inline HTML event-handler attributes. The main navigation and workspace tabs use real buttons.
+- The Console command field has an explicit accessible label, mobile input mode and enter-key hint. The Debugger file tabs and Console sessions expose tab semantics and selected state.
+- Static rendering/performance scan found three `backdrop-filter` declarations and seven blur references. There are 13 `setInterval` call sites, 62 `setTimeout` call sites, four `requestAnimationFrame` references and seven observer references; these counts are inventory only, not a runtime cost measurement.
+- The composition root is approximately 916 KB of HTML/inline CSS/JS. Keep future changes in their owning station assets; do not add more duplicate implementation to the monolithic page.
+- No Android WebView frame-time, memory, keyboard/IME, touch-target or visual-regression run was possible without the supplied source archive/local checkout and a connected device. The Stop plan control follows the existing full-width vertical `.planbar` layout.
+
 ## Focused regression
 
 `front/parallel/test/fixerundostate-test.js` checks Fixer rollback state, retry visibility, and busy/replay guards. `front/parallel/test/plancancel-test.js` checks the Plan cancellation lifecycle and UI binding. Both are designed for the existing station test runner:
