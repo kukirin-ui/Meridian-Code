@@ -32,6 +32,7 @@ public final class PairingSession {
 
     private final Context app;
     private final AdbConnectionManager manager;
+    private final long pairingEpoch;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Object lifecycleLock = new Object();
     private final AtomicBoolean terminal = new AtomicBoolean(false);
@@ -42,6 +43,7 @@ public final class PairingSession {
     public PairingSession(@NonNull Context context, @NonNull AdbConnectionManager manager) {
         this.app = context.getApplicationContext();
         this.manager = manager;
+        this.pairingEpoch = manager.pairingEpoch();
     }
 
     /** Discover the pairing endpoint and pair with the six-digit code. This session may be started once. */
@@ -112,7 +114,7 @@ public final class PairingSession {
                 if (cancelled) return;
                 cb.onDiscovered(host, port);
                 if (cancelled) return;
-                manager.pair(host, port, code);
+                manager.pair(host, port, code, pairingEpoch);
                 if (cancelled) return;
                 succeed(cb);
             } catch (InterruptedException e) {
