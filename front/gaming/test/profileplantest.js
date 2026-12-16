@@ -14,6 +14,8 @@ ok(!/0x3a98|Math\.max\(10000, prof/.test(own + core), "no second set of limits l
 ok(/ProfilePlan\.keep\(savedFor, pkg\)/.test(own), "standalone saves the owner's settings once a game (a restart mid-game keeps them)");
 ok(/ProfileWatchState\.needsRestore\(savedFor, pkg, next != null\)/.test(own), "a restarted watcher reconciles its persisted active profile against the foreground package");
 ok(/eventCursor > 0[\s\S]*BOOTSTRAP_WINDOW_MS/.test(own) && /foregroundState\.resumed\(pkg, activity\)/.test(own) && /foregroundState\.paused\(pkg, activity\)/.test(own), "foreground events are retained between polls instead of expiring after 60 seconds");
+ok(/EVENT_DEVICE_SHUTDOWN/.test(own) && /foregroundState\.clear\(\)/.test(own), "device shutdown clears stale foreground activity state");
+ok(/if \(prefs\(\)\.getBoolean\(KEY_WATCH, false\)\) handler\.postDelayed/.test(own), "stopped watcher does not reschedule its polling loop");
 ok(/if \(!restore\(\)\)/.test(own) && /displaySet/.test(own) && /dndSet/.test(own), "a refused restore keeps the original settings snapshot and does not apply another profile");
 ok(/GameModeSnapshot\.currentMode\(listed\)/.test(own) && /GameModeSnapshot\.restoreMode\(prev\.optString\("gameMode", "standard"\)\)/.test(own), "standalone restores the previously active Game Mode instead of always forcing standard");
 ok(/sp\.edit\(\)\.putBoolean\("watch_on", was\)\.apply\(\)/.test(phone) && /return "fail";/.test(phone), "a failed start/stop request rolls back the persisted watcher preference");
