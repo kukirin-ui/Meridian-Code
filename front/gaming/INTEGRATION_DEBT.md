@@ -5,7 +5,7 @@ This register contains issues found while auditing Gaming that belong to shared 
 ## GD-01 — Correct and validate the shared live FPS probe
 
 - **Owner:** `hardware/game-bubble` (Agent 11 to assign the station owner).
-- **Resolved in PR #58:** `FrameStatsParser` now locates `FrameCompleted` by header name, supports shifted legacy/FrameTimeline column positions, rejects invalid/non-increasing samples, and has JVM fixtures for both layouts. The fixed-index defect is removed from the current branch.
+- **Resolved in PR #58 and this follow-up:** `FrameStatsParser` locates `FrameCompleted` by header name and `SurfaceFlingerStatsParser` selects only an exact package layer from an explicit `-clear -enable` / `-dump` capture lifecycle, then disables capture when the bubble is hidden. Ambiguous or missing layers return unavailable. JVM fixtures cover both parser paths.
 - **Evidence:** `GameBubbleService.surfaceFlinger()` calls `dumpsys SurfaceFlinger --timestats` without starting/clearing capture or issuing the documented `-dump`; it searches for the package substring and takes the first nearby `Average FPS` rather than matching the exact layer record.
 - **Impact:** The displayed numeric FPS can be absent, stale, or derived from the wrong timestamp/layer. The current value must not be treated as device-validated.
 - **Requested work:** Parse the CSV by header name (with explicit legacy and FrameTimeline layouts), reject invalid frame rows, select the exact SurfaceFlinger `layerName` / `packageName`, implement the documented capture/dump lifecycle or use an already-running recorder's per-layer data, and add parser tests with captured fixtures.
