@@ -21,3 +21,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/check/test_stations.js front/parallel (playbookstest.js)
 3. Parallel builds into its APK  
    Checked by: CI: the parallel job
+
+## Its own
+
+1. Owner-scoped Termux bridge wrappers must remain thin delegates to `phone/termux-jobs`; never duplicate process or job lifecycle state in ParallelPhone.  
+   Checked by: `androidbridgeaudit-test.js` verifies all three wrappers and `PageJobTest` verifies owner/generation isolation.

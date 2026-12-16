@@ -119,6 +119,9 @@ public final class ParallelPhone {
     @JavascriptInterface public String startJob(String cmd) { return termux.startJob(cmd); }
     @JavascriptInterface public String jobStatus() { return termux.jobStatus(); }
     @JavascriptInterface public String cancelJob() { return termux.cancelJob(); }
+    @JavascriptInterface public String startOwnedJob(String owner, String cmd) { return termux.startOwnedJob(owner, cmd); }
+    @JavascriptInterface public String jobStatusOwned(String owner, String id) { return termux.jobStatusOwned(owner, id); }
+    @JavascriptInterface public String cancelOwnedJob(String owner, String id) { return termux.cancelOwnedJob(owner, id); }
     @JavascriptInterface public String termuxCheck() { return termux.termuxCheck(); }
     @JavascriptInterface public String termuxLinked() { return termux.termuxLinked(); }
     @JavascriptInterface public String askTermuxPermission() { return termux.askTermuxPermission(); }

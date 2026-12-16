@@ -14,8 +14,9 @@ public final class PageJob {
     /** the old MainActivity.C: one lock for all job state */
     public final Object lock = new Object();
     /** D out, E gen, F code, G done, H busy, J token, K started (a line came back) */
-    public volatile String out = "", token = "";
+    public volatile String out = "", token = "", owner = "legacy";
     public volatile int gen = 0, code = -1;
+    private long stoppedAtMs = 0L;
     public volatile boolean done = false, busy = false, started = false;
 
     public static final int MAX_CMD = 100000, MAX_OUT = 24000, KEEP_OUT = 23975;
@@ -26,6 +27,11 @@ public final class PageJob {
         if (cmd != null && cmd.indexOf(0) >= 0) return "That command contains a character the shell cannot run.";
         if (cmd != null && cmd.length() > MAX_CMD) return "That command is too long to run from here.";
         return null;
+    }
+
+    /** Stable page-owner key for the optional owner-scoped bridge methods. */
+    public static boolean validOwner(String owner) {
+        return owner != null && owner.matches("[A-Za-z0-9._-]{1,48}");
     }
 
     /** q: the output the page gets, its end kept when it is long */
@@ -67,8 +73,19 @@ public final class PageJob {
 
     /* ---------------------------------------------------------------- the job's life */
 
-    /** c's start: a new generation, nothing out yet */
-    public int begin() { synchronized (lock) { gen++; done = false; out = ""; code = -1; started = false; return gen; } }
+    /** c's start: a new generation, nothing out yet; legacy callers retain the legacy owner. */
+    public int begin() { return begin("legacy"); }
+
+    /** Start a generation for a named page owner. */
+    public int begin(String owner) {
+        if (!validOwner(owner)) throw new IllegalArgumentException("owner");
+        synchronized (lock) { gen++; this.owner = owner; done = false; out = ""; code = -1; started = false; stoppedAtMs = 0L; return gen; }
+    }
+
+    /** True only while this exact generation is still held by the named owner. */
+    public boolean owns(String owner, int generation) {
+        synchronized (lock) { return validOwner(owner) && this.owner.equals(owner) && gen == generation; }
+    }
 
     /** the job ends with this text and code (a refusal before the start) */
     public void end(String text, int c) { synchronized (lock) { out = text; code = c; done = true; lock.notifyAll(); } }
@@ -90,20 +107,40 @@ public final class PageJob {
         }
     }
 
-    /** jobStatus: {done, out (with "\nexit CODE" when done), code}; a done job frees the slot */
+    /** Release the one-slot fallback after a cancellation's kill command has had time to reach Termux. */
+    public boolean releaseIfReady() { return releaseIfReady(System.currentTimeMillis()); }
+
+    /** Clock-injected form for tests; a cancelled slot has a short grace period to avoid overlapping its kill. */
+    boolean releaseIfReady(long nowMs) {
+        synchronized (lock) {
+            if (!done) return false;
+            if (code == 130 && stoppedAtMs > 0L && nowMs - stoppedAtMs < 1500L) return false;
+            busy = false;
+            return true;
+        }
+    }
+
+    long stoppedAtMs() { synchronized (lock) { return stoppedAtMs; } }
+
+    /** jobStatus: {done, out (with "\nexit CODE" when done), code}; a done job frees the slot after any cancellation kill grace period */
     public String status() {
         boolean d; String o; int c;
         synchronized (lock) { d = done; o = out; c = code; }
-        if (d) busy = false;
+        releaseIfReady();
         String t = trim(o);
         return "{\"done\":" + d + ",\"out\":" + json(d ? t + "\nexit " + c : t) + ",\"code\":" + c + "}";
     }
 
     /** cancelJob's state step: a running job of generation g is stopped by the owner (130); whether one was running */
     public boolean stopped(int g) {
+        return stopped(g, "legacy");
+    }
+
+    /** Owner-scoped stop: a stale page cannot cancel a later page's generation. */
+    public boolean stopped(int g, String owner) {
         synchronized (lock) {
-            if (g != gen || done) return false;
-            out = out + "\n[stopped by you]"; code = 130; done = true; gen++; lock.notifyAll(); return true;
+            if (g != gen || done || !validOwner(owner) || !this.owner.equals(owner)) return false;
+            out = out + "\n[stopped by you]"; code = 130; done = true; stoppedAtMs = System.currentTimeMillis(); gen++; lock.notifyAll(); return true;
         }
     }
 
@@ -148,7 +185,14 @@ public final class PageJob {
     public static final String MISSING = "Termux is not installed";
 
     /** cancelJob: the script that stops the job's process and its children (sent in the background) */
-    public static final String KILL = "p=$(cat \"$HOME/.meridian/pid\" 2>/dev/null) || exit 0; [ -n \"$p\" ] || exit 0; for d in /proc/[0-9]*; do pp=$(awk '/^PPid:/{print $2}' \"$d/status\" 2>/dev/null) || continue; [ \"$pp\" = \"$p\" ] && kill -TERM \"$(basename \"$d\")\" 2>/dev/null; done; kill -TERM \"$p\" 2>/dev/null; sleep 1; kill -KILL \"$p\" 2>/dev/null; exit 0";
+    public static final String KILL =
+        "p=$(cat \"$HOME/.meridian/pid\" 2>/dev/null) || exit 0; case \"$p\" in ''|*[!0-9]*) exit 0;; esac; "
+        + "line=$(tr '\\000' ' ' < \"/proc/$p/cmdline\" 2>/dev/null) || exit 0; case \"$line\" in *\"$HOME/.meridian/cmd.sh\"*) ;; *) exit 0;; esac; "
+        + "queue=\"$p\"; desc=\"\"; while [ -n \"$queue\" ]; do set -- $queue; parent=$1; shift; queue=\"$*\"; "
+        + "for d in /proc/[0-9]*; do pid=${d##*/}; [ \"$pid\" = \"$p\" ] && continue; pp=$(awk '/^PPid:/{print $2}' \"$d/status\" 2>/dev/null) || continue; "
+        + "[ \"$pp\" = \"$parent\" ] || continue; case \" $desc \" in *\" $pid \"*) continue;; esac; desc=\"$desc $pid\"; queue=\"$queue $pid\"; done; done; "
+        + "for child in $desc; do kill -TERM \"$child\" 2>/dev/null; done; kill -TERM \"$p\" 2>/dev/null; sleep 1; "
+        + "for child in $desc; do kill -KILL \"$child\" 2>/dev/null; done; kill -KILL \"$p\" 2>/dev/null; exit 0";
 
     /** termuxCheck: the command whose answer proves the link */
     public static final String PING = "echo meridian-link-ok";

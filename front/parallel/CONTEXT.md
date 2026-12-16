@@ -10,3 +10,9 @@ Meridian Parallel is the Android workbench app. Its page composes the Console, F
 - Termux execution is mediated by the phone bridge and shared job services. Keep explicit user confirmation for commands that can modify the device or project.
 - Sequential Planner runs expose Stop plan and cancel only their active shared job; cancellation blocks queued steps, delayed confirmation callbacks, automatic Fix and verification from starting afterward.
 - Run the station checks with `node tools/check/test_stations.js front/parallel` and the repository-wide checks before integration.
+
+## Owner-scoped Termux page bridge
+
+- `ParallelPhone` exposes `startOwnedJob`, `jobStatusOwned` and `cancelOwnedJob` for embedded stations that need the existing one-slot Termux fallback.
+- These methods delegate to `phone/termux-jobs` and require both a validated owner key and the current generation id. A stale page cannot cancel another station's job.
+- Core-backed long jobs should use `MeridianJobs`; this bridge is the existing no-Core fallback, not a second scheduler.
