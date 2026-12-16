@@ -92,7 +92,7 @@ Implemented in `agent/turn/web/chat-agent-turn.js`:
 - When the user message was already saved, the recovery path adds a bounded generic failure response, without exposing raw provider/bridge exception text. It avoids duplicating a final assistant answer, but does not mistake an intermediate `tool` message for a completed answer.
 - When failure occurs before the user message is saved, the unsent draft stays in the composer and pending attachments are restored for retry; no misleading transcript turn is created.
 - Recovery stops the phone heat guard, clears the timer and transient route/mesh/tool state, releases `busy`, clears live/web/payload state, and repaints.
-- The existing media-stamping `finally` remains intact.
+- The existing media-stamping `finally` remains intact for a saved turn. If the turn stops/fails before its user message is saved, pending media is discarded instead of being stamped onto the previous assistant answer.
 - Added `front/chat/test/turnfailuretest.js` with 12 assertions for catch wiring, cleanup, visible failure, duplicate protection, tool-output handling, and pre-send draft/attachment recovery.
 
 ### 2. Stop and duplicate-send behavior during preparation
@@ -155,9 +155,9 @@ Existing Chat tests inspected:
 - `front/chat/test/speedtest.js` — speed and online/offline labels.
 - `front/chat/test/a11ytest.js` — touch targets and accessibility.
 
-New Chat tests committed (46 assertions in total):
+New Chat tests committed (47 assertions in total):
 
-- `front/chat/test/turnfailuretest.js` — 12 assertions.
+- `front/chat/test/turnfailuretest.js` — 13 assertions.
 - `front/chat/test/turnstoptest.js` — 10 assertions.
 - `front/chat/test/portcontracttest.js` — 7 assertions.
 - `front/chat/test/brainactivitytest.js` — 4 assertions.
@@ -168,7 +168,8 @@ New Chat tests committed (46 assertions in total):
 ## Validation actually performed
 
 - Parsed the changed JavaScript source files and all seven new test files with an isolated V8 syntax check (10 files checked in the latest pass).
-- Executed an isolated state-transition harness against the actual `recoverTurnFailure()` and `finishStoppedTurn()` function bodies. The checks passed for busy/live/payload reset, timer cancellation, heat-guard stop, transient route/mesh reset, safe failure text, attachment restoration, draft preservation, and explicit stopped response.
+- Executed isolated state-transition harnesses against the actual `recoverTurnFailure()` and `finishStoppedTurn()` function bodies. The checks passed for busy/live/payload reset, timer cancellation, heat-guard stop, transient route/mesh reset, safe failure text, attachment restoration, draft preservation, and explicit stopped response.
+- Executed the actual `stampMedia()` function with the finalizer guard: all 3 checks passed. An unsent turn's media is discarded without touching the previous answer, while a saved turn's media is still attached to its own assistant answer.
 - Evaluated the port-contract source checks: all 7 conditions passed, including no numeric port references in the Chat turn owner.
 - Evaluated the event-driven activity checks: all 4 conditions passed.
 - Evaluated the conversation-control wiring scan: 30 emitted `data-*` controls, zero missing event bindings; Send and Stop handlers are present.
