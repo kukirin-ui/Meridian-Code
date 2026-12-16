@@ -59,3 +59,11 @@ The page also contains setup, support, settings, build, and lab internal view st
 5. `media/stage` should reconcile the `.blend` picker extension with the reader's explicit unsupported result.
 6. Station-owned scripts remain external contracts: Parallel consumes Fixer, Labs, Media, Coder, Library and phone assets through `assets.json` and `MeridianPage` capabilities. Changes to those contracts belong to their owning agents and must be reconciled by Agent 11.
 7. Device validation remains outstanding: source review cannot validate Android WebView rendering, Termux permission/availability, Core disconnect behavior on hardware, or actual command confirmation dialogs.
+
+## Validation boundary
+
+- Source-level inspection performed against the working branch and `integration-audited`.
+- Ran `node --check` on both committed regression test files: passed. Ran the Fixer test in a temporary local fixture using the exact `dgUndo` function and Undo-rendering condition extracted from the branch: all 13 assertions passed. Ran the Plan cancellation test in a temporary local fixture containing the exact Plan cancellation/handler source fragments: all 12 assertions passed.
+- Checked all 110 normal `include` + `www` asset mappings in `assets.json` against the repository tree: all 110 target paths exist. The `lazy` entry intentionally maps a script name to its HTML loader and is not a direct file path.
+- The full Node station runner was not run: a local Git checkout could not be obtained because this container has no DNS/network access to GitHub, and the supplied `Gazda` source archive was not present (only the Agent 08 instruction file was mounted). The focused tests ran against temporary fixtures; they are not a substitute for the full station runner. No hosted CI was requested or relied upon.
+- Android/WebView and Termux hardware validation was not run because no Android device runtime is attached to this execution environment.
