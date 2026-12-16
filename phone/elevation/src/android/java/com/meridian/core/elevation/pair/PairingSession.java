@@ -108,7 +108,6 @@ public final class PairingSession {
                 cb.onDiscovered(host, port);
                 if (cancelled) return;
                 manager.pair(host, port, code, pairingEpoch);
-                if (cancelled) return;
                 succeed();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -126,10 +125,8 @@ public final class PairingSession {
                 } catch (RuntimeException ignored) { }
                 finally {
                     io.shutdown();
-                    if (!cancelled) {
-                        if (paired) cb.onPaired();
-                        else if (terminalFailure != null) cb.onFailed(terminalFailure);
-                    }
+                    if (paired) cb.onPaired();
+                    else if (!cancelled && terminalFailure != null) cb.onFailed(terminalFailure);
                 }
             }
             });
@@ -161,7 +158,7 @@ public final class PairingSession {
 
     private void succeed() {
         synchronized (lifecycleLock) {
-            if (cancelled || !terminal.compareAndSet(false, true)) return;
+            if (!terminal.compareAndSet(false, true)) return;
             paired = true;
         }
     }
