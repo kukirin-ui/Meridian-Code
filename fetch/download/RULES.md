@@ -15,5 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. NullCloud's web fetch: Android code compiled into NullCloud; only globally routable http(s) addresses, DNS-pinned to the checked IP, the internet switch obeyed, PDFs saved above the storage floor  
+1. NullCloud's web fetch: Android code compiled into NullCloud; only globally routable HTTPS addresses, DNS-pinned to the checked IP; cleartext HTTP only for loopback, the internet switch obeyed, PDFs saved above the storage floor  
    Checked by: CI: the nullcloud job; phone check: docs/REPOSITORY_AUDIT.md item 14
