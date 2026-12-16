@@ -125,7 +125,8 @@ public final class PageJobTest {
     private static boolean processAlive(long pid) throws Exception {
         Path stat = java.nio.file.Paths.get("/proc/" + pid + "/stat");
         if (!Files.exists(stat)) return false;
-        String line = Files.readString(stat);
+        String line;
+        try { line = Files.readString(stat); } catch (Exception gone) { return false; }
         int close = line.lastIndexOf(')');
         String rest = close < 0 ? "" : line.substring(close + 1).trim();
         return !rest.isEmpty() && rest.charAt(0) != 'Z';
