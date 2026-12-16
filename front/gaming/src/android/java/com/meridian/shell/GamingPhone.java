@@ -46,6 +46,7 @@ public final class GamingPhone {
     final PhoneRead read;
     final AtomicReference<String> speed = new AtomicReference<String>(null);
     final SpeedRunGate speedRuns = new SpeedRunGate();
+    final AtomicReference<SpeedTestCancellation> speedCancellation = new AtomicReference<SpeedTestCancellation>();
     volatile Thread speedWorker;
     final GamingBench bench = new GamingBench();
     final AtomicBoolean benchBusy = new AtomicBoolean(false);
@@ -256,26 +257,40 @@ public final class GamingPhone {
 
     @JavascriptInterface public String startSpeed() {
         final long run;
+        final SpeedTestCancellation cancellation = new SpeedTestCancellation();
         synchronized (speed) {
             run = speedRuns.begin();
             if (run < 0) return "run".equals(speed.get()) ? "run" : "busy";
+            speedCancellation.set(cancellation);
             speed.set("run");
         }
         Thread t = new Thread(() -> {
             String measured = null;
             try {
-                if (speedRuns.isCurrent(run)) measured = GamingSpeed.measure();
+                if (speedRuns.isCurrent(run)) measured = GamingSpeed.measure(cancellation);
             } finally {
                 synchronized (speed) {
                     boolean publish = speedRuns.finish(run);
                     if (publish && measured != null) speed.set(measured);
+                    speedCancellation.compareAndSet(cancellation, null);
                 }
                 if (speedWorker == Thread.currentThread()) speedWorker = null;
             }
         }, "meridian-speed");
         speedWorker = t;
-        t.start();
-        return "run";
+        try {
+            t.start();
+            return "run";
+        } catch (RuntimeException failure) {
+            cancellation.cancel();
+            synchronized (speed) {
+                speedRuns.finish(run);
+                speedCancellation.compareAndSet(cancellation, null);
+                speed.set("{\"ok\":false,\"error\":\"Unable to start speed test.\"}");
+            }
+            speedWorker = null;
+            return "fail";
+        }
     }
 
     @JavascriptInterface public String speedStatus() {
@@ -286,9 +301,11 @@ public final class GamingPhone {
     @JavascriptInterface public void stopSpeed() {
         synchronized (speed) {
             if (speedRuns.cancel()) {
+                SpeedTestCancellation cancellation = speedCancellation.getAndSet(null);
+                if (cancellation != null) cancellation.cancel();
                 Thread worker = speedWorker;
                 if (worker != null) worker.interrupt();
-                speed.set("{\"ok\":false,\"error\":\"The test timed out.\"}");
+                speed.set("{\"ok\":false,\"error\":\"The test was cancelled.\"}");
             }
         }
     }

@@ -2,8 +2,8 @@ package com.meridian.shell;
 
 /**
  * Serializes one speed-test worker and invalidates a result after the UI or shell stops waiting.
- * Cancellation does not close the underlying HTTP connection; the worker remains busy until its
- * blocking request returns, preventing a second network test from overlapping it.
+ * Cancellation invalidates publication; `hardware/net-speed` disconnects the active HTTP request.
+ * The worker slot remains occupied until cleanup finishes, preventing overlapping network tests.
  */
 public final class SpeedRunGate {
     private long generation;
