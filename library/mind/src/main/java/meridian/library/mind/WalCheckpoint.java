@@ -13,7 +13,9 @@ public final class WalCheckpoint {
         long busy = number(row.get("busy"));
         long log = number(row.get("log"));
         long checkpointed = number(row.get("checkpointed"));
-        if (busy != 0 || (log >= 0 && checkpointed < log)) {
+        boolean noWal = log == -1 && checkpointed == -1;
+        boolean complete = noWal || (log >= 0 && checkpointed >= log);
+        if (busy != 0 || !complete) {
             throw new IllegalStateException(source + ": WAL checkpoint incomplete (busy=" + busy
                 + ", log=" + log + ", checkpointed=" + checkpointed + ")");
         }
