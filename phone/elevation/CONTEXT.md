@@ -31,3 +31,5 @@ Moved unchanged from Clean-Meridian's Core elevation module (apps/core/android/e
 - `PairingAuthCtx` destroys native contexts when construction fails and wipes Java key/message buffers. The JNI layer cleanses password/message inputs and stack key/message outputs on every return path.
 - `AdbMdns` reports discovery start failures and stops a late-started listener if cancellation won the race.
 - Source-contract regression checks: `node tools/check/test_stations.js phone/elevation` (`pairing-lifecycle-test.js`). Android socket/mDNS behavior still needs a device run.
+
+- The shared ADB manager also observes asynchronous NSD start failures for both TLS-connect and TCP discovery; it only fails early when both routes fail and always stops both listeners in cleanup.
