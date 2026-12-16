@@ -214,7 +214,7 @@ public final class ProfileWatchService extends Service {
             JSONObject prev;
             if (ProfilePlan.keep(savedFor, pkg) && savedPrev != null && savedPrev.length() > 0) prev = new JSONObject(savedPrev);
             else {
-                if (savedFor != null && savedFor.length() > 0 && !savedFor.equals(pkg) && !restore()) return;
+                if (savedFor != null && savedFor.length() > 0 && !savedFor.equals(pkg) && !restore()) return false;
                 prev = new JSONObject();
                 rememberDisplay(prev);
                 prev.put("displaySet", false);
