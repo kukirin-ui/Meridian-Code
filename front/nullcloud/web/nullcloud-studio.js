@@ -20,8 +20,21 @@
   "use strict";
   if (window.NcStudio) return;
   var W = window, KEY = "nc-studio", seq = 0, waiting = {}, inflight = {};
-  /* Stop and OFF end the requests on the wire too, not only the Studio's own steps */
-  function cancelAll() { Object.keys(inflight).forEach(function (id) { try { MeridianStudio.cancel(id); } catch (e) { } }); }
+  /* Stop and OFF cancel the native request and settle its JS waiter immediately. A late native callback is ignored. */
+  function cancelAll(reason) {
+    Object.keys(inflight).forEach(function (id) {
+      delete inflight[id];
+      var settle = waiting[id]; delete waiting[id];
+      try { if (W.MeridianStudio && MeridianStudio.cancel) MeridianStudio.cancel(id); } catch (e) { }
+      try { if (W.MeridianStudio && MeridianStudio.drop) MeridianStudio.drop(id); } catch (e) { }
+      if (settle) settle({ status: 0, error: reason || "Stopped.", cancelled: true, parts: 0 });
+    });
+  }
+  function stopCurrent(reason) {
+    if (run.on) run.stop = true;
+    cancelAll(reason || "Stopped.");
+    try { if (typeof W.stopRun === "function" && typeof state !== "undefined" && state.liveId) W.stopRun(); } catch (e) { }
+  }
 
   /* ---------------------------------------------------------------- settings and records */
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch (e) { return {}; } }
@@ -55,16 +68,20 @@
 
   /* ---------------------------------------------------------------- fetch: any size, in parts */
   W.ncStudioGot = function (id, o) {
-    var p = waiting[id]; delete inflight[id]; if (!p) return; delete waiting[id];
+    var p = waiting[id]; delete inflight[id];
+    if (!p) { try { if (W.MeridianStudio && MeridianStudio.drop) MeridianStudio.drop(id); } catch (e) { } return; }
+    delete waiting[id];
     var text = "";
     try { for (var k = 0; k < (o.parts || 0); k++) text += MeridianStudio.part(id, k); MeridianStudio.drop(id); } catch (e) { }
     o.text = text; p(o);
   };
   function get(url, headers, reader) {
+    if (run.stop) return Promise.resolve({ status: 0, error: "Stopped.", cancelled: true });
     if (S.mode === "OFF" && !reader) return Promise.resolve({ status: 0, error: "The Studio is OFF: no network requests." });
     if (W.MeridianStudio && MeridianStudio.get) return new Promise(function (resolve) {
       var id = "s" + (++seq) + "_" + Date.now(); waiting[id] = resolve; inflight[id] = 1;
-      MeridianStudio.get(id, url, JSON.stringify(headers || {}));
+      try { MeridianStudio.get(id, url, JSON.stringify(headers || {})); }
+      catch (e) { delete waiting[id]; delete inflight[id]; resolve({ status: 0, error: String(e && e.message || e) }); }
     });
     /* an older NullCloud build: the reader's fetcher (HTML only, no headers) */
     if (typeof W.fetchPage === "function" && !headers) return W.fetchPage(url).then(function (r) { return { status: r.status, url: r.url, type: r.kind === "pdf" ? "application/pdf" : "text/html", text: r.html || r.text || "", error: r.error, truncated: !!r.truncated }; });
@@ -131,6 +148,8 @@
   function search(q) {
     var order = chain(), i = 0;
     function next() {
+      if (run.stop) return Promise.resolve({ ok: false, results: [], why: "Stopped." });
+      if (S.mode === "OFF") return Promise.resolve({ ok: false, results: [], why: "The Studio is OFF." });
       if (i >= order.length) return Promise.resolve({ ok: false, results: [], why: "No provider answered." });
       var k = order[i++], P = PROVIDERS[k];
       note("Searching with " + P.name + "…");
@@ -687,7 +706,7 @@
   function setMode(m) {
     if (!/^(ACTIVE|IDLE|OFF)$/.test(m)) return;
     S.mode = m; save();
-    if (m === "OFF" && run.on) { run.stop = true; cancelAll(); if (draft && typeof W.stopRun === "function" && typeof state !== "undefined" && state.liveId) W.stopRun(); note("OFF: stopped."); }
+    if (m === "OFF") { stopCurrent("The Studio is OFF."); note("OFF: stopped."); }
   }
   W.ncStudioAdd = function (o) {
     if (!o || !/^https?:/.test(o.url || "")) return;
@@ -819,7 +838,7 @@
       case "write": open(); plan(q, view.style || "report").then(msg); break;
       case "go": { var p = document.getElementById("studioplan"); write(p ? p.value : "").then(msg); break; }
       case "discard": draft = null; rerender(); break;
-      case "stop": run.stop = true; cancelAll(); try { if (typeof W.stopRun === "function" && typeof state !== "undefined" && state.liveId) W.stopRun(); } catch (e) { } note("Stopping…"); break;
+      case "stop": stopCurrent("Stopped."); note("Stopping…"); break;
       case "savekeys": {
         var br = document.getElementById("studiobrave"), sx = document.getElementById("studiosearx");
         S.brave = br ? br.value.trim() : S.brave; S.searx = sx ? sx.value.trim() : S.searx; save();
@@ -853,6 +872,6 @@
     extract: extract, facts: facts, check: check, canon: canon, robots: { parse: parseRobots, allowed: allowed },
     state: function () { return { mode: S.mode, running: run.on, log: run.log.slice(), topics: S.topics.slice(), research: S.research.slice(), arms: coreArms().filter(function (x) { return /^nullcloud:/.test(x.key); }), draft: draft }; },
     setMode: setMode, scrub: scrub,
-    stop: function () { run.stop = true; cancelAll(); }
+    stop: function () { stopCurrent("Stopped."); }
   };
 })();

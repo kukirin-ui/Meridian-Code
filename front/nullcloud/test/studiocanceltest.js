@@ -1,0 +1,45 @@
+/* NullCloud Studio cancellation and trust-boundary regressions. */
+"use strict";
+const K = require("../../../tools/check/testkit.js");
+const n = K.app("nullcloud");
+let fails = 0;
+const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!c && extra ? " | " + extra : "")); if (!c) fails++; };
+
+(async function () {
+  n.run(`(function () {
+    window.__gets = []; window.__cancels = []; window.__drops = []; window.__pending = "";
+    window.MeridianStudio = {
+      get: function (id, url) { __gets.push(url); __pending = id; },
+      cancel: function (id) { __cancels.push(id); },
+      drop: function (id) { __drops.push(id); },
+      part: function () { return ""; }
+    };
+    window.MeridianMind = { available: function () { return false; } };
+  })()`);
+
+  n.run("NcStudio.setMode('OFF')");
+  const offline = await n.run("NcStudio.search('offline guard')");
+  ok(offline && offline.ok === false && /OFF/.test(offline.why) && n.run("__gets.length") === 0,
+    "OFF refuses a new provider request before the Android bridge is called");
+
+  n.run("NcStudio.setMode('ACTIVE')");
+  const running = n.run("NcStudio.learn('cancellation regression')");
+  const pendingId = n.run("__pending");
+  n.run("NcStudio.setMode('OFF')");
+  const stopped = await running;
+  ok(!!pendingId && n.run("__cancels.length") === 1 && n.run("__cancels[0]") === pendingId,
+    "OFF sends cancellation for the active native request");
+  ok(stopped && stopped.ok === false && /Stopped|OFF/.test(stopped.why || ""),
+    "OFF settles the active Learn operation as stopped, not completed");
+
+  n.run("ncStudioGot(" + JSON.stringify(pendingId) + ", {status:200, parts:1})");
+  ok(n.run("__drops.indexOf(" + JSON.stringify(pendingId) + ")") >= 0,
+    "a late callback after cancellation is ignored and its native body is dropped");
+
+  const check = n.run("NcStudio.check('A claim without a source. Another claim [3].', 1)");
+  ok(check && check.unsourced.length === 1 && check.dangling.length === 1 && check.dangling[0] === 3,
+    "claim checking reports unsupported sentences and citations outside the source list");
+
+  console.log(fails ? fails + " failed" : "all passed");
+  process.exit(fails ? 1 : 0);
+})().catch(function (e) { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });
