@@ -28,7 +28,7 @@ ok(/live\.put\(id, c\)/.test(bridge) && /live\.remove\(id\)/.test(bridge) &&
    /cancelled\.add\(id\)/.test(bridge) && /c\.disconnect\(\)/.test(bridge),
   "model and page HTTP requests can be cancelled by id");
 ok(/BroadcastReceiver jobReceiver/.test(bridge) &&
-   /registerReceiver\(jobReceiver, f, 4\)/.test(bridge) &&
+   /registerReceiver\(jobReceiver, f, "com\.meridian\.permission\.FAMILY_RUN", null, 4\)/.test(bridge) &&
    /unregisterReceiver\(jobReceiver\)/.test(bridge), "dynamic Termux result receiver is owned and unregistered");
 ok(/volatile boolean closed/.test(bridge) &&
    /if \(closed\) return;/.test(bridge) &&
