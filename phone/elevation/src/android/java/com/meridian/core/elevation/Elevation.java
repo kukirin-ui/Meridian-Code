@@ -92,6 +92,7 @@ public final class Elevation {
     @Nullable private volatile String endpoint;
     private final AtomicBoolean connecting = new AtomicBoolean(false);
     private final AtomicLong pairingRequests = new AtomicLong();
+    private final AtomicLong forgetRequests = new AtomicLong();
     /* 2.5.8: a tap on "Connect over USB" while another attempt runs is kept and runs right after it, never dropped */
     private volatile boolean usbWanted;
     private final Runnable watchTick = new Runnable() {
@@ -219,6 +220,7 @@ public final class Elevation {
      */
     public void pair(@NonNull String code, @Nullable PairCallback cb) {
         final long request = pairingRequests.incrementAndGet();
+        final long forgetRequest = forgetRequests.get();
         stopCurrentPairing();
         io.execute(() -> {
             if (pairingRequests.get() != request) return;
@@ -237,6 +239,7 @@ public final class Elevation {
                         if (pairingRequests.get() == request) notifyState(state, "found " + host + ":" + port);
                     }
                     @Override public void onPaired() {
+                        if (forgetRequests.get() != forgetRequest) return;
                         clearPairing(active);
                         prefs.edit().putBoolean("paired", true)
                                 .putLong("pairedAt", System.currentTimeMillis()).apply();
@@ -369,6 +372,7 @@ public final class Elevation {
     public void forget() {
         main.removeCallbacks(watchTick);
         connecting.set(false);
+        forgetRequests.incrementAndGet();
         cancelPairing();
         io.execute(() -> {
             closeHelper();
