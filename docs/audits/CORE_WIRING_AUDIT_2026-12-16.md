@@ -51,3 +51,20 @@ A review of `CoreActivity` and `Maintenance.keepSearch()` found that both startu
 ### Validation boundary
 
 Static source review confirms both upkeep submissions use the maintenance executor and the bridge still uses the page-work executor. Android compilation and on-device concurrency timing remain unverified; the next Termux build/device check should open Core while search is down, trigger a long bridge action, and confirm the action starts without waiting for the search startup window.
+
+
+## Confirmed responsiveness defect repaired: Health aggregation off the page thread
+
+The Home and Health views called `health.state` synchronously. That route builds `Maintenance.state()`, whose facts collection checks Survival/ledger state, database and roster information, and probes the Termux search server and its build log. The search checks alone can perform multiple loopback HTTP calls with multi-second timeouts. This work could hold the WebView's JavaScript execution during Home redraws and whenever Health opened.
+
+### Change
+
+- Classify `health.state` as a long-running bridge method.
+- Route it through a dedicated Health executor, separate from ordinary page jobs, maintenance, and model-port probes.
+- Home and Health render from a cached snapshot while a refresh runs asynchronously.
+- Refresh the snapshot on demand from the Health page and periodically while Home/Health remains open; a pending guard prevents overlapping checks.
+- Shut down the executor with the Activity.
+
+### Validation boundary
+
+The branch adds UEFI tests for the Health page, EZ Home, the refresh action, and the Java bridge route/lifecycle. The exact branch test was added but not executed from a full current checkout. No Android compile or device timing test is claimed.
