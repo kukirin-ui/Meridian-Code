@@ -32,3 +32,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: web/chat-phone-termux-jobs.js jobStart (tools/check_chatjs_load.js loads it; no page test yet).
 8. The family's answer ceiling is MeridianJobs.ANSWER (65536 tokens) and MeridianJobs.cap never asks for more; MeridianJobs.words gives an answer's words without the model's thinking.  
    Checked by: node tools/check/test_stations.js phone/termux-jobs (jobstest.js)
+
+9. The optional owner-scoped page bridge must bind status and cancellation to both owner and generation; stale/foreign ids cannot cancel another page's job.  
+   Checked by: `PageJobTest.ownerScopedJobsCannotBeStoppedByAnotherPage`, `aLaterGenerationCannotBeStoppedByAStaleOwnerHandle`, and `ownerNamesAreRestricted`.
