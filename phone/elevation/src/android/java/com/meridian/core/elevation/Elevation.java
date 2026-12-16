@@ -234,7 +234,7 @@ public final class Elevation {
                 final PairingSession active = session;
                 active.pairWithCode(code, 30_000L, new PairingSession.Callback() {
                     @Override public void onDiscovered(@NonNull String host, int port) {
-                        notifyState(state, "found " + host + ":" + port);
+                        if (pairingRequests.get() == request) notifyState(state, "found " + host + ":" + port);
                     }
                     @Override public void onPaired() {
                         clearPairing(active);
