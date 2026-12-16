@@ -538,7 +538,7 @@
   function sourcesFor(topic) {
     var out = [], seen = {}, M = Mind();
     if (M) try {
-      var q = M.query(topic, { limit: 24, kinds: ["doc", "card"] });
+      var q = M.query(topic, { limit: 50, kinds: ["doc", "card"] });
       ((q && q.hits) || []).forEach(function (h) { var u = h.url || h.id; if (!seen[u]) { seen[u] = 1; out.push({ title: h.title || u, url: h.url || "", text: String(h.text || h.body || h.snippet || "") }); } });
     } catch (e) { }
     S.research.filter(function (r) { return !r.topic || r.topic === topic || topic.toLowerCase().indexOf(String(r.topic).toLowerCase()) >= 0; })

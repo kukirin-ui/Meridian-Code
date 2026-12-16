@@ -20,7 +20,7 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 
 ## Findings reserved for the shared phase (not changed here)
 
-1. `library/mind/web/meridian-mind.js` exposes `query(q, opts)` with a default limit of 8. NullCloud requests 24 source hits for Write. The current frontend wrapper exposes no paging cursor for this query. Any C7-complete unbounded retrieval/paging contract must be designed with the Mind owner; this PR does not change Mind or invent a new API.
+1. `library/mind/web/meridian-mind.js` exposes `query(q, opts)` with a default limit of 8. NullCloud now requests the Mind API's maximum 50 source hits for Write. Core's Mind implementation clamps every query to `Mind.MAX_LIMIT = 50`, and the frontend wrapper exposes no paging cursor. This is a shared C7 gap: the Mind owner must design a capacity-based/paged retrieval contract; this PR does not change Mind or invent a new API.
 2. `fetch/studio/.../NcStudio.java` schedules `HttpURLConnection.disconnect()` on the same bounded executor used for fetch work. Under a saturated executor, physical disconnect may be delayed. This is shared Studio/Android bridge work and is intentionally not changed in this frontend PR.
 3. The older `fetchPage` compatibility fallback has no cancellation handle exposed to this frontend. The supported `MeridianStudio` bridge path is cancellable; a shared fetch API contract is needed before claiming physical cancellation for the fallback.
 4. OFF is the Research Studio mode. The existing Read page deliberately calls the Studio fetch bridge with its reader flag and bypasses the Studio OFF guard. Whether OFF should also disable the separate Read experience is a product-policy decision; no broader app networking policy is silently changed here.
