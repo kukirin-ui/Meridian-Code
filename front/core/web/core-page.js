@@ -152,7 +152,7 @@
     start("health.state", {}, function (r) {
       healthStatePending = false;
       healthStateAt = Date.now();
-      if (r && r.ok) { healthState = r; healthStateError = ""; }
+      if (r && (Array.isArray(r.items) || typeof r.summary === "string")) { healthState = r; healthStateError = ""; }
       else { healthStateError = (r && r.why) || "Core did not return health state"; }
       if (panel === "main" || panel === "health") draw();
     });
