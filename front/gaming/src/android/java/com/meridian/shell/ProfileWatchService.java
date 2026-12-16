@@ -14,7 +14,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
-import android.os.Looper;
 import android.provider.Settings;
 
 import org.json.JSONArray;
@@ -27,7 +26,7 @@ import meridian.hardware.profiles.ProfilePlan;
 
 /**
  * Gaming's profile watcher (ProfileWatchService.smali + the profiles store p.smali).
- * Polls UsageStats every 20 s on the main looper. Brightness, rotation, and screen timeout
+ * Polls UsageStats every 20 s on a dedicated HandlerThread. Brightness, rotation, and screen timeout
  * are Settings.System writes in this process. Game mode is the smali's own shell
  * ({@code cmd game list-modes}, {@code cmd game mode 2} / {@code cmd game mode 1}), not
  * GamePosture.applyCmd() — that builder emits different text (word modes, fps, downscale, refresh, set_dnd).
