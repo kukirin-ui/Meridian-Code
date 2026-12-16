@@ -57,3 +57,6 @@ check(pdf.includes("paint.breakText") && pdf.includes("canvas.drawText") && pdf.
 check(pdf.includes('o.optJSONArray("notes")') && /notes\.optString\(i\)/.test(pdf),
   "PDF export renders each note entry instead of serializing the JSON array");
 console.log(checks + " Parallel Android bridge audit checks passed");
+
+check(/startOwnedJob\(String owner, String cmd\)/.test(phone) && /jobStatusOwned\(String owner, String id\)/.test(phone) && /cancelOwnedJob\(String owner, String id\)/.test(phone),
+  "ParallelPhone exposes owner-scoped Termux start/status/cancel methods");
