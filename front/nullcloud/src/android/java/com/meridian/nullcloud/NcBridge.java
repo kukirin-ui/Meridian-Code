@@ -270,6 +270,9 @@ public final class NcBridge {
             String err = "";
             HttpURLConnection c = null;
             try {
+                synchronized (live) {
+                    if (closed || cancelled.contains(id)) throw new java.io.IOException("Request cancelled.");
+                }
                 c = NcNet.open(endpoint, 5000, 900000);
                 synchronized (live) {
                     if (closed || cancelled.contains(id)) throw new java.io.IOException("Request cancelled.");
