@@ -10,7 +10,7 @@ const ok = (condition, name, detail) => {
 (async function () {
   const a = K.app("chat");
   a.run("window.__agentTimers = []; window.__clearedAgentTimers = []; window.__cancelledAgentJobs = []; window.__agentSeq = 0;"
-    + "window.MeridianPhone = window.MeridianPhone || {};"
+    + "window.MeridianPhone = {};"
     + "MeridianPhone.agentStart = function () { return 'native-timeout-' + (++window.__agentSeq); };"
     + "MeridianPhone.agentCancel = function (id) { window.__cancelledAgentJobs.push(id); };"
     + "window.MeridianOffline = function () { return ''; };"
