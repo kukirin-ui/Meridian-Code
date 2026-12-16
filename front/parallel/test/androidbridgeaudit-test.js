@@ -45,8 +45,8 @@ check(!/new FileOutputStream\(f\)/.test(platforms),
 
 const pdfStart = phone.indexOf("static byte[] pdf(String raw)");
 const pdf = pdfStart >= 0 ? phone.slice(pdfStart) : "";
-check(pdf.includes("14 TL") && pdf.includes("T*"),
-  "PDF text lines advance vertically instead of overlapping");
+check(pdf.includes("paint.breakText") && pdf.includes("canvas.drawText") && pdf.includes("y > 748f"),
+  "PDF text wraps and advances onto a new page instead of overlapping");
 check(pdf.includes("new PdfDocument()") && pdf.includes('Typeface.create("sans-serif"'),
   "PDF export uses Android's Unicode-capable system font");
 check(pdf.includes('o.optString("head"') && pdf.includes('o.optString("footer"'),
