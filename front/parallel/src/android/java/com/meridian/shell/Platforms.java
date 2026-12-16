@@ -7,6 +7,9 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.KeyStore;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -65,15 +68,29 @@ public final class Platforms {
                 if (active.optString("key", "").length() > 0x200) return "That field is too long.";
             }
             byte[] plain = text.getBytes(StandardCharsets.UTF_8);
+            /* load() accepts at most 64 KiB including the 12-byte nonce and 16-byte GCM tag. */
+            if (plain.length > 0x10000 - 28) return "That key file is too large.";
             byte[] iv = new byte[12];
             new java.security.SecureRandom().nextBytes(iv);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.ENCRYPT_MODE, key(), new GCMParameterSpec(128, iv));
             byte[] enc = c.doFinal(plain);
-            File f = new File(ctx.getFilesDir(), FILE);
-            try (FileOutputStream out = new FileOutputStream(f)) {
-                out.write(iv);
-                out.write(enc);
+            File dir = ctx.getFilesDir();
+            File f = new File(dir, FILE);
+            File tmp = new File(dir, FILE + ".tmp");
+            try {
+                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                    out.write(iv);
+                    out.write(enc);
+                    out.getFD().sync();
+                }
+                try {
+                    Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                if (tmp.exists() && !tmp.delete()) android.util.Log.w("front.parallel", "the temporary platform-key file could not be removed");
             }
             return "ok";
         } catch (Exception e) { return "The key could not be stored."; }
