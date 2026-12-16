@@ -55,6 +55,7 @@ public final class GamingPhone {
     final AtomicReference<OutputStream> saveOutput = new AtomicReference<OutputStream>();
     final AtomicReference<HttpURLConnection> downloadsConnection = new AtomicReference<HttpURLConnection>();
     final AtomicBoolean downloadsBusy = new AtomicBoolean(false);
+    final AtomicBoolean savePending = new AtomicBoolean(false);
     final AtomicBoolean stopped = new AtomicBoolean(false);
     JSONObject benchCard;
     static final int SAVE_BENCH = 0x1c86;
@@ -83,10 +84,11 @@ public final class GamingPhone {
         Thread dw = downloadsWorker;
         if (dw != null) dw.interrupt();
         benchCard = null;
+        savePending.set(false);
     }
 
     public void result(int request, int result, Intent data) {
-        if (request != SAVE_BENCH) return;
+        if (request != SAVE_BENCH || stopped.get()) return;
         JSONObject card = benchCard;
         benchCard = null;
         if (result == Activity.RESULT_OK && data != null && data.getData() != null && card != null) {
@@ -111,6 +113,7 @@ public final class GamingPhone {
                         try { out.close(); } catch (Exception ignored) { }
                     }
                     if (saveWorker == Thread.currentThread()) saveWorker = null;
+                    savePending.set(false);
                 }
                 final String s = state;
                 if (!stopped.get()) act.runOnUiThread(() -> {
@@ -121,7 +124,8 @@ public final class GamingPhone {
             worker.start();
             return;
         }
-        if (web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(\"cancel\")", null);
+        savePending.set(false);
+        if (!stopped.get() && web != null) web.evaluateJavascript("window.onBenchSaved&&window.onBenchSaved(\"cancel\")", null);
     }
 
     @JavascriptInterface public boolean appInstalled(String pkg) { return apps.appInstalled(pkg); }
@@ -295,9 +299,9 @@ public final class GamingPhone {
     /** d + E. Duration is clamped to 1s..60s. Heat at or under 0 becomes 45 °C, which is what the old method did. */
     @JavascriptInterface public String benchNativeStart(String kind, int n, float heat) {
         if (stopped.get()) return "stopped";
-        if (!benchBusy.compareAndSet(false, true)) return "busy";
         if (kind == null) kind = "";
         if (!"cpu1".equals(kind) && !"cpuN".equals(kind) && !"ram".equals(kind)) return "bad";
+        if (!benchBusy.compareAndSet(false, true)) return "busy";
         final String k = kind;
         final long ms = Math.max(1000, Math.min(60000, n));
         final float limit = heat > 0 ? heat : 45f;
@@ -349,24 +353,24 @@ public final class GamingPhone {
 
     /** F: the system file picker. "asked" means the picker was posted to the UI thread, not that the user chose a file. */
     @JavascriptInterface public String saveBenchCard(String json) {
-        if (stopped.get() || saveWorker != null) return "busy";
+        if (stopped.get() || !savePending.compareAndSet(false, true)) return "busy";
         try {
             JSONObject o = new JSONObject(json);
             String file = o.optString("file", "bench.png").replaceAll("[^A-Za-z0-9._-]", "_");
             String mime = o.optString("mime", "image/png");
-            if (o.optString("b64", "").length() == 0) return "fail";
+            if (o.optString("b64", "").length() == 0) { savePending.set(false); return "fail"; }
             benchCard = o;
             final String name = file, type = mime;
             act.runOnUiThread(() -> {
                 try {
                     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type);
                     i.putExtra(Intent.EXTRA_TITLE, name);
-                    if (stopped.get()) { benchCard = null; return; }
+                    if (stopped.get()) { benchCard = null; savePending.set(false); return; }
                     act.startActivityForResult(i, SAVE_BENCH);
-                } catch (Exception e) { benchCard = null; }
+                } catch (Exception e) { benchCard = null; savePending.set(false); }
             });
             return "asked";
-        } catch (Exception e) { return "fail"; }
+        } catch (Exception e) { savePending.set(false); return "fail"; }
     }
 
     /** L: GitHub release assets whose name ends in .apk, summed, at most five pages. The page hears window.onDownloads. */
