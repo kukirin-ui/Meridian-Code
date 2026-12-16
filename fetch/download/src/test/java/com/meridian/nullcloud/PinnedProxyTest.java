@@ -80,5 +80,6 @@ public class PinnedProxyTest {
             assertTrue("accepted non-public address " + ip, !PinnedProxy.isPublicAddress(InetAddress.getByName(ip)));
         assertTrue(PinnedProxy.isPublicAddress(InetAddress.getByName("8.8.8.8")));
         assertTrue(PinnedProxy.isPublicAddress(InetAddress.getByName("2606:4700:4700::1111")));
+        assertEquals(1, PinnedProxy.resolvePublic("[2606:4700:4700::1111]").length);
     }
 }
