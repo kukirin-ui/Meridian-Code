@@ -69,3 +69,10 @@ The original migration checkpointed the legacy SQLite file, copied data into fou
 ### Validation boundary
 
 The patch is source-reviewed and the station assertion updated. Android compilation, migration fault-injection on a device, and a real upgrade from an existing user's database have not been run in this environment. The next device validation should include a deliberately interrupted migration and confirm that the next launch recovers from the old database/backup without losing records.
+
+
+### Additional migration guard: verify WAL checkpoint completion
+
+SQLite's `PRAGMA wal_checkpoint(TRUNCATE)` returns `busy`, `log`, and `checkpointed` values. Merely executing the pragma is not proof that all WAL frames reached the database file: a blocked checkpoint can return a busy status or fewer checkpointed frames than the log contains. Core now validates that result for both the legacy source and each newly split target before it copies the backup or accepts the target. An incomplete result aborts migration and leaves the original source available for legacy-mode operation.
+
+The new pure-Java `WalCheckpointTest` covers complete checkpoints, no-WAL results, blocked/incomplete checkpoints, and malformed/missing results. Local run: 3 tests passed.
