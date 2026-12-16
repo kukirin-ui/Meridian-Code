@@ -30,6 +30,9 @@ a.run("window.__guardStops = 0; window.__painted = 0; window.__toasts = []; pain
   + "pendingAtt = []; draft = 'retry this'; busy = true; userStop = true; turnPayload = { text: 'partial' }; turnTimer = 71; turnStart = 100;"
   + "window.__stopRoom = { id: 'stop-room', messages: [] }; window.__stopAtt = [{ id: 'one', name: 'one.txt' }];"
   + "finishStoppedTurn(window.__stopRoom, window.__stopAtt, false);");
+a.run("pendingAtt = [{ id: 'newer', name: 'newer.txt' }]; busy = true; userStop = true; finishStoppedTurn({ id: 'order-room', messages: [] }, [{ id: 'older', name: 'older.txt' }], false);");
+ok(a.run("pendingAtt.map(function (x) { return x.id; }).join() === 'older,newer'"),
+  "attachments already in the stopped message are restored before files added during preparation");
 ok(a.run("busy === false && userStop === false && pendingAtt.length === 1 && pendingAtt[0].id === 'one'"),
   "Stop before the user message is saved restores attachments and releases the composer");
 ok(a.run("draft === 'retry this' && window.__toasts.some(function (x) { return /ready to retry/.test(x); }) && window.__stopRoom.messages.length === 0"),
