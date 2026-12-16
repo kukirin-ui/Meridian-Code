@@ -1,10 +1,10 @@
 # Meridian Core
 
 ## What Core does
-Core is the owner of the family. It keeps the knowledge (Core's Mind), routes every model job (ModelGate), runs the helper,
-the Caretaker and Maintenance, guards memory, sets up Termux and the models on a new phone, and hosts Aurora's home. Its home
-screen is the 3D hub: four portals (Parallel top left, Gaming top right, NullCloud bottom left, Chat bottom right) around
-Core. Tap a portal to open that app's function page inside Core; the gear opens Settings.
+Core is the family's privileged coordinator. It owns the shared Mind and Trust Ledger, routes model work through the
+shared router, runs the helper, Caretaker and Maintenance, guards memory, manages Termux/model setup and hosts Aurora's
+settings. Core's page uses a UEFI-style setup layout: EZ Mode for the overview and Advanced Mode for the detailed tabs.
+The other family apps remain separate Android apps; Core coordinates them rather than embedding their function pages.
 
 ## Core's Settings
 Settings (the gear) has these sections: Theme (System, Dark, Light, OLED; Theme Studio), Colour, Voice studio, Window,
