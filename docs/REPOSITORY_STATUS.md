@@ -1,6 +1,6 @@
 # Repository status
 
-**Snapshot date:** 2026-12-17  
+**Snapshot date:** 2026-12-17 (final shared-platform pass)  
 **Repository:** `kukirin-ui/Meridian-Code`  
 **Default branch:** `integration-audited`
 
@@ -15,11 +15,11 @@ This is a dated snapshot, not a live counter. The default branch is authoritativ
 | Closed without merge | 2 |
 | Open pull requests | 0 |
 
-PRs #66–#69 were merged as ordinary merge commits:
+PRs #66–#71 were merged as ordinary merge commits:
 - #66: fail-closed Binder caller identity and rollback on partial AVF grant.
 - #67: immediate, race-safe NullCloud Studio connection cancellation.
 - #68: bounded FilesBridge attachment reading, main-thread callbacks, teardown, and Chat lifecycle wiring.
-- #69: accurate AVF permission revoke status with both permissions attempted.
+- #69: accurate AVF permission revoke status with both permissions attempted.\n- #70: refreshed shared-platform debt and Gaming handoff documentation.\n- #71: shared Page callback suppression after WebView teardown.
 
 The earlier ten-agent integration and Agent 11 documentation closeout are recorded in [the final integration audit](audits/AGENT_11_FINAL_INTEGRATION_AUDIT_2026-12-16.md). Shared-platform source status and remaining verification are recorded in [the updated Integration Debt Register](audits/INTEGRATION_DEBT_REGISTER_2026-12-16.md).
 
@@ -27,7 +27,7 @@ The earlier ten-agent integration and Agent 11 documentation closeout are record
 
 - Source-level remediation is recorded separately from runtime/device verification.
 - Thermal guard, Elevation pairing/SPAKE2 lifecycle, Game Bubble parser/worker lifecycle, speed-test cancellation, Chat role resolution, Parallel shared job ownership, Studio cancellation, FilesBridge bounds and Chat teardown have source implementations and focused regression coverage.
-- Remaining shared work: legacy `fetch-page` cancellation contract; generic `Page.call`/WebView destroyed-instance guard; and physical URI-grant validation.
+- Remaining shared work: legacy `fetch-page` cancellation contract and physical URI-grant/WebView renderer recreation validation.
 - Full current-branch station tests, Gradle/JUnit tests, all five APK builds and supported-device tests remain unverified in this runtime. The mounted `Meridian-Code.tar` is older than the current Git branch; this environment does not provide the current checkout, Gradle/Android SDK/NDK/adb or a physical device.
 - No hosted CI or GitHub Actions were used.
 
