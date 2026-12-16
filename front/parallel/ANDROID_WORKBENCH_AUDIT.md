@@ -32,3 +32,10 @@ Branch: `agent-07/parallel-android-workbench-audit-20261216`
 - Full Parallel station tests, Java/Gradle compilation, APK build, Android WebView/Termux interaction and physical-device lifecycle checks were not run here. No hosted CI was used.
 
 Status: **PASS WITH LIMITATIONS** for the focused Android bridge changes. Final build and device validation remain with the owner.
+
+
+## Platform gate not signed off
+
+The shared Android VM lab declares `MANAGE_VIRTUAL_MACHINE` and `USE_CUSTOM_VIRTUAL_MACHINE`. Its own `lab/vm/CONTEXT.md` says a sideloaded app does not receive these permissions by default and describes `pm grant` as a development path. The permission grant and AVF start path were not exercised on the target device in this audit. Treat the VM as unavailable unless `VmBridge.probe()` and `VmLab.whyNot()` confirm the required feature and both permissions; this remains with the shared `lab/vm` / Core elevation owners, not ParallelPhone.
+
+The Parallel page does not call `meshSpeak` or `meshVoiceList` directly. The bridge keeps these methods for the shared voice path, but no active Parallel UI voice-selection feature is claimed here.
