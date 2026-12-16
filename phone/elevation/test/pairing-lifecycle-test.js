@@ -52,6 +52,9 @@ ok(spake.includes("if (handle != 0)") && spake.includes("handle = 0") &&
 ok(mdns.includes("onDiscoveryFailed(int errorCode)") && mdns.includes("if (!mRunning && mNsdManager != null)") &&
   mdns.includes("mNsdManager == null"),
   "mDNS start failures and stop-before-start callback races are handled");
+ok(manager.includes("discoveryFailures.incrementAndGet()") && manager.includes("mDNS discovery failed:") &&
+  manager.includes("finally { adbMdnsTls.stop(); }"),
+  "shared ADB auto-discovery fails fast after NSD errors and always stops both discovery listeners");
 ok(manifest.includes('android.permission.CHANGE_WIFI_MULTICAST_STATE'),
   "Core manifest already declares multicast permission");
 console.log(fails ? fails + " failed" : "all passed");
