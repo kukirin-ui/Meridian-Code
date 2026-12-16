@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, netProbeState = null, netProbePending = false, netProbeError = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -811,6 +811,25 @@
     return h;
   }
 
+  function requestNetProbe() {
+    if (netProbePending) return;
+    netProbePending = true; netProbeError = "";
+    start("net.probe", {}, function (r) {
+      netProbePending = false;
+      if (r == null || (r && r.ok === false)) { netProbeState = null; netProbeError = (r && (r.why || r.err)) || "Core did not return network probe results"; }
+      else { netProbeState = r; netProbeError = ""; }
+      if (panel === "net") draw();
+    });
+  }
+  function drawNetwork() {
+    if (!bridge()) return disconnected();
+    if (netProbeState == null && !netProbePending && !netProbeError) requestNetProbe();
+    var h = box("Network probe", netProbePending ? '<div class="u-note">Checking network…</div>' : netProbeState ? valueRows(netProbeState) : TW().empty("No network result", netProbeError || "Run the probe to check connectivity."));
+    h += TW().acts('<button type="button" class="tw-b" data-net-refresh="1"' + (netProbePending ? " disabled" : "") + '>Run again</button>');
+    if (netProbeError) h += TW().pre(netProbeError);
+    return h;
+  }
+
   function drawValues(method, action) {
     if (!bridge()) return disconnected();
     var s = call(method, {});
@@ -880,7 +899,7 @@
     if (panel === "setup") return drawSetup();
     if (panel === "care") return drawValues("care.last", "care.run");
     if (panel === "learn") return drawValues("learn.state", "learn.run");
-    if (panel === "net") return drawValues("net.probe");
+    if (panel === "net") return drawNetwork();
     if (panel === "security") return drawSecurity();
     if (panel === "exit") return drawExit();
     return disconnected();
@@ -1196,6 +1215,7 @@
       return;
     }
     if (b.hasAttribute("data-health-refresh")) { healthStateAt = 0; requestHealthState(); draw(); return; }
+    if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
     if (b.hasAttribute("data-elev-refresh")) { elevationStateAt = 0; requestElevationState(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) {
