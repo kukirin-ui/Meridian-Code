@@ -20,8 +20,21 @@
   "use strict";
   if (window.NcStudio) return;
   var W = window, KEY = "nc-studio", seq = 0, waiting = {}, inflight = {};
-  /* Stop and OFF end the requests on the wire too, not only the Studio's own steps */
-  function cancelAll() { Object.keys(inflight).forEach(function (id) { try { MeridianStudio.cancel(id); } catch (e) { } }); }
+  /* Stop and OFF cancel the native request and settle its JS waiter immediately. A late native callback is ignored. */
+  function cancelAll(reason) {
+    Object.keys(inflight).forEach(function (id) {
+      delete inflight[id];
+      var settle = waiting[id]; delete waiting[id];
+      try { if (W.MeridianStudio && MeridianStudio.cancel) MeridianStudio.cancel(id); } catch (e) { }
+      try { if (W.MeridianStudio && MeridianStudio.drop) MeridianStudio.drop(id); } catch (e) { }
+      if (settle) settle({ status: 0, error: reason || "Stopped.", cancelled: true, parts: 0 });
+    });
+  }
+  function stopCurrent(reason) {
+    if (run.on) run.stop = true;
+    cancelAll(reason || "Stopped.");
+    try { if (typeof W.stopRun === "function" && typeof state !== "undefined" && state.liveId) W.stopRun(); } catch (e) { }
+  }
 
   /* ---------------------------------------------------------------- settings and records */
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch (e) { return {}; } }
@@ -55,16 +68,20 @@
 
   /* ---------------------------------------------------------------- fetch: any size, in parts */
   W.ncStudioGot = function (id, o) {
-    var p = waiting[id]; delete inflight[id]; if (!p) return; delete waiting[id];
+    var p = waiting[id]; delete inflight[id];
+    if (!p) { try { if (W.MeridianStudio && MeridianStudio.drop) MeridianStudio.drop(id); } catch (e) { } return; }
+    delete waiting[id];
     var text = "";
     try { for (var k = 0; k < (o.parts || 0); k++) text += MeridianStudio.part(id, k); MeridianStudio.drop(id); } catch (e) { }
     o.text = text; p(o);
   };
   function get(url, headers, reader) {
+    if (run.stop && !reader) return Promise.resolve({ status: 0, error: "Stopped.", cancelled: true });
     if (S.mode === "OFF" && !reader) return Promise.resolve({ status: 0, error: "The Studio is OFF: no network requests." });
     if (W.MeridianStudio && MeridianStudio.get) return new Promise(function (resolve) {
       var id = "s" + (++seq) + "_" + Date.now(); waiting[id] = resolve; inflight[id] = 1;
-      MeridianStudio.get(id, url, JSON.stringify(headers || {}));
+      try { MeridianStudio.get(id, url, JSON.stringify(headers || {})); }
+      catch (e) { delete waiting[id]; delete inflight[id]; resolve({ status: 0, error: String(e && e.message || e) }); }
     });
     /* an older NullCloud build: the reader's fetcher (HTML only, no headers) */
     if (typeof W.fetchPage === "function" && !headers) return W.fetchPage(url).then(function (r) { return { status: r.status, url: r.url, type: r.kind === "pdf" ? "application/pdf" : "text/html", text: r.html || r.text || "", error: r.error, truncated: !!r.truncated }; });
@@ -131,6 +148,8 @@
   function search(q) {
     var order = chain(), i = 0;
     function next() {
+      if (run.stop) return Promise.resolve({ ok: false, results: [], why: "Stopped." });
+      if (S.mode === "OFF") return Promise.resolve({ ok: false, results: [], why: "The Studio is OFF." });
       if (i >= order.length) return Promise.resolve({ ok: false, results: [], why: "No provider answered." });
       var k = order[i++], P = PROVIDERS[k];
       note("Searching with " + P.name + "…");
@@ -519,11 +538,12 @@
   function sourcesFor(topic) {
     var out = [], seen = {}, M = Mind();
     if (M) try {
-      var q = M.query(topic, { limit: 24, kinds: ["doc", "card"] });
+      var q = M.query(topic, { limit: 50, kinds: ["doc", "card"] });
       ((q && q.hits) || []).forEach(function (h) { var u = h.url || h.id; if (!seen[u]) { seen[u] = 1; out.push({ title: h.title || u, url: h.url || "", text: String(h.text || h.body || h.snippet || "") }); } });
     } catch (e) { }
-    S.research.filter(function (r) { return !r.topic || r.topic === topic || topic.toLowerCase().indexOf(String(r.topic).toLowerCase()) >= 0; })
-      .forEach(function (r) { if (!seen[r.url] && !r.pending && !r.incomplete) { seen[r.url] = 1; out.push({ title: r.title, url: r.url, text: texts[r.url] || "" }); } });
+    S.research.filter(function (r) { return (!r.topic || r.topic === topic || topic.toLowerCase().indexOf(String(r.topic).toLowerCase()) >= 0)
+      && !r.pending && !r.incomplete && !r.unread && typeof texts[r.url] === "string" && texts[r.url].length > 0; })
+      .forEach(function (r) { if (!seen[r.url]) { seen[r.url] = 1; out.push({ title: r.title, url: r.url, text: texts[r.url] }); } });
     return out;
   }
   /* one context window, shared: the answer gets what its length needs (a third of the window with no target), the sources the rest */
@@ -556,7 +576,7 @@
       l.split(/(?<=[.!?])\s+/).forEach(function (s) { if (s.trim().length > 25 && !/\[\d+\]/.test(s)) unsourced.push(s.trim()); });
       (l.match(/\[(\d+)\]/g) || []).forEach(function (m) { var k = Number(m.slice(1, -1)); if (k < 1 || k > n) dangling[k] = 1; });
     });
-    return { unsourced: unsourced, dangling: Object.keys(dangling).map(Number) };
+    return { unsourced: unsourced, dangling: Object.keys(dangling).map(Number), verification: "not_performed", supportVerified: false };
   }
   function ask(messages, max, onText) {
     if (typeof W.pickRoute !== "function" || typeof W.llmStream !== "function") return Promise.resolve({ ok: false, error: "No model in this build." });
@@ -572,8 +592,9 @@
       var r = list.shift(); if (!r || run.stop) return Promise.resolve();
       note("Reading " + r.title + "…");
       return get(r.url).then(function (p) {
-        if (p.status >= 200 && p.status < 300 && !/pdf/.test(p.type || "")) { var page = extract(p.text, p.url || r.url); if (page.text.length > 40) { keep(page, p.url || r.url, topic, {}); return; } }
-        r.pending = false; r.unread = true; save(); note("Could not read " + r.url + " (" + (p.error || "HTTP " + p.status) + ").");
+        if (p.status >= 200 && p.status < 300 && !p.truncated && !p.incomplete && !/pdf/.test(p.type || "")) { var page = extract(p.text, p.url || r.url); if (page.text.length > 40) { keep(page, p.url || r.url, topic, {}); return; } }
+        r.pending = false; r.unread = true; save();
+        note(p.truncated || p.incomplete ? "Incomplete download, not kept: " + r.url : "Could not read " + r.url + " (" + (p.error || "HTTP " + p.status) + ").");
       }).then(one);
     }
     return one();
@@ -582,6 +603,7 @@
     topic = String(topic || "").trim(); if (!topic) return Promise.resolve({ ok: false, why: "Write a topic first." });
     if (!begin("write")) return Promise.resolve({ ok: false, why: "Something is already running." });
     return readPending(topic).then(function () {
+    if (run.stop) { note("Planning stopped."); end(null); return { ok: false, why: "Stopped." }; }
     var src = sourcesFor(topic);
     if (!src.length) { end(null); return { ok: false, why: "No sources yet: Learn this topic first, or add pages from the web pane." }; }
     note("Planning from " + src.length + " sources…");
@@ -589,11 +611,11 @@
     var sys = "You plan a " + (style === "blog" ? "blog post" : "research report") + ". Answer with the outline only: one section per line, '## Title: what it covers'. Use only what the sources can support.";
     var bd = budget(0);
     return ask([{ role: "system", content: sys }, { role: "user", content: "TOPIC: " + topic + "\nSOURCES:\n" + list + "\n\n" + packFor(src, topic, Math.max(2000, bd.sources - list.length)) }], bd.answer, null).then(function (r) {
-      run.on = false;
-      if (!r.ok) { note("The model did not answer: " + r.error); rerender(); return { ok: false, why: r.error }; }
+      if (run.stop) { note("Planning stopped."); end(null); return { ok: false, why: "Stopped." }; }
+      if (!r.ok) { note("The model did not answer: " + r.error); end(null); return { ok: false, why: r.error }; }
       draft = { topic: topic, style: style, src: src, plan: r.text.trim(), text: "", check: null, t: topicRec("write", topic, { style: style, status: "planned" }) };
       note("Plan ready: read it, change it, then Write.");
-      rerender();
+      end(null);
       return { ok: true, plan: draft.plan };
     });
     });
@@ -687,7 +709,7 @@
   function setMode(m) {
     if (!/^(ACTIVE|IDLE|OFF)$/.test(m)) return;
     S.mode = m; save();
-    if (m === "OFF" && run.on) { run.stop = true; cancelAll(); if (draft && typeof W.stopRun === "function" && typeof state !== "undefined" && state.liveId) W.stopRun(); note("OFF: stopped."); }
+    if (m === "OFF") { stopCurrent("The Studio is OFF."); note("OFF: stopped."); }
   }
   W.ncStudioAdd = function (o) {
     if (!o || !/^https?:/.test(o.url || "")) return;
@@ -744,7 +766,7 @@
       h += '<div id="studiodraft" class="out">' + (draft.text && typeof W.md === "function" ? W.md(draft.text) : "") + '</div>';
       if (draft.check) h += '<p class="sec">Check</p>' + (draft.check.unsourced.length || draft.check.dangling.length
         ? '<ul>' + draft.check.unsourced.map(function (s) { return "<li>No source: " + E(s) + "</li>"; }).join("") + draft.check.dangling.map(function (k) { return "<li>[" + k + "] points at no source</li>"; }).join("") + '</ul>'
-        : '<p class="muted">Every sentence has a source.</p>') + '<button class="ghost" type="button" data-studio="discard">Close</button>';
+        : '<p class="muted">Citation markers are structurally valid. Claim support has not been independently verified.</p>') + '<p class="muted">Source presence is not proof that a source supports a claim.</p><button class="ghost" type="button" data-studio="discard">Close</button>';
       h += '</article>';
     }
     var res = S.research.slice(0, 40);
@@ -819,7 +841,7 @@
       case "write": open(); plan(q, view.style || "report").then(msg); break;
       case "go": { var p = document.getElementById("studioplan"); write(p ? p.value : "").then(msg); break; }
       case "discard": draft = null; rerender(); break;
-      case "stop": run.stop = true; cancelAll(); try { if (typeof W.stopRun === "function" && typeof state !== "undefined" && state.liveId) W.stopRun(); } catch (e) { } note("Stopping…"); break;
+      case "stop": stopCurrent("Stopped."); note("Stopping…"); break;
       case "savekeys": {
         var br = document.getElementById("studiobrave"), sx = document.getElementById("studiosearx");
         S.brave = br ? br.value.trim() : S.brave; S.searx = sx ? sx.value.trim() : S.searx; save();
@@ -853,6 +875,7 @@
     extract: extract, facts: facts, check: check, canon: canon, robots: { parse: parseRobots, allowed: allowed },
     state: function () { return { mode: S.mode, running: run.on, log: run.log.slice(), topics: S.topics.slice(), research: S.research.slice(), arms: coreArms().filter(function (x) { return /^nullcloud:/.test(x.key); }), draft: draft }; },
     setMode: setMode, scrub: scrub,
-    stop: function () { run.stop = true; cancelAll(); }
+    cancelFetches: function (reason) { cancelAll(reason || "Stopped."); },
+    stop: function () { stopCurrent("Stopped."); }
   };
 })();

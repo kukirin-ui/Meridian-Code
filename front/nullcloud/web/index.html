@@ -1196,8 +1196,9 @@ async function getSource() {
     /* 3.0.00: the Studio's fetcher first (any size, the page's own charset); a PDF goes through the reader's fetcher */
     const sf = window.NcStudio ? NcStudio.fetch(m[0]) : null;
     let r = sf ? await sf : null;
-    if (r && r.status >= 200 && r.status < 400 && !/pdf/.test(r.type || "") && r.kind !== "pdf") r = { status: r.status, url: r.url, kind: "html", html: r.text, truncated: !!r.truncated };
-    else r = await fetchPage(m[0]);
+    if (!r) r = await fetchPage(m[0]);
+    else if (r.status >= 200 && r.status < 400 && (/pdf/.test(r.type || "") || r.kind === "pdf")) r = await fetchPage(m[0]);
+    else if (r.status >= 200 && r.status < 400) r = { status: r.status, url: r.url, kind: "html", html: r.text, truncated: !!r.truncated };
     if (!r || r.status === 0 || r.error && !r.text && !r.html && !r.truncated) return { ok: false, error: t("e_net") + ((r && r.error) || "offline") };
     if (r.status >= 400) return { ok: false, error: t("e_net") + "HTTP " + r.status };
     if (r.kind === "pdf" || /pdf/.test(r.type || "")) {
@@ -1306,6 +1307,8 @@ function readNoModel(src, q) {
 }
 function stopRun() {
   state.runId++;
+  /* Read may be waiting on the Studio bridge for page content; cancel that fetch separately from model streaming. */
+  if (window.NcStudio && NcStudio.cancelFetches) NcStudio.cancelFetches("Stopped.");
   if (state.liveId && ncCore[state.liveId]) { try { MeridianWork.cancel(state.liveId); } catch (e) {} }
   else if (state.liveId && NC) NC.stop(state.liveId);
   state.running = false; state.status = "";
@@ -1339,26 +1342,36 @@ function md(src) {
 function loadLibrary() {
   try { state.library = JSON.parse(localStorage.getItem(LIB_KEY) || "[]") || []; } catch (e) { state.library = []; }
   if (!localStorage.getItem("nc16-migrated")) {
+    const before = state.library.slice();
     try {
       const old = JSON.parse(localStorage.getItem("nc-local-notes") || "[]") || [];
-      old.forEach(function (n) { state.library.push({ id: "o" + Math.random().toString(36).slice(2), title: n.title || "Note", action: n.focus || "note", url: "", output: n.summary || "", at: n.created_at || "" }); });
-      localStorage.setItem("nc16-migrated", "1");
-      saveLibrary();
-    } catch (e) {}
+      old.forEach(function (n, i) {
+        const id = "o" + i + "-" + String(n.created_at || "");
+        if (!state.library.some(function (x) { return x.id === id; })) state.library.push({ id: id, title: n.title || "Note", action: n.focus || "note", url: "", output: n.summary || "", at: n.created_at || "" });
+      });
+      if (saveLibrary()) { try { localStorage.setItem("nc16-migrated", "1"); } catch (e) {} }
+      else state.library = before;
+    } catch (e) { state.library = before; }
   }
 }
 /* 3.0.00: the library keeps what this phone's storage holds (C7); when a save no longer fits, the oldest item goes, and you are told */
 function saveLibrary() {
+  const original = state.library.slice();
   for (let dropped = 0; ; dropped++) {
     try { localStorage.setItem(LIB_KEY, JSON.stringify(state.library)); if (dropped) toast(dropped + " oldest library item" + (dropped > 1 ? "s" : "") + " removed: storage is full"); return true; }
-    catch (e) { if (!(e && (e.name === "QuotaExceededError" || e.code === 22)) || !state.library.length) return false; state.library.pop(); }
+    catch (e) {
+      if (!(e && (e.name === "QuotaExceededError" || e.code === 22)) || state.library.length <= 1) { state.library = original; return false; }
+      state.library.pop();
+    }
   }
 }
 function addToLibrary(it) {
   loadLibrary();
+  const previous = state.library.slice();
   const row = { id: "i" + Date.now().toString(36), title: it.title || "Result", action: it.action, url: it.url || "", output: it.output, at: it.at || new Date().toISOString() };
   state.library.unshift(row);
   const stored = saveLibrary();
+  if (!stored) state.library = previous;
   const kept = !!(stored && state.library.some(function (x) { return x.id === row.id; }));
   toast(kept ? t("savedLib") : "Not saved: this phone's storage is full.");
   return kept;
@@ -1532,7 +1545,7 @@ function presetCard(m, rec, ram) {
       '<button class="presetlic" type="button" data-lic="' + m.lic + '" aria-label="' + esc(t("licL") + ": " + lic.name) + '">' + esc(lic.name) + '</button></div>' +
     (big ? '<p class="presetwarn">' + esc(t("tooBig")) + '</p>' : "") + prog +
     (dl ? '<button class="ghost danger" type="button" id="dlcancel">' + esc(t("stopRun")) + '</button>'
-        : active ? "" : '<button class="' + (rec ? "btn" : "ghost") + '" type="button" data-dl="' + m.id + '">' + esc(t("download")) + ' · ' + esc(m.size) + '</button>') +
+        : active ? "" : cfg.dl ? '<button class="ghost" type="button" disabled>Another download is running</button>' : '<button class="' + (rec ? "btn" : "ghost") + '" type="button" data-dl="' + m.id + '">' + esc(t("download")) + ' · ' + esc(m.size) + '</button>') +
   '</div>';
 }
 /* the .gguf files already on this phone: Termux ~/models first, then Download and Documents (one background Termux job) */
@@ -1763,6 +1776,7 @@ function useSource(text, action) {
 function startDownload(id) {
   const m = CATALOG.filter(function (x) { return x.id === id; })[0];
   if (!m || !NC) return;
+  if (cfg.dl) { toast("A model download is already running. Cancel it before starting another."); return; }
   const r = window.MeridianOffline && MeridianOffline(m.url) ? "err:" + MeridianOffline(m.url) : NC.download(m.url, m.file);
   if (String(r).indexOf("err") === 0) { toast(t("dlFail") + ": " + r.slice(4)); return; }
   cfg.dl = { id: m.id, dm: r };
