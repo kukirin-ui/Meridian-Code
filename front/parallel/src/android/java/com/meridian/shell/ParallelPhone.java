@@ -16,11 +16,15 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileReader;
 import java.io.InputStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import meridian.fetch.page.PageReader;
 import meridian.hardware.battery.BatteryTemp;
 import meridian.hardware.system.SysFiles;
@@ -390,30 +394,89 @@ public final class ParallelPhone {
         } catch (Exception e) { return ""; }
     }
 
-    /** a one-page PDF of the report the page handed over (title, lines, notes) */
+    /** Render the report data with readable line spacing and Windows-1252 text for Croatian labels. */
     static byte[] pdf(String raw) {
-        String title = "report", body = "";
+        String title = "report";
+        List<String> lines = new ArrayList<>();
         try {
-            JSONObject o = new JSONObject(raw);
+            JSONObject o = new JSONObject(raw == null ? "{}" : raw);
             title = o.optString("title", "report");
-            StringBuilder b = new StringBuilder();
-            JSONArray lines = o.optJSONArray("lines");
-            if (lines != null) for (int i = 0; i < lines.length(); i++) {
-                JSONArray row = lines.optJSONArray(i);
-                if (row != null && row.length() >= 2) b.append(row.optString(0)).append(": ").append(row.optString(1)).append('\n');
+            addPdfLines(lines, title);
+            JSONArray rows = o.optJSONArray("lines");
+            if (rows != null) for (int i = 0; i < rows.length(); i++) {
+                JSONArray row = rows.optJSONArray(i);
+                if (row != null && row.length() >= 2)
+                    addPdfLines(lines, row.optString(0) + ": " + row.optString(1));
             }
-            if (o.optString("notes", "").length() > 0) b.append('\n').append(o.optString("notes"));
-            body = b.toString();
-        } catch (Exception e) { body = raw == null ? "" : raw; }
-        String text = (title + "\n" + body).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)");
-        if (text.length() > 2000) text = text.substring(0, 2000);
-        String stream = "BT /F1 12 Tf 72 740 Td (" + text.replace("\n", ") Tj T* (") + ") Tj ET";
-        byte[] s = stream.getBytes(StandardCharsets.US_ASCII);
-        String objs = "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
-            + "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
-            + "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n"
-            + "4 0 obj << /Length " + s.length + " >> stream\n" + stream + "\nendstream endobj\n"
-            + "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n";
-        return ("%PDF-1.1\n" + objs + "trailer << /Root 1 0 R >>\n%%EOF\n").getBytes(StandardCharsets.US_ASCII);
+            String head = o.optString("head", "");
+            String notes = o.optString("notes", "");
+            if (!notes.isEmpty()) {
+                if (!head.isEmpty()) addPdfLines(lines, "");
+                if (!head.isEmpty()) addPdfLines(lines, head);
+                addPdfLines(lines, notes);
+            }
+            String footer = o.optString("footer", "");
+            if (!footer.isEmpty()) {
+                addPdfLines(lines, "");
+                addPdfLines(lines, footer);
+            }
+        } catch (Exception e) {
+            addPdfLines(lines, raw == null ? "" : raw);
+        }
+        if (lines.isEmpty()) addPdfLines(lines, title);
+        if (lines.size() > 45) {
+            lines = new ArrayList<>(lines.subList(0, 44));
+            lines.add("[Content truncated]");
+        }
+
+        StringBuilder stream = new StringBuilder("BT /F1 11 Tf 72 750 Td 14 TL\n");
+        for (String line : lines) stream.append('(').append(pdfEscape(line)).append(") Tj T*\n");
+        stream.append("ET");
+        byte[] content = stream.toString().getBytes(Charset.forName("windows-1252"));
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        long[] offsets = new long[6];
+        pdfAscii(out, "%PDF-1.4\n% Meridian Parallel report\n");
+        offsets[1] = out.size();
+        pdfAscii(out, "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n");
+        offsets[2] = out.size();
+        pdfAscii(out, "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n");
+        offsets[3] = out.size();
+        pdfAscii(out, "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n");
+        offsets[4] = out.size();
+        pdfAscii(out, "4 0 obj << /Length " + content.length + " >> stream\n");
+        out.write(content, 0, content.length);
+        pdfAscii(out, "\nendstream endobj\n");
+        offsets[5] = out.size();
+        pdfAscii(out, "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n");
+        long xref = out.size();
+        pdfAscii(out, "xref\n0 6\n0000000000 65535 f \n");
+        for (int i = 1; i <= 5; i++)
+            pdfAscii(out, String.format(java.util.Locale.ROOT, "%010d 00000 n \n", offsets[i]));
+        pdfAscii(out, "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+        return out.toByteArray();
+    }
+
+    private static void addPdfLines(List<String> lines, String value) {
+        String clean = String.valueOf(value == null ? "" : value).replace('\r', '\n').replace('\t', ' ')
+            .replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]", " ");
+        for (String paragraph : clean.split("\n", -1)) {
+            while (paragraph.length() > 86) {
+                int cut = paragraph.lastIndexOf(' ', 86);
+                if (cut < 30) cut = 86;
+                lines.add(paragraph.substring(0, cut));
+                paragraph = paragraph.substring(cut).trim();
+            }
+            lines.add(paragraph);
+        }
+    }
+
+    private static String pdfEscape(String value) {
+        return value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)");
+    }
+
+    private static void pdfAscii(ByteArrayOutputStream out, String value) {
+        byte[] bytes = value.getBytes(StandardCharsets.US_ASCII);
+        out.write(bytes, 0, bytes.length);
     }
 }
