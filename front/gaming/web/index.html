@@ -1510,11 +1510,21 @@ function tlmLine() {
   return "CPU " + f(d.cpu) + " · GPU " + f(d.gpu) + " · Battery " + f(d.battery);
 }
 function paintTlm() {
-  if (window.MeridianTelemetry) MeridianTelemetry.want(!document.hidden);   /* connected, every Gaming page reads from Core */
+  /* Core is the single phone telemetry reader. Gaming only requests it while a screen that
+     displays temperatures is active; leaving those screens releases this page's request. */
+  const active = !document.hidden && (view === "hardware" || view === "battery");
+  if (window.MeridianTelemetry) MeridianTelemetry.want(active);
+  if (!active) return;
   const el = document.querySelector("[data-k='H-TEMP']"); if (el) el.textContent = tlmLine();
 }
 if (window.MeridianTelemetry) MeridianTelemetry.on(paintTlm);
-setInterval(paintTlm, 2000);
+/* Navigation is client-side, so reconcile the telemetry request after each screen change. */
+const tlmTimer = setInterval(paintTlm, 2000);
+document.addEventListener("visibilitychange", paintTlm);
+window.addEventListener("pagehide", function () {
+  clearInterval(tlmTimer);
+  if (window.MeridianTelemetry) MeridianTelemetry.want(false);
+});
 function paintHardware() {
   if (document.hidden || view !== "hardware") return;
   const p = live();
