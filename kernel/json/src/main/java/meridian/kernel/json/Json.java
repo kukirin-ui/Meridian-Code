@@ -10,17 +10,21 @@ import java.util.Map;
 public final class Json {
     private Json() { }
 
+    /** Prevent attacker-controlled nesting from exhausting the Java stack. */
+    private static final int MAX_DEPTH = 128;
+
     /* ---------- a small strict JSON reader (RFC 8259): Map, List, String, Double, Boolean, null ---------- */
     public static Object parse(String s) {
         if (s == null) throw new IllegalArgumentException("null");
         int[] i = { 0 };
-        Object v = value(s, i);
+        Object v = value(s, i, 0);
         ws(s, i);
         if (i[0] != s.length()) throw new IllegalArgumentException("text after the value at " + i[0]);
         return v;
     }
     private static void ws(String s, int[] i) { while (i[0] < s.length() && " \t\r\n".indexOf(s.charAt(i[0])) >= 0) i[0]++; }
-    private static Object value(String s, int[] i) {
+    private static Object value(String s, int[] i, int depth) {
+        if (depth > MAX_DEPTH) throw new IllegalArgumentException("maximum JSON nesting depth exceeded");
         ws(s, i);
         if (i[0] >= s.length()) throw new IllegalArgumentException("end of text");
         char c = s.charAt(i[0]);
@@ -31,7 +35,7 @@ public final class Json {
                 ws(s, i); if (i[0] >= s.length() || s.charAt(i[0]) != '"') throw new IllegalArgumentException("key expected at " + i[0]);
                 String k = str(s, i); ws(s, i);
                 if (i[0] >= s.length() || s.charAt(i[0]) != ':') throw new IllegalArgumentException(": expected at " + i[0]);
-                i[0]++; o.put(k, value(s, i)); ws(s, i);
+                i[0]++; o.put(k, value(s, i, depth + 1)); ws(s, i);
                 if (i[0] < s.length() && s.charAt(i[0]) == ',') { i[0]++; continue; }
                 if (i[0] < s.length() && s.charAt(i[0]) == '}') { i[0]++; return o; }
                 throw new IllegalArgumentException(", or } expected at " + i[0]);
@@ -41,7 +45,7 @@ public final class Json {
             List<Object> l = new ArrayList<Object>(); i[0]++; ws(s, i);
             if (i[0] < s.length() && s.charAt(i[0]) == ']') { i[0]++; return l; }
             while (true) {
-                l.add(value(s, i)); ws(s, i);
+                l.add(value(s, i, depth + 1)); ws(s, i);
                 if (i[0] < s.length() && s.charAt(i[0]) == ',') { i[0]++; continue; }
                 if (i[0] < s.length() && s.charAt(i[0]) == ']') { i[0]++; return l; }
                 throw new IllegalArgumentException(", or ] expected at " + i[0]);

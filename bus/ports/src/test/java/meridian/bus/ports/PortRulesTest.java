@@ -125,6 +125,20 @@ public class PortRulesTest {
         assertTrue(m.containsKey("z") && m.get("z") == null);
     }
 
+    @Test public void parserBoundsNestingWithoutStackOverflow() {
+        String accepted = "[".repeat(128) + "0" + "]".repeat(128);
+        assertTrue(Json.parse(accepted) instanceof java.util.List);
+        String tooDeep = "[".repeat(129) + "0" + "]".repeat(129);
+        boolean refused = false;
+        try { Json.parse(tooDeep); } catch (IllegalArgumentException expected) { refused = true; }
+        assertTrue("parser accepted excessive JSON nesting", refused);
+
+        String objectDepth = "{\"a\":".repeat(129) + "0" + "}".repeat(129);
+        refused = false;
+        try { Json.parse(objectDepth); } catch (IllegalArgumentException expected) { refused = true; }
+        assertTrue("parser accepted excessive object nesting", refused);
+    }
+
     @Test public void parserRejectsNumbersOutsideRfc8259Grammar() {
         for (String number : new String[] { "+1", "01", "-01", ".5", "1.", "1e", "1e+", "--1", "1e9999", "1e-9999" }) {
             boolean refused = false;
