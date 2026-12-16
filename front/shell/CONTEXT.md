@@ -31,3 +31,10 @@ Export (a chat as Markdown). A file goes into the app's cache/share and `ShareFi
 in to Android 13+'s predictive back. The page tells Java whether Back has something to do (`meridian-deck.js` →
 `window.MeridianBackState.can`, from a deck layer or the app's own `meridianCanBack`); `BackGesture` registers its callback
 only then, so at the first screen Android shows its own back-to-home preview.
+
+## Page and WebView teardown
+
+- `Page` is the shared event/script bridge. It rejects callbacks once its Activity is finishing/destroyed or the owner has closed it.
+- `Page.call` checks liveness before queueing work to the UI thread and checks again immediately before `evaluateJavascript`, so a callback queued before `onDestroy` is discarded.
+- `MainActivity.onDestroy` closes Page before tearing down app-specific bridges.
+- Regression source contract: `node tools/check/test_stations.js front/shell` (`page-lifecycle-test.js`).
