@@ -23,3 +23,7 @@ PortRulesTest.java, FamilyDataProvider.java.
 
 meridian-bus.js only describes and reads the keyed port tlm.work.<app> (one entry per job id). Starting a job and
 waiting on it is MeridianJobs' (phone/termux-jobs).
+
+## Chat role resolution
+
+The generated `MeridianBus.models()` includes both named server seats and router job routes. Chat resolves main/helper by server name and its judge/formatter by the router's `format` seat. The `judge` router job is a different workflow role (Fixer/Forge review), even though it currently shares the same CPU server.
