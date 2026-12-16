@@ -14,6 +14,7 @@ import java.net.URL;
 /** Small HTTP helpers. Pages are fetched directly by the phone through a loopback-only, DNS-pinned proxy; no cloud. */
 final class NcNet {
     static final int MAX_HTML = 2500000;
+    static final long MAX_PDF_BYTES = 100L * 1024 * 1024;
     /** A PDF has no size cap; the download stops only when it would leave less than this free on the phone. */
     static final long RESERVE = 512L * 1024 * 1024;
     static final String UA = "Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
@@ -150,6 +151,14 @@ final class NcNet {
                 long got = 0;
                 try {
                     while ((n = in.read(buf)) > 0) {
+                        long room = MAX_PDF_BYTES - got;
+                        if (room <= 0) { cut = true; break; }
+                        if (n > room) {
+                            fo.write(buf, 0, (int) room);
+                            got += room;
+                            cut = true;
+                            break;
+                        }
                         fo.write(buf, 0, n);
                         got += n;
                         if (f.getUsableSpace() < RESERVE) { cut = true; break; }
