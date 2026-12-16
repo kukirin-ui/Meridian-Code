@@ -26,8 +26,9 @@ import org.json.JSONObject;
  *              "connect":{"ip":"1.1.1.1","port":443,"ok","ms","error"}}
  *
  * A result is reused for FRESH_MS; after that the next poll() starts a new measurement. The name lookup and the TCP connect
- * run at the same time, each on its own daemon thread, and each is given up after LIMIT_MS (a lookup Android cannot cancel
- * is left to finish on its daemon thread and is reported as timed out). Nothing is sent: the connect opens a TCP socket to
+ * run at the same time, each on its own daemon thread, and each is given up after LIMIT_MS. Android cannot cancel a name
+ * lookup, so a process-wide single-flight gate permits at most one live DNS resolver; later polls report that resolver as
+ * busy instead of spawning another stuck thread. Nothing is sent: the connect opens a TCP socket to
  * 1.1.1.1:443 and closes it at once. Needs INTERNET and ACCESS_NETWORK_STATE (both in Parallel's manifest).
  */
 public final class NetEvidence {
