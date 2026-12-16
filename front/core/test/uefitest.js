@@ -8,7 +8,7 @@ const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 400) : "")); if (!c) fails++; };
 const coreBridge = fs.readFileSync(require("path").join(K.root, "front/core/src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
-ok(/"setup\.check"\.equals\(m\)/.test(coreBridge), "Core classifies setup.check as long-running bridge work");
+ok(/"setup\.check"\.equals\(m\)/.test(coreBridge) && /"setup\.removeOld"\.equals\(m\)/.test(coreBridge), "Core classifies setup inventory and leftover removal as long-running bridge work");
 
 /* the theme engine's own colour arithmetic (contrast, fixes, one-colour palettes, the cleaner), from the real module */
 function engine() {
@@ -220,6 +220,24 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Checking setup/.test(setup.html()) && setupChecks === 1, "Setup fallback inventory check starts asynchronously");
   await wait(120);
   ok(/Packages/.test(setup.html()) && setupChecks === 1, "Setup renders inventory after its asynchronous check returns");
+  const remove = page("?mock=1&ready=1");
+  const removeCall = remove.c.MeridianCore.call, removeStart = remove.c.MeridianCore.start;
+  let removeChecks = 0;
+  remove.c.MeridianCore.call = function (method, args) {
+    if (method === "setup.removeOld") throw new Error("setup.removeOld must not use synchronous call");
+    return removeCall.call(this, method, args);
+  };
+  remove.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "setup.removeOld") { removeChecks++; setTimeout(function () { remove.c[cb](removeCall.call(remove.c, method, args)); }, 80); return "remove-old"; }
+    return removeStart.call(this, method, args, cb);
+  };
+  remove.c.coreView("setup");
+  const leftover = "/data/data/com.termux/files/home/.meridian/reranker-old.sh";
+  ok(remove.html().includes(leftover), "Setup lists the checked Termux leftover");
+  remove.c.click("data-remove", leftover);
+  ok(removeChecks === 1 && /Removing the checked Termux leftover/.test(remove.html()), "Remove starts asynchronously and leaves the page responsive");
+  await wait(120);
+  ok(!remove.html().includes(leftover) && /Removed:/.test(remove.html()), "the page redraws after Core removes the leftover");
   const failedSetup = page("?mock=1&ready=1");
   const failedCall = failedSetup.c.MeridianCore.call;
   let failedChecks = 0;
