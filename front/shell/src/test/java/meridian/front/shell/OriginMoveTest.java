@@ -58,6 +58,8 @@ public class OriginMoveTest {
         assertEquals(exact, restored.key);
         assertEquals(exact, restored.value);
         assertEquals(source.hash(), restored.hash());
+        Entry different = new Entry("ls", exact, exact, "before-" + (char) 0xD801 + "-middle-" + (char) 0xDC00 + "-after");
+        assertNotEquals(source.hash(), different.hash());
     }
 
     @Test public void stagingStillReadsLegacyUtf8Entries() throws IOException {
