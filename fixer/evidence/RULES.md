@@ -15,7 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. Secrets never stay in a snapshot.  
+1. Secrets never stay in a snapshot: secret-shaped values, secret-named inline assignments and facts, command text, output, and working paths are redacted.  
    Checked by: gradle :fixer:evidence:test (EvidenceTest secretsNeverStay)
 2. The first real error is the key: a traceback is read at its exception, node at its error line; signals are named.  
    Checked by: gradle :fixer:evidence:test (EvidenceTest theFirstRealErrorIsTheKey, aTracebackIsReadAtItsException, nodeIsReadAtItsErrorLine, signals)

@@ -14,6 +14,19 @@ public class ClassifierTest {
             .register(new Family("llama", Family.Layer.SURFACE, Collections.singletonList(new Family.Sign("\\bllama-server\\b", 1, "cmd", true))))
             .register(new Family("no-space", Family.Layer.ROOT, Collections.singletonList(new Family.Sign("No space left on device", 3, "space"))));
     }
+    @Test public void familyOwnsAnImmutableCopyOfSigns() {
+        java.util.List<Family.Sign> signs = new java.util.ArrayList<>();
+        signs.add(new Family.Sign("first", 1, "first"));
+        Family family = new Family("sample", Family.Layer.ROOT, signs);
+        signs.clear();
+        assertEquals(1, family.signs.size());
+        assertEquals("first", family.signs.get(0).kind);
+        try {
+            family.signs.add(new Family.Sign("later", 1, "later"));
+            fail("family signs must be immutable");
+        } catch (UnsupportedOperationException expected) { }
+    }
+
     @Test public void theSurfaceLeadsAndTheRootContributes() {
         Snapshot s = Snapshot.builder("PH-1", "t").cmd("make").out("foo.c:3: fatal error: 'zlib.h' file not found\nmake: *** [all] Error 1\nexit 2").build();
         Classifier.Result r = families().classify(s);

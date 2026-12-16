@@ -14,6 +14,7 @@ import meridian.fixer.checks.Check;
  *   - a cause one of whose contradicting checks PASSED is dropped (the checks disproved it)
  *   - a HIGH cause whose required checks did not all show their expected result becomes MEDIUM, and says why
  *   - a check that did not run (UNKNOWN) never counts as proof
+ * Ranking works on copies: one investigation must not permanently lower a cause reused by a later ranking.
  * When nothing is left, the finding says so instead of claiming a cause.
  */
 public final class CauseRanker {
@@ -24,10 +25,12 @@ public final class CauseRanker {
         Map<String, Check.Outcome> by = new HashMap<>();
         for (Check.Outcome o : outcomes) by.put(o.check.id, o);
         List<Cause> kept = new ArrayList<>();
-        for (Cause c : proposed) {
+        for (Cause original : proposed) {
             boolean disproved = false;
-            for (String id : c.contradicts) { Check.Outcome o = by.get(id); if (o != null && o.is(Check.Result.PASS)) { disproved = true; break; } }
+            for (String id : original.contradicts) { Check.Outcome o = by.get(id); if (o != null && o.is(Check.Result.PASS)) { disproved = true; break; } }
             if (disproved) continue;
+            Cause c = new Cause(original.id, original.family, original.text, original.confidence(), original.stated,
+                original.evidence(), original.requires, original.contradicts);
             if (c.confidence() == Cause.Confidence.HIGH) {
                 for (Cause.Requirement r : c.requires) {
                     Check.Outcome o = by.get(r.checkId);

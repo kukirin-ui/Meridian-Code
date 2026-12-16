@@ -22,7 +22,7 @@ public final class Program {
     /** one file: its path and lines */
     public static final class File {
         public final String path; public final List<String> L;
-        public File(String path, List<String> lines) { this.path = path; this.L = lines; }
+        public File(String path, List<String> lines) { this.path = path; this.L = java.util.Collections.unmodifiableList(new ArrayList<>(lines == null ? java.util.Collections.emptyList() : lines)); }
         List<Fn> fns;
     }
     /** a function: name and its first and last line (1-based); top = the whole file as one scope */
@@ -58,7 +58,16 @@ public final class Program {
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
             if (q != null) {
-                if (c == '\\' && !("sh".equals(f) && q == '\'')) { out.append("\u0001\u0001"); i++; continue; }
+                if ("sh".equals(f) && q == '"') {
+                    if (c == '\\' && i + 1 < line.length()) { out.append(c).append(line.charAt(++i)); continue; }
+                    if (c == q) { q = null; out.append(c); } else out.append(c);
+                    continue;
+                }
+                if (c == '\\' && !("sh".equals(f) && q == '\'')) {
+                    if (i + 1 < line.length()) { out.append("\u0001\u0001"); i++; }
+                    else out.append('\u0001');
+                    continue;
+                }
                 if (c == q) { q = null; out.append(c); } else out.append('\u0001');
                 continue;
             }
@@ -67,7 +76,7 @@ public final class Program {
             if (c == '/' && "/".equals(next) && "brace".equals(f)) { out.append(Js.replace(ANY, line.substring(i), " ", true)); break; }
             if (c == '-' && "-".equals(next) && "lua".equals(f)) { out.append(Js.replace(ANY, line.substring(i), " ", true)); break; }
             String i2 = i + 2 < line.length() ? String.valueOf(line.charAt(i + 2)) : "";
-            if ((c == '"' && !"sh".equals(f)) || c == '`' && "brace".equals(f) || (c == '\'' && !("rust".equals(lang) && RUST_CH.matcher(i2).find() && !"'".equals(i2)))) { q = c; out.append(c); continue; }
+            if (c == '"' || c == '`' && "brace".equals(f) || (c == '\'' && !("rust".equals(lang) && RUST_CH.matcher(i2).find() && !"'".equals(i2)))) { q = c; out.append(c); continue; }
             out.append(c);
         }
         return out.toString();

@@ -34,8 +34,10 @@ public final class Cause {
         this.id = id; this.family = family; this.text = text; this.confidence = confidence; this.stated = stated;
         this.evidence = new ArrayList<>();
         if (evidence != null) for (String e : evidence) if (e != null && !e.isEmpty()) this.evidence.add(e);
-        this.requires = requires == null ? Collections.emptyList() : Collections.unmodifiableList(requires);
-        this.contradicts = contradicts == null ? Collections.emptyList() : Collections.unmodifiableList(contradicts);
+        this.requires = requires == null ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(requires));
+        this.contradicts = contradicts == null ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(contradicts));
     }
 
     public Confidence confidence() { return confidence; }

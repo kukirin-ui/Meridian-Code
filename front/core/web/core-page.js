@@ -646,7 +646,7 @@
       return kindOf(it.id) === "termux" || it.id === "termux:api";
     });
     var h = box("Termux setup",
-      '<div class="u-note">Core exposes Termux installation and setup checks here. Core's worker can run Termux jobs submitted by suite apps, but this page does not yet expose the linked-Termux handshake or job controls. Wireless debugging under Security is a separate ADB connection.</div>'
+      '<div class="u-note">Core exposes Termux installation and setup checks here. Core\'s worker can run Termux jobs submitted by suite apps, but this page does not yet expose the linked-Termux handshake or job controls. Wireless debugging under Security is a separate ADB connection.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>' + (tx.busy ? "Setting up…" : "Set up / check Termux") + '</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>'));
     if (s.gate && s.gate.id && (s.gate.id.indexOf("termux") === 0 || s.gate.id === "permission")) {
       h += gateRow(s.gate);
@@ -755,14 +755,14 @@
       + '<div class="u-chips"><span class="pg-t">' + esc(memText(info)) + '</span><span class="pg-t">' + esc(batText(info)) + "</span></div>"
       + '<div class="u-clock" data-live="clock">' + clockHtml() + "</div>"
       + '<div class="u-mode"><button type="button" data-mode-ui="ez" class="' + (mode === "ez" ? "on" : "") + '">EZ</button><button type="button" data-mode-ui="adv" class="' + (mode === "adv" ? "on" : "") + '">ADV</button></div></div></header>';
-    var t = tabOf(panel);
+    var t = panel === "exit" ? null : tabOf(panel);   /* Save & Exit is the footer key (F10) and the pending count, not a tab: no tab is lit on it and it has no sub-tabs */
     if (mode === "adv") {
       h += '<nav class="u-tabs" role="tablist" aria-label="Core">' + TABS.map(function (x) { return '<button type="button" role="tab" data-tab-ui="' + x[0] + '" class="' + (x === t ? "on" : "") + '" aria-selected="' + (x === t) + '">' + esc(x[1]) + "</button>"; }).join("") + "</nav>";
     }
     h += '<main class="u-main">';
-    if (mode === "adv" && t[2].length > 1) h += TW().tabs(t[2], panel, "data-tab");
+    if (mode === "adv" && t && t[2].length > 1) h += TW().tabs(t[2], panel, "data-tab");
     h += '<div class="tw-page">' + inner + "</div></main>";
-    var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t[1]) + ".</b> " + esc(HELP[panel] || "");
+    var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t ? t[1] : "Save & Exit") + ".</b> " + esc(HELP[panel] || "");
     h += '<footer class="u-ft"><div class="u-help">' + help + '</div><div class="u-keys">'
       + '<button type="button" data-key="back"><kbd>◀</kbd>Back</button>'
       + '<button type="button" data-key="mode"><kbd>F7</kbd>' + (mode === "ez" ? "Advanced" : "EZ Mode") + "</button>"
