@@ -122,14 +122,88 @@ public final class PageJobTest {
         assertTrue(PageJob.visible("ls 'a'").contains("printf -- %s 'ls '\\''a'\\''' > \"$HOME/.meridian/open.sh\""));
     }
 
-    @Test public void theKillScriptStopsTheJobAndItsChildren() throws Exception {
+    private static boolean processAlive(long pid) throws Exception {
+        Path stat = java.nio.file.Paths.get("/proc/" + pid + "/stat");
+        if (!Files.exists(stat)) return false;
+        String line;
+        try { line = Files.readString(stat); } catch (Exception gone) { return false; }
+        int close = line.lastIndexOf(')');
+        String rest = close < 0 ? "" : line.substring(close + 1).trim();
+        return !rest.isEmpty() && rest.charAt(0) != 'Z';
+    }
+
+    @Test public void theKillScriptStopsTheOwnedProcessTreeAndRejectsStalePidFiles() throws Exception {
         assumeTrue(new File("/bin/bash").canExecute());
-        Path home = Files.createTempDirectory("tjhome"); Files.createDirectories(home.resolve(".meridian"));
-        Process p = new ProcessBuilder("bash", "-c", "sleep 300 & wait").redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-        Thread.sleep(300);
-        Files.writeString(home.resolve(".meridian/pid"), String.valueOf(p.pid()));
-        String[] r = bash(PageJob.KILL, home);
-        assertEquals("0", r[1]); assertTrue(p.waitFor(5, TimeUnit.SECONDS));
+        Path home = Files.createTempDirectory("tjhome");
+        Path meridian = Files.createDirectories(home.resolve(".meridian"));
+        Path command = meridian.resolve("cmd.sh");
+        Path childPidFile = meridian.resolve("child.pid");
+        String childScript = "sleep 300 & echo $! > " + childPidFile + "; wait";
+        Files.writeString(command, "bash -c " + PageJob.quote(childScript) + " & wait\n");
+        Process parent = new ProcessBuilder("bash", command.toString()).start();
+        long until = System.currentTimeMillis() + 3000L;
+        while (!Files.exists(childPidFile) && System.currentTimeMillis() < until) Thread.sleep(25L);
+        assertTrue("nested child started", Files.exists(childPidFile));
+        long childPid = Long.parseLong(Files.readString(childPidFile).trim());
+        Files.writeString(meridian.resolve("pid"), String.valueOf(parent.pid()));
+        String[] result = bash(PageJob.KILL, home);
+        assertEquals("0", result[1]);
+        assertTrue(parent.waitFor(5, TimeUnit.SECONDS));
+        long childUntil = System.currentTimeMillis() + 5000L;
+        while (processAlive(childPid) && System.currentTimeMillis() < childUntil) Thread.sleep(50L);
+        assertFalse("grandchild process must no longer be running", processAlive(childPid));
+
+        Process unrelated = new ProcessBuilder("sleep", "300").start();
+        try {
+            Files.writeString(meridian.resolve("pid"), String.valueOf(unrelated.pid()));
+            bash(PageJob.KILL, home);
+            assertTrue("a stale pid file must not kill an unrelated process", unrelated.isAlive());
+        } finally {
+            unrelated.destroy();
+            unrelated.waitFor(2, TimeUnit.SECONDS);
+        }
         assertEquals("0", bash(PageJob.KILL, Files.createTempDirectory("tjhome"))[1]);
     }
+
+    @Test public void ownerScopedJobsCannotBeStoppedByAnotherPage() {
+        PageJob j = new PageJob();
+        int lab = j.begin("lab-kit");
+        assertTrue(j.owns("lab-kit", lab));
+        assertFalse(j.owns("parallel", lab));
+        assertFalse(j.stopped(lab, "parallel"));
+        assertFalse(j.stopped(lab, "legacy"));
+        assertTrue(j.owns("lab-kit", lab));
+        assertTrue(j.stopped(lab, "lab-kit"));
+        assertFalse(j.owns("lab-kit", lab));
+    }
+
+    @Test public void aLaterGenerationCannotBeStoppedByAStaleOwnerHandle() {
+        PageJob j = new PageJob();
+        int old = j.begin("lab-kit");
+        j.end("done", 0);
+        int current = j.begin("parallel");
+        assertFalse(j.stopped(old, "lab-kit"));
+        assertFalse(j.owns("lab-kit", old));
+        assertTrue(j.owns("parallel", current));
+        assertTrue(j.stopped(current, "parallel"));
+    }
+
+    @Test public void ownerNamesAreRestricted() {
+        assertTrue(PageJob.validOwner("lab-kit"));
+        assertFalse(PageJob.validOwner("lab kit"));
+        assertFalse(PageJob.validOwner(new String(new char[49]).replace('\0', 'x')));
+    }
+
+    @Test public void cancelledOneSlotWaitsForKillGraceBeforeReuse() {
+        PageJob j = new PageJob();
+        int generation = j.begin("lab-kit");
+        j.busy = true;
+        assertTrue(j.stopped(generation, "lab-kit"));
+        long stoppedAt = j.stoppedAtMs();
+        assertFalse(j.releaseIfReady(stoppedAt + 1499L));
+        assertTrue(j.busy);
+        assertTrue(j.releaseIfReady(stoppedAt + 1500L));
+        assertFalse(j.busy);
+    }
+
 }

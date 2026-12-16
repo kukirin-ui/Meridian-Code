@@ -36,3 +36,14 @@ job: text = the output, code = the exit code (the old WorkService record).
 MeridianJobs.wait(id) follows a job this app started before (Chat reopened while Core still answers) with the same
 wait as a new call. run() and http() also take o.id, the caller's own job id, for a caller that keeps its jobs in its
 own records (Android Lab).
+
+## Owner-scoped page bridge
+
+- Legacy `startJob/jobStatus/cancelJob` remain available for existing pages, but are restricted to the `legacy` owner and cannot read or cancel a named-owner generation.
+- New `startOwnedJob/jobStatusOwned/cancelOwnedJob` bind a generation to a validated page owner and id. A page may only read or cancel its own active generation; a stale handle cannot stop a later app's job.
+- Parallel exposes these methods through `ParallelPhone`; Lab uses owner `lab-kit` for the no-Core fallback. Core-backed jobs continue through `MeridianJobs`.
+
+- The no-Core PageJob fallback also has owner-scoped `startOwnedJob`, `jobStatusOwned` and `cancelOwnedJob` methods. They bind each call to a validated owner plus generation id; stale views cannot cancel a later page's process.
+- A cancelled one-slot job keeps the slot reserved for a short kill grace period. A new job cannot overlap the Termux kill command even if the old page stops polling.
+
+- The Termux kill script validates that the PID still runs this job's exact `~/.meridian/cmd.sh` before signaling it, walks the full descendant tree, and sends TERM/KILL to the whole owned tree. It will not guess from a stale PID file or kill an unrelated process.

@@ -18,7 +18,8 @@
   "library/card-search",
   "library/mind",
   "library/search",
-  "phone/elevation"
+  "phone/elevation",
+  "phone/termux-jobs"
  ],
  "runs": "on-demand",
  "every_min": 0,
