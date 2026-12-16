@@ -71,3 +71,9 @@ ok(/24333f8a63b6825ea9c5514f83c2829b004d1fee/.test(kitSrc) && /84831b9409646a918
 }
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
+
+/* Long-running kit work is owned by the shared Termux job service, not detached setsid processes. */
+ok(/MeridianJobs\\.run\\("termux"/.test(kitSrc) && /MeridianJobs\\.wait/.test(kitSrc) && /MeridianJobs\\.cancel/.test(kitSrc), "Core kit jobs use the shared run/wait/cancel lifecycle");
+ok(/startJob/.test(kitSrc) && /jobStatus/.test(kitSrc) && /cancelJob/.test(kitSrc), "the no-Core path reuses the existing TermuxBridge job owner");
+ok(/data-lbx="kit-stop"/.test(kitSrc) && /function kitStop/.test(kitSrc), "the Android kit exposes a Stop action");
+ok(!/setsid sh tools\\/build\\/phone-(?:kit|build)\\.sh/.test(kitSrc), "kit install and build are no longer detached shell processes");
