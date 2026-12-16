@@ -1,43 +1,46 @@
-# Gaming integration debt — Agent 05 handoff to Agent 11
+# Gaming integration debt — refreshed 2026-12-17
 
-This register contains issues found while auditing Gaming that belong to shared stations outside Agent 05's write ownership. No shared station listed below was modified.
+This handoff is retained as historical evidence, with implementation status updated after shared-platform remediation. Source completion is not a substitute for supported-device validation.
 
-## GD-01 — Correct and validate the shared live FPS probe
+## GD-01 — Shared live FPS parser and exact SurfaceFlinger layer
 
-- **Owner:** `hardware/game-bubble` (Agent 11 to assign the station owner).
-- **Resolved in PR #58 and this follow-up:** `FrameStatsParser` locates `FrameCompleted` by header name and `SurfaceFlingerStatsParser` selects only an exact package layer from an explicit `-clear -enable` / `-dump` capture lifecycle, then disables capture when the bubble is hidden. Ambiguous or missing layers return unavailable. JVM fixtures cover both parser paths.
-- **Evidence:** `GameBubbleService.surfaceFlinger()` calls `dumpsys SurfaceFlinger --timestats` without starting/clearing capture or issuing the documented `-dump`; it searches for the package substring and takes the first nearby `Average FPS` rather than matching the exact layer record.
-- **Impact:** The displayed numeric FPS can be absent, stale, or derived from the wrong timestamp/layer. The current value must not be treated as device-validated.
-- **Requested work:** Parse the CSV by header name (with explicit legacy and FrameTimeline layouts), reject invalid frame rows, select the exact SurfaceFlinger `layerName` / `packageName`, implement the documented capture/dump lifecycle or use an already-running recorder's per-layer data, and add parser tests with captured fixtures.
-- **Reference:** Android's game frame-rate guidance documents SurfaceFlinger per-layer average FPS and the `-clear -enable` / `-dump` sequence: https://developer.android.com/games/optimize/framerate. AOSP CTS verifies the gfxinfo CSV header and column order: https://android.googlesource.com/platform/cts/+/master/hostsidetests/dumpsys/src/android/dumpsys/cts/GfxInfoDumpsysTest.java.
-- **Boundary:** `Display Hz` fallback is display refresh rate, not game FPS. Profile FPS caps are configuration, not measurement.
+- **Owner:** `hardware/game-bubble`.
+- **Source status:** RESOLVED. `FrameStatsParser` locates `FrameCompleted` by header name; fixtures cover legacy and FrameTimeline layouts. `SurfaceFlingerStatsParser` uses explicit `-clear -enable` / `-dump` capture lifecycle and selects an exact package layer. Ambiguous or missing layers remain unavailable.
+- **Validation still needed:** Physical devices and render paths (SurfaceView, Vulkan, UI-rendered games).
+- **Boundary:** Display refresh rate is not game FPS; configured profile caps are not measured FPS.
 
-## GD-02 — Add a cancellable speed-test contract
+## GD-02 — Shared speed-test cancellation
 
-- **Owner:** `hardware/net-speed` (Agent 11 to assign the station owner).
-- **Evidence:** `GamingSpeed.measure()` performs blocking `HttpURLConnection` reads with long read timeouts and exposes no cancellation token or active-connection handle.
-- **Gaming-side mitigation:** `SpeedRunGate` invalidates cancelled results and keeps the worker slot occupied until the blocking call returns, preventing stale publication and overlapping tests. Interrupt is best-effort only.
-- **Requested work:** Add a cancellation-aware measure API that owns and disconnects each active connection, checks cancellation between download/upload phases, bounds total elapsed time, and has deterministic tests for cancellation during connect/read/upload.
-- **Boundary:** Agent 05 did not modify the shared speed-test implementation.
+- **Owner:** `hardware/net-speed`.
+- **Source status:** RESOLVED. `SpeedTestCancellation` owns/disconnects the active connection, checks cancellation around phases and cleans up completed connections. `GamingSpeed.measure(token)` passes one cancellation owner through warmup, ping, download and upload.
+- **Regression coverage:** `SpeedTestCancellationTest`.
+- **Validation still needed:** Real network cancellation during connect/read/upload and elapsed-time behavior on device.
 
-## GD-03 — Validate frame sampling and device-specific telemetry
+## GD-03 — FPS probe worker lifecycle and stale result suppression
 
-- **Owner:** Agent 11 / relevant hardware station owners.
-- **Evidence:** `GamePosture.recorderScript()` samples the selected SurfaceFlinger layer through `--latency`; the Game Bubble service samples every four seconds through privileged shell commands.
-- **Requested work:** Validate layer discovery and reported values on representative Android devices and render paths (SurfaceView, Vulkan and UI-rendered games). Keep measured, estimated, unavailable and display-refresh values distinct in the UI and telemetry schema.
-- **Resolved in PR #59:** `GameBubbleService` now enforces a single in-flight probe, owns a cancellation token, cancels the local shell process and worker on hide/destroy/retarget, and checks a generation before UI publication. `ShellRun` now uses a bounded process wait and a shared process cancellation owner. Core's synchronous elevation Binder transaction cannot be forcibly terminated; physical lifecycle validation remains open.
-- **Boundary:** No physical device or ADB session was available during Agent 05's run.
+- **Owner:** `hardware/game-bubble`.
+- **Source status:** RESOLVED in PR #59 and follow-up. Probe is single-flight; hide/destroy/retarget invalidates the generation, cancels the local shell process and worker, and suppresses stale UI publication. `ShellRun` uses bounded process waits and a shared cancellation owner.
+- **Validation still needed:** Device behavior, especially the synchronous Core elevation Binder transaction that cannot be forcibly terminated by the local process token.
 
-## GD-04 — Keep Core and standalone watcher ownership separate
+## GD-04 — Core and standalone watcher ownership
 
-- **Owner:** Agent 11 integration review; Core implementation remains with the Core agent.
-- **Evidence:** Core has its own `GameWatch` in `core/work`; Gaming's standalone `ProfileWatchService` is separate. Gaming's connected-mode test asserts that its own watcher is turned off when Core is present.
-- **Requested work:** Preserve a single active watcher in connected mode and test profile restoration across Core/Gaming lifecycle transitions. Agent 05 did not modify Core.
+- **Owner:** Core / Gaming integration.
+- **Source status:** The connected-mode contract keeps Gaming's standalone watcher off when Core owns the shared watch. Preserve this separation; do not create a second watcher.
+- **Validation still needed:** Profile restoration across Core/Gaming lifecycle transitions on device.
 
-## G-INT-03 — Treat unreadable thermal sensors as unknown, not 0 °C
+## G-INT-03 — Thermal guard must fail closed on unknown sensors
 
-- **Owner:** `hardware/bench` (shared hardware phase; Agent 11 to assign the station owner).
-- **Evidence:** `GamingBench.tooHot(float heatC)` initializes `hottest = 0`, reads `thermalZones()`, and resets `hottest = 0` on an exception. `thermalZones()` also returns an empty array when `/sys/class/thermal` is missing/unreadable, and individual zones with missing or malformed temperature values are skipped or parsed as 0.
-- **Impact:** A failed or unavailable temperature read is indistinguishable from a genuine 0 °C reading. Since the stop condition is `hottest >= heatC`, a benchmark can continue under a configured heat limit when the thermal state is actually unknown. This is fail-open thermal protection.
-- **Requested work:** Model thermal state explicitly as known / unknown; do not convert an empty, failed, malformed, or unreadable sensor set to 0 °C. Define and test the policy for unknown temperature (recommended: refuse or abort a heat-limited benchmark unless a trustworthy temperature source is available). Add tests for empty zones, read exceptions, malformed values, and a valid temperature below/at/above the threshold.
-- **Boundary:** Agent 05 only inspected and recorded this issue. No file under `hardware/bench` was changed in the Gaming audit.
+- **Owner:** `hardware/bench`.
+- **Source status:** RESOLVED. `GamingBench.tooHot()` passes finite sensor readings to `ThermalLimit.reached()`; null, empty, all-invalid samples and invalid limits fail closed. CPU and RAM runs abort on unknown/hot state.
+- **Regression coverage:** `ThermalLimitTest` covers null, empty, NaN/infinite, invalid limit, below/at/above threshold and valid negative temperatures.
+- **Validation still needed:** Verify actual thermal-zone behavior and benchmark abort on supported phones.
+
+## Remaining Gaming device checks
+
+1. FPS accuracy across SurfaceView, Vulkan and UI-rendered games.
+2. Hide/destroy/retarget while a probe is active, including late Core Binder response.
+3. Thermal abort with real sensor readings and with sensors unavailable.
+4. Speed-test cancellation during connect, download and upload.
+5. Core/Gaming watcher handoff and profile restoration.
+
+No shared-platform item above should be reimplemented inside the Gaming app.
