@@ -116,14 +116,14 @@ public class MainActivity extends Activity {
     }
 
     /** the page reads the network again */
-    public void signal() { runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.meridianSignal&&window.meridianSignal()", null); }); }
+    public void signal() { if (page == null || !page.alive()) return; runOnUiThread(() -> { if (page != null && page.alive()) web.evaluateJavascript("window.meridianSignal&&window.meridianSignal()", null); }); }
 
     /** Core's pairing brings the app back with meridian_linked */
     boolean linkedFrom(Intent i) {
         if (i == null || !i.getBooleanExtra("meridian_linked", false)) return false;
         i.removeExtra("meridian_linked");
         termux.markLinked();
-        runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.meridianLinked&&window.meridianLinked()", null); });
+        runOnUiThread(() -> { if (page != null && page.alive()) web.evaluateJavascript("window.meridianLinked&&window.meridianLinked()", null); });
         return true;
     }
 
@@ -132,15 +132,15 @@ public class MainActivity extends Activity {
 
     /** Back before Android 13 (Android 13+: BackGesture calls pageBack while the page has somewhere to go back to) */
     @Override public void onBackPressed() {
-        if (web == null) { super.onBackPressed(); return; }
+        if (page == null || !page.alive()) { super.onBackPressed(); return; }
         pageBack();
     }
 
     /** the page goes one step back; when it has none left, the app goes to the back */
     void pageBack() {
-        if (web == null) { moveTaskToBack(true); return; }
+        if (page == null || !page.alive()) { moveTaskToBack(true); return; }
         web.evaluateJavascript("(function(){ try { return window.meridianBack ? String(window.meridianBack()) : 'false'; } catch (e) { return 'false'; } })()",
-            v -> { if (v == null || !v.contains("true")) moveTaskToBack(true); });
+            v -> { if (page == null || !page.alive()) return; if (v == null || !v.contains("true")) moveTaskToBack(true); });
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); linkedFrom(i); if (opener != null) opener.from(i); if (app != null) app.newIntent(this, i); }
@@ -163,7 +163,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (family != null) family.close();
+        if (page != null) page.close();\n        if (family != null) family.close();
         if (notice != null) notice.close();
         try { if (net != null) ((ConnectivityManager) getSystemService("connectivity")).unregisterNetworkCallback(net); } catch (Exception e) { }
         if (app != null) app.destroy(this, web);
