@@ -10,7 +10,7 @@ const turn = read("agent/turn/web/chat-agent-turn.js");
 const main = read("front/chat/web/chat-main.js");
 const kit = read("front/chat-kit/web/chat-kit.js");
 ok(turn.includes("roleCompletion(ROLES.helper.port") && turn.includes("roleCompletion(ROLES.judge.port"),
-  "classifier and formatter use the helper/judge ports resolved by Chat's shared port contract");
+  "classifier and formatter consume the shared kit's helper/judge role-port values");
 ok(!/roleCompletion\(808[12]/.test(turn), "the turn engine has no hardcoded classifier/formatter port numbers");
 ok(!/\b808[0-9]\b/.test(turn), "the Chat turn owner contains no stale numeric port references in its implementation or documentation");
 ok(turn.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"'),
