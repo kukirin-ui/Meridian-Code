@@ -27,11 +27,11 @@ A fresh branch was created directly from the then-current `integration-audited` 
 - Save & Exit is a footer action, not a tenth category. F7 toggles EZ/Advanced; F10 opens Save & Exit from either mode.
 - Platform, Monitor, Boot, Health, Apps, Theme, Network, Security, Setup and Upkeep remain reachable through their existing current-source routes. The existing Core tests cover these pages and their primary actions.
 - The active Advanced Mode category now has the only `tabindex="0"`; category buttons expose `aria-selected` and `aria-controls`, and the content panel has a matching `role="tabpanel"` and label.
-- Left/Right navigation no longer steals arrow keys from inputs, textareas, selects, contenteditable elements or textbox-role controls. When a category tab itself is focused, navigation restores focus to the newly selected category after redraw. Mouse/touch activation also restores focus.
+- Left/Right navigation no longer steals arrow keys from inputs, textareas, selects, contenteditable elements or textbox-role controls. Shared sub-tabs keep their own arrow-key behavior. When a top-level category tab itself is focused, navigation restores focus to the newly selected category after redraw. Mouse/touch activation also restores focus.
 
 ## Save, Discard and Undo
 
-- Save & Exit now retains a failed `health.mode` update or failed `MeridianTheme.publish` operation in the pending list for retry.
+- Save & Exit now retains a failed `health.mode` update or failed `MeridianTheme.publish` operation in the pending list for retry. A thrown Theme Engine publisher exception is also caught and reported instead of escaping the save handler.
 - Independent successful look changes are saved even when one other staged operation fails; the UI reports the failure rather than clearing it silently.
 - Discard still clears staged look/theme/health changes.
 - The existing model-port Undo action remains in `CoreModels` and its test verifies that it restores the prior model after a model change. The Core-owned Theme Studio continues to stage edits and publish only on Save & Exit.
@@ -70,7 +70,7 @@ A fresh branch was created directly from the then-current `integration-audited` 
 - `front/core/web/core-uefi.css`
   - Focus-visible outline for links, buttons, inputs, textareas, selects and tabindex elements
 - `front/core/test/uefitest.js`
-  - Regression coverage for failed theme/health saves, tab semantics, editor arrows, focus restoration, F7/F10, clipboard success/fallback/failure and focus styling
+  - Regression coverage for rejected/thrown theme and health saves, tab semantics, editor/sub-tab arrows, focus restoration, F7/F10, clipboard success/fallback/failure and focus styling
 - `front/core/CONTEXT.md`
   - Corrected current grouped navigation and save/shortcut behavior
 - `docs/audits/CORE_FRONTEND_AGENT_02_2026-12-16.md`
@@ -83,7 +83,7 @@ A fresh branch was created directly from the then-current `integration-audited` 
 - All 20 page script references were checked against `assets.json`.
 - The requested command `node tools/check/test_stations.js front/core` was run locally against the available `Meridian-Code-audit.tar.gz` snapshot. It ran one Core station test file and reported two Aurora download-progress failures (`got` unavailable, comparison `NaN -> NaN`); the newly added save-failure and clipboard failure-path assertions passed in that snapshot. The archive predates the current `integration-audited` source, so this is not a pass/fail result for this branch.
 - Node `--check` passed for the available archive snapshot's Core page, model module, Theme Studio, mock bridge and UEFI test. The exact current GitHub branch could not be cloned into the local container because DNS resolution for `github.com` failed. The current-branch source files were separately parsed successfully in the connected V8 execution environment.
-- A push-triggered GitHub Actions run for this branch ended in `startup_failure` before jobs were created; there are no job logs or test results to inspect. The repository's `check` workflow is push/dispatch-triggered, not PR-triggered.
+- The latest push-triggered GitHub Actions run for this branch (`49903547697`, run 759) ended in `startup_failure` before jobs were created; there are no job logs or test results to inspect. The repository's `check` workflow is push/dispatch-triggered, not PR-triggered.
 - Gradle/Android build and physical-device/WebView validation were not performed.
 
 Status: **PASS WITH LIMITATIONS** — selected Agent 02 fixes have been ported onto the current integration base and audited. Exact-current-branch station execution and Android/device validation remain outstanding.
