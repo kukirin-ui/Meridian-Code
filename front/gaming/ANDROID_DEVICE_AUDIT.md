@@ -177,3 +177,9 @@ The Gaming-owned findings from the first final audit were addressed on `engineer
 - The shared `hardware/net-speed` measurement still lacks a cancellation-aware disconnect API (GD-02); Agent 05 did not modify it.
 - The native benchmark uses the shared `hardware/bench` implementation unchanged. G-INT-03 remains open.
 - No repository Gradle or station runner, Android build, or physical-device test was run in this environment. The new station assertions are added but are not claimed as executed by `tools/check/test_stations.js`.
+
+### Additional ownership verification
+
+- `meridian.front.gaming.GamingShell.destroy()` calls `phone.stop()`, so the new bridge shutdown path is reached from the shared MainActivity destruction callback.
+- The shared `hardware/game-bubble` overlay still has an untracked `fps-probe` worker. Removing the overlay's scheduled tick does not cancel a probe already in flight. This shared-owner issue is now recorded under GD-03 in `front/gaming/INTEGRATION_DEBT.md`; no shared overlay source was changed.
+- The follow-up's source-level regression assertions were independently replayed against the fetched repository source: 19/19 checks passed. This is not a substitute for running the repository's Node station runner or Gradle/JUnit tests.
