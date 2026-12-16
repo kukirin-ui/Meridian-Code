@@ -63,6 +63,11 @@ assert(pairNotify.includes("Build.VERSION.SDK_INT >= 33"), "dynamic receiver reg
 assert(pairNotify.includes("Context.RECEIVER_NOT_EXPORTED"), "API 33+ pairing receiver must be non-exported");
 assert(pairNotify.includes('a.registerReceiver(r, filter, "com.meridian.permission.CORE", null)'), "pre-33 pairing receiver must be protected by the signature permission");
 assert(pairNotify.includes("if (!register(a)) return"), "pairing must report receiver registration failure instead of silently opening Settings");
+assert(pairNotify.includes("static boolean show("), "notification display must report whether the pairing UI was actually shown");
+assert(pairNotify.includes("manager.areNotificationsEnabled()"), "pairing must detect app-level notification blocking");
+assert(pairNotify.includes("current.getImportance() == NotificationManager.IMPORTANCE_NONE"), "pairing must detect a user-disabled notification channel");
+assert(pairNotify.includes("pairing notification could not be shown"), "notification delivery failures must be logged");
+assert(pairNotify.includes("if (!show(a, \"Meridian pairing\""), "pairing must stop before opening Settings when its RemoteInput notification cannot be shown");
 
 const manifest = fs.readFileSync(path.resolve(__dirname, "../src/android/AndroidManifest.xml"), "utf8");
 assert(manifest.includes('<permission android:name="com.meridian.permission.CORE" android:protectionLevel="signature"/>'), "the legacy pairing receiver permission must be signature-protected");
