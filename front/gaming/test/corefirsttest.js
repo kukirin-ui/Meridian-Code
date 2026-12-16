@@ -53,7 +53,7 @@ ok(/function releaseTelemetry\(\)[\s\S]*?G4\.tele\.unsub\(painting\)/.test(gamin
 ok(/function paint\(\)[\s\S]*?syncTelemetry\(\)/.test(gamingHelper), "Smart gaming re-evaluates telemetry ownership after its own navigation");
 ok(/T\.unsub = function \(f\)[\s\S]*?if \(!T\.subs\.length\) T\.stop\(\)/.test(gamingPage), "the last Gaming telemetry subscriber stops the reader immediately");
 ok(/D\.addEventListener\('visibilitychange', function \(\)[\s\S]*?if \(D\.hidden\) T\.stop\(\)[\s\S]*?else if \(T\.subs\.length && !T\.on\) T\.start\(T\.every\)/.test(gamingPage), "Gaming telemetry pauses in background and resumes only for active subscribers");
-ok(/GHelper\.unbind\(\)/.test(gamingPage) && /GHelper\.unbind = releaseTelemetry/.test(gamingHelper), "leaving the helper route releases its subscription before the next page renders");
+ok(/GHelper\.unbind\(\)/.test(gamingPage) && /unbind: releaseTelemetry/.test(gamingHelper), "leaving the helper route releases its subscription before the next page renders");
 ok(!/setInterval\(function \(\) \{ if \(T\.on && !T\.subs\.length\) T\.stop\(\); \}, 5000\)/.test(gamingPage), "the five-second cleanup poll is removed");
 const refreshBlock = (gamingPage.match(/function startRefresh\(\) \{[\s\S]*?\n\}/) || [])[0] || "";
 ok(/if \(document\.hidden\) return/.test(refreshBlock), "screen refresh timers are not started while Gaming is backgrounded");
