@@ -11,11 +11,12 @@
 - Audited Chat's station context, station metadata, rules, manifest, Android share entry points, ChatShell wiring, shared MainActivity intent handoff, Page event bridge, FilesBridge attachment reader, and Chat's jobs/agent-turn integration notes.
 - Confirmed the manifest advertises `ACTION_SEND` and `ACTION_SEND_MULTIPLE`; ChatShell installs `MeridianShare`, calls delivery on a new intent, and the shared MainActivity updates the Activity intent before forwarding it.
 - Confirmed Chat does not introduce a competing turn engine: the page routes turns through the established MeridianJobs / agent-turn flow; its `startJob` wrapper only labels the existing Termux job for the job panel.
-- Fixed URI collection in `ChatShare.streams(Intent)`: `EXTRA_STREAM` and `ClipData` are both collected rather than treating ClipData as a fallback only. This prevents valid ClipData entries being lost when a sender also supplies an EXTRA_STREAM item.
-- De-duplicated URI values while preserving first-seen order, preventing a sender that exposes the same attachment through both Android mechanisms from creating duplicate attachments.
-- Isolated malformed parcel handling for the stream extra, ClipData container, and individual ClipData items, so a malformed item does not discard valid entries from the other source.
+- Fixed URI collection in `ChatShare.streams(Intent)`: `EXTRA_STREAM` and `ClipData` are both collected rather than treating ClipData as a fallback only.
+- De-duplicated URI values while preserving first-seen order.
+- Isolated malformed parcel handling for the stream extra, ClipData container, and individual ClipData items. Non-URI values in stream extras are ignored without aborting the rest of the list.
+- Changed shared text/subject extraction to `getCharSequenceExtra`, matching Android's CharSequence share contract. Malformed extras are treated as absent rather than crashing delivery, and the 100,000-character cap is applied before materializing the final String.
+- Restricted attachment candidates to `content://` URIs with a provider authority. File paths and other URI schemes are rejected rather than being treated as shared attachment locations.
 - Kept the existing ten-file cap, 10 MB FilesBridge reader, local attachment event pipeline, no-network behavior, and explicit Send action.
-- Reviewed the remaining Chat-owned export, starter, accessibility, speed/offline, and drawer tests and their declared coverage. Their execution remains blocked by the absent local checkout/test harness.
 
 ## Files changed
 
@@ -27,8 +28,11 @@
 
 - Re-fetched the changed Java source, regression test, and audit report from the work branch after the commits.
 - Reviewed the manifest, ChatShell, shared MainActivity and Page handoff paths.
-- Added focused source-contract assertions for merged/deduplicated URI collection and independent malformed-parcel handling; **8/8 focused source-contract checks passed** against the fetched branch contents.
-- **The station test suite was not executed.** This session has no local repository checkout or Android/JVM build environment. The expected `Gazda` archive is not present in the mounted files, and outbound Git access is unavailable. The GitHub connector can read and commit repository files but does not provide a local shell, complete checkout, Gradle, Android SDK/NDK or device. No hosted CI was triggered, in accordance with the project rule.
+- Ran a local `javac -Xlint:all` harness with minimal Android API stubs and the ChatShare implementation. **8/8 runtime checks passed:** SEND merge/order/de-duplication; SEND_MULTIPLE mixed members; malformed EXTRA_STREAM with valid ClipData fallback; malformed individual ClipData item; rejection of file/non-content URI schemes; CharSequence text/subject; one-time intent consumption; malformed text extra.
+- The harness validates Java syntax and the tested control flow against the stubs; it is **not** an Android SDK build, Android Gradle test, or real framework/provider test.
+- Added matching source-contract assertions to `sharetest.js` for CharSequence handling, malformed non-URI members, and the content-provider URI policy. The complete station test runner was not executable here because the repository checkout and its Node test dependencies are not present locally.
+- The project Library's earlier engineering progress note records that the 57.7 MB Gazda source archive had previously been extracted to `/mnt/data/meridian-audit`. That directory and the archive itself are **not present in this current runtime**; only the Agent 03 Markdown spec is mounted here. The earlier extraction record cannot substitute for access to those source bytes in this execution.
+- No local repository checkout, Gradle wrapper execution, Android SDK/NDK build, or physical device is available in this runtime. Outbound Git access is unavailable; repository reads and commits were performed through the connected GitHub integration. No hosted CI was triggered, in accordance with the project rule.
 - No physical Android device/share-sheet validation was performed.
 
 ## Integration debt for Agent 11
@@ -40,12 +44,12 @@
 
 ## Not verified
 
-- Actual Java compilation and Gradle tests.
+- Actual Android Gradle compilation and station tests.
 - The full `node tools/check/test_stations.js front/chat` run, including export, starters, accessibility, speed/offline, and drawer tests.
 - Android manifest resolution on device, chooser presentation, URI grant lifetime, TalkBack, rotation/recreation, or real provider behavior.
 - End-to-end attachment preview, image shrinking, archive/text handling and user-controlled Send on a physical device.
 
 ## Status
 
-**PASS WITH LIMITATIONS for the focused source audit and URI collection fix.**  
-**Agent 03 mission remains incomplete** until the local station tests and device/lifecycle validation above are performed. This report does not sign off the entire Meridian suite.
+**PASS WITH LIMITATIONS for the focused source audit, URI collection, extra handling and URI-scheme hardening.**  
+**Agent 03 mission remains incomplete** until the repository's full local test/build environment and device/lifecycle validation are available. This report does not sign off the entire Meridian suite.
