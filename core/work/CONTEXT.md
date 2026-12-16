@@ -1,30 +1,29 @@
 # Work
 
-Core runs the family's long work, so closing an app never kills it.
+Core's long-running work service. Apps submit jobs to Core so work can continue when the sending app's page is paused or closed.
 
-- Kind: service · state: built · after: kernel/json, bus/ports, core/settings, engine/router, engine/residency-manager,
-  engine/fit, hardware/system, hardware/profiles, phone/termux-jobs
+- Kind: service · state: built
+- Dependencies: `kernel/json`, `bus/ports`, `core/settings`, `engine/router`, `engine/residency-manager`, `engine/fit`, `hardware/system`, `hardware/profiles`, `phone/termux-jobs`, `hardware/platform`, `engine/port-health`, `kernel/tasks` (see `station.json`).
 
-An app on screen starts WorkService (action com.meridian.core.WORK, permission com.meridian.permission.CORE). Each job's
-progress and answer are one entry on the app's tlm.work port (WorkRecord). Kinds:
+## Job contract
 
-- http: a page, an https service, or a model job; for a job the router (engine/router) picks the server, holds another
-  app's job while Chat's server is busy (Allow / Deny on the phone), starts a server that is down (engine/residency: its
-  Fit from the port's own preset and model file, PortFit, read in Termux at that moment) and moves a chain job on when a
-  server fails. The owner's internet switches (core/settings, prm.suite) are checked before anything leaves the phone.
-- shell: through Core's helper (phone/elevation, Elev). termux: RUN_COMMAND with its answer (TermuxDone), or streamed
-  back while it runs over a one-time local socket with the job's token (TermuxStream), stopped by cancel. wake: start one
-  server. phone: the phone readings (PhoneReader, hardware/system PhoneTlm: Core is the one reader; names and CPU
-  features once). lease: an app's task lease (Leases). watch: Gaming's game profiles (GameWatch, hardware/profiles
-  GamePosture; its battery guard reads Core's own phone reading).
-- Topology: the servers and jobs from the files the app carries (ports/PORT/conf, engine/router/conf/jobs.json).
-- Front: the app on screen (one place). AppWake: Core opens the app a cmd message is for (WakeCmd's rules).
-- Hooks: what other parts of Core add (the pulse, a Termux answer for the part that started it, a paired Core's model).
+The Android service is started with action `com.meridian.core.WORK` and permission `com.meridian.permission.CORE`. Each job publishes progress and its final result to the sender app's `tlm.work` port using `WorkRecord`.
 
-Plain Java, tested: WorkRecord, TermuxStream (with a real shell and socket), WakeCmd (its old tests).
-src/android (compiled with Core's app): the service, the receivers and the parts above.
+Supported work includes:
 
-From Clean-Meridian's Core work/: WorkService (split into these classes), Elev, Wake (AppWake), WakeCmd, TermuxDone,
-GateAction. Changes: ModelGate and ModelRoles are engine/router now; the wake's memory rule is engine/fit's Fit for the
-port (the old 1.2 x file rule is gone, see engine/residency-manager); Mind.netAllowed is core/settings; the game watch's
-battery temperature and the front app are no longer read a second time.
+- `http`: network/model requests, routed through the shared router and subject to Core's network policy.
+- `shell` and `termux`: helper commands and Termux jobs, including streamed output and cancellation.
+- `wake`: request a model server start through the residency/fit path.
+- `phone`: publish Core-owned device readings.
+- `lease`: manage an app's task lease.
+- `watch`: apply the Gaming profile watch using Core's readings.
+
+The service also owns the current foreground app information and the hooks used by maintenance, Termux completion and peer/model work. Exact job inputs and outputs are defined by the typed port and the Android service implementation.
+
+## Lifecycle and failure behavior
+
+Every accepted job must receive a terminal result (done, error or cancelled). If the service is shutting down, queued and running jobs are completed with an error for their sender rather than being left without a response. A streamed Termux job is read only from the connection carrying that job's token.
+
+## Verification
+
+Pure-Java behavior is covered by the station tests. Run `gradle :core:work:test`. Android service, Binder/permission, Termux and device-reading behavior still requires Android/device verification; JVM tests alone do not prove those runtime integrations.
