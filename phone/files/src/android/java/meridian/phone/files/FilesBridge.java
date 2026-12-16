@@ -5,22 +5,38 @@ import android.content.ContentResolver;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import meridian.front.shell.Page;
 import meridian.phone.termuxjobs.TermuxBridge;
 
 /**
- * The page's file calls, written in Java from the old Chat shell's smali (Deck.entries, makeDir, readFile, writeFile,
- * pickAttach; AttachPick; AttachReader; MainActivity.onActivityResult request 0x1c87). The commands are HomeFiles'.
- * The shell's MeridianPhone object forwards these calls and the activity result here.
+ * The page's file calls and attachment picker. Attachment IO is bounded, cancellable on owner teardown,
+ * limited to 10 MiB without first buffering an oversized provider stream, and page events are delivered on main.
  */
-public final class FilesBridge {
+public final class FilesBridge implements AutoCloseable {
     public static final int PICK_ATTACH = 0x1c87;
-    final Activity act; final Page page; final TermuxBridge termux;
+    static final int MAX_ATTACH = 10 * 1024 * 1024;
+    final Activity act;
+    final Page page;
+    final TermuxBridge termux;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final ThreadPoolExecutor reads = new ThreadPoolExecutor(
+            1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<Runnable>(4),
+            r -> { Thread t = new Thread(r, "meridian-attach"); t.setDaemon(true); return t; },
+            new ThreadPoolExecutor.AbortPolicy());
 
-    public FilesBridge(Activity act, Page page, TermuxBridge termux) { this.act = act; this.page = page; this.termux = termux; }
+    public FilesBridge(Activity act, Page page, TermuxBridge termux) {
+        this.act = act; this.page = page; this.termux = termux;
+    }
 
     public String entries(String p) { String q = HomeFiles.path(p); return q == null ? HomeFiles.OUTSIDE : termux.runNow(HomeFiles.entries(q)); }
     public String makeDir(String p) { String q = HomeFiles.path(p); return q == null ? HomeFiles.OUTSIDE : termux.runNow(HomeFiles.makeDir(q)); }
@@ -41,21 +57,27 @@ public final class FilesBridge {
         return termux.runNow(HomeFiles.rename(a, b));
     }
 
-    /** AttachPick: Android's picker for any file; for "image" on Android 13+ Android's photo picker (no storage permission,
-        only the picture picked is readable), before that the same file picker for pictures. The answer is an attach-picked event */
+    /** Android picker for a file or image. */
     public void pickAttach(final String kind) {
+        if (closed.get()) return;
         act.runOnUiThread(() -> {
+            if (closed.get() || act.isFinishing() || act.isDestroyed()) return;
             try {
                 boolean photo = "image".equals(kind) && android.os.Build.VERSION.SDK_INT >= 33;
-                Intent i = photo ? new Intent("android.provider.action.PICK_IMAGES") : new Intent("android.intent.action.GET_CONTENT").addCategory("android.intent.category.OPENABLE");
+                Intent i = photo ? new Intent("android.provider.action.PICK_IMAGES")
+                        : new Intent("android.intent.action.GET_CONTENT").addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("image".equals(kind) ? "image/*" : "*/*");
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try { act.startActivityForResult(i, PICK_ATTACH); }
-                catch (android.content.ActivityNotFoundException none) {   /* a phone without the photo picker: the file picker */
+                catch (android.content.ActivityNotFoundException none) {
                     if (!photo) throw none;
-                    act.startActivityForResult(new Intent("android.intent.action.GET_CONTENT").addCategory("android.intent.category.OPENABLE").setType("image/*"), PICK_ATTACH);
+                    Intent fallback = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    act.startActivityForResult(fallback, PICK_ATTACH);
                 }
-            } catch (Exception e) { page.event("attach-picked", "ok", Boolean.FALSE, "message", "No file picker on this phone."); }
+            } catch (Exception e) {
+                event(false, "No file picker on this phone.");
+            }
         });
     }
 
@@ -63,32 +85,75 @@ public final class FilesBridge {
     public boolean result(int request, int resultCode, Intent data) {
         if (request != PICK_ATTACH) return false;
         final Uri u = resultCode == Activity.RESULT_OK && data != null ? data.getData() : null;
-        if (u == null) { page.event("attach-picked", "ok", Boolean.FALSE, "message", "cancel"); return true; }
-        new Thread(() -> read(u), "meridian-attach").start();
+        if (u == null) { event(false, "cancel"); return true; }
+        enqueueRead(u);
         return true;
     }
 
-    /** a file another app shared with Chat (ChatShare): read the same way as a picked one, as an attach-picked event */
-    public void readShared(Uri u) { read(u); }
+    /** Read a file another app shared with Chat. */
+    public void readShared(Uri u) { enqueueRead(u); }
 
-    /** AttachReader: name, type and the bytes (up to 10 MB) as base64 */
-    void read(Uri u) {
+    private void enqueueRead(final Uri u) {
+        if (closed.get()) return;
+        if (u == null) { event(false, "Could not read the file."); return; }
+        try {
+            reads.execute(() -> readNow(u));
+        } catch (java.util.concurrent.RejectedExecutionException full) {
+            event(false, "The attachment queue is full. Try again after the current file finishes.");
+        }
+    }
+
+    /** Runs only on the bounded attachment worker. Reads at most MAX_ATTACH + 1 bytes. */
+    void readNow(Uri u) {
+        if (closed.get()) return;
         ContentResolver cr = act.getContentResolver();
         String name = "file", mime = "application/octet-stream";
         try {
-            String t = cr.getType(u); if (t != null) mime = t;
-            try (Cursor c = cr.query(u, null, null, null, null)) {
-                if (c != null && c.moveToFirst()) { int i = c.getColumnIndex("_display_name"); if (i >= 0 && c.getString(i) != null) name = c.getString(i); }
-            } catch (Exception e) { }
-            ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] buf = new byte[0x4000];
+            String t = cr.getType(u);
+            if (t != null && !t.trim().isEmpty()) mime = t;
+            try (Cursor c = cr.query(u, new String[] { "_display_name" }, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    int i = c.getColumnIndex("_display_name");
+                    if (i >= 0 && c.getString(i) != null) name = c.getString(i);
+                }
+            } catch (Exception ignored) { }
+            ByteArrayOutputStream bo = new ByteArrayOutputStream(32 * 1024);
+            byte[] buf = new byte[16 * 1024];
             try (InputStream in = cr.openInputStream(u)) {
+                if (in == null) throw new Exception("Could not open the selected file.");
                 int n;
-                while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); if (bo.size() > 0xa00000) throw new Exception("File is larger than 10 MB."); }
+                while (!closed.get() && (n = in.read(buf, 0, Math.min(buf.length, MAX_ATTACH + 1 - bo.size()))) != -1) {
+                    if (n == 0) continue;
+                    if (bo.size() + n > MAX_ATTACH) throw new Exception("File is larger than 10 MB.");
+                    bo.write(buf, 0, n);
+                }
             }
+            if (closed.get()) return;
             byte[] b = bo.toByteArray();
-            page.event("attach-picked", "ok", Boolean.TRUE, "name", name, "mime", mime, "size", b.length, "b64", Base64.encodeToString(b, Base64.NO_WRAP));
+            final String resultName = name, resultMime = mime;
+            final String encoded = Base64.encodeToString(b, Base64.NO_WRAP);
+            ui.post(() -> {
+                if (!closed.get() && !act.isFinishing() && !act.isDestroyed())
+                    page.event("attach-picked", "ok", Boolean.TRUE, "name", resultName, "mime", resultMime, "size", b.length, "b64", encoded);
+            });
         } catch (Exception e) {
-            String m = e.getMessage(); page.event("attach-picked", "ok", Boolean.FALSE, "message", m == null ? "Could not read the file." : m);
+            if (closed.get()) return;
+            String m = e.getMessage();
+            event(false, m == null ? "Could not read the file." : m);
         }
+    }
+
+    private void event(final boolean ok, final String message) {
+        if (closed.get()) return;
+        ui.post(() -> {
+            if (!closed.get() && !act.isFinishing() && !act.isDestroyed())
+                page.event("attach-picked", "ok", Boolean.valueOf(ok), "message", message);
+        });
+    }
+
+    /** Call from the owning Activity/WebView teardown. Pending reads are interrupted and no later page events fire. */
+    @Override public void close() {
+        if (!closed.compareAndSet(false, true)) return;
+        reads.shutdownNow();
     }
 }
