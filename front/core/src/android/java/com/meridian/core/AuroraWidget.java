@@ -9,6 +9,7 @@ import android.widget.RemoteViews;
 
 import meridian.checks.health.Glance;
 import meridian.checks.health.PortProbe;
+import meridian.bus.ports.Ports;
 
 /**
  * Core's home-screen widget (M6): "Ask Aurora" (opens her window where she lives, AuroraOpen), the phone's temperature
@@ -17,7 +18,7 @@ import meridian.checks.health.PortProbe;
  * main thread.
  */
 public class AuroraWidget extends AppWidgetProvider {
-    static final int MAIN_PORT = 8080;
+    static final int MAIN_PORT = Ports.named("main");
     static final String REFRESH = "com.meridian.core.WIDGET_REFRESH";
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refresh(c, m, ids); }
