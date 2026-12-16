@@ -245,7 +245,7 @@
       + '<button type="button" class="btn" data-lbx="kit-install"' + (on("repo") && (on("licence") || KIT.agree) && !KIT.busy ? "" : " disabled") + '>Install the kit</button>'
       + '<button type="button" class="btn" data-lbx="kit-build"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Build the five apps</button>'
       + '<button type="button" class="ghost" data-lbx="kit-backup"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Backup to Download</button>'
-      + (KIT.job ? '<button type="button" class="ghost" data-lbx="kit-stop">Stop</button>' : '') + '</div>';
+      + (KIT.job ? '<button type="button" class="ghost" data-lbx="kit-stop"' + (KIT.busy === "Stopping…" ? " disabled" : "") + '>Stop</button>' : '') + '</div>';
     if (KIT.out) h += '<pre class="lbx-out" id="lbxkitout">' + E(KIT.out) + '</pre>';
     h += '</section>';
     return h;
@@ -259,6 +259,7 @@
   }
   function kitLook(sayMiss) {
     if (KIT.busy === "Looking…" || KIT.job) return;
+    if (S.kitJob || S.kitPhoneJob) { kitAttach(); if (KIT.job || KIT.busy) return; }
     var held = KIT.busy;
     KIT.busy = "Looking…"; paintKit();
     var sh = [
@@ -338,11 +339,14 @@
       W.MeridianJobs.wait(id, { timeoutMs: 6 * 3600 * 1000, onProgress: kitProgress }).then(function (r) { kitFinish("core", id, r); });
       return;
     }
+    if (S.kitJob) { KIT.busy = "A Core Termux job is recorded, but MeridianJobs is not available in this view."; paintKit(); return; }
     if (S.kitPhoneJob && W.MeridianPhone && typeof W.MeridianPhone.jobStatus === "function") {
       KIT.job = { kind: "phone" };
       KIT.busy = "Following the existing Termux job…";
       kitPhonePoll();
+      return;
     }
+    if (S.kitPhoneJob) { KIT.busy = "A Termux job is recorded, but the shared phone bridge is not available."; paintKit(); }
   }
   function kitWatch() {
     if (KIT.watch || KIT.job) return;
