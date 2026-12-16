@@ -226,7 +226,7 @@
   }
 
   /* ---------------- Android: the compiler kit on this phone ---------------- */
-  var KIT = { busy: "", out: "", row: null, watch: 0, agree: false };
+  var KIT = { busy: "", out: "", row: null, watch: 0, poll: 0, agree: false, job: null };
   var KIT_LOG = '"$HOME/.meridian/labs/kit.log"';
   function kitHtml() {
     var r = KIT.row || {}, on = function (k) { return r[k] === "yes"; };
@@ -244,7 +244,8 @@
     h += '<div class="lbx-row"><button type="button" class="ghost" data-lbx="kit-look"' + (KIT.busy === "Looking…" ? " disabled" : "") + '>Look</button>'
       + '<button type="button" class="btn" data-lbx="kit-install"' + (on("repo") && (on("licence") || KIT.agree) && !KIT.busy ? "" : " disabled") + '>Install the kit</button>'
       + '<button type="button" class="btn" data-lbx="kit-build"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Build the five apps</button>'
-      + '<button type="button" class="ghost" data-lbx="kit-backup"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Backup to Download</button></div>';
+      + '<button type="button" class="ghost" data-lbx="kit-backup"' + (!on("env") || KIT.busy ? " disabled" : "") + '>Backup to Download</button>'
+      + (KIT.job ? '<button type="button" class="ghost" data-lbx="kit-stop">Stop</button>' : '') + '</div>';
     if (KIT.out) h += '<pre class="lbx-out" id="lbxkitout">' + E(KIT.out) + '</pre>';
     h += '</section>';
     return h;
@@ -257,7 +258,7 @@
     if (i >= 0 && j > i) KIT.out = o.slice(i + 5, j).trim();
   }
   function kitLook(sayMiss) {
-    if (KIT.busy === "Looking…") return;
+    if (KIT.busy === "Looking…" || KIT.job) return;
     var held = KIT.busy;
     KIT.busy = "Looking…"; paintKit();
     var sh = [
@@ -283,13 +284,68 @@
       kitParse(o);
       var phase = "";
       if (KIT.out) { var lines = KIT.out.split("\n").filter(function (l) { return l.trim(); }); phase = lines.length ? lines[lines.length - 1] : ""; }
-      KIT.busy = KIT.row.job ? (phase || "Running. The log has not printed a step yet.") : "";
+      KIT.busy = KIT.job ? held : KIT.row.job ? (phase || "Running. The log has not printed a step yet.") : "";
       if (KIT.row.job) kitWatch();
       paintKit();
     });
   }
+  function kitFinish(kind, id, result) {
+    if (kind === "core" && (!KIT.job || KIT.job.kind !== "core" || KIT.job.id !== id)) return;
+    if (kind === "phone" && (!KIT.job || KIT.job.kind !== "phone")) return;
+    KIT.job = null;
+    KIT.busy = "";
+    var out = result && result.text != null ? String(result.text) : "";
+    if (result && result.err) out += (out ? "\\n" : "") + String(result.err);
+    if (result && result.code != null) out += (out ? "\\n" : "") + "exit " + result.code;
+    KIT.out = out || (result && result.why) || "(empty)";
+    if (kind === "core") S.kitJob = "";
+    else S.kitPhoneJob = false;
+    save();
+    paintKit();
+  }
+  function kitProgress(record) {
+    if (!KIT.job || KIT.job.kind !== "core" || !record) return;
+    var out = String(record.text || "");
+    if (record.err) out += (out ? "\\n" : "") + String(record.err);
+    KIT.out = out.slice(-40000);
+    paintKit();
+  }
+  function kitPhonePoll() {
+    if (!KIT.job || KIT.job.kind !== "phone") return;
+    var phone = W.MeridianPhone, status = null;
+    try { status = phone && JSON.parse(String(phone.jobStatus())); } catch (e) { }
+    if (!status) {
+      KIT.out = "The shared Termux bridge did not return a job status.";
+      KIT.busy = "";
+      KIT.job = null;
+      S.kitPhoneJob = false;
+      save();
+      paintKit();
+      return;
+    }
+    KIT.out = String(status.out || "");
+    if (status.done) { kitFinish("phone", "", { text: status.out || "", code: status.code }); return; }
+    paintKit();
+    KIT.poll = W.setTimeout(function () { KIT.poll = 0; kitPhonePoll(); }, 1000);
+  }
+  function kitAttach() {
+    if (KIT.job) return;
+    if (S.kitJob && W.MeridianJobs && typeof W.MeridianJobs.wait === "function") {
+      var id = String(S.kitJob);
+      KIT.job = { kind: "core", id: id };
+      KIT.busy = "Following the existing Core Termux job…";
+      paintKit();
+      W.MeridianJobs.wait(id, { timeoutMs: 6 * 3600 * 1000, onProgress: kitProgress }).then(function (r) { kitFinish("core", id, r); });
+      return;
+    }
+    if (S.kitPhoneJob && W.MeridianPhone && typeof W.MeridianPhone.jobStatus === "function") {
+      KIT.job = { kind: "phone" };
+      KIT.busy = "Following the existing Termux job…";
+      kitPhonePoll();
+    }
+  }
   function kitWatch() {
-    if (KIT.watch) return;
+    if (KIT.watch || KIT.job) return;
     KIT.watch = W.setTimeout(function () {
       KIT.watch = 0;
       if (cur() !== "compile") return;
@@ -297,7 +353,7 @@
     }, 5000);
   }
   function kitStart(which) {
-    if (KIT.busy) return;
+    if (KIT.busy || KIT.job) return;
     var sh, note;
     if (which === "install") {
       if (!(KIT.row && KIT.row.licence === "yes") && !KIT.agree) {
@@ -305,21 +361,51 @@
         paintKit();
         return;
       }
-      sh = 'cd "$HOME/Meridian-Code" && MF_SDK_LICENCE=accepted setsid sh tools/build/phone-kit.sh >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
-      note = "Installing. Termux and Debian come first. Google's SDK and NDK are fetched only after the licence check in the kit. This page reads the log; nothing is copied into the app.";
+      sh = 'cd "$HOME/Meridian-Code" && MF_SDK_LICENCE=accepted sh tools/build/phone-kit.sh';
+      note = "Installing. Termux and Debian come first. Google's SDK and NDK are fetched only after the licence check in the kit.";
     } else if (which === "build") {
-      sh = 'cd "$HOME/Meridian-Code" && setsid sh tools/build/phone-build.sh "$HOME/mapk" >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
+      sh = 'cd "$HOME/Meridian-Code" && sh tools/build/phone-build.sh "$HOME/mapk"';
       note = "Building the five apps into ~/mapk. They are unsigned until you sign them.";
     } else {
-      sh = 'mkdir -p "$HOME/storage/downloads" && setsid tar -C "$HOME" -cf "$HOME/storage/downloads/meridian-kit-backup.tar" meridian-kit >> ' + KIT_LOG + ' 2>&1 < /dev/null & echo started';
-      note = "Writing ~/storage/downloads/meridian-kit-backup.tar. Upload that file to your Google Drive yourself. It is your backup, not a copy for anyone else.";
+      sh = 'mkdir -p "$HOME/storage/downloads" && tar -C "$HOME" -cf "$HOME/storage/downloads/meridian-kit-backup.tar" meridian-kit';
+      note = "Writing ~/storage/downloads/meridian-kit-backup.tar. Upload that file to your Google Drive yourself.";
     }
     KIT.busy = note; KIT.out = ""; paintKit();
-    run('mkdir -p "$HOME/.meridian/labs"\nif ps -o args 2>/dev/null | grep -E "[p]hone-kit.sh|[p]hone-build.sh|[m]eridian-kit-backup" | head -n 1 | grep -q .; then echo busy; else ' + sh + '; fi\necho __OK').then(function (o) {
-      if (o == null || o.indexOf("__OK") < 0) { KIT.busy = ""; KIT.out = "Termux did not start it."; paintKit(); return; }
-      if (o.indexOf("busy") >= 0) KIT.busy = "Something is already running. Look reads its log.";
-      kitWatch(); paintKit();
-    });
+    var J = W.MeridianJobs;
+    if (J && typeof J.available === "function" && J.available() && typeof J.run === "function") {
+      var id = "labkit-" + Date.now().toString(36);
+      KIT.job = { kind: "core", id: id };
+      S.kitJob = id; S.kitPhoneJob = false; save(); paintKit();
+      J.run("termux", { script: sh, stream: true }, {
+        id: id, timeoutMs: 6 * 3600 * 1000, prefix: "labkit",
+        onProgress: kitProgress
+      }).then(function (result) { kitFinish("core", id, result); });
+      return;
+    }
+    var phone = W.MeridianPhone, started = "";
+    try { started = phone && typeof phone.startJob === "function" ? String(phone.startJob(sh)) : "missing"; } catch (e) { started = "missing"; }
+    if (started !== "ok") {
+      KIT.job = null; KIT.busy = "";
+      KIT.out = started === "busy" ? "Termux is already running another app-owned job. Wait for it to finish, then try again." :
+        started === "setup" ? "Link Termux to Parallel first." : "The shared Termux job bridge is not available: " + started;
+      paintKit();
+      return;
+    }
+    KIT.job = { kind: "phone" };
+    S.kitPhoneJob = true; S.kitJob = ""; save();
+    KIT.busy = note;
+    paintKit();
+    kitPhonePoll();
+  }
+  function kitStop() {
+    if (!KIT.job) return;
+    KIT.busy = "Stopping…";
+    paintKit();
+    if (KIT.job.kind === "core") {
+      try { if (W.MeridianJobs && W.MeridianJobs.cancel) W.MeridianJobs.cancel(KIT.job.id); } catch (e) { }
+    } else {
+      try { if (W.MeridianPhone && W.MeridianPhone.cancelJob) W.MeridianPhone.cancelJob(); } catch (e) { }
+    }
   }
   D.addEventListener("click", function (ev) {
     if (!ev.target.closest || !ev.target.closest(".lbx")) return;
@@ -336,6 +422,7 @@
       else if (a === "kit-install") kitStart("install");
       else if (a === "kit-build") kitStart("build");
       else if (a === "kit-backup") kitStart("backup");
+      else if (a === "kit-stop") kitStop();
       return;
     }
     var i = ev.target.closest("[data-lbxi]");
@@ -390,5 +477,5 @@
     /* something Labs made in the sandbox (import/<kind>/<name>) becomes material like anything copied in */
     adopt: function (o) { if (!o || !KIND[o.kind] || !/^[\w.-]+$/.test(o.name || "")) return null; var x = S.items.filter(function (i) { return i.kind === o.kind && i.name === o.name && i.sid === sid(); })[0];
       if (!x) { x = { id: "m" + Date.now().toString(36), sid: sid(), kind: o.kind, name: o.name }; S.items.push(x); } x.src = "made by Labs"; x.files = o.files || 0; x.at = Date.now(); save(); return x.id; },
-    kit: { html: function () { return kitHtml(); }, agree: function (v) { KIT.agree = !!v; }, parse: function (o) { kitParse(o); }, busy: function (s) { if (arguments.length) KIT.busy = s; return KIT.busy; }, out: function (s) { if (arguments.length) KIT.out = s; return KIT.out; }, start: function (w) { kitStart(w); } } };
+    kit: { html: function () { return kitHtml(); }, agree: function (v) { KIT.agree = !!v; }, parse: function (o) { kitParse(o); }, busy: function (s) { if (arguments.length) KIT.busy = s; return KIT.busy; }, out: function (s) { if (arguments.length) KIT.out = s; return KIT.out; }, start: function (w) { kitStart(w); }, stop: kitStop, job: function () { return KIT.job ? { kind: KIT.job.kind, id: KIT.job.id || "" } : null; } } };
 })(window);
