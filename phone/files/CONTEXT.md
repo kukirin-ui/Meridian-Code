@@ -9,7 +9,7 @@ Android and Termux file access for Chat.
 - `HomeFiles`: validates paths and builds the established Termux-home file commands.
 - `FilesBridge`: forwards file operations through `TermuxBridge.runNow`, owns the Android attachment picker and reads picked/shared attachments.
 - Picked/shared attachments are capped at 10 MiB, read on a bounded worker queue, and delivered as `attach-picked` events on the main thread.
-- `FilesBridge.close()` is the owner teardown contract: it is idempotent, interrupts pending/in-flight reads and suppresses callbacks after closure. The Activity that owns the bridge must call it from its teardown path.
+- `FilesBridge.close()` is the owner teardown contract: it is idempotent, closes the currently active provider InputStream, interrupts pending reads and suppresses callbacks after closure. The Activity that owns the bridge calls it from `ChatShell.destroy()`.
 
 ## Validation
 
