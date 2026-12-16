@@ -72,7 +72,7 @@ public class WorkService extends Service {
     private volatile int lastStart;
     private static final Map<String, HttpURLConnection> LIVE = new ConcurrentHashMap<>();
     static final Map<String, String> RUNNING = new ConcurrentHashMap<>();   // app:id -> label
-    private static WorkService self;
+    private static volatile WorkService self;
     private GameWatch watch;
 
     /** What other parts of Core add to the work, registered by Core's Application (none: nothing happens). */
@@ -103,7 +103,7 @@ public class WorkService extends Service {
     }
 
     @Override
-    public int onStartCommand(Intent in, int flags, int startId) {
+    public synchronized int onStartCommand(Intent in, int flags, int startId) {
         lastStart = startId;
         foreground("Meridian Core is working");
         if (in == null || !ACTION.equals(in.getAction())) { done(); return START_NOT_STICKY; }
@@ -158,7 +158,7 @@ public class WorkService extends Service {
     private void doneLater() { done(); }
 
     /** stays in the foreground while work runs; stops when none is left */
-    private void done() {
+    private synchronized void done() {
         if (self != this) return;   /* ended already (onDestroy answered what was left) */
         if (!RUNNING.isEmpty() || watch.running() || PhoneReader.on() || !Leases.TASKS.isEmpty()) {
             foreground(!Leases.TASKS.isEmpty() ? Leases.text() : RUNNING.isEmpty() ? (watch.running() ? "Watching game profiles" : "Reading the phone") : RUNNING.values().iterator().next());
