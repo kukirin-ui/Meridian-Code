@@ -490,10 +490,10 @@ public abstract class AbsAdbConnectionManager implements Closeable {
      * @return {@code true} if the pairing is successful and {@code false} otherwise.
      * @throws Exception If pairing failed for some reason.
      */
-    @WorkerThread
-    @RequiresApi(Build.VERSION_CODES.GINGERBREAD)
     public long pairingEpoch() { return mPairingEpoch.get(); }
 
+    @WorkerThread
+    @RequiresApi(Build.VERSION_CODES.GINGERBREAD)
     public boolean pair(@NonNull String host, int port, @NonNull String pairingCode) throws Exception {
         return pair(host, port, pairingCode, mPairingEpoch.get());
     }
