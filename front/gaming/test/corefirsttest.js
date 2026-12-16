@@ -42,5 +42,80 @@ const fs = require("fs"), path = require("path");
 const R = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8");
 ok(/new PhoneRead\(c\)/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")) && /j\.put\("probe", new JSONObject\(app\.probe\(\)\)\)/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")), "Core publishes PhoneRead's probe and status on tlm.phone, with or without its helper");
 ok(/new PhoneRead\(act\)/.test(R("front/gaming/src/android/java/com/meridian/shell/GamingPhone.java")) && !fs.existsSync(path.join(__dirname, "..", "src", "android", "java", "com", "meridian", "shell", "GamingRead.java")), "standalone Gaming uses the same reader (hardware/system PhoneRead); it has none of its own");
+const gamingPage = R("front/gaming/web/index.html");
+ok(/const active = !document\.hidden && \(view === "hardware" \|\| view === "battery"\)/.test(gamingPage), "Gaming requests Core telemetry only while Hardware or Battery is visible");
+ok(/window\.addEventListener\("pagehide", function \(\) \{[\s\S]*?MeridianTelemetry\.want\(false\)/.test(gamingPage), "Gaming releases its Core telemetry request when the page is left");
+ok(/function restoreNav\(s\) \{[\s\S]*?paintTlm\(\);/.test(gamingPage), "Gaming reconciles Core telemetry immediately on client-side navigation");
+ok(!/setInterval\(paintTlm/.test(gamingPage), "Gaming does not poll just to detect screen navigation");
+const gamingHelper = R("front/gaming/web/gaming-helper.js");
+ok(/var active = !D\.hidden && !!D\.getElementById\("gh"\) && GH\.sub === "home"/.test(gamingHelper), "Smart gaming subscribes only while its live home panel is visible");
+ok(/function releaseTelemetry\(\)[\s\S]*?G4\.tele\.unsub\(painting\)/.test(gamingHelper) && /unbind: releaseTelemetry/.test(gamingHelper), "leaving Smart gaming releases its telemetry subscription immediately");
+ok(/function paint\(\)[\s\S]*?syncTelemetry\(\)/.test(gamingHelper), "Smart gaming re-evaluates telemetry ownership after its own navigation");
+ok(/T\.unsub = function \(f\)[\s\S]*?if \(!T\.subs\.length\) T\.stop\(\)/.test(gamingPage), "the last Gaming telemetry subscriber stops the reader immediately");
+ok(/D\.addEventListener\('visibilitychange', function \(\)[\s\S]*?if \(D\.hidden\) T\.stop\(\)[\s\S]*?else if \(T\.subs\.length && !T\.on\) T\.start\(T\.every\)/.test(gamingPage), "Gaming telemetry pauses in background and resumes only for active subscribers");
+ok(/GHelper\.unbind\(\)/.test(gamingPage) && /unbind: releaseTelemetry/.test(gamingHelper), "leaving the helper route releases its subscription before the next page renders");
+ok(!/setInterval\(function \(\) \{ if \(T\.on && !T\.subs\.length\) T\.stop\(\); \}, 5000\)/.test(gamingPage), "the five-second cleanup poll is removed");
+const refreshBlock = (gamingPage.match(/function startRefresh\(\) \{[\s\S]*?\n\}/) || [])[0] || "";
+ok(/if \(document\.hidden\) return/.test(refreshBlock), "screen refresh timers are not started while Gaming is backgrounded");
+ok(/if \(view === "home"\)[\s\S]*?setInterval\(paintMeters, meters\)[\s\S]*?setInterval\(paintGraph, graph\)[\s\S]*?else if \(view === "hardware"\)[\s\S]*?setInterval\(paintHardware, meters\)[\s\S]*?else if \(view === "battery"\)[\s\S]*?setInterval\(paintBattery, meters\)/.test(refreshBlock), "only the active Dashboard, Hardware or Battery panel owns a refresh timer");
+ok(/fillEmptyCards\(\);\s*startRefresh\(\);/.test(gamingPage), "navigation reassigns refresh timers immediately after rendering");
+
+/* Frontend provenance and benchmark lifecycle regressions. */
+const cpuValues = J("[cpuPercent({}), cpuPercent({cpuPct:0}), cpuPercent({cpuPct:140}), cpuPercent({cpuPct:-4})]");
+ok(cpuValues[0] === null && cpuValues[1] === 0 && cpuValues[2] === 100 && cpuValues[3] === 0,
+  "an unavailable CPU reading stays unavailable; a real zero remains zero", JSON.stringify(cpuValues));
+a.run(`window.__benchOwn = 0;
+  window.MeridianPhone.probe = function () { window.__benchOwn++; return JSON.stringify({ zones: [{ temp: 39 }], coresLive: [{ hz: 1200000 }], memTotal: 8e9 }); };
+  window.MeridianTelemetry.fresh = function () { return { at: Date.now(), probe: { zones: [{ temp: 44.5 }], coresLive: [{ hz: 1800000 }] } }; };
+  probeAt = 0;`);
+const coreBenchSnap = J("benchProbeSnap()");
+ok(a.run("window.__benchOwn") === 0 && coreBenchSnap.temp === 44.5 && coreBenchSnap.clock === 1800,
+  "benchmark samples fresh Core phone telemetry before calling GamingPhone", JSON.stringify(coreBenchSnap));
+a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), probe: {
+  zones: [{ temp: 43 }, { temp: 76 }], clocks: [], coresLive: [{ hz: 1200000 }]
+} }; }; probeAt = 0;`);
+const hottestBenchSnap = J("benchProbeSnap()");
+ok(hottestBenchSnap.temp === 76 && hottestBenchSnap.clock === 1200,
+  "benchmark heat guard uses the hottest sensor zone and falls back to core clocks when the clocks array is empty", JSON.stringify(hottestBenchSnap));
+a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), probe: { zones: { malformed: true }, clocks: { malformed: true } } }; }; probeAt = 0;`);
+const malformedBenchSnap = J("benchProbeSnap()");
+const malformedGuard = J("benchHeatStop(benchProbeSnap())");
+ok(malformedBenchSnap.temp === null && malformedBenchSnap.clock === null && malformedGuard === true,
+  "malformed sensor collections stay unavailable and trip an enabled heat guard", JSON.stringify({ malformedBenchSnap, malformedGuard }));
+a.run(`window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 0;`);
+const ownBenchSnap = J("benchProbeSnap()");
+ok(a.run("window.__benchOwn") === 1 && ownBenchSnap.temp === 39 && ownBenchSnap.clock === 1200,
+  "benchmark falls back to PhoneRead only when Core has no fresh reading", JSON.stringify(ownBenchSnap));
+a.run(`localStorage.setItem("m-heat-stop", "45");`);
+const heatStates = J("[benchHeatStop({temp:44}), benchHeatStop({temp:45}), benchHeatStop({temp:null}), benchHeatStop({temp:'bad'})]");
+const thrownHeatState = J("(function () { const old = benchProbeSnap; benchProbeSnap = function () { throw new Error('sensor read failed'); }; const stopped = benchHeatStop(); benchProbeSnap = old; return stopped; })()");
+a.run(`localStorage.removeItem("m-heat-stop");`);
+ok(heatStates[0] === false && heatStates[1] === true && heatStates[2] === true && heatStates[3] === true && thrownHeatState === true,
+  "a configured heat guard fails closed at the limit, on missing/malformed samples, and on sensor exceptions", JSON.stringify({ heatStates, thrownHeatState }));
+ok(/MeridianTelemetry\.want\(true, "gaming-bench"\)/.test(gamingPage) &&
+   /MeridianTelemetry\.want\(false, "gaming-bench"\)/.test(gamingPage),
+  "benchmark owns Core telemetry only for the duration of a run");
+ok(/function stopBenchForBackground\(\)[\s\S]*?bench\.abort = true[\s\S]*?benchNativeAbort/.test(gamingPage),
+  "a benchmark is aborted when Gaming is backgrounded or the page is left");
+ok(/if \(bench\.abort\) \{ benchLog\(t\("bnAborted"\)\); return; \}[\s\S]*?No valid measurement was returned; no score was saved/.test(gamingPage),
+  "aborted or empty benchmark runs never persist a partial/zero score");
+ok(/"bnGpu":"WebGL FPS"/.test(gamingPage) && /WebGL FPS is not a native GPU compute score/.test(gamingPage),
+  "the GPU benchmark identifies the WebView WebGL FPS measurement honestly");
+ok(/if \(!held\) \{ pushCpu\(p\); pushGpu\(p\); \}/.test(gamingPage),
+  "Hold freezes both CPU and GPU history graphs");
+
+ok(gamingPage.includes('if (bench.running && !(view === "tools" && more === "bench" && openCmd === "")) stopBenchForBackground();'),
+  "leaving the Benchmark route aborts active benchmark work");
+ok(gamingPage.includes('ctx.fillText("Meridian Gaming · " + benchKindLabel(r.kind), 48, 80);'),
+  "benchmark exports use the same truthful measurement label as the UI");
+/* The phone reader emits {name,c}; Core's elevated reader may emit {n,t,type}. */
+a.run(`window.MeridianPhone = { probe: function () { return JSON.stringify({ memTotal: 8e9, zones: [{ name: "cpu", c: 43 }, { name: "gpu", c: 76 }] }); },
+  status: function () { return "{}"; } };
+  window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 0; probeCache = {};`);
+let heatSnap = J("benchProbeSnap()");
+ok(heatSnap.temp === 76, "standalone thermal zones read the existing c field and select the hottest zone", JSON.stringify(heatSnap));
+a.run(`window.MeridianTelemetry.fresh = function () { return { probe: { memTotal: 8e9, zones: [{ n: "cpu", t: 81, type: 0 }, { n: "gpu", t: 43, type: 1 }] } }; probeAt = 0; probeCache = {};`);
+heatSnap = J("benchProbeSnap()");
+ok(heatSnap.temp === 81, "Core thermal zones read the t field and select the hottest zone", JSON.stringify(heatSnap));
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

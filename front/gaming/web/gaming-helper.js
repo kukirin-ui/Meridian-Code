@@ -501,8 +501,26 @@
     var b = GH.sub === "game" ? gamePage(GH.pkg) : GH.sub === "fp" ? fpPage() : GH.sub === "lists" ? listsPage() : homePage();
     return '<div class="gh" id="gh">' + b + '</div>';
   }
-  function paint() { var el = D.getElementById("gh"); if (el) el.outerHTML = html(); }
   var painting = null;
+  function releaseTelemetry() {
+    if (painting && W.G4 && G4.tele) G4.tele.unsub(painting);
+    painting = null;
+  }
+  function syncTelemetry() {
+    var active = !D.hidden && !!D.getElementById("gh") && GH.sub === "home";
+    if (!active || !(W.G4 && G4.tele)) { releaseTelemetry(); return; }
+    if (!painting) {
+      painting = function (r) {
+        if (!D.getElementById("gh")) { releaseTelemetry(); return; }
+        if (r && r.bat && r.bat.t) { batHist.push(r.bat.t); if (batHist.length > 600) batHist.shift(); }
+        var m = D.querySelector("#gh .ghmapw"); if (m) m.outerHTML = coreMap();
+        var fc = D.getElementById("ghfc"); if (fc) fc.textContent = forecast().text;
+      };
+      G4.tele.sub(painting);
+    }
+    if (!G4.tele.on) G4.tele.start(2000);
+  }
+  function paint() { var el = D.getElementById("gh"); if (el) { el.outerHTML = html(); syncTelemetry(); } }
   function bind() {
     importNew().then(function (n) {
       if (!n) return;
@@ -510,12 +528,7 @@
       if (last) GH.report = sessionCard(last, null);
       paint();
     });
-    if (W.G4 && G4.tele) {
-      if (painting) G4.tele.unsub(painting);
-      painting = function (r) { if (r && r.bat && r.bat.t) { batHist.push(r.bat.t); if (batHist.length > 600) batHist.shift(); }
-        if (!D.getElementById("gh")) { G4.tele.unsub(painting); painting = null; return; } if (GH.sub !== "home") return; var m = D.querySelector("#gh .ghmapw"); if (m) m.outerHTML = coreMap(); var fc = D.getElementById("ghfc"); if (fc) fc.textContent = forecast().text; };
-      G4.tele.sub(painting); if (!G4.tele.on) G4.tele.start(2000);
-    }
+    syncTelemetry();
   }
   D.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("#gh [data-gh],#gh [data-gh-sub],#gh [data-gh-game],#gh [data-gh-models],#gh [data-gh-restrict],#gh [data-gh-never],#gh [data-gh-ask]"); if (!b) return;
@@ -591,5 +604,5 @@
     D.head.appendChild(st);
   })();
 
-  W.GHelper = { html: html, bind: bind, analyze: analyze, suggest: suggest, addSession: addSession, importNew: importNew, fingerprint: fingerprint, forecast: forecast, play: play, state: function () { return S; }, keyOf: keyOf };
+  W.GHelper = { html: html, bind: bind, unbind: releaseTelemetry, analyze: analyze, suggest: suggest, addSession: addSession, importNew: importNew, fingerprint: fingerprint, forecast: forecast, play: play, state: function () { return S; }, keyOf: keyOf };
 })();
