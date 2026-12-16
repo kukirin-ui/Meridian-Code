@@ -101,7 +101,18 @@ public final class PairNotify {
                 pair(a, code);
             }
         };
-        try { a.registerReceiver(r, new IntentFilter(ACTION), Context.RECEIVER_NOT_EXPORTED); registered = true; } catch (Throwable t) { }
+        try {
+            IntentFilter filter = new IntentFilter(ACTION);
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                a.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                /* The four-argument overload predates API 33; the signature permission keeps older releases private. */
+                a.registerReceiver(r, filter, "com.meridian.permission.CORE", null);
+            }
+            registered = true;
+        } catch (Throwable t) {
+            android.util.Log.e("front.core", "pairing reply receiver could not be registered", t);
+        }
     }
 
     static void pair(final Context a, String code) {
