@@ -27,10 +27,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
 
-import meridian.bus.link.BoundedCalls;
 import meridian.front.shell.Page;
+import meridian.kernel.tasks.Tasks;
 
 /** NullCloud v16 bridge, exposed to the page as window.NC. Everything runs on this phone. */
 public final class NcBridge {
@@ -43,7 +42,7 @@ public final class NcBridge {
 
     final Activity a;
     final Page page;
-    final ExecutorService pool;
+    final Tasks.Pool pool;
     final Map<String, HttpURLConnection> live = new HashMap<String, HttpURLConnection>();
     final Set<String> cancelled = new HashSet<String>();
     BroadcastReceiver jobReceiver;
@@ -56,7 +55,7 @@ public final class NcBridge {
     int jobSeq = 100;
     static final String JOB_ACTION = "com.meridian.nullcloud.JOB";
 
-    public NcBridge(Activity a, Page page, ExecutorService pool) {
+    public NcBridge(Activity a, Page page, Tasks.Pool pool) {
         this.a = a;
         this.page = page;
         this.pool = pool;
@@ -103,7 +102,7 @@ public final class NcBridge {
      */
     void bg(Runnable job, Runnable busy) {
         if (closed) return;
-        if (!BoundedCalls.start(pool, job)) busy.run();
+        if (pool == null || pool.run(job) != null) busy.run();
     }
 
     /** Release Activity-owned callbacks and sockets before the shared shell destroys its WebView. */
