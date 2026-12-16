@@ -1,6 +1,6 @@
 # Gaming
 
-Meridian Gaming is the gaming dashboard loaded from `front/gaming/web/index.html`. The shared Android screen is `front/shell`'s `MainActivity`; this station contributes `GamingShell`, `GamingPhone`, `GameScan`, and the standalone profile watcher. The benchmark, speed-test, bubble, network, profile-plan, and common phone readers remain in their owning stations.
+Meridian Gaming is the gaming dashboard loaded from `front/gaming/web/index.html`. Gaming owns the mobile game-performance experience and its Home, Hardware, System, Battery, Security, Tools, Support and Settings views, including benchmark UI, Smart Gaming, tuning and Isolate. The shared Android screen is `front/shell`'s `MainActivity`; this station contributes `GamingShell`, `GamingPhone`, `GameScan`, and the standalone profile watcher. The benchmark, speed-test, bubble, network, profile-plan, and common phone readers remain in their owning stations.
 
 - Kind: app · state: built · after: front/shell, phone/apps, phone/device-actions, hardware/task-killer, hardware/system, hardware/battery, third/qrcodegen, hardware/bench, hardware/net-speed, hardware/game-bubble, hardware/network, hardware/profiles
 - Web dependencies: theme, kernel/page, phone/elevation (from `web_after` in `station.json`).
