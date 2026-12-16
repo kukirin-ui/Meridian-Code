@@ -28,6 +28,9 @@ public class ScriptsTest {
         for (String n : new String[] { "doctor.netState", "doctor.termuxKeepState", "doctor.heatState", "doctor.batteryState", "doctor.coreState", "doctor.permState", "doctor.wifiCycle", "doctor.dataCycle", "doctor.forgetWifi", "doctor.wifiOn", "doctor.dataOn", "doctor.airplaneOff", "doctor.airplaneCycle", "doctor.pdnsAuto", "doctor.pdnsRestore", "doctor.proxyClear", "doctor.portal", "doctor.phantomOff", "doctor.termuxKeep", "doctor.heatCool", "doctor.heatNormal", "doctor.saverOn", "doctor.permRunCommand" }) SAMPLE.put(n, none);
         SAMPLE.put("apps.stop", new String[] { "kill", "0", "1", "0" });
         SAMPLE.put("sf.timestats", new String[0]);
+        SAMPLE.put("sf.timestats.enable", new String[0]);
+        SAMPLE.put("sf.timestats.dump", new String[0]);
+        SAMPLE.put("sf.timestats.disable", new String[0]);
         for (String n : new String[] { "gfx.frames", "gfx.info", "game.modes" }) SAMPLE.put(n, new String[] { "com.mobile.legends" });
         SAMPLE.put("game.set", new String[] { "com.mobile.legends", "2" });
         SAMPLE.put("tune.keep", new String[] { "on" });
