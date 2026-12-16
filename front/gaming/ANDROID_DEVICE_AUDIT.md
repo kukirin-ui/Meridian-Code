@@ -59,6 +59,7 @@ Official Android guidance describes SurfaceFlinger per-layer `averageFPS` and th
 
 - `gradle :front:gaming:test`: Gradle is not installed in the supplied execution environment.
 - `node tools/check/test_stations.js front/gaming` and `node tools/check/pageload.js --check gaming`: the repository checkout is not mounted in the execution environment, so repository-relative scripts could not be run.
+- The project-referenced `Gazda` source archive was not present in this agent workspace (`/mnt/data` contained only the assigned Markdown prompt); no archive path could be inspected or compared.
 - `sh tools/build/build-app.sh gaming`: no Android SDK, `ANDROID_JAR`, D8, or AAPT2 is available.
 - Android device tests: no attached device or ADB session was available.
 - Hosted CI / GitHub Actions: deliberately not run, per the no-CI-minutes constraint.
