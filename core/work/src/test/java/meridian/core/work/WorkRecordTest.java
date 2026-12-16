@@ -27,7 +27,7 @@ public class WorkRecordTest {
     }
     @Test public void hugeResponseTextIsBoundedAndMarkedAsTruncated() {
         StringBuilder text = new StringBuilder();
-        for (int i = 0; i < WorkRecord.MAX_TEXT + 1; i++) text.append('\u0001');
+        for (int i = 0; i < WorkRecord.MAX_TEXT + 1; i++) text.append((char) 1);
         String json = WorkRecord.json("done", "http", text.toString(), 200, "", 1, 2, null, null);
         @SuppressWarnings("unchecked") Map<String, Object> row = (Map<String, Object>) Json.parse(json);
         assertEquals("error", row.get("state"));
