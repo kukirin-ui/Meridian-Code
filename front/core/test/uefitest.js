@@ -202,6 +202,25 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
    redraw the page while a finger is on it (a redraw replaces the scrolling column and cancels the drag) */
 (async function () {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms || 450));
+  const setup = page("?mock=1&ready=1");
+  const setupCall = setup.c.MeridianCore.call, setupStart = setup.c.MeridianCore.start;
+  let setupChecks = 0;
+  setup.c.MeridianCore.call = function (method, args) {
+    if (method === "setup.check") throw new Error("setup.check must not use synchronous call");
+    if (method === "setup.state") return JSON.stringify({});
+    return setupCall.call(this, method, args);
+  };
+  setup.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "setup.check") { setupChecks++; setTimeout(function () { setup.c[cb](JSON.stringify(setupCall.call(setup.c, method, args))); }, 80); return "setup-check"; }
+    return setupStart.call(this, method, args, cb);
+  };
+  setup.c.coreView("setup");
+  ok(/Checking setup/.test(setup.html()) && setupChecks === 1, "Setup fallback inventory check starts asynchronously");
+  await wait(120);
+  ok(/Packages/.test(setup.html()) && setupChecks === 1, "Setup renders inventory after its asynchronous check returns");
+  setup.c.click("data-check", "1");
+  ok(setupChecks === 2, "Look again starts another asynchronous setup check");
+  await wait(120);
   const b = page("?mock=1&ready=1"), orig = b.c.MeridianCore.start; let asks = 0;
   b.c.MeridianCore.start = function (method, args, cb) { if (method !== "ports.fit") return orig.call(this, method, args, cb); asks++; setTimeout(function () { b.c[cb](JSON.stringify({ ok: false, why: "Termux did not answer" })); }, 5); };
   b.c.coreView("boot"); await wait(600);
