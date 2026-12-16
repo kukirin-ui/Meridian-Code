@@ -16,4 +16,4 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 1. The internet switch and DNS-pinned public HTTPS transport: Android/Java code compiled into consuming apps. Public cleartext HTTP is never enabled; only loopback cleartext remains allowed.  
-   Checked by: JVM `PinnedHttpsTest`, consuming app builds, and on-device HTTPS/SNI verification.
+   Checked by: JVM `PinnedHttpsTest`. Release gate still pending: consuming app builds and on-device HTTPS/SNI verification (not run in this environment).
