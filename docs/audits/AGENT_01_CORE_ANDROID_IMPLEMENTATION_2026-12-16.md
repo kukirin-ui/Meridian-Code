@@ -56,9 +56,12 @@ Core continues to allow local file access because the current asset-loading path
 - asynchronous validation failures are returned through the callback;
 - callback payloads remain JSON-string escaped;
 - the Aurora home-screen widget resolves its main model port from generated `Ports` topology rather than hardcoding a port number;
+- widget refresh finishes its asynchronous broadcast on every path, uses immutable activity PendingIntents and package-scoped refresh broadcasts;
+- Aurora tile launch uses the Android 14 PendingIntent overload, unlocks when needed, and preserves the documented host/fallback order;
 - all intended WebView hardening settings remain enabled;
 - package-version access remains compatible with API 26–27;
 - pairing receiver registration selects the correct API overload, verifies the manifest's signature-permission declaration/grant, and keeps the pre-33 receiver behind that permission;
+- pairing refuses to open Settings when app notifications or the Pairing channel are blocked, and logs notification delivery failures;
 - the static pairing callback no longer retains a destroyed CoreActivity, while manual Settings fallback keeps its result callback active;
 - bridge calls are rejected during Activity teardown, and executor shutdown races return a safe error instead of escaping the bridge thread.
 
