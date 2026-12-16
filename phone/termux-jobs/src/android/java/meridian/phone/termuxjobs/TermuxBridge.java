@@ -62,8 +62,11 @@ public final class TermuxBridge {
         if (no != null) return no;                       // the old app returned the reason itself
         if (!installed()) { synchronized (JOB.lock) { JOB.out = PageJob.MISSING; JOB.code = 1; JOB.done = true; } return "missing"; }
         if (!linked()) return "setup";
-        if (JOB.busy) return "busy";
-        JOB.busy = true;
+        synchronized (JOB.lock) {
+            JOB.releaseIfReady();
+            if (JOB.busy) return "busy";
+            JOB.busy = true;
+        }
         run(cmd);                                        // on the bridge's own thread, as before
         return "ok";
     }
@@ -75,7 +78,7 @@ public final class TermuxBridge {
         if (!installed()) return "{\"ok\":false,\"why\":\"missing\"}";
         if (!linked()) return "{\"ok\":false,\"why\":\"setup\"}";
         synchronized (JOB.lock) {
-            if (JOB.done) JOB.busy = false;
+            JOB.releaseIfReady();
             if (JOB.busy) return "{\"ok\":false,\"why\":\"busy\"}";
             JOB.busy = true;
         }
@@ -101,7 +104,6 @@ public final class TermuxBridge {
             if (JOB.owns(owner, generation)) JOB.stopped(generation, owner);
             closeSocket();
         }
-        JOB.busy = false;
         return sent ? "ok" : "none";
     }
 
@@ -112,7 +114,6 @@ public final class TermuxBridge {
             sent = send(intent(PageJob.KILL, true));
             synchronized (JOB.lock) { JOB.stopped(g); closeSocket(); }
         }
-        JOB.busy = false;
         return sent ? "ok" : "none";
     }
 
