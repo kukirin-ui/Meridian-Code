@@ -18,9 +18,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import io.github.muntashirakon.adb.android.AdbMdns;
 
 /**
- * One-shot discovery and ADB pairing operation. Owns only its discovery
- * listener, multicast lock and active pairing socket; the manager remains the
- * shared owner of the saved ADB identity.
+ * One-shot discovery and ADB pairing operation. Owns its discovery listener and
+ * active pairing socket; shared AdbMdns owns the multicast lock and the manager
+ * remains the owner of the saved ADB identity.
  */
 public final class PairingSession {
     public interface Callback {
