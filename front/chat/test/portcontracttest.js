@@ -12,6 +12,7 @@ const kit = read("front/chat-kit/web/chat-kit.js");
 ok(turn.includes("roleCompletion(ROLES.helper.port") && turn.includes("roleCompletion(ROLES.judge.port"),
   "classifier and formatter use the helper/judge ports resolved by Chat's shared port contract");
 ok(!/roleCompletion\(808[12]/.test(turn), "the turn engine has no hardcoded classifier/formatter port numbers");
+ok(!/\b808[0-9]\b/.test(turn), "the Chat turn owner contains no stale numeric port references in its implementation or documentation");
 ok(turn.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"'),
   "the local model fallback URL uses the shared main-port constant");
 ok(main.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"') && !main.includes("http://127.0.0.1:8080/v1"),
