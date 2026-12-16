@@ -13,9 +13,7 @@ import android.webkit.WebView;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-import android.webkit.WebView;
 import io.nayuki.qrcodegen.QrCode;
 import java.util.concurrent.atomic.AtomicReference;
 import meridian.front.shell.Links;
@@ -359,12 +357,6 @@ public final class GamingPhone {
 
     /** MainActivity.H: at most 1_000_000 characters. */
     static String readLimited(java.io.InputStream in) throws Exception {
-        if (in == null) return "";
-        byte[] buf = new byte[2048];
-        StringBuilder sb = new StringBuilder();
-        int n;
-        while ((n = in.read(buf)) > 0 && sb.length() < 0xf4240) sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
-        in.close();
-        return sb.length() > 0xf4240 ? sb.substring(0, 0xf4240) : sb.toString();
+        return Utf8LimitedReader.read(in, 0xf4240);
     }
 }
