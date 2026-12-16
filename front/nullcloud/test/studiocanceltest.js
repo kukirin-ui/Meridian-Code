@@ -118,6 +118,14 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
     "failed oversized Library save preserves existing saved entries");
   n.run("localStorage.setItem = window.__librarySetItem");
 
+  /* Model presets share one persisted download slot; starting a second must not orphan the first. */
+  n.run("cfg.dl = {id:'active-download',dm:'download-1'}; window.__downloadCalls = 0; NC.download = function () { window.__downloadCalls++; return 'new-download'; };");
+  n.run("startDownload(CATALOG[0].id)");
+  const blockedPreset = n.run("presetCard(CATALOG[1], false, 8)");
+  ok(n.run("__downloadCalls") === 0 && n.run("cfg.dl.id") === "active-download"
+    && /Another download is running/.test(blockedPreset) && /disabled/.test(blockedPreset),
+    "model page blocks overlapping downloads without replacing the active download record");
+
   console.log(fails ? fails + " failed" : "all passed");
   process.exit(fails ? 1 : 0);
 })().catch(function (e) { console.log("FAIL " + (e && e.stack || e)); process.exit(1); });
