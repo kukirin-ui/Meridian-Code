@@ -98,7 +98,7 @@ public final class PairingSession {
                     return;
                 }
                 if (!found || hostRef.get() == null || portRef.get() <= 0) {
-                    fail(cb, "pairing service not found — open Wireless debugging → Pair with code");
+                    fail("pairing service not found — open Wireless debugging → Pair with code");
                     return;
                 }
 
@@ -112,9 +112,9 @@ public final class PairingSession {
                 succeed();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                if (!cancelled) fail(cb, "pairing interrupted");
+                if (!cancelled) fail("pairing interrupted");
             } catch (Exception e) {
-                if (!cancelled) fail(cb, e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
+                if (!cancelled) fail(e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
             } finally {
                 try {
                     if (discovery != null) {
