@@ -49,6 +49,7 @@ ok(/application\/pdf/.test(phone) &&
 ok(/getParcelableExtra\(Intent\.EXTRA_STREAM, Uri\.class\)/.test(phone) &&
    /getClipData\(\)/.test(phone), "shared PDF supports typed Android 13+ extras and ClipData fallback");
 ok(/in\.setAction\(Intent\.ACTION_MAIN\)/.test(phone), "a handled share is consumed once");
+ok(/pageReady/.test(phone) && /if \(!pageReady\) return/.test(phone), "share delivery waits until the page has installed its receive handler");
 ok(/app\.newIntent\(this, i\)/.test(activity) &&
    /linkedFrom\(getIntent\(\)\)/.test(activity), "cold-start and already-open share intents reach ShellApp");
 ok(/s\.bridge\.onResult\(act, request, result, data\)/.test(shell), "picker results route through the shell activity result");
