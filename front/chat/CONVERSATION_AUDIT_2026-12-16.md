@@ -14,8 +14,9 @@
 The page entry point is `front/chat/web/index.html`; assets are declared by `front/chat/web/assets.json` and script order is declared by `front/chat/web/chat.load.json`.
 
 - `chat.load.json`: 38 ordered script entries; `chat-main.js` is last.
-- `assets.json`: 527 `www` entries.
-- The current Git tree contains every one of the 38 load entries and all 527 manifest paths; no missing paths were found.
+- `assets.json`: 527 `www` entries, 15 inline `include` entries, and 2 lazy aliases.
+- `front/chat/FRONTEND_LOAD_GRAPH_2026-12-16.md` records all 38 ordered scripts, station owners, literal page capabilities/events, station-level `after` / `web_after` dependencies, and include/lazy assets.
+- The current Git tree contains all 38 load entries, all 527 `www` paths, all 15 `include` paths, and both lazy aliases/targets (matched by basename).
 - The Chat load list and asset manifest were not changed by Agent 04.
 
 Conversation ownership path:
@@ -61,6 +62,7 @@ Details confirmed in source:
 - `agent/actions` owns guarded command/build helpers; `buildInbox()` receives Parallel progress/results over the existing bus.
 - `saveChats()` persists the conversation. The turn wrapper also publishes the recent chat transcript through the existing `MeridianData` contract.
 - Stop cancels a real live job through `MeridianWork.cancel()` or `MeridianPhone.agentCancel()`. If Stop is tapped before Core returns its job id, the Core `onStart` callback sees the pending stop and cancels as soon as the id is registered; preparation stages without a job id are stopped cooperatively at await boundaries.
+- A further pass found that Stop during Core answer translation (`MeridianLang.forOwner`) could still append a stale translated answer. The post-translation boundary now checks `finishStoppedTurn()` before persisting the answer.
 
 ## UI control coverage
 
@@ -106,20 +108,35 @@ Implemented:
 - Stop clears the same transient state and heat guard as the failure path. A preparation operation without an abort contract is allowed to settle; it is not falsely described as immediately cancelled.
 - Added `front/chat/test/turnstoptest.js` with 9 assertions for early busy locking, Stop without a job id, cooperative stop, draft/attachment preservation, saved-turn status, and the Core job-id race.
 
-### 3. Chat consumes the existing model-port contract
+### 3. Model-free first conversation was blocked by an obsolete guard
+
+The send path originally returned to the Phone/model picker whenever `X.choice` was empty, making its later model-free Concierge/card branch unreachable. The old `pickSend` state and its auto-send-on-model-selection branch were consequently dead.
+
+Implemented:
+- Removed the early model-picker return so a user with no selected model can still send a message through the explicit model-free knowledge/card response.
+- Removed the now-unused `pickSend` state and its UI branch.
+- Added `front/chat/test/modelfreetest.js` with 5 assertions for first-chat creation, transcript roles, explicit model-free labeling, and composer cleanup. The test is committed but the full `K.app()` station test has not run in this environment.
+
+### 4. Chat consumes the existing model-port contract
 
 Implemented in Chat-owned files:
 
 - `agent/turn/web/chat-agent-turn.js` now calls the classifier and formatter through `ROLES.helper.port` and `ROLES.judge.port`, rather than passing duplicate `8081` / `8082` literals.
 - Local model URL fallbacks in the turn engine and `front/chat/web/chat-main.js` now use the shared `MAIN_PORT` constant.
-- Added `front/chat/test/portcontracttest.js` with 6 assertions.
+- Added `front/chat/test/portcontracttest.js` with 7 assertions.
 - The shared `MAIN_PORT = 8080` constant and helper/judge compatibility fallback values remain in `front/chat-kit/web/chat-kit.js`. This is recorded as shared integration debt for Agent 11; Agent 04 did not edit the shared kit or port registry.
 
-### 4. Removed redundant recurring engine-state polling
+### 5. Removed redundant recurring engine-state polling
 
 `chat-main.js` previously woke every four seconds to call `brainSync()`, even though `brainSync()` publishes only when the snapshot changes and the engine already emits `chatFire("engine")` notifications. The recurring timer was removed; the one-time startup snapshot and `chatOn("engine", brainSync)` subscription remain.
 
 - Added `front/chat/test/brainactivitytest.js` with 4 assertions for event-driven publication and absence of the recurring poll.
+
+### 6. Chat conversation control wiring audit
+
+- Extracted all `data-*` attributes emitted by `front/chat/web/chat-front-chat.js` and compared them with its event-binding selectors.
+- All 30 emitted `data-*` control names have matching event bindings; no unmatched data control was found.
+- Added `front/chat/test/controlwiringtest.js` with 4 assertions to guard this coverage, including explicit Send and Stop binding checks.
 
 ## Regression tests
 
@@ -133,20 +150,24 @@ Existing Chat tests inspected:
 - `front/chat/test/speedtest.js` — speed and online/offline labels.
 - `front/chat/test/a11ytest.js` — touch targets and accessibility.
 
-New Chat tests committed:
+New Chat tests committed (42 assertions in total):
 
 - `front/chat/test/turnfailuretest.js` — 12 assertions.
-- `front/chat/test/turnstoptest.js` — 9 assertions.
-- `front/chat/test/portcontracttest.js` — 6 assertions.
+- `front/chat/test/turnstoptest.js` — 10 assertions.
+- `front/chat/test/portcontracttest.js` — 7 assertions.
 - `front/chat/test/brainactivitytest.js` — 4 assertions.
+- `front/chat/test/controlwiringtest.js` — 4 assertions.
+- `front/chat/test/modelfreetest.js` — 5 assertions.
 
 ## Validation actually performed
 
-- Parsed the changed JavaScript source files and the four new test files with an isolated V8 syntax check.
+- Parsed the changed JavaScript source files and all six new test files with an isolated V8 syntax check (9 files checked in the latest pass).
 - Executed an isolated state-transition harness against the actual `recoverTurnFailure()` and `finishStoppedTurn()` function bodies. The checks passed for busy/live/payload reset, timer cancellation, heat-guard stop, transient route/mesh reset, safe failure text, attachment restoration, draft preservation, and explicit stopped response.
-- Evaluated the port-contract assertions against the fetched source: all 6 passed.
-- Evaluated the event-driven activity assertions against the fetched source: all 4 passed.
-- Queried the Git tree for the current branch and confirmed all 38 `chat.load.json` entries and all 527 `assets.json` paths exist; no missing paths.
+- Evaluated the port-contract source checks: all 7 conditions passed, including no numeric port references in the Chat turn owner.
+- Evaluated the event-driven activity checks: all 4 conditions passed.
+- Evaluated the conversation-control wiring scan: 30 emitted `data-*` controls, zero missing event bindings; Send and Stop handlers are present.
+- Verified the model-free branch is reachable after removing the early model-picker return; its full `K.app()` regression test remains unexecuted because the local station test workspace is unavailable.
+- Queried the current Git tree: all 38 `chat.load.json` entries, 527 `www` paths, 15 `include` paths, and both lazy alias pairs exist.
 - The full `node tools/check/test_stations.js front/chat` command has not been executed. The repository source archive is visible in Library, but raw-byte materialization into this execution container was denied; individual GitHub text files are available for inspection/commit, not for running the complete local test workspace.
 - No Gradle build was run and no hosted CI was triggered.
 
@@ -154,10 +175,10 @@ New Chat tests committed:
 
 See `front/chat/INTEGRATION_DEBT_2026-12-16.md` for the detailed handoff.
 
-Key item: the shared `front/chat-kit/web/chat-kit.js` still owns the primary numeric `MAIN_PORT = 8080`, and helper/judge have numeric fallback values even though their actual port lookup uses `MeridianBus.models()`. Agent 04 removed duplicate runtime literals from Chat-owned callers and now consumes `MAIN_PORT` / `ROLES.*.port`; Agent 11 should make the primary port a generated/discovered contract.
+Key item: the shared `front/chat-kit/web/chat-kit.js` still owns the numeric `MAIN_PORT = 8080`. Its `rolePort("judge", 8082)` lookup does not match `ports/8082/conf/port.json`, which declares the server name `cpu`; therefore the judge lookup always uses its fallback. Helper lookup does match `ports/8081/conf/port.json` (`name: helper`). Agent 04 removed duplicate numeric references from Chat-owned turn callers and consumes `MAIN_PORT` / `ROLES.*.port`; Agent 11 should resolve the primary port and align the judge/server name in the shared contract. Exact details are in the integration-debt register.
 
 Other already-recorded ownership items from `docs/OWNERSHIP.md` are listed in the handoff: the `engine.*` dispatcher forwards library/care routes, and the engine build-manager still contains some UI page code. Agent 04 did not modify those shared areas.
 
 ## Status
 
-`IMPLEMENTED — LOCAL SUITE PENDING` — conversation flow audit, failure recovery, preparation Stop handling, port-contract consumption, and redundant polling removal are committed. Isolated checks passed. The full station suite and Android/Gradle build remain unverified until the repository can be mounted as a local working tree.
+`IMPLEMENTED — LOCAL SUITE PENDING` — conversation flow audit, failure recovery, Stop handling (including answer translation), model-free first conversation, port-contract consumption, control-wiring audit, and redundant polling removal are committed. Isolated source checks passed. The full station suite and Android/Gradle build remain unverified until the repository can be mounted as a local working tree.
