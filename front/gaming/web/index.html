@@ -3041,8 +3041,11 @@ function benchProbeSnap() {
   /* Guard against the hottest reported zone; averaging zones can hide a single hot component. */
   const zones = Array.isArray(p.zones) ? p.zones : [];
   zones.forEach(function (z) {
-    const t = Number(z && z.temp);
-    if (Number.isFinite(t) && t > 0) temp = temp == null ? t : Math.max(temp, t);
+    /* PhoneRead emits {name,c}; Core's PhoneTlm format uses {n,t,type}. Accept both
+       contracts (and the page-local temp form) so a valid sensor reading is not lost. */
+    const raw = z && (z.temp != null ? z.temp : (z.c != null ? z.c : z.t));
+    const t = Number(raw);
+    if (raw != null && Number.isFinite(t) && t > 0) temp = temp == null ? t : Math.max(temp, t);
   });
   const clocks = Array.isArray(p.clocks) && p.clocks.length ? p.clocks : (Array.isArray(p.coresLive) ? p.coresLive : []);
   clocks.forEach(function (c) {
