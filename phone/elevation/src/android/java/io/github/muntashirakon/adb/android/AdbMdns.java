@@ -94,7 +94,7 @@ public class AdbMdns {
         try {
             if (mRegistered && mNsdManager != null) {
                 try { mNsdManager.stopServiceDiscovery(mDiscoveryListener); }
-                catch (IllegalArgumentException | IllegalStateException ignored) { mRegistered = false; }
+                catch (RuntimeException ignored) { mRegistered = false; }
             }
         } finally {
             releaseMulticastLock();
