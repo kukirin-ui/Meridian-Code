@@ -25,3 +25,6 @@
 6. Core gives MANAGE_VIRTUAL_MACHINE and USE_CUSTOM_VIRTUAL_MACHINE only to Parallel and only when Parallel itself asks
    (typed operations vm.grant and vm.revoke, fixed text, no argument).  
    Checked by: gradle :phone:elevation:test (OpsTest onlyParallelIsGivenItsTwoVmPermissions)
+
+7. SurfaceFlinger timestats capture is exposed only through fixed no-argument enable/dump/disable operations; no caller-supplied command or flags.  
+   Checked by: `ScriptsTest` catalog completeness, exact command text and `sh -n` validation.
