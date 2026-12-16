@@ -890,7 +890,7 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
 
 /* ---------- send ---------- */
 async function sendMessage() {
-  let mediaRoom = null, turnAttachments = [], turnUserSaved = false;
+  let mediaRoom = null, turnAttachments = [], turnUserSaved = false, turnStarted = false;
   try {
   if (busy) return;
   if (attBusy) { toast("Wait until the attachment is ready, then send again."); return; }
@@ -909,7 +909,7 @@ async function sendMessage() {
   curRole = turnRole(text);
   const blocked = contentBlocked(text);
   const att = pendingAtt.slice(); pendingAtt = []; turnAttachments = att;
-  busy = true; userStop = false; live = null; paint();
+  busy = true; turnStarted = true; userStop = false; live = null; paint();
   // Project files ride along with every message in that project.
   const p = proj();
   const projFiles = p ? (p.files || []).map(function (fid) { return X.files.find(function (f) { return f.id === fid; }); }).filter(Boolean) : [];
@@ -1297,8 +1297,10 @@ async function sendMessage() {
   } catch (error) {
     recoverTurnFailure(error, mediaRoom, turnAttachments, turnUserSaved);
   } finally {
-    if (turnUserSaved && stampMedia(mediaRoom)) { mediaRoom.updated = Date.now(); saveChats(chats); paint(); }
-    else if (!turnUserSaved) turnMedia = null;  /* never attach an unsent turn's media to the previous assistant answer */
+    if (turnStarted) {
+      if (turnUserSaved && stampMedia(mediaRoom)) { mediaRoom.updated = Date.now(); saveChats(chats); paint(); }
+      else if (!turnUserSaved) turnMedia = null;  /* never attach an unsent turn's media to the previous assistant answer */
+    }
   }
 }
 /* a Run button under a reply: show what will run, wait for yes, then the same path as typing it */
