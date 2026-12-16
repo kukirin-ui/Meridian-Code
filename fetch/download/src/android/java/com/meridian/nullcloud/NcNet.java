@@ -7,7 +7,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.URL;
 
@@ -27,15 +26,20 @@ final class NcNet {
         boolean truncated;
     }
 
-    static boolean isLocal(String u) {
-        return u != null && (u.startsWith("http://127.0.0.1:") || u.startsWith("http://localhost:"));
+    static boolean isLocal(URL url) {
+        String host = url.getHost();
+        return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)
+            || "::1".equals(host) || "[::1]".equals(host);
     }
 
-    static HttpURLConnection open(String u, int connectMs, int readMs) throws Exception {
-        URL url = new URL(u);
-        HttpURLConnection c = (HttpURLConnection) (isLocal(u) ? url.openConnection(java.net.Proxy.NO_PROXY) : url.openConnection());
+    public static HttpURLConnection open(String u, int connectMs, int readMs) throws Exception {
+        URL url = java.net.URI.create(u).toURL();
+        java.net.Proxy proxy = isLocal(url) ? java.net.Proxy.NO_PROXY
+            : PinnedProxy.start(url, PinnedProxy.resolvePublic(url.getHost()), connectMs, readMs);
+        HttpURLConnection c = (HttpURLConnection) url.openConnection(proxy);
         c.setConnectTimeout(connectMs);
         c.setReadTimeout(readMs);
+        c.setInstanceFollowRedirects(false);
         return c;
     }
 
@@ -101,16 +105,8 @@ final class NcNet {
         multicast. IPv4-mapped IPv6 and numeric forms resolve to their IPv4 address and are judged by it. A host that does
         not resolve is not public. Used by NcStudio too. */
     static boolean publicHost(String host) {
-        if (host == null || host.isEmpty()) return false;
-        try {
-            for (InetAddress a : InetAddress.getAllByName(host)) {
-                if (a.isLoopbackAddress() || a.isAnyLocalAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || a.isMulticastAddress()) return false;
-                if (a instanceof Inet6Address && (a.getAddress()[0] & 0xfe) == 0xfc) return false;   /* unique local, fc00::/7 */
-            }
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
+        try { PinnedProxy.resolvePublic(host); return true; }
+        catch (Throwable t) { return false; }
     }
 
     /** GET a public http(s) page. Follows up to 6 redirects, each checked again. PDFs are saved to the app's cache. */
