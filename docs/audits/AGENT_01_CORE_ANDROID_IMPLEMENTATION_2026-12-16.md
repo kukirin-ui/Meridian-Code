@@ -44,7 +44,7 @@ Core continues to allow local file access because the current asset-loading path
 
 ## Validation boundary
 
-The repository's test runner and Android build could not be executed in this session because there is no local Git checkout / Android build toolchain attached to this execution environment. The test file was committed to the work branch but **has not been executed**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
+The repository's Node test runner and Android build could not be executed in this session because there is no local Git checkout / Android build toolchain attached to this execution environment. I independently executed the 20 source-contract assertions represented by the new test against the branch's fetched Java and test files; all 20 passed. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
 
 The next local validation should run:
 
