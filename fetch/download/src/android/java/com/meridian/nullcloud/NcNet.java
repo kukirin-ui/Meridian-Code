@@ -111,79 +111,98 @@ final class NcNet {
     /** True only when every DNS result is globally routable. Resolution is repeated and pinned for each request. */
     static boolean publicHost(String host) { return PinnedHttps.publicHost(host); }
 
+    interface ConnectionObserver {
+        void opened(HttpURLConnection c);
+        void closed(HttpURLConnection c);
+        boolean cancelled();
+    }
+
     /** GET a public HTTPS page. Follows up to 6 redirects, each checked again. PDFs are saved to the app's cache. */
-    static Page get(String start, Context ctx) throws Exception {
+    static Page get(String start, Context ctx) throws Exception { return get(start, ctx, null); }
+
+    /** Same request with an optional owner for cancellation and connection cleanup. */
+    static Page get(String start, Context ctx, ConnectionObserver observer) throws Exception {
         File cacheDir = ctx.getCacheDir();
         Page p = new Page();
         String u = start == null ? "" : start.trim();
         for (int hop = 0; hop < 7; hop++) {
+            if (observer != null && observer.cancelled()) throw new java.io.IOException("Request cancelled.");
             if (!u.startsWith("https://")) throw new Exception("Public links must use HTTPS; cleartext HTTP is loopback-only.");
             if (!publicHost(new URL(u).getHost())) throw new Exception("That address is not on the public web.");
-            com.meridian.port.Net.check(ctx, u);   /* NullCloud's internet switch and the family's master switch */
+            com.meridian.port.Net.check(ctx, u);
             HttpURLConnection c = open(u, 15000, 45000);
-            c.setInstanceFollowRedirects(false);
-            c.setRequestProperty("User-Agent", UA);
-            c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,*/*;q=0.5");
-            c.setRequestProperty("Accept-Language", "en,hr;q=0.8,*;q=0.5");
-            int code = c.getResponseCode();
-            if (code >= 300 && code < 400) {
-                String loc = c.getHeaderField("Location");
-                c.disconnect();
-                if (loc == null) throw new Exception("Redirect without a target.");
-                u = new URL(new URL(u), loc).toString();
-                continue;
-            }
-            p.status = code;
-            p.url = u;
-            String type = c.getContentType();
-            p.type = type == null ? "" : type.toLowerCase();
-            long expect = c.getContentLengthLong();
-            String range = c.getHeaderField("Content-Range");
-            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-            if (in == null) { c.disconnect(); return p; }
-            boolean pdf = p.type.contains("application/pdf") || (p.type.contains("octet-stream") && u.toLowerCase().contains(".pdf"));
-            if (pdf && code < 400) {
-                File f = new File(cacheDir, "fetched-" + System.nanoTime() + ".pdf");
-                FileOutputStream fo = new FileOutputStream(f);
-                byte[] buf = new byte[65536];
-                int n;
-                boolean cut = false;
-                long got = 0;
-                try {
-                    while ((n = in.read(buf)) > 0) {
-                        long room = MAX_PDF_BYTES - got;
-                        if (room <= 0) { cut = true; break; }
-                        if (n > room) {
-                            fo.write(buf, 0, (int) room);
-                            got += room;
-                            cut = true;
-                            break;
-                        }
-                        fo.write(buf, 0, n);
-                        got += n;
-                        if (f.getUsableSpace() < RESERVE) { cut = true; break; }
-                    }
-                } catch (java.io.IOException io) {
-                    cut = true;
-                }
-                fo.close();
-                in.close();
-                c.disconnect();
-                p.pdfFile = f;
-                p.truncated = cut || bodyShort(code, range, expect, got);
-                return p;
-            }
-            Cap raw;
+            if (observer != null) observer.opened(c);
             try {
-                raw = readCap(in, MAX_HTML);
-            } catch (java.io.IOException io) {
-                raw = new Cap();
-                raw.truncated = true;
+                if (observer != null && observer.cancelled()) throw new java.io.IOException("Request cancelled.");
+                c.setInstanceFollowRedirects(false);
+                c.setRequestProperty("User-Agent", UA);
+                c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,*/*;q=0.5");
+                c.setRequestProperty("Accept-Language", "en,hr;q=0.8,*;q=0.5");
+                int code = c.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    String loc = c.getHeaderField("Location");
+                    if (loc == null) throw new Exception("Redirect without a target.");
+                    u = new URL(new URL(u), loc).toString();
+                    continue;
+                }
+                p.status = code;
+                p.url = u;
+                String type = c.getContentType();
+                p.type = type == null ? "" : type.toLowerCase();
+                long expect = c.getContentLengthLong();
+                String range = c.getHeaderField("Content-Range");
+                InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                if (in == null) return p;
+                boolean pdf = p.type.contains("application/pdf") || (p.type.contains("octet-stream") && u.toLowerCase().contains(".pdf"));
+                if (pdf && code < 400) {
+                    File f = new File(cacheDir, "fetched-" + System.nanoTime() + ".pdf");
+                    byte[] buf = new byte[65536];
+                    int n;
+                    boolean cut = false;
+                    long got = 0;
+                    try (InputStream source = in; FileOutputStream fo = new FileOutputStream(f)) {
+                        try {
+                            while ((n = source.read(buf)) > 0) {
+                                if (observer != null && observer.cancelled()) throw new java.io.IOException("Request cancelled.");
+                                long room = MAX_PDF_BYTES - got;
+                                if (room <= 0) { cut = true; break; }
+                                if (n > room) {
+                                    fo.write(buf, 0, (int) room);
+                                    got += room;
+                                    cut = true;
+                                    break;
+                                }
+                                fo.write(buf, 0, n);
+                                got += n;
+                                if (f.getUsableSpace() < RESERVE) { cut = true; break; }
+                            }
+                        } catch (java.io.IOException io) {
+                            if (observer != null && observer.cancelled()) throw io;
+                            cut = true;
+                        }
+                    } catch (java.io.IOException io) {
+                        try { f.delete(); } catch (Throwable ignored) { }
+                        throw io;
+                    }
+                    p.pdfFile = f;
+                    p.truncated = cut || bodyShort(code, range, expect, got);
+                    return p;
+                }
+                Cap raw;
+                try {
+                    raw = readCap(in, MAX_HTML);
+                } catch (java.io.IOException io) {
+                    if (observer != null && observer.cancelled()) throw io;
+                    raw = new Cap();
+                    raw.truncated = true;
+                }
+                p.body = decode(raw.data, p.type);
+                p.truncated = raw.truncated || bodyShort(code, range, expect, raw.data.length);
+                return p;
+            } finally {
+                if (observer != null) observer.closed(c);
+                try { c.disconnect(); } catch (Throwable ignored) { }
             }
-            c.disconnect();
-            p.body = decode(raw.data, p.type);
-            p.truncated = raw.truncated || bodyShort(code, range, expect, raw.data.length);
-            return p;
         }
         throw new Exception("Too many redirects.");
     }
