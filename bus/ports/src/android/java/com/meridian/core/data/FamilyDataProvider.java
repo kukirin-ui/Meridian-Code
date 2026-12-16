@@ -29,7 +29,7 @@ import meridian.bus.ports.PortRules;
  *   add   {v}        -> {k}            a new entry with a time key (inbox entries); the namespace keeps the newest 100
  *   clear -          -> {ok}
  *   since {k: cursor} -> {v: JSON}     2026-11-16: the rows of the namespace written after the cursor ("t|key", "" for all), oldest
- *                                      first: {rows:[{k,v,t}], next, more}. One answer stays under SINCE_BUDGET characters (Android's
+ *                                      first: {rows:[{k,v,t}], next, more}. One answer stays under SINCE_BUDGET serialized UTF-8 bytes (Android's
  *                                      Binder limit is about 1 MB a call); "more" means call again with "next".
  *   putif {k, v, t}  -> {ok, t} | {conflict, v, t}   2026-11-16: write only when the row's time is still t ("0": the row must not
  *                                      exist), so two apps never overwrite each other's change unseen; on a conflict the current

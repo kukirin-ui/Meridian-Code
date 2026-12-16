@@ -112,13 +112,26 @@ public final class Namespace {
             try { st = Long.parseLong(bar < 0 ? k : k.substring(0, bar)); } catch (NumberFormatException e) { st = 0; }
             sk = bar < 0 ? "" : k.substring(bar + 1);
         }
-        List<Object> rows = new ArrayList<>(); int size = 0; boolean more = false; long lt = st; String lk = sk;
+        List<Object> rows = new ArrayList<>(); boolean more = false; long lt = st; String lk = sk;
         for (Map<String, Object> r : db.rows("SELECT k, v, t FROM " + table + " WHERE ns=? AND (t>? OR (t=? AND k>?)) ORDER BY t, k LIMIT " + (SINCE_ROWS + 1), ns, st, st, sk)) {
+            if (rows.size() >= SINCE_ROWS) { more = true; break; }
             String ck = String.valueOf(r.get("k")), cv = r.get("v") == null ? null : String.valueOf(r.get("v")); long ct = whole(r.get("t"));
-            int n = ck.length() + (cv == null ? 0 : cv.length()) + 40;
-            if (!rows.isEmpty() && (size + n > SINCE_BUDGET || rows.size() >= SINCE_ROWS)) { more = true; break; }
-            Map<String, Object> o = new LinkedHashMap<>(); o.put("k", ck); o.put("v", cv); o.put("t", ct);
-            rows.add(o); size += n; lt = ct; lk = ck;
+            Map<String, Object> row = new LinkedHashMap<>(); row.put("k", ck); row.put("v", cv); row.put("t", ct);
+            List<Object> candidateRows = new ArrayList<>(rows); candidateRows.add(row);
+            Map<String, Object> candidate = new LinkedHashMap<>();
+            candidate.put("rows", candidateRows); candidate.put("next", ct + "|" + ck); candidate.put("more", true);
+            int bytes = Json.json(candidate).getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (bytes > SINCE_BUDGET) {
+                if (rows.isEmpty()) {
+                    Map<String, Object> refused = new LinkedHashMap<>();
+                    refused.put("rows", rows); refused.put("next", st + "|" + sk); refused.put("more", false);
+                    refused.put("err", "row exceeds " + SINCE_BUDGET + "-byte since budget; use get for the individual row");
+                    return Json.json(refused);
+                }
+                more = true;
+                break;
+            }
+            rows.add(row); lt = ct; lk = ck;
         }
         Map<String, Object> o = new LinkedHashMap<>(); o.put("rows", rows); o.put("next", lt + "|" + lk); o.put("more", more);
         return Json.json(o);
