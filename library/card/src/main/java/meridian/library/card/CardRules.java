@@ -61,7 +61,7 @@ public final class CardRules {
     @SuppressWarnings("unchecked")
     public static Card check(String json, String app, long now) {
         if (json == null) throw new IllegalArgumentException("no card");
-        if (json.length() > MAX_CARD) throw new IllegalArgumentException("card over " + MAX_CARD + " bytes");
+        if (json.getBytes(StandardCharsets.UTF_8).length > MAX_CARD) throw new IllegalArgumentException("card over " + MAX_CARD + " bytes");
         Object v;
         try { v = Json.parse(json); } catch (IllegalArgumentException e) { throw new IllegalArgumentException("not JSON: " + e.getMessage()); }
         if (!(v instanceof Map)) throw new IllegalArgumentException("a card is a JSON object");
