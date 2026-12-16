@@ -1,0 +1,52 @@
+/* NullCloud Android bridge lifecycle/share/contract regression. Run with:
+   node tools/check/test_stations.js front/nullcloud
+*/
+"use strict";
+const fs = require("fs"), path = require("path");
+let fails = 0;
+const ok = (v, name, detail) => {
+  console.log((v ? "ok   " : "FAIL ") + name + (!v && detail ? " | " + detail : ""));
+  if (!v) fails++;
+};
+const read = p => fs.readFileSync(path.resolve(__dirname, p), "utf8");
+const bridge = read("../src/android/java/com/meridian/nullcloud/NcBridge.java");
+const phone = read("../src/android/java/com/meridian/nullcloud/NullPhone.java");
+const shell = read("../src/android/java/meridian/front/nullcloud/NullShell.java");
+const manifest = read("../src/android/AndroidManifest.xml");
+const activity = read("../../shell/src/android/java/com/meridian/shell/MainActivity.java");
+const page = read("../web/index.html");
+
+const called = new Set([...page.matchAll(/\bNC\.([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]));
+const exposed = new Set([...bridge.matchAll(/@JavascriptInterface\s+public\s+(?:[\w<>.?]+\s+)+([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]));
+for (const name of called) ok(exposed.has(name), "frontend NC." + name + " is exposed by NcBridge");
+ok(!/\b(hasToken|setToken|server|setServer|request|termuxSettings|sysRead|batteryTemp)\s*\(/.test(bridge),
+  "removed token/server-era bridge methods stay absent");
+ok(/BoundedCalls\.start\(pool, job\)/.test(bridge), "background bridge work remains bounded");
+ok(/synchronized \(live\) \{ live\.put\(id, c\); \}/.test(bridge) &&
+   /synchronized \(live\) \{ c = live\.remove\(id\); \}/.test(bridge) &&
+   /c\.disconnect\(\)/.test(bridge), "model HTTP requests can be cancelled by id");
+ok(/BroadcastReceiver jobReceiver/.test(bridge) &&
+   /registerReceiver\(jobReceiver, f, 4\)/.test(bridge) &&
+   /unregisterReceiver\(jobReceiver\)/.test(bridge), "dynamic Termux result receiver is owned and unregistered");
+ok(/volatile boolean closed/.test(bridge) &&
+   /if \(closed\) return;/.test(bridge) &&
+   /if \(inst == this\) inst = null/.test(bridge), "closed bridge drops callbacks and clears only its own singleton");
+ok(/bridge\.close\(\)/.test(shell) && /pool\.release\(\)/.test(shell), "NullShell releases bridge and pool on destroy");
+ok(/Intent\.ACTION_SEND/.test(phone) &&
+   /Intent\.EXTRA_TEXT/.test(phone) &&
+   /window\.ncShared/.test(phone), "text share is delivered to the page");
+ok(/application\/pdf/.test(phone) &&
+   /NcBridge\.pdfFromUri\(act, u\)/.test(phone), "shared PDF is routed through the existing PDF extractor");
+ok(/getParcelableExtra\(Intent\.EXTRA_STREAM, Uri\.class\)/.test(phone) &&
+   /getClipData\(\)/.test(phone), "shared PDF supports typed Android 13+ extras and ClipData fallback");
+ok(/in\.setAction\(Intent\.ACTION_MAIN\)/.test(phone), "a handled share is consumed once");
+ok(/app\.newIntent\(this, i\)/.test(activity) &&
+   /linkedFrom\(getIntent\(\)\)/.test(activity), "cold-start and already-open share intents reach ShellApp");
+ok(/NcBridge\.onResult\(act, request, result, data\)/.test(shell), "picker results route through the shell activity result");
+ok(/android:mimeType="text\/plain"/.test(manifest) &&
+   /android:mimeType="application\/pdf"/.test(manifest), "manifest advertises text and PDF shares");
+ok(/android:name="com\.meridian\.shell\.TermuxResult" android:exported="false"/.test(manifest),
+  "manifest Termux receiver is not exported");
+
+console.log(fails ? fails + " failed" : "all passed");
+process.exit(fails ? 1 : 0);
