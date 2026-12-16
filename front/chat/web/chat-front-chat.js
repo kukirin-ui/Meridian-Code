@@ -669,7 +669,7 @@ function bind() {
   if(ta) ta.oninput=()=>{ draft=ta.value; };
   if(send) send.onclick=()=>{ haptic(); doSend(); };   /* J7 a light tap on Send (Android's touch-feedback setting and Chat's own decide) */
   const stop=document.getElementById("stop");
-  if(stop) stop.onclick=()=>{ if(live){ userStop = true; cancelTurn(live.id); live.status="Stopping…"; paintLive(); } };
+  if(stop) stop.onclick=()=>{ if(!busy) return; userStop = true; if(live && live.id) cancelTurn(live.id); if(live) { live.status="Stopping…"; paintLive(); } else toast("Stopping after the current preparation step…"); };
   const provSel=document.getElementById("cfg-prov");
   if(provSel) provSel.onchange=()=>{
     const mEl=document.getElementById("cfg-model"); if(mEl && mEl.value.trim()) cfg.models[cfg.provider]=mEl.value.trim();
