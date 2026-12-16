@@ -16,7 +16,6 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.util.ArrayList;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -296,31 +295,10 @@ public final class GameBubbleService extends Service {
         return "FPS needs Core or Shizuku";
     }
 
-    /** Last min(n, 120) FrameCompleted stamps (column 12), (count-1) / seconds. */
+    /** FrameCompleted is selected by the actual gfxinfo header, not a fixed column. */
     private static Double frameStats(String target) {
         String out = ShellRun.run(4, "gfx.frames", new String[] { target }, "dumpsys gfxinfo " + target + " framestats");
-        if (out == null || out.length() == 0) return null;
-        int at = out.indexOf("---PROFILEDATA---");
-        if (at < 0) return null;
-        String[] lines = out.substring(at).split("\n");
-        ArrayList<Long> ts = new ArrayList<Long>();
-        for (int i = 0; i < lines.length; i++) {
-            String line = lines[i];
-            if (line.startsWith("---") || line.startsWith("Flags")) continue;
-            String[] cols = line.split(",");
-            if (cols.length < 13) continue;
-            try {
-                long v = Long.parseLong(cols[Math.min(12, cols.length - 1)].trim());
-                if (v > 0xf4240L) ts.add(Long.valueOf(v));
-            } catch (Exception ignored) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String) */ }
-        }
-        if (ts.size() < 4) return null;
-        int n = Math.min(ts.size(), 0x78);
-        long first = ts.get(ts.size() - n).longValue();
-        long last = ts.get(ts.size() - 1).longValue();
-        double seconds = (last - first) / 1.0E9;
-        if (seconds < 0.05) return null;
-        return Double.valueOf((n - 1) / seconds);
+        return FrameStatsParser.fps(out);
     }
 
     private static Double gfxInfo(String target) {
