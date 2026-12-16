@@ -5,6 +5,7 @@ package io.github.muntashirakon.adb.android;
 import android.content.Context;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
@@ -43,6 +44,7 @@ public class AdbMdns {
 
     public interface OnAdbDaemonDiscoveredListener {
         void onPortChanged(@Nullable InetAddress hostAddress, int port);
+        default void onDiscoveryFailed(int errorCode) { }
     }
 
     @NonNull
@@ -53,9 +55,10 @@ public class AdbMdns {
     private final OnAdbDaemonDiscoveredListener mAdbDaemonDiscoveredListener;
     private final NsdManager.DiscoveryListener mDiscoveryListener;
     private final NsdManager mNsdManager;
+    @Nullable private final WifiManager.MulticastLock mMulticastLock;
 
-    private boolean mRegistered;
-    private boolean mRunning;
+    private volatile boolean mRegistered;
+    private volatile boolean mRunning;
     @Nullable
     private String mServiceName;
 
@@ -65,23 +68,43 @@ public class AdbMdns {
         mServiceType = String.format("_%s._tcp", Objects.requireNonNull(serviceType));
         mAdbDaemonDiscoveredListener = Objects.requireNonNull(portChangeListener);
         mNsdManager = (NsdManager) context.getSystemService(Context.NSD_SERVICE);
+        WifiManager wifi = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        mMulticastLock = wifi == null ? null : wifi.createMulticastLock("MeridianAdbMdns");
+        if (mMulticastLock != null) mMulticastLock.setReferenceCounted(false);
         mDiscoveryListener = new DiscoveryListener(this);
     }
 
     public void start() {
         if (mRunning) return;
+        if (mNsdManager == null) throw new IllegalStateException("Android NSD service is unavailable.");
         mRunning = true;
-        if (!mRegistered) {
-            mNsdManager.discoverServices(mServiceType, NsdManager.PROTOCOL_DNS_SD, mDiscoveryListener);
+        try {
+            if (mMulticastLock != null && !mMulticastLock.isHeld()) mMulticastLock.acquire();
+            if (!mRegistered) mNsdManager.discoverServices(mServiceType, NsdManager.PROTOCOL_DNS_SD, mDiscoveryListener);
+        } catch (RuntimeException e) {
+            mRunning = false;
+            mRegistered = false;
+            releaseMulticastLock();
+            throw e;
         }
     }
 
     public void stop() {
-        if (!mRunning) return;
         mRunning = false;
-        if (mRegistered) {
-            mNsdManager.stopServiceDiscovery(mDiscoveryListener);
+        try {
+            if (mRegistered && mNsdManager != null) {
+                try { mNsdManager.stopServiceDiscovery(mDiscoveryListener); }
+                catch (RuntimeException ignored) { mRegistered = false; }
+            }
+        } finally {
+            releaseMulticastLock();
         }
+    }
+
+    private void releaseMulticastLock() {
+        try {
+            if (mMulticastLock != null && mMulticastLock.isHeld()) mMulticastLock.release();
+        } catch (RuntimeException ignored) { }
     }
 
     public boolean isRunning() {
@@ -90,18 +113,31 @@ public class AdbMdns {
 
     private void onDiscoveryStart() {
         mRegistered = true;
+        if (!mRunning && mNsdManager != null) {
+            try { mNsdManager.stopServiceDiscovery(mDiscoveryListener); }
+            catch (RuntimeException ignored) { mRegistered = false; }
+            releaseMulticastLock();
+        }
+    }
+
+    private void onDiscoveryFailed(int errorCode) {
+        mRunning = false;
+        mRegistered = false;
+        releaseMulticastLock();
+        mAdbDaemonDiscoveredListener.onDiscoveryFailed(errorCode);
     }
 
     private void onDiscoverStop() {
         mRegistered = false;
+        if (!mRunning) releaseMulticastLock();
     }
 
     private void onServiceFound(NsdServiceInfo serviceInfo) {
-        mNsdManager.resolveService(serviceInfo, new ResolveListener(this));
+        if (mRunning && mNsdManager != null) mNsdManager.resolveService(serviceInfo, new ResolveListener(this));
     }
 
     private void onServiceLost(NsdServiceInfo serviceInfo) {
-        if (mServiceName != null && mServiceName.equals(serviceInfo.getServiceName())) {
+        if (mRunning && mServiceName != null && mServiceName.equals(serviceInfo.getServiceName())) {
             mAdbDaemonDiscoveredListener.onPortChanged(serviceInfo.getHost(), -1);
         }
     }
@@ -143,6 +179,7 @@ public class AdbMdns {
 
         @Override
         public void onStartDiscoveryFailed(String serviceType, int errorCode) {
+            mAdbMdns.onDiscoveryFailed(errorCode);
         }
 
         @Override
@@ -152,6 +189,8 @@ public class AdbMdns {
 
         @Override
         public void onStopDiscoveryFailed(String serviceType, int errorCode) {
+            mAdbMdns.mRegistered = false;
+            if (!mAdbMdns.mRunning) mAdbMdns.releaseMulticastLock();
         }
 
         @Override

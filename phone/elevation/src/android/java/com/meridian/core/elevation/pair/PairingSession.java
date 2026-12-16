@@ -2,27 +2,25 @@
 package com.meridian.core.elevation.pair;
 
 import android.content.Context;
-import android.os.Handler;
-import android.os.Looper;
 
-import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.WorkerThread;
 
 import java.net.InetAddress;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import io.github.muntashirakon.adb.android.AdbMdns;
 
 /**
- * Discovers {@code _adb-tls-pairing._tcp} via NsdManager and pairs with the
- * six-digit code the user typed. No IP/port typing required.
+ * One-shot discovery and ADB pairing operation. Owns its discovery listener and
+ * active pairing socket; shared AdbMdns owns the multicast lock and the manager
+ * remains the owner of the saved ADB identity.
  */
 public final class PairingSession {
     public interface Callback {
@@ -33,58 +31,135 @@ public final class PairingSession {
 
     private final Context app;
     private final AdbConnectionManager manager;
+    private final long pairingEpoch;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private final Handler main = new Handler(Looper.getMainLooper());
-    @Nullable private AdbMdns mdns;
+    private final Object lifecycleLock = new Object();
+    private final AtomicBoolean terminal = new AtomicBoolean(false);
+    @Nullable private volatile String terminalFailure;
+    private volatile boolean paired;
+    @Nullable private volatile AdbMdns mdns;
+    private volatile boolean cancelled;
+    private boolean started;
 
     public PairingSession(@NonNull Context context, @NonNull AdbConnectionManager manager) {
         this.app = context.getApplicationContext();
         this.manager = manager;
+        this.pairingEpoch = manager.pairingEpoch();
     }
 
-    /** Discover pairing endpoint then pair with the six-digit code. */
+    /** Discover the pairing endpoint and pair with the six-digit code. This session may be started once. */
     public void pairWithCode(@NonNull String code, long timeoutMs, @NonNull Callback cb) {
+        if (cancelled) return;
         if (code == null || !code.matches("\\d{6}")) {
-            cb.onFailed("code must be 6 digits");
+            if (terminal.compareAndSet(false, true)) cb.onFailed("code must be 6 digits");
+            io.shutdown();
             return;
         }
-        io.execute(() -> {
+        boolean duplicate;
+        synchronized (lifecycleLock) {
+            if (cancelled) return;
+            duplicate = started;
+            if (!duplicate) started = true;
+        }
+        if (duplicate) return;
+        try {
+            io.execute(() -> {
+            AdbMdns discovery = null;
             try {
-                InetAddress host; int port;
+                if (cancelled) return;
                 AtomicReference<InetAddress> hostRef = new AtomicReference<>();
                 AtomicInteger portRef = new AtomicInteger(-1);
+                AtomicReference<String> discoveryFailure = new AtomicReference<>();
                 CountDownLatch latch = new CountDownLatch(1);
-                AdbMdns discovery = new AdbMdns(app, AdbMdns.SERVICE_TYPE_TLS_PAIRING, (h, p) -> {
-                    if (h != null && p > 0) {
-                        hostRef.set(h);
-                        portRef.set(p);
+                discovery = new AdbMdns(app, AdbMdns.SERVICE_TYPE_TLS_PAIRING, new AdbMdns.OnAdbDaemonDiscoveredListener() {
+                    @Override public void onPortChanged(@Nullable InetAddress host, int port) {
+                        if (host != null && port > 0) {
+                            hostRef.set(host);
+                            portRef.set(port);
+                            latch.countDown();
+                        }
+                    }
+                    @Override public void onDiscoveryFailed(int errorCode) {
+                        discoveryFailure.set("Android NSD error " + errorCode);
                         latch.countDown();
                     }
                 });
-                this.mdns = discovery;
-                discovery.start();
-                boolean found = latch.await(timeoutMs, TimeUnit.MILLISECONDS);
-                discovery.stop();
-                this.mdns = null;
-                if (!found) {
-                    cb.onFailed("pairing service not found — open Wireless debugging → Pair with code");
+                synchronized (lifecycleLock) {
+                    if (cancelled) return;
+                    mdns = discovery;
+                    discovery.start();
+                }
+
+                boolean found = latch.await(Math.max(1L, timeoutMs), TimeUnit.MILLISECONDS);
+                if (cancelled) return;
+                String failed = discoveryFailure.get();
+                if (failed != null) {
+                    fail("pairing discovery failed: " + failed);
                     return;
                 }
-                host = hostRef.get();
-                port = portRef.get();
-                String hostStr = host.getHostAddress();
-                cb.onDiscovered(hostStr, port);
-                manager.pair(hostStr, port, code);
-                cb.onPaired();
+                if (!found || hostRef.get() == null || portRef.get() <= 0) {
+                    fail("pairing service not found — open Wireless debugging → Pair with code");
+                    return;
+                }
+
+                String host = hostRef.get().getHostAddress();
+                int port = portRef.get();
+                if (cancelled) return;
+                cb.onDiscovered(host, port);
+                if (cancelled) return;
+                manager.pair(host, port, code, pairingEpoch);
+                succeed();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                if (!cancelled) fail("pairing interrupted");
             } catch (Exception e) {
-                cb.onFailed(String.valueOf(e.getMessage()));
+                if (!cancelled) fail(e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
+            } finally {
+                try {
+                    if (discovery != null) {
+                        synchronized (lifecycleLock) {
+                            if (mdns == discovery) mdns = null;
+                        }
+                        discovery.stop();
+                    }
+                } catch (RuntimeException ignored) { }
+                finally {
+                    io.shutdown();
+                    if (paired) cb.onPaired();
+                    else if (!cancelled && terminalFailure != null) cb.onFailed(terminalFailure);
+                }
             }
-        });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            if (!cancelled && terminal.compareAndSet(false, true)) cb.onFailed("pairing session is no longer available");
+        }
     }
 
+    /** Cancel discovery and close the active pairing socket, if one exists. Safe to call more than once. */
     public void cancel() {
-        AdbMdns m = mdns;
-        if (m != null) m.stop();
+        AdbMdns discovery;
+        synchronized (lifecycleLock) {
+            if (cancelled || terminal.get()) return;
+            cancelled = true;
+            discovery = mdns;
+            mdns = null;
+        }
+        try { if (discovery != null) discovery.stop(); } catch (RuntimeException ignored) { }
+        try { manager.cancelPairing(); } catch (RuntimeException ignored) { }
         io.shutdownNow();
+    }
+
+    private void fail(@NonNull String reason) {
+        synchronized (lifecycleLock) {
+            if (cancelled || !terminal.compareAndSet(false, true)) return;
+            terminalFailure = reason;
+        }
+    }
+
+    private void succeed() {
+        synchronized (lifecycleLock) {
+            if (!terminal.compareAndSet(false, true)) return;
+            paired = true;
+        }
     }
 }

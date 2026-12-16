@@ -24,6 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Public façade of the elevation engine. Family apps bind to
@@ -80,9 +81,9 @@ public final class Elevation {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
 
-    @Nullable private AdbConnectionManager manager;
+    @Nullable private volatile AdbConnectionManager manager;
     @Nullable private HelperClient helper;
-    @Nullable private PairingSession pairingSession;
+    @Nullable private volatile PairingSession pairingSession;
     @Nullable private Listener listener;
     @Nullable private CommandHook commandHook;
     private volatile int state = STATE_IDLE;
@@ -90,6 +91,8 @@ public final class Elevation {
     @Nullable private volatile String mode;
     @Nullable private volatile String endpoint;
     private final AtomicBoolean connecting = new AtomicBoolean(false);
+    private final AtomicLong pairingRequests = new AtomicLong();
+    private final AtomicLong forgetRequests = new AtomicLong();
     /* 2.5.8: a tap on "Connect over USB" while another attempt runs is kept and runs right after it, never dropped */
     private volatile boolean usbWanted;
     private final Runnable watchTick = new Runnable() {
@@ -216,33 +219,68 @@ public final class Elevation {
      * on a background thread — safe to block a worker waiting on it; do not call from UI.
      */
     public void pair(@NonNull String code, @Nullable PairCallback cb) {
+        final long request = pairingRequests.incrementAndGet();
+        final long forgetRequest = forgetRequests.get();
+        stopCurrentPairing();
         io.execute(() -> {
+            if (pairingRequests.get() != request) return;
+            stopCurrentPairing();
+            if (pairingRequests.get() != request) return;
+            PairingSession session = null;
             try {
                 ensureManager();
-                PairingSession session = new PairingSession(app, manager);
+                if (pairingRequests.get() != request) return;
+                session = new PairingSession(app, manager);
+                if (pairingRequests.get() != request) { session.cancel(); return; }
                 pairingSession = session;
-                session.pairWithCode(code, 30_000L, new PairingSession.Callback() {
+                final PairingSession active = session;
+                active.pairWithCode(code, 30_000L, new PairingSession.Callback() {
                     @Override public void onDiscovered(@NonNull String host, int port) {
-                        notifyState(state, "found " + host + ":" + port);
+                        if (pairingRequests.get() == request) notifyState(state, "found " + host + ":" + port);
                     }
                     @Override public void onPaired() {
+                        if (forgetRequests.get() != forgetRequest) return;
+                        clearPairing(active);
                         prefs.edit().putBoolean("paired", true)
                                 .putLong("pairedAt", System.currentTimeMillis()).apply();
                         setState(STATE_PAIRED, "paired");
                         if (cb != null) cb.onResult(true, "paired");
-                        connectAndStart();
+                        if (pairingRequests.get() == request) connectAndStart();
                     }
                     @Override public void onFailed(@NonNull String reason) {
+                        if (pairingRequests.get() != request) return;
+                        clearPairing(active);
                         notifyState(state, reason);
                         if (cb != null) cb.onResult(false, reason);
                     }
                 });
-            } catch (Throwable e) {   /* Throwable: a missing class or native library (an Error) ended Core during pairing; now it is reported */
+            } catch (Throwable e) {
+                if (session != null) clearPairing(session);
+                if (pairingRequests.get() != request) return;
                 String msg = e.getClass().getSimpleName() + ": " + e.getMessage();
                 notifyState(state, msg);
                 if (cb != null) cb.onResult(false, msg);
             }
         });
+    }
+
+    private void clearPairing(@NonNull PairingSession session) {
+        if (pairingSession == session) pairingSession = null;
+    }
+
+    private void cancelPairing() {
+        pairingRequests.incrementAndGet();
+        stopCurrentPairing();
+    }
+
+    private void stopCurrentPairing() {
+        PairingSession active = pairingSession;
+        pairingSession = null;
+        if (active != null) active.cancel();
+        else {
+            AdbConnectionManager current = manager;
+            if (current != null) current.cancelPairing();
+        }
     }
 
     /**
@@ -319,6 +357,7 @@ public final class Elevation {
     public void disconnect() {
         main.removeCallbacks(watchTick);
         connecting.set(false);
+        cancelPairing();
         io.execute(() -> {
             closeHelper();
             clearHelperCreds();
@@ -333,6 +372,8 @@ public final class Elevation {
     public void forget() {
         main.removeCallbacks(watchTick);
         connecting.set(false);
+        forgetRequests.incrementAndGet();
+        cancelPairing();
         io.execute(() -> {
             closeHelper();
             if (manager != null) {
@@ -427,6 +468,7 @@ public final class Elevation {
     }
 
     private void connectAndStart(long timeoutMs, boolean usbOnly, boolean quiet) {
+        cancelPairing();
         if (keepRunningHelper()) return;
         if (!connecting.compareAndSet(false, true)) return;
         final boolean userUsb = usbOnly && !quiet;
