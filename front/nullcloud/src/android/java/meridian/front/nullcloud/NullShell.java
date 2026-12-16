@@ -43,10 +43,10 @@ public final class NullShell implements ShellApp {
         try {
             bridge = new NcBridge(act, m.page, pool);
             NullPhone phone = new NullPhone(act, web, m.page, bridge);
-            synchronized (sessions) { sessions.put(act, new Session(bridge, phone, pool)); }
             web.addJavascriptInterface(bridge, "NC");
             web.addJavascriptInterface(phone, "MeridianPhone");
             NcStudio.attach(web);
+            synchronized (sessions) { sessions.put(act, new Session(bridge, phone, pool)); }
         } catch (RuntimeException e) {
             if (bridge != null) bridge.close();
             pool.release();
