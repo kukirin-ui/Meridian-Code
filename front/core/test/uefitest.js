@@ -277,7 +277,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 
 /* Clipboard success is reported only after a successful write; WebView fallback is tried on rejection. */
 {
-  const cp = page("?mock=1&gate=external"); cp.c.coreView("termux");
+  const cp = page("?mock=1&gate=external"); cp.c.coreView("setup");
   let copied = "";
   cp.c.navigator.clipboard = { writeText(value) { copied = value; return Promise.resolve(); } };
   const btn = cp.c.click("data-copy");
@@ -285,7 +285,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(btn.textContent === "Copied" && copied.length > 0, "Copy reports success after asynchronous clipboard completion");
 }
 {
-  const cp = page("?mock=1&gate=external"); cp.c.coreView("termux");
+  const cp = page("?mock=1&gate=external"); cp.c.coreView("setup");
   let added = 0, removed = 0;
   cp.c.document.body = { appendChild(el) { added++; el.parentNode = this; }, removeChild(el) { removed++; el.parentNode = null; } };
   cp.c.document.createElement = () => ({ style: {}, setAttribute() {}, focus() {}, select() {}, value: "" });
@@ -294,7 +294,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(btn.textContent === "Copied" && added === 1 && removed === 1, "Copy falls back to a temporary textarea and cleans it up");
 }
 {
-  const cp = page("?mock=1&gate=external"); cp.c.coreView("termux");
+  const cp = page("?mock=1&gate=external"); cp.c.coreView("setup");
   cp.c.navigator.clipboard = { writeText() { return Promise.reject(new Error("permission denied")); } };
   cp.c.document.body = { appendChild(el) { el.parentNode = this; }, removeChild(el) { el.parentNode = null; } };
   cp.c.document.createElement = () => ({ style: {}, setAttribute() {}, focus() {}, select() {}, value: "" });
@@ -304,7 +304,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(btn.textContent === "Copied", "a rejected clipboard write falls back to the WebView copy path");
 }
 {
-  const cp = page("?mock=1&gate=external"); cp.c.coreView("termux");
+  const cp = page("?mock=1&gate=external"); cp.c.coreView("setup");
   cp.c.document.body = { appendChild(el) { el.parentNode = this; }, removeChild(el) { el.parentNode = null; } };
   cp.c.document.createElement = () => ({ style: {}, setAttribute() {}, focus() {}, select() {}, value: "" });
   cp.c.document.execCommand = () => false;
