@@ -47,6 +47,8 @@ public final class PageReaderTest {
 
     @Test public void onlyPublicHosts() {
         for (String h : new String[] { "example.org", "172.32.0.1", "8.8.8.8", "a.b" }) assertTrue(h, PageReader.publicHost(h));
+        assertTrue("2606:4700:4700::1111", PageReader.publicHost("2606:4700:4700::1111"));
+        assertTrue("[2606:4700:4700::1111]", PageReader.publicHost("[2606:4700:4700::1111]"));
         for (String h : new String[] { null, "", "localhost", "intranet", "printer.local", "0.0.0.0", "127.0.0.1", "10.1.2.3", "100.64.0.1", "192.0.2.1", "192.168.1.1", "169.254.1.1", "172.16.0.1", "172.31.9.9", "198.18.0.1", "203.0.113.1", "::1" })
             assertFalse(h, PageReader.publicHost(h));
     }
