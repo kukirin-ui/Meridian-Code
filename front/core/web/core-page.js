@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0; setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = ""; healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0; setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = ""; healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0; elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -173,13 +173,40 @@
     return healthState;
   }
 
+  function requestElevationState() {
+    if (elevationStatePending) return;
+    elevationStatePending = true;
+    start("elev.state", {}, function (r) {
+      elevationStatePending = false;
+      elevationStateAt = Date.now();
+      if (r && typeof r.state === "number") { elevationState = r; elevationStateError = ""; }
+      else { elevationStateError = (r && r.why) || "Core did not return elevation state"; }
+      if (panel === "security" || (panel === "main" && mode === "ez")) draw();
+    });
+  }
+  function stopElevationStateWatch() {
+    if (elevationStateWatch) { clearInterval(elevationStateWatch); elevationStateWatch = 0; }
+  }
+  function keepElevationStateFresh() {
+    if (panel !== "security" && (panel !== "main" || mode !== "ez")) { stopElevationStateWatch(); return; }
+    if (!elevationStateWatch && typeof setInterval === "function") elevationStateWatch = setInterval(function () {
+      if (panel !== "security" && (panel !== "main" || mode !== "ez")) { stopElevationStateWatch(); return; }
+      if (!elevationStatePending && Date.now() - elevationStateAt > 15000) requestElevationState();
+    }, 2000);
+    if (!elevationStatePending && Date.now() - elevationStateAt > 15000) requestElevationState();
+  }
+  function currentElevationState() {
+    keepElevationStateFresh();
+    return elevationState;
+  }
+
   /* ---------------------------------------------------------------- EZ mode */
   function caps() { var p = call("platform.profile", {}); return p && p.caps ? p : null; }
   function drawEz() {
     if (!bridge()) return disconnected();
     var info = call("core.info", {}) || {}, prof = caps(), c = prof ? prof.caps : {}, r = call("tlm.phone", {});
     if (r && r.at) take(r); else r = lastR;
-    var hs = currentHealthState() || {}, el = call("elev.state", {}) || {};
+    var hs = currentHealthState() || {}, el = currentElevationState() || {};
     var cl = (c.clusters || []).map(function (x) { return x.n + "×" + (x.maxMHz ? (x.maxMHz / 1000).toFixed(2) + " GHz" : "?"); }).join(" + ");
     var h = '<div class="u-grid">';
     h += box("System", kv([["Phone", c.name || c.model || ""], ["SoC", (c.socMaker ? c.socMaker + " " : "") + (c.soc || "")], ["Core", info.version || ""], ["Profile", prof ? prof.level === "shell" ? "full (shell)" : "app level" : "not built"]]), "", "wide");
@@ -782,11 +809,11 @@
   }
   function drawSecurity() {
     if (!bridge()) return disconnected();
-    var e = call("elev.state", {}) || {};
-    var h = box("Wireless debugging", kv([["State", e.words || "unknown"], ["Helper", e.mode === "root" ? "root (uid 0, started through su)" : e.mode === "shell" ? "shell user (uid 2000, started over ADB)" : "checking for root…"], ["Paired", e.paired ? "yes" : "no"], ["USB debugging (port 5555)", e.usb ? "adb answers on port 5555" : "no answer"], ["Last address", e.endpoint || ""]])
+    var e = currentElevationState() || {};
+    var h = box("Wireless debugging", kv([["State", e.words || (elevationStatePending ? "checking…" : elevationStateError || "unknown")], ["Helper", e.mode === "root" ? "root (uid 0, started through su)" : e.mode === "shell" ? "shell user (uid 2000, started over ADB)" : "checking for root…"], ["Paired", e.paired ? "yes" : "no"], ["USB debugging (port 5555)", e.usb ? "adb answers on port 5555" : "no answer"], ["Last address", e.endpoint || ""]])
       + '<div class="u-note">Pair opens Wireless debugging. Tap Pair device with pairing code there, then pull the notification shade down and type the six digits into Meridian Core\'s notification: Settings stays open.</div>'
       + '<div class="u-note">No Wi-Fi, or no pairing code: turn on USB debugging in Developer options, connect the phone to a computer once and run <b>adb tcpip 5555</b> (it lasts until the phone restarts), unplug, then tap Connect over USB. The first time Android asks "Allow USB debugging?": tick Always allow.</div>'
-      + TW().acts('<button type="button" class="tw-b pri" data-pair="1">Pair</button><button type="button" class="tw-b" data-usb="1">Connect over USB</button><button type="button" class="tw-b" data-reconnect="1">Reconnect</button>')
+      + TW().acts('<button type="button" class="tw-b pri" data-pair="1">Pair</button><button type="button" class="tw-b" data-usb="1">Connect over USB</button><button type="button" class="tw-b" data-reconnect="1">Reconnect</button><button type="button" class="tw-b" data-elev-refresh="1">Refresh state</button>')
       + (pairNote ? '<div class="u-note">' + esc(pairNote) + "</div>" : ""), e.state === 2 ? "running" : "");
     h += box("What it gives Core", '<div class="u-note">Shell rights without root: the full Platform profile (drivers, Vulkan, NPU, storage), the live readings (temperatures, clocks) and app control for Gaming. Every command goes through Core\'s guard and its log.</div>');
     return h;
@@ -975,7 +1002,7 @@
   function firstPanel(state) {
     return state && state.ready === true ? "main" : "setup";
   }
-  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopFetchWatch(); stopPortStateWatch(); stopHealthStateWatch(); draw(); }
+  function show(id) { mode = "adv"; panel = id; note = ""; auNote = ""; platSec = ""; stopArm = 0; stopWatch(); stopFetchWatch(); stopPortStateWatch(); stopHealthStateWatch(); stopElevationStateWatch(); draw(); }
   function stage(k, v) {
     var cur = k.indexOf("look.") === 0 ? look[k.slice(5)] : null;
     if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
@@ -1122,6 +1149,7 @@
       return;
     }
     if (b.hasAttribute("data-health-refresh")) { healthStateAt = 0; requestHealthState(); draw(); return; }
+    if (b.hasAttribute("data-elev-refresh")) { elevationStateAt = 0; requestElevationState(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) {
       if (setupCheckBusy) return;
