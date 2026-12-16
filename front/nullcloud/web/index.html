@@ -1341,12 +1341,16 @@ function md(src) {
 function loadLibrary() {
   try { state.library = JSON.parse(localStorage.getItem(LIB_KEY) || "[]") || []; } catch (e) { state.library = []; }
   if (!localStorage.getItem("nc16-migrated")) {
+    const before = state.library.slice();
     try {
       const old = JSON.parse(localStorage.getItem("nc-local-notes") || "[]") || [];
-      old.forEach(function (n) { state.library.push({ id: "o" + Math.random().toString(36).slice(2), title: n.title || "Note", action: n.focus || "note", url: "", output: n.summary || "", at: n.created_at || "" }); });
-      localStorage.setItem("nc16-migrated", "1");
-      saveLibrary();
-    } catch (e) {}
+      old.forEach(function (n, i) {
+        const id = "o" + i + "-" + String(n.created_at || "");
+        if (!state.library.some(function (x) { return x.id === id; })) state.library.push({ id: id, title: n.title || "Note", action: n.focus || "note", url: "", output: n.summary || "", at: n.created_at || "" });
+      });
+      if (saveLibrary()) { try { localStorage.setItem("nc16-migrated", "1"); } catch (e) {} }
+      else state.library = before;
+    } catch (e) { state.library = before; }
   }
 }
 /* 3.0.00: the library keeps what this phone's storage holds (C7); when a save no longer fits, the oldest item goes, and you are told */
