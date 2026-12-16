@@ -893,6 +893,7 @@ async function sendMessage() {
   let mediaRoom = null, turnAttachments = [], turnUserSaved = false;
   try {
   if (busy) return;
+  if (attBusy) { toast("Wait until the attachment is ready, then send again."); return; }
   /* No selected model is valid: the model-free Concierge/card path below still answers without activating a provider. */
   if (X.choice === "local" && !meshUsable().length) { toast("Add a model first (Local models)."); xsheet = "mesh"; paint(); return; }
   if (listening) stopVoice();
