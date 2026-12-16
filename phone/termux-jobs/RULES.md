@@ -38,3 +38,6 @@ What this station must always and never do, and what checks each rule.
 
 10. A cancelled TermuxBridge PageJob must keep its one-slot lock through the kill grace period; new starts may reuse the slot only after `releaseIfReady`.  
    Checked by: `PageJobTest.cancelledOneSlotWaitsForKillGraceBeforeReuse`.
+
+11. Termux cancellation must validate the owned command path and terminate descendants, not only the wrapper PID; stale PID files must not kill unrelated processes.  
+   Checked by: `PageJobTest.theKillScriptStopsTheOwnedProcessTreeAndRejectsStalePidFiles`.
