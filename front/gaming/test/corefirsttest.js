@@ -76,10 +76,11 @@ const ownBenchSnap = J("benchProbeSnap()");
 ok(a.run("window.__benchOwn") === 1 && ownBenchSnap.temp === 39 && ownBenchSnap.clock === 1200,
   "benchmark falls back to PhoneRead only when Core has no fresh reading", JSON.stringify(ownBenchSnap));
 a.run(`localStorage.setItem("m-heat-stop", "45");`);
-const heatStates = J("[benchHeatStop({temp:44}), benchHeatStop({temp:45}), benchHeatStop({temp:null})]");
+const heatStates = J("[benchHeatStop({temp:44}), benchHeatStop({temp:45}), benchHeatStop({temp:null}), benchHeatStop({temp:'bad'})]");
+const thrownHeatState = J("(function () { const old = benchProbeSnap; benchProbeSnap = function () { throw new Error('sensor read failed'); }; const stopped = benchHeatStop(); benchProbeSnap = old; return stopped; })()");
 a.run(`localStorage.removeItem("m-heat-stop");`);
-ok(heatStates[0] === false && heatStates[1] === true && heatStates[2] === true,
-  "a configured heat guard stops at the limit and fails closed when temperature is unavailable", JSON.stringify(heatStates));
+ok(heatStates[0] === false && heatStates[1] === true && heatStates[2] === true && heatStates[3] === true && thrownHeatState === true,
+  "a configured heat guard fails closed at the limit, on missing/malformed samples, and on sensor exceptions", JSON.stringify({ heatStates, thrownHeatState }));
 ok(/MeridianTelemetry\.want\(true, "gaming-bench"\)/.test(gamingPage) &&
    /MeridianTelemetry\.want\(false, "gaming-bench"\)/.test(gamingPage),
   "benchmark owns Core telemetry only for the duration of a run");
