@@ -29,6 +29,7 @@ final class PhoneReader {
     static final Map<String, Long> LEASE = new ConcurrentHashMap<>();
     private static HandlerThread thread; private static Handler h;
     private static volatile JSONObject last;
+    private static final IdleCallback IDLE = new IdleCallback();
 
     static boolean on() { long now = System.currentTimeMillis(); for (Long t : LEASE.values()) if (t > now) return true; return false; }
 
@@ -36,6 +37,7 @@ final class PhoneReader {
     static JSONObject latest() { JSONObject l = last; return l != null && System.currentTimeMillis() - l.optLong("at", 0) < 60000 ? l : null; }
 
     static synchronized void lease(Context c, String who, boolean want, Runnable whenIdle) {
+        IDLE.set(whenIdle);   /* keep the latest service callback when Wake started the shared reader */
         if (who == null || who.length() == 0) who = "app";
         if (want) LEASE.put(who, System.currentTimeMillis() + 30000L); else LEASE.remove(who);
         if (on() && h == null) {
@@ -44,9 +46,18 @@ final class PhoneReader {
             final Context ac = c.getApplicationContext();
             h.post(new Runnable() { public void run() {
                 Handler me = h; if (me == null) return;
-                if (!on()) { stop(); if (whenIdle != null) whenIdle.run(); return; }
+                Runnable idle = null;
+                synchronized (PhoneReader.class) {
+                    if (h != me) return;
+                    if (!on()) { idle = IDLE.take(); stop(); }
+                }
+                if (h != me) { if (idle != null) idle.run(); return; }
                 try { read(ac); } catch (Throwable ignored) { android.util.Log.w("core.work", "a phone reading was not taken", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
-                me.postDelayed(this, 2000);
+                synchronized (PhoneReader.class) {
+                    if (h == me && !on()) { idle = IDLE.take(); stop(); }
+                    else if (h == me) me.postDelayed(this, 2000);
+                }
+                if (idle != null) idle.run();
             } });
         }
     }
