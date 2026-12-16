@@ -5,6 +5,8 @@ stopped only by its owner or its own time limit.
 
 - Kind: service · state: built · after: -
 
+The phone layer also owns the port-console shell protocol used by Chat's port windows (`web/port-console.js`): per-port command-session scripts, log/build polling scripts and marker parsing. Chat owns the window UI and applies parsed results; it does not construct device shell commands.
+
     TermuxJobs   submit (a number at once; a full slot is a line), finished (by number; an answer for a job that is not
                  running is dropped), cancel (owner only), tick (each job's own limit), now (what the screen says)
     RunCommand   the RUN_COMMAND extras and the reading of Termux's result, as the old Core had them; deliver() feeds an
