@@ -1,47 +1,23 @@
 # Trust Ledger
 
-Every trust decision as one sealed record chained to the one before it: never edited, never deleted, a correction is a new
-record; the whole chain, or only what is new, can be checked.
+Every trust decision is appended as a sealed record chained to the previous record. Records are not edited or deleted; a correction is a new record. The whole chain can be checked, or only records added since the previous successful full check.
 
-- Kind: store · state: built · after: -
+- Kind: store · state: built
+- Dependencies: `library/mind`, `kernel/db` (see `station.json`).
 
-## The code
+## Implementation
 
-src/main/java/meridian/core/ledger, tested in src/test/java (CI: gradle test).
+- `Ledger` owns record creation, field limits, canonical serialization, SHA-256 seals and whole/incremental verification.
+- `DbRows` adapts the shared Mind database's `trust` table to the `Ledger.Rows` interface.
+- `LedgerApi` exposes the ledger to Core's Android composition root.
+- Tests use an in-memory `Rows` implementation; the Android path uses the shared database.
 
-    start()                                           once when Core starts: the marker, if the chain has none
-    append(event, actor, subject, decision, reason)   shortened to 64 / 32 / 200 / 64 / 400 first, then sealed
-    check(record, prev)                               SEALED, SHORTENED (by the old code after its seal: link right, words
-                                                      not checkable) or BROKEN
-    verify()                                          the whole chain; the incremental check starts from its result
-    verifyNew()                                       only what was written since; once broken, false until a whole check
-    recent(n)                                         the newest 1 to 100
+The record fields are shortened to their documented limits before sealing. The canonical representation matches Android `org.json` output so existing on-device chains remain verifiable.
 
-Rows is the port to where the records live: Memory for tests; on the phone SQLite with SCHEMA (the old table, unchanged).
-The clock and the record ids are given.
+## Legacy-chain compatibility
 
-## The seal
+Older releases shortened some fields after computing their seal. The `ledger.sealed-since` marker distinguishes those historical records from records written by the corrected implementation. Before the marker, a mismatching record may be classified as `SHORTENED` when its link is intact and a field is at its historical limit. After the marker, a mismatch is `BROKEN`.
 
-SHA-256, lower-case hex, of [1, id, at, event, actor, subject, decision, reason, prev] written exactly as Android's org.json
-writes it: every "/" escaped, the quote, the backslash and the control characters too. The old JVM tests used the JVM's
-org.json, which writes "/" unescaped; the records that matter were written on phones, so this is Android's form, and the
-chains already on phones still check.
+## Verification
 
-## Changed from the old code
-
-- A weakness closed: the old check took any record with a field at its limit (subject 200, reason 400 ...) whose seal did
-  not match for one the old code had shortened after sealing, so such a record could be changed without the chain
-  noticing. start() now writes a marker once (event ledger.sealed-since); before it, a shortened record is still told
-  apart (the chains on phones keep checking); after it, every record was sealed after shortening, so a mismatch is a change.
-  The marker is per phone, because each phone moved to the fixed code on its own day.
-- verify() also sets where the incremental check starts (the old code needed a second call, resetVerified, every time).
-
-## Where it was before
-
-- apps/core/android/core/src/main/java/com/meridian/core/mind/Mind.java (coreRecord, ledger, recordOk, shortened, canonical,
-  verify, trust, verifyNew, resetVerified, chainHead, chainOk, sha256, clip); LedgerSealTest ported unchanged but for the names.
-
-- DbRows.java: the records in Core's Mind database (table trust, as the old Core had it); tested on a real SQLite.
-- src/android LedgerApi: the ledger on the Mind's database, started with Core; it records every knowledge and trust change
-  the Mind reports (MindApi.recorder) and answers mind.trust {ok, verify, recent}.
-
+Run `gradle :core:ledger:test`. The tests cover chain integrity, incremental verification, Android-compatible serialization and the pre/post-marker compatibility rule. The Android database adapter is exercised through the shared database test setup.
