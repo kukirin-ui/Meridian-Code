@@ -191,7 +191,7 @@ public final class PageJobTest {
     @Test public void ownerNamesAreRestricted() {
         assertTrue(PageJob.validOwner("lab-kit"));
         assertFalse(PageJob.validOwner("lab kit"));
-        assertFalse(PageJob.validOwner("x".repeat(49)));
+        assertFalse(PageJob.validOwner(new String(new char[49]).replace('\0', 'x')));
     }
 
     @Test public void cancelledOneSlotWaitsForKillGraceBeforeReuse() {
