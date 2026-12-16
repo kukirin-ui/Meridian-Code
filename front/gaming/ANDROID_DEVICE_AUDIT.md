@@ -53,8 +53,8 @@ Official Android guidance describes SurfaceFlinger per-layer `averageFPS` and th
 
 ### Executed
 
-- Compiled isolated Java 11-compatible copies of the three new pure-Java state helpers with `javac --release 11 -Xlint:all -Werror`.
-- Ran an isolated assertion harness covering profile restart/transition decisions, activity event retention and pause behavior, and speed-run cancellation/single-worker behavior: **18 assertions passed**.
+- Compiled isolated Java 11-compatible copies of the four new pure-Java state helpers with `javac --release 11 -Xlint:all -Werror`.
+- Ran an isolated assertion harness covering profile restart/transition decisions, activity event retention and pause behavior, speed-run cancellation/single-worker behavior, and Game Mode parsing/restoration: **28 assertions passed**.
 
 ### Not executed
 
