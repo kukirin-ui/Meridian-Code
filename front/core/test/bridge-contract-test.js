@@ -98,7 +98,7 @@ assert(manifest.includes("android:name=\"com.meridian.core.AuroraOpen\""), "mani
 /* Composition root and cross-station contracts: verify Core consumes the owners rather than cloning them. */
 const coreApp = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/CoreApp.java"), "utf8");
 assert(coreApp.includes("attachBaseContext(Context base)") && coreApp.includes("wire(this);"), "Core composition must be wired before providers are used");
-assert(coreApp.includes('step("LedgerApi.install"') && coreApp.includes('step("MindApi') === false, "Core must install the existing Trust Ledger before dependent parts");
+assert(coreApp.includes('step("LedgerApi.install"') && coreApp.includes('step("Survival.install"'), "Core must install the existing ledger and Mind write gate before dependent parts");
 assert(coreApp.includes('FamilyDataProvider.extend("mind."') && coreApp.includes("MindApi.handle(app, method, x, caller)"), "Core must route Mind methods to the existing Mind owner");
 assert(coreApp.includes('MirrorApi.rows("cards"') && coreApp.includes('MirrorApi.text("trust"'), "Core mirror must read existing cards and Trust Ledger sources");
 assert(coreApp.includes("MemoryGovernor.init(this)") && coreApp.includes("Caretaker.schedule(this)"), "Core onCreate must initialize the existing memory and caretaker services");
