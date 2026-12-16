@@ -9,7 +9,7 @@ What this station must always and never do, and what checks each rule.
 2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
    Checked by: tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
 3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
-   Checked by: `PinnedProxyTest`: HTTP proxy forwarding, HTTPS CONNECT tunnel, and private/shared/documentation IP rejection.
+   Checked by: `phone/net-switch/PinnedHttpsTest`: HTTPS CONNECT tunnel and private/shared/documentation IP rejection.
 4. When it dies it is restarted by its rule; past its limit it stays stopped and the stop is recorded.  
    Checked by: os/supervisor (built; wired at the end).
 
