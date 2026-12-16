@@ -8,7 +8,7 @@ Core. Tap a portal to open that app's function page inside Core; the gear opens 
 
 ## Core's Settings
 Settings (the gear) has these sections: Theme (System, Dark, Light, OLED; Theme Studio), Colour, Voice studio, Window,
-Motion and Motion level (High, Mid, Low, Off), Showcase, Haptics, Termux windows (a small window for every Termux command, in all five apps), Smoothness (measures this page on the phone for 20 seconds), Health, Meridian setup, Presets, Termux (Connect Termux),
+Motion and Motion level (High, Mid, Low, Off), Showcase, Haptics, Termux windows (a small window for every Termux command, in all five apps), Smoothness (measures this page on the phone for 20 seconds), Health, Meridian setup, Presets, Termux (Connect / Reconnect Termux, live connection state and last check),
 Self-test (Run self-test, Copy report), Knowledge (Merge, Merge all), Helpers, internet & heat limits, Mind & Caretaker
 (Run now, Check now), Constitution & Survival Mode, and Licenses and Report a problem.
 <!-- covers: settings -->
@@ -21,7 +21,15 @@ Core knows: storage (compact the knowledge), deepcheck (check the knowledge data
 search by meaning again), termuxagain (run Termux's part of setup again) and setup (continue setup, download a damaged model
 again). An error no rule matches is shown as "Core does not know this error yet", never guessed at.
 
-## Meridian setup
+## Termux connection and Meridian setup
+Core › Settings › System › Termux has Connect Termux / Reconnect Termux. Core verifies the connection by sending a bounded
+`echo MERIDIAN_OK` job through its existing `RUN_COMMAND` worker and waits for Termux's result. The page shows CONNECTED,
+CONNECTING, DISCONNECTED or NOT CHECKED, plus the last check time and a reason when the command cannot run. An installed
+Termux app is not treated as connected: Core also needs Termux:API and Android's Run commands in Termux permission. If the
+permission is missing, allow it in Android's app permissions and retry. If Termux refuses external app commands, enable
+`allow-external-apps` in Termux and reconnect. This is a command handshake, not a persistent socket; ADB wireless debugging
+under Security is a separate connection.
+
 On a new phone Core sets everything up without the repository: it hands Termux the search tools, the knowledge cards and the
 setup script over a one-off local channel. The steps: get Termux and Termux:API from F-Droid, connect Termux once (Android's
 "Run commands in Termux"), then Core installs the packages and downloads the models (on Wi-Fi by itself; "Download now" uses
