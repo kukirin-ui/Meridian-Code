@@ -68,6 +68,14 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
     && readerStopped && readerStopped.cancelled === true && /Read stopped/.test(readerStopped.error || ""),
     "Read can fetch after a Studio Stop/OFF, and its own Stop cancels the bridge request");
 
+  n.run(`state.pdf = null; state.src = "https://example.com/not-found";
+  window.__readFallbackCalls = 0;
+  window.NcStudio.fetch = function () { return Promise.resolve({status:404,error:"not found"}); };
+  window.fetchPage = function () { window.__readFallbackCalls++; return Promise.resolve({status:200,text:"unexpected retry"}); };`);
+  const failedRead = await n.run("getSource()");
+  ok(failedRead && failedRead.ok === false && n.run("__readFallbackCalls") === 0,
+    "a definitive failed Studio Read response is not fetched a second time through the fallback");
+
   n.run(`window.MeridianMind = { available: function () { return false; } };
   window.__llmCalls = 0;
   window.pickRoute = function () { return { ctx: 8192 }; };
