@@ -143,7 +143,7 @@ public final class AgentTools {
     String fetch(String url) throws Exception {
         if (blank(url)) return "Missing url.";
         if (!allow.permits(url)) return FetchAllowlist.REFUSAL;
-        URL current = new URL(url);
+        URL current = java.net.URI.create(url).toURL();
         if (!"https".equalsIgnoreCase(current.getProtocol())) return "fetch_url only supports public HTTPS links.";
         String originalHost = current.getHost();
         for (int hop = 0; hop <= 5; hop++) {
@@ -156,7 +156,7 @@ public final class AgentTools {
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String location = c.getHeaderField("Location");
                     if (location == null || hop == 5) return "fetch_url stopped after too many redirects.";
-                    URL next = new URL(current, location);
+                    URL next = current.toURI().resolve(location).toURL();
                     if (!next.getHost().equalsIgnoreCase(originalHost) && !allow.permits(next.toString())) return FetchAllowlist.REFUSAL;
                     current = next;
                     continue;
