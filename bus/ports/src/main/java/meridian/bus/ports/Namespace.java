@@ -114,6 +114,7 @@ public final class Namespace {
         }
         List<Object> rows = new ArrayList<>(); boolean more = false; long lt = st; String lk = sk;
         for (Map<String, Object> r : db.rows("SELECT k, v, t FROM " + table + " WHERE ns=? AND (t>? OR (t=? AND k>?)) ORDER BY t, k LIMIT " + (SINCE_ROWS + 1), ns, st, st, sk)) {
+            if (rows.size() >= SINCE_ROWS) { more = true; break; }
             String ck = String.valueOf(r.get("k")), cv = r.get("v") == null ? null : String.valueOf(r.get("v")); long ct = whole(r.get("t"));
             Map<String, Object> row = new LinkedHashMap<>(); row.put("k", ck); row.put("v", cv); row.put("t", ct);
             List<Object> candidateRows = new ArrayList<>(rows); candidateRows.add(row);
@@ -124,14 +125,13 @@ public final class Namespace {
                 if (rows.isEmpty()) {
                     Map<String, Object> refused = new LinkedHashMap<>();
                     refused.put("rows", rows); refused.put("next", st + "|" + sk); refused.put("more", false);
-                    refused.put("err", "row exceeds " + SINCE_BUDGET + "-byte since budget; use get for key " + ck);
+                    refused.put("err", "row exceeds " + SINCE_BUDGET + "-byte since budget; use get for the individual row");
                     return Json.json(refused);
                 }
                 more = true;
                 break;
             }
             rows.add(row); lt = ct; lk = ck;
-            if (rows.size() >= SINCE_ROWS) { more = true; break; }
         }
         Map<String, Object> o = new LinkedHashMap<>(); o.put("rows", rows); o.put("next", lt + "|" + lk); o.put("more", more);
         return Json.json(o);
