@@ -148,7 +148,7 @@ public final class PairingSession {
     public void cancel() {
         AdbMdns discovery;
         synchronized (lifecycleLock) {
-            if (cancelled) return;
+            if (cancelled || terminal.get()) return;
             cancelled = true;
             discovery = mdns;
             mdns = null;
@@ -159,10 +159,16 @@ public final class PairingSession {
     }
 
     private void fail(@NonNull Callback cb, @NonNull String reason) {
-        if (!cancelled && terminal.compareAndSet(false, true)) cb.onFailed(reason);
+        synchronized (lifecycleLock) {
+            if (cancelled || !terminal.compareAndSet(false, true)) return;
+        }
+        cb.onFailed(reason);
     }
 
     private void succeed(@NonNull Callback cb) {
-        if (!cancelled && terminal.compareAndSet(false, true)) cb.onPaired();
+        synchronized (lifecycleLock) {
+            if (cancelled || !terminal.compareAndSet(false, true)) return;
+        }
+        cb.onPaired();
     }
 }
