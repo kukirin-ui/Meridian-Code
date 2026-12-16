@@ -18,7 +18,7 @@ ok(turn.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"'),
 ok(main.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"') && !main.includes("http://127.0.0.1:8080/v1"),
   "Chat startup defaults use the shared main-port constant");
 ok(kit.includes("MeridianBus.models()") && kit.includes('rolePort("helper"') && kit.includes('rolePort("judge"'),
-  "helper and judge port numbers are resolved from the generated MeridianBus model topology");
+  "Chat consumes the shared kit role-port values for helper and judge; registry name alignment remains Agent 11 debt");
 ok(!turn.includes("http://127.0.0.1:8080/v1"),
   "the turn engine contains no duplicate primary-seat URL literal");
 console.log(fails ? fails + " failed" : "all passed");
