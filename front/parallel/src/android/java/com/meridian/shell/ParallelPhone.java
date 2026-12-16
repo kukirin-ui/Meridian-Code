@@ -290,7 +290,14 @@ public final class ParallelPhone {
                 final int generation = ++ttsGeneration;
                 tts = new TextToSpeech(act, status -> {
                     if (generation != ttsGeneration || tts == null) return;
-                    if (status != TextToSpeech.SUCCESS) { pendingSpeech = ""; return; }
+                    if (status != TextToSpeech.SUCCESS) {
+                        pendingSpeech = "";
+                        ttsReady = false;
+                        TextToSpeech failed = tts;
+                        tts = null;
+                        if (failed != null) try { failed.shutdown(); } catch (Exception e) { }
+                        return;
+                    }
                     ttsReady = true;
                     String pending = pendingSpeech;
                     pendingSpeech = "";
