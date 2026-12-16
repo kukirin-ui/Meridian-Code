@@ -7,11 +7,12 @@
 
 ## Scope
 
-This focused change is limited to the Core-owned Android host and its station test:
+This focused change is limited to the Core-owned Android host, its station test, and the implementation note:
 
 - `front/core/src/android/java/com/meridian/core/CoreActivity.java`
 - `front/core/src/android/java/com/meridian/core/PairNotify.java`
 - `front/core/test/bridge-contract-test.js`
+- `docs/audits/AGENT_01_CORE_ANDROID_IMPLEMENTATION_2026-12-16.md`
 
 No shared capability module, port contract, database, provider, or other app was modified.
 
@@ -54,7 +55,7 @@ Core continues to allow local file access because the current asset-loading path
 
 ## Validation boundary
 
-The repository's Node test runner and Android build could not be executed in this session because there is no local Git checkout / Android build toolchain attached to this execution environment. I independently executed 27 source-contract assertions against the branch's fetched Java and test files; all 27 passed. I also compared the 38 literal bridge methods used by the current Core page's direct `call(...)` and `start(...)` sites with the Android switch routes: all 38 have matching native routes, and the 14 directly started long routes are classified for asynchronous dispatch. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
+The supplied `Gazda` source archive was not present in the conversation file surface, and no local Git checkout was mounted. The repository's Node test runner and Android build therefore could not be executed against a full checkout in this session. I independently executed 27 source-contract assertions against the branch's fetched Java and test files; all 27 passed. I also compared the 38 literal bridge methods used by the current Core page's direct `call(...)` and `start(...)` sites with the Android switch routes: all 38 have matching native routes, and the 14 directly started long routes are classified for asynchronous dispatch. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
 
 The next local validation should run:
 
