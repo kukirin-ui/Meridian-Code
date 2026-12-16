@@ -10,7 +10,7 @@ const ok = (condition, name, detail) => {
 (async function () {
   const a = K.app("chat");
   a.run("window.__cancelledCoreJobs = []; window.__coreTimeoutResult = null;"
-    + "window.MeridianWork = window.MeridianWork || {};"
+    + "window.MeridianWork = {};"
     + "MeridianWork.cancel = function (id) { window.__cancelledCoreJobs.push(id); };"
     + "window.loraFor = function () { return null; };"
     + "window.MeridianJobs = { available: function () { return true; }, http: function (request, options) { options.onStart('chat-timeout-job'); return Promise.reject(new Error('simulated timeout')); } };"
