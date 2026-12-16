@@ -5,6 +5,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import meridian.kernel.json.Json;
+
 import org.junit.Test;
 
 /** The port rules Core enforces before any write to a port (bus/ports/conf/ports.json). */
@@ -111,6 +113,19 @@ public class PortRulesTest {
         assertEquals(-1500.0, ((Number) m.get("n")).doubleValue(), 0);
         assertEquals(Boolean.TRUE, m.get("t"));
         assertTrue(m.containsKey("z") && m.get("z") == null);
+    }
+
+    @Test public void parserRejectsNumbersOutsideRfc8259Grammar() {
+        for (String number : new String[] { "+1", "01", "-01", ".5", "1.", "1e", "1e+", "--1", "1e9999" }) {
+            boolean refused = false;
+            try { Json.parse(number); } catch (IllegalArgumentException expected) { refused = true; }
+            assertTrue("accepted invalid JSON number: " + number, refused);
+        }
+        assertEquals(0.0, ((Number) Json.parse("0")).doubleValue(), 0);
+        assertEquals(-1.0, ((Number) Json.parse("-1")).doubleValue(), 0);
+        assertEquals(1.25, ((Number) Json.parse("1.25")).doubleValue(), 0);
+        assertEquals(100.0, ((Number) Json.parse("1e2")).doubleValue(), 0);
+        assertEquals(0.01, ((Number) Json.parse("1E-2")).doubleValue(), 0);
     }
 
     @Test public void envelopeCarriesSeq() {
