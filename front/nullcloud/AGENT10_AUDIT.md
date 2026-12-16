@@ -84,7 +84,7 @@ Not run in this GitHub-only editing session: `node tools/check/test_stations.js 
 
 ## Remaining Agent 10 verification
 
-- Full Home/Read/Library/model-page control and Android bridge call audit.
-- Full Learn/Scrape/Write progress, extraction, storage-quota recovery, and lifecycle review.
-- Execute focused and full station tests from a real checkout.
-- Review actual runtime cancellation and quota behaviour on Android.
+- Static control-flow review has covered Home, Read, Library, the model page, and the Learn/Scrape/Write lifecycle. It is not a substitute for executing the station tests.
+- Run `node tools/check/test_stations.js front/nullcloud` and the full station suite from a real checkout; verify the new regressions actually execute and pass.
+- Run Gradle/device tests and verify native cancellation, Read stop, storage quota recovery, and model download cancellation on Android.
+- Confirm the shared-phase findings with the owners of Mind/C7, the Android Studio fetch executor, and the legacy fetchPage compatibility path.
