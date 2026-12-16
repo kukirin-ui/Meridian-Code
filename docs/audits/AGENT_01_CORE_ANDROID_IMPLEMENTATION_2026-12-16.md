@@ -50,12 +50,12 @@ Core continues to allow local file access because the current asset-loading path
 - callback payloads remain JSON-string escaped;
 - all intended WebView hardening settings remain enabled;
 - package-version access remains compatible with API 26–27;
-- pairing receiver registration selects the correct API overload and keeps the pre-33 receiver behind the signature permission;
+- pairing receiver registration selects the correct API overload, verifies the manifest's signature-permission declaration/grant, and keeps the pre-33 receiver behind that permission;
 - the static pairing callback no longer retains a destroyed CoreActivity, while manual Settings fallback keeps its result callback active.
 
 ## Validation boundary
 
-The supplied `Gazda` source archive was not present in the conversation file surface, and no local Git checkout was mounted. The repository's Node test runner and Android build therefore could not be executed against a full checkout in this session. I independently executed 29 source-contract assertions against the branch's fetched Java and test files; all 29 passed. I also compared the 38 literal bridge methods used by the current Core page's direct `call(...)` and `start(...)` sites with the Android switch routes: all 38 have matching native routes, and the 14 directly started long routes are classified for asynchronous dispatch. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
+The supplied `Gazda` source archive was not present in the conversation file surface, and no local Git checkout was mounted. The repository's Node test runner and Android build therefore could not be executed against a full checkout in this session. I independently executed 32 source-contract assertions against the branch's fetched Java and test files; all 32 passed. I also compared the 38 literal bridge methods used by the current Core page's direct `call(...)` and `start(...)` sites with the Android switch routes: all 38 have matching native routes, and the 14 directly started long routes are classified for asynchronous dispatch. The checked-in Node test itself was **not run by the repository runner**. No Java compilation, APK build, emulator run, phone install, permission-flow test, or physical-device result is claimed.
 
 The next local validation should run:
 
