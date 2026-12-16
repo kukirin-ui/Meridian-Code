@@ -80,10 +80,10 @@ public final class NullPhone {
         String type = in.getType();
         if (type == null) type = "";
         if (type.startsWith("text/")) {
-            String text = in.getStringExtra(Intent.EXTRA_TEXT);
-            String subject = in.getStringExtra(Intent.EXTRA_SUBJECT);
-            if (text == null) text = "";
-            if (subject == null) subject = "";
+            CharSequence sharedText = in.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            CharSequence sharedSubject = in.getCharSequenceExtra(Intent.EXTRA_SUBJECT);
+            String text = sharedText == null ? "" : sharedText.toString();
+            String subject = sharedSubject == null ? "" : sharedSubject.toString();
             page.call("window.ncShared && window.ncShared(" + JSONObject.quote(text) + "," + JSONObject.quote(subject) + ")");
         } else if ("application/pdf".equalsIgnoreCase(type)) {
             Uri u = stream(in);
