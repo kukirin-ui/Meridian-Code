@@ -40,9 +40,18 @@ A fresh branch was created directly from the then-current `integration-audited` 
 
 - The current Core page contains 38 literal `MeridianCore.call()` / `MeridianCore.start()` method names. Each has a corresponding `CoreActivity.answer()` switch route; no missing route was found.
 - Long-running operations retain the asynchronous `start()` path. Dynamic `data-start` actions also use `start()`.
+- Network now uses a dedicated asynchronous `start("net.probe")` flow, shows a pending state, reports failures, and supports an explicit retry. The frontend no longer invokes the potentially blocking probe through synchronous `call()`.
 - Core page delegated actions remain in `core-page.js`; model catalog actions are delegated to `CoreModels.click()`; Theme Studio actions and inputs are delegated to `CoreThemeStudio.click()` / `input()`.
 - The page's action attribute scan found no unhandled page-level action attributes; the apparent remaining `data-au-v`, `data-bar`, `data-graph` and `data-live` attributes are display/state hooks, not click actions.
 - All 20 script references in `index.html` are represented in `assets.json`.
+
+## Shared-function handoff: Network probe
+
+- The previous frontend called `net.probe` through the generic synchronous `drawValues()` / `MeridianCore.call()` path.
+- Agent 01's Core Android audit identified that the underlying shared `CoreVpn.probe()` may block for up to 3 seconds. This is a shared/native dependency, not a Core UEFI rendering concern.
+- Agent 02 frontend correction: Network now starts `net.probe` through `MeridianCore.start()`, renders a pending state, displays the returned values or a bounded failure message, and offers a retry. A regression test asserts that the synchronous bridge method is never called.
+- **Required Agent 01 follow-up:** add `net.probe` to `CoreActivity.isLong()` and keep its execution on the worker path. Do not edit CoreActivity/ CoreVpn from this frontend PR; ownership stays with Agent 01 / Core Android.
+- This is recorded as a cross-agent dependency so the UI fix is not mistaken for completion of the native bridge classification.
 
 ## Theme Studio
 
@@ -79,7 +88,7 @@ A fresh branch was created directly from the then-current `integration-audited` 
 ## Validation and limitations
 
 - JavaScript parser validation in the connected execution environment passed for `core-page.js`, `core-models.js`, `core-theme-studio.js`, `mock-core.js` and `uefitest.js`.
-- The current `uefitest.js` contains 150 assertions, including the new save-rejection/exception, navigation, focus, hotkey and clipboard regression cases.
+- The current `uefitest.js` contains 153 assertions, including the new save-rejection/exception, navigation, focus, hotkey, clipboard and asynchronous Network probe regression cases.
 - All 38 literal bridge methods were checked against `CoreActivity.answer()`; none were missing.
 - All 20 page script references were checked against `assets.json`.
 - The requested command `node tools/check/test_stations.js front/core` was run locally against the available `Meridian-Code-audit.tar.gz` snapshot. It ran one Core station test file and reported two Aurora download-progress failures (`got` unavailable, comparison `NaN -> NaN`); the newly added save-failure and clipboard failure-path assertions passed in that snapshot. The archive predates the current `integration-audited` source, so this is not a pass/fail result for this branch.
