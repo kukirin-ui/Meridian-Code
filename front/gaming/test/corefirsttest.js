@@ -59,5 +59,37 @@ const refreshBlock = (gamingPage.match(/function startRefresh\(\) \{[\s\S]*?\n\}
 ok(/if \(document\.hidden\) return/.test(refreshBlock), "screen refresh timers are not started while Gaming is backgrounded");
 ok(/if \(view === "home"\)[\s\S]*?setInterval\(paintMeters, meters\)[\s\S]*?setInterval\(paintGraph, graph\)[\s\S]*?else if \(view === "hardware"\)[\s\S]*?setInterval\(paintHardware, meters\)[\s\S]*?else if \(view === "battery"\)[\s\S]*?setInterval\(paintBattery, meters\)/.test(refreshBlock), "only the active Dashboard, Hardware or Battery panel owns a refresh timer");
 ok(/fillEmptyCards\(\);\s*startRefresh\(\);/.test(gamingPage), "navigation reassigns refresh timers immediately after rendering");
+
+/* Frontend provenance and benchmark lifecycle regressions. */
+const cpuValues = J("[cpuPercent({}), cpuPercent({cpuPct:0}), cpuPercent({cpuPct:140}), cpuPercent({cpuPct:-4})]");
+ok(cpuValues[0] === null && cpuValues[1] === 0 && cpuValues[2] === 100 && cpuValues[3] === 0,
+  "an unavailable CPU reading stays unavailable; a real zero remains zero", JSON.stringify(cpuValues));
+a.run(`window.__benchOwn = 0;
+  window.MeridianPhone.probe = function () { window.__benchOwn++; return JSON.stringify({ zones: [{ temp: 39 }], coresLive: [{ hz: 1200000 }], memTotal: 8e9 }); };
+  window.MeridianTelemetry.fresh = function () { return { at: Date.now(), probe: { zones: [{ temp: 44.5 }], coresLive: [{ hz: 1800000 }] } }; };
+  probeAt = 0;`);
+const coreBenchSnap = J("benchProbeSnap()");
+ok(a.run("window.__benchOwn") === 0 && coreBenchSnap.temp === 44.5 && coreBenchSnap.clock === 1800,
+  "benchmark samples fresh Core phone telemetry before calling GamingPhone", JSON.stringify(coreBenchSnap));
+a.run(`window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 0;`);
+const ownBenchSnap = J("benchProbeSnap()");
+ok(a.run("window.__benchOwn") === 1 && ownBenchSnap.temp === 39 && ownBenchSnap.clock === 1200,
+  "benchmark falls back to PhoneRead only when Core has no fresh reading", JSON.stringify(ownBenchSnap));
+a.run(`localStorage.setItem("m-heat-stop", "45");`);
+const heatStates = J("[benchHeatStop({temp:44}), benchHeatStop({temp:45}), benchHeatStop({temp:null})]");
+a.run(`localStorage.removeItem("m-heat-stop");`);
+ok(heatStates[0] === false && heatStates[1] === true && heatStates[2] === true,
+  "a configured heat guard stops at the limit and fails closed when temperature is unavailable", JSON.stringify(heatStates));
+ok(/MeridianTelemetry\.want\(true, "gaming-bench"\)/.test(gamingPage) &&
+   /MeridianTelemetry\.want\(false, "gaming-bench"\)/.test(gamingPage),
+  "benchmark owns Core telemetry only for the duration of a run");
+ok(/function stopBenchForBackground\(\)[\s\S]*?bench\.abort = true[\s\S]*?benchNativeAbort/.test(gamingPage),
+  "a benchmark is aborted when Gaming is backgrounded or the page is left");
+ok(/if \(bench\.abort\) \{ benchLog\(t\("bnAborted"\)\); return; \}[\s\S]*?No valid measurement was returned; no score was saved/.test(gamingPage),
+  "aborted or empty benchmark runs never persist a partial/zero score");
+ok(/"bnGpu":"WebGL FPS"/.test(gamingPage) && /WebGL FPS is not a native GPU compute score/.test(gamingPage),
+  "the GPU benchmark identifies the WebView WebGL FPS measurement honestly");
+ok(/if \(!held\) \{ pushCpu\(p\); pushGpu\(p\); \}/.test(gamingPage),
+  "Hold freezes both CPU and GPU history graphs");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

@@ -847,7 +847,7 @@ madeWith:"Made with Meridian",
 // English and Croatian are full; other languages name the tab and fall back to English for the rest.
 const EF_I18N = {"en":{
 "gpTitle":"Game profiles","gpLead":"Pick a game, set DND, brightness, rotation lock, screen timeout and a kill list. Watching uses UsageStats every 20 seconds and never starts Mesh.","gpWatch":"Watching","gpActive":"Active game","gpInterval":"Foreground check every 20 seconds (not the gauge refresh).","gpWatchOn":"Start watching","gpWatchOff":"Stop watching","gpAdd":"Add profile","gpEmpty":"No profiles yet.","gpSummary":"{k} apps in kill list · DND {d}","gpEdit":"Edit","gpDelete":"Delete","gpRunKill":"Run kill list","gpPick":"Choose a game","gpDnd":"Turn on Do Not Disturb","gpBright":"Brightness (10–255)","gpRotate":"Allow auto-rotate","gpTimeout":"Screen timeout (seconds)","gpKillHint":"Apps to stop when this game starts.","gpSave":"Save profile","gpSaved":"Profile saved.","gpNeedGame":"Pick a game first.","gpNoKill":"This profile has an empty kill list.","gpKillReady":"Kill list ready ({n}). Review and tap Stop.","gpPermWrite":"Allow write settings","gpPermDnd":"Allow Do Not Disturb access","gpPermOverlay":"Allow overlay bubble",
-"bnTitle":"Benchmark","bnLead":"CPU, GPU and RAM tests with a fixed duration. Each run stores score, temp and clock. Nothing starts on its own.","bnHonest":"Verified means this install signed the result and it was not edited. It is not tamper-proof on a rooted phone.","bnCpu1":"CPU single","bnCpuN":"CPU multi","bnGpu":"GPU","bnRam":"RAM","bnAll":"Run all","bnAbort":"Abort","bnHistory":"History","bnVerify":"Verify result","bnHistLead":"Newest first. Same-kind neighbours show percent change.","bnNeedTwo":"Run at least two tests of the same kind to compare.","bnDelta":"Change vs previous: {p}%","bnVerifyLead":"Paste a signed result JSON from an export. Checks the signature against this install's key.","bnCheck":"Check","bnTemp":"Temp avg / max","bnClock":"Clock avg","bnWhen":"When","bnDevice":"Device","bnSig":"Signature","bnVerified":"Verified","bnUnverified":"Unverified","bnBadSig":"Signature does not match.","bnBadJson":"That is not valid JSON.","bnRunning":"Running","bnHeat":"Heat stop reached. Aborting.","bnAborted":"Aborted.","bnScale":"Scaling","bnPerCore":"Per-core","bnDone":"Done. Score","bnNoGpu":"WebGL is not available.","bnExport":"Export card","bnExportAsk":"Choose where to save the card.","bnExportOk":"Card saved.","bnExportCancel":"Not saved.","bnExportFail":"Could not export."
+"bnTitle":"Benchmark","bnLead":"CPU and RAM tests plus WebGL rendering throughput in this WebView. Each run stores its measured score and available sensor samples. Nothing starts on its own.","bnHonest":"Verified means this install signed the result and it was not edited. It is not tamper-proof on a rooted phone. WebGL FPS is not a native GPU compute score.","bnCpu1":"CPU single","bnCpuN":"CPU multi","bnGpu":"WebGL FPS","bnRam":"RAM","bnAll":"Run all","bnAbort":"Abort","bnHistory":"History","bnVerify":"Verify result","bnHistLead":"Newest first. Same-kind neighbours show percent change.","bnNeedTwo":"Run at least two tests of the same kind to compare.","bnDelta":"Change vs previous: {p}%","bnVerifyLead":"Paste a signed result JSON from an export. Checks the signature against this install's key.","bnCheck":"Check","bnTemp":"Temp avg / max","bnClock":"Clock avg","bnWhen":"When","bnDevice":"Device","bnSig":"Signature","bnVerified":"Verified","bnUnverified":"Unverified","bnBadSig":"Signature does not match.","bnBadJson":"That is not valid JSON.","bnRunning":"Running","bnHeat":"Heat stop reached. Aborting.","bnAborted":"Aborted.","bnScale":"Scaling","bnPerCore":"Per-core","bnDone":"Done. Score","bnNoGpu":"WebGL is not available.","bnExport":"Export card","bnExportAsk":"Choose where to save the card.","bnExportOk":"Card saved.","bnExportCancel":"Not saved.","bnExportFail":"Could not export."
 }};
 Object.keys(I18N).forEach(function (l) { EXTRA[l] = Object.assign(EXTRA[l] || {}, EF_I18N[l] || EF_I18N.en); });
 const GAMING_I18N = {"en": {"navTools": "Tools", "titleTools": "Tools", "titleKiller": "Isolate", "toolsMachD": "Tune this phone, stop background apps, set game profiles and run benchmarks.", "toolsLibD": "Reference links for Android, GPUs and hardware, and Parallel, the companion app.", "parallelBody": "Parallel is the companion app for builds, plans, files and automation. It takes over Build, Plan, the Console, Files, the scheduler and local models, so Meridian stays a fast gaming and monitoring app.", "parallelStatus": "Status", "parallelSoon": "Coming soon", "advSystemG": "{tuning} holds the CPU, GPU, thermal and memory controls.", "advHardwareG": "CPU, GPU, memory and thread controls are in {tuning}. {killer} stops apps that hold memory.", "advBatteryG": "The heat stop and the CPU, GPU, thermal and power controls are in {tuning}.", "setupGuideG": "Meridian reads this phone without Termux. Termux is needed only for Advanced tuning and the strong task killer. Install Termux from F-Droid, not Play, then connect it here.", "accessTitle": "Shizuku or root", "accessBody": "Writing CPU, GPU and thermal values and force stopping apps needs Shizuku's rish in the Termux home folder, or root. One of them is enough. Without either, every value can still be read.", "accRish": "Shizuku (rish)", "accRoot": "Root (su)", "accFound": "Found", "accMissing": "Not found", "accNeedTermux": "Connect Termux first", "termuxApiBody": "Optional. Lets Termux read the battery for the heat stop.", "heatStopInfo": "Off until you set it. One shared limit for heavy work in Termux, such as local models started from Parallel. A guard there reads the battery every 30 seconds and stops that work at this temperature. Meridian only saves the limit and can stop the work now. It never starts anything.", "stopHeavyNow": "Stop heavy work now", "stopHeavyWhy": "Stops the mesh, its worker, every llama process and the heat guard in Termux, then releases the wake lock. It starts nothing.", "heavyStopDone": "Stopped. Nothing heavy is running.", "heavyStopped": "Stopped. Still running: {n}.", "aboutBlurbG": "A gaming and monitoring dashboard for this phone: live gauges, a speed test, tuning and a task killer.", "aboutReadingsG": "Readings come from the device. There is no account and no server. Termux is used only for Advanced tuning and the strong task killer.", "killIntro": "Lists the apps you used in the last hours. Tick the ones to stop, then tap Stop. Meridian never stops anything on its own. System apps, the launcher, the keyboard, Termux, Core and Meridian are never listed.", "killRamAvail": "RAM available", "killOf": "of", "killMethod": "Stop method", "killModeRish": "Force stop through Shizuku", "killModeRoot": "Force stop through root", "killModeStd": "Android background stop", "killModeCore": "Force stop through Meridian Core", "killCoreWhy": "Meridian Core force-stops {apps} as the shell user. Apps on screen close too.", "killModeInfo": "App info, one app at a time", "killStop": "Stop selected ({n})", "killAll": "Select all", "killNone": "Clear", "killRefresh": "Refresh", "killUsageTitle": "Usage access", "killUsageBody": "Android shows Meridian which apps ran recently only after you allow usage access. Without it the list shows every app you installed.", "killUsageBtn": "Allow usage access", "killStrongTitle": "Strong stop", "killNeedTermux": "On Android 14 and newer an app can stop only its own processes. The real stop is a force stop through Shizuku or root in Termux. Connect Termux in Setup first. Until then, App info opens each app's page where Force stop is one tap.", "killChecking": "Checking Termux for Shizuku and root.", "killNeedAccess": "Termux has no Shizuku (rish) and no root. Set one up for a force stop from here. App info still opens each app's page where Force stop is one tap.", "killListRecent": "Recently used apps", "killListAll": "Installed apps", "killEmpty": "No other app ran in the last hours.", "killEmptyAll": "No apps found.", "killAppInfo": "App info", "killCareTitle": "Phone care app", "killCareBody": "Opens the phone maker's own memory and care screen, when this phone has one.", "killCareBtn": "Open care app", "careOpen": "The phone's care app is open.", "careSettings": "This phone has no care app Meridian can open. Settings is open.", "careNone": "This phone has no care app Meridian can open.", "killJustNow": "used just now", "killMinAgo": "used {n} min ago", "killHourAgo": "used {n} h ago", "killNothing": "None of the selected apps can be stopped.", "killStrongWhy": "Force stops {apps} through Shizuku or root. Each app closes fully and starts fresh the next time you open it.", "killStdWhy": "Asks Android to stop the background processes of {apps}. Apps on screen are not touched.", "killStopping": "Stopping…", "killNoAccess": "Shizuku or root refused the command. Open Shizuku, check that it is running, then check again in Setup.", "killDone": "Stopped {n}. RAM available {before} before, {after} after.", "killGained": "Freed about {x}.", "killNoGain": "Android had little to free, so the number barely moved.", "copyMarkdown": "Copy as Markdown", "copiedMarkdown": "Markdown report copied."}};
@@ -1354,7 +1354,7 @@ function netDial(p) {
 function homePage() {
   const s = phone();
   const p = live();
-  const cpu = Math.max(0, Math.min(100, Math.round(Number(p.cpuPct) || 0)));
+  const cpu = cpuPercent(p);
   const gpuN = p.gpuLoad >= 0 ? Math.max(0, Math.min(100, Math.round(Number(p.gpuLoad)))) : null;
   const memTotal = Number(p.memTotal) || 0;
   const memPctN = memTotal > 0 ? Math.round(100 * (memTotal - (Number(p.memFree) || 0)) / memTotal) : null;
@@ -1370,7 +1370,7 @@ function homePage() {
   html += gaugeHtml("NET", dial.pct, t("network"), dial.text);
   html += '</div>';
   html += '<div class="healthpill' + (bad ? " bad" : "") + '" id="healthtext">' + (bad ? t("systemStrained") : t("systemOptimal")) + '</div>';
-  const gauges = [gaugeHtml("CPU", cpu, t("cpu"))];
+  const gauges = [gaugeHtml("CPU", cpu == null ? "—" : cpu, t("cpu"))];
   if (gpuN != null) gauges.push(gaugeHtml("GPU", gpuN, t("gpu")));
   if (memPctN != null) gauges.push(gaugeHtml("MEM", memPctN, t("ram")));
   if (s.battery >= 0) gauges.push(gaugeHtml("BAT", s.battery, t("battery")));
@@ -1439,12 +1439,16 @@ function sick(p, s) {
   if (Number(s.temp) >= 46) return true;
   return false;
 }
+function cpuPercent(p) {
+  if (!p || p.cpuPct == null || p.cpuPct === "" || !Number.isFinite(Number(p.cpuPct))) return null;
+  return Math.max(0, Math.min(100, Math.round(Number(p.cpuPct))));
+}
 function paintMeters() {
   if (document.hidden || view !== "home") return;
   if (!document.getElementById("spark")) return;
   const s = phone();
   const p = live();
-  const cpu = Math.max(0, Math.min(100, Math.round(Number(p.cpuPct) || 0)));
+  const cpu = cpuPercent(p);
   const gpuN = p.gpuLoad >= 0 ? Math.max(0, Math.min(100, Math.round(Number(p.gpuLoad)))) : 0;
   const gpuLabel = p.gpuLoad >= 0 ? p.gpuLoad + "%" : "—";
   const gpuSub = p.gpuHz > 0 ? p.gpuHz + " MHz" : shortGpu(p.renderer || s.gpu || "");
@@ -1457,7 +1461,7 @@ function paintMeters() {
     const b = g.querySelector("b em");
     if (b) b.textContent = missing ? "—" : n + "%";
   }
-  setGauge("CPU", cpu);
+  setGauge("CPU", cpu == null ? "—" : cpu);
   setGauge("GPU", p.gpuLoad >= 0 ? gpuN : "—");
   const memTotal = Number(p.memTotal) || 0;
   setGauge("MEM", memTotal > 0 ? Math.round(100 * (memTotal - (Number(p.memFree) || 0)) / memTotal) : "—");
@@ -1472,7 +1476,7 @@ function paintMeters() {
     if (nb) nb.textContent = dial.text;
   }
   const avg = hist.length ? hist[hist.length - 1] : 0;
-  setCard("CPU", cpu + "%", avg ? avg + " MHz" : "cores");
+  setCard("CPU", cpu == null ? "—" : cpu + "%", avg ? avg + " MHz" : "cores");
   setCard("GPU", gpuLabel, gpuSub);
   if (s.tempKnown) setCard("LeadHeat", Number(s.temp || 0).toFixed(1) + "°", "");
   if (s.voltage) setCard("LeadVolt", Number(s.voltage).toFixed(2) + " V", "");
@@ -1522,7 +1526,10 @@ if (window.MeridianTelemetry) MeridianTelemetry.on(paintTlm);
 /* Navigation is client-side: restoreNav reconciles screen changes; visibility handles app backgrounding. */
 document.addEventListener("visibilitychange", paintTlm);
 window.addEventListener("pagehide", function () {
-  if (window.MeridianTelemetry) MeridianTelemetry.want(false);
+  if (window.MeridianTelemetry) {
+    MeridianTelemetry.want(false);
+    MeridianTelemetry.want(false, "gaming-bench");
+  }
 });
 function paintHardware() {
   if (document.hidden || view !== "hardware") return;
@@ -1560,8 +1567,7 @@ function paintGraph() {
   const svg = document.getElementById("spark");
   if (!svg) return;
   const p = live();
-  if (!held) pushCpu(p);
-  pushGpu(p);
+  if (!held) { pushCpu(p); pushGpu(p); }
   const path = sparkPath(hist, 64);
   const gpath = sparkPath(ghist, 64);
   const fill = document.getElementById("sparkfill");
@@ -2936,6 +2942,14 @@ function gpRunKill(pkg) {
 
 // Benchmark
 let bench = { running: false, abort: false, last: null };
+function stopBenchForBackground() {
+  if (!bench.running) return;
+  bench.abort = true;
+  try { MeridianPhone.benchNativeAbort(); } catch (e) {}
+  if (window.MeridianTelemetry) MeridianTelemetry.want(false, "gaming-bench");
+}
+document.addEventListener("visibilitychange", function () { if (document.hidden) stopBenchForBackground(); });
+window.addEventListener("pagehide", stopBenchForBackground);
 function benchLoad() { try { return JSON.parse(localStorage.getItem(BENCH_KEY) || "[]"); } catch (e) { return []; } }
 function benchSaveAll(list) { try { localStorage.setItem(BENCH_KEY, JSON.stringify(list.slice(0, 40))); } catch (e) {} }
 function benchPage() {
@@ -2953,10 +2967,11 @@ function benchPage() {
   html += '<button class="ghost" type="button" id="benchverify">' + esc(t("bnVerify")) + '</button></div></div>';
   return html;
 }
+function benchKindLabel(kind) { return kind === "gpu" ? t("bnGpu") : String(kind || "").toUpperCase(); }
 function benchCard(r) {
-  let html = '<article class="plate stack"><b>' + esc(r.kind.toUpperCase()) + ' · ' + esc(String(r.score)) + '</b>';
-  html += '<div class="kv"><span>' + esc(t("bnTemp")) + '</span><b>' + esc(r.tempAvg + " / " + r.tempMax + " °C") + '</b></div>';
-  html += '<div class="kv"><span>' + esc(t("bnClock")) + '</span><b>' + esc(r.clockAvg + " MHz") + '</b></div>';
+  let html = '<article class="plate stack"><b>' + esc(benchKindLabel(r.kind)) + ' · ' + esc(String(r.score)) + '</b>';
+  html += '<div class="kv"><span>' + esc(t("bnTemp")) + '</span><b>' + esc(r.tempAvg == null || r.tempMax == null ? "—" : r.tempAvg + " / " + r.tempMax + " °C") + '</b></div>';
+  html += '<div class="kv"><span>' + esc(t("bnClock")) + '</span><b>' + esc(r.clockAvg == null ? "—" : r.clockAvg + " MHz") + '</b></div>';
   html += '<div class="kv"><span>' + esc(t("bnWhen")) + '</span><b>' + esc(new Date(r.ts).toLocaleString()) + '</b></div>';
   html += '<div class="kv"><span>' + esc(t("bnDevice")) + '</span><b>' + esc((r.device && r.device.model) || "—") + '</b></div>';
   html += '<div class="kv"><span>' + esc(t("bnSig")) + '</span><b>' + esc(r.verified ? t("bnVerified") : t("bnUnverified")) + '</b></div>';
@@ -2970,7 +2985,7 @@ function benchHistoryPage() {
   let html = '<div class="stack"><article class="plate stack"><b>' + esc(t("bnHistory")) + '</b><p class="muted">' + esc(t("bnHistLead")) + '</p></article>';
   if (all.length < 2) html += '<p class="muted">' + esc(t("bnNeedTwo")) + '</p>';
   all.forEach(function (r, i) {
-    html += '<article class="plate stack"><b>' + esc(r.kind) + " · " + esc(String(r.score)) + '</b><p class="muted">' + esc(new Date(r.ts).toLocaleString()) + " · " + esc(r.verified ? t("bnVerified") : t("bnUnverified")) + '</p>';
+    html += '<article class="plate stack"><b>' + esc(benchKindLabel(r.kind)) + " · " + esc(String(r.score)) + '</b><p class="muted">' + esc(new Date(r.ts).toLocaleString()) + " · " + esc(r.verified ? t("bnVerified") : t("bnUnverified")) + '</p>';
     if (i > 0 && all[i - 1].kind === r.kind) {
       const prev = all[i - 1].score, pct = prev ? Math.round((r.score - prev) * 1000 / prev) / 10 : 0;
       html += '<p class="muted">' + esc(t("bnDelta").replace("{p}", (pct >= 0 ? "+" : "") + pct)) + '</p>';
@@ -3019,21 +3034,22 @@ function benchCanonical(o) {
   return JSON.stringify(slim);
 }
 function benchProbeSnap() {
-  let p = {};
-  try { p = JSON.parse(MeridianPhone.probe() || "{}"); } catch (e) {}
+  /* Use live(): Core's fresh tlm.phone reading wins; PhoneRead is fallback only when Core is absent/stale. */
+  const p = live() || {};
   let temp = 0, n = 0, clock = 0, cn = 0;
-  (p.zones || []).forEach(function (z) { const t = Number(z.temp); if (t > 0) { temp += t; n++; } });
+  (p.zones || []).forEach(function (z) { const t = Number(z.temp); if (Number.isFinite(t) && t > 0) { temp += t; n++; } });
   (p.clocks || p.coresLive || []).forEach(function (c) {
     const hz = Number(c.hz || c.cur || c);
     if (hz > 1000) { clock += hz / 1000; cn++; } else if (hz > 0) { clock += hz; cn++; }
   });
-  return { temp: n ? temp / n : 0, clock: cn ? clock / cn : 0, heat: p };
+  return { temp: n ? temp / n : null, clock: cn ? clock / cn : null, heat: p };
 }
-function benchHeatStop() {
+function benchHeatStop(snap) {
   try {
     const lim = heatLimit();
     if (lim == null) return false;
-    return benchProbeSnap().temp >= lim;
+    const s = snap || benchProbeSnap();
+    return s.temp == null || s.temp >= lim;
   } catch (e) { return false; }
 }
 function benchLog(msg) {
@@ -3049,18 +3065,24 @@ async function benchStart(kind) {
   if (ab) ab.hidden = false;
   const log = document.getElementById("benchlog");
   if (log) { log.hidden = false; log.textContent = ""; }
+  const telemetry = window.MeridianTelemetry;
+  if (telemetry) telemetry.want(true, "gaming-bench");
   const kinds = kind === "all" ? ["cpu1", "cpuN", "gpu", "ram"] : [kind];
-  for (let i = 0; i < kinds.length; i++) {
-    if (bench.abort) break;
-    try { await benchRunOne(kinds[i]); }
-    catch (e) {
-      const why = String(e && e.message || e) === "native-bench" ? ("the phone refused to start it, another test may be running. Try again.") : String(e && e.message || e);
-      benchLog(("The test did not start (") + kinds[i] + "): " + why);
+  try {
+    for (let i = 0; i < kinds.length; i++) {
+      if (bench.abort) break;
+      try { await benchRunOne(kinds[i]); }
+      catch (e) {
+        const why = String(e && e.message || e) === "native-bench" ? ("the phone refused to start it, another test may be running. Try again.") : String(e && e.message || e);
+        benchLog(("The test did not start (") + kinds[i] + "): " + why);
+      }
     }
+  } finally {
+    if (telemetry) telemetry.want(false, "gaming-bench");
+    bench.running = false;
+    if (ab) ab.hidden = true;
+    render();
   }
-  bench.running = false;
-  if (ab) ab.hidden = true;
-  render();
 }
 async function benchRunOne(kind) {
   benchLog(t("bnRunning") + " " + kind);
@@ -3069,9 +3091,14 @@ async function benchRunOne(kind) {
   const t0 = Date.now();
   let score = 0;
   const tick = setInterval(function () {
+    if (bench.abort) return;
     const s = benchProbeSnap();
-    trace.push({ t: Date.now() - t0, temp: Math.round(s.temp * 10) / 10, clock: Math.round(s.clock) });
-    if (benchHeatStop()) { bench.abort = true; benchLog(t("bnHeat")); }
+    trace.push({ t: Date.now() - t0, temp: s.temp == null ? null : Math.round(s.temp * 10) / 10, clock: s.clock == null ? null : Math.round(s.clock) });
+    if (benchHeatStop(s)) {
+      bench.abort = true;
+      benchLog(s.temp == null ? "Thermal reading unavailable; the selected heat guard cannot be enforced. Aborting." : t("bnHeat"));
+      try { MeridianPhone.benchNativeAbort(); } catch (e) {}
+    }
   }, 1000);
   try {
     if (kind === "cpu1") score = await benchCpu(false, duration);
@@ -3079,11 +3106,15 @@ async function benchRunOne(kind) {
     else if (kind === "gpu") score = await benchGpu(duration);
     else if (kind === "ram") score = await benchRam(duration);
   } finally { clearInterval(tick); }
-  if (bench.abort && !score) { benchLog(t("bnAborted")); return; }
-  const temps = trace.map(function (x) { return x.temp; }).filter(function (x) { return x > 0; });
-  const clocks = trace.map(function (x) { return x.clock; }).filter(function (x) { return x > 0; });
-  const avg = function (a) { return a.length ? Math.round(a.reduce(function (s, v) { return s + v; }, 0) / a.length) : 0; };
-  const max = function (a) { return a.length ? Math.round(Math.max.apply(null, a)) : 0; };
+  if (bench.abort) { benchLog(t("bnAborted")); return; }
+  if (score == null || !Number.isFinite(Number(score)) || Number(score) <= 0) {
+    benchLog("No valid measurement was returned; no score was saved.");
+    return;
+  }
+  const temps = trace.map(function (x) { return x.temp; }).filter(function (x) { return x != null && x > 0; });
+  const clocks = trace.map(function (x) { return x.clock; }).filter(function (x) { return x != null && x > 0; });
+  const avg = function (a) { return a.length ? Math.round(a.reduce(function (s, v) { return s + v; }, 0) / a.length) : null; };
+  const max = function (a) { return a.length ? Math.round(Math.max.apply(null, a)) : null; };
   let device = {};
   try { device = JSON.parse(MeridianPhone.deviceFacts() || "{}"); } catch (e) {}
   const profile = (gpStatus().active) || "";
@@ -3150,15 +3181,15 @@ async function benchNative(kind, duration) {
 async function benchCpu(multi, duration) {
   const kind = multi ? "cpuN" : "cpu1";
   const r = await benchNative(kind, duration);
-  if (!r) return 0;
+  if (!r || r.aborted) return null;
   bench._nativeExtra = r;
-  return Number(r.score) || 0;
+  return Number(r.score) || null;
 }
 async function benchGpu(duration) {
   const c = document.createElement("canvas");
   c.width = 512; c.height = 512;
   const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
-  if (!gl) { benchLog(t("bnNoGpu")); return 0; }
+  if (!gl) { benchLog(t("bnNoGpu")); return null; }
   const vs = gl.createShader(gl.VERTEX_SHADER);
   gl.shaderSource(vs, "attribute vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }");
   gl.compileShader(vs);
@@ -3190,9 +3221,9 @@ async function benchGpu(duration) {
 }
 async function benchRam(duration) {
   const r = await benchNative("ram", duration);
-  if (!r) return 0;
+  if (!r || r.aborted) return null;
   bench._nativeExtra = r;
-  return Number(r.score) || 0;
+  return Number(r.score) || null;
 }
 function benchDrawSpark(r) {
   const c = document.getElementById("benchspark");
@@ -3200,7 +3231,8 @@ function benchDrawSpark(r) {
   const ctx = c.getContext("2d");
   const w = c.width, h = c.height;
   ctx.clearRect(0, 0, w, h);
-  const temps = r.trace.map(function (x) { return x.temp; });
+  const temps = r.trace.map(function (x) { return x.temp; }).filter(function (x) { return x != null && x > 0; });
+  if (!temps.length) return;
   const maxT = Math.max.apply(null, temps.concat([1]));
   const minT = Math.min.apply(null, temps);
   ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent") || "#f0f";
@@ -3226,8 +3258,8 @@ async function benchExport(r) {
   ctx.fillText(String(r.score), 48, 160);
   ctx.font = "18px sans-serif"; ctx.fillStyle = "#b0b4c0";
   const lines = [
-    "Temp avg/max: " + r.tempAvg + " / " + r.tempMax + " °C",
-    "Clock avg: " + r.clockAvg + " MHz",
+    "Temp avg/max: " + (r.tempAvg == null || r.tempMax == null ? "—" : r.tempAvg + " / " + r.tempMax + " °C"),
+    "Clock avg: " + (r.clockAvg == null ? "—" : r.clockAvg + " MHz"),
     "Device: " + ((r.device && r.device.model) || ""),
     "Android: " + ((r.device && r.device.android) || ""),
     "App: " + ((r.device && r.device.app) || ""),
@@ -3271,16 +3303,18 @@ async function benchExport(r) {
   }
   // spark
   if (r.trace && r.trace.length) {
-    ctx.strokeStyle = "#e11d8f"; ctx.beginPath();
-    const temps = r.trace.map(function (x) { return x.temp; });
-    const maxT = Math.max.apply(null, temps.concat([1]));
-    const minT = Math.min.apply(null, temps);
-    temps.forEach(function (t, i) {
-      const x = 48 + i / Math.max(1, temps.length - 1) * 624;
-      const y = 700 - ((t - minT) / Math.max(0.1, maxT - minT)) * 120;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
+    const temps = r.trace.map(function (x) { return x.temp; }).filter(function (x) { return x != null && x > 0; });
+    if (temps.length) {
+      ctx.strokeStyle = "#e11d8f"; ctx.beginPath();
+      const maxT = Math.max.apply(null, temps.concat([1]));
+      const minT = Math.min.apply(null, temps);
+      temps.forEach(function (t, i) {
+        const x = 48 + i / Math.max(1, temps.length - 1) * 624;
+        const y = 700 - ((t - minT) / Math.max(0.1, maxT - minT)) * 120;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
   }
   const data = c.toDataURL("image/png");
   const b64 = data.split(",")[1] || "";
