@@ -45,7 +45,7 @@ ok(spake.includes("if (handle != 0)") && spake.includes("handle = 0") &&
   jni.includes("OPENSSL_cleanse(pw") && jni.includes("OPENSSL_cleanse(out") &&
   jni.includes("OPENSSL_cleanse(msg") && jni.includes("OPENSSL_cleanse(key"),
   "native SPAKE2 handle and stack/input buffers are released and cleansed");
-ok(mdns.includes("onDiscoveryFailed(int errorCode)") && mdns.includes("if (!mRunning) mNsdManager.stopServiceDiscovery") &&
+ok(mdns.includes("onDiscoveryFailed(int errorCode)") && mdns.includes("if (!mRunning && mNsdManager != null)") &&
   mdns.includes("mNsdManager == null"),
   "mDNS start failures and stop-before-start callback races are handled");
 ok(manifest.includes('android.permission.CHANGE_WIFI_MULTICAST_STATE'),
