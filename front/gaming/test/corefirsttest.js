@@ -55,5 +55,9 @@ ok(/T\.unsub = function \(f\)[\s\S]*?if \(!T\.subs\.length\) T\.stop\(\)/.test(g
 ok(/D\.addEventListener\('visibilitychange', function \(\)[\s\S]*?if \(D\.hidden\) T\.stop\(\)[\s\S]*?else if \(T\.subs\.length && !T\.on\) T\.start\(T\.every\)/.test(gamingPage), "Gaming telemetry pauses in background and resumes only for active subscribers");
 ok(/GHelper\.unbind\(\)/.test(gamingPage) && /GHelper\.unbind = releaseTelemetry/.test(gamingHelper), "leaving the helper route releases its subscription before the next page renders");
 ok(!/setInterval\(function \(\) \{ if \(T\.on && !T\.subs\.length\) T\.stop\(\); \}, 5000\)/.test(gamingPage), "the five-second cleanup poll is removed");
+const refreshBlock = (gamingPage.match(/function startRefresh\(\) \{[\s\S]*?\n\}/) || [])[0] || "";
+ok(/if \(document\.hidden\) return/.test(refreshBlock), "screen refresh timers are not started while Gaming is backgrounded");
+ok(/if \(view === "home"\)[\s\S]*?setInterval\(paintMeters, meters\)[\s\S]*?setInterval\(paintGraph, graph\)[\s\S]*?else if \(view === "hardware"\)[\s\S]*?setInterval\(paintHardware, meters\)[\s\S]*?else if \(view === "battery"\)[\s\S]*?setInterval\(paintBattery, meters\)/.test(refreshBlock), "only the active Dashboard, Hardware or Battery panel owns a refresh timer");
+ok(/fillEmptyCards\(\);\s*startRefresh\(\);/.test(gamingPage), "navigation reassigns refresh timers immediately after rendering");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
