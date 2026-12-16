@@ -139,13 +139,16 @@ class PairingAuthCtx implements Destroyable {
         GCMModeCipher cipher = GCMBlockCipher.newInstance(AESEngine.newInstance());
         cipher.init(forEncryption, spec);
         byte[] out = new byte[cipher.getOutputSize(in.length)];
-        int newOffset = cipher.processBytes(in, 0, in.length, out, 0);
         try {
+            int newOffset = cipher.processBytes(in, 0, in.length, out, 0);
             cipher.doFinal(out, newOffset);
+            return out;
         } catch (InvalidCipherTextException e) {
             Arrays.fill(out, (byte) 0);
             return null;
+        } catch (RuntimeException e) {
+            Arrays.fill(out, (byte) 0);
+            throw e;
         }
-        return out;
     }
 }
