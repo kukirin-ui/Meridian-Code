@@ -24,7 +24,7 @@ No files under `fixer/*`, `kernel/*`, `phone/termux-jobs`, Core, or other shared
 | Fixer Undo | `dgUndo` → shared execution bridge → rollback exit code | Exit 0 marks the step undone and clears a successful verdict. Failed rollback remains failed, preserves the repair verdict and keeps the Undo retry action. Busy/replay guards remain in place. |
 | Debugger | approve sheet → debugger API → shared job lifecycle | Commands require explicit approval; session output/status and cleanup paths are present. |
 | Labs / Coder / Media | Parallel navigation and owning station scripts via `assets.json` | Parallel delegates rather than duplicating these engines. Their known shared-owner gaps are listed below. |
-| PDF export | `data-pdf` handler → `MeridianPhone.savePdf` → Android document picker → `window.onPdfSaved` | Save/cancel/fail is reported to the page; input is bounded and only one picker request is pending. The follow-up fixes PDF line spacing, Croatian character encoding, omitted heading/disclaimer and cross-reference offsets. |
+| PDF export | `data-pdf` handler → `MeridianPhone.savePdf` → Android document picker → `window.onPdfSaved` | Save/cancel/fail is reported to the page; input is bounded and only one picker request is pending. The follow-up uses Android's Unicode-capable system font and `PdfDocument` text layout, wraps text to page width, paginates long reports, and includes the notes heading and disclaimer already supplied by the page. |
 
 ### Undo and redo semantics
 
@@ -44,7 +44,7 @@ The source uses explicit confirmation for risky Planner commands (`rm -rf` and `
 
 ## Parallel-owned issue fixed in this follow-up
 
-The existing PDF writer used `T*` without setting text leading, so lines could overlap. It encoded the content as US-ASCII, losing Croatian diacritics; it also ignored the `head` and `footer` fields already supplied by the page and emitted no PDF cross-reference table. The follow-up now sets line leading, uses Windows-1252 with WinAnsi font encoding, includes the notes heading and disclaimer, wraps and bounds lines, and writes byte-accurate xref offsets. Regression source-contract checks were added.
+The existing PDF writer used `T*` without setting text leading, so lines could overlap. It encoded content as US-ASCII, losing Croatian diacritics, and ignored the `head` and `footer` fields supplied by the page. The follow-up replaces the handwritten PDF syntax with Android `PdfDocument`, uses the system sans-serif font for Unicode text, wraps to the actual page width, paginates long reports, includes the notes heading and disclaimer, and bounds the rendered line count. Regression source-contract checks were added.
 
 ## Shared-owner integration debt — record for the shared phase
 
