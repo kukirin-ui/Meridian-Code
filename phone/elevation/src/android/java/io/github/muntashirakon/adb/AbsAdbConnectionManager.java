@@ -495,10 +495,11 @@ public abstract class AbsAdbConnectionManager implements Closeable {
             byte[] password = StringCompat.getBytes(Objects.requireNonNull(pairingCode), "UTF-8");
             PairingConnectionCtx client = null;
             try {
-                client = new PairingConnectionCtx(Objects.requireNonNull(host), port, password, keyPair, getDeviceName());
-                mPairingClient = client;
-                try (PairingConnectionCtx pairingClient = client) {
-                    pairingClient.start();
+                final PairingConnectionCtx active = new PairingConnectionCtx(Objects.requireNonNull(host), port, password, keyPair, getDeviceName());
+                client = active;
+                mPairingClient = active;
+                try (active) {
+                    active.start();
                 }
                 return true;
             } finally {
