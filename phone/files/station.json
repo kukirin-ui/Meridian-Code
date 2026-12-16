@@ -1,21 +1,21 @@
 {
- "station": 1,
- "area": "phone",
- "id": "files",
- "name": "Files",
- "kind": "service",
- "state": "built",
- "purpose": "what Android and Termux give: files.",
- "after": [
-  "phone/termux-jobs"
- ],
- "web_after": [
-  "front/chat-kit",
-  "kernel/text",
-  "voice/aurora"
- ],
- "runs": "on-demand",
- "every_min": 0,
- "repair": "",
- "manual": "what Android and Termux give: files."
+  "station": 1,
+  "area": "phone",
+  "id": "files",
+  "name": "Files",
+  "kind": "service",
+  "state": "built",
+  "purpose": "Android/Termux file operations and bounded attachment picker/reader for Chat; attachments are delivered to the page only while the owning bridge remains alive.",
+  "after": [
+    "phone/termux-jobs"
+  ],
+  "web_after": [
+    "front/chat-kit",
+    "kernel/text",
+    "voice/aurora"
+  ],
+  "runs": "on-demand",
+  "every_min": 0,
+  "repair": "",
+  "manual": "what Android and Termux give: files."
 }
