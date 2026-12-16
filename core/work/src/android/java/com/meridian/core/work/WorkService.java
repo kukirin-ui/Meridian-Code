@@ -316,12 +316,7 @@ public class WorkService extends Service {
                         Reader rd = new InputStreamReader(is, "UTF-8");
                         char[] buf = new char[8192]; int n; long last = 0;
                         while ((n = rd.read(buf)) > 0) {
-                            int take = Math.min(n, WorkRecord.MAX_TEXT - sb.length());
-                            if (take > 0 && take < n && Character.isHighSurrogate(buf[take - 1]) && Character.isLowSurrogate(buf[take])) take--;
-                            /* Do not leave a high surrogate at the exact cap: its low half may arrive in the next read. */
-                            if (take > 0 && sb.length() + take == WorkRecord.MAX_TEXT && Character.isHighSurrogate(buf[take - 1])) take--;
-                            if (take > 0) sb.append(buf, 0, take);
-                            if (take < n) { err = WorkRecord.TRUNCATED; break; }
+                            if (WorkRecord.append(sb, buf, n)) { err = WorkRecord.TRUNCATED; break; }
                             long now = System.currentTimeMillis();
                             if (stream && now - last > 250) { last = now; put(WorkService.this, app, id, "running", "http", sb.toString(), code, "", now - t0, null, route); }
                         }
