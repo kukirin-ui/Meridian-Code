@@ -72,7 +72,7 @@ if (!X.v21) {
   X.mesh = { on: true, lock: "", loaded: "", dir: TERMUX_MODELS, models: [] };   /* 2.4.5: only models you add or Find finds */
   try {
     (cfg.seats || []).forEach(function (x) { x.stay = false; });
-    cfg.activeSeat = "localqwen"; cfg.baseUrl = "http://127.0.0.1:" + MAIN_PORT + "/v1"; saveCfg(cfg);
+    cfg.activeSeat = "localqwen"; if (MAIN_PORT >= 1024 && MAIN_PORT <= 65535) cfg.baseUrl = "http://127.0.0.1:" + MAIN_PORT + "/v1"; saveCfg(cfg);
   } catch (e) {}
   try { localStorage.setItem(X_KEY, JSON.stringify(X)); } catch (e) {}
 }
@@ -99,7 +99,7 @@ if (!X.v245s) {
     let moved = false;
     (cfg.seats || []).forEach(function (x) { if (x.mode === "local") { x.mode = "online"; x.provider = "custom"; x.model = "local"; moved = true; } });
     if (cfg.mode === "local") { cfg.mode = "online"; cfg.provider = "custom"; moved = true; }
-    if (moved) { if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || "")) cfg.baseUrl = "http://127.0.0.1:" + MAIN_PORT + "/v1"; saveCfg(cfg); }
+    if (moved) { if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || "") && MAIN_PORT >= 1024 && MAIN_PORT <= 65535) cfg.baseUrl = "http://127.0.0.1:" + MAIN_PORT + "/v1"; saveCfg(cfg); }
   } catch (e) {}
   try { localStorage.setItem(X_KEY, JSON.stringify(X)); } catch (e) {}
 }
