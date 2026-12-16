@@ -28,7 +28,7 @@ import meridian.hardware.profiles.ProfilePlan;
  * Gaming's profile watcher (ProfileWatchService.smali + the profiles store p.smali).
  * Polls UsageStats every 20 s on a dedicated HandlerThread. Brightness, rotation, and screen timeout
  * are Settings.System writes in this process. Game mode is the smali's own shell
- * ({@code cmd game list-modes}, {@code cmd game mode 2} / {@code cmd game mode 1}), not
+ * ({@code cmd game list-modes}, {@code cmd game mode 2} and restoration of the saved mode), not
  * GamePosture.applyCmd() — that builder emits different text (word modes, fps, downscale, refresh, set_dnd).
  */
 public final class ProfileWatchService extends Service {
@@ -227,9 +227,9 @@ public final class ProfileWatchService extends Service {
                 }
             }
             if (prof.optBoolean("dnd", false) && nm != null && nm.isNotificationPolicyAccessGranted()) {
-                nm.setInterruptionFilter(2);
                 prev.put("dndSet", true);
                 prefs().edit().putString(KEY_PREV, prev.toString()).apply();
+                nm.setInterruptionFilter(2);
             }
             if (Build.VERSION.SDK_INT >= 31 && ShellRun.ready() && PKG.matcher(pkg).matches()
                     && !prev.optBoolean("gameModeSet", false)) {
@@ -241,13 +241,12 @@ public final class ProfileWatchService extends Service {
                     String previousMode = GameModeSnapshot.currentMode(listed);
                     if (previousMode.length() > 0) {
                         prev.put("gameMode", previousMode);
+                        prev.put("gameModeSet", true);
                         prefs().edit().putString(KEY_PREV, prev.toString()).apply();
                         String set = ShellRun.run(3, "game.set", new String[] { pkg, "2" }, "cmd game mode 2 " + pkg);
-                        if (set != null && !set.toLowerCase().contains("unknown") && !set.toLowerCase().contains("error")
-                                && !set.toLowerCase().contains("not supported")) {
-                            prev.put("gameModeSet", true);
-                            prefs().edit().putString(KEY_PREV, prev.toString()).apply();
-                        } else {
+                        if (set == null || set.toLowerCase().contains("unknown") || set.toLowerCase().contains("error")
+                                || set.toLowerCase().contains("not supported")) {
+                            prev.remove("gameModeSet");
                             prev.remove("gameMode");
                             prefs().edit().putString(KEY_PREV, prev.toString()).apply();
                         }
