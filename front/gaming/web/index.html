@@ -3390,6 +3390,7 @@ function render() {
   const savedMain = same && main ? main.scrollTop : 0;
   window.__place = place;
   const pageBody = (map[view] || homePage)();
+  if (!(view === "tools" && more === "helper") && window.GHelper && GHelper.unbind) GHelper.unbind();
   const readings = /<button\b/i.test(pageBody) ? "" : " readings";
   // Meridian Core card: FPS, game mode and force stop work best through Core. Shown only on Home and
   // Task killer, only while Core is missing or not running, and never again once dismissed.
@@ -4238,7 +4239,12 @@ mFamilyPrefsPull();
   T.start = function (every) { T.every = every || 2000; if (T.timer) clearInterval(T.timer); T.on = true; tick(); T.timer = setInterval(tick, T.every); };
   T.stop = function () { if (T.timer) clearInterval(T.timer); T.timer = 0; T.on = false; };
   T.sub = function (f) { if (T.subs.indexOf(f) < 0) T.subs.push(f); if (T.last) try { f(T.last); } catch (e) { } };
-  T.unsub = function (f) { T.subs = T.subs.filter(function (x) { return x !== f; }); };
+  T.unsub = function (f) { T.subs = T.subs.filter(function (x) { return x !== f; }); if (!T.subs.length) T.stop(); };
+  /* Do not keep a timer alive behind Android's backgrounded WebView. Resume only for active subscribers. */
+  D.addEventListener('visibilitychange', function () {
+    if (D.hidden) T.stop();
+    else if (T.subs.length && !T.on) T.start(T.every);
+  });
 
   /* ===================== 2. drawing: glowing graphs ===================== */
   function accent() { var v = ''; try { v = getComputedStyle(D.documentElement).getPropertyValue('--accent').trim() || getComputedStyle(D.documentElement).getPropertyValue('--mfx-a').trim(); } catch (e) { } return /^#|rgb/.test(v) ? v : '#E07A3D'; }
@@ -4487,7 +4493,7 @@ mFamilyPrefsPull();
   G4.isoArgs = isoArgs; G4.isoOpt = isoOpt; G4.isoRan = isoRan;   /* 3.0.00: Smart gaming's Full offload uses the same Isolate */
   G4.isoKeep = function (pkg) { var s = isoSel(); if (s.indexOf(pkg) < 0) s.push(pkg); lsSet('g4-iso-sel', s); };
   /* stop reading when the page is left (the subscribers remove themselves when their panel is gone) */
-  setInterval(function () { if (T.on && !T.subs.length) T.stop(); }, 5000);
+
 
   /* ===================== 8. look ===================== */
   var css = [
