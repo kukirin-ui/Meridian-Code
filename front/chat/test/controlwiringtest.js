@@ -11,7 +11,7 @@ const bound = new Set([...source.matchAll(/querySelectorAll\(["']\[data-([a-z][a
 const missing = [...emitted].filter((name) => !bound.has(name));
 ok(emitted.size >= 25, "Chat emits its expected conversation and settings control set", String(emitted.size));
 ok(missing.length === 0, "every emitted data-* control has a matching binding", missing.join(", "));
-ok(source.includes('on("send"') || source.includes('$("send")'), "the Send control is bound");
-ok(source.includes('on("stop"') || source.includes('$("stop")'), "the Stop control is bound");
+ok(source.includes('getElementById("send")'), "the Send control is bound");
+ok(source.includes('getElementById("stop")'), "the Stop control is bound");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
