@@ -64,7 +64,6 @@ let curRole = "chat";
 let lastFit = null, lastBrief = "";
 const TPL_RX = /roles must alternate|system role|system message|raise_exception|conversation roles|chat template|jinja/i;
 /* ---------- how Chat answers: chosen by you on the Phone page (phone-page.js), nothing loads before ---------- */
-let pickSend = false;
 let pendingFacts = "";
 let turnMedia = null;
 
