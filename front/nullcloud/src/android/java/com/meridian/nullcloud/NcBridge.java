@@ -45,6 +45,7 @@ public final class NcBridge {
     final Map<String, HttpURLConnection> live = new HashMap<String, HttpURLConnection>();
     BroadcastReceiver jobReceiver;
     boolean receiverRegistered;
+    boolean permissionPending;
     volatile boolean closed;
     String pendingScript;
     boolean pendingBg;
@@ -116,8 +117,11 @@ public final class NcBridge {
             try { a.unregisterReceiver(jobReceiver); } catch (IllegalArgumentException ignored) { }
             receiverRegistered = false;
         }
-        pendingScript = null;
-        pendingJob = null;
+        synchronized (this) {
+            pendingScript = null;
+            pendingJob = null;
+            permissionPending = false;
+        }
         if (inst == this) inst = null;
     }
 
@@ -433,12 +437,8 @@ public final class NcBridge {
     @JavascriptInterface
     public String termux(String script, boolean bg) {
         try { a.getPackageManager().getPackageInfo("com.termux", 0); } catch (Throwable t) { return "no-termux"; }
-        if (a.checkSelfPermission(RUN_COMMAND) != 0) {
-            pendingScript = script;
-            pendingBg = bg;
-            a.requestPermissions(new String[]{RUN_COMMAND}, REQ_TERMUX);
-            return "asking";
-        }
+        if (script == null || script.length() == 0) return "err:empty command";
+        if (a.checkSelfPermission(RUN_COMMAND) != 0) return askPermission(script, bg, null);
         return send(script, bg);
     }
 
@@ -446,14 +446,40 @@ public final class NcBridge {
     @JavascriptInterface
     public String termuxJob(String id, String script) {
         try { a.getPackageManager().getPackageInfo("com.termux", 0); } catch (Throwable t) { return "no-termux"; }
-        if (a.checkSelfPermission(RUN_COMMAND) != 0) {
-            pendingScript = script;
-            pendingBg = true;
-            pendingJob = id;
-            a.requestPermissions(new String[]{RUN_COMMAND}, REQ_TERMUX);
-            return "asking";
-        }
+        if (id == null || id.length() == 0 || id.length() > 128 || script == null || script.length() == 0) return "err:bad job";
+        if (a.checkSelfPermission(RUN_COMMAND) != 0) return askPermission(script, true, id);
         return sendJob(id, script);
+    }
+
+    String askPermission(String script, boolean bg, String job) {
+        synchronized (this) {
+            if (closed) return "closed";
+            if (permissionPending) return "busy";
+            pendingScript = script;
+            pendingBg = bg;
+            pendingJob = job;
+            permissionPending = true;
+        }
+        a.runOnUiThread(() -> {
+            if (closed) {
+                synchronized (NcBridge.this) {
+                    pendingScript = null;
+                    pendingJob = null;
+                    permissionPending = false;
+                }
+                return;
+            }
+            try { a.requestPermissions(new String[]{RUN_COMMAND}, REQ_TERMUX); }
+            catch (RuntimeException e) {
+                synchronized (NcBridge.this) {
+                    pendingScript = null;
+                    pendingJob = null;
+                    permissionPending = false;
+                }
+                cb("ncTermuxResult", q("blocked"), q(job == null ? "" : job));
+            }
+        });
+        return "asking";
     }
 
     String sendJob(String id, String script) {
@@ -497,10 +523,17 @@ public final class NcBridge {
         NcBridge b = inst;
         if (b == null || b.closed || req != REQ_TERMUX) return false;
         boolean ok = grants != null && grants.length > 0 && grants[0] == 0;
-        String s = b.pendingScript, job = b.pendingJob;
-        b.pendingScript = null;
-        b.pendingJob = null;
-        String r = !ok || s == null ? "denied" : (job != null ? b.sendJob(job, s) : b.send(s, b.pendingBg));
+        String s, job;
+        boolean bg;
+        synchronized (b) {
+            s = b.pendingScript;
+            job = b.pendingJob;
+            bg = b.pendingBg;
+            b.pendingScript = null;
+            b.pendingJob = null;
+            b.permissionPending = false;
+        }
+        String r = !ok || s == null ? "denied" : (job != null ? b.sendJob(job, s) : b.send(s, bg));
         b.cb("ncTermuxResult", q(r), q(job == null ? "" : job));
         return true;
     }
@@ -510,6 +543,7 @@ public final class NcBridge {
     @JavascriptInterface
     public String saveText(String name, String text) {
         try {
+            if (Build.VERSION.SDK_INT < 29) return "err:export requires Android 10 or later";
             if (name == null || !name.matches("[\\w .()-]{1,120}\\.(md|txt)")) return "err:bad name";
             ContentValues v = new ContentValues();
             v.put("_display_name", name);
