@@ -58,10 +58,7 @@ public final class PairingSession {
             duplicate = started;
             if (!duplicate) started = true;
         }
-        if (duplicate) {
-            fail(cb, "pairing session already started");
-            return;
-        }
+        if (duplicate) return;
         try {
             io.execute(() -> {
             WifiManager.MulticastLock multicastLock = null;
@@ -138,6 +135,7 @@ public final class PairingSession {
                     } catch (RuntimeException ignored) { }
                     io.shutdown();
                 }
+            }
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
             if (!cancelled) fail(cb, "pairing session is no longer available");
