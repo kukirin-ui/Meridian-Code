@@ -498,8 +498,8 @@ public abstract class AbsAdbConnectionManager implements Closeable {
                 final PairingConnectionCtx active = new PairingConnectionCtx(Objects.requireNonNull(host), port, password, keyPair, getDeviceName());
                 client = active;
                 mPairingClient = active;
-                try (active) {
-                    active.start();
+                try (PairingConnectionCtx pairingClient = active) {
+                    pairingClient.start();
                 }
                 return true;
             } finally {
