@@ -1,6 +1,7 @@
 package meridian.library.card;
 
 import java.util.Arrays;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import meridian.kernel.json.Json;
@@ -25,6 +26,16 @@ public class CardRulesTest {
         refused(card("python", "E", "x=1").replace("\"line\":3", "\"line\":-1"), "line");
         StringBuilder big = new StringBuilder(); for (int i = 0; i < CardRules.MAX_SIG + 1; i++) big.append('a');
         refused(card("python", big.toString(), "x=1"), "signature is longer");
+    }
+
+    @Test public void cardLimitCountsUtf8BytesNotUtf16CodeUnits() {
+        String code = "漢".repeat(CardRules.MAX_CODE - 100);
+        String json = "{\"kind\":\"fix\",\"tier\":\"proven\",\"lang\":\"python\","
+            + "\"error\":{\"signature\":\"E\",\"text\":\"t\"},\"wrong\":\"" + code
+            + "\",\"fixed\":\"" + code + "\",\"file\":\"main.py\",\"line\":1,\"source\":\"user\"}";
+        assertTrue(json.length() < CardRules.MAX_CARD);
+        assertTrue(json.getBytes(StandardCharsets.UTF_8).length > CardRules.MAX_CARD);
+        refused(json, "card over " + CardRules.MAX_CARD + " bytes");
     }
 
     @Test public void coreSetsIdAppAndCount() {
