@@ -15,7 +15,7 @@ import java.net.URL;
 final class NcNet {
     static final int MAX_HTML = 2500000;
     static final long MAX_PDF_BYTES = 100L * 1024 * 1024;
-    /** A PDF has no size cap; the download stops only when it would leave less than this free on the phone. */
+    /** PDF downloads stop at 100 MB or earlier when the 512 MB free-storage reserve would be crossed. */
     static final long RESERVE = 512L * 1024 * 1024;
     static final String UA = "Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
 
