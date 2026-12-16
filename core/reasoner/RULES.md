@@ -1,23 +1,23 @@
 # Reasoner: rules
 
-What this station must always and never do, and what checks each rule.
+## Dependencies and ownership
 
-## For every station
+1. Use only the dependencies declared in `station.json`; Gradle and the repository station checker validate the graph.
+2. The solver is pure Java. It does not own persistent storage, model calls, the Mind database or the strategy-arm lifecycle; those belong to its callers and declared dependencies.
 
-1. Uses only the stations named in `after` in station.json.  
-   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (import scan, not written yet).
-2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
-   Checked by: tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
-3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
-   Checked by: this station's tests.
-4. When it dies it is restarted by its rule; past its limit it stays stopped and the stop is recorded.  
-   Checked by: os/supervisor (built; wired at the end).
+## Solver invariants
 
-## Its own
+1. Return up to three ranked explanations and the best distinguishing check when the case provides usable candidates.
+   Checked by: `ReasonerTest`.
+2. Do not offer the same hypothesis twice in one solve cycle; respect the hop budget.
+   Checked by: `ReasonerTest.explainsChecksAndNeverRepeats`.
+3. Reuse the shared minimal-hitting-set and bandit implementations rather than implementing competing copies.
+   Checked by: station dependency graph and `ReasonerTest`.
+4. Preserve the historical solver results for the committed golden cases.
+   Checked by: `ReasonerSameAsOldTest`.
+5. Keep request/response adaptation separate from the solver.
+   Checked by: `AdapterTest`.
 
-1. Gives the three likeliest explanations with probabilities and the one check that best tells them apart, and never asks the same check twice.  
-   Checked by: gradle :core:reasoner:test (ReasonerTest explainsChecksAndNeverRepeats)
-2. Recombines partial fixes and learns which strategy pays.  
-   Checked by: gradle :core:reasoner:test (ReasonerTest recombinesPartialFixesAndLearnsWhichStrategyPays; AdapterTest solveAndLearn)
-3. Answers as the old reasoner did.  
-   Checked by: gradle :core:reasoner:test (ReasonerSameAsOldTest)
+## Commands
+
+Run `gradle :core:reasoner:test`.

@@ -1,17 +1,25 @@
 # Secrets
 
-the top station: secrets.
+Core's secret boundary: encrypted API/provider key storage, secret detection for text and structured values, and the shared backup allow-list.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built
+- Dependencies: `cloud/platforms`; the page-side rules also depend on `kernel/page` (see `station.json`).
 
-    Secrets      (src/main) Chat's keys from the old shell's SecretStore: slots, AES/GCM blobs in the old format, the
-                 page's has/save answers; tested with a software key
-    SecretStore  (src/android) the Android Keystore key and the preferences behind it
+## Key storage
 
-## What a backup may take
+- `Secrets` owns provider slots, compatibility with the existing preference/blob format, and the save/clear result contract.
+- `SecretStore` is the Android adapter for the Keystore key and encrypted preferences.
+- Keys are encrypted with AES/GCM using the existing Android Keystore alias and preference names so upgrades can continue to read existing values. Empty values clear a slot.
+- The page receives status and masked values only; it must not receive the plaintext key.
 
-conf/backup.json lists the only files Android Auto Backup and a phone-to-phone transfer may copy from the five apps:
-the family's shared look (theme, language, motion, haptics, notices, refresh, VPN-only), Aurora's voice switches and
-Gaming's game profiles. tools/gen/genbackup.py writes each app's backup_rules.xml and data_extraction_rules.xml from it and
-sets the manifest's backup attributes. Everything else stays on the phone. The page's own storage (Chat's settings
-beyond the shared look) is not in a backup, because Android can only take that folder whole, and it holds more than settings.
+## Detection and generated rules
+
+`conf/secret-rules.json` is the source of truth for secret patterns. `tools/gen/gensecrets.py` generates the Java rules and the page-side masking rules. `SecretScan` reports rule names and counts, never matched secret values. It scans string values in parsed JSON, not property names.
+
+## Backup boundary
+
+`conf/backup.json` is the allow-list for data Android may copy during backup or device transfer. The generator produces each app's backup XML and manifest attributes. Models, credentials, encrypted key blobs, pairing tokens, caches and conversations are excluded.
+
+## Verification
+
+Run `gradle :core:secrets:test` and `python3 tools/gen/gensecrets.py --check`; the repository-wide checker also validates generated backup rules. The station is built; the old `planned` label in earlier notes was stale.
