@@ -12,6 +12,27 @@ public class CauseRankerTest {
         Check c = new Check(id, "f", id, "", (o, rc) -> Check.Verdict.of(r));
         return c.ran("", 0);
     }
+    @Test public void causeOwnsImmutableCopiesOfInputLists() {
+        List<Cause.Requirement> requirements = new java.util.ArrayList<>();
+        requirements.add(Cause.Requirement.pass("c.first"));
+        List<String> contradictions = new java.util.ArrayList<>();
+        contradictions.add("c.other");
+        Cause cause = new Cause("sample", "f", "sample", Cause.Confidence.LOW, false, null, requirements, contradictions);
+        requirements.clear();
+        contradictions.add("c.later");
+        assertEquals(1, cause.requires.size());
+        assertEquals("c.first", cause.requires.get(0).checkId);
+        assertEquals(Collections.singletonList("c.other"), cause.contradicts);
+        try {
+            cause.requires.add(Cause.Requirement.pass("c.mutate"));
+            fail("requirements must be immutable");
+        } catch (UnsupportedOperationException expected) { }
+        try {
+            cause.contradicts.add("c.mutate");
+            fail("contradictions must be immutable");
+        } catch (UnsupportedOperationException expected) { }
+    }
+
     @Test public void aHighCauseNeedsItsChecks() {
         Cause c = new Cause("no-zlib", "missing-header", "zlib headers are not installed", Cause.Confidence.HIGH, false, null,
             Collections.singletonList(Cause.Requirement.pass("c.zlib-missing")), null);
@@ -19,6 +40,16 @@ public class CauseRankerTest {
         assertEquals(Cause.Confidence.MEDIUM, r.get(0).confidence());
         assertFalse(r.get(0).confirmed());
         assertTrue(r.get(0).evidence().get(0).startsWith("Confidence reduced"));
+    }
+    @Test public void rankingDoesNotMutateProposedCause() {
+        Cause c = new Cause("no-zlib", "missing-header", "zlib headers are not installed", Cause.Confidence.HIGH, false, null,
+            Collections.singletonList(Cause.Requirement.pass("c.zlib-missing")), null);
+        List<Cause> downgraded = CauseRanker.rank(Collections.singletonList(c), Collections.singletonList(out("c.zlib-missing", Check.Result.UNKNOWN)), "build", "x", 0);
+        List<Cause> confirmed = CauseRanker.rank(Collections.singletonList(c), Collections.singletonList(out("c.zlib-missing", Check.Result.PASS)), "build", "x", 0);
+        assertEquals(Cause.Confidence.MEDIUM, downgraded.get(0).confidence());
+        assertEquals(Cause.Confidence.HIGH, c.confidence());
+        assertEquals(Cause.Confidence.HIGH, confirmed.get(0).confidence());
+        assertTrue(confirmed.get(0).confirmed());
     }
     @Test public void aContradictedCauseIsDropped() {
         Cause c = new Cause("no-space", "no-space", "storage is full", Cause.Confidence.MEDIUM, false, null, null, Collections.singletonList("f.storage"));

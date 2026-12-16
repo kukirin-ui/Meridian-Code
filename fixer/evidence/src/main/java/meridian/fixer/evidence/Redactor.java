@@ -12,7 +12,7 @@ public final class Redactor {
     private static final String HIDDEN = "[redacted]";
     /** an environment variable whose name says it holds a secret */
     private static final Pattern SECRET_NAME = Pattern.compile("KEY|TOKEN|SECRET|PASS|CREDENTIAL|AUTH|COOKIE|SESSION", Pattern.CASE_INSENSITIVE);
-    private static final Pattern ASSIGNMENT = Pattern.compile("(?m)^((?:export\\s+)?([A-Za-z_][A-Za-z0-9_]*)=)(.+)$");
+    private static final Pattern ASSIGNMENT = Pattern.compile("(?m)(^|[^A-Za-z0-9_])((?:export\\s+)?([A-Za-z_][A-Za-z0-9_]*)=)(\"[^\"]*\"|\\x27[^\\x27]*\\x27|[^\\s;&|]+)");
 
     private static final class Rule {
         final Pattern pattern; final String replacement;
@@ -34,12 +34,17 @@ public final class Redactor {
         new Rule("((?:api[_-]?key|token|password|passwd|secret)[\"']?\\s*[:=]\\s*[\"']?)[^\\s\"'&]{6,}", Pattern.CASE_INSENSITIVE, "$1" + HIDDEN),
         new Rule("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----", 0, "[redacted private key]"));
 
+    public static String redact(String name, String value) {
+        if (name != null && SECRET_NAME.matcher(name).find()) return HIDDEN;
+        return redact(value);
+    }
+
     public static String redact(String text) {
         if (text == null) return "";
         Matcher m = ASSIGNMENT.matcher(text);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
-            String keep = SECRET_NAME.matcher(m.group(2)).find() ? m.group(1) + HIDDEN : m.group(0);
+            String keep = SECRET_NAME.matcher(m.group(3)).find() ? m.group(1) + m.group(2) + HIDDEN : m.group(0);
             m.appendReplacement(sb, Matcher.quoteReplacement(keep));
         }
         m.appendTail(sb);

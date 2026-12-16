@@ -15,5 +15,7 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. Reads and changes a program (one or two files) so every candidate's whole program is the old code's, byte for byte.  
+1. Masks strings/comments without changing source offsets; Bash double-quoted expansions remain visible as code and `#` inside quotes is not a comment.  
+   Checked by: gradle :fixer:program:test (ProgramTest) and the downstream same-as-old suite.
+2. Reads and changes a program (one or two files) so every candidate's whole program is the old code's, byte for byte.  
    Checked by: gradle :fixer:template-repair:test (RepairSameAsOldTest)

@@ -32,6 +32,9 @@ public final class Check {
     /** the outcome of a check that ran */
     public Outcome ran(String out, Integer rc) {
         Verdict v = judge.judge(out == null ? "" : out, rc);
+        if (v == null || v.result == null) {
+            return new Outcome(this, Result.UNKNOWN, out == null ? "" : out, rc, "check judge returned no verdict");
+        }
         return new Outcome(this, v.result, out == null ? "" : out, rc, v.note);
     }
     /** the outcome of a check that did not run, and why (timed out, not collected, cut off) */

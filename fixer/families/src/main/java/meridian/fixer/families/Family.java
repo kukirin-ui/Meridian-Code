@@ -1,5 +1,6 @@
 package meridian.fixer.families;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -30,6 +31,8 @@ public final class Family {
 
     public Family(String id, Layer layer, List<Sign> signs) {
         if (id == null || !id.matches("[a-z][a-z0-9.-]{1,40}")) throw new IllegalArgumentException("family id: lower case, 2-41 characters: " + id);
-        this.id = id; this.layer = layer; this.signs = Collections.unmodifiableList(signs);
+        this.id = id; this.layer = layer;
+        this.signs = signs == null ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(signs));
     }
 }

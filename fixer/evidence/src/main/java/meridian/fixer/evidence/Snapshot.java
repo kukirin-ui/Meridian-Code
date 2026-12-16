@@ -24,11 +24,12 @@ public final class Snapshot {
     private final List<String> missing;
 
     private Snapshot(Builder b, String out, Integer exit, ErrorReader.Reading r, String signal) {
-        this.id = b.id; this.at = b.at; this.cmd = Redactor.redact(b.cmd == null ? "" : b.cmd.trim()); this.cwd = b.cwd == null ? "" : b.cwd;
+        this.id = b.id; this.at = b.at; this.cmd = Redactor.redact(b.cmd == null ? "" : b.cmd.trim()); this.cwd = Redactor.redact(b.cwd == null ? "" : b.cwd);
         this.out = out.length() > OUT_KEEP ? out.substring(out.length() - OUT_KEEP) : out;
         this.exit = exit; this.signal = signal; this.keyLine = r.keyLine; this.firstLine = r.firstLine; this.cascade = r.cascade;
         this.facts = Collections.unmodifiableMap(new LinkedHashMap<>(b.facts));
-        List<String> m = new ArrayList<>(b.missing);
+        List<String> m = new ArrayList<>();
+        for (String item : b.missing) m.add(Redactor.redact(item));
         if (exit == null) m.add("exit status: the process left none (pasted text, or Android ended the process)");
         if (this.cmd.isEmpty()) m.add("command: not given, only its output");
         if (this.cwd.isEmpty()) m.add("working folder: not known for this error");
@@ -71,10 +72,10 @@ public final class Snapshot {
         public Builder out(String v) { out = v == null ? "" : v; return this; }
         /** false when the text was pasted and no exit status exists */
         public Builder exitKnown(boolean v) { exitKnown = v; return this; }
-        public Builder fact(String name, String value) { if (value != null) facts.put(name, Redactor.redact(value)); return this; }
+        public Builder fact(String name, String value) { if (value != null) facts.put(name, Redactor.redact(name, value)); return this; }
         public Builder missing(String what) { missing.add(what); return this; }
 
-        private static final Pattern EXIT = Pattern.compile("\\nexit (-?\\d+)\\s*$");
+        private static final Pattern EXIT = Pattern.compile("(?:^|\\n)exit (-?\\d+)[ \\t]*$");
         /** a shell numbers lines inside its own eval wrapper; those numbers mean nothing to the user */
         private static final Pattern EVAL_LINE = Pattern.compile("(?m)^((?:ba|z|da)?sh): eval: line \\d+: ");
 
@@ -84,7 +85,7 @@ public final class Snapshot {
             Integer code = null;
             Matcher m = EXIT.matcher("\n" + text);
             if (m.find()) { if (exitKnown) code = Integer.valueOf(m.group(1)); }
-            String body = text.replaceFirst("\\n?exit -?\\d+\\s*$", "");
+            String body = text.replaceFirst("(?:^|\\n)exit -?\\d+[ \\t]*$", "");
             return new Snapshot(this, body, code, ErrorReader.read(body), ErrorReader.signalOf(code, body));
         }
     }

@@ -22,19 +22,14 @@
   /* the Advanced tabs: id, label, its sub-tabs ([id, label]); the first sub-tab is where the tab opens */
   var TABS = [
     ["main", "Main", [["main", "Overview"], ["look", "Look"], ["about", "About"]]],
-    ["platform", "Platform", [["platform", "Platform"]]],
-    ["monitor", "Monitor", [["monitor", "Monitor"]]],
-    ["boot", "Boot", [["boot", "Model ports"]]],
+    ["device", "Device", [["platform", "Platform"], ["monitor", "Monitor"]]],
+    ["models", "Models", [["boot", "Model ports"]]],
     ["health", "Health", [["health", "Health"], ["survival", "Survival"]]],
     ["knowledge", "Knowledge", [["knowledge", "Knowledge"]]],
     ["apps", "Apps", [["apps", "Apps"]]],
     ["theme", "Theme", [["theme", "Suite theme"]]],
-    ["aurora", "Aurora", [["aurora", "Aurora"]]],
-    ["setup", "Setup", [["setup", "Setup"]]],
-    ["upkeep", "Upkeep", [["care", "Upkeep"], ["learn", "Learning export"]]],
-    ["network", "Network", [["net", "Network"]]],
-    ["security", "Security", [["security", "Wireless debugging"]]],
-    ["exit", "Save & Exit", [["exit", "Save & Exit"]]]
+    ["voice", "Voice", [["aurora", "Aurora"]]],
+    ["system", "System", [["termux", "Termux"], ["setup", "Setup"], ["care", "Upkeep"], ["learn", "Learning"], ["net", "Network"], ["security", "Security"]]]
   ];
   var HELP = {
     main: "The phone and Core at a glance, and the engineering playbooks Parallel keeps.",
@@ -49,6 +44,7 @@
     theme: "One theme for the whole suite: start from a look, then change colours, effects, shape, type, icons, background or one app's parts. Core's own screen keeps this UEFI look. It changes on Save & Exit.",
     aurora: "Aurora, the voice of all five apps. The master switch turns her off everywhere at once: the microphone is released and nothing listens. Her switches act at once.",
     apps: "The family apps Core has seen, and whether they are in step with this Core.",
+    termux: "Termux integration and its installation checks, handled through Core's existing Termux setup bridge.",
     setup: "What this phone needs for Meridian, and what Core installs.",
     care: "The Caretaker's last upkeep run.",
     learn: "Training rows exported from verified work.",
@@ -639,6 +635,39 @@
     if (job && !watch) watchSetup();
     return h;
   }
+  /* Termux is shown separately from ADB wireless debugging. This page only exposes the Termux setup/status
+     methods already owned by Core; it does not pretend ADB pairing is a Termux connection. */
+  function drawTermux() {
+    if (!bridge()) return disconnected();
+    var s = call("setup.state", {});
+    if (!s || (!s.lines && !s.gate)) s = call("setup.check", {});
+    if (!s) return TW().empty("No answer", "Core did not return Termux setup state.");
+    var lines = (s.lines || []).filter(function (it) {
+      return kindOf(it.id) === "termux" || it.id === "termux:api";
+    });
+    var h = box("Termux setup",
+      '<div class="u-note">Core exposes Termux installation and setup checks here. Core\'s worker can run Termux jobs submitted by suite apps, but this page does not yet expose the linked-Termux handshake or job controls. Wireless debugging under Security is a separate ADB connection.</div>'
+      + TW().acts('<button type="button" class="tw-b pri" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>' + (tx.busy ? "Setting up…" : "Set up / check Termux") + '</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>'));
+    if (s.gate && s.gate.id && (s.gate.id.indexOf("termux") === 0 || s.gate.id === "permission")) {
+      h += gateRow(s.gate);
+      if (s.why) h += TW().stat(s.why, "bad");
+      return h + (note ? TW().pre(note) : "");
+    }
+    if (!lines.length) {
+      h += TW().empty("No Termux status rows", "Run Set up / check Termux or open full Setup to refresh Core's inventory.");
+    } else {
+      h += box("Termux components", lines.map(function (it) {
+        var label = it.words || it.id;
+        var state = it.state || "unknown";
+        var acts = it.id === "termuxperm" ? '<button type="button" class="tw-b pri" data-permit="1">Allow</button>' : "";
+        return TW().row(label, state, acts);
+      }).join(""));
+    }
+    h += box("Connection status", kv([["Termux installer", "Available"], ["Suite Termux job worker", "Core service"], ["Linked-Termux controls", "Not exposed in Core yet"], ["ADB wireless debugging", "Separate · Security"]]));
+    if (note) h += TW().pre(note);
+    return h;
+  }
+
   function drawValues(method, action) {
     if (!bridge()) return disconnected();
     var s = call(method, {});
@@ -704,6 +733,7 @@
     if (panel === "knowledge") return drawKnowledge();
     if (panel === "theme") return drawTheme();
     if (panel === "aurora") return drawAurora();
+    if (panel === "termux") return drawTermux();
     if (panel === "setup") return drawSetup();
     if (panel === "care") return drawValues("care.last", "care.run");
     if (panel === "learn") return drawValues("learn.state", "learn.run");
@@ -725,22 +755,21 @@
       + '<div class="u-chips"><span class="pg-t">' + esc(memText(info)) + '</span><span class="pg-t">' + esc(batText(info)) + "</span></div>"
       + '<div class="u-clock" data-live="clock">' + clockHtml() + "</div>"
       + '<div class="u-mode"><button type="button" data-mode-ui="ez" class="' + (mode === "ez" ? "on" : "") + '">EZ</button><button type="button" data-mode-ui="adv" class="' + (mode === "adv" ? "on" : "") + '">ADV</button></div></div></header>';
-    var t = tabOf(panel);
+    var t = panel === "exit" ? null : tabOf(panel);   /* Save & Exit is the footer key (F10) and the pending count, not a tab: no tab is lit on it and it has no sub-tabs */
     if (mode === "adv") {
       h += '<nav class="u-tabs" role="tablist" aria-label="Core">' + TABS.map(function (x) { return '<button type="button" role="tab" data-tab-ui="' + x[0] + '" class="' + (x === t ? "on" : "") + '" aria-selected="' + (x === t) + '">' + esc(x[1]) + "</button>"; }).join("") + "</nav>";
     }
     h += '<main class="u-main">';
-    if (mode === "adv" && t[2].length > 1) h += TW().tabs(t[2], panel, "data-tab");
+    if (mode === "adv" && t && t[2].length > 1) h += TW().tabs(t[2], panel, "data-tab");
     h += '<div class="tw-page">' + inner + "</div></main>";
-    var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t[1]) + ".</b> " + esc(HELP[panel] || "");
+    var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t ? t[1] : "Save & Exit") + ".</b> " + esc(HELP[panel] || "");
     h += '<footer class="u-ft"><div class="u-help">' + help + '</div><div class="u-keys">'
       + '<button type="button" data-key="back"><kbd>◀</kbd>Back</button>'
       + '<button type="button" data-key="mode"><kbd>F7</kbd>' + (mode === "ez" ? "Advanced" : "EZ Mode") + "</button>"
       + '<button type="button" data-key="exit"><kbd>F10</kbd>Save &amp; Exit</button></div></footer>';
     return h;
   }
-  /* 2026-12-14: no bottom menu in Core. Its five tabs (Home, Models, Health, Aurora, Settings) only repeated the top tabs and
-     the EZ/ADV switch, so Core has one menu: the tabs at the top, with EZ/ADV beside them. */
+  /* Advanced navigation is grouped into fewer horizontal categories. Save & Exit remains only in the footer/F10. */
   /* a redraw replaces the scrolling column, and a drag started on the old column ends there: so nothing redraws the page while a
      finger is on it or it is still scrolling; the redraw waits for the finger to lift, then happens once. A tap (no scroll
      before it) redraws at once. */

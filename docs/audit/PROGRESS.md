@@ -281,3 +281,88 @@ Checked here, not on a phone: `node /tmp/run-cjs.cjs front/parallel/test/feedcar
 
 Chat, NullCloud, Gaming, Parallel, and Core stay open: this file's units are the paths that were read, not a sign-off of an app. Fixer and Lab are the same. The Java stations named above were not opened. The five unsigned APKs wait. Nothing in this unit was run on a phone. A server `start.sh` did not start can still receive TERM if its pid is recycled after the command-line read and before `env kill`. The preview-licence hash was not re-checked against sdkmanager.
 
+
+## This unit — Fixer Java source review and cause-ranking repeatability
+
+Reviewed the Fixer station inventory and the Java implementation around evidence, checks, cause ranking, code slicing, templates and model repair. The current inventory has 30 station directories and 30 entries marked built in fixer/ORDER; the generated inventory block in fixer/CONTEXT.md agrees. Two prose claims did not: fixer/ROADMAP.md said 22 stations, and the top-level fixer/CONTEXT.md described model-repair as proposed even though fixer/model-repair/station.json, fixer/ORDER, and the Java implementation mark and implement it as built. Those two docs are corrected. "Built" is now explicitly distinguished from audit or device sign-off.
+
+A behavioral defect was found in CauseRanker.rank: when a HIGH cause lacked a required PASS check, ranking called lower on the caller's original Cause object. A later ranking of that same cause with the required check passing could not restore HIGH confidence, because the first call had permanently mutated the proposed input. Ranking now makes a per-call copy before lowering confidence. A regression test covers UNKNOWN followed by PASS on the same proposed cause and asserts the input remains HIGH. The existing tests for contradiction filtering, unknown fallback, ordering, deduplication and the three-item cap remain in place.
+
+Verification limitation: this sandbox has Java/Javac but no Gradle executable and no JUnit jar found in the standard local locations. The focused JUnit test and Gradle suite have therefore NOT been run here. The earlier python3 tools/check/check.py attempt timed out; it is not recorded as passed. The source change is covered by a new regression test, but runtime verification remains pending.
+
+Scope boundary: this is a focused Fixer Java/documentation unit, not a sign-off of all 30 stations. The full Java source tree is approximately 5,205 lines across 35 main-source files. Remaining work includes the other Java stations and their tests, all Fixer scripts and integration callers, the read-only guard's adversarial coverage, generated dependency checks, the broader Chat/Gaming/Parallel/NullCloud/Core/Lab audit, phone validation, and APK checks.
+
+Focused verification follow-up: compiled the changed Cause, CauseRanker, Check and ReadOnlyGuard classes with javac (including the Js compatibility dependency), then ran a standalone Java smoke test against the same cause object twice. It passed: UNKNOWN downgraded only the returned result, the proposed input stayed HIGH, and a later PASS produced a HIGH confirmed result. This does not replace the JUnit station test or full Gradle suite.
+
+## This unit — ReadOnlyGuard blocks ip netns command execution
+
+A focused adversarial review found that the guard's previous ip rule rejected common mutating verbs such as set/add/flush but allowed unrecognized subcommands by default. In particular, `ip netns exec` can launch an arbitrary program, so the guard could approve a check that executes a second program despite the top-level `ip` command being allowlisted. The ip branch is now a positive allowlist: only read-only address, route, link, neighbor and rule queries (with show/list/get/help actions) are admitted. Unknown objects such as netns and xfrm are refused. Added regression cases for `ip netns exec` and `ip xfrm state add`, plus a positive `ip -4 route get` case. Updated the station rules and context to describe the actual boundary.
+
+Verification in the local audit copy: compiled ReadOnlyGuard with javac and ran a standalone Java harness. `ip netns exec`, `ip netns list`, `ip route add` and `ip xfrm state add` were refused; `ip addr`, `ip -br a`, `ip route show table all`, `ip link show` and `ip -4 route get` were accepted. This is a focused smoke test, not the station's JUnit suite. Gradle/JUnit and phone execution remain unrun. The guard remains a conservative parser, not a complete shell interpreter; continued adversarial review is required.
+
+## This unit — Checks station adversarial review and generated inventory evidence
+
+A second review of ReadOnlyGuard found an allowlist gap: its former ip rule blocked common mutating verbs but default-allowed other subcommands. `ip netns exec` can launch another program, so it could cross the check's read-only boundary. The guard now positively allows only the diagnostic read queries needed for address, route, link, neighbor and rule objects, and rejects unknown objects/actions. Regression cases cover `ip netns exec`, `ip xfrm state add`, and a positive `ip -4 route get`. The station's RULES.md and CONTEXT.md now state this restriction. A standalone javac harness confirmed the dangerous forms are refused and existing query forms remain accepted. The full JUnit station test remains unrun because this environment has no Gradle/JUnit installation.
+
+The generated inventory check exposed one stale evidence label: engine/stop-port has page tests under its own test directory, but docs/INVENTORY.md called its evidence `script`. The generator's output was inspected in a disposable local copy and only that row changed. The matching line on this audit branch now says `page tests`. No generated code or station metadata was changed.
+
+Generator/check results run individually in the local archive: registry (169 stations), ports, secrets, SoC presets, manual (303 cards / 169 stations), backup rules, diagnostic copy, art, Termux bundle, topology assets, CI paths, and duplicate-function scan all passed. `genstations.py --check` initially identified the one inventory row above; after aligning the branch's inventory row, its expected output matches. `jsdeps.py --check` and `doctor_steps.js --check` could not run because the archive/runtime lacks the declared tools dependencies `acorn`, `eslint-scope`, and `globals` under tools/node_modules; no dependency installation was attempted. The all-in-one tools/check/check.py run was not completed within the available execution window, so it is not marked passed.
+
+## This unit — Evidence redaction covers inline assignments, named facts and working paths
+
+Reviewing Redactor against Snapshot's actual fields found three gaps in the documented "secrets never stay" boundary. Secret-named assignments were only recognized at the beginning of a line, so a command such as `env MY_SESSION_ID=... command` could retain the value. Snapshot facts were redacted by value alone, so a plain value stored under a secret-bearing name such as API_TOKEN could remain. Snapshot.cwd was copied without redaction. Redactor now recognizes secret-named assignments after non-identifier boundaries, exposes a name-aware redaction overload for fact values, and Snapshot redacts cwd as well as command/output/facts. EvidenceTest adds regressions for all three cases. RULES.md and CONTEXT.md now describe the actual behavior.
+
+Verification in the local audit copy: javac compiled ErrorReader, Redactor and Snapshot; a standalone Java harness confirmed `env MY_SESSION_ID=...`, a `COOKIE=...` path segment, and an API_TOKEN fact are replaced with `[redacted]`, while ordinary command text and PATH=/usr/bin remain. The full EvidenceTest JUnit suite was not run because JUnit/Gradle are unavailable. Redaction remains pattern-based and cannot guarantee detection of every possible secret format; the code and docs should not imply cryptographic or exhaustive secret detection.
+
+Evidence follow-up: a second Snapshot edge case was found. The old body-strip regex removed any text ending in `exit N`, even when it was prose (`the process reported exit 2`) and no standalone exit record had been parsed. It now recognizes and removes only a standalone `exit N` line. The missing-evidence descriptions are also passed through Redactor before being stored. EvidenceTest covers both. Local javac smoke tests confirm a prose suffix is preserved with a null exit, while an appended standalone exit line is parsed and removed; secret-bearing missing text is redacted. JUnit remains pending.
+
+## This unit — Program masking offsets and Bash quoted text
+
+Program.mask is used by Localize and Templates to identify names, calls and operators without mistaking string/comment contents for code. Its stated contract is same-length masking. The Java implementation had two edge cases: a backslash at the end of a quoted line emitted two mask characters for one source character, shifting offsets; and Bash double quotes were not tracked, so a `#` inside a double-quoted string could be treated as the start of a comment even though Bash keeps that text as code. The mask now emits one placeholder for a trailing escape and tracks Bash double-quote boundaries while preserving the quoted content. Added ProgramTest cases for both behaviors and for ordinary Python string/comment offsets. Program's inventory evidence is updated from downstream coverage to direct tests, and CONTEXT/RULES now describe the invariants.
+
+Verification in the local audit copy: javac compiled Js and Program; a standalone harness confirmed identical lengths for all three cases, preserved `# $name` inside Bash double quotes, and masked Python string/comment contents without changing offsets. JUnit/Gradle were not available, so ProgramTest was not run by the test runner. The same-as-old suite and full downstream repair tests remain pending.
+
+Checks guard follow-up: the adversarial review continued beyond ip. Awk's command-execution check used the literal substring `system(`, but awk accepts whitespace before the parenthesis. `awk 'BEGIN { system ("id") }'` and a tab-separated equivalent were therefore admitted. Gawk's `@include` source directive was also not blocked. The guard now matches `system` followed by optional whitespace and `(`, and refuses both `@include` and `@load`. Regression cases were added. Local javac smoke tests confirm the whitespace and tab forms plus `@include` are refused, while a normal read-only awk print program remains accepted. The guard's JUnit suite and Gradle tests remain pending.
+
+Checks guard follow-up: the allowlisted `sort` command also had a hidden execution option. GNU sort's `--compress-program` can launch an external compressor when temporary runs are needed; explicit temporary-directory options also create side effects outside the check's read path. The guard now refuses `--compress-program`, `-T` and `--temporary-directory` in addition to output-file options. Added regressions for both `--compress-program=...` and separate-argument forms, plus temporary-directory forms. A javac harness confirmed these are refused while ordinary `sort -n` and `sort -k2` remain accepted. The station JUnit suite remains pending.
+
+
+## This unit — Fixer cause and family definitions own their input collections
+
+A focused object-lifecycle review found that Cause and Family exposed unmodifiable list wrappers but retained the caller's original mutable list as the backing store. A caller could therefore change a constructed cause's required checks/contradictions, or a family's classifier signs, after registration without touching the model object. That makes diagnostic behavior depend on external mutable state and undermines the apparent immutability of these definitions.
+
+Cause now makes defensive copies of its `requires` and `contradicts` inputs before wrapping them as unmodifiable lists. Family does the same for `signs` and treats a null signs list as empty. Regression tests mutate the original lists after construction and attempt to mutate the exposed lists; they assert that the stored definitions remain unchanged and that the exposed lists reject mutation.
+
+Verification limitation: the tests were added on the audit branch but were not run through JUnit/Gradle in this environment. No phone validation was performed. This closes only the input-collection ownership defect in these two model classes; it is not a sign-off of the Cause or Family stations.
+
+
+Focused verification follow-up: the unpacked archive predates this branch patch, so compiling its unmodified Cause/Family files initially exercised the old behavior and failed the new ownership assertion. That result was not attributed to the branch patch. A temporary source overlay with the exact defensive-copy changes from the branch compiled with javac, and a standalone smoke test passed for Cause and Family: later mutations of constructor lists did not affect the objects, exposed lists rejected mutation, and a null Family signs list became empty. This overlay check is not a JUnit/Gradle run and does not replace compiling the fetched branch tree.
+
+
+## This unit — Fixer program snapshots and incomplete check verdicts fail closed
+
+A focused review of Program.File and Check.ran found two state-boundary defects.
+
+Program.File exposed the caller's mutable line list directly. Program.functions caches its parsed function list on the File instance, so an external mutation could change the source lines after the cache was populated and leave function scopes stale. No in-repository caller was found mutating File.L directly; Templates creates separate working lists for proposed edits. File now takes a defensive copy and exposes it as an unmodifiable list, making its cached function map consistent with its source snapshot. ProgramTest now verifies that later caller-list changes do not affect the file, the parsed function name remains the original one, and direct mutation is rejected.
+
+Check.ran trusted the Judge to return a non-null Verdict with a non-null Result. A faulty judge could therefore crash the investigation with a NullPointerException instead of preserving the rule that uncertain evidence is UNKNOWN. A null verdict or null result now produces UNKNOWN with an explanatory note; it is never promoted to PASS. ReadOnlyGuardTest adds both cases.
+
+Verification in the disposable local archive: javac compiled Js, Program, ReadOnlyGuard and Check. A standalone Java smoke test passed for immutable Program.File snapshots, stable function parsing, rejected direct mutation, and both null-judge cases returning UNKNOWN. The new JUnit tests and Gradle suite were not run. No phone validation was performed. The change closes these specific model-boundary defects, not the full Program or Checks station audit.
+
+## This unit — merge of `audit/documentation-alignment-2026-12-15` into the Core navigation branch, and what it needed
+
+The audit branch (53 commits, 23 files, all under `fixer/` plus `docs/`) is brought in whole. What it inserts:
+
+- **Read-only guard** (`ReadOnlyGuard`, `Check`): `ip netns` and other `ip` subcommands that can run a program are refused; `awk` system calls written with whitespace are refused; `sort` options that call an external compressor or a temp path are refused; a null verdict or result from a judge is UNKNOWN, not a crash.
+- **Evidence** (`Redactor`, `Snapshot`): secret assignments in paths, arguments and named facts are redacted; only a standalone `exit N` line is read as an exit code, prose ending in `exit 2` stays prose.
+- **Program** (`Program`): masking keeps bash quoted code and masks comments by language; a trailing escape no longer changes the mask length; `Program.File` keeps an immutable copy of its lines.
+- **Causes and Families** (`Cause`, `CauseRanker`, `Family`): ranking no longer mutates the proposed causes; model collections are copied defensively.
+- **Docs**: `fixer/CONTEXT.md`, `ROADMAP.md`, station `CONTEXT.md` / `RULES.md`, `docs/INVENTORY.md` and this log.
+
+Three things in it did not hold up when run, and are corrected here:
+
+1. `Snapshot.java` line 31, `Redactor.java` line 37 and `EvidenceTest.java` line 13 held a literal backslash-n instead of a line break, so `fixer/evidence` did not compile (14 javac errors). They are real line breaks now.
+2. `ProgramTest.ordinaryQuotedStringsAndCommentsKeepTheirPositions` looked for the word `literal` in the masked line. String text is masked, so `indexOf` was -1 and the test threw. It now asserts that the string text and the trailing comment are both blanked and no `#` is left. The mask itself was right.
+3. `docs/manual/manual.json` (and its copy under `library/refresh`) was regenerated, because the station `CONTEXT.md` edits feed it.
+
+Checked here: all 30 JUnit classes of `fixer/` and `kernel/` pass (`RustCoreTest` is not run: it needs the native library); the nine pure-Java classes of `phone/elevation` pass (they cover 39 tests). `front/core/test/uefitest.js` passes. `tools/integration_audit.py` has 0 failures. Not checked: the Android-side Java (`Elevation.java`, `CoreActivity.java`) was only parsed, since this machine has no `android.jar`; nothing was run on a phone. `check.py` still reports the `phone/termux-jobs` jsdeps loop and a stale `docs/JS_COUPLING.md`, which were there before.

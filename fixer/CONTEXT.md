@@ -4,34 +4,28 @@
 30 stations: 30 built. The full list with evidence is in docs/INVENTORY.md.
 <!-- INVENTORY-END -->
 
-Finds why something failed and offers fixes, smallest first, the way a technician works: evidence, what kind of failure
-it is, read-only checks, causes ranked by what the checks proved, a ladder of fixes, and proof before a fix becomes a
-recipe. It never guesses a fix from one matching line, and nothing runs by itself.
+Finds why something failed and offers fixes, smallest first, the way a technician works: evidence, failure family, read-only checks, ranked causes, a ladder of fixes, and proof before a fix becomes a recipe. A candidate is not a successful fix until the Sandbox verifies it. Nothing runs by itself.
 
-The counts above are generated from the stations (tools/gen/genstations.py) and checked on every push; they replace the
-hand-typed "12 stations: 8 built, 4 proposed", which had gone stale. ORDER lists the stations by what each needs first.
+The inventory count is generated from station metadata. "Built" means the station is marked built; it does not mean every integration, platform path, or phone behavior has been audited.
 
-## Methods it is built on
+## Methods implemented
 
-- Evidence first, missing evidence listed, never invented; secrets removed before anything reads the text (evidence).
-- Issue grouping as Sentry does it: own stack frames, else error type and message, else the message without its
-  parameters (fingerprint). https://docs.sentry.io/concepts/data-management/event-grouping/
-- Kepner-Tregoe Problem Analysis for failures no family knows: IS / IS NOT, distinctions, a cause must explain every IS
-  and every IS NOT (isisnot). https://kepner-tregoe.com/app/uploads/2021/09/Chapter-02_New-Rational-Manager.pdf
-- Zeller's delta debugging (ddmin) to shrink a failing program or configuration to a 1-minimal one (ddmin).
-  https://www.st.cs.uni-saarland.de/papers/tse2002/tse2002.pdf
-- Confidence only from checks: HIGH needs a check that confirmed it; UNKNOWN is never proof (causes).
-- A fix ladder from inspect to advanced recovery; a failed verification goes back to diagnosis (ladder).
-- A fix becomes a recipe only with necessity, a negative check and the goal still done, all measured (kernel/proof, Recipe).
-- Agentless (sample several model fixes, let the tests decide) and a GBNF grammar for the reply form (model-repair, proposed).
+- Evidence snapshots preserve what ran, what it printed, how it ended, phone facts, redacted secrets, and missing evidence (evidence).
+- Fingerprints group recurring failures using stack frames or normalized error text (fingerprint).
+- Kepner-Tregoe-style IS / IS NOT comparisons help investigate failures without a recognized family (isisnot).
+- Delta debugging reduces a failing input under a test budget (ddmin).
+- Cause ranking removes contradicted candidates, downgrades unsupported HIGH confidence, and limits the displayed list (causes).
+- The fix ladder presents actions in order; failed verification returns to diagnosis (ladder).
+- Recipe promotion requires measured necessity, negative checks, and the goal remaining done (kernel/proof and recipes).
+- Model repair is implemented: it prepares a bounded code slice and constrained reply grammar, samples model proposals, parses edits, and returns candidates. The Sandbox—not the model response—decides whether a candidate works. It does not execute programs (model-repair).
 
-## Found and fixed while rewriting
+## Safety boundary
 
-- The old read-only guard let "env rm", "command rm", "sed -i", "> file", ">> file" and background jobs through.
-- Compiler positions ("foo.c:3:10:") were part of the message, so the same missing header in two files counted as two
-  different failures.
+Checks are admitted only through the read-only guard. Fixes are presented for review and require the separate execution/approval path. The guard is a command filter, not a general shell sandbox; its allowlist and option rules require adversarial regression tests whenever commands or parsing behavior change.
 
-## Build
+## Build and verification
 
-    gradle test                      every station with code (settings.gradle finds them; build.gradle wires "after")
-    python3 tools/check/check.py           every station complete, ORDER current
+    gradle test
+    python3 tools/check/check.py
+
+These commands are not equivalent: Gradle runs the configured JVM tests; check.py validates station completeness and generated ordering. A successful syntax check or a passing focused test is not a full app, integration, or device sign-off.

@@ -15,7 +15,7 @@ public class ReadOnlyGuardTest {
     @Test public void writesAndHiddenProgramsAreRefused() {
         String[] bad = { "rm -rf ~/x", "\\rm -rf ~/x", "/system/bin/rm -rf x", "env rm -rf x", "command rm x", "busybox rm x",
             "sed -i 's/a/b/' f", "echo x > ~/.bashrc", "cat a >> b", "ls | tee out", "echo $(rm x)", "echo `rm x`", "find . -delete",
-            "find . -exec rm {} ;", "xargs rm", "pkg install foo", "git checkout -- .", "git push", "logcat -c", "awk 'BEGIN{system(\"rm x\")}'",
+            "find . -exec rm {} ;", "xargs rm", "pkg install foo", "git checkout -- .", "git push", "logcat -c", "awk 'BEGIN{system(\"rm x\")}'", "awk 'BEGIN { system (\"rm x\") }'", "awk 'BEGIN { system\t(\"rm x\") }'", "awk '@include \"evil.awk\"'",
             "python -c 'import shutil'", "npm install x", "sleep 100 &", "cp /dev/null f", "dd if=/dev/zero of=f" };
         for (String b : bad) assertFalse(b, ReadOnlyGuard.readOnly(b));
     }
@@ -33,10 +33,10 @@ public class ReadOnlyGuardTest {
             /* an assignment before a command, or one that changes how later commands are found */
             "X=1 rm f", "GIT_PAGER='rm x' git log", "PATH=/sdcard/evil", "LD_PRELOAD=/sdcard/x.so",
             /* allowed programs, writing options */
-            "sort -o out in", "sort --output=out in", "sort -oout in", "uniq in out", "git diff --output=f", "git log --output=f",
+            "sort -o out in", "sort --output=out in", "sort -oout in", "sort --compress-program=/tmp/pwn huge.txt", "sort --compress-program /tmp/pwn huge.txt", "sort -T /tmp huge.txt", "sort --temporary-directory=/tmp huge.txt", "uniq in out", "git diff --output=f", "git log --output=f",
             "logcat -f out", "logcat -G 16M", "find . -fprintf out x", "vulkaninfo --json", "vulkaninfo -o out",
             /* allowed programs that change the phone */
-            "ip link set wlan0 down", "ip addr flush dev wlan0", "ip route add default via 1.2.3.4", "mount -o remount,rw /",
+            "ip link set wlan0 down", "ip addr flush dev wlan0", "ip route add default via 1.2.3.4", "ip netns exec default sh -c 'touch /tmp/pwn'", "ip netns exec default rm -rf /tmp/x", "ip xfrm state add", "mount -o remount,rw /",
             "date -s 2020-01-01", "dmesg -c", "dmesg --clear", "git branch -D main", "git branch new", "git remote add x u",
             "git remote set-url origin u", "git remote remove origin",
             /* allowed programs that run another program */
@@ -54,7 +54,7 @@ public class ReadOnlyGuardTest {
         String[] good = {
             "ls 2>/dev/null", "ls 2>&1 | head", "if grep -q x f; then echo yes; fi", "for f in a b; do cat $f; done",
             "X=1", "sort -n f | head", "sort -k2 f", "uniq -c f", "uniq f", "git diff --stat", "git log --oneline -3",
-            "logcat -d -t 50", "ip addr", "ip -br a", "ip route", "ip link show", "mount", "date", "date +%s", "dmesg | tail",
+            "logcat -d -t 50", "ip addr", "ip -br a", "ip route", "ip link show", "ip -4 route get 1.1.1.1", "mount", "date", "date +%s", "dmesg | tail",
             "git branch", "git branch -a", "git remote -v", "git remote get-url origin", "awk '$3 > 100 {print $1}' f",
             "awk -F: '{print $1}' /etc/passwd", "sed -n '1,5p' f", "sed 's/a/b/g' f", "sed 's/w/x/' f", "vulkaninfo --summary",
             "find . -name '*.gguf' -size +1G",
@@ -127,6 +127,15 @@ public class ReadOnlyGuardTest {
         }
         assertTrue("the doctor's steps were read", n >= 40);
         assertEquals("[]", wrong.toString());
+    }
+
+    @Test public void aMissingJudgeVerdictIsUnknownNotACrashOrPass() {
+        Check nullVerdict = new Check("c.null", "f", "null verdict", "", (out, rc) -> null);
+        Check.Verdict nullResult = new Check.Verdict(null, "ignored");
+        Check nullStatus = new Check("c.null-result", "f", "null result", "", (out, rc) -> nullResult);
+        assertEquals(Check.Result.UNKNOWN, nullVerdict.ran("evidence", 0).result);
+        assertTrue(nullVerdict.ran("evidence", 0).note.contains("no verdict"));
+        assertEquals(Check.Result.UNKNOWN, nullStatus.ran("evidence", 0).result);
     }
 
     @Test public void aCheckMustBeReadOnly() {

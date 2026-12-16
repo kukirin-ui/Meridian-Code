@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * options (GTFOBins' file-write and command capabilities; the OpenClaw safe-bins advisory GHSA-4685-c5cp-vp95, where
  * "sort -o" made a sorter a file writer): 2> file and &> file, process substitution, commands inside if/for/while/{ }
  * (those lines used to be skipped whole), an assignment before a command or to PATH/LD_*, sort -o, uniq in out,
- * git --output/--ext-diff/branch -D/remote add, logcat -f, ip … set/add/flush, mount with options, date -s, dmesg -c,
+ * git --output/--ext-diff/branch -D/remote add, logcat -f, ip … set/add/flush and ip netns exec (which launches another program), mount with options, date -s, dmesg -c,
  * awk pipes/getline/print >/-f, sed e/w (s///e, s///w, 1e, w file, -f) and vulkaninfo --json/-o.
  *
  * A third round reads the script the way the shell expands it (expand): a command substitution $( ) runs its own script,
@@ -233,6 +233,19 @@ public final class ReadOnlyGuard {
 
     static boolean commandAllowed(String[] w) { return commandAllowed(w, String.join(" ", w)); }
 
+    /** Only read-only address/route/link queries are admitted; ip netns exec runs another program. */
+    private static boolean ipReadOnly(String[] w) {
+        if (w.length == 1) return true;
+        int k = 1;
+        while (k < w.length && w[k].matches("-4|-6|-br|-brief|-o|-oneline|-s|-stats|-statistics|-d|-details|-h|-human|-j|-json|-n|-numeric|-r|-resolve")) k++;
+        if (k >= w.length) return false;
+        String object = w[k++];
+        if (object.equals("a")) object = "addr";
+        if (!object.matches("addr|address|route|link|neigh|neighbor|rule")) return false;
+        if (k == w.length) return true;
+        return w[k].matches("show|list|get|help");
+    }
+
     static boolean commandAllowed(String[] w, String whole) {
         String first = w[0];
         String a1 = w.length > 1 ? w[1] : "", a2 = w.length > 2 ? w[2] : "";
@@ -255,11 +268,11 @@ public final class ReadOnlyGuard {
                 }
                 if (prog == null) return false;
                 String code = prog.replaceAll("\"(?:\\\\.|[^\"\\\\])*\"", "\"\"");    /* the program's own strings are data */
-                if (code.contains("system(") || code.contains("|") || code.contains("@load") || code.contains("getline")) return false;
+                if (Pattern.compile("\\bsystem\\s*\\(").matcher(code).find() || code.contains("|") || code.contains("@load") || code.contains("@include") || code.contains("getline")) return false;
                 return !Pattern.compile("\\bprintf?\\b[^;}]*>").matcher(code).find();                          /* print > file */
             }
             case "find": for (String x : w) if (x.matches("-(delete|exec|execdir|ok|okdir|fprint\\w*|fls)")) return false; return true;
-            case "sort": for (String x : w) if (x.startsWith("-o") || x.startsWith("--output")) return false; return true;
+            case "sort": for (String x : w) if (x.startsWith("-o") || x.startsWith("--output") || x.startsWith("-T") || x.startsWith("--temporary-directory") || x.startsWith("--compress-program")) return false; return true;
             case "uniq": {                                                          /* uniq IN OUT writes OUT */
                 int operands = 0;
                 for (int k = 1; k < w.length; k++) {
@@ -285,7 +298,7 @@ public final class ReadOnlyGuard {
             }
             case "logcat": for (String x : w) if (x.matches("-[cfGPrn].*|--(clear|file|buffer-size|prune|rotate-kbytes|rotate-count).*")) return false; return true;
             case "vulkaninfo": for (int k = 1; k < w.length; k++) if (!w[k].matches("--summary|-s")) return false; return true;
-            case "ip": for (String x : w) if (x.matches("add|del|delete|set|flush|change|replace|append|prepend|save|restore|exec|-b|-batch|-force|up|down")) return false; return true;
+            case "ip": return ipReadOnly(w);
             case "mount": return w.length == 1;                                    /* mount alone lists; anything more mounts */
             case "date": for (int k = 1; k < w.length; k++) if (w[k].matches("-s|--set.*") || w[k].matches("[0-9].*")) return false; return true;
             case "dmesg": for (String x : w) if (x.matches("-[cCDEn].*|--(clear|read-clear|console-\\w*).*")) return false; return true;

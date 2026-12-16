@@ -62,7 +62,14 @@ ok(p.attrs["data-uefi-style"] === "neon" && p.props["--z"] === "0.85", "dark (ne
 ok((p.html().match(/class="tw-page"/g) || []).length === 1, "one page body");
 
 p.c.coreView("platform");
-ok(/Advanced Mode/.test(p.html()) && /data-tab-ui="exit"/.test(p.html()) && /Save &amp; Exit/.test(p.html()), "Advanced Mode: the tabs across the top, Save & Exit among them");
+ok(/Advanced Mode/.test(p.html()) && !/data-tab-ui="exit"/.test(p.html()) && /data-key="exit"><kbd>F10<\/kbd>Save &amp; Exit/.test(p.html()), "Advanced Mode: the tabs across the top have no Save & Exit; it is only the footer key (F10)");
+ok(["main", "device", "models", "health", "knowledge", "apps", "theme", "voice", "system"].every((id) => p.html().indexOf('data-tab-ui="' + id + '"') >= 0) && (p.html().match(/data-tab-ui="/g) || []).length === 9, "the nine grouped categories are the tabs");
+{ const e = page("?mock=1&ready=1"); e.c.coreMode("adv"); e.c.coreView("exit");
+  ok(!/role="tab"[^>]*class="on"/.test(e.html()) && /<b>Save &amp; Exit\.<\/b>/.test(e.html()), "on the Save & Exit page no category is lit and the footer names it"); }
+{ const sy = page("?mock=1&ready=1"); sy.c.coreMode("adv"); sy.c.coreView("security");
+  ok(/data-tab-ui="system"[^>]*class="on"/.test(sy.html()), "Security is inside the System category, which is lit");
+  sy.c.coreView("termux");
+  ok(/Termux setup/.test(sy.html()) && /data-termux-install="1"/.test(sy.html()) && /Linked-Termux controls/.test(sy.html()), "System > Termux draws: its setup rows, the install button and what Core does not expose yet"); }
 ok(/data-platsec="identity"/.test(p.html()) && /Device Identity/.test(p.html()) && /2\/3/.test(p.html()), "the Platform tab lists the profile's sections with how much is known");
 p.c.click("data-platsec", "gpu");
 ok(/<table class="u-tbl">/.test(p.html()) && /u-src shell">SHELL/.test(p.html()) && /u-src derived">DERIVED/.test(p.html()), "a section is a table, each value with where it came from");
@@ -265,10 +272,10 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   const ad = page("?mock=1&ready=1&audl=1");
   ad.c.coreView("aurora");
   await new Promise((r) => setTimeout(r, 30));
-  const got = Number((ad.html().match(/downloading (\d+) %/) || [])[1]);
+  const got = Number((ad.html().match(/downloading · (\d+) %/) || [])[1]);
   ok(got > 0, "Aurora's download shows the fraction Core published", ad.html().match(/Her voice[\s\S]{0,80}/));
   await new Promise((r) => setTimeout(r, 1100));
-  const next = Number((ad.html().match(/downloading (\d+) %/) || [])[1]);
+  const next = Number((ad.html().match(/downloading · (\d+) %/) || [])[1]);
   ok(next === got + 1, "the page keeps reading that download, so the fraction moves", got + " -> " + next);
   /* Setup's packages in plain words, with a mark each and the download apt measured */
   const su = page("?mock=1");
