@@ -45,7 +45,7 @@
             <data android:scheme="mailto"/>
         </intent>
     </queries>
-    <application android:allowBackup="true" android:dataExtractionRules="@xml/data_extraction_rules" android:enableOnBackInvokedCallback="true" android:extractNativeLibs="false" android:fullBackupContent="@xml/backup_rules" android:hardwareAccelerated="true" android:icon="@drawable/ic_launcher" android:label="Parallel" android:theme="@style/Meridian">
+    <application android:allowBackup="true" android:dataExtractionRules="@xml/data_extraction_rules" android:enableOnBackInvokedCallback="true" android:extractNativeLibs="false" android:fullBackupContent="@xml/backup_rules" android:hardwareAccelerated="true" android:icon="@drawable/ic_launcher" android:label="Parallel" android:networkSecurityConfig="@xml/network_security_config" android:theme="@style/Meridian" android:usesCleartextTraffic="false">
         <activity android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="true" android:hardwareAccelerated="true" android:launchMode="singleTop" android:name="com.meridian.shell.MainActivity" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
