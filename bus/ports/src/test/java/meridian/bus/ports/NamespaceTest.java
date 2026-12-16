@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.nio.charset.StandardCharsets;
 
 import org.junit.Test;
 
@@ -42,6 +43,30 @@ public class NamespaceTest {
             assertNull(n.call("get", "a", "x", null, null).get("v"));
             assertTrue(seen.contains("x=null") && seen.contains("z=3"));
             assertEquals("method", n.call("nope", "a", null, null, null).get("err"));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void sinceBudgetUsesSerializedUtf8Bytes() throws Exception {
+        try (PyDb db = new PyDb()) {
+            AtomicLong tick = new AtomicLong(100);
+            Namespace n = new Namespace(db, "data", tick::incrementAndGet, null, null);
+            String escaped = "\\".repeat(60000);
+            n.call("put", "logs", "a", escaped, null);
+            n.call("put", "logs", "b", escaped, null);
+            String payload = (String) n.call("since", "logs", "", null, null).get("v");
+            Map<String, Object> page = (Map<String, Object>) Json.parse(payload);
+            assertTrue(payload.getBytes(StandardCharsets.UTF_8).length <= Namespace.SINCE_BUDGET);
+            assertEquals(1, ((List<Object>) page.get("rows")).size());
+            assertEquals(true, page.get("more"));
+
+            n.call("put", "large", "oversize", "\\".repeat(Namespace.SINCE_BUDGET / 2 + 100), null);
+            String tooLarge = (String) n.call("since", "large", "", null, null).get("v");
+            Map<String, Object> refused = (Map<String, Object>) Json.parse(tooLarge);
+            assertEquals(0, ((List<Object>) refused.get("rows")).size());
+            assertEquals(false, refused.get("more"));
+            assertTrue(String.valueOf(refused.get("err")).contains("use get for key oversize"));
+            assertTrue(tooLarge.getBytes(StandardCharsets.UTF_8).length <= Namespace.SINCE_BUDGET);
         }
     }
 
