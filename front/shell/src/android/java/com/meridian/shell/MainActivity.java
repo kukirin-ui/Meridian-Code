@@ -140,7 +140,7 @@ public class MainActivity extends Activity {
     void pageBack() {
         if (page == null || !page.alive()) { moveTaskToBack(true); return; }
         web.evaluateJavascript("(function(){ try { return window.meridianBack ? String(window.meridianBack()) : 'false'; } catch (e) { return 'false'; } })()",
-            v -> { if (v == null || !v.contains("true")) moveTaskToBack(true); });
+            v -> { if (page == null || !page.alive()) return; if (v == null || !v.contains("true")) moveTaskToBack(true); });
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); linkedFrom(i); if (opener != null) opener.from(i); if (app != null) app.newIntent(this, i); }
