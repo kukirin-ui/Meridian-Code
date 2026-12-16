@@ -36,6 +36,7 @@ import org.json.JSONObject;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Hosts Core's page (assets/www/index.html). The page talks to Java only through MeridianCore.call (quick, answers at
@@ -46,6 +47,10 @@ public class CoreActivity extends Activity {
     private WebView web;
     private Opener opener;
     private RunNotice notice;
+    private PairNotify.Listener pairingListener;
+    private static final int MAX_BRIDGE_METHOD_CHARS = 128;
+    private static final int MAX_BRIDGE_ARGS_CHARS = 131_072;
+    private static final int MAX_BRIDGE_CALLBACK_CHARS = 64;
     /* UI bridge jobs must never queue behind upkeep: keepSearch may wait up to four minutes for Termux. */
     private final ExecutorService work = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-page"); t.setDaemon(true); return t; });
     private final ExecutorService maintenance = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-maintenance"); t.setDaemon(true); return t; });
@@ -67,8 +72,14 @@ public class CoreActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);       // until the stored data has moved off file:// (AssetOrigin)
+        s.setAllowFileAccess(true);       // local Core assets still use file:// (AssetOrigin)
         s.setAllowContentAccess(false);   // no arbitrary content:// files in the WebView
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSupportMultipleWindows(false);
+        s.setSafeBrowsingEnabled(true);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 return Crash.recover(view, detail);
@@ -117,6 +128,8 @@ public class CoreActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (PairNotify.listener == pairingListener) PairNotify.listener = null;
+        pairingListener = null;
         work.shutdownNow();
         maintenance.shutdownNow();
         healthState.shutdownNow();
@@ -143,7 +156,23 @@ public class CoreActivity extends Activity {
     static String no(String why) { try { return new JSONObject().put("ok", false).put("why", why).toString(); } catch (Exception e) { return "{\"ok\":false}"; } }
 
     /** the page's methods; long ones are only reached through start, on the worker */
+    static boolean validBridgeMethod(String method) {
+        return method != null && method.length() > 0 && method.length() <= MAX_BRIDGE_METHOD_CHARS
+            && method.matches("[A-Za-z][A-Za-z0-9_.-]*");
+    }
+
+    static boolean validBridgeArgs(String argsJson) {
+        return argsJson == null || argsJson.isEmpty() || argsJson.length() <= MAX_BRIDGE_ARGS_CHARS;
+    }
+
+    static boolean validBridgeCallback(String cb) {
+        return cb != null && cb.length() > 0 && cb.length() <= MAX_BRIDGE_CALLBACK_CHARS
+            && cb.matches("[A-Za-z0-9_]+");
+    }
+
     String answer(String method, String argsJson) {
+        if (!validBridgeMethod(method)) return no("invalid bridge method");
+        if (!validBridgeArgs(argsJson)) return no("bridge arguments are too large");
         final android.content.Context c = getApplicationContext();
         try {
             JSONObject a = argsJson == null || argsJson.isEmpty() ? new JSONObject() : new JSONObject(argsJson);
@@ -218,8 +247,11 @@ public class CoreActivity extends Activity {
                         runOnUiThread(() -> requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 41));
                         return no("Allow Meridian Core's notifications first: the pairing code is typed there. Then tap Pair again.");
                     }
-                    PairNotify.listener = (ok, d) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.corePaired&&corePaired(" + ok + "," + JSONObject.quote(d) + ")", null); });
+                    PairNotify.Listener listener = (ok, d) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.corePaired&&corePaired(" + ok + "," + JSONObject.quote(d) + ")", null); });
+                    pairingListener = listener;
+                    PairNotify.listener = listener;
                     String why = PairNotify.start(c);
+                    /* Keep the callback if Settings could not be opened: the owner can open it manually and still reply. */
                     return why.isEmpty() ? "{\"ok\":true}" : no(why);
                 }
                 case "elev.reconnect": com.meridian.core.elevation.Elevation.get(c).reconnect(); return "{\"ok\":true}";
@@ -276,7 +308,8 @@ public class CoreActivity extends Activity {
                 }
                 case "core.info": {
                     PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
-                    return new JSONObject().put("version", p.versionName).put("code", p.getLongVersionCode()).put("package", getPackageName())
+                    long versionCode = android.os.Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode;
+                    return new JSONObject().put("version", p.versionName).put("code", versionCode).put("package", getPackageName())
                         .put("upMs", SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()).put("memory", MemoryGovernor.describe()).put("battery", BatteryTemp.read(c)).put("wireErrors", new org.json.JSONArray(CoreApp.WIRE_ERRORS)).toString();
                 }
                 default: return no("Core has no method " + method);
@@ -284,31 +317,47 @@ public class CoreActivity extends Activity {
         } catch (Throwable t) { return no(String.valueOf(t.getMessage())); }
     }
 
+    private boolean closing() { return isFinishing() || isDestroyed(); }
+
     static boolean isLong(String m) { return "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m)
-        || "termux.connect".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
+        || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
 
     private final class Bridge {
+        private void deliver(final String cb, final String out) {
+            runOnUiThread(() -> {
+                if (web == null) return;
+                /* JSONObject.quote makes it a safe JS string (quotes, backslashes, newlines, U+2028/9). */
+                String q = JSONObject.quote(out).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+                web.evaluateJavascript("window['" + cb + "'] && window['" + cb + "'](" + q + ")", null);
+            });
+        }
+
         @JavascriptInterface public String call(String method, String argsJson) {
+            if (closing()) return no("Core is closing");
+            if (!validBridgeMethod(method)) return no("invalid bridge method");
+            if (!validBridgeArgs(argsJson)) return no("bridge arguments are too large");
             if (isLong(method)) return no(method + " runs with start");
             return answer(method, argsJson);
         }
 
         @JavascriptInterface public void start(final String method, final String argsJson, final String cb) {
-            if (cb == null || !cb.matches("[A-Za-z0-9_]+")) return;
+            if (closing()) return;
+            if (!validBridgeCallback(cb)) return;
+            if (!validBridgeMethod(method)) { deliver(cb, no("invalid bridge method")); return; }
+            if (!validBridgeArgs(argsJson)) { deliver(cb, no("bridge arguments are too large")); return; }
             Runnable job = () -> {
                 final String out = answer(method, argsJson);
-                runOnUiThread(() -> {
-                    if (web == null) return;
-                    /* JSONObject.quote makes it a safe JS string (quotes, backslashes, newlines, U+2028/9) */
-                    String q = JSONObject.quote(out).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
-                    web.evaluateJavascript("window['" + cb + "'] && window['" + cb + "'](" + q + ")", null);
-                });
+                deliver(cb, out);
             };
-            if ("setup.check".equals(method) || "setup.removeOld".equals(method)) setupState.execute(job);
-            else if ("ports.state".equals(method)) portState.execute(job);
-            else if ("health.state".equals(method)) healthState.execute(job);
-            else if ("elev.state".equals(method)) elevationState.execute(job);
-            else work.execute(job);
+            try {
+                if ("setup.check".equals(method) || "setup.removeOld".equals(method)) setupState.execute(job);
+                else if ("ports.state".equals(method)) portState.execute(job);
+                else if ("health.state".equals(method)) healthState.execute(job);
+                else if ("elev.state".equals(method)) elevationState.execute(job);
+                else work.execute(job);
+            } catch (RejectedExecutionException closing) {
+                deliver(cb, no("Core is closing"));
+            }
         }
     }
 }
