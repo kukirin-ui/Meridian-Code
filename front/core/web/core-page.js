@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, setupCheckBusy = false, setupCheckResult = null, setupCheckError = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -597,7 +597,21 @@
   function pkgMark(st, job) { return st === "ok" ? "installed" : st === "bad" ? "failed" : job ? "installing" : st === "old" ? "to update" : "to install"; }
   function drawSetup() {
     var s = call("setup.state", {});
-    if (!s || (!s.lines && !s.gate)) s = call("setup.check", {});
+    if (!s || (!s.lines && !s.gate)) {
+      if (setupCheckResult) s = setupCheckResult;
+      else {
+        if (!setupCheckBusy) {
+          setupCheckBusy = true;
+          start("setup.check", {}, function (r) {
+            setupCheckBusy = false;
+            setupCheckResult = r && (r.lines || r.gate) ? r : null;
+            setupCheckError = setupCheckResult ? "" : ((r && r.why) || "Termux did not return setup inventory");
+            if (panel === "setup") draw();
+          });
+        }
+        return TW().empty("Checking setup", setupCheckError || "Core is checking the Termux inventory.");
+      }
+    }
     if (!s) return disconnected();
     if (s.gate && s.gate.id) return gateRow(s.gate) + (s.why ? TW().stat(s.why, "bad") : "") + (note ? TW().pre(note) : "");
     var groups = { termux: [], pkg: [], model: [], bin: [], search: [], other: [] };
@@ -1059,7 +1073,18 @@
     }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: at("data-remove") }); draw(); return; }
-    if (b.hasAttribute("data-check")) { note = ""; call("setup.check", {}); draw(); return; }
+    if (b.hasAttribute("data-check")) {
+      if (setupCheckBusy) return;
+      setupCheckBusy = true; setupCheckResult = null; setupCheckError = ""; note = "Checking Termux inventory…"; draw();
+      start("setup.check", {}, function (r) {
+        setupCheckBusy = false;
+        setupCheckResult = r && (r.lines || r.gate) ? r : null;
+        setupCheckError = setupCheckResult ? "" : ((r && r.why) || "Termux did not return setup inventory");
+        note = setupCheckResult ? "" : setupCheckError;
+        draw();
+      });
+      return;
+    }
     if (b.hasAttribute("data-termux-connect")) {
       if (termuxConnectBusy) return;
       termuxConnectBusy = true; termuxConnectWhy = ""; termuxConnected = null; draw();
