@@ -7,17 +7,17 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + x : "")); if (!c) fails++; };
 const a = K.app("chat");
 const source = fs.readFileSync(path.join(__dirname, "..", "..", "..", "agent", "turn", "web", "chat-agent-turn.js"), "utf8");
-ok(/catch\s*\(error\)\s*\{\s*recoverTurnFailure\(error, mediaRoom\);\s*\}\s*finally/.test(source),
+ok(/catch\s*\(error\)\s*\{\s*recoverTurnFailure\(error, mediaRoom, turnAttachments, turnUserSaved\);\s*\}\s*finally/.test(source),
   "sendMessage catches rejected async stages before its media-finally block");
 a.run("window.__guardStops = 0; window.__cleared = []; window.__painted = 0;"
   + "MeridianPage.stub('chat.phonepage', { guardStop: function () { window.__guardStops++; } });"
   + "clearInterval = function (id) { window.__cleared.push(id); };"
   + "paint = function () { window.__painted++; };"
-  + "window.__room = { id: 'failure-room', updated: 0, messages: [{ role: 'user', content: 'test' }] };"
+  + "window.__room = { id: 'failure-room', updated: 0, messages: [{ role: 'user', content: 'test' }] }; pendingAtt = []; draft = 'kept draft'; window.__toasts = []; toast = function (m) { window.__toasts.push(m); };"
   + "busy = true; live = { id: 'job-1', text: 'partial', status: 'answering' };"
   + "turnPayload = { text: 'private context', images: [] }; webBusy = true;"
   + "turnTimer = 71; turnStart = 100; meAuto = 'pending'; buildAsk = 'pending';");
-a.run("recoverTurnFailure(new Error('provider secret / raw bridge detail'), window.__room);");
+a.run("recoverTurnFailure(new Error('provider secret / raw bridge detail'), window.__room, [], true);");
 ok(a.run("busy === false && live === null && turnPayload === null && webBusy === false"),
   "a rejected turn releases busy/live/payload/web state");
 ok(a.run("turnTimer === 0 && turnStart === 0 && window.__cleared.indexOf(71) >= 0"),
@@ -30,8 +30,17 @@ ok(a.run("window.__room.messages[1].content === 'This turn could not finish. Ple
 ok(a.run("window.__room.messages[1].content.indexOf('provider secret') < 0 && window.__painted > 0"),
   "internal exception text stays out of the transcript and the page repaints");
 a.run("window.__room.messages.push({ role: 'assistant', content: 'answer already saved' }); var __before = window.__room.messages.length;"
-  + "recoverTurnFailure(new Error('late optional failure'), window.__room);");
+  + "recoverTurnFailure(new Error('late optional failure'), window.__room, [], true);");
 ok(a.run("window.__room.messages.length === __before"),
   "a late failure does not append a duplicate error after an answer was saved");
+a.run("pendingAtt = []; busy = true; turnPayload = { text: 'partial' }; turnTimer = 72; turnStart = 200;"
+  + "window.__retryAtt = [{ id: 'att-1', name: 'notes.txt' }, { id: 'att-2', name: 'photo.jpg' }];"
+  + "recoverTurnFailure(new Error('attachment read failed'), window.__room, window.__retryAtt, false);");
+ok(a.run("pendingAtt.length === 2 && pendingAtt[0].id === 'att-1' && pendingAtt[1].id === 'att-2'"),
+  "attachments are restored when setup fails before the user message is saved");
+ok(a.run("draft === 'kept draft' && /ready to retry/.test(window.__toasts.join('|'))"),
+  "the unsent draft is preserved and the owner is told it can be retried");
+ok(a.run("window.__room.messages.length === 3 && window.__room.messages[2].content === 'answer already saved'"),
+  "a pre-send setup failure does not append a misleading transcript turn");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
