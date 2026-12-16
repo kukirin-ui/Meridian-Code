@@ -3036,13 +3036,18 @@ function benchCanonical(o) {
 function benchProbeSnap() {
   /* Use live(): Core's fresh tlm.phone reading wins; PhoneRead is fallback only when Core is absent/stale. */
   const p = live() || {};
-  let temp = 0, n = 0, clock = 0, cn = 0;
-  (p.zones || []).forEach(function (z) { const t = Number(z.temp); if (Number.isFinite(t) && t > 0) { temp += t; n++; } });
-  (p.clocks || p.coresLive || []).forEach(function (c) {
+  let temp = null, clock = 0, cn = 0;
+  /* Guard against the hottest reported zone; averaging zones can hide a single hot component. */
+  (p.zones || []).forEach(function (z) {
+    const t = Number(z.temp);
+    if (Number.isFinite(t) && t > 0) temp = temp == null ? t : Math.max(temp, t);
+  });
+  const clocks = p.clocks && p.clocks.length ? p.clocks : (p.coresLive || []);
+  clocks.forEach(function (c) {
     const hz = Number(c.hz || c.cur || c);
     if (hz > 1000) { clock += hz / 1000; cn++; } else if (hz > 0) { clock += hz; cn++; }
   });
-  return { temp: n ? temp / n : null, clock: cn ? clock / cn : null, heat: p };
+  return { temp: temp, clock: cn ? clock / cn : null, heat: p };
 }
 function benchHeatStop(snap) {
   const lim = heatLimit();
