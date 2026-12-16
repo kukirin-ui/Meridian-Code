@@ -804,7 +804,7 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
   try {
     if (userSaved && room && Array.isArray(room.messages)) {
       const last = room.messages[room.messages.length - 1];
-      if (!last || last.role !== "assistant") {
+      if (!last || last.role !== "assistant" || last.tool) {
         room.messages.push({ role: "assistant", content: "This turn could not finish. Please try again.", ts: Date.now(), seat: "Meridian" });
       }
       room.updated = Date.now();
