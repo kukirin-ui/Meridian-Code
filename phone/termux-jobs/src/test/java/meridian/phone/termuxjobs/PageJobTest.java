@@ -160,4 +160,16 @@ public final class PageJobTest {
         assertFalse(PageJob.validOwner("x".repeat(49)));
     }
 
+    @Test public void cancelledOneSlotWaitsForKillGraceBeforeReuse() {
+        PageJob j = new PageJob();
+        int generation = j.begin("lab-kit");
+        j.busy = true;
+        assertTrue(j.stopped(generation, "lab-kit"));
+        long stoppedAt = j.stoppedAtMs();
+        assertFalse(j.releaseIfReady(stoppedAt + 1499L));
+        assertTrue(j.busy);
+        assertTrue(j.releaseIfReady(stoppedAt + 1500L));
+        assertFalse(j.busy);
+    }
+
 }
