@@ -3253,7 +3253,7 @@ async function benchExport(r) {
   ctx.fillStyle = "#0a0a0c"; ctx.fillRect(0, 0, c.width, c.height);
   ctx.strokeStyle = "#e11d8f"; ctx.lineWidth = 2; ctx.strokeRect(24, 24, c.width - 48, c.height - 48);
   ctx.fillStyle = "#e11d8f"; ctx.font = "bold 28px sans-serif";
-  ctx.fillText("Meridian Gaming · " + r.kind, 48, 80);
+  ctx.fillText("Meridian Gaming · " + benchKindLabel(r.kind), 48, 80);
   ctx.fillStyle = "#f2f3f5"; ctx.font = "bold 64px sans-serif";
   ctx.fillText(String(r.score), 48, 160);
   ctx.font = "18px sans-serif"; ctx.fillStyle = "#b0b4c0";
@@ -3424,6 +3424,7 @@ function render() {
   const savedMain = same && main ? main.scrollTop : 0;
   window.__place = place;
   const pageBody = (map[view] || homePage)();
+  if (bench.running && !(view === "tools" && more === "bench" && openCmd === "")) stopBenchForBackground();
   if (!(view === "tools" && more === "helper") && window.GHelper && GHelper.unbind) GHelper.unbind();
   const readings = /<button\b/i.test(pageBody) ? "" : " readings";
   // Meridian Core card: FPS, game mode and force stop work best through Core. Shown only on Home and

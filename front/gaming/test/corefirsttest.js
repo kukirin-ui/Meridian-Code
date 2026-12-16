@@ -91,5 +91,10 @@ ok(/"bnGpu":"WebGL FPS"/.test(gamingPage) && /WebGL FPS is not a native GPU comp
   "the GPU benchmark identifies the WebView WebGL FPS measurement honestly");
 ok(/if \(!held\) \{ pushCpu\(p\); pushGpu\(p\); \}/.test(gamingPage),
   "Hold freezes both CPU and GPU history graphs");
+
+ok(gamingPage.includes('if (bench.running && !(view === "tools" && more === "bench" && openCmd === "")) stopBenchForBackground();'),
+  "leaving the Benchmark route aborts active benchmark work");
+ok(gamingPage.includes('ctx.fillText("Meridian Gaming · " + benchKindLabel(r.kind), 48, 80);'),
+  "benchmark exports use the same truthful measurement label as the UI");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
