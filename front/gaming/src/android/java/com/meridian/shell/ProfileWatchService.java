@@ -231,16 +231,25 @@ public final class ProfileWatchService extends Service {
                 prev.put("dndSet", true);
                 prefs().edit().putString(KEY_PREV, prev.toString()).apply();
             }
-            if (Build.VERSION.SDK_INT >= 31 && ShellRun.ready() && PKG.matcher(pkg).matches()) {
+            if (Build.VERSION.SDK_INT >= 31 && ShellRun.ready() && PKG.matcher(pkg).matches()
+                    && !prev.optBoolean("gameModeSet", false)) {
                 String listed = ShellRun.run(3, "game.modes", new String[] { pkg }, "cmd game list-modes " + pkg);
                 if (listed != null && listed.length() > 0
                         && !listed.toLowerCase().contains("unknown command")
                         && !listed.toLowerCase().contains("not found")
                         && !listed.contains("Error:")) {
-                    String set = ShellRun.run(3, "game.set", new String[] { pkg, "2" }, "cmd game mode 2 " + pkg);
-                    if (set != null && !set.toLowerCase().contains("unknown") && !set.toLowerCase().contains("error")) {
-                        prev.put("gameModeSet", true);
+                    String previousMode = GameModeSnapshot.currentMode(listed);
+                    if (previousMode.length() > 0) {
+                        prev.put("gameMode", previousMode);
                         prefs().edit().putString(KEY_PREV, prev.toString()).apply();
+                        String set = ShellRun.run(3, "game.set", new String[] { pkg, "2" }, "cmd game mode 2 " + pkg);
+                        if (set != null && !set.toLowerCase().contains("unknown") && !set.toLowerCase().contains("error")) {
+                            prev.put("gameModeSet", true);
+                            prefs().edit().putString(KEY_PREV, prev.toString()).apply();
+                        } else {
+                            prev.remove("gameMode");
+                            prefs().edit().putString(KEY_PREV, prev.toString()).apply();
+                        }
                     }
                 }
             }
@@ -292,7 +301,9 @@ public final class ProfileWatchService extends Service {
             }
             if (restoreDnd) nm.setInterruptionFilter(prev.optInt("dnd", 1));
             if (restoreGameMode) {
-                String result = ShellRun.run(3, "game.set", new String[] { active, "1" }, "cmd game mode 1 ".concat(active));
+                String previousMode = GameModeSnapshot.restoreMode(prev.optString("gameMode", "standard"));
+                String result = ShellRun.run(3, "game.set", new String[] { active, previousMode },
+                    "cmd game mode ".concat(previousMode).concat(" ").concat(active));
                 if (result == null || result.toLowerCase().contains("unknown") || result.toLowerCase().contains("error")
                         || result.toLowerCase().contains("not found")) return false;
             }
