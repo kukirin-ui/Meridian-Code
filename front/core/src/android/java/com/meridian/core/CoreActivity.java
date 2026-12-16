@@ -320,7 +320,7 @@ public class CoreActivity extends Activity {
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
     static boolean isLong(String m) { return "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m)
-        || "termux.connect".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
+        || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
 
     private final class Bridge {
         private void deliver(final String cb, final String out) {
