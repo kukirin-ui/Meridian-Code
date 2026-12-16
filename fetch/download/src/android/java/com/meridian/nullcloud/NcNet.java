@@ -99,10 +99,7 @@ final class NcNet {
         return cap;
     }
 
-    /** True when every address the host resolves to is on the public internet: not this phone, the local network, a
-        link-local or private range (IPv4 10/8, 172.16/12, 192.168/16, 169.254/16; IPv6 fc00::/7, fe80::/10), any-local or
-        multicast. IPv4-mapped IPv6 and numeric forms resolve to their IPv4 address and are judged by it. A host that does
-        not resolve is not public. Used by NcStudio too. */
+    /** True only when every DNS result is globally routable. Resolution is repeated and pinned for each request. */
     static boolean publicHost(String host) {
         try { PinnedProxy.resolvePublic(host); return true; }
         catch (Throwable t) { return false; }
