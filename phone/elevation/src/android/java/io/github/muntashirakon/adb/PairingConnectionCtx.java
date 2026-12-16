@@ -128,7 +128,10 @@ public final class PairingConnectionCtx implements Closeable {
     private void setupTlsConnection() throws IOException {
         Socket socket = new Socket();
         synchronized (mCloseLock) {
-            if (mClosed) throw new IOException("Pairing cancelled.");
+            if (mClosed) {
+                closeQuietly(socket);
+                throw new IOException("Pairing cancelled.");
+            }
             mSocket = socket;
         }
         socket.connect(new InetSocketAddress(mHost, mPort), 15_000);
