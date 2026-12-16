@@ -798,8 +798,11 @@ function finishStoppedTurn(room, attachments, userSaved) {
   if (!userStop) return false;
   if (Array.isArray(attachments) && attachments.length && !userSaved) {
     try {
-      const have = new Set((pendingAtt || []).map(function (a) { return a && a.id; }));
-      attachments.forEach(function (a) { if (a && !have.has(a.id)) { pendingAtt.push(a); have.add(a.id); } });
+      const restored = [], seen = new Set();
+      attachments.concat(pendingAtt || []).forEach(function (a) {
+        if (a && !seen.has(a.id)) { restored.push(a); seen.add(a.id); }
+      });
+      pendingAtt = restored;   /* original send order first; files added while stopping follow */
     } catch (e) {}
   }
   try {
@@ -843,8 +846,11 @@ function finishStoppedTurn(room, attachments, userSaved) {
 function recoverTurnFailure(error, room, attachments, userSaved) {
   if (Array.isArray(attachments) && attachments.length && !userSaved) {
     try {
-      const have = new Set((pendingAtt || []).map(function (a) { return a && a.id; }));
-      attachments.forEach(function (a) { if (a && !have.has(a.id)) { pendingAtt.push(a); have.add(a.id); } });
+      const restored = [], seen = new Set();
+      attachments.concat(pendingAtt || []).forEach(function (a) {
+        if (a && !seen.has(a.id)) { restored.push(a); seen.add(a.id); }
+      });
+      pendingAtt = restored;   /* original send order first; files added while stopping follow */
     } catch (e) {}
   }
   try {
@@ -871,7 +877,6 @@ function recoverTurnFailure(error, room, attachments, userSaved) {
   turnLine2 = null;
   turnRoute = null;
   turnSteps = [];
-  turnStart = 0;
   meshTurnLevel = 0;
   pendingFacts = "";
   userStop = false;
