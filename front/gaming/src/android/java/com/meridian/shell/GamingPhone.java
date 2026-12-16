@@ -73,6 +73,8 @@ public final class GamingPhone {
         if (!stopped.compareAndSet(false, true)) return;
         stopSpeed();
         bench.abort.set(true);
+        bench.result = null;
+        bench.status = "aborted";
         Thread bw = benchWorker;
         if (bw != null) bw.interrupt();
         Thread sw = saveWorker;
@@ -336,6 +338,8 @@ public final class GamingPhone {
 
     @JavascriptInterface public void benchNativeAbort() {
         bench.abort.set(true);
+        bench.result = null;
+        bench.status = "aborted";
         Thread worker = benchWorker;
         if (worker != null) worker.interrupt();
     }
