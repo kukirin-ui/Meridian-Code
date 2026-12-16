@@ -10,7 +10,7 @@ Meridian Gaming is the gaming dashboard loaded from `front/gaming/web/index.html
 ## Android behavior
 
 - `GamingShell` attaches `GamingPhone` and `GameScan` to the shared WebView.
-- `GameScan` lists launcher-visible activities and labels Android's game category/flag when the package metadata provides it. This is not a complete list of every installed package or proof that an app is currently running.
+- `GameScan` lists launcher-visible activities and labels Android's game category/flag when package metadata provides it. This is not a complete list of every installed package or proof that an app is currently running.
 - The standalone watcher uses `UsageStatsManager` activity events. It rebuilds active activity state on startup, then consumes incremental events; a resumed activity remains active until its matching pause/stop event rather than expiring after 60 seconds. A null UsageStats result is treated as unknown, not as evidence that no game is active. Usage Access is required.
 - The standalone watcher is on-demand and uses a foreground service. Display changes require Modify System Settings; DND and overlay behavior require their respective access. If restoration cannot complete, the saved owner-settings snapshot is retained rather than overwritten.
 - When Core is connected, Core's `GameWatch` is the only profile watcher. Gaming's page turns off its standalone watcher; the regression test checks this ownership boundary.
@@ -18,8 +18,10 @@ Meridian Gaming is the gaming dashboard loaded from `front/gaming/web/index.html
 
 ## Measurement boundaries
 
-- `hardware/profiles` can apply an FPS cap as a profile setting. That is a requested cap, not a measured live FPS value.
-- The inspected Gaming Android bridge and profile integration do not expose a measured FPS sampler. Do not label the cap or a heuristic as measured FPS.
+- The shared `hardware/game-bubble` service attempts live frame-rate measurement using `dumpsys gfxinfo framestats`, a `gfxinfo` text fallback, and SurfaceFlinger time statistics. It needs the Core/Shizuku/root shell path. Its current parsers have unresolved correctness issues recorded in `INTEGRATION_DEBT.md`; do not present its numeric output as device-validated FPS until those are fixed and tested.
+- Without the privileged shell path, the bubble reports `Display Hz`. This is the display refresh rate, not game FPS.
+- Core's `hardware/profiles/GamePosture` flight recorder separately captures per-layer SurfaceFlinger frame timestamps when the target layer is found. That is frame-time evidence, not an FPS cap.
+- `hardware/profiles` can apply an FPS cap as a profile setting. A requested cap is not a measured live FPS value.
 - The speed test is an external Cloudflare transfer test, not offline phone telemetry. Gaming suppresses stale results after cancellation, but the shared HTTP worker cannot yet be forcibly disconnected; see `INTEGRATION_DEBT.md`.
 
 Package: `com.meridian.shell.gaming`. Version code: 52 (above the legacy app's 51).
