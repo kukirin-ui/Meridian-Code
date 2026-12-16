@@ -253,6 +253,29 @@ public final class MeridianSetup {
         publish(c);
     }
 
+    /** A real, bounded RUN_COMMAND handshake. Installation or permission alone never counts as connected. */
+    public static JSONObject connectionCheck(Context c) {
+        JSONObject out = new JSONObject();
+        try {
+            if (!has(c, "com.termux")) return out.put("ok", false).put("connected", false).put("why", "Termux is not installed");
+            if (!permitted(c)) return out.put("ok", false).put("connected", false).put("why", "Allow Core to run commands in Termux first");
+            JSONObject probe = jobDoc(c, "termux-connect-", "echo MERIDIAN_OK", 45_000, false);
+            String heard = probe.optString("text") + "\n" + probe.optString("err");
+            boolean connected = probe.optString("text").contains("MERIDIAN_OK");
+            if ("external".equals(PageJob.refusalKind(heard))) {
+                prefs(c).edit().putBoolean("externalApps", false).apply();
+                return out.put("ok", false).put("connected", false).put("why", "Enable allow-external-apps in Termux, then reconnect");
+            }
+            if (connected) prefs(c).edit().putBoolean("externalApps", true).apply();
+            return out.put("ok", connected).put("connected", connected)
+                .put("why", connected ? "" : (probe.optString("err").isEmpty() ? "Termux did not answer the connection check" : probe.optString("err")))
+                .put("checkedAt", System.currentTimeMillis());
+        } catch (Exception e) {
+            try { return out.put("ok", false).put("connected", false).put("why", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()); }
+            catch (Exception ignored) { return out; }
+        }
+    }
+
     /** the page's setup.check: the last inventory, refreshed unless a setup is already running */
     public static JSONObject check(Context c) {
         if (running) return stateJson(c);

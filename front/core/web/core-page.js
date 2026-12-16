@@ -635,26 +635,31 @@
     if (job && !watch) watchSetup();
     return h;
   }
-  /* Termux is shown separately from ADB wireless debugging. This page only exposes the Termux setup/status
-     methods already owned by Core; it does not pretend ADB pairing is a Termux connection. */
+  /* Termux command access is verified through the existing RUN_COMMAND job probe.
+     This is a request/handshake channel, not a persistent socket; ADB remains separate. */
+  var termuxConnectBusy = false, termuxConnected = null, termuxCheckedAt = 0, termuxConnectWhy = "";
   function drawTermux() {
     if (!bridge()) return disconnected();
     var s = call("setup.state", {});
-    if (!s || (!s.lines && !s.gate)) s = call("setup.check", {});
+    if (!s || (!s.lines && !s.gate)) s = call("setup.state", {});
     if (!s) return TW().empty("No answer", "Core did not return Termux setup state.");
     var lines = (s.lines || []).filter(function (it) {
       return kindOf(it.id) === "termux" || it.id === "termux:api";
     });
-    var h = box("Termux setup",
-      '<div class="u-note">Core exposes Termux installation and setup checks here. Core\'s worker can run Termux jobs submitted by suite apps, but this page does not yet expose the linked-Termux handshake or job controls. Wireless debugging under Security is a separate ADB connection.</div>'
-      + TW().acts('<button type="button" class="tw-b pri" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>' + (tx.busy ? "Setting up…" : "Set up / check Termux") + '</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>'));
+    var status = termuxConnectBusy ? "CONNECTING" : termuxConnected === true ? "CONNECTED" : termuxConnected === false ? "DISCONNECTED" : "NOT CHECKED";
+    var tone = termuxConnectBusy ? "busy" : termuxConnected === true ? "ok" : termuxConnected === false ? "bad" : "";
+    var h = box("Termux connection",
+      TW().stat(status + (termuxCheckedAt ? " · checked " + new Date(termuxCheckedAt).toLocaleTimeString() : ""), tone)
+      + (termuxConnectWhy ? TW().stat(termuxConnectWhy, "bad") : "")
+      + TW().acts('<button type="button" class="tw-b pri" data-termux-connect="1"' + (termuxConnectBusy ? " disabled" : "") + '>' + (termuxConnectBusy ? "Connecting…" : termuxConnected ? "Reconnect Termux" : "Connect Termux") + '</button><button type="button" class="tw-b" data-termux-install="1"' + (tx.busy ? " disabled" : "") + '>Set up / check Termux</button><button type="button" class="tw-b" data-go="setup">Open full Setup</button>')
+      + '<div class="u-note">Connection is verified by a real Termux command through Core’s existing RUN_COMMAND worker. It is not a permanent socket. ADB wireless debugging is separate under Security.</div>');
     if (s.gate && s.gate.id && (s.gate.id.indexOf("termux") === 0 || s.gate.id === "permission")) {
       h += gateRow(s.gate);
       if (s.why) h += TW().stat(s.why, "bad");
       return h + (note ? TW().pre(note) : "");
     }
     if (!lines.length) {
-      h += TW().empty("No Termux status rows", "Run Set up / check Termux or open full Setup to refresh Core's inventory.");
+      h += TW().empty("No Termux status rows", "Run setup to refresh the Termux inventory.");
     } else {
       h += box("Termux components", lines.map(function (it) {
         var label = it.words || it.id;
@@ -663,7 +668,16 @@
         return TW().row(label, state, acts);
       }).join(""));
     }
-    h += box("Connection status", kv([["Termux installer", "Available"], ["Suite Termux job worker", "Core service"], ["Linked-Termux controls", "Not exposed in Core yet"], ["ADB wireless debugging", "Separate · Security"]]));
+    h += box("Connection capabilities", kv([["Termux app", lines.some(function (it) { return it.id === "termux"; }) ? "Installed" : "Not confirmed"], ["Termux:API", lines.some(function (it) { return it.id === "termux:api"; }) ? "Inventory available" : "Not confirmed"], ["Core job worker", "Available"], ["ADB wireless debugging", "Separate · Security"]]));
+    if ( (termuxConnected === null) && !termuxConnectBusy) {
+      termuxConnectBusy = true;
+      start("termux.connect", {}, function (r) {
+        termuxConnectBusy = false; termuxCheckedAt = Date.now();
+        termuxConnected = !!(r && r.ok && r.connected);
+        termuxConnectWhy = termuxConnected ? "" : ((r && r.why) || "Termux did not confirm the connection.");
+        draw();
+      });
+    }
     if (note) h += TW().pre(note);
     return h;
   }
@@ -1035,6 +1049,18 @@
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: at("data-remove") }); draw(); return; }
     if (b.hasAttribute("data-check")) { note = ""; call("setup.check", {}); draw(); return; }
+    if (b.hasAttribute("data-termux-connect")) {
+      if (termuxConnectBusy) return;
+      termuxConnectBusy = true; termuxConnectWhy = ""; termuxConnected = null; draw();
+      start("termux.connect", {}, function (r) {
+        termuxConnectBusy = false; termuxCheckedAt = Date.now();
+        termuxConnected = !!(r && r.ok && r.connected);
+        termuxConnectWhy = termuxConnected ? "" : ((r && r.why) || "Termux did not confirm the connection.");
+        note = termuxConnected ? "Termux connection verified." : termuxConnectWhy;
+        draw();
+      });
+      return;
+    }
     if (b.hasAttribute("data-termux-install")) { if (!tx.busy) termuxInstall(); return; }
     if (b.hasAttribute("data-permit")) { call("setup.permit", {}); watchSetup(); return; }
     if (b.hasAttribute("data-copy")) {
