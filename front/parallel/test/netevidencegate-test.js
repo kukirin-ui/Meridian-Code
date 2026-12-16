@@ -20,8 +20,9 @@ assert.ok(/connect\.start\("meridian-netevidence-tcp", false\)/.test(net), "the 
 assert.ok(/if \(a != null\) a\.join/.test(net), "a busy DNS gate is represented without joining a nonexistent thread");
 
 const javacProbe = cp.spawnSync("javac", ["-version"], { encoding: "utf8" });
-if (javacProbe.error || javacProbe.status !== 0) {
-  console.log("SKIP SingleFlightGateTest (javac unavailable)");
+const javaProbe = cp.spawnSync("java", ["-version"], { encoding: "utf8" });
+if (javacProbe.error || javacProbe.status !== 0 || javaProbe.error || javaProbe.status !== 0) {
+  console.log("SKIP SingleFlightGateTest (JDK unavailable)");
   process.exit(0);
 }
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "parallel-dns-gate-"));
