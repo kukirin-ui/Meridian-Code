@@ -25,11 +25,11 @@
 6. Core gives MANAGE_VIRTUAL_MACHINE and USE_CUSTOM_VIRTUAL_MACHINE only to Parallel and only when Parallel itself asks
    (typed operations vm.grant and vm.revoke, fixed text, no argument).  
    Checked by: gradle :phone:elevation:test (OpsTest onlyParallelIsGivenItsTwoVmPermissions)
-
 7. SurfaceFlinger timestats capture is exposed only through fixed no-argument enable/dump/disable operations; no caller-supplied command or flags.  
-   Checked by: `ScriptsTest` catalog completeness, exact command text and `sh -n` validation.
-
-8. Pairing is one-shot and cancellable: cancellation must invalidate queued attempts, stop discovery (which releases the shared mDNS multicast lock), close the active pairing socket and never call success after cancellation.  
-   Checked by: `pairing-lifecycle-test.js` source contracts; device pairing test remains required.
+   Checked by: ScriptsTest catalog completeness, exact command text and sh -n validation.
+8. Pairing is one-shot and cancellable: cancellation invalidates queued attempts, stops discovery, closes the active pairing socket and never calls success after cancellation.  
+   Checked by: pairing-lifecycle-test.js; device pairing test remains required.
 9. Every SPAKE2/native and TLS pairing secret has one owner and a cleanup path on success, failure and cancellation; JNI temporary buffers are cleansed before return.  
-   Checked by: `pairing-lifecycle-test.js`; `gradle :phone:elevation:test` and native build/device pairing are still required.
+   Checked by: pairing-lifecycle-test.js; Gradle/native build and device pairing remain required.
+10. Binder caller identity is accepted only when Android resolves the calling UID to exactly one package. Shared/ambiguous UIDs fail closed; never authorize using packagesForUid()[0].  
+    Checked by: CallerIdentityTest (null, empty, blank and multi-package cases).
