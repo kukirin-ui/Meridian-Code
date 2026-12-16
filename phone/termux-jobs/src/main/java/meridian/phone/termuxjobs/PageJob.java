@@ -187,7 +187,12 @@ public final class PageJob {
     public static final String MISSING = "Termux is not installed";
 
     /** cancelJob: the script that stops the job's process and its children (sent in the background) */
-    public static final String KILL = "p=$(cat \"$HOME/.meridian/pid\" 2>/dev/null) || exit 0; [ -n \"$p\" ] || exit 0; for d in /proc/[0-9]*; do pp=$(awk '/^PPid:/{print $2}' \"$d/status\" 2>/dev/null) || continue; [ \"$pp\" = \"$p\" ] && kill -TERM \"$(basename \"$d\")\" 2>/dev/null; done; kill -TERM \"$p\" 2>/dev/null; sleep 1; kill -KILL \"$p\" 2>/dev/null; exit 0";
+    public static final String KILL =
+        "p=$(cat \"$HOME/.meridian/pid\" 2>/dev/null) || exit 0; case \"$p\" in ''|*[!0-9]*) exit 0;; esac; "
+        + "line=$(tr '\\000' ' ' < \"/proc/$p/cmdline\" 2>/dev/null) || exit 0; case \"$line\" in *\"$HOME/.meridian/cmd.sh\"*) ;; *) exit 0;; esac; "
+        + "collect_tree() { parent=$1; for d in /proc/[0-9]*; do pid=\${d##*/}; [ \"$pid\" = \"$p\" ] && continue; pp=$(awk '/^PPid:/{print $2}' \"$d/status\" 2>/dev/null) || continue; [ \"$pp\" = \"$parent\" ] || continue; collect_tree \"$pid\"; printf '%s\\n' \"$pid\"; done; }; "
+        + "desc=$(collect_tree \"$p\"); for child in $desc; do kill -TERM \"$child\" 2>/dev/null; done; kill -TERM \"$p\" 2>/dev/null; sleep 1; "
+        + "for child in $desc; do kill -KILL \"$child\" 2>/dev/null; done; kill -KILL \"$p\" 2>/dev/null; exit 0";
 
     /** termuxCheck: the command whose answer proves the link */
     public static final String PING = "echo meridian-link-ok";
