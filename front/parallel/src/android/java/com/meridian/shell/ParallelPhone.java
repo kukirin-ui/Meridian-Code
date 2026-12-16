@@ -1,6 +1,11 @@
 package com.meridian.shell;
 
 import android.app.Activity;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.pdf.PdfDocument;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -20,7 +25,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileReader;
 import java.io.InputStream;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -394,7 +398,7 @@ public final class ParallelPhone {
         } catch (Exception e) { return ""; }
     }
 
-    /** Render the report data with readable line spacing and Windows-1252 text for Croatian labels. */
+    /** Render a paginated Unicode PDF using Android's system font and text layout. */
     static byte[] pdf(String raw) {
         String title = "report";
         List<String> lines = new ArrayList<>();
@@ -424,59 +428,74 @@ public final class ParallelPhone {
             addPdfLines(lines, raw == null ? "" : raw);
         }
         if (lines.isEmpty()) addPdfLines(lines, title);
-        if (lines.size() > 45) {
-            lines = new ArrayList<>(lines.subList(0, 44));
+        if (lines.size() > 500) {
+            lines = new ArrayList<>(lines.subList(0, 499));
             lines.add("[Content truncated]");
         }
 
-        StringBuilder stream = new StringBuilder("BT /F1 11 Tf 72 750 Td 14 TL\n");
-        for (String line : lines) stream.append('(').append(pdfEscape(line)).append(") Tj T*\n");
-        stream.append("ET");
-        byte[] content = stream.toString().getBytes(Charset.forName("windows-1252"));
-
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        long[] offsets = new long[6];
-        pdfAscii(out, "%PDF-1.4\n% Meridian Parallel report\n");
-        offsets[1] = out.size();
-        pdfAscii(out, "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n");
-        offsets[2] = out.size();
-        pdfAscii(out, "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n");
-        offsets[3] = out.size();
-        pdfAscii(out, "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n");
-        offsets[4] = out.size();
-        pdfAscii(out, "4 0 obj << /Length " + content.length + " >> stream\n");
-        out.write(content, 0, content.length);
-        pdfAscii(out, "\nendstream endobj\n");
-        offsets[5] = out.size();
-        pdfAscii(out, "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n");
-        long xref = out.size();
-        pdfAscii(out, "xref\n0 6\n0000000000 65535 f \n");
-        for (int i = 1; i <= 5; i++)
-            pdfAscii(out, String.format(java.util.Locale.ROOT, "%010d 00000 n \n", offsets[i]));
-        pdfAscii(out, "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
-        return out.toByteArray();
+        PdfDocument document = new PdfDocument();
+        try {
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setColor(Color.BLACK);
+            paint.setTextSize(11f);
+            paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            PdfDocument.Page page = null;
+            Canvas canvas = null;
+            int pageNumber = 0;
+            float y = 52f;
+            for (String source : lines) {
+                if (source.isEmpty()) {
+                    if (page == null || y > 748f) {
+                        if (page != null) document.finishPage(page);
+                        page = document.startPage(new PdfDocument.PageInfo.Builder(612, 792, ++pageNumber).create());
+                        canvas = page.getCanvas();
+                        y = 52f;
+                    }
+                    y += 14f;
+                    continue;
+                }
+                String rest = source;
+                while (!rest.isEmpty()) {
+                    if (page == null || y > 748f) {
+                        if (page != null) document.finishPage(page);
+                        page = document.startPage(new PdfDocument.PageInfo.Builder(612, 792, ++pageNumber).create());
+                        canvas = page.getCanvas();
+                        y = 52f;
+                    }
+                    int count = paint.breakText(rest, true, 516f, null);
+                    if (count <= 0) count = 1;
+                    canvas.drawText(rest.substring(0, count), 48f, y, paint);
+                    rest = rest.substring(count).replaceFirst("^\\s+", "");
+                    y += 15f;
+                }
+            }
+            if (page == null) {
+                page = document.startPage(new PdfDocument.PageInfo.Builder(612, 792, ++pageNumber).create());
+                canvas = page.getCanvas();
+                canvas.drawText(title, 48f, 52f, paint);
+            }
+            document.finishPage(page);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.writeTo(out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not render the Parallel PDF", e);
+        } finally {
+            document.close();
+        }
     }
 
     private static void addPdfLines(List<String> lines, String value) {
         String clean = String.valueOf(value == null ? "" : value).replace('\r', '\n').replace('\t', ' ')
             .replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]", " ");
         for (String paragraph : clean.split("\n", -1)) {
-            while (paragraph.length() > 86) {
-                int cut = paragraph.lastIndexOf(' ', 86);
-                if (cut < 30) cut = 86;
+            while (paragraph.length() > 180) {
+                int cut = paragraph.lastIndexOf(' ', 180);
+                if (cut < 40) cut = 180;
                 lines.add(paragraph.substring(0, cut));
                 paragraph = paragraph.substring(cut).trim();
             }
             lines.add(paragraph);
         }
-    }
-
-    private static String pdfEscape(String value) {
-        return value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)");
-    }
-
-    private static void pdfAscii(ByteArrayOutputStream out, String value) {
-        byte[] bytes = value.getBytes(StandardCharsets.US_ASCII);
-        out.write(bytes, 0, bytes.length);
     }
 }
