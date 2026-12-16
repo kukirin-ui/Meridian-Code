@@ -50,6 +50,9 @@ public final class AgentToolsTest {
         for (int i = 0; i < 90; i++) t.run("remember_fact", "{\"fact\":\"f" + i + "\"}");
         assertEquals(80, new org.json.JSONArray(p.facts).length());
         assertEquals(FetchAllowlist.REFUSAL, t.run("fetch_url", "{\"url\":\"https://x.org\"}"));
+        FetchAllowlist httpShared = new FetchAllowlist(null, Arrays.asList("http://example.org/page"));
+        AgentTools httpTools = new AgentTools(p, httpShared, new AgentPlan(), new WorkLog());
+        assertTrue(httpTools.run("fetch_url", "{\"url\":\"http://example.org/page\"}").contains("only supports public HTTPS"));
         assertEquals("Missing url.", t.run("fetch_url", "{}"));
         assertEquals("Question for user: which one?", t.run("ask_user", "{\"prompt\":\"which one?\"}"));
         assertEquals("Plan updated (1 steps).", t.run("update_plan", "{\"steps\":[{\"title\":\"a\"}]}"));
