@@ -76,3 +76,21 @@ The patch is source-reviewed and the station assertion updated. Android compilat
 SQLite's `PRAGMA wal_checkpoint(TRUNCATE)` returns `busy`, `log`, and `checkpointed` values. Merely executing the pragma is not proof that all WAL frames reached the database file: a blocked checkpoint can return a busy status or fewer checkpointed frames than the log contains. Core now validates that result for both the legacy source and each newly split target before it copies the backup or accepts the target. An incomplete result aborts migration and leaves the original source available for legacy-mode operation.
 
 The new pure-Java `WalCheckpointTest` covers complete checkpoints, no-WAL results, blocked/incomplete checkpoints, and malformed/missing results. Local run: 3 tests passed.
+
+
+## Confirmed responsiveness defect repaired: Boot port probes no longer block page JavaScript
+
+`CorePorts.state()` checks every configured local model server. For each responding port it can query both `/health` and `/slots`, each with bounded network timeouts. The Boot page called this method through synchronous `MeridianCore.call()` during every redraw. Although Android invokes JavaScript-interface methods away from the Activity UI thread, the synchronous bridge call still holds the page's JavaScript execution until all probes finish. A slow or unresponsive local server could therefore freeze Boot rendering and delay taps/redraws.
+
+### Change
+
+- Added `ports.state` to the long/asynchronous bridge routes.
+- Routed this health snapshot through its own single-thread executor, separate from ordinary page jobs and maintenance. A slow port scan cannot occupy the page-work queue.
+- Boot now shows a short checking state, receives the snapshot through the existing callback, and renders from a cache.
+- A manual Look again forces a new snapshot. While Boot remains open, the page refreshes the snapshot periodically; the pending guard prevents overlapping requests.
+- The probe executor is shut down with the Activity.
+- The model port numbers, topology, ownership, and server endpoints are unchanged.
+
+### Validation boundary
+
+The Core UEFI station test passes against the extracted pre-change archive after accounting for its known stale Aurora progress-format assertion. The branch also adds tests for the asynchronous loading path, no synchronous `ports.state` call, refresh behavior, and executor lifecycle. The exact branch test file has not yet been executed from a full current checkout. No Android compile or device timing test is claimed.
