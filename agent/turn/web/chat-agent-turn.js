@@ -1258,6 +1258,7 @@ async function sendMessage() {
     if (langFrom && i === 0 && !failed && !outBlock && window.MeridianLang) {
       live = { id: "", text: "", status: "Translating the answer…", seat: seat.name }; paint();
       const fo = await MeridianLang.forOwner(shownReply, langFrom);
+      if (finishStoppedTurn(mediaRoom, turnAttachments, turnUserSaved)) return;
       live = null;
       if (fo.ok) { enReply = shownReply; shownReply = fo.text; }
     }
