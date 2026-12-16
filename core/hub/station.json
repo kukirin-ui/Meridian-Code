@@ -5,11 +5,11 @@
  "name": "Hub",
  "kind": "service",
  "state": "merged",
- "purpose": "the top station: hub.",
+ "purpose": "Historical Core composition-root station; merged into front/core and retained only as migration evidence.",
  "after": [],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "the top station: hub.",
+ "manual": "Merged into front/core; CoreApp is the current composition root.",
  "into": "front/core"
 }
