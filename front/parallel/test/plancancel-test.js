@@ -1,0 +1,28 @@
+/* Regression coverage for stopping a sequential Parallel Plan run. */
+"use strict";
+const fs = require("fs"), path = require("path");
+let fails = 0;
+const ok = (condition, name) => { console.log((condition ? "ok   " : "FAIL ") + name); if (!condition) fails++; };
+const page = fs.readFileSync(path.join(__dirname, "..", "web", "index.html"), "utf8");
+const a = page.indexOf("function planExec("), b = page.indexOf("function runStep(", a);
+const planExec = a >= 0 && b > a ? page.slice(a, b) : "";
+const c = page.indexOf("function stopPlan("), d = page.indexOf("function stepsHtml(", c);
+const stopPlan = c >= 0 && d > c ? page.slice(c, d) : "";
+const e = page.indexOf("function startAgent("), f = page.indexOf("function stepsHtml(", e);
+const startAgent = e >= 0 && f > e ? page.slice(e, f) : "";
+const g = page.indexOf("function runStep("), h = page.indexOf("function startAgent(", g);
+const runStep = g >= 0 && h > g ? page.slice(g, h) : "";
+ok(!!planExec, "plan execution wrapper exists");
+ok(planExec.includes("onStarted: function (h)") && planExec.includes("run.job = h"), "active job handle is captured from the execution bridge");
+ok(planExec.includes("run.cancelled || planRun !== run") && planExec.includes("jobCancel(h)"), "a job started after cancellation is immediately cancelled");
+ok(runStep.includes("run.cancelled || planRun !== run"), "a pending danger-confirmation cannot start a step after Plan cancellation");
+ok(runStep.includes('planExec("Plan"') && runStep.includes('planExec("Fix"'), "Plan commands and automatic Fix steps both use the cancellable wrapper");
+ok(stopPlan.includes("run.cancelled = true") && stopPlan.includes("planRun = null"), "Stop marks the run cancelled before clearing active state");
+ok(stopPlan.includes("if (run.job) jobCancel(run.job)"), "Stop cancels the active Termux job through the existing bridge");
+ok(stopPlan.includes('stepState(i, "wait", "Not run", "")'), "Stop marks queued steps as not run");
+ok(startAgent.includes("cancelled: false, job: null") && startAgent.includes("render();"), "starting a Plan initializes and displays cancellable state");
+ok(page.includes('id="planstop">Stop plan</button>') && page.includes('b.id === "planstop") { stopPlan(); return; }'), "the visible Stop plan control is connected to its handler");
+ok(page.includes('#planstop,[data-pdiag]') && page.includes('(planRun ? " disabled" : "")'), "other Plan actions are disabled while a sequence is active");
+ok(page.includes('if (typeof opt.onStarted === "function") { try { opt.onStarted(h); } catch (e) {} }'), "the shared exec bridge reports the real started job handle");
+console.log(fails ? fails + " failed" : "all passed");
+process.exit(fails ? 1 : 0);
