@@ -241,7 +241,8 @@
     setTimeout(function () {
       delete busy[id];
       var r;
-      if (method === "health.repair" && String(a.id).indexOf("index:") === 0) r = { ok: true, outcome: "UNRESOLVED", note: "building the index for embeddinggemma-300M-Q8_0.gguf" };
+      if (method === "health.state") r = health();
+      else if (method === "health.repair" && String(a.id).indexOf("index:") === 0) r = { ok: true, outcome: "UNRESOLVED", note: "building the index for embeddinggemma-300M-Q8_0.gguf" };
       else if (method === "health.repair") {
         last[a.id] = { at: Date.now(), by: "mock", ok: true, outcome: "PASS", req: method, note: "sample repair" };
         r = { ok: true, outcome: "PASS", note: "sample repair" };
