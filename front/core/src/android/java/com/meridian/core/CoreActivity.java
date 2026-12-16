@@ -49,6 +49,8 @@ public class CoreActivity extends Activity {
     /* UI bridge jobs must never queue behind upkeep: keepSearch may wait up to four minutes for Termux. */
     private final ExecutorService work = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-page"); t.setDaemon(true); return t; });
     private final ExecutorService maintenance = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-maintenance"); t.setDaemon(true); return t; });
+    /* Local model health probes must not queue behind unrelated page jobs. */
+    private final ExecutorService portState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-port-state"); t.setDaemon(true); return t; });
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -111,6 +113,7 @@ public class CoreActivity extends Activity {
     @Override protected void onDestroy() {
         work.shutdownNow();
         maintenance.shutdownNow();
+        portState.shutdownNow();
         if (notice != null) notice.close();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
@@ -273,7 +276,7 @@ public class CoreActivity extends Activity {
     }
 
     static boolean isLong(String m) { return "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "diagnostics.run".equals(m)
-        || "termux.connect".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
+        || "termux.connect".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
 
     private final class Bridge {
         @JavascriptInterface public String call(String method, String argsJson) {
@@ -283,7 +286,7 @@ public class CoreActivity extends Activity {
 
         @JavascriptInterface public void start(final String method, final String argsJson, final String cb) {
             if (cb == null || !cb.matches("[A-Za-z0-9_]+")) return;
-            work.execute(() -> {
+            Runnable job = () -> {
                 final String out = answer(method, argsJson);
                 runOnUiThread(() -> {
                     if (web == null) return;
@@ -291,7 +294,9 @@ public class CoreActivity extends Activity {
                     String q = JSONObject.quote(out).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
                     web.evaluateJavascript("window['" + cb + "'] && window['" + cb + "'](" + q + ")", null);
                 });
-            });
+            };
+            if ("ports.state".equals(method)) portState.execute(job);
+            else work.execute(job);
         }
     }
 }
