@@ -889,7 +889,7 @@ async function sendMessage() {
   let mediaRoom = null, turnAttachments = [], turnUserSaved = false;
   try {
   if (busy) return;
-  if (!X.choice) { pickSend = true; xsheet = "phone"; paint(); toast("Choose a model first"); return; }
+  /* No selected model is valid: the model-free Concierge/card path below still answers without activating a provider. */
   if (X.choice === "local" && !meshUsable().length) { toast("Add a model first (Local models)."); xsheet = "mesh"; paint(); return; }
   if (listening) stopVoice();
   if (!view.id || !chats.some(function (x) { return x.id === view.id; })) {
