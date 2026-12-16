@@ -9,6 +9,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const phone = read("front/parallel/src/android/java/com/meridian/shell/ParallelPhone.java");
 const shell = read("front/parallel/src/android/java/meridian/front/parallel/ParallelShell.java");
 const platforms = read("front/parallel/src/android/java/com/meridian/shell/Platforms.java");
+const termuxBridge = read("phone/termux-jobs/src/android/java/meridian/phone/termuxjobs/TermuxBridge.java");
 
 let checks = 0;
 function check(condition, message) {
