@@ -51,7 +51,7 @@ A page's lower part that needs a higher one (an engine page and Chat's port wind
 | item | status |
 |---|---|
 | Termux job execution out of Engine | **Done before this work:** `phone/termux-jobs` owns `termuxRun`, `jobReading`, `termuxFree`. **Open:** `front/chat/web/port-windows.js` builds the shell console's scripts itself (`shellScript`, `pollScript`, `take`). They run through termux-jobs, but the script builder is device-layer code in a page. |
-| RAM release and phone focus out of Engine | **Done before this work:** `hardware/memory-guard` owns `meshFreeRam` and `releaseRam`. **Open:** the focus action is `focusRun` in `front/chat/web/phone-page.js`, a page; it belongs in `hardware/task-killer` (planned). |
+| RAM release and phone focus out of Engine | **Done before this work:** `hardware/memory-guard` owns `meshFreeRam` and `releaseRam`. **Done:** the Focus action is owned by built `hardware/task-killer/web/meridian-stop-apps.js`; `front/chat/web/phone-page.js` contains only the UI wrapper. The helper sends the validated `apps.stop` operation to Core, which executes the fixed script in `phone/elevation`. |
 | Backend environment and GPU drivers | **Open:** `envScript` is in `engine/build-manager/web/tweaks-pro.js`, and `useDriver` in `engine/port-preset/web/ports-page.js`. There is no device-layer driver station yet. |
 | Adapter training outcomes | **Done before this work:** `library/learn-export` owns `trainAll` … `trainExport`. |
 | Tweaks pages and windows in UI | **Partly:** `phone-page.js` and `port-windows.js` are in `front/chat`. **Open:** `tweaks-llama.js` and `tweaks-pro.js` are still page code inside `engine/build-manager`. |
