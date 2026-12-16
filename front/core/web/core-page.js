@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, netProbeState = null, netProbePending = false, netProbeError = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -92,6 +92,37 @@
     var name = "meridianCoreCb" + (++cbN);
     W[name] = function (json) { try { delete W[name]; } catch (e) {} var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
     MeridianCore.start(method, JSON.stringify(args || {}), name);
+  }
+
+  function copyFallback(value, done) {
+    var d = W.document, body = d && d.body, area = null, copied = false;
+    if (!body || !d.createElement || typeof d.execCommand !== "function") { done(false); return; }
+    try {
+      area = d.createElement("textarea");
+      area.value = value;
+      if (area.setAttribute) area.setAttribute("readonly", "");
+      if (area.style) { area.style.position = "fixed"; area.style.left = "-9999px"; area.style.opacity = "0"; }
+      body.appendChild(area);
+      if (area.focus) area.focus();
+      if (area.select) area.select();
+      copied = !!d.execCommand("copy");
+    } catch (e) { copied = false; }
+    finally {
+      if (area && area.parentNode && area.parentNode.removeChild) area.parentNode.removeChild(area);
+      else if (area && body.removeChild) { try { body.removeChild(area); } catch (e2) {} }
+    }
+    done(copied);
+  }
+  function copyText(value, done) {
+    var clip = W.navigator && W.navigator.clipboard;
+    if (clip && typeof clip.writeText === "function") {
+      try {
+        var result = clip.writeText(value);
+        if (result && typeof result.then === "function") { result.then(function () { done(true); }, function () { copyFallback(value, done); }); return; }
+        done(true); return;
+      } catch (e) { /* try the WebView-compatible fallback */ }
+    }
+    copyFallback(value, done);
   }
   function esc(t) { return TW().esc(t); }
   function disconnected() { return TW().empty("Not connected", "This preview has no Android bridge. Open the installed Meridian Core app to use its native methods; ?mock=1 is for the stand-in preview."); }
@@ -780,6 +811,25 @@
     return h;
   }
 
+  function requestNetProbe() {
+    if (netProbePending) return;
+    netProbePending = true; netProbeError = "";
+    start("net.probe", {}, function (r) {
+      netProbePending = false;
+      if (r == null || (r && r.ok === false)) { netProbeState = null; netProbeError = (r && (r.why || r.err)) || "Core did not return network probe results"; }
+      else { netProbeState = r; netProbeError = ""; }
+      if (panel === "net") draw();
+    });
+  }
+  function drawNetwork() {
+    if (!bridge()) return disconnected();
+    if (netProbeState == null && !netProbePending && !netProbeError) requestNetProbe();
+    var h = box("Network probe", netProbePending ? '<div class="u-note">Checking network…</div>' : netProbeState ? valueRows(netProbeState) : TW().empty("No network result", netProbeError || "Run the probe to check connectivity."));
+    h += TW().acts('<button type="button" class="tw-b" data-net-refresh="1"' + (netProbePending ? " disabled" : "") + '>Run again</button>');
+    if (netProbeError) h += TW().pre(netProbeError);
+    return h;
+  }
+
   function drawValues(method, action) {
     if (!bridge()) return disconnected();
     var s = call(method, {});
@@ -849,7 +899,7 @@
     if (panel === "setup") return drawSetup();
     if (panel === "care") return drawValues("care.last", "care.run");
     if (panel === "learn") return drawValues("learn.state", "learn.run");
-    if (panel === "net") return drawValues("net.probe");
+    if (panel === "net") return drawNetwork();
     if (panel === "security") return drawSecurity();
     if (panel === "exit") return drawExit();
     return disconnected();
@@ -869,9 +919,10 @@
       + '<div class="u-mode"><button type="button" data-mode-ui="ez" class="' + (mode === "ez" ? "on" : "") + '">EZ</button><button type="button" data-mode-ui="adv" class="' + (mode === "adv" ? "on" : "") + '">ADV</button></div></div></header>';
     var t = panel === "exit" ? null : tabOf(panel);   /* Save & Exit is the footer key (F10) and the pending count, not a tab: no tab is lit on it and it has no sub-tabs */
     if (mode === "adv") {
-      h += '<nav class="u-tabs" role="tablist" aria-label="Core">' + TABS.map(function (x) { return '<button type="button" role="tab" data-tab-ui="' + x[0] + '" class="' + (x === t ? "on" : "") + '" aria-selected="' + (x === t) + '">' + esc(x[1]) + "</button>"; }).join("") + "</nav>";
+      h += '<nav class="u-tabs" role="tablist" aria-label="Core">' + TABS.map(function (x) { return '<button type="button" id="core-tab-' + x[0] + '" role="tab" data-tab-ui="' + x[0] + '" tabindex="' + (x === t ? "0" : "-1") + '" aria-controls="core-panel" class="' + (x === t ? "on" : "") + '" aria-selected="' + (x === t) + '">' + esc(x[1]) + "</button>"; }).join("") + "</nav>";
     }
-    h += '<main class="u-main">';
+    var panelAttrs = mode === "adv" ? ' id="core-panel" role="tabpanel" tabindex="0"' + (t ? ' aria-labelledby="core-tab-' + t[0] + '"' : ' aria-label="Save & Exit"') : "";
+    h += '<main class="u-main"' + panelAttrs + '>';
     if (mode === "adv" && t && t[2].length > 1) h += TW().tabs(t[2], panel, "data-tab");
     h += '<div class="tw-page">' + inner + "</div></main>";
     var help = mode === "ez" ? "<b>EZ Mode.</b> The phone and Core on one screen. Advanced Mode has every setting and table." : "<b>" + esc(t ? t[1] : "Save & Exit") + ".</b> " + esc(HELP[panel] || "");
@@ -885,7 +936,7 @@
   /* a redraw replaces the scrolling column, and a drag started on the old column ends there: so nothing redraws the page while a
      finger is on it or it is still scrolling; the redraw waits for the finger to lift, then happens once. A tap (no scroll
      before it) redraws at once. */
-  var touching = false, touchAt = 0, scrollAt = 0, drawWait = 0;
+  var touching = false, touchAt = 0, scrollAt = 0, drawWait = 0, focusCategoryAfterDraw = false;
   function moving() { var t = Date.now(); return (touching && t - touchAt < 1500) || t - scrollAt < 300; }
   function draw() {
     if (moving()) { if (!drawWait && typeof W.setTimeout === "function") drawWait = W.setTimeout(function () { drawWait = 0; draw(); }, 150); return; }
@@ -905,6 +956,11 @@
     if (newTabs && x) newTabs.scrollLeft = x;
     paint();
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
+    if (focusCategoryAfterDraw) {
+      focusCategoryAfterDraw = false;
+      var activeTab = root.querySelector ? root.querySelector('[data-tab-ui="' + tabOf(panel)[0] + '"]') : null;
+      if (activeTab && typeof activeTab.focus === "function") activeTab.focus();
+    }
   }
   /* Theme Studio's sliders and colours: a slider updates its number as it moves and redraws when let go */
   function onInput(ev) {
@@ -1013,7 +1069,7 @@
     if (!b || b.disabled) return;
     var at = function (n) { return b.getAttribute(n); };
     if (b.hasAttribute("data-mode-ui")) { mode = at("data-mode-ui"); note = ""; draw(); return; }
-    if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) show(t[2][0][0]); return; }
+    if (b.hasAttribute("data-tab-ui")) { var t = TABS.filter(function (x) { return x[0] === at("data-tab-ui"); })[0]; if (t) { focusCategoryAfterDraw = true; show(t[2][0][0]); } return; }
     if (b.hasAttribute("data-tab")) { show(at("data-tab")); return; }
     if (b.hasAttribute("data-go")) { show(at("data-go")); return; }
     if (b.hasAttribute("data-pack")) {
@@ -1060,16 +1116,26 @@
       var rr = au(aop); auNote = rr && rr.ok ? (aop === "start" ? "She is listening." : "Stopped.") : (rr && rr.why) || "no answer"; draw(); return;
     }
     if (panel === "theme" && W.CoreThemeStudio && b.closest && b.closest("[data-ts-root]")) { studioDraft(); if (W.CoreThemeStudio.click(b, studio)) studioChanged(); draw(); return; }
-    if (b.hasAttribute("data-save")) { note = "";
-      Object.keys(pend).forEach(function (key) {
-        if (key.indexOf("look.") === 0) look[key.slice(5)] = pend[key];
-        else if (key === "health.mode") call("health.mode", { mode: pend[key] });
-        else if (key === "theme") {
-          var t = pend[key], T = W.MeridianTheme, pr = T && typeof T.publish === "function" ? T.publish(t.meridian ? null : t) : { ok: false, why: "the theme module is not loaded" };
-          if (!pr || !pr.ok) note = "The theme was not published: " + ((pr && pr.why) || "no answer");
+    if (b.hasAttribute("data-save")) {
+      var pending = pend, remaining = {}, failures = [], savedLook = false;
+      Object.keys(pending).forEach(function (key) {
+        if (key.indexOf("look.") === 0) {
+          look[key.slice(5)] = pending[key]; savedLook = true;
+        } else if (key === "health.mode") {
+          var hr = call("health.mode", { mode: pending[key] });
+          if (!hr || !hr.ok) { remaining[key] = pending[key]; failures.push("Health mode was not saved: " + ((hr && hr.why) || "no answer")); }
+        } else if (key === "theme") {
+          var t = pending[key], T = W.MeridianTheme, pr;
+          try { pr = T && typeof T.publish === "function" ? T.publish(t.meridian ? null : t) : { ok: false, why: "the theme module is not loaded" }; }
+          catch (e) { pr = { ok: false, why: String(e && e.message ? e.message : e) }; }
+          if (!pr || !pr.ok) { remaining[key] = pending[key]; failures.push("The theme was not published: " + ((pr && pr.why) || "no answer")); }
         }
       });
-      pend = {}; saveLook(); applyLook(); if (!note) note = "Saved."; draw(); return;
+      pend = remaining;
+      if (savedLook) saveLook();
+      applyLook();
+      note = failures.length ? (Object.keys(pending).length > Object.keys(remaining).length ? "Other changes were saved. " : "") + failures.join(" ") : "Saved.";
+      draw(); return;
     }
     if (b.hasAttribute("data-discard")) { pend = {}; applyLook(); note = "Discarded."; draw(); return; }
     if (b.hasAttribute("data-defaults")) { Object.keys(DEF).forEach(function (key) { if (String(look[key]) !== String(DEF[key])) pend["look." + key] = DEF[key]; else delete pend["look." + key]; }); applyLook(); draw(); return; }
@@ -1149,6 +1215,7 @@
       return;
     }
     if (b.hasAttribute("data-health-refresh")) { healthStateAt = 0; requestHealthState(); draw(); return; }
+    if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
     if (b.hasAttribute("data-elev-refresh")) { elevationStateAt = 0; requestElevationState(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) {
@@ -1192,8 +1259,8 @@
     if (b.hasAttribute("data-permit")) { call("setup.permit", {}); watchSetup(); return; }
     if (b.hasAttribute("data-copy")) {
       var line = at("data-copy");
-      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(line); } catch (e) {}
-      b.textContent = "Copied";
+      b.disabled = true;
+      copyText(line, function (ok) { b.disabled = false; b.textContent = ok ? "Copied" : "Copy unavailable"; });
       return;
     }
     if (b.hasAttribute("data-start")) {
@@ -1212,11 +1279,27 @@
     }
   }
   function onKey(ev) {
+    if (ev.key === "F10") { if (ev.preventDefault) ev.preventDefault(); show("exit"); return; }
+    if (ev.key === "F7") { if (ev.preventDefault) ev.preventDefault(); mode = mode === "ez" ? "adv" : "ez"; note = ""; draw(); return; }
     if (mode !== "adv") return;
-    var i = TABS.indexOf(tabOf(panel));
-    if (ev.key === "ArrowRight") show(TABS[(i + 1) % TABS.length][2][0][0]);
-    else if (ev.key === "ArrowLeft") show(TABS[(i + TABS.length - 1) % TABS.length][2][0][0]);
-    else if (ev.key === "F10") show("exit");
+    if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+      var target = ev.target, tag = target && String(target.tagName || "").toLowerCase();
+      var role = target && target.getAttribute ? target.getAttribute("role") : "";
+      var topLevelTab = target && target.hasAttribute && target.hasAttribute("data-tab-ui");
+      if (tag === "input" || tag === "textarea" || tag === "select" || role === "textbox"
+          || (target && (target.isContentEditable === true || target.contentEditable === "true"))
+          || (role === "tab" && !topLevelTab)) return;
+      if (ev.preventDefault) ev.preventDefault();
+      var focusedTab = topLevelTab;
+      var i = TABS.indexOf(tabOf(panel));
+      if (ev.key === "ArrowRight") {
+        if (focusedTab) focusCategoryAfterDraw = true;
+        show(TABS[(i + 1) % TABS.length][2][0][0]);
+      } else {
+        if (focusedTab) focusCategoryAfterDraw = true;
+        show(TABS[(i + TABS.length - 1) % TABS.length][2][0][0]);
+      }
+    }
   }
   /* the theme module publishes through MeridianData.pub; on Core's page that is Core's own bridge, for prm.theme only */
   function dataShim() {
