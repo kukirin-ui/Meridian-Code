@@ -1,0 +1,24 @@
+/* Chat resolves its model-seat endpoints from the shared Chat/ports contract, not duplicate numeric literals.
+   node tools/check/test_stations.js front/chat */
+"use strict";
+const fs = require("fs"), path = require("path");
+const root = path.join(__dirname, "..", "..", "..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+let fails = 0;
+const ok = (c, n) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) fails++; };
+const turn = read("agent/turn/web/chat-agent-turn.js");
+const main = read("front/chat/web/chat-main.js");
+const kit = read("front/chat-kit/web/chat-kit.js");
+ok(turn.includes("roleCompletion(ROLES.helper.port") && turn.includes("roleCompletion(ROLES.judge.port"),
+  "classifier and formatter use the helper/judge ports resolved by Chat's shared port contract");
+ok(!/roleCompletion\\(808[12]/.test(turn), "the turn engine has no hardcoded classifier/formatter port numbers");
+ok(turn.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"'),
+  "the local model fallback URL uses the shared main-port constant");
+ok(main.includes('"http://127.0.0.1:" + MAIN_PORT + "/v1"') && !main.includes("http://127.0.0.1:8080/v1"),
+  "Chat startup defaults use the shared main-port constant");
+ok(kit.includes("MeridianBus.models()") && kit.includes('rolePort("helper"') && kit.includes('rolePort("judge"'),
+  "helper and judge port numbers are resolved from the generated MeridianBus model topology");
+ok(!turn.includes("http://127.0.0.1:8080/v1"),
+  "the turn engine contains no duplicate primary-seat URL literal");
+console.log(fails ? fails + " failed" : "all passed");
+process.exit(fails ? 1 : 0);
