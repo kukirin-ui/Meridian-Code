@@ -402,6 +402,9 @@ final class Scripts {
         add("gfx.frames", null, 0, "dumpsys gfxinfo \"$1\" framestats\n", new Arg("PKG", PKG));
         add("gfx.info", null, 0, "dumpsys gfxinfo \"$1\"\n", new Arg("PKG", PKG));
         add("sf.timestats", null, 0, "dumpsys SurfaceFlinger --timestats\n");
+        add("sf.timestats.enable", null, 0, "dumpsys SurfaceFlinger --timestats -clear -enable && echo NOW=enabled\n");
+        add("sf.timestats.dump", null, 0, "dumpsys SurfaceFlinger --timestats -dump\n");
+        add("sf.timestats.disable", null, 0, "dumpsys SurfaceFlinger --timestats -disable && echo NOW=disabled\n");
         add("game.modes", null, 0, "cmd game list-modes \"$1\"\n", new Arg("PKG", PKG));
         add("game.set", null, 0, "cmd game mode $2 \"$1\"\n", new Arg("PKG", PKG), new Arg("MODE", Pattern.compile("1|2|3")));
     }
