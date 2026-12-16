@@ -45,10 +45,16 @@ const coreInfo = section('                case "core.info": {', "               
 assert(coreInfo.includes("Build.VERSION.SDK_INT >= 28"), "version code must use an API 26/27 fallback");
 assert(coreInfo.includes("p.getLongVersionCode()") && coreInfo.includes("p.versionCode"), "both modern and legacy package version accessors must be present");
 
+const pairingRoute = section('                case "elev.pairStart": {', '                case "elev.reconnect":');
+assert(pairingRoute.includes("pairingListener = listener;") && pairingRoute.includes("PairNotify.listener = listener;"), "the active Activity must own its pairing listener");
+assert(pairingRoute.includes("if (PairNotify.listener == listener) PairNotify.listener = null;"), "failed pairing setup must release the static listener");
+const destroy = section("    @Override protected void onDestroy()", "    /* before Android 13");
+assert(destroy.includes("if (PairNotify.listener == pairingListener) PairNotify.listener = null;"), "destroyed Activity must release only its own pairing listener");
+
 const pairNotify = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/PairNotify.java"), "utf8");
 assert(pairNotify.includes("Build.VERSION.SDK_INT >= 33"), "dynamic receiver registration must branch at API 33");
 assert(pairNotify.includes("Context.RECEIVER_NOT_EXPORTED"), "API 33+ pairing receiver must be non-exported");
 assert(pairNotify.includes('a.registerReceiver(r, filter, "com.meridian.permission.CORE", null)'), "pre-33 pairing receiver must be protected by the signature permission");
 assert(pairNotify.includes("if (!register(a)) return"), "pairing must report receiver registration failure instead of silently opening Settings");
 
-console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API 26-27 version fallback, API 26-32 protected receiver registration, API 33+ non-exported receiver)");
+console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API 26-27 version fallback, API 26-32 protected receiver registration, API 33+ non-exported receiver, and Activity-owned pairing listener cleanup)");
