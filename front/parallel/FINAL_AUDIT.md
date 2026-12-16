@@ -53,6 +53,7 @@ The existing PDF writer used `T*` without setting text leading, so lines could o
 3. `media/stage`: picker advertises `.blend` while the reader reports it unsupported.
 4. Debugger live multi-step sessions depend on Core; preserve the documented one-shot fallback when Core is unavailable.
 5. The shared job bridge remains the lifecycle owner for Console, Planner and Debugger. Do not add a Parallel-specific scheduler.
+6. Fixer exposes rollback commands but no explicit Redo contract. If Redo is required, define it in the owning Fixer engine with its own re-apply, confirmation and verification semantics; do not simulate it in Parallel.
 
 These are not modified here because they belong to the named owning stations.
 
