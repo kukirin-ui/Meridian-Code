@@ -45,3 +45,5 @@ own records (Android Lab).
 
 - The no-Core PageJob fallback also has owner-scoped `startOwnedJob`, `jobStatusOwned` and `cancelOwnedJob` methods. They bind each call to a validated owner plus generation id; stale views cannot cancel a later page's process.
 - A cancelled one-slot job keeps the slot reserved for a short kill grace period. A new job cannot overlap the Termux kill command even if the old page stops polling.
+
+- The Termux kill script validates that the PID still runs this job's exact `~/.meridian/cmd.sh` before signaling it, collects descendants recursively, and sends TERM/KILL to the whole owned tree. It will not guess from a stale PID file or kill an unrelated process.
