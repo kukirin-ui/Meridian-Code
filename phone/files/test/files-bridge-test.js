@@ -11,6 +11,12 @@ check(src.includes("MAX_ATTACH = 10 * 1024 * 1024") && src.includes("MAX_ATTACH 
 check(src.includes("implements AutoCloseable") && src.includes("closed.compareAndSet(false, true)") &&
   src.includes("reads.shutdownNow()"),
   "bridge teardown is idempotent and cancels queued/in-flight attachment work");
+check(src.includes("AtomicReference<InputStream> activeInput") && src.includes("activeInput.set(in)") &&
+  src.includes("activeInput.getAndSet(null)") && src.includes("try { in.close(); }"),
+  "bridge teardown closes the active provider InputStream instead of relying on thread interruption alone");
+check(src.includes("AttachmentTooLargeException") && src.includes("Permission to read the selected file was denied.") &&
+  src.includes("Could not read the selected file.") && !src.includes("event(false, m == null"),
+  "provider exceptions are sanitized while the explicit oversize and permission errors remain actionable");
 check(src.includes("ui.post(() -> {") && src.includes("page.event(\"attach-picked\"") &&
   src.includes("!closed.get() && !act.isFinishing() && !act.isDestroyed()"),
   "attachment callbacks are posted to main and suppressed after owner teardown");
