@@ -492,8 +492,14 @@ public abstract class AbsAdbConnectionManager implements Closeable {
      */
     @WorkerThread
     @RequiresApi(Build.VERSION_CODES.GINGERBREAD)
+    public long pairingEpoch() { return mPairingEpoch.get(); }
+
     public boolean pair(@NonNull String host, int port, @NonNull String pairingCode) throws Exception {
-        final long pairingEpoch = mPairingEpoch.get();
+        return pair(host, port, pairingCode, mPairingEpoch.get());
+    }
+
+    public boolean pair(@NonNull String host, int port, @NonNull String pairingCode, long expectedEpoch) throws Exception {
+        final long pairingEpoch = expectedEpoch;
         synchronized (mLock) {
             if (mPairingEpoch.get() != pairingEpoch) throw new IOException("Pairing cancelled.");
             KeyPair keyPair = getAdbKeyPair();
