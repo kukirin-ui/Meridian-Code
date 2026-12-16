@@ -3436,6 +3436,7 @@ function render() {
     });
   }
   fillEmptyCards();
+  startRefresh();
 }
 let dlFlight = false;
 function refreshDownloads() {
@@ -3627,12 +3628,20 @@ function startRefresh() {
   if (meterTimer) clearInterval(meterTimer);
   if (graphTimer) clearInterval(graphTimer);
   if (hwTimer) clearInterval(hwTimer);
+  meterTimer = graphTimer = hwTimer = 0;
+  if (document.hidden) return;
   let meters = 1000, graph = 250;
   if (prefs.refresh === "saver") { meters = 2000; graph = 2000; }
   else if (prefs.refresh === "live") { meters = 250; graph = 250; }
-  meterTimer = setInterval(function () { paintMeters(); paintBattery(); }, meters);
-  hwTimer = setInterval(paintHardware, meters);
-  graphTimer = setInterval(paintGraph, graph);
+  /* A visible WebView does not mean every panel is active: keep only its own reader timer alive. */
+  if (view === "home") {
+    meterTimer = setInterval(paintMeters, meters);
+    graphTimer = setInterval(paintGraph, graph);
+  } else if (view === "hardware") {
+    hwTimer = setInterval(paintHardware, meters);
+  } else if (view === "battery") {
+    meterTimer = setInterval(paintBattery, meters);
+  }
 }
 /* 2.4.5: meters, hardware and graph stop while Gaming is not on screen and start again when it is */
 document.addEventListener("visibilitychange", function () {
