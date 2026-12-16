@@ -219,7 +219,6 @@ window.meridianMesh.onSpeech = function (text, fin) {
   if (fin) voiceBase = draft;
   const ta = document.getElementById("draft"); if (ta) ta.value = draft;
 };
-setInterval(function () { if (!document.hidden) brainSync(); }, 4000);
 setTimeout(brainSync, 300);
 
 document.addEventListener("click", function (ev) {
