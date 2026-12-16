@@ -47,7 +47,7 @@ public class CoreActivity extends Activity {
     private Opener opener;
     private RunNotice notice;
     private static final int MAX_BRIDGE_METHOD_CHARS = 128;
-    private static final int MAX_BRIDGE_ARGS_CHARS = 65_536;
+    private static final int MAX_BRIDGE_ARGS_CHARS = 131_072;
     private static final int MAX_BRIDGE_CALLBACK_CHARS = 64;
     /* UI bridge jobs must never queue behind upkeep: keepSearch may wait up to four minutes for Termux. */
     private final ExecutorService work = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-page"); t.setDaemon(true); return t; });
