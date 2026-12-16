@@ -23,6 +23,7 @@ import meridian.phone.files.FilesBridge;
  */
 public final class ChatShare {
     static final int MAX_FILES = 10;
+    private static final int MAX_SHARED_TEXT = 100000;
     private final Activity act; private final Page page; private final FilesBridge files;
 
     public ChatShare(Activity act, Page page, FilesBridge files) { this.act = act; this.page = page; this.files = files; }
@@ -36,10 +37,11 @@ public final class ChatShare {
         String action = in.getAction();
         if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
         boolean aurora = in.getComponent() != null && in.getComponent().getClassName().endsWith("AskAurora");
-        String text = in.getStringExtra(Intent.EXTRA_TEXT), subject = in.getStringExtra(Intent.EXTRA_SUBJECT);
+        String text = sharedText(in, Intent.EXTRA_TEXT);
+        String subject = sharedText(in, Intent.EXTRA_SUBJECT);
         List<Uri> uris = streams(in);
         if (text != null && !text.trim().isEmpty())
-            page.event("share-text", "text", text.length() > 100000 ? text.substring(0, 100000) : text, "subject", subject == null ? "" : subject, "aurora", aurora);
+            page.event("share-text", "text", text, "subject", subject == null ? "" : subject, "aurora", aurora);
         if (!uris.isEmpty()) {
             if (aurora) page.event("share-text", "text", "", "subject", "", "aurora", true, "files", uris.size());
             else {
@@ -49,6 +51,22 @@ public final class ChatShare {
             }
         }
         in.setAction(Intent.ACTION_MAIN);   /* delivered once */
+    }
+
+    /**
+     * Android may expose EXTRA_TEXT/EXTRA_SUBJECT as CharSequence, not necessarily String. Treat malformed external
+     * extras as absent and cap before materializing a String so a hostile share cannot crash delivery or duplicate huge text.
+     */
+    private static String sharedText(Intent in, String key) {
+        try {
+            CharSequence value = in.getCharSequenceExtra(key);
+            if (value == null) return null;
+            int end = Math.min(value.length(), MAX_SHARED_TEXT);
+            return value.subSequence(0, end).toString();
+        } catch (RuntimeException e) {
+            android.util.Log.w("front.chat", "Could not read shared text");
+            return null;
+        }
     }
 
     /**
@@ -62,14 +80,21 @@ public final class ChatShare {
         if (in == null) return new ArrayList<>();
         if (Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())) {
             try {
-                ArrayList<Uri> shared = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-                if (shared != null) for (Uri uri : shared) addUri(unique, uri);
+                ArrayList<?> shared = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (shared != null) {
+                    for (Object item : shared) {
+                        if (item instanceof Uri) addUri(unique, (Uri) item);
+                        else if (item != null) android.util.Log.w("front.chat", "Ignoring a non-URI shared stream item");
+                    }
+                }
             } catch (RuntimeException e) {
                 android.util.Log.w("front.chat", "Could not read shared stream list");
             }
         } else if (Intent.ACTION_SEND.equals(in.getAction())) {
             try {
-                addUri(unique, (Uri) in.getParcelableExtra(Intent.EXTRA_STREAM));
+                Object item = in.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (item instanceof Uri) addUri(unique, (Uri) item);
+                else if (item != null) android.util.Log.w("front.chat", "Ignoring a non-URI shared stream");
             } catch (RuntimeException e) {
                 android.util.Log.w("front.chat", "Could not read shared stream");
             }
@@ -88,7 +113,13 @@ public final class ChatShare {
         return new ArrayList<>(unique);
     }
 
+    /** Only content-provider URIs participate in the external share-grant contract; never reinterpret file paths. */
     private static void addUri(Set<Uri> target, Uri uri) {
-        if (uri != null) target.add(uri);
+        if (uri == null) return;
+        if (!"content".equalsIgnoreCase(uri.getScheme()) || uri.getAuthority() == null) {
+            android.util.Log.w("front.chat", "Ignoring shared URI outside the content-provider contract");
+            return;
+        }
+        target.add(uri);
     }
 }
