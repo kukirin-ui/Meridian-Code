@@ -140,7 +140,7 @@ Implemented in Chat-owned files:
 
 ### 7. Message rendering and HTML safety
 
-- Added `front/chat/test/renderingtest.js` with 3 `K.app("chat")` assertions for user-message escaping, assistant Markdown formatting with raw HTML escaped, and transcript ordering.
+- Added `front/chat/test/renderingtest.js` with 4 `K.app("chat")` assertions for user-message escaping, assistant Markdown formatting with raw HTML escaped, transcript ordering, and Stop visibility before a live job ID exists.
 - The full browser-like `K.app()` test has not run because the local station test workspace is unavailable.
 
 ## Regression tests
@@ -155,7 +155,7 @@ Existing Chat tests inspected:
 - `front/chat/test/speedtest.js` — speed and online/offline labels.
 - `front/chat/test/a11ytest.js` — touch targets and accessibility.
 
-New Chat tests committed (45 assertions in total):
+New Chat tests committed (46 assertions in total):
 
 - `front/chat/test/turnfailuretest.js` — 12 assertions.
 - `front/chat/test/turnstoptest.js` — 10 assertions.
@@ -163,7 +163,7 @@ New Chat tests committed (45 assertions in total):
 - `front/chat/test/brainactivitytest.js` — 4 assertions.
 - `front/chat/test/controlwiringtest.js` — 4 assertions.
 - `front/chat/test/modelfreetest.js` — 5 assertions.
-- `front/chat/test/renderingtest.js` — 3 assertions.
+- `front/chat/test/renderingtest.js` — 4 assertions.
 
 ## Validation actually performed
 
