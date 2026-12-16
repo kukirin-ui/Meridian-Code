@@ -42,5 +42,8 @@ const fs = require("fs"), path = require("path");
 const R = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8");
 ok(/new PhoneRead\(c\)/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")) && /j\.put\("probe", new JSONObject\(app\.probe\(\)\)\)/.test(R("core/work/src/android/java/com/meridian/core/work/PhoneReader.java")), "Core publishes PhoneRead's probe and status on tlm.phone, with or without its helper");
 ok(/new PhoneRead\(act\)/.test(R("front/gaming/src/android/java/com/meridian/shell/GamingPhone.java")) && !fs.existsSync(path.join(__dirname, "..", "src", "android", "java", "com", "meridian", "shell", "GamingRead.java")), "standalone Gaming uses the same reader (hardware/system PhoneRead); it has none of its own");
+const gamingPage = R("front/gaming/web/index.html");
+ok(/const active = !document\.hidden && \(view === "hardware" \|\| view === "battery"\)/.test(gamingPage), "Gaming requests Core telemetry only while Hardware or Battery is visible");
+ok(/window\.addEventListener\("pagehide", function \(\) \{[\s\S]*?MeridianTelemetry\.want\(false\)/.test(gamingPage), "Gaming releases its Core telemetry request when the page is left");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
