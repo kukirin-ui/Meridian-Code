@@ -27,6 +27,8 @@ ok(/pool\.run\(job\)/.test(bridge), "background bridge work uses the shared boun
 ok(/live\.put\(id, c\)/.test(bridge) && /live\.remove\(id\)/.test(bridge) &&
    /cancelled\.add\(id\)/.test(bridge) && /c\.disconnect\(\)/.test(bridge),
   "model and page HTTP requests can be cancelled by id");
+ok(/sessionId = UUID\.randomUUID\(\)/.test(bridge) &&
+   /ncSession/.test(bridge), "a recreated Activity ignores late Termux results from its previous bridge");
 ok(/BroadcastReceiver jobReceiver/.test(bridge) &&
    /registerReceiver\(jobReceiver, f, "com\.meridian\.permission\.FAMILY_RUN", null, 4\)/.test(bridge) &&
    /unregisterReceiver\(jobReceiver\)/.test(bridge), "dynamic Termux result receiver is owned and unregistered");
