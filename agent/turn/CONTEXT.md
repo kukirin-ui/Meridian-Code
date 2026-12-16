@@ -2,7 +2,7 @@
 
 a model's turn with tools (Chat's agent): turn.
 
-- Kind: service · state: planned · after: -
+- Kind: service · state: built · after: front/shell, phone/net-switch
 
 The old Chat shell's agent, written in Java from its smali (agent/*): ToolCallXml, AgentQuality, AgentTurnPolicy,
 AgentPlan, WorkLog, ContextCompactor, LocalPrompt, FetchAllowlist, AgentTools, ParallelWait, ArtifactBuilder and

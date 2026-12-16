@@ -1,16 +1,16 @@
 {
- "station": 1,
- "area": "fetch",
- "id": "download",
- "name": "Download",
- "kind": "service",
- "state": "built",
- "purpose": "NullCloud's web fetch: a public http(s) page or PDF, redirects checked, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged.",
- "after": [
-  "phone/net-switch"
- ],
- "runs": "on-demand",
- "every_min": 0,
- "repair": "",
- "manual": "NullCloud's web fetch: a public http(s) page or PDF, redirects checked, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged."
+  "station": 1,
+  "area": "fetch",
+  "id": "download",
+  "name": "Download",
+  "kind": "service",
+  "state": "built",
+  "purpose": "NullCloud's web fetch: a public HTTPS page or PDF, redirects checked, public DNS addresses pinned per request, cleartext HTTP restricted to loopback by Android network security policy, DNS results checked and pinned per request, public cleartext HTTP refused, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged.",
+  "after": [
+    "phone/net-switch"
+  ],
+  "runs": "on-demand",
+  "every_min": 0,
+  "repair": "",
+  "manual": "NullCloud's web fetch: public HTTPS pages or PDFs only; every DNS answer is checked and the validated IP is pinned per request, redirects are revalidated, public cleartext HTTP is refused, loopback cleartext remains local-only, the internet switch is obeyed, and PDFs are saved to cache with the storage floor (NcNet)."
 }

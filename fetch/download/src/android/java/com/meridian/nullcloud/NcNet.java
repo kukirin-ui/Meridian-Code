@@ -1,5 +1,7 @@
 package com.meridian.nullcloud;
 
+import com.meridian.port.PinnedHttps;
+
 import android.content.Context;
 
 import java.io.ByteArrayOutputStream;
@@ -7,11 +9,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.Inet6Address;
-import java.net.InetAddress;
 import java.net.URL;
 
-/** Small HTTP helpers. Pages are fetched by the phone itself; no proxy, no cloud. */
+/** Small HTTP helpers. Pages are fetched directly by the phone through a loopback-only, DNS-pinned proxy; no cloud. */
 final class NcNet {
     static final int MAX_HTML = 2500000;
     /** A PDF has no size cap; the download stops only when it would leave less than this free on the phone. */
@@ -27,16 +27,27 @@ final class NcNet {
         boolean truncated;
     }
 
-    static boolean isLocal(String u) {
-        return u != null && (u.startsWith("http://127.0.0.1:") || u.startsWith("http://localhost:"));
+    static boolean isLocal(URL url) {
+        String host = url.getHost();
+        return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)
+            || "::1".equals(host) || "[::1]".equals(host);
     }
 
-    static HttpURLConnection open(String u, int connectMs, int readMs) throws Exception {
-        URL url = new URL(u);
-        HttpURLConnection c = (HttpURLConnection) (isLocal(u) ? url.openConnection(java.net.Proxy.NO_PROXY) : url.openConnection());
-        c.setConnectTimeout(connectMs);
-        c.setReadTimeout(readMs);
-        return c;
+    public static HttpURLConnection open(String u, int connectMs, int readMs) throws Exception {
+        URL url = java.net.URI.create(u).toURL();
+        if (!"http".equalsIgnoreCase(url.getProtocol()) && !"https".equalsIgnoreCase(url.getProtocol()))
+            throw new java.io.IOException("Only http and https links.");
+        boolean local = isLocal(url);
+        if (!local && !"https".equalsIgnoreCase(url.getProtocol()))
+            throw new java.io.IOException("Public links must use HTTPS; cleartext HTTP is allowed only for loopback.");
+        if (local) {
+            HttpURLConnection c = (HttpURLConnection) url.openConnection(java.net.Proxy.NO_PROXY);
+            c.setConnectTimeout(connectMs);
+            c.setReadTimeout(readMs);
+            c.setInstanceFollowRedirects(false);
+            return c;
+        }
+        return PinnedHttps.open(url, connectMs, readMs);
     }
 
     static String quickGet(String u, int ms) {
@@ -96,30 +107,16 @@ final class NcNet {
         return cap;
     }
 
-    /** True when every address the host resolves to is on the public internet: not this phone, the local network, a
-        link-local or private range (IPv4 10/8, 172.16/12, 192.168/16, 169.254/16; IPv6 fc00::/7, fe80::/10), any-local or
-        multicast. IPv4-mapped IPv6 and numeric forms resolve to their IPv4 address and are judged by it. A host that does
-        not resolve is not public. Used by NcStudio too. */
-    static boolean publicHost(String host) {
-        if (host == null || host.isEmpty()) return false;
-        try {
-            for (InetAddress a : InetAddress.getAllByName(host)) {
-                if (a.isLoopbackAddress() || a.isAnyLocalAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || a.isMulticastAddress()) return false;
-                if (a instanceof Inet6Address && (a.getAddress()[0] & 0xfe) == 0xfc) return false;   /* unique local, fc00::/7 */
-            }
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
+    /** True only when every DNS result is globally routable. Resolution is repeated and pinned for each request. */
+    static boolean publicHost(String host) { return PinnedHttps.publicHost(host); }
 
-    /** GET a public http(s) page. Follows up to 6 redirects, each checked again. PDFs are saved to the app's cache. */
+    /** GET a public HTTPS page. Follows up to 6 redirects, each checked again. PDFs are saved to the app's cache. */
     static Page get(String start, Context ctx) throws Exception {
         File cacheDir = ctx.getCacheDir();
         Page p = new Page();
         String u = start == null ? "" : start.trim();
         for (int hop = 0; hop < 7; hop++) {
-            if (!(u.startsWith("https://") || u.startsWith("http://"))) throw new Exception("Only http and https links.");
+            if (!u.startsWith("https://")) throw new Exception("Public links must use HTTPS; cleartext HTTP is loopback-only.");
             if (!publicHost(new URL(u).getHost())) throw new Exception("That address is not on the public web.");
             com.meridian.port.Net.check(ctx, u);   /* NullCloud's internet switch and the family's master switch */
             HttpURLConnection c = open(u, 15000, 45000);

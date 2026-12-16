@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
 /**
  * 3.0.00: window.MeridianStudio, NullCloud's Studio (Write, Learn, Scrape). Attached after Port.attach in MainActivity.
  *
- *   get(id, url, headersJson)  GET a public http(s) page with optional headers (a search provider's key). The body is decoded
+ *   get(id, url, headersJson)  GET a public HTTPS page with optional headers (a search provider's key). The body is decoded
  *                              as it streams and written to this app's cache in parts of PART characters, so a page of any
  *                              size passes: no byte cap. The only stop is real capacity: free storage below RESERVE (the
  *                              same floor Core's Survival Mode uses). Answer: window.ncStudioGot(id, {status, url, type,
@@ -51,7 +51,7 @@ import java.util.regex.Pattern;
  *   browse(url)                the web, unchanged, in a pane over the app (Google's results page as Google shows it). Its
  *                              bar has "Add to research": window.ncStudioAdd({url, title}) for the page on screen.
  *
- * Only public addresses: this phone, the local network and link-local addresses are refused, on every redirect too.
+ * Only public HTTPS addresses: every DNS result is checked and pinned for each hop. Cleartext HTTP is restricted to loopback by Android network security policy.
  */
 public final class NcStudio {
     static final int PART = 262144;                     /* characters per part: one JS string per bridge call, well under Binder */
@@ -121,12 +121,12 @@ public final class NcStudio {
         String u = start == null ? "" : start.trim();
         JSONObject h = headers == null || headers.isEmpty() ? new JSONObject() : new JSONObject(headers);
         for (int hop = 0; hop < 10; hop++) {
-            if (!(u.startsWith("https://") || u.startsWith("http://"))) throw new Exception("Only http and https links.");
+            if (!u.startsWith("https://")) throw new Exception("Public links must use HTTPS; cleartext HTTP is loopback-only.");
             URL url = new URL(u);
             if (!NcNet.publicHost(url.getHost())) throw new Exception("That address is not on the public web.");
             com.meridian.port.Net.check(app, u);   /* 3.0.00: NullCloud's internet switch and the family's master switch */
             if (cancelled.remove(id)) throw new Exception("Stopped.");
-            HttpURLConnection c = (HttpURLConnection) url.openConnection();
+            HttpURLConnection c = NcNet.open(u, 15000, 60000);
             live.put(id, c);
             c.setConnectTimeout(15000);
             c.setReadTimeout(60000);
