@@ -249,6 +249,8 @@
       } else if (method === "care.run") r = { ok: true, outcome: "PASS", note: "sample upkeep" };
       else if (method === "learn.run") r = { ok: true, outcome: "UNRESOLVED", why: "no cards in the mock" };
       else if (method === "setup.run") r = { ok: true, outcome: "PASS", note: "sample setup" };
+      else if (method === "setup.removeOld") r = JSON.parse(call(method, argsJson));
+      else if (method === "setup.check") r = mockSetup();
       else if (method === "platform.rebuild" || method === "platform.ensure") { mockPlat.at = Date.now(); r = mockPlat; }
       else if (method === "ports.deep") r = { ok: true, ports: [{ port: 8080, health: "UP", pid: 12345, ctx: 8192, anonMb: 2310, fileMb: 8900, model: "MiniCPM5-15B-A2.5B-Q4_K_M.gguf", foreign: false }, { port: 8081, health: "DOWN", pid: -1, ctx: 0, anonMb: 0, fileMb: 0, model: "", foreign: false }, { port: 8084, health: "UP", pid: 12399, ctx: 2048, anonMb: 380, fileMb: 330, model: "embeddinggemma-300m-Q8_0.gguf", foreign: false }] };
       else if (method === "ports.stop") r = { ok: true, note: "stop sent to " + a.port };
