@@ -41,4 +41,14 @@ for (const setting of [
   "setSafeBrowsingEnabled(true)"
 ]) assert(webSettings.includes(setting), "missing WebView hardening: " + setting);
 
-console.log("Core Android bridge contract: PASS (input bounds, callback validation, safe result encoding, WebView origin/network settings)");
+const coreInfo = section('                case "core.info": {', "                default:");
+assert(coreInfo.includes("Build.VERSION.SDK_INT >= 28"), "version code must use an API 26/27 fallback");
+assert(coreInfo.includes("p.getLongVersionCode()") && coreInfo.includes("p.versionCode"), "both modern and legacy package version accessors must be present");
+
+const pairNotify = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/PairNotify.java"), "utf8");
+assert(pairNotify.includes("Build.VERSION.SDK_INT >= 33"), "dynamic receiver registration must branch at API 33");
+assert(pairNotify.includes("Context.RECEIVER_NOT_EXPORTED"), "API 33+ pairing receiver must be non-exported");
+assert(pairNotify.includes('a.registerReceiver(r, filter, "com.meridian.permission.CORE", null)'), "pre-33 pairing receiver must be protected by the signature permission");
+assert(pairNotify.includes("if (!register(a)) return"), "pairing must report receiver registration failure instead of silently opening Settings");
+
+console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API 26-27 version fallback, API 26-32 protected receiver registration, API 33+ non-exported receiver)");
