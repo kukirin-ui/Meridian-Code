@@ -18,8 +18,9 @@ const jni = read("src/android/cpp/spake2_jni.cpp");
 const mdns = read("src/android/java/io/github/muntashirakon/adb/android/AdbMdns.java");
 const manifest = read("../../front/core/src/android/AndroidManifest.xml");
 
-ok(mdns.includes("createMulticastLock") && mdns.includes("mMulticastLock.acquire()") && mdns.includes("mMulticastLock.release()"),
-  "shared AdbMdns owns and releases the Wi-Fi multicast lock for every discovery client");
+ok(mdns.includes("createMulticastLock") && mdns.includes("mMulticastLock.acquire()") && mdns.includes("mMulticastLock.release()") &&
+  !session.includes("WifiManager.MulticastLock"),
+  "shared AdbMdns is the single owner of the Wi-Fi multicast lock for every discovery client");
 ok(session.includes("manager.cancelPairing()") && session.includes("io.shutdownNow()") && session.includes("discovery.stop()"),
   "cancel stops discovery, interrupts the worker and closes an active pairing socket");
 ok(session.includes("manager.pair(host, port, code, pairingEpoch)") && manager.includes("mPairingEpoch.incrementAndGet()"),
