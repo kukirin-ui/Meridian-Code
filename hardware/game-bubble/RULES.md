@@ -15,5 +15,5 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. The bubble over a game and the shell runner: Android code compiled into Gaming; it opens the app's own launcher  
-   Checked by: CI: the gaming job; phone check: docs/REPOSITORY_AUDIT.md item 14
+1. The bubble over a game and the shell runner: Android code compiled into Gaming; `gfxinfo framestats` must use the named `FrameCompleted` header and reject invalid/non-monotonic samples.  
+   Checked by: `gradle :hardware:game-bubble:test` (`FrameStatsParserTest`) and supported-device FPS source validation. Hosted CI must not be used.
