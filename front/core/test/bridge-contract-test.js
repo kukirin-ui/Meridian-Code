@@ -1,0 +1,153 @@
+/* Core Android WebView bridge contract: bounds and origin/network hardening stay in place. */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+const source = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
+
+function section(start, end) {
+  const a = source.indexOf(start);
+  assert(a >= 0, "missing source section: " + start);
+  const b = source.indexOf(end, a + start.length);
+  assert(b > a, "missing section terminator: " + end);
+  return source.slice(a, b);
+}
+
+assert(source.includes("MAX_BRIDGE_METHOD_CHARS = 128"), "bridge method length must be bounded");
+assert(source.includes("MAX_BRIDGE_ARGS_CHARS = 131_072"), "bridge argument length must be bounded");
+assert(source.includes("MAX_BRIDGE_CALLBACK_CHARS = 64"), "bridge callback length must be bounded");
+assert(source.includes('method.matches("[A-Za-z][A-Za-z0-9_.-]*")'), "method names must use the bridge identifier grammar");
+assert(source.includes('cb.matches("[A-Za-z0-9_]+")'), "callback names must use the safe identifier grammar");
+
+const answer = section("    String answer(String method, String argsJson)", "    static boolean isLong(String m)");
+assert(answer.indexOf("validBridgeMethod(method)") >= 0, "answer must validate the method");
+assert(answer.indexOf("validBridgeArgs(argsJson)") >= 0, "answer must validate argument size");
+assert(answer.indexOf("validBridgeArgs(argsJson)") < answer.indexOf("new JSONObject(argsJson)"), "argument bounds must be checked before JSON parsing");
+
+const bridge = section("    private final class Bridge", "\n}");
+assert(bridge.includes("if (!validBridgeCallback(cb)) return;"), "start must reject invalid callback identifiers");
+assert(bridge.includes('deliver(cb, no("invalid bridge method"))'), "start must return validation errors through its callback");
+assert(bridge.includes('deliver(cb, no("bridge arguments are too large"))'), "start must return size errors through its callback");
+assert(bridge.includes("JSONObject.quote(out)"), "callback payload must remain JSON-string escaped");
+assert(source.includes("private boolean closing() { return isFinishing() || isDestroyed(); }"), "the bridge must detect Activity teardown");
+assert(bridge.includes('if (closing()) return no("Core is closing");'), "synchronous bridge calls must reject teardown");
+assert(bridge.includes("if (closing()) return;"), "asynchronous bridge calls must not enqueue work during teardown");
+assert(bridge.includes("catch (RejectedExecutionException closing)"), "a shutdown race must be converted into a bridge error");
+
+const webSettings = section("        WebSettings s = web.getSettings();", "        web.setWebViewClient");
+for (const setting of [
+  "setAllowContentAccess(false)",
+  "setAllowFileAccessFromFileURLs(false)",
+  "setAllowUniversalAccessFromFileURLs(false)",
+  "setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)",
+  "setJavaScriptCanOpenWindowsAutomatically(false)",
+  "setSupportMultipleWindows(false)",
+  "setSafeBrowsingEnabled(true)"
+]) assert(webSettings.includes(setting), "missing WebView hardening: " + setting);
+
+const coreInfo = section('                case "core.info": {', "                default:");
+assert(coreInfo.includes("Build.VERSION.SDK_INT >= 28"), "version code must use an API 26/27 fallback");
+assert(coreInfo.includes("p.getLongVersionCode()") && coreInfo.includes("p.versionCode"), "both modern and legacy package version accessors must be present");
+
+const pairingRoute = section('                case "elev.pairStart": {', '                case "elev.reconnect":');
+assert(pairingRoute.includes("pairingListener = listener;") && pairingRoute.includes("PairNotify.listener = listener;"), "the active Activity must own its pairing listener");
+assert(pairingRoute.includes("Keep the callback if Settings could not be opened"), "manual Settings fallback must retain the pairing callback");
+assert(pairingRoute.indexOf("Build.VERSION.SDK_INT >= 33") >= 0, "Android 13+ notification permission must be checked before pairing");
+assert(pairingRoute.indexOf("checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)") >= 0, "pairing must check notification permission before relying on RemoteInput");
+assert(pairingRoute.indexOf("requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }") >= 0, "pairing must request notification permission when missing");
+const destroy = section("    @Override protected void onDestroy()", "    /* before Android 13");
+assert(destroy.includes("if (PairNotify.listener == pairingListener) PairNotify.listener = null;"), "destroyed Activity must release only its own pairing listener");
+
+const pairNotify = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/PairNotify.java"), "utf8");
+assert(pairNotify.includes("Build.VERSION.SDK_INT >= 33"), "dynamic receiver registration must branch at API 33");
+assert(pairNotify.includes("Context.RECEIVER_NOT_EXPORTED"), "API 33+ pairing receiver must be non-exported");
+assert(pairNotify.includes('a.registerReceiver(r, filter, "com.meridian.permission.CORE", null)'), "pre-33 pairing receiver must be protected by the signature permission");
+assert(pairNotify.includes("if (!register(a)) return"), "pairing must report receiver registration failure instead of silently opening Settings");
+assert(pairNotify.includes("static boolean show("), "notification display must report whether the pairing UI was actually shown");
+assert(pairNotify.includes("manager.areNotificationsEnabled()"), "pairing must detect app-level notification blocking");
+assert(pairNotify.includes("current.getImportance() == NotificationManager.IMPORTANCE_NONE"), "pairing must detect a user-disabled notification channel");
+assert(pairNotify.includes("pairing notification could not be shown"), "notification delivery failures must be logged");
+assert(pairNotify.includes("if (!show(a, \"Meridian pairing\""), "pairing must stop before opening Settings when its RemoteInput notification cannot be shown");
+
+const manifest = fs.readFileSync(path.resolve(__dirname, "../src/android/AndroidManifest.xml"), "utf8");
+assert(manifest.includes('<permission android:name="com.meridian.permission.CORE" android:protectionLevel="signature"/>'), "the legacy pairing receiver permission must be signature-protected");
+assert(manifest.includes('<uses-permission android:name="com.meridian.permission.CORE"/>'), "Core must hold the signature permission used to protect its legacy pairing receiver");
+
+
+const widget = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/AuroraWidget.java"), "utf8");
+const ports = fs.readFileSync(path.resolve(__dirname, "../../../bus/ports/src/main/java/meridian/bus/ports/Ports.java"), "utf8");
+assert(widget.includes('import meridian.bus.ports.Ports;'), "widget must use the generated port registry");
+assert(widget.includes('MAIN_PORT = Ports.named("main")'), "widget main model port must come from generated topology");
+assert(!/MAIN_PORT\s*=\s*\d+/.test(widget), "widget must not hardcode a model port number");
+assert(ports.includes('public static int named(String name)'), "generated port registry must expose named model lookup");
+assert(widget.includes("goAsync()") && widget.includes("finally { done.finish(); }"), "widget refresh must finish its asynchronous broadcast on every path");
+assert(widget.includes("PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT"), "widget activity PendingIntent must be immutable");
+assert(widget.includes("new Intent(REFRESH).setPackage(c.getPackageName())"), "widget refresh broadcast must be package-scoped");
+const tile = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/AuroraTile.java"), "utf8");
+assert(tile.includes("if (Build.VERSION.SDK_INT >= 34)"), "Android 14+ tile collapse must use the PendingIntent overload");
+assert(tile.includes("startActivityAndCollapse(PendingIntent.getActivity"), "Android 14+ tile must collapse with a PendingIntent");
+assert(tile.includes("if (isLocked()) unlockAndRun(go); else go.run();"), "locked devices must unlock before opening Aurora");
+const opener = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/AuroraOpen.java"), "utf8");
+assert(opener.includes("\"com.meridian.chat\", \"com.meridian.parallel\", \"com.meridian.shell.gaming\", \"com.meridian.nullcloud\""), "Aurora opener must preserve the documented host order");
+assert(opener.includes("else i.setClass(this, CoreActivity.class);"), "Aurora opener must fall back to Core when no host is installed");
+assert(opener.includes("catch (Exception e)"), "Aurora opener must handle a host that cannot be launched");
+assert(manifest.includes("android.permission.BIND_QUICK_SETTINGS_TILE"), "tile service must be protected by BIND_QUICK_SETTINGS_TILE");
+assert(manifest.includes("android:name=\"com.meridian.core.AuroraOpen\""), "manifest must declare AuroraOpen");
+
+
+/* Composition root and cross-station contracts: verify Core consumes the owners rather than cloning them. */
+const coreApp = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/CoreApp.java"), "utf8");
+assert(coreApp.includes("attachBaseContext(Context base)") && coreApp.includes("wire(this);"), "Core composition must be wired before providers are used");
+assert(coreApp.includes('step("LedgerApi.install"') && coreApp.includes('step("Survival.install"'), "Core must install the existing ledger and Mind write gate before dependent parts");
+assert(coreApp.includes('FamilyDataProvider.extend("mind."') && coreApp.includes("MindApi.handle(app, method, x, caller)"), "Core must route Mind methods to the existing Mind owner");
+assert(coreApp.includes('MirrorApi.rows("cards"') && coreApp.includes('MirrorApi.text("trust"'), "Core mirror must read existing cards and Trust Ledger sources");
+assert(coreApp.includes("MemoryGovernor.init(this)") && coreApp.includes("Caretaker.schedule(this)"), "Core onCreate must initialize the existing memory and caretaker services");
+
+const setup = fs.readFileSync(path.resolve(__dirname, "../../../update/setup/src/android/java/com/meridian/core/setup/MeridianSetup.java"), "utf8");
+assert(setup.includes('jobDoc(c, "termux-connect-", "echo MERIDIAN_OK", 45_000, false)'), "Termux connect must use the bounded real RUN_COMMAND handshake");
+assert(setup.includes("if (!permitted(c))") && setup.includes('contains("MERIDIAN_OK")'), "Termux permission alone must not count as a successful connection");
+assert(setup.includes('putExtra("kind", "termux")') && setup.includes('putExtra("stream", stream)'), "setup jobs must use Core WorkService rather than a second Termux runner");
+
+const termuxRunner = fs.readFileSync(path.resolve(__dirname, "../../../core/work/src/android/java/com/meridian/core/work/TermuxRunner.java"), "utf8");
+assert(termuxRunner.includes("RunCommand.ACTION") && termuxRunner.includes("RunCommand.PATH") && termuxRunner.includes("RunCommand.ARGUMENTS"), "TermuxRunner must use the shared RUN_COMMAND contract");
+assert(termuxRunner.includes('"com.termux.RUN_COMMAND_PENDING_INTENT"') && termuxRunner.includes("PendingIntent.FLAG_MUTABLE"), "Termux result PendingIntent must permit Termux to return its result");
+const termuxDone = fs.readFileSync(path.resolve(__dirname, "../../../core/work/src/android/java/com/meridian/core/work/TermuxDone.java"), "utf8");
+assert(termuxDone.includes("RunCommand.RESULT") && termuxDone.includes("RunCommand.RESULT_LONG") && termuxDone.includes("RunCommand.read"), "TermuxDone must decode both documented result bundles");
+assert(termuxDone.includes('WorkService.put(c, app, id, ran ? "done" : "error"'), "Termux results must return through Core's existing work record");
+
+const elevationService = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/ElevationService.java"), "utf8");
+assert(elevationService.includes('checkCallingOrSelfPermission("com.meridian.permission.ELEVATION")'), "Elevation Binder calls must enforce the signature permission");
+assert(elevationService.includes("Binder.getCallingUid() != android.os.Process.myUid()"), "raw runCommand must be restricted to Core's own UID");
+assert(elevationService.includes("runOp(") && elevationService.includes("runConfirmed("), "family clients must use typed or explicitly confirmed operations");
+const elevation = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/Elevation.java"), "utf8");
+assert(elevation.includes("new PairingSession(app, manager)") && elevation.includes("session.pairWithCode(code, 30_000L"), "Elevation must delegate wireless pairing to the existing session");
+const pairingSession = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/pair/PairingSession.java"), "utf8");
+assert(pairingSession.includes('code.matches("\\\\d{6}")') && pairingSession.includes("AdbMdns.SERVICE_TYPE_TLS_PAIRING"), "pairing must validate the six-digit code and discover the pairing service");
+assert(pairingSession.includes("discovery.start()") && pairingSession.includes("discovery.stop()") && pairingSession.includes("manager.pair(hostStr, port, code)"), "pairing must use mDNS discovery and the existing ADB pairing manager");
+const pairingAuth = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/io/github/muntashirakon/adb/PairingAuthCtx.java"), "utf8");
+assert(pairingAuth.includes("new Spake2Context") && pairingAuth.includes("mSpake2Ctx.destroy()") && pairingAuth.includes("Arrays.fill(mSecretKey"), "SPAKE2 context and derived secret are destroyed on normal pairing cleanup");
+const spake = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/crypto/Spake2Context.java"), "utf8");
+assert(spake.includes('System.loadLibrary("meridian_spake2")') && spake.includes("nativeFree(handle)") && spake.includes("handle = 0"), "SPAKE2 JNI handle must be released and invalidated");
+const nativeSpake = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/cpp/spake2_jni.cpp"), "utf8");
+assert(nativeSpake.includes("SPAKE2_generate_msg") && nativeSpake.includes("SPAKE2_process_msg") && nativeSpake.includes("OPENSSL_cleanse(key"), "native SPAKE2 must use BoringSSL and cleanse the derived key buffer");
+const pairingConnection = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/io/github/muntashirakon/adb/PairingConnectionCtx.java"), "utf8");
+assert(pairingConnection.includes("mPairingAuthCtx.destroy()"), "ADB pairing connection must destroy the SPAKE2 context on connection cleanup");
+
+
+/* Every literal page call/start must have a native route; every start target must be classified long-running. */
+const corePageFiles = ["core-page.js", "core-models.js", "core-theme-studio.js", "mock-core.js"];
+const directCalls = new Set();
+const directStarts = new Set();
+for (const file of corePageFiles) {
+  const pageSource = fs.readFileSync(path.resolve(__dirname, "../web/" + file), "utf8");
+  for (const match of pageSource.matchAll(/\bcall\(\s*["']([^"']+)["']/g)) directCalls.add(match[1]);
+  for (const match of pageSource.matchAll(/\bstart\(\s*["']([^"']+)["']/g)) directStarts.add(match[1]);
+}
+const nativeRoutes = new Set([...source.matchAll(/case\s+"([^"]+)"\s*:/g)].map((match) => match[1]));
+for (const method of [...directCalls, ...directStarts]) assert(nativeRoutes.has(method), "Core page method has no native route: " + method);
+const longRoutes = section("    static boolean isLong(String m)", "    private final class Bridge");
+assert(longRoutes.includes('"net.probe".equals(m)'), "network probe must use the asynchronous worker bridge");
+for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'), "Core page start target is not classified long-running: " + method);
+assert(directCalls.size >= 27 && directStarts.size >= 20, "Core bridge inventory must include the complete literal page call/start surface");
+
+console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle and notification-delivery checks, generated widget port, widget PendingIntent lifecycle, Aurora routing, Core composition, Termux RUN_COMMAND, Elevation Binder, SPAKE2 and full page-route inventory)");
