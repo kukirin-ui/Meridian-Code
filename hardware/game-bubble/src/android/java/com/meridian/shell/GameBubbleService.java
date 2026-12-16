@@ -40,6 +40,7 @@ public final class GameBubbleService extends Service {
     private String fpsText = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean probeBusy = new AtomicBoolean(false);
+    private final AtomicBoolean timestatsAttempted = new AtomicBoolean(false);
     private final AtomicLong probeGeneration = new AtomicLong(0L);
     private final AtomicReference<ShellProcessCancellation> probeCancellation = new AtomicReference<ShellProcessCancellation>();
     private volatile Thread probeWorker;
@@ -95,6 +96,7 @@ public final class GameBubbleService extends Service {
     private void hideBubble() {
         handler.removeCallbacks(tick);
         cancelProbe();
+        stopTimestats();
         removePanel();
         if (bubble != null && window != null) {
             try { window.removeView(bubble); } catch (Exception ignored) { /* removeView throws if the view is not attached; it is already gone. https://developer.android.com/reference/android/view/ViewManager#removeView(android.view.View) */ }
@@ -359,16 +361,36 @@ public final class GameBubbleService extends Service {
         catch (Exception e) { return null; }
     }
 
-    private static Double surfaceFlinger(String target, ShellProcessCancellation cancellation) {
-        String out = ShellRun.run(5, "sf.timestats", new String[0], "dumpsys SurfaceFlinger --timestats", cancellation);
-        if (out == null) return null;
-        int i = out.indexOf(target);
-        if (i < 0) i = 0;
-        String slice = out.substring(i, Math.min(out.length(), i + 0xfa0));
-        Matcher m = Pattern.compile("(?i)Average\\s*FPS\\s*[:=]\\s*([0-9]+(?:\\.[0-9]+)?)").matcher(slice);
-        if (!m.find()) return null;
-        try { return Double.valueOf(Double.parseDouble(m.group(1))); }
-        catch (Exception e) { return null; }
+    private Double surfaceFlinger(String target, ShellProcessCancellation cancellation) {
+        if (!timestatsAttempted.get()) {
+            if (!timestatsAttempted.compareAndSet(false, true)) return null;
+            String enabled = ShellRun.run(5, "sf.timestats.enable", new String[0],
+                "dumpsys SurfaceFlinger --timestats -clear -enable && echo NOW=enabled", cancellation);
+            if (cancellation.isCancelled() || enabled == null || !enabled.contains("NOW=enabled")) {
+                timestatsAttempted.set(false);
+            }
+            // Capture starts here; a later four-second probe will dump a useful interval.
+            return null;
+        }
+        String dump = ShellRun.run(5, "sf.timestats.dump", new String[0],
+            "dumpsys SurfaceFlinger --timestats -dump", cancellation);
+        if (dump == null || cancellation.isCancelled()) return null;
+        return SurfaceFlingerStatsParser.fps(dump, target);
+    }
+
+    /** Stops global SurfaceFlinger capture after the in-flight probe has been cancelled. */
+    private void stopTimestats() {
+        if (!timestatsAttempted.getAndSet(false)) return;
+        final Thread probe = probeWorker;
+        Thread cleanup = new Thread(() -> {
+            if (probe != null && probe != Thread.currentThread()) {
+                try { probe.join(2000L); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            }
+            ShellRun.run(5, "sf.timestats.disable", new String[0],
+                "dumpsys SurfaceFlinger --timestats -disable && echo NOW=disabled");
+        }, "sf-timestats-disable");
+        cleanup.setDaemon(true);
+        try { cleanup.start(); } catch (RuntimeException ignored) { }
     }
 
     /** n */
