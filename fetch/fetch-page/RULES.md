@@ -5,7 +5,7 @@ What this station must always and never do, and what checks each rule.
 ## For every station
 
 1. Uses only the stations named in `after` in station.json.  
-   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (import scan, not written yet).
+   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (station import/ownership scan).
 2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
    Checked by: tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
 3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
@@ -15,9 +15,9 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. webGet reaches only Brave's search API and DuckDuckGo Lite, with the old answers ("ERR host not allowed", "ERR HTTP n").  
+1. webGet reaches only Brave's search API and DuckDuckGo Lite over pinned HTTPS; each redirect must remain in the allowlist and response bodies are capped at 200,000 characters.  
    Checked by: PageReaderTest.readsTextAsTheOldShell.
-2. A page is read only from a public host, also after its redirects; never localhost, *.local or a private address.  
-   Checked by: PageReaderTest.onlyPublicHosts, readsTextAsTheOldShell.
+2. A page is read only from a public HTTPS host; DNS results are pinned to the checked addresses, every redirect is revalidated, and private/shared/reserved addresses are refused.  
+   Checked by: PageReaderTest.onlyPublicHosts, readsTextAsTheOldShell (including redirect checks), and PinnedHttpsTest.
 3. What the page gets is text: tags, scripts and styles out, at most 4,000 characters; the old words for every refusal.  
    Checked by: PageReaderTest.readsTextAsTheOldShell, textKeepsAtMost4000.
