@@ -85,6 +85,17 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
     && n.run("__llmCalls") === 0,
     "unread or contentless local research entries are never passed to Write as sources");
 
+  n.run("NcStudio.setMode('ACTIVE')");
+  n.run("NcStudio.add({url:'https://example.com/truncated',title:'Truncated source'})");
+  const truncatedPlan = n.run("NcStudio.plan('truncated source','report')");
+  const truncatedId = n.run("__pending");
+  n.run("ncStudioGot(" + JSON.stringify(truncatedId) + ", {status:200,truncated:true,parts:0})");
+  const truncatedResult = await truncatedPlan;
+  const truncatedEntry = n.run("NcStudio.state().research.filter(function (r) { return r.url === 'https://example.com/truncated'; })[0]");
+  ok(!!truncatedId && truncatedResult && truncatedResult.ok === false && /No sources/.test(truncatedResult.why || "")
+    && truncatedEntry && truncatedEntry.unread === true && truncatedEntry.pending === false,
+    "truncated pending pages remain unread and are not saved as complete Write sources");
+
   /* A model callback that arrives after Stop must not create a successful draft. */
   n.run(`window.MeridianMind = {
     available: function () { return true; },
