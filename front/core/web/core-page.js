@@ -1266,7 +1266,7 @@
       if (tag === "input" || tag === "textarea" || tag === "select" || role === "textbox"
           || (target && (target.isContentEditable === true || target.contentEditable === "true"))) return;
       if (ev.preventDefault) ev.preventDefault();
-      var focusedTab = role === "tab" || (target && target.hasAttribute && target.hasAttribute("data-tab-ui"));
+      var focusedTab = target && target.hasAttribute && target.hasAttribute("data-tab-ui");
       var i = TABS.indexOf(tabOf(panel));
       if (ev.key === "ArrowRight") {
         if (focusedTab) focusCategoryAfterDraw = true;
