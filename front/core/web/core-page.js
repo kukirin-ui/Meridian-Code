@@ -1106,7 +1106,9 @@
           var hr = call("health.mode", { mode: pending[key] });
           if (!hr || !hr.ok) { remaining[key] = pending[key]; failures.push("Health mode was not saved: " + ((hr && hr.why) || "no answer")); }
         } else if (key === "theme") {
-          var t = pending[key], T = W.MeridianTheme, pr = T && typeof T.publish === "function" ? T.publish(t.meridian ? null : t) : { ok: false, why: "the theme module is not loaded" };
+          var t = pending[key], T = W.MeridianTheme, pr;
+          try { pr = T && typeof T.publish === "function" ? T.publish(t.meridian ? null : t) : { ok: false, why: "the theme module is not loaded" }; }
+          catch (e) { pr = { ok: false, why: String(e && e.message ? e.message : e) }; }
           if (!pr || !pr.ok) { remaining[key] = pending[key]; failures.push("The theme was not published: " + ((pr && pr.why) || "no answer")); }
         }
       });
