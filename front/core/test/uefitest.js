@@ -200,12 +200,40 @@ const bridgeJava = fs.readFileSync(require("path").join(K.root, "front/core/src/
 ok(/"ports\.state"\.equals\(m\)/.test(bridgeJava) && /meridian-core-port-state/.test(bridgeJava) && /portState\.shutdownNow\(\)/.test(bridgeJava), "Core routes model-port probes to their own worker and shuts it down with the Activity");
 const coreBridge = fs.readFileSync(require("path").join(K.root, "front/core/src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
 ok(/"setup\.check"\.equals\(m\)/.test(coreBridge) && /"setup\.removeOld"\.equals\(m\)/.test(coreBridge) && /meridian-core-setup-state/.test(coreBridge) && /setupState\.execute\(job\)/.test(coreBridge) && /setupState\.shutdownNow\(\)/.test(coreBridge), "Core isolates setup inventory/removal on its own worker and shuts it down with the Activity");
+ok(/"health\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-health-state/.test(coreBridge) && /healthState\.execute\(job\)/.test(coreBridge) && /healthState\.shutdownNow\(\)/.test(coreBridge), "Core routes health aggregation to its own worker and shuts it down with the Activity");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
 /* Boot must stay scrollable: a failing answer from Core must not make the page redraw itself over and over, and nothing may
    redraw the page while a finger is on it (a redraw replaces the scrolling column and cancels the drag) */
 (async function () {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms || 450));
+  const health = page("?mock=1&ready=1");
+  const healthCall = health.c.MeridianCore.call, healthStart = health.c.MeridianCore.start;
+  let healthChecks = 0;
+  health.c.MeridianCore.call = function (method, args) {
+    if (method === "health.state") throw new Error("health.state must not use synchronous call");
+    return healthCall.call(this, method, args);
+  };
+  health.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "health.state") { healthChecks++; setTimeout(function () { health.c[cb](healthCall.call(health.c, method, args)); }, 80); return "health-check"; }
+    return healthStart.call(this, method, args, cb);
+  };
+  health.c.coreView("health");
+  ok(/Checking health/.test(health.html()) && healthChecks === 1, "Health renders a checking state while its aggregation runs asynchronously");
+  await wait(120);
+  ok(!/Checking health/.test(health.html()) && healthChecks === 1, "Health renders the result from the asynchronous callback");
+  health.c.click("data-health-refresh", "1");
+  ok(healthChecks === 2, "Health refresh starts another asynchronous aggregation");
+  await wait(120);
+  const home = page("?mock=1&ready=1");
+  const homeCall = home.c.MeridianCore.call, homeStart = home.c.MeridianCore.start;
+  let homeHealthChecks = 0;
+  home.c.MeridianCore.call = function (method, args) { if (method === "health.state") throw new Error("home health must be async"); return homeCall.call(this, method, args); };
+  home.c.MeridianCore.start = function (method, args, cb) { if (method === "health.state") { homeHealthChecks++; setTimeout(function () { home.c[cb](homeCall.call(home.c, method, args)); }, 80); return "home-health"; } return homeStart.call(this, method, args, cb); };
+  home.c.coreView("main");
+  ok(/Checking health/.test(home.html()) && homeHealthChecks === 1, "EZ home also requests health asynchronously without a synchronous bridge call");
+  await wait(120);
+  ok(!/Checking health/.test(home.html()), "EZ home receives its health summary through the callback");
   const setup = page("?mock=1&ready=1");
   const setupCall = setup.c.MeridianCore.call, setupStart = setup.c.MeridianCore.start;
   let setupChecks = 0;
