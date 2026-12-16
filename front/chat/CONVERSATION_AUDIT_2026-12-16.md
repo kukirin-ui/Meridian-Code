@@ -102,6 +102,8 @@ Inspection found that `busy` was previously set only after attachment reads and 
 Implemented:
 
 - `busy` is now set and the page repainted immediately after input validation and attachment snapshot, before the first asynchronous file read. This blocks duplicate sends while preparation is running.
+- `sendMessage()` now refuses a send while `attBusy` is true. Before this guard, a quick Send tap during image/zip/text ingestion could send the message without the file that the UI was still reading. The draft stays intact and the user is told to retry after the reader finishes.
+- Added `front/chat/test/attachmenttest.js` with 3 assertions for this race.
 - The Stop handler always sets `userStop` while busy. It cancels a real job id when present; otherwise it tells the owner that stopping will happen after the current preparation step.
 - Added `finishStoppedTurn()` to close a cooperative stop, restore attachments if the user message was not saved, or append `Stopped by you.` after the user message was saved.
 - Preparation awaits check for Stop before advancing: attachment reads, media preparation, helper/model startup, Translator, context gathering, and optional formatting.
@@ -155,7 +157,7 @@ Existing Chat tests inspected:
 - `front/chat/test/speedtest.js` — speed and online/offline labels.
 - `front/chat/test/a11ytest.js` — touch targets and accessibility.
 
-New Chat tests committed (48 assertions in total):
+New Chat tests committed (51 assertions in total):
 
 - `front/chat/test/turnfailuretest.js` — 13 assertions.
 - `front/chat/test/turnstoptest.js` — 11 assertions.
@@ -164,16 +166,18 @@ New Chat tests committed (48 assertions in total):
 - `front/chat/test/controlwiringtest.js` — 4 assertions.
 - `front/chat/test/modelfreetest.js` — 5 assertions.
 - `front/chat/test/renderingtest.js` — 4 assertions.
+- `front/chat/test/attachmenttest.js` — 3 assertions.
 
 ## Validation actually performed
 
-- Parsed the changed JavaScript source files and all seven new test files with an isolated V8 syntax check (10 files checked in the latest pass).
+- Parsed the changed JavaScript source files and all eight new test files with an isolated V8 syntax check (11 files checked in the latest pass).
 - Executed isolated state-transition harnesses against the actual `recoverTurnFailure()` and `finishStoppedTurn()` function bodies. The checks passed for busy/live/payload reset, timer cancellation, heat-guard stop, transient route/mesh reset, safe failure text, attachment restoration, draft preservation, and explicit stopped response.
 - Executed the actual `stampMedia()` function with the finalizer guard: all 3 checks passed. An unsent turn's media is discarded without touching the previous answer, while a saved turn's media is still attached to its own assistant answer.
 - Evaluated the port-contract source checks: all 7 conditions passed, including no numeric port references in the Chat turn owner.
 - Evaluated the event-driven activity checks: all 4 conditions passed.
 - Evaluated the conversation-control wiring scan: 30 emitted `data-*` controls, zero missing event bindings; Send and Stop handlers are present.
-- Executed the actual `sendMessage()` model-free branch in an isolated V8 harness: all 7 checks passed (chat creation, user/assistant transcript, model-free label, no model response claim, draft clear, `busy` release, and payload cleanup). The committed `K.app()` regression test remains unexecuted because the local station test workspace is unavailable.
+- Executed the actual `sendMessage()` model-free branch in an isolated V8 harness: all 7 checks passed (chat creation, user/assistant transcript, model-free label, no model response claim, draft clear, `busy` release, and payload cleanup).
+- Executed the actual `sendMessage()` attachment-read guard in an isolated V8 harness: all 5 checks passed (no partial chat created, draft preserved, `busy` unchanged, wait message shown, and reader state untouched). The committed `K.app()` regression test remains unexecuted because the local station test workspace is unavailable.
 - Executed the actual `renderRoom()` and shared `md()` functions in an isolated V8 rendering harness with controlled page stubs: all 4 checks passed for user HTML escaping, assistant Markdown with raw HTML escaped, message order, and Stop visibility while busy with no live job ID. The committed full `K.app()` rendering test remains unexecuted.
 - Queried the current Git tree: all 38 `chat.load.json` entries, 527 `www` paths, 15 `include` paths, and both lazy alias pairs exist.
 - The full `node tools/check/test_stations.js front/chat` command has not been executed. The repository source archive is visible in Library, but raw-byte materialization into this execution container was denied; individual GitHub text files are available for inspection/commit, not for running the complete local test workspace.
@@ -189,4 +193,4 @@ Other already-recorded ownership items from `docs/OWNERSHIP.md` are listed in th
 
 ## Status
 
-`IMPLEMENTED — LOCAL SUITE PENDING` — conversation flow audit, failure recovery, Stop handling (including answer translation), model-free first conversation, port-contract consumption, control-wiring audit, and redundant polling removal are committed. Isolated source checks passed. The full station suite and Android/Gradle build remain unverified until the repository can be mounted as a local working tree.
+`IMPLEMENTED — LOCAL SUITE PENDING` — conversation flow audit, failure recovery, Stop handling (including answer translation), attachment-read/send race protection, model-free first conversation, port-contract consumption, control-wiring audit, and redundant polling removal are committed. Isolated source checks passed. The full station suite and Android/Gradle build remain unverified until the repository can be mounted as a local working tree.
