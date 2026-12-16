@@ -105,19 +105,21 @@ public final class TermuxBridge {
             if (!JOB.owns(owner, generation) || JOB.done) return "none";
         }
         boolean sent = send(intent(PageJob.KILL, true));
+        if (!sent) return "none";
         synchronized (JOB.lock) {
             if (JOB.owns(owner, generation)) JOB.stopped(generation, owner);
             closeSocket();
         }
-        return sent ? "ok" : "none";
+        return "ok";
     }
 
     @JavascriptInterface public String cancelJob() {
         int g = JOB.gen;
         synchronized (JOB.lock) { if (!JOB.owns("legacy", g) || JOB.done) return "none"; }
         boolean sent = send(intent(PageJob.KILL, true));
+        if (!sent) return "none";
         synchronized (JOB.lock) { JOB.stopped(g, "legacy"); closeSocket(); }
-        return sent ? "ok" : "none";
+        return "ok";
     }
 
     /** the old Deck.bond: missing, setup, ask (and the permission prompt), or termux */
