@@ -1307,8 +1307,8 @@ function navBack() {
   }
   if (openCmd !== "") { openCmd = ""; render(); return true; }
   if (view === "tools" && more !== "menu") { more = "menu"; render(); return true; }
-  if (view === "support") { view = "tools"; more = "menu"; openCmd = ""; render(); return true; }
-  if (view !== "home") { view = "home"; more = "menu"; openCmd = ""; render(); return true; }
+  if (view === "support") { view = "tools"; more = "menu"; openCmd = ""; paintTlm(); render(); return true; }
+  if (view !== "home") { view = "home"; more = "menu"; openCmd = ""; paintTlm(); render(); return true; }
   return false;
 }
 function paintChrome() {
