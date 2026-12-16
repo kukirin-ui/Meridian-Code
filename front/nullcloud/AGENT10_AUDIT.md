@@ -38,6 +38,12 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 - Added regression coverage for starting a reader fetch after Studio Stop/OFF and cancelling that reader fetch independently.
 - No shared Android bridge or global networking policy was changed.
 
+## Model page download lifecycle
+
+- Model preset cards previously allowed starting another preset download while `cfg.dl` already tracked an active download. Starting the second one overwrote the only persisted download ID, leaving the first transfer untracked and without a reachable Cancel action.
+- The model page now disables other preset downloads while one is active, and `startDownload` rejects a second start defensively. The active preset retains its Cancel control.
+- Added regression coverage asserting that a second start does not invoke the native download or replace the active download record.
+
 ## Library quota data-preservation finding and fix
 
 - The app Library's quota recovery previously popped oldest entries until any write succeeded. If the new item alone exceeded available storage, this could remove every previous item and then persist an empty library.
