@@ -31,9 +31,10 @@ const discoveryStopAt = session.indexOf("discovery.stop()");
 const terminalCallbackAt = session.lastIndexOf("cb.onPaired()");
 ok(discoveryStopAt >= 0 && terminalCallbackAt > discoveryStopAt && session.lastIndexOf("io.shutdown()") < terminalCallbackAt,
   "terminal callbacks run after discovery and executor cleanup");
-ok(elevation.includes("pairingRequests.incrementAndGet()") && elevation.includes("stopCurrentPairing()") &&
-  elevation.includes("clearPairing(active)") && elevation.includes("cancelPairing();"),
-  "Core invalidates queued pair requests and clears the active session on terminal paths");
+ok(elevation.includes("pairingRequests.incrementAndGet()") && elevation.includes("forgetRequests.incrementAndGet()") &&
+  elevation.includes("stopCurrentPairing()") && elevation.includes("clearPairing(active)") &&
+  elevation.includes("forgetRequests.get() != forgetRequest") && elevation.includes("cancelPairing();"),
+  "Core invalidates queued pair requests and prevents late success from undoing Forget");
 ok(manager.includes("public void cancelPairing()") && manager.includes("client.close()") &&
   manager.includes("public void disconnect() throws IOException") && manager.includes("cancelPairing();"),
   "the ADB manager can close a pairing socket without waiting for its pairing lock");
