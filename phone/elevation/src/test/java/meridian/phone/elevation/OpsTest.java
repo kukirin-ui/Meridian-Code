@@ -173,6 +173,7 @@ public class OpsTest {
     @Test(timeout = 30000) public void onlyParallelIsGivenItsTwoVmPermissions() {
         assertEquals(Ops.VM_GRANT, Ops.command("vm.grant", new String[0], "com.meridian.parallel", SAME));
         assertEquals(Ops.VM_REVOKE, Ops.command("vm.revoke", new String[0], "com.meridian.parallel", SAME));
+        assertTrue("revoke must attempt both permissions and report partial failure", Ops.VM_REVOKE.contains("pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE || r1=$?") && Ops.VM_REVOKE.contains("pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE || r2=$?") && Ops.VM_REVOKE.contains("echo NOW=revoked") && Ops.VM_REVOKE.contains("echo NOW=failed; exit 1"));
         assertTrue(Ops.VM_GRANT.contains("MANAGE_VIRTUAL_MACHINE") && Ops.VM_GRANT.contains("USE_CUSTOM_VIRTUAL_MACHINE"));
         assertTrue("a failed second grant must revoke both permissions", Ops.VM_GRANT.contains("echo NOW=granted || {") && Ops.VM_GRANT.contains("pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE") && Ops.VM_GRANT.contains("pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE") && Ops.VM_GRANT.contains("echo NOW=failed; exit 1"));
         for (String caller : new String[] { APP, "com.meridian.chat", "uid:2000", null })
