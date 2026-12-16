@@ -24,7 +24,7 @@ function page(search) {
   const pageEl = { innerHTML: "", focused: "", querySelector(sel) {
     if (sel === ".u-main") return { scrollTop: 0 };
     if (sel === ".u-tabs") return { scrollLeft: 0 };
-    const m = /^\\[data-tab-ui="([^"]+)"\\]$/.exec(sel);
+    const m = /^\[data-tab-ui="([^"]+)"\]$/.exec(sel);
     if (m && this.innerHTML.indexOf('data-tab-ui="' + m[1] + '"') >= 0) return { focus: () => { this.focused = m[1]; } };
     return null;
   } };
