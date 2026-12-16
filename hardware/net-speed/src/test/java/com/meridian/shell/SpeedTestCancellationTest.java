@@ -47,4 +47,20 @@ public final class SpeedTestCancellationTest {
         token.cancel();
         assertFalse(connection.disconnected);
     }
+    @Test public void rejectsASecondConnectionWithoutReplacingTheFirst() throws Exception {
+        SpeedTestCancellation token = new SpeedTestCancellation();
+        FakeConnection first = new FakeConnection();
+        FakeConnection second = new FakeConnection();
+        token.track(first);
+        try {
+            token.track(second);
+            fail("expected one-connection limit");
+        } catch (IllegalStateException expected) {
+            assertFalse(first.disconnected);
+            assertTrue(second.disconnected);
+        }
+        token.cancel();
+        assertTrue(first.disconnected);
+    }
+
 }
