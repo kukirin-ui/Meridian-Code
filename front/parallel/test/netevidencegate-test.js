@@ -19,7 +19,8 @@ assert.ok(/resolve\.start\("meridian-netevidence-dns", true\)/.test(net), "only 
 assert.ok(/connect\.start\("meridian-netevidence-tcp", false\)/.test(net), "the bounded TCP probe remains independent");
 assert.ok(/if \(a != null\) a\.join/.test(net), "a busy DNS gate is represented without joining a nonexistent thread");
 
-if (!cp.spawnSync("javac", ["-version"], { encoding: "utf8" }).status === 0) {
+const javacProbe = cp.spawnSync("javac", ["-version"], { encoding: "utf8" });
+if (javacProbe.error || javacProbe.status !== 0) {
   console.log("SKIP SingleFlightGateTest (javac unavailable)");
   process.exit(0);
 }
