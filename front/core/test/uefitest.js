@@ -454,6 +454,28 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 /* Boot's model control (core-models.js): any model on any port, every change taken back from the app */
 (async function () {
   const wait = () => new Promise((r) => setTimeout(r, 450));
+  /* Network probe is potentially blocking in CoreVpn; the page must use start(), never call(). */
+  const net = page("?mock=1&ready=1");
+  const netCall = net.c.MeridianCore.call, netStart = net.c.MeridianCore.start;
+  let netCalls = 0, netStarts = 0;
+  net.c.MeridianCore.call = function (method, args) {
+    if (method === "net.probe") { netCalls++; throw new Error("net.probe must not use synchronous call"); }
+    return netCall.call(this, method, args);
+  };
+  net.c.MeridianCore.start = function (method, args, cb) {
+    if (method === "net.probe") {
+      netStarts++;
+      setTimeout(function () { net.c[cb](JSON.stringify({ wifi: true, dns: "127.0.0.1", note: "async test" })); }, 80);
+      return "network-probe";
+    }
+    return netStart.call(this, method, args, cb);
+  };
+  net.c.coreMode("adv"); net.c.coreView("net");
+  ok(netCalls === 0 && netStarts === 1 && /Checking network/.test(net.html()), "Network starts its probe asynchronously without blocking the WebView");
+  await wait();
+  ok(netCalls === 0 && netStarts === 1 && /127\.0\.0\.1/.test(net.html()), "Network renders the asynchronous result without a duplicate probe");
+  net.c.click("data-net-refresh", "1");
+  ok(netCalls === 0 && netStarts === 2, "Run again starts a fresh asynchronous network probe");
   const m = page("?mock=1&ready=1");
   m.c.coreView("boot"); await wait(); m.c.coreView("boot");
   ok(/Model \(on the phone\)/.test(m.html()) && /Models on the phone/.test(m.html()) && /data-mdl-pick="8087"/.test(m.html()), "Boot: each port's own model, and the model folder", (m.html().match(/8087 · litert[\s\S]{0,900}/) || [""])[0]);
