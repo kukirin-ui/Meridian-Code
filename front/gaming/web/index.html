@@ -4443,16 +4443,27 @@ mFamilyPrefsPull();
     var k = $('g4isok'); if (k) k.onchange = function () { var o = isoOpt(); o.keep = k.checked; lsSet('g4-iso-opt', o); };
     var st = $('g4isostop'); if (st) st.onclick = function () { gameOp('iso.stop', [], function (o) { var f = G4.isoFail(o); if (f) { ISO.res = { fail: f, at: Date.now() }; render(); return; } ISO.watch = null; lsSet('g4-iso-watch', null); render(); }); };
     var go = $('g4isogo'); if (go) go.onclick = function () {
-      var sel = isoSel(), opt = isoOpt(); if (!sel.length || ISO.busy) return;
-      ISO.busy = true; go.disabled = true; go.textContent = 'Isolating…';
-      gameOp('iso.run', isoArgs(sel, opt), function (out) {
-        if (!isoRan(out)) { ISO.busy = false; ISO.res = { fail: G4.isoFail(out) || "Isolate did not finish.", at: Date.now() }; render(); return; }
-        var r = { at: Date.now(), before: 0, after: 0, stopped: [] };
-        String(out || '').split('\n').forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === 'MEMB') r.before = num(p[1]); else if (p[0] === 'MEMA') r.after = num(p[1]); else if (p[0] === 'STOP') r.stopped.push(p[1]); });
-        ISO.res = r;
-        if (!opt.keep) { ISO.busy = false; render(); return; }
-        gameOp('iso.watch', isoArgs(sel, opt), function (o2) { var wf = G4.isoFail(o2); if (wf) { ISO.res.watchFail = wf; ISO.busy = false; render(); return; } var m = String(o2 || '').match(/WATCH\s+(\d+)/); ISO.watch = { apps: sel, pid: m ? m[1] : '' }; lsSet('g4-iso-watch', ISO.watch); ISO.busy = false; render(); });
-      });
+      var sel = isoSel(), opt = isoOpt(); if (!sel.length || ISO.busy || !haveCore()) return;
+      var known = apps(), labels = {};
+      known.forEach(function (a) { labels[a.pkg] = a.label; });
+      var detail = sel.map(function (p) { return (labels[p] || p) + ' (' + p + ')'; }).join('\n');
+      detail += '\n\nKeep Google Play services: ' + (opt.gms ? 'Yes' : 'No');
+      detail += '\nStop additional system apps: ' + (opt.extras ? 'Yes' : 'No');
+      detail += '\nKeep isolation active: ' + (opt.keep ? 'Yes' : 'No');
+      askOp('Confirm Isolate', detail,
+        'This operation asks Meridian Core to force-stop other running apps, except Android and the apps/options listed above. Continue only if you understand that those apps may lose unsaved work.',
+        function () {
+          if (ISO.busy || !haveCore()) return;
+          ISO.busy = true; go.disabled = true; go.textContent = 'Isolating…';
+          gameOp('iso.run', isoArgs(sel, opt), function (out) {
+            if (!isoRan(out)) { ISO.busy = false; ISO.res = { fail: G4.isoFail(out) || "Isolate did not finish.", at: Date.now() }; render(); return; }
+            var r = { at: Date.now(), before: 0, after: 0, stopped: [] };
+            String(out || '').split('\n').forEach(function (l) { var p = l.trim().split(/\s+/); if (p[0] === 'MEMB') r.before = num(p[1]); else if (p[0] === 'MEMA') r.after = num(p[1]); else if (p[0] === 'STOP') r.stopped.push(p[1]); });
+            ISO.res = r;
+            if (!opt.keep) { ISO.busy = false; render(); return; }
+            gameOp('iso.watch', isoArgs(sel, opt), function (o2) { var wf = G4.isoFail(o2); if (wf) { ISO.res.watchFail = wf; ISO.busy = false; render(); return; } var m = String(o2 || '').match(/WATCH\s+(\d+)/); ISO.watch = { apps: sel, pid: m ? m[1] : '' }; lsSet('g4-iso-watch', ISO.watch); ISO.busy = false; render(); });
+          });
+        });
     };
   };
 
