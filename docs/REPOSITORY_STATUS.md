@@ -4,58 +4,48 @@
 **Repository:** `kukirin-ui/Meridian-Code`  
 **Default branch:** `integration-audited`
 
-This page is the repository-level orientation for the snapshot above. Counts below describe the GitHub state inspected on the snapshot date; they are not live counters.
+This is a dated closeout snapshot, not a live counter. The default branch is authoritative; there is no assumption that a branch named `main` exists.
 
-## GitHub snapshot
+## GitHub snapshot after the ten-agent integration closeout
 
 | Item | Observed |
 |---|---:|
-| Remote branches | 37 |
-| Pull requests (all states) | 33 |
-| Merged pull requests | 31 |
+| Pull requests (all states) | 51 |
+| Merged pull requests | 49 |
 | Closed without merge | 2 |
 | Open pull requests | 0 |
 
-The 37 branches include the default branch, heads associated with merged PRs, heads for the two closed-unmerged PRs, and additional audit/engineering branches. A merged PR does **not** imply that its source branch was automatically deleted.
+The final closeout integrated PRs #39, #43, #45, #46, #47, #48, #49, #50 and #51. Existing app integrations #36, #37, #38, #40, #41 and #42 were already present. PR #44 supplied the Gaming audit/debt handoff and was already merged. The default branch advanced 218 commits from the previously audited baseline `cf51012b6fe0bca68bc224672b914ab0590a47c9` in the comparison performed for this closeout.
 
-## Branches requiring preservation review
+Merged PRs do not imply that source branches were automatically deleted. No remote branches were deleted as part of this closeout.
 
-These branches were not treated as safe-to-delete merely because their PRs were closed:
+## Current integration evidence
 
-- `audit/documentation-alignment-2026-12-15` — comparison against the default branch reported a divergent history (53 commits ahead, 46 behind). Its work is referenced in the current audit progress, but the ref should be retained until content equivalence and provenance are verified.
-- `engineering/meridian-audit-2026-12-16` — divergent history (9 ahead, 19 behind); preserve until its audit report and source changes are reconciled.
-- `audit/fix-device-actions-station-docs-20261216` — PR #29 closed without merge; PR #33 is a later integration attempt. Verify the resulting content before deleting the original ref.
-- `audit/fix-json-nesting-depth-limit-20261216` — PR #26 closed without merge; PR #32 is a later integration attempt. Verify the resulting content before deleting the original ref.
-- `claude/cleanup-ci-mesh-setup-tools` — no commits ahead of the default branch in the comparison performed; candidate for removal after confirming it contains no unpushed local work.
+- Per-agent status, merged PRs, commit hashes, test evidence and limitations: [Agent 11 final integration audit](audits/AGENT_11_FINAL_INTEGRATION_AUDIT_2026-12-16.md).
+- Shared-platform and cross-app work still outstanding: [Integration Debt Register](audits/INTEGRATION_DEBT_REGISTER_2026-12-16.md).
+- Capability ownership: [docs/OWNERSHIP.md](OWNERSHIP.md).
+- Architecture and integration findings: [docs/REPOSITORY_AUDIT.md](REPOSITORY_AUDIT.md).
 
-The branch comparison API reports graph and changed-file metadata relative to a merge base. A divergent history is not, by itself, proof that the branch contains unique current files; compare actual tree contents and commit provenance before removing it.
+## Branch preservation
 
-## Canonical documentation
+Do not delete remote branches merely because their PRs are merged or closed. The earlier preservation-review candidates remain unverified in this closeout:
 
-| Purpose | Canonical location |
-|---|---|
-| Repository entry point | `README.md` |
-| Station inventory | `docs/INVENTORY.md` (generated; do not hand-edit) |
-| Capability ownership | `docs/OWNERSHIP.md` |
-| Dependency and layer rules | `RULES.md`, `docs/JS_COUPLING.md` |
-| Current architecture/integration audit | `docs/REPOSITORY_AUDIT.md` |
-| Dated Core/integration evidence | `docs/audits/` |
-| Historical baseline | `docs/BASELINE.md` |
-| Historical handoff | `HANDOFF.md` |
-| Historical multi-app audit | `INTEGRATION_AUDIT.md` |
-| Detailed audit work log | `docs/audit/PROGRESS.md` |
+- `audit/documentation-alignment-2026-12-15`
+- `engineering/meridian-audit-2026-12-16`
+- `audit/fix-device-actions-station-docs-20261216` (PR #29 was closed without merge; PR #33 is a later integration attempt)
+- `audit/fix-json-nesting-depth-limit-20261216` (PR #26 was closed without merge; PR #32 is a later integration attempt)
+- `claude/cleanup-ci-mesh-setup-tools`
 
-The baseline, handoff and progress log contain historical context. Preserve them as records; do not use old branch names, paths, counts or CI run IDs in them as current project status.
+Preserve these refs until unique content and provenance are compared against the default branch. A divergent history alone is not proof of unique useful content.
 
 ## Safe cleanup principles
 
-1. The default branch is `integration-audited`; do not assume a branch named `main` exists.
+1. `integration-audited` is the default branch; do not assume a `main` branch exists.
 2. Delete local branches separately from remote branches. Local cleanup must never silently delete GitHub branches.
 3. Before deleting local branches, create a Git bundle backup of all refs.
 4. Prefer deleting branches already merged into `integration-audited` with `git branch -d`.
 5. Do not force-delete unmerged branches until their unique commits and file contents have been reviewed.
-6. Do not delete the two closed-unmerged PR heads or the divergent audit/engineering branches solely on PR state.
-7. Keep the default branch protected by process: task branches, reviewed diffs, required checks and a single controlled integration path.
+6. Keep the default branch protected by process: task branches, reviewed diffs, and one controlled integration path.
 
 ## Important scope distinction
 
