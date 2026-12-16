@@ -292,14 +292,14 @@ function roleCompletion(port, model, system, user, maxTokens, timeoutMs) {
 }
 async function classifySmallRole(text) {
   const model = classifyRoleModel(); if (!model || smallTalk(text)) return null;
-  const raw = await roleCompletion(8081, model, CLASSIFY_SYSTEM, text, 128, ROLE_CLASSIFY_TIMEOUT_MS);
+  const raw = await roleCompletion(ROLES.helper.port, model, CLASSIFY_SYSTEM, text, 128, ROLE_CLASSIFY_TIMEOUT_MS);
   if (!raw) return null;
   try { const m = raw.match(/\{[\s\S]*\}/), v = m && JSON.parse(m[0]); if (!v || !/^(smalltalk|question|task|code|diagnose|creative|research)$/.test(v.intent) || typeof v.needs_card !== "boolean" || typeof v.needs_web !== "boolean" || !/^(none|steps|code|table|json)$/.test(v.format)) return null; return v; } catch (e) { return null; }
 }
 async function formatSmallRole(text, reply) {
   if (!EXPLICIT_FORMAT_RX.test(text) || contentBlocked(reply)) return null;
   const model = formatRoleModel(); if (!model) return null;
-  const raw = await roleCompletion(8082, model, FORMAT_SYSTEM, "User request: " + String(text).slice(0, 1200) + "\n\nResponse to reformat:\n" + String(reply || "").slice(0, ROLE_CALL_MAX_CHARS), 512, ROLE_FORMAT_TIMEOUT_MS);
+  const raw = await roleCompletion(ROLES.judge.port, model, FORMAT_SYSTEM, "User request: " + String(text).slice(0, 1200) + "\n\nResponse to reformat:\n" + String(reply || "").slice(0, ROLE_CALL_MAX_CHARS), 512, ROLE_FORMAT_TIMEOUT_MS);
   if (!raw || raw.length < 10 || raw.length > Math.max(ROLE_CALL_MAX_CHARS * 2, String(reply || "").length * 2) || /(?:I cannot|I can't|I am unable) (?:reformat|format)/i.test(raw)) return null;
   const blocks = function (v) { return (String(v || "").match(/```[\s\S]*?```/g) || []).map(function (x) { return x.replace(/\r/g, "").trim(); }); };
   const inlineCode = function (v) { return (String(v || "").match(/(?<!`)`[^`\n]+`(?!`)/g) || []).map(function (x) { return x.trim(); }); };
@@ -664,7 +664,7 @@ function coreAnswerNow(req, who, cfg, lm) {
   });
 }
 function coreAnswerOnce(req, who, cfg, lm) {
-  const base = /^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(req.baseUrl || "") ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:8080/v1";
+  const base = /^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(req.baseUrl || "") ? String(req.baseUrl).replace(/\/+$/, "") : "http://127.0.0.1:" + MAIN_PORT + "/v1";
   const n = lm ? Number(meshTuneFor(lm).n) || 0 : 0;
   const body = { model: req.model || "local", messages: req.messages, stream: false, cache_prompt: true };
   const lora = loraFor(lm, curRole); if (lora) body.lora = lora;
@@ -918,7 +918,7 @@ async function sendMessage() {
   if (meshPick) {
     const base = (cfg.seats || []).find(function (x) { return x.id === "localqwen"; }) || { id: "localqwen", name: "Local" };
     const ms = Object.assign({}, base, { id: "localqwen", name: meshPick.m.name, mode: "online", provider: "custom", model: "local" });
-    if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || "")) { cfg.baseUrl = "http://127.0.0.1:8080/v1"; try { saveCfg(cfg); } catch (e) {} }
+    if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(cfg.baseUrl || "")) { cfg.baseUrl = "http://127.0.0.1:" + MAIN_PORT + "/v1"; try { saveCfg(cfg); } catch (e) {} }
     queue = [ms].concat(queue.filter(function (x) { return x.stay && x.id !== "localqwen" && x.provider !== "custom" && x.mode !== "local"; }));
     try { if (!MeridianPhone.hasProviderKey("custom")) MeridianPhone.saveProviderKey("custom", "local"); } catch (e) {}
     const tried = [];
