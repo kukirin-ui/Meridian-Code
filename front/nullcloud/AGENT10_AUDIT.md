@@ -24,6 +24,13 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 - Added regression coverage for cancellation during pending-source reads and for a late successful model response after Stop.
 - This is a NullCloud frontend lifecycle defect; no shared model-routing or bridge implementation was changed.
 
+## Library quota data-preservation finding and fix
+
+- The app Library's quota recovery previously popped oldest entries until any write succeeded. If the new item alone exceeded available storage, this could remove every previous item and then persist an empty library.
+- The save path now preserves its original in-memory list when the newest item cannot fit; `addToLibrary` restores the pre-add list on failure. Older entries are evicted only when the new item can actually be persisted after eviction.
+- Added a regression test that simulates quota failure for the new item and asserts the existing saved entry remains in both memory and localStorage.
+- This is NullCloud's local Library frontend/storage code; no shared storage implementation was changed.
+
 ## Write source availability finding and fix
 
 - The research list intentionally persists metadata rather than extracted page bodies. After an app restart (or when a pending web-pane read failed), a local entry could still be selected by Write with an empty body; the prompt packer could then fall back to its title and allow the model to cite a source it had not actually read.
