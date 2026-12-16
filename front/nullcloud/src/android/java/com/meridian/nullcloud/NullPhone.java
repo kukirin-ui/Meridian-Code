@@ -23,6 +23,7 @@ public final class NullPhone {
     final AppsBridge apps;
     final DeviceBridge device;
     final NcBridge bridge;
+    volatile boolean pageReady;
 
     public NullPhone(Activity act, WebView web, Page page, NcBridge bridge) {
         this.act = act;
@@ -71,10 +72,13 @@ public final class NullPhone {
     }
 
     /** the page is up: deliver a share that opened the app */
-    @JavascriptInterface public void ready() { act.runOnUiThread(this::deliverShare); }
+    @JavascriptInterface public void ready() {
+        act.runOnUiThread(() -> { pageReady = true; deliverShare(); });
+    }
 
     /** The old MainActivity.c: text becomes window.ncShared, a PDF is read, and the intent is consumed once. */
     public void deliverShare() {
+        if (!pageReady) return;
         Intent in = act.getIntent();
         if (in == null || !Intent.ACTION_SEND.equals(in.getAction())) return;
         String type = in.getType();
