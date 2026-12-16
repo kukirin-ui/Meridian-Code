@@ -108,35 +108,20 @@ public final class PageReader {
         if (h == null) return false;
         h = h.toLowerCase(Locale.US);
         if (h.isEmpty() || h.indexOf('.') < 0 || h.indexOf(':') >= 0) return false;
-        if (h.equals("localhost") || h.endsWith(".local") || h.equals("0.0.0.0")) return false;
-        if (h.startsWith("0.") || h.startsWith("127.") || h.startsWith("10.") || h.startsWith("192.168.")
-                || h.startsWith("169.254.") || h.startsWith("100.64.") || h.startsWith("100.65.")
-                || h.startsWith("100.66.") || h.startsWith("100.67.") || h.startsWith("100.68.")
-                || h.startsWith("100.69.") || h.startsWith("100.70.") || h.startsWith("100.71.")
-                || h.startsWith("100.72.") || h.startsWith("100.73.") || h.startsWith("100.74.")
-                || h.startsWith("100.75.") || h.startsWith("100.76.") || h.startsWith("100.77.")
-                || h.startsWith("100.78.") || h.startsWith("100.79.") || h.startsWith("100.80.")
-                || h.startsWith("100.81.") || h.startsWith("100.82.") || h.startsWith("100.83.")
-                || h.startsWith("100.84.") || h.startsWith("100.85.") || h.startsWith("100.86.")
-                || h.startsWith("100.87.") || h.startsWith("100.88.") || h.startsWith("100.89.")
-                || h.startsWith("100.90.") || h.startsWith("100.91.") || h.startsWith("100.92.")
-                || h.startsWith("100.93.") || h.startsWith("100.94.") || h.startsWith("100.95.")
-                || h.startsWith("100.96.") || h.startsWith("100.97.") || h.startsWith("100.98.")
-                || h.startsWith("100.99.") || h.startsWith("100.100.") || h.startsWith("100.101.")
-                || h.startsWith("100.102.") || h.startsWith("100.103.") || h.startsWith("100.104.")
-                || h.startsWith("100.105.") || h.startsWith("100.106.") || h.startsWith("100.107.")
-                || h.startsWith("100.108.") || h.startsWith("100.109.") || h.startsWith("100.110.")
-                || h.startsWith("100.111.") || h.startsWith("100.112.") || h.startsWith("100.113.")
-                || h.startsWith("100.114.") || h.startsWith("100.115.") || h.startsWith("100.116.")
-                || h.startsWith("100.117.") || h.startsWith("100.118.") || h.startsWith("100.119.")
-                || h.startsWith("100.120.") || h.startsWith("100.121.") || h.startsWith("100.122.")
-                || h.startsWith("100.123.") || h.startsWith("100.124.") || h.startsWith("100.125.")
-                || h.startsWith("100.126.") || h.startsWith("100.127.") || h.startsWith("192.0.")
-                || h.startsWith("192.88.99.") || h.startsWith("198.18.") || h.startsWith("198.19.")
-                || h.startsWith("198.51.100.") || h.startsWith("203.0.113.") || h.startsWith("224.")) return false;
-        if (h.startsWith("172.")) {
-            String[] p = h.split("\\.");
-            if (p.length > 1) { try { int x = Integer.parseInt(p[1]); if (x >= 16 && x <= 31) return false; } catch (NumberFormatException e) { /* non-numeric host label */ } }
+        if (h.equals("localhost") || h.endsWith(".local")) return false;
+        if (h.matches("[0-9.]+")) {
+            String[] p = h.split("\\.", -1);
+            if (p.length != 4) return false;
+            int[] n = new int[4];
+            try {
+                for (int i = 0; i < 4; i++) { n[i] = Integer.parseInt(p[i]); if (n[i] < 0 || n[i] > 255) return false; }
+            } catch (NumberFormatException e) { return false; }
+            int a = n[0], b = n[1], d = n[2];
+            if (a == 0 || a == 10 || a == 127 || a >= 224 || (a == 100 && b >= 64 && b <= 127)
+                    || (a == 169 && b == 254) || (a == 172 && b >= 16 && b <= 31)
+                    || (a == 192 && (b == 0 || b == 168 || (b == 88 && d == 99)))
+                    || (a == 198 && (b == 18 || b == 19 || (b == 51 && d == 100)))
+                    || (a == 203 && b == 0 && d == 113)) return false;
         }
         return true;
     }
