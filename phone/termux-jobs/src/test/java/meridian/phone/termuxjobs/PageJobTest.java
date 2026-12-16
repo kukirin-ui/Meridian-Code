@@ -122,6 +122,15 @@ public final class PageJobTest {
         assertTrue(PageJob.visible("ls 'a'").contains("printf -- %s 'ls '\\''a'\\''' > \"$HOME/.meridian/open.sh\""));
     }
 
+    private static boolean processAlive(long pid) throws Exception {
+        Path stat = java.nio.file.Paths.get("/proc/" + pid + "/stat");
+        if (!Files.exists(stat)) return false;
+        String line = Files.readString(stat);
+        int close = line.lastIndexOf(')');
+        String rest = close < 0 ? "" : line.substring(close + 1).trim();
+        return !rest.isEmpty() && rest.charAt(0) != 'Z';
+    }
+
     @Test public void theKillScriptStopsTheOwnedProcessTreeAndRejectsStalePidFiles() throws Exception {
         assumeTrue(new File("/bin/bash").canExecute());
         Path home = Files.createTempDirectory("tjhome");
@@ -139,10 +148,9 @@ public final class PageJobTest {
         String[] result = bash(PageJob.KILL, home);
         assertEquals("0", result[1]);
         assertTrue(parent.waitFor(5, TimeUnit.SECONDS));
-        Path childProc = java.nio.file.Paths.get("/proc/" + childPid);
         long childUntil = System.currentTimeMillis() + 5000L;
-        while (Files.exists(childProc) && System.currentTimeMillis() < childUntil) Thread.sleep(50L);
-        assertFalse("grandchild process must also be gone", Files.exists(childProc));
+        while (processAlive(childPid) && System.currentTimeMillis() < childUntil) Thread.sleep(50L);
+        assertFalse("grandchild process must no longer be running", processAlive(childPid));
 
         Process unrelated = new ProcessBuilder("sleep", "300").start();
         try {
