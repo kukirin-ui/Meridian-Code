@@ -10,6 +10,8 @@ import android.os.RemoteException;
 
 import androidx.annotation.Nullable;
 
+import meridian.phone.elevation.CallerIdentity;
+
 /**
  * Binder service exposed to Meridian family apps. Protected by the signature
  * permission {@code com.meridian.permission.ELEVATION}. The calling package is
@@ -87,7 +89,9 @@ public final class ElevationService extends Service {
                 != PackageManager.PERMISSION_GRANTED) {
             throw new SecurityException("missing com.meridian.permission.ELEVATION");
         }
-        String[] pkgs = getPackageManager().getPackagesForUid(Binder.getCallingUid());
-        return pkgs != null && pkgs.length > 0 ? pkgs[0] : ("uid:" + Binder.getCallingUid());
+        int uid = Binder.getCallingUid();
+        String[] pkgs = getPackageManager().getPackagesForUid(uid);
+        // Never authorize a typed operation based on packagesForUid()[0]: a shared UID is ambiguous.
+        return CallerIdentity.requireUniquePackage(pkgs, uid);
     }
 }
