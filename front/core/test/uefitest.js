@@ -211,7 +211,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     return setupCall.call(this, method, args);
   };
   setup.c.MeridianCore.start = function (method, args, cb) {
-    if (method === "setup.check") { setupChecks++; setTimeout(function () { setup.c[cb](JSON.stringify(setupCall.call(setup.c, method, args))); }, 80); return "setup-check"; }
+    if (method === "setup.check") { setupChecks++; setTimeout(function () { setup.c[cb](setupCall.call(setup.c, method, args)); }, 80); return "setup-check"; }
     return setupStart.call(this, method, args, cb);
   };
   setup.c.coreView("setup");
