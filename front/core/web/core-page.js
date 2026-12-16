@@ -94,7 +94,7 @@
     MeridianCore.start(method, JSON.stringify(args || {}), name);
   }
   function esc(t) { return TW().esc(t); }
-  function disconnected() { return TW().empty("Not connected", "Open this page with ?mock=1 to try it, or from Core once the methods are wired."); }
+  function disconnected() { return TW().empty("Not connected", "This preview has no Android bridge. Open the installed Meridian Core app to use its native methods; ?mock=1 is for the stand-in preview."); }
   function tabOf(id) { for (var i = 0; i < TABS.length; i++) for (var j = 0; j < TABS[i][2].length; j++) if (TABS[i][2][j][0] === id) return TABS[i]; return TABS[0]; }
   function box(title, inner, aside, cls) { return '<div class="u-box' + (cls ? " " + cls : "") + '">' + (title ? "<h3>" + esc(title) + (aside ? "<span>" + esc(aside) + "</span>" : "") + "</h3>" : "") + inner + "</div>"; }
   function kv(pairs) { return '<dl class="u-kv">' + pairs.filter(function (p) { return p[1] !== "" && p[1] != null; }).map(function (p) { return "<dt>" + esc(p[0]) + "</dt><dd" + (p[2] ? ' data-live="' + p[2] + '"' : "") + ">" + esc(p[1]) + "</dd>"; }).join("") + "</dl>"; }

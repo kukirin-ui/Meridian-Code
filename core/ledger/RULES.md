@@ -1,27 +1,23 @@
 # Trust Ledger: rules
 
-What this station must always and never do, and what checks each rule.
+## Dependencies and ownership
 
-## For every station
+1. Use only declared station dependencies; the Java dependency graph is checked by Gradle and the station graph by `python3 tools/check/check.py --check`.
+2. The ledger owns creation, sealing and verification of trust records. Android persistence is behind the `Ledger.Rows` adapter; the ledger does not open database files directly.
 
-1. Uses only the stations named in `after` in station.json.  
-   Checked by: Java: Gradle dependencies (the build fails). JS, shell, Python: tools/check/check.py (import scan, not written yet).
-2. Keeps its own files only in its own folder: conf/, data/, log/ here; on the phone only under ~/.meridian/<place>/<area>-<id>.  
-   Checked by: tools/check/check.py here (only the allowed names in a station folder); os/folder-guard on the phone (built; wired at the end).
-3. The old code it replaces stays in Clean-Meridian until this station is built and its same-as-old tests pass.  
-   Checked by: this station's tests.
-4. Every read and write of its data goes through this station; nobody else opens its files or tables.  
-   Checked by: not checked yet.
+## Ledger invariants
 
-## Its own
+1. Records are append-only. A correction is another record, not an update or deletion.
+   Checked by: `LedgerTest` chain and tamper tests.
+2. All fields are shortened to their defined limits before the seal is computed.
+   Checked by: `LedgerTest` field-limit and seal tests.
+3. Canonical serialization matches Android `org.json` so records written by existing installations remain verifiable.
+   Checked by: `LedgerTest.writtenAsAndroidWritesIt`.
+4. The legacy `ledger.sealed-since` marker distinguishes records written before and after the shortening fix.
+   Checked by: `LedgerTest.beforeTheMarkerTheOldShorteningIsKnownAfterItNot`.
+5. Incremental verification remains failed after a broken chain until a full verification succeeds.
+   Checked by: `LedgerTest` incremental verification tests.
 
-1. A record is never changed or deleted; a correction is a new record. A record changed behind the ledger's back is found
-   by the next whole check, and the chain stays failed until it is whole again.  
-   Checked by: LedgerTest.aChainChecksWholeAndOnlyWhatIsNew.
-2. Every field is cut to its limit (64 / 32 / 200 / 64 / 400) before the record is sealed, never after.  
-   Checked by: LedgerTest.aChainChecksWholeAndOnlyWhatIsNew (a 999-character reason is kept as 400 and still checks).
-3. The seal is made of the record written exactly as Android's org.json writes it, so the chains already on phones check.  
-   Checked by: LedgerTest.writtenAsAndroidWritesIt.
-4. Before the marker (ledger.sealed-since) a record the old code shortened after sealing counts as shortened; after the
-   marker any mismatch is a break.  
-   Checked by: LedgerTest.beforeTheMarkerTheOldShorteningIsKnownAfterItNot.
+## Commands
+
+`gradle :core:ledger:test` runs the station's JVM tests. Android database persistence is provided by `DbRows` through the shared Mind database and should be covered by the Core Android test/build path.

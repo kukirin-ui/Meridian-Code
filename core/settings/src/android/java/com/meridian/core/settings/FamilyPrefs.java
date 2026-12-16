@@ -18,7 +18,7 @@ import meridian.core.settings.FamilyPrefsShape;
  * Single source of shared settings for the Meridian family.
  * Accent colour is per-app and is NOT stored here.
  *
- * Shared keys consumed by family apps: theme, lang, motion, haptics, notices, refresh.
+ * Shared keys consumed by family apps: theme, lang, motion, haptics, notices, refresh and vpnOnly (the canonical list is FamilyPrefsShape.KEYS).
  */
 public final class FamilyPrefs {
     public static final String AUTHORITY = FamilyPrefsShape.AUTHORITY;

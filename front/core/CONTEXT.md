@@ -6,12 +6,12 @@ Meridian Core: the family's IDE page, the manifest, and the stations the manifes
 - Package `com.meridian.core`, minSdk 26, targetSdk 35. versionCode is in conf/version.properties and must stay above 163.
 - Build: `sh tools/build/build-core.sh` (that is `tools/build/build-app.sh core`). CI: `.github/workflows/core.yml`.
 
-## Not ported (do not add them until they exist)
+## Legacy components and compatibility
 
-- `app.meridian.core.OpenPairing` — the activity-alias the other apps use to open Core (bus/link CoreLink.open): kept, it now opens CoreActivity.
-- `app.meridian.core.install.InstallStatusReceiver` — not needed: update/setup's Update registers its own install-status receiver for each session (one place).
-- `app.meridian.core.MainActivity` — the old Compose screens. The IDE page replaced them.
-- `com.meridian.hub.LearnDaily` — library/learn-export replaces it. Not a component of this manifest.
+- `app.meridian.core.OpenPairing` — a manifest activity-alias targeting `CoreActivity`; family apps continue to open Core through `CoreLink.open`. It is not a Java activity class.
+- `app.meridian.core.install.InstallStatusReceiver` — not declared in the manifest; `update/setup` registers its install-status receiver for each install session.
+- `app.meridian.core.MainActivity` — the historical Compose activity; the current launcher activity is `com.meridian.core.CoreActivity`.
+- `com.meridian.hub.LearnDaily` — historical daily-learning component; `library/learn-export` owns the current export flow. It is not a component of this manifest.
 
 ## Composition root and the page's methods
 
