@@ -1073,7 +1073,19 @@
       return;
     }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
-    if (b.hasAttribute("data-remove")) { call("setup.removeOld", { path: at("data-remove") }); draw(); return; }
+    if (b.hasAttribute("data-remove")) {
+      if (setupCheckBusy) return;
+      var removePath = at("data-remove");
+      setupCheckBusy = true; note = "Removing the checked Termux leftover…"; draw();
+      start("setup.removeOld", { path: removePath }, function (r) {
+        setupCheckBusy = false;
+        setupCheckResult = r && (r.lines || r.gate) ? r : null;
+        setupCheckError = setupCheckResult ? "" : ((r && r.why) || "The leftover was not removed");
+        note = r && r.ok ? "Removed: " + removePath : setupCheckError;
+        draw();
+      });
+      return;
+    }
     if (b.hasAttribute("data-check")) {
       if (setupCheckBusy) return;
       setupCheckBusy = true; setupCheckAttempted = true; setupCheckResult = null; setupCheckError = ""; note = "Checking Termux inventory…"; draw();
