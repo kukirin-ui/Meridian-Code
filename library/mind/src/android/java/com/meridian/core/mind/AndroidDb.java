@@ -101,7 +101,7 @@ public final class AndroidDb implements Db {
         if (done.exists()) {
             String state = read(done);
             if ("fresh".equals(state)) return "fresh";
-            if ("split".equals(state) && targetsHealthy(dir)) return "split";
+            if (state.startsWith("split") && targetsHealthy(dir)) return "split";
             /* A marker is not proof that all four files survived. Rebuild from a surviving source. */
             done.delete();
         }
