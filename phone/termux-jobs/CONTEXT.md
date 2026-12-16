@@ -39,7 +39,7 @@ own records (Android Lab).
 
 ## Owner-scoped page bridge
 
-- Legacy `startJob/jobStatus/cancelJob` remain unchanged for existing pages.
+- Legacy `startJob/jobStatus/cancelJob` remain available for existing pages, but are restricted to the `legacy` owner and cannot read or cancel a named-owner generation.
 - New `startOwnedJob/jobStatusOwned/cancelOwnedJob` bind a generation to a validated page owner and id. A page may only read or cancel its own active generation; a stale handle cannot stop a later app's job.
 - Parallel exposes these methods through `ParallelPhone`; Lab uses owner `lab-kit` for the no-Core fallback. Core-backed jobs continue through `MeridianJobs`.
 
