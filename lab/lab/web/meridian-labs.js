@@ -404,7 +404,7 @@
         id: id, timeoutMs: 6 * 3600 * 1000, prefix: "labkit",
         onProgress: kitProgress
       }).then(function (result) {
-        var why = String(result && (result.err || result.text) || "");
+        var why = String(result && result.err || "");
         if (!result || !result.ok) {
           if (/Termux did not take the job/i.test(why) && kitStartPhone(sh, note)) { S.kitJob = ""; save(); return; }
         }
