@@ -27,7 +27,9 @@ public final class WalCheckpointTest {
     @Test public void rejectsMissingOrMalformedCheckpointResults() {
         try { WalCheckpoint.verify(List.of(), "legacy"); fail("missing result accepted"); }
         catch (IllegalStateException expected) { assertTrue(expected.getMessage().contains("no result")); }
-        try { WalCheckpoint.verify(result(0, 10, 9).subList(0, 1).stream().map(x -> Map.<String, Object>of("busy", "bad", "log", 10, "checkpointed", 10)).toList(), "legacy"); fail("malformed result accepted"); }
+        try { WalCheckpoint.verify(List.of(Map.<String, Object>of("busy", 0, "log", "bad", "checkpointed", 10)), "legacy"); fail("malformed result accepted"); }
+        catch (IllegalStateException expected) { assertTrue(expected.getMessage().contains("incomplete")); }
+        try { WalCheckpoint.verify(result(0, -2, -2), "legacy"); fail("invalid negative counters accepted"); }
         catch (IllegalStateException expected) { assertTrue(expected.getMessage().contains("incomplete")); }
     }
 }
