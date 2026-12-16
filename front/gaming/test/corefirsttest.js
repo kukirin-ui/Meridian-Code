@@ -77,6 +77,11 @@ a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), p
 const hottestBenchSnap = J("benchProbeSnap()");
 ok(hottestBenchSnap.temp === 76 && hottestBenchSnap.clock === 1200,
   "benchmark heat guard uses the hottest sensor zone and falls back to core clocks when the clocks array is empty", JSON.stringify(hottestBenchSnap));
+a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), probe: { zones: { malformed: true }, clocks: { malformed: true } } }; }; probeAt = 0;`);
+const malformedBenchSnap = J("benchProbeSnap()");
+const malformedGuard = J("benchHeatStop(benchProbeSnap())");
+ok(malformedBenchSnap.temp === null && malformedBenchSnap.clock === null && malformedGuard === true,
+  "malformed sensor collections stay unavailable and trip an enabled heat guard", JSON.stringify({ malformedBenchSnap, malformedGuard }));
 a.run(`window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 0;`);
 const ownBenchSnap = J("benchProbeSnap()");
 ok(a.run("window.__benchOwn") === 1 && ownBenchSnap.temp === 39 && ownBenchSnap.clock === 1200,
