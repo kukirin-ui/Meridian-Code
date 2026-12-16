@@ -22,7 +22,7 @@ What this station must always and never do, and what checks each rule.
 3. With Core connected, Gaming consumes fresh Core phone readings first and does not start a duplicate local reader. Standalone mode may use the shared `PhoneRead` implementation.  
    Checked by: `node tools/check/test_stations.js front/gaming` (`corefirsttest.js`).
 4. Foreground tracking retains a resumed activity until its pause/stop event, and a persisted profile is restored after a watcher restart or game transition. A failed restore must not discard the owner's saved settings or overwrite them with another profile.  
-   Checked by: `gradle :front:gaming:test` (`UsageForegroundStateTest`, `ProfileWatchStateTest`) plus Android permission/lifecycle validation.
+   Checked by: `gradle :front:gaming:test` (`UsageForegroundStateTest`, `ProfileWatchStateTest`, `GameModeSnapshotTest`) plus Android permission/lifecycle validation.
 5. A stopped speed test cannot publish a stale result or overlap a still-running HTTP worker.  
    Checked by: `gradle :front:gaming:test` (`SpeedRunGateTest`). The underlying shared HTTP request remains non-cancellable until `hardware/net-speed` exposes a cancellation contract.
 6. FPS caps and FPS measurements are distinct. A profile cap must never be displayed as measured live FPS.  
