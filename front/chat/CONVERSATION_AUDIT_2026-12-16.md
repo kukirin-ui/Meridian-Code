@@ -56,14 +56,14 @@ In `agent/turn/web/chat-agent-turn.js`, `sendMessage()` wraps the full turn in `
 
 Several awaited operations in the main turn path are not locally protected by a catch at the call site, including optional language translation and helper/model startup paths. If one rejects, the returned promise rejects to the event handler, the media-only `finally` runs, and the normal completion cleanup is skipped. The Chat UI can remain in its busy/live state and reject subsequent sends until the page is restarted.
 
-Required focused repair:
-- Add one outer failure path around the turn body that records a bounded, user-readable error without exposing raw internals.
-- Always stop the phone guard if it was started, clear turn timers/state, release `busy`, clear transient payload/live state, and repaint.
-- Preserve the existing media stamping behavior and do not duplicate an assistant error message if the turn already completed.
-- Add a regression test that injects a rejected promise at an awaited pre-answer stage and asserts that the composer becomes usable, busy/live state is cleared, and the failure is visible.
-- Add a second regression case for a rejected post-answer translation/format stage if the stage remains allowed to reject.
+Implemented in `agent/turn/web/chat-agent-turn.js`:
+- Added `recoverTurnFailure(error, room)` as the single Chat-owned recovery path for rejected turn stages.
+- The recovery path records a generic visible failure only when no assistant answer is already the last message; raw provider/bridge exception text is not exposed in the transcript.
+- It stops the phone heat guard, clears the timer and transient turn state, releases `busy`, clears live/web state, and repaints.
+- `sendMessage()` now catches rejected async stages and calls this recovery path; the existing media-stamping `finally` remains intact.
+- Added `front/chat/test/turnfailuretest.js` with eight assertions covering catch wiring, busy/live/payload cleanup, timer and guard cleanup, safe user-visible error, repaint, and duplicate prevention.
 
-This is a Chat-owned repair; shared service code does not need modification.
+The regression test has been added to the station's automatically discovered `front/chat/test/*.js` suite. It has not yet been executed in this session.
 
 ## Existing tests identified
 
@@ -81,7 +81,7 @@ This is a Chat-owned repair; shared service code does not need modification.
 - Read Chat `CONTEXT.md`, `RULES.md`, `station.json`, `chat.load.json`, `assets.json`, ownership policy, branch policy, repository audit and status docs.
 - Retrieved and inspected the Chat entrypoint, frontend conversation module, agent turn module, action/rescue modules, and all seven Chat-owned test files.
 - Created the isolated task branch named above.
-- No local source checkout, project archive bytes, Node dependency tree, or Linux test workspace is mounted in this execution environment. Therefore no local test command or source build was run. No hosted CI was triggered. No code change is claimed as tested.
+- No local source checkout, project archive bytes, Node dependency tree, or Linux test workspace is mounted in this execution environment. Therefore no local test command or source build was run. No hosted CI was triggered. The source change and regression test are committed, but their runtime result is unverified.
 
 ## Integration debt for Agent 11
 
@@ -92,4 +92,4 @@ This is a Chat-owned repair; shared service code does not need modification.
 
 ## Status
 
-`BLOCKED` — source audit and flow/control map completed; focused code repair and regression execution remain pending because the live repository is not available as a local working tree in this session. The branch exists but contains no source changes or commits.
+`IMPLEMENTED — VALIDATION PENDING` — audit completed; exception recovery is implemented and the regression test is committed. Runtime test execution and source build remain pending because the repository is not available as a local working tree in this session.
