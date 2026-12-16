@@ -43,6 +43,7 @@ public class AdbMdns {
 
     public interface OnAdbDaemonDiscoveredListener {
         void onPortChanged(@Nullable InetAddress hostAddress, int port);
+        default void onDiscoveryFailed(int errorCode) { }
     }
 
     @NonNull
@@ -54,8 +55,8 @@ public class AdbMdns {
     private final NsdManager.DiscoveryListener mDiscoveryListener;
     private final NsdManager mNsdManager;
 
-    private boolean mRegistered;
-    private boolean mRunning;
+    private volatile boolean mRegistered;
+    private volatile boolean mRunning;
     @Nullable
     private String mServiceName;
 
@@ -70,17 +71,25 @@ public class AdbMdns {
 
     public void start() {
         if (mRunning) return;
+        if (mNsdManager == null) throw new IllegalStateException("Android NSD service is unavailable.");
         mRunning = true;
-        if (!mRegistered) {
-            mNsdManager.discoverServices(mServiceType, NsdManager.PROTOCOL_DNS_SD, mDiscoveryListener);
+        try {
+            if (!mRegistered) mNsdManager.discoverServices(mServiceType, NsdManager.PROTOCOL_DNS_SD, mDiscoveryListener);
+        } catch (RuntimeException e) {
+            mRunning = false;
+            mRegistered = false;
+            throw e;
         }
     }
 
     public void stop() {
-        if (!mRunning) return;
         mRunning = false;
-        if (mRegistered) {
-            mNsdManager.stopServiceDiscovery(mDiscoveryListener);
+        if (mRegistered && mNsdManager != null) {
+            try {
+                mNsdManager.stopServiceDiscovery(mDiscoveryListener);
+            } catch (IllegalArgumentException | IllegalStateException ignored) {
+                mRegistered = false;
+            }
         }
     }
 
@@ -90,6 +99,16 @@ public class AdbMdns {
 
     private void onDiscoveryStart() {
         mRegistered = true;
+        if (!mRunning && mNsdManager != null) {
+            try { mNsdManager.stopServiceDiscovery(mDiscoveryListener); }
+            catch (IllegalArgumentException | IllegalStateException ignored) { mRegistered = false; }
+        }
+    }
+
+    private void onDiscoveryFailed(int errorCode) {
+        mRunning = false;
+        mRegistered = false;
+        mAdbDaemonDiscoveredListener.onDiscoveryFailed(errorCode);
     }
 
     private void onDiscoverStop() {
@@ -97,11 +116,11 @@ public class AdbMdns {
     }
 
     private void onServiceFound(NsdServiceInfo serviceInfo) {
-        mNsdManager.resolveService(serviceInfo, new ResolveListener(this));
+        if (mRunning && mNsdManager != null) mNsdManager.resolveService(serviceInfo, new ResolveListener(this));
     }
 
     private void onServiceLost(NsdServiceInfo serviceInfo) {
-        if (mServiceName != null && mServiceName.equals(serviceInfo.getServiceName())) {
+        if (mRunning && mServiceName != null && mServiceName.equals(serviceInfo.getServiceName())) {
             mAdbDaemonDiscoveredListener.onPortChanged(serviceInfo.getHost(), -1);
         }
     }
@@ -143,6 +162,7 @@ public class AdbMdns {
 
         @Override
         public void onStartDiscoveryFailed(String serviceType, int errorCode) {
+            mAdbMdns.onDiscoveryFailed(errorCode);
         }
 
         @Override
@@ -152,6 +172,7 @@ public class AdbMdns {
 
         @Override
         public void onStopDiscoveryFailed(String serviceType, int errorCode) {
+            mAdbMdns.mRegistered = false;
         }
 
         @Override
