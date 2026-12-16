@@ -23,7 +23,7 @@ const exposed = new Set([...bridge.matchAll(/@JavascriptInterface\s+public\s+(?:
 for (const name of called) ok(exposed.has(name), "frontend NC." + name + " is exposed by NcBridge");
 ok(!/\b(hasToken|setToken|server|setServer|request|termuxSettings|sysRead|batteryTemp)\s*\(/.test(bridge),
   "removed token/server-era bridge methods stay absent");
-ok(/BoundedCalls\.start\(pool, job\)/.test(bridge), "background bridge work remains bounded");
+ok(/pool\\.run\\(job\\)/.test(bridge), "background bridge work uses the shared bounded Tasks pool");
 ok(/live\.put\(id, c\)/.test(bridge) && /live\.remove\(id\)/.test(bridge) &&
    /cancelled\.add\(id\)/.test(bridge) && /c\.disconnect\(\)/.test(bridge),
   "model and page HTTP requests can be cancelled by id");
