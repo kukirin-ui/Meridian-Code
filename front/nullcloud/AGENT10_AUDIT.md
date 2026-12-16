@@ -18,6 +18,12 @@ This work is limited to `front/nullcloud/web/` and frontend regression tests und
 - The Write UI no longer describes citation-marker presence as proof that a source supports a claim.
 - Added `studiocanceltest.js` for OFF-before-request, OFF-during-request, late callbacks, and citation-verification semantics.
 
+## Additional Write lifecycle finding and fix
+
+- A Stop/OFF during Write's pending-source read could previously fall through into source planning, and a late successful model callback could still publish a plan after Stop. The frontend now checks the stop state after pending-source reads and after the model response, exits through the normal run finalizer, and never creates a draft after cancellation.
+- Added regression coverage for cancellation during pending-source reads and for a late successful model response after Stop.
+- This is a NullCloud frontend lifecycle defect; no shared model-routing or bridge implementation was changed.
+
 ## Storage quota behaviour
 
 - Local research metadata is stored in localStorage. On quota pressure, only finished topic summaries are eligible for removal; running topics are retained. The frontend now displays a warning when metadata is pruned or saving still fails. Core Mind documents are not deleted by this recovery.
