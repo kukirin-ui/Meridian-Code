@@ -253,7 +253,7 @@ public final class ProfileWatchService extends Service {
                         prefs().edit().putString(KEY_PREV, prev.toString()).apply();
                         String set = ShellRun.run(3, "game.set", new String[] { pkg, "2" }, "cmd game mode 2 " + pkg);
                         if (set == null || set.toLowerCase().contains("unknown") || set.toLowerCase().contains("error")
-                                || set.toLowerCase().contains("not supported")) {
+                                || set.toLowerCase().contains("not found") || set.toLowerCase().contains("not supported")) {
                             prev.remove("gameModeSet");
                             prev.remove("gameMode");
                             prefs().edit().putString(KEY_PREV, prev.toString()).apply();
