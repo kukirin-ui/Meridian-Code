@@ -145,9 +145,15 @@ case "${MF_KIT_CHECK-}" in
     exit 0
     ;;
   ndk)
-    google_gate
     ANDROID_HOME="${ANDROID_HOME:-$KIT/android-sdk}"
     export ANDROID_HOME
+    clang="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-arm64/bin/clang"
+    if [ -x "$clang" ]; then
+      echo "ndk-already-installed: $ANDROID_HOME/ndk/$NDK_VERSION"
+      exit 0
+    fi
+    [ "$(uname -m)" != aarch64 ] || fail "NDK is missing and Google's x86_64 sdkmanager cannot run on this ARM64 guest; refusing a destructive reinstall."
+    google_gate
     install_ndk
     echo ndk-install-ok
     exit 0
