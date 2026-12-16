@@ -6,6 +6,14 @@
 - Scope: Gaming-owned Android bridge, standalone profile watcher, game discovery, manifest/service integration, and the declared shared device/telemetry contracts.
 - Ownership boundary: shared `hardware/*`, Core, phone, and shell modules were inspected but not modified.
 
+## Exact files changed
+
+- Android integration: `front/gaming/src/android/java/com/meridian/shell/GamingPhone.java`, `front/gaming/src/android/java/com/meridian/shell/ProfileWatchService.java`.
+- New pure-Java state helpers: `front/gaming/src/main/java/com/meridian/shell/GameModeSnapshot.java`, `ProfileWatchState.java`, `SpeedRunGate.java`, `UsageForegroundState.java`.
+- New JVM tests: `front/gaming/src/test/java/com/meridian/shell/GameModeSnapshotTest.java`, `ProfileWatchStateTest.java`, `SpeedRunGateTest.java`, `UsageForegroundStateTest.java`.
+- Regression coverage: `front/gaming/test/profileplantest.js`.
+- Documentation: `front/gaming/CONTEXT.md`, `front/gaming/RULES.md`, `front/gaming/ANDROID_DEVICE_AUDIT.md`, `front/gaming/INTEGRATION_DEBT.md`.
+
 ## Work completed
 
 1. Reworked standalone foreground-game tracking. The previous implementation queried only the last 60 seconds of UsageEvents, so a game whose single RESUMED event aged out could be treated as no longer foreground. The watcher now reconstructs active activities from a three-day bootstrap history and then consumes incremental events, retaining a resumed activity until its pause/stop event. A null UsageStats result is treated as unknown, not as a reason to undo a profile. Polling and shell work now run on a dedicated HandlerThread rather than the main looper.
@@ -75,6 +83,14 @@ The isolated helper harness validates the new pure-Java state logic only. It doe
 - A speed-test stop invalidates the result and blocks overlap, but cannot forcibly disconnect the shared HTTP request until the owning station adds cancellation.
 - The live FPS parser defects belong to the shared `hardware/game-bubble` owner and are recorded for Agent 11; this agent did not modify that station.
 - Physical device permission, lifecycle, FPS and thermal behavior remains unverified.
+
+## Branch and review
+
+- Branch: `engineering/gaming-android-device-audit-20261216`.
+- Base: `integration-audited` at `feb7bea2533b650aee93b47cc39ed1eddb88c257`.
+- PR: https://github.com/kukirin-ui/Meridian-Code/pull/40 (draft, open, mergeable).
+- PR head: `ef82bc9015dfabf718488e2989e328b42c82bfb0`.
+- The branch is 26 commits ahead of the base and 0 commits behind at the time of this report.
 
 ## Final status
 
