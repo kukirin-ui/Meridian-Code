@@ -132,4 +132,32 @@ public final class PageJobTest {
         assertEquals("0", r[1]); assertTrue(p.waitFor(5, TimeUnit.SECONDS));
         assertEquals("0", bash(PageJob.KILL, Files.createTempDirectory("tjhome"))[1]);
     }
+    @Test public void ownerScopedJobsCannotBeStoppedByAnotherPage() {
+        PageJob j = new PageJob();
+        int lab = j.begin("lab-kit");
+        assertTrue(j.owns("lab-kit", lab));
+        assertFalse(j.owns("parallel", lab));
+        assertFalse(j.stopped(lab, "parallel"));
+        assertTrue(j.owns("lab-kit", lab));
+        assertTrue(j.stopped(lab, "lab-kit"));
+        assertFalse(j.owns("lab-kit", lab));
+    }
+
+    @Test public void aLaterGenerationCannotBeStoppedByAStaleOwnerHandle() {
+        PageJob j = new PageJob();
+        int old = j.begin("lab-kit");
+        j.end("done", 0);
+        int current = j.begin("parallel");
+        assertFalse(j.stopped(old, "lab-kit"));
+        assertFalse(j.owns("lab-kit", old));
+        assertTrue(j.owns("parallel", current));
+        assertTrue(j.stopped(current, "parallel"));
+    }
+
+    @Test public void ownerNamesAreRestricted() {
+        assertTrue(PageJob.validOwner("lab-kit"));
+        assertFalse(PageJob.validOwner("lab kit"));
+        assertFalse(PageJob.validOwner("x".repeat(49)));
+    }
+
 }
