@@ -50,7 +50,7 @@ The existing PDF writer used `T*` without setting text leading, so lines could o
 
 1. `media/stage`: model-backed solve/question has no user-facing Stop; the path does not expose a cancellable job handle and inherits the shared long timeout.
 2. `lab/lab`: detached install/build/backup jobs have no Stop/cancel control; the current log watch is one-shot.
-3. `media/stage`: picker advertises `.blend` while the reader reports it unsupported.
+3. `media/stage`: picker/reader format mismatch — resolved in PR #61 by removing `.blend` from the advertised picker formats; Blender import remains unsupported.
 4. Debugger live multi-step sessions depend on Core; preserve the documented one-shot fallback when Core is unavailable.
 5. The shared job bridge remains the lifecycle owner for Console, Planner and Debugger. Do not add a Parallel-specific scheduler.
 6. Fixer exposes rollback commands but no explicit Redo contract. If Redo is required, define it in the owning Fixer engine with its own re-apply, confirmation and verification semantics; do not simulate it in Parallel.
