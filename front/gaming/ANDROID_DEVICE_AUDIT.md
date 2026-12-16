@@ -12,8 +12,9 @@
 2. Added restart reconciliation for saved game profiles. The watcher compares the persisted active package with the observed foreground package and the current profile. If a previous profile must be restored but Android access is unavailable, the original owner-settings snapshot is retained and a different profile is not applied over it.
 3. Added explicit `displaySet` and `dndSet` markers for new profile snapshots. Restoration checks required access and the result of Settings.System writes before deleting the snapshot. Legacy snapshots without markers retain conservative compatibility behavior.
 4. Hardened the Gaming speed-test lifecycle. A cancelled run cannot publish a stale result, and a second run cannot overlap a worker whose blocking HTTP request has not returned. The worker is interrupted as a best effort, but the shared HTTP implementation still lacks a reliable disconnect/cancellation API.
-5. Made watcher start/stop failures visible to the caller. If starting or stopping the service throws a runtime exception, the persisted `watch_on` preference is rolled back and the bridge returns `fail`.
-6. Corrected Gaming's context and rules to match the current `station.json` dependency graph and the built station state. Removed the obsolete requirement to use hosted CI.
+5. Preserved the previous Android Game Mode. The watcher parses the current mode reported by `cmd game list-modes` before applying performance mode, then restores that mode instead of unconditionally forcing standard. Legacy snapshots without a saved mode retain the standard fallback.
+6. Made watcher start/stop failures visible to the caller. If starting or stopping the service throws a runtime exception, the persisted `watch_on` preference is rolled back and the bridge returns `fail`.
+7. Corrected Gaming's context and rules to match the current `station.json` dependency graph and the built station state. Removed the obsolete requirement to use hosted CI.
 
 ## Telemetry provenance
 
