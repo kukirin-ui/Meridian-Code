@@ -794,15 +794,23 @@ function errShort(er) {
 
 /* A rejected optional/async stage must never strand the composer in busy state.
    Keep the error deliberately generic: provider and bridge internals belong in diagnostics, not the chat transcript. */
-function recoverTurnFailure(error, room) {
+function recoverTurnFailure(error, room, attachments, userSaved) {
+  if (Array.isArray(attachments) && attachments.length && !userSaved) {
+    try {
+      const have = new Set((pendingAtt || []).map(function (a) { return a && a.id; }));
+      attachments.forEach(function (a) { if (a && !have.has(a.id)) { pendingAtt.push(a); have.add(a.id); } });
+    } catch (e) {}
+  }
   try {
-    if (room && Array.isArray(room.messages)) {
+    if (userSaved && room && Array.isArray(room.messages)) {
       const last = room.messages[room.messages.length - 1];
       if (!last || last.role !== "assistant") {
         room.messages.push({ role: "assistant", content: "This turn could not finish. Please try again.", ts: Date.now(), seat: "Meridian" });
       }
       room.updated = Date.now();
       try { saveChats(chats); } catch (e) {}
+    } else if (!userSaved) {
+      try { toast("Couldn't prepare this message. Your draft and attachments are ready to retry."); } catch (e) {}
     }
   } catch (e) {}
   try {
@@ -823,7 +831,7 @@ function recoverTurnFailure(error, room) {
 
 /* ---------- send ---------- */
 async function sendMessage() {
-  let mediaRoom = null;
+  let mediaRoom = null, turnAttachments = [], turnUserSaved = false;
   try {
   if (busy) return;
   if (!X.choice) { pickSend = true; xsheet = "phone"; paint(); toast("Choose a model first"); return; }
@@ -840,7 +848,7 @@ async function sendMessage() {
   if (!meFromRun) { meChain = 0; meTainted = false; } meFromRun = false;
   curRole = turnRole(text);
   const blocked = contentBlocked(text);
-  const att = pendingAtt.slice(); pendingAtt = [];
+  const att = pendingAtt.slice(); pendingAtt = []; turnAttachments = att;
   // Project files ride along with every message in that project.
   const p = proj();
   const projFiles = p ? (p.files || []).map(function (fid) { return X.files.find(function (f) { return f.id === fid; }); }).filter(Boolean) : [];
@@ -870,6 +878,7 @@ async function sendMessage() {
     if (pm.kanswer && !pm.kanswerDone) { const q = c.messages[j - 1]; ChatMind.knowledgeResult(pm.kanswer, q && ChatMind.sameQuestion(q.content, text) ? 0 : 1); pm.kanswerDone = true; }
     break; } }
   c.messages.push({ role: "user", content: text || "(see attachments)", shown: shownLabel || text, tool: !!shownLabel, ts: Date.now(), att: att.map(function (a) { return { name: a.name, size: a.size, kind: a.kind, count: a.count, thumb: a.thumb }; }) });
+  turnUserSaved = true;
   if (c.messages.length === 1 && !c.named) c.title = (text || att.map(function (a) { return a.name; }).join(", ")).slice(0, 40);
   c.updated = Date.now(); saveChats(chats); paint();
   if (blocked) {
@@ -1215,7 +1224,7 @@ async function sendMessage() {
   if (meAuto) { const m = meAuto; meAuto = null; if (++meChain <= 6) (m.build ? runBuild(m, true) : runTermux(m, true)); else { meLog(m.label || m, "stopped after 6 in a row"); toast("Me mode: 6 commands in a row, tap Run to go on"); } }
   else if (buildAsk) { const bq = buildAsk; buildAsk = null; runBuild(bq, false); }
   } catch (error) {
-    recoverTurnFailure(error, mediaRoom);
+    recoverTurnFailure(error, mediaRoom, turnAttachments, turnUserSaved);
   } finally {
     if (stampMedia(mediaRoom)) { mediaRoom.updated = Date.now(); saveChats(chats); paint(); }
   }
