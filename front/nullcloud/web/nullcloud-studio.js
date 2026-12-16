@@ -601,6 +601,7 @@
     topic = String(topic || "").trim(); if (!topic) return Promise.resolve({ ok: false, why: "Write a topic first." });
     if (!begin("write")) return Promise.resolve({ ok: false, why: "Something is already running." });
     return readPending(topic).then(function () {
+    if (run.stop) { note("Planning stopped."); end(null); return { ok: false, why: "Stopped." }; }
     var src = sourcesFor(topic);
     if (!src.length) { end(null); return { ok: false, why: "No sources yet: Learn this topic first, or add pages from the web pane." }; }
     note("Planning from " + src.length + " sources…");
@@ -608,11 +609,11 @@
     var sys = "You plan a " + (style === "blog" ? "blog post" : "research report") + ". Answer with the outline only: one section per line, '## Title: what it covers'. Use only what the sources can support.";
     var bd = budget(0);
     return ask([{ role: "system", content: sys }, { role: "user", content: "TOPIC: " + topic + "\nSOURCES:\n" + list + "\n\n" + packFor(src, topic, Math.max(2000, bd.sources - list.length)) }], bd.answer, null).then(function (r) {
-      run.on = false;
-      if (!r.ok) { note("The model did not answer: " + r.error); rerender(); return { ok: false, why: r.error }; }
+      if (run.stop) { note("Planning stopped."); end(null); return { ok: false, why: "Stopped." }; }
+      if (!r.ok) { note("The model did not answer: " + r.error); end(null); return { ok: false, why: r.error }; }
       draft = { topic: topic, style: style, src: src, plan: r.text.trim(), text: "", check: null, t: topicRec("write", topic, { style: style, status: "planned" }) };
       note("Plan ready: read it, change it, then Write.");
-      rerender();
+      end(null);
       return { ok: true, plan: draft.plan };
     });
     });
