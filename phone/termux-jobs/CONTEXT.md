@@ -36,3 +36,9 @@ job: text = the output, code = the exit code (the old WorkService record).
 MeridianJobs.wait(id) follows a job this app started before (Chat reopened while Core still answers) with the same
 wait as a new call. run() and http() also take o.id, the caller's own job id, for a caller that keeps its jobs in its
 own records (Android Lab).
+
+## Owner-scoped page bridge
+
+- Legacy `startJob/jobStatus/cancelJob` remain unchanged for existing pages.
+- New `startOwnedJob/jobStatusOwned/cancelOwnedJob` bind a generation to a validated page owner and id. A page may only read or cancel its own active generation; a stale handle cannot stop a later app's job.
+- Parallel exposes these methods through `ParallelPhone`; Lab uses owner `lab-kit` for the no-Core fallback. Core-backed jobs continue through `MeridianJobs`.
