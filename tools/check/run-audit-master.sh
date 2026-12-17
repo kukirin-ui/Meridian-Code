@@ -18,11 +18,14 @@ cd "$ROOT"
 git fetch origin
 CURRENT=$(git branch --show-current)
 if [[ "$CURRENT" != "$BRANCH" ]]; then
-  if [[ -n "$(git status --porcelain)" ]]; then
-    echo "ERROR: working tree is not clean; refusing to switch branches and risk local edits."
+  TRACKED_CHANGES=$(git status --porcelain --untracked-files=no)
+  OTHER_UNTRACKED=$(git ls-files --others --exclude-standard | grep -v '^reports/' || true)
+  if [[ -n "$TRACKED_CHANGES" || -n "$OTHER_UNTRACKED" ]]; then
+    echo "ERROR: refusing branch switch because tracked edits or non-report untracked files exist."
     git status --short
     exit 65
   fi
+  # Local test reports are evidence; preserve them while moving to the audit branch.
   git switch "$BRANCH"
 fi
 git pull --ff-only origin "$BRANCH"
