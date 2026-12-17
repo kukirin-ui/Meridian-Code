@@ -54,7 +54,7 @@ public final class PairingSession {
         }
         boolean duplicate;
         synchronized (lifecycleLock) {
-            if (cancelled) return;
+            if (outcome.isCancelled()) return;
             duplicate = started;
             if (!duplicate) started = true;
         }
@@ -63,7 +63,7 @@ public final class PairingSession {
             io.execute(() -> {
             AdbMdns discovery = null;
             try {
-                if (cancelled) return;
+                if (outcome.isCancelled()) return;
                 AtomicReference<InetAddress> hostRef = new AtomicReference<>();
                 AtomicInteger portRef = new AtomicInteger(-1);
                 AtomicReference<String> discoveryFailure = new AtomicReference<>();
@@ -82,13 +82,13 @@ public final class PairingSession {
                     }
                 });
                 synchronized (lifecycleLock) {
-                    if (cancelled) return;
+                    if (outcome.isCancelled()) return;
                     mdns = discovery;
                     discovery.start();
                 }
 
                 boolean found = latch.await(Math.max(1L, timeoutMs), TimeUnit.MILLISECONDS);
-                if (cancelled) return;
+                if (outcome.isCancelled()) return;
                 String failed = discoveryFailure.get();
                 if (failed != null) {
                     fail("pairing discovery failed: " + failed);
@@ -101,16 +101,16 @@ public final class PairingSession {
 
                 String host = hostRef.get().getHostAddress();
                 int port = portRef.get();
-                if (cancelled) return;
+                if (outcome.isCancelled()) return;
                 cb.onDiscovered(host, port);
-                if (cancelled) return;
+                if (outcome.isCancelled()) return;
                 manager.pair(host, port, code, pairingEpoch);
                 succeed();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                if (!cancelled) fail("pairing interrupted");
+                if (!outcome.isCancelled()) fail("pairing interrupted");
             } catch (Exception e) {
-                if (!cancelled) fail(e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
+                if (!outcome.isCancelled()) fail(e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
             } finally {
                 try {
                     if (discovery != null) {
