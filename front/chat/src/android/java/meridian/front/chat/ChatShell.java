@@ -6,6 +6,7 @@ import android.webkit.WebView;
 import com.meridian.shell.BrainLink;
 import com.meridian.shell.Deck;
 import com.meridian.shell.MainActivity;
+import com.meridian.port.Net;
 import meridian.agent.turn.AgentBridge;
 import meridian.agent.turn.AgentExecutor;
 import meridian.agent.turn.AgentPhone;
@@ -34,7 +35,7 @@ public final class ChatShell implements ShellApp {
         files = new FilesBridge(act, m.page, m.termux);
         ears = new Ears(act, web);
         AgentPhone phone = new AgentPhone(act);
-        ChatClient client = new ChatClient(keys, () -> Vpn.active(act));
+        ChatClient client = new ChatClient(keys, () -> Vpn.active(act), url -> Net.allowed(act, url), Net::local);
         AgentBridge agent = new AgentBridge(act, m.page, new AgentExecutor(phone, client::completeWithTools, client::complete, null));
         deck = new Deck(act, web, m.termux, files, new AppsBridge(act), new DeviceBridge(act, web), keys, new HfBridge(act, m.page, keys), ears, agent);
         web.addJavascriptInterface(deck, "MeridianPhone");
