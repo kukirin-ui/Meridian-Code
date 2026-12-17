@@ -5,10 +5,10 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
 const src = fs.readFileSync(path.resolve(__dirname, "../web/meridian-net.js"), "utf8");
-let hard = true;
+let hard = true, nativeHard = null;
 const context = {
   MeridianPage: { provide: function () {} },
-  MeridianNet: { state: function () { return JSON.stringify({ app: true, master: true }); } },
+  MeridianNet: { state: function () { return JSON.stringify(nativeHard === null ? { app: true, master: true } : { app: true, master: true, hard: nativeHard }); } },
   MeridianData: { get: function () { return JSON.stringify({ data: { net: { hard: hard } } }); } },
   location: { href: "https://appassets.androidplatform.net/index.html" },
   URL, Date, JSON, Promise, TypeError, setTimeout, Event
@@ -28,4 +28,12 @@ hard = false;
 state = context.MeridianNetState();
 assert.strictEqual(state.online, true, "normal internet returns when all three gates allow it");
 assert.strictEqual(context.MeridianOffline("https://example.com"), "");
+nativeHard = true; hard = false;
+state = context.MeridianNetState();
+assert.strictEqual(state.hard, true, "the native Core service state overrides a stale preference snapshot");
+assert.strictEqual(state.online, false);
+nativeHard = false; hard = true;
+state = context.MeridianNetState();
+assert.strictEqual(state.hard, false, "an observed native inactive state takes precedence over stale suite data");
+assert.strictEqual(state.online, true);
 console.log("all passed");
