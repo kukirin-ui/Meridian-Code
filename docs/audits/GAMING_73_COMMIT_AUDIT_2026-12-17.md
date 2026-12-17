@@ -3,6 +3,7 @@
 Date: 2026-12-17  
 Repository: kukirin-ui/Meridian-Code  
 Work branch: gaming/end-to-end-audit-20261217  
+Latest work head: b67f892b40260863eb8711f907830057befc5561  
 Target: integration-audited
 
 ## Live repository baseline
@@ -118,6 +119,10 @@ All 73 commits were individually enumerated from the live compare range, with th
 | 72 | ec018fa5 | require shared data bus before selecting Core profiles | index.html | Repaired | PR #84 snapshot did not include this final requirement; gpCore now requires MeridianBus as well as MeridianWork/MeridianData. |
 | 73 | 34e66e36 | expose Core permission and local watcher fallback | index.html | Ported | Core permission state and standalone fallback retained. |
 
+## Audit branch delta
+
+The final audit branch is 46 commits ahead / 0 behind the exact integration base 66ac768ab8024aad01d2b05e484aeba6bb6a9c4b (merge base is the same SHA), with 18 changed files. The extra changes beyond the nine-path historical Gaming diff are the Core GameWatch/WorkService/Termux recovery repair, the shared GamePosture durable Termux restore contract and test, the AppsBridge launch-result callback, and the reusable test-report tooling.
+
 ## End-to-end findings and repairs
 
 ### Gaming-owned path
@@ -139,7 +144,7 @@ The audit branch now:
 - checks both bridge transport success and shell exit code for snapshot reads, profile application, guard operations and restoration;
 - prefixes multi-command shell transactions with set -e so an intermediate command failure is not hidden by a trailing true;
 - verifies the original settings snapshot was persisted before applying the profile;
-- retains the only owner snapshot until device settings and requested Termux model resume both succeed;
+- retains the only owner snapshot until device settings and requested Termux model resume both succeed; the shared GamePosture Termux recovery file is also retained until every still-live model server has resumed and its saved affinity has been restored;
 - records the model-posture intent in the durable snapshot and confirms Termux's resume script through TermuxRunner.stream;
 - reconciles the durable snapshot after a Core watcher/process restart;
 - retries a failed restore while the Core foreground service remains alive, and only lets WorkService finish after GameWatch reports restoration complete;
@@ -165,9 +170,9 @@ AppsBridge previously swallowed getLaunchIntentForPackage/startActivity failures
 | Current integration/source refs and merge base | PASS | Live GitHub refs and compare API; exact SHAs above. |
 | 73 commit inventory | PASS | 73 individual SHA/subject/path records in this ledger; cumulative diff is nine paths. |
 | PR #84 state/files/commits/reviews/checks | PASS | Open/unmerged, 22 commits, 6 files, no reviews/comments, 0 check runs, status pending. |
-| JS syntax: gaming-helper.js and three Gaming/Core test scripts | PASS | V8 parsing on the latest audit branch. |
+| JS syntax: gaming-helper.js and five Gaming/Core test scripts | PASS | V8 parsing on the latest audit branch. |
 | Gaming page inline scripts | PASS | 14/14 inline scripts parsed. |
-| Focused source-contract checks | PASS | 11/11 targeted checks passed for watcher lifecycle, restore ownership, permission preflight, app launch result, telemetry unknown states and Core bus requirement. |
+| Focused source-contract checks | PASS | 14/14 targeted checks passed for watcher lifecycle, durable restore ownership, legacy Termux recovery, permission preflight, app launch result, telemetry unknown states and Core bus requirement. |
 | node tools/check/test_stations.js front/gaming | BLOCKED | No mounted local Git checkout/filesystem test runner in this execution environment. |
 | node tools/check/test_stations.js core/work | BLOCKED | Same environment limitation. |
 | node tools/check/pageload.js | BLOCKED | Same environment limitation. |
