@@ -82,7 +82,10 @@ public final class Deck implements AutoCloseable {
     @JavascriptInterface public String saveProviderKey(String p, String k) { return keys == null ? "fail" : keys.saveProviderKey(p, k); }
     @JavascriptInterface public String openRouterModels() {
         if (keys == null || !keys.hasApiKey()) return "{\"ok\":false,\"error\":\"no-key\"}";
-        if (OnlinePolicy.ONLINE_OFF) return new JSONObject().put("ok", false).put("error", "online-off").put("message", OnlinePolicy.OFF_WHY).toString();
+        if (OnlinePolicy.ONLINE_OFF) {
+            try { return new JSONObject().put("ok", false).put("error", "online-off").put("message", OnlinePolicy.OFF_WHY).toString(); }
+            catch (Exception ignored) { return "{\\"ok\\":false,\\"error\\":\\"online-off\\"}"; }
+        }
         try { Net.check(act, "https://openrouter.ai/api/v1/models"); return OpenRouterModels.fetch(keys.apiKey()); }
         catch (Exception blocked) {
             try { return new JSONObject().put("ok", false).put("error", "offline").put("message", String.valueOf(blocked.getMessage())).toString(); }
