@@ -41,11 +41,7 @@ public final class CloudGate extends ContentProvider {
     static final String PERM = "com.meridian.permission.FAMILY_RUN";
     static final String PREFS = "meridian_cloud";
     static final int CONNECT_MS = 15000, READ_MS = 180000;
-    /** 3.0.30: the owner switched the online models off for the whole family (local first, online is not a priority now).
-     *  Every family app reaches an online model only through this gate, so this one line blocks them all; set it back to
-     *  false to bring them back. Chat's own page asks seat() too and then shows no online model. */
-    static final boolean ONLINE_OFF = true;
-    static final String OFF_WHY = "Online models are switched off in Meridian for now (local models only).";
+    /** The shared product policy is also enforced by ChatClient's direct agent path. */
     private static final ConcurrentHashMap<String, HttpURLConnection> LIVE = new ConcurrentHashMap<String, HttpURLConnection>();
 
     @Override public boolean onCreate() { return true; }
@@ -56,7 +52,7 @@ public final class CloudGate extends ContentProvider {
         Context c = getContext();
         if (c == null || c.checkCallingOrSelfPermission(PERM) != PackageManager.PERMISSION_GRANTED) { out.putString("json", err("Not a Meridian family app.")); return out; }
         try {
-            if (ONLINE_OFF && ("seat".equals(method) || "chat".equals(method) || "adopt".equals(method))) out.putString("json", err(OFF_WHY));
+            if (OnlinePolicy.ONLINE_OFF && ("seat".equals(method) || "chat".equals(method) || "adopt".equals(method))) out.putString("json", err(OnlinePolicy.OFF_WHY));
             else if ("seat".equals(method)) out.putString("json", seat(c).toString());
             else if ("seat.set".equals(method)) out.putString("json", Binder.getCallingUid() == Process.myUid() ? setSeat(c, arg) : err("Only Chat sets its seat."));
             else if ("chat".equals(method)) out.putString("json", chat(c, arg, extras == null ? null : extras.getString("json")));
