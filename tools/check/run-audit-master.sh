@@ -40,10 +40,14 @@ export CARGO_HOME=/termux-home/meridian-kit/cargo
 export RUSTUP_HOME=/termux-home/meridian-kit/rustup
 export CARGO="$CARGO_HOME/bin/cargo"
 export RUSTC="$CARGO_HOME/bin/rustc"
-if [[ -z "${JAVA_HOME:-}" ]]; then
-  JAVA_BIN=$(command -v java || true)
-  if [[ -n "$JAVA_BIN" ]]; then export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$JAVA_BIN")")")"; fi
+JAVA_BIN=$(command -v java || true)
+if [[ -z "$JAVA_BIN" ]]; then
+  echo "FATAL: Java is unavailable in the configured Debian environment."
+  exit 127
 fi
+JAVA_REAL=$(readlink -f "$JAVA_BIN" 2>/dev/null || printf '%s' "$JAVA_BIN")
+export JAVA_HOME="${JAVA_REAL%/bin/java}"
+
 export GIT_CONFIG_GLOBAL=/termux-home/.gitconfig
 export GH_CONFIG_DIR=/termux-home/.config/gh
 export PATH="$CARGO_HOME/bin:$JAVA_HOME/bin:/usr/bin:/bin:/termux-prefix/bin"
