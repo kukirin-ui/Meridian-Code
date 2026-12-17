@@ -2884,6 +2884,10 @@ function gpWatchSet(on) {
   if (coreAvailable && status.coreWatch) {
     try { if (String(MeridianWork.start("watch", "watch", JSON.stringify({ on: false }))) !== "ok") return false; }
     catch (e) { return false; }
+    /* Core restores its persisted owner snapshot asynchronously. Do not start the fallback watcher until it confirms
+       that restoration is complete; an accepted service request is not proof that the old watcher has released ownership. */
+    const afterCoreStop = gpStatus();
+    if (afterCoreStop.coreWatch || afterCoreStop.corePendingRestore || afterCoreStop.pendingRestore) return false;
   }
   if (!status.usageAccess) return false;
   try { return String(MeridianPhone.profilesWatch("1")) === "on"; }
