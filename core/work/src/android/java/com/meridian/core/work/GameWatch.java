@@ -217,6 +217,10 @@ final class GameWatch {
                 String oldPkg = end > 0 ? old.substring(0, end).trim() : "";
                 if (oldPkg.length() == 0 || !leave(oldPkg)) return false;
                 old = "";
+            } else if (old != null && old.startsWith(p + "\n")) {
+                String[] saved = old.substring(p.length() + 1).split("\n");
+                if (saved.length < 2 || saved[0].trim().split("\\s+").length < 5
+                        || saved[1].trim().split("\\s+").length < 3) return false;
             }
             GamePosture g = posture(p, prof);
             if (old == null || old.length() == 0) {
@@ -291,9 +295,10 @@ final class GameWatch {
     /** puts back what enter() saved */
     private boolean leave(String p) {
         String prev = FamilyDataProvider.read(s, "core", "watch.prev");
-        if (prev == null || prev.length() == 0) return true;
+        if (prev == null || prev.length() == 0) { pkg = ""; state(on, "", false); return true; }
         if (p == null || !prev.startsWith(p + "\n")) return false;
         String[] lines = prev.substring(p.length() + 1).split("\n");
+        if (lines.length < 2 || lines[1].trim().split("\\s+").length < 3) return false;
         String[] v = lines[0].trim().split("\\s+");
         if (v.length < 5) return false;
         String[] flags = lines.length >= 3 ? lines[2].trim().split("\\|") : new String[0];
