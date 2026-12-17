@@ -1,22 +1,32 @@
 package com.meridian.core.engine;
 
-import android.content.Context;
 import android.os.Bundle;
 
-import com.meridian.core.data.FamilyDataProvider;
 
 import meridian.engine.router.Ask;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** engine.* : the page asks, the station that owns the rule answers. */
 public final class EngineApi {
     private EngineApi() { }
 
-    public static void install(Context app) {
-        FamilyDataProvider.extend("engine.", (ctx, method, x, caller) -> handle(method, x));
-        if (app != null) new Thread(() -> { try { Ask.warm(); } catch (Throwable t) { android.util.Log.w("engine.router", "the engine was not warmed", t); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }, "meridian-engine").start();
+    private static final AtomicBoolean WARMING = new AtomicBoolean(false);
+    private static final AtomicBoolean WARMED = new AtomicBoolean(false);
+
+    /** Core's composition root owns FamilyDataProvider registration; Router only warms and answers engine.* calls. */
+    public static void warm() {
+        if (WARMED.get() || !WARMING.compareAndSet(false, true)) return;
+        Thread worker = new Thread(() -> {
+            try { Ask.warm(); WARMED.set(true); }
+            catch (Throwable t) { android.util.Log.w("engine.router", "the engine was not warmed", t); }
+            finally { WARMING.set(false); }
+        }, "meridian-engine");
+        worker.setDaemon(true);
+        try { worker.start(); }
+        catch (RuntimeException e) { WARMING.set(false); throw e; }
     }
 
-    static Bundle handle(String method, Bundle x) {
+    public static Bundle handle(String method, Bundle x) {
         String v = x == null ? null : x.getString("v");
         Bundle out = new Bundle();
         out.putString("v", Ask.answer(method, v == null ? "{}" : v));

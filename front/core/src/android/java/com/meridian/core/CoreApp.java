@@ -91,7 +91,10 @@ public final class CoreApp extends Application {
         step("Lang.install", () -> Lang.install(app));                         /* lang.* */
         step("Auralis.install", () -> Auralis.install(app));                      /* auralis.* */
         step("FixerApi", () -> com.meridian.core.fixer.FixerApi.install(app));   /* fixer.* : the one read-only guard */
-        step("EngineApi.install", () -> EngineApi.install(app));                    /* engine.* */
+        step("EngineApi.dispatcher", () -> {
+            FamilyDataProvider.extend("engine.", (ctx, method, x, caller) -> EngineApi.handle(method, x));
+            EngineApi.warm();
+        });                    /* engine.* */
         FamilyDataProvider.extend("mind.", (ctx, method, x, caller) -> MindApi.handle(app, method, x, caller));
 
         step("MirrorApi.install", () -> MirrorApi.install(app));
