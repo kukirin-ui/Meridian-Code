@@ -4448,7 +4448,7 @@ mFamilyPrefsPull();
       if (/^cpu\d*$/.test(p[0])) { var v = p.slice(1, 9).map(num), idle = v[3] + v[4], tot = v.reduce(function (a, b) { return a + b; }, 0); stat[p[0]] = [tot, idle]; }
       else if (p[0] === 'F') r.cores.push({ i: num(p[1]), cur: num(p[2]) / 1000, max: num(p[3]) / 1000, on: p[4] !== '0' });
       else if (/^(MemTotal|MemAvailable|SwapTotal|SwapFree):$/.test(p[0])) r.mem[p[0].slice(0, -1)] = num(p[1]) / 1024;
-      else if (p[0] === 'GB') { var g = l.slice(3).match(/[0-9.]+/g) || []; r.gpu.busy = g.length >= 2 && num(g[1]) > 0 && num(g[1]) !== 100 ? num(g[0]) / num(g[1]) * 100 : num(g[0]); }
+      else if (p[0] === 'GB') { var g = l.slice(3).match(/[0-9.]+/g) || []; if (g.length) { var g0 = Number(g[0]), g1 = g.length > 1 ? Number(g[1]) : NaN; if (Number.isFinite(g0)) r.gpu.busy = g.length >= 2 && Number.isFinite(g1) && g1 > 0 && g1 !== 100 ? g0 / g1 * 100 : g0; } }
       else if (p[0] === 'GV') r.gpu.gov = p.slice(1).join(' ');
       else if (p[0] === 'BAT') { var ua = Number(p[1]), uv = Number(p[2]), bt = Number(p[3]); r.bat = { ua: Number.isFinite(ua) ? ua : null, uv: Number.isFinite(uv) ? uv : null, t: Number.isFinite(bt) ? bt / 10 : null, st: p[4] || '' }; }
       else if (p[0] === 'T' && p.length >= 3) { var rawTemp = p[p.length - 1], tv = Number(rawTemp); if (rawTemp !== '' && Number.isFinite(tv)) { if (tv > 1000) tv /= 1000; if (tv > -30 && tv < 150) r.temps.push({ n: p.slice(1, -1).join(' '), t: tv }); } }
@@ -4462,7 +4462,7 @@ mFamilyPrefsPull();
     /* GPU MHz (Hz, kHz or MHz by driver, converted in MClock). maxMhz is the hardware max, never the current cap */
     clk(r, window.MClock ? MClock.parse(out) : null);
     /* battery current: µA on most phones (some report mA); sign is charge/discharge */
-    if (r.bat.ua) { var ma = Math.abs(r.bat.ua) > 20000 ? r.bat.ua / 1000 : r.bat.ua; r.bat.ma = ma; if (r.bat.uv) r.bat.w = Math.abs(ma) / 1000 * (r.bat.uv > 1e5 ? r.bat.uv / 1e6 : r.bat.uv / 1000); }
+    if (r.bat.ua != null) { var ma = Math.abs(r.bat.ua) > 20000 ? r.bat.ua / 1000 : r.bat.ua; r.bat.ma = ma; if (r.bat.uv != null && r.bat.uv > 0) r.bat.w = Math.abs(ma) / 1000 * (r.bat.uv > 1e5 ? r.bat.uv / 1e6 : r.bat.uv / 1000); }
     var cpuT = r.temps.filter(function (x) { return /cpu|big|little|mid|cluster|soc|ap_/i.test(x.n); }).map(function (x) { return x.t; });
     var gpuT = r.temps.filter(function (x) { return /gpu|g3d/i.test(x.n); }).map(function (x) { return x.t; });
     var skin = r.temps.filter(function (x) { return /skin|therm|quiet|shell/i.test(x.n); }).map(function (x) { return x.t; });
