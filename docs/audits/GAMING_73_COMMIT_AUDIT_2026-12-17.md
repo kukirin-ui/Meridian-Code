@@ -222,3 +222,13 @@ PR #92 adds:
 - Core's battery guard now ignores non-finite thresholds and readings (`NaN`/infinity) instead of applying a thermal cap from invalid telemetry; a Core Work regression assertion covers this guard.
 
 Runtime validation remains pending. The test environment has not executed Gradle/JUnit or station tests, and GitHub Actions has returned `startup_failure` before jobs were created. Do not treat the follow-up as runtime-verified until the commands in PR #92 pass in the configured Gradle/JDK environment.
+
+## Test-runner defects found and corrected — 2026-12-17
+
+The two earlier aggregate failures and the later suite-script failure were traced to the validation harness, not to the Gaming station assertions:
+
+1. **Report self-test:** the self-test initially exited non-zero because its failure trap interacted with command substitution. The test was revised to report assertion diagnostics and verify report artifacts directly. The 18:32 UTC run passed this self-test.
+2. **Gradle/Rust host:** Gradle could not resolve Cargo from the inherited PATH even though the preflight could execute `cargo --version`. The build configuration now resolves the configured absolute Cargo path from the explicit environment/Cargo home. The 18:32 UTC run completed `:hardware:profiles:test` and `:core:work:test` successfully (74 tasks, BUILD SUCCESSFUL).
+3. **Shell syntax list:** the suite passed `tools/check/test_stations.js` to `bash -n`, although it is JavaScript. Commit `1239cf8` removes that file from the Bash list; it remains checked by `node --check` in the following command.
+
+On the 18:32 UTC report (tested SHA `3d24d771bb4bde3e35877e4a4597efae9839b217`), Gaming station tests passed (5/5), Core Work station tests passed (2/2), the Gaming dependency graph parsed 44 script units, and Gaming page-load passed. The aggregate was marked FAIL solely because of the Bash/JavaScript mismatch above. The fix in `1239cf8` is source-reviewed but still needs a fresh master-run report. ADB was unavailable in the report environment; no Android device acceptance was performed.
