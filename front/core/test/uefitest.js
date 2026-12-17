@@ -482,7 +482,10 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     return removeCall.call(this, method, args);
   };
   remove.c.MeridianCore.start = function (method, args, cb) {
-    if (method === "setup.removeOld") { removeChecks++; setTimeout(function () { removeCallbacks++; remove.c[cb](removeCall.call(remove.c, method, args)); }, 80); return "remove-old"; }
+    if (method === "setup.removeOld") {
+      removeChecks++;
+      return removeStart.call(this, method, args, cb);
+    }
     return removeStart.call(this, method, args, cb);
   };
   remove.c.coreView("setup");
