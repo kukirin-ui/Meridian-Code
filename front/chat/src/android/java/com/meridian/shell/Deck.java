@@ -81,6 +81,16 @@ public final class Deck implements AutoCloseable {
     @JavascriptInterface public String openRouterModels() { return keys == null || !keys.hasApiKey() ? "{\"ok\":false,\"error\":\"no-key\"}" : OpenRouterModels.fetch(keys.apiKey()); }
 
     /* fetch/fetch-page: asynchronous calls are cancellable from Chat Stop and Activity teardown. */
+    private void deliverFetchResult(String id, String payload, FetchCancellation token) {
+        if (closed.get() || token.isCancelled()) return;
+        try {
+            webViewForCallback.post(() -> {
+                if (!closed.get() && !token.isCancelled()) webViewForCallback.evaluateJavascript(
+                        "window.__meridianFetchResult&&window.__meridianFetchResult(" + JSONObject.quote(id) + "," + JSONObject.quote(payload) + ")", null);
+            });
+        } catch (RuntimeException ignored) { }
+    }
+
     private void fetchAsync(String id, String kind, String url, String header, String value) {
         if (id == null || id.isEmpty() || id.length() > 100 || closed.get()) return;
         FetchCancellation token = new FetchCancellation();
@@ -91,12 +101,12 @@ public final class Deck implements AutoCloseable {
                 try { result = "page".equals(kind) ? PageReader.read(url, token) : WebGet.get(url, header, value, token); }
                 catch (RuntimeException e) { result = "page".equals(kind) ? PageReader.CANNOT : "ERR fetch failed"; }
                 finally { fetches.remove(id, token); }
-                if (closed.get() || token.isCancelled()) return;
-                final String payload = result;
-                try { webViewForCallback.post(() -> { if (!closed.get() && !token.isCancelled()) webViewForCallback.evaluateJavascript("window.__meridianFetchResult&&window.__meridianFetchResult(" + JSONObject.quote(id) + "," + JSONObject.quote(payload) + ")", null); }); }
-                catch (RuntimeException ignored) { }
+                deliverFetchResult(id, result, token);
             });
-        } catch (RuntimeException e) { fetches.remove(id, token); token.cancel(); }
+        } catch (RuntimeException e) {
+            fetches.remove(id, token);
+            deliverFetchResult(id, "ERR fetch queue full", token);
+        }
     }
     @JavascriptInterface public void webGetAsync(String id, String url, String header, String value) { fetchAsync(id, "get", url, header, value); }
     @JavascriptInterface public void meshReadPageAsync(String id, String url) { fetchAsync(id, "page", url, "", ""); }
