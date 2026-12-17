@@ -3,7 +3,7 @@ set -euo pipefail
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RUNNER="$HERE/run-and-publish-report.sh"
 bash -n "$RUNNER"
-TMP=$(mktemp "${TMPDIR:-/tmp}/meridian-report-selftest.XXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/meridian-report-selftest.XXXXXX")
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
 REPO="$TMP/repo"
@@ -24,9 +24,9 @@ TESTED_SHA=$(git -C "$REPO" rev-parse HEAD)
 printf 'unrelated local edit\n' > "$REPO/user-local-edit.txt"
 set +e
 OUTPUT=$(cd "$REPO" && bash tools/check/run-and-publish-report.sh \
-  'printf "first command output\n"' \
-  'printf "intentional failure\n"; exit 7' \
-  'printf "command after failure still ran\n"' 2>&1)
+  'printf "first command output\\n"' \
+  'printf "intentional failure\\n"; exit 7' \
+  'printf "command after failure still ran\\n"' 2>&1)
 RC=$?
 set -e
 [[ "$RC" -eq 1 ]] || { echo "FAIL: expected test-failure exit 1, got $RC"; echo "$OUTPUT"; exit 1; }
@@ -53,7 +53,7 @@ grep -q 'user-local-edit.txt' <<< "$REPORT"
 git -C "$REPO" status --short | grep -q 'user-local-edit.txt'
 git -C "$REPO" status --short | grep -q "$REPORT_PATH"
 set +e
-OUTPUT2=$(cd "$REPO" && bash tools/check/run-and-publish-report.sh 'printf "all-success-output\n"' 2>&1)
+OUTPUT2=$(cd "$REPO" && bash tools/check/run-and-publish-report.sh 'printf "all-success-output\\n"' 2>&1)
 RC2=$?
 set -e
 [[ "$RC2" -eq 0 ]] || { echo "FAIL: expected successful test/publish exit 0, got $RC2"; echo "$OUTPUT2"; exit 1; }
