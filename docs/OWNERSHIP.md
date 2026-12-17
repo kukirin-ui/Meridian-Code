@@ -52,10 +52,10 @@ A page's lower part that needs a higher one (an engine page and Chat's port wind
 |---|---|
 | Termux job execution out of Engine | **Done before this work:** `phone/termux-jobs` owns `termuxRun`, `jobReading`, `termuxFree`. **Done in draft PR #28:** shell script generation, live polling command construction and marker parsing moved to `phone/termux-jobs/web/port-console.js`; Chat supplies the port-window inputs and applies results to its UI. |
 | RAM release and phone focus out of Engine | **Done before this work:** `hardware/memory-guard` owns `meshFreeRam` and `releaseRam`. **Done:** the Focus action is owned by built `hardware/task-killer/web/meridian-stop-apps.js`; `front/chat/web/phone-page.js` contains only the UI wrapper. The helper sends the validated `apps.stop` operation to Core, which executes the fixed script in `phone/elevation`. |
-| Backend environment and GPU drivers | **Open:** `envScript` is in `engine/build-manager/web/tweaks-pro.js`, and `useDriver` in `engine/port-preset/web/ports-page.js`. There is no device-layer driver station yet. |
+| Backend environment and GPU drivers | **Partly repaired in PR #80:** `envScript` now fails closed and environment UI checks Termux exit status; per-port RADV updates validate and atomically replace newer archives. **Still open:** a dedicated device-layer driver owner and physical Vulkan validation. |
 | Adapter training outcomes | **Done before this work:** `library/learn-export` owns `trainAll` … `trainExport`. |
-| Tweaks pages and windows in UI | **Partly:** `phone-page.js` and `port-windows.js` are in `front/chat`. **Open:** `tweaks-llama.js` and `tweaks-pro.js` are still page code inside `engine/build-manager`. |
-| Engine's `engine.*` dispatcher | **Known:** `engine/router` `Ask` also forwards `engine.learn`, `engine.pulse` and `engine.pack`, which are library and care rules. It forwards only (each answer comes from its owner), but the dispatcher would belong in Core's composition. |
+| Tweaks pages and windows in UI | **Partly:** `phone-page.js` and `port-windows.js` are in `front/chat`. **Apply-state repaired in PR #80:** both Build Manager and llama Tweaks retain dirty state on failed Termux applies. **Still open:** move the Tweaks pages out of `engine/build-manager` into the UI owner. |
+| Engine's `engine.*` dispatcher | **Repaired in PR #80:** `CoreApp.wire` owns `FamilyDataProvider` registration; `EngineApi` is a provider-independent handler and warm-up entry point; `Ask.answer` forwards to owner implementations. Router no longer depends on `bus/ports`. |
 
 ## Hidden coupling found by this work
 
