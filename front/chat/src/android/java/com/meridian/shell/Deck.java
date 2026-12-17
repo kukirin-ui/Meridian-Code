@@ -91,14 +91,14 @@ public final class Deck implements AutoCloseable {
         } catch (RuntimeException ignored) { }
     }
 
-    private void fetchAsync(String id, String kind, String url, String header, String value) {
+    private void fetchAsync(String id, String kind, String url, String header, String value, String allowedOrigin) {
         if (id == null || id.isEmpty() || id.length() > 100 || closed.get()) return;
         FetchCancellation token = new FetchCancellation();
         if (fetches.putIfAbsent(id, token) != null) return;
         try {
             fetchExecutor.execute(() -> {
                 String result;
-                try { result = "page".equals(kind) ? PageReader.read(url, token) : WebGet.get(url, header, value, token); }
+                try { result = "page".equals(kind) ? PageReader.read(url, token) : WebGet.get(url, header, value, allowedOrigin, token); }
                 catch (RuntimeException e) { result = "page".equals(kind) ? PageReader.CANNOT : "ERR fetch failed"; }
                 finally { fetches.remove(id, token); }
                 deliverFetchResult(id, result, token);
@@ -108,8 +108,8 @@ public final class Deck implements AutoCloseable {
             deliverFetchResult(id, "ERR fetch queue full", token);
         }
     }
-    @JavascriptInterface public void webGetAsync(String id, String url, String header, String value) { fetchAsync(id, "get", url, header, value); }
-    @JavascriptInterface public void meshReadPageAsync(String id, String url) { fetchAsync(id, "page", url, "", ""); }
+    @JavascriptInterface public void webGetAsync(String id, String url, String header, String value, String allowedOrigin) { fetchAsync(id, "get", url, header, value, allowedOrigin); }
+    @JavascriptInterface public void meshReadPageAsync(String id, String url) { fetchAsync(id, "page", url, "", "", ""); }
     @JavascriptInterface public void cancelFetch(String id) { FetchCancellation token = fetches.remove(id); if (token != null) token.cancel(); }
     @JavascriptInterface public void cancelFetches() { for (FetchCancellation token : fetches.values()) token.cancel(); fetches.clear(); }
     @Override public void close() { if (!closed.compareAndSet(false, true)) return; cancelFetches(); fetchExecutor.shutdownNow(); }
