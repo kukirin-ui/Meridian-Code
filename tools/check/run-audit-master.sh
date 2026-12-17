@@ -2,6 +2,7 @@
 # One-shot Termux entry point: gh auth, fast-forward audit branch, reuse the
 # existing Debian Rust/Java toolchain, run all checks, and publish every result.
 set -euo pipefail
+export GIT_TERMINAL_PROMPT=0
 ROOT="$HOME/Meridian-Code"
 BRANCH="audit/final-audit-gaming-core-recovery-20261217"
 H="$HOME"
@@ -34,6 +35,7 @@ git pull --ff-only origin "$BRANCH"
 H="$H" P="$P" proot-distro login debian --shared-tmp \
   --bind "$H:/termux-home" --bind "$P:/termux-prefix" -- bash -lc '
 set -uo pipefail
+export GIT_TERMINAL_PROMPT=0
 export CARGO_HOME=/termux-home/meridian-kit/cargo
 export RUSTUP_HOME=/termux-home/meridian-kit/rustup
 export CARGO="$CARGO_HOME/bin/cargo"
