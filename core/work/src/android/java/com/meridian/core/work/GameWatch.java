@@ -61,8 +61,13 @@ final class GameWatch {
     }
 
     /** the tlm.watch port: watching or not, and the game whose profile is applied now ("" when none) */
-    private void state(boolean watching, String game) {
-        try { FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching).put("game", game == null ? "" : game).toString()); } catch (Throwable ignored) { android.util.Log.w("core.work", "a field was not written", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+    private void state(boolean watching, String game) { state(watching, game, false); }
+
+    private void state(boolean watching, String game, boolean pendingRestore) {
+        try {
+            FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching)
+                .put("game", game == null ? "" : game).put("pendingRestore", pendingRestore).toString());
+        } catch (Throwable ignored) { android.util.Log.w("core.work", "watch state was not published", ignored); }
     }
 
     void set(boolean want) {
@@ -70,7 +75,7 @@ final class GameWatch {
             on = false;
             String saved = savedPackage();
             if (saved.length() == 0) saved = pkg;
-            state(false, saved);
+            state(false, saved, saved.length() > 0);
             startThread();
             h.removeCallbacks(tick);
             h.removeCallbacks(restorePending);
@@ -102,7 +107,7 @@ final class GameWatch {
                     me.postDelayed(this, POLL_MS);
                     return;
                 }
-                state(false, ""); finishStop(); return;
+                state(false, "", false); finishStop(); return;
             }
             if (!leave(saved)) {
                 state(false, saved);
@@ -112,7 +117,7 @@ final class GameWatch {
                 me.postDelayed(this, POLL_MS);
                 return;
             }
-            state(false, "");
+            state(false, "", false);
             finishStop();
         }
     };
@@ -130,18 +135,18 @@ final class GameWatch {
                 return;
             }
             if (saved.length() > 0 && !saved.equals(fg)) {
-                if (!leave(saved)) { state(on, saved); me.postDelayed(this, POLL_MS); return; }
+                if (!leave(saved)) { state(on, saved, true); me.postDelayed(this, POLL_MS); return; }
                 pkg = "";
             }
             if (pkg.length() > 0 && !pkg.equals(fg)) {
-                if (!leave(pkg)) { state(on, pkg); me.postDelayed(this, POLL_MS); return; }
+                if (!leave(pkg)) { state(on, pkg, true); me.postDelayed(this, POLL_MS); return; }
                 pkg = "";
             }
             if (!fg.equals(pkg)) {
                 JSONObject next = profile(fg);
                 if (next != null) {
                     if (enter(fg, next)) pkg = fg;
-                    else { state(on, ""); me.postDelayed(this, POLL_MS); return; }
+                    else { state(on, fg, true); me.postDelayed(this, POLL_MS); return; }
                 } else if (saved.length() > 0 && saved.equals(fg)) {
                     if (!leave(saved)) { state(on, saved); me.postDelayed(this, POLL_MS); return; }
                     pkg = "";
@@ -265,7 +270,7 @@ final class GameWatch {
                 if (rr.ok && rr.code == 0 && f.startsWith(GamePosture.REC_DIR + "/")) recFile = f;
                 else WorkService.put(s, "gaming", "watch-rec-" + System.currentTimeMillis(), "error", "watch", "The flight recorder did not start.", rr.code, rr.err, 0);
             }
-            state(on, p);
+            state(on, p, true);
             WorkService.put(s, "gaming", "watch-" + System.currentTimeMillis(), "done", "watch", "Profile applied: " + p + (recFile.length() > 0 ? " · recording " + recFile : ""), 0, "", 0);
             return true;
         } catch (Exception e) {
@@ -316,7 +321,7 @@ final class GameWatch {
         FamilyDataProvider.write(s, "core", "watch.prev", "");
         if (!"".equals(FamilyDataProvider.read(s, "core", "watch.prev"))) return false;
         pkg = "";
-        state(on, "");
+        state(on, "", false);
         WorkService.put(s, "gaming", "watch-" + System.currentTimeMillis(), "done", "watch", "Profile undone: " + p, 0, "", 0);
         return true;
     }
