@@ -53,5 +53,54 @@ public final class PageReaderTest {
             assertFalse(h, PageReader.publicHost(h));
     }
 
+
+    private static void slow(com.sun.net.httpserver.HttpExchange x, CountDownLatch entered) throws java.io.IOException {
+        x.getResponseHeaders().set("Content-Type", "text/plain");
+        x.sendResponseHeaders(200, 0);
+        try {
+            x.getResponseBody().write("start".getBytes(StandardCharsets.UTF_8));
+            x.getResponseBody().flush();
+            entered.countDown();
+            while (true) {
+                try { Thread.sleep(100); } catch (InterruptedException ignored) { }
+                x.getResponseBody().write("still-reading".getBytes(StandardCharsets.UTF_8));
+                x.getResponseBody().flush();
+            }
+        } catch (java.io.IOException closed) {
+        } finally { x.close(); }
+    }
+
+    @Test public void pageReaderCancellationClosesActiveRead() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/slow", x -> slow(x, entered)); s.start();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        FetchCancellation cancellation = new FetchCancellation();
+        try {
+            String url = "http://127.0.0.1:" + s.getAddress().getPort() + "/slow";
+            Future<String> result = pool.submit(() -> PageReader.read(url, h -> true, cancellation));
+            assertTrue("server received request", entered.await(3, TimeUnit.SECONDS));
+            cancellation.cancel();
+            assertEquals(PageReader.CANNOT, result.get(3, TimeUnit.SECONDS));
+            assertTrue(cancellation.isCancelled());
+        } finally { cancellation.cancel(); pool.shutdownNow(); s.stop(0); }
+    }
+
+    @Test public void webGetCancellationClosesActiveRead() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/slow", x -> slow(x, entered)); s.start();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        FetchCancellation cancellation = new FetchCancellation();
+        try {
+            String base = "http://127.0.0.1:" + s.getAddress().getPort() + "/";
+            Future<String> result = pool.submit(() -> WebGet.get(base + "slow", "", "", new String[] { base }, cancellation));
+            assertTrue("server received request", entered.await(3, TimeUnit.SECONDS));
+            cancellation.cancel();
+            assertEquals("ERR cancelled", result.get(3, TimeUnit.SECONDS));
+            assertTrue(cancellation.isCancelled());
+        } finally { cancellation.cancel(); pool.shutdownNow(); s.stop(0); }
+    }
+
     @Test public void textKeepsAtMost4000() { assertEquals(4000, PageReader.text("x".repeat(5000)).length()); }
 }
