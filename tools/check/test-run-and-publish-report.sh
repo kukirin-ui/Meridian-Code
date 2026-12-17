@@ -53,14 +53,13 @@ grep -q 'user-local-edit.txt' <<< "$REPORT"
 git -C "$REPO" status --short | grep -q 'user-local-edit.txt'
 git -C "$REPO" status --short | grep -q "$REPORT_PATH"
 set +e
-OUTPUT2=$(cd "$REPO" && bash tools/check/run-and-publish-report.sh 'printf "all-success-output\\n"' 2>&1)
+OUTPUT2=$(cd "$REPO" && bash tools/check/run-and-publish-report.sh 'printf "all-success-output\n"' 2>&1)
 RC2=$?
 set -e
 [[ "$RC2" -eq 0 ]] || { echo "FAIL: expected successful test/publish exit 0, got $RC2"; echo "$OUTPUT2"; exit 1; }
-BRANCH2=$(printf '%s\\n' "$OUTPUT2" | sed -n 's/^REPORT_BRANCH=//p' | tail -n 1)
-PATH2=$(printf '%s\\n' "$OUTPUT2" | sed -n 's/^REPORT_PATH=//p' | tail -n 1)
-grep -q '^REPORT_PUBLISH=PASS
- <<< "$OUTPUT2"
+BRANCH2=$(printf '%s\n' "$OUTPUT2" | sed -n 's/^REPORT_BRANCH=//p' | tail -n 1)
+PATH2=$(printf '%s\n' "$OUTPUT2" | sed -n 's/^REPORT_PATH=//p' | tail -n 1)
+grep -q '^REPORT_PUBLISH=PASS$' <<< "$OUTPUT2"
 [[ -n "$BRANCH2" && -n "$PATH2" && "$BRANCH2" != "$REPORT_BRANCH" ]]
 [[ "$(git --git-dir="$REMOTE" rev-parse "${BRANCH2}^")" == "$TESTED_SHA" ]]
 [[ "$(git --git-dir="$REMOTE" diff-tree --no-commit-id --name-only -r "$BRANCH2")" == "$PATH2" ]]
