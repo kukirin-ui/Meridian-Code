@@ -25,6 +25,8 @@ The report runner:
 - Pushes without force. It never switches the user's source worktree, stages broad paths, or merges the report branch.
 - Keeps the local report if authentication, remote access, worktree setup or push fails. It prints the exact reason and returns a nonzero publish status.
 
+**Secret handling:** test commands and output must not print access tokens, passwords, private keys, signing material, or personal data. Reports preserve test output for audit, so sanitize secrets before printing them.
+
 Exit codes:
 - `0`: all checks passed and report published.
 - `1`: at least one check failed, report published.
