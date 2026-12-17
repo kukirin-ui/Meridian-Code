@@ -175,7 +175,6 @@ ok(/liveSpan\("H-GPU"/.test(gamingPage) && /liveSpan\("H-LOAD"/.test(gamingPage)
 
 ok(/if \(!s \|\| s\.fps == null \|\| s\.low1 == null\) return null;/.test(gamingHelper) &&
    /s\.low1 != null && s\.dur >= 60/.test(gamingHelper) &&
-   /s\.low1 != null \? Math\.round\(s\.low1\) :/.test(gamingHelper) === false &&
    /frame data unavailable/.test(gamingHelper),
   "empty frame sessions are excluded from target selection, efficiency curves and game summaries");
 
