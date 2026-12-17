@@ -228,7 +228,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
       'R=$HOME/.meridian/drivers/radv-xclipse; mkdir -p $R',
       /* the newest zip in Download (the workflow's artifact, or one from its releases), unpacked once */
       'Z=$(ls -t /sdcard/Download/radv-xclipse*.zip /sdcard/Download/*/radv-xclipse*.zip 2>/dev/null | head -n 1)',
-      '[ -n "$Z" ] && { [ ! -s $R/vulkan.radeon.so ] || [ "$Z" -nt $R/vulkan.radeon.so ]; } && { rm -rf $R/x; mkdir -p $R/x; unzip -o -q "$Z" -d $R/x; S=$(find $R/x -name vulkan.radeon.so | head -n 1); [ -z "$S" ] && { IZ=$(find $R/x -name "radv-xclipse*.zip" | head -n 1); [ -n "$IZ" ] && unzip -o -q "$IZ" -d $R/x && S=$(find $R/x -name vulkan.radeon.so | head -n 1); }; [ -n "$S" ] && cp -f "$S" $R/vulkan.radeon.so && echo "UNPACKED $Z"; rm -rf $R/x; }',
+      'if [ -n "$Z" ] && { [ ! -s $R/vulkan.radeon.so ] || [ "$Z" -nt $R/vulkan.radeon.so ]; }; then rm -rf $R/x; mkdir -p $R/x; unzip -o -q "$Z" -d $R/x; S=$(find $R/x -name vulkan.radeon.so | head -n 1); [ -z "$S" ] && { IZ=$(find $R/x -name "radv-xclipse*.zip" | head -n 1); [ -n "$IZ" ] && unzip -o -q "$IZ" -d $R/x && S=$(find $R/x -name vulkan.radeon.so | head -n 1); }; [ -n "$S" ] && cp -f "$S" $R/vulkan.radeon.so && echo "UNPACKED $Z"; rm -rf $R/x; fi',
       'if [ -s $R/vulkan.radeon.so ]; then printf \'{"file_format_version":"1.0.0","ICD":{"library_path":"%s","api_version":"1.4.0"}}\' "$R/vulkan.radeon.so" > $R/radv_icd.json; echo "$R/radv_icd.json" > $HOME/.meridian/vk_icd; echo "DRIVER $R/vulkan.radeon.so";',
       'else rm -f $HOME/.meridian/vk_icd; echo "NODRIVER radv-xclipse: no radv-xclipse*.zip in Download"; fi');
     else if (pick) L.push('J=$(ls $PREFIX/share/vulkan/icd.d/*' + pick + '*.json 2>/dev/null | head -n 1)',
