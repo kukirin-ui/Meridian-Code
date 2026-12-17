@@ -16,6 +16,8 @@ ok(/watch\.restoring\(\) \? "Restoring game settings"/.test(src) && /void watchF
   "Core keeps the foreground service alive until the game profile restore worker completes");
 ok(!/onDestroy\(\)\s*\{\s*if \(watch\.running\(\)\) watch\.set\(false\)/.test(src),
   "service teardown does not enqueue a restore and immediately destroy its owner");
+ok(/private volatile boolean on, guarded, modelsMoved, pendingRestore, resumeAfterRestore;/.test(watch),
+  "watcher pending-restore and resume-after-restore state are declared and visible across Core threads");
 ok(/savedPackage\(\)/.test(watch) && /watch\.prev/.test(watch) && /hasSavedSnapshot\(\)/.test(watch),
   "a restarted watcher reconciles its durable owner snapshot instead of relying only on in-memory package state");
 ok(/!was\.ok \|\| was\.code != 0 \|\| !more\.ok \|\| more\.code != 0/.test(watch),
