@@ -14,7 +14,7 @@ const ok = (condition, name, detail) => {
     + "MeridianPhone.agentStart = function () { return 'native-timeout-' + (++window.__agentSeq); };"
     + "MeridianPhone.agentCancel = function (id) { window.__cancelledAgentJobs.push(id); };"
     + "window.MeridianOffline = function () { return ''; };"
-    + "globalThis.setTimeout = window.setTimeout = function (fn, ms) { window.__agentTimers.push({ fn: fn, ms: ms, id: 700 + window.__agentTimers.length }); return 700 + window.__agentTimers.length - 1; };"
+    + "globalThis.setTimeout = window.setTimeout = function (fn, ms) { var id = 700 + window.__agentTimers.length; window.__agentTimers.push({ fn: fn, ms: ms, id: id }); return id; };"
     + "globalThis.clearTimeout = window.clearTimeout = function (id) { window.__clearedAgentTimers.push(id); };");
   a.run("window.__nativeTimeoutPromise = startTurn([{ role: 'user', content: 'question' }],"
     + "{ id: 'online', name: 'Online', mode: 'online', provider: 'openrouter', model: 'test-model' });");
