@@ -21,6 +21,7 @@ import meridian.hardware.profiles.ProfilePlan;
  */
 final class GameWatch {
     private final WorkService s;
+    private static final long POLL_MS = 5000L;
     private HandlerThread thread; private Handler h;
     private volatile String pkg = "", recFile = "";
     private volatile boolean on, guarded, modelsMoved;
@@ -103,7 +104,7 @@ final class GameWatch {
         }
     };
 
-    private final Runnable tick = new Runnable() {    private final Runnable tick = new Runnable() { public void run() {
+    private final Runnable tick = new Runnable() { public void run() {
         Handler me = h; if (me == null || !on) return;
         try {
             String fg = Front.app(s);
@@ -133,7 +134,7 @@ final class GameWatch {
         if (on && h == me) me.postDelayed(this, POLL_MS);
     } };
 
-    /** the battery guard:    /** the battery guard: past the owner's temperature, the screen is capped at 60 Hz until the game closes (once per game) */
+    /** the battery guard: past the owner's temperature, the screen is capped at 60 Hz until the game closes (once per game) */
     private void guardCheck() {
         if (pkg.length() == 0 || guardC <= 0 || guarded) return;
         PhoneReader.lease(s, "watch", true, null);
@@ -150,7 +151,7 @@ final class GameWatch {
         WorkService.put(s, "gaming", "watch-" + System.currentTimeMillis(), "done", "watch", "Battery guard: " + t + " °C, screen capped at 60 Hz", 0, "", 0);
     }
 
-    /** the models continue on their own cores    /** the models continue on their own cores (the owner's "resume now", or the game left) */
+    /** the models continue on their own cores (the owner's "resume now", or the game left) */
     private boolean resumeModels(boolean requested) {
         if (requested || modelsMoved) {
             TermuxRunner.Streamed result = TermuxRunner.stream(s, null, GamePosture.termuxLeave(), null, 3000);
@@ -302,5 +303,5 @@ final class GameWatch {
         return true;
     }
 
-    private static String num(    private static String num(String v, String d) { return v != null && v.matches("-?\\d+") ? v : d; }
+    private static String num(String v, String d) { return v != null && v.matches("-?\\d+") ? v : d; }
 }
