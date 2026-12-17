@@ -12,8 +12,8 @@ bash tools/check/run-and-publish-report.sh \
 The runner:
 - Records repository, source branch, exact tested HEAD, UTC timestamps, environment versions, commands, full stdout/stderr, real exit codes, aggregate result and Git status.
 - Continues after a failed command and still attempts to publish the report.
-- Writes a local report to `reports/test-runs/<sanitized-branch>-<UTC timestamp>-<pid>.txt`.
-- Creates a temporary detached worktree at the exact tested SHA, creates `test-reports/<sanitized-branch>-<UTC timestamp>-<pid>`, and commits only that report file.
+- Writes a local report to `reports/test-runs/<sanitized-branch>-<UTC timestamp>-<nonce>.txt`.
+- Creates a temporary detached worktree at the exact tested SHA, creates `test-reports/<sanitized-branch>-<UTC timestamp>-<nonce>`, and commits only that report file.
 - Pushes without force. It never switches the user's source worktree, stages broad paths, or merges the report branch.
 - Keeps the local report if authentication, remote access, worktree setup or push fails. It prints the exact reason and returns a nonzero publish status.
 
