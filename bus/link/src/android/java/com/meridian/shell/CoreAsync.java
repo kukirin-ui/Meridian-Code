@@ -16,7 +16,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.security.SecureRandom;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.RejectedExecutionException;
 import meridian.bus.link.BindGate;
 
 /** 2.5.0 standalone: compiled into Chat, Gaming and Parallel by tools/build/build-app.sh and attached in each MainActivity.onCreate;
@@ -155,7 +154,7 @@ public class CoreAsync {
     @JavascriptInterface
     public void op(final String id, final String op, final String argsJson, final boolean live) {
         if (id == null || id.length() == 0 || id.length() > MAX_ID_CHARS || !id.matches("[A-Za-z0-9_.-]+")) {
-            reply("invalid", "{\"ok\":0,\"err\":\"invalid operation id\"}"); return;
+            reply(id != null && id.length() <= MAX_ID_CHARS ? id : "", "{\"ok\":0,\"err\":\"invalid operation id\"}"); return;
         }
         if (op == null || op.length() == 0 || op.length() > MAX_OP_CHARS || !op.matches("[A-Za-z][A-Za-z0-9.]*")) {
             reply(id, "{\"ok\":0,\"err\":\"invalid operation name\"}"); return;
@@ -212,13 +211,13 @@ public class CoreAsync {
     @JavascriptInterface
     public void confirmRun(final String id, final String title, final String command) {
         if (id == null || id.length() == 0 || id.length() > MAX_ID_CHARS || !id.matches("[A-Za-z0-9_.-]+")) {
-            reply("invalid", "{\"ok\":0,\"err\":\"invalid confirmation id\"}"); return;
+            reply(id != null && id.length() <= MAX_ID_CHARS ? id : "", "{\"ok\":0,\"err\":\"invalid confirmation id\"}"); return;
         }
         final String cmd = command == null ? "" : command;
-        if (cmd.trim().isEmpty()) { reply(id, "{\"ok\":0,\"err\":\"empty command\"}"); return; }
         if (cmd.length() > MAX_CONFIRM_CHARS || (title != null && title.length() > 160)) {
             reply(id, "{\"ok\":0,\"err\":\"confirmation content is too large\"}"); return;
         }
+        if (cmd.trim().isEmpty()) { reply(id, "{\"ok\":0,\"err\":\"empty command\"}"); return; }
         final String token;
         synchronized (gate) {
             if (gateToken != null) { reply(id, "{\"ok\":0,\"declined\":1,\"err\":\"another command is waiting for its answer\"}"); return; }
