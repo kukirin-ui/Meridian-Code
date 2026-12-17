@@ -270,8 +270,14 @@ public final class NcStudio {
     @JavascriptInterface
     public void browse(final String url) {
         final WebView host = web.get();
-        if (host == null || !browseAllowed(url)) {
-            ui.post(() -> android.widget.Toast.makeText(app, "Meridian's network switch blocks this page.", android.widget.Toast.LENGTH_SHORT).show());
+        if (host == null) return;
+        try { Net.check(app, url); }
+        catch (java.io.IOException blocked) {
+            ui.post(() -> android.widget.Toast.makeText(app, String.valueOf(blocked.getMessage()), android.widget.Toast.LENGTH_SHORT).show());
+            return;
+        }
+        if (!browseAllowed(url)) {
+            ui.post(() -> android.widget.Toast.makeText(app, "Only HTTPS or a local destination can be opened here.", android.widget.Toast.LENGTH_SHORT).show());
             return;
         }
         ui.post(new Runnable() { public void run() {
