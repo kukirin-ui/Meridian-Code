@@ -69,6 +69,8 @@ public final class WebGet {
                         if (n == 0) continue;
                         body.append(buf, 0, n);
                     }
+                } finally {
+                    if (cancellation != null) cancellation.detach(in);
                 }
                 int end = Math.min(200000, body.length());
                 if (end > 0 && end < body.length() && Character.isHighSurrogate(body.charAt(end - 1)) && Character.isLowSurrogate(body.charAt(end))) end--;
