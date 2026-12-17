@@ -180,6 +180,8 @@ assert(vpnService.includes("promoteToForeground()") && vpnService.includes("star
 assert(vpnManifest.includes("android:foregroundServiceType=\"systemExempted\"")
   && vpnManifest.includes("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"),
   "the VPN foreground service declares the Android 14 system-exempted type and permission");
+assert(vpnManifest.includes('android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false"'),
+  "the manually consented hard-offline service opts out of unsupported system always-on mode");
 assert(vpnApp.includes("CoreVpn.onChange(on -> SettingsApi.setHardOffline(app, on))"),
   "Core records the VPN service's observed state, not the requested preference");
 assert(vpnSettings.includes("observed Android VPN service state") && vpnSettings.includes("containsKey(\"hard\")")
