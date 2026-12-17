@@ -101,8 +101,10 @@ public final class PairingSession {
 
                 String host = hostRef.get().getHostAddress();
                 int port = portRef.get();
-                if (outcome.isCancelled()) return;
-                cb.onDiscovered(host, port);
+                synchronized (lifecycleLock) {
+                    if (outcome.isCancelled()) return;
+                    cb.onDiscovered(host, port);
+                }
                 if (outcome.isCancelled()) return;
                 manager.pair(host, port, code, pairingEpoch);
                 succeed();
