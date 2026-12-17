@@ -273,7 +273,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the top station: hub.",
+   "purpose": "Historical Core composition-root station; merged into front/core and retained only as migration evidence.",
    "depends": [],
    "category": "board"
   },
@@ -321,7 +321,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "the top station: secrets.",
+   "purpose": "Core's secret boundary: encrypted provider-key storage, secret scanning rules, and the shared backup allow-list.",
    "depends": [
     "cloud/platforms"
    ],
@@ -661,7 +661,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "NullCloud's web fetch: a public http(s) page or PDF, redirects checked, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged.",
+   "purpose": "NullCloud's web fetch: a public HTTPS page or PDF, redirects checked, public DNS addresses pinned per request, cleartext HTTP restricted to loopback by Android network security policy, DNS results checked and pinned per request, public cleartext HTTP refused, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged.",
    "depends": [
     "phone/net-switch"
    ],
@@ -676,8 +676,10 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "NullCloud's work: fetch page.",
-   "depends": [],
+   "purpose": "Shared public HTTPS page reader and allowlisted search-service GET helper for Chat and Parallel.",
+   "depends": [
+    "phone/net-switch"
+   ],
    "category": "network"
   },
   {
@@ -2376,7 +2378,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "what Android and Termux give: net switch.",
+   "purpose": "Android internet switch and shared DNS-pinned public HTTPS transport; rejects non-public address ranges and preserves end-to-end TLS.",
    "depends": [
     "bus/ports"
    ],
@@ -3072,6 +3074,10 @@
   ],
   [
    "fetch/download",
+   "phone/net-switch"
+  ],
+  [
+   "fetch/fetch-page",
    "phone/net-switch"
   ],
   [

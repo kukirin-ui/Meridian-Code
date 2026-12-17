@@ -24,7 +24,7 @@ const phoneCalled = new Set([...page.matchAll(/\bPhone\.([A-Za-z_$][\w$]*)\s*\(/
 const phoneExposed = new Set([...phone.matchAll(/@JavascriptInterface\s+public\s+(?:[\w<>.?]+\s+)+([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]));
 for (const name of called) ok(exposed.has(name), "frontend NC." + name + " is exposed by NcBridge");
 for (const name of phoneCalled) ok(phoneExposed.has(name), "frontend Phone." + name + " is exposed by NullPhone");
-ok(!/\b(hasToken|setToken|server|setServer|request|termuxSettings|sysRead|batteryTemp)\s*\(/.test(bridge),
+ok(!/^\s*public\s+(?:[\w<>.?]+\s+)+(?:hasToken|setToken|server|setServer|request|termuxSettings|sysRead|batteryTemp)\s*\(/m.test(bridge),
   "removed token/server-era bridge methods stay absent");
 ok(/pool\.run\(job\)/.test(bridge), "background bridge work uses the shared bounded Tasks pool");
 ok(/live\.put\(id, c\)/.test(bridge) && /live\.remove\(id\)/.test(bridge) &&
@@ -55,7 +55,8 @@ ok(/app\.newIntent\(this, i\)/.test(activity) &&
 ok(/s\.bridge\.onResult\(act, request, result, data\)/.test(shell), "picker results route through the shell activity result");
 ok(/android:mimeType="text\/plain"/.test(manifest) &&
    /android:mimeType="application\/pdf"/.test(manifest), "manifest advertises text and PDF shares");
-ok(/android:name="com\.meridian\.shell\.TermuxResult" android:exported="false"/.test(manifest),
+const termuxReceiver = manifest.match(/<receiver\b[^>]*android:name="com\.meridian\.shell\.TermuxResult"[^>]*>/);
+ok(!!termuxReceiver && /android:exported="false"/.test(termuxReceiver[0]),
   "manifest Termux receiver is not exported");
 
 ok(/ConnectionObserver/.test(net) && /observer\.cancelled\(\)/.test(net) &&

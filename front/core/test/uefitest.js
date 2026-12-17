@@ -91,10 +91,6 @@ const a = page("?mock=1&ready=1&level=app");
 a.c.coreView("platform"); a.c.click("data-platsec", "soc");
 ok(/needs wireless debugging/.test(a.html()), "at app level a row only the shell reads says it needs wireless debugging");
 a.c.coreView("security");
-ok(/Pair device with pairing code/.test(a.html()) && /data-pair="1"/.test(a.html()) && /not paired/.test(a.html()), "Security: wireless debugging, its state and pairing");
-ok(/USB debugging \(port 5555\)/.test(a.html()) && /data-usb="1"/.test(a.html()) && /adb tcpip 5555/.test(a.html()), "Security: USB debugging has its state and a Connect over USB button");
-a.c.click("data-usb");
-ok(/Allow USB debugging\?/.test(a.html()), "Connect over USB says what Android will ask");
 
 p.c.coreView("look");
 p.c.click("data-look-style", "amber"); p.c.click("data-look-scale", "80");
@@ -214,6 +210,19 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
    redraw the page while a finger is on it (a redraw replaces the scrolling column and cancels the drag) */
 (async function () {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms || 450));
+  const waitFor = async (predicate, timeoutMs) => {
+    const deadline = Date.now() + (timeoutMs || 2000);
+    while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    return predicate();
+  };
+
+  /* Elevation state is returned asynchronously; wait for its callback result, not an assumed device speed. */
+  a.c.coreView("security");
+  const elevationReady = await waitFor(() => /not paired/.test(a.html()));
+  ok(elevationReady && /Pair device with pairing code/.test(a.html()) && /data-pair="1"/.test(a.html()) && /not paired/.test(a.html()), "Security: wireless debugging, its state and pairing");
+  ok(/USB debugging \(port 5555\)/.test(a.html()) && /data-usb="1"/.test(a.html()) && /adb tcpip 5555/.test(a.html()), "Security: USB debugging has its state and a Connect over USB button");
+  a.c.click("data-usb");
+  ok(/Allow USB debugging\?/.test(a.html()), "Connect over USB says what Android will ask");
 
   /* Health loads asynchronously; stage and discard its mode only after the callback paints the controls. */
   {
@@ -331,74 +340,74 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 
   const security = page("?mock=1&ready=1");
   const elevCall = security.c.MeridianCore.call, elevStart = security.c.MeridianCore.start;
-  let elevChecks = 0;
+  let elevChecks = 0, elevCallbacks = 0;
   security.c.MeridianCore.call = function (method, args) {
     if (method === "elev.state") throw new Error("elev.state must not use synchronous call");
     return elevCall.call(this, method, args);
   };
   security.c.MeridianCore.start = function (method, args, cb) {
-    if (method === "elev.state") { elevChecks++; setTimeout(function () { security.c[cb](elevCall.call(security.c, method, args)); }, 80); return "elevation-state"; }
+    if (method === "elev.state") { elevChecks++; setTimeout(function () { elevCallbacks++; security.c[cb](elevCall.call(security.c, method, args)); }, 80); return "elevation-state"; }
     return elevStart.call(this, method, args, cb);
   };
   security.c.coreView("security");
   ok(/checking/.test(security.html()) && elevChecks === 1, "Security renders while live elevation state is checked asynchronously");
-  await wait(120);
+  await waitFor(() => elevCallbacks === 1 && /running: Core reads with shell rights/.test(security.html()));
   ok(/running: Core reads with shell rights/.test(security.html()) && elevChecks === 1, "Security receives the live elevation result through its callback");
   security.c.click("data-elev-refresh", "1");
   ok(elevChecks === 2, "Security refresh starts a new asynchronous elevation check");
-  await wait(120);
+  await waitFor(() => elevCallbacks === 2);
   const health = page("?mock=1&ready=1");
   const healthCall = health.c.MeridianCore.call, healthStart = health.c.MeridianCore.start;
-  let healthChecks = 0;
+  let healthChecks = 0, healthCallbacks = 0;
   health.c.MeridianCore.call = function (method, args) {
     if (method === "health.state") throw new Error("health.state must not use synchronous call");
     return healthCall.call(this, method, args);
   };
   health.c.MeridianCore.start = function (method, args, cb) {
-    if (method === "health.state") { healthChecks++; setTimeout(function () { health.c[cb](healthCall.call(health.c, method, args)); }, 80); return "health-check"; }
+    if (method === "health.state") { healthChecks++; setTimeout(function () { healthCallbacks++; health.c[cb](healthCall.call(health.c, method, args)); }, 80); return "health-check"; }
     return healthStart.call(this, method, args, cb);
   };
   health.c.coreView("health");
   ok(/Checking health/.test(health.html()) && healthChecks === 1, "Health renders a checking state while its aggregation runs asynchronously");
-  await wait(120);
+  await waitFor(() => healthCallbacks === 1 && !/Checking health/.test(health.html()));
   ok(!/Checking health/.test(health.html()) && healthChecks === 1, "Health renders the result from the asynchronous callback");
   health.c.click("data-health-refresh", "1");
   ok(healthChecks === 2, "Health refresh starts another asynchronous aggregation");
-  await wait(120);
+  await waitFor(() => healthCallbacks === 2);
   const home = page("?mock=1&ready=1");
   const homeCall = home.c.MeridianCore.call, homeStart = home.c.MeridianCore.start;
-  let homeHealthChecks = 0;
+  let homeHealthChecks = 0, homeHealthCallbacks = 0;
   home.c.MeridianCore.call = function (method, args) { if (method === "health.state") throw new Error("home health must be async"); return homeCall.call(this, method, args); };
-  home.c.MeridianCore.start = function (method, args, cb) { if (method === "health.state") { homeHealthChecks++; setTimeout(function () { home.c[cb](homeCall.call(home.c, method, args)); }, 80); return "home-health"; } return homeStart.call(this, method, args, cb); };
+  home.c.MeridianCore.start = function (method, args, cb) { if (method === "health.state") { homeHealthChecks++; setTimeout(function () { homeHealthCallbacks++; home.c[cb](homeCall.call(home.c, method, args)); }, 80); return "home-health"; } return homeStart.call(this, method, args, cb); };
   home.c.coreView("main");
   ok(/Checking health/.test(home.html()) && homeHealthChecks === 1, "EZ home also requests health asynchronously without a synchronous bridge call");
-  await wait(120);
+  await waitFor(() => homeHealthCallbacks === 1 && !/Checking health/.test(home.html()));
   ok(!/Checking health/.test(home.html()), "EZ home receives its health summary through the callback");
   const setup = page("?mock=1&ready=1");
   const setupCall = setup.c.MeridianCore.call, setupStart = setup.c.MeridianCore.start;
-  let setupChecks = 0;
+  let setupChecks = 0, setupCallbacks = 0;
   setup.c.MeridianCore.call = function (method, args) {
     if (method === "setup.check") throw new Error("setup.check must not use synchronous call");
     if (method === "setup.state") return JSON.stringify({});
     return setupCall.call(this, method, args);
   };
   setup.c.MeridianCore.start = function (method, args, cb) {
-    if (method === "setup.check") { setupChecks++; setTimeout(function () { setup.c[cb](setupCall.call(setup.c, method, args)); }, 80); return "setup-check"; }
+    if (method === "setup.check") { setupChecks++; setTimeout(function () { setupCallbacks++; setup.c[cb](setupCall.call(setup.c, method, args)); }, 80); return "setup-check"; }
     return setupStart.call(this, method, args, cb);
   };
   setup.c.coreView("setup");
   ok(/Checking setup/.test(setup.html()) && setupChecks === 1, "Setup fallback inventory check starts asynchronously");
-  await wait(120);
+  await waitFor(() => setupCallbacks === 1 && /Packages/.test(setup.html()));
   ok(/Packages/.test(setup.html()) && setupChecks === 1, "Setup renders inventory after its asynchronous check returns");
   const remove = page("?mock=1&ready=1");
   const removeCall = remove.c.MeridianCore.call, removeStart = remove.c.MeridianCore.start;
-  let removeChecks = 0;
+  let removeChecks = 0, removeCallbacks = 0;
   remove.c.MeridianCore.call = function (method, args) {
     if (method === "setup.removeOld") throw new Error("setup.removeOld must not use synchronous call");
     return removeCall.call(this, method, args);
   };
   remove.c.MeridianCore.start = function (method, args, cb) {
-    if (method === "setup.removeOld") { removeChecks++; setTimeout(function () { remove.c[cb](removeCall.call(remove.c, method, args)); }, 80); return "remove-old"; }
+    if (method === "setup.removeOld") { removeChecks++; setTimeout(function () { removeCallbacks++; remove.c[cb](removeCall.call(remove.c, method, args)); }, 80); return "remove-old"; }
     return removeStart.call(this, method, args, cb);
   };
   remove.c.coreView("setup");
@@ -406,21 +415,21 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(remove.html().includes(leftover), "Setup lists the checked Termux leftover");
   remove.c.click("data-remove", leftover);
   ok(removeChecks === 1 && /Removing the checked Termux leftover/.test(remove.html()), "Remove starts asynchronously and leaves the page responsive");
-  await wait(120);
+  await waitFor(() => removeCallbacks === 1 && !remove.html().includes(leftover) && /Removed:/.test(remove.html()));
   ok(!remove.html().includes(leftover) && /Removed:/.test(remove.html()), "the page redraws after Core removes the leftover");
   const failedSetup = page("?mock=1&ready=1");
   const failedCall = failedSetup.c.MeridianCore.call;
-  let failedChecks = 0;
+  let failedChecks = 0, failedCallbacks = 0;
   failedSetup.c.MeridianCore.call = function (method, args) { return method === "setup.state" ? JSON.stringify({}) : failedCall.call(this, method, args); };
   failedSetup.c.MeridianCore.start = function (method, args, cb) {
-    if (method === "setup.check") { failedChecks++; setTimeout(function () { failedSetup.c[cb](JSON.stringify({ ok: false, why: "Termux offline" })); }, 20); return "failed-check"; }
+    if (method === "setup.check") { failedChecks++; setTimeout(function () { failedCallbacks++; failedSetup.c[cb](JSON.stringify({ ok: false, why: "Termux offline" })); }, 20); return "failed-check"; }
     return "unexpected";
   };
-  failedSetup.c.coreView("setup"); await wait(80);
+  failedSetup.c.coreView("setup"); await waitFor(() => failedCallbacks === 1 && /Termux offline/.test(failedSetup.html()));
   ok(failedChecks === 1 && /Termux offline/.test(failedSetup.html()), "a failed fallback check reports the error without retrying in a redraw loop");
   const delayed = page("?mock=1&ready=1");
   const originalCall = delayed.c.MeridianCore.call, originalStart = delayed.c.MeridianCore.start;
-  let portStateCalls = 0;
+  let portStateCalls = 0, portStateCallbacks = 0;
   delayed.c.MeridianCore.call = function (method, args) {
     if (method === "ports.state") throw new Error("ports.state must not use synchronous call");
     return originalCall.call(this, method, args);
@@ -428,18 +437,18 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   delayed.c.MeridianCore.start = function (method, args, cb) {
     if (method === "ports.state") {
       portStateCalls++;
-      setTimeout(function () { delayed.c[cb](originalCall.call(delayed.c, method, args)); }, 80);
+      setTimeout(function () { portStateCallbacks++; delayed.c[cb](originalCall.call(delayed.c, method, args)); }, 80);
       return "probe";
     }
     return originalStart.call(this, method, args, cb);
   };
   delayed.c.coreView("boot");
   ok(/Checking model ports/.test(delayed.html()) && portStateCalls === 1, "Boot starts the port probe asynchronously without blocking the page");
-  await wait(120);
+  await waitFor(() => portStateCallbacks === 1 && /8080 · main/.test(delayed.html()));
   ok(/8080 · main/.test(delayed.html()) && portStateCalls === 1, "Boot draws port results when the asynchronous probe returns without duplicate probes");
   delayed.c.click("data-ports", "refresh");
   ok(portStateCalls === 2, "Look again starts a fresh asynchronous port probe");
-  await wait(120);
+  await waitFor(() => portStateCallbacks === 2);
   const b = page("?mock=1&ready=1"), orig = b.c.MeridianCore.start; let asks = 0;
   b.c.MeridianCore.start = function (method, args, cb) { if (method !== "ports.fit") return orig.call(this, method, args, cb); asks++; setTimeout(function () { b.c[cb](JSON.stringify({ ok: false, why: "Termux did not answer" })); }, 5); };
   b.c.coreView("boot"); await wait(600);

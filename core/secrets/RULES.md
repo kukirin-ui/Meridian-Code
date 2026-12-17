@@ -6,7 +6,7 @@
 2. Secret patterns are defined in `conf/secret-rules.json`. Generated Java and page-side copies must be refreshed and checked with `tools/gen/gensecrets.py`.
 3. Android Keystore and encrypted preference access stay behind `SecretStore`; callers and the page never receive plaintext keys.
 
-## Secret handling
+## Its own
 
 1. Preserve the existing key alias, preference names, slot mapping and AES/GCM blob format so an upgrade can read keys already stored on a phone.
    Checked by: `SecretsTest` compatibility tests.

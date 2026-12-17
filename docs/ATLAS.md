@@ -67,10 +67,10 @@ the top station: holds every module, hands each job to the one that does it, kee
 | station | runs in | state | what it does | waits for |
 |---|---|---|---|---|
 | `core/constitution` Constitution | Core | built | The Meridian Constitution, shipped read-only in Core: the rules every app, learner and model obeys; the gate for consequential actions (C4, their proof) and the owner's Suspend autonomy (C5); the Proof Engine's records. | `kernel/json`, `kernel/proof`, `library/mind`, `kernel/db` |
-| `core/hub` Hub | Core | merged | the top station: hub. | nothing |
+| `core/hub` Hub | Core | merged | Historical Core composition-root station; merged into front/core and retained only as migration evidence. | nothing |
 | `core/ledger` Trust Ledger | Core | built | Every trust decision as one sealed record chained to the one before it: never edited, never deleted, a correction is a new record; the whole chain, or only what is new, can be checked. | `library/mind`, `kernel/db` |
 | `core/reasoner` Reasoner | Core | built | Reasoning without a model: the three likeliest explanations of a failure with their probabilities, and the one check that best tells them apart; never the same idea twice. | `core/settings`, `fixer/hitting-sets`, `kernel/bandit`, `kernel/json`, `library/mind` |
-| `core/secrets` Secrets | Core | built | the top station: secrets. | `cloud/platforms` |
+| `core/secrets` Secrets | Core | built | Core's secret boundary: encrypted provider-key storage, secret scanning rules, and the shared backup allow-list. | `cloud/platforms` |
 | `core/settings` Settings | Core | built | The owner's family settings, one record for all five apps (prm.suite): each helper's switch, Heat Guard and Safeguard limits, the internet switches; their rules and their stored form. | `kernel/json`, `library/mind`, `bus/ports` |
 | `core/work` Work | Core | built | Core runs the family's long work so closing an app never kills it: Termux jobs, the helper's shell, http to the model servers (routed, held, woken), the phone readings and task leases; each job's progress and answer on the app's tlm.work port. | `kernel/json`, `bus/ports`, `core/settings`, `engine/router`, `engine/residency-manager`, `engine/fit`, `hardware/system`, `hardware/profiles`, `phone/termux-jobs`, `hardware/platform`, `engine/port-health`, `kernel/tasks` |
 
@@ -98,7 +98,7 @@ what Android and Termux give: jobs in Termux, the elevated helper, apps, files, 
 | `phone/device-actions` Device actions | Core | built | what Android and Termux give: device actions. | nothing |
 | `phone/elevation` Elevation | Core | built | Shell rights for the family without root: Core pairs with the phone's own wireless debugging once, starts a helper process as the shell user and gives family apps a guarded Binder API (run, force-stop, dumpsys, settings, game mode, app priority). | `kernel/tasks` |
 | `phone/files` Files | Core | built | what Android and Termux give: files. | `phone/termux-jobs` |
-| `phone/net-switch` Net switch | Core | built | what Android and Termux give: net switch. | `bus/ports` |
+| `phone/net-switch` Net switch | Core | built | Android internet switch and shared DNS-pinned public HTTPS transport; rejects non-public address ranges and preserves end-to-end TLS. | `bus/ports` |
 | `phone/termux-jobs` Termux jobs | Core | built | Every Termux job by number: queued by priority, started when a slot is free, its answer routed back to that job only, stopped only by its owner or its own time limit. No caller ever waits on, reads or stops another caller's job. | nothing |
 
 ## Processor
@@ -300,8 +300,8 @@ NullCloud's work: fetch pages and files, read PDFs, and the studio that says, wr
 | station | runs in | state | what it does | waits for |
 |---|---|---|---|---|
 | `fetch/cache` Cache | NullCloud | built | NullCloud's fetched pages kept in parts on the phone (PartStore): write, read a part, drop, stats, clear; ids name no path; full below the storage floor. Taken out of the Studio, with JVM tests. | nothing |
-| `fetch/download` Download | NullCloud | built | NullCloud's web fetch: a public http(s) page or PDF, redirects checked, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged. | `phone/net-switch` |
-| `fetch/fetch-page` Fetch page | NullCloud | built | NullCloud's work: fetch page. | nothing |
+| `fetch/download` Download | NullCloud | built | NullCloud's web fetch: a public HTTPS page or PDF, redirects checked, public DNS addresses pinned per request, cleartext HTTP restricted to loopback by Android network security policy, DNS results checked and pinned per request, public cleartext HTTP refused, the internet switch obeyed, PDFs saved to the cache with a storage floor (NcNet). Moved from front/nullcloud unchanged. | `phone/net-switch` |
+| `fetch/fetch-page` Fetch page | NullCloud | built | Shared public HTTPS page reader and allowlisted search-service GET helper for Chat and Parallel. | `phone/net-switch` |
 | `fetch/pdf` Pdf | NullCloud | built | PDF text on the phone with Android's own PDF reader (NcPdf). Moved from front/nullcloud unchanged. | nothing |
 | `fetch/studio` Studio | NullCloud | built | NullCloud's Studio bridge (window.MeridianStudio: fetch, parts, the web pane) and the Morning Radar (NcStudio, NcRadar). Moved from front/nullcloud; the fetched bodies are fetch/cache's. | `fetch/download`, `fetch/cache`, `phone/net-switch` |
 
