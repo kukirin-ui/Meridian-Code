@@ -40,6 +40,11 @@ final class GameWatch {
         h = new Handler(thread.getLooper());
     }
 
+    private boolean hasSavedSnapshot() {
+        String prev = FamilyDataProvider.read(s, "core", "watch.prev");
+        return prev != null && prev.length() > 0;
+    }
+
     private String savedPackage() {
         String prev = FamilyDataProvider.read(s, "core", "watch.prev");
         if (prev == null || prev.length() == 0) return "";
@@ -90,7 +95,15 @@ final class GameWatch {
             if (me == null) return;
             String saved = savedPackage();
             if (saved.length() == 0) saved = pkg;
-            if (saved.length() == 0) { state(false, ""); finishStop(); return; }
+            if (saved.length() == 0) {
+                if (hasSavedSnapshot()) {
+                    state(false, "");
+                    android.util.Log.e("core.work", "watch.prev exists but its owner header is invalid; retaining it for manual recovery");
+                    me.postDelayed(this, POLL_MS);
+                    return;
+                }
+                state(false, ""); finishStop(); return;
+            }
             if (!leave(saved)) {
                 state(false, saved);
                 WorkService.put(s, "gaming", "watch-restore-" + System.currentTimeMillis(), "error", "watch",
@@ -111,6 +124,11 @@ final class GameWatch {
             if (fg == null || fg.equals(s.getPackageName())) { me.postDelayed(this, POLL_MS); return; }
             /* The durable owner snapshot survives a Core process/service restart; reconcile it before looking for a new profile. */
             String saved = savedPackage();
+            if (saved.length() == 0 && hasSavedSnapshot()) {
+                android.util.Log.e("core.work", "watch.prev exists but its owner header is invalid; refusing to overwrite it");
+                me.postDelayed(this, POLL_MS);
+                return;
+            }
             if (saved.length() > 0 && !saved.equals(fg)) {
                 if (!leave(saved)) { state(on, saved); me.postDelayed(this, POLL_MS); return; }
                 pkg = "";
