@@ -86,7 +86,10 @@ final class GameWatch {
         }
         /* A pending restore owns the phone settings. Do not start a second watcher over it. */
         if (h != null) {
-            if (!on) state(false, savedPackage(), true);
+            if (!on) {
+                String saved = savedPackage();
+                state(false, saved.length() > 0 ? saved : hasSavedSnapshot() ? "unknown" : "", true);
+            }
             return;
         }
         on = true;
