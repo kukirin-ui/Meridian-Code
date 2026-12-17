@@ -15,6 +15,8 @@ ok(/step\("EngineApi\.dispatcher", \(\) -> \{/.test(core) && /FamilyDataProvider
 ok(!/^import\\s+com\\.meridian\\.core\\.data\\.FamilyDataProvider/m.test(api) && /public static Bundle handle\\(/.test(api) && /Ask\\.answer\\(method/.test(api), "EngineApi is a provider-independent handler delegated to Ask");
 ok(methods.every(m => ask.includes('"engine.' + m + '"')), "Ask implements all seven engine.* operations");
 ok(station.after.includes("engine/router") && station.after.includes("engine/fit") && station.after.includes("engine/speed-predictor") && station.after.includes("library/learn-gate") && station.after.includes("care/pulse"), "Core declares Router and each direct owner dependency");
+ok(!JSON.parse(read("engine/router/station.json")).after.includes("bus/ports"), "Router no longer declares Core provider infrastructure as its dependency");
+ok(/WARMING\.compareAndSet\(false, true\)/.test(api) && /WARMED\.get\(\)/.test(api) && /worker\.setDaemon\(true\)/.test(api), "Router warm-up is single-flight, daemonized and retryable after failure");
 ok(/synchronized \(FamilyDataProvider\.class\)/.test(provider) && /method\.startsWith\(e\.getKey\(\)\)/.test(provider), "FamilyDataProvider synchronizes extension lookup and dispatches by registered prefix");
 const consumers = [
   ["engine/speed-predictor/web/speed-predict.js", /engine\.speed/],
