@@ -1293,9 +1293,9 @@
       start("health.repair", { id: id }, function (r) { note = said(r); draw(); });
       return;
     }
-    if (b.hasAttribute("data-health-refresh")) { healthStateAt = 0; requestHealthState(); draw(); return; }
+    if (b.hasAttribute("data-health-refresh")) { healthState = null; healthStateAt = 0; requestHealthState(); draw(); return; }
     if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
-    if (b.hasAttribute("data-elev-refresh")) { elevationStateAt = 0; requestElevationState(); draw(); return; }
+    if (b.hasAttribute("data-elev-refresh")) { elevationState = null; elevationStateAt = 0; requestElevationState(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) {
       if (setupCheckBusy) return;
