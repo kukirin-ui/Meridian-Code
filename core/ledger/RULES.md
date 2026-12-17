@@ -5,7 +5,7 @@
 1. Use only declared station dependencies; the Java dependency graph is checked by Gradle and the station graph by `python3 tools/check/check.py --check`.
 2. The ledger owns creation, sealing and verification of trust records. Android persistence is behind the `Ledger.Rows` adapter; the ledger does not open database files directly.
 
-## Ledger invariants
+## Its own
 
 1. Records are append-only. A correction is another record, not an update or deletion.
    Checked by: `LedgerTest` chain and tamper tests.
