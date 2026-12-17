@@ -22,7 +22,7 @@ The service also owns the current foreground app information and the hooks used 
 
 ## Lifecycle and failure behavior
 
-Every accepted job must receive a terminal result (done, error or cancelled). If the service is shutting down, queued and running jobs are completed with an error for their sender rather than being left without a response. A streamed Termux job is read only from the connection carrying that job's token.
+Every accepted job must receive a terminal result (done, error or cancelled). If the service is shutting down, queued and running jobs are completed with an error for their sender rather than being left without a response. A streamed Termux job is read only from the connection carrying that job's token. Its cancellation request is recorded independently of the PID event, so a cancel received before Termux publishes the PID prevents launch when possible and terminates the process as soon as the PID arrives.
 
 ## Verification
 

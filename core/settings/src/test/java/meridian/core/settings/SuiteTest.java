@@ -77,5 +77,14 @@ public class SuiteTest {
         assertEquals(1, Suite.change(s, java.util.Map.of("net", java.util.Map.of("hard", true)), "chat", new java.util.ArrayList<>()).size());
         assertTrue(Suite.change(s, java.util.Map.of("net", java.util.Map.of("hard", true)), "core", new java.util.ArrayList<>()).isEmpty() && s.netHard);
         assertEquals(1, Suite.change(s, java.util.Map.of("helpers", java.util.Map.of("browser", true)), "chat", new java.util.ArrayList<>()).size());
+        /* malformed values must not silently become true (especially for network switches) */
+        assertTrue(Suite.change(s, java.util.Map.of("helpers", java.util.Map.of("parallel", true)), "core", new java.util.ArrayList<>()).isEmpty());
+        assertTrue(Suite.change(s, java.util.Map.of("net", java.util.Map.of("master", true, "core", true)), "core", new java.util.ArrayList<>()).isEmpty());
+        assertEquals(1, Suite.change(s, java.util.Map.of("helpers", java.util.Map.of("parallel", "false")), "chat", new java.util.ArrayList<>()).size());
+        assertTrue(s.helperOn("parallel"));
+        assertEquals(1, Suite.change(s, java.util.Map.of("net", java.util.Map.of("master", "false")), "chat", new java.util.ArrayList<>()).size());
+        assertTrue(s.netMaster);
+        assertEquals(1, Suite.change(s, java.util.Map.of("net", java.util.Collections.singletonMap("core", null)), "chat", new java.util.ArrayList<>()).size());
+        assertTrue(s.netCore);
     }
 }

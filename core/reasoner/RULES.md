@@ -21,3 +21,6 @@
 ## Commands
 
 Run `gradle :core:reasoner:test`.
+
+4. Reasoner solve is read-only and available in Survival recovery; learn is gated and serialized through the Knowledge database writer.
+   Checked by: MindApiGateTest and ReasonApi source contract; Android integration test to be run.

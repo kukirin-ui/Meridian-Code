@@ -21,3 +21,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :library:refresh:test (RefreshCardsTest theShippedHistoryBecomesOneCardPerReleaseAndWhatsNew, aChangedReleaseChangesOnlyItsFingerprint)
 3. The shipped manual becomes cards; bad, empty, duplicate and gone entries do not.  
    Checked by: gradle :library:refresh:test (RefreshCardsTest theShippedManualBecomesCardsAndBadEntriesAreNot, duplicatesEmptyNewestAndGone)
+
+
+4. A partial refresh must not advance the stored Core version; failed retirements stay tracked for retry, and Pulse/ledger report partial rather than refreshed.
+   Checked by: RefreshCardsTest.dueOnlyWhenTheVersionChanged; Android Refresh.run integration test still required.

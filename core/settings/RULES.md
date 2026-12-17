@@ -15,3 +15,10 @@
    Checked by: SuiteTest, SuiteTranslatorTest.
 3. Loopback is never the internet; anything else needs master and Core's switch on.  
    Checked by: SuiteTest (internetRule).
+
+
+4. Helper and network switch values must be actual JSON booleans. Strings, nulls and other types are refused; they must never be coerced to enabled.
+   Checked by: `SuiteTest.anAppsChange`.
+
+5. Suite read/modify/write updates are serialized so simultaneous app changes do not overwrite each other; switch values are strict booleans.
+   Checked by: SuiteTest.anAppsChange; Android concurrency test to be run.

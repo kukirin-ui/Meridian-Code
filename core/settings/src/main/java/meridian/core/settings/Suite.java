@@ -158,7 +158,8 @@ public final class Suite {
     public static List<String> change(State s, Map<String, Object> set, String caller, List<String> what) {
         List<String> errs = new java.util.ArrayList<>();
         if (set.get("helpers") instanceof Map) for (Map.Entry<String, Object> e : ((Map<String, Object>) set.get("helpers")).entrySet()) {
-            boolean on = !Boolean.FALSE.equals(e.getValue());
+            if (!(e.getValue() instanceof Boolean)) { errs.add("helper " + e.getKey() + " must be true or false"); continue; }
+            boolean on = (Boolean) e.getValue();
             String r = helper(s, e.getKey(), on);
             if (r != null) errs.add(r); else what.add(e.getKey() + " helper " + (on ? "on" : "off"));
         }
@@ -173,7 +174,8 @@ public final class Suite {
             }
         }
         if (set.get("net") instanceof Map) for (Map.Entry<String, Object> e : ((Map<String, Object>) set.get("net")).entrySet()) {
-            boolean on = !Boolean.FALSE.equals(e.getValue());
+            if (!(e.getValue() instanceof Boolean)) { errs.add("internet " + e.getKey() + " must be true or false"); continue; }
+            boolean on = (Boolean) e.getValue();
             String r = "hard".equals(e.getKey()) && !"core".equals(caller) ? "hard offline is switched in Core (Android asks you there)" : net(s, e.getKey(), on);
             if (r != null) errs.add(r); else what.add("internet " + e.getKey() + (on ? " on" : " off"));
         }

@@ -28,7 +28,10 @@ public final class SettingsApi {
 
     public static void install(final Context app) {
         FamilyDataProvider.publish(app, "prm.suite", Suite.json(state(app)));
-        MindApi.add("mind.suite", (c, in, who) -> {
+        MindApi.addWrite("mind.suite", (c, in, who) -> {
+            synchronized (SettingsApi.class) {
+            String blocked = MindApi.writeGate("mind.suite", who, MindApi.utf8Length(Json.json(in)));
+            if (blocked != null) throw new IllegalStateException(blocked);
             Suite.State s = state(app);
             if (in.get("set") instanceof Map) {
                 @SuppressWarnings("unchecked") Map<String, Object> set = (Map<String, Object>) in.get("set");
@@ -45,6 +48,7 @@ public final class SettingsApi {
             @SuppressWarnings("unchecked") Map<String, Object> out = (Map<String, Object>) Json.parse(Suite.json(s));
             out.put("ok", true);
             return out;
+            }
         });
     }
 }
