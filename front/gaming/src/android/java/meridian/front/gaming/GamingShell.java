@@ -20,8 +20,11 @@ public final class GamingShell implements ShellApp {
         web.addJavascriptInterface(new GameScan(act), "MeridianGames");
     }
 
-    public void resume(Activity act, WebView web) { }
-    public void pause(Activity act, WebView web) { }
+    public void resume(Activity act, WebView web) {
+        try { if (web != null) web.evaluateJavascript("window.__gamingResume&&window.__gamingResume()", null); }
+        catch (RuntimeException e) { android.util.Log.w("front.gaming", "the WebView resume signal was unavailable", e); }
+    }
+    public void pause(Activity act, WebView web) { if (phone != null) phone.pause(); }
     public void destroy(Activity act, WebView web) { if (phone != null) phone.stop(); }
     public void activityResult(Activity act, int request, int result, Intent data) { if (phone != null) phone.result(request, result, data); }
     public void permissions(Activity act, int request, String[] perms, int[] grants) { }
