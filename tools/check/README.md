@@ -12,10 +12,10 @@ The suite runs, in order:
 1. Bash syntax checks for the report scripts.
 2. The report runner's isolated self-test.
 3. `git diff --check`.
-4. Gradle/JUnit: `:hardware:profiles:test :core:work:test`.
+4. Gradle/JUnit: `:hardware:profiles:test :core:work:test --rerun-tasks`, only when `cargo` is installed; otherwise records `BLOCKED` with exit 125 (Rust-dependent tests are not silently skipped).
 5. Gaming station tests.
 6. Core Work station tests.
-7. Page-load checks.
+7. Gaming page-load startup check.
 
 The report runner:
 - Records repository, source branch, exact tested HEAD, UTC timestamps, environment versions, commands, full stdout/stderr, real exit codes, aggregate result and Git status.
