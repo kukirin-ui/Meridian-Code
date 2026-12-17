@@ -23,7 +23,7 @@ ok(/sp\.edit\(\)\.putBoolean\("watch_on", was\)\.apply\(\)/.test(phone) && /retu
 ok(/function gpWatchSet\(on\)[\s\S]*?status\.coreUsageAccess[\s\S]*?MeridianPhone\.profilesWatch\("1"\)/.test(R("front/gaming/web/index.html")), "connected, Core owns watching when it has Usage Access; Gaming is the permission-gated fallback");
 
 ok(/final AtomicBoolean stopped = new AtomicBoolean\(false\)/.test(phone) && /if \(!stopped\.compareAndSet\(false, true\)\) return;/.test(phone), "GamingPhone stop is idempotent and closes its bridge lifecycle");
-ok(/bench\.abort\.set\(true\)/.test(phone) && /Thread bw = benchWorker;[\s\S]*bw\.interrupt\(\)/.test(phone) && /bench\.status = "aborted"/.test(phone), "Activity teardown aborts the native benchmark and publishes an aborted status");
+ok(/private void stopBench\(\)[\s\S]*?bench\.abort\.set\(true\);[\s\S]*?bench\.status = "aborted";[\s\S]*?Thread worker = benchWorker;[\s\S]*?worker\.interrupt\(\)/.test(phone), "Activity teardown aborts the native benchmark and publishes an aborted status");
 ok(/downloadsConnection\.getAndSet\(null\)/.test(phone) && /connection\.disconnect\(\)/.test(phone) && /downloadsBusy\.compareAndSet\(false, true\)/.test(phone), "release downloads have a single worker and disconnect their active HTTP request on teardown");
 ok(/saveOutput\.getAndSet\(null\)/.test(phone) && /savePending\.compareAndSet\(false, true\)/.test(phone) && /savePending\.set\(false\)/.test(phone), "benchmark-card export tracks its pending picker and closes its output stream on teardown");
 const gamingWeb = R("front/gaming/web/index.html");
