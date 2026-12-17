@@ -119,9 +119,11 @@ public final class GamePosture {
         s.append("  [ \"$port\" = ").append(Ports.named("gpu")).append(" ] && continue\n");
         s.append("  [ \"$port\" = 8087 ] && continue\n");
         s.append("  was=$(/system/bin/taskset -p $p 2>/dev/null | grep -oE '[0-9a-f]+$')\n");
+        if (m.length() > 0) s.append("  [ -n \"$was\" ] || { echo 'could not read model affinity before changing it' >&2; exit 1; }\n");
+        else s.append("  [ -n \"$was\" ] || was=unchanged\n");
         s.append("  echo \"$p $port $was\" >> \"$D/posture.prev\"\n");
-        if (m.length() > 0) s.append("  /system/bin/taskset -pa ").append(m).append(" $p >/dev/null 2>&1\n");
-        if (stop.length() > 0) s.append("  case \"$port\" in ").append(stop).append(") kill -STOP $p;; esac\n");
+        if (m.length() > 0) s.append("  /system/bin/taskset -pa ").append(m).append(" $p >/dev/null 2>&1 || exit 1\n");
+        if (stop.length() > 0) s.append("  case \"$port\" in ").append(stop).append(") kill -STOP $p || exit 1;; esac\n");
         s.append("done\n");
         return s.toString();
     }
@@ -140,9 +142,9 @@ public final class GamePosture {
             + "  liveport=$(echo \"$c\" | grep -oE -- '--port [0-9]+' | grep -oE '[0-9]+$'); [ -z \"$liveport\" ] && liveport=" + Ports.named("main") + "\\n"
             + "  [ \"$liveport\" = \"$port\" ] || continue\\n"
             + "  if ! kill -CONT \"$p\" 2>/dev/null; then [ -r \"/proc/$p/cmdline\" ] && failed=1; fi\\n"
-            + "  if [ -n \"$was\" ]; then\\n"
-            + "    if ! /system/bin/taskset -pa \"$was\" \"$p\" >/dev/null 2>&1; then [ -r \"/proc/$p/cmdline\" ] && failed=1; fi\\n"
-            + "  else failed=1; fi\\n"
+            + "  if [ \"$was\" = unchanged ]; then :; elif [ -n \"$was\" ]; then\n"
+            + "    if ! /system/bin/taskset -pa \"$was\" \"$p\" >/dev/null 2>&1; then [ -r \"/proc/$p/cmdline\" ] && failed=1; fi\n"
+            + "  else failed=1; fi\n"
             + "done < \"$D/posture.prev\"\\n"
             + "if [ \"$failed\" -eq 0 ]; then rm -f \"$D/posture.prev\"; else echo 'model posture restore incomplete; recovery file retained' >&2; exit 1; fi\\n"
             + "fi\\n";
