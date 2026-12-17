@@ -17,16 +17,21 @@ public final class WebGet {
 
     public static final String[] ALLOWED = { "https://api.search.brave.com/", "https://lite.duckduckgo.com/" };
 
-    public static String get(String url, String header, String value) { return get(url, header, value, ALLOWED, true); }
+    public static String get(String url, String header, String value) { return get(url, header, value, ALLOWED, true, null); }
+
+    /** Caller-owned cancellation handle; cancel() closes the active connection/stream. */
+    public static String get(String url, String header, String value, FetchCancellation cancellation) {
+        return get(url, header, value, ALLOWED, true, cancellation);
+    }
 
     /** Test seam for local HTTP servers; production always uses the pinned HTTPS path above. */
-    static String get(String url, String header, String value, String[] allowed) { return get(url, header, value, allowed, false); }
+    static String get(String url, String header, String value, String[] allowed) { return get(url, header, value, allowed, false, null); }
 
-    private static String get(String url, String header, String value, String[] allowed, boolean pinned) {
+    private static String get(String url, String header, String value, String[] allowed, boolean pinned, FetchCancellation cancellation) {
         if (url == null) return "ERR no url";
         if (url.length() > 2048) return "ERR url too long";
         String current = url;
-        for (int hop = 0; hop <= 5; hop++) {
+        for (int hop = 0; hop <= 5; hop++) {\n            if (cancellation != null && cancellation.isCancelled()) return "ERR cancelled";
             boolean ok = false;
             for (String a : allowed) if (current.startsWith(a)) { ok = true; break; }
             if (!ok) return "ERR host not allowed";
