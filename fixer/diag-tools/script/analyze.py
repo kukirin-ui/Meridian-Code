@@ -1170,17 +1170,8 @@ def run_js(ctx):
         started = time.time()
         cmd = [eslint, "--format", "json", "--no-error-on-unmatched-pattern"]
         if not has_cfg:
-            # ESLint 9+ uses flat config and --no-config-lookup; ESLint 8
-            # still uses eslintrc and --no-eslintrc. Choose the flag supported
-            # by the installed CLI instead of silently losing diagnostics
-            # when Termux has the older packaged release.
-            version = run_cmd([eslint, "--version"], proj.folder, 10, ctx.env)
-            match = re.search(r"\bv?(\d+)\.", version["out"] + version["err"])
-            no_config_flag = "--no-config-lookup"
-            if version["status"] == "ok" and version["rc"] == 0 and match:
-                if int(match.group(1)) < 9:
-                    no_config_flag = "--no-eslintrc"
-            cmd += [no_config_flag,
+            # No project config: run a small set of core rules only.
+            cmd += ["--no-config-lookup",
                     "--rule", "no-unused-vars:warn",
                     "--rule", "no-unreachable:warn",
                     "--rule", "no-dupe-keys:error",
