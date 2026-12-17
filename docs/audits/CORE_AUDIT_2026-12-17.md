@@ -2,8 +2,9 @@
 
 Repository: `kukirin-ui/Meridian-Code`
 Baseline: `integration-audited`
-Implementation branch: `core/work`
-Audit status: SOURCE REVIEW UPDATED — findings F-001–F-020 recorded; no sign-off until CI and Android device validation.
+Implementation base: `core/work`
+Implementation branch: `engineering/core-audit-completion`
+Audit status: SOURCE REVIEW UPDATED — findings F-001–F-021 recorded; no sign-off until repository tests and Android device validation.
 
 ## Coverage in this pass
 
@@ -77,17 +78,11 @@ Status: reviewed; no defect confirmed in this pass.
 - Secret storage uses AES/GCM and preserves the documented legacy preferences/blob format.
 - Existing tests cover synthetic secret types, masking, nested JSON values, blob round-trip, slots and provider validation.
 
-### F-006 — Core hard-offline switch has no activation path
+### F-006 — Duplicate hard-offline activation finding
 
-Status: OPEN — functional contract gap.
+Status: superseded by F-017 and F-021.
 
-Evidence:
-- `Suite.State` stores `net.hard`, and `Suite.change` permits changing it only for caller `core`.
-- CoreVpn is declared in the manifest and implements `start` / `stop`, but the inspected CoreApp and CoreActivity do not call either method. The only CoreActivity use is `CoreVpn.probe()`.
-- Core's UEFI Network panel only runs `net.probe`; the inspected `core-page.js` contains no hard-offline control or `mind.suite` call.
-- No inspected source calls `VpnService.prepare()` to request Android's initial VPN consent.
-
-Impact: the setting can be represented in the model, but the inspected Core UI/service path does not activate the documented Android VPN tunnel. Do not silently start a VPN. The missing path needs an owner-visible control, explicit Android consent, start/stop reconciliation, and device tests. No automatic VPN activation was added.
+This was the initial record of the same missing activation path. The source-level implementation is now on `engineering/core-audit-completion`; the completed consent/start/stop/foreground lifecycle is recorded under F-017, and the fail-closed route setup under F-021. No second implementation path is maintained.
 
 ### F-007 — Suite switch parser treated malformed values as enabled
 
@@ -286,7 +281,7 @@ Correction committed:
 - CoreVpn now applies that list through `Builder.excludeRoute` on Android 13+.
 - Added pure tests for all declared ranges.
 
-Validation: source and tests committed; Android VPN routing/device test not executed. The separate F-017 consent/start/stop integration gap remains open.
+Validation: source and tests committed; Android VPN routing/device test not executed. The F-017 consent/start/stop path is now implemented on `engineering/core-audit-completion`; device validation remains pending.
 
 ### F-018 — Family master network switch failed open when Core could not answer
 
@@ -303,24 +298,6 @@ Correction committed:
 - Added pure policy tests for absent Core, missing setting and explicit true/false.
 
 Validation: source and tests committed; Android provider integration test not executed.
-
-### F-021 — Hard-offline VPN could establish with IPv6 routing missing
-
-<badge>Source fix and regression coverage committed in `engineering/core-audit-completion`</badge>
-
-Confirmed fail-open condition in `CoreVpn.open()`:
-- IPv4 default routing was mandatory, but IPv6 address/default-route setup was inside a catch-and-continue block.
-- If IPv6 setup failed, Core could still establish an IPv4-only TUN. IPv6 internet traffic could then bypass the hard-offline tunnel.
-- On Android 13+, local-route exclusion failures were also logged and ignored, allowing a tunnel that no longer met its local-network-preservation contract.
-
-Correction:
-- IPv4 and IPv6 address/default-route setup are both mandatory. Any failure aborts establishment and leaves the VPN state off.
-- On Android 13+, each declared local-range exclusion is mandatory; a failed exclusion aborts establishment rather than activating a degraded tunnel.
-- Added the limited IPv4 broadcast address `255.255.255.255/32` to the local exclusions.
-- The outer failure path now logs the reason, closes the descriptor, records inactive state and stops the service.
-- Core's source contract test asserts that both IP families are installed before establishment and that route failures cannot be swallowed.
-
-Validation: source changes and tests are committed but not executed. Real-device routing tests remain required on API 33+ and pre-33 devices.
 
 ### F-020 — Typed sysfs operations reported partial failure as success
 
@@ -340,6 +317,24 @@ Correction:
 - Regression tests cover partial reads, ignored writes, inaccessible read-back, partial write-all and partial restore-all. Existing Gaming and Parallel tests already stop chained actions on non-zero exit or refusal markers.
 
 Validation: test changes are committed but not executed. The branch's GitHub Actions push run ended in `startup_failure` with zero jobs.
+
+### F-021 — Hard-offline VPN could establish with IPv6 routing missing
+
+<badge>Source fix and regression coverage committed in `engineering/core-audit-completion`</badge>
+
+Confirmed fail-open condition in `CoreVpn.open()`:
+- IPv4 default routing was mandatory, but IPv6 address/default-route setup was inside a catch-and-continue block.
+- If IPv6 setup failed, Core could still establish an IPv4-only TUN. IPv6 internet traffic could then bypass the hard-offline tunnel.
+- On Android 13+, local-route exclusion failures were also logged and ignored, allowing a tunnel that no longer met its local-network-preservation contract.
+
+Correction:
+- IPv4 and IPv6 address/default-route setup are both mandatory. Any failure aborts establishment and leaves the VPN state off.
+- On Android 13+, each declared local-range exclusion is mandatory; a failed exclusion aborts establishment rather than activating a degraded tunnel.
+- Added the limited IPv4 broadcast address `255.255.255.255/32` to the local exclusions.
+- The outer failure path now logs the reason, closes the descriptor, records inactive state and stops the service.
+- Core's source contract test asserts that both IP families are installed before establishment and that route failures cannot be swallowed.
+
+Validation: source changes and tests are committed but not executed. Real-device routing tests remain required on API 33+ and pre-33 devices.
 
 ## Remaining audit work
 
