@@ -31,7 +31,7 @@ For a GitHub origin, the runner prints a direct link to the report file on the r
 Run:
 
 ```bash
-tools/check/test-run-and-publish-report.sh
+bash tools/check/test-run-and-publish-report.sh
 ```
 
 The self-test creates a temporary local bare remote, verifies that a failing command does not prevent later commands or report publication, checks that the report branch contains only the report file and has the tested commit as its parent, and verifies that the source branch and unrelated dirty files remain untouched.
