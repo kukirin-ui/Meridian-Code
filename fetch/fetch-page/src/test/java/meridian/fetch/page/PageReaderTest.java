@@ -107,5 +107,12 @@ public final class PageReaderTest {
         } finally { cancellation.cancel(); pool.shutdownNow(); s.stop(0); }
     }
 
+    @Test public void preCancelledOperationsDoNotStart() {
+        FetchCancellation cancellation = new FetchCancellation();
+        cancellation.cancel();
+        assertEquals(PageReader.CANNOT, PageReader.read("not a url", h -> true, cancellation));
+        assertEquals("ERR cancelled", WebGet.get("https://api.search.brave.com/", "", "", cancellation));
+    }
+
     @Test public void textKeepsAtMost4000() { assertEquals(4000, PageReader.text("x".repeat(5000)).length()); }
 }
