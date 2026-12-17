@@ -2,6 +2,7 @@
 set -euo pipefail
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RUNNER="$HERE/run-and-publish-report.sh"
+bash -n "$RUNNER"
 TMP=$(mktemp "${TMPDIR:-/tmp}/meridian-report-selftest.XXXXXX")
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
@@ -44,6 +45,8 @@ grep -q 'first command output' <<< "$REPORT"
 grep -q 'intentional failure' <<< "$REPORT"
 grep -q 'command after failure still ran' <<< "$REPORT"
 grep -q 'Exit code: 7' <<< "$REPORT"
+grep -q 'Working tree at start: dirty' <<< "$REPORT"
+grep -q 'user-local-edit.txt' <<< "$REPORT"
 [[ "$(git -C "$REPO" branch --show-current)" == "main" ]] || { echo "FAIL: source branch changed"; exit 1; }
 [[ "$(git -C "$REPO" rev-parse HEAD)" == "$TESTED_SHA" ]] || { echo "FAIL: source HEAD changed"; exit 1; }
 [[ -f "$REPO/user-local-edit.txt" ]] || { echo "FAIL: unrelated dirty file was lost"; exit 1; }
