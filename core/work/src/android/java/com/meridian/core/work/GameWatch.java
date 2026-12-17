@@ -24,7 +24,7 @@ final class GameWatch {
     private static final long POLL_MS = 5000L;
     private HandlerThread thread; private Handler h;
     private volatile String pkg = "", recFile = "";
-    private volatile boolean on, guarded, modelsMoved;
+    private volatile boolean on, guarded, modelsMoved, pendingRestore, resumeAfterRestore;
     private volatile double guardC;
 
     GameWatch(WorkService s) { this.s = s; }
@@ -67,7 +67,7 @@ final class GameWatch {
         this.pendingRestore = pendingRestore;
         try {
             FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching)
-                .put("game", game == null ? "" : game).toString());
+                .put("game", game == null ? "" : game).put("pendingRestore", pendingRestore).toString());
         } catch (Throwable ignored) { android.util.Log.w("core.work", "watch state was not published", ignored); }
     }
 
@@ -87,6 +87,7 @@ final class GameWatch {
         /* A pending restore owns the phone settings. Do not start a second watcher over it. */
         if (h != null) {
             if (!on) {
+                resumeAfterRestore = true; // remember Start while the previous owner snapshot is still being restored
                 String saved = savedPackage();
                 state(false, saved.length() > 0 ? saved : hasSavedSnapshot() ? "unknown" : "", true);
             }
@@ -110,6 +111,13 @@ final class GameWatch {
                     state(false, "unknown", true);
                     android.util.Log.e("core.work", "watch.prev exists but its owner header is invalid; retaining it for manual recovery");
                     me.postDelayed(this, POLL_MS);
+                    return;
+                }
+                if (resumeAfterRestore) {
+                    resumeAfterRestore = false;
+                    on = true;
+                    state(true, "", false);
+                    me.post(tick);
                     return;
                 }
                 state(false, "", false); finishStop(); return;
