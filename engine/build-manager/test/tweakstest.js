@@ -31,6 +31,8 @@ ok(J("MeridianLlama.port()") === J("workPort()"), "nothing picked: Tweaks edits 
 
 const envScript = a.run("TweaksPro.envScript(Object.assign(TweaksPro.cfg(), { driver: 'system', env: { GGML_VK_PREFER_HOST_MEMORY: '1' } }))");
 ok(/^set -e\n/.test(envScript) && /mv -f \$HOME\/\.meridian\/env.new/.test(envScript) && /\} \|\| true$/.test(envScript), "runtime environment writes fail closed while optional vulkaninfo diagnostics cannot turn a successful write into failure");
+const radvEnv = a.run("TweaksPro.envScript(Object.assign(TweaksPro.cfg(), { driver: 'radv', env: {} }))");
+ok(/if \[ -n "\$Z" \].*then/.test(radvEnv) && /if \[ -s \$R\/vulkan\.radeon\.so \]/.test(radvEnv), "an existing RADV driver remains active when no newer archive is downloaded");
 ok(J("TweaksPro.envApplied({ ok: true, out: 'DRIVER system\\nexit 0' })") === true, "an ended Termux job is accepted only with shell exit 0");
 ok(J("TweaksPro.envApplied({ ok: true, out: 'NODRIVER radv\\nexit 0' })") === false && J("TweaksPro.envApplied({ ok: true, out: 'exit 3' })") === false && J("TweaksPro.envApplied({ ok: false, out: '' })") === false, "missing driver, nonzero exit and lost job all remain unapplied");
 const llamaUi = fs.readFileSync(path.join(__dirname, "..", "web", "tweaks-llama.js"), "utf8");
