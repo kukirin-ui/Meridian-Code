@@ -62,6 +62,13 @@ public class CoreActivity extends Activity {
     private final ExecutorService setupState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-setup-state"); t.setDaemon(true); return t; });
     /* Local model health probes must not queue behind unrelated page jobs. */
     private final ExecutorService portState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-port-state"); t.setDaemon(true); return t; });
+    /* Mind statistics and playbook listings perform several SQLite reads; never hold the WebView bridge while they run. */
+    private final ExecutorService knowledgeState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-knowledge-state"); t.setDaemon(true); return t; });
+    private final ExecutorService packState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-pack-state"); t.setDaemon(true); return t; });
+    /* Aurora state may open the local Rust learner and inspect voice/model state; keep it off the WebView bridge. */
+    private final ExecutorService auroraState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-aurora-state"); t.setDaemon(true); return t; });
+    /* Roster checks several family app packages and reads/writes shared records plus ledger transitions. */
+    private final ExecutorService rosterState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-roster-state"); t.setDaemon(true); return t; });
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -136,6 +143,10 @@ public class CoreActivity extends Activity {
         elevationState.shutdownNow();
         setupState.shutdownNow();
         portState.shutdownNow();
+        knowledgeState.shutdownNow();
+        packState.shutdownNow();
+        auroraState.shutdownNow();
+        rosterState.shutdownNow();
         if (notice != null) notice.close();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
@@ -262,6 +273,7 @@ public class CoreActivity extends Activity {
                     return new JSONObject().put("ok", true).put("note", com.meridian.core.elevation.Elevation.USB_WAIT).toString();
                 }
                 /* Aurora (voice/aurora Auralis): Core's page asks as Core; "permit" asks Android for the microphone */
+                case "aurora.state": return com.meridian.core.auralis.Auralis.handle(c, "state", "{}", "core").toString();
                 case "aurora": {
                     String op = a.optString("op");
                     if ("permit".equals(op)) { runOnUiThread(() -> requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 45)); return "{\"ok\":true}"; }
@@ -292,7 +304,7 @@ public class CoreActivity extends Activity {
                     return o.toString();
                 }
                 /* the one pack every app reads (library/pack). The page's browser is meridian-knowledge.js, the same one Chat uses. */
-                case "knowledge.pack": return meridian.library.pack.Pack.text();
+                case "knowledge.pack": return MirrorApi.section("pack");
                 /* the engineering playbooks Parallel keeps in the Mind (kind skill, pb-), and the owner's check: Parallel runs the drills */
                 case "playbooks.state": {
                     org.json.JSONArray arr = new org.json.JSONArray();
@@ -320,7 +332,7 @@ public class CoreActivity extends Activity {
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
     static boolean isLong(String m) { return "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m)
-        || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m); }
+        || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
 
     private final class Bridge {
         private void deliver(final String cb, final String out) {
@@ -354,6 +366,10 @@ public class CoreActivity extends Activity {
                 else if ("ports.state".equals(method)) portState.execute(job);
                 else if ("health.state".equals(method)) healthState.execute(job);
                 else if ("elev.state".equals(method)) elevationState.execute(job);
+                else if ("knowledge.pack".equals(method)) packState.execute(job);
+                else if ("knowledge.state".equals(method) || "playbooks.state".equals(method)) knowledgeState.execute(job);
+                else if ("aurora.state".equals(method)) auroraState.execute(job);
+                else if ("roster".equals(method)) rosterState.execute(job);
                 else work.execute(job);
             } catch (RejectedExecutionException closing) {
                 deliver(cb, no("Core is closing"));
