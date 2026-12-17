@@ -21,3 +21,7 @@ What this station must always and never do, and what checks each rule.
 
 4. The hard-offline flag must never be reported as active from a stored preference alone; it requires Android VPN consent, an established tunnel, and state reconciliation on revoke/destroy.
    Checked by: CoreVpn device integration test still required.
+
+
+5. If Core is installed, an unreadable or malformed master switch must deny internet access; only an absent Core may default the family master gate to on.
+   Checked by: NetMasterPolicyTest; Android provider integration test still required.
