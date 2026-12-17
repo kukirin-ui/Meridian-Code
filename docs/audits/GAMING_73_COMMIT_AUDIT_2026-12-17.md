@@ -171,7 +171,7 @@ AppsBridge previously swallowed getLaunchIntentForPackage/startActivity failures
 | PR #84 state/files/commits/reviews/checks | PASS | Open/unmerged, 22 commits, 6 files, no reviews/comments, 0 check runs, status pending. |
 | JS syntax: gaming-helper.js and five Gaming/Core test scripts | PASS | V8 parsing on the latest audit branch. |
 | Gaming page inline scripts | PASS | 14/14 inline scripts parsed. |
-| Focused source-contract checks | PASS | 14/14 targeted checks passed for watcher lifecycle, durable restore ownership, legacy Termux recovery, permission preflight, app launch result, telemetry unknown states and Core bus requirement. |
+| Focused source-contract checks | PASS | 15/15 targeted checks passed for watcher lifecycle, durable restore ownership, legacy Termux recovery, permission preflight, app launch result, telemetry unknown states and Core bus requirement. |
 | node tools/check/test_stations.js front/gaming | BLOCKED | No mounted local Git checkout/filesystem test runner in this execution environment. |
 | node tools/check/test_stations.js core/work | BLOCKED | Same environment limitation. |
 | node tools/check/pageload.js | BLOCKED | Same environment limitation. |
