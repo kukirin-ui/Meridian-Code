@@ -132,22 +132,22 @@ public final class GamePosture {
     public static String termuxLeave() {
         /* Keep the recovery file until every still-live target server has resumed and its saved affinity was restored.
            A vanished PID needs no restoration; a reused PID is ignored unless its executable and port still match. */
-        return "D=$HOME/.meridian\\nif [ -f \"$D/posture.prev\" ]; then\\n"
-            + "failed=0\\n"
-            + "while read p port was; do\\n"
-            + "  case \"$p\" in ''|*[!0-9]*) failed=1; continue;; esac\\n"
-            + "  [ -r \"/proc/$p/cmdline\" ] || continue\\n"
-            + "  c=$(tr '\\0' ' ' < \"/proc/$p/cmdline\" 2>/dev/null)\\n"
-            + "  a0=${c%% *}; case \"${a0##*/}\" in llama-server|litert-server) ;; *) continue;; esac\\n"
-            + "  liveport=$(echo \"$c\" | grep -oE -- '--port [0-9]+' | grep -oE '[0-9]+$'); [ -z \"$liveport\" ] && liveport=" + Ports.named("main") + "\\n"
-            + "  [ \"$liveport\" = \"$port\" ] || continue\\n"
-            + "  if ! kill -CONT \"$p\" 2>/dev/null; then [ -r \"/proc/$p/cmdline\" ] && failed=1; fi\\n"
+        return "D=$HOME/.meridian\nif [ -f \"$D/posture.prev\" ]; then\n"
+            + "failed=0\n"
+            + "while read p port was; do\n"
+            + "  case \"$p\" in ''|*[!0-9]*) failed=1; continue;; esac\n"
+            + "  [ -r \"/proc/$p/cmdline\" ] || continue\n"
+            + "  c=$(tr '\\0' ' ' < \"/proc/$p/cmdline\" 2>/dev/null)\n"
+            + "  a0=${c%% *}; case \"${a0##*/}\" in llama-server|litert-server) ;; *) continue;; esac\n"
+            + "  liveport=$(echo \"$c\" | grep -oE -- '--port [0-9]+' | grep -oE '[0-9]+$'); [ -z \"$liveport\" ] && liveport=" + Ports.named("main") + "\n"
+            + "  [ \"$liveport\" = \"$port\" ] || continue\n"
+            + "  if ! kill -CONT \"$p\" 2>/dev/null; then [ -r \"/proc/$p/cmdline\" ] && failed=1; fi\n"
             + "  if [ \"$was\" = unchanged ]; then :; elif [ -n \"$was\" ]; then\n"
             + "    if ! /system/bin/taskset -pa \"$was\" \"$p\" >/dev/null 2>&1; then [ -r \"/proc/$p/cmdline\" ] && failed=1; fi\n"
             + "  else failed=1; fi\n"
-            + "done < \"$D/posture.prev\"\\n"
-            + "if [ \"$failed\" -eq 0 ]; then rm -f \"$D/posture.prev\"; else echo 'model posture restore incomplete; recovery file retained' >&2; exit 1; fi\\n"
-            + "fi\\n";
+            + "done < \"$D/posture.prev\"\n"
+            + "if [ \"$failed\" -eq 0 ]; then rm -f \"$D/posture.prev\"; else echo 'model posture restore incomplete; recovery file retained' >&2; exit 1; fi\n"
+            + "fi\n";
     }
 
     /** the flight recorder: one line per second (frame times from SurfaceFlinger, /proc/stat, clocks, GPU, battery), temperatures
