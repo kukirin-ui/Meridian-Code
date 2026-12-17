@@ -47,10 +47,10 @@ public final class TermuxStream {
     public static BufferedReader accept(InputStream in, String token) throws IOException {
         if (in == null || token == null || token.isEmpty() || token.length() > 64) return null;
         BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-        int pos = 0;
+        int pos = 0, consumed = 0;
         while (true) {
             int ch = r.read();
-            if (ch < 0) return null;
+            if (ch < 0 || ++consumed > token.length() + 2) return null;
             if (ch == '\\n') return pos == token.length() ? r : null;
             if (ch == '\\r') continue;
             if (pos >= token.length() || token.charAt(pos++) != ch) return null;
