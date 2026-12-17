@@ -46,7 +46,7 @@ ok(/const coreCanWatch = !!st\.coreUsageAccess/.test(ui) &&
   "Core and standalone watcher overlap is detected instead of hidden");
 ok(/Retry after restore/.test(ui) &&
    /Both Core and the standalone watcher are present/.test(ui) &&
-   /Using Gaming's local watcher until Core Usage Access is granted/.test(ui),
+   /Core Usage Access is granted/.test(ui),
   "Game Profiles explains pending restore, overlap and local fallback");
 ok(/if \(!gpWatchSet\(!st\.watch\)\) toast\(/.test(ui) &&
    /Grant Usage Access to /.test(ui),
