@@ -174,6 +174,11 @@ assert(vpnActivity.includes("CoreVpn.start(getApplicationContext())") && vpnActi
   "Core owns the VPN service start and stop calls");
 assert(vpnService.includes("VpnService.prepare(this) != null") && vpnService.indexOf("VpnService.prepare(this) != null") < vpnService.indexOf("if (tun == null) open()"),
   "the VPN service itself refuses to establish a tunnel without Android consent");
+assert(vpnService.includes('b.addAddress("fd15:215::1", 128);') && vpnService.includes('b.addRoute("::", 0);')
+  && vpnService.indexOf('b.addRoute("::", 0);') < vpnService.indexOf("tun = b.establish()"),
+  "IPv6 address and default route must be installed before establishing the hard-offline tunnel");
+assert(!vpnService.includes("an address was not added to the tunnel") && !vpnService.includes("a private range was not excluded"),
+  "IPv6 routing and Android 13+ local exclusions must fail the tunnel rather than silently establish a degraded route set");
 assert(vpnService.includes("promoteToForeground()") && vpnService.includes("startForeground(NOTIFICATION, notification")
   && vpnService.includes("setOngoing(true)") && vpnService.includes("stopForeground(true)"),
   "the VPN service remains a foreground service with an ongoing notification and removes it on stop/revoke");
