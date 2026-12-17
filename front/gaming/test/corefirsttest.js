@@ -141,5 +141,27 @@ ok(/recorded FPS/.test(gamingHelper) && /not a direct CPU\/GPU throttling measur
    /Thermal trend estimate/.test(gamingPage),
   "Smart Gaming labels recorded frame data and thermal-status forecasts without claiming measured throttling");
 
+
+/* Dashboard values must distinguish unavailable counters from a measured zero. */
+ok(/if \(!n\) return;[\s\S]*hist\.push\(Math\.round\(sum \/ n\)\)/.test(gamingPage) &&
+   /if \(!Number\.isFinite\(load\) \|\| load < 0\) return;[\s\S]*ghist\.push\(Math\.max\(0, Math\.min\(100, load\)\)\)/.test(gamingPage),
+  "missing CPU clock and GPU load samples do not become false zero history points");
+ok(/gaugeHtml\("GPU", gpuN == null \? "—" : gpuN/.test(gamingPage) &&
+   /gaugeHtml\("MEM", memPctN == null \? "—" : memPctN/.test(gamingPage) &&
+   /gaugeHtml\("BAT", s\.battery >= 0 \? s\.battery : "—"/.test(gamingPage),
+  "Home keeps CPU, GPU, memory and battery gauge slots visible while telemetry is unavailable");
+ok(/setText\("H-GPU", p\.gpuHz > 0 \? p\.gpuHz \+ " MHz" : "—"\)/.test(gamingPage) &&
+   /setText\("H-LOAD", Number\.isFinite\(Number\(p\.gpuLoad\)\) && Number\(p\.gpuLoad\) >= 0 \? p\.gpuLoad \+ "%" : "—"\)/.test(gamingPage) &&
+   /setText\("H-DISKFREE", p\.diskTotal > 0 \? gb\(p\.diskFree\) : "—"\)/.test(gamingPage),
+  "Hardware clears stale CPU/GPU/memory/storage values to unavailable when the next sample is missing");
+ok(/data-k="BatTherm"/.test(gamingPage) && /data-k="BatHeatStatus"/.test(gamingPage) &&
+   /data-k="BatVoltage"/.test(gamingPage) && /data-k="BatCurrent"/.test(gamingPage) &&
+   /data-k="BatCharge"/.test(gamingPage),
+  "Battery keeps live thermal, voltage, current and charge placeholders mounted");
+ok(/const GP_CORE_MIGRATED = "g-profile-core-migrated"/.test(gamingPage) &&
+   /MeridianBus\.read\("prm\.games"\)/.test(gamingPage) &&
+   /gpPublish\(legacy\)/.test(gamingPage),
+  "legacy local game profiles migrate once into Core's authoritative prm.games store");
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
