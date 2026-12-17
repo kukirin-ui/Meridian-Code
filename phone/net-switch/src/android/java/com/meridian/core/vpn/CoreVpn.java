@@ -72,7 +72,8 @@ public class CoreVpn extends VpnService {
 
     private void promoteToForeground() {
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager != null) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (manager == null) throw new IllegalStateException("notification manager is unavailable");
             NotificationChannel channel = new NotificationChannel(CHANNEL, "Meridian hard offline", NotificationManager.IMPORTANCE_LOW);
             channel.setDescription("Shows when Meridian's family and Termux internet traffic is blocked.");
             manager.createNotificationChannel(channel);
