@@ -19,6 +19,12 @@ final class NcNet {
     static final long RESERVE = 512L * 1024 * 1024;
     static final String UA = "Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
 
+    /** Shared preflight for other NullCloud native transports, including DownloadManager. */
+    static void check(Context context, String url) throws java.io.IOException {
+        com.meridian.port.Net.check(context, url);
+    }
+
+
     static final class Page {
         int status;
         String url = "";
