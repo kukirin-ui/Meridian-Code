@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
  * <ul>
  * <li>gpu.info: the GPU's dumpsys and its graphics properties.</li>
  * <li>logs.collect: the last 8000 log lines, 3000 kernel lines and the properties (Labs' symptom search).</li>
- * <li>pm.install PATH: installs an .apk under /storage/emulated/0, /sdcard or /data/local/tmp, the calling app as installer.</li>
+ * <li>pm.install PATH: Core/Parallel only; installs an .apk under /storage/emulated/0, /sdcard or /data/local/tmp.</li>
+ * <li>logs.collect: Core/Parallel only; returns the bounded diagnostic log sample.</li>
  * <li>sysfs.read PATH...: each file as "N=value" (up to 32 paths).</li>
  * <li>sysfs.write PATH VALUE: keeps the original (once, in Core), writes, reads back ("NOW=..."; "MERIDIAN_REFUSED PATH"
  *     when the kernel kept another value).</li>
@@ -29,7 +30,7 @@ import java.util.regex.Pattern;
  *     them "for development purposes" (framework-virtualization README,
  *     https://android.googlesource.com/platform/packages/modules/Virtualization/+/refs/heads/main/libs/framework-virtualization/README.md).
  *     The text is fixed: no argument reaches it.</li>
- * <li>every entry of {@link Scripts}, Core's script catalog: fixed text, arguments only as checked positional parameters.</li>
+ * <li>every entry of {@link Scripts}, Core's script catalog: fixed text, checked positional parameters and a caller allowlist.</li>
  * </ul>
  * The sysfs operations never build a command: kernel() sends Core's helper its typed "read" and "write" requests, which
  * check the path (absolute, no . or .., a file under /sys/ or /proc/sys/ after every link is resolved) and the value
