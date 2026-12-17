@@ -19,9 +19,9 @@ import java.util.regex.Pattern;
  * <li>sysfs.write PATH VALUE: keeps the original (once, in Core), writes, reads back ("NOW=..."; "MERIDIAN_REFUSED PATH"
  *     when the kernel kept another value).</li>
  * <li>sysfs.restore PATH: writes the kept original back.</li>
- * <li>sysfs.writeAll PATH VALUE...: sysfs.write for each pair in order (up to 16), "NOW=done" at the end (the CPU and GPU
+ * <li>sysfs.writeAll PATH VALUE...: sysfs.write for each pair in order (up to 16), "NOW=done" only when all pairs verify; otherwise exit is non-zero and the response says "NOW=partial" (the CPU and GPU
  *     lock and step-down buttons, whose values the page takes from the scan).</li>
- * <li>sysfs.restoreAll: writes every kept original back (Gaming's Reset all).</li>
+ * <li>sysfs.restoreAll: writes and verifies every kept original back; reports a non-zero partial result if any path cannot be restored (Gaming's Reset all).</li>
  * <li>vm.dropCaches: writes 3 to /proc/sys/vm/drop_caches; nothing is kept or read back, the file is write-only
  *     (https://docs.kernel.org/admin-guide/sysctl/vm.html#drop-caches).</li>
  * <li>tune.probe: Gaming's tuning scan (CPU policies, the GPU and its nodes, thermal, zram, SoC), read only.</li>
