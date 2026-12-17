@@ -8,6 +8,7 @@ import meridian.cloud.platforms.OpenRouterModels;
 import meridian.core.secrets.Secrets;
 import meridian.engine.modelstore.HfBridge;
 import meridian.fetch.page.PageReader;
+import meridian.fetch.page.FetchCancellation;
 import meridian.fetch.page.WebGet;
 import meridian.phone.apps.AppsBridge;
 import meridian.phone.deviceactions.DeviceBridge;
@@ -15,17 +16,27 @@ import meridian.phone.files.FilesBridge;
 import meridian.phone.netswitch.Vpn;
 import meridian.phone.termuxjobs.TermuxBridge;
 import meridian.voice.ears.Ears;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.json.JSONObject;
 
 /**
  * window.MeridianPhone: the old shell's Deck, now only the connections. Every call the pages make is here and goes to
  * the one station that does it; calls no page makes are not carried over.
  */
-public final class Deck {
+public final class Deck implements AutoCloseable {
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final ConcurrentHashMap<String, FetchCancellation> fetches = new ConcurrentHashMap<>();
+    private final ThreadPoolExecutor fetchExecutor = new ThreadPoolExecutor(2, 3, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(16), r -> { Thread t = new Thread(r, "meridian-fetch"); t.setDaemon(true); return t; }, new ThreadPoolExecutor.AbortPolicy());
+    private WebView webViewForCallback;
     final Activity act; final TermuxBridge termux; final FilesBridge files; final AppsBridge apps; final DeviceBridge device;
     final Secrets keys; final HfBridge hf; final Ears ears; final AgentBridge agent;
 
     public Deck(Activity act, WebView web, TermuxBridge termux, FilesBridge files, AppsBridge apps, DeviceBridge device, Secrets keys, HfBridge hf, Ears ears, AgentBridge agent) {
-        this.act = act; this.termux = termux; this.files = files; this.apps = apps; this.device = device; this.keys = keys; this.hf = hf; this.ears = ears; this.agent = agent;
+        this.act = act; this.webViewForCallback = web; this.termux = termux; this.files = files; this.apps = apps; this.device = device; this.keys = keys; this.hf = hf; this.ears = ears; this.agent = agent;
     }
 
     /* phone/termux-jobs */
@@ -68,6 +79,40 @@ public final class Deck {
     @JavascriptInterface public String saveApiKey(String k) { return keys == null ? "fail" : keys.saveApiKey(k); }
     @JavascriptInterface public String saveProviderKey(String p, String k) { return keys == null ? "fail" : keys.saveProviderKey(p, k); }
     @JavascriptInterface public String openRouterModels() { return keys == null || !keys.hasApiKey() ? "{\"ok\":false,\"error\":\"no-key\"}" : OpenRouterModels.fetch(keys.apiKey()); }
+
+    /* fetch/fetch-page: asynchronous calls are cancellable from Chat Stop and Activity teardown. */
+    private void deliverFetchResult(String id, String payload, FetchCancellation token) {
+        if (closed.get() || token.isCancelled()) return;
+        try {
+            webViewForCallback.post(() -> {
+                if (!closed.get() && !token.isCancelled()) webViewForCallback.evaluateJavascript(
+                        "window.__meridianFetchResult&&window.__meridianFetchResult(" + JSONObject.quote(id) + "," + JSONObject.quote(payload) + ")", null);
+            });
+        } catch (RuntimeException ignored) { }
+    }
+
+    private void fetchAsync(String id, String kind, String url, String header, String value) {
+        if (id == null || id.isEmpty() || id.length() > 100 || closed.get()) return;
+        FetchCancellation token = new FetchCancellation();
+        if (fetches.putIfAbsent(id, token) != null) return;
+        try {
+            fetchExecutor.execute(() -> {
+                String result;
+                try { result = "page".equals(kind) ? PageReader.read(url, token) : WebGet.get(url, header, value, token); }
+                catch (RuntimeException e) { result = "page".equals(kind) ? PageReader.CANNOT : "ERR fetch failed"; }
+                finally { fetches.remove(id, token); }
+                deliverFetchResult(id, result, token);
+            });
+        } catch (RuntimeException e) {
+            fetches.remove(id, token);
+            deliverFetchResult(id, "ERR fetch queue full", token);
+        }
+    }
+    @JavascriptInterface public void webGetAsync(String id, String url, String header, String value) { fetchAsync(id, "get", url, header, value); }
+    @JavascriptInterface public void meshReadPageAsync(String id, String url) { fetchAsync(id, "page", url, "", ""); }
+    @JavascriptInterface public void cancelFetch(String id) { FetchCancellation token = fetches.remove(id); if (token != null) token.cancel(); }
+    @JavascriptInterface public void cancelFetches() { for (FetchCancellation token : fetches.values()) token.cancel(); fetches.clear(); }
+    @Override public void close() { if (!closed.compareAndSet(false, true)) return; cancelFetches(); fetchExecutor.shutdownNow(); }
 
     /* fetch/fetch-page */
     @JavascriptInterface public String webGet(String url, String header, String value) { return WebGet.get(url, header, value); }

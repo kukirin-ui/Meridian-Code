@@ -77,7 +77,7 @@ ok(["main", "device", "models", "health", "knowledge", "apps", "theme", "voice",
 { const sy = page("?mock=1&ready=1"); sy.c.coreMode("adv"); sy.c.coreView("security");
   ok(/data-tab-ui="system"[^>]*class="on"/.test(sy.html()), "Security is inside the System category, which is lit");
   sy.c.coreView("termux");
-  ok(/Termux setup/.test(sy.html()) && /data-termux-install="1"/.test(sy.html()) && /Linked-Termux controls/.test(sy.html()), "System > Termux draws: its setup rows, the install button and what Core does not expose yet"); }
+  ok(/Termux connection/.test(sy.html()) && /data-termux-install="1"/.test(sy.html()) && /verified by a real Termux command/.test(sy.html()), "System > Termux draws its connection state, setup action and verification contract"); }
 ok(/data-platsec="identity"/.test(p.html()) && /Device Identity/.test(p.html()) && /2\/3/.test(p.html()), "the Platform tab lists the profile's sections with how much is known");
 p.c.click("data-platsec", "gpu");
 ok(/<table class="u-tbl">/.test(p.html()) && /u-src shell">SHELL/.test(p.html()) && /u-src derived">DERIVED/.test(p.html()), "a section is a table, each value with where it came from");
@@ -104,10 +104,6 @@ p.c.coreView("exit");
 ok(/neon → amber/.test(p.html()) && /85 → 80/.test(p.html()), "Save & Exit lists what changes", p.html());
 p.c.click("data-save", "1");
 ok(JSON.parse(p.store["meridian-core-uefi"]).style === "amber" && JSON.parse(p.store["meridian-core-uefi"]).scale === 80 && !/u-pend/.test(p.html()), "Save keeps them");
-p.c.coreView("health"); p.c.click("data-mode", "write");
-ok(/Mode changes to write on Save/.test(p.html()), "the health mode waits for Save & Exit too");
-p.c.coreView("exit"); p.c.click("data-discard", "1");
-ok(!/u-pend/.test(p.html()) && /Discarded/.test(p.html()), "Discard drops it");
 
 
 p.c.coreView("main"); p.c.click("data-pb", "check");
@@ -219,6 +215,15 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 (async function () {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms || 450));
 
+  /* Health loads asynchronously; stage and discard its mode only after the callback paints the controls. */
+  {
+    const healthMode = page("?mock=1&ready=1");
+    healthMode.c.coreView("health"); await wait(); healthMode.c.click("data-mode", "write");
+    ok(/Mode changes to write on Save/.test(healthMode.html()), "the health mode waits for Save & Exit too");
+    healthMode.c.coreView("exit"); healthMode.c.click("data-discard", "1");
+    ok(!/u-pend/.test(healthMode.html()) && /Discarded/.test(healthMode.html()), "Discard drops it");
+  }
+
 /* Save must retain any staged operation which the native bridge or shared theme publisher rejects. */
 {
   const retry = page("?mock=1&ready=1");
@@ -245,7 +250,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 }
 {
   const retry = page("?mock=1&ready=1");
-  retry.c.coreView("health"); retry.c.click("data-mode", "write"); retry.c.coreView("exit");
+  retry.c.coreView("health"); await wait(); retry.c.click("data-mode", "write"); retry.c.coreView("exit");
   const original = retry.c.MeridianCore.call;
   retry.c.MeridianCore.call = function (method, args) {
     if (method === "health.mode") return JSON.stringify({ ok: false, why: "fixture failure" });
