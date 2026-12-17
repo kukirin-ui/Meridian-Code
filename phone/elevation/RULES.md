@@ -27,8 +27,8 @@
    Checked by: gradle :phone:elevation:test (OpsTest onlyParallelIsGivenItsTwoVmPermissions)
 7. SurfaceFlinger timestats capture is exposed only through fixed no-argument enable/dump/disable operations; no caller-supplied command or flags.  
    Checked by: ScriptsTest catalog completeness, exact command text and sh -n validation.
-8. Pairing is one-shot and cancellable: cancellation invalidates queued attempts, stops discovery, closes the active pairing socket and never calls success after cancellation.  
-   Checked by: pairing-lifecycle-test.js; device pairing test remains required.
+8. Pairing is one-shot and cancellable: cancellation invalidates queued attempts, stops discovery, closes the active pairing socket and never calls success after cancellation. `PairingOutcome` must serialize cancel/fail/succeed; never set the paired state after a cancelled transition.  
+   Checked by: `PairingOutcomeTest` and `pairing-lifecycle-test.js`; device pairing test remains required.
 9. Every SPAKE2/native and TLS pairing secret has one owner and a cleanup path on success, failure and cancellation; JNI temporary buffers are cleansed before return.  
    Checked by: pairing-lifecycle-test.js; Gradle/native build and device pairing remain required.
 10. Binder caller identity is accepted only when Android resolves the calling UID to exactly one package. Shared/ambiguous UIDs fail closed; never authorize using packagesForUid()[0].  
