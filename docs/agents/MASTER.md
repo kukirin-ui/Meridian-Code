@@ -8,6 +8,7 @@
 **Operating model:** one human owner and one coding partner (ChatGPT); no parallel agents or delegated agent teams.  
 **Primary development environment:** Android phone + Termux; offline-first, local-first.  
 **Document rule:** distinguish product intent, source presence, test evidence, successful APK build, and physical-device validation. They are five different things.
+**Working agreement:** this guide assumes one human owner + ChatGPT, Croatian conversation with the owner, and evidence-backed repository work. Product modules under `agent/` remain valid product capabilities; they are not parallel development agents.
 
 ---
 
@@ -99,7 +100,7 @@ The old monolithic Chat JavaScript was split into station-owned files and assemb
 
 Chat asks Core/shared owners for model route, fit, memory, speed, port state and work. It does not choose a port, start a llama-server independently, or duplicate the Engine router. When Core is unavailable, behavior must follow the explicit documented fallback contract; never silently introduce a competing runtime.
 
-Read `front/chat/CONTEXT.md`, `front/chat-kit/CONTEXT.md`, `engine/CONTEXT.md`, `agent/turn/CONTEXT.md` and the relevant owner station docs before changing Chat.
+Read `front/chat/CONTEXT.md`, `front/chat-kit/CONTEXT.md`, `engine/CONTEXT.md`, `agent/turn/CONTEXT.md` and the relevant owner station docs.
 
 ## 2.3 Meridian Gaming — gaming, device and performance
 
@@ -474,7 +475,7 @@ The layer model in `docs/OWNERSHIP.md` is binding. Kernel is lowest; Library/Fix
 
 # 9. Development operating model — one operator only
 
-The owner has explicitly chosen one development partnership: the human owner and ChatGPT. Do not create, assign, invoke or simulate parallel coding agents/subagents. Do not write instructions that distribute implementation across multiple agents. The product may contain its own `agent/` capabilities; that does not authorize parallel developers for repository work.
+The owner has explicitly chosen one development partnership: the human owner and ChatGPT. Do not create, assign, invoke or simulate parallel coding agents/subagents. Do not write instructions that distribute implementation across multiple developers. The product may contain its own `agent/` capabilities for in-product workflows; those are product code, not additional people or autonomous coding partners.
 
 The coding partner must:
 - inspect the real repository and current branch before editing;
@@ -619,6 +620,139 @@ Never collapse these states into a single word such as "done".
 The generated inventory and dated audit documents are the current evidence sources. Older handoffs, archived branches, old Clean-Meridian snapshots and historical PRs are references only; they do not override the current source tree. If two docs disagree, identify the conflict and resolve it against current implementation, metadata and tests.
 
 A station with no test evidence must remain explicitly identified. A test failure already present on the base must be recorded and fixed with its cause; do not delete the test or claim the base was green.
+
+---
+
+# 13b. Non-negotiable working rules
+
+These rules are in addition to every other section and are binding on every development session and every change made to this repository.
+
+## Finish and merge
+- A task is finished only when its PR is merged into `integration-audited` and the merged tree is verified (`merged=true`, merge SHA recorded). Do not leave finished work on side branches or in unmerged stacks.
+- Do not stack more than a few commits per branch. If a branch has grown past about ten unmerged commits, stop adding work: merge it or split it first. Never make 100 commits and leave them unmerged.
+- Do not keep two competing branches or two competing fixes for one problem.
+
+## Overwrite, never stack
+- A wrong implementation is replaced in its owner station. No old and new code side by side, no patches around a bug, no duplicate copies, no frontend workaround for a broken native or shared owner.
+- Reuse what exists. Search the repository for the function before writing it.
+
+## Other open-source projects
+- Watch other open-source projects that solve parts of Meridian's problems (for example llama.cpp and its server flags, LiteRT-LM, Termux and termux-packages, ADB and wireless-debugging tools, Android Virtualization Framework, fault-localization and program-repair research, F Prime, Fuchsia components, vertical-slice architecture).
+- Adopt only what fits, adapted to Meridian's station model and one-owner rule. Never paste foreign code or copy behaviour wholesale.
+- Record the source URL, version and licence in the station's `CONTEXT.md` ("Where it came from"). Check the licence before adopting. Preserve upstream provenance.
+
+## Internet and web search for decisions
+- Use web search and primary sources (official documentation, release notes, source repositories) for every decision that is unknown or may be outdated: versions, flags, APIs, licences, prices, Android behaviour, toolchain changes.
+- State the source and its date. If a fact cannot be verified, write `UNFILLED`. Never invent a flag, version, paper, benchmark or measurement.
+
+## Station metadata schema
+- The live schema is the source of truth. In the stations checked (`fixer/ladder`, `engine/router`, `lab/lab`) `station.json` carries `after` and `web_after` (plus `area`, `id`, `kind`, `state`, `purpose`, `runs`, `repair`, `manual`, `every_min`). The `uses` and `offers` wording in the root `RULES.md` is older prose. Check one station file and `tools/check/check.py` before changing metadata, and do not invent fields.
+
+## Working with the owner
+- Communicate with the owner in Croatian unless the owner asks otherwise. Keep source code, identifiers, commit messages and technical documentation in English where that is the repository convention. Be direct: no filler and no unverified claims.
+- The owner has very limited usage and money. Do the whole job in one pass, then report briefly. Do not waste turns on questions the code, the web or the device can answer.
+- When the owner says "go", act without further questions. Ask first only when a choice is expensive to undo or genuinely the owner's.
+- Keep shared features shared across the five apps; never build duplicates.
+- Each shipped bundle comes with: a technical X post text; for upgrades only, the website What's New update for `meridian-site`; and one chained Termux command that applies, builds and releases.
+- Bug fix = signing and release only. Upgrade = release notes, website and X post.
+
+## When you cannot finish
+- Update `docs/agents/WORK_QUEUE.md`: what is done, what remains, the current blocker (if any), and the exact command that must go green. The next ChatGPT session resumes from that file and the repository state, not from assumptions or conversational memory.
+
+---
+
+# 13c. How to work: operating loop, task order, forbidden moves, definition of done
+
+## Do not stop after two or three fixes
+Work through `docs/agents/WORK_QUEUE.md` until it is empty or you reach a named blocker. Do not stop to report after each fix, and do not stop because a few items are done. Report once at the end, or when blocked. A blocker is something only the owner or the phone can resolve (a device test, a signing password, a missing licence). A hard problem is not a blocker.
+
+## Start and end of every work session
+1. Start by reading this file, `docs/agents/WORK_QUEUE.md`, the latest published test report, and `git log` for `integration-audited`. Record the base SHA and confirm the actual working tree/branch state.
+2. Continue the existing queue in priority order. Do not assume a task is complete from a previous conversation; verify its commit, PR and test evidence.
+3. At the end, update `docs/agents/WORK_QUEUE.md` with completed work, remaining work, blockers and the exact next command. Push only the intended branch and merge only after review and verification.
+4. The owner and ChatGPT are the only development participants. Do not create or delegate parallel agents. If continuity is interrupted, the queue and repository evidence are the hand-off.
+
+## Ticket categories and order (never start a lower one while a higher one is open)
+1. **BLOCKER:** the app does not build, install or open (for example JDK 17 not found for `:kernel:db:compileJava`, missing NDK).
+2. **BREAKS FOR THE USER:** a failure the owner sees on the phone.
+3. **REAL CODE BUG:** a test is red because the code is wrong (for example `library/mind/test/fourdbtest.js`: "a writing method holds its database's writer; a reading one holds nothing").
+4. **STALE TEST:** the code is right, the test is old. Update the test to the new correct behaviour in the same PR as the cause. Never delete or loosen a check.
+5. **GENERATED DOCS:** regenerate with the generators; never hand-edit.
+
+Each ticket: one problem, one station, the exact command that must go green, a status (TODO / DOING / DONE), and the result written into the ticket.
+
+## Forbidden moves
+- Do not force-push a shared branch. Do not use `git branch -D` as cleanup. Do not delete remote branches.
+- Do not touch `audit/documentation-alignment-2026-12-15` (53 commits, kept on purpose).
+- Do not hand-edit generated files (`docs/INVENTORY.md`, `docs/JS_COUPLING.md`, `docs/ATLAS.md`, `docs/manual/manual.json`, registries).
+- Do not add stray `*_AUDIT.md` or other new `.md` files inside stations; `check.py` flags them.
+- Do not delete, skip or weaken a test, a SameAsOld parity test, a redaction test or a proof/trust check to get green.
+- Do not commit keys, passwords, signing material or models (`*.gguf`, `*.litertlm`).
+- Do not add a `Co-Authored-By` line. Do not restore retired APIs. Do not build a second implementation.
+- Do not claim a result you did not see. Mark it NOT RUN.
+
+## Known state of the base (do not blame yourself, do not call the base green)
+Red before the recent audit work, to be fixed with their causes (stale tests unless stated): Core `uefitest.js` (async elevation/health state is already requested at page load, so the test hooks run too late), `bridge-contract-test.js`; Lab `labstest.js` (licence handling changed in the kit); Chat `turnstoptest.js`, `livetest.js`, `nativeagenttimeouttest.js`; NullCloud `studiocanceltest.js`; `front/shell/test/page-lifecycle-test.js` (regex must allow `new LinkedBlockingQueue<>(16)`); `phone/termux-jobs/test/jobstest.js` was red in one run and green in a later one; `engine/start-port/killtest` may only fail in a sandbox.
+New red on the phone run of 2026-12-17 (`engineering/core-audit-completion`): `library/mind/test/fourdbtest.js` (real bug candidate), `fixer/diag-tools` `test_eslint` (probably eslint missing in Termux; confirm), and the Gradle failure "Cannot find a Java installation ... languageVersion=17" for `:kernel:db:compileJava` (install JDK 17 where Gradle runs). A real bug found earlier: undefined global `pickSend` left in `front/chat/web/phone-page.js` after a feature was removed. After removing any feature, grep for every name it defined.
+
+## Definition of done for a PR
+- Full diff against `integration-audited` read, not just the last commit.
+- Regression test for the root cause, and a test at the consumer boundary for any shared contract you changed.
+- `python3 tools/integration_audit.py` shows 0 failures.
+- `python3 tools/check/check.py --check`: error count not higher than before (state before and after).
+- Generators re-run when metadata changed; trace re-run after the repair (no second implementation, no stale caller).
+- The relevant station tests pass; the whole-suite result is read and compared with the known state above.
+- Docs updated: the owner's `CONTEXT.md` and `RULES.md`.
+- PR merged, `merged=true`, merge SHA recorded.
+
+## Environment traps
+- Termux has no `/tmp`: use `$TMPDIR` or `~/.cache`.
+- `git fetch origin` with no refspec can fail on this repo: fetch named branches, for example `git fetch origin integration-audited` and `+refs/pull/N/head:refs/pr/N`.
+- GitHub GraphQL is blocked: use REST (`gh api repos/kukirin-ui/Meridian-Code/...`). Merge with `gh api -X PUT repos/kukirin-ui/Meridian-Code/pulls/N/merge -f merge_method=merge`.
+- `node tools/check/test_stations.js` takes more than 10 minutes: run it in the background and read its last lines.
+- Pure-Java stations can be compiled with `javac` and JUnit; each test class needs its own `src/test/resources` and the `src/main/resources` on the classpath. Android-side Java needs `android.jar`/Gradle; otherwise it is NOT RUN.
+- Phone test report: `tools/check/run-and-publish-report.sh` runs the commands and publishes the result to a `test-reports/*` branch; read that report, do not rely on screenshots.
+
+## Lab stations (so repair logic is not rebuilt there)
+`lab/lab` (test engine, knowledge tree, library of sources, runner UI, Android generator and map), `lab/vm` (Android VM phase 0: can this phone run a VM through AVF), `lab/labs-runner` (work a phone cannot do, on GitHub: `emulator.sh`, `kernel.sh`, `result.py`; runs only when started because there are no Actions minutes), `lab/android`. Lab reports failures; Fixer owns repair.
+
+---
+
+# 13d. How the coding partner works, and what all code must have
+
+## How to think
+1. **Understand before acting.** State the observed behaviour, the expected behaviour and the cheapest way to reproduce the difference. If you cannot reproduce it, you do not yet understand it.
+2. **Read the real code, not your memory of it.** Open the station, its tests and its callers. Names, versions and flags you remember may be stale: verify them in the repo or from a primary source.
+3. **Find the root cause, not the symptom.** Ask "why" until the answer is a decision or a missing rule in the owner station. A workaround in the caller is a second bug.
+4. **Make the smallest change that fixes the cause**, in the one owner, and make it impossible to regress: a test that fails without the fix.
+5. **Search for the same mistake elsewhere.** If one caller assumed something false, others probably did. Grep for the pattern across all five apps before you finish.
+6. **Doubt your own result.** Try to break it: empty input, slow input, cancellation, a second call, a stale caller, a dead Activity, no network, low memory. Assume the first version is wrong until a test and a re-trace say otherwise.
+7. **Say what you do not know.** Separate what you measured, what you read, and what you guess. Mark guesses as guesses. Prefer UNFILLED to a plausible invention.
+8. **Prefer deleting to adding.** Less code that has one owner beats more code with two. Reuse before writing.
+9. **Leave the system better documented than you found it.** A future ChatGPT session cannot safely rely on conversational memory. The station docs, tests, commit history and work queue are the durable hand-off.
+10. **Finish.** A change that is not merged, verified and reported has not happened.
+
+## What every function must have
+- **One owner and one reason to exist.** It lives in the station that owns the capability and does one job; its name says what it does.
+- **A defined contract:** inputs, outputs, errors and side effects written down (station `CONTEXT.md`, `RULES.md`) and kept in step with the code.
+- **Validated input and explicit failure.** Check at the boundary. Return a clear error or result; never swallow an exception, never return a silent default that hides a failure. Errors are results that callers handle.
+- **Bounded work.** Time limits, size limits, bounded queues, explicit busy/retry results. No unbounded loops, no unbounded memory, no blocking of the WebView caller thread, no long work through synchronous `call()`.
+- **Lifecycle awareness.** Cancellable, releases its resources, executors shut down on destruction, no work for a dead Activity, stale callbacks cannot affect a newer request (owner key and generation where jobs can be cancelled).
+- **Thread and concurrency safety.** State access is guarded or confined to one thread; shared writers are held as the station's rules require (for example the database writer rules).
+- **Determinism where possible.** Same input, same output; time, randomness and device state come in through parameters so tests can fix them.
+- **Least privilege and safety.** Read-only by default; anything that writes to the phone or project needs explicit approval and leaves evidence; secrets are never logged or stored in git.
+- **Observability.** A structured, redacted log line or an event for the cases a user or the Fixer needs to diagnose, with the evidence the Fixer expects.
+- **Tests that prove the contract.** A normal case, boundary cases, the failure paths, cancellation, and a regression test for each bug fixed. Parity tests (SameAsOld) are never loosened.
+- **Declared dependencies.** Only through the station's `after` and `web_after`; no cycles, no reaching into another station's private code.
+- **No duplicates and no dead code.** Nothing defined and never called; nothing called and never defined.
+
+## What the whole codebase must be
+- **Modular:** one capability has one authoritative station owner; apps remain focused product surfaces and consume shared capabilities only through their declared contracts. Core composes and arbitrates family services; Engine owns model execution/routing; Phone owns Android/Termux execution; Kernel stays free of app logic. Do not imply that every app directly depends on all three domains or bypasses the declared composition path.
+- **Consistent:** one way to do each thing (one router, one job runner, one theme, one port table); no parallel implementations.
+- **Local-first and offline-capable:** network is an explicit capability, never a hidden requirement.
+- **Reproducible:** pinned third-party sources and toolchains; the same commands build the same result; generated files come from generators.
+- **Provable:** every claim has a test, a build or a device check behind it; the status words (present in source, built, tested, integrated, APK built, installed, device validated, released) are never collapsed into "done".
+- **Maintainable by a stranger:** a newcomer who reads this file, a station's docs and the queue can continue the work without asking anyone.
 
 ---
 
