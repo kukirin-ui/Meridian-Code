@@ -229,11 +229,11 @@ final class GameWatch {
 
     /** the battery guard: past the owner's temperature, the screen is capped at 60 Hz until the game closes (once per game) */
     private void guardCheck() {
-        if (pkg.length() == 0 || guardC <= 0 || guarded) return;
+        if (pkg.length() == 0 || !Double.isFinite(guardC) || guardC <= 0 || guarded) return;
         PhoneReader.lease(s, "watch", true, null);
         JSONObject r = PhoneReader.latest();
-        double t = r == null ? -1 : r.optDouble("battery", -1);
-        if (t <= 0 || t < guardC) return;
+        double t = r == null ? Double.NaN : r.optDouble("battery", Double.NaN);
+        if (!Double.isFinite(t) || t <= 0 || t < guardC) return;
         Elev.Result applied = Elev.run(s, "set -e; " + GamePosture.guardCmd(recFile, t));
         if (!applied.ok || applied.code != 0) {
             WorkService.put(s, "gaming", "watch-guard-" + System.currentTimeMillis(), "error", "watch",
