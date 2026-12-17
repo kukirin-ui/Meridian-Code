@@ -77,7 +77,7 @@ ok(["main", "device", "models", "health", "knowledge", "apps", "theme", "voice",
 { const sy = page("?mock=1&ready=1"); sy.c.coreMode("adv"); sy.c.coreView("security");
   ok(/data-tab-ui="system"[^>]*class="on"/.test(sy.html()), "Security is inside the System category, which is lit");
   sy.c.coreView("termux");
-  ok(/Termux setup/.test(sy.html()) && /data-termux-install="1"/.test(sy.html()) && /Linked-Termux controls/.test(sy.html()), "System > Termux draws: its setup rows, the install button and what Core does not expose yet"); }
+  ok(/Termux connection/.test(sy.html()) && /data-termux-install="1"/.test(sy.html()) && /verified by a real Termux command/.test(sy.html()), "System > Termux draws its connection state, setup action and verification contract"); }
 ok(/data-platsec="identity"/.test(p.html()) && /Device Identity/.test(p.html()) && /2\/3/.test(p.html()), "the Platform tab lists the profile's sections with how much is known");
 p.c.click("data-platsec", "gpu");
 ok(/<table class="u-tbl">/.test(p.html()) && /u-src shell">SHELL/.test(p.html()) && /u-src derived">DERIVED/.test(p.html()), "a section is a table, each value with where it came from");
@@ -104,7 +104,7 @@ p.c.coreView("exit");
 ok(/neon → amber/.test(p.html()) && /85 → 80/.test(p.html()), "Save & Exit lists what changes", p.html());
 p.c.click("data-save", "1");
 ok(JSON.parse(p.store["meridian-core-uefi"]).style === "amber" && JSON.parse(p.store["meridian-core-uefi"]).scale === 80 && !/u-pend/.test(p.html()), "Save keeps them");
-p.c.coreView("health"); p.c.click("data-mode", "write");
+p.c.coreView("health"); await wait(); p.c.click("data-mode", "write");
 ok(/Mode changes to write on Save/.test(p.html()), "the health mode waits for Save & Exit too");
 p.c.coreView("exit"); p.c.click("data-discard", "1");
 ok(!/u-pend/.test(p.html()) && /Discarded/.test(p.html()), "Discard drops it");
