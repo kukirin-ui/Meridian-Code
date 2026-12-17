@@ -203,6 +203,7 @@ const coreBridge = fs.readFileSync(require("path").join(K.root, "front/core/src/
 ok(/"setup\.check"\.equals\(m\)/.test(coreBridge) && /"setup\.removeOld"\.equals\(m\)/.test(coreBridge) && /meridian-core-setup-state/.test(coreBridge) && /setupState\.execute\(job\)/.test(coreBridge) && /setupState\.shutdownNow\(\)/.test(coreBridge), "Core isolates setup inventory/removal on its own worker and shuts it down with the Activity");
 ok(/"health\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-health-state/.test(coreBridge) && /healthState\.execute\(job\)/.test(coreBridge) && /healthState\.shutdownNow\(\)/.test(coreBridge), "Core routes health aggregation to its own worker and shuts it down with the Activity");
 ok(/"elev\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-elevation-state/.test(coreBridge) && /elevationState\.execute\(job\)/.test(coreBridge) && /elevationState\.shutdownNow\(\)/.test(coreBridge), "Core routes live elevation probes to their own worker and shuts it down with the Activity");
+ok(/"knowledge\.state"\.equals\(m\)/.test(coreBridge) && /"playbooks\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-knowledge-state/.test(coreBridge) && /knowledgeState\.execute\(job\)/.test(coreBridge) && /knowledgeState\.shutdownNow\(\)/.test(coreBridge), "Core isolates Mind statistics and playbook reads from the WebView bridge thread");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(/var drawnPanel = [^;]*setupCheckBusy = false[^;]*healthState = null[^;]*elevationState = null[^;]*elevationStateWatch = 0;/.test(src), "all asynchronous view state is declared in the strict-mode page scope");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
@@ -215,6 +216,30 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
     return predicate();
   };
+
+  /* Knowledge performs multi-query Mind/Trust/Look/fix-library reads; the page must use start(), not the synchronous bridge. */
+  {
+    const knowledgeAsync = page("?mock=1&ready=1");
+    const originalCall = knowledgeAsync.c.MeridianCore.call;
+    const originalStart = knowledgeAsync.c.MeridianCore.start;
+    const started = [];
+    knowledgeAsync.c.MeridianCore.call = function (method, args) {
+      if (method === "knowledge.state" || method === "playbooks.state") throw new Error(method + " must not block the page");
+      return originalCall.call(this, method, args);
+    };
+    knowledgeAsync.c.MeridianCore.start = function (method, args, cb) {
+      if (method === "knowledge.state" || method === "playbooks.state") {
+        started.push(method);
+        setTimeout(function () { knowledgeAsync.c[cb](JSON.stringify(JSON.parse(originalCall.call(knowledgeAsync.c.MeridianCore, method, args)))); }, 80);
+        return "delayed-" + method;
+      }
+      return originalStart.call(this, method, args, cb);
+    };
+    knowledgeAsync.c.coreView("knowledge");
+    const loading = /Checking the Mind/.test(knowledgeAsync.html());
+    const loaded = await waitFor(() => /Proven fixes/.test(knowledgeAsync.html()) && /The Mind/.test(knowledgeAsync.html()));
+    ok(loading && loaded && started.includes("knowledge.state"), "Knowledge renders a checking state, then its Mind summary from the asynchronous bridge");
+  }
 
   /* Elevation state is returned asynchronously; wait for its callback result, not an assumed device speed. */
   a.c.coreView("security");

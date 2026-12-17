@@ -60,3 +60,8 @@ What this station must always and never do, and what checks each rule.
 18. Theme Studio's From my wallpaper makes a palette from the accent Android 12+ picked from the wallpaper, staged until
    Save like any palette; Meridian's theme stays the default, and older Android is told it needs 12.  
    Checked by: node tools/check/test_stations.js front/core (uefitest.js)
+
+
+## Cross-call responsiveness
+
+10. Mind statistics, trust aggregation, upkeep look, fix-library statistics and playbook listings must not execute on the WebView's synchronous bridge. They use `MeridianCore.start` and Core's dedicated knowledge-state executor; page tests must prove that `call` is not used for these methods and that the asynchronous result renders.

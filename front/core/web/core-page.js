@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, netProbeState = null, netProbePending = false, netProbeError = "";
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", netProbeState = null, netProbePending = false, netProbeError = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -231,6 +231,38 @@
     return elevationState;
   }
 
+  /* Database-backed Knowledge and playbook summaries are fetched through start(), never synchronously in a redraw. */
+  function requestKnowledgeState() {
+    if (knowledgeStatePending) return;
+    knowledgeStatePending = true;
+    start("knowledge.state", {}, function (r) {
+      knowledgeStatePending = false;
+      knowledgeStateAt = Date.now();
+      if (r && r.ok && r.mind) { knowledgeState = r; knowledgeStateError = ""; }
+      else { knowledgeStateError = (r && r.why) || "Core did not return the Knowledge summary"; }
+      if (panel === "knowledge") draw();
+    });
+  }
+  function currentKnowledgeState() {
+    if (!knowledgeStatePending && Date.now() - knowledgeStateAt > 30000) requestKnowledgeState();
+    return knowledgeState;
+  }
+  function requestPlaybooksState() {
+    if (playbooksStatePending) return;
+    playbooksStatePending = true;
+    start("playbooks.state", {}, function (r) {
+      playbooksStatePending = false;
+      playbooksStateAt = Date.now();
+      if (r && r.ok && Array.isArray(r.playbooks)) { playbooksState = r; playbooksStateError = ""; }
+      else { playbooksStateError = (r && r.why) || "Core did not return the playbooks"; }
+      if (panel === "main" && mode === "ez") draw();
+    });
+  }
+  function currentPlaybooksState() {
+    if (!playbooksStatePending && Date.now() - playbooksStateAt > 30000) requestPlaybooksState();
+    return playbooksState;
+  }
+
   /* ---------------------------------------------------------------- EZ mode */
   function caps() { var p = call("platform.profile", {}); return p && p.caps ? p : null; }
   function drawEz() {
@@ -262,8 +294,8 @@
 
   /* ---------------------------------------------------------------- Main */
   function playbookBox() {
-    var s = call("playbooks.state", {});
-    if (!s) return "";
+    var s = currentPlaybooksState();
+    if (!s) return TW().empty(playbooksStatePending ? "Checking engineering playbooks" : "Playbooks unavailable", playbooksStateError || "Core is reading the Mind.");
     var list = s.playbooks || [], seen = list.filter(function (p) { return p.trust === "OBSERVED" || p.trust === "VERIFIED"; }).length;
     var words = list.length ? list.length + " kept in the Mind · " + seen + " observed by a Sandbox drill" : "Parallel has not stored them yet: open Parallel once.";
     return box("Engineering playbooks", '<div class="u-note">' + esc(words) + "</div>"
@@ -474,8 +506,8 @@
   function num(v) { return Number(v) || 0; }
   function drawKnowledge() {
     if (!bridge()) return disconnected();
-    var k = call("knowledge.state", {});
-    if (!k || !k.ok) return TW().empty("No answer", (k && k.why) || "");
+    var k = currentKnowledgeState();
+    if (!k) return TW().empty(knowledgeStatePending ? "Checking the Mind" : "Knowledge unavailable", knowledgeStateError || "Core is reading the Mind, Trust Ledger and fix library.");
     var m = k.mind || {}, t = k.trust || {}, lk = k.look || {}, f = k.fixes || {};
     var h = box("The Mind", kv([["Cards", String(num(m.card))], ["Skills", String(num(m.skill))], ["Contexts", String(num(m.ctx))], ["Documents", String(num(m.doc))], ["Outcomes kept", String(num(m.outcomes))], ["Retired", String(num(m.retired))]]), "Core's one store");
     var labels = ["VERIFIED", "OBSERVED", "SOURCE", "UNVERIFIED", "FAILED"], all = 0;

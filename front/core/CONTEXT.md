@@ -45,3 +45,8 @@ Core's page has Aurora's settings, not her window: her window is in Chat, Parall
 tile in Quick Settings (`AuroraTile`) and Core's "Aurora" icon shortcut both go through `AuroraOpen`, a see-through
 screen that opens the first of those apps on the phone at `meridian://open/aurora` and closes; with none of them it opens
 Core's Aurora page. The "Health" shortcut opens Core's Health page.
+
+
+## Cross-call responsiveness
+
+The Knowledge tab's Mind statistics, trust counts, upkeep look and fix-library summary, plus the EZ page's engineering playbooks, are database-backed reads. The page requests them through `MeridianCore.start`; `CoreActivity` runs both on its dedicated knowledge-state executor. Do not move these reads back into synchronous `MeridianCore.call` redraw paths. The UI shows a checking state while the result is being collected.
