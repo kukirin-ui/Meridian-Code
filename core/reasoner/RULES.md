@@ -5,7 +5,7 @@
 1. Use only the dependencies declared in `station.json`; Gradle and the repository station checker validate the graph.
 2. The solver is pure Java. It does not own persistent storage, model calls, the Mind database or the strategy-arm lifecycle; those belong to its callers and declared dependencies.
 
-## Solver invariants
+## Its own
 
 1. Return up to three ranked explanations and the best distinguishing check when the case provides usable candidates.
    Checked by: `ReasonerTest`.
