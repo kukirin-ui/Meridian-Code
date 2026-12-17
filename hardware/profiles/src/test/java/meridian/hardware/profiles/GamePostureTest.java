@@ -60,6 +60,11 @@ public final class GamePostureTest {
         assertTrue(leave.contains("llama-server|litert-server")); // both supported server binaries are resumed
         assertTrue(leave.contains("liveport")); // a reused PID on another model port is never modified
         assertTrue(leave.contains("= unchanged")); // no requested affinity change needs no synthetic restore mask
+        assertTrue(leave.contains("while read p port was || [ -n \"$p$port$was\" ]; do")); // restore a final partial record too
+        assertTrue(leave.contains("case \"$port\" in ''|*[!0-9]*) failed=1; continue;; esac")); // malformed port cannot discard recovery
+        assertTrue(leave.contains("case \"$was\" in unchanged) ;; ''|*[!0-9a-fA-F]*) failed=1; continue;; esac")); // malformed affinity cannot be skipped
+        assertTrue(leave.contains("[ -d \"/proc/$p\" ] || continue")); // vanished process needs no restore
+        assertTrue(leave.contains("[ -r \"/proc/$p/cmdline\" ] || { failed=1; continue; }")); // live but unreadable process keeps recovery
         assertTrue(leave.contains("if [ \"$failed\" -eq 0 ]; then rm -f"));
         assertTrue(leave.contains("exit 1")); // failed restoration keeps posture.prev for a later retry
 
