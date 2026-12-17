@@ -41,6 +41,9 @@ public final class GamePostureTest {
         g.models = "pause"; g.effMask = "0F";
         String t = g.termuxEnter();
         assertTrue(t.startsWith(GamePosture.termuxLeave()));                 // a leftover posture is put back first
+        assertTrue(t.contains("could not read model affinity before changing it")); // never change affinity without a recoverable mask
+        assertTrue(t.contains("taskset -pa 0f $p >/dev/null 2>&1 || exit 1")); // propagate a failed affinity change
+        assertTrue(t.contains("kill -STOP $p || exit 1")); // do not report a failed suspend as success
         assertTrue(t.contains("taskset -pa 0f $p"));
         assertTrue(t.contains("8081|8082) kill -STOP"));
         assertTrue(t.contains("[ \"$port\" = 8083 ] && continue"));          // reserved port is never touched
@@ -50,9 +53,13 @@ public final class GamePostureTest {
         g.models = "full"; assertArrayEquals(new int[] { 8080, 8081, 8082 }, g.pausePorts());
         g.models = "keep"; assertEquals("", g.termuxEnter());
         String leave = GamePosture.termuxLeave();
+        assertTrue(leave.startsWith("D=$HOME/.meridian\nif ")); // Java must emit a real shell line break
+        assertTrue(leave.endsWith("fi\n"));
+        assertFalse(leave.contains("\\\\n")); // never pass literal backslash-n text to bash
         assertTrue(leave.contains("kill -CONT"));
         assertTrue(leave.contains("llama-server|litert-server")); // both supported server binaries are resumed
         assertTrue(leave.contains("liveport")); // a reused PID on another model port is never modified
+        assertTrue(leave.contains("= unchanged")); // no requested affinity change does not require a synthetic restore mask
         assertTrue(leave.contains("if [ \"$failed\" -eq 0 ]; then rm -f"));
         assertTrue(leave.contains("exit 1")); // failed restoration keeps posture.prev for a later retry
 
