@@ -35,5 +35,5 @@
     Checked by: CallerIdentityTest (null, empty, blank and multi-package cases).
 
 
-5. Never expose raw shell/helper controls to every family app merely because it holds the family signature permission. Raw Binder controls are Core-UID-only; typed sysfs and VM operations must enforce the originating package. User-confirmed shell remains behind CoreAsync's native one-shot dialog.
+5. Never expose raw shell/helper controls to every family app merely because it holds the family signature permission. Raw Binder controls are Core-UID-only; typed sysfs and VM operations must enforce the originating package. Sysfs and VM cache controls are Core/Gaming/Parallel only; catalog scripts are scoped to Gaming or Parallel by operation family. User-confirmed shell remains behind CoreAsync's native one-shot dialog.
    Checked by: ElevationPolicyTest, OpsTest.sysfsAccessIsRestrictedToCoreAndGaming, OpsTest.dropCachesIsRestrictedToCoreAndParallel.
