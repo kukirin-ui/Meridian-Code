@@ -73,7 +73,10 @@ public final class Ops {
         for (String x : a) if (x == null) throw new Rejected(op + ": an argument is missing");
         switch (op) {
             case "gpu.info": count(op, a, 0, 0); return GPU_INFO;
-            case "logs.collect": count(op, a, 0, 0); return LOGS;
+            case "logs.collect":
+                count(op, a, 0, 0);
+                if (!(CORE.equals(caller) || PARALLEL.equals(caller))) throw new Rejected("logs.collect: only Core and Parallel may collect device logs");
+                return LOGS;
             case "tune.probe": count(op, a, 0, 0); return PROBE;
             case "vm.grant":
             case "vm.revoke": {
@@ -83,12 +86,13 @@ public final class Ops {
             }
             case "pm.install": {
                 count(op, a, 1, 1);
+                if (!(CORE.equals(caller) || PARALLEL.equals(caller))) throw new Rejected("pm.install: only Core and Parallel may install packages");
                 if (caller == null || !PACKAGE.matcher(caller).matches()) throw new Rejected("pm.install: the caller is not an app");
                 return "pm install -r -i " + caller + " '" + apk(a[0], canon) + "' 2>&1 | tail -n 2";
             }
             default:
                 if (typed(op)) throw new Rejected(op + " is a typed request (kernel), not a command");
-                return Scripts.command(op, a);
+                return Scripts.command(op, a, caller);
         }
     }
 
@@ -134,10 +138,10 @@ public final class Ops {
         String[] a = args == null ? new String[0] : args;
         for (String x : a) if (x == null) throw new Rejected(op + ": an argument is missing");
         if (op != null && op.startsWith("sysfs.")
-                && !(CORE.equals(caller) || GAMING.equals(caller))) {
+                && !(CORE.equals(caller) || GAMING.equals(caller) || PARALLEL.equals(caller))) {
             throw new Rejected(op + ": only Core and Gaming may access hardware sysfs controls");
         }
-        if ("vm.dropCaches".equals(op) && !(CORE.equals(caller) || PARALLEL.equals(caller))) {
+        if ("vm.dropCaches".equals(op) && !(CORE.equals(caller) || GAMING.equals(caller) || PARALLEL.equals(caller))) {
             throw new Rejected(op + ": only Core and Parallel may drop VM caches");
         }
         switch (op == null ? "" : op) {
