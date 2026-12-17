@@ -124,5 +124,21 @@ ok(heatSnap.temp === 76, "standalone thermal zones read the existing c field and
 a.run(`window.MeridianTelemetry.fresh = function () { return { probe: { memTotal: 8e9, zones: [{ n: "cpu", t: 81, type: 0 }, { n: "gpu", t: 43, type: 1 }] } }; probeAt = 0; probeCache = {};`);
 heatSnap = J("benchProbeSnap()");
 ok(heatSnap.temp === 81, "Core thermal zones read the t field and select the hottest zone", JSON.stringify(heatSnap));
-console.log(fails ? fails + " failed" : "all passed");
+
+/* Smart Gaming must not turn missing telemetry into zero or claim Android thermal status is direct throttling. */
+const helperAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example.game base device\n" +
+  "S 100 16666667\nS 101 16666667\nS 102 16666667\nS 103 16666667\nS 104 16666667\n" +
+  "S 105 16666667 16.7\nS 106 16666667 16.7\nS 107 16666667 16.7\nS 108 16666667 16.7\nS 109 16666667 16.7\n" +
+  "BAT 0 0 0\n") + ")");
+ok(helperAnalytics.series[0].fps === null && helperAnalytics.series[1].fps > 0 &&
+   helperAnalytics.thermalSamples === 0 && helperAnalytics.charging === null && helperAnalytics.w === null,
+  "Smart Gaming keeps missing frame, thermal-status and battery-power samples unavailable", JSON.stringify(helperAnalytics));
+const chargingAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example.game base device\nS 100 16666667 16.7\nBAT 0 0 0 Charging\nT 100\nTS 1\n") + ")");
+ok(chargingAnalytics.charging === true && chargingAnalytics.thermalSamples === 1 &&
+   chargingAnalytics.throttle.status === 1,
+  "Smart Gaming distinguishes charging state and Android thermal status from direct CPU/GPU throttling");
+ok(/recorded FPS/.test(gamingHelper) && /not a direct CPU\/GPU throttling measurement/.test(gamingHelper) &&
+   /Thermal trend estimate/.test(gamingPage),
+  "Smart Gaming labels recorded frame data and thermal-status forecasts without claiming measured throttling");
+\nconsole.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
