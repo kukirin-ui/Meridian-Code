@@ -23,6 +23,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ConcurrentHashMap;
 
+import meridian.cloud.complete.OnlinePolicy;
+
 /**
  * 3.0.00: content://com.meridian.chat.cloud, the family's one way to an online model. Chat owns the API platforms: the
  * keys (Chat's SecretStore, Android Keystore) and the chosen provider and model (the "seat", set from Chat's page).
