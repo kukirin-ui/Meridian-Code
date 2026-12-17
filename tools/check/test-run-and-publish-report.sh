@@ -8,15 +8,20 @@ bash -n "$RUNNER"
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/meridian-report-selftest.XXXXXX")
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
+fail() { printf 'SELFTEST FAIL: %s\n' "$*" >&2; exit 1; }
+contains() { grep -Fq -- "$2" <<< "$1"; }
+require_contains() { contains "$1" "$2" || fail "$3 (missing: $2)"; }
+require_equal() { [[ "$1" == "$2" ]] || fail "$3 (actual: $1; expected: $2)"; }
+require_nonempty() { [[ -n "$1" ]] || fail "$2"; }
 
 REPO="$TMP/repo"
 REMOTE="$TMP/origin.git"
 mkdir -p "$REPO/tools/check"
-git init --bare "$REMOTE" >/dev/null
-git -C "$REPO" init >/dev/null
-git -C "$REPO" checkout -b main >/dev/null
+git -c init.defaultBranch=main init --bare "$REMOTE" >/dev/null
+git -C "$REPO" -c init.defaultBranch=main init >/dev/null
 git -C "$REPO" config user.name "Meridian Report Self Test"
 git -C "$REPO" config user.email "meridian-report-selftest@example.invalid"
+mkdir -p "$REPO/tools/check"
 cp "$RUNNER" "$REPO/tools/check/run-and-publish-report.sh"
 printf 'baseline\n' > "$REPO/README.md"
 git -C "$REPO" add README.md tools/check/run-and-publish-report.sh
@@ -33,58 +38,46 @@ OUTPUT=$(cd "$REPO" && bash tools/check/run-and-publish-report.sh \
   'printf "command after failure still ran\\n"' 2>&1)
 RC=$?
 set -e
-
-if [[ "$RC" -ne 1 ]]; then
-  echo "FAIL: expected test-failure exit 1, got $RC"
-  printf '%s\n' "$OUTPUT"
-  exit 1
-fi
-
+require_equal "$RC" "1" "failing command sequence must return exit 1"
+require_contains "$OUTPUT" "REPORT_PUBLISH=PASS" "first report publication"
 REPORT_BRANCH=$(printf '%s\n' "$OUTPUT" | sed -n 's/^REPORT_BRANCH=//p' | tail -n 1)
 REPORT_PATH=$(printf '%s\n' "$OUTPUT" | sed -n 's/^REPORT_PATH=//p' | tail -n 1)
 REPORTED_SHA=$(printf '%s\n' "$OUTPUT" | sed -n 's/^TESTED_SHA=//p' | tail -n 1)
-
-grep -q '^REPORT_PUBLISH=PASS$' <<< "$OUTPUT" || { echo "FAIL: first report was not published"; printf '%s\n' "$OUTPUT"; exit 1; }
-[[ -n "$REPORT_BRANCH" && -n "$REPORT_PATH" ]] || { echo "FAIL: first report branch/path missing"; exit 1; }
-[[ "$REPORTED_SHA" == "$TESTED_SHA" ]] || { echo "FAIL: first report tested SHA mismatch"; exit 1; }
-[[ "$(git --git-dir="$REMOTE" rev-parse "${REPORT_BRANCH}^")" == "$TESTED_SHA" ]] || { echo "FAIL: first report parent mismatch"; exit 1; }
-[[ "$(git --git-dir="$REMOTE" diff-tree --no-commit-id --name-only -r "$REPORT_BRANCH")" == "$REPORT_PATH" ]] || { echo "FAIL: first report commit contains non-report files"; exit 1; }
-
+require_nonempty "$REPORT_BRANCH" "first report branch missing"
+require_nonempty "$REPORT_PATH" "first report path missing"
+require_equal "$REPORTED_SHA" "$TESTED_SHA" "first report tested SHA"
+require_equal "$(git --git-dir="$REMOTE" rev-parse "${REPORT_BRANCH}^")" "$TESTED_SHA" "first report parent SHA"
+require_equal "$(git --git-dir="$REMOTE" diff-tree --no-commit-id --name-only -r "$REPORT_BRANCH")" "$REPORT_PATH" "first report-only commit path"
 REPORT=$(git --git-dir="$REMOTE" show "${REPORT_BRANCH}:${REPORT_PATH}")
-grep -q 'first command output' <<< "$REPORT"
-grep -q 'intentional failure' <<< "$REPORT"
-grep -q 'command after failure still ran' <<< "$REPORT"
-grep -q 'Exit code: 7' <<< "$REPORT"
-grep -q 'Working tree at start: dirty' <<< "$REPORT"
-grep -q 'user-local-edit.txt' <<< "$REPORT"
-
-[[ "$(git -C "$REPO" branch --show-current)" == "main" ]] || { echo "FAIL: source branch changed"; exit 1; }
-[[ "$(git -C "$REPO" rev-parse HEAD)" == "$TESTED_SHA" ]] || { echo "FAIL: source HEAD changed"; exit 1; }
-[[ -f "$REPO/user-local-edit.txt" ]] || { echo "FAIL: unrelated dirty file was lost"; exit 1; }
-git -C "$REPO" status --short | grep -q 'user-local-edit.txt'
-git -C "$REPO" status --short | grep -q "$REPORT_PATH"
+require_contains "$REPORT" "first command output" "first command stdout"
+require_contains "$REPORT" "intentional failure" "failing command stderr/stdout"
+require_contains "$REPORT" "command after failure still ran" "continuation after failure"
+require_contains "$REPORT" "Exit code: 7" "real failing command exit code"
+require_contains "$REPORT" "Working tree at start: dirty" "dirty source worktree marker"
+require_contains "$REPORT" "user-local-edit.txt" "unrelated dirty path preservation"
+require_equal "$(git -C "$REPO" branch --show-current)" "main" "source branch preservation"
+require_equal "$(git -C "$REPO" rev-parse HEAD)" "$TESTED_SHA" "source HEAD preservation"
+[[ -f "$REPO/user-local-edit.txt" ]] || fail "unrelated dirty file was lost"
+git -C "$REPO" status --short | grep -q 'user-local-edit.txt' || fail "unrelated dirty file is not visible in source status"
+git -C "$REPO" status --short | grep -q "$REPORT_PATH" || fail "local report is not visible in source status"
 
 set +e
 OUTPUT2=$(cd "$REPO" && bash tools/check/run-and-publish-report.sh 'printf "all-success-output\\n"' 2>&1)
 RC2=$?
 set -e
-
-if [[ "$RC2" -ne 0 ]]; then
-  echo "FAIL: expected successful test/publish exit 0, got $RC2"
-  printf '%s\n' "$OUTPUT2"
-  exit 1
-fi
-
+require_equal "$RC2" "0" "passing command sequence must return exit 0"
+require_contains "$OUTPUT2" "REPORT_PUBLISH=PASS" "second report publication"
 BRANCH2=$(printf '%s\n' "$OUTPUT2" | sed -n 's/^REPORT_BRANCH=//p' | tail -n 1)
 PATH2=$(printf '%s\n' "$OUTPUT2" | sed -n 's/^REPORT_PATH=//p' | tail -n 1)
-grep -q '^REPORT_PUBLISH=PASS$' <<< "$OUTPUT2"
-[[ -n "$BRANCH2" && -n "$PATH2" && "$BRANCH2" != "$REPORT_BRANCH" ]]
-[[ "$(git --git-dir="$REMOTE" rev-parse "${BRANCH2}^")" == "$TESTED_SHA" ]]
-[[ "$(git --git-dir="$REMOTE" diff-tree --no-commit-id --name-only -r "$BRANCH2")" == "$PATH2" ]]
+require_nonempty "$BRANCH2" "second report branch missing"
+require_nonempty "$PATH2" "second report path missing"
+[[ "$BRANCH2" != "$REPORT_BRANCH" ]] || fail "second report reused the first report branch"
+require_equal "$(git --git-dir="$REMOTE" rev-parse "${BRANCH2}^")" "$TESTED_SHA" "second report parent SHA"
+require_equal "$(git --git-dir="$REMOTE" diff-tree --no-commit-id --name-only -r "$BRANCH2")" "$PATH2" "second report-only commit path"
 REPORT2=$(git --git-dir="$REMOTE" show "${BRANCH2}:${PATH2}")
-grep -q 'all-success-output' <<< "$REPORT2"
-grep -q 'Exit code: 0' <<< "$REPORT2"
-[[ "$(git -C "$REPO" branch --show-current)" == "main" ]]
-[[ "$(git -C "$REPO" rev-parse HEAD)" == "$TESTED_SHA" ]]
+require_contains "$REPORT2" "all-success-output" "successful command output"
+require_contains "$REPORT2" "Exit code: 0" "successful command exit code"
+require_equal "$(git -C "$REPO" branch --show-current)" "main" "source branch after second run"
+require_equal "$(git -C "$REPO" rev-parse HEAD)" "$TESTED_SHA" "source HEAD after second run"
 
 echo "PASS: failing and passing runs publish report-only branches from the exact tested SHA; later tests run after failures; source branch and unrelated edits remain untouched."
