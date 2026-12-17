@@ -155,9 +155,9 @@ ok(/setText\("H-GPU", p\.gpuHz > 0 \? p\.gpuHz \+ " MHz" : "—"\)/.test(gamingP
    /setText\("H-LOAD", Number\.isFinite\(Number\(p\.gpuLoad\)\) && Number\(p\.gpuLoad\) >= 0 \? p\.gpuLoad \+ "%" : "—"\)/.test(gamingPage) &&
    /setText\("H-DISKFREE", p\.diskTotal > 0 \? gb\(p\.diskFree\) : "—"\)/.test(gamingPage),
   "Hardware clears stale CPU/GPU/memory/storage values to unavailable when the next sample is missing");
-ok(/data-k="BatTherm"/.test(gamingPage) && /data-k="BatHeatStatus"/.test(gamingPage) &&
-   /data-k="BatVoltage"/.test(gamingPage) && /data-k="BatCurrent"/.test(gamingPage) &&
-   /data-k="BatCharge"/.test(gamingPage),
+ok(/data-k="BatTemp"/.test(gamingPage) && /liveSpan\("BatTherm"/.test(gamingPage) &&
+   /liveSpan\("BatHeatStatus"/.test(gamingPage) && /liveSpan\("BatVoltage"/.test(gamingPage) &&
+   /liveSpan\("BatCurrent"/.test(gamingPage) && /liveSpan\("BatCharge"/.test(gamingPage),
   "Battery keeps live thermal, voltage, current and charge placeholders mounted");
 ok(/const GP_CORE_MIGRATED = "g-profile-core-migrated"/.test(gamingPage) &&
    /MeridianBus\.read\("prm\.games"\)/.test(gamingPage) &&
