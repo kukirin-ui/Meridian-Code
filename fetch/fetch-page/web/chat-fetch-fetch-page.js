@@ -52,13 +52,15 @@ function webAsk(text) {
 }
 /* one search, the top two pages read, as text for the model; noCard adds the web-answer rule */
 async function webBlock(q, noCard, lite) {
+  const generation = fetchGeneration;
   const r = await webSearch(q);
+  if (generation !== fetchGeneration) return { text: "", sources: [], engine: r.engine, err: "cancelled" };
   if (!r.items.length) return { text: "", sources: [], engine: r.engine, err: r.err || "nothing found" };
   const sources = [];
   let w = (noCard ? "No recipe card covers this question. Answer from these web results and cite each fact as [n]; what the results do not say is UNFILLED.\n\n" : "")
     + "Web results (" + r.engine + ", " + new Date().toISOString().slice(0, 10) + ") for: " + q + "\n";
   r.items.slice(0, lite ? 3 : r.items.length).forEach(function (it, i) { w += "\n[" + (i + 1) + "] " + it.title + "\n" + it.url + "\n" + (lite ? String(it.snip).slice(0, 200) : it.snip) + "\n"; sources.push({ t: it.title, u: it.url }); });
-  if (!lite) for (let i = 0; i < Math.min(2, r.items.length); i++) { const body = await readPage(r.items[i].url); if (body) { w += "\nPage [" + (i + 1) + "] text: " + body + "\n"; sources[i].read = true; } }
+  if (!lite) for (let i = 0; i < Math.min(2, r.items.length); i++) { if (generation !== fetchGeneration) break; const body = await readPage(r.items[i].url); if (generation !== fetchGeneration) break; if (body) { w += "\nPage [" + (i + 1) + "] text: " + body + "\n"; sources[i].read = true; } }
   return { text: w, sources: sources, engine: r.engine };
 }
 /* a web answer to a question no card covers becomes an ICM learned card (meridian-learn.js improves a close card instead
@@ -84,11 +86,11 @@ function saveWebCard(question, answer, ctx, model) {
   if (r) toast((r.merged ? "Learned card updated: " : "Learned card saved: ") + r.card.id);
   return r;
 }
-let fetchSerial = 0;
+let fetchSerial = 0, fetchGeneration = 0;
 const fetchPending = new Map();
 window.__meridianFetchResult = function (id, value) { const done = fetchPending.get(id); if (!done) return; fetchPending.delete(id); done.resolve(String(value || "")); };
 function bridgeFetch(method, args) { return new Promise(function (resolve) { const id = "fetch-" + Date.now() + "-" + (++fetchSerial); fetchPending.set(id, { resolve: resolve }); try { MeridianPhone[method].apply(MeridianPhone, [id].concat(args)); } catch (e) { fetchPending.delete(id); resolve("ERR " + (e.message || e)); } }); }
-function cancelPageFetches() { try { MeridianPhone.cancelFetches(); } catch (e) {} fetchPending.forEach(function (p) { p.resolve("ERR cancelled"); }); fetchPending.clear(); }
+function cancelPageFetches() { fetchGeneration++; try { MeridianPhone.cancelFetches(); } catch (e) {} fetchPending.forEach(function (p) { p.resolve("ERR cancelled"); }); fetchPending.clear(); }
 function webGet(url, h, v) { const off = window.MeridianOffline ? MeridianOffline(url) : ""; if (off) return Promise.resolve("ERR " + off); return bridgeFetch("webGetAsync", [url, h || "", v || ""]); }
 function stripHtml(h) { return String(h || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(); }
 function parseDdgLite(h) {
@@ -120,11 +122,13 @@ function webEngine() { return (X.engine && ENGINES[X.engine] ? X.engine : "") ||
 function webEngineName() { const e = ENGINES[webEngine()]; return e ? e.name : webEngine(); }
 /* the chosen engine first, then Brave (with a key), then DuckDuckGo */
 async function webSearch(q) {
+  const generation = fetchGeneration;
   const order = [webEngine(), "brave", "ddg"].filter(function (k, i, a) { return ENGINES[k] && a.indexOf(k) === i; });
   let last = { engine: ENGINES[order[0]].name, items: [], err: "no results" };
   for (let i = 0; i < order.length; i++) {
     const en = ENGINES[order[i]]; if (!en.ready()) continue;
     let r; try { r = await en.run(q); } catch (e) { r = { err: "bad answer from " + en.name }; }
+    if (generation !== fetchGeneration) return { engine: en.name, items: [], err: "cancelled" };
     if (r.items && r.items.length) return { engine: en.name, items: r.items };
     last = { engine: en.name, items: [], err: r.err || "no results" };
   }
