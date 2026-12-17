@@ -66,19 +66,21 @@ public class OpsTest {
         assertThrows(Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { "/sdcard/Download/a.apk" }, "com.meridian.gaming", SAME));
     }
 
-    @Test public void sysfsAccessIsRestrictedToCoreAndGaming() throws Exception {
+    @Test public void sysfsAccessIsRestrictedToCoreGamingAndParallel() throws Exception {
         FakeKernel k = new FakeKernel(); Kept o = new Kept();
         k.files.put("/sys/a", "1");
         assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.read", new String[] { "/sys/a" }, "com.meridian.chat", k, o));
-        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.write", new String[] { "/sys/a", "2" }, Ops.PARALLEL, k, o));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.write", new String[] { "/sys/a", "2" }, "com.meridian.chat", k, o));
         assertEquals("0=1\\n", Ops.kernel("sysfs.read", new String[] { "/sys/a" }, Ops.GAMING, k, o).out);
+        assertEquals("0=1\\n", Ops.kernel("sysfs.read", new String[] { "/sys/a" }, Ops.PARALLEL, k, o).out);
         assertEquals("0=1\\n", Ops.kernel("sysfs.read", new String[] { "/sys/a" }, Ops.CORE, k, o).out);
     }
 
-    @Test public void dropCachesIsRestrictedToCoreAndParallel() throws Exception {
+    @Test public void dropCachesIsRestrictedToCoreGamingAndParallel() throws Exception {
         FakeKernel k = new FakeKernel(); Kept o = new Kept();
-        assertThrows(Ops.Rejected.class, () -> Ops.kernel("vm.dropCaches", new String[0], Ops.GAMING, k, o));
         assertThrows(Ops.Rejected.class, () -> Ops.kernel("vm.dropCaches", new String[0], "com.meridian.chat", k, o));
+        assertEquals("NOW=done\\n", Ops.kernel("vm.dropCaches", new String[0], Ops.GAMING, k, o).out);
+        assertEquals("NOW=done\\n", Ops.kernel("vm.dropCaches", new String[0], Ops.PARALLEL, k, o).out);
     }
 
     @Test public void sysfsIsNeverACommand() {
