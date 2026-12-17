@@ -798,3 +798,27 @@ This file is the top-level map. The detailed truth lives in the following source
 - Dated reports under `docs/audits/` — historical evidence, always read with their branch/SHA scope.
 
 **Final rule:** Meridian is the complete five-app family and all of its shared capability domains. Never reduce it to Core and Engine alone; never treat Core, Engine or Phone as substitutes for the rest of the system. Keep the whole product in view, preserve one owner per capability, and trace every change from source to every affected consumer.
+
+# 16. Test execution ownership and environment boundary
+
+The repository owner and ChatGPT have an explicit division of test execution responsibilities. This is a practical execution boundary, not a division of code ownership: ChatGPT remains the single development partner and is responsible for investigating and repairing issues across the repository, including Java, Gradle and Rust source. The owner is not a delegated developer or a substitute test runner for work ChatGPT can perform.
+
+## ChatGPT execution responsibilities
+- Run Java compilation and Java tests directly whenever the complete relevant source tree and required dependencies are available in ChatGPT's execution environment. This includes `javac`, JUnit or the repository's direct Java test harnesses, plus suitable Java static checks.
+- Inspect Java failures, trace their callers and consumers, repair root causes, add regression coverage, and report exact commands, exit codes and tested commit SHA.
+- Do not ask the owner to run Java or `javac` commands merely to return output that ChatGPT can obtain itself.
+- If the execution environment does not contain the repository checkout, required dependencies, or a usable build/test harness, state that concrete blocker. Do not claim a Java test was run, infer a pass from source inspection, or pretend GitHub file-reading access is equivalent to a local checkout.
+
+## Owner's Termux execution responsibilities
+- The owner runs Gradle builds/tests and Rust builds/tests in the Android/Termux environment, where the actual Android SDK, NDK, device-specific toolchain and local configuration are available.
+- ChatGPT prepares exact commands, explains the purpose and expected evidence, and analyzes the returned output. Keep owner-run commands limited to work that genuinely requires the owner's Termux/device environment.
+
+## Shared verification rules
+- Java / `javac`: ChatGPT executes when the source and dependencies are available; otherwise report NOT RUN with the exact environment limitation.
+- Gradle and Rust: owner executes in Termux; ChatGPT analyzes results and performs the resulting code repairs.
+- Android installation, runtime behavior, hardware, permissions, Termux integration and other physical-device checks require owner/device execution unless an explicitly available device test environment exists.
+- Every test result is tied to the exact commit SHA and exact command. Distinguish source inspection, syntax/static checks, compilation, unit tests, integration tests, Gradle/Rust tests and device validation.
+- A test not run is NOT RUN, never PASS. A report-publication success is not a test success. A changed test is not proof that the implementation defect was fixed.
+- Do not repeatedly ask the owner to rerun unchanged commands. First inspect available evidence, repair all independently actionable issues, and request only the next genuinely necessary Termux/device verification.
+
+The governing principle is simple: ChatGPT performs all work it can actually execute in its environment; the owner performs only the checks that require the owner's Termux or physical Android device. Never transfer work merely because it is convenient to ask for a screenshot or command output.
