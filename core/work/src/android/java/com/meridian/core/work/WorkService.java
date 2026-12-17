@@ -92,7 +92,8 @@ public class WorkService extends Service {
     /** Android ends the service: every job still waiting in line or still running ends now, with an error its page
      *  sees (WorkJob.leftovers), so no page waits for an answer that never comes */
     @Override public void onDestroy() {
-        if (watch.running()) watch.set(false);
+        /* A live watch owns a foreground service until its durable owner snapshot is restored.
+           Do not enqueue an asynchronous restore from onDestroy and then immediately tear the service down. */
         for (String a : Leases.TASKS.keySet()) Leases.drop(this, a);
         self = null;
         for (String[] j : WorkJob.leftovers(pool.stop(), new java.util.HashSet<>(RUNNING.keySet()))) {
@@ -157,11 +158,14 @@ public class WorkService extends Service {
     private void end(String app, String id) { RUNNING.remove(app + ":" + id); done(); }
     private void doneLater() { done(); }
 
+    /** Called by GameWatch only after its restore has completed and its worker has exited. */
+    void watchFinished() { done(); }
+
     /** stays in the foreground while work runs; stops when none is left */
     private synchronized void done() {
         if (self != this) return;   /* ended already (onDestroy answered what was left) */
         if (!RUNNING.isEmpty() || watch.running() || PhoneReader.on() || !Leases.TASKS.isEmpty()) {
-            foreground(!Leases.TASKS.isEmpty() ? Leases.text() : RUNNING.isEmpty() ? (watch.running() ? "Watching game profiles" : "Reading the phone") : RUNNING.values().iterator().next());
+            foreground(!Leases.TASKS.isEmpty() ? Leases.text() : RUNNING.isEmpty() ? (watch.restoring() ? "Restoring game settings" : watch.running() ? "Watching game profiles" : "Reading the phone") : RUNNING.values().iterator().next());
             return;
         }
         /* stopSelfResult: a start that came in meanwhile (its job not begun yet) keeps the service, and its job */

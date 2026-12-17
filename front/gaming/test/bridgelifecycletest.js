@@ -17,8 +17,8 @@ ok(/bench\.result = null;\s*bench\.status = "starting:" \+ k;[\s\S]*?new Thread\
 ok(/public void pause\(\) \{[\s\S]*?stopSpeed\(\);[\s\S]*?stopBench\(\);[\s\S]*?evaluateJavascript\("window\.__gamingPause/.test(phone) &&
    /window\.__gamingPause&&window\.__gamingPause\(\)/.test(phone),
   "Activity pause cancels both native work and the WebView's active Run All sequence");
-ok(/public void stop\(\) \{[\s\S]*?pause\(\);[\s\S]*?savePending\.set\(false\);/.test(phone),
-  "Activity destroy reuses pause cancellation while preserving the bridge resource cleanup path");
+ok(/public void stop\(\) \{ pause\(\); \}/.test(phone),
+  "Activity destroy reuses the same idempotent workload cancellation path");
 ok(/public void pause\(Activity act, WebView web\) \{ if \(phone != null\) phone\.pause\(\); \}/.test(shell) &&
    /public void resume\(Activity act, WebView web\)[\s\S]*?__gamingResume/.test(shell) &&
    /public void destroy\(Activity act, WebView web\) \{ if \(phone != null\) phone\.stop\(\); \}/.test(shell),
@@ -53,5 +53,12 @@ ok(/function askOp\([\s\S]*?getElementById\("askrun"\)[\s\S]*?runner\(\)/.test(p
    /function tuneResetAll\([\s\S]*?askOp\(/.test(page),
   "tuning writes and resets require an explicit Gaming confirmation sheet before Core operations execute");
 
+const appsBridge = R("phone/apps/src/android/java/meridian/phone/apps/AppsBridge.java");
+ok(/interface AppLaunchCallback/.test(appsBridge) && /callback\.complete\(false/.test(appsBridge) && /callback\.complete\(true/.test(appsBridge),
+  "shared app launcher exposes actual startActivity success or failure to callers");
+ok(/@JavascriptInterface public boolean openApp\(String pkg\)/.test(phone) &&
+   /apps\.openApp\(pkg, \(launched, reason\)/.test(phone) &&
+   /__gamingAppLaunchResult/.test(phone) && /W\.__gamingAppLaunchResult/.test(helper),
+  "Gaming waits for the real Android launch result and reports a failed launch to its UI");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
