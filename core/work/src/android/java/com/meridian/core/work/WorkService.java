@@ -88,7 +88,17 @@ public class WorkService extends Service {
     public static void hooks(Hooks h) { hooks = h; }
 
     @Override public IBinder onBind(Intent i) { return null; }
-    @Override public void onCreate() { super.onCreate(); self = this; watch = new GameWatch(this); pool = Tasks.pool("core.work", JOB_THREADS, JOB_LINE); }
+    @Override public void onCreate() {
+        super.onCreate();
+        self = this;
+        watch = new GameWatch(this);
+        pool = Tasks.pool("core.work", JOB_THREADS, JOB_LINE);
+        /* Recover the durable profile owner before any new Watch request can apply another profile. */
+        if (watch.recover()) foreground("Restoring game settings");
+    }
+
+    /** Keep Android's sticky restart contract only while the watcher/recovery worker owns this service. */
+    private int continuation() { return watch != null && watch.running() ? START_STICKY : START_NOT_STICKY; }
     /** Android ends the service: every job still waiting in line or still running ends now, with an error its page
      *  sees (WorkJob.leftovers), so no page waits for an answer that never comes */
     @Override public void onDestroy() {
@@ -106,19 +116,19 @@ public class WorkService extends Service {
     @Override
     public synchronized int onStartCommand(Intent in, int flags, int startId) {
         lastStart = startId;
-        foreground("Meridian Core is working");
-        if (in == null || !ACTION.equals(in.getAction())) { done(); return START_NOT_STICKY; }
+        foreground(watch != null && watch.restoring() ? "Restoring game settings" : "Meridian Core is working");
+        if (in == null || !ACTION.equals(in.getAction())) { done(); return continuation(); }
         String kind = str(in, "kind"), app = clean(str(in, "app")), id = clean(str(in, "id"));
         /* the sender is the package Android recorded on the "who" PendingIntent, not the "app" extra it wrote itself. A family
            app that names another app is corrected to itself; one Core cannot confirm is never treated as Chat. */
         String real = sender(in);
         boolean verified = real != null && real.equals(app);
         if (real != null && !real.equals(app)) { Log.w("MeridianWork", "app \"" + app + "\" corrected to \"" + real + "\""); app = real; verified = true; }
-        if ("watch".equals(kind)) { watch.set(in.getBooleanExtra("on", false)); done(); return START_NOT_STICKY; }
-        if ("cancel".equals(kind)) { cancel(app, id); done(); return START_NOT_STICKY; }
-        if ("phone".equals(kind)) { PhoneReader.lease(this, app, in.getBooleanExtra("on", true), this::doneLater); done(); return START_NOT_STICKY; }
-        if ("lease".equals(kind)) { Leases.lease(this, app, in.getBooleanExtra("on", false), str(in, "why"), this::doneLater); done(); return START_NOT_STICKY; }
-        if (app.length() == 0 || id.length() == 0) { done(); return START_NOT_STICKY; }
+        if ("watch".equals(kind)) { watch.set(in.getBooleanExtra("on", false)); done(); return continuation(); }
+        if ("cancel".equals(kind)) { cancel(app, id); done(); return continuation(); }
+        if ("phone".equals(kind)) { PhoneReader.lease(this, app, in.getBooleanExtra("on", true), this::doneLater); done(); return continuation(); }
+        if ("lease".equals(kind)) { Leases.lease(this, app, in.getBooleanExtra("on", false), str(in, "why"), this::doneLater); done(); return continuation(); }
+        if (app.length() == 0 || id.length() == 0) { done(); return continuation(); }
         if ("http".equals(kind)) http(app, verified, id, str(in, "url"), str(in, "job"), str(in, "path"), str(in, "body"), str(in, "headers"), in.getBooleanExtra("stream", false));
         else if ("shell".equals(kind)) shell(app, id, str(in, "cmd"));
         else if ("termux".equals(kind)) { if (in.getBooleanExtra("stream", false)) termuxStream(app, id, str(in, "script")); else termux(app, id, str(in, "script")); }
@@ -126,7 +136,7 @@ public class WorkService extends Service {
         else if ("route".equals(kind)) route(app, verified, id, str(in, "job"));
         else if ("turbo".equals(kind)) turbo(app, id, str(in, "job"), in.getBooleanExtra("on", false));
         done();
-        return START_NOT_STICKY;
+        return continuation();
     }
 
     private static String str(Intent i, String k) { String v = i.getStringExtra(k); return v == null ? "" : v; }
