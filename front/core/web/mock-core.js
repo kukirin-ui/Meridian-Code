@@ -184,6 +184,7 @@
       else r = { ok: true };
     }
     else if (method === "data.pub") { if (a.port === "prm.theme") { mockTheme = JSON.parse(a.v); r = { ok: true }; } else r = { ok: false, why: "Core's page publishes only the theme here" }; }
+    else if (method === "mirror.index") r = { version: 1, sections: { pack: 1 } };
     else if (method === "knowledge.pack") r = { version: "test", cards: [{ id: "T-1", status: "proven", area: "meridian", kind: "note", title: "Core pack card", problem: "The pack was not on this page.", body: "# Core pack card\n- **Problem:** The pack was not on this page." }] };
     else if (method === "knowledge.state") r = { ok: true, mind: { ok: true, card: 412, ctx: 30, skill: 13, outcomes: 905, retired: 17 }, trust: { OBSERVED: 61, SOURCE: 140, UNVERIFIED: 220, VERIFIED: 4 },
       look: { oldOutcomes: 120, freeShare: 0.04, cards: 425, failing: 3, oldRetired: 2 }, fixes: { ok: true, total: 57, byLang: { python: 31, bash: 14, c: 12 }, bySource: { generator: 40, diagnose: 17 } } };
@@ -234,7 +235,7 @@
     { id: "qwen3-embedding-0.6b", title: "Qwen3 Embedding 0.6B Q8_0", name: "Qwen3-Embedding-0.6B-Q8_0.gguf", size: 639150592, kind: "gguf", role: "embedding", licence: "Apache-2.0", why: "Core's search embeddings." }];
 
   function start(method, argsJson, cb) {
-    if (method === "ports.state" || method === "knowledge.state" || method === "playbooks.state" || method === "aurora.state" || method === "roster") { var state = call(method, argsJson); if (typeof W[cb] === "function") W[cb](state); return String(++seq); }
+    if (method === "ports.state" || method === "knowledge.pack" || method === "knowledge.state" || method === "playbooks.state" || method === "aurora.state" || method === "roster") { var state = call(method, argsJson); if (typeof W[cb] === "function") W[cb](state); return String(++seq); }
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var id = a.id || method;
     busy[id] = { since: Date.now(), by: "mock", step: "running" };
