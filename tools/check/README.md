@@ -3,7 +3,7 @@
 Use `run-and-publish-report.sh` from any branch to run checks and publish their complete output without touching the source branch.
 
 ```bash
-tools/check/run-and-publish-report.sh \
+bash tools/check/run-and-publish-report.sh \
   "git diff --check" \
   "node tools/check/test_stations.js front/gaming" \
   "node tools/check/pageload.js"
