@@ -29,4 +29,10 @@ ok(/saveOutput\.getAndSet\(null\)/.test(phone) && /savePending\.compareAndSet\(f
 const gamingWeb = R("front/gaming/web/index.html");
 ok(/askOp\('Confirm Isolate'[\s\S]*gameOp\('iso\.run'/.test(gamingWeb), "Isolate requires explicit confirmation before Core force-stop operations");
 ok(/force-stop other running apps[\s\S]*may lose unsaved work/.test(gamingWeb), "Isolate confirmation explains the impact on other running apps");
-console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
+
+/* Permission preflight: do not partially apply a profile when one requested setting is unavailable. */
+ok(/if \(!plan\.isEmpty\(\) && !Settings\.System\.canWrite\(store\)\) return false;/.test(own) &&
+   /if \(prof\.optBoolean\("dnd", false\) && \(nm == null \|\| !nm\.isNotificationPolicyAccessGranted\(\)\)\) return false;/.test(own) &&
+   own.indexOf("Preflight every requested permission") < own.indexOf("Settings.System.putInt"),
+  "profile settings and Do Not Disturb permissions are checked before any setting is changed");
+\nconsole.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
