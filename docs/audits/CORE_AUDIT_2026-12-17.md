@@ -236,6 +236,21 @@ Correction committed:
 
 Validation: source and tests committed; no Gradle tests or Android Binder integration test executed.
 
+### F-016 — Secret scan silently skipped JSON values beyond its depth/size budget
+
+<badge>Fixed in `core/work`</badge>
+
+Confirmed security gap:
+- `SecretScan.scanValues` previously stopped traversing after depth 6 or when accumulated text exceeded 40,000 characters, then returned only matches from the partial text.
+- A secret placed in a deeper object or a later value could therefore be omitted while the scan returned an empty list, allowing a write boundary to treat incomplete inspection as clean.
+
+Correction committed:
+- Recursive collection now tracks whether the depth/size limit was reached.
+- Any incomplete traversal adds `scan-incomplete x1` to the scan result. Callers treat any non-empty result as refusal, so this is fail-closed.
+- Added regression tests for deeply nested and oversized JSON values.
+
+Validation: source and tests committed; not executed.
+
 ## Remaining audit work
 
 1. Finish source tracing for every Core dependency declared by `front/core/station.json`, including Health, Pulse, Mind, setup, elevation, voice, mirror, survival, refresh and model routing.
