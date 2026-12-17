@@ -315,8 +315,13 @@ public final class Data {
                         synchronized (MIRROR_MEMORY) {
                             synchronized (Data.class) { current = mirrorBuf == source && mirrorPack.isExpected(version); }
                             if (!current) break;
-                            if (packVersion(meridian.bus.ports.MirrorLayout.index(source)) == version)
-                                value = meridian.bus.ports.MirrorLayout.section(source, "pack");
+                            if (packVersion(meridian.bus.ports.MirrorLayout.index(source)) == version) {
+                                String snapshot = meridian.bus.ports.MirrorLayout.section(source, "pack");
+                                /* The writer may publish between index() and section(); accept only a snapshot whose
+                                   section version is still the requested one after the CRC/sequence-lock read. */
+                                if (snapshot != null && snapshot.length() > 0 &&
+                                    packVersion(meridian.bus.ports.MirrorLayout.index(source)) == version) value = snapshot;
+                            }
                         }
                         if (value != null && value.length() > 0) break;
                         try { Thread.sleep(120L); }
