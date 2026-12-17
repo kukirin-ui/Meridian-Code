@@ -9,7 +9,7 @@ cd ~/Meridian-Code && bash tools/check/run-audit-master.sh
 The master command:
 1. Fetches origin and fast-forwards `audit/final-audit-gaming-core-recovery-20261217`.
 2. Enters the existing Debian 13 ARM64 proot environment using the established shared home and Termux-prefix binds.
-3. Reuses the existing Rust/Cargo installation at `~/meridian-kit/cargo`, Rustup at `~/meridian-kit/rustup`, and Java 17; it does not reinstall toolchains.
+3. Reuses the existing Rust/Cargo installation at `~/meridian-kit/cargo` and Rustup at `~/meridian-kit/rustup`; it resolves Java 17 from Debian's active `java` executable (not the Termux host JVM) and does not reinstall toolchains.
 4. Verifies Rust, Cargo, cargo-ndk, Java and Gradle versions.
 5. Runs the report-backed suite and publishes every check's output and exit code to a dedicated `test-reports/*` branch.
 
