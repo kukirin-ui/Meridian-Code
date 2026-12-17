@@ -49,7 +49,9 @@ public final class WebGet {
                 c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 16) MeridianChat/1.8");
                 c.setRequestProperty("Accept", "application/json, text/html;q=0.9");
                 if (header != null && !header.isEmpty() && value != null) c.setRequestProperty(header, value);
+                if (cancellation != null && !cancellation.attach(c)) return "ERR cancelled";
                 int code = c.getResponseCode();
+                if (cancellation != null && cancellation.isCancelled()) return "ERR cancelled";
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String location = c.getHeaderField("Location");
                     c.disconnect(); c = null;
@@ -60,10 +62,12 @@ public final class WebGet {
                 }
                 if (code >= 400) return "ERR HTTP " + code;
                 InputStream in = c.getInputStream();
+                if (cancellation != null && !cancellation.attach(in)) return "ERR cancelled";
                 StringBuilder body = new StringBuilder();
                 try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
                     char[] buf = new char[4096];
                     while (body.length() < 200001) {
+                        if (cancellation != null && cancellation.isCancelled()) return "ERR cancelled";
                         int n = reader.read(buf, 0, Math.min(buf.length, 200001 - body.length()));
                         if (n < 0) break;
                         if (n == 0) continue;
@@ -71,13 +75,16 @@ public final class WebGet {
                     }
                 } finally {
                     if (cancellation != null) cancellation.detach(in);
+                } finally {
+                    if (cancellation != null) cancellation.detach(in);
                 }
                 int end = Math.min(200000, body.length());
                 if (end > 0 && end < body.length() && Character.isHighSurrogate(body.charAt(end - 1)) && Character.isLowSurrogate(body.charAt(end))) end--;
                 return body.substring(0, end);
             } catch (Exception e) {
-                return "ERR " + e;
+                return cancellation != null && cancellation.isCancelled() ? "ERR cancelled" : "ERR " + e;
             } finally {
+                if (cancellation != null) cancellation.detach(c);
                 if (c != null) c.disconnect();
             }
         }
