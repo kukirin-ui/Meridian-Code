@@ -304,6 +304,24 @@ Correction committed:
 
 Validation: source and tests committed; Android provider integration test not executed.
 
+### F-021 — Hard-offline VPN could establish with IPv6 routing missing
+
+<badge>Source fix and regression coverage committed in `engineering/core-audit-completion`</badge>
+
+Confirmed fail-open condition in `CoreVpn.open()`:
+- IPv4 default routing was mandatory, but IPv6 address/default-route setup was inside a catch-and-continue block.
+- If IPv6 setup failed, Core could still establish an IPv4-only TUN. IPv6 internet traffic could then bypass the hard-offline tunnel.
+- On Android 13+, local-route exclusion failures were also logged and ignored, allowing a tunnel that no longer met its local-network-preservation contract.
+
+Correction:
+- IPv4 and IPv6 address/default-route setup are both mandatory. Any failure aborts establishment and leaves the VPN state off.
+- On Android 13+, each declared local-range exclusion is mandatory; a failed exclusion aborts establishment rather than activating a degraded tunnel.
+- Added the limited IPv4 broadcast address `255.255.255.255/32` to the local exclusions.
+- The outer failure path now logs the reason, closes the descriptor, records inactive state and stops the service.
+- Core's source contract test asserts that both IP families are installed before establishment and that route failures cannot be swallowed.
+
+Validation: source changes and tests are committed but not executed. Real-device routing tests remain required on API 33+ and pre-33 devices.
+
 ### F-020 — Typed sysfs operations reported partial failure as success
 
 <badge>Source fix and regression coverage committed in `engineering/core-audit-completion`</badge>
