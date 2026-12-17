@@ -156,6 +156,29 @@ const nativeRoutes = new Set([...source.matchAll(/case\s+"([^"]+)"\s*:/g)].map((
 for (const method of [...directCalls, ...directStarts]) assert(nativeRoutes.has(method), "Core page method has no native route: " + method);
 const longRoutes = section("    static boolean isLong(String m)", "    private final class Bridge");
 assert(longRoutes.includes('"net.probe".equals(m)'), "network probe must use the asynchronous worker bridge");
+
+/* Hard offline is a real Android VPN lifecycle, never a persisted preference pretending to be enforcement. */
+const vpnActivity = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
+const vpnApp = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/CoreApp.java"), "utf8");
+const vpnSettings = fs.readFileSync(path.resolve(__dirname, "../../../core/settings/src/android/java/com/meridian/core/settings/SettingsApi.java"), "utf8");
+const vpnPage = fs.readFileSync(path.resolve(__dirname, "../web/core-page.js"), "utf8");
+assert(vpnActivity.includes('case "net.hard.state"') && vpnActivity.includes('case "net.hard.enable"') && vpnActivity.includes('case "net.hard.disable"'),
+  "Core exposes hard-offline state, enable and disable routes");
+assert(vpnActivity.includes("VpnService.prepare(this)") && vpnActivity.includes("startActivityForResult(consent, REQUEST_HARD_VPN)"),
+  "enabling hard offline must obtain Android VPN consent before starting the service");
+assert(vpnActivity.includes("onActivityResult(int requestCode, int resultCode, Intent data)") && vpnActivity.includes("resultCode == RESULT_OK"),
+  "only Android's granted consent result may start the VPN");
+assert(vpnActivity.includes("CoreVpn.start(getApplicationContext())") && vpnActivity.includes("CoreVpn.stop(c)"),
+  "Core owns the VPN service start and stop calls");
+assert(vpnApp.includes("CoreVpn.onChange(on -> SettingsApi.setHardOffline(app, on))"),
+  "Core records the VPN service's observed state, not the requested preference");
+assert(vpnSettings.includes("observed Android VPN service state") && vpnSettings.includes("containsKey(\"hard\")")
+  && vpnSettings.includes("hard offline is controlled by Core's Android VPN consent and service lifecycle"),
+  "the shared settings API refuses direct writes to the hard-offline bit");
+assert(vpnPage.includes('data-hard-enable="1"') && vpnPage.includes('data-hard-disable="1"')
+  && vpnPage.includes("This replaces any other active Android VPN"),
+  "Core's Network panel exposes explicit enable/disable controls and warns that Android allows one VPN");
+
 for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'), "Core page start target is not classified long-running: " + method);
 /* Guard the actual checked-in page inventory; every literal method above is also verified against a native route. */
 assert(directCalls.size >= 24 && directStarts.size >= 26, "Core bridge inventory must include the complete literal page call/start surface");
