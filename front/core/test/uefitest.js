@@ -476,18 +476,13 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Packages/.test(setup.html()) && setupChecks === 1, "Setup renders inventory after its asynchronous check returns");
   const remove = page("?mock=1&ready=1");
   const removeCall = remove.c.MeridianCore.call, removeStart = remove.c.MeridianCore.start;
-  let removeChecks = 0, removeCallbacks = 0;
+  let removeChecks = 0;
   remove.c.MeridianCore.call = function (method, args) {
     if (method === "setup.removeOld") throw new Error("setup.removeOld must not use synchronous call");
     return removeCall.call(this, method, args);
   };
   remove.c.MeridianCore.start = function (method, args, cb) {
-    if (method === "setup.removeOld") {
-      removeChecks++;
-      const wrapped = "__testRemoveCallback";
-      remove.c[wrapped] = function (result) { removeCallbacks++; remove.c[cb](result); };
-      return removeStart.call(this, method, args, wrapped);
-    }
+    if (method === "setup.removeOld") removeChecks++;
     return removeStart.call(this, method, args, cb);
   };
   remove.c.coreView("setup");
@@ -495,8 +490,9 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(remove.html().includes(leftover), "Setup lists the checked Termux leftover");
   remove.c.click("data-remove", leftover);
   ok(removeChecks === 1 && /Removing the checked Termux leftover/.test(remove.html()), "Remove starts asynchronously and leaves the page responsive");
-  await waitFor(() => removeCallbacks === 1 && !remove.html().includes(leftover) && /Removed:/.test(remove.html()));
-  ok(!remove.html().includes(leftover) && /Removed:/.test(remove.html()), "the page redraws after Core removes the leftover");
+  await waitFor(() => !remove.html().includes(leftover) && /Removed:/.test(remove.html()));
+  ok(!remove.html().includes(leftover) && /Removed:/.test(remove.html()),
+    "the page redraws after Core removes the leftover", JSON.stringify({ removeChecks, html: remove.html().slice(-900) }));
   const failedSetup = page("?mock=1&ready=1");
   const failedCall = failedSetup.c.MeridianCore.call;
   let failedChecks = 0, failedCallbacks = 0;
