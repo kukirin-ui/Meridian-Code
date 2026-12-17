@@ -40,7 +40,10 @@ export CARGO_HOME=/termux-home/meridian-kit/cargo
 export RUSTUP_HOME=/termux-home/meridian-kit/rustup
 export CARGO="$CARGO_HOME/bin/cargo"
 export RUSTC="$CARGO_HOME/bin/rustc"
-export JAVA_HOME=/termux-prefix/lib/jvm/java-17-openjdk
+if [[ -z "${JAVA_HOME:-}" ]]; then
+  JAVA_BIN=$(command -v java || true)
+  if [[ -n "$JAVA_BIN" ]]; then export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$JAVA_BIN")")")"; fi
+fi
 export GIT_CONFIG_GLOBAL=/termux-home/.gitconfig
 export GH_CONFIG_DIR=/termux-home/.config/gh
 export PATH="$CARGO_HOME/bin:$JAVA_HOME/bin:/usr/bin:/bin:/termux-prefix/bin"
