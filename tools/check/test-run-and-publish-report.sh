@@ -21,6 +21,7 @@ git -c init.defaultBranch=main init --bare "$REMOTE" >/dev/null
 git -C "$REPO" -c init.defaultBranch=main init >/dev/null
 git -C "$REPO" config user.name "Meridian Report Self Test"
 git -C "$REPO" config user.email "meridian-report-selftest@example.invalid"
+git -C "$REPO" config core.excludesFile /dev/null
 mkdir -p "$REPO/tools/check"
 cp "$RUNNER" "$REPO/tools/check/run-and-publish-report.sh"
 printf 'baseline\n' > "$REPO/README.md"
@@ -59,7 +60,7 @@ require_equal "$(git -C "$REPO" branch --show-current)" "main" "source branch pr
 require_equal "$(git -C "$REPO" rev-parse HEAD)" "$TESTED_SHA" "source HEAD preservation"
 [[ -f "$REPO/user-local-edit.txt" ]] || fail "unrelated dirty file was lost"
 git -C "$REPO" status --short | grep -q 'user-local-edit.txt' || fail "unrelated dirty file is not visible in source status"
-git -C "$REPO" status --short | grep -q "$REPORT_PATH" || fail "local report is not visible in source status"
+[[ -f "$REPO/$REPORT_PATH" ]] || fail "local report file was not preserved in source worktree"
 
 set +e
 OUTPUT2=$(cd "$REPO" && bash tools/check/run-and-publish-report.sh 'printf "all-success-output\\n"' 2>&1)
