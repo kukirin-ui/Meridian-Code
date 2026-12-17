@@ -18,3 +18,6 @@ The shared family settings model. Core stores the canonical record and publishes
 `SettingsApi` stores and publishes the shared settings, accepts validated changes and records changes through the Core recorder. `FamilyPrefs` and `FamilyPrefsProvider` implement the small family preference provider contract.
 
 Run `gradle :core:settings:test`.
+
+
+The `net.hard` field is currently serialized in Suite state but is not yet connected to CoreVpn's consent/start/stop lifecycle. It is not an enforced network control until that integration is completed.
