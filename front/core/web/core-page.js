@@ -1372,8 +1372,10 @@
     function requestPackMirror() {
       if (packMirrorPending || packMirrorVersion < 0 || packMirrorLoadedVersion === packMirrorVersion || Date.now() < packMirrorRetryAt) return;
       packMirrorPending = true;
+      var requestedVersion = packMirrorVersion;
       start("knowledge.pack", {}, function (raw) {
         packMirrorPending = false;
+        if (requestedVersion !== packMirrorVersion) { requestPackMirror(); return; }
         if (typeof raw === "string" && raw.length > 0) {
           packMirrorText = raw;
           packMirrorLoadedVersion = packMirrorVersion;
