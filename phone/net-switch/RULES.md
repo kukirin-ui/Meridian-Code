@@ -17,3 +17,7 @@ What this station must always and never do, and what checks each rule.
 
 1. The internet switch and DNS-pinned public HTTPS transport: Android/Java code compiled into consuming apps. Public cleartext HTTP is never enabled; only loopback cleartext remains allowed.  
    Checked by: JVM `PinnedHttpsTest`. Release gate still pending: consuming app builds and on-device HTTPS/SNI verification (not run in this environment).
+
+
+4. The hard-offline flag must never be reported as active from a stored preference alone; it requires Android VPN consent, an established tunnel, and state reconciliation on revoke/destroy.
+   Checked by: CoreVpn device integration test still required.
