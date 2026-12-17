@@ -24,7 +24,8 @@ public class OpsTest {
         final Map<String, String> files = new HashMap<>();
         final List<String> calls = new ArrayList<>();
         String stuck;   /* a file the kernel keeps at its own value */
-        public Ops.Answer read(String p) { calls.add("read " + p); String v = files.get(p); return v == null ? new Ops.Answer(2, "", "not a file: " + p) : new Ops.Answer(0, v + "\n", ""); }
+        String unreadable; /* a file that exists but cannot be read back */
+        public Ops.Answer read(String p) { calls.add("read " + p); if (p.equals(unreadable)) return new Ops.Answer(2, "", "not readable: " + p); String v = files.get(p); return v == null ? new Ops.Answer(2, "", "not a file: " + p) : new Ops.Answer(0, v + "\n", ""); }
         public Ops.Answer write(String p, String v) { calls.add("write " + p + " " + v); if (!files.containsKey(p)) return new Ops.Answer(2, "", "not a file: " + p); if (!p.equals(stuck)) files.put(p, v); return new Ops.Answer(0, "", ""); }
     }
     static final class Kept implements Ops.Originals {
@@ -179,7 +180,7 @@ public class OpsTest {
         Ops.Answer mismatch = kernel("sysfs.write", new String[] { "/sys/a", "2" }, k, o);
         assertEquals(1, mismatch.exit);
         assertTrue(mismatch.out.contains("MERIDIAN_REFUSED /sys/a"));
-        k.files.remove("/sys/a");
+        k.unreadable = "/sys/a";
         Ops.Answer unreadable = kernel("sysfs.restore", new String[] { "/sys/a" }, k, o);
         assertEquals(2, unreadable.exit);
         assertTrue(unreadable.out.contains("MERIDIAN_NOACCESS /sys/a"));
