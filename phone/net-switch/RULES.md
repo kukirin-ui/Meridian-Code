@@ -33,3 +33,6 @@ What this station must always and never do, and what checks each rule.
 
 7. The VPN service must promote to a foreground service with an ongoing notification before establishing the tunnel; on Android 14+ use the eligible `systemExempted` VPN type. The service must independently re-check consent and opt out of unsupported always-on mode.  
    Checked by: Core `bridge-contract-test.js` manifest/service contract; Android 14+ runtime validation still required.
+
+8. The shared page state must report `online=false` and block external requests whenever Core's observed `net.hard` state is true, regardless of app/master switches; local loopback remains allowed.  
+   Checked by: `phone/net-switch/test/hardofflinenetstate-test.js`.
