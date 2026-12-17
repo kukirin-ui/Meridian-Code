@@ -2853,7 +2853,7 @@ function profilesPage() {
   if (coreUsageMissing) {
     html += '<button class="ghost" type="button" data-gpperm="core-usage">' + esc(t("gpPermCoreUsage")) + '</button> ';
     if (!st.usageAccess) html += '<button class="ghost" type="button" data-gpperm="usage">' + esc(t("gpPermUsage")) + '</button> ';
-    else html += '<p class="muted">Using Gaming's local watcher until Core Usage Access is granted.</p>';
+    else html += '<p class="muted">Using Gaming\'s local watcher until Core Usage Access is granted.</p>';
   } else if (!st.core && !st.usageAccess) {
     html += '<button class="ghost" type="button" data-gpperm="usage">' + esc(t("gpPermUsage")) + '</button> ';
   }
