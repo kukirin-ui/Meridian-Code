@@ -1,6 +1,7 @@
 package com.meridian.port;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -10,6 +11,8 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.Locale;
+
+import meridian.phone.net.NetMasterPolicy;
 
 /**
  * 3.0.00: the internet switch of this app (window.MeridianNet in each of the four apps).
@@ -42,20 +45,34 @@ public final class Net {
 
     public static boolean appOn(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true); }
 
-    /** Core's master switch, read at most once a second; true when Core is not installed (the app is on its own then) */
+    /** Core's master switch, read at most once a second; true without Core, fail-closed if installed Core cannot answer. */
+    @SuppressWarnings("deprecation")
+    private static boolean coreInstalled(Context c) {
+        try { c.getPackageManager().getPackageInfo("com.meridian.core", 0); return true; }
+        catch (PackageManager.NameNotFoundException absent) { return false; }
+        catch (Throwable unknown) {
+            android.util.Log.w("phone.net-switch", "Core installation state is unknown; keeping the family gate closed", unknown);
+            return true;
+        }
+    }
+
     public static boolean masterOn(Context c) {
         long now = System.currentTimeMillis();
         if (now - masterAt < 1000) return master;
-        boolean m = true;
+        boolean installed = coreInstalled(c);
+        boolean m = NetMasterPolicy.value(installed, null);
         try {
             Bundle x = new Bundle(); x.putString("k", "v");
             Bundle b = c.getContentResolver().call(CORE, "get", "port.prm.suite", x);
             String env = b == null ? null : b.getString("v");
             if (env != null) {
                 JSONObject d = new JSONObject(env).optJSONObject("data"), n = d == null ? null : d.optJSONObject("net");
-                if (n != null) m = n.optBoolean("master", true);
+                Object configured = n == null ? null : n.opt("master");
+                if (configured instanceof Boolean) m = NetMasterPolicy.value(installed, (Boolean) configured);
             }
-        } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+        } catch (Throwable t) {
+            android.util.Log.w("phone.net-switch", "Core's master switch could not be read; applying the installation fallback", t);
+        }
         master = m; masterAt = now;
         return m;
     }
@@ -72,8 +89,9 @@ public final class Net {
 
     /** {app, master, online}: this app's switch, Core's master switch, and whether this app may go online now */
     @JavascriptInterface public String state() {
-        try { boolean a = appOn(ctx), m = masterOn(ctx); return new JSONObject().put("app", a).put("master", m).put("online", a && m).toString(); }
-        catch (Throwable t) { return "{\"app\":true,\"master\":true,\"online\":true}"; }
+        boolean a = appOn(ctx), m = masterOn(ctx);
+        try { return new JSONObject().put("app", a).put("master", m).put("online", a && m).toString(); }
+        catch (Throwable t) { return "{\\"app\\":" + a + ",\\"master\\":" + m + ",\\"online\\":" + (a && m) + "}"; }
     }
     @JavascriptInterface public String set(boolean on) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply();
