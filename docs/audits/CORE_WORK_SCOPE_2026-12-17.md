@@ -61,5 +61,5 @@ For each candidate defect:
 ### 2026-12-17 — scope corrected by user
 - User clarified no other agent is actively working; ChatGPT is sole active engineer.
 - Rescinded prior exclusions for Health, Doctor/diagnostics, Mind, Pulse and Core UI.
-- Expanded scope to the complete Core app dependency closure and Core-owned contracts consumed by family apps.
-- Gaming remains outside unrelated Core audit edits; its Core service contracts remain in scope.
+- Expanded scope to the complete Meridian repository: all applications, shared capabilities, and cross-app contracts are included, including Gaming, Health, Doctor/diagnostics, Mind, Pulse, and Deck.
+- Gaming, Health, Doctor/diagnostics, Mind, Pulse, Deck, Chat, Parallel, and NullCloud are explicitly included; no application or subsystem is excluded from this workstream.
