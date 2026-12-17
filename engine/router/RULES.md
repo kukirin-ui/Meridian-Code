@@ -29,4 +29,4 @@ What this station must always and never do, and what checks each rule.
 
 ## Core composition contract
 
-6. Every public \`engine.*\` operation used by a page must be registered by \`EngineApi.install\`, wired by \`CoreApp.wire\` before provider creation, and implemented by \`Ask.answer\`. The Core station must declare Router and its required owner stations. Checked by \`node tools/check/test_stations.js engine/router\` and the Router JVM tests.
+6. Every public \`engine.*\` operation used by a page must be registered by \`CoreApp.wire\` before provider creation, handled by provider-independent \`EngineApi.handle\`, and implemented by \`Ask.answer\`. Router must not import or register through \`FamilyDataProvider\`; the Core composition root owns that binding. The Core station must declare Router and its required owner stations. Checked by \`node tools/check/test_stations.js engine/router\` and the Router JVM tests.

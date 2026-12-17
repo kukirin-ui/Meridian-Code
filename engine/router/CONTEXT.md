@@ -22,4 +22,4 @@ golden/run.sh records the old ModelGate's answers (with ModelRoles, WorkUrls, Po
 
 ## Core composition and engine.* dispatcher
 
-\`EngineApi.install\` is part of \`CoreApp.wire\` and registers the \`engine.\` prefix with \`FamilyDataProvider\` before providers are created. The dispatcher returns the owning \`Ask.answer\` result; it does not duplicate speed, fit, memory, token, learning, pulse or pack logic. Keep the Core station's \`after\` list aligned with Router's declared dependencies and test every page-facing \`engine.*\` call site against the dispatcher.
+\`CoreApp.wire\` owns registration of the \`engine.\` prefix with \`FamilyDataProvider\` before providers are created. \`EngineApi\` is a provider-independent handler and warm-up entry point; it delegates to the owning \`Ask.answer\` result and does not duplicate speed, fit, memory, token, learning, pulse or pack logic. Keep the Core station's \`after\` list aligned with Router's declared dependencies and test every page-facing \`engine.*\` call site against the dispatcher.
