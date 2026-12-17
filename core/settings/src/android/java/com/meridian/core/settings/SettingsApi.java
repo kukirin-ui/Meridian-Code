@@ -35,9 +35,13 @@ public final class SettingsApi {
         s.at = System.currentTimeMillis();
         String json = Suite.json(s);
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("v", json).apply();
-        MindApi.recorder().record("suite.set", "core", "suite", "internet hard " + (running ? "on" : "off"),
-            "observed Android VPN service state");
         FamilyDataProvider.publish(app, "prm.suite", json);
+        try {
+            MindApi.recorder().record("suite.set", "core", "suite", "internet hard " + (running ? "on" : "off"),
+                "observed Android VPN service state");
+        } catch (Throwable failure) {
+            android.util.Log.w("core.settings", "the VPN state changed but its ledger record could not be written", failure);
+        }
     }
 
     public static void install(final Context app) {
