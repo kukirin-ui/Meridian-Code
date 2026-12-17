@@ -484,7 +484,9 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   remove.c.MeridianCore.start = function (method, args, cb) {
     if (method === "setup.removeOld") {
       removeChecks++;
-      return removeStart.call(this, method, args, cb);
+      const wrapped = "__testRemoveCallback";
+      remove.c[wrapped] = function (result) { removeCallbacks++; remove.c[cb](result); };
+      return removeStart.call(this, method, args, wrapped);
     }
     return removeStart.call(this, method, args, cb);
   };
