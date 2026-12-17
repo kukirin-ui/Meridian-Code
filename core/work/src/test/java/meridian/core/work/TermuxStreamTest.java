@@ -55,7 +55,7 @@ public class TermuxStreamTest {
 
     @Test public void oversizedAuthenticationLineIsRejectedWithoutConsumingItAll() throws Exception {
         byte[] bytes = new byte[1_000_000];
-        java.util.Arrays.fill(bytes, (byte) '\\r');
+        java.util.Arrays.fill(bytes, (byte) '\r');
         byte[] token = "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8);
         System.arraycopy(token, 0, bytes, 0, token.length);
         ByteArrayInputStream in = new ByteArrayInputStream(bytes);
