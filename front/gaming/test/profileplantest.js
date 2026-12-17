@@ -36,7 +36,7 @@ ok(/Preflight every requested permission[\s\S]*?if \(!plan\.isEmpty\(\) && !Sett
 
 ok(/function gpCore\(\) \{ return !!\(window\.MeridianWork && window\.MeridianData && window\.MeridianBus\)/.test(R("front/gaming/web/index.html")),
   "Core owns shared game profiles only when its typed bus is available");
-ok(/corePendingRestore = !coreWatch && !!coreGame/.test(R("front/gaming/web/index.html")) &&
+ok(/corePendingRestore = !coreWatch && !!rawCoreGame/.test(R("front/gaming/web/index.html")) &&
    /status\.pendingRestore \|\| status\.corePendingRestore/.test(R("front/gaming/web/index.html")),
   "Gaming surfaces a Core restore-pending state and refuses to start an overlapping watcher");
 ok(/gpSave\(list\) === false[\s\S]*?game was not launched/.test(R("front/gaming/web/gaming-helper.js")) &&
