@@ -3,7 +3,6 @@
 Date: 2026-12-17  
 Repository: kukirin-ui/Meridian-Code  
 Work branch: gaming/end-to-end-audit-20261217  
-Latest work head: b67f892b40260863eb8711f907830057befc5561  
 Target: integration-audited
 
 ## Live repository baseline
@@ -121,7 +120,7 @@ All 73 commits were individually enumerated from the live compare range, with th
 
 ## Audit branch delta
 
-The final audit branch is 46 commits ahead / 0 behind the exact integration base 66ac768ab8024aad01d2b05e484aeba6bb6a9c4b (merge base is the same SHA), with 18 changed files. The extra changes beyond the nine-path historical Gaming diff are the Core GameWatch/WorkService/Termux recovery repair, the shared GamePosture durable Termux restore contract and test, the AppsBridge launch-result callback, and the reusable test-report tooling.
+The final audit branch is based directly on integration-audited at 66ac768ab8024aad01d2b05e484aeba6bb6a9c4b; its merge base is the same SHA and it is 0 commits behind. The final compare contains 18 changed files. The extra changes beyond the nine-path historical Gaming diff are the Core GameWatch/WorkService/Termux recovery repair, the shared GamePosture durable Termux restore contract and test, the AppsBridge launch-result callback, and the reusable test-report tooling. The live PR carries the authoritative ahead count and final head SHA.
 
 ## End-to-end findings and repairs
 
