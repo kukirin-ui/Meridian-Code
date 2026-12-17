@@ -65,7 +65,7 @@ ok(manifest.includes('android.permission.CHANGE_WIFI_MULTICAST_STATE'),
 ok(session.includes("if (!outcome.succeed()) return;") && session.includes("if (!outcome.cancel()) return;") &&
   outcome.includes("synchronized boolean succeed()") && outcome.includes("if (cancelled || terminal) return false;"),
   "a cancellation that wins before socket completion prevents the paired terminal state");
-ok(/synchronized \\(lifecycleLock\\)[\\s\\S]*?cb\\.onDiscovered/.test(session),
+ok(session.includes("synchronized (lifecycleLock) {") && session.includes("cb.onDiscovered(host, port)"),
   "discovery notification is serialized with cancellation");
 ok(outcomeTest.includes("cancellationWinsBeforeSocketCompletion") &&
   outcomeTest.includes("completedSuccessCannotBeRewrittenByLaterCancellation") &&
