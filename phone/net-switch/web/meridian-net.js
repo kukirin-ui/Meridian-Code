@@ -34,12 +34,27 @@ MeridianPage.provide("net.offline", function () { return window.MeridianOffline;
     s.online = s.app && s.master && !s.hard;
     cache = s; at = now; return s;
   }
+  function localIpv4(h) {
+    if (h === "255.255.255.255") return true;
+    var p = h.split(".");
+    if (p.length !== 4 || !p.every(function (v) { return /^\d{1,3}$/.test(v) && Number(v) <= 255; })) return false;
+    var a = Number(p[0]), b = Number(p[1]);
+    return a === 10 || a === 127 || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a >= 224 && a <= 239);
+  }
+  function localHost(host) {
+    var h = String(host || "").replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+    if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h === "appassets.androidplatform.net") return true;
+    if (localIpv4(h)) return true;
+    var mapped = h.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+    if (mapped && localIpv4(mapped[1])) return true;
+    return h === "::1" || /^f[cd][0-9a-f]{2}:/i.test(h) || /^fe[89ab][0-9a-f]:/i.test(h) || /^ff[0-9a-f]{2}:/i.test(h);
+  }
   function local(url) {
     var u; try { u = new URL(String(url), W.location.href); } catch (e) { return true; }
     if (/^(file|data|blob|about|content|javascript):$/.test(u.protocol)) return true;
     if (u.origin === W.location.origin) return true;
-    var h = u.hostname.replace(/^\[|\]$/g, "");
-    return h === "localhost" || h === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h) || h === "appassets.androidplatform.net";
+    return localHost(u.hostname);
   }
   function offline(url) {
     if (local(url)) return "";
