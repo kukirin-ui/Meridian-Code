@@ -4,6 +4,9 @@ set -euo pipefail
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RUNNER="$HERE/run-and-publish-report.sh"
 bash -n "$RUNNER"
+source <(grep '^redact_url()' "$RUNNER")
+REDACTED=$(printf '%s' 'https://user:secret-token@github.com/org/repo.git' | redact_url)
+[[ "$REDACTED" == "https://[REDACTED]@github.com/org/repo.git" ]] || fail "remote URL credentials are not redacted"
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/meridian-report-selftest.XXXXXX")
 cleanup() { rm -rf "$TMP"; }
