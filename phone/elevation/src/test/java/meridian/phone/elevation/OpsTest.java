@@ -51,6 +51,21 @@ public class OpsTest {
         assertThrows(Ops.Rejected.class, () -> run("logs.collect", "; reboot"));
     }
 
+    @Test public void scriptCatalogIsScopedToItsOwningFamilyApp() {
+        assertThrows(Ops.Rejected.class, () -> Ops.command("tune.profile", new String[] { "normal" }, "com.meridian.chat", SAME));
+        assertThrows(Ops.Rejected.class, () -> Ops.command("doctor.wifiCycle", new String[0], "com.meridian.gaming", SAME));
+        assertThrows(Ops.Rejected.class, () -> Ops.command("iso.stop", new String[0], "com.meridian.parallel", SAME));
+        assertThrows(Ops.Rejected.class, () -> Ops.command("apps.stop", new String[] { "kill", "1", "1", "0" }, "com.meridian.nullcloud", SAME));
+        assertTrue(Ops.command("tune.therm", new String[0], Ops.GAMING, SAME).startsWith("set --"));
+        assertTrue(Ops.command("tune.therm", new String[0], Ops.PARALLEL, SAME).startsWith("set --"));
+        assertTrue(Ops.command("doctor.wifiCycle", new String[0], Ops.PARALLEL, SAME).startsWith("set --"));
+    }
+
+    @Test public void logAndPackageInstallOperationsAreRestricted() {
+        assertThrows(Ops.Rejected.class, () -> Ops.command("logs.collect", new String[0], "com.meridian.chat", SAME));
+        assertThrows(Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { "/sdcard/Download/a.apk" }, "com.meridian.gaming", SAME));
+    }
+
     @Test public void sysfsAccessIsRestrictedToCoreAndGaming() throws Exception {
         FakeKernel k = new FakeKernel(); Kept o = new Kept();
         k.files.put("/sys/a", "1");
