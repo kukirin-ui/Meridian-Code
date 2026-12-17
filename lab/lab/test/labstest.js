@@ -57,7 +57,7 @@ ok(/24333f8a63b6825ea9c5514f83c2829b004d1fee/.test(kitSrc) && /84831b9409646a918
   ok(/data-lbx="kit-install"[^>]*>/.test(h) && /id="lbxkitagree" checked/.test(h), "a tick plus the repo enables Install");
   a.run('MeridianLabs.kit.agree(false); MeridianLabs.kit.parse("repo=yes\\nlicence=yes\\n")');
   h = html();
-  ok(!/lbxkitagree/.test(h) && /SDK licence/.test(h) && />accepted</.test(h) && /data-lbx="kit-install">/.test(h), "an already recorded licence hides the box and enables Install", h.slice(0, 500));
+  ok(!/lbxkitagree/.test(h) && /SDK licence/.test(h) && />accepted</.test(h) && /data-lbx="kit-install"[^>]*>/.test(h), "an already recorded licence hides the box and enables Install", h.slice(0, 500));
   a.run('MeridianLabs.kit.busy("Installing. Termux and Debian come first.");');
   h = html();
   ok(/data-lbx="kit-install" disabled/.test(h) && /Termux and Debian come first/.test(h), "a running install disables the button and shows that text");
