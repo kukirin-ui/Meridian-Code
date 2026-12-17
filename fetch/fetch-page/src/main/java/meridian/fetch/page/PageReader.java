@@ -28,6 +28,9 @@ public final class PageReader {
 
     /** Test seam: callers may provide a local HTTP server and their own host predicate. Production uses pinned HTTPS. */
     static String read(String url, Predicate<String> hostOk) { return read(url, hostOk, false, null); }
+    static String read(String url, Predicate<String> hostOk, FetchCancellation cancellation) {
+        return read(url, hostOk, false, cancellation);
+    }
 
     private static String read(String url, Predicate<String> hostOk, boolean pinned, FetchCancellation cancellation) {
         if (url == null) return CANNOT;
