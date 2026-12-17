@@ -13,6 +13,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.view.ViewGroup;
+import android.util.Log;
 
 import com.meridian.core.care.Caretaker;
 import com.meridian.core.care.Maintenance;
