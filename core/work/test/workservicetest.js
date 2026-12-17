@@ -3,6 +3,7 @@ const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, "..", "..", "..");
 const src = fs.readFileSync(path.join(ROOT, "core/work/src/android/java/com/meridian/core/work/WorkService.java"), "utf8");
 const watch = fs.readFileSync(path.join(ROOT, "core/work/src/android/java/com/meridian/core/work/GameWatch.java"), "utf8");
+const termux = fs.readFileSync(path.join(ROOT, "core/work/src/android/java/com/meridian/core/work/TermuxRunner.java"), "utf8");
 let fails = 0;
 const ok = (condition, name) => { console.log((condition ? "ok   " : "FAIL ") + name); if (!condition) fails++; };
 ok(/public synchronized int onStartCommand\(Intent in, int flags, int startId\)/.test(src),
@@ -31,7 +32,7 @@ ok(/resumeAfterRestore = true/.test(watch) && /state\(false, saved, true\)/.test
    /state\(true, "", false\)/.test(watch),
   "a failed game transition pauses the watcher, restores its owner snapshot, then resumes polling");
 ok(/modelsMoved \|\| TermuxRunner\.installed\(s\)/.test(watch) &&
-   /static boolean installed\(Context c\)/.test(R("core/work/src/android/java/com/meridian/core/work/TermuxRunner.java")),
+   /static boolean installed\(Context c\)/.test(termux),
   "legacy snapshots can restore Termux model posture after Core process restart");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
