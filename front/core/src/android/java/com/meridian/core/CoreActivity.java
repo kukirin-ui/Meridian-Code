@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import com.meridian.core.care.Caretaker;
 import com.meridian.core.care.Maintenance;
 import com.meridian.core.learn.LearnExport;
+import com.meridian.core.mirror.MirrorApi;
 import com.meridian.core.mem.MemoryGovernor;
 import com.meridian.core.setup.MeridianSetup;
 import com.meridian.core.survival.Survival;
@@ -334,6 +335,7 @@ public class CoreActivity extends Activity {
                     return o.toString();
                 }
                 /* the one pack every app reads (library/pack). The page's browser is meridian-knowledge.js, the same one Chat uses. */
+                case "mirror.index": return MirrorApi.index();
                 case "knowledge.pack": return MirrorApi.section("pack");
                 /* the engineering playbooks Parallel keeps in the Mind (kind skill, pb-), and the owner's check: Parallel runs the drills */
                 case "playbooks.state": {
