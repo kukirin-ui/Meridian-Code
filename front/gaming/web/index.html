@@ -1370,14 +1370,18 @@ function homePage() {
   html += gaugeHtml("NET", dial.pct, t("network"), dial.text);
   html += '</div>';
   html += '<div class="healthpill' + (bad ? " bad" : "") + '" id="healthtext">' + (bad ? t("systemStrained") : t("systemOptimal")) + '</div>';
-  const gauges = [gaugeHtml("CPU", cpu == null ? "—" : cpu, t("cpu"))];
-  if (gpuN != null) gauges.push(gaugeHtml("GPU", gpuN, t("gpu")));
-  if (memPctN != null) gauges.push(gaugeHtml("MEM", memPctN, t("ram")));
-  if (s.battery >= 0) gauges.push(gaugeHtml("BAT", s.battery, t("battery")));
+  /* Keep placeholders mounted so a field can become live without navigating away and back. */
+  const gauges = [
+    gaugeHtml("CPU", cpu == null ? "—" : cpu, t("cpu")),
+    gaugeHtml("GPU", gpuN == null ? "—" : gpuN, t("gpu")),
+    gaugeHtml("MEM", memPctN == null ? "—" : memPctN, t("ram")),
+    gaugeHtml("BAT", s.battery >= 0 ? s.battery : "—", t("battery"))
+  ];
   html += '<div class="gaugerow" style="grid-template-columns:repeat(' + gauges.length + ',minmax(0,1fr))">' + gauges.join("") + '</div></article>';
-  const leads = [];
-  if (s.tempKnown) leads.push('<div>' + gi("HEAT") + '<p><b data-k="LeadHeat">' + Number(s.temp || 0).toFixed(1) + '°</b><span>' + esc(t("heat")) + '</span></p></div>');
-  if (s.voltage) leads.push('<div>' + gi("VOLT") + '<p><b data-k="LeadVolt">' + Number(s.voltage).toFixed(2) + ' V</b><span>' + esc(t("voltage")) + '</span></p></div>');
+  const leads = [
+    '<div>' + gi("HEAT") + '<p><b data-k="LeadHeat">' + (s.tempKnown ? Number(s.temp || 0).toFixed(1) + '°' : '—') + '</b><span>' + esc(t("heat")) + '</span></p></div>',
+    '<div>' + gi("VOLT") + '<p><b data-k="LeadVolt">' + (s.voltage ? Number(s.voltage).toFixed(2) + ' V' : '—') + '</b><span>' + esc(t("voltage")) + '</span></p></div>'
+  ];
   leads.push('<div>' + gi("LAYERS") + '<p><b data-k="LeadRAM">' + esc(gb(p.memFree)) + '</b><span>' + esc(t("ramFree")) + '</span></p></div>');
   html += '<div class="leads" style="grid-template-columns:repeat(' + leads.length + ',minmax(0,1fr))">' + leads.join("") + '</div>';
   const v = virtPool(p);
@@ -1402,14 +1406,19 @@ const hist = [];
 const ghist = [];
 let held = false;
 function pushCpu(p) {
-  const cores = p.coresLive || [];
+  const cores = Array.isArray(p.coresLive) ? p.coresLive : [];
   let sum = 0, n = 0;
-  cores.forEach(function (c) { if (c.mhz) { sum += Number(c.mhz) || 0; n++; } });
-  hist.push(n ? Math.round(sum / n) : 0);
+  cores.forEach(function (c) { const mhz = Number(c && c.mhz); if (Number.isFinite(mhz) && mhz > 0) { sum += mhz; n++; } });
+  /* Unknown clocks are not zero-clock samples. Keep the last measured history intact. */
+  if (!n) return;
+  hist.push(Math.round(sum / n));
   if (hist.length > 32) hist.shift();
 }
 function pushGpu(p) {
-  ghist.push(p.gpuLoad >= 0 ? Number(p.gpuLoad) : 0);
+  const load = Number(p && p.gpuLoad);
+  /* A missing vendor counter is not a 0% GPU load. */
+  if (!Number.isFinite(load) || load < 0) return;
+  ghist.push(Math.max(0, Math.min(100, load)));
   if (ghist.length > 32) ghist.shift();
 }
 function sparkPath(series, h) {
@@ -1536,17 +1545,31 @@ function paintHardware() {
   const p = live();
   const grid = document.querySelector("[data-k='CPU-C']");
   if (grid) {
-    const cores = p.coresLive || [];
+    const cores = Array.isArray(p.coresLive) ? p.coresLive : [];
     if (cores.length) {
       grid.innerHTML = cores.map(function (c) {
         return '<div class="core"><span>CPU' + c.id + '</span><b>' + c.mhz + '</b></div>';
       }).join("");
-    }
+    } else grid.textContent = "Clock data unavailable.";
   }
-  const clock = document.querySelector("[data-k='H-GPU']");
-  const load = document.querySelector("[data-k='H-LOAD']");
-  if (clock && p.gpuHz > 0) clock.textContent = p.gpuHz + " MHz";
-  if (load && p.gpuLoad >= 0) load.textContent = p.gpuLoad + "%";
+  const setText = function (key, value) { const el = document.querySelector("[data-k='" + key + "']"); if (el) el.textContent = value; };
+  setText("H-GPU", p.gpuHz > 0 ? p.gpuHz + " MHz" : "—");
+  const gk = window.G4 && G4.tele && G4.tele.last && G4.tele.last.clk && G4.tele.last.clk.gpu;
+  setText("H-GPULIM", gk && gk.limit ? gk.limit + " MHz" + (gk.hw ? " of " + gk.hw + " MHz" : "") : "—");
+  setText("H-LOAD", Number.isFinite(Number(p.gpuLoad)) && Number(p.gpuLoad) >= 0 ? p.gpuLoad + "%" : "—");
+  const memoryKnown = Number(p.memTotal) > 0;
+  setText("H-CORES", p.cores ? String(p.cores) : String((p.coresLive || []).length || "—"));
+  setText("H-GOV", (p.clocks && p.clocks[0] && p.clocks[0].gov) || "—");
+  setText("H-LOAD1", p.load1 || "—");
+  setText("H-MEMTOTAL", memoryKnown ? gb(p.memTotal) : "—");
+  setText("H-MEMAVAIL", memoryKnown ? gb(p.memFree) : "—");
+  setText("H-MEMCACHED", memoryKnown ? gb(p.memCached) : "—");
+  setText("H-MEMRAW", memoryKnown ? gb(p.memRaw) : "—");
+  setText("H-SWAP", p.swapTotal > 0 ? gb(p.swapFree) + " free of " + gb(p.swapTotal) : "—");
+  const ratio = p.zramOrig > 0 && p.zramComp > 0 ? (p.zramOrig / p.zramComp).toFixed(1) + "×" : "";
+  setText("H-ZRAM", p.zramTotal > 0 ? gb(p.zramOrig) + " of " + gb(p.zramTotal) + (ratio ? " · " + ratio : "") : "No ZRAM data reported.");
+  setText("H-DISKTOTAL", p.diskTotal > 0 ? gb(p.diskTotal) : "—");
+  setText("H-DISKFREE", p.diskTotal > 0 ? gb(p.diskFree) : "—");
 }
 function paintBattery() {
   if (document.hidden || view !== "battery") return;
@@ -1554,12 +1577,19 @@ function paintBattery() {
   const pct = document.querySelector("[data-k='BatPct']");
   if (pct) pct.textContent = s.battery >= 0 ? s.battery + "%" : "—";
   const temp = document.querySelector("[data-k='BatTemp']");
-  if (temp) {
-    if (s.tempKnown) temp.textContent = Number(s.temp || 0).toFixed(1) + "°C";
-    else temp.remove();
-  }
+  if (temp) temp.textContent = s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "—";
+  const therm = document.querySelector("[data-k='BatTherm']");
+  if (therm) therm.textContent = s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "—";
+  const heat = document.querySelector("[data-k='BatHeatStatus']");
+  if (heat) heat.textContent = heatLabel(s);
   const state = document.querySelector("[data-k='BatState']");
   if (state) state.textContent = s.state || "Battery";
+  const voltage = document.querySelector("[data-k='BatVoltage']");
+  if (voltage) voltage.textContent = s.voltage > 0 ? Number(s.voltage).toFixed(3) + " V" : "—";
+  const current = document.querySelector("[data-k='BatCurrent']");
+  if (current) current.textContent = s.currentMa != null && Number.isFinite(Number(s.currentMa)) ? s.currentMa + " mA" : "—";
+  const charge = document.querySelector("[data-k='BatCharge']");
+  if (charge) charge.textContent = s.chargeMah != null && Number.isFinite(Number(s.chargeMah)) ? s.chargeMah + " mAh" : "—";
   if (document.getElementById("batwin")) paintBatGraphic(s);
 }
 function paintGraph() {
@@ -1615,9 +1645,9 @@ function hardwarePage() {
     + row("Hardware", hw(p.hardware))
     + row("Platform", hw(s.platform))
     + row("CPU", p.cpuinfo)
-    + row("Cores", p.cores ? String(p.cores) : String((p.coresLive || []).length || ""))
-    + row("Governor", (p.clocks && p.clocks[0] && p.clocks[0].gov) || "")
-    + row("Load", p.load1 || "")
+    + twLive("Cores", "", liveSpan("H-CORES", p.cores ? String(p.cores) : String((p.coresLive || []).length || "—")))
+    + twLive("Governor", "", liveSpan("H-GOV", (p.clocks && p.clocks[0] && p.clocks[0].gov) || "—"))
+    + twLive("Load", "", liveSpan("H-LOAD1", p.load1 || "—"))
     + twLive("Temperatures", "Meridian Core", liveSpan("H-TEMP", tlmLine()))
     + coreGrid(p)
     + (window.MeridianTW ? MeridianTW.acts(share) : share);
@@ -1629,24 +1659,28 @@ function hardwarePage() {
   if (vendor && !sameText(vendor, maker) && !/^samsung/i.test(vendor)) gpu += row("Vendor", vendor);
   const vulkan = hw(p.vulkan);
   if (vulkan && !sameText(vulkan, renderer)) gpu += row("Vulkan", vulkan);
-  if (p.gpuHz > 0) gpu += twLive("Clock now", "", liveSpan("H-GPU", p.gpuHz + " MHz"));
+  gpu += twLive("Clock now", "", liveSpan("H-GPU", p.gpuHz > 0 ? p.gpuHz + " MHz" : "—"));
   const gk = window.G4 && G4.tele && G4.tele.last && G4.tele.last.clk && G4.tele.last.clk.gpu;
-  if (gk) gpu += twLive("Limit", "", liveSpan("H-GPULIM", gk.limit ? gk.limit + " MHz" + (gk.hw ? " of " + gk.hw + " MHz" : "") : "not readable"));
-  if (p.gpuLoad >= 0) gpu += twLive("Load", "", liveSpan("H-LOAD", p.gpuLoad + "%"));
+  gpu += twLive("Limit", "", liveSpan("H-GPULIM", gk && gk.limit ? gk.limit + " MHz" + (gk.hw ? " of " + gk.hw + " MHz" : "") : "—"));
+  const gpuLoadKnown = Number.isFinite(Number(p.gpuLoad)) && Number(p.gpuLoad) >= 0;
+  gpu += twLive("Load", "", liveSpan("H-LOAD", gpuLoadKnown ? p.gpuLoad + "%" : "—"));
   const display = row("Resolution", s.width && s.height ? s.width + " × " + s.height : "")
     + row("Refresh", s.hz ? s.hz + " Hz" : "")
     + row("Density", s.dpi ? s.dpi + " dpi" : "");
-  const memory = row("RAM", gb(p.memTotal))
+  const memoryKnown = Number(p.memTotal) > 0;
+  const memory = twLive("RAM", "", liveSpan("H-MEMTOTAL", memoryKnown ? gb(p.memTotal) : "—"))
     + row("Type", hw(p.ramType))
-    + row("Available", gb(p.memFree))
-    + row("Cached", gb(p.memCached))
-    + row("Free", gb(p.memRaw))
-    + row("Virtual", p.swapTotal ? gb(p.swapFree) + " free of " + gb(p.swapTotal) : "");
+    + twLive("Available", "", liveSpan("H-MEMAVAIL", memoryKnown ? gb(p.memFree) : "—"))
+    + twLive("Cached", "", liveSpan("H-MEMCACHED", memoryKnown ? gb(p.memCached) : "—"))
+    + twLive("Free", "", liveSpan("H-MEMRAW", memoryKnown ? gb(p.memRaw) : "—"))
+    + twLive("Virtual", "", liveSpan("H-SWAP", p.swapTotal > 0 ? gb(p.swapFree) + " free of " + gb(p.swapTotal) : "—"));
   const ratio = p.zramOrig > 0 && p.zramComp > 0 ? (p.zramOrig / p.zramComp).toFixed(1) + "×" : "";
-  const zramLine = p.zramTotal ? gb(p.zramOrig) + " of " + gb(p.zramTotal) + (ratio ? " · " + ratio : "") : "No ZRAM reading on this phone.";
+  const zramLine = p.zramTotal > 0 ? gb(p.zramOrig) + " of " + gb(p.zramTotal) + (ratio ? " · " + ratio : "") : "No ZRAM data reported.";
   const copy = '<button class="tw-b" type="button" id="copymdreport">' + esc(t("copyMarkdown")) + '</button>';
-  const storage = row("Size", gb(p.diskTotal)) + row("Free", gb(p.diskFree)) + (p.ufs ? row("UFS", hw(p.ufs)) : "")
-    + row("ZRAM", zramLine) + (window.MeridianTW ? MeridianTW.acts(copy) : copy);
+  const storage = twLive("Size", "", liveSpan("H-DISKTOTAL", p.diskTotal > 0 ? gb(p.diskTotal) : "—"))
+    + twLive("Free", "", liveSpan("H-DISKFREE", p.diskTotal > 0 ? gb(p.diskFree) : "—"))
+    + (p.ufs ? row("UFS", hw(p.ufs)) : "")
+    + twLive("ZRAM", "", liveSpan("H-ZRAM", zramLine)) + (window.MeridianTW ? MeridianTW.acts(copy) : copy);
   const adv = advCard(t("advHardwareG").replace("{tuning}", t("titleTuning")).replace("{killer}", t("titleKiller")), [["tuning", t("titleTuning")], ["killer", t("titleKiller")]]);
   return twPage(t("titleHardware"), [
     ["cpu", "Processor", cpu + adv],
@@ -1661,13 +1695,13 @@ function batteryPage() {
   const adv = advCard(t("advBatteryG").replace("{tuning}", t("titleTuning")), [["tuning", t("titleTuning")]]);
   const charge = '<p class="tw-note" data-k="BatState">' + esc(s.state || "Battery") + '</p>'
     + '<b class="batpct" data-k="BatPct">' + (s.battery >= 0 ? s.battery + "%" : "—") + '</b>'
-    + (s.tempKnown ? '<p class="tw-note" data-k="BatTemp">' + Number(s.temp || 0).toFixed(1) + "°C</p>" : "")
+    + '<p class="tw-note" data-k="BatTemp">' + (s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "—") + '</p>'
     + batGraphic(s)
-    + row("Voltage", s.voltage ? Number(s.voltage).toFixed(3) + " V" : "")
-    + row("Current", s.currentMa ? s.currentMa + " mA" : "")
-    + row("Charge", s.chargeMah ? s.chargeMah + " mAh" : "");
-  const therm = row("Battery temperature", s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "")
-    + (window.MeridianTW ? MeridianTW.row("Status", heatLabel(s), '<i class="linkdot ' + heatTone(s) + '" aria-hidden="true"></i>') : "");
+    + twLive("Voltage", "", liveSpan("BatVoltage", s.voltage > 0 ? Number(s.voltage).toFixed(3) + " V" : "—"))
+    + twLive("Current", "", liveSpan("BatCurrent", s.currentMa != null && Number.isFinite(Number(s.currentMa)) ? s.currentMa + " mA" : "—"))
+    + twLive("Charge", "", liveSpan("BatCharge", s.chargeMah != null && Number.isFinite(Number(s.chargeMah)) ? s.chargeMah + " mAh" : "—"));
+  const therm = row("Battery temperature", liveSpan("BatTherm", s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "—"))
+    + twLive("Status", "", liveSpan("BatHeatStatus", heatLabel(s)));
   return twPage(t("titleBattery"), [["charge", "Charge", charge + adv], ["heat", "Thermals", therm + adv]]);
 }
 // Android thermal status (PowerManager): 0 none, 1 light, 2 moderate, 3 severe and above. Falls back to battery temperature.
@@ -2708,15 +2742,49 @@ function settingsPage() {
 // --- Game profiles (E) and Benchmark (F) ---
 const GP_KEY = "g-profiles";
 const BENCH_KEY = "g-bench";
-function gpLoad() {
+const GP_CORE_MIGRATED = "g-profile-core-migrated";
+function gpLocalLoad() {
+  /* Standalone: prefer the WebView copy written by the last successful UI edit, then Android prefs. */
   try {
-    if (typeof MeridianPhone !== "undefined" && MeridianPhone.profilesLoad) {
-      const raw = MeridianPhone.profilesLoad();
-      const a = JSON.parse(raw || "[]");
+    const local = localStorage.getItem(GP_KEY);
+    if (local != null) {
+      const a = JSON.parse(local);
       if (Array.isArray(a)) return a;
     }
   } catch (e) {}
-  try { return JSON.parse(localStorage.getItem(GP_KEY) || "[]"); } catch (e) { return []; }
+  try {
+    if (typeof MeridianPhone !== "undefined" && MeridianPhone.profilesLoad) {
+      const a = JSON.parse(MeridianPhone.profilesLoad() || "[]");
+      if (Array.isArray(a)) return a;
+    }
+  } catch (e) {}
+  return [];
+}
+function gpLoad() {
+  /* Core owns the shared profile port while its WorkService is available. */
+  if (gpCore() && window.MeridianBus) {
+    try {
+      const shared = MeridianBus.read("prm.games");
+      if (shared && Array.isArray(shared.data)) {
+        let migrated = false;
+        try { migrated = localStorage.getItem(GP_CORE_MIGRATED) === "1"; } catch (e) {}
+        if (!migrated) {
+          const legacy = gpLocalLoad();
+          if (!shared.data.length && legacy.length) {
+            /* First Core connection: preserve profiles made before the shared port existed. */
+            if (gpPublish(legacy)) {
+              try { localStorage.setItem(GP_CORE_MIGRATED, "1"); } catch (e) {}
+              return legacy;
+            }
+            return legacy; // keep the legacy list visible and retry the sync next time
+          }
+          try { localStorage.setItem(GP_CORE_MIGRATED, "1"); } catch (e) {}
+        }
+        return shared.data;
+      }
+    } catch (e) {}
+  }
+  return gpLocalLoad();
 }
 /* 2.5.0: with Meridian Core installed, Core watches the game profiles (MeridianWork watch): the profiles are in Core's shared data
    (gaming/profiles), Core applies one when its game comes to the front and puts the settings back when it leaves, with Gaming
