@@ -49,7 +49,7 @@ ok(/function restoreNav\(s\) \{[\s\S]*?paintTlm\(\);/.test(gamingPage), "Gaming 
 ok(!/setInterval\(paintTlm/.test(gamingPage), "Gaming does not poll just to detect screen navigation");
 const gamingHelper = R("front/gaming/web/gaming-helper.js");
 ok(/var active = !D\.hidden && !!D\.getElementById\("gh"\) && GH\.sub === "home"/.test(gamingHelper), "Smart gaming subscribes only while its live home panel is visible");
-ok(/document\\.addEventListener\\("visibilitychange", function \\(\\) \\{\\s*if \\(D\\.hidden\\) releaseTelemetry\\(\\);\\s*else if \\(D\\.getElementById\\("gh"\\)\\) bind\\(\\);\\s*\\}\\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
+ok(/document\.addEventListener\("visibilitychange", function \(\) \{\s*if \(D\.hidden\) releaseTelemetry\(\);\s*else if \(D\.getElementById\("gh"\)\) bind\(\);\s*\}\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
 ok(/bench\.last = null/.test(gamingPage) && /bench\._nativeExtra = null; \/\//.test(gamingPage), "a new benchmark clears stale results and per-run native metadata");
 ok(/getShaderParameter\(vs, gl\.COMPILE_STATUS\)/.test(gamingPage) && /getShaderParameter\(fs, gl\.COMPILE_STATUS\)/.test(gamingPage), "WebGL benchmark rejects vertex and fragment shader compilation failures");
 ok(/getProgramParameter\(prog, gl\.LINK_STATUS\)/.test(gamingPage), "WebGL benchmark rejects program link failures");
