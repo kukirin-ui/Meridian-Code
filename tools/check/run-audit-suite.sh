@@ -13,7 +13,7 @@ exec bash "$RUNNER" \
   "for f in tools/check/run-and-publish-report.sh tools/check/test-run-and-publish-report.sh tools/check/run-audit-suite.sh; do bash -n \"\$f\" || exit; done" \
   "bash tools/check/test-run-and-publish-report.sh" \
   "git diff --check" \
-  "gradle :hardware:profiles:test :core:work:test" \
+  "gradle :hardware:profiles:test :core:work:test --rerun-tasks" \
   "node tools/check/test_stations.js front/gaming" \
   "node tools/check/test_stations.js core/work" \
-  "node tools/check/pageload.js"
+  "node tools/check/pageload.js gaming --check"
