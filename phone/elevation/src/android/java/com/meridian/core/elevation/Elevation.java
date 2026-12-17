@@ -417,7 +417,7 @@ public final class Elevation {
         if (meridian.phone.elevation.Ops.typed(op)) {
             return invoke(caller, "op", op, () -> {   /* typed helper requests, no command (Ops.kernel) */
                 try {
-                    meridian.phone.elevation.Ops.Answer a = meridian.phone.elevation.Ops.kernel(op, args, kernel, originals());
+                    meridian.phone.elevation.Ops.Answer a = meridian.phone.elevation.Ops.kernel(op, args, caller, kernel, originals());
                     return new ElevationResult(a.exit, a.out, a.err);
                 } catch (meridian.phone.elevation.Ops.Rejected no) { return new ElevationResult(2, "", no.getMessage()); }
             });
