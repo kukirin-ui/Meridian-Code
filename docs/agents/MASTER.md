@@ -1,195 +1,666 @@
-# MASTER.md: how to work on Meridian
+# MERIDIAN MASTER — complete product, architecture, implementation and operating guide
 
-Read this whole file before you touch anything. It is written for any coding agent (ChatGPT, Codex or another), including one that forgets everything between sessions. When this file and your habits disagree, this file wins. When this file and a station's own `CONTEXT.md` or `RULES.md` disagree, stop and report it instead of guessing.
+> **Purpose:** This is the top-level map and operating contract for the complete Meridian project. It describes the product as a whole, the five Android applications, shared capability domains, the repository, major systems already present, their ownership boundaries, development and verification rules, and the work still requiring evidence. It is not a substitute for station-level specifications: the owning station's `CONTEXT.md`, `RULES.md`, `station.json` and tests remain authoritative for implementation details.
 
-Owner: Alen Požun (@termuxSolutions, Zagreb). He builds and tests mostly on his phone, in Termux. He writes Croatian, but replies to him are in English.
-Repo: `kukirin-ui/Meridian-Code`. Default and integration branch: **`integration-audited`** (not `main`; see `docs/GIT_BRANCH_POLICY.md`).
-Old code: Clean-Meridian (`5cc46d73`) is a source of facts (measured numbers, flag names), never of behaviour to copy.
-
----
-
-## 0. The five laws (the short version)
-
-1. **Finish, don't pile up.** Do not make 100 commits and then leave them unmerged. Every piece of work ends as one focused PR, verified, merged into `integration-audited`, with the branch state recorded. Work that is not merged does not exist.
-2. **Overwrite, don't stack.** A wrong function is replaced in its owner station. Never keep old and new code side by side, never patch around, never add a second copy.
-3. **One owner per function.** Reuse what exists. Before writing anything, search the repo for it.
-4. **No claim without proof.** Report exact commit SHA, exact command, exit code. Say NOT RUN where you could not run something. Static checks are not device success.
-5. **Never leak.** No keys, tokens or passwords in git. Models (`*.gguf`, `.litertlm`) stay out of git.
+**Repository:** `kukirin-ui/Meridian-Code`  
+**Integration branch:** `integration-audited`  
+**Product:** Meridian Suite / Meridian Family  
+**Operating model:** one human owner and one coding partner (ChatGPT); no parallel agents or delegated agent teams.  
+**Primary development environment:** Android phone + Termux; offline-first, local-first.  
+**Document rule:** distinguish product intent, source presence, test evidence, successful APK build, and physical-device validation. They are five different things.
 
 ---
 
-## 1. What Meridian is
+# 1. What Meridian is
 
-Meridian is a suite of five Android apps that run local AI on the phone and use one shared, centrally orchestrated capability system. The suite has one logical Engine capability, not five app-specific engines. Core coordinates the system; the Engine area owns model execution and routing; Phone owns device and Termux execution.
+Meridian is a modular, Android-first, offline-first AI workstation and device-control suite. It turns an Android phone into a local development, AI, research, diagnostics, knowledge and gaming environment. It is composed of five independently launchable Android applications that become one coordinated family when connected:
 
-| App | Role |
+1. **Meridian Core** — central system control, composition, policy, shared state, setup, knowledge, trust, health and arbitration.
+2. **Meridian Chat** — local AI conversation, model interaction, rooms, history, attachments, tools and the shared family interaction surface.
+3. **Meridian Gaming** — gaming dashboard, device/performance controls, profiles, telemetry, benchmarks and game-focused tools.
+4. **Meridian Parallel** — mobile developer workbench: Console, Files, Planner, Fixer, Debugger, Labs, Coder, Sandbox and Media workspaces.
+5. **Meridian NullCloud** — local/private research studio: source fetching, PDF and page extraction, caching, citations and knowledge workflows.
+
+The suite is not five copies of the same application and not five competing AI engines. Each app has its own user experience and declared dependency closure. Shared capabilities have one authoritative owner and are exposed through explicit contracts. Core composes and arbitrates the family; it does not absorb every implementation into one monolith.
+
+## 1.1 Product principles
+
+- **Local-first and offline-capable:** core workflows should remain useful without a cloud account or remote AI service. Network-facing features are explicit capabilities, not hidden requirements for local work.
+- **Phone as workstation:** Android provides the UI, permissions, lifecycle and device integration; Termux hosts appropriate long-running Linux tools and local processes.
+- **One capability, one owner:** one implementation per shared responsibility, consumed through contracts.
+- **Composable stations:** small, documented vertical slices are assembled into apps through declared dependencies.
+- **Independent apps, connected family:** each APK remains separately launchable; connected apps share Core services, data, model routing and policy.
+- **Evidence over claims:** a station marked built is not automatically proven on a physical phone.
+- **Safe and inspectable actions:** diagnostics can inspect; modifications require explicit approval and traceable evidence.
+- **No silent cloud dependency:** local data and models remain local unless the user deliberately invokes a network capability.
+
+## 1.2 What Meridian is not
+
+- It is not a cloud-only chatbot.
+- It is not five separate model runtimes selected independently by five apps.
+- It is not one giant Core module containing all code.
+- It is not an autonomous repair tool that silently executes arbitrary commands.
+- It is not proven complete merely because the repository compiles or static checks pass.
+
+---
+
+# 2. The five applications
+
+## 2.1 Meridian Core — the system control plane
+
+**Source:** `front/core/` plus Core-owned services in `core/` and the shared domains Core composes.
+
+Core is the suite's privileged Android application and composition root. The current launcher is `com.meridian.core.CoreActivity`; the Application/composition root is `com.meridian.core.CoreApp`. Core is not the same Activity as the four family apps that use `front/shell`.
+
+Core brings together shared services and exposes controlled routes to the family. It coordinates system state, setup, health, maintenance, privilege, trust, model-port operations, device services, knowledge, voice and other family capabilities through their actual owners.
+
+The current Core page is a UEFI-inspired setup/control environment:
+- EZ Mode and Advanced Mode;
+- Main: overview, look and about;
+- Device: platform and monitor;
+- Models: model ports and boot/runtime state;
+- Health: health and survival;
+- Knowledge;
+- Apps / family roster;
+- Theme and Theme Studio;
+- Voice / Aurora;
+- System: Termux, setup, upkeep, learning, network and security;
+- Save & Exit for staged settings and publication.
+
+The Core page has asynchronous lanes for long operations. Long work is submitted through `MeridianCore.start`; synchronous `call()` rejects operations classified as long-running. Bounded queues and explicit busy/retry results protect the WebView caller thread. Core's bridge and executors must respect Activity lifecycle and shut down on destruction.
+
+Core-owned areas include:
+- `core/constitution`: policy/rules, proof proposals and verification;
+- `core/ledger`: trust decisions and hash-chain ledger;
+- `core/reasoner`: model-free diagnosis and next-check selection;
+- `core/secrets`: secret handling, scanning rules and backup allow-list;
+- `core/settings`: validated family settings;
+- `core/work`: shared work service, Termux job execution, model wake/routing composition, task leases and related orchestration.
+- `front/core`: Core app, CoreApp composition root, CoreActivity bridge and UEFI page.
+
+`core/hub` is marked merged/migration evidence, not a second runtime hub. Read `core/CONTEXT.md` and `front/core/CONTEXT.md` before changing Core.
+
+## 2.2 Meridian Chat — local AI and family interaction
+
+**Source:** `front/chat/`, `front/chat-kit/`, shared shell and the stations that own its services.
+
+Chat is the primary conversation experience for local models. Its product surface includes:
+- conversations, rooms, history and turn lifecycle;
+- local model selection through shared routing (never direct port selection by page code);
+- attachments and Android share intents for text, images and files;
+- model status, port windows, speed/fit information and tuning UI;
+- knowledge and learned-card workflows;
+- tool/action integration and research hand-off;
+- voice-related family integration;
+- shared family status and Core connectivity;
+- local storage and conversation rendering.
+
+The old monolithic Chat JavaScript was split into station-owned files and assembled through `front/chat/web/assets.json`. Keep each web asset in its owner; do not reintroduce a giant duplicate `chat.js`. The Android family shell owns Activity lifecycle and common bridges; Chat contributes its own ShellApp/bridge and page.
+
+Chat asks Core/shared owners for model route, fit, memory, speed, port state and work. It does not choose a port, start a llama-server independently, or duplicate the Engine router. When Core is unavailable, behavior must follow the explicit documented fallback contract; never silently introduce a competing runtime.
+
+Read `front/chat/CONTEXT.md`, `front/chat-kit/CONTEXT.md`, `engine/CONTEXT.md`, `agent/turn/CONTEXT.md` and the relevant owner station docs before changing Chat.
+
+## 2.3 Meridian Gaming — gaming, device and performance
+
+**Source:** `front/gaming/` plus `hardware/`, `phone/` and shared shell services.
+
+Gaming is the gaming-focused control and monitoring experience:
+- Home and gaming dashboard;
+- Hardware and System views;
+- Battery and device status;
+- game discovery/profile management;
+- Smart Gaming and performance posture;
+- benchmarks and speed tests;
+- game bubble / overlay;
+- network status and speed;
+- support, tools and settings;
+- security-related device controls where permitted.
+
+Ownership is deliberately split:
+- Gaming owns its app UI, GamingShell/GamingPhone/GameScan and app-specific profile behavior.
+- `hardware/` owns shared hardware readers, measurements, battery, system facts, game bubble, profiles, CPU clusters and memory/performance capabilities.
+- `phone/` owns device actions and Android/Termux access.
+- Core's GameWatch/profile owner takes precedence when connected; Gaming must not run a competing watcher.
+- Display refresh rate is not measured game FPS. A requested FPS cap is not a measured live FPS value. SurfaceFlinger-derived readings require the correct privileged path and device validation.
+
+Read `front/gaming/CONTEXT.md` and the exact hardware/phone owner docs. Do not copy shared telemetry or profile logic into Gaming.
+
+## 2.4 Meridian Parallel — mobile developer workbench
+
+**Source:** `front/parallel/` and the shared developer capabilities it composes.
+
+Parallel is the IDE/workbench application for developing and maintaining software directly on Android. Its product workspaces include:
+- Console and Termux command workflow;
+- Files and project navigation;
+- Planner and sequential plans;
+- Fixer diagnosis and repair review;
+- Debugger / trace-debug;
+- Labs and Android test workflows;
+- Coder / project coding workflows;
+- Sandbox and reproduction;
+- Recipes and reusable verified fixes;
+- Media workspace;
+- phone/device controls and diagnostics.
+
+Parallel is the main UI consumer of Fixer and Lab, but it does not own their shared implementations. Its page delegates:
+- diagnosis/repair to `fixer/*`;
+- code generation and constrained repair proposals to `fixer/code` and related stations;
+- reproduction and recipes to `fixer/repro` and recipe owners;
+- debugger behavior to `fixer/trace-debug`;
+- Android testing to `lab/android` and `lab/lab`;
+- media to `media/stage`;
+- project coding orchestration to `agent/coder`;
+- Termux and device actions to Phone/Core owners.
+
+Parallel's owner-scoped Termux fallback is not a second global scheduler. Core-backed long jobs use shared `MeridianJobs`; fallback jobs require a validated owner key and generation so stale UI cannot cancel another station's job. Destructive or project-modifying commands require explicit confirmation.
+
+Read `front/parallel/CONTEXT.md` and all relevant owner station docs.
+
+## 2.5 Meridian NullCloud — research and local knowledge studio
+
+**Source:** `front/nullcloud/`, `fetch/`, `cloud/`, `library/` and shared shell.
+
+NullCloud is the local/private research workspace. The name does not mean that every workflow requires a cloud service. Its capabilities include:
+- research Studio and source organization;
+- URL/page fetching;
+- PDF extraction;
+- download and cache handling;
+- source/citation presentation;
+- passing extracted material into the shared knowledge workflows;
+- receiving Android share intents;
+- family/model-assisted research where available.
+
+Ownership:
+- NullCloud owns its page and NullCloud-specific bridge/adapters (`NullShell`, `NullPhone`, `NcBridge`, `NcFamily`).
+- `fetch/fetch-page`, `fetch/pdf`, `fetch/download`, `fetch/cache` and `fetch/studio` own retrieval/extraction/cache/studio behavior.
+- `cloud/*` owns provider/network adapters and completion integration.
+- `library/*` owns knowledge persistence, indexing and retrieval.
+- `kernel/tasks` owns the bounded shared background task pool where declared.
+- The retired old token/server/request API must not be restored.
+
+Read `front/nullcloud/CONTEXT.md`, `fetch/` and `cloud/` owner docs.
+
+---
+
+# 3. Shared system architecture
+
+## 3.1 The three distinct system responsibility domains
+
+These domains cooperate; they are not competing engines and must not be collapsed into one monolith.
+
+### Core — composition, authority and arbitration
+Core owns the composition root and Core services. It brings the system together, publishes shared APIs, coordinates jobs and policy, and is the authoritative control plane for shared family operations. Core is the only composition root that knows all Core parts and joins them.
+
+### Engine — model execution and routing
+`engine/` owns the model lifecycle and execution control: model fit/memory, GGUF reading, adapters, model catalog/store, per-port presets, starting/stopping, residency, health, router, speed prediction and benchmarking. It coordinates the logical model runtime for the suite. The actual llama.cpp project remains upstream; Meridian owns its integration, build configuration, process lifecycle and contracts.
+
+### Phone — Android device and Termux execution
+`phone/` owns device-facing execution: Android/Termux bridges, job runners, device actions, files, network switching and privileged/elevation integration. It is the boundary between Meridian's higher-level capabilities and the Android/Termux device.
+
+**Rule:** Core composes and arbitrates; Engine runs/routes models; Phone executes device/Termux work. A call may cross these domains through declared contracts, but implementation ownership stays with the correct domain.
+
+## 3.2 Kernel — the shared foundation
+
+`kernel/` contains portable primitives used by the rest of the system, not app-specific business logic. It includes:
+- JSON and database interfaces;
+- trust and proof primitives;
+- bandit / Thompson sampling;
+- EWMA/CUSUM-style change detection;
+- text normalization, PATH abstraction, BM25, TF-IDF cosine and SimHash primitives;
+- task scheduling primitives;
+- health/care state and rhythm;
+- page capability hand-off and compatibility contracts;
+- anti-unification and shared JSON/text helpers.
+
+Kernel is the lowest layer. It must not depend on app/front-end or higher-level domain implementations.
+
+## 3.3 Library and Knowledge Tree
+
+`library/` owns Meridian's shared knowledge and learning data:
+- the knowledge pack and card representation;
+- Mind database and persistence;
+- search/index/retrieval;
+- card packing and model context;
+- learned cards and learning export;
+- card outcomes, episodes and links;
+- duplicate detection, merge and refresh workflows;
+- mirror/synchronization-related knowledge structures;
+- fixes and reusable knowledge records.
+
+The repository documentation records a pack of 3,559 cards and a SameAsOld parity fixture of 1,347 questions, with parity checks across five model sizes. These are repository-recorded test/fixture facts, not a claim that every device workflow has been validated.
+
+The Knowledge Tree is a shared structured knowledge system, not a separate competing database in each app. Core composes access; Library owns the knowledge implementation; apps consume the published routes. The SQLite/FTS5 and ranking/index design must follow the current station implementation and tests rather than be reimplemented inside a page.
+
+## 3.4 Fixer — diagnosis and verified repair
+
+`fixer/` is a major cross-suite engineering subsystem (30 stations in the repository inventory). Its workflow is evidence-first and smallest-fix-first:
+
+1. Capture evidence: command, output, exit, device facts and redacted secrets.
+2. Parse error facts and fingerprints; understand the program/code slice.
+3. Localize likely fault using spectrum-based fault localization (Ochiai), diagnosis and structural methods.
+4. Rank causes and choose informative read-only checks.
+5. Build a minimal repair ladder.
+6. Generate constrained candidate edits where appropriate.
+7. Reproduce in a bounded Sandbox and verify.
+8. Promote only proven, guarded fixes into reusable recipes/knowledge.
+
+It includes evidence, error-facts, fingerprint, program, struct, code-slice, code, SBFL, localization, MBD, system model, hitting sets, IS/IS NOT, causes, checks, ladder, model repair/record, template repair/templates, families, delta debugging, reproduction, sandbox, recipes, trace-debug, autofeed, audit, flow and diagnostic tools.
+
+**Safety boundary:** read-only checks are guarded; write operations are separately reviewed/approved. A model proposal is not a successful fix. A candidate is not a recipe until the Sandbox and proof rules establish it. Nothing silently executes a repair.
+
+## 3.5 Hardware — phone capability and performance domain
+
+`hardware/` owns shared hardware/device capability readers and performance services, including:
+- battery and thermal readings;
+- CPU cluster and SoC profiles;
+- system/platform facts;
+- memory guard / memory governor;
+- task killer and app stopping;
+- benchmark support;
+- network speed/network readers;
+- game bubble and profile behavior.
+
+A hardware capability should be read once by its owner and exposed through the family contract. Do not add a second sensor reader in each app. Hardware-specific numbers, GPU paths and performance claims require device evidence.
+
+## 3.6 Bus and typed ports
+
+`bus/` owns family messaging and typed communication:
+- `bus/link`: shared family link;
+- `bus/organism`: shared organism/store model;
+- `bus/ports`: typed port registry/topology and generated bindings.
+
+The model port topology is data-driven from `ports/<port>/conf/port.json` and generated/validated tables. Apps must not hard-code or independently select ports. `engine/router` chooses a route based on role/topology/health/load; Core WorkService composes and exposes it.
+
+## 3.7 Care — health, maintenance and survival
+
+`care/` owns system care workflows:
+- health findings and self-checks;
+- pulse/state snapshots;
+- maintenance and upkeep;
+- supervisor/caretaker scheduling;
+- survival mode and guarded state transitions;
+- folder guard and related safety checks.
+
+Care is not a substitute for Android medical or emergency services. It is Meridian's software/device health and maintenance domain. Its policies and side effects must be explicit, bounded and tested.
+
+## 3.8 Voice and language
+
+- `voice/` owns voice capabilities, including Aurora and audio input/output workflow integration.
+- `lang/` owns translation/language support and its shared translation API.
+- Language/voice capabilities are composed by Core and consumed by app pages through declared routes; do not create per-app copies of the shared engine.
+
+## 3.9 Fetch, Cloud and Peer
+
+- `fetch/`: page fetching, PDF extraction, download handling, cache and Studio workflow.
+- `cloud/`: provider adapters and network-facing completion/platform integration. It is an optional external boundary, not a requirement for local-first functionality.
+- `peer/`: peer mesh/family device communication. A real peer connection must be verified on two physical devices; static source presence is not proof.
+
+## 3.10 Lab, Media, Agent, Update and Third-party integration
+
+- `lab/`: Android/device testing, lab workflows, runner and VM feasibility probes. Lab finds and reports failures; Fixer owns repair.
+- `media/`: shared media staging/processing capabilities consumed by Parallel and other apps.
+- `agent/`: bounded turn/action/coder/rescue orchestration. This is software in the product; it does **not** mean multiple autonomous coding agents are used to develop Meridian. Development is performed by the owner and one ChatGPT partner.
+- `update/`: setup/update packaging and install workflow, including Termux bundle.
+- `third/`: pinned third-party sources/libraries that Meridian integrates; preserve upstream license and provenance.
+- `native/`: Rust/native implementation workspace and build integration where present.
+- `tools/`: build, assembly, validation, generation, audit, release and test tooling.
+- `docs/`: architecture, inventory, ownership, audits, process and evidence.
+
+---
+
+# 4. Model runtime, ports and local AI
+
+## 4.1 Logical runtime
+
+There is one shared logical Engine capability for the family, not a separate runtime per APK. Each model process/port may have a separate build, preset and role, but the routing and lifecycle policies are centralized in Engine and composed through Core.
+
+The current repository documentation identifies these port roles (always verify the live port table before changing them):
+
+| Port | Role recorded in project documentation |
 |---|---|
-| **Core** | The central control and composition app. Its `CoreApp` is the suite's composition root for Core-owned services and shared APIs. It coordinates jobs and shared state, permissions, lifecycle and arbitration. It does not absorb the separate `engine/` or `phone/` ownership areas. |
-| **Chat** | Local chat with models, rooms, history, attachments, tools, web search. |
-| **Gaming** | Game-mode profiles, telemetry, benchmarks, performance. |
-| **Parallel** | Debugging, the Fixer, the Lab, Sandbox, Recipes. |
-| **NullCloud** | Private/offline cloud-like workspace, studio, citations. |
+| 8080 | Main model / primary seat |
+| 8081 | Secondary main model / fallback seat; also used by Fixer workflows |
+| 8082 | Small CPU model for formatting/judging tasks |
+| 8083 | Small GPU model |
+| 8084 | Embedding model / text-to-vector work |
+| 8085 | Reranker |
+| 8086 | Search index service; no llama preset |
+| 8087 | LiteRT-LM small model path (where configured) |
 
-The family shell in `front/shell` provides shared Android shell infrastructure, including `com.meridian.shell.MainActivity` for the apps that declare it. Core is the documented exception: its launcher is `com.meridian.core.CoreActivity`, with `com.meridian.core.CoreApp` as its Application/composition root. Do not claim that all five APKs launch through one identical Activity.
+The port table is authoritative; old port lists and historical handoffs may be stale. Do not add a port, alter its role, or copy a port number into an app without checking `ports/`, generated registry and tests.
 
-Rule of the suite: every app remains independently launchable (standalone). Connected, they form one suite with shared capability owners and one logical Engine. **Core is the central coordinator and composition root, not the owner of every implementation.** The `engine/` area owns model execution, model routing and model lifecycle; `phone/` owns device and Termux execution; other stations own their declared capabilities. Apps consume those capabilities through declared contracts and must not create competing copies.
+## 4.2 Engine responsibilities
 
-Heavy work runs in Termux where appropriate (scripts, llama.cpp servers, Python). Android Java/Kotlin components provide app lifecycle, permissioned bridges, services and UI integration; pages are JS/HTML in WebViews. Keep device execution in `phone/`, model execution/routing in `engine/`, and composition in Core. Do not move all work into Termux or Core merely to satisfy the phrase “one engine.”
+- GGUF metadata/reader and model compatibility;
+- model catalog and model store;
+- adapter management;
+- fit and memory estimates;
+- per-port build and presets;
+- start/stop scripts and process lifecycle;
+- residency and wake/sleep decisions;
+- router, breaker, fallback chain and health;
+- speed prediction and benchmark execution;
+- proven settings and tuning data.
+
+Model process start/stop and route selection are not page responsibilities. Core's WorkService executes the appropriate work and composes Engine routes into the public family API.
+
+## 4.3 Device and model facts
+
+The target hardware context discussed for development includes Samsung Galaxy S26 / Exynos 2600, Android, Termux, Vulkan/GPU acceleration and Android NDK r31. Treat this as a target/test environment, not proof that every GPU/driver/model path works. Actual hardware facts must come from the Phone/Hardware capability owner and physical measurements.
+
+GGUF quantization, KV cache type, GPU layers, context length, thread count, batch size, flash attention and adapter choices must be justified by model/device measurements. Never hard-code a tuning claim because it sounded plausible.
 
 ---
 
-## 2. Architecture rules (from `RULES.md`, binding)
+# 5. Android, shell, bridges and execution
 
-1. **One authoritative owner per capability**: the owning station contains the implementation and its private helpers. Callers, public contracts, adapters, generated bindings and tests may exist elsewhere, but they must not become competing implementations.
-2. **Stations communicate through declared dependencies and public contracts.** In this repository, Java station dependencies are declared in `station.json` under `after`; page dependencies use `web_after`. The public API/contract must be documented and tested. A station must not reach into another station's private folder or implementation.
-3. **Kernel = framework**: JSON, files, running a command, text. Basics only, no app logic.
-4. **Stations own capabilities; apps compose them.** `core/`, `engine/`, `phone/`, `fixer/`, `library/`, `hardware/` and other areas retain their separate ownership. `front/core` is the Core app composition root; it wires Core-owned services and exposes shared routes. It does not replace the Engine or Phone areas.
-5. **Each port is its own**: its own build and preset, checked once; no port uses another's build or settings. Which port a job goes to, and the backup when it is down or busy, is the router's job (`engine/router`, `engine/backup-chain`), never the port's.
-6. **No patch-around fixes.** A wrong behavior is corrected at its authoritative owner: update the station's specification, rules and regression test, then repair the implementation. Do not hide the defect behind a second implementation, compatibility shim or UI workaround unless that adapter is an explicitly owned and tested part of the design.
-7. Modularity is the point: if you cannot identify the authoritative station and its declared contract, stop and resolve ownership before writing. A shared system may contain multiple cooperating owners; that is not duplication when each has a distinct responsibility.
+## 5.1 Shared family shell
 
-### Station anatomy
+`front/shell/` supplies shared infrastructure for Chat, Gaming, Parallel and NullCloud, including the family `MainActivity` and shared lifecycle/bridge integration. Each app contributes its own ShellApp and app-specific bridge.
+
+Core is intentionally separate and launches through `com.meridian.core.CoreActivity`. Do not rewrite this distinction.
+
+## 5.2 Phone and Termux
+
+Long-running Linux jobs, build tools, model processes and appropriate scripts run in Termux. Android components own lifecycle, permissioned entry points and communication. `phone/termux-jobs` owns the job contract; Core WorkService is the family execution/orchestration path.
+
+Do not create a second Termux scheduler in an app. If a standalone fallback exists, it must be narrow, explicitly owned, cancellable only by its owner and generation, and must not conflict with Core-backed jobs.
+
+## 5.3 Privilege and pairing
+
+Elevation and privileged device operations are permission-gated and have a dedicated owner under Phone. Pairing uses the repository's SPAKE2/native integration and must not be duplicated. Static AIDL/manifest presence is not proof that pairing, permission enforcement or post-reboot recovery works on a device.
+
+## 5.4 App lifecycle and WebView
+
+- App-specific bridge callbacks and background work must be released with Activity lifecycle.
+- Long work must not block the WebView caller thread.
+- Bounded queues must reject overload explicitly.
+- Navigation and content access follow shared security guards.
+- Crash recovery and WebView teardown must follow the owning shell/Core implementation.
+- Shared theme and UI assets live in their owner stations and are assembled; do not copy them into app folders.
+
+---
+
+# 6. UI, design system and product identity
+
+Meridian's visual identity is a coherent family rather than five unrelated templates:
+- Core: UEFI-inspired system setup/control interface.
+- Chat: conversation console.
+- Gaming: HUD and performance dashboard.
+- Parallel: mobile IDE/workbench.
+- NullCloud: research vault/studio.
+
+The shared design system lives under `front/theme` and the shared shell. The design direction discussed for Meridian includes three premium visual modes (dark/mystical, light/hopeful, neutral), ring-based Core navigation, mobile-first portrait layouts and a deliberate IDE-like information density for Parallel. Treat these as design requirements/intent unless the current UI source demonstrates implementation.
+
+Theme Studio and family theme publication belong to the shared design/theme ownership. Do not invent a separate theme implementation per app.
+
+---
+
+# 7. Repository map and current inventory
+
+The repository is station-oriented. At the audited inventory snapshot on `integration-audited`, `docs/INVENTORY.md` reported **169 stations: 164 marked built, 5 merged, 0 planned, 0 proposed, and 1 built station without test evidence**. These are metadata/evidence counts, not a claim that 164 stations are physically validated.
+
+| Area | Stations | Responsibility |
+|---|---:|---|
+| `agent/` | 4 | turn, action, coder and rescue orchestration |
+| `bus/` | 3 | family link, organism store, typed port registry |
+| `care/` | 6 | health, pulse, maintenance, survival, supervisor, folder guard |
+| `cloud/` | 2 | platform adapters and completion/network integration |
+| `core/` | 7 | constitution, ledger, reasoner, secrets, settings, work; hub merged |
+| `engine/` | 17 | model catalog/store, fit, GGUF, router, adapters, ports, lifecycle, bench, speed |
+| `fetch/` | 5 | cache, download, page fetch, PDF, Studio |
+| `fixer/` | 30 | evidence-to-verified-repair system |
+| `front/` | 12 | five app frontends, shared shell/theme and composition stations |
+| `hardware/` | 11 | battery, CPU, memory, network, system, game bubble, profiles, benchmark |
+| `kernel/` | 16 | foundational primitives/contracts |
+| `lab/` | 4 | Android lab, VM probe, lab engine and runner |
+| `lang/` | 1 | translation |
+| `library/` | 23 | Mind, cards, knowledge, index, search, learning and refresh |
+| `media/` | 4 | media workflows |
+| `peer/` | 1 | peer mesh |
+| `phone/` | 6 | Android/Termux/device integration |
+| `ports/` | 8 | per-port definitions/configuration |
+| `third/` | 3 | pinned third-party integration |
+| `update/` | 2 | setup/update |
+| `voice/` | 4 | Aurora and voice workflows |
+
+**Generated sources of truth:**
+- `docs/INVENTORY.md` — exact station list, state, evidence and dependencies;
+- `docs/CODE_CLASSIFICATION.md` — tracked-file and artifact-role classification;
+- `docs/OWNERSHIP.md` — capability owner, contract, consumers, side effects and tests;
+- `docs/JS_COUPLING.md` — page dependencies;
+- `docs/ATLAS.md` and generated registries — station map and generated indexes;
+- `docs/REPOSITORY_STATUS.md`, `docs/REPOSITORY_AUDIT.md` and dated `docs/audits/` — status and audit evidence.
+
+Never manually edit generated inventory/registry documents. Update their source metadata and run the generators.
+
+---
+
+# 8. Station contract and dependency rules
+
+Each station is a small vertical slice with a declared identity, dependencies, owner and proof.
+
+Typical station contents:
+```
+station.json      identity, kind/state, purpose, after, web_after, contracts
+CONTEXT.md        responsibility, behavior, inputs/outputs, decisions, open work
+RULES.md          rules and the checks that prove them
+run / check       executable lifecycle and readiness contract, where applicable
+src/              implementation and private helpers
+test/             station tests and fixtures
+conf/ data/ log/  configuration, durable data and runtime logs where needed
+web/              page-side implementation owned by this station, where applicable
+```
+
+Actual metadata schema matters:
+- `after` declares Java/station dependencies.
+- `web_after` declares page-side dependencies.
+Do not replace these with invented `uses`/`offers` fields unless the schema has explicitly changed.
+
+Rules:
+1. One authoritative owner per capability.
+2. Callers use declared public contracts, not another station's private implementation.
+3. Dependencies flow only in allowed layers and must not create cycles.
+4. A page may request a higher-level capability through the declared page hand-off mechanism; the owner supplies it.
+5. Generated bindings/registries are generated from source definitions.
+6. Every behavior change updates tests and the owner documentation.
+7. A station's `built` state does not imply every consumer, platform path or device behavior is integrated.
+8. A capability counts as integrated only when source calls it through the contract and a test proves that call; a dependency declaration alone is not integration proof.
+
+The layer model in `docs/OWNERSHIP.md` is binding. Kernel is lowest; Library/Fixer/Lang/Bus build on it; runtime/device/Core domains are above; Agent orchestration is above those; Front apps are the composition/UI layer. Read the actual layer file and documented exceptions before moving code.
+
+---
+
+# 9. Development operating model — one operator only
+
+The owner has explicitly chosen one development partnership: the human owner and ChatGPT. Do not create, assign, invoke or simulate parallel coding agents/subagents. Do not write instructions that distribute implementation across multiple agents. The product may contain its own `agent/` capabilities; that does not authorize parallel developers for repository work.
+
+The coding partner must:
+- inspect the real repository and current branch before editing;
+- read the owner station's context, rules, metadata and tests;
+- trace the complete call chain and all affected consumers across all five apps;
+- identify one authoritative implementation owner;
+- repair the source, not hide it behind duplicate code or a workaround;
+- add regression tests and update docs;
+- run available checks directly where possible;
+- state exactly what could not be run on the phone;
+- never claim work, a merge, a test or a release that did not happen.
+
+The user primarily works on Android/Termux. Do not assume the cloud coding environment can run the user's Termux build or physical-device tests. Provide one chained, copy-ready Termux command when a user-side action is required, rather than making the user execute many disconnected snippets.
+
+---
+
+# 10. Mandatory end-to-end function trace
+
+For every defect, missing behavior, refactor or new feature, follow `docs/process/END_TO_END_FUNCTION_TRACE.md`.
+
+1. Define the observed behavior and expected behavior.
+2. Find every entry point and caller (Android bridge, page global, Java API, script, service, event, dynamic dispatch).
+3. Trace backward to the origin and forward to final side effects and consumers.
+4. Search all five apps and all shared domains for callers, duplicate implementations and implicit assumptions.
+5. Identify the owner using `docs/OWNERSHIP.md`, station metadata and source.
+6. Inspect dependencies, lifecycle, threading, permissions, data contracts, error paths and cancellation.
+7. Repair the authoritative owner and update every affected caller/contract.
+8. Add regression tests for the root cause and cross-boundary behavior.
+9. Re-run the trace after the change; ensure there is no second implementation or stale caller.
+10. Report evidence: commit SHA, exact commands, exit codes, device checks and remaining blockers.
+
+A function is not finished because one file compiles. It is finished when its source-to-consumer path is correct, all connected dependencies are accounted for, tests prove the contract, and device-only behavior is either validated or explicitly named as unverified.
+
+---
+
+# 11. Build, test and release
+
+## 11.1 Repository checks
+
+From the repository root, the current README lists:
+```sh
+python3 tools/check/check.py --check
+python3 tools/integration_audit.py
+node tools/check/test_stations.js
+gradle test
+```
+
+These checks cover different layers. A passing metadata audit is not a passing JVM suite; a passing JVM suite is not an Android build; an APK build is not a physical-device test.
+
+Targeted station tests should be run first, then the relevant app integration checks, then the full suite when practical. Check the station's `RULES.md` for its exact command.
+
+## 11.2 Five app build entrypoints
+
+The repository README identifies:
+```sh
+sh tools/build/build-app.sh core
+sh tools/build/build-app.sh chat
+sh tools/build/build-app.sh gaming
+sh tools/build/build-app.sh parallel
+sh tools/build/build-app.sh nullcloud
+```
+
+The Termux phone build entrypoint is `sh tools/build/phone-build.sh` (verify the current script before use). Do not reconstruct a manual Android build with guessed aapt2/aidl paths when the repository has a supported build script.
+
+## 11.3 Toolchain and phone environment
+
+The documented phone environment uses Termux, Android SDK/NDK integration, NDK r31 and JDK 17 for Gradle tasks that require it. The exact NDK path recorded in the project is `$ANDROID_HOME/ndk/31.0.16996043`. Verify the installed versions and the build script's checks rather than silently upgrading toolchains.
+
+Termux may not provide `/tmp`; use `$TMPDIR` or the documented cache path. Keep large models and generated binaries out of git.
+
+## 11.4 Tests and device validation
+
+Device-only proof is required for:
+- Android installation and Activity/WebView lifecycle;
+- permissions, intents and share flows;
+- Termux connection and real RUN_COMMAND execution;
+- ADB wireless pairing and elevation lifecycle;
+- model downloads/builds and server start/stop;
+- actual model completion, embedding and reranking;
+- Vulkan/GPU/NPU acceleration and memory pressure;
+- Game bubble / SurfaceFlinger measurement;
+- peer mesh across two physical devices;
+- reboot recovery and long-running background behavior.
+
+If not run, mark **NOT RUN**. Do not infer success from static code, a CI status, a mock page or a local test fixture.
+
+## 11.5 Git and PR discipline
+
+- Work from `integration-audited`, not `main`.
+- Fetch the named branch explicitly; record the base SHA.
+- One coherent workstream per branch and PR.
+- Keep the diff reviewable; do not accumulate a huge stack of unmerged commits.
+- Before merge, inspect the complete diff against the target and run relevant checks.
+- Merge only after verification and explicit review.
+- Confirm `merged=true`; a closed PR is not proof of merge.
+- Verify the resulting integration branch and record the merge SHA.
+- Do not delete branches as a substitute for integration; preserve recoverability.
+- No `Co-Authored-By` attribution line on the owner's commits.
+- The owner has no GitHub Actions minutes. Do not rely on CI, trigger needless Actions runs or report CI as green when it failed to start. Run available checks directly and report the exact limitation.
+
+## 11.6 Release
+
+The release workflow documented in the project is `tools/release-all.sh phone`; inspect its current behavior before invoking. It builds, signs, publishes and installs through the supported phone workflow, and updates What's New only when the matching release highlight exists.
+
+- Bug fix: bump versionCode, keep versionName, sign/release; do not fabricate upgrade marketing.
+- Upgrade: version bump, release notes/highlights, website What's New and X post.
+- Signing happens through the repository's single supported signing script. Never commit signing keys/passwords.
+- Never claim a release was published or installed without the tool output/device evidence.
+
+---
+
+# 12. Security, privacy, licensing and data integrity
+
+- Secrets, API keys, passwords and signing material never enter git or logs.
+- Model weights such as `*.gguf` and `*.litertlm` stay out of git.
+- Keep user data local unless the user explicitly invokes a network/provider capability.
+- Redact secrets from Fixer evidence and diagnostics.
+- Commands that write or alter the phone/project require explicit approval.
+- Read-only guards are not general-purpose shell sandboxes; keep adversarial tests.
+- Do not weaken proof, trust, secret scanning or permission boundaries to make a test pass.
+- Pin third-party sources and preserve their license/provenance.
+- Do not redistribute Google/Android packages or other vendor binaries contrary to their licenses.
+- Generated artifacts and model downloads must remain outside source control unless explicitly designed as small fixtures.
+
+---
+
+# 13. Product roadmap and status language
+
+The repository is actively developed. Use these terms precisely:
+
+- **Present in source:** code/configuration exists.
+- **Built station:** metadata says built; it does not automatically mean end-to-end integration.
+- **Tested:** name the exact test and result.
+- **Integrated:** a real caller invokes the public contract and a test proves it.
+- **APK built:** name the app, artifact and build result.
+- **Installed:** verified on a device.
+- **Device validated:** the real device behavior was exercised and evidence recorded.
+- **Released:** signed artifact was published and release evidence exists.
+
+Never collapse these states into a single word such as "done".
+
+The generated inventory and dated audit documents are the current evidence sources. Older handoffs, archived branches, old Clean-Meridian snapshots and historical PRs are references only; they do not override the current source tree. If two docs disagree, identify the conflict and resolve it against current implementation, metadata and tests.
+
+A station with no test evidence must remain explicitly identified. A test failure already present on the base must be recorded and fixed with its cause; do not delete the test or claim the base was green.
+
+---
+
+# 14. Required final report
+
+Every completed work item ends with a concise, evidence-based report:
 
 ```
-station.json   what it is; commands, readings, events, parameters; uses and offers
-CONTEXT.md     what it does, why, how, decisions taken
-RULES.md       each rule and the test that proves it
-script/        Termux scripts as real .sh files (never built inside code)
-conf/          parameters and presets
-src/           its code and its own helpers; src/test = its tests
-data/ log/     what it keeps / writes
+Status: COMPLETE | COMPLETE WITH NAMED BLOCKERS | NOT COMPLETE
+Repository: kukirin-ui/Meridian-Code
+Branch:
+Base SHA:
+Final SHA:
+PR / merge state:
+Changed capabilities:
+Root cause:
+Affected apps and consumers:
+Tests run (exact command + exit code):
+Builds run:
+Device checks run:
+NOT RUN:
+Remaining blockers:
+Next concrete action:
 ```
 
-Layout of the repo (top level): `agent` `bus` `care` `cloud` `core` `engine` `fetch` `fixer` `front` `hardware` `kernel` `lab` `lang` `library` `media` `native` `peer` `phone` `ports` `settings` `third` `tools` `update` `voice` `docs`.
-~169 stations in 21 areas (`docs/ATLAS.md`, generated, do not edit by hand).
-
-### Handling stations
-
-- Before changing a station read its `CONTEXT.md`, `RULES.md`, `station.json` and tests.
-- New station: `python3 tools/gen/scaffold.py new <area>/<id> --name ... --kind ... --purpose ...`
-- After changing any `station.json` or atlas input, run the generators (`tools/gen/genstations.py`, `tools/gen/registry.py`, `tools/gen/manual.py`) so the generated docs are not stale.
-- `python3 tools/check/check.py --check` must not get worse. It fails on stale generated docs, dependency loops (`jsdeps`), stray `*_AUDIT.md` files in station folders, and missing station rules. Do not add stray `.md` files to stations.
-- Generated files (`docs/INVENTORY.md`, `docs/JS_COUPLING.md`, `docs/ATLAS.md`, `docs/manual/manual.json`) are never edited by hand.
+Use **COMPLETE** only when the agreed scope is finished and verified. Use **COMPLETE WITH NAMED BLOCKERS** when implementation is finished but named device/platform/release proof remains. Use **NOT COMPLETE** when any required implementation, integration, test or review work remains.
 
 ---
 
-## 3. Engineering procedure (mandatory for every change)
+# 15. Canonical documents to read next
 
-Follow `docs/process/END_TO_END_FUNCTION_TRACE.md` (the "End-to-End Function and Dependency Trace"). In short:
+This file is the top-level map. The detailed truth lives in the following sources:
 
-1. Start from the behaviour, not the file.
-2. Trace backward (callers, entry points) and forward (dependencies, side effects, final consumer), including dynamic dispatch.
-3. Check all five apps (Core, Chat, Gaming, Parallel, NullCloud) for consumers and integration impact. Do not assume all five should implement or own the function.
-4. Keep one authoritative owner; update every consumer and its test.
-5. Repair the source, then re-trace.
-6. Layered tests: station test, integration, whole suite. Record exact SHA, command and exit code. **NOT RUN** where blocked.
-7. Report one status only: **COMPLETE**, **COMPLETE WITH NAMED BLOCKERS**, or **NOT COMPLETE**.
+- `README.md` — repository entrypoint and current commands.
+- `RULES.md` — system construction principles.
+- `docs/OWNERSHIP.md` — one owner per capability and its public contract.
+- `docs/INVENTORY.md` — generated station inventory and evidence.
+- `docs/CODE_CLASSIFICATION.md` — complete tracked-file classification.
+- `docs/JS_COUPLING.md` — frontend dependency graph.
+- `docs/REPOSITORY_STATUS.md` and `docs/REPOSITORY_AUDIT.md` — current repository snapshot and audit.
+- `docs/process/END_TO_END_FUNCTION_TRACE.md` — mandatory function/dependency trace.
+- Each area's `CONTEXT.md` and each station's `CONTEXT.md`, `RULES.md`, `station.json` and tests.
+- Dated reports under `docs/audits/` — historical evidence, always read with their branch/SHA scope.
 
----
-
-## 4. Git discipline (this is where agents fail, read twice)
-
-- Start: `git fetch origin integration-audited` (never plain `git fetch origin`, it can fail on this repo), record the base SHA in your notes.
-- One workstream = one branch from the current `integration-audited`, named `fix/<topic>-YYYYMMDD`, `feature/<topic>` or `docs/<topic>`.
-- Small, focused PR. Maximum a handful of related commits. If a branch has grown past ~10 commits unmerged, **stop adding work and merge or split first**.
-- Before opening the PR: rebase or merge the latest `integration-audited`, run the checks in section 9, review the **full diff** against the target, not just your last commit.
-- Merge flow: open PR, report verification, and merge it into `integration-audited` once the checks pass. Use `gh api -X PUT repos/kukirin-ui/Meridian-Code/pulls/N/merge -f merge_method=merge` (GraphQL is blocked here; use REST: `gh api repos/kukirin-ui/Meridian-Code/...`).
-- After a merge: verify the merged tree (`git diff` of PR head vs the merged result), then record it. A closed PR is **not** proof of a merge: check `merged=true`. (PR #78 was closed unmerged once.)
-- Never leave finished work only on a side branch. Never keep two competing branches for one fix.
-- Never `git branch -D` as cleanup. Before bulk cleanup: `git bundle create <file> --all`. Remote deletion is a separate, explicit act.
-- **No `Co-Authored-By` line** on commits. Do not add agent attribution lines to the owner's commits.
-- The owner has no GitHub Actions minutes: CI does not run (`startup_failure`). Test locally and say so. Do not wait for CI and do not call CI green.
-
----
-
-## 5. Fixer and the systems behind it (`fixer/*`, ~30 stations)
-
-The Fixer is Meridian's repair engine: from a failure to a verified fix, with evidence, in words the user can read. It was ported from Parallel's old JS (`apps/parallel/web/meridian-*.js`) to Java, and each Java station is **held to the old engine's answers by "SameAsOld" tests** (for example `RepairSameAsOldTest`, `MbdSameAsOldTest`, `StructSameAsOldTest`). Never loosen those tests to make code pass.
-
-How a failure moves through it (read each station's `CONTEXT.md` and `fixer/ORDER` for the exact order):
-
-- **Evidence** (`fixer/evidence`): failure to a snapshot: what ran, printed, how it ended, device facts. Secrets are redacted (`Redactor`), the earliest real error is found (`ErrorReader`).
-- **Facts and parsing**: `error-facts`, `fingerprint`, `program` (a program as the repair engine reads it, 10 languages, strings and comments masked, scope of a line, nearest names), `struct`, `code-slice`, `code`.
-- **Localization**: `sbfl` (Ochiai spectrum fault localization), `localize`, `mbd` (model-based diagnosis with probabilities and the next most informative check), `system-model`, `hitting-sets`, `isisnot`.
-- **Causes and checks**: `causes`, `checks`.
-- **Repair**: `ladder` (fix rungs smallest first, a failed verification goes back to diagnosis, nothing runs by itself), `model-repair`, `model-record`, `template-repair`, `templates`, `families`, `ddmin` (minimise a failing input).
-- **Reproduce and learn**: `repro`, `sandbox` (generated programs run in Termux, queued by memory), `recipes` (from "it worked once" to a recipe safe to run again; the rule for when a fix may become a recipe is `kernel/proof`, one rule for every learner), `trace-debug`, `autofeed`, `audit`, `flow`, `diag-tools` (`analyze.py`, `monitor.py`).
-- **Models**: the Fixer's first line is port 8081 (with 8080 it also carries Android Lab and research). It reaches models only through `engine/router`.
-
-Rules for the Fixer:
-- A fix that writes becomes REPAIR and is reviewed. Nothing repairs silently.
-- Evidence first, fix second. No fix without a failing reproduction or a recorded measurement.
-- Secrets never leave the snapshot. Redaction has tests; do not weaken them.
-- Some Fixer stations are still `state: planned` (for example `sandbox`, `recipes`: moved from Parallel's page unchanged). Do not pretend they are built.
-
----
-
-## 6. Lab (`lab/*`) and the build toolchain
-
-Lab is Parallel's place for testing Android on this phone. Stations: `lab/lab` (test engine, knowledge tree, library of sources, runner UI, Android generator and map), `lab/vm` (Android VM phase 0: does this phone run a VM via Android's Virtualization Framework; `Probe` decides from device facts), `lab/labs-runner` (work a phone cannot do, on GitHub: `emulator.sh`, `kernel.sh`, `result.py`; runs only when started, because there are no Actions minutes), `lab/android`.
-
-- Lab does not repair. A Lab that needs a repair **hands the failure to the Fixer** (`fixer/repro`). Do not rebuild repair logic inside Lab.
-- Long Android kit jobs (install, five-app build, backup) run as foreground Termux jobs.
-- The owner has the **Android NDK r31** and the other tools installed in Termux. The kit expects `ANDROID_NDK="$ANDROID_HOME/ndk/31.0.16996043"` (see `tools/build/phone-build.sh`, which checks clang and the CMake toolchain file). Required tools there: `java`, `javac`, `python3`, `cmake`, `ninja`, `make`, `cargo-ndk`, `sha256sum`, `unzip`. The Gradle build in Termux needs a **JDK 17** (a recent run failed with "Cannot find a Java installation matching languageVersion=17" for `:kernel:db:compileJava`). Never change the NDK or JDK versions without evidence from the build itself.
-- Build and install on the phone: `sh tools/build/phone-build.sh` (not hand-assembled aapt2/aidl overrides, which break). Termux has no `/tmp`; use `$TMPDIR` or `~/.cache`.
-- Licence prompts (NDK/Google packages) and the Labs checkbox are handled by the kit scripts that already exist; do not duplicate them.
-- Release: `tools/release-all.sh phone` builds, signs (asks for the key password), publishes to `meridian-releases`, updates the website's "What's new" only if `docs/highlights/<ver>.md` exists, and installs. It needs a clean tree and HEAD == origin. Signing: `tools/sign-app.sh` is the only signature on the phone.
-- Release rule: a **bug fix** gets signing and release only (versionCode up, same version name; no notes, website or X post). An **upgrade** gets everything (new version, release notes, website What's new, X post).
-
----
-
-## 7. Chat and ports
-
-**Chat** (`front/chat`, `front/chat-kit`): the page is assembled into the app's `www/` from `front/chat/web/assets.json`; every web file lives once, in the station it belongs to. Do not add a second copy of a file. The old 5,016-line `chat.js` was split; its state and start-up are in `chat-main.js`. A dead global like the old `pickSend` (removed state, still referenced) is exactly the kind of bug to grep for after removing features. Chat consumes model capability through Core's public routes and `engine/router`; it never picks a port or starts a model server itself.
-
-**Ports** (`ports/80xx`, each with `conf/port.json`, `conf/preset.env`, `conf/build.env`, `conf/model.json`; one table, read by Java from `ports/<port>/conf/port.json`):
-
-| Port | Role |
-|---|---|
-| 8080 | Main model, seat 1: Chat's answers first; with 8081 carries Fixer, Android Lab, research |
-| 8081 | Main model, seat 2: Fixer's first line and its adapters; answers Chat if 8080 is down |
-| 8082 | CPU build: a small model on the CPU (format, judge) |
-| 8083 | GPU build: a small model on the GPU |
-| 8084 | Embedded model (text to vectors): search by meaning for Core knowledge, Fixer, Lab |
-| 8085 | Reranker: orders the cards the embedder found; wakes on first search, sleeps after idle |
-| 8086 | Search index server (vectors, then the reranker); no llama preset |
-| 8087 | LiteRT-LM (`.litertlm`) small chat model on NPU/GPU/CPU, first that loads it |
-
-Rules: each port has its own build and preset; apps never choose a port. The shared routing capability is owned by `engine/router` and its declared collaborators (`Breaker`, `backup-chain`, `port-health`, `start-port`, `stop-port`, `residency-manager`); Core's `core/work` runs the work service and composes the route into the family API. The router picks by topology, health and load. Do not hard-code a port number in an app. Do not change a preset without a measurement.
-
----
-
-## 8. Other open-source projects and the web (mandatory research habit)
-
-- **Watch other open-source projects** that solve parts of Meridian's problems (llama.cpp and its server flags, LiteRT-LM, Termux and termux-packages, ADB/wireless-debugging tools, Android's AVF, fault-localization and program-repair research, F Prime, Fuchsia components, vertical slices). Take what fits and adapt it to Meridian's rules: the station model, one owner, declared uses/offers. Never paste foreign code or copy behaviour wholesale; record the source URL and licence in the station's `CONTEXT.md` ("Where it came from").
-- **Use the internet and web search for every decision you cannot make from the repo, or that may be out of date**: library and tool versions, flags, APIs, prices, licences, Android behaviour. Prefer primary sources (official docs, release notes, source repos). Say which source and date. If you cannot verify, write UNFILLED. Never invent a flag, version, paper, benchmark or measurement.
-- Check licences before adopting anything (the owner already handles licence acceptance for the NDK/Google packages through the kit).
-
----
-
-## 9. Verify before you say "done"
-
-Commands (run from the repo root; always state which you ran and the exit code):
-
-- `python3 tools/integration_audit.py` (expect 0 failures)
-- `python3 tools/check/check.py --check` (do not add errors; state the count before and after)
-- One station: `node <station>/test/<name>.js`, or `gradle :<area>:<id>:test` where Gradle works
-- Whole suite: `node tools/check/test_stations.js` (about 10+ minutes; run it in the background and read the end). The phone run publishes a report with `tools/check/test-run-and-publish-report.sh` to a `test-reports/*` branch.
-- Pure-Java stations can be compiled with `javac` and JUnit; Android-side Java needs `android.jar`/Gradle and is otherwise **NOT RUN**.
-- Device behaviour (ADB pairing, Termux connection, boot, navigation) can only be proven on the phone. Never claim it from static checks.
-
-Known state to avoid blaming yourself: a number of station tests were already red on the base (stale tests, for example `uefitest`, `labstest`, Chat `turnstoptest`/`livetest`/`nativeagenttimeouttest`, `bridge-contract-test`, NullCloud `studiocanceltest`). Fix a stale test by updating it to the new correct behaviour in the same PR as the cause, never by deleting the check. Do not claim the base is green.
-
-Final report format: status (COMPLETE / COMPLETE WITH NAMED BLOCKERS / NOT COMPLETE), SHA, commands with exit codes, what is NOT RUN, what is left. One short paragraph for the owner in plain English.
-
----
-
-## 10. Working with the owner
-
-- Reply in English. Be direct; no filler, no flattery, no claims you did not verify.
-- He is on a tight budget of usage and money: do not waste turns. Do the whole job in one pass, then report briefly.
-- Ask before starting implementation only when the choice is expensive to undo or genuinely his. Do not ask what you can find out yourself (read the code, search the web, check the device facts). When he says go, act without questions.
-- Do not build duplicates; keep shared features shared across the apps.
-- Do not spawn background agents or subagents for ordinary work; do it directly.
-- With every bundle or patch he also wants: a technical X post text, the website "What's new" update for `meridian-site` (only for upgrades, not bug fixes), and one chained Termux command that applies, bumps, builds and releases.
-- If you cannot finish, leave `docs/agents/WORK_QUEUE.md` current: what is done, what is next, the exact command that must go green. The next agent starts from that file, not from your memory.
+**Final rule:** Meridian is the complete five-app family and all of its shared capability domains. Never reduce it to Core and Engine alone; never treat Core, Engine or Phone as substitutes for the rest of the system. Keep the whole product in view, preserve one owner per capability, and trace every change from source to every affected consumer.
