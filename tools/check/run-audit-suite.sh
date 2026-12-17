@@ -9,7 +9,7 @@ cd "$ROOT" || exit 64
 RUNNER="$ROOT/tools/check/run-and-publish-report.sh"
 [[ -f "$RUNNER" ]] || { echo "ERROR: missing report runner: $RUNNER" >&2; exit 64; }
 exec bash "$RUNNER" \
-  "for f in tools/check/run-and-publish-report.sh tools/check/test-run-and-publish-report.sh tools/check/run-audit-suite.sh tools/check/run-audit-master.sh tools/check/test_stations.js; do bash -n \"\$f\" || exit; done" \
+  "for f in tools/check/run-and-publish-report.sh tools/check/test-run-and-publish-report.sh tools/check/run-audit-suite.sh tools/check/run-audit-master.sh; do bash -n \"\$f\" || exit; done" \
   "rustc --version && cargo --version && cargo ndk --version" \
   "node --check tools/check/test_stations.js && node --check front/gaming/web/gaming-helper.js && find front/gaming/test core/work/test -type f -name '*.js' -print0 | xargs -0 -n1 node --check" \
   "node -e 'const g=require(\"./tools/check/jsgraph.js\").graph(\"gaming\").gaming; const bad=g.scripts.filter(s=>s.error); if(bad.length){for(const x of bad) console.error(x.file+\": \"+x.error); process.exit(1)} console.log(g.scripts.length+\" Gaming script units parsed; 0 syntax errors\")'" \
