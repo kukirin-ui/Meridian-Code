@@ -892,7 +892,7 @@
   {
    "id": "meridian-man-station-cloud-complete",
    "title": "Complete (cloud/complete)",
-   "body": "src/android: Cloud (window.MeridianCloud, moved unchanged) and CloudGate (Chat's provider content://com.meridian.chat.cloud, moved; it now reads the keys through core/secrets instead of the smali SecretStore by reflection).",
+   "body": "src/android: Cloud (window.MeridianCloud, moved unchanged) and CloudGate (Chat's provider content://com.meridian.chat.cloud, moved; it now reads the keys through core/secrets instead of the smali SecretStore by reflection). OnlinePolicy is the single product-level owner for online-model availability. Both CloudGate and the direct ChatClient Agent path enforce it. ChatClient also receives the shared native network gate; local model endpoints remain available when online models are disabled.",
    "url": "meridian:station/cloud/complete"
   },
   {
@@ -988,7 +988,7 @@
   {
    "id": "meridian-man-station-engine-model-store",
    "title": "Model store (engine/model-store)",
-   "body": "# Model store the model ports: model store. - Kind: service · state: planned · after: - HfClient (src/main) Hugging Face search and file lists from the old shell's smali (package a: g, e, f, c, d), tested against a stand-in server HfBridge (src/android) the page's hfSearch and hfFiles events The old size label here (fits / tight / too_big: size x 1.1 + 350 MiB against 55 % and 80 % of the phone's RAM) is a second memory rule beside engine/fit; it is kept word for word for the page and listed in the duplicate list kept during the move, removed on 2026-12-14 to be merged into engine/fit. Not carried over: hfDownload, hfDelete, hfUse, hfInfo, hfOpen, hfCancel, hfSetToken (no page calls them).",
+   "body": "# Model store the model ports: model store. - Kind: service · state: planned · after: - HfClient (src/main) Hugging Face search and file lists from the old shell's smali (package a: g, e, f, c, d), tested against a stand-in server HfBridge (src/android) the page's hfSearch and hfFiles events The old size label here (fits / tight / too_big: size x 1.1 + 350 MiB against 55 % and 80 % of the phone's RAM) is a second memory rule beside engine/fit; it is kept word for word for the page and listed in the duplicate list kept during the move, removed on 2026-12-14 to be merged into engine/fit. Not carried over: hfDownload, hfDelete, hfUse, hfInfo, hfOpen, hfCancel, hfSetToken (no page calls them). The Android HfBridge receives the VPN-active and network-allowed predicates from Chat's composition root. It does not own or duplicate network policy; Hugging Face requests are refused before dispatch when the shared gate is closed.",
    "url": "meridian:station/engine/model-store"
   },
   {
@@ -1072,7 +1072,7 @@
   {
    "id": "meridian-man-station-fetch-studio",
    "title": "Studio (fetch/studio)",
-   "body": "# Studio NullCloud's work: studio. - Kind: service · state: planned · after: - ## Files NullCloud's Studio bridge (window.MeridianStudio: fetch, parts, the web pane) and the Morning Radar (NcStudio, NcRadar). Moved from front/nullcloud; the fetched bodies are fetch/cache's. - `src/android/java/com/meridian/nullcloud/NcRadar.java` - `src/android/java/com/meridian/nullcloud/NcStudio.java`",
+   "body": "# Studio NullCloud's Research Studio fetch bridge and Morning Radar. - Kind: service · state: built · after: fetch/download, fetch/cache, phone/net-switch ## Files - `src/android/java/com/meridian/nullcloud/NcStudio.java`: window.MeridianStudio fetch, parts, cancel, drop, cache, clear and web pane. - `src/android/java/com/meridian/nullcloud/NcRadar.java`: scheduled and on-demand Morning Radar. - Fetched bodies and part storage belong to `fetch/cache`; this station does not introduce another content store. ## Fetch lifecycle - Each fetch has a request ID and tracks its active `HttpURLConnection` in `live`. - Stop marks the ID cancelled and disconnects its active connection synchronously. It must not enqueue disconnect on the same worker pool that may be blocked in connect/read. - The worker checks cancellation before opening each redirect hop, immediately after publishing a newly opened connection into `live`, and while streaming response parts. The post-registration check closes the race where Stop arrives between the preflight check and `live.put`. - An IOException after explicit cancellation is surfaced as `Stopped.`; ordinary premature network termination remains a distinct error. - Regression contract: `node tools/check/test_stations.js fetch/studio` (`studio-cancel-test.js`). The embedded browser checks the shared network policy before opening and on every WebView resource/navigation request. It permits HTTPS and explicitly local destinations only; app/master/hard-offline changes are enforced while the page remains open.",
    "url": "meridian:station/fetch/studio"
   },
   {
@@ -1294,7 +1294,7 @@
   {
    "id": "meridian-man-station-front-nullcloud",
    "title": "Nullcloud (front/nullcloud)",
-   "body": "# Nullcloud the apps: nullcloud. - Kind: service · state: planned · after: -",
+   "body": "# Meridian NullCloud - Kind: app · state: built. - The screen and Activity lifecycle belong to `front/shell` (`com.meridian.shell.MainActivity`). NullCloud contributes `NullShell`, `NullPhone`, `NcBridge`, `NcFamily`, `FamilyAsk` and the Studio page integration. - `NullPhone` is the narrow `window.MeridianPhone` surface. Device actions and app launching delegate to `phone/device-actions` and `phone/apps`; URL opening delegates to the shell's `Links.allowOpen`. - `NcBridge` is `window.NC`. It owns only NullCloud-specific page operations and adapters. PDF extraction, page/network fetching and Studio are implemented by `fetch/pdf`, `fetch/download` and `fetch/studio`; bounded background work uses the shared `kernel/tasks` pool. - Share intents are received by the shell and delivered through `ShellApp.newIntent` or `NullPhone.ready`. Text reaches `window.ncShared`; PDF URIs go to the existing `NcPdf` extractor. - The old token/server/request API is retired. Do not restore it. Do not add a second implementation of shared station capabilities. - Android bridge callbacks, receiver registrations, HTTP connections and background pool holds must be released with the Activity lifecycle. DownloadManager model downloads call the shared Net.check policy before a request is enqueued. Page fetches, Studio browser requests and radar jobs use their existing network-gated owners; do not add a direct HTTP path here.",
    "url": "meridian:station/front/nullcloud"
   },
   {
