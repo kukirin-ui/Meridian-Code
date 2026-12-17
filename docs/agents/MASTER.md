@@ -20,32 +20,33 @@ Old code: Clean-Meridian (`5cc46d73`) is a source of facts (measured numbers, fl
 
 ## 1. What Meridian is
 
-Meridian is a suite of five Android apps that run local AI on the phone and share one engine:
+Meridian is a suite of five Android apps that run local AI on the phone and use one shared, centrally orchestrated capability system. The suite has one logical Engine capability, not five app-specific engines. Core coordinates the system; the Engine area owns model execution and routing; Phone owns device and Termux execution.
 
 | App | Role |
 |---|---|
-| **Core** | The engine and control app. Holds the modules, hands each job to the one that does it. Dashboard, readings, commands, boot, health, security, knowledge. |
+| **Core** | The central control and composition app. Its `CoreApp` is the suite's composition root for Core-owned services and shared APIs. It coordinates jobs and shared state, permissions, lifecycle and arbitration. It does not absorb the separate `engine/` or `phone/` ownership areas. |
 | **Chat** | Local chat with models, rooms, history, attachments, tools, web search. |
 | **Gaming** | Game-mode profiles, telemetry, benchmarks, performance. |
 | **Parallel** | Debugging, the Fixer, the Lab, Sandbox, Recipes. |
 | **NullCloud** | Private/offline cloud-like workspace, studio, citations. |
 
-All five share one `com.meridian.shell.MainActivity` in `front/shell`. There is no second MainActivity.
-Rule of the suite: every app works on its own (standalone). Connected, they become one suite, and **Core is the one engine for each job**. An app never implements a job Core already owns.
+The family shell in `front/shell` provides shared Android shell infrastructure, including `com.meridian.shell.MainActivity` for the apps that declare it. Core is the documented exception: its launcher is `com.meridian.core.CoreActivity`, with `com.meridian.core.CoreApp` as its Application/composition root. Do not claim that all five APKs launch through one identical Activity.
 
-Heavy work runs in Termux (scripts, llama.cpp servers, Python). The Android side (Java) is a thin bridge; pages are JS/HTML in WebViews.
+Rule of the suite: every app remains independently launchable (standalone). Connected, they form one suite with shared capability owners and one logical Engine. **Core is the central coordinator and composition root, not the owner of every implementation.** The `engine/` area owns model execution, model routing and model lifecycle; `phone/` owns device and Termux execution; other stations own their declared capabilities. Apps consume those capabilities through declared contracts and must not create competing copies.
+
+Heavy work runs in Termux where appropriate (scripts, llama.cpp servers, Python). Android Java/Kotlin components provide app lifecycle, permissioned bridges, services and UI integration; pages are JS/HTML in WebViews. Keep device execution in `phone/`, model execution/routing in `engine/`, and composition in Core. Do not move all work into Termux or Core merely to satisfy the phrase “one engine.”
 
 ---
 
 ## 2. Architecture rules (from `RULES.md`, binding)
 
-1. **One function is one station**: one folder holds all of it, and nothing about that function lives anywhere else.
-2. **Stations talk only through what they declare** (`uses`, `offers` in `station.json`). A station never reaches into another's folder or code.
+1. **One authoritative owner per capability**: the owning station contains the implementation and its private helpers. Callers, public contracts, adapters, generated bindings and tests may exist elsewhere, but they must not become competing implementations.
+2. **Stations communicate through declared dependencies and public contracts.** In this repository, Java station dependencies are declared in `station.json` under `after`; page dependencies use `web_after`. The public API/contract must be documented and tested. A station must not reach into another station's private folder or implementation.
 3. **Kernel = framework**: JSON, files, running a command, text. Basics only, no app logic.
-4. **Stations make modules** (engine, storage, fetch, fixer, hardware...). Core is the top station. Apps are readings, commands as buttons, and a dashboard on top of Core.
+4. **Stations own capabilities; apps compose them.** `core/`, `engine/`, `phone/`, `fixer/`, `library/`, `hardware/` and other areas retain their separate ownership. `front/core` is the Core app composition root; it wires Core-owned services and exposes shared routes. It does not replace the Engine or Phone areas.
 5. **Each port is its own**: its own build and preset, checked once; no port uses another's build or settings. Which port a job goes to, and the backup when it is down or busy, is the router's job (`engine/router`, `engine/backup-chain`), never the port's.
 6. **No fixes.** A wrong answer changes the station's spec, its rules and its test, then its code. Nothing is patched around.
-7. Modularity is the point: if you cannot say which single station owns a function, stop and find out before writing.
+7. Modularity is the point: if you cannot identify the authoritative station and its declared contract, stop and resolve ownership before writing. A shared system may contain multiple cooperating owners; that is not duplication when each has a distinct responsibility.
 
 ### Station anatomy
 
@@ -74,11 +75,11 @@ Layout of the repo (top level): `agent` `bus` `care` `cloud` `core` `engine` `fe
 
 ## 3. Engineering procedure (mandatory for every change)
 
-Follow `docs/process/END_TO_END_FUNCTION_TRACE.md` (the "End-to-End Function and Dependency Trace"; if it is not in the repo yet, adding it is the first job). In short:
+Follow `docs/process/END_TO_END_FUNCTION_TRACE.md` (the "End-to-End Function and Dependency Trace"). In short:
 
 1. Start from the behaviour, not the file.
 2. Trace backward (callers, entry points) and forward (dependencies, side effects, final consumer), including dynamic dispatch.
-3. Check all five apps (Core, Chat, Gaming, Parallel, NullCloud) for every shared function.
+3. Check all five apps (Core, Chat, Gaming, Parallel, NullCloud) for consumers and integration impact. Do not assume all five should implement or own the function.
 4. Keep one authoritative owner; update every consumer and its test.
 5. Repair the source, then re-trace.
 6. Layered tests: station test, integration, whole suite. Record exact SHA, command and exit code. **NOT RUN** where blocked.
@@ -139,7 +140,7 @@ Lab is Parallel's place for testing Android on this phone. Stations: `lab/lab` (
 
 ## 7. Chat and ports
 
-**Chat** (`front/chat`, `front/chat-kit`): the page is assembled into the app's `www/` from `front/chat/web/assets.json`; every web file lives once, in the station it belongs to. Do not add a second copy of a file. The old 5,016-line `chat.js` was split; its state and start-up are in `chat-main.js`. A dead global like the old `pickSend` (removed state, still referenced) is exactly the kind of bug to grep for after removing features. Chat reads its model through Core and the router; it never picks a port itself.
+**Chat** (`front/chat`, `front/chat-kit`): the page is assembled into the app's `www/` from `front/chat/web/assets.json`; every web file lives once, in the station it belongs to. Do not add a second copy of a file. The old 5,016-line `chat.js` was split; its state and start-up are in `chat-main.js`. A dead global like the old `pickSend` (removed state, still referenced) is exactly the kind of bug to grep for after removing features. Chat consumes model capability through Core's public routes and `engine/router`; it never picks a port or starts a model server itself.
 
 **Ports** (`ports/80xx`, each with `conf/port.json`, `conf/preset.env`, `conf/build.env`, `conf/model.json`; one table, read by Java from `ports/<port>/conf/port.json`):
 
@@ -154,7 +155,7 @@ Lab is Parallel's place for testing Android on this phone. Stations: `lab/lab` (
 | 8086 | Search index server (vectors, then the reranker); no llama preset |
 | 8087 | LiteRT-LM (`.litertlm`) small chat model on NPU/GPU/CPU, first that loads it |
 
-Rules: each port has its own build and preset, proven once; apps never choose a port; the router (`engine/router`, with `Breaker`, `backup-chain`, `port-health`, `start-port`, `stop-port`, `residency-manager`) picks by table, health and load. Do not hard-code a port number in an app. Do not change a preset without a measurement.
+Rules: each port has its own build and preset; apps never choose a port. The shared routing capability is owned by `engine/router` and its declared collaborators (`Breaker`, `backup-chain`, `port-health`, `start-port`, `stop-port`, `residency-manager`); Core's `core/work` runs the work service and composes the route into the family API. The router picks by topology, health and load. Do not hard-code a port number in an app. Do not change a preset without a measurement.
 
 ---
 
