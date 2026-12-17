@@ -913,13 +913,20 @@
     hardVpnState = r && r.ok ? r : null;
     return hardVpnState;
   }
-  function watchHardVpn() {
+  function watchHardVpn(expected) {
     hardVpnPolls = 0;
     function poll() {
-      if (panel !== "net" || hardVpnPolls++ >= 6) return;
+      if (panel !== "net") return;
+      if (hardVpnPolls++ >= 6) {
+        if (!hardVpnState || hardVpnState.running !== expected || hardVpnState.stored !== expected) {
+          hardVpnNote = expected ? "Android did not confirm the VPN tunnel. Hard offline remains off." : "Android has not yet confirmed that the VPN stopped.";
+          draw();
+        }
+        return;
+      }
       refreshHardVpn();
       draw();
-      if (hardVpnState && hardVpnState.running === (hardVpnState.stored === true)) return;
+      if (hardVpnState && hardVpnState.running === expected && hardVpnState.stored === expected) return;
       if (W.setTimeout) W.setTimeout(poll, 800);
     }
     if (W.setTimeout) W.setTimeout(poll, 500);
@@ -927,7 +934,7 @@
   W.coreHardVpnChanged = function (requested, detail) {
     hardVpnNote = String(detail || "");
     hardVpnState = null;
-    if (panel === "net") { refreshHardVpn(); draw(); watchHardVpn(); }
+    if (panel === "net") { refreshHardVpn(); draw(); watchHardVpn(requested === true); }
   };
   function drawNetwork() {
     if (!bridge()) return disconnected();
@@ -1341,13 +1348,13 @@
       hardVpnNote = "Requesting Android VPN permission…";
       var enable = call("net.hard.enable", {});
       if (!enable || enable.ok === false) hardVpnNote = (enable && enable.why) || "Core could not request Android VPN permission.";
-      hardVpnState = null; draw(); watchHardVpn(); return;
+      hardVpnState = null; draw(); watchHardVpn(true); return;
     }
     if (b.hasAttribute("data-hard-disable")) {
       hardVpnNote = "Stopping hard offline…";
       var disable = call("net.hard.disable", {});
       if (!disable || disable.ok === false) hardVpnNote = (disable && disable.why) || "Core could not stop the VPN service.";
-      hardVpnState = null; draw(); watchHardVpn(); return;
+      hardVpnState = null; draw(); watchHardVpn(false); return;
     }
     if (b.hasAttribute("data-elev-refresh")) { elevationState = null; elevationStateAt = 0; requestElevationState(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
