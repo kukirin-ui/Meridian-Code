@@ -11,7 +11,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -34,11 +33,9 @@ public final class PairingSession {
     private final long pairingEpoch;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Object lifecycleLock = new Object();
-    private final AtomicBoolean terminal = new AtomicBoolean(false);
+    private final PairingOutcome outcome = new PairingOutcome();
     @Nullable private volatile String terminalFailure;
-    private volatile boolean paired;
     @Nullable private volatile AdbMdns mdns;
-    private volatile boolean cancelled;
     private boolean started;
 
     public PairingSession(@NonNull Context context, @NonNull AdbConnectionManager manager) {
@@ -49,9 +46,9 @@ public final class PairingSession {
 
     /** Discover the pairing endpoint and pair with the six-digit code. This session may be started once. */
     public void pairWithCode(@NonNull String code, long timeoutMs, @NonNull Callback cb) {
-        if (cancelled) return;
+        if (outcome.isCancelled()) return;
         if (code == null || !code.matches("\\d{6}")) {
-            if (terminal.compareAndSet(false, true)) cb.onFailed("code must be 6 digits");
+            if (outcome.fail()) cb.onFailed("code must be 6 digits");
             io.shutdown();
             return;
         }
@@ -125,13 +122,13 @@ public final class PairingSession {
                 } catch (RuntimeException ignored) { }
                 finally {
                     io.shutdown();
-                    if (paired) cb.onPaired();
-                    else if (!cancelled && terminalFailure != null) cb.onFailed(terminalFailure);
+                    if (outcome.isPaired()) cb.onPaired();
+                    else if (!outcome.isCancelled() && terminalFailure != null) cb.onFailed(terminalFailure);
                 }
             }
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
-            if (!cancelled && terminal.compareAndSet(false, true)) cb.onFailed("pairing session is no longer available");
+            if (!outcome.isCancelled() && outcome.fail()) cb.onFailed("pairing session is no longer available");
         }
     }
 
@@ -139,8 +136,7 @@ public final class PairingSession {
     public void cancel() {
         AdbMdns discovery;
         synchronized (lifecycleLock) {
-            if (cancelled || terminal.get()) return;
-            cancelled = true;
+            if (!outcome.cancel()) return;
             discovery = mdns;
             mdns = null;
         }
@@ -151,15 +147,14 @@ public final class PairingSession {
 
     private void fail(@NonNull String reason) {
         synchronized (lifecycleLock) {
-            if (cancelled || !terminal.compareAndSet(false, true)) return;
+            if (!outcome.fail()) return;
             terminalFailure = reason;
         }
     }
 
     private void succeed() {
         synchronized (lifecycleLock) {
-            if (!terminal.compareAndSet(false, true)) return;
-            paired = true;
+            if (!outcome.succeed()) return;
         }
     }
 }

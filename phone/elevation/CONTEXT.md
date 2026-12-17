@@ -31,7 +31,7 @@ Moved unchanged from Clean-Meridian's Core elevation module (apps/core/android/e
 - `PairingConnectionCtx.close()` is idempotent, closes the raw/TLS sockets and streams, destroys the SPAKE2 context, and wipes the password, TLS exporter, derived key input, SPAKE2 messages and peer-info buffers.
 - `PairingAuthCtx` destroys native contexts when construction fails and wipes Java key/message buffers. The JNI layer cleanses password/message inputs and stack key/message outputs on every return path.
 - `AdbMdns` reports discovery start failures and stops a late-started listener if cancellation won the race.
-- Source-contract regression checks: `node tools/check/test_stations.js phone/elevation` (`pairing-lifecycle-test.js`). Android socket/mDNS behavior still needs a device run.
+- JVM state-machine regression: `PairingOutcomeTest`; source-contract regression: `node tools/check/test_stations.js phone/elevation` (`pairing-lifecycle-test.js`). Android socket/mDNS behavior still needs a device run.
 - The shared ADB manager observes asynchronous NSD start failures for both TLS-connect and TCP discovery; it only fails early when both routes fail and always stops both discovery listeners.
 
 ## Caller identity boundary
