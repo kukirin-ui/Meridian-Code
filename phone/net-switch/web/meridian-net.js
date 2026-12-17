@@ -30,7 +30,8 @@ MeridianPage.provide("net.offline", function () { return window.MeridianOffline;
       else if (W.HubNative) { var c = W.MeridianData && MeridianData.mind ? JSON.parse(MeridianData.mind("suite", "{}") || "{}") : {}; if (c.net) { s.app = c.net.core !== false; s.master = c.net.master !== false; } }
       var su = suite(); if (su && su.net) { s.hard = !!su.net.hard; if (!W.MeridianNet && !W.HubNative) s.master = su.net.master !== false; }
     } catch (e) { }
-    s.online = s.app && s.master;
+    /* The service-level VPN is the final internet gate for family apps and Termux. Keep the shared state honest. */
+    s.online = s.app && s.master && !s.hard;
     cache = s; at = now; return s;
   }
   function local(url) {
@@ -42,7 +43,9 @@ MeridianPage.provide("net.offline", function () { return window.MeridianOffline;
   }
   function offline(url) {
     if (local(url)) return "";
-    var s = state(); if (s.online) return "";
+    var s = state();
+    if (s.hard) return "Offline: Meridian Core hard offline is active; family apps and Termux internet traffic are blocked.";
+    if (s.online) return "";
     return s.app ? "Offline: the internet is switched off for the whole family in Meridian Core." : "Offline: the internet is switched off for this app (Settings › Internet).";
   }
   W.MeridianOffline = offline;
