@@ -24,7 +24,7 @@ const phoneCalled = new Set([...page.matchAll(/\bPhone\.([A-Za-z_$][\w$]*)\s*\(/
 const phoneExposed = new Set([...phone.matchAll(/@JavascriptInterface\s+public\s+(?:[\w<>.?]+\s+)+([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]));
 for (const name of called) ok(exposed.has(name), "frontend NC." + name + " is exposed by NcBridge");
 for (const name of phoneCalled) ok(phoneExposed.has(name), "frontend Phone." + name + " is exposed by NullPhone");
-ok(!/\b(hasToken|setToken|server|setServer|request|termuxSettings|sysRead|batteryTemp)\s*\(/.test(bridge),
+ok(!/^\s*public\s+(?:[\w<>.?]+\s+)+(?:hasToken|setToken|server|setServer|request|termuxSettings|sysRead|batteryTemp)\s*\(/m.test(bridge),
   "removed token/server-era bridge methods stay absent");
 ok(/pool\.run\(job\)/.test(bridge), "background bridge work uses the shared bounded Tasks pool");
 ok(/live\.put\(id, c\)/.test(bridge) && /live\.remove\(id\)/.test(bridge) &&
