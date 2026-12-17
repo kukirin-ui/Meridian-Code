@@ -27,3 +27,17 @@ Every agent must deliver a complete, reviewable vertical slice. A PR is not a pr
 
 ## PR acceptance
 A PR is complete only when its requested behavior is implemented, regression-tested, documented, and its checks are green or every remaining blocker is explicitly evidenced. Do not open a draft or partial PR and describe it as complete. Do not merge your own PR unless the task explicitly authorizes that action.
+
+
+## Transitive dependency closure
+
+Before implementation, follow the requested behavior through its full dependency graph. A function is not an isolated task just because it has one ticket or one file.
+
+- Trace all inbound callers and entry points, then trace outbound calls recursively to the owning implementation and side-effect boundaries.
+- Include frontend-to-bridge calls, provider dispatch, Android services, ports, worker queues, shared state, SQLite/FTS, file/network operations, JNI/native calls, permissions and lifecycle callbacks.
+- For each edge, record the caller, callee, owner, contract, thread/executor, state/resource lifetime, failure behavior and cancellation/timeout behavior.
+- Re-check every affected caller and callee after changing a shared method. A change to one node may invalidate many consumers or downstream assumptions.
+- If the graph contains dynamic dispatch or a boundary that cannot be inspected, record the unresolved edge and its evidence. Do not label the audit complete while material edges remain unknown.
+- Use `agent/DEPENDENCY_CLOSURE.md` and include the completed dependency matrix in the PR or linked audit.
+
+A PR is complete only when the affected dependency closure, not just the edited file, is implemented and regression-tested.

@@ -17,3 +17,8 @@ Before reporting completion, verify all of the following.
 - [ ] No branch or PR was merged without explicit authorization.
 
 The final report must say one of: **complete**, **complete with named blockers**, or **not complete**. It must not use vague language such as "mostly done".
+
+
+- [ ] Transitive dependency closure is recorded for the requested behavior, including all material callers, callees, owners, side effects and lifecycle boundaries.
+- [ ] Every changed cross-component edge has a contract/regression check; unresolved dynamic or unavailable edges are explicitly named.
+- [ ] All relevant documentation in the affected dependency scope is synchronized, not only the station README.
