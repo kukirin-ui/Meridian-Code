@@ -55,6 +55,8 @@ public final class Ops {
     static final Pattern PACKAGE = Pattern.compile("[a-zA-Z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+");
     static final int MAX_READS = 32;
     static final String PARALLEL = "com.meridian.parallel";
+    static final String GAMING = "com.meridian.gaming";
+    static final String CORE = "com.meridian.core";
     static final String VM_GRANT = "pm grant com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE && pm grant com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE && echo NOW=granted || { pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE >/dev/null 2>&1; pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE >/dev/null 2>&1; echo NOW=failed; exit 1; }";
     static final String VM_REVOKE = "r1=0; r2=0; pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE || r1=$?; pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE || r2=$?; if [ \"$r1\" -eq 0 ] && [ \"$r2\" -eq 0 ]; then echo NOW=revoked; else echo NOW=failed; exit 1; fi";
 
@@ -128,9 +130,16 @@ public final class Ops {
     static final int MAX_PAIRS = 16;
 
     /** A sysfs operation through the helper's typed requests; Rejected before any request for wrong arguments. */
-    public static Answer kernel(String op, String[] args, Kernel k, Originals orig) throws IOException {
+    public static Answer kernel(String op, String[] args, String caller, Kernel k, Originals orig) throws IOException {
         String[] a = args == null ? new String[0] : args;
         for (String x : a) if (x == null) throw new Rejected(op + ": an argument is missing");
+        if (op != null && op.startsWith("sysfs.")
+                && !(CORE.equals(caller) || GAMING.equals(caller))) {
+            throw new Rejected(op + ": only Core and Gaming may access hardware sysfs controls");
+        }
+        if ("vm.dropCaches".equals(op) && !(CORE.equals(caller) || PARALLEL.equals(caller))) {
+            throw new Rejected(op + ": only Core and Parallel may drop VM caches");
+        }
         switch (op == null ? "" : op) {
             case "sysfs.read": {
                 count(op, a, 1, MAX_READS);
