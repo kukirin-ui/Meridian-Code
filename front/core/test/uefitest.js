@@ -210,10 +210,16 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
    redraw the page while a finger is on it (a redraw replaces the scrolling column and cancels the drag) */
 (async function () {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms || 450));
+  const waitFor = async (predicate, timeoutMs) => {
+    const deadline = Date.now() + (timeoutMs || 2000);
+    while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    return predicate();
+  };
 
-  /* Elevation state is returned asynchronously; do not assert its final words while the first request is pending. */
-  a.c.coreView("security"); await wait();
-  ok(/Pair device with pairing code/.test(a.html()) && /data-pair="1"/.test(a.html()) && /not paired/.test(a.html()), "Security: wireless debugging, its state and pairing");
+  /* Elevation state is returned asynchronously; wait for its callback result, not an assumed device speed. */
+  a.c.coreView("security");
+  const elevationReady = await waitFor(() => /not paired/.test(a.html()));
+  ok(elevationReady && /Pair device with pairing code/.test(a.html()) && /data-pair="1"/.test(a.html()) && /not paired/.test(a.html()), "Security: wireless debugging, its state and pairing");
   ok(/USB debugging \(port 5555\)/.test(a.html()) && /data-usb="1"/.test(a.html()) && /adb tcpip 5555/.test(a.html()), "Security: USB debugging has its state and a Connect over USB button");
   a.c.click("data-usb");
   ok(/Allow USB debugging\?/.test(a.html()), "Connect over USB says what Android will ask");
