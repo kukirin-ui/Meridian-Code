@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# One-shot Termux entry point: gh auth, fast-forward audit branch, reuse the
+# One-shot Termux entry point: gh auth, fast-forward Core audit-completion branch, reuse the
 # existing Debian Rust/Java toolchain, run all checks, and publish every result.
 set -euo pipefail
 export GIT_TERMINAL_PROMPT=0
 ROOT="$HOME/Meridian-Code"
-BRANCH="audit/final-audit-gaming-core-recovery-20261217"
+BRANCH="engineering/core-audit-completion"
 H="$HOME"
 P="${PREFIX:?Termux PREFIX is not set}"
 command -v gh >/dev/null 2>&1 || { echo "ERROR: GitHub CLI (gh) is missing in Termux."; exit 64; }
