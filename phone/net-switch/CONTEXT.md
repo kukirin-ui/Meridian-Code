@@ -7,8 +7,24 @@
 
 ## Integration status
 
-The per-app network switch is active through `MeridianNet`. The hard-offline VPN implementation exists in `CoreVpn`, including IPv4/IPv6 default routes and local IPv4 exclusions on Android 13+, but the Core composition currently exposes only `net.probe`: no Core route requests `VpnService.prepare`, starts/stops the VPN, or synchronizes `Suite.netHard` with actual service state. Do not treat the persisted `net.hard` value as enforcement until that consent/lifecycle path is wired and device-tested.
+The per-app network switch is active through `MeridianNet`; the family master gate is fail-closed when Core is installed. `PinnedHttps` owns the shared public-HTTPS transport.
 
+Core's hard-offline feature is an explicit, owner-initiated Android `VpnService` lifecycle:
+- Core requests `VpnService.prepare()` and starts the service only after Android returns `RESULT_OK`.
+- The service independently checks consent before establishing the tunnel.
+- It promotes itself to a foreground service with an ongoing notification. Android 14+ uses the `systemExempted` foreground-service type reserved for eligible VPN apps.
+- `CoreVpn.onRevoke()`, explicit stop and service destruction close the TUN descriptor and publish the observed inactive state.
+- `SettingsApi` stores only the service's observed state; the public `mind.suite` route cannot directly set `net.hard`.
+- The service opts out of Android always-on mode. Meridian exposes explicit enable/disable controls in Core's Network panel instead.
+
+The tunnel drops routed traffic for the family app packages and Termux. Loopback remains outside the VPN. On Android 13+, `VpnRoutePolicy` excludes IPv4 private/link-local/multicast and IPv6 ULA/link-local/multicast/loopback ranges. Earlier Android versions do not provide the same `excludeRoute` API; Core warns about this limitation.
+
+This implements the source-level consent, lifecycle, state and foreground-service contract. Real-device validation is still required for Android consent, service promotion, revoke, route exclusions, notification behavior and coexistence with another VPN.
+
+Official platform references:
+- https://developer.android.com/reference/android/net/VpnService
+- https://developer.android.com/develop/connectivity/vpn
+- https://developer.android.com/about/versions/14/changes/fgs-types-required
 
 The family master network gate is fail-closed when Core is installed: an unavailable/malformed Core setting denies internet access. Only a genuinely absent Core falls back to the app-local switch.
 
