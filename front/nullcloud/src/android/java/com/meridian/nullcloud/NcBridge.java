@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.meridian.port.Net;
 import meridian.front.shell.Page;
 import meridian.kernel.tasks.Tasks;
 
@@ -438,6 +439,7 @@ public final class NcBridge {
                     || source.getUserInfo() != null || (source.getPort() != -1 && source.getPort() != 443))
                 return "err:bad url";
             if (name == null || !name.matches("[A-Za-z0-9._-]{3,160}")) return "err:bad name";
+            Net.check(a, url);
             DownloadManager dm = (DownloadManager) a.getSystemService("download");
             if (dm == null) return "err:download service unavailable";
             DownloadManager.Request r = new DownloadManager.Request(source);
