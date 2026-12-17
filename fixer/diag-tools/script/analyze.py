@@ -1176,10 +1176,10 @@ def run_js(ctx):
             # when Termux has the older packaged release.
             version = run_cmd([eslint, "--version"], proj.folder, 10, ctx.env)
             match = re.search(r"\bv?(\d+)\.", version["out"] + version["err"])
-            no_config_flag = "--no-eslintrc"
+            no_config_flag = "--no-config-lookup"
             if version["status"] == "ok" and version["rc"] == 0 and match:
-                if int(match.group(1)) >= 9:
-                    no_config_flag = "--no-config-lookup"
+                if int(match.group(1)) < 9:
+                    no_config_flag = "--no-eslintrc"
             cmd += [no_config_flag,
                     "--rule", "no-unused-vars:warn",
                     "--rule", "no-unreachable:warn",
