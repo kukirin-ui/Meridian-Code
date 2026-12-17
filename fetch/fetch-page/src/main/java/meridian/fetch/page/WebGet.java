@@ -17,11 +17,11 @@ public final class WebGet {
 
     public static final String[] ALLOWED = { "https://api.search.brave.com/", "https://lite.duckduckgo.com/" };
 
-    public static String get(String url, String header, String value) { return get(url, header, value, null, null); }
+    public static String get(String url, String header, String value) { return get(url, header, value, ALLOWED, null, true, null); }
 
     /** Caller-owned cancellation handle; cancel() closes the active connection/stream. */
     public static String get(String url, String header, String value, FetchCancellation cancellation) {
-        return get(url, header, value, null, cancellation);
+        return get(url, header, value, ALLOWED, null, true, cancellation);
     }
 
     /** Optional origin is supplied only for an owner-configured SearXNG or custom search endpoint. */
