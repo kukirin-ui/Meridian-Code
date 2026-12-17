@@ -121,8 +121,17 @@ public class CoreActivity extends Activity {
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
         MemoryGovernor.attachWebView(web);
         AssetOrigin.load(this, web);
-        maintenance.execute(() -> Maintenance.keepSearch(getApplicationContext()));
+        queueMaintenance();
         opener.from(getIntent());
+    }
+
+    /* Lifecycle callbacks must not crash if the bounded maintenance lane is already full. */
+    private void queueMaintenance() {
+        try {
+            maintenance.execute(() -> Maintenance.keepSearch(getApplicationContext()));
+        } catch (RejectedExecutionException full) {
+            android.util.Log.w("front.core", "maintenance check already queued; skipping this lifecycle duplicate");
+        }
     }
 
     /** an icon shortcut or the Aurora tile while Core is open (singleTask) */
@@ -392,8 +401,8 @@ public class CoreActivity extends Activity {
                 else if ("aurora.state".equals(method)) auroraState.execute(job);
                 else if ("roster".equals(method)) rosterState.execute(job);
                 else work.execute(job);
-            } catch (RejectedExecutionException closing) {
-                deliver(cb, no("Core is closing"));
+            } catch (RejectedExecutionException rejected) {
+                deliver(cb, no(closing() ? "Core is closing" : "Core is busy; try again."));
             }
         }
     }
