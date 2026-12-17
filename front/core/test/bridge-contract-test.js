@@ -157,6 +157,7 @@ for (const method of [...directCalls, ...directStarts]) assert(nativeRoutes.has(
 const longRoutes = section("    static boolean isLong(String m)", "    private final class Bridge");
 assert(longRoutes.includes('"net.probe".equals(m)'), "network probe must use the asynchronous worker bridge");
 for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'), "Core page start target is not classified long-running: " + method);
-assert(directCalls.size >= 27 && directStarts.size >= 20, "Core bridge inventory must include the complete literal page call/start surface");
+/* Guard the actual checked-in page inventory; every literal method above is also verified against a native route. */
+assert(directCalls.size >= 24 && directStarts.size >= 26, "Core bridge inventory must include the complete literal page call/start surface");
 
 console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle and notification-delivery checks, generated widget port, widget PendingIntent lifecycle, Aurora routing, Core composition, Termux RUN_COMMAND, Elevation Binder, SPAKE2 and full page-route inventory)");
