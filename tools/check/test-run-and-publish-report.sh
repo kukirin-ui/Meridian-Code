@@ -2,7 +2,7 @@
 set -euo pipefail
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RUNNER="$HERE/run-and-publish-report.sh"
-TMP=$(mktemp "\${TMPDIR:-/tmp}/meridian-report-selftest.XXXXXX")
+TMP=$(mktemp "${TMPDIR:-/tmp}/meridian-report-selftest.XXXXXX")
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
 REPO="$TMP/repo"
@@ -35,11 +35,11 @@ REPORTED_SHA=$(printf '%s\n' "$OUTPUT" | sed -n 's/^TESTED_SHA=//p' | tail -n 1)
 grep -q '^REPORT_PUBLISH=PASS$' <<< "$OUTPUT"
 [[ -n "$REPORT_BRANCH" && -n "$REPORT_PATH" ]] || { echo "FAIL: missing report branch/path"; echo "$OUTPUT"; exit 1; }
 [[ "$REPORTED_SHA" == "$TESTED_SHA" ]] || { echo "FAIL: tested SHA changed"; exit 1; }
-PARENT=$(git --git-dir="$REMOTE" rev-parse "\${REPORT_BRANCH}^")
+PARENT=$(git --git-dir="$REMOTE" rev-parse "${REPORT_BRANCH}^")
 [[ "$PARENT" == "$TESTED_SHA" ]] || { echo "FAIL: report branch parent is not tested SHA"; exit 1; }
 CHANGED=$(git --git-dir="$REMOTE" diff-tree --no-commit-id --name-only -r "$REPORT_BRANCH")
 [[ "$CHANGED" == "$REPORT_PATH" ]] || { echo "FAIL: report commit contains non-report files: $CHANGED"; exit 1; }
-REPORT=$(git --git-dir="$REMOTE" show "\${REPORT_BRANCH}:\${REPORT_PATH}")
+REPORT=$(git --git-dir="$REMOTE" show "${REPORT_BRANCH}:${REPORT_PATH}")
 grep -q 'first command output' <<< "$REPORT"
 grep -q 'intentional failure' <<< "$REPORT"
 grep -q 'command after failure still ran' <<< "$REPORT"
