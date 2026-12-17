@@ -67,7 +67,7 @@ final class GameWatch {
         this.pendingRestore = pendingRestore;
         try {
             FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching)
-                .put("game", game == null ? "" : game).toString());
+                .put("game", game == null ? "" : game).put("pendingRestore", pendingRestore).toString());
         } catch (Throwable ignored) { android.util.Log.w("core.work", "watch state was not published", ignored); }
     }
 
