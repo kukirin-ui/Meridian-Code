@@ -16,6 +16,18 @@ ok(/watch\.restoring\(\) \? "Restoring game settings"/.test(src) && /void watchF
   "Core keeps the foreground service alive until the game profile restore worker completes");
 ok(!/onDestroy\(\)\s*\{\s*if \(watch\.running\(\)\) watch\.set\(false\)/.test(src),
   "service teardown does not enqueue a restore and immediately destroy its owner");
+ok(/if \(watch\.recover\(\)\) foreground\("Restoring game settings"\)/.test(src),
+  "Core checks the durable watcher snapshot during service creation, before accepting another profile request");
+ok(/private int continuation\(\) \{ return watch != null && watch\.running\(\) \? START_STICKY : START_NOT_STICKY; \}/.test(src) &&
+   /return continuation\(\);/.test(src),
+  "the WorkService remains sticky while an active watcher or restore owns it, and becomes non-sticky when idle");
+ok(/boolean recover\(\)[\s\S]*?boolean resume = wanted\(\), snapshot = hasSavedSnapshot\(\)/.test(watch) &&
+   /state\(false, saved\.length\(\) > 0 \? saved : "unknown", true\)/.test(watch) &&
+   /h\.post\(restorePending\)/.test(watch),
+  "a restarted Core restores a durable owner snapshot before it can apply a new game profile");
+ok(/FamilyDataProvider\.write\(s, "core", "watch\.enabled", value \? "1" : "0"\)/.test(watch) &&
+   /wanted\(false\);/.test(watch) && /wanted\(true\);/.test(watch),
+  "explicit Watch intent survives a Core process restart without confusing Stop with recovery");
 ok(watch.includes("private volatile boolean on, guarded, modelsMoved, pendingRestore, resumeAfterRestore;"),
   "watcher recovery state is declared and visible across Core threads");
 ok(watch.includes('.put("pendingRestore", pendingRestore)'),
