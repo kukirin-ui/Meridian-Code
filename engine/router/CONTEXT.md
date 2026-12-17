@@ -18,3 +18,8 @@ One change from the old code: it removed trailing slashes from a URL before read
 port with or without them, so that step did nothing and is gone (the golden check passes without it).
 
 golden/run.sh records the old ModelGate's answers (with ModelRoles, WorkUrls, PortRules, Ports, all unchanged).
+
+
+## Core composition and engine.* dispatcher
+
+\`EngineApi.install\` is part of \`CoreApp.wire\` and registers the \`engine.\` prefix with \`FamilyDataProvider\` before providers are created. The dispatcher returns the owning \`Ask.answer\` result; it does not duplicate speed, fit, memory, token, learning, pulse or pack logic. Keep the Core station's \`after\` list aligned with Router's declared dependencies and test every page-facing \`engine.*\` call site against the dispatcher.

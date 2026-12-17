@@ -32,3 +32,8 @@ The map pointed at shared/java/port/Port.java: that file is the apps' bridge to 
 
 - builder (found): Builds one llama.cpp from one preset, static, in its own CMake folder. The same job: building a port's llama.cpp.
 - world-ensure (found): Makes a world's build match its preset: copy an existing build, or build once in the background. The same job: a port's build matching its preset.
+
+
+## Termux result contract
+
+\`termuxRun()\` resolves a job-completion record, not a shell-success boolean. Its \`ok\` field means the job finished and was not lost; the captured output ends with \`exit N\`. Runtime environment apply must require both \`r.ok\` and shell exit code 0, and must keep \`envDirty\` set when the job failed or the requested driver is unavailable. The generated script starts with \`set -e\`; optional \`vulkaninfo\` diagnostics are non-fatal and cannot override a successful atomic environment-file write.

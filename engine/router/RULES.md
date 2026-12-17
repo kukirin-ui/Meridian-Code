@@ -25,3 +25,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: RouterTest.aBusySeatHoldsAnotherAppButNotChat
 5. A wrong model table is refused when it is read, not when a job meets it  
    Checked by: RouterTest.aWrongTableIsRefusedWhenRead
+
+
+## Core composition contract
+
+6. Every public \`engine.*\` operation used by a page must be registered by \`EngineApi.install\`, wired by \`CoreApp.wire\` before provider creation, and implemented by \`Ask.answer\`. The Core station must declare Router and its required owner stations. Checked by \`node tools/check/test_stations.js engine/router\` and the Router JVM tests.
