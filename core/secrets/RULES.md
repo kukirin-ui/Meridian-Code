@@ -20,3 +20,7 @@
 ## Commands
 
 Run `gradle :core:secrets:test`, `python3 tools/gen/gensecrets.py --check` and `python3 tools/gen/genbackup.py --check`.
+
+
+4. Secret scanning must fail closed when any configured depth/size bound is exceeded; skipped JSON values must never be treated as clean.
+   Checked by: SecretScanTest.depthAndSizeLimitsFailClosed.
