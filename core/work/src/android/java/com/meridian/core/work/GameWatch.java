@@ -163,7 +163,7 @@ final class GameWatch {
         return true;
     }
 
-    private static GamePosture posture    private static GamePosture posture(String pkg, JSONObject p) {
+    private static GamePosture posture(String pkg, JSONObject p) {
         GamePosture g = new GamePosture();
         JSONObject h = p.optJSONObject("helper");
         g.pkg = pkg;
@@ -263,7 +263,7 @@ final class GameWatch {
         return names;
     }
 
-    /** puts back what enter() saved */    /** puts back what enter() saved */
+    /** puts back what enter() saved */
     private boolean leave(String p) {
         String prev = FamilyDataProvider.read(s, "core", "watch.prev");
         if (prev == null || prev.length() == 0) return true;
