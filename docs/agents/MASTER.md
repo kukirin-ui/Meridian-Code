@@ -45,7 +45,7 @@ Heavy work runs in Termux where appropriate (scripts, llama.cpp servers, Python)
 3. **Kernel = framework**: JSON, files, running a command, text. Basics only, no app logic.
 4. **Stations own capabilities; apps compose them.** `core/`, `engine/`, `phone/`, `fixer/`, `library/`, `hardware/` and other areas retain their separate ownership. `front/core` is the Core app composition root; it wires Core-owned services and exposes shared routes. It does not replace the Engine or Phone areas.
 5. **Each port is its own**: its own build and preset, checked once; no port uses another's build or settings. Which port a job goes to, and the backup when it is down or busy, is the router's job (`engine/router`, `engine/backup-chain`), never the port's.
-6. **No fixes.** A wrong answer changes the station's spec, its rules and its test, then its code. Nothing is patched around.
+6. **No patch-around fixes.** A wrong behavior is corrected at its authoritative owner: update the station's specification, rules and regression test, then repair the implementation. Do not hide the defect behind a second implementation, compatibility shim or UI workaround unless that adapter is an explicitly owned and tested part of the design.
 7. Modularity is the point: if you cannot identify the authoritative station and its declared contract, stop and resolve ownership before writing. A shared system may contain multiple cooperating owners; that is not duplication when each has a distinct responsibility.
 
 ### Station anatomy
