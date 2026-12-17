@@ -11,7 +11,7 @@ force-pushes, or merges report branches.
 Exit: 0 pass+published; 1 test fail+published; 2 publish fail; 3 both fail; 64 usage.
 HELP
 }
-if [[ "\${1:-}" == "--help" || "\${1:-}" == "-h" ]]; then usage; exit 0; fi
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then usage; exit 0; fi
 if [[ "$#" -eq 0 ]]; then usage >&2; exit 64; fi
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "ERROR: run inside a Git repository." >&2; exit 64; }
 cd "$ROOT" || exit 64
@@ -21,14 +21,16 @@ REMOTE_URL=$(git remote get-url origin 2>/dev/null || true)
 SLUG=$(printf '%s' "$SOURCE_BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//')
 [[ -n "$SLUG" ]] || SLUG=detached
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-RUN_ID="\${STAMP}-$$"
-REPORT_REL="reports/test-runs/\${SLUG}-\${RUN_ID}.txt"
+NONCE=$(od -An -N4 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')
+[[ -n "$NONCE" ]] || NONCE=$
+RUN_ID="${STAMP}-${NONCE}"
+REPORT_REL="reports/test-runs/${SLUG}-${RUN_ID}.txt"
 mkdir -p "$(dirname "$REPORT_REL")" || exit 2
 REPORT="$ROOT/$REPORT_REL"
 [[ ! -e "$REPORT" ]] || { echo "ERROR: report already exists: $REPORT_REL" >&2; exit 2; }
-TMP_OUTPUT=$(mktemp "\${TMPDIR:-/tmp}/meridian-test-output.XXXXXX") || exit 2
+TMP_OUTPUT=$(mktemp "${TMPDIR:-/tmp}/meridian-test-output.XXXXXX") || exit 2
 WORKTREE=""
-REPORT_BRANCH="test-reports/\${SLUG}-\${RUN_ID}"
+REPORT_BRANCH="test-reports/${SLUG}-${RUN_ID}"
 PUBLISH_OK=0
 TEST_FAILED=0
 PUBLISH_REASON=""
@@ -41,7 +43,7 @@ trap cleanup EXIT
 {
   echo "Meridian automated test report"
   echo "Repository: $(basename "$ROOT")"
-  echo "Remote: \${REMOTE_URL:-unconfigured}"
+  echo "Remote: ${REMOTE_URL:-unconfigured}"
   echo "Source branch: $SOURCE_BRANCH"
   echo "Tested commit: $TESTED_SHA"
   echo "Started UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -86,7 +88,7 @@ done
 if [[ -z "$REMOTE_URL" ]]; then
   PUBLISH_REASON="No Git remote named origin is configured."
 else
-  WORKTREE=$(mktemp -d "\${TMPDIR:-/tmp}/meridian-report-worktree.XXXXXX") || PUBLISH_REASON="Could not allocate temporary worktree."
+  WORKTREE=$(mktemp -d "${TMPDIR:-/tmp}/meridian-report-worktree.XXXXXX") || PUBLISH_REASON="Could not allocate temporary worktree."
   if [[ -n "$WORKTREE" ]]; then
     rmdir "$WORKTREE" 2>/dev/null || true
     if ! git worktree add --detach "$WORKTREE" "$TESTED_SHA" > "$TMP_OUTPUT" 2>&1; then
@@ -101,7 +103,7 @@ else
         PUBLISH_REASON="Could not stage report: $(tr '\n' ' ' < "$TMP_OUTPUT")"
       elif [[ "$(git -C "$WORKTREE" diff --cached --name-only)" != "$REPORT_REL" ]]; then
         PUBLISH_REASON="Safety check failed: staged paths are not report-only."
-      elif ! git -C "$WORKTREE" -c user.name="\${GIT_AUTHOR_NAME:-Meridian Test Reporter}" -c user.email="\${GIT_AUTHOR_EMAIL:-meridian-test-reporter@users.noreply.github.com}" commit -m "test report: \${SOURCE_BRANCH} \${RUN_ID}" > "$TMP_OUTPUT" 2>&1; then
+      elif ! git -C "$WORKTREE" -c user.name="${GIT_AUTHOR_NAME:-Meridian Test Reporter}" -c user.email="${GIT_AUTHOR_EMAIL:-meridian-test-reporter@users.noreply.github.com}" commit -m "test report: ${SOURCE_BRANCH} ${RUN_ID}" > "$TMP_OUTPUT" 2>&1; then
         PUBLISH_REASON="Could not commit report: $(tr '\n' ' ' < "$TMP_OUTPUT")"
       elif [[ "$(git -C "$WORKTREE" rev-parse HEAD^)" != "$TESTED_SHA" ]]; then
         PUBLISH_REASON="Safety check failed: report parent is not tested SHA."
@@ -118,23 +120,23 @@ fi
 if [[ "$PUBLISH_OK" -eq 1 ]]; then
   printf '\nReport publishing result: PASS\nReport branch: %s\n' "$REPORT_BRANCH" >> "$REPORT"
 else
-  printf '\nReport publishing result: FAIL\nReason: %s\nLocal report retained: %s\n' "\${PUBLISH_REASON:-unknown publishing error}" "$REPORT_REL" >> "$REPORT"
+  printf '\nReport publishing result: FAIL\nReason: %s\nLocal report retained: %s\n' "${PUBLISH_REASON:-unknown publishing error}" "$REPORT_REL" >> "$REPORT"
 fi
 REPO_PATH=""
 case "$REMOTE_URL" in
-  git@github.com:*) REPO_PATH="\${REMOTE_URL#git@github.com:}" ;;
-  ssh://git@github.com/*) REPO_PATH="\${REMOTE_URL#ssh://git@github.com/}" ;;
-  https://github.com/*) REPO_PATH="\${REMOTE_URL#https://github.com/}" ;;
+  git@github.com:*) REPO_PATH="${REMOTE_URL#git@github.com:}" ;;
+  ssh://git@github.com/*) REPO_PATH="${REMOTE_URL#ssh://git@github.com/}" ;;
+  https://github.com/*) REPO_PATH="${REMOTE_URL#https://github.com/}" ;;
 esac
-REPO_PATH="\${REPO_PATH%.git}"
+REPO_PATH="${REPO_PATH%.git}"
 REPORT_URL=""
-if [[ "$PUBLISH_OK" -eq 1 && -n "$REPO_PATH" ]]; then REPORT_URL="https://github.com/\${REPO_PATH}/blob/\${REPORT_BRANCH}/\${REPORT_REL}"; fi
+if [[ "$PUBLISH_OK" -eq 1 && -n "$REPO_PATH" ]]; then REPORT_URL="https://github.com/${REPO_PATH}/blob/${REPORT_BRANCH}/${REPORT_REL}"; fi
 echo "TESTED_SHA=$TESTED_SHA"
 echo "SOURCE_BRANCH=$SOURCE_BRANCH"
 echo "REPORT_PATH=$REPORT_REL"
 echo "REPORT_BRANCH=$REPORT_BRANCH"
 [[ -z "$REPORT_URL" ]] || echo "REPORT_URL=$REPORT_URL"
-if [[ "$PUBLISH_OK" -eq 1 ]]; then echo "REPORT_PUBLISH=PASS"; else echo "REPORT_PUBLISH=FAIL: \${PUBLISH_REASON:-unknown publishing error}" >&2; fi
+if [[ "$PUBLISH_OK" -eq 1 ]]; then echo "REPORT_PUBLISH=PASS"; else echo "REPORT_PUBLISH=FAIL: ${PUBLISH_REASON:-unknown publishing error}" >&2; fi
 if [[ "$TEST_FAILED" -eq 1 && "$PUBLISH_OK" -eq 1 ]]; then exit 1; fi
 if [[ "$TEST_FAILED" -eq 0 && "$PUBLISH_OK" -eq 0 ]]; then exit 2; fi
 if [[ "$TEST_FAILED" -eq 1 && "$PUBLISH_OK" -eq 0 ]]; then exit 3; fi
