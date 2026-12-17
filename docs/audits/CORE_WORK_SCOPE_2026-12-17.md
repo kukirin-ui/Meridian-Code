@@ -18,9 +18,9 @@ In scope: the complete Meridian repository and all five applications, including 
 - `phone/elevation`, Termux job integration, hardware/device readings, model routing, voice/Aurora, setup, survival and related Core dependencies.
 - Deck and other family-app consumers where a Core-owned contract is involved.
 
-Gaming implementation is not a general target of this Core audit. Its calls into Core-owned services and the contracts it consumes are in scope; unrelated Gaming product code is not.
+Gaming implementation and all other application code are fully in scope. This includes Gaming product features, Health, Doctor/diagnostics, Mind, Pulse, Deck, Chat, Parallel, and NullCloud, as well as shared libraries and services.
 
-No feature is excluded merely because an earlier conversation mentioned an agent assignment. The user explicitly rescinded that assumption. Do not edit unrelated application code unless a traced Core contract requires it.
+No feature or application is excluded by a former agent assignment or historical scope boundary. Before each change, trace its owner, callers, contracts, dependencies, data flow, and downstream consumers; make evidence-based changes and validate cross-component effects.
 
 ## Branch policy
 
