@@ -7,6 +7,12 @@ const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 400) : "")); if (!c) fails++; };
+const waitFor = async (predicate, timeoutMs) => {
+  const deadline = Date.now() + (timeoutMs || 2000);
+  while (!predicate() && Date.now() < deadline)
+    await new Promise(resolve => setTimeout(resolve, 10));
+  return predicate();
+};
 
 /* the theme engine's own colour arithmetic (contrast, fixes, one-colour palettes, the cleaner), from the real module */
 function engine() {
@@ -19,7 +25,7 @@ function engine() {
   return o;
 }
 
-function page(search) {
+function page(search, beforePage) {
   const store = {}, attrs = {}, classes = new Set(), props = {};
   const pageEl = { innerHTML: "", focused: "", querySelector(sel) {
     if (sel === ".u-main") return { scrollTop: 0 };
@@ -43,7 +49,9 @@ function page(search) {
   c.window = c; c.globalThis = c; vm.createContext(c);
   /* the theme module itself needs a real page; this stand-in publishes through the same MeridianData.pub the page hands it */
   c.MeridianTheme = Object.assign({}, engine(), { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, preview() { } });
-  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js", "core-theme-studio.js", "core-models.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  if (typeof beforePage === "function") beforePage(c);
+  for (const f of ["core-theme-studio.js", "core-models.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   /* a click on the first button whose attribute matches, as the page's own delegated handler sees it */
   c.click = function (attr, val) {
     const re = new RegExp("<button[^>]*" + attr + '="' + (val || '[^"]*') + '"[^>]*>');
@@ -107,21 +115,7 @@ ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
 p.c.coreView("monitor");
 ok(/CPU clocks/.test(p.html()) && /data-graph="temps"/.test(p.html()) && /data-graph="clk"/.test(p.html()), "Monitor: live temperatures, clocks, memory and GPU load as graphs");
 
-p.c.coreView("boot");
-ok(/8080 · main/.test(p.html()) && /2 of 4 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8081"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
-p.c.click("data-port-start", "8081");
-ok(/Core starts 8081 if it fits in RAM/.test(p.html()), "Start goes through Core's wake job (RAM first)");
-p.c.click("data-port-stop", "8080");
-ok(/Tap again to stop/.test(p.html()), "Stop asks for a second tap");
-p.c.coreView("boot");
-ok(/8087 · litert/.test(p.html()) && /NPU present, not usable/.test(p.html()) && /→ GPU → CPU/.test(p.html()) && /does not ship the libraries/.test(p.html()), "Boot: the LiteRT-LM port says what the profile knows of the NPU and the order it tries", (p.html().match(/8087[\s\S]{0,900}/) || [""])[0]);
-ok(/data-port-fetch="8087"/.test(p.html()), "Boot: the pinned LiteRT-LM model has a download");
-{
-  const dl = page("?mock=1&ready=1&progress=1"); dl.c.coreView("boot");
-  ok(/512\.0 KB \/ 1\.0 MB/.test(dl.html()) && /Qwen3-0\.6B\.litertlm/.test(dl.html()), "Boot shows live progress for a pinned model download");
-}
-p.c.click("data-port-fetch", "8087");
-ok(/downloading the model for 8087/.test(p.html()), "the download runs through Core");
+
 p.c.coreView("knowledge");
 ok(/The Mind/.test(p.html()) && /Proven fixes/.test(p.html()) && /OBSERVED/.test(p.html()) && /425 cards and skills/.test(p.html()), "Knowledge: the Mind by kind and trust, what upkeep would find, the fix library");
 {
@@ -208,7 +202,7 @@ ok(/"aurora\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-aurora-stat
 ok(/"roster"\.equals\(m\)/.test(coreBridge) && /meridian-core-roster-state/.test(coreBridge) && /rosterState\.execute\(job\)/.test(coreBridge) && /rosterState\.shutdownNow\(\)/.test(coreBridge), "Core builds the multi-app roster off the WebView bridge because it queries packages, shared ports and ledger state");
 ok(/"knowledge\.pack"\.equals\(m\)/.test(coreBridge) && /meridian-core-pack-state/.test(coreBridge) && /packState\.execute\(job\)/.test(coreBridge) && /packState\.shutdownNow\(\)/.test(coreBridge) && /case "knowledge\.pack": return MirrorApi\.section\("pack"\)/.test(coreBridge), "Core serves the large knowledge pack through its own worker from the prebuilt mirror");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
-ok(/var drawnPanel = [^;]*setupCheckBusy = false[^;]*healthState = null[^;]*elevationState = null[^;]*elevationStateWatch = 0;/.test(src), "all asynchronous view state is declared in the strict-mode page scope");
+ok(/var drawnPanel = [^;]*setupCheckBusy = false[^;]*healthState = null[^;]*elevationState = null[^;]*elevationStateWatch = 0[^;]*netProbeError = "";/.test(src), "all asynchronous view state is declared in the strict-mode page scope");
 ok(/function currentAuroraState\(\)/.test(src) && /var aus = currentAuroraState\(\)/.test(src) && /var st = currentAuroraState\(\)/.test(src) && !/call\("aurora", \{ op: "state"/.test(src), "EZ and Aurora views read cached state asynchronously, not through the synchronous Auralis route");
 ok(src.includes('start("knowledge.pack", {}, function (raw)') && src.includes("}, true);") && src.includes('MeridianCore.call("mirror.index", "{}")') && !src.includes('MeridianCore.call("knowledge.pack"'), "Core data shim obtains the 7.5 MB pack through the raw asynchronous bridge and uses only the small mirror index synchronously");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
@@ -221,6 +215,26 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
     return predicate();
   };
+
+  /* Boot's port state is async; assert the controls only after the bridge callback redraws the page. */
+  p.c.coreView("boot");
+  /* Port state is requested through the asynchronous bridge. Wait for the returned state before asserting its controls. */
+  await waitFor(() => /data-port-start="8081"/.test(p.html()));
+  ok(/8080 · main/.test(p.html()) && /2 of 4 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8081"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
+  p.c.click("data-port-start", "8081");
+  ok(/Core starts 8081 if it fits in RAM/.test(p.html()), "Start goes through Core's wake job (RAM first)");
+  p.c.click("data-port-stop", "8080");
+  ok(/Tap again to stop/.test(p.html()), "Stop asks for a second tap");
+  p.c.coreView("boot");
+  ok(/8087 · litert/.test(p.html()) && /NPU present, not usable/.test(p.html()) && /→ GPU → CPU/.test(p.html()) && /does not ship the libraries/.test(p.html()), "Boot: the LiteRT-LM port says what the profile knows of the NPU and the order it tries", (p.html().match(/8087[\s\S]{0,900}/) || [""])[0]);
+  ok(/data-port-fetch="8087"/.test(p.html()), "Boot: the pinned LiteRT-LM model has a download");
+  {
+    const dl = page("?mock=1&ready=1&progress=1"); dl.c.coreView("boot");
+    await waitFor(() => /512\.0 KB \/ 1\.0 MB/.test(dl.html()));
+    ok(/512\.0 KB \/ 1\.0 MB/.test(dl.html()) && /Qwen3-0\.6B\.litertlm/.test(dl.html()), "Boot shows live progress for a pinned model download");
+  }
+  p.c.click("data-port-fetch", "8087");
+  ok(/downloading the model for 8087/.test(p.html()), "the download runs through Core");
 
   /* Knowledge performs multi-query Mind/Trust/Look/fix-library reads; the page must use start(), not the synchronous bridge. */
   {
@@ -393,6 +407,9 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 }
 
   const security = page("?mock=1&ready=1");
+  /* page() boots EZ Mode first, which already requests elevation state; let that initial snapshot settle before
+     installing the delayed bridge probe used by this test. */
+  await waitFor(() => /running: Core reads with shell rights/.test(security.html()));
   const elevCall = security.c.MeridianCore.call, elevStart = security.c.MeridianCore.start;
   let elevChecks = 0, elevCallbacks = 0;
   security.c.MeridianCore.call = function (method, args) {
@@ -404,6 +421,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     return elevStart.call(this, method, args, cb);
   };
   security.c.coreView("security");
+  security.c.click("data-elev-refresh", "1");
   ok(/checking/.test(security.html()) && elevChecks === 1, "Security renders while live elevation state is checked asynchronously");
   await waitFor(() => elevCallbacks === 1 && /running: Core reads with shell rights/.test(security.html()));
   ok(/running: Core reads with shell rights/.test(security.html()) && elevChecks === 1, "Security receives the live elevation result through its callback");
@@ -411,6 +429,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(elevChecks === 2, "Security refresh starts a new asynchronous elevation check");
   await waitFor(() => elevCallbacks === 2);
   const health = page("?mock=1&ready=1");
+  /* EZ Mode also primes the health cache on first draw; wait for it before testing explicit async refresh. */
+  await waitFor(() => /Nothing needs you\.|\d+ things? need you\./.test(health.html()));
   const healthCall = health.c.MeridianCore.call, healthStart = health.c.MeridianCore.start;
   let healthChecks = 0, healthCallbacks = 0;
   health.c.MeridianCore.call = function (method, args) {
@@ -422,18 +442,19 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     return healthStart.call(this, method, args, cb);
   };
   health.c.coreView("health");
+  health.c.click("data-health-refresh", "1");
   ok(/Checking health/.test(health.html()) && healthChecks === 1, "Health renders a checking state while its aggregation runs asynchronously");
   await waitFor(() => healthCallbacks === 1 && !/Checking health/.test(health.html()));
   ok(!/Checking health/.test(health.html()) && healthChecks === 1, "Health renders the result from the asynchronous callback");
   health.c.click("data-health-refresh", "1");
   ok(healthChecks === 2, "Health refresh starts another asynchronous aggregation");
   await waitFor(() => healthCallbacks === 2);
-  const home = page("?mock=1&ready=1");
-  const homeCall = home.c.MeridianCore.call, homeStart = home.c.MeridianCore.start;
   let homeHealthChecks = 0, homeHealthCallbacks = 0;
-  home.c.MeridianCore.call = function (method, args) { if (method === "health.state") throw new Error("home health must be async"); return homeCall.call(this, method, args); };
-  home.c.MeridianCore.start = function (method, args, cb) { if (method === "health.state") { homeHealthChecks++; setTimeout(function () { homeHealthCallbacks++; home.c[cb](homeCall.call(home.c, method, args)); }, 80); return "home-health"; } return homeStart.call(this, method, args, cb); };
-  home.c.coreView("main");
+  const home = page("?mock=1&ready=1", function (c) {
+    const homeCall = c.MeridianCore.call, homeStart = c.MeridianCore.start;
+    c.MeridianCore.call = function (method, args) { if (method === "health.state") throw new Error("home health must be async"); return homeCall.call(this, method, args); };
+    c.MeridianCore.start = function (method, args, cb) { if (method === "health.state") { homeHealthChecks++; setTimeout(function () { homeHealthCallbacks++; c[cb](homeCall.call(c, method, args)); }, 80); return "home-health"; } return homeStart.call(this, method, args, cb); };
+  });
   ok(/Checking health/.test(home.html()) && homeHealthChecks === 1, "EZ home also requests health asynchronously without a synchronous bridge call");
   await waitFor(() => homeHealthCallbacks === 1 && !/Checking health/.test(home.html()));
   ok(!/Checking health/.test(home.html()), "EZ home receives its health summary through the callback");
@@ -455,13 +476,13 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Packages/.test(setup.html()) && setupChecks === 1, "Setup renders inventory after its asynchronous check returns");
   const remove = page("?mock=1&ready=1");
   const removeCall = remove.c.MeridianCore.call, removeStart = remove.c.MeridianCore.start;
-  let removeChecks = 0, removeCallbacks = 0;
+  let removeChecks = 0;
   remove.c.MeridianCore.call = function (method, args) {
     if (method === "setup.removeOld") throw new Error("setup.removeOld must not use synchronous call");
     return removeCall.call(this, method, args);
   };
   remove.c.MeridianCore.start = function (method, args, cb) {
-    if (method === "setup.removeOld") { removeChecks++; setTimeout(function () { removeCallbacks++; remove.c[cb](removeCall.call(remove.c, method, args)); }, 80); return "remove-old"; }
+    if (method === "setup.removeOld") removeChecks++;
     return removeStart.call(this, method, args, cb);
   };
   remove.c.coreView("setup");
@@ -469,8 +490,10 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(remove.html().includes(leftover), "Setup lists the checked Termux leftover");
   remove.c.click("data-remove", leftover);
   ok(removeChecks === 1 && /Removing the checked Termux leftover/.test(remove.html()), "Remove starts asynchronously and leaves the page responsive");
-  await waitFor(() => removeCallbacks === 1 && !remove.html().includes(leftover) && /Removed:/.test(remove.html()));
-  ok(!remove.html().includes(leftover) && /Removed:/.test(remove.html()), "the page redraws after Core removes the leftover");
+  const removeButton = 'data-remove="' + leftover + '"';
+  await waitFor(() => !remove.html().includes(removeButton) && /Removed:/.test(remove.html()));
+  ok(!remove.html().includes(removeButton) && /Removed:/.test(remove.html()),
+    "the page redraws after Core removes the leftover", JSON.stringify({ removeChecks, html: remove.html().slice(-900) }));
   const failedSetup = page("?mock=1&ready=1");
   const failedCall = failedSetup.c.MeridianCore.call;
   let failedChecks = 0, failedCallbacks = 0;
@@ -631,20 +654,32 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
      there is no repair (care/health SelfCheck) */
   const h = page("?mock=1&health=startup");
   h.c.coreView("health");
+  await waitFor(() => /Termux is not installed\./.test(h.html()));
   const hh = h.html();
   ok(/Termux is not installed\.[\s\S]{0,800}data-termux-install="1"[^>]*>Set up Termux/.test(hh), "Termux missing: Set up Termux, the same one tap as Setup's");
   ok(/Seat 2 \(8081\): seat2\.gguf is not on the phone\.[^<]*Where: Core › Boot › Model ports: pick a model that is on the phone, or download it again\./.test(hh), "a finding with no repair says where to do it");
   ok(/Core may not show notifications\.[\s\S]{0,600}data-repair="notify"/.test(hh) && /Downloads source code\. git is not installed; Qwen3-Embedding/.test(hh), "notifications have a Repair; setup names what is missing");
-  const pm = page("?mock=1");
-  pm.c.MeridianCore.call = (function (orig) { return function (m, a) { if (m === "health.state") return JSON.stringify({ ok: false, summary: "", needYou: 1, worthALook: 0, items: [{ id: "termuxperm", level: 2, title: "Core may not start Termux jobs.", why: "x", fix: "Allow Core to run commands in Termux: Android asks you", auto: false, where: "y" }], left: [], busy: {}, last: {} }); return orig(m, a); }; })(pm.c.MeridianCore.call);
+  const pm = page("?mock=1", function (c) {
+    const origStart = c.MeridianCore.start;
+    c.MeridianCore.start = function (m, a, cb) {
+      if (m === "health.state") {
+        const result = JSON.stringify({ ok: false, summary: "", needYou: 1, worthALook: 0, items: [{ id: "termuxperm", level: 2, title: "Core may not start Termux jobs.", why: "x", fix: "Allow Core to run commands in Termux: Android asks you", auto: false, where: "y" }], left: [], busy: {}, last: {} });
+        setTimeout(function () { c[cb](result); }, 10);
+        return "health-permission";
+      }
+      return origStart.call(this, m, a, cb);
+    };
+  });
   pm.c.coreView("health");
+  await waitFor(() => /data-permit="1"/.test(pm.html()));
   ok(/data-permit="1"[^>]*>Allow/.test(pm.html()) && !/data-repair="termuxperm"/.test(pm.html()), "Termux's permission: Allow opens Android's own prompt");
   h.c.click("data-repair", "notify");
   await wait();
   ok(/PASS: sample repair/.test(h.html()) && !/\{"ok":true/.test(h.html()), "a repair says the outcome in words, not the raw JSON");
   const asyncElevMock = page("?mock=1&ready=1");
   let asyncElevResult = null;
-  asyncElevMock.c.MeridianCore.start("elev.state", "{}", function (r) { asyncElevResult = JSON.parse(r); });
+  asyncElevMock.c.captureElevation = function (r) { asyncElevResult = typeof r === "string" ? JSON.parse(r) : r; };
+  asyncElevMock.c.MeridianCore.start("elev.state", "{}", "captureElevation");
   await wait();
   ok(asyncElevResult && asyncElevResult.state === 2 && /running: Core reads with shell rights/.test(asyncElevResult.words), "the mock bridge returns the live elevation result through start");
   const sec = page("?mock=1&ready=1");

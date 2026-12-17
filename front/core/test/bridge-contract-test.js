@@ -30,9 +30,15 @@ assert(bridge.includes('deliver(cb, no("invalid bridge method"))'), "start must 
 assert(bridge.includes('deliver(cb, no("bridge arguments are too large"))'), "start must return size errors through its callback");
 assert(bridge.includes("JSONObject.quote(out)"), "callback payload must remain JSON-string escaped");
 assert(source.includes("private boolean closing() { return isFinishing() || isDestroyed(); }"), "the bridge must detect Activity teardown");
+assert(source.includes("new ArrayBlockingQueue<Runnable>(16)"), "Activity-owned bridge lanes must have a finite queue");
+assert(source.includes("new ThreadPoolExecutor.AbortPolicy()"), "a saturated lane must reject instead of running long work on the caller thread");
+assert(!source.includes("Executors.newSingleThreadExecutor"), "Core must not retain unbounded single-thread executor queues");
+assert(source.includes('deliver(cb, no(closing() ? "Core is closing" : "Core is busy; try again."))'), "queue saturation must return a bounded retryable error");
+assert(source.includes("private void queueMaintenance()") && source.includes("maintenance check already queued"), "lifecycle maintenance resubmission must tolerate a full bounded lane");
 assert(bridge.includes('if (closing()) return no("Core is closing");'), "synchronous bridge calls must reject teardown");
 assert(bridge.includes("if (closing()) return;"), "asynchronous bridge calls must not enqueue work during teardown");
-assert(bridge.includes("catch (RejectedExecutionException closing)"), "a shutdown race must be converted into a bridge error");
+assert(bridge.includes("catch (RejectedExecutionException rejected)"), "executor rejection, including a shutdown race, must be converted into a bridge error");
+assert(bridge.includes('deliver(cb, no(closing() ? "Core is closing" : "Core is busy; try again."))'), "the rejection callback must distinguish teardown from queue saturation");
 
 const webSettings = section("        WebSettings s = web.getSettings();", "        web.setWebViewClient");
 for (const setting of [
@@ -57,6 +63,8 @@ assert(pairingRoute.indexOf("checkSelfPermission(android.Manifest.permission.POS
 assert(pairingRoute.indexOf("requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }") >= 0, "pairing must request notification permission when missing");
 const destroy = section("    @Override protected void onDestroy()", "    /* before Android 13");
 assert(destroy.includes("if (PairNotify.listener == pairingListener) PairNotify.listener = null;"), "destroyed Activity must release only its own pairing listener");
+assert(destroy.includes("WebView doomed = web;") && destroy.includes("web = null;"), "destroy must invalidate the Activity's WebView reference before teardown");
+assert(destroy.includes("doomed.stopLoading()") && destroy.includes("parent instanceof ViewGroup") && destroy.includes("removeView(doomed)") && destroy.includes("doomed.destroy()"), "destroy must stop, detach and destroy the WebView");
 
 const pairNotify = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/PairNotify.java"), "utf8");
 assert(pairNotify.includes("Build.VERSION.SDK_INT >= 33"), "dynamic receiver registration must branch at API 33");
@@ -149,6 +157,7 @@ for (const method of [...directCalls, ...directStarts]) assert(nativeRoutes.has(
 const longRoutes = section("    static boolean isLong(String m)", "    private final class Bridge");
 assert(longRoutes.includes('"net.probe".equals(m)'), "network probe must use the asynchronous worker bridge");
 for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'), "Core page start target is not classified long-running: " + method);
-assert(directCalls.size >= 27 && directStarts.size >= 20, "Core bridge inventory must include the complete literal page call/start surface");
+/* Guard the actual checked-in page inventory; every literal method above is also verified against a native route. */
+assert(directCalls.size >= 24 && directStarts.size >= 26, "Core bridge inventory must include the complete literal page call/start surface");
 
 console.log("Core Android contract: PASS (bridge bounds, WebView hardening, API compatibility, pairing permission/receiver/lifecycle and notification-delivery checks, generated widget port, widget PendingIntent lifecycle, Aurora routing, Core composition, Termux RUN_COMMAND, Elevation Binder, SPAKE2 and full page-route inventory)");

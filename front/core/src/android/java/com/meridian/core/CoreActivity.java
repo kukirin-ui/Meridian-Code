@@ -12,10 +12,12 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.ViewGroup;
 
 import com.meridian.core.care.Caretaker;
 import com.meridian.core.care.Maintenance;
 import com.meridian.core.learn.LearnExport;
+import com.meridian.core.mirror.MirrorApi;
 import com.meridian.core.mem.MemoryGovernor;
 import com.meridian.core.setup.MeridianSetup;
 import com.meridian.core.survival.Survival;
@@ -34,9 +36,11 @@ import meridian.front.shell.ShareOut;
 import org.json.JSONObject;
 
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Hosts Core's page (assets/www/index.html). The page talks to Java only through MeridianCore.call (quick, answers at
@@ -51,24 +55,35 @@ public class CoreActivity extends Activity {
     private static final int MAX_BRIDGE_METHOD_CHARS = 128;
     private static final int MAX_BRIDGE_ARGS_CHARS = 131_072;
     private static final int MAX_BRIDGE_CALLBACK_CHARS = 64;
+    /* Every Activity-owned lane is bounded: a WebView redraw or repeated tap cannot grow an unbounded queue. */
+    private static ExecutorService lane(String name) {
+        java.util.concurrent.ThreadFactory factory = r -> {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            return t;
+        };
+        return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<Runnable>(16), factory, new ThreadPoolExecutor.AbortPolicy());
+    }
+
     /* UI bridge jobs must never queue behind upkeep: keepSearch may wait up to four minutes for Termux. */
-    private final ExecutorService work = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-page"); t.setDaemon(true); return t; });
-    private final ExecutorService maintenance = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-maintenance"); t.setDaemon(true); return t; });
+    private final ExecutorService work = lane("meridian-core-page");
+    private final ExecutorService maintenance = lane("meridian-core-maintenance");
     /* Health aggregates ledger, Termux search, survival, and roster state; keep it off page-work. */
-    private final ExecutorService healthState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-health-state"); t.setDaemon(true); return t; });
+    private final ExecutorService healthState = lane("meridian-core-health-state");
     /* liveState may reattach to the helper and wait for its ping; never run it on the page bridge thread. */
-    private final ExecutorService elevationState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-elevation-state"); t.setDaemon(true); return t; });
+    private final ExecutorService elevationState = lane("meridian-core-elevation-state");
     /* Setup inventory/removal can wait on Termux; isolate it from other page jobs. */
-    private final ExecutorService setupState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-setup-state"); t.setDaemon(true); return t; });
+    private final ExecutorService setupState = lane("meridian-core-setup-state");
     /* Local model health probes must not queue behind unrelated page jobs. */
-    private final ExecutorService portState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-port-state"); t.setDaemon(true); return t; });
+    private final ExecutorService portState = lane("meridian-core-port-state");
     /* Mind statistics and playbook listings perform several SQLite reads; never hold the WebView bridge while they run. */
-    private final ExecutorService knowledgeState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-knowledge-state"); t.setDaemon(true); return t; });
-    private final ExecutorService packState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-pack-state"); t.setDaemon(true); return t; });
+    private final ExecutorService knowledgeState = lane("meridian-core-knowledge-state");
+    private final ExecutorService packState = lane("meridian-core-pack-state");
     /* Aurora state may open the local Rust learner and inspect voice/model state; keep it off the WebView bridge. */
-    private final ExecutorService auroraState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-aurora-state"); t.setDaemon(true); return t; });
+    private final ExecutorService auroraState = lane("meridian-core-aurora-state");
     /* Roster checks several family app packages and reads/writes shared records plus ledger transitions. */
-    private final ExecutorService rosterState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-roster-state"); t.setDaemon(true); return t; });
+    private final ExecutorService rosterState = lane("meridian-core-roster-state");
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -107,8 +122,17 @@ public class CoreActivity extends Activity {
         web.addJavascriptInterface(new ShareOut(this), "MeridianShareOut");
         MemoryGovernor.attachWebView(web);
         AssetOrigin.load(this, web);
-        maintenance.execute(() -> Maintenance.keepSearch(getApplicationContext()));
+        queueMaintenance();
         opener.from(getIntent());
+    }
+
+    /* Lifecycle callbacks must not crash if the bounded maintenance lane is already full. */
+    private void queueMaintenance() {
+        try {
+            maintenance.execute(() -> Maintenance.keepSearch(getApplicationContext()));
+        } catch (RejectedExecutionException full) {
+            android.util.Log.w("front.core", "maintenance check already queued; skipping this lifecycle duplicate");
+        }
     }
 
     /** an icon shortcut or the Aurora tile while Core is open (singleTask) */
@@ -126,7 +150,7 @@ public class CoreActivity extends Activity {
         if (web != null) { web.onResume(); web.resumeTimers(); }
         if (notice != null) notice.shown(true);
         if (web != null) SystemBars.attach(this, web);
-        maintenance.execute(() -> Maintenance.keepSearch(getApplicationContext()));   /* at most every 5 minutes, by its own rule */
+        queueMaintenance();   /* at most every 5 minutes, by its own rule */
     }
 
     @Override public void onWindowFocusChanged(boolean has) {
@@ -148,7 +172,14 @@ public class CoreActivity extends Activity {
         auroraState.shutdownNow();
         rosterState.shutdownNow();
         if (notice != null) notice.close();
-        if (web != null) { web.destroy(); web = null; }
+        WebView doomed = web;
+        web = null; /* callbacks posted after this point must not target the old renderer */
+        if (doomed != null) {
+            doomed.stopLoading();
+            android.view.ViewParent parent = doomed.getParent();
+            if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(doomed);
+            doomed.destroy();
+        }
         super.onDestroy();
     }
 
@@ -304,6 +335,7 @@ public class CoreActivity extends Activity {
                     return o.toString();
                 }
                 /* the one pack every app reads (library/pack). The page's browser is meridian-knowledge.js, the same one Chat uses. */
+                case "mirror.index": return MirrorApi.index();
                 case "knowledge.pack": return MirrorApi.section("pack");
                 /* the engineering playbooks Parallel keeps in the Mind (kind skill, pb-), and the owner's check: Parallel runs the drills */
                 case "playbooks.state": {
@@ -371,8 +403,8 @@ public class CoreActivity extends Activity {
                 else if ("aurora.state".equals(method)) auroraState.execute(job);
                 else if ("roster".equals(method)) rosterState.execute(job);
                 else work.execute(job);
-            } catch (RejectedExecutionException closing) {
-                deliver(cb, no("Core is closing"));
+            } catch (RejectedExecutionException rejected) {
+                deliver(cb, no(closing() ? "Core is closing" : "Core is busy; try again."));
             }
         }
     }
