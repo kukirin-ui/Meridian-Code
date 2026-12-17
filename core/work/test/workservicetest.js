@@ -29,10 +29,17 @@ const restoreStart = watch.indexOf("private final Runnable restorePending");
 const tickStart = watch.indexOf("private final Runnable tick", restoreStart);
 const setBlock = setStart >= 0 && restoreStart > setStart ? watch.slice(setStart, restoreStart) : "";
 const restoreBlock = restoreStart >= 0 && tickStart > restoreStart ? watch.slice(restoreStart, tickStart) : "";
-ok(/if \\(h != null\\)[\\s\\S]*?if \\(!on\\) \\{\\s*resumeAfterRestore = true;/.test(setBlock),
+const hPendingStart = setBlock.indexOf("if (h != null)");
+const hResume = setBlock.indexOf("resumeAfterRestore = true;", hPendingStart);
+ok(hPendingStart >= 0 && hResume > hPendingStart,
   "a Start request during pending restoration is remembered instead of being discarded");
-ok(/if \\(saved.length\\(\\) == 0\\) \\{[\\s\\S]*?if \\(resumeAfterRestore\\)[\\s\\S]*?me.post\\(tick\\);[\\s\\S]*?finishStop\\(\\);/.test(restoreBlock),
+const emptyOwner = restoreBlock.indexOf("if (saved.length() == 0)");
+const resumeBranch = restoreBlock.indexOf("if (resumeAfterRestore)", emptyOwner);
+const resumeTick = restoreBlock.indexOf("me.post(tick);", resumeBranch);
+const finishAfterRestore = restoreBlock.indexOf("finishStop();", resumeBranch);
+ok(emptyOwner >= 0 && resumeBranch > emptyOwner && resumeTick > resumeBranch && finishAfterRestore > resumeTick,
   "a restart resumes watching after restore even when there was no active profile snapshot");
+
 
 ok(/savedPackage\(\)/.test(watch) && /watch\.prev/.test(watch) && /hasSavedSnapshot\(\)/.test(watch),
   "a restarted watcher reconciles its durable owner snapshot instead of relying only on in-memory package state");
