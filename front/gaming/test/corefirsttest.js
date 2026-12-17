@@ -6,7 +6,24 @@
 const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 300) : "")); if (!c) fails++; };
-const a = K.app("gaming"), J = (code) => JSON.parse(a.run("JSON.stringify(" + code + ")"));
+const a = K.app("gaming");
+const rawAppRun = a.run;
+a.run = (code) => {
+  try { return rawAppRun(code); }
+  catch (error) {
+    console.error("CORE_FIRST_APP_EVAL_FAILED: " + String(code).slice(0, 500));
+    console.error(error && error.stack ? error.stack : String(error));
+    throw error;
+  }
+};
+const J = (code) => {
+  try { return JSON.parse(a.run("JSON.stringify(" + code + ")")); }
+  catch (error) {
+    console.error("CORE_FIRST_JSON_EVAL_FAILED: " + String(code).slice(0, 500));
+    console.error(error && error.stack ? error.stack : String(error));
+    throw error;
+  }
+};
 ok(a.run("typeof MeridianPlatform") === "object" && a.run("typeof coreLive") === "function", "Gaming loads Core's profile module and reads through it");
 let rates = J("MeridianTelemetry.rates({at:1000,stat:{total:1000,idle:800},net:{rxBytes:100,txBytes:40}},{at:3000,stat:{total:2000,idle:1200},net:{rxBytes:3100,txBytes:40}})");
 ok(rates.cpuPct === 60 && rates.rx === 1500 && rates.tx === 0, "two Core readings become a CPU percent and byte rates", JSON.stringify(rates));
