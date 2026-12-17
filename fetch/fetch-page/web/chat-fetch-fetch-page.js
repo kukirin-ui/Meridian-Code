@@ -12,19 +12,19 @@ const OPEN_RX = /^(?:(?:hi|hello|hey|hiya|yo|ok|okay|so|well|thanks|thank you|th
 const CHAT_RX = /^(how are you|how'?s it going|what'?s up|good (morning|night|evening|afternoon)|nice|cool|great|lol|kako si|kako ide|[sš]to ima|kaj ima|dobro jutro|dobar dan|laku no[ćc]|super|odli[čc]no)\b/i;
 const ASK_RX = /^(what|who|whom|whose|which|when|where|why|how|is|are|was|were|do|does|did|can|could|should|will|would|explain|compare|define|list|[sš]to|[sš]ta|tko|ko|koji|koja|koje|kada|kad|gdje|za[sš]to|kako|koliko|je li|jel|da li|ima li|objasni|usporedi)\b/i;
 const ENGINES = {
-  ddg: { name: "DuckDuckGo", ready: function () { return true; }, run: function (q) { const h = webGet("https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(q)); if (/^ERR/.test(h)) return { err: h }; return { items: parseDdgLite(h) }; } },
-  brave: { name: "Brave", ready: function () { return !!X.braveKey; }, run: function (q) {
-    const r = webGet("https://api.search.brave.com/res/v1/web/search?count=5&q=" + encodeURIComponent(q), "X-Subscription-Token", X.braveKey);
+  ddg: { name: "DuckDuckGo", ready: function () { return true; }, run: async function (q) { const h = await webGet("https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(q)); if (/^ERR/.test(h)) return { err: h }; return { items: parseDdgLite(h) }; } },
+  brave: { name: "Brave", ready: function () { return !!X.braveKey; }, run: async function (q) {
+    const r = await webGet("https://api.search.brave.com/res/v1/web/search?count=5&q=" + encodeURIComponent(q), "X-Subscription-Token", X.braveKey);
     if (/^ERR/.test(r)) return { err: r };
     return { items: ((JSON.parse(r).web || {}).results || []).slice(0, 5).map(function (x) { return { title: x.title, url: x.url, snip: stripHtml(x.description || "") }; }) };
   } },
-  searx: { name: "SearXNG", ready: function () { return /^https?:\/\//.test(X.searxUrl || ""); }, run: function (q) {
-    const r = webGet(String(X.searxUrl).replace(/\/+$/, "") + "/search?format=json&q=" + encodeURIComponent(q));
+  searx: { name: "SearXNG", ready: function () { return /^https?:\/\//.test(X.searxUrl || ""); }, run: async function (q) {
+    const r = await webGet(String(X.searxUrl).replace(/\/+$/, "") + "/search?format=json&q=" + encodeURIComponent(q));
     if (/^ERR/.test(r)) return { err: r };
     return { items: (JSON.parse(r).results || []).slice(0, 5).map(function (x) { return { title: x.title, url: x.url, snip: stripHtml(x.content || "") }; }) };
   } },
-  custom: { name: "Custom", ready: function () { return /^https?:\/\/.*\{q\}/.test(X.customUrl || ""); }, run: function (q) {
-    const u = String(X.customUrl).replace("{q}", encodeURIComponent(q)); const h = webGet(u);
+  custom: { name: "Custom", ready: function () { return /^https?:\/\/.*\{q\}/.test(X.customUrl || ""); }, run: async function (q) {
+    const u = String(X.customUrl).replace("{q}", encodeURIComponent(q)); const h = await webGet(u);
     if (/^ERR/.test(h)) return { err: h };
     let own = ""; try { own = new URL(u).hostname; } catch (e) {}
     return { items: parseLinks(h, own) };
@@ -51,14 +51,14 @@ function webAsk(text) {
   return !!(KN && KN.isTask(t)) || /\?\s*$/.test(t) || ASK_RX.test(t.replace(OPEN_RX, "").trim());
 }
 /* one search, the top two pages read, as text for the model; noCard adds the web-answer rule */
-function webBlock(q, noCard, lite) {
-  const r = webSearch(q);
+async function webBlock(q, noCard, lite) {
+  const r = await webSearch(q);
   if (!r.items.length) return { text: "", sources: [], engine: r.engine, err: r.err || "nothing found" };
   const sources = [];
   let w = (noCard ? "No recipe card covers this question. Answer from these web results and cite each fact as [n]; what the results do not say is UNFILLED.\n\n" : "")
     + "Web results (" + r.engine + ", " + new Date().toISOString().slice(0, 10) + ") for: " + q + "\n";
   r.items.slice(0, lite ? 3 : r.items.length).forEach(function (it, i) { w += "\n[" + (i + 1) + "] " + it.title + "\n" + it.url + "\n" + (lite ? String(it.snip).slice(0, 200) : it.snip) + "\n"; sources.push({ t: it.title, u: it.url }); });
-  if (!lite) for (let i = 0; i < Math.min(2, r.items.length); i++) { const body = readPage(r.items[i].url); if (body) { w += "\nPage [" + (i + 1) + "] text: " + body + "\n"; sources[i].read = true; } }
+  if (!lite) for (let i = 0; i < Math.min(2, r.items.length); i++) { const body = await readPage(r.items[i].url); if (body) { w += "\nPage [" + (i + 1) + "] text: " + body + "\n"; sources[i].read = true; } }
   return { text: w, sources: sources, engine: r.engine };
 }
 /* a web answer to a question no card covers becomes an ICM learned card (meridian-learn.js improves a close card instead
@@ -84,7 +84,12 @@ function saveWebCard(question, answer, ctx, model) {
   if (r) toast((r.merged ? "Learned card updated: " : "Learned card saved: ") + r.card.id);
   return r;
 }
-function webGet(url, h, v) { const off = window.MeridianOffline ? MeridianOffline(url) : ""; if (off) return "ERR " + off; try { return String(MeridianPhone.webGet(url, h || "", v || "")); } catch (e) { return "ERR " + (e.message || e); } }
+let fetchSerial = 0;
+const fetchPending = new Map();
+window.__meridianFetchResult = function (id, value) { const done = fetchPending.get(id); if (!done) return; fetchPending.delete(id); done.resolve(String(value || "")); };
+function bridgeFetch(method, args) { return new Promise(function (resolve) { const id = "fetch-" + Date.now() + "-" + (++fetchSerial); fetchPending.set(id, { resolve: resolve }); try { MeridianPhone[method].apply(MeridianPhone, [id].concat(args)); } catch (e) { fetchPending.delete(id); resolve("ERR " + (e.message || e)); } }); }
+function cancelPageFetches() { try { MeridianPhone.cancelFetches(); } catch (e) {} fetchPending.forEach(function (p) { p.resolve("ERR cancelled"); }); fetchPending.clear(); }
+function webGet(url, h, v) { const off = window.MeridianOffline ? MeridianOffline(url) : ""; if (off) return Promise.resolve("ERR " + off); return bridgeFetch("webGetAsync", [url, h || "", v || ""]); }
 function stripHtml(h) { return String(h || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(); }
 function parseDdgLite(h) {
   const out = []; const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*class=["']result-link["'][^>]*>([\s\S]*?)<\/a>|<a\b[^>]*class=["']result-link["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
@@ -114,19 +119,19 @@ function webCopy() { return WEB_COPY[uiLang()] || WEB_COPY.en; }
 function webEngine() { return (X.engine && ENGINES[X.engine] ? X.engine : "") || (X.braveKey ? "brave" : "ddg"); }   /* an engine the owner removed falls back */
 function webEngineName() { const e = ENGINES[webEngine()]; return e ? e.name : webEngine(); }
 /* the chosen engine first, then Brave (with a key), then DuckDuckGo */
-function webSearch(q) {
+async function webSearch(q) {
   const order = [webEngine(), "brave", "ddg"].filter(function (k, i, a) { return ENGINES[k] && a.indexOf(k) === i; });
   let last = { engine: ENGINES[order[0]].name, items: [], err: "no results" };
   for (let i = 0; i < order.length; i++) {
     const en = ENGINES[order[i]]; if (!en.ready()) continue;
-    let r; try { r = en.run(q); } catch (e) { r = { err: "bad answer from " + en.name }; }
+    let r; try { r = await en.run(q); } catch (e) { r = { err: "bad answer from " + en.name }; }
     if (r.items && r.items.length) return { engine: en.name, items: r.items };
     last = { engine: en.name, items: [], err: r.err || "no results" };
   }
   return last;
 }
-function readPage(url) {
-  let t = ""; try { t = String(MeridianPhone.meshReadPage(url) || ""); } catch (e) { t = ""; }
+async function readPage(url) {
+  let t = ""; try { t = String(await bridgeFetch("meshReadPageAsync", [url]) || ""); } catch (e) { t = ""; }
   if (/^(That page|The page was empty)/.test(t)) return "";
   return t.replace(/\s+/g, " ").slice(0, 2200);
 }
