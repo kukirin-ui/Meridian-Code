@@ -163,7 +163,8 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (page != null) page.close();\n        if (family != null) family.close();
+        if (page != null) page.close();
+        if (family != null) family.close();
         if (notice != null) notice.close();
         try { if (net != null) ((ConnectivityManager) getSystemService("connectivity")).unregisterNetworkCallback(net); } catch (Exception e) { }
         if (app != null) app.destroy(this, web);
