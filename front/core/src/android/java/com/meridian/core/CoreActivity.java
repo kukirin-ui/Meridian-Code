@@ -66,6 +66,8 @@ public class CoreActivity extends Activity {
     private final ExecutorService knowledgeState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-knowledge-state"); t.setDaemon(true); return t; });
     /* Aurora state may open the local Rust learner and inspect voice/model state; keep it off the WebView bridge. */
     private final ExecutorService auroraState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-aurora-state"); t.setDaemon(true); return t; });
+    /* Roster checks several family app packages and reads/writes shared records plus ledger transitions. */
+    private final ExecutorService rosterState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-roster-state"); t.setDaemon(true); return t; });
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -142,6 +144,7 @@ public class CoreActivity extends Activity {
         portState.shutdownNow();
         knowledgeState.shutdownNow();
         auroraState.shutdownNow();
+        rosterState.shutdownNow();
         if (notice != null) notice.close();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
@@ -327,7 +330,7 @@ public class CoreActivity extends Activity {
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
     static boolean isLong(String m) { return "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m)
-        || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m); }
+        || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m); }
 
     private final class Bridge {
         private void deliver(final String cb, final String out) {
@@ -363,6 +366,7 @@ public class CoreActivity extends Activity {
                 else if ("elev.state".equals(method)) elevationState.execute(job);
                 else if ("knowledge.state".equals(method) || "playbooks.state".equals(method)) knowledgeState.execute(job);
                 else if ("aurora.state".equals(method)) auroraState.execute(job);
+                else if ("roster".equals(method)) rosterState.execute(job);
                 else work.execute(job);
             } catch (RejectedExecutionException closing) {
                 deliver(cb, no("Core is closing"));

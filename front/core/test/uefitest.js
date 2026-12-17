@@ -205,6 +205,7 @@ ok(/"health\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-health-stat
 ok(/"elev\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-elevation-state/.test(coreBridge) && /elevationState\.execute\(job\)/.test(coreBridge) && /elevationState\.shutdownNow\(\)/.test(coreBridge), "Core routes live elevation probes to their own worker and shuts it down with the Activity");
 ok(/"knowledge\.state"\.equals\(m\)/.test(coreBridge) && /"playbooks\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-knowledge-state/.test(coreBridge) && /knowledgeState\.execute\(job\)/.test(coreBridge) && /knowledgeState\.shutdownNow\(\)/.test(coreBridge), "Core isolates Mind statistics and playbook reads from the WebView bridge thread");
 ok(/"aurora\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-aurora-state/.test(coreBridge) && /auroraState\.execute\(job\)/.test(coreBridge) && /auroraState\.shutdownNow\(\)/.test(coreBridge), "Core reads Aurora state away from the WebView bridge because it may open the local Rust learner");
+ok(/"roster"\.equals\(m\)/.test(coreBridge) && /meridian-core-roster-state/.test(coreBridge) && /rosterState\.execute\(job\)/.test(coreBridge) && /rosterState\.shutdownNow\(\)/.test(coreBridge), "Core builds the multi-app roster off the WebView bridge because it queries packages, shared ports and ledger state");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(/var drawnPanel = [^;]*setupCheckBusy = false[^;]*healthState = null[^;]*elevationState = null[^;]*elevationStateWatch = 0;/.test(src), "all asynchronous view state is declared in the strict-mode page scope");
 ok(/function currentAuroraState\(\)/.test(src) && /var aus = currentAuroraState\(\)/.test(src) && /var st = currentAuroraState\(\)/.test(src) && !/call\("aurora", \{ op: "state"/.test(src), "EZ and Aurora views read cached state asynchronously, not through the synchronous Auralis route");
@@ -241,6 +242,30 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     const loading = /Checking the Mind/.test(knowledgeAsync.html());
     const loaded = await waitFor(() => /Proven fixes/.test(knowledgeAsync.html()) && /The Mind/.test(knowledgeAsync.html()));
     ok(loading && loaded && started.includes("knowledge.state"), "Knowledge renders a checking state, then its Mind summary from the asynchronous bridge");
+  }
+
+  /* The Apps panel checks several installed packages and shared records; it must not block a WebView redraw. */
+  {
+    const rosterAsync = page("?mock=1&ready=1");
+    const originalCall = rosterAsync.c.MeridianCore.call;
+    const originalStart = rosterAsync.c.MeridianCore.start;
+    const started = [];
+    rosterAsync.c.MeridianCore.call = function (method, args) {
+      if (method === "roster") throw new Error("roster must not block the page");
+      return originalCall.call(this, method, args);
+    };
+    rosterAsync.c.MeridianCore.start = function (method, args, cb) {
+      if (method === "roster") {
+        started.push(method);
+        setTimeout(function () { rosterAsync.c[cb](originalCall.call(rosterAsync.c.MeridianCore, method, args)); }, 80);
+        return "delayed-roster";
+      }
+      return originalStart.call(this, method, args, cb);
+    };
+    rosterAsync.c.coreView("apps");
+    const loading = /Checking family apps/.test(rosterAsync.html());
+    const loaded = await waitFor(() => /in step/.test(rosterAsync.html()));
+    ok(loading && loaded && started.includes("roster"), "Apps renders a checking state, then its family roster from the asynchronous bridge");
   }
 
   /* Elevation state is returned asynchronously; wait for its callback result, not an assumed device speed. */

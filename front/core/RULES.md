@@ -67,3 +67,5 @@ What this station must always and never do, and what checks each rule.
 10. Mind statistics, trust aggregation, upkeep look, fix-library statistics and playbook listings must not execute on the WebView's synchronous bridge. They use `MeridianCore.start` and Core's dedicated knowledge-state executor; page tests must prove that `call` is not used for these methods and that the asynchronous result renders.
 
 11. Aurora's local state read uses `aurora.state` through `MeridianCore.start` and Core's dedicated Aurora-state executor. Do not call the Rust learner/model state aggregation from a synchronous WebView redraw.
+
+12. The Apps roster is a database/package-manager aggregation and must use `MeridianCore.start` on Core's dedicated roster-state executor. Its UI caches the snapshot and renders a checking/error state; tests must reject synchronous `call("roster")`.

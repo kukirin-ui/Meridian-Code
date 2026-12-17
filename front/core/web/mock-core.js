@@ -234,7 +234,7 @@
     { id: "qwen3-embedding-0.6b", title: "Qwen3 Embedding 0.6B Q8_0", name: "Qwen3-Embedding-0.6B-Q8_0.gguf", size: 639150592, kind: "gguf", role: "embedding", licence: "Apache-2.0", why: "Core's search embeddings." }];
 
   function start(method, argsJson, cb) {
-    if (method === "ports.state" || method === "knowledge.state" || method === "playbooks.state" || method === "aurora.state") { var state = call(method, argsJson); if (typeof W[cb] === "function") W[cb](state); return String(++seq); }
+    if (method === "ports.state" || method === "knowledge.state" || method === "playbooks.state" || method === "aurora.state" || method === "roster") { var state = call(method, argsJson); if (typeof W[cb] === "function") W[cb](state); return String(++seq); }
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var id = a.id || method;
     busy[id] = { since: Date.now(), by: "mock", step: "running" };

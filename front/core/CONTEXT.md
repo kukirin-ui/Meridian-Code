@@ -52,3 +52,5 @@ Core's Aurora page. The "Health" shortcut opens Core's Health page.
 The Knowledge tab's Mind statistics, trust counts, upkeep look and fix-library summary, plus the EZ page's engineering playbooks, are database-backed reads. The page requests them through `MeridianCore.start`; `CoreActivity` runs both on its dedicated knowledge-state executor. Do not move these reads back into synchronous `MeridianCore.call` redraw paths. The UI shows a checking state while the result is being collected.
 
 Aurora's state is also asynchronous: the local Rust learner may need to be opened when Aurora's service is not running. Core uses `aurora.state` on its own executor; page redraws must not call the state operation synchronously.
+
+The Apps page reads the family roster asynchronously. Roster construction checks each family package, reads shared check-ins/crash records and may append ledger transitions; Core runs it on its dedicated roster-state executor. Do not call `roster` synchronously from a page redraw.

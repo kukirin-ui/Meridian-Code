@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", netProbeState = null, netProbePending = false, netProbeError = "";
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -276,6 +276,21 @@
   function currentAuroraState() {
     if (!auroraStatePending && Date.now() - auroraStateAt > 15000) requestAuroraState();
     return auroraState;
+  }
+  function requestRosterState() {
+    if (rosterStatePending) return;
+    rosterStatePending = true;
+    start("roster", {}, function (r) {
+      rosterStatePending = false;
+      rosterStateAt = Date.now();
+      if (r && r.apps && typeof r.apps === "object") { rosterState = r; rosterStateError = ""; }
+      else { rosterStateError = (r && r.why) || "Core did not return the family roster"; }
+      if (panel === "apps") draw();
+    });
+  }
+  function currentRosterState() {
+    if (!rosterStatePending && Date.now() - rosterStateAt > 30000) requestRosterState();
+    return rosterState;
   }
 
   /* ---------------------------------------------------------------- EZ mode */
@@ -676,8 +691,9 @@
     return h;
   }
   function drawApps() {
-    var s = call("roster", {});
-    if (!s) return disconnected();
+    if (!bridge()) return disconnected();
+    var s = currentRosterState();
+    if (!s) return TW().empty(rosterStatePending ? "Checking family apps" : "Apps unavailable", rosterStateError || "Core is checking installed apps and their shared check-ins.");
     var apps = s.apps || {}, names = Object.keys(apps);
     if (!names.length) return TW().empty("No apps", "Core has not seen the family yet.");
     return names.map(function (id) {

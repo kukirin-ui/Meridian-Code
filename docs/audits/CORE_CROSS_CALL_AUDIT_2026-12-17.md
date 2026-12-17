@@ -67,3 +67,16 @@ The EZ home page and Aurora panel called `Auralis.handle(..., "state", ...)` thr
 - Extended mock and regression tests to fail if the page calls `aurora.state` synchronously.
 
 The Rust learner, voice/model ownership and Auralis API remain unchanged.
+
+
+## Additional confirmed cross-call defect repaired: Apps roster on the page thread
+
+The Apps panel called `roster` synchronously during redraw. `Maintenance.roster()` queries package metadata for every family app, reads shared crash/check-in/port records, and may write roster status transitions to the Trust Ledger. This was not a safe synchronous WebView bridge operation.
+
+### Repair
+
+- Classified `roster` as a long-running bridge method.
+- Added a dedicated `meridian-core-roster-state` executor and shut it down with CoreActivity.
+- The Apps page now caches the roster, requests it through `MeridianCore.start`, and renders a checking/error state until it arrives.
+- The mock bridge and Core UEFI tests now exercise the asynchronous contract.
+
