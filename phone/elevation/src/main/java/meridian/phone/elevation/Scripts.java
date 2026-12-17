@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 /**
  * Core's script catalog: the fixed shell text behind the family apps' tuning, telemetry, Isolate and display controls.
  * The text was moved here word for word from the pages that used to build it (front/gaming, front/parallel), so a page
- * now only names an entry and gives its arguments.
+ * now only names an entry and gives its arguments. The caller-aware entry point enforces each script family's owner.
  * <p>
  * Every entry lists its arguments, each with a whole-value pattern; a pattern never admits a quote or a newline, and a
  * value with either is refused before any pattern is tried. The command is
