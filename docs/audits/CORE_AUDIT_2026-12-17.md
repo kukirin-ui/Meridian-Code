@@ -4,7 +4,7 @@ Repository: `kukirin-ui/Meridian-Code`
 Baseline: `integration-audited`
 Implementation base: `core/work`
 Implementation branch: `engineering/core-audit-completion`
-Audit status: SOURCE REVIEW UPDATED — findings F-001–F-023 recorded; no sign-off until repository tests and Android device validation.
+Audit status: SOURCE REVIEW UPDATED — findings F-001–F-024 recorded; no sign-off until repository tests and Android device validation.
 
 ## Coverage in this pass
 
@@ -373,6 +373,23 @@ Correction:
 - `online` now requires app switch on, master switch on, and `hard=false`.
 - `MeridianOffline(url)` returns a distinct hard-offline reason before any external request; local files and loopback remain allowed.
 - Added a functional Node VM regression test that covers active hard-offline state, external request refusal, loopback allowance, and restoration when hard-offline is off.
+
+Validation: test is committed but not executed; it is included in the expanded all-station test command.
+
+### F-024 — JavaScript network gate still blocked local LAN destinations under hard offline
+
+<badge>Source fix and regression coverage committed in `engineering/core-audit-completion`</badge>
+
+Confirmed cross-layer mismatch:
+- CoreVpn's Android 13+ route policy excludes local/private IPv4 and IPv6 destinations from the VPN, but `phone/net-switch/web/meridian-net.js` only recognized loopback and app-assets as local.
+- The page gate could therefore reject requests to private LAN devices and mDNS names even when the OS VPN had deliberately excluded those routes.
+
+Correction:
+- The shared local-host classifier now permits RFC1918 IPv4, IPv4 link-local, multicast, limited broadcast, IPv6 ULA/link-local/multicast/loopback, IPv4-mapped local IPv6, `.local` mDNS names, localhost and Meridian app-assets.
+- External destinations remain blocked with the explicit hard-offline reason.
+- Added a functional Node VM regression test covering local IPv4, IPv6, mDNS, loopback and public internet behavior.
+
+Compatibility note: Android versions before API 33 still lack the same VPN `excludeRoute` support. The Core UI warns about that platform limitation; the JavaScript gate does not pretend that the OS route is available.
 
 Validation: test is committed but not executed; it is included in the expanded all-station test command.
 
