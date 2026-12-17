@@ -48,6 +48,8 @@ public class CoreVpn extends VpnService {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && STOP.equals(intent.getAction())) { close(); record(false); stopSelf(); return START_NOT_STICKY; }
+        /* The Activity owns consent, but the service independently refuses every start without it. */
+        if (VpnService.prepare(this) != null) { close(); record(false); stopSelf(); return START_NOT_STICKY; }
         if (tun == null) open();
         return START_STICKY;
     }
