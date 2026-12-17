@@ -22,6 +22,8 @@ if [[ -n "$START_STATUS" ]]; then WORKTREE_STATE=dirty; else WORKTREE_STATE=clea
 TRACKED_DIFF_SHA=$({ git diff --binary; git diff --cached --binary; } | sha256sum | awk '{print $1}')
 UNTRACKED_PATHS=$(git ls-files --others --exclude-standard | paste -sd ',' -)
 REMOTE_URL=$(git remote get-url origin 2>/dev/null || true)
+redact_url() { sed -E 's#((https?|ssh)://)[^/@]+@#\\1[REDACTED]@#g'; }
+REMOTE_DISPLAY=$(printf '%s' "$REMOTE_URL" | redact_url)
 SLUG=$(printf '%s' "$SOURCE_BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//')
 [[ -n "$SLUG" ]] || SLUG=detached
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
@@ -48,7 +50,7 @@ trap cleanup EXIT
 {
   echo "Meridian automated test report"
   echo "Repository: $(basename "$ROOT")"
-  echo "Remote: ${REMOTE_URL:-unconfigured}"
+  echo "Remote: ${REMOTE_DISPLAY:-unconfigured}"
   echo "Source branch: $SOURCE_BRANCH"
   echo "Tested commit: $TESTED_SHA"
   echo "Working tree at start: $WORKTREE_STATE"
@@ -128,6 +130,7 @@ else
     fi
   fi
 fi
+PUBLISH_REASON=$(printf '%s' "$PUBLISH_REASON" | redact_url)
 if [[ "$PUBLISH_OK" -eq 1 ]]; then
   printf '\nReport publishing result: PASS\nReport branch: %s\n' "$REPORT_BRANCH" >> "$REPORT"
 else
