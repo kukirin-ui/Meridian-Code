@@ -17,7 +17,7 @@ Core's hard-offline feature is an explicit, owner-initiated Android `VpnService`
 - `SettingsApi` stores only the service's observed state; the public `mind.suite` route cannot directly set `net.hard`.
 - The service opts out of Android always-on mode. Meridian exposes explicit enable/disable controls in Core's Network panel instead.
 
-The tunnel drops routed traffic for the family app packages and Termux. Loopback remains outside the VPN. On Android 13+, `VpnRoutePolicy` excludes IPv4 private/link-local/multicast and IPv6 ULA/link-local/multicast/loopback ranges. Earlier Android versions do not provide the same `excludeRoute` API; Core warns about this limitation.
+The tunnel drops routed traffic for the family app packages and Termux. Loopback remains outside the VPN. On Android 13+, `VpnRoutePolicy` excludes IPv4 private/link-local/multicast/limited-broadcast and IPv6 ULA/link-local/multicast/loopback ranges. Earlier Android versions do not provide the same `excludeRoute` API; Core warns about this limitation.
 
 This implements the source-level consent, lifecycle, state and foreground-service contract. Real-device validation is still required for Android consent, service promotion, revoke, route exclusions, notification behavior and coexistence with another VPN.
 
