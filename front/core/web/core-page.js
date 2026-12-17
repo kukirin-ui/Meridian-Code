@@ -938,7 +938,8 @@
   };
   function drawNetwork() {
     if (!bridge()) return disconnected();
-    if (hardVpnState == null) refreshHardVpn();
+    /* Read the service each time the Network panel is drawn; a delayed service start or Android-side revoke must not leave stale UI. */
+    refreshHardVpn();
     if (netProbeState == null && !netProbePending && !netProbeError) requestNetProbe();
     var vpn = hardVpnState || {};
     var active = vpn.running === true;
