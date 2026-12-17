@@ -6,7 +6,7 @@ let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
 const phone = R("front/gaming/src/android/java/com/meridian/shell/GamingPhone.java");
 const own = R("front/gaming/src/android/java/com/meridian/shell/ProfileWatchService.java");
-const core = R("core/work/src/android/java/com/meridian/core/work/GameWatch.java");
+const core = R("core/work/src/android/java/com/meridian/core/work/Front.java");
 const ui = R("front/gaming/web/index.html");
 const coreManifest = R("front/core/src/android/AndroidManifest.xml");
 const gamingManifest = R("front/gaming/src/android/AndroidManifest.xml");
