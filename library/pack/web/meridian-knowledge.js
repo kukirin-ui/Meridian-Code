@@ -60,7 +60,7 @@
     try { s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {}
     return s.replace(/\u0111/g, "d");
   }
-  try { W.addEventListener("meridian-pack-ready", function () { look(true); }); } catch (e) {}
+  try { W.addEventListener("meridian-mirror-ready", function () { look(true); }); W.addEventListener("meridian-pack-ready", function () { look(true); }); } catch (e) {}
 
   function ensure() {
     look(false);
