@@ -16,6 +16,31 @@ ok(/watch\.restoring\(\) \? "Restoring game settings"/.test(src) && /void watchF
   "Core keeps the foreground service alive until the game profile restore worker completes");
 ok(!/onDestroy\(\)\s*\{\s*if \(watch\.running\(\)\) watch\.set\(false\)/.test(src),
   "service teardown does not enqueue a restore and immediately destroy its owner");
+ok(/private volatile boolean on, guarded, modelsMoved, pendingRestore, resumeAfterRestore;/.test(watch),
+  "watcher recovery state is declared and visible across Core threads");
+const appliedAt = watch.indexOf('"Profile applied: "');
+const activeStateAt = watch.lastIndexOf("state(on, p, false);", appliedAt);
+ok(appliedAt >= 0 && activeStateAt >= 0,
+  "a successfully applied profile clears pendingRestore while Core continues watching");
+ok(/\.put\("pendingRestore", pendingRestore\)/.test(watch),
+  "tlm.watch publishes explicit pending-restore ownership to Gaming and Core consumers");
+const setStart = watch.indexOf("void set(boolean want)");
+const restoreStart = watch.indexOf("private final Runnable restorePending");
+const tickStart = watch.indexOf("private final Runnable tick", restoreStart);
+const setBlock = setStart >= 0 && restoreStart > setStart ? watch.slice(setStart, restoreStart) : "";
+const restoreBlock = restoreStart >= 0 && tickStart > restoreStart ? watch.slice(restoreStart, tickStart) : "";
+const hPendingStart = setBlock.indexOf("if (h != null)");
+const hResume = setBlock.indexOf("resumeAfterRestore = true;", hPendingStart);
+ok(hPendingStart >= 0 && hResume > hPendingStart,
+  "a Start request during pending restoration is remembered instead of being discarded");
+const emptyOwner = restoreBlock.indexOf("if (saved.length() == 0)");
+const resumeBranch = restoreBlock.indexOf("if (resumeAfterRestore)", emptyOwner);
+const resumeTick = restoreBlock.indexOf("me.post(tick);", resumeBranch);
+const finishAfterRestore = restoreBlock.indexOf("finishStop();", resumeBranch);
+ok(emptyOwner >= 0 && resumeBranch > emptyOwner && resumeTick > resumeBranch && finishAfterRestore > resumeTick,
+  "a restart resumes watching after restore even when there was no active profile snapshot");
+
+
 ok(/savedPackage\(\)/.test(watch) && /watch\.prev/.test(watch) && /hasSavedSnapshot\(\)/.test(watch),
   "a restarted watcher reconciles its durable owner snapshot instead of relying only on in-memory package state");
 ok(/!was\.ok \|\| was\.code != 0 \|\| !more\.ok \|\| more\.code != 0/.test(watch),
