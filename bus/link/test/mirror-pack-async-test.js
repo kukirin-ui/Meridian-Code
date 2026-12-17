@@ -40,7 +40,8 @@ ok(cacheWorker.includes("MIRROR_SECTION.execute") && cacheWorker.includes('Mirro
   cacheWorker.includes("mirrorBuf == source") && cacheWorker.includes("mirrorPack.isExpected(version)") &&
   cacheWorker.includes("synchronized (MIRROR_MEMORY)") && cacheWorker.includes("Thread.sleep(120L)") &&
   cacheWorker.includes("packVersion(meridian.bus.ports.MirrorLayout.index(source)) == version) value = snapshot") &&
-  !/synchronized \\(Data\\.class\\)[\\s\\S]{0,500}MirrorLayout\\.section\\(source, "pack"\\)/.test(cacheWorker),
+  cacheWorker.includes("synchronized (Data.class) { current = mirrorBuf == source && mirrorPack.isExpected(version); }\n                            if (!current) break;") &&
+  cacheWorker.indexOf("synchronized (Data.class)") < cacheWorker.indexOf('MirrorLayout.section(source, "pack")'),
   "background extraction retries the sequence lock, rechecks version after copy and avoids the bridge monitor");
 ok(fetchMethod.includes("synchronized (MIRROR_MEMORY)") && fetchMethod.includes("mirrorPack.invalidate()"),
   "a remap waits for an active snapshot read and invalidates the previous version cache");
