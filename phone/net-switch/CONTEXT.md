@@ -31,3 +31,5 @@ The family master network gate is fail-closed when Core is installed: an unavail
 
 
 When the hard-offline tunnel is active on Android 13+, `VpnRoutePolicy` excludes IPv4 private/link-local/multicast and IPv6 ULA/link-local/multicast/loopback ranges, preserving local discovery and device-to-device routes.
+
+Native Java clients call the same Net.check / Net.allowed policy before connecting. It includes the observed hard-offline state and delegates local-host classification to VpnRoutePolicy.localHost; a separate Java client must not reimplement app/master/hard logic.
