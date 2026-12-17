@@ -37,7 +37,8 @@ assert(source.includes('deliver(cb, no(closing() ? "Core is closing" : "Core is 
 assert(source.includes("private void queueMaintenance()") && source.includes("maintenance check already queued"), "lifecycle maintenance resubmission must tolerate a full bounded lane");
 assert(bridge.includes('if (closing()) return no("Core is closing");'), "synchronous bridge calls must reject teardown");
 assert(bridge.includes("if (closing()) return;"), "asynchronous bridge calls must not enqueue work during teardown");
-assert(bridge.includes("catch (RejectedExecutionException closing)"), "a shutdown race must be converted into a bridge error");
+assert(bridge.includes("catch (RejectedExecutionException rejected)"), "executor rejection, including a shutdown race, must be converted into a bridge error");
+assert(bridge.includes('deliver(cb, no(closing() ? "Core is closing" : "Core is busy; try again."))'), "the rejection callback must distinguish teardown from queue saturation");
 
 const webSettings = section("        WebSettings s = web.getSettings();", "        web.setWebViewClient");
 for (const setting of [
