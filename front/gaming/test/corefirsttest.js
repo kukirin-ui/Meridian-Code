@@ -50,6 +50,12 @@ ok(!/setInterval\(paintTlm/.test(gamingPage), "Gaming does not poll just to dete
 const gamingHelper = R("front/gaming/web/gaming-helper.js");
 ok(/var active = !D\.hidden && !!D\.getElementById\("gh"\) && GH\.sub === "home"/.test(gamingHelper), "Smart gaming subscribes only while its live home panel is visible");
 ok(/document\.addEventListener\("visibilitychange", function \(\) \{ if \(D\.hidden\) releaseTelemetry\(\); else if \(D\.getElementById\("gh"\)\) bind\(\); \}\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
+ok(/bench\.last = null/.test(gamingPage) && /bench\._nativeExtra = null; \/\//.test(gamingPage), "a new benchmark clears stale results and per-run native metadata");
+ok(/getShaderParameter\(vs, gl\.COMPILE_STATUS\)/.test(gamingPage) && /getShaderParameter\(fs, gl\.COMPILE_STATUS\)/.test(gamingPage), "WebGL benchmark rejects vertex and fragment shader compilation failures");
+ok(/getProgramParameter\(prog, gl\.LINK_STATUS\)/.test(gamingPage), "WebGL benchmark rejects program link failures");
+ok(/gl\.isContextLost\(\)/.test(gamingPage) && /gl\.getError\(\) !== gl\.NO_ERROR/.test(gamingPage), "WebGL context loss and GL draw/setup errors invalidate the measurement");
+ok(/const elapsed = performance\.now\(\) - startedAt/.test(gamingPage) && /frames \/ \(elapsed \/ 1000\)/.test(gamingPage), "WebGL FPS uses the measured elapsed interval, not the requested duration");
+ok(/st\.status === "done" \|\| st\.status === "aborted" \|\| st\.status === "error"/.test(gamingPage), "native benchmark errors terminate polling immediately");
 ok(/function releaseTelemetry\(\)[\s\S]*?G4\.tele\.unsub\(painting\)/.test(gamingHelper) && /unbind: releaseTelemetry/.test(gamingHelper), "leaving Smart gaming releases its telemetry subscription immediately");
 ok(/function paint\(\)[\s\S]*?syncTelemetry\(\)/.test(gamingHelper), "Smart gaming re-evaluates telemetry ownership after its own navigation");
 ok(/T\.unsub = function \(f\)[\s\S]*?if \(!T\.subs\.length\) T\.stop\(\)/.test(gamingPage), "the last Gaming telemetry subscriber stops the reader immediately");

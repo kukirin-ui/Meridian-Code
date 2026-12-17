@@ -3171,6 +3171,7 @@ function benchLog(msg) {
   el.scrollTop = el.scrollHeight;
 }
 async function benchStart(kind) {
+  bench.last = null;
   bench.running = true; bench.abort = false;
   const ab = document.getElementById("benchabort");
   if (ab) ab.hidden = false;
@@ -3196,6 +3197,7 @@ async function benchStart(kind) {
   }
 }
 async function benchRunOne(kind) {
+  bench._nativeExtra = null; // per-run metadata must never leak from the previous Run All item
   benchLog(t("bnRunning") + " " + kind);
   const duration = kind === "gpu" ? 8000 : 6000;
   const trace = [];
@@ -3283,7 +3285,7 @@ async function benchNative(kind, duration) {
     if (bench.abort) { try { MeridianPhone.benchNativeAbort(); } catch (e) {} }
     let st = {};
     try { st = JSON.parse(MeridianPhone.benchNativeStatus() || "{}"); } catch (e) { st = {}; }
-    if (st.status === "done" || st.status === "aborted") return st.result || null;
+    if (st.status === "done" || st.status === "aborted" || st.status === "error") return st.result || null;
     await new Promise(function (r) { setTimeout(r, 200); });
   }
   try { MeridianPhone.benchNativeAbort(); } catch (e) {}
@@ -3301,34 +3303,69 @@ async function benchGpu(duration) {
   c.width = 512; c.height = 512;
   const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
   if (!gl) { benchLog(t("bnNoGpu")); return null; }
-  const vs = gl.createShader(gl.VERTEX_SHADER);
-  gl.shaderSource(vs, "attribute vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }");
-  gl.compileShader(vs);
-  const fs = gl.createShader(gl.FRAGMENT_SHADER);
-  gl.shaderSource(fs, "precision mediump float; uniform float t; void main(){ float v=sin(gl_FragCoord.x*0.05+t)*sin(gl_FragCoord.y*0.05+t); gl_FragColor=vec4(v,v*0.5,1.0-v,1.0); }");
-  gl.compileShader(fs);
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog); gl.useProgram(prog);
-  const buf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(prog, "p");
-  gl.enableVertexAttribArray(loc);
-  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const uT = gl.getUniformLocation(prog, "t");
-  let frames = 0;
-  const end = performance.now() + duration;
-  await new Promise(function (resolve) {
-    function frame(now) {
-      if (bench.abort || now >= end) { resolve(); return; }
-      gl.uniform1f(uT, now * 0.001);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      frames++;
-      requestAnimationFrame(frame);
+  let vs = null, fs = null, prog = null, buf = null, invalid = false, frames = 0;
+  try {
+    vs = gl.createShader(gl.VERTEX_SHADER);
+    if (!vs) return null;
+    gl.shaderSource(vs, "attribute vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }");
+    gl.compileShader(vs);
+    if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+      benchLog("WebGL vertex shader compilation failed; no measurement was recorded.");
+      return null;
     }
-    requestAnimationFrame(frame);
-  });
-  return frames / (duration / 1000);
+    fs = gl.createShader(gl.FRAGMENT_SHADER);
+    if (!fs) return null;
+    gl.shaderSource(fs, "precision mediump float; uniform float t; void main(){ float v=sin(gl_FragCoord.x*0.05+t)*sin(gl_FragCoord.y*0.05+t); gl_FragColor=vec4(v,v*0.5,1.0-v,1.0); }");
+    gl.compileShader(fs);
+    if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+      benchLog("WebGL fragment shader compilation failed; no measurement was recorded.");
+      return null;
+    }
+    prog = gl.createProgram();
+    if (!prog) return null;
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      benchLog("WebGL program linking failed; no measurement was recorded.");
+      return null;
+    }
+    gl.useProgram(prog);
+    buf = gl.createBuffer();
+    if (!buf) return null;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "p");
+    const uT = gl.getUniformLocation(prog, "t");
+    if (loc < 0 || uT == null || gl.getError() !== gl.NO_ERROR) {
+      benchLog("WebGL did not expose the expected shader inputs or reported a setup error; no measurement was recorded.");
+      return null;
+    }
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const startedAt = performance.now(), end = startedAt + duration;
+    await new Promise(function (resolve) {
+      function frame(now) {
+        if (bench.abort || now >= end || gl.isContextLost()) {
+          if (gl.isContextLost()) invalid = true;
+          resolve(); return;
+        }
+        gl.uniform1f(uT, now * 0.001);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (gl.getError() !== gl.NO_ERROR) { invalid = true; resolve(); return; }
+        frames++;
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+    if (bench.abort || invalid || frames === 0 || gl.isContextLost()) return null;
+    const elapsed = performance.now() - startedAt;
+    return elapsed > 0 ? frames / (elapsed / 1000) : null;
+  } finally {
+    try { if (buf) gl.deleteBuffer(buf); } catch (e) {}
+    try { if (prog) gl.deleteProgram(prog); } catch (e) {}
+    try { if (vs) gl.deleteShader(vs); } catch (e) {}
+    try { if (fs) gl.deleteShader(fs); } catch (e) {}
+    try { const lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext(); } catch (e) {}
+  }
 }
 async function benchRam(duration) {
   const r = await benchNative("ram", duration);
