@@ -38,11 +38,11 @@
     return parts.length ? parts.join("\n") + '\necho "@@END"' : "";
   }
   function parsePoll(out) {
-    var cur = null, buf = {}, status = [];
+    var cur = null, buf = {}, status = [], hasStatus = false;
     String(out || "").split("\n").forEach(function (line) {
       var m = line.match(/^@@(LOG|BLD) (\d+)$/);
       if (m) { cur = m[1] + m[2]; buf[cur] = []; return; }
-      if (line === "@@ST" || line === "@@END") { cur = line === "@@ST" ? "ST" : null; return; }
+      if (line === "@@ST" || line === "@@END") { if (line === "@@ST") { cur = "ST"; hasStatus = true; } else cur = null; return; }
       if (cur === "ST") status.push(line); else if (cur) buf[cur].push(line);
     });
     var logs = {}, builds = {};
@@ -50,7 +50,7 @@
       var port = key.slice(3), value = buf[key].join("\n");
       if (key.indexOf("LOG") === 0) logs[port] = value; else builds[port] = value;
     });
-    return { logs: logs, builds: builds, status: status.join("\n"), hasStatus: status.length > 0 };
+    return { logs: logs, builds: builds, status: status.join("\n"), hasStatus: hasStatus };
   }
   W.MeridianPortConsole = { shellScript: shellScript, pollScript: pollScript, parsePoll: parsePoll };
   if (typeof module !== "undefined" && module.exports) module.exports = W.MeridianPortConsole;
