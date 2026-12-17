@@ -18,13 +18,13 @@ const ENGINES = {
     if (/^ERR/.test(r)) return { err: r };
     return { items: ((JSON.parse(r).web || {}).results || []).slice(0, 5).map(function (x) { return { title: x.title, url: x.url, snip: stripHtml(x.description || "") }; }) };
   } },
-  searx: { name: "SearXNG", ready: function () { return /^https?:\/\//.test(X.searxUrl || ""); }, run: async function (q) {
-    const r = await webGet(String(X.searxUrl).replace(/\/+$/, "") + "/search?format=json&q=" + encodeURIComponent(q));
+  searx: { name: "SearXNG", ready: function () { return /^https:\/\//i.test(X.searxUrl || ""); }, run: async function (q) {
+    const r = await webGet(String(X.searxUrl).replace(/\/+$/, "") + "/search?format=json&q=" + encodeURIComponent(q), "", "", X.searxUrl);
     if (/^ERR/.test(r)) return { err: r };
     return { items: (JSON.parse(r).results || []).slice(0, 5).map(function (x) { return { title: x.title, url: x.url, snip: stripHtml(x.content || "") }; }) };
   } },
-  custom: { name: "Custom", ready: function () { return /^https?:\/\/.*\{q\}/.test(X.customUrl || ""); }, run: async function (q) {
-    const u = String(X.customUrl).replace("{q}", encodeURIComponent(q)); const h = await webGet(u);
+  custom: { name: "Custom", ready: function () { return /^https:\/\/.*\{q\}/i.test(X.customUrl || ""); }, run: async function (q) {
+    const u = String(X.customUrl).replace("{q}", encodeURIComponent(q)); const h = await webGet(u, "", "", X.customUrl);
     if (/^ERR/.test(h)) return { err: h };
     let own = ""; try { own = new URL(u).hostname; } catch (e) {}
     return { items: parseLinks(h, own) };
@@ -35,7 +35,7 @@ const WEB_COPY = {
     engine: "Search engine", custom: "Custom URL", searx: "SearXNG address", searxHint: "The instance must allow JSON results (format=json).", customUrl: "Search URL, {q} marks the question",
     saved: "(saved)", needed: "(needed)", optional: "(optional)", savedPaste: "Saved. Paste to replace", fallback: "If the chosen engine fails or finds nothing, Chat tries Brave (when a key is saved), then DuckDuckGo.",
     save: "Save", importEnv: "Import from Termux keys.env", removeBrave: "Remove Brave key", savedToast: "Web search saved",
-    needUrl: "The custom URL must start with http and contain {q}", needSearx: "The SearXNG address must start with http" }
+    needUrl: "The custom URL must start with https:// and contain {q}", needSearx: "The SearXNG address must start with https://" }
 };   /* English only for now */
 
 function webMayLeave(local, text) { return !local || X.web === "on" || !!X.online || webOnce || WEB_ASKED.test(String(text || "")); }
@@ -91,7 +91,7 @@ const fetchPending = new Map();
 window.__meridianFetchResult = function (id, value) { const done = fetchPending.get(id); if (!done) return; fetchPending.delete(id); done.resolve(String(value || "")); };
 function bridgeFetch(method, args) { return new Promise(function (resolve) { const id = "fetch-" + Date.now() + "-" + (++fetchSerial); fetchPending.set(id, { resolve: resolve }); try { MeridianPhone[method].apply(MeridianPhone, [id].concat(args)); } catch (e) { fetchPending.delete(id); resolve("ERR " + (e.message || e)); } }); }
 function cancelPageFetches() { fetchGeneration++; try { MeridianPhone.cancelFetches(); } catch (e) {} fetchPending.forEach(function (p) { p.resolve("ERR cancelled"); }); fetchPending.clear(); }
-function webGet(url, h, v) { const off = window.MeridianOffline ? MeridianOffline(url) : ""; if (off) return Promise.resolve("ERR " + off); return bridgeFetch("webGetAsync", [url, h || "", v || ""]); }
+function webGet(url, h, v, allowedOrigin) { const off = window.MeridianOffline ? MeridianOffline(url) : ""; if (off) return Promise.resolve("ERR " + off); return bridgeFetch("webGetAsync", [url, h || "", v || "", allowedOrigin || ""]); }
 function stripHtml(h) { return String(h || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(); }
 function parseDdgLite(h) {
   const out = []; const re = /<a\b[^>]*href=["']([^"']+)["'][^>]*class=["']result-link["'][^>]*>([\s\S]*?)<\/a>|<a\b[^>]*class=["']result-link["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;

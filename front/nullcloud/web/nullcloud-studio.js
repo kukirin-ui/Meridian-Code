@@ -20,9 +20,10 @@
   "use strict";
   if (window.NcStudio) return;
   var W = window, KEY = "nc-studio", seq = 0, waiting = {}, inflight = {};
-  /* Stop and OFF cancel the native request and settle its JS waiter immediately. A late native callback is ignored. */
-  function cancelAll(reason) {
+  /* Studio Stop/OFF cancel Studio work only; Read has a separate fetch and a separate Stop path. */
+  function cancelAll(reason, readerOnly) {
     Object.keys(inflight).forEach(function (id) {
+      if (readerOnly !== undefined && !!(inflight[id] && inflight[id].reader) !== readerOnly) return;
       delete inflight[id];
       var settle = waiting[id]; delete waiting[id];
       try { if (W.MeridianStudio && MeridianStudio.cancel) MeridianStudio.cancel(id); } catch (e) { }
@@ -32,7 +33,7 @@
   }
   function stopCurrent(reason) {
     if (run.on) run.stop = true;
-    cancelAll(reason || "Stopped.");
+    cancelAll(reason || "Stopped.", false);
     try { if (typeof W.stopRun === "function" && typeof state !== "undefined" && state.liveId) W.stopRun(); } catch (e) { }
   }
 
@@ -79,7 +80,7 @@
     if (run.stop && !reader) return Promise.resolve({ status: 0, error: "Stopped.", cancelled: true });
     if (S.mode === "OFF" && !reader) return Promise.resolve({ status: 0, error: "The Studio is OFF: no network requests." });
     if (W.MeridianStudio && MeridianStudio.get) return new Promise(function (resolve) {
-      var id = "s" + (++seq) + "_" + Date.now(); waiting[id] = resolve; inflight[id] = 1;
+      var id = "s" + (++seq) + "_" + Date.now(); waiting[id] = resolve; inflight[id] = { reader: !!reader };
       try { MeridianStudio.get(id, url, JSON.stringify(headers || {})); }
       catch (e) { delete waiting[id]; delete inflight[id]; resolve({ status: 0, error: String(e && e.message || e) }); }
     });
@@ -875,7 +876,7 @@
     extract: extract, facts: facts, check: check, canon: canon, robots: { parse: parseRobots, allowed: allowed },
     state: function () { return { mode: S.mode, running: run.on, log: run.log.slice(), topics: S.topics.slice(), research: S.research.slice(), arms: coreArms().filter(function (x) { return /^nullcloud:/.test(x.key); }), draft: draft }; },
     setMode: setMode, scrub: scrub,
-    cancelFetches: function (reason) { cancelAll(reason || "Stopped."); },
+    cancelFetches: function (reason) { cancelAll(reason || "Stopped.", true); },
     stop: function () { stopCurrent("Stopped."); }
   };
 })();

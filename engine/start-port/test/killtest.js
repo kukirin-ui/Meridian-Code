@@ -119,8 +119,10 @@ function groupKillStopsTheBackgroundedServer() {
     "child=$(sed -n 's/^child=//p' \"$1\")",
     "kill -TERM -\"$leader\"",
     "sleep 0.2",
-    "if [ -d /proc/$child ]; then echo child=alive; else echo child=dead; fi",
-    "if [ -d /proc/$leader ]; then echo leader=alive; else echo leader=dead; fi",
+    "child_state=$(sed 's/.*) //' /proc/$child/stat 2>/dev/null | awk '{print $1}')",
+    "leader_state=$(sed 's/.*) //' /proc/$leader/stat 2>/dev/null | awk '{print $1}')",
+    "case \"$child_state\" in Z|'') echo child=dead;; *) echo child=alive;; esac",
+    "case \"$leader_state\" in Z|'') echo leader=dead;; *) echo leader=alive;; esac",
     "wait \"$hp\" 2>/dev/null || true"
   ].join("\n"), "group", outf], { encoding: "utf8" });
   ok(/child=dead/.test(out) && /leader=dead/.test(out),
