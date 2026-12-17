@@ -22,7 +22,7 @@ SLUG=$(printf '%s' "$SOURCE_BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a
 [[ -n "$SLUG" ]] || SLUG=detached
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 NONCE=$(od -An -N4 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')
-[[ -n "$NONCE" ]] || NONCE=$
+[[ -n "$NONCE" ]] || NONCE="$(date -u +%s)-$RANDOM-$RANDOM"
 RUN_ID="${STAMP}-${NONCE}"
 REPORT_REL="reports/test-runs/${SLUG}-${RUN_ID}.txt"
 mkdir -p "$(dirname "$REPORT_REL")" || exit 2
@@ -34,9 +34,10 @@ REPORT_BRANCH="test-reports/${SLUG}-${RUN_ID}"
 PUBLISH_OK=0
 TEST_FAILED=0
 PUBLISH_REASON=""
+BRANCH_CREATED=0
 cleanup() {
   if [[ -n "$WORKTREE" && -d "$WORKTREE" ]]; then git worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true; fi
-  if [[ -n "$REPORT_BRANCH" ]]; then git branch -D "$REPORT_BRANCH" >/dev/null 2>&1 || true; fi
+  if [[ "$BRANCH_CREATED" -eq 1 ]]; then git branch -D "$REPORT_BRANCH" >/dev/null 2>&1 || true; fi
   rm -f "$TMP_OUTPUT"
 }
 trap cleanup EXIT
@@ -96,6 +97,7 @@ else
     elif ! git -C "$WORKTREE" switch -c "$REPORT_BRANCH" > "$TMP_OUTPUT" 2>&1; then
       PUBLISH_REASON="Could not create report branch: $(tr '\n' ' ' < "$TMP_OUTPUT")"
     else
+      BRANCH_CREATED=1
       mkdir -p "$WORKTREE/$(dirname "$REPORT_REL")"
       if ! cp "$REPORT" "$WORKTREE/$REPORT_REL"; then
         PUBLISH_REASON="Could not copy report."
