@@ -263,6 +263,22 @@ Confirmed:
 
 Status: OPEN. I did not silently wire a background VPN start without the required Android consent UX and revoke/state reconciliation. This needs a Core UI action, `VpnService.prepare` result handling, persisted-state reconciliation and Android device validation.
 
+### F-018 — Family master network switch failed open when Core could not answer
+
+<badge>Fixed in `core/work`</badge>
+
+Confirmed defect:
+- `Net.masterOn` initialized to `true` and retained that value when Core's provider returned no data, malformed JSON, or threw. Thus an installed Core with its family master switch disabled could become unreachable and the family apps would permit internet access.
+- `Net.state()` also returned an all-online JSON fallback on error.
+
+Correction committed:
+- Detect whether `com.meridian.core` is installed (all four family manifests declare it in `queries`).
+- If Core is installed but the setting cannot be read or is not a Boolean, default the master gate to off. Only an absent Core defaults to on.
+- The state endpoint now reports the actual app/master fallback rather than hardcoding online.
+- Added pure policy tests for absent Core, missing setting and explicit true/false.
+
+Validation: source and tests committed; Android provider integration test not executed.
+
 ## Remaining audit work
 
 1. Finish source tracing for every Core dependency declared by `front/core/station.json`, including Health, Pulse, Mind, setup, elevation, voice, mirror, survival, refresh and model routing.
