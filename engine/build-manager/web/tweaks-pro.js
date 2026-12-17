@@ -216,7 +216,7 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
 
   /* ---------------------------------------------------------------- the drivers file */
   function envScript(b) {
-    var L = ["mkdir -p $HOME/.meridian", ": > $HOME/.meridian/env.new"];
+    var L = ["set -e", "mkdir -p $HOME/.meridian", ": > $HOME/.meridian/env.new"];
     RUNENV.forEach(function (e) {
       var v = b.env[e.k]; if (v == null || v === "" || !e.rx.test(String(v))) return;
       if (e.k === "OCL_VENDOR") { if (v === "1") L.push('echo \'export LD_LIBRARY_PATH="/vendor/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\' >> $HOME/.meridian/env.new'); return; }
@@ -228,14 +228,20 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
       'R=$HOME/.meridian/drivers/radv-xclipse; mkdir -p $R',
       /* the newest zip in Download (the workflow's artifact, or one from its releases), unpacked once */
       'Z=$(ls -t /sdcard/Download/radv-xclipse*.zip /sdcard/Download/*/radv-xclipse*.zip 2>/dev/null | head -n 1)',
-      '[ -n "$Z" ] && { [ ! -s $R/vulkan.radeon.so ] || [ "$Z" -nt $R/vulkan.radeon.so ]; } && { rm -rf $R/x; mkdir -p $R/x; unzip -o -q "$Z" -d $R/x; S=$(find $R/x -name vulkan.radeon.so | head -n 1); [ -z "$S" ] && { IZ=$(find $R/x -name "radv-xclipse*.zip" | head -n 1); [ -n "$IZ" ] && unzip -o -q "$IZ" -d $R/x && S=$(find $R/x -name vulkan.radeon.so | head -n 1); }; [ -n "$S" ] && cp -f "$S" $R/vulkan.radeon.so && echo "UNPACKED $Z"; rm -rf $R/x; }',
+      'if [ -n "$Z" ] && { [ ! -s $R/vulkan.radeon.so ] || [ "$Z" -nt $R/vulkan.radeon.so ]; }; then rm -rf $R/x; mkdir -p $R/x; unzip -o -q "$Z" -d $R/x; S=$(find $R/x -name vulkan.radeon.so | head -n 1); [ -z "$S" ] && { IZ=$(find $R/x -name "radv-xclipse*.zip" | head -n 1); [ -n "$IZ" ] && unzip -o -q "$IZ" -d $R/x && S=$(find $R/x -name vulkan.radeon.so | head -n 1); }; [ -n "$S" ] && cp -f "$S" $R/vulkan.radeon.so && echo "UNPACKED $Z"; rm -rf $R/x; fi',
       'if [ -s $R/vulkan.radeon.so ]; then printf \'{"file_format_version":"1.0.0","ICD":{"library_path":"%s","api_version":"1.4.0"}}\' "$R/vulkan.radeon.so" > $R/radv_icd.json; echo "$R/radv_icd.json" > $HOME/.meridian/vk_icd; echo "DRIVER $R/vulkan.radeon.so";',
       'else rm -f $HOME/.meridian/vk_icd; echo "NODRIVER radv-xclipse: no radv-xclipse*.zip in Download"; fi');
     else if (pick) L.push('J=$(ls $PREFIX/share/vulkan/icd.d/*' + pick + '*.json 2>/dev/null | head -n 1)',
       '[ -n "$J" ] && { echo "$J" > $HOME/.meridian/vk_icd; echo "DRIVER $J"; } || { rm -f $HOME/.meridian/vk_icd; echo "NODRIVER ' + pick + '"; }');
     else L.push("rm -f $HOME/.meridian/vk_icd", "echo DRIVER system");
-    L.push('command -v vulkaninfo >/dev/null 2>&1 && { [ -s $HOME/.meridian/vk_icd ] && export VK_ICD_FILENAMES="$(cat $HOME/.meridian/vk_icd)"; vulkaninfo --summary 2>/dev/null | grep -E "deviceName|driverName|driverInfo|apiVersion" | head -n 6; vulkaninfo 2>/dev/null | grep -q VK_KHR_cooperative_matrix && echo "MATRIX cores: VK_KHR_cooperative_matrix is there" || echo "MATRIX no VK_KHR_cooperative_matrix in this driver"; }');
+    L.push('command -v vulkaninfo >/dev/null 2>&1 && { [ -s $HOME/.meridian/vk_icd ] && export VK_ICD_FILENAMES="$(cat $HOME/.meridian/vk_icd)"; vulkaninfo --summary 2>/dev/null | grep -E "deviceName|driverName|driverInfo|apiVersion" | head -n 6; vulkaninfo 2>/dev/null | grep -q VK_KHR_cooperative_matrix && echo "MATRIX cores: VK_KHR_cooperative_matrix is there" || echo "MATRIX no VK_KHR_cooperative_matrix in this driver"; } || true');
     return L.join("\n");
+  }
+
+  /* termuxRun.ok means the job ended, not that its shell exit code was zero. Its output ends with "exit N". */
+  function envApplied(r) {
+    var out = String(r && r.out || ""), m = out.match(/(?:^|\n)exit\s+(-?\d+)\s*$/);
+    return !!(r && r.ok && m && Number(m[1]) === 0 && !/^(?:NODRIVER|NOLOADER)\b/m.test(out));
   }
 
   /* ---------------------------------------------------------------- presets */
@@ -400,9 +406,12 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
         ui.busy = true; repaint();
         var pk = packages({ driver: b.driver, vulkan: true }).filter(function (p) { return /mesa|vulkan-tools|vulkan-loader-generic|^unzip$/.test(p) || (b.driver === "system" && p === "vulkan-loader-android"); });   /* System after RADV: Android's loader back */
         termuxRun((pk.length ? "for p in " + pk.join(" ") + '; do dpkg -s "$p" >/dev/null 2>&1 || { pkg install -y x11-repo >/dev/null 2>&1; pkg install -y "$p" >/dev/null 2>&1 || echo "NOTE $p is not in your repositories"; }; done\n' : "") + envScript(b), 240).then(function (r) {
-          ui.busy = false; b.envDirty = false; saveX();
-          var out = String(r.out || "").trim();
-          ui.envMsg = (/NODRIVER/.test(out) ? "That driver is not installed, so Android's own driver stays.\n" : "") + (out || "Termux did not answer.") + "\n\nModels started from now on use these settings.";
+          ui.busy = false;
+          var out = String(r && r.out || "").trim(), applied = envApplied(r);
+          b.envDirty = !applied; saveX();
+          ui.envMsg = (applied ? "Runtime settings applied.\n" : "Could not apply the runtime settings; they remain marked as changed.\n")
+            + (/NODRIVER|NOLOADER/.test(out) ? "The selected driver is not ready; Android's driver remains active.\n" : "")
+            + (out || "Termux did not answer.") + (applied ? "\n\nModels started from now on use these settings." : "");
           repaint();
         });
       };
@@ -425,6 +434,6 @@ MeridianPage.provide("build.tweakspro", function () { return window.TweaksPro; }
     }
   }
 
-  W.TweaksPro = { status: STATUS, cats: CATS, drivers: DRIVERS, runEnv: RUNENV, builtin: BUILTIN, cfg: cfg, problems: problems, packages: packages, cmakeArgs: cmakeArgs, script: script, launch: launch, envScript: envScript,
+  W.TweaksPro = { status: STATUS, cats: CATS, drivers: DRIVERS, runEnv: RUNENV, builtin: BUILTIN, cfg: cfg, problems: problems, packages: packages, cmakeArgs: cmakeArgs, script: script, launch: launch, envScript: envScript, envApplied: envApplied,
     parse: parse, capture: capture, apply: apply, clean: clean, saved: saved, buildPage: buildPage, driversPage: driversPage, presetsPage: presetsPage, wire: wire };
 })();

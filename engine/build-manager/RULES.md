@@ -21,3 +21,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: node tools/check/test_stations.js engine/build-manager (tweakstest.js)
 3. Tweaks' measured S26 preset is the SoC file's (hardware/cpu-clusters), never a second copy  
    Checked by: node tools/check/test_stations.js engine/build-manager (tweakstest.js); hardware/cpu-clusters SocPresetsTest.aDeviceFactIsInOneFileOnly
+
+
+## Runtime environment writes
+
+A driver/environment apply is successful only when \`termuxRun\` finished without loss, the final shell exit status is 0, and no \`NODRIVER\`/\`NOLOADER\` marker was returned. Never clear \`envDirty\` on a failed or incomplete Termux job. Keep optional diagnostics non-fatal after the environment file has been written.

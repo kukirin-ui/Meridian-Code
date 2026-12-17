@@ -213,17 +213,26 @@
   /* the driver, one Termux job that says what it did */
   function useDriver(port, drv) {
     var D = dir(port);
-    if (drv !== "radv") return 'mkdir -p ' + D + '; printf "# driver system\\n" > ' + D + '/env; echo DONE';
-    return 'mkdir -p ' + D + ' ' + KHR + ' ' + RADV + '\n'
-      /* the driver: the one Drivers › RADV unpacked, else the newest radv-xclipse*.zip in Download */
-      + '[ -s ' + RADV + '/vulkan.radeon.so ] || { Z=$(ls -t /sdcard/Download/radv-xclipse*.zip /sdcard/Download/*/radv-xclipse*.zip 2>/dev/null | head -n 1); [ -n "$Z" ] || { echo "NODRIVER put radv-xclipse*.zip in Download"; exit 3; }; command -v unzip >/dev/null || pkg install -y unzip >/dev/null 2>&1; unzip -o -q "$Z" -d ' + RADV + '/x; S=$(find ' + RADV + '/x -name vulkan.radeon.so | head -n 1); [ -n "$S" ] && cp -f "$S" ' + RADV + '/; }\n'
-      + '[ -s ' + RADV + '/vulkan.radeon.so ] || { echo "NODRIVER no vulkan.radeon.so in the zip"; exit 3; }\n'
-      + 'printf \'{"file_format_version":"1.0.0","ICD":{"library_path":"%s","api_version":"1.4.0"}}\' "' + RADV + '/vulkan.radeon.so" > ' + RADV + '/radv_icd.json\n'
-      /* the Khronos loader in its own folder (never installed over vulkan-loader-android, so the other ports keep Android's driver) */
-      + '[ -e ' + KHR + '/libvulkan.so ] || { T=$(mktemp -d); (cd $T && apt download vulkan-loader-generic >/dev/null 2>&1 && dpkg -x vulkan-loader-generic*.deb x) && cp -a $T/x/data/data/com.termux/files/usr/lib/libvulkan.so* ' + KHR + '/; rm -rf $T; }\n'
-      + '[ -e ' + KHR + '/libvulkan.so ] || { echo "NOLOADER apt download vulkan-loader-generic failed"; exit 3; }\n'
-      + 'cat > ' + D + '/env <<\'ENV\'\n# driver radv\nexport LD_LIBRARY_PATH="' + KHR + '${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\nexport VK_ICD_FILENAMES="' + RADV + '/radv_icd.json"\nENV\n'
-      + '(. ' + D + '/env; command -v vulkaninfo >/dev/null && vulkaninfo --summary 2>/dev/null | grep -m2 -E "deviceName|driverName")\necho DONE';
+    if (drv === "system") return 'set -e\nmkdir -p "' + D + '"\nprintf "# driver system\\n" > "' + D + '/env"\necho DONE';
+    if (drv !== "radv") return 'echo "NODRIVER unknown driver"; exit 3';
+    return 'set -e\nmkdir -p "' + D + '" "' + KHR + '" "' + RADV + '"\n'
+      + 'Z=$(ls -t /sdcard/Download/radv-xclipse*.zip /sdcard/Download/*/radv-xclipse*.zip 2>/dev/null | head -n 1)\n'
+      + 'if [ -n "$Z" ] && { [ ! -s "' + RADV + '/vulkan.radeon.so" ] || [ "$Z" -nt "' + RADV + '/vulkan.radeon.so" ]; }; then\n'
+      + '  command -v unzip >/dev/null 2>&1 || pkg install -y unzip >/dev/null 2>&1\n'
+      + '  T=$(mktemp -d "' + RADV + '/.extract.XXXXXX")\n'
+      + '  if ! unzip -o -q "$Z" -d "$T"; then rm -rf "$T"; echo "NODRIVER bad RADV archive"; exit 3; fi\n'
+      + '  S=$(find "$T" -type f -name vulkan.radeon.so | head -n 1)\n'
+      + '  if [ -z "$S" ]; then rm -rf "$T"; echo "NODRIVER no vulkan.radeon.so in the archive"; exit 3; fi\n'
+      + '  cp -f "$S" "' + RADV + '/vulkan.radeon.so.new"\n'
+      + '  mv -f "' + RADV + '/vulkan.radeon.so.new" "' + RADV + '/vulkan.radeon.so"\n'
+      + '  rm -rf "$T"; echo "UNPACKED $Z"\n'
+      + 'fi\n'
+      + '[ -s "' + RADV + '/vulkan.radeon.so" ] || { echo "NODRIVER put radv-xclipse*.zip in Download"; exit 3; }\n'
+      + 'printf \'{"file_format_version":"1.0.0","ICD":{"library_path":"%s","api_version":"1.4.0"}}\' "' + RADV + '/vulkan.radeon.so" > "' + RADV + '/radv_icd.json"\n'
+      + '[ -e "' + KHR + '/libvulkan.so" ] || { T=$(mktemp -d); (cd "$T" && apt download vulkan-loader-generic >/dev/null 2>&1 && dpkg -x vulkan-loader-generic*.deb x) && cp -a "$T"/x/data/data/com.termux/files/usr/lib/libvulkan.so* "' + KHR + '/"; rm -rf "$T"; }\n'
+      + '[ -e "' + KHR + '/libvulkan.so" ] || { echo "NOLOADER apt download vulkan-loader-generic failed"; exit 3; }\n'
+      + 'cat > "' + D + '/env" <<\'ENV\'\n# driver radv\nexport LD_LIBRARY_PATH="' + KHR + '\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\nexport VK_ICD_FILENAMES="' + RADV + '/radv_icd.json"\nENV\n'
+      + '(. "' + D + '/env"; command -v vulkaninfo >/dev/null && vulkaninfo --summary 2>/dev/null | grep -m2 -E "deviceName|driverName" || true)\necho DONE';
   }
 
   function mb(kb) { return kb ? (kb / 1024 >= 1024 ? (kb / 1048576).toFixed(1) + " GB" : Math.round(kb / 1024) + " MB") : "0"; }
@@ -239,14 +248,21 @@
   /* 3.0.34 where a port's build writes (the port window shows it live): null for the Termux package */
   function buildLog(port) { var bc = buildCfg(profile(port)); if (!bc) return null; var S = "$HOME/.meridian/builds/" + key(bc); return { dir: S, log: S + "/log", state: S + "/state", key: key(bc) }; }
   /* the build and driver actions of a port, one Termux job each (Tweaks › Ports and the port window use the same) */
+  function exitCode(r) {
+    if (!r || !r.ok) return null;
+    var m = String(r.out || "").match(/(?:^|\n)exit\s+(-?\d+)\s*$/);
+    return m ? Number(m[1]) : null;
+  }
+
   function act(port, a) {
     var bld = a === "now" || a === "re";
     var sc = bld ? writeEnsure(port) + (a === "re" ? "REBUILD=1 " : "") + "FORCE=1 sh " + dir(port) + "/ensure.sh" : useDriver(port, a);
     return termuxRun(sc, a === "radv" ? 120 : 30).then(function (r) {
-      var o = String(r.out || "").trim();
+      var o = String(r && r.out || "").trim(), code = exitCode(r);
+      if (code !== 0) return "Port " + port + ": action did not complete successfully" + (code == null ? " (no exit status)" : " (exit " + code + ")") + (o ? "\n" + o : "");
       return /NODRIVER|NOLOADER/.test(o) ? o.replace(/^(NODRIVER|NOLOADER) /m, "") : bld ? o.replace(/^(OK|BUILDING|NOTE) /m, "") : ("Port " + port + ": " + (o.replace(/\nDONE$/, "") || "done") + "\nIt takes effect at this port's next start.");
-    });
+    }, function (err) { return "Port " + port + ": action failed: " + String(err || "Termux did not answer"); });
   }
   function take(out) { if (/(^|\n)PORT\|/.test(String(out || ""))) { var n = parse(out); Object.keys(n).forEach(function (k) { ui.st[k] = n[k]; }); } return ui.st; }
-  W.MeridianPorts = { syncExtra: syncExtra, addPort: addPort, removePort: removePort, nextFree: nextFree, ROLE_T: ROLE_T, dir: dir, label: label, bline: bline, buildLog: buildLog, act: act, take: take, st: function () { return ui.st; }, mb: mb, PORTS: PORTS, ROLE: ROLE, role: role, env: env, statusScript: statusScript, parse: parse, useDriver: useDriver, PROFILES: PROFILES, profile: profile, setProfile: setProfile, buildCfg: buildCfg, key: key, ensure: ensure, writeEnsure: writeEnsure, };
+  W.MeridianPorts = { syncExtra: syncExtra, addPort: addPort, removePort: removePort, nextFree: nextFree, ROLE_T: ROLE_T, dir: dir, label: label, bline: bline, buildLog: buildLog, act: act, take: take, st: function () { return ui.st; }, mb: mb, PORTS: PORTS, ROLE: ROLE, role: role, env: env, statusScript: statusScript, parse: parse, useDriver: useDriver, exitCode: exitCode, PROFILES: PROFILES, profile: profile, setProfile: setProfile, buildCfg: buildCfg, key: key, ensure: ensure, writeEnsure: writeEnsure, };
 })(window);

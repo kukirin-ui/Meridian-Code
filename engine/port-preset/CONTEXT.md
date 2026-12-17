@@ -23,3 +23,8 @@ only the owner's tuning. READY (start-port) proves the model does the role's job
 
 - config-composer (built): Owner's basics plus a chosen configuration plus his changes: the one set of values a world starts with. Its code composed settings the old way; a port preset is the one set of values now.
 - world-registry (proposed): The list of worlds: the declared ones and those the owner added, with role, preset and state. The list of ports is the ports/ folder, one folder per port.
+
+
+## Driver action result contract
+
+Per-port driver actions use \`termuxRun\`, whose \`ok\` only says the job completed; the shell exit code is appended to output as \`exit N\`. Report success only when the job is present and the exit code is zero. RADV updates use a temporary extraction directory and atomically replace the library only after the archive contains a valid \`vulkan.radeon.so\`; a newer downloaded archive must be detected.
