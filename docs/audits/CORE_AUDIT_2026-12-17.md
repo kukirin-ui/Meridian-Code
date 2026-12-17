@@ -263,6 +263,20 @@ Confirmed:
 
 Status: OPEN. I did not silently wire a background VPN start without the required Android consent UX and revoke/state reconciliation. This needs a Core UI action, `VpnService.prepare` result handling, persisted-state reconciliation and Android device validation.
 
+### F-019 — Hard-offline VPN excluded IPv4 local routes but not IPv6 local traffic
+
+<badge>Fixed in `core/work`</badge>
+
+Confirmed:
+- The tunnel installed an IPv6 `::/0` route but excluded only IPv4 private/link-local ranges. IPv6 ULA, link-local and multicast traffic could therefore be captured and dropped, breaking local-device communication and discovery when the VPN was active.
+
+Correction committed:
+- Added a shared `VpnRoutePolicy` containing IPv4 private/link-local/multicast and IPv6 ULA/link-local/multicast/loopback ranges.
+- CoreVpn now applies that list through `Builder.excludeRoute` on Android 13+.
+- Added pure tests for all declared ranges.
+
+Validation: source and tests committed; Android VPN routing/device test not executed. The separate F-017 consent/start/stop integration gap remains open.
+
 ### F-018 — Family master network switch failed open when Core could not answer
 
 <badge>Fixed in `core/work`</badge>
