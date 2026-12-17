@@ -107,23 +107,7 @@ ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
 p.c.coreView("monitor");
 ok(/CPU clocks/.test(p.html()) && /data-graph="temps"/.test(p.html()) && /data-graph="clk"/.test(p.html()), "Monitor: live temperatures, clocks, memory and GPU load as graphs");
 
-p.c.coreView("boot");
-/* Port state is requested through the asynchronous bridge. Wait for the returned state before asserting its controls. */
-await waitFor(() => /data-port-start="8081"/.test(p.html()));
-ok(/8080 · main/.test(p.html()) && /2 of 4 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8081"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
-p.c.click("data-port-start", "8081");
-ok(/Core starts 8081 if it fits in RAM/.test(p.html()), "Start goes through Core's wake job (RAM first)");
-p.c.click("data-port-stop", "8080");
-ok(/Tap again to stop/.test(p.html()), "Stop asks for a second tap");
-p.c.coreView("boot");
-ok(/8087 · litert/.test(p.html()) && /NPU present, not usable/.test(p.html()) && /→ GPU → CPU/.test(p.html()) && /does not ship the libraries/.test(p.html()), "Boot: the LiteRT-LM port says what the profile knows of the NPU and the order it tries", (p.html().match(/8087[\s\S]{0,900}/) || [""])[0]);
-ok(/data-port-fetch="8087"/.test(p.html()), "Boot: the pinned LiteRT-LM model has a download");
-{
-  const dl = page("?mock=1&ready=1&progress=1"); dl.c.coreView("boot");
-  ok(/512\.0 KB \/ 1\.0 MB/.test(dl.html()) && /Qwen3-0\.6B\.litertlm/.test(dl.html()), "Boot shows live progress for a pinned model download");
-}
-p.c.click("data-port-fetch", "8087");
-ok(/downloading the model for 8087/.test(p.html()), "the download runs through Core");
+
 p.c.coreView("knowledge");
 ok(/The Mind/.test(p.html()) && /Proven fixes/.test(p.html()) && /OBSERVED/.test(p.html()) && /425 cards and skills/.test(p.html()), "Knowledge: the Mind by kind and trust, what upkeep would find, the fix library");
 {
@@ -223,6 +207,25 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
     return predicate();
   };
+
+  /* Boot's port state is async; assert the controls only after the bridge callback redraws the page. */
+  p.c.coreView("boot");
+  /* Port state is requested through the asynchronous bridge. Wait for the returned state before asserting its controls. */
+  await waitFor(() => /data-port-start="8081"/.test(p.html()));
+  ok(/8080 · main/.test(p.html()) && /2 of 4 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8081"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
+  p.c.click("data-port-start", "8081");
+  ok(/Core starts 8081 if it fits in RAM/.test(p.html()), "Start goes through Core's wake job (RAM first)");
+  p.c.click("data-port-stop", "8080");
+  ok(/Tap again to stop/.test(p.html()), "Stop asks for a second tap");
+  p.c.coreView("boot");
+  ok(/8087 · litert/.test(p.html()) && /NPU present, not usable/.test(p.html()) && /→ GPU → CPU/.test(p.html()) && /does not ship the libraries/.test(p.html()), "Boot: the LiteRT-LM port says what the profile knows of the NPU and the order it tries", (p.html().match(/8087[\s\S]{0,900}/) || [""])[0]);
+  ok(/data-port-fetch="8087"/.test(p.html()), "Boot: the pinned LiteRT-LM model has a download");
+  {
+    const dl = page("?mock=1&ready=1&progress=1"); dl.c.coreView("boot");
+    ok(/512\.0 KB \/ 1\.0 MB/.test(dl.html()) && /Qwen3-0\.6B\.litertlm/.test(dl.html()), "Boot shows live progress for a pinned model download");
+  }
+  p.c.click("data-port-fetch", "8087");
+  ok(/downloading the model for 8087/.test(p.html()), "the download runs through Core");
 
   /* Knowledge performs multi-query Mind/Trust/Look/fix-library reads; the page must use start(), not the synchronous bridge. */
   {
