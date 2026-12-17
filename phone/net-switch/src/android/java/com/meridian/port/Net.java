@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.Locale;
 
 import meridian.phone.net.NetMasterPolicy;
+import meridian.phone.net.VpnRoutePolicy;
 
 /**
  * 3.0.00: the internet switch of this app (window.MeridianNet in each of the four apps).
@@ -28,6 +29,7 @@ public final class Net {
     private static final Uri CORE = Uri.parse("content://com.meridian.core.data");
     private static volatile long masterAt;
     private static volatile boolean master = true;
+    private static volatile boolean hardOffline;
     private final Context ctx;
 
     Net(WebView w) { ctx = w.getContext().getApplicationContext(); }
@@ -40,7 +42,7 @@ public final class Net {
         int slash = u.indexOf('/'); if (slash >= 0) u = u.substring(0, slash);
         int cred = u.lastIndexOf('@'); if (cred >= 0) u = u.substring(cred + 1);
         String host = u.startsWith("[") ? u.substring(1, Math.max(1, u.indexOf(']'))) : (u.indexOf(':') >= 0 ? u.substring(0, u.indexOf(':')) : u);
-        return host.equals("localhost") || host.equals("::1") || host.matches("127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}") || host.equals("appassets.androidplatform.net");
+        return VpnRoutePolicy.localHost(host);
     }
 
     public static boolean appOn(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true); }
@@ -61,37 +63,48 @@ public final class Net {
         if (now - masterAt < 1000) return master;
         boolean installed = coreInstalled(c);
         boolean m = NetMasterPolicy.value(installed, null);
+        boolean hard = false;
         try {
             Bundle x = new Bundle(); x.putString("k", "v");
             Bundle b = c.getContentResolver().call(CORE, "get", "port.prm.suite", x);
             String env = b == null ? null : b.getString("v");
             if (env != null) {
-                JSONObject d = new JSONObject(env).optJSONObject("data"), n = d == null ? null : d.optJSONObject("net");
+                JSONObject data = new JSONObject(env).optJSONObject("data");
+                JSONObject n = data == null ? null : data.optJSONObject("net");
                 Object configured = n == null ? null : n.opt("master");
                 if (configured instanceof Boolean) m = NetMasterPolicy.value(installed, (Boolean) configured);
+                hard = n != null && n.optBoolean("hard", false);
             }
         } catch (Throwable t) {
-            android.util.Log.w("phone.net-switch", "Core's master switch could not be read; applying the installation fallback", t);
+            android.util.Log.w("phone.net-switch", "Core's network settings could not be read; applying the installation fallback", t);
         }
-        master = m; masterAt = now;
+        master = m; hardOffline = hard; masterAt = now;
         return m;
     }
 
-    public static boolean allowed(Context c, String url) { return local(url) || (appOn(c) && masterOn(c)); }
+    public static boolean allowed(Context c, String url) {
+        if (local(url)) return true;
+        boolean app = appOn(c), family = masterOn(c);
+        return NetMasterPolicy.online(app, family, hardOffline);
+    }
 
-    /** Before any connection to url: throws when this app is offline (the caller reports it like any network error). */
+    /** Before any connection to url: throws when the app, family master or hard-offline gate is active. */
     public static void check(Context c, String url) throws IOException {
-        if (allowed(c, url)) return;
-        throw new IOException(appOn(c) ? "Offline: the internet is switched off for the whole family in Meridian Core" : "Offline: the internet is switched off for this app");
+        if (local(url)) return;
+        boolean app = appOn(c), family = masterOn(c);
+        String why = NetMasterPolicy.offlineReason(app, family, hardOffline);
+        if (!why.isEmpty()) throw new IOException(why);
     }
 
     /* ---------------------------------------------------------------- window.MeridianNet */
 
-    /** {app, master, online}: this app's switch, Core's master switch, and whether this app may go online now */
+    /** {app, master, hard, online}: effective network state across all three gates. */
     @JavascriptInterface public String state() {
-        boolean a = appOn(ctx), m = masterOn(ctx);
-        try { return new JSONObject().put("app", a).put("master", m).put("online", a && m).toString(); }
-        catch (Throwable t) { return "{\\"app\\":" + a + ",\\"master\\":" + m + ",\\"online\\":" + (a && m) + "}"; }
+        boolean a = appOn(ctx), m = masterOn(ctx), hard = hardOffline;
+        try { return new JSONObject().put("app", a).put("master", m).put("hard", hard)
+            .put("online", NetMasterPolicy.online(a, m, hard)).toString(); }
+        catch (Throwable t) { return "{\\"app\\":" + a + ",\\"master\\":" + m + ",\\"hard\\":" + hard +
+            ",\\"online\\":" + NetMasterPolicy.online(a, m, hard) + "}"; }
     }
     @JavascriptInterface public String set(boolean on) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply();
