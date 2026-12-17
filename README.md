@@ -26,7 +26,7 @@ The repository is structured around capability-owned stations. Each station desc
 | `tools/` | Generators, validation, build and audit tooling |
 | `docs/` | Architecture, ownership, inventory, audits and operating guidance |
 
-The generated station inventory is in [docs/INVENTORY.md](docs/INVENTORY.md). The capability ownership and dependency rules are in [docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md).
+The generated station inventory is in [docs/INVENTORY.md](docs/INVENTORY.md). The exhaustive tracked-file and artifact-role classification is in [docs/CODE_CLASSIFICATION.md](docs/CODE_CLASSIFICATION.md). The capability ownership and dependency rules are in [docs/OWNERSHIP.md](docs/OWNERSHIP.md) and [RULES.md](RULES.md).
 
 ## Current source of truth
 

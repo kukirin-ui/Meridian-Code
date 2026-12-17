@@ -91,9 +91,19 @@ final class TermuxRunner {
         try {
             BufferedReader rd = null;
             for (int i = 0; i < 3 && rd == null; i++) {   // only the job's own connection counts
-                so = ss.accept(); so.setSoTimeout(0);
-                rd = TermuxStream.accept(so.getInputStream(), token);
-                if (rd == null) { try { so.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } so = null; }
+                so = ss.accept();
+                so.setSoTimeout(acceptMs);                 // untrusted peers get only the handshake window
+                try {
+                    rd = TermuxStream.accept(so.getInputStream(), token);
+                } catch (java.net.SocketTimeoutException timeout) {
+                    try { so.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
+                    so = null;
+                    continue;
+                }
+                if (rd == null) {
+                    try { so.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ }
+                    so = null;
+                } else so.setSoTimeout(0);                 // only the authenticated job may stream without a deadline
             }
             if (rd == null) throw new java.io.IOException("wrong token");
             final boolean[] hadPid = { false };

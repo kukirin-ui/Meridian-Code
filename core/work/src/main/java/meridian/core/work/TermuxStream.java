@@ -45,8 +45,16 @@ public final class TermuxStream {
 
     /** true when the connection's first line is the token: only the job's own connection counts */
     public static BufferedReader accept(InputStream in, String token) throws IOException {
+        if (in == null || token == null || token.isEmpty() || token.length() > 64) return null;
         BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-        return token.equals(r.readLine()) ? r : null;
+        int pos = 0, consumed = 0;
+        while (true) {
+            int ch = r.read();
+            if (ch < 0 || ++consumed > token.length() + 2) return null;
+            if (ch == '\n') return pos == token.length() ? r : null;
+            if (ch == '\r') continue;
+            if (pos >= token.length() || token.charAt(pos++) != ch) return null;
+        }
     }
 
     private static final Pattern EXIT = Pattern.compile("\nexit (\\d+)\\s*$");

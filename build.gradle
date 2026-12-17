@@ -3,6 +3,11 @@ import groovy.json.JsonSlurper
 // The Rust core's host build (native/, kernel/rust): the JVM tests of every station that reaches kernel/rust through its
 // "after" load it from native/target/release. The phone's library is built by tools/build/android_deps.py.
 def nativeDir = new File(rootDir, 'native')
+def cargoExecutable = System.getenv('CARGO')
+if (!cargoExecutable) {
+    def cargoHome = System.getenv('CARGO_HOME')
+    cargoExecutable = cargoHome ? new File(cargoHome, 'bin/cargo').absolutePath : 'cargo'
+}
 def reachesRust
 reachesRust = { String path, Set<String> seen ->
     if (path == 'kernel/rust') return true
@@ -15,7 +20,7 @@ reachesRust = { String path, Set<String> seen ->
 tasks.register('rustHost', Exec) {
     description = 'Builds libmeridian_jni for this machine, for the JVM tests'
     workingDir nativeDir
-    commandLine 'cargo', 'build', '--release', '--locked', '-p', 'meridian_jni'
+    commandLine cargoExecutable, 'build', '--release', '--locked', '-p', 'meridian_jni'
     inputs.files(fileTree(nativeDir) { exclude 'target/**', 'parity/vectors.json' })
     outputs.dir(new File(nativeDir, 'target/release'))
 }

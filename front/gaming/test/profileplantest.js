@@ -36,9 +36,11 @@ ok(/Preflight every requested permission[\s\S]*?if \(!plan\.isEmpty\(\) && !Sett
 
 ok(/function gpCore\(\) \{ return !!\(window\.MeridianWork && window\.MeridianData && window\.MeridianBus\)/.test(R("front/gaming/web/index.html")),
   "Core owns shared game profiles only when its typed bus is available");
-ok(/corePendingRestore = !coreWatch && !!coreGame/.test(R("front/gaming/web/index.html")) &&
+ok(/if \(coreAvailable && status\.coreWatch\)[\s\S]*?MeridianWork\.start\("watch", "watch", JSON\.stringify\(\{ on: false \}\)\)[\s\S]*?Core restoration is asynchronous[\s\S]*?return false;\s*\}[\s\S]*?if \(!status\.usageAccess\) return false;[\s\S]*?MeridianPhone\.profilesWatch\("1"\)/.test(R("front/gaming/web/index.html")),
+  "Gaming defers standalone fallback to a later request after Core's asynchronous owner restore");
+ok(/corePendingRestore = !!\(w && w\.data\.pendingRestore\) \|\| \(!coreWatch && !!rawCoreGame\)/.test(R("front/gaming/web/index.html")) &&
    /status\.pendingRestore \|\| status\.corePendingRestore/.test(R("front/gaming/web/index.html")),
-  "Gaming surfaces a Core restore-pending state and refuses to start an overlapping watcher");
+  "Gaming consumes Core's explicit restore-pending ownership state and refuses to start an overlapping watcher");
 ok(/gpSave\(list\) === false[\s\S]*?game was not launched/.test(R("front/gaming/web/gaming-helper.js")) &&
    /!W\.gpWatchSet\(true\)[\s\S]*?game was not launched/.test(R("front/gaming/web/gaming-helper.js")),
   "Smart Gaming launches a game only after profile persistence and watcher startup succeed");

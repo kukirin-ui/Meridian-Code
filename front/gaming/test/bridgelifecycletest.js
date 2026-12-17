@@ -17,8 +17,10 @@ ok(/bench\.result = null;\s*bench\.status = "starting:" \+ k;[\s\S]*?new Thread\
 ok(/public void pause\(\) \{[\s\S]*?stopSpeed\(\);[\s\S]*?stopBench\(\);[\s\S]*?evaluateJavascript\("window\.__gamingPause/.test(phone) &&
    /window\.__gamingPause&&window\.__gamingPause\(\)/.test(phone),
   "Activity pause cancels both native work and the WebView's active Run All sequence");
-ok(/public void stop\(\) \{ pause\(\); \}/.test(phone),
-  "Activity destroy reuses the same idempotent workload cancellation path");
+ok(/public void stop\(\)\s*\{\s*if \(!stopped\.compareAndSet\(false, true\)\) return;\s*pause\(\);/.test(phone) &&
+   /Thread sw = saveWorker;[\s\S]*?if \(out != null\) try \{ out\.close\(\);/.test(phone) &&
+   /HttpURLConnection connection = downloadsConnection\.getAndSet\(null\);[\s\S]*?connection\.disconnect\(\)/.test(phone),
+  "Activity destroy is idempotent and tears down its worker, stream and download resources");
 ok(/public void pause\(Activity act, WebView web\) \{ if \(phone != null\) phone\.pause\(\); \}/.test(shell) &&
    /public void resume\(Activity act, WebView web\)[\s\S]*?__gamingResume/.test(shell) &&
    /public void destroy\(Activity act, WebView web\) \{ if \(phone != null\) phone\.stop\(\); \}/.test(shell),

@@ -24,7 +24,7 @@ final class GameWatch {
     private static final long POLL_MS = 5000L;
     private HandlerThread thread; private Handler h;
     private volatile String pkg = "", recFile = "";
-    private volatile boolean on, guarded, modelsMoved;
+    private volatile boolean on, guarded, modelsMoved, pendingRestore, resumeAfterRestore;
     private volatile double guardC;
 
     GameWatch(WorkService s) { this.s = s; }
@@ -52,6 +52,40 @@ final class GameWatch {
         return end > 0 ? prev.substring(0, end).trim() : "";
     }
 
+    private boolean wanted() {
+        return "1".equals(FamilyDataProvider.read(s, "core", "watch.enabled"));
+    }
+
+    private void wanted(boolean value) {
+        FamilyDataProvider.write(s, "core", "watch.enabled", value ? "1" : "0");
+    }
+
+    /**
+     * Reconcile durable watcher intent before accepting a new profile. A saved owner snapshot is always restored first;
+     * only an explicit, persisted Watch-on request may resume polling after that restore succeeds.
+     */
+    boolean recover() {
+        boolean resume = wanted(), snapshot = hasSavedSnapshot();
+        if (!resume && !snapshot) return false;
+        resumeAfterRestore = resume;
+        if (snapshot) {
+            on = false;
+            String saved = savedPackage();
+            state(false, saved.length() > 0 ? saved : "unknown", true);
+            startThread();
+            h.post(restorePending);
+        } else {
+            on = true;
+            state(true, "", false);
+            startThread();
+            h.post(new Runnable() {
+                @Override public void run() { Elev.run(s, "appops set " + s.getPackageName() + " GET_USAGE_STATS allow"); }
+            });
+            h.post(tick);
+        }
+        return true;
+    }
+
     private void finishStop() {
         HandlerThread old = thread;
         h = null; thread = null; pkg = "";
@@ -67,12 +101,13 @@ final class GameWatch {
         this.pendingRestore = pendingRestore;
         try {
             FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching)
-                .put("game", game == null ? "" : game).toString());
+                .put("game", game == null ? "" : game).put("pendingRestore", pendingRestore).toString());
         } catch (Throwable ignored) { android.util.Log.w("core.work", "watch state was not published", ignored); }
     }
 
     void set(boolean want) {
         if (!want) {
+            wanted(false);
             on = false;
             resumeAfterRestore = false;
             String saved = savedPackage();
@@ -84,9 +119,11 @@ final class GameWatch {
             h.post(restorePending);
             return;
         }
+        wanted(true);
         /* A pending restore owns the phone settings. Do not start a second watcher over it. */
         if (h != null) {
             if (!on) {
+                resumeAfterRestore = true; // remember Start while the previous owner snapshot is still being restored
                 String saved = savedPackage();
                 state(false, saved.length() > 0 ? saved : hasSavedSnapshot() ? "unknown" : "", true);
             }
@@ -110,6 +147,13 @@ final class GameWatch {
                     state(false, "unknown", true);
                     android.util.Log.e("core.work", "watch.prev exists but its owner header is invalid; retaining it for manual recovery");
                     me.postDelayed(this, POLL_MS);
+                    return;
+                }
+                if (resumeAfterRestore) {
+                    resumeAfterRestore = false;
+                    on = true;
+                    state(true, "", false);
+                    me.post(tick);
                     return;
                 }
                 state(false, "", false); finishStop(); return;
@@ -185,11 +229,11 @@ final class GameWatch {
 
     /** the battery guard: past the owner's temperature, the screen is capped at 60 Hz until the game closes (once per game) */
     private void guardCheck() {
-        if (pkg.length() == 0 || guardC <= 0 || guarded) return;
+        if (pkg.length() == 0 || !Double.isFinite(guardC) || guardC <= 0 || guarded) return;
         PhoneReader.lease(s, "watch", true, null);
         JSONObject r = PhoneReader.latest();
-        double t = r == null ? -1 : r.optDouble("battery", -1);
-        if (t <= 0 || t < guardC) return;
+        double t = r == null ? Double.NaN : r.optDouble("battery", Double.NaN);
+        if (!Double.isFinite(t) || t <= 0 || t < guardC) return;
         Elev.Result applied = Elev.run(s, "set -e; " + GamePosture.guardCmd(recFile, t));
         if (!applied.ok || applied.code != 0) {
             WorkService.put(s, "gaming", "watch-guard-" + System.currentTimeMillis(), "error", "watch",
