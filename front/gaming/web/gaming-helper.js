@@ -101,7 +101,7 @@
     var fr = r.frames, total = fr.reduce(function (a, b) { return a + b; }, 0);
     var dur = r.perSec.length ? r.perSec[r.perSec.length - 1].t - h.start : 0;
     var p99 = quantile(fr, 0.99), wAvg = r.w.length ? r.w.reduce(function (a, b) { return a + b; }, 0) / r.w.length : null;
-    var fps = total > 0 ? fr.length / (total / 1000) : 0;
+    var fps = total > 0 ? fr.length / (total / 1000) : null;
     var skinName = Object.keys(r.tz).filter(function (k) { return /skin|quiet|shell/i.test(k); })[0];
     var thr = r.ts.filter(function (x) { return x[1] >= 1; })[0], tbAt = function (tt) { var b = r.tb.filter(function (x) { return x[0] <= tt; }).pop(); return b ? b[1] : null; };
     var cores = Object.keys(coreLoad).sort(function (a, b) { return num(a.slice(3)) - num(b.slice(3)); }).map(function (k) {
@@ -116,8 +116,8 @@
     }
     return {
       file: "", pkg: h.pkg, key: h.key, model: h.model, start: h.start, dur: dur, frames: fr.length,
-      fps: fps, low1: p99 ? 1000 / p99 : 0, p99: p99, refresh: r.refresh,
-      jank: fr.length && r.refresh ? fr.filter(function (x) { return x > 1.5 * 1000 / r.refresh; }).length / fr.length * 100 : 0,
+      fps: fps, low1: p99 > 0 ? 1000 / p99 : null, p99: p99 > 0 ? p99 : null, refresh: r.refresh,
+      jank: fr.length && r.refresh ? fr.filter(function (x) { return x > 1.5 * 1000 / r.refresh; }).length / fr.length * 100 : null,
       w: wAvg, charging: r.charging == null ? null : r.charging, thermalSamples: r.ts.length,
       jpf: wAvg != null && fps > 0 ? wAvg / fps : null,
       bat: r.tb.length ? { start: r.tb[0][1], max: Math.max.apply(null, r.tb.map(function (x) { return x[1]; })), slope: slope(r.tb) } : null,
@@ -166,7 +166,7 @@
     var t = 0, a = 0; LEVELS.forEach(function (L) { if (s.fps >= L * 0.97) { a = L; if (s.low1 >= L * 0.8) t = L; } });
     return t || a || LEVELS[0];   /* with heavy stutter: the highest standard rate its average reached */
   }
-  function bestOf(g, key) { return g.sessions.filter(function (s) { return s.key === key && s.dur >= 180; }).sort(function (a, b) { return (a.jpf || 9) - (b.jpf || 9); })[0] || null; }
+  function bestOf(g, key) { return g.sessions.filter(function (s) { return s.key === key && s.dur >= 180 && s.fps != null && s.low1 != null; }).sort(function (a, b) { return (a.jpf == null ? 9 : a.jpf) - (b.jpf == null ? 9 : b.jpf); })[0] || null; }
   /* the change a session tried, against the setup that works */
   function changed(base, now) { var a = postureOf(base), b = postureOf(now), out = []; KNOBS.forEach(function (k) { if (String(a[k]) !== String(b[k])) out.push(k); }); return out; }
   /* ---------------------------------------------------------------- 3.0.00: the Tuner's switch and anomalies
@@ -240,7 +240,7 @@
     if (M) try { M.outcome({ learner: "gaming", action: "posture:" + k, ctx: s.pkg.slice(0, 64), reward: ok ? 1 : 0, evidence: (s.verdict + " " + (s.jpf != null ? s.jpf.toFixed(3) + " J/frame" : "")).slice(0, 200) }); } catch (e) { }
   }
   function verdictLine(s) {
-    return Math.round(s.fps) + " recorded FPS avg, " + Math.round(s.low1) + " recorded 1% low" + (s.w != null ? ", " + s.w.toFixed(2) + " W" : "") + (s.jpf != null ? ", " + (s.jpf * 1000).toFixed(0) + " mJ/frame" : "")
+    return (s.fps != null ? Math.round(s.fps) + " recorded FPS avg" : "FPS unavailable") + ", " + (s.low1 != null ? Math.round(s.low1) + " recorded 1% low" : "1% low unavailable") + (s.w != null ? ", " + s.w.toFixed(2) + " W" : "") + (s.jpf != null ? ", " + (s.jpf * 1000).toFixed(0) + " mJ/frame" : "")
       + (s.bat ? ", battery +" + s.bat.slope.toFixed(2) + " °C/min" : "") + ", " + Math.round(s.dur / 60) + " min";
   }
   /* the next setup to try: the one that works, plus the next change not tried yet */
@@ -439,7 +439,7 @@
   function sessionCard(s, prev) {
     var h = '<article class="ghcard"><div class="ghhead"><b>' + E(label(s.pkg)) + '</b><small>' + new Date(s.start * 1000).toLocaleString() + ' · ' + Math.round(s.dur / 60) + ' min</small></div>';
     if (s.verdict) h += '<p class="ghverdict ' + (/^kept/.test(s.verdict) ? "ok" : /^undone/.test(s.verdict) ? "no" : "") + '">' + E(s.verdict) + '</p>';
-    h += '<div class="ghstats">' + stat("Average", Math.round(s.fps) + " recorded FPS") + stat("1% low", Math.round(s.low1) + " recorded FPS", s.p99.toFixed(1) + " ms") + stat("Energy per frame", s.jpf != null ? (s.jpf * 1000).toFixed(0) + " mJ" : "—", s.w != null ? s.w.toFixed(2) + " W" : s.charging === true ? "charging" : "power unavailable")
+    h += '<div class="ghstats">' + stat("Average", s.fps != null ? Math.round(s.fps) + " recorded FPS" : "—") + stat("1% low", s.low1 != null ? Math.round(s.low1) + " recorded FPS" : "—", s.p99 != null ? s.p99.toFixed(1) + " ms" : "frame timing unavailable") + stat("Energy per frame", s.jpf != null ? (s.jpf * 1000).toFixed(0) + " mJ" : "—", s.w != null ? s.w.toFixed(2) + " W" : s.charging === true ? "charging" : "power unavailable")
       + stat("Battery heat", s.bat ? "+" + s.bat.slope.toFixed(2) + " °C/min" : "—", s.bat ? "max " + s.bat.max.toFixed(1) + " °C" : "") + '</div>';
     h += '<p class="ghnote">Frame rate is derived from Core-recorded SurfaceFlinger layer intervals. It is not the in-game FPS counter; unsupported or missing frame intervals are left unavailable.</p>';
     h += s.throttle ? '<p class="ghwarn">Android thermal status rose above Normal at ' + Math.floor(s.throttle.at / 60) + ':' + ('0' + Math.round(s.throttle.at % 60)).slice(-2) + ' (status ' + s.throttle.status + (s.throttle.bat != null ? ', battery ' + s.throttle.bat.toFixed(1) + ' °C' : '') + '). This is not a direct CPU/GPU throttling measurement.</p>' : (s.thermalSamples ? '<p class="ghnote">No above-normal Android thermal status was recorded in this session.</p>' : '<p class="ghnote">Android thermal status was unavailable in this session.</p>');
