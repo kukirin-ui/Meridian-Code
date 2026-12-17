@@ -51,3 +51,10 @@ What this station must always and never do, and what checks each rule.
    order only. The old single file is split once, counted per table and kept; a failed split leaves Core on the old file
    and says so in Survival, with the databases' waits.  
    Checked by: gradle :library:mind:test (SplitTest); node tools/check/test_stations.js library/mind (fourdbtest.js)
+
+
+18. Survival Mode gates mutations only. Read-only Mind calls remain available during RECOVERY and STORAGE_CRITICAL; database writes and explicitly registered non-database writes are gated. Conditional operations such as Reasoner solve/learn gate only the mutating branch.
+    Checked by: `MindApiGateTest`; Android handler integration remains to be run.
+
+19. Storage-critical write limits are measured in UTF-8 bytes, not UTF-16 characters, and the gate is checked at the write boundary. Read-only calls remain available during recovery.
+    Checked by: MindApiGateTest; Android integration tests to be run.

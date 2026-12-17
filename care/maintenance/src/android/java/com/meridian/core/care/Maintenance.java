@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import meridian.bus.ports.Ports;
+import meridian.care.maintenance.RepairConfirmation;
 import meridian.checks.health.Catalogue;
 import meridian.checks.health.Recovery;
 import meridian.checks.health.Roster;
@@ -367,10 +368,13 @@ public final class Maintenance {
             for (Map.Entry<String, ?> e : prefs(c).getAll().entrySet())
                 if (e.getKey().startsWith("last:") && e.getValue() instanceof String) try { lastAll.put(e.getKey().substring(5), new JSONObject((String) e.getValue())); } catch (Exception ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             /* a repair that ended UNRESOLVED gets its answer later: when its problem is gone, the ledger records that it held */
-            Set<String> shown = new HashSet<>(); for (int i = 0; i < items.length(); i++) shown.add(items.getJSONObject(i).optString("id"));
+            Set<String> shown = new HashSet<>(), deferred = new HashSet<>();
+            for (int i = 0; i < items.length(); i++) shown.add(items.getJSONObject(i).optString("id"));
+            /* "Leave it" hides a finding for a day; it does not prove that the underlying problem was repaired. */
+            for (int i = 0; i < left.length(); i++) deferred.add(left.getJSONObject(i).optString("id"));
             for (Iterator<String> ks = lastAll.keys(); ks.hasNext(); ) {
                 String id = ks.next(); JSONObject l = lastAll.getJSONObject(id);
-                if (!"UNRESOLVED".equals(l.optString("outcome")) || shown.contains(id)) continue;
+                if (!RepairConfirmation.shouldConfirm("UNRESOLVED".equals(l.optString("outcome")), shown.contains(id), deferred.contains(id))) continue;
                 ledger("maint.verify", "core", id, "PASS", "req=" + l.optString("req") + "; the problem is gone since the repair; outcome=PASS (confirmed later)");
                 l.put("outcome", "PASS").put("confirmed", System.currentTimeMillis());
                 prefs(c).edit().putString("last:" + id, l.toString()).apply();

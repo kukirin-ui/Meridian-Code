@@ -13,3 +13,6 @@
    Checked by: ConstitutionTest (gate, proofsInTheMindDatabase).
 3. Only the proposer verifies its proof, and only a permitted one.  
    Checked by: ConstitutionTest (proofsInTheMindDatabase).
+
+4. Proposal and verification records share the Ledger database writer; a suspended action is always refused, even if its proof is incomplete.
+   Checked by: ConstitutionTest (proofAndVerificationUseTheSameLedgerWriter, proofsInTheMindDatabase).

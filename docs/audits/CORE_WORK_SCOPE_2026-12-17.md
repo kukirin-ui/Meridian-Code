@@ -1,0 +1,64 @@
+# Core workstream — scope and execution record
+
+Date: 2026-12-17
+Base: `integration-audited`
+Working branch: `core/work`
+Scripts branch: `core/scripts`
+
+## Ownership and scope
+
+The user clarified that no other agent is actively working in this repository. ChatGPT is the sole active engineering agent and integrator for this workstream. No prior assignment is treated as active ownership without current evidence.
+
+In scope: the complete Core app and every Core-owned capability required by its dependency closure, including:
+- `front/core`: Core application, composition root, Android bridge, manifest, WebView page and UI.
+- `core/*`: work, settings, secrets, ledger, constitution and reasoner.
+- `care/health`, `care/pulse`, health/doctor/diagnostics and maintenance capabilities actually declared in Core's station dependency closure.
+- `library/mind` and Core-connected Knowledge Tree / trust interfaces.
+- `phone/elevation`, Termux job integration, hardware/device readings, model routing, voice/Aurora, setup, survival and related Core dependencies.
+- Deck and other family-app consumers where a Core-owned contract is involved.
+
+Gaming implementation is not a general target of this Core audit. Its calls into Core-owned services and the contracts it consumes are in scope; unrelated Gaming product code is not.
+
+No feature is excluded merely because an earlier conversation mentioned an agent assignment. The user explicitly rescinded that assumption. Do not edit unrelated application code unless a traced Core contract requires it.
+
+## Branch policy
+
+- `integration-audited` remains the canonical baseline and merge target.
+- `core/work` is the only implementation branch for the full Core workstream.
+- `core/scripts` is reserved for standalone audit/test scripts and runners; no duplicate implementation work.
+- No per-feature or per-agent branches.
+- No merge until the relevant test suites, repository checks and diff review pass.
+- No APK build unless explicitly requested; use source checks and JVM/page tests first.
+
+## Engineering method
+
+For each candidate defect:
+1. Identify the owning station and read its CONTEXT, RULES, station.json, implementation and tests.
+2. Trace callers, declared Java `after`, web `web_after`, public ports/contracts, data writes and downstream consumers.
+3. Reproduce the defect or establish a concrete contract mismatch before editing.
+4. Make the smallest owner-local correction and add a regression test.
+5. Run focused tests, then relevant repository checks.
+6. Record symptom, root cause, changed paths, tests and exact result, commit SHA, and downstream effects.
+7. Do not label a source inspection as a test run, or a JVM/page test as Android device acceptance.
+
+## Initial repository evidence
+
+- Baseline is `integration-audited`; work branches were created from it.
+- `front/core/station.json` declares the Core app's actual dependency closure. Core is not limited to folders under `core/*`.
+- `core/CONTEXT.md` identifies six built stations and the merged historical hub.
+- Existing docs identify `core/work` as the long-running job service, `core/secrets` as the encrypted-secret boundary, and `core/ledger` as the append-only trust ledger.
+- These descriptions are audit entry points, not proof that the current implementations are defect-free.
+- The previous repository status is a dated snapshot. Current test/device status must be established against the exact working SHA.
+
+## Change log
+
+### 2026-12-17 — workstream initialized
+- Created `core/work` and `core/scripts` from `integration-audited`.
+- No product source files changed in initialization.
+- No tests or builds were claimed by this record.
+
+### 2026-12-17 — scope corrected by user
+- User clarified no other agent is actively working; ChatGPT is sole active engineer.
+- Rescinded prior exclusions for Health, Doctor/diagnostics, Mind, Pulse and Core UI.
+- Expanded scope to the complete Core app dependency closure and Core-owned contracts consumed by family apps.
+- Gaming remains outside unrelated Core audit edits; its Core service contracts remain in scope.

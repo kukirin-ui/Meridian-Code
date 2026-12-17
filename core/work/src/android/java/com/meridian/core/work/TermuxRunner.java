@@ -78,12 +78,18 @@ final class TermuxRunner {
 
     static Streamed stream(Context c, String key, String script, TermuxStream.Listener l, int acceptMs) {
         Streamed out = new Streamed();
+        if (key != null && WorkService.cancellationRequested(key)) { out.cancelled = true; return out; }
         ServerSocket ss; String token;
         try {
             ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"));
             ss.setSoTimeout(acceptMs);
             token = TermuxStream.token();
             allowed(c);
+            if (key != null && WorkService.cancellationRequested(key)) {
+                out.cancelled = true;
+                ss.close();
+                return out;
+            }
             String e = fire(c, TermuxStream.wrap(TermuxStream.NC) + ss.getLocalPort(), new String[] { "meridian", script, token });
             if (e != null) { try { ss.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } out.err = e; return out; }
         } catch (Throwable t) { out.err = "Core could not open the job's channel (" + t.getMessage() + ")."; return out; }
@@ -108,11 +114,18 @@ final class TermuxRunner {
             if (rd == null) throw new java.io.IOException("wrong token");
             final boolean[] hadPid = { false };
             TermuxStream.Result r = TermuxStream.read(rd, new TermuxStream.Listener() {
-                public void pid(int pid) { if (key != null) { PIDS.put(key, pid); hadPid[0] = true; } if (l != null) l.pid(pid); }
+                public void pid(int pid) {
+                    if (key != null) {
+                        PIDS.put(key, pid); hadPid[0] = true;
+                        /* Cancellation can arrive before Termux has emitted its PID. Re-check immediately after registration. */
+                        if (WorkService.cancellationRequested(key)) cancel(c, key);
+                    }
+                    if (l != null) l.pid(pid);
+                }
                 public void text(String s) { if (l != null) l.text(s); }
             });
             out.code = r.code; out.text = r.text;
-            out.cancelled = key != null && hadPid[0] && !PIDS.containsKey(key);
+            out.cancelled = key != null && (WorkService.cancellationRequested(key) || hadPid[0] && !PIDS.containsKey(key));
         } catch (java.net.SocketTimeoutException t) {
             out.err = "Termux did not start the job. Open Termux once, then try again.";
         } catch (Throwable t) { out.err = t.getClass().getSimpleName() + ": " + t.getMessage(); }
