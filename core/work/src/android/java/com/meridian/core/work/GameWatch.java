@@ -300,7 +300,7 @@ final class GameWatch {
                 if (rr.ok && rr.code == 0 && f.startsWith(GamePosture.REC_DIR + "/")) recFile = f;
                 else WorkService.put(s, "gaming", "watch-rec-" + System.currentTimeMillis(), "error", "watch", "The flight recorder did not start.", rr.code, rr.err, 0);
             }
-            state(on, p, true);
+            state(on, p, false);
             WorkService.put(s, "gaming", "watch-" + System.currentTimeMillis(), "done", "watch", "Profile applied: " + p + (recFile.length() > 0 ? " · recording " + recFile : ""), 0, "", 0);
             return true;
         } catch (Exception e) {
@@ -342,7 +342,7 @@ final class GameWatch {
             return false;
         }
         if (!resumeModels(modelsRequested)) {
-            state(on, p);
+            state(on, p, true);
             WorkService.put(s, "gaming", "watch-model-restore-" + System.currentTimeMillis(), "error", "watch",
                 "Device settings were restored, but the Termux model posture is still pending.", 1,
                 "Termux did not confirm model resume; the owner snapshot was retained for retry.", 0);
