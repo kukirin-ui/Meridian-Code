@@ -13,7 +13,7 @@ exec bash "$RUNNER" \
   "for f in tools/check/run-and-publish-report.sh tools/check/test-run-and-publish-report.sh tools/check/run-audit-suite.sh; do bash -n \"\$f\" || exit; done" \
   "bash tools/check/test-run-and-publish-report.sh" \
   "git diff --check" \
-  "gradle :hardware:profiles:test :core:work:test --rerun-tasks" \
+  "if command -v cargo >/dev/null 2>&1; then gradle :hardware:profiles:test :core:work:test --rerun-tasks; else echo \"BLOCKED: cargo is not installed; Rust-dependent Gradle tests were not run.\"; exit 125; fi" \
   "node tools/check/test_stations.js front/gaming" \
   "node tools/check/test_stations.js core/work" \
   "node tools/check/pageload.js gaming --check"
