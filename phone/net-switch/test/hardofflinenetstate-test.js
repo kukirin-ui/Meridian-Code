@@ -5,6 +5,7 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
 const src = fs.readFileSync(path.resolve(__dirname, "../web/meridian-net.js"), "utf8");
+const native = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/port/Net.java"), "utf8");
 let hard = true, nativeHard = null;
 const context = {
   MeridianPage: { provide: function () {} },
@@ -36,4 +37,7 @@ nativeHard = false; hard = true;
 state = context.MeridianNetState();
 assert.strictEqual(state.hard, false, "an observed native inactive state takes precedence over stale suite data");
 assert.strictEqual(state.online, true);
+assert(native.includes('NetMasterPolicy.online(app, family, hardOffline)') &&
+  native.includes('.put("hard", hard)'), "the native network gate and bridge state include Core's hard-offline state");
+assert(native.includes("VpnRoutePolicy.localHost(host)"), "native and VPN route policy share one local-host classifier");
 console.log("all passed");
