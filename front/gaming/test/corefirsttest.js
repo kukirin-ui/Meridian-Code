@@ -178,5 +178,19 @@ ok(/if \(!s \|\| s\.fps == null \|\| s\.low1 == null\) return null;/.test(gaming
    /frame data unavailable/.test(gamingHelper),
   "empty frame sessions are excluded from target selection, efficiency curves and game summaries");
 
+/* Telemetry provenance: unknown or malformed samples must remain unavailable, never be interpreted as measured zero. */
+ok(/ts: null/.test(gamingPage) && /if \(Number\.isInteger\(ts\) && ts >= 0 && ts <= 6\) r\.ts = ts/.test(gamingPage),
+  "missing or malformed Android thermal status remains unavailable");
+ok(/rawTemp !== '' && Number\.isFinite\(tv\)/.test(gamingPage) &&
+   /cpuTemp = cpuT\.length \? Math\.max\.apply\(null, cpuT\) : null/.test(gamingPage),
+  "malformed and missing CPU/GPU/skin thermal sensors are not fabricated as 0 °C");
+ok(/function thermalStatus\(s\)[\s\S]*?raw !== null && raw !== undefined && raw !== ''/.test(gamingPage) &&
+   /Android status/.test(gamingPage) && !/r\.ts >= 3 \? ' \(throttling\)'/.test(gamingPage),
+  "Android thermal severity is reported by its actual status name, not claimed as measured throttling");
+ok(/g\.length\) \{ var g0 = Number\(g\[0\]\)/.test(gamingPage) &&
+   /r\.bat\.ua != null/.test(gamingPage),
+  "malformed GPU and valid zero battery-current samples retain correct availability semantics");
+ok(/window\.MeridianWork && window\.MeridianData && window\.MeridianBus/.test(gamingPage),
+  "Core profile ownership requires the complete typed data-bus path");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
