@@ -150,7 +150,16 @@ public final class GamingPhone {
     }
 
     @JavascriptInterface public boolean appInstalled(String pkg) { return apps.appInstalled(pkg); }
-    @JavascriptInterface public void openApp(String pkg) { apps.openApp(pkg); }
+    @JavascriptInterface public boolean openApp(String pkg) {
+        if (!apps.appInstalled(pkg)) return false;
+        apps.openApp(pkg, (launched, reason) -> {
+            try {
+                if (web != null) web.evaluateJavascript("window.__gamingAppLaunchResult&&window.__gamingAppLaunchResult("
+                    + launched + "," + JSONObject.quote(reason == null ? "" : reason) + ")", null);
+            } catch (RuntimeException e) { android.util.Log.w("front.gaming", "the game launch result could not reach the page", e); }
+        });
+        return true;   // request accepted; the callback reports the actual startActivity result
+    }
     @JavascriptInterface public void openDeviceSettings(String which) { apps.openDeviceSettings(which); }
     @JavascriptInterface public void clip(String text) { device.clip(text); }
     @JavascriptInterface public void haptic() { device.haptic(); }

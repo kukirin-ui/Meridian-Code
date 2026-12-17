@@ -8,15 +8,16 @@
      Flight recorder   Core records every session while the game is in front (Gaming is in the background then): frame times
                        from SurfaceFlinger, load and clock per core, GPU, temperatures, battery power, the CPU time of the game
                        and of Chat's models, and apps that came back after being stopped (GamePosture.java, Core's watch).
-     Sessions          read here when Gaming opens again: average FPS, 1% low, energy per frame, heat rise per minute, when
-                       throttling began, who used the CPU. Every number is measured; nothing is estimated (Constitution C8).
+     Sessions          read here when Gaming opens again: recorded frame rate and 1% low, energy where power data exists, battery
+                       heat trend, Android thermal status, and CPU-time share. Derived forecasts are labelled as estimates.
      Sweet Spot Finder one change at a time from the setup that works: models off the game's cores, an FPS cap at what the game
                        holds, Android's battery game mode, a lower refresh, a lower resolution. A change stays when the 1% low
                        holds and energy per frame or heat rise drops; otherwise it is undone. Each verdict reaches Core.
      Silicon Fingerprint  each core group measured on this phone: throughput, watts and throughput per watt with 1..n threads.
                        It shows where more threads stop paying, and which cores are the efficient ones for the models.
-     Throttle Forecast the temperature at which this phone began to throttle is learned from sessions; the live card says how
-                       many minutes are left at the current rise. Before the phone has throttled once, it says so.
+     Thermal Trend    the battery-temperature point at which Android first reported a non-Normal thermal status is learned
+                       from sessions. The live card estimates time to that point or the owner's Heat Guard limit; it is not a
+                       direct CPU/GPU throttling measurement or a guaranteed remaining-time prediction.
      Postures          Keep, Efficient, Pause, Full offload. Full offload closes everything else, stops all three models and
                        runs Game Mode performance with no cap: its cost is heat, so the battery guard watches it.
    Autonomy: L2. Nothing changes before the owner taps Play on the plan, and everything comes back when the game closes. */
@@ -82,7 +83,13 @@
             if (o) { var dt = tot - o[0]; if (dt > 0) { (coreLoad[p[0]] = coreLoad[p[0]] || []).push((1 - (idle - o[1]) / dt) * 100); totalTicks += dt; } }
             prevStat[p[0]] = [tot, idle];
           } else if (p[0] === "F") (coreMhz["cpu" + p[1]] = coreMhz["cpu" + p[1]] || []).push(num(p[2]) / 1000);
-          else if (p[0] === "BAT") { var wv = watts(num(p[1]), num(p[2])); if (wv != null && !/^Charging|^Full/i.test(p[4] || "")) r.w.push(wv); if (num(p[3])) r.tb.push([t, num(p[3]) / 10]); }
+          else if (p[0] === "BAT") {
+            var state = p[4] || "", charging = /^Charging|^Full/i.test(state);
+            if (state) r.charging = charging;
+            var wv = watts(num(p[1]), num(p[2]));
+            if (wv != null && state && !charging) r.w.push(wv);
+            if (num(p[3])) r.tb.push([t, num(p[3]) / 10]);
+          }
           else if (p[0] === "PG") { var g2 = num(p[1]) + num(p[2]); if (lastPg != null && g2 >= lastPg) gameTicks += g2 - lastPg; lastPg = g2; }
           else if (p[0] === "PM") { var m2 = num(p[2]) + num(p[3]); if (lastPm[p[1]] != null && m2 >= lastPm[p[1]]) modelTicks += m2 - lastPm[p[1]]; lastPm[p[1]] = m2; }
           else if (p[0] === "Z" && p.length >= 3) { var tv = num(p[p.length - 1]); if (tv > 1000) tv /= 1000; var nm = p.slice(1, -1).join(" "); if (tv > -30 && tv < 150) (r.tz[nm] = r.tz[nm] || []).push([t, tv]); }
@@ -94,7 +101,7 @@
     var fr = r.frames, total = fr.reduce(function (a, b) { return a + b; }, 0);
     var dur = r.perSec.length ? r.perSec[r.perSec.length - 1].t - h.start : 0;
     var p99 = quantile(fr, 0.99), wAvg = r.w.length ? r.w.reduce(function (a, b) { return a + b; }, 0) / r.w.length : null;
-    var fps = total > 0 ? fr.length / (total / 1000) : 0;
+    var fps = total > 0 ? fr.length / (total / 1000) : null;
     var skinName = Object.keys(r.tz).filter(function (k) { return /skin|quiet|shell/i.test(k); })[0];
     var thr = r.ts.filter(function (x) { return x[1] >= 1; })[0], tbAt = function (tt) { var b = r.tb.filter(function (x) { return x[0] <= tt; }).pop(); return b ? b[1] : null; };
     var cores = Object.keys(coreLoad).sort(function (a, b) { return num(a.slice(3)) - num(b.slice(3)); }).map(function (k) {
@@ -105,13 +112,14 @@
     var series = [];
     for (var i = 0; i < r.perSec.length; i += 5) {
       var win = r.perSec.slice(i, i + 5), n = 0, ms = 0, mx = 0; win.forEach(function (x) { n += x.n; ms += x.ms; mx = Math.max(mx, x.max); });
-      series.push({ t: win[0].t - h.start, fps: ms > 0 ? n / (ms / 1000) : 0, max: mx, tb: tbAt(win[0].t) });
+      series.push({ t: win[0].t - h.start, fps: ms > 0 ? n / (ms / 1000) : null, max: mx, tb: tbAt(win[0].t) });
     }
     return {
       file: "", pkg: h.pkg, key: h.key, model: h.model, start: h.start, dur: dur, frames: fr.length,
-      fps: fps, low1: p99 ? 1000 / p99 : 0, p99: p99, refresh: r.refresh,
-      jank: fr.length && r.refresh ? fr.filter(function (x) { return x > 1.5 * 1000 / r.refresh; }).length / fr.length * 100 : 0,
-      w: wAvg, jpf: wAvg != null && fps > 0 ? wAvg / fps : null,
+      fps: fps, low1: p99 > 0 ? 1000 / p99 : null, p99: p99 > 0 ? p99 : null, refresh: r.refresh,
+      jank: fr.length && r.refresh ? fr.filter(function (x) { return x > 1.5 * 1000 / r.refresh; }).length / fr.length * 100 : null,
+      w: wAvg, charging: r.charging == null ? null : r.charging, thermalSamples: r.ts.length,
+      jpf: wAvg != null && fps > 0 ? wAvg / fps : null,
       bat: r.tb.length ? { start: r.tb[0][1], max: Math.max.apply(null, r.tb.map(function (x) { return x[1]; })), slope: slope(r.tb) } : null,
       skin: skinName ? { name: skinName, max: Math.max.apply(null, r.tz[skinName].map(function (x) { return x[1]; })), slope: slope(r.tz[skinName]) } : null,
       throttle: thr ? { at: thr[0] - h.start, status: thr[1], bat: tbAt(thr[0]) } : null,
@@ -155,10 +163,11 @@
   function keyOf(p) { return ["m=" + (p.models || "keep"), "fps=" + (p.fps || 0), "gm=" + (p.gameMode || 0), "hz=" + (p.refresh || 0), "ds=" + (p.downscale || 0)].join(","); }
   function postureOf(key) { var o = {}; String(key || "").split(",").forEach(function (kv) { var a = kv.split("="); o[a[0]] = a[1]; }); return { models: o.m || "keep", fps: num(o.fps), gameMode: num(o.gm), refresh: num(o.hz), downscale: num(o.ds) }; }
   function autoTarget(s) {   /* the highest standard rate the game held: its average reached it and the 1% low stayed near */
+    if (!s || s.fps == null || s.low1 == null) return null;
     var t = 0, a = 0; LEVELS.forEach(function (L) { if (s.fps >= L * 0.97) { a = L; if (s.low1 >= L * 0.8) t = L; } });
     return t || a || LEVELS[0];   /* with heavy stutter: the highest standard rate its average reached */
   }
-  function bestOf(g, key) { return g.sessions.filter(function (s) { return s.key === key && s.dur >= 180; }).sort(function (a, b) { return (a.jpf || 9) - (b.jpf || 9); })[0] || null; }
+  function bestOf(g, key) { return g.sessions.filter(function (s) { return s.key === key && s.dur >= 180 && s.fps != null && s.low1 != null; }).sort(function (a, b) { return (a.jpf == null ? 9 : a.jpf) - (b.jpf == null ? 9 : b.jpf); })[0] || null; }
   /* the change a session tried, against the setup that works */
   function changed(base, now) { var a = postureOf(base), b = postureOf(now), out = []; KNOBS.forEach(function (k) { if (String(a[k]) !== String(b[k])) out.push(k); }); return out; }
   /* ---------------------------------------------------------------- 3.0.00: the Tuner's switch and anomalies
@@ -178,14 +187,14 @@
     }
     return null;
   }
-  var CAUSE = { thermal: "heat (the phone was warming up or throttling)", models: "Chat's models were running beside the game", background: "apps that were stopped came back", game: "the game itself (a heavier scene)" };
+  var CAUSE = { thermal: "rising battery temperature or an above-normal Android thermal status", models: "Chat's models were running beside the game", background: "apps that were stopped came back", game: "the game itself (a heavier scene)" };
   var CHECK = { thermal: "play the same part again with an FPS cap or after the phone cools", models: "play again with the models off the game's cores", background: "play again with those apps closed" };
   function anomaly(s) {
     var at = dropAt(s.series || []); if (!at) return null;
     var here = ["game"];
     if ((s.throttle && s.throttle.at <= at.t + 30) || (s.bat && s.bat.slope > 0.3)) here.push("thermal");
     if (s.modelsRan) here.push("models");
-    if (s.restarts && s.restarts.length) here.push("background");
+    if (s.restarts && Object.keys(s.restarts).length) here.push("background");
     var a = { t: at.t, fps: Math.round(at.fps), causes: here };
     var MM = W.MeridianMind;
     if (MM && typeof MM.reason === "function") try {
@@ -232,7 +241,7 @@
     if (M) try { M.outcome({ learner: "gaming", action: "posture:" + k, ctx: s.pkg.slice(0, 64), reward: ok ? 1 : 0, evidence: (s.verdict + " " + (s.jpf != null ? s.jpf.toFixed(3) + " J/frame" : "")).slice(0, 200) }); } catch (e) { }
   }
   function verdictLine(s) {
-    return Math.round(s.fps) + " FPS avg, " + Math.round(s.low1) + " 1% low" + (s.w != null ? ", " + s.w.toFixed(2) + " W" : "") + (s.jpf != null ? ", " + (s.jpf * 1000).toFixed(0) + " mJ/frame" : "")
+    return (s.fps != null ? Math.round(s.fps) + " recorded FPS avg" : "FPS unavailable") + ", " + (s.low1 != null ? Math.round(s.low1) + " recorded 1% low" : "1% low unavailable") + (s.w != null ? ", " + s.w.toFixed(2) + " W" : "") + (s.jpf != null ? ", " + (s.jpf * 1000).toFixed(0) + " mJ/frame" : "")
       + (s.bat ? ", battery +" + s.bat.slope.toFixed(2) + " °C/min" : "") + ", " + Math.round(s.dur / 60) + " min";
   }
   /* the next setup to try: the one that works, plus the next change not tried yet */
@@ -319,7 +328,7 @@
   }
 
   /* ---------------------------------------------------------------- Throttle Forecast */
-  function learnedThrottle() {   /* the lowest battery temperature at which a session began to throttle */
+  function learnedThrottle() {   /* lowest battery temperature at which Android first reported a non-Normal thermal status */
     var t = null; Object.keys(S.games).forEach(function (k) { S.games[k].sessions.forEach(function (s) { if (s.throttle && s.throttle.bat != null && (t == null || s.throttle.bat < t)) t = s.throttle.bat; }); });
     return t;
   }
@@ -329,23 +338,28 @@
   function forecast() {
     var T = W.G4 && G4.tele, th = learnedThrottle(), L = ownerLimits(), mine = L && L.heat.on ? Number(L.heat.batt) : null;
     if (!T || !T.last || !T.last.bat || !T.last.bat.t) return { text: "Waiting for a battery reading through Core." };
-    /* the lower of the two is the one to watch: where this phone throttled, or the limit the owner set */
+    /* Compare the owner's battery Heat Guard limit with this phone's previously observed thermal-status point. */
     if (mine != null && (th == null || mine < th)) {
       var nowM = T.last.bat.t, every0 = (T.every || 2000) / 1000, slM = slope(batHist.slice(-60).map(function (v, i) { return [i * every0, v]; }));
       if (nowM >= mine) return { text: "At " + nowM.toFixed(1) + " °C: at your Heat Guard limit (" + mine + " °C). Local models pause until Safeguard.", hot: true };
-      if (slM <= 0.02) return { text: nowM.toFixed(1) + " °C and steady. Your Heat Guard limit: " + mine + " °C" + (th != null ? " (this phone throttled at " + th.toFixed(1) + " °C)." : ".") };
+      if (slM <= 0.02) return { text: nowM.toFixed(1) + " °C and steady. Your Heat Guard limit: " + mine + " °C" + (th != null ? " (this phone first recorded a non-Normal thermal status at " + th.toFixed(1) + " °C)." : ".") };
       var mM = (mine - nowM) / slM; return { text: "About " + (mM < 1 ? "<1" : Math.round(mM)) + " min to your Heat Guard limit (" + mine + " °C) at +" + slM.toFixed(2) + " °C/min.", min: mM };
     }
-    if (th == null) return { text: "Not learned yet: this phone has not throttled in a recorded session. Play one long session and the helper learns its limit." };
+    if (th == null) return { text: "Not learned yet: no non-Normal Android thermal status was recorded. A longer session may provide a reference point." };
     var every = (T.every || 2000) / 1000, pts = batHist.slice(-60).map(function (v, i) { return [i * every, v]; });
     var now = T.last.bat.t, sl = slope(pts);
-    if (now >= th) return { text: "At " + now.toFixed(1) + " °C: past the temperature this phone throttled at (" + th.toFixed(1) + " °C).", hot: true };
-    if (sl <= 0.02) return { text: now.toFixed(1) + " °C and steady. This phone throttled at " + th.toFixed(1) + " °C." };
-    var min = (th - now) / sl; return { text: "About " + (min < 1 ? "<1" : Math.round(min)) + " min to throttling at the current rise (+" + sl.toFixed(2) + " °C/min, limit " + th.toFixed(1) + " °C).", min: min };
+    if (now >= th) return { text: "At " + now.toFixed(1) + " °C: past the temperature this phone first recorded a non-Normal thermal status at (" + th.toFixed(1) + " °C).", hot: true };
+    if (sl <= 0.02) return { text: now.toFixed(1) + " °C and steady. This phone first recorded a non-Normal Android thermal status at " + th.toFixed(1) + " °C." };
+    var min = (th - now) / sl; return { text: "About " + (min < 1 ? "<1" : Math.round(min)) + " min to the previously observed thermal-status point at the current battery-temperature rise (+" + sl.toFixed(2) + " °C/min, reference " + th.toFixed(1) + " °C).", min: min };
   }
 
   /* ---------------------------------------------------------------- Play: the plan, the owner's yes, then Core takes over */
   var GH = { sub: "home", pkg: "", plan: null, msg: "", report: null };
+  W.__gamingAppLaunchResult = function (launched, reason) {
+    if (launched) return;
+    GH.msg = "The profile is saved and watching, but Android could not open the game" + (reason ? ": " + reason : ".");
+    paint();
+  };
   function play(pkg, plan) {
     var list = W.gpLoad(), prof = list.filter(function (x) { return x.pkg === pkg; })[0];
     var kill = (plan.close || []).slice();
@@ -354,10 +368,30 @@
       prof.kill = kill.concat(stopped || []).filter(function (x, i, a) { return a.indexOf(x) === i; });
       prof.helper = { models: plan.models, effMask: S.fp && S.fp.effMask || plan.effMask || "", fps: plan.fps || 0, gameMode: plan.gameMode || 0, downscale: plan.downscale || 0, refresh: plan.refresh || 0,
         dnd: plan.dnd || "", guard: S.guardOn ? S.guard : 0,   /* 3.0.00: only when the owner switched it on (the app never lowers quality by itself) */ record: true, key: keyOf(plan) };
-      W.gpSave(list);
-      try { if (!W.gpStatus().watch) W.gpWatchSet(true); } catch (e) { }
+      if (W.gpSave(list) === false) {
+        GH.msg = "The game profile could not be saved or synchronized. The game was not launched.";
+        paint(); return false;
+      }
+      try {
+        if (!W.gpStatus().watch && !W.gpWatchSet(true)) {
+          GH.msg = "The profile watcher could not start. Check Core and Android permissions; the game was not launched.";
+          paint(); return false;
+        }
+      } catch (e) {
+        GH.msg = "The profile watcher could not be verified. The game was not launched.";
+        paint(); return false;
+      }
       game(pkg).planned = prof.helper.key; save();
-      try { MeridianPhone.openApp(pkg); } catch (e) { op("app.launch", [pkg]); }
+      try {
+        if (MeridianPhone.openApp(pkg) !== true) {
+          GH.msg = "The profile is saved, but Android could not queue the game launch. The game was not opened.";
+          paint(); return false;
+        }
+      } catch (e) {
+        GH.msg = "The profile is saved, but the game launch bridge failed. The game was not opened.";
+        paint(); return false;
+      }
+      return true;
     };
     if (plan.models === "full" && W.G4 && G4.isoArgs) {
       /* Full offload: everything else stops now (the owner's never-list and what Android needs stay), and Core tracks what comes back */
@@ -388,7 +422,7 @@
   }
   /* the sweet-spot curve: every judged session as a point, watts against 1% low; the front is the best each wattage reached */
   function curve(g) {
-    var pts = g.sessions.filter(function (s) { return s.w != null && s.dur >= 60; }); if (pts.length < 1) return "";
+    var pts = g.sessions.filter(function (s) { return s.w != null && s.low1 != null && s.dur >= 60; }); if (pts.length < 1) return "";
     var W0 = 320, H0 = 170, mx = Math.max.apply(null, pts.map(function (s) { return s.w; })) * 1.15, my = Math.max(g.target || 0, Math.max.apply(null, pts.map(function (s) { return s.low1; }))) * 1.15;
     var X = function (v) { return 30 + v / mx * (W0 - 40); }, Y = function (v) { return H0 - 20 - v / my * (H0 - 30); };
     var front = pts.slice().sort(function (a, b) { return a.w - b.w; }).reduce(function (f, s) { if (!f.length || s.low1 > f[f.length - 1].low1) f.push(s); return f; }, []);
@@ -402,9 +436,12 @@
   /* Ghost Run: this session's FPS against the previous one of the same game, per 5 s */
   function ghost(a, b) {
     if (!a || !a.series.length) return "";
-    var W0 = 320, H0 = 110, all = a.series.concat(b ? b.series : []), mt = Math.max.apply(null, all.map(function (x) { return x.t; })) || 1, mf = Math.max.apply(null, all.map(function (x) { return x.fps; })) * 1.1 || 1;
-    var line = function (ser, cls) { return '<polyline class="' + cls + '" points="' + ser.map(function (x) { return (x.t / mt * W0).toFixed(1) + "," + (H0 - x.fps / mf * (H0 - 10)).toFixed(1); }).join(" ") + '"/>'; };
-    return '<svg class="ghghost" viewBox="0 0 ' + W0 + ' ' + H0 + '">' + (b ? line(b.series, "old") : "") + line(a.series, "new") + '</svg><p class="ghleg"><span class="k new"></span>this session' + (b ? '<span class="k old"></span>the one before' : "") + '</p>';
+    var current = a.series.filter(function (x) { return x.fps != null && Number.isFinite(x.fps) && x.fps > 0; });
+    var previous = b ? b.series.filter(function (x) { return x.fps != null && Number.isFinite(x.fps) && x.fps > 0; }) : [];
+    if (!current.length) return "";
+    var W0 = 320, H0 = 110, all = current.concat(previous), mt = Math.max.apply(null, all.map(function (x) { return x.t; })) || 1, mf = Math.max.apply(null, all.map(function (x) { return x.fps; })) * 1.1 || 1;
+    var line = function (ser, cls) { return ser.length ? '<polyline class="' + cls + '" points="' + ser.map(function (x) { return (x.t / mt * W0).toFixed(1) + "," + (H0 - x.fps / mf * (H0 - 10)).toFixed(1); }).join(" ") + '"/>' : ""; };
+    return '<svg class="ghghost" viewBox="0 0 ' + W0 + ' ' + H0 + '">' + line(previous, "old") + line(current, "new") + '</svg><p class="ghleg"><span class="k new"></span>this session' + (previous.length ? '<span class="k old"></span>the one before' : "") + '</p>';
   }
   function heatBudget(s) {
     if (s.gameCpu == null) return "";
@@ -416,9 +453,10 @@
   function sessionCard(s, prev) {
     var h = '<article class="ghcard"><div class="ghhead"><b>' + E(label(s.pkg)) + '</b><small>' + new Date(s.start * 1000).toLocaleString() + ' · ' + Math.round(s.dur / 60) + ' min</small></div>';
     if (s.verdict) h += '<p class="ghverdict ' + (/^kept/.test(s.verdict) ? "ok" : /^undone/.test(s.verdict) ? "no" : "") + '">' + E(s.verdict) + '</p>';
-    h += '<div class="ghstats">' + stat("Average", Math.round(s.fps) + " FPS") + stat("1% low", Math.round(s.low1) + " FPS", s.p99.toFixed(1) + " ms") + stat("Energy per frame", s.jpf != null ? (s.jpf * 1000).toFixed(0) + " mJ" : "—", s.w != null ? s.w.toFixed(2) + " W" : "charging")
+    h += '<div class="ghstats">' + stat("Average", s.fps != null ? Math.round(s.fps) + " recorded FPS" : "—") + stat("1% low", s.low1 != null ? Math.round(s.low1) + " recorded FPS" : "—", s.p99 != null ? s.p99.toFixed(1) + " ms" : "frame timing unavailable") + stat("Energy per frame", s.jpf != null ? (s.jpf * 1000).toFixed(0) + " mJ" : "—", s.w != null ? s.w.toFixed(2) + " W" : s.charging === true ? "charging" : "power unavailable")
       + stat("Battery heat", s.bat ? "+" + s.bat.slope.toFixed(2) + " °C/min" : "—", s.bat ? "max " + s.bat.max.toFixed(1) + " °C" : "") + '</div>';
-    h += s.throttle ? '<p class="ghwarn">Throttling began at ' + Math.floor(s.throttle.at / 60) + ':' + ('0' + Math.round(s.throttle.at % 60)).slice(-2) + (s.throttle.bat != null ? ', battery ' + s.throttle.bat.toFixed(1) + ' °C' : '') + '.</p>' : '<p class="ghnote">No throttling in this session.</p>';
+    h += '<p class="ghnote">Frame rate is derived from Core-recorded SurfaceFlinger layer intervals. It is not the in-game FPS counter; unsupported or missing frame intervals are left unavailable.</p>';
+    h += s.throttle ? '<p class="ghwarn">Android thermal status rose above Normal at ' + Math.floor(s.throttle.at / 60) + ':' + ('0' + Math.round(s.throttle.at % 60)).slice(-2) + ' (status ' + s.throttle.status + (s.throttle.bat != null ? ', battery ' + s.throttle.bat.toFixed(1) + ' °C' : '') + '). This is not a direct CPU/GPU throttling measurement.</p>' : (s.thermalSamples ? '<p class="ghnote">No above-normal Android thermal status was recorded in this session.</p>' : '<p class="ghnote">Android thermal status was unavailable in this session.</p>');
     if (s.guard) h += '<p class="ghwarn">The battery guard capped the screen at 60 Hz after ' + Math.round(s.guard.at / 60) + ' min (' + s.guard.temp.toFixed(1) + ' °C).</p>';
     if (s.anomaly) h += '<p class="ghwarn">' + E(anomalyLine(s.anomaly)) + '</p>';
     h += heatBudget(s) + ghost(s, prev);
@@ -491,10 +529,10 @@
     if (!W.coreUp || !W.coreUp()) h += '<p class="ghwarn">Needs Meridian Core (paired once). Core records the sessions and restores everything when a game closes.</p>';
     if (!tunerOn()) h += '<p class="ghwarn">Gaming\'s helper is off (Core › Settings › Helpers): sessions are recorded and shown, nothing is judged, suggested or reported. Your heat limits still apply.</p>';
     h += '<article class="ghcard"><div class="ghhead"><b>Cores, live</b><small>load and clock, every 2 s</small></div>' + coreMap() + '</article>';
-    h += '<article class="ghcard' + (f.hot ? " hot" : "") + '"><div class="ghhead"><b>Throttle forecast</b></div><p class="ghfc" id="ghfc">' + E(f.text) + '</p></article>';
+    h += '<article class="ghcard' + (f.hot ? " hot" : "") + '"><div class="ghhead"><b>Thermal trend estimate</b></div><p class="ghfc" id="ghfc">' + E(f.text) + '</p></article>';
     h += '<div class="ghtiles"><button type="button" data-gh-sub="fp"><b>Silicon Fingerprint</b><small>' + (S.fp ? "measured " + new Date(S.fp.at).toLocaleDateString() : "not measured yet") + '</small></button><button type="button" data-gh-sub="lists"><b>Task lists</b><small>' + S.never.length + ' never · ' + S.ask.length + ' ask</small></button></div>';
     if (GH.report) h += GH.report;
-    h += '<p class="ghsub">Games</p><div class="ghgames">' + (games.length ? games.map(function (a) { var g = S.games[a.pkg], s = g && (bestOf(g, g.base) || g.sessions[g.sessions.length - 1]);   /* the setup that works, not the last try */ return '<button type="button" class="ghgame" data-gh-game="' + E(a.pkg) + '"><b>' + E(a.label) + '</b><small>' + (s ? Math.round(s.low1) + ' 1% low · ' + (s.jpf != null ? (s.jpf * 1000).toFixed(0) + ' mJ/frame' : '—') : 'not played with the helper yet') + '</small></button>'; }).join("") : '<p class="ghnote">No games found on this phone.</p>') + '</div>';
+    h += '<p class="ghsub">Games</p><div class="ghgames">' + (games.length ? games.map(function (a) { var g = S.games[a.pkg], s = g && (bestOf(g, g.base) || g.sessions[g.sessions.length - 1]);   /* the setup that works, not the last try */ return '<button type="button" class="ghgame" data-gh-game="' + E(a.pkg) + '"><b>' + E(a.label) + '</b><small>' + (s ? (s.low1 != null ? Math.round(s.low1) + ' 1% low' : 'frame data unavailable') + ' · ' + (s.jpf != null ? (s.jpf * 1000).toFixed(0) + ' mJ/frame' : '—') : 'not played with the helper yet') + '</small></button>'; }).join("") : '<p class="ghnote">No games found on this phone.</p>') + '</div>';
     return h;
   }
   function html() {
@@ -562,7 +600,10 @@
   D.addEventListener("input", function (ev) {
     if (ev.target && ev.target.id === "gh-q") { var q = ev.target.value.toLowerCase(); D.querySelectorAll("#gh .ghapp").forEach(function (r) { r.style.display = !q || r.textContent.toLowerCase().indexOf(q) >= 0 ? "" : "none"; }); }
   });
-  document.addEventListener("visibilitychange", function () { if (D.hidden) releaseTelemetry(); else if (D.getElementById("gh")) bind(); });
+  document.addEventListener("visibilitychange", function () {
+    if (D.hidden) releaseTelemetry();
+    else if (D.getElementById("gh")) bind();
+  });
 
   /* the look: the suite's accent and surfaces (CSS variables), so a theme changes it with the rest */
   (function () {
