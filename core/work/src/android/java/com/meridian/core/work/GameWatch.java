@@ -248,8 +248,8 @@ final class GameWatch {
             }
             GamePosture g = posture(p, prof);
             if (old == null || old.length() == 0) {
-                Elev.Result was = Elev.run(s, "settings get system screen_brightness; settings get system screen_brightness_mode; settings get system accelerometer_rotation; settings get system screen_off_timeout; settings get global zen_mode");
-                Elev.Result more = Elev.run(s, GamePosture.SAVE);
+                Elev.Result was = Elev.run(s, "set -e; settings get system screen_brightness; settings get system screen_brightness_mode; settings get system accelerometer_rotation; settings get system screen_off_timeout; settings get global zen_mode");
+                Elev.Result more = Elev.run(s, "set -e; " + GamePosture.SAVE);
                 if (!was.ok || was.code != 0 || !more.ok || more.code != 0) return false;
                 String[] base = was.out == null ? new String[0] : was.out.trim().split("\\s+");
                 String[] posture = more.out == null ? new String[0] : more.out.trim().split("\\s+");
