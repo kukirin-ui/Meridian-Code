@@ -23,3 +23,6 @@ Core's secret boundary: encrypted API/provider key storage, secret detection for
 ## Verification
 
 Run `gradle :core:secrets:test` and `python3 tools/gen/gensecrets.py --check`; the repository-wide checker also validates generated backup rules. The station is built; the old `planned` label in earlier notes was stale.
+
+
+SecretScan.scanValues is fail-closed: exceeding the nesting or character budget returns a non-empty `scan-incomplete` finding, so incomplete input cannot pass a write boundary as clean.
