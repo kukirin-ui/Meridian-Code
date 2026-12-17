@@ -96,7 +96,7 @@ cd /termux-home/Meridian-Code || exit 64
 echo "=== Meridian local test preflight ==="
 echo "Branch: $(git branch --show-current)"
 echo "Commit: $(git rev-parse HEAD)"
-echo "Rust: $(" $RUSTC" --version 2>&1 || echo MISSING)"
+echo "Rust: $("$RUSTC" --version 2>&1 || echo MISSING)"
 echo "Cargo: "$("$CARGO" --version 2>&1 || echo MISSING)"
 echo "cargo-ndk: "$("$CARGO" ndk --version 2>&1 || echo MISSING)"
 echo "Java: $(java -version 2>&1 | head -n 1)"
