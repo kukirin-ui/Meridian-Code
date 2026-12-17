@@ -37,7 +37,7 @@ public final class Net {
     public static boolean local(String url) {
         if (url == null) return false;
         String u = url.trim().toLowerCase(Locale.ROOT);
-        if (u.startsWith("file:") || u.startsWith("data:") || u.startsWith("blob:") || u.startsWith("content:")) return true;
+        if (u.startsWith("file:") || u.startsWith("data:") || u.startsWith("blob:") || u.startsWith("content:") || u.startsWith("about:") || u.startsWith("javascript:")) return true;
         int at = u.indexOf("://"); if (at >= 0) u = u.substring(at + 3);
         int slash = u.indexOf('/'); if (slash >= 0) u = u.substring(0, slash);
         int cred = u.lastIndexOf('@'); if (cred >= 0) u = u.substring(cred + 1);
