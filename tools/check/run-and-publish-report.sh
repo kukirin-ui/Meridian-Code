@@ -22,7 +22,7 @@ if [[ -n "$START_STATUS" ]]; then WORKTREE_STATE=dirty; else WORKTREE_STATE=clea
 TRACKED_DIFF_SHA=$({ git diff --binary; git diff --cached --binary; } | sha256sum | awk '{print $1}')
 UNTRACKED_PATHS=$(git ls-files --others --exclude-standard | paste -sd ',' -)
 REMOTE_URL=$(git remote get-url origin 2>/dev/null || true)
-redact_url() { sed -E 's#((https?|ssh)://)[^/@]+@#\\1[REDACTED]@#g'; }
+redact_url() { sed -E 's#((https?|ssh)://)[^/@]+@#\1[REDACTED]@#g'; }
 REMOTE_DISPLAY=$(printf '%s' "$REMOTE_URL" | redact_url)
 SLUG=$(printf '%s' "$SOURCE_BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//')
 [[ -n "$SLUG" ]] || SLUG=detached
