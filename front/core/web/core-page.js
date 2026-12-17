@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "";
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0;
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -908,10 +908,44 @@
       if (panel === "net") draw();
     });
   }
+  function refreshHardVpn() {
+    var r = call("net.hard.state", {});
+    hardVpnState = r && r.ok ? r : null;
+    return hardVpnState;
+  }
+  function watchHardVpn() {
+    hardVpnPolls = 0;
+    function poll() {
+      if (panel !== "net" || hardVpnPolls++ >= 6) return;
+      refreshHardVpn();
+      draw();
+      if (hardVpnState && hardVpnState.running === (hardVpnState.stored === true)) return;
+      if (W.setTimeout) W.setTimeout(poll, 800);
+    }
+    if (W.setTimeout) W.setTimeout(poll, 500);
+  }
+  W.coreHardVpnChanged = function (requested, detail) {
+    hardVpnNote = String(detail || "");
+    hardVpnState = null;
+    if (panel === "net") { refreshHardVpn(); draw(); watchHardVpn(); }
+  };
   function drawNetwork() {
     if (!bridge()) return disconnected();
+    if (hardVpnState == null) refreshHardVpn();
     if (netProbeState == null && !netProbePending && !netProbeError) requestNetProbe();
-    var h = box("Network probe", netProbePending ? '<div class="u-note">Checking network…</div>' : netProbeState ? valueRows(netProbeState) : TW().empty("No network result", netProbeError || "Run the probe to check connectivity."));
+    var vpn = hardVpnState || {};
+    var active = vpn.running === true;
+    var vpnBody = kv([["Tunnel", active ? "Active — family and Termux internet traffic is dropped" : "Off — internet follows the normal app and family switches"],
+      ["Android consent", vpn.consentGranted ? "Granted" : "Required on first enable"],
+      ["Stored state", vpn.stored ? "On" : "Off"]])
+      + '<div class="u-note">This replaces any other active Android VPN. Local loopback stays available for Meridian’s on-device services. On Android versions before 13, local-network exclusions are not available in the same way.</div>'
+      + TW().acts(active
+        ? '<button type="button" class="tw-b" data-hard-disable="1">Disable hard offline</button>'
+        : '<button type="button" class="tw-b pri" data-hard-enable="1">Enable hard offline</button>');
+    if (hardVpnNote) vpnBody += TW().pre(hardVpnNote);
+    if (!hardVpnState) vpnBody += TW().empty("VPN state unavailable", "Core could not read the Android VPN service state.");
+    var h = box("Hard offline — Android VPN", vpnBody);
+    h += box("Network probe", netProbePending ? '<div class="u-note">Checking network…</div>' : netProbeState ? valueRows(netProbeState) : TW().empty("No network result", netProbeError || "Run the probe to check connectivity."));
     h += TW().acts('<button type="button" class="tw-b" data-net-refresh="1"' + (netProbePending ? " disabled" : "") + '>Run again</button>');
     if (netProbeError) h += TW().pre(netProbeError);
     return h;
@@ -1303,6 +1337,18 @@
     }
     if (b.hasAttribute("data-health-refresh")) { healthState = null; healthStateAt = 0; requestHealthState(); draw(); return; }
     if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
+    if (b.hasAttribute("data-hard-enable")) {
+      hardVpnNote = "Requesting Android VPN permission…";
+      var enable = call("net.hard.enable", {});
+      if (!enable || enable.ok === false) hardVpnNote = (enable && enable.why) || "Core could not request Android VPN permission.";
+      hardVpnState = null; draw(); watchHardVpn(); return;
+    }
+    if (b.hasAttribute("data-hard-disable")) {
+      hardVpnNote = "Stopping hard offline…";
+      var disable = call("net.hard.disable", {});
+      if (!disable || disable.ok === false) hardVpnNote = (disable && disable.why) || "Core could not stop the VPN service.";
+      hardVpnState = null; draw(); watchHardVpn(); return;
+    }
     if (b.hasAttribute("data-elev-refresh")) { elevationState = null; elevationStateAt = 0; requestElevationState(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) {
