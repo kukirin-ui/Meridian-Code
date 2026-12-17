@@ -23,6 +23,9 @@ const bindingEndMethod = data.slice(bindingStart, bindingEnd);
 const fetchStart = data.indexOf("private static boolean fetch");
 const fetchEnd = data.indexOf("\n        }\n    }", fetchStart);
 const fetchMethod = data.slice(fetchStart, fetchEnd);
+const indexStart = mirror.indexOf("public static String index()");
+const indexEnd = mirror.indexOf("public static String section", indexStart);
+const indexMethod = mirror.slice(indexStart, indexEnd);
 
 ok(data.includes("MIRROR_SECTION.execute") && data.includes("meridian-mirror-section") && /setDaemon\(true\)/.test(data),
   "large pack section extraction has a dedicated daemon worker");
@@ -46,7 +49,7 @@ ok(/"knowledge\.pack"\.equals\(m\)/.test(core) && /meridian-core-pack-state/.tes
   "Core treats the large pack response as long work and serves the already-built mirror section");
 ok(app.includes('MirrorApi.text("pack", Pack::text);') && app.includes("MirrorApi.queue();"),
   "Core starts the mirror writer after registering the pack section");
-ok(/if \(version\(\) == 0\) queue\(\)/.test(mirror) && !/if \(version\(\) == 0\) refresh\(\)/.test(mirror),
+ok(/if \(version\(\) == 0\) queue\(\)/.test(indexMethod) && !/refresh\(\)/.test(indexMethod),
   "MirrorApi.index never performs the full pack refresh synchronously");
 ok(page.includes('start("knowledge.pack", {}, function (raw)') && page.includes('}, true);') &&
   page.includes('MeridianCore.call("mirror.index", "{}")') && !page.includes('MeridianCore.call("knowledge.pack"'),
