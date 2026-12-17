@@ -19,5 +19,7 @@ check(/public void signal\(\) \{ if \(page == null \|\| !page\.alive\(\)\)/.test
   "network and link notifications suppress callbacks after WebView teardown");
 check(/v -> \{ if \(page == null \|\| !page\.alive\(\)\) return;/.test(host),
   "late asynchronous Back result is discarded after the Page has closed");
+check(!host.includes("page.close();\\n        if (family") && /page\.close\(\);\s*\n\s*if \(family != null\) family\.close\(\)/.test(host),
+  "MainActivity teardown statements are valid separate Java source lines");
 console.log(failed ? failed + " failed" : "all passed");
 process.exit(failed ? 1 : 0);
