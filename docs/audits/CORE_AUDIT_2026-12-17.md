@@ -251,6 +251,18 @@ Correction committed:
 
 Validation: source and tests committed; not executed.
 
+### F-017 — Hard-offline VPN preference is not connected to the VPN lifecycle
+
+<badge color="warning">Open integration gap</badge>
+
+Confirmed:
+- `Suite.State` reads/writes `net.hard`, but `SettingsApi` does not start/stop `CoreVpn` when it changes.
+- `CoreActivity` exposes `net.probe` only; no `VpnService.prepare` consent flow or `CoreVpn.start/stop` route exists in the Core composition.
+- The `CoreVpn` implementation itself establishes IPv4 and IPv6 default routes and drops packets, but its `start()` contract explicitly assumes the owner has already granted Android VPN consent.
+- Therefore a persisted `net.hard=true` value is not proof that hard offline is running.
+
+Status: OPEN. I did not silently wire a background VPN start without the required Android consent UX and revoke/state reconciliation. This needs a Core UI action, `VpnService.prepare` result handling, persisted-state reconciliation and Android device validation.
+
 ## Remaining audit work
 
 1. Finish source tracing for every Core dependency declared by `front/core/station.json`, including Health, Pulse, Mind, setup, elevation, voice, mirror, survival, refresh and model routing.
