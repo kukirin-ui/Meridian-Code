@@ -125,7 +125,7 @@ assert(termuxDone.includes('WorkService.put(c, app, id, ran ? "done" : "error"')
 
 const elevationService = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/ElevationService.java"), "utf8");
 assert(elevationService.includes('checkCallingOrSelfPermission("com.meridian.permission.ELEVATION")'), "Elevation Binder calls must enforce the signature permission");
-assert(elevationService.includes("Binder.getCallingUid() != android.os.Process.myUid()"), "raw runCommand must be restricted to Core's own UID");
+assert(elevationService.includes("ElevationPolicy.coreOnly(Binder.getCallingUid(), android.os.Process.myUid())") && elevationService.includes("runCommand is only for Meridian Core itself"), "raw runCommand must be restricted to Core's own UID by the shared elevation policy");
 assert(elevationService.includes("runOp(") && elevationService.includes("runConfirmed("), "family clients must use typed or explicitly confirmed operations");
 const elevation = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/Elevation.java"), "utf8");
 assert(elevation.includes("new PairingSession(app, manager)") && /\w+\.pairWithCode\(code, 30_000L/.test(elevation), "Elevation must delegate wireless pairing to the existing session");
