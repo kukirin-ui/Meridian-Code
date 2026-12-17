@@ -48,6 +48,8 @@ ok(/Retry after restore/.test(ui) &&
    /Both Core and the standalone watcher are present/.test(ui) &&
    /Core Usage Access is granted/.test(ui),
   "Game Profiles explains pending restore, overlap and local fallback");
+ok(/"gpPermUsage":"Allow Usage Access to Meridian Gaming"/.test(ui) && /"gpPermCoreUsage":"Allow Usage Access to Meridian Core"/.test(ui),
+  "Game Profiles has explicit translations for both Usage Access owners");
 ok(/if \(!gpWatchSet\(!st\.watch\)\) toast\(/.test(ui) &&
    /Grant Usage Access to /.test(ui),
   "watcher start/stop failures and missing Usage Access are visible to the user");
