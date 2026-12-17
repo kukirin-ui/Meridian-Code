@@ -202,6 +202,23 @@ Correction committed:
 
 Validation: source changes and tests committed; not executed.
 
+### F-014 — Privileged elevation Binder exposed raw controls to every family app
+
+<badge>Fixed in `core/work`</badge>
+
+Confirmed authority gap:
+- All Meridian family apps request the signature-protected ELEVATION permission.
+- The AIDL service exposed raw `forceStop`, `dumpsys`, `setGameMode`, `settingsPut` and `setPriority` methods to every holder without a Core-UID check. These methods bypass the typed `runOp` allowlist.
+- The shared `CoreAsync` client exposes only typed `op` and native-dialog `confirmRun`; no in-repository family caller uses the raw methods.
+- `Ops.kernel` accepted sysfs operations and `vm.dropCaches` without receiving or checking the originating package, despite `runOp` knowing it.
+
+Correction committed:
+- Raw Binder controls now require the Core UID; family apps receive a refusal and must use typed operations or the native one-shot confirmation dialog.
+- `Ops.kernel` now receives the verified caller package. Sysfs read/write/restore is limited to Core and Gaming; VM cache dropping is limited to Core and Parallel.
+- Added `ElevationPolicyTest` and caller-restriction cases in `OpsTest`.
+
+Validation: source and tests committed; no Binder/device integration test executed. Existing family manifests and the shared `CoreAsync` client were traced; no in-repository direct raw-method caller was found.
+
 ## Remaining audit work
 
 1. Finish source tracing for every Core dependency declared by `front/core/station.json`, including Health, Pulse, Mind, setup, elevation, voice, mirror, survival, refresh and model routing.
