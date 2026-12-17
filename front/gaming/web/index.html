@@ -2723,38 +2723,88 @@ function gpLoad() {
    closed. Without Core, Gaming's own profile watch as before. */
 function gpCore() { return !!(window.MeridianWork && window.MeridianData) && MeridianWork.available() === "1"; }
 function gpSave(list) {
-  const json = JSON.stringify(list || []);
-  /* 2.4.5: the profile watch runs only while at least one profile exists */
-  if (!(list || []).length) { try { if (gpStatus().watch) gpWatchSet(false); } catch (e) {} }
-  try { localStorage.setItem(GP_KEY, json); } catch (e) {}
-  try { if (typeof MeridianPhone !== "undefined" && MeridianPhone.profilesSave) MeridianPhone.profilesSave(json); } catch (e) {}
-  gpPublish(list || []);
+  const next = list || [], json = JSON.stringify(next), core = gpCore();
+  let localSaved = false, nativeSaved = false;
+  try { localStorage.setItem(GP_KEY, json); localSaved = true; } catch (e) {}
+  try { if (typeof MeridianPhone !== "undefined" && MeridianPhone.profilesSave) nativeSaved = MeridianPhone.profilesSave(json) === "ok"; } catch (e) {}
+  /* Core's prm.games is authoritative when connected; a local-only write is not a successful sync. */
+  if (core && !gpPublish(next)) return false;
+  if (!core && !localSaved && !nativeSaved) return false;
+  /* 2.4.5: the profile watch runs only while at least one profile exists. */
+  if (!next.length) {
+    try {
+      const status = gpStatus();
+      if ((status.watch || status.active || status.pendingRestore) && !gpWatchSet(false)) return false;
+    } catch (e) { return false; }
+  }
+  return core ? true : (localSaved || nativeSaved);
 }
-/* Gaming's prm.games port: the profiles Core applies while it watches (docs/ports.json) */
+/* Gaming's prm.games port: the profiles Core applies while it watches (docs/ports.json). */
 function gpPublish(list) {
-  if (!window.MeridianBus) return;
-  const r = MeridianBus.publish("prm.games", (list || []).filter(function (p) { return p && typeof p.pkg === "string"; }));
-  if (!r.ok) try { console.warn("prm.games: " + r.why); } catch (e) {}
+  if (!window.MeridianBus) return false;
+  try {
+    const r = MeridianBus.publish("prm.games", (list || []).filter(function (p) { return p && typeof p.pkg === "string"; }));
+    if (!r.ok) { try { console.warn("prm.games: " + r.why); } catch (e) {} return false; }
+    return true;
+  } catch (e) { return false; }
 }
 function gpStatus() {
   let st = {};
   try { st = JSON.parse(MeridianPhone.profilesStatus() || "{}"); } catch (e) { st = {}; }
   if (gpCore()) {
-    /* Core's tlm.watch port: watching or not, and the game whose profile is on now */
+    /* Prefer a still-running standalone watcher until its owner snapshot has been restored. */
+    const localWatch = !!st.watch, localActive = String(st.active || ""), pendingRestore = !!st.pendingRestore;
     const w = window.MeridianBus ? MeridianBus.read("tlm.watch") : null;
-    st.watch = !!(w && w.data.on); st.active = w ? String(w.data.game || "") : "";
-    st.core = true;
+    const coreWatch = !!(w && w.data.on), coreGame = w ? String(w.data.game || "") : "";
+    const coreCanWatch = !!st.coreUsageAccess;
+    st.coreWatch = coreWatch;
+    st.overlap = coreWatch && (localWatch || !!localActive || pendingRestore);
+    if (localWatch || localActive || pendingRestore || (coreWatch && !coreCanWatch)) {
+      st.watch = localWatch || coreWatch; st.active = localActive || coreGame; st.core = false; st.handoff = true;
+    } else if (coreCanWatch) {
+      st.watch = coreWatch; st.active = coreGame;
+      st.core = true; st.handoff = false;
+    } else {
+      /* Core can still own the shared profile port; Gaming's service is the watcher fallback. */
+      st.watch = localWatch; st.active = localActive;
+      st.core = false; st.handoff = false;
+    }
   }
   return st;
 }
 function gpWatchSet(on) {
-  if (gpCore()) {
-    gpPublish(gpLoad());
-    try { MeridianWork.start("watch", "watch", JSON.stringify({ on: !!on })); } catch (e) {}
-    try { MeridianPhone.profilesWatch("0"); } catch (e) {}   /* one watcher: Core's */
-    return;
+  const status = gpStatus(), coreAvailable = gpCore(), useCore = coreAvailable && !!status.coreUsageAccess;
+  if (!on) {
+    /* Stop both possible owners in legacy/overlap states; never leave an unseen watcher behind. */
+    let coreStopped = true, localStopped = false, local = {};
+    if (coreAvailable && (status.coreWatch || status.core || status.handoff)) {
+      try { coreStopped = String(MeridianWork.start("watch", "watch", JSON.stringify({ on: false }))) === "ok"; }
+      catch (e) { coreStopped = false; }
+    }
+    try {
+      localStopped = String(MeridianPhone.profilesWatch("0")) === "off";
+      local = JSON.parse(MeridianPhone.profilesStatus() || "{}");
+    } catch (e) { return false; }
+    return coreStopped && localStopped && !local.active && !local.pendingRestore;
   }
-  try { MeridianPhone.profilesWatch(on ? "1" : "0"); } catch (e) {}
+  /* A previous standalone owner must restore its snapshot before either watcher can start. */
+  try { if (String(MeridianPhone.profilesWatch("0")) !== "off") return false; } catch (e) { return false; }
+  let local = {};
+  try { local = JSON.parse(MeridianPhone.profilesStatus() || "{}"); } catch (e) { return false; }
+  if (local.active || local.pendingRestore) return false;
+  if (useCore) {
+    if (!gpPublish(gpLoad())) return false;
+    try { return String(MeridianWork.start("watch", "watch", JSON.stringify({ on: true }))) === "ok"; }
+    catch (e) { return false; }
+  }
+  /* Core is available but cannot watch without its own Usage Access: fall back to Gaming's service. */
+  if (coreAvailable && status.coreWatch) {
+    try { if (String(MeridianWork.start("watch", "watch", JSON.stringify({ on: false }))) !== "ok") return false; }
+    catch (e) { return false; }
+  }
+  if (!status.usageAccess) return false;
+  try { return String(MeridianPhone.profilesWatch("1")) === "on"; }
+  catch (e) { return false; }
 }
 /* 2.3.7: which installed apps are games. Android's own game flag (MeridianGames), a known list, then publisher names. */
 const GP_KNOWN = {"com.mobile.legends":"Mobile Legends: Bang Bang","com.mobiin.gp":"Mobile Legends (VN)","com.tencent.ig":"PUBG Mobile","com.pubg.krmobile":"PUBG Mobile KR","com.vng.pubgmobile":"PUBG Mobile VN","com.pubg.imobile":"BGMI","com.pubg.newstate":"NEW STATE Mobile","com.activision.callofduty.shooter":"Call of Duty: Mobile","com.garena.game.codm":"Call of Duty: Mobile (Garena)","com.activision.callofduty.warzone":"Call of Duty: Warzone Mobile","com.dts.freefireth":"Free Fire","com.dts.freefiremax":"Free Fire MAX","com.miHoYo.GenshinImpact":"Genshin Impact","com.HoYoverse.hkrpgoversea":"Honkai: Star Rail","com.HoYoverse.Nap":"Zenless Zone Zero","com.miHoYo.bh3global":"Honkai Impact 3rd","com.kurogame.wutheringwaves.global":"Wuthering Waves","com.levelinfinite.sgameGlobal":"Honor of Kings","com.levelinfinite.hotta.gp":"Tower of Fantasy","com.roblox.client":"Roblox","com.mojang.minecraftpe":"Minecraft","com.supercell.clashofclans":"Clash of Clans","com.supercell.clashroyale":"Clash Royale","com.supercell.brawlstars":"Brawl Stars","com.supercell.squad":"Squad Busters","com.gameloft.android.ANMP.GloftA9HM":"Asphalt 9","com.gameloft.android.ANMP.GloftA8HM":"Asphalt 8","com.gameloft.android.GAND.GloftA9HM":"Asphalt Legends","com.ea.gp.fifamobile":"EA SPORTS FC Mobile","com.ea.gp.apexlegendsmobilefps":"Apex Legends Mobile","com.ea.game.nfs14_row":"Need for Speed No Limits","com.riotgames.league.wildrift":"League of Legends: Wild Rift","com.riotgames.legendsofruneterra":"Legends of Runeterra","com.riotgames.league.teamfighttactics":"TFT","com.netease.newspike":"Marvel Rivals","com.netease.lztgglobal":"Identity V","com.netease.dfjs":"Once Human","com.YoStarEN.Arknights":"Arknights","com.nexon.bluearchive":"Blue Archive","com.innersloth.spacemafia":"Among Us","com.king.candycrushsaga":"Candy Crush Saga","com.kiloo.subwaysurf":"Subway Surfers","com.miniclip.eightballpool":"8 Ball Pool","com.rovio.baba":"Angry Birds 2","com.epicgames.fortnite":"Fortnite","com.ubisoft.rainbowsixmobile":"Rainbow Six Mobile","com.blizzard.diablo.immortal":"Diablo Immortal","com.nianticlabs.pokemongo":"Pokemon GO","jp.pokemon.pokemonunite":"Pokemon UNITE","com.pokemon.pokemontcg":"Pokemon TCG Live","com.square_enix.android_googleplay.FFBEWW":"FFBE War of the Visions","com.nekki.shadowfight3":"Shadow Fight 3","com.nekki.shadowfightarena":"Shadow Fight Arena","com.madfingergames.legends":"Shadowgun Legends","com.axlebolt.standoff2":"Standoff 2","com.criticalforceentertainment.criticalops":"Critical Ops","com.gaijingames.wtm":"War Thunder Mobile","net.wargaming.wot.blitz":"World of Tanks Blitz","com.tencent.lolm":"LoL Mobile (TW)","com.proximabeta.nikke":"Goddess of Victory: NIKKE","com.bilibili.azurlane":"Azur Lane","com.sega.pjsekai":"Project Sekai","com.devsisters.ck":"Cookie Run: Kingdom","com.playrix.homescapes":"Homescapes","com.playrix.gardenscapes":"Gardenscapes","com.plarium.raidlegends":"RAID: Shadow Legends","com.lilithgame.roc.gp":"Rise of Kingdoms","com.farlightgames.igame.gp":"Farlight 84","com.ngame.allstar.eu":"Arena of Valor","com.netmarble.sololv":"Solo Leveling: ARISE","com.wb.goog.mkx":"Mortal Kombat","com.ea.gp.nbamobile":"NBA LIVE Mobile","com.konami.pesam":"eFootball","com.rockstargames.gtasa":"GTA: San Andreas","com.mojang.minecraftedu":"Minecraft Education"};
@@ -2793,9 +2843,20 @@ function profilesPage() {
   html += '<label class="muted"><input id="gpauto" type="checkbox"' + (gpAutoOn() ? " checked" : "") + '> Auto-add new games (a game you install gets a profile by itself)</label>';
   html += '<div class="kv"><span>' + esc(t("gpWatch")) + '</span><b>' + esc(st.watch ? t("on") : t("off")) + '</b></div>';
   if (st.active) html += '<div class="kv"><span>' + esc(t("gpActive")) + '</span><b>' + esc(st.active) + '</b></div>';
+  if (st.overlap) html += '<p class="muted">Both Core and the standalone watcher are present. Stop watching to restore the previous owner settings before enabling one owner again.</p>';
+  if (st.pendingRestore) html += '<p class="muted">Restoring the previous owner settings. Wait for this to clear before starting another watcher.</p>';
   html += '<p class="muted">' + esc(st.core ? "Meridian Core checks the app in front every 5 seconds, also while Gaming is closed." : t("gpInterval")) + '</p><div class="tools">';
-  html += '<button class="btn" type="button" id="gpwatch">' + esc(st.watch ? t("gpWatchOff") : t("gpWatchOn")) + '</button>';
+  const watchPending = st.pendingRestore && !st.watch;
+  html += '<button class="btn" type="button" id="gpwatch">' + esc(watchPending ? "Retry after restore" : (st.watch ? t("gpWatchOff") : t("gpWatchOn"))) + '</button>';
   html += '<button class="ghost" type="button" id="gpadd">' + esc(t("gpAdd")) + '</button></div>';
+  const coreAvailable = gpCore(), coreUsageMissing = coreAvailable && !st.coreUsageAccess;
+  if (coreUsageMissing) {
+    html += '<button class="ghost" type="button" data-gpperm="core-usage">' + esc(t("gpPermCoreUsage")) + '</button> ';
+    if (!st.usageAccess) html += '<button class="ghost" type="button" data-gpperm="usage">' + esc(t("gpPermUsage")) + '</button> ';
+    else html += '<p class="muted">Using Gaming's local watcher until Core Usage Access is granted.</p>';
+  } else if (!st.core && !st.usageAccess) {
+    html += '<button class="ghost" type="button" data-gpperm="usage">' + esc(t("gpPermUsage")) + '</button> ';
+  }
   if (!st.writeSettings) html += '<button class="ghost" type="button" data-gpperm="write">' + esc(t("gpPermWrite")) + '</button> ';
   if (!st.dnd) html += '<button class="ghost" type="button" data-gpperm="dnd">' + esc(t("gpPermDnd")) + '</button> ';
   if (!st.overlay) html += '<button class="ghost" type="button" data-gpperm="overlay">' + esc(t("gpPermOverlay")) + '</button>';
@@ -2836,7 +2897,13 @@ function bindProfiles() {
   const watch = document.getElementById("gpwatch");
   if (watch) watch.onclick = function () {
     if (!st.watch && !gpLoad().length) { toast("Add a game profile first. Watch runs only while at least one profile exists."); return; }
-    gpWatchSet(!st.watch);
+    const coreTarget = gpCore() && !!gpStatus().coreUsageAccess;
+    if (!st.watch && (coreTarget ? !st.coreUsageAccess : !st.usageAccess)) {
+      toast("Grant Usage Access to " + (coreTarget ? "Meridian Core" : "Meridian Gaming") + " before starting profile watch.");
+      try { MeridianPhone.profilesOpenPerm("usage"); } catch (e) {}
+      return;
+    }
+    if (!gpWatchSet(!st.watch)) toast("Could not confirm the watcher change or owner-settings restore yet. Check Android permissions and retry.");
     render();
     if (st.core) setTimeout(render, 400);   /* Core writes core/watch when it has switched */
   };
@@ -2848,7 +2915,9 @@ function bindProfiles() {
     b.onclick = function () {
       const a = gpApps().find(function (x) { return x.pkg === b.getAttribute("data-gpquick"); });
       if (!a) return;
-      gpSave(gpLoad().filter(function (x) { return x.pkg !== a.pkg; }).concat([Object.assign(gpNewProfile(a), { auto: false })]));
+      if (!gpSave(gpLoad().filter(function (x) { return x.pkg !== a.pkg; }).concat([Object.assign(gpNewProfile(a), { auto: false })]))) {
+        toast("Could not save this game profile. Check storage and Core connection."); return;
+      }
       toast(t("gpSaved")); render();
     };
   });
@@ -2857,7 +2926,13 @@ function bindProfiles() {
     goNav({ openCmd: "edit:" });
   };
   document.querySelectorAll("[data-gpperm]").forEach(function (b) {
-    b.onclick = function () { try { MeridianPhone.profilesOpenPerm(b.getAttribute("data-gpperm")); } catch (e) {} };
+    b.onclick = function () {
+      try {
+        const permission = b.getAttribute("data-gpperm") === "core-usage" ? "usage" : b.getAttribute("data-gpperm");
+        MeridianPhone.profilesOpenPerm(permission);
+        toast("Opening Android access settings. Grant access to the named app, then return to Gaming.");
+      } catch (e) { toast("Could not open Android permission settings."); }
+    };
   });
   document.querySelectorAll("[data-gpedit]").forEach(function (b) {
     b.onclick = function () { goNav({ openCmd: "edit:" + b.getAttribute("data-gpedit") }); };
@@ -2866,7 +2941,8 @@ function bindProfiles() {
     b.onclick = function () {
       const pkg = b.getAttribute("data-gpdel");
       try { const g = gpDismissed(); if (g.indexOf(pkg) < 0) { g.push(pkg); localStorage.setItem(GP_DISMISS, JSON.stringify(g)); } } catch (e) {}
-      gpSave(gpLoad().filter(function (x) { return x.pkg !== pkg; }));
+      if (!gpSave(gpLoad().filter(function (x) { return x.pkg !== pkg; })))
+        toast("Could not sync the game profile removal. Check Core connection.");
       render();
     };
   });
@@ -2948,8 +3024,30 @@ function stopBenchForBackground() {
   try { MeridianPhone.benchNativeAbort(); } catch (e) {}
   if (window.MeridianTelemetry) MeridianTelemetry.want(false, "gaming-bench");
 }
-document.addEventListener("visibilitychange", function () { if (document.hidden) stopBenchForBackground(); });
-window.addEventListener("pagehide", stopBenchForBackground);
+window.__gamingPause = function () {
+  stopBenchForBackground();
+  stopSpeedUi("Speed test cancelled because Gaming was paused or backgrounded.");
+  if (window.GHelper && GHelper.unbind) GHelper.unbind();
+  if (window.MeridianTelemetry) {
+    MeridianTelemetry.want(false);
+    MeridianTelemetry.want(false, "gaming-bench");
+  }
+};
+window.__gamingResume = function () {
+  if (document.hidden) return;
+  paintTlm();
+  startRefresh();
+  if (view === "home") { paintMeters(); paintGraph(); }
+  else if (view === "hardware") paintHardware();
+  else if (view === "battery") paintBattery();
+  else if (view === "tools" && more === "profiles") render();
+  if (view === "tools" && more === "helper" && window.GHelper) GHelper.bind();
+};
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) window.__gamingPause();
+  else window.__gamingResume();
+});
+window.addEventListener("pagehide", function () { window.__gamingPause(); });
 function benchLoad() { try { return JSON.parse(localStorage.getItem(BENCH_KEY) || "[]"); } catch (e) { return []; } }
 function benchSaveAll(list) { try { localStorage.setItem(BENCH_KEY, JSON.stringify(list.slice(0, 40))); } catch (e) {} }
 function benchPage() {
@@ -3427,6 +3525,7 @@ function fillEmptyCards() {
   });
 }
 function render() {
+  if (speedRunning && view !== "home") stopSpeedUi("Speed test cancelled because Home was left.");
   const main = document.getElementById("main");
   const map = { home: homePage, hardware: hardwarePage, system: systemPage, battery: batteryPage, security: securityPage, tools: toolsPage, support: supportPage, settings: settingsPage };
   const place = [view, more, openCmd].join(":");

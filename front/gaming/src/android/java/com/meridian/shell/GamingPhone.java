@@ -50,6 +50,7 @@ public final class GamingPhone {
     volatile Thread speedWorker;
     final GamingBench bench = new GamingBench();
     final AtomicBoolean benchBusy = new AtomicBoolean(false);
+    final AtomicBoolean benchCancelRequested = new AtomicBoolean(false);
     volatile Thread benchWorker;
     volatile Thread saveWorker;
     volatile Thread downloadsWorker;
@@ -69,15 +70,25 @@ public final class GamingPhone {
         this.read = new PhoneRead(act);
     }
 
+    /** Pause cancels active device work but keeps the bridge reusable when the Activity resumes. */
+    public void pause() {
+        stopSpeed();
+        stopBench();
+        try { if (web != null) web.evaluateJavascript("window.__gamingPause&&window.__gamingPause()", null); }
+        catch (RuntimeException e) { android.util.Log.w("front.gaming", "the WebView pause signal was unavailable", e); }
+    }
+
+    private void stopBench() {
+        benchCancelRequested.set(true);
+        bench.abort.set(true);
+        Thread worker = benchWorker;
+        if (worker != null) worker.interrupt();
+    }
+
     /** Stop every worker owned by this bridge before its Activity/WebView is released. */
     public void stop() {
         if (!stopped.compareAndSet(false, true)) return;
-        stopSpeed();
-        bench.abort.set(true);
-        bench.result = null;
-        bench.status = "aborted";
-        Thread bw = benchWorker;
-        if (bw != null) bw.interrupt();
+        pause();
         Thread sw = saveWorker;
         if (sw != null) sw.interrupt();
         OutputStream out = saveOutput.getAndSet(null);
@@ -189,12 +200,27 @@ public final class GamingPhone {
         } catch (Exception e) { return "fail"; }
     }
 
+    private boolean hasUsageAccess(String packageName) {
+        try {
+            android.app.AppOpsManager appOps = (android.app.AppOpsManager) act.getSystemService("appops");
+            if (appOps == null) return false;
+            int uid = act.getPackageManager().getApplicationInfo(packageName, 0).uid;
+            int mode = Build.VERSION.SDK_INT >= 29
+                ? appOps.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName)
+                : appOps.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName);
+            return mode == android.app.AppOpsManager.MODE_ALLOWED;
+        } catch (Throwable t) { return false; }
+    }
+
     @JavascriptInterface public String profilesStatus() {
         try {
             android.content.SharedPreferences sp = act.getSharedPreferences(PREFS, 0);
             JSONObject o = new JSONObject();
             o.put("watch", sp.getBoolean("watch_on", false));
             o.put("active", sp.getString("active_pkg", ""));
+            o.put("pendingRestore", ProfileWatchService.pendingRestore(act));
+            o.put("usageAccess", hasUsageAccess(act.getPackageName()));
+            o.put("coreUsageAccess", hasUsageAccess("com.meridian.core"));
             boolean write = true;
             if (Build.VERSION.SDK_INT >= 23) write = Settings.System.canWrite(act);
             o.put("writeSettings", write);
@@ -232,6 +258,7 @@ public final class GamingPhone {
             if ("write".equals(w)) action = "android.settings.action.MANAGE_WRITE_SETTINGS";
             else if ("dnd".equals(w) || "notification".equals(w)) action = "android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS";
             else if ("overlay".equals(w)) action = "android.settings.action.MANAGE_OVERLAY_PERMISSION";
+            else if ("usage".equals(w)) action = Settings.ACTION_USAGE_ACCESS_SETTINGS;
             try {
                 Intent i = new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 if ("write".equals(w) || "overlay".equals(w)) i.setData(Uri.parse("package:" + act.getPackageName()));
@@ -329,15 +356,31 @@ public final class GamingPhone {
         final String k = kind;
         final long ms = Math.max(1000, Math.min(60000, n));
         final float limit = heat > 0 ? heat : 45f;
+        benchCancelRequested.set(false);
+        bench.abort.set(false);
+        bench.result = null;
+        bench.status = "starting:" + k;
         Thread worker = new Thread(() -> {
+            final AtomicBoolean finished = new AtomicBoolean(false);
+            Thread cancelWatch = new Thread(() -> {
+                while (!finished.get()) {
+                    if (benchCancelRequested.get()) bench.abort.set(true);
+                    try { Thread.sleep(25L); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                }
+            }, "bench-cancel-watch");
+            cancelWatch.setDaemon(true);
             try {
+                cancelWatch.start();
                 if (!stopped.get() && !Thread.currentThread().isInterrupted()) bench.run(k, ms, limit);
             } catch (Exception e) {
                 bench.abort.set(true);
                 bench.result = null;
-                bench.status = "aborted";
+                bench.status = "error";
                 android.util.Log.w("front.gaming", "the native benchmark worker did not finish normally", e);
             } finally {
+                finished.set(true);
+                cancelWatch.interrupt();
                 benchBusy.set(false);
                 if (benchWorker == Thread.currentThread()) benchWorker = null;
             }
@@ -354,6 +397,7 @@ public final class GamingPhone {
     }
 
     @JavascriptInterface public void benchNativeAbort() {
+        benchCancelRequested.set(true);
         bench.abort.set(true);
         bench.result = null;
         bench.status = "aborted";
