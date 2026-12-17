@@ -13,6 +13,7 @@ public final class VpnRoutePolicyTest {
         assertRange("192.168.0.0", "16");
         assertRange("169.254.0.0", "16");
         assertRange("224.0.0.0", "4");
+        assertRange("255.255.255.255", "32");
     }
 
     @Test public void excludesIpv6UlaLinkLocalMulticastAndLoopback() {
