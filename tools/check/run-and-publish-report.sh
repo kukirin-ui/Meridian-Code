@@ -17,6 +17,10 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "ERROR: run inside a
 cd "$ROOT" || exit 64
 SOURCE_BRANCH=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || printf 'detached')
 TESTED_SHA=$(git rev-parse HEAD 2>/dev/null) || exit 64
+START_STATUS=$(git status --porcelain 2>/dev/null || true)
+if [[ -n "$START_STATUS" ]]; then WORKTREE_STATE=dirty; else WORKTREE_STATE=clean; fi
+TRACKED_DIFF_SHA=$({ git diff --binary; git diff --cached --binary; } | sha256sum | awk '{print $1}')
+UNTRACKED_PATHS=$(git ls-files --others --exclude-standard | paste -sd ',' -)
 REMOTE_URL=$(git remote get-url origin 2>/dev/null || true)
 SLUG=$(printf '%s' "$SOURCE_BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//')
 [[ -n "$SLUG" ]] || SLUG=detached
@@ -47,6 +51,9 @@ trap cleanup EXIT
   echo "Remote: ${REMOTE_URL:-unconfigured}"
   echo "Source branch: $SOURCE_BRANCH"
   echo "Tested commit: $TESTED_SHA"
+  echo "Working tree at start: $WORKTREE_STATE"
+  echo "Tracked diff SHA256 (staged + unstaged): $TRACKED_DIFF_SHA"
+  echo "Untracked paths at start: ${UNTRACKED_PATHS:-none}"
   echo "Started UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "Environment:"
   echo "  OS: $(uname -a 2>/dev/null || echo unavailable)"
@@ -85,6 +92,8 @@ done
   echo "Report path: $REPORT_REL"
   echo "Tested commit: $TESTED_SHA"
   echo "Report branch: $REPORT_BRANCH"
+  echo "Source branch after tests: $(git symbolic-ref --quiet --short HEAD 2>/dev/null || printf 'detached')"
+  echo "HEAD after tests: $(git rev-parse HEAD 2>/dev/null || echo unavailable)"
 } >> "$REPORT"
 if [[ -z "$REMOTE_URL" ]]; then
   PUBLISH_REASON="No Git remote named origin is configured."
