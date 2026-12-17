@@ -214,10 +214,27 @@ Confirmed authority gap:
 
 Correction committed:
 - Raw Binder controls now require the Core UID; family apps receive a refusal and must use typed operations or the native one-shot confirmation dialog.
-- `Ops.kernel` now receives the verified caller package. Sysfs read/write/restore is limited to Core and Gaming; VM cache dropping is limited to Core and Parallel.
+- `Ops.kernel` now receives the verified caller package. Sysfs read/write/restore and VM cache dropping are limited to Core, Gaming and Parallel.
 - Added `ElevationPolicyTest` and caller-restriction cases in `OpsTest`.
 
 Validation: source and tests committed; no Binder/device integration test executed. Existing family manifests and the shared `CoreAsync` client were traced; no in-repository direct raw-method caller was found.
+
+### F-015 — Typed elevation operations and script catalog lacked caller scoping
+
+<badge>Fixed in `core/work`</badge>
+
+Confirmed authority gaps:
+- `Ops.command` knew the verified caller package but the `Scripts.command` fallback discarded it. Thus any family app holding the signature permission could invoke Gaming's isolate/recording/game/display scripts or Parallel's doctor/app-stop scripts.
+- `pm.install` and `logs.collect` were available to any family caller.
+- The initial F-014 sysfs/cache allowlist omitted Parallel even though its phone tuning page uses those operations.
+
+Correction committed:
+- `Scripts.command(op,args,caller)` now enforces a default-deny owner map: tuning is Gaming/Parallel; isolate, recording, app lifecycle, game, graphics and SurfaceFlinger scripts are Gaming; doctor, app-stop, package-install and log collection are Parallel; Core retains its owner authority. Read-only GPU info remains available to the family.
+- `pm.install` and `logs.collect` are Core/Parallel only.
+- Sysfs and VM cache controls are Core/Gaming/Parallel, matching the traced Gaming and Parallel phone-tuning callers.
+- Added OpsTest cases for cross-app denial and allowed owner paths.
+
+Validation: source and tests committed; no Gradle tests or Android Binder integration test executed.
 
 ## Remaining audit work
 
