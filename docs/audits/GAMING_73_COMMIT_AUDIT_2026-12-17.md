@@ -1,8 +1,8 @@
 # Meridian Gaming — 73-commit audit and end-to-end repair
 
-Date: 2026-12-17  
-Repository: kukirin-ui/Meridian-Code  
-Work branch: gaming/end-to-end-audit-20261217  
+Date: 2026-12-17
+Repository: kukirin-ui/Meridian-Code
+Work branch: gaming/end-to-end-audit-20261217
 Target: integration-audited
 
 ## Live repository baseline
