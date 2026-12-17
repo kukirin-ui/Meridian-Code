@@ -31,7 +31,8 @@ subprojects { p ->
     if (!new File(p.projectDir, 'src/main/java').isDirectory()) return
     apply plugin: 'java-library'
     repositories { mavenCentral() }
-    java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
+    // Use the installed JDK. The sources still compile with --release 11 below; requiring an exact JDK 17
+    // toolchain needlessly blocks offline Termux hosts that already run a newer compatible JDK (for example 21).
     tasks.withType(JavaCompile).configureEach { options.release = 11; options.compilerArgs += ['-Xlint:all', '-Werror'] }
     dependencies { testImplementation 'junit:junit:4.13.2' }
     def meta = new JsonSlurper().parse(new File(p.projectDir, 'station.json'))
