@@ -15,8 +15,8 @@ What this station must always and never do, and what checks each rule.
 
 ## Its own
 
-1. webGet reaches only Brave's search API and DuckDuckGo Lite over pinned HTTPS; each redirect must remain in the allowlist and response bodies are capped at 200,000 characters.  
-   Checked by: PageReaderTest.readsTextAsTheOldShell.
+1. webGet reaches Brave's search API and DuckDuckGo Lite, or the exact HTTPS origin the owner configured for SearXNG/custom search; every redirect must remain on the selected origin and response bodies are capped at 200,000 characters.  
+   Checked by: PageReaderTest.readsTextAsTheOldShell, including configured-origin and cross-origin redirect cases.
 2. A page is read only from a public HTTPS host; DNS results are pinned to the checked addresses, every redirect is revalidated, and private/shared/reserved addresses are refused.  
    Checked by: PageReaderTest.onlyPublicHosts, readsTextAsTheOldShell (including redirect checks), and PinnedHttpsTest.
 3. What the page gets is text: tags, scripts and styles out, at most 4,000 characters; the old words for every refusal.  
