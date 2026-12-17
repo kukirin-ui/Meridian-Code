@@ -4,6 +4,8 @@ const root = path.resolve(__dirname, "../../..");
 const read = p => fs.readFileSync(path.join(root, p), "utf8");
 const ok = (v, m) => { if (!v) { console.error("FAIL " + m); process.exitCode = 1; } };
 const data = read("bus/link/src/android/java/com/meridian/port/Data.java");
+const snapshot = read("bus/link/src/main/java/meridian/bus/link/VersionedSnapshot.java");
+const snapshotTest = read("bus/link/src/test/java/meridian/bus/link/VersionedSnapshotTest.java");
 const mirror = read("library/mirror/src/android/java/com/meridian/core/mirror/MirrorApi.java");
 const core = read("front/core/src/android/java/com/meridian/core/CoreActivity.java");
 const app = read("front/core/src/android/java/com/meridian/core/CoreApp.java");
@@ -35,12 +37,17 @@ ok(sectionMethod.includes('if ("pack".equals(name))') && sectionMethod.includes(
   sectionMethod.includes("mirrorPackLoadedVersion") && sectionMethod.includes("schedulePackSectionLocked"),
   "pack reads return the version-matched cache or an empty pending result, never serialize on the bridge thread");
 ok(cacheWorker.includes("MIRROR_SECTION.execute") && cacheWorker.includes('MirrorLayout.section(source, "pack")') &&
-  cacheWorker.includes("mirrorBuf != source") && cacheWorker.includes("mirrorPackExpectedVersion != version") &&
-  cacheWorker.includes("Thread.sleep(120L)"),
-  "background extraction checks mapping identity/version and retries a busy sequence lock");
-ok(fetchMethod.includes("mirrorPackJson = null") && fetchMethod.includes("mirrorPackExpectedVersion = -1") &&
-  fetchMethod.includes("mirrorPackLoadedVersion = -1"),
-  "a newly mapped shared-memory region invalidates the previous pack cache");
+  cacheWorker.includes("mirrorBuf == source") && cacheWorker.includes("mirrorPack.isExpected(version)") &&
+  cacheWorker.includes("synchronized (MIRROR_MEMORY)") && cacheWorker.includes("Thread.sleep(120L)") &&
+  !/synchronized \\(Data\\.class\\)[\\s\\S]{0,500}MirrorLayout\\.section\\(source, "pack"\\)/.test(cacheWorker),
+  "background extraction retries the sequence lock without holding the WebView bridge monitor");
+ok(fetchMethod.includes("synchronized (MIRROR_MEMORY)") && fetchMethod.includes("mirrorPack.invalidate()"),
+  "a remap waits for an active snapshot read and invalidates the previous version cache");
+ok(snapshot.includes("beginVersion") && snapshot.includes("beginLoad") && snapshot.includes("complete") &&
+  snapshot.includes("take") && snapshot.includes("invalidate") &&
+  snapshotTest.includes("staleWorkerCannotPublishOrClearANewerVersionsLoad") &&
+  snapshotTest.includes("concurrentVersionChangeCannotBeUndoneByOldWorker"),
+  "the pure-Java snapshot gate has JVM tests for one-shot delivery, retries, remap and stale-worker races");
 ok(bindingEndMethod.includes("meridian-mirror-ready") && cacheWorker.includes("meridian-pack-ready"),
   "mapping and pack-cache completion notify the knowledge reader without polling a huge section");
 ok(/"knowledge\.pack"\.equals\(m\)/.test(core) && /meridian-core-pack-state/.test(core) &&
