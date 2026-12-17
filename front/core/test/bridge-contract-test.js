@@ -123,7 +123,7 @@ const elevation = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevat
 assert(elevation.includes("new PairingSession(app, manager)") && /(?:session|active)\.pairWithCode\(code, 30_000L/.test(elevation), "Elevation must delegate wireless pairing to the existing session");
 const pairingSession = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/pair/PairingSession.java"), "utf8");
 assert(pairingSession.includes('code.matches("\\\\d{6}")') && pairingSession.includes("AdbMdns.SERVICE_TYPE_TLS_PAIRING"), "pairing must validate the six-digit code and discover the pairing service");
-assert(pairingSession.includes("discovery.start()") && pairingSession.includes("discovery.stop()") && pairingSession.includes("manager.pair(hostStr, port, code)"), "pairing must use mDNS discovery and the existing ADB pairing manager");
+assert(pairingSession.includes("discovery.start()") && pairingSession.includes("discovery.stop()") && pairingSession.includes("manager.pair(host, port, code, pairingEpoch)"), "pairing must use mDNS discovery and the existing epoch-guarded ADB pairing manager");
 const pairingAuth = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/io/github/muntashirakon/adb/PairingAuthCtx.java"), "utf8");
 assert(pairingAuth.includes("new Spake2Context") && pairingAuth.includes("mSpake2Ctx.destroy()") && pairingAuth.includes("Arrays.fill(mSecretKey"), "SPAKE2 context and derived secret are destroyed on normal pairing cleanup");
 const spake = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/crypto/Spake2Context.java"), "utf8");
