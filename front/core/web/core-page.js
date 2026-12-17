@@ -658,7 +658,15 @@
         return TW().row(p.title, mark, action);
       }).join(""), "");
       /* Core publishes progress and the final result through models.last. Keep polling only while a download is active. */
-      if (anyBusy && !auWatch) auWatch = W.setTimeout(function () { auWatch = 0; if (panel === "aurora") draw(); }, 1000);
+      if (anyBusy && !auWatch) auWatch = W.setTimeout(function () {
+        auWatch = 0;
+        /* Redrawing alone reuses the cached Aurora snapshot, so download progress never advances.
+           Request a fresh owner snapshot; its callback redraws the page with the newly published fraction. */
+        if (panel === "aurora" && !auroraStatePending) {
+          auroraStateAt = 0;
+          requestAuroraState();
+        }
+      }, 1000);
     }
     if (m && m.last) h += TW().pre(m.last);
     if (auNote) h += TW().pre(auNote);
