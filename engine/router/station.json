@@ -1,28 +1,28 @@
 {
-  "station": 1,
-  "area": "engine",
-  "id": "router",
-  "name": "Router",
-  "kind": "service",
-  "state": "built",
-  "purpose": "Picks the world for each job by the table, health and load; apps never pick a port.",
-  "after": [
-    "kernel/json",
-    "library/model-context",
-    "library/learn-gate",
-    "engine/speed-predictor",
-    "engine/fit",
-    "care/pulse"
-  ],
-  "web_after": [
-    "stop-port",
-    "front/chat-kit",
-    "kernel/page",
-    "lang/translate",
-    "library/tree-link"
-  ],
-  "runs": "on-demand",
-  "every_min": 0,
-  "repair": "",
-  "manual": "Core routes every model job to a model server that is up. If none answers, load a model in Chat."
+ "station": 1,
+ "area": "engine",
+ "id": "router",
+ "name": "Router",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Picks the world for each job by the table, health and load; apps never pick a port.",
+ "after": [
+  "kernel/json",
+  "library/model-context",
+  "library/learn-gate",
+  "engine/speed-predictor",
+  "engine/fit",
+  "care/pulse"
+ ],
+ "web_after": [
+  "stop-port",
+  "front/chat-kit",
+  "kernel/page",
+  "lang/translate",
+  "library/tree-link"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Core routes every model job to a model server that is up. If none answers, load a model in Chat."
 }
