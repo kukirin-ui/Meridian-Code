@@ -15,6 +15,7 @@ Core's hard-offline feature is an explicit, owner-initiated Android `VpnService`
 - It promotes itself to a foreground service with an ongoing notification. Android 14+ uses the `systemExempted` foreground-service type reserved for eligible VPN apps.
 - `CoreVpn.onRevoke()`, explicit stop and service destruction close the TUN descriptor and publish the observed inactive state.
 - `SettingsApi` stores only the service's observed state; the public `mind.suite` route cannot directly set `net.hard`.
+- The shared `MeridianNetState` / `MeridianOffline` page API treats `net.hard=true` as offline even when per-app and family master switches are on. Loopback and excluded local routes remain allowed; internet requests report the hard-offline reason before attempting a connection.
 - The service opts out of Android always-on mode. Meridian exposes explicit enable/disable controls in Core's Network panel instead.
 
 The tunnel drops routed traffic for the family app packages and Termux. Loopback remains outside the VPN. On Android 13+, `VpnRoutePolicy` excludes IPv4 private/link-local/multicast/limited-broadcast and IPv6 ULA/link-local/multicast/loopback ranges. Earlier Android versions do not provide the same `excludeRoute` API; Core warns about this limitation.
