@@ -5,7 +5,7 @@
  "name": "Link",
  "kind": "service",
  "state": "built",
- "purpose": "Shared family-app link to Core: typed ports, Work bridge, preferences, and one bounded asynchronous Elevation client.",
+ "purpose": "how the apps talk through Core: link.",
  "after": [
   "kernel/json",
   "bus/ports",
@@ -21,5 +21,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "One shared Core link owner for Chat, Gaming, Parallel and other family consumers: Work and data bridges, CoreLink, CoreAsync typed elevation calls and native confirmation. All async client lanes are bounded through BoundedCalls; consumers do not implement a second privileged runner."
+ "manual": "how the apps talk through Core: link."
 }
