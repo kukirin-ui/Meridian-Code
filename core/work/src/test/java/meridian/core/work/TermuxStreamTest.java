@@ -53,6 +53,16 @@ public class TermuxStreamTest {
         assertNull(TermuxStream.accept(new ByteArrayInputStream("not-the-token\npid 1\n".getBytes(StandardCharsets.UTF_8)), "abc"));
     }
 
+    @Test public void oversizedAuthenticationLineIsRejectedWithoutConsumingItAll() throws Exception {
+        byte[] bytes = new byte[1_000_000];
+        java.util.Arrays.fill(bytes, (byte) '\\r');
+        byte[] token = "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(token, 0, bytes, 0, token.length);
+        ByteArrayInputStream in = new ByteArrayInputStream(bytes);
+        assertNull(TermuxStream.accept(in, "0123456789abcdef0123456789abcdef"));
+        assertTrue("the token parser must reject an untrusted line before buffering it all", in.available() > 0);
+    }
+
     @Test public void longOutputKeepsItsEnd() {
         StringBuilder b = new StringBuilder(); for (int i = 0; i < 50000; i++) b.append('x'); b.append("END");
         String t = TermuxStream.tail(b);
