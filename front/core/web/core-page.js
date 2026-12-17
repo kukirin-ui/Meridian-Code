@@ -607,7 +607,17 @@
     })(0);
   }
   var auWatch = 0;
-  function au(op, args) { return call("aurora", { op: op, args: args || {} }); }
+  function au(op, args) {
+    var result = call("aurora", { op: op, args: args || {} });
+    /* Aurora actions change authoritative state. Invalidate the cached snapshot and repaint from Core's async state route;
+       otherwise the controls report success while the page continues showing the previous listening/power state. */
+    if (result && result.ok && ["power", "start", "stop", "wake", "bargein", "learning", "download", "approve"].indexOf(op) >= 0) {
+      auroraState = null;
+      auroraStateAt = 0;
+      requestAuroraState();
+    }
+    return result;
+  }
   function drawAurora() {
     if (!bridge()) return disconnected();
     var st = currentAuroraState();
