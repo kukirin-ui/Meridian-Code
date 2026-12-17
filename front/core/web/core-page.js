@@ -491,7 +491,12 @@
     }, 1000);
     if (!portsState || !portsState.ports) {
       requestPortsState();
-      return TW().empty("Checking model ports", portsStateError || "Core is checking the local model servers.");
+      /* Native start() is asynchronous, but the page test/mock bridge may answer synchronously.
+         If the callback populated portsState during this call, continue rendering instead of
+         letting this outer draw overwrite the callback's completed render with the empty state. */
+      if (!portsState || !portsState.ports) {
+        return TW().empty("Checking model ports", portsStateError || "Core is checking the local model servers.");
+      }
     }
     if (!portsStatePending && Date.now() - portsStateAt > 5000) requestPortsState();
     var s = portsState;
