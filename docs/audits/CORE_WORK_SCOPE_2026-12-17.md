@@ -10,7 +10,7 @@ Scripts branch: `core/scripts`
 
 The user clarified that no other agent is actively working in this repository. ChatGPT is the sole active engineering agent and integrator for this workstream. No prior assignment is treated as active ownership without current evidence.
 
-In scope: the complete Core app and every Core-owned capability required by its dependency closure, including:
+In scope: the complete Meridian repository and all five applications, including the complete Core app and every capability in its dependency closure. This explicitly includes Gaming, Health, Doctor/diagnostics, Mind, Pulse, Deck, Chat, Parallel, NullCloud, and all shared libraries and services. No subsystem is excluded by a historical agent assignment or former ownership boundary. Work still follows source ownership and requires tracing callers, contracts, dependencies, data flow, and downstream consumers before edits. The Core dependency closure includes:
 - `front/core`: Core application, composition root, Android bridge, manifest, WebView page and UI.
 - `core/*`: work, settings, secrets, ledger, constitution and reasoner.
 - `care/health`, `care/pulse`, health/doctor/diagnostics and maintenance capabilities actually declared in Core's station dependency closure.
