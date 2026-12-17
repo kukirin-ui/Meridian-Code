@@ -31,3 +31,8 @@ What this station must always and never do, and what checks each rule.
 
 - change.sh changes a port's preset by its port number (MODEL, CTX, THREADS, CORES, NGL, ARGS; never ROLE, PORT or BUILD) through set.sh and check.sh, keeps every version, and takes each change back (--undo step by step, --shipped to Meridian's own preset, itself undoable); a model that is not on the phone or a preset that would be wrong changes nothing. A llama.cpp port's MODEL is a .gguf, a LiteRT-LM port's a .litertlm (check.sh and Preset.java).  
   Checked by: node tools/check/test_stations.js engine/port-preset (changetest.js), PresetTest
+
+
+## Driver lifecycle
+
+Do not treat an empty Termux output or a completed-but-nonzero job as success. Parse the final \`exit N\`, preserve the old RADV library until the new archive has been validated, and reject unknown driver values rather than silently selecting System.

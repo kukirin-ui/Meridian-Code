@@ -11,7 +11,7 @@
    a port's build and driver through the port windows (data-pwpre, data-pwbld). */
 (function (W) {
   "use strict";
-  var D = document, L = { fp: "", g: "", flash: { k: "", at: 0 }, envT: 0, presMsg: "", parts: { run: true, build: true, drivers: true, guard: false, focus: false } };
+  var D = document, L = { fp: "", g: "", flash: { k: "", at: 0 }, envT: 0, envMsg: "", presMsg: "", parts: { run: true, build: true, drivers: true, guard: false, focus: false } };
   function e(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function TP() { return W.TweaksPro; }
   function MP() { return W.MeridianPorts; }
@@ -188,7 +188,8 @@
       + '<div class="tw-seg two"><button type="button" class="' + (s.driver === "radv" ? "" : "on") + '" data-pwbld="' + p + '|system">Android\'s</button><button type="button" class="' + (s.driver === "radv" ? "on" : "") + '" data-pwbld="' + p + '|radv">RADV</button></div>'
       + '<p class="tw-note">RADV runs on this port only, from Download/radv-xclipse.zip; the other ports keep theirs.</p>'
       + opt("drv", "Driver for all ports", "Turnip and the wrapper are for Adreno GPUs.", sel('data-twdrv="1"', b.driver === "radv" ? "system" : b.driver, T.drivers.filter(function (d) { return d[0] !== "radv"; }).map(function (d) { return [d[0], { system: "Android's", turnip: "Turnip", wrapper: "Mesa wrapper" }[d[0]] || d[1]]; })));
-    h += title("Read at every start", b.envDirty ? "writing…" : "all ports");
+    h += title("Read at every start", b.envDirty ? "not applied" : "all ports");
+    if (L.envMsg) h += '<p class="tw-note bad">' + e(L.envMsg) + '</p>';
     T.runEnv.forEach(function (x) {
       var w = ENV[x.k] || [x.t, x.d], v = b.env[x.k] || "", bin = String(x.rx) === String(/^[01]$/);
       h += opt("env." + x.k, w[0], w[1], bin ? tg('data-twenv="' + x.k + '"', v === "1") : inp('data-twenv="' + x.k + '"', v, "auto", false, "numeric"), "env." + x.k);
@@ -240,7 +241,15 @@
     L.envT = setTimeout(function () {
       var T = TP(), b = T.cfg(); if (typeof termuxFree === "function" && !termuxFree()) { envSoon(); return; }
       try { if (MeridianPage.need("shell.watch")) MeridianPage.need("shell.watch").quiet(); } catch (x) { }
-      termuxRun(T.envScript(b), 120).then(function () { b.envDirty = false; saveX(); if (xsheet === "phone" && seg() === "drivers") paint(); });
+      termuxRun(T.envScript(b), 120).then(function (r) {
+        var ok = T.envApplied && T.envApplied(r);
+        b.envDirty = !ok;
+        L.envMsg = ok ? "" : "Could not apply the runtime settings; they remain marked as changed. " + String(r && r.out || "Termux did not answer.").trim();
+        saveX(); if (xsheet === "phone" && seg() === "drivers") paint();
+      }, function (err) {
+        b.envDirty = true; L.envMsg = "Could not apply the runtime settings: " + String(err || "Termux failed");
+        saveX(); if (xsheet === "phone" && seg() === "drivers") paint();
+      });
     }, 1500);
   }
   function on(ev, sel2, fn) { D.addEventListener(ev, function (x) { var t = x.target && x.target.closest && x.target.closest(sel2); if (t && t.closest(".tw-page,.tw-fp")) fn(t, x); }, true); }
