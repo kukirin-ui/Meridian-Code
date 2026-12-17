@@ -64,6 +64,7 @@ public class CoreActivity extends Activity {
     private final ExecutorService portState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-port-state"); t.setDaemon(true); return t; });
     /* Mind statistics and playbook listings perform several SQLite reads; never hold the WebView bridge while they run. */
     private final ExecutorService knowledgeState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-knowledge-state"); t.setDaemon(true); return t; });
+    private final ExecutorService packState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-pack-state"); t.setDaemon(true); return t; });
     /* Aurora state may open the local Rust learner and inspect voice/model state; keep it off the WebView bridge. */
     private final ExecutorService auroraState = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-core-aurora-state"); t.setDaemon(true); return t; });
     /* Roster checks several family app packages and reads/writes shared records plus ledger transitions. */
@@ -143,6 +144,7 @@ public class CoreActivity extends Activity {
         setupState.shutdownNow();
         portState.shutdownNow();
         knowledgeState.shutdownNow();
+        packState.shutdownNow();
         auroraState.shutdownNow();
         rosterState.shutdownNow();
         if (notice != null) notice.close();
@@ -302,7 +304,7 @@ public class CoreActivity extends Activity {
                     return o.toString();
                 }
                 /* the one pack every app reads (library/pack). The page's browser is meridian-knowledge.js, the same one Chat uses. */
-                case "knowledge.pack": return meridian.library.pack.Pack.text();
+                case "knowledge.pack": return MirrorApi.section("pack");
                 /* the engineering playbooks Parallel keeps in the Mind (kind skill, pb-), and the owner's check: Parallel runs the drills */
                 case "playbooks.state": {
                     org.json.JSONArray arr = new org.json.JSONArray();
@@ -364,6 +366,7 @@ public class CoreActivity extends Activity {
                 else if ("ports.state".equals(method)) portState.execute(job);
                 else if ("health.state".equals(method)) healthState.execute(job);
                 else if ("elev.state".equals(method)) elevationState.execute(job);
+                else if ("knowledge.pack".equals(method)) packState.execute(job);
                 else if ("knowledge.state".equals(method) || "playbooks.state".equals(method)) knowledgeState.execute(job);
                 else if ("aurora.state".equals(method)) auroraState.execute(job);
                 else if ("roster".equals(method)) rosterState.execute(job);

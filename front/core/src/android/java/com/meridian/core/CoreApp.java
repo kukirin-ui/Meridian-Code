@@ -174,6 +174,7 @@ public final class CoreApp extends Application {
         });
         MirrorApi.text("care", () -> Caretaker.last(app));
         MirrorApi.text("pack", Pack::text);
+        MirrorApi.queue();
     }
 
     /** true once Core's screen has drawn (CoreActivity) */

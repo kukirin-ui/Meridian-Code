@@ -87,10 +87,10 @@
     try { return JSON.parse(MeridianCore.call(method, JSON.stringify(args || {})) || "null"); }
     catch (e) { return { ok: false, why: String(e.message || e) }; }
   }
-  function start(method, args, done) {
+  function start(method, args, done, raw) {
     if (!W.MeridianCore || typeof MeridianCore.start !== "function") { done({ ok: false, why: "not connected" }); return; }
     var name = "meridianCoreCb" + (++cbN);
-    W[name] = function (json) { try { delete W[name]; } catch (e) {} var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
+    W[name] = function (json) { try { delete W[name]; } catch (e) {} if (raw) { done(typeof json === "string" ? json : ""); return; } var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
     MeridianCore.start(method, JSON.stringify(args || {}), name);
   }
 
@@ -1368,17 +1368,53 @@
   /* the theme module publishes through MeridianData.pub; on Core's page that is Core's own bridge, for prm.theme only */
   function dataShim() {
     if (W.MeridianData || !bridge()) return;
-    /* the pack browser (meridian-knowledge.js) reads the mirror. On Core's own page the bridge is MeridianCore, and the
-       pack is the one library/pack already serves. This is that read, not a second pack. */
+    var packMirrorText = "", packMirrorPending = false, packMirrorVersion = -1, packMirrorLoadedVersion = -1, packMirrorRetryAt = 0, packIndexRetry = 0;
+    function requestPackMirror() {
+      if (packMirrorPending || packMirrorVersion < 0 || packMirrorLoadedVersion === packMirrorVersion || Date.now() < packMirrorRetryAt) return;
+      packMirrorPending = true;
+      start("knowledge.pack", {}, function (raw) {
+        packMirrorPending = false;
+        if (typeof raw === "string" && raw.length > 0) {
+          packMirrorText = raw;
+          packMirrorLoadedVersion = packMirrorVersion;
+          packMirrorRetryAt = 0;
+          try { W.dispatchEvent(new Event("meridian-pack-ready")); } catch (e) {}
+        } else {
+          packMirrorRetryAt = Date.now() + 500;
+          setTimeout(requestPackMirror, 500);
+        }
+      }, true);
+    }
+    function mirrorIndex() {
+      var index = "";
+      try { index = MeridianCore.call("mirror.index", "{}") || ""; } catch (e) {}
+      if (!index) {
+        if (!packIndexRetry) packIndexRetry = setTimeout(function () { packIndexRetry = 0; mirrorIndex(); }, 500);
+        return "";
+      }
+      try {
+        var o = JSON.parse(index), v = o && o.sections ? Number(o.sections.pack) : -1;
+        if (v >= 0 && v !== packMirrorVersion) {
+          packMirrorVersion = v;
+          packMirrorText = "";
+          packMirrorLoadedVersion = -1;
+          packMirrorRetryAt = 0;
+        }
+        requestPackMirror();
+      } catch (e2) {}
+      return index;
+    }
     W.MeridianData = {
       pub: function (port, json) { return MeridianCore.call("data.pub", JSON.stringify({ port: port, v: json })); },
-      mirrorIndex: function () { return JSON.stringify({ sections: { pack: 1 } }); },
+      mirrorIndex: mirrorIndex,
       mirrorSection: function (name) {
         if (name !== "pack") return "";
-        try { var o = JSON.parse(MeridianCore.call("knowledge.pack", "{}") || "null"); return o && o.cards ? JSON.stringify(o) : ""; }
-        catch (e) { return ""; }
+        if (packMirrorText) { var value = packMirrorText; packMirrorText = ""; return value; }
+        requestPackMirror();
+        return "";
       }
     };
+    mirrorIndex();
   }
   function boot() {
     dataShim();
