@@ -5,6 +5,7 @@ const path = require("path");
 const assert = require("assert");
 const src = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/shell/CoreAsync.java"), "utf8");
 
+assert(src.includes("import meridian.bus.link.BoundedCalls;"), "CoreAsync reuses the shared queue owner");
 assert(src.includes('BoundedCalls.lane("MeridianCoreAsync-run", 1, 1, 16)'), "normal Core operations use one bounded worker and finite queue");
 assert(src.includes('BoundedCalls.lane("MeridianCoreAsync-live", 1, 1, 4)'), "live reads have a separate bounded lane");
 assert(src.includes('BoundedCalls.lane("MeridianCoreAsync-state", 1, 1, 1)'), "state refresh has its own single-slot lane");
