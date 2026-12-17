@@ -51,8 +51,8 @@ public final class TermuxStream {
         while (true) {
             int ch = r.read();
             if (ch < 0 || ++consumed > token.length() + 2) return null;
-            if (ch == '\\n') return pos == token.length() ? r : null;
-            if (ch == '\\r') continue;
+            if (ch == '\n') return pos == token.length() ? r : null;
+            if (ch == '\r') continue;
             if (pos >= token.length() || token.charAt(pos++) != ch) return null;
         }
     }
