@@ -9,6 +9,7 @@ const chat = read("front/chat/src/android/java/meridian/front/chat/ChatShell.jav
 const fetch = read("fetch/fetch-page/web/chat-fetch-fetch-page.js");
 const agent = read("agent/turn/web/chat-agent-turn.js");
 const chatFront = read("front/chat/web/chat-front-chat.js");
+const phonePage = read("front/chat/web/phone-page.js");
 let failed = 0;
 function check(ok, name) { console.log((ok ? "ok   " : "FAIL ") + name); if (!ok) failed++; }
 check(/implements AutoCloseable/.test(page) && /AtomicBoolean closed/.test(page) && /void close\(\)\s*\{\s*closed\.set\(true\)/.test(page),
@@ -44,6 +45,10 @@ check(/await webBlock\(q, noCard/.test(agent),
   "Agent context waits for web research before building model context");
 check(/cancelPageFetches\(\)/.test(chatFront),
   "Chat Stop cancels active research fetches");
+check(!/\\bpickSend\\b/.test(phonePage),
+  "Phone page has no dangling reference to the removed pickSend state");
+check(/function page\(\)[\s\S]*?MeridianTW\.nav\(SECS, s, "data-pgsec", "Tweaks"\)/.test(phonePage),
+  "Phone page always renders the normal Tweaks navigation after model-picker state removal");
 check(/fetchGeneration\+\+/.test(fetch) && /generation !== fetchGeneration/.test(fetch),
   "cancelled research cannot fall through to another search engine or page read");
 check(/!userStop && \(webWanted\(text\) \|\| autoWeb\)/.test(agent) && /if \(!userStop\) \{\s*const q = webKeywords/.test(agent),
