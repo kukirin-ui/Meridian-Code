@@ -17,6 +17,7 @@ public class OpsTest {
     static final String APP = "com.meridian.gaming";
 
     static String run(String op, String... a) { return Ops.command(op, a, APP, SAME); }
+    static Ops.Answer kernel(String op, String[] args, FakeKernel k, Kept o) throws java.io.IOException { return Ops.kernel(op, args, APP, k, o); }
 
     /** the helper's typed requests, on a map of files */
     static final class FakeKernel implements Ops.Kernel {
@@ -50,6 +51,21 @@ public class OpsTest {
         assertThrows(Ops.Rejected.class, () -> run("logs.collect", "; reboot"));
     }
 
+    @Test public void sysfsAccessIsRestrictedToCoreAndGaming() throws Exception {
+        FakeKernel k = new FakeKernel(); Kept o = new Kept();
+        k.files.put("/sys/a", "1");
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.read", new String[] { "/sys/a" }, "com.meridian.chat", k, o));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.write", new String[] { "/sys/a", "2" }, Ops.PARALLEL, k, o));
+        assertEquals("0=1\\n", Ops.kernel("sysfs.read", new String[] { "/sys/a" }, Ops.GAMING, k, o).out);
+        assertEquals("0=1\\n", Ops.kernel("sysfs.read", new String[] { "/sys/a" }, Ops.CORE, k, o).out);
+    }
+
+    @Test public void dropCachesIsRestrictedToCoreAndParallel() throws Exception {
+        FakeKernel k = new FakeKernel(); Kept o = new Kept();
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("vm.dropCaches", new String[0], Ops.GAMING, k, o));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("vm.dropCaches", new String[0], "com.meridian.chat", k, o));
+    }
+
     @Test public void sysfsIsNeverACommand() {
         for (String op : new String[] { "sysfs.read", "sysfs.write", "sysfs.restore" }) {
             assertTrue(Ops.typed(op));
@@ -61,7 +77,7 @@ public class OpsTest {
     @Test public void pathsOutsideSysAndProcSysNeverReachTheHelper() throws Exception {
         FakeKernel k = new FakeKernel();
         for (String bad : new String[] { "/data/system/x", "/sys/", "/proc/1/mem", "/proc/sysrq-trigger", "sys/kernel/x", "relative" }) {
-            assertThrows(bad, Ops.Rejected.class, () -> Ops.kernel("sysfs.read", new String[] { bad }, k, new Kept()));
+            assertThrows(bad, Ops.Rejected.class, () -> kernel("sysfs.read", new String[] { bad }, k, new Kept()));
             assertThrows(bad, Ops.Rejected.class, () -> Ops.kernel("sysfs.write", new String[] { bad, "1" }, k, new Kept()));
         }
         assertTrue(k.calls.isEmpty());
@@ -152,12 +168,12 @@ public class OpsTest {
 
     @Test public void dropCachesWritesThreeOnlyAndSaysWhenRefused() throws Exception {
         FakeKernel k = new FakeKernel(); Kept o = new Kept();
-        assertEquals("MERIDIAN_REFUSED /proc/sys/vm/drop_caches\n", Ops.kernel("vm.dropCaches", new String[0], k, o).out);
+        assertEquals("MERIDIAN_REFUSED /proc/sys/vm/drop_caches\n", Ops.kernel("vm.dropCaches", new String[0], Ops.PARALLEL, k, o).out);
         k.files.put("/proc/sys/vm/drop_caches", "");
         assertEquals("NOW=done\n", Ops.kernel("vm.dropCaches", new String[0], k, o).out);
         assertEquals(List.of("write /proc/sys/vm/drop_caches 3", "write /proc/sys/vm/drop_caches 3"), k.calls);
         assertTrue(o.paths().isEmpty());
-        assertThrows(Ops.Rejected.class, () -> Ops.kernel("vm.dropCaches", new String[] { "1" }, k, o));
+        assertThrows(Ops.Rejected.class, () -> Ops.kernel("vm.dropCaches", new String[] { "1" }, Ops.PARALLEL, k, o));
     }
 
     @Test public void installsOnlyApksFromTheAllowedFoldersAsTheCaller() {
