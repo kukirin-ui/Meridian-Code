@@ -56,7 +56,7 @@ public final class Ops {
     static final Pattern PACKAGE = Pattern.compile("[a-zA-Z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+");
     static final int MAX_READS = 32;
     static final String PARALLEL = "com.meridian.parallel";
-    static final String GAMING = "com.meridian.gaming";
+    static final String GAMING = "com.meridian.shell.gaming";
     static final String CORE = "com.meridian.core";
     static final String VM_GRANT = "pm grant com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE && pm grant com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE && echo NOW=granted || { pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE >/dev/null 2>&1; pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE >/dev/null 2>&1; echo NOW=failed; exit 1; }";
     static final String VM_REVOKE = "r1=0; r2=0; pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE || r1=$?; pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE || r2=$?; if [ \"$r1\" -eq 0 ] && [ \"$r2\" -eq 0 ]; then echo NOW=revoked; else echo NOW=failed; exit 1; fi";
