@@ -49,6 +49,7 @@ ok(/function restoreNav\(s\) \{[\s\S]*?paintTlm\(\);/.test(gamingPage), "Gaming 
 ok(!/setInterval\(paintTlm/.test(gamingPage), "Gaming does not poll just to detect screen navigation");
 const gamingHelper = R("front/gaming/web/gaming-helper.js");
 ok(/var active = !D\.hidden && !!D\.getElementById\("gh"\) && GH\.sub === "home"/.test(gamingHelper), "Smart gaming subscribes only while its live home panel is visible");
+ok(/document\.addEventListener\("visibilitychange", function \(\) \{ if \(D\.hidden\) releaseTelemetry\(\); else if \(D\.getElementById\("gh"\)\) bind\(\); \}\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
 ok(/function releaseTelemetry\(\)[\s\S]*?G4\.tele\.unsub\(painting\)/.test(gamingHelper) && /unbind: releaseTelemetry/.test(gamingHelper), "leaving Smart gaming releases its telemetry subscription immediately");
 ok(/function paint\(\)[\s\S]*?syncTelemetry\(\)/.test(gamingHelper), "Smart gaming re-evaluates telemetry ownership after its own navigation");
 ok(/T\.unsub = function \(f\)[\s\S]*?if \(!T\.subs\.length\) T\.stop\(\)/.test(gamingPage), "the last Gaming telemetry subscriber stops the reader immediately");
