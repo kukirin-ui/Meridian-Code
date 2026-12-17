@@ -33,9 +33,9 @@ ok(data.includes("MIRROR_SECTION.execute") && data.includes("meridian-mirror-sec
   "large pack section extraction has a dedicated daemon worker");
 ok(/mirrorPackExpectedVersion = version/.test(data) && /schedulePackSectionLocked\(version, web\)/.test(data),
   "mirror index detects pack-version changes and schedules background extraction");
-ok(sectionMethod.includes('if ("pack".equals(name))') && sectionMethod.includes("mirrorPackJson") &&
-  sectionMethod.includes("mirrorPackLoadedVersion") && sectionMethod.includes("schedulePackSectionLocked"),
-  "pack reads return the version-matched cache or an empty pending result, never serialize on the bridge thread");
+ok(sectionMethod.includes('if ("pack".equals(name))') && sectionMethod.includes("mirrorPack.take(expected)") &&
+  sectionMethod.includes("mirrorPack.expectedVersion()") && sectionMethod.includes("schedulePackSectionLocked"),
+  "pack reads consume only a version-matched cached result or return an empty pending result");
 ok(cacheWorker.includes("MIRROR_SECTION.execute") && cacheWorker.includes('MirrorLayout.section(source, "pack")') &&
   cacheWorker.includes("mirrorBuf == source") && cacheWorker.includes("mirrorPack.isExpected(version)") &&
   cacheWorker.includes("synchronized (MIRROR_MEMORY)") && cacheWorker.includes("Thread.sleep(120L)") &&
