@@ -131,7 +131,7 @@ assert(spake.includes('System.loadLibrary("meridian_spake2")') && spake.includes
 const nativeSpake = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/cpp/spake2_jni.cpp"), "utf8");
 assert(nativeSpake.includes("SPAKE2_generate_msg") && nativeSpake.includes("SPAKE2_process_msg") && nativeSpake.includes("OPENSSL_cleanse(key"), "native SPAKE2 must use BoringSSL and cleanse the derived key buffer");
 const pairingConnection = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/io/github/muntashirakon/adb/PairingConnectionCtx.java"), "utf8");
-assert(pairingConnection.includes("mPairingAuthCtx.close()"), "ADB pairing connection must close the SPAKE2 context on connection cleanup");
+assert(pairingConnection.includes("auth = mPairingAuthCtx; mPairingAuthCtx = null;") && pairingConnection.includes("if (auth != null) auth.destroy();"), "ADB pairing connection must detach and destroy the SPAKE2 auth context on connection cleanup");
 
 
 /* Every literal page call/start must have a native route; every start target must be classified long-running. */
