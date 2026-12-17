@@ -121,7 +121,7 @@ a.run(`window.MeridianPhone = { probe: function () { return JSON.stringify({ mem
   window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 0; probeCache = {};`);
 let heatSnap = J("benchProbeSnap()");
 ok(heatSnap.temp === 76, "standalone thermal zones read the existing c field and select the hottest zone", JSON.stringify(heatSnap));
-a.run(`window.MeridianTelemetry.fresh = function () { return { probe: { memTotal: 8e9, zones: [{ n: "cpu", t: 81, type: 0 }, { n: "gpu", t: 43, type: 1 }] } }; probeAt = 0; probeCache = {};`);
+a.run(`window.MeridianTelemetry.fresh = function () { return { probe: { memTotal: 8e9, zones: [{ n: "cpu", t: 81, type: 0 }, { n: "gpu", t: 43, type: 1 }] } }; }; probeAt = 0; probeCache = {};`);
 heatSnap = J("benchProbeSnap()");
 ok(heatSnap.temp === 81, "Core thermal zones read the t field and select the hottest zone", JSON.stringify(heatSnap));
 
