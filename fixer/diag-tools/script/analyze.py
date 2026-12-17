@@ -1175,7 +1175,7 @@ def run_js(ctx):
             # by the installed CLI instead of silently losing diagnostics
             # when Termux has the older packaged release.
             version = run_cmd([eslint, "--version"], proj.folder, 10, ctx.env)
-            match = re.search(r"\\bv?(\\d+)\\.", version["out"] + version["err"])
+            match = re.search(r"\bv?(\d+)\.", version["out"] + version["err"])
             no_config_flag = "--no-eslintrc"
             if version["status"] == "ok" and version["rc"] == 0 and match:
                 if int(match.group(1)) >= 9:
