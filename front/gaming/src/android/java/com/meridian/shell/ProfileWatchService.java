@@ -53,6 +53,16 @@ public final class ProfileWatchService extends Service {
     private static final int EVENT_DEVICE_SHUTDOWN = 26;
     private static final Pattern PKG = Pattern.compile("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$");
 
+    /** True while the original owner settings still need a successful restore. */
+    public static boolean pendingRestore(Context context) {
+        try {
+            android.content.SharedPreferences p = context.getSharedPreferences(PREFS, 0);
+            /* The owner snapshot is expected to exist while a profile is active. It is pending
+               restoration only after Watch has been turned off and before restore() clears it. */
+            return !p.getBoolean(KEY_WATCH, false) && p.getString(KEY_PREV, "").length() > 0;
+        } catch (RuntimeException e) { return true; }
+    }
+
     private HandlerThread watcherThread;
     private Handler handler;
     private final UsageForegroundState foregroundState = new UsageForegroundState();
@@ -67,6 +77,25 @@ public final class ProfileWatchService extends Service {
     };
     private Context store;
     private String current = "";
+    private final Runnable restorePending = new Runnable() {
+        @Override public void run() {
+            if (prefs().getBoolean(KEY_WATCH, false)) {
+                handler.removeCallbacks(this);
+                handler.post(poll);
+                return;
+            }
+            if (!restore()) {
+                startForeground(NOTE_ID, notification("Profile restore pending: grant the required Android access"));
+                handler.postDelayed(this, POLL_MS);
+                return;
+            }
+            try { startService(bubble(ACTION_BUBBLE_HIDE)); }
+            catch (RuntimeException e) { android.util.Log.w("front.gaming", "the game bubble could not be hidden", e); }
+            stopForeground(true);
+            stopSelf();
+        }
+    };
+
 
     @Override public IBinder onBind(Intent intent) {
         return null;
@@ -91,27 +120,35 @@ public final class ProfileWatchService extends Service {
     }
 
     @Override public void onDestroy() {
-        if (handler != null) handler.removeCallbacks(poll);
+        if (handler != null) {
+            handler.removeCallbacks(poll);
+            handler.removeCallbacks(restorePending);
+        }
         if (watcherThread != null) watcherThread.quitSafely();
         super.onDestroy();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        /* A sticky restart after Stop must finish restoring the owner's settings, not silently
+           turn profile watching back on. The saved snapshot is the durable retry signal. */
+        if (intent == null && !prefs().getBoolean(KEY_WATCH, false)) {
+            startForeground(NOTE_ID, notification("Restoring game settings"));
+            handler.removeCallbacks(poll);
+            handler.removeCallbacks(restorePending);
+            handler.post(restorePending);
+            return START_STICKY;
+        }
         String action = intent == null ? ACTION_WATCH_START : intent.getAction();
         if (ACTION_WATCH_STOP.equals(action)) {
             prefs().edit().putBoolean(KEY_WATCH, false).apply();
             handler.removeCallbacks(poll);
-            handler.post(() -> {
-                if (!restore()) post("Profile restore pending: required access is unavailable");
-                try { startService(bubble(ACTION_BUBBLE_HIDE)); }
-                catch (RuntimeException e) { android.util.Log.w("front.gaming", "the game bubble could not be hidden", e); }
-                stopForeground(true);
-                stopSelf(startId);
-            });
-            return START_NOT_STICKY;
+            handler.removeCallbacks(restorePending);
+            handler.post(restorePending);
+            return START_STICKY;
         }
         prefs().edit().putBoolean(KEY_WATCH, true).apply();
         startForeground(NOTE_ID, notification("Watching for game profiles"));
+        handler.removeCallbacks(restorePending);
         handler.removeCallbacks(poll);
         handler.post(poll);
         return START_STICKY;
@@ -343,7 +380,8 @@ public final class ProfileWatchService extends Service {
     private Notification notification(String text) {
         Intent open = new Intent();
         open.setClassName(this, "com.meridian.shell.MainActivity");
-        PendingIntent pi = PendingIntent.getActivity(this, 0, open, 0x4000000);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, open,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL)
                 .setContentTitle("Meridian Gaming")
                 .setContentText(text)
