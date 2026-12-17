@@ -49,7 +49,12 @@ public final class GamePostureTest {
         assertArrayEquals(new int[] { 8081, 8082 }, g.pausePorts());
         g.models = "full"; assertArrayEquals(new int[] { 8080, 8081, 8082 }, g.pausePorts());
         g.models = "keep"; assertEquals("", g.termuxEnter());
-        assertTrue(GamePosture.termuxLeave().contains("kill -CONT $p"));
+        String leave = GamePosture.termuxLeave();
+        assertTrue(leave.contains("kill -CONT"));
+        assertTrue(leave.contains("llama-server|litert-server")); // both supported server binaries are resumed
+        assertTrue(leave.contains("liveport")); // a reused PID on another model port is never modified
+        assertTrue(leave.contains("if [ \"$failed\" -eq 0 ]; then rm -f"));
+        assertTrue(leave.contains("exit 1")); // failed restoration keeps posture.prev for a later retry
 
         /* paused: waits past the 10-minute limit; only cancel or deny end it */
         assertEquals(Router.Step.WAIT, Router.next(true, true, false, false, false, Router.MAX_WAIT_MS * 6));

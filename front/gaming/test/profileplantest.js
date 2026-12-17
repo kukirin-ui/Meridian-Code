@@ -29,4 +29,17 @@ ok(/saveOutput\.getAndSet\(null\)/.test(phone) && /savePending\.compareAndSet\(f
 const gamingWeb = R("front/gaming/web/index.html");
 ok(/askOp\('Confirm Isolate'[\s\S]*gameOp\('iso\.run'/.test(gamingWeb), "Isolate requires explicit confirmation before Core force-stop operations");
 ok(/force-stop other running apps[\s\S]*may lose unsaved work/.test(gamingWeb), "Isolate confirmation explains the impact on other running apps");
+
+/* Permission preflight: do not partially apply a profile when one requested setting is unavailable. */
+ok(/Preflight every requested permission[\s\S]*?if \(!plan\.isEmpty\(\) && !Settings\.System\.canWrite\(store\)\) return false;[\s\S]*?if \(prof\.optBoolean\("dnd", false\) && \(nm == null \|\| !nm\.isNotificationPolicyAccessGranted\(\)\)\) return false;[\s\S]*?if \(!plan\.isEmpty\(\)\) \{[\s\S]*?prev\.put\("displaySet", true\);/.test(own),
+  "profile settings and Do Not Disturb permissions are checked before any setting is changed");
+
+ok(/function gpCore\(\) \{ return !!\(window\.MeridianWork && window\.MeridianData && window\.MeridianBus\)/.test(R("front/gaming/web/index.html")),
+  "Core owns shared game profiles only when its typed bus is available");
+ok(/corePendingRestore = !coreWatch && !!coreGame/.test(R("front/gaming/web/index.html")) &&
+   /status\.pendingRestore \|\| status\.corePendingRestore/.test(R("front/gaming/web/index.html")),
+  "Gaming surfaces a Core restore-pending state and refuses to start an overlapping watcher");
+ok(/gpSave\(list\) === false[\s\S]*?game was not launched/.test(R("front/gaming/web/gaming-helper.js")) &&
+   /!W\.gpWatchSet\(true\)[\s\S]*?game was not launched/.test(R("front/gaming/web/gaming-helper.js")),
+  "Smart Gaming launches a game only after profile persistence and watcher startup succeed");
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

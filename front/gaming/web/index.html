@@ -1370,14 +1370,18 @@ function homePage() {
   html += gaugeHtml("NET", dial.pct, t("network"), dial.text);
   html += '</div>';
   html += '<div class="healthpill' + (bad ? " bad" : "") + '" id="healthtext">' + (bad ? t("systemStrained") : t("systemOptimal")) + '</div>';
-  const gauges = [gaugeHtml("CPU", cpu == null ? "—" : cpu, t("cpu"))];
-  if (gpuN != null) gauges.push(gaugeHtml("GPU", gpuN, t("gpu")));
-  if (memPctN != null) gauges.push(gaugeHtml("MEM", memPctN, t("ram")));
-  if (s.battery >= 0) gauges.push(gaugeHtml("BAT", s.battery, t("battery")));
+  /* Keep placeholders mounted so a field can become live without navigating away and back. */
+  const gauges = [
+    gaugeHtml("CPU", cpu == null ? "—" : cpu, t("cpu")),
+    gaugeHtml("GPU", gpuN == null ? "—" : gpuN, t("gpu")),
+    gaugeHtml("MEM", memPctN == null ? "—" : memPctN, t("ram")),
+    gaugeHtml("BAT", s.battery >= 0 ? s.battery : "—", t("battery"))
+  ];
   html += '<div class="gaugerow" style="grid-template-columns:repeat(' + gauges.length + ',minmax(0,1fr))">' + gauges.join("") + '</div></article>';
-  const leads = [];
-  if (s.tempKnown) leads.push('<div>' + gi("HEAT") + '<p><b data-k="LeadHeat">' + Number(s.temp || 0).toFixed(1) + '°</b><span>' + esc(t("heat")) + '</span></p></div>');
-  if (s.voltage) leads.push('<div>' + gi("VOLT") + '<p><b data-k="LeadVolt">' + Number(s.voltage).toFixed(2) + ' V</b><span>' + esc(t("voltage")) + '</span></p></div>');
+  const leads = [
+    '<div>' + gi("HEAT") + '<p><b data-k="LeadHeat">' + (s.tempKnown ? Number(s.temp || 0).toFixed(1) + '°' : '—') + '</b><span>' + esc(t("heat")) + '</span></p></div>',
+    '<div>' + gi("VOLT") + '<p><b data-k="LeadVolt">' + (s.voltage ? Number(s.voltage).toFixed(2) + ' V' : '—') + '</b><span>' + esc(t("voltage")) + '</span></p></div>'
+  ];
   leads.push('<div>' + gi("LAYERS") + '<p><b data-k="LeadRAM">' + esc(gb(p.memFree)) + '</b><span>' + esc(t("ramFree")) + '</span></p></div>');
   html += '<div class="leads" style="grid-template-columns:repeat(' + leads.length + ',minmax(0,1fr))">' + leads.join("") + '</div>';
   const v = virtPool(p);
@@ -1402,14 +1406,19 @@ const hist = [];
 const ghist = [];
 let held = false;
 function pushCpu(p) {
-  const cores = p.coresLive || [];
+  const cores = Array.isArray(p.coresLive) ? p.coresLive : [];
   let sum = 0, n = 0;
-  cores.forEach(function (c) { if (c.mhz) { sum += Number(c.mhz) || 0; n++; } });
-  hist.push(n ? Math.round(sum / n) : 0);
+  cores.forEach(function (c) { const mhz = Number(c && c.mhz); if (Number.isFinite(mhz) && mhz > 0) { sum += mhz; n++; } });
+  /* Unknown clocks are not zero-clock samples. Keep the last measured history intact. */
+  if (!n) return;
+  hist.push(Math.round(sum / n));
   if (hist.length > 32) hist.shift();
 }
 function pushGpu(p) {
-  ghist.push(p.gpuLoad >= 0 ? Number(p.gpuLoad) : 0);
+  const load = Number(p && p.gpuLoad);
+  /* A missing vendor counter is not a 0% GPU load. */
+  if (!Number.isFinite(load) || load < 0) return;
+  ghist.push(Math.max(0, Math.min(100, load)));
   if (ghist.length > 32) ghist.shift();
 }
 function sparkPath(series, h) {
@@ -1536,17 +1545,31 @@ function paintHardware() {
   const p = live();
   const grid = document.querySelector("[data-k='CPU-C']");
   if (grid) {
-    const cores = p.coresLive || [];
+    const cores = Array.isArray(p.coresLive) ? p.coresLive : [];
     if (cores.length) {
       grid.innerHTML = cores.map(function (c) {
         return '<div class="core"><span>CPU' + c.id + '</span><b>' + c.mhz + '</b></div>';
       }).join("");
-    }
+    } else grid.textContent = "Clock data unavailable.";
   }
-  const clock = document.querySelector("[data-k='H-GPU']");
-  const load = document.querySelector("[data-k='H-LOAD']");
-  if (clock && p.gpuHz > 0) clock.textContent = p.gpuHz + " MHz";
-  if (load && p.gpuLoad >= 0) load.textContent = p.gpuLoad + "%";
+  const setText = function (key, value) { const el = document.querySelector("[data-k='" + key + "']"); if (el) el.textContent = value; };
+  setText("H-GPU", p.gpuHz > 0 ? p.gpuHz + " MHz" : "—");
+  const gk = window.G4 && G4.tele && G4.tele.last && G4.tele.last.clk && G4.tele.last.clk.gpu;
+  setText("H-GPULIM", gk && gk.limit ? gk.limit + " MHz" + (gk.hw ? " of " + gk.hw + " MHz" : "") : "—");
+  setText("H-LOAD", Number.isFinite(Number(p.gpuLoad)) && Number(p.gpuLoad) >= 0 ? p.gpuLoad + "%" : "—");
+  const memoryKnown = Number(p.memTotal) > 0;
+  setText("H-CORES", p.cores ? String(p.cores) : String((p.coresLive || []).length || "—"));
+  setText("H-GOV", (p.clocks && p.clocks[0] && p.clocks[0].gov) || "—");
+  setText("H-LOAD1", p.load1 || "—");
+  setText("H-MEMTOTAL", memoryKnown ? gb(p.memTotal) : "—");
+  setText("H-MEMAVAIL", memoryKnown ? gb(p.memFree) : "—");
+  setText("H-MEMCACHED", memoryKnown ? gb(p.memCached) : "—");
+  setText("H-MEMRAW", memoryKnown ? gb(p.memRaw) : "—");
+  setText("H-SWAP", p.swapTotal > 0 ? gb(p.swapFree) + " free of " + gb(p.swapTotal) : "—");
+  const ratio = p.zramOrig > 0 && p.zramComp > 0 ? (p.zramOrig / p.zramComp).toFixed(1) + "×" : "";
+  setText("H-ZRAM", p.zramTotal > 0 ? gb(p.zramOrig) + " of " + gb(p.zramTotal) + (ratio ? " · " + ratio : "") : "No ZRAM data reported.");
+  setText("H-DISKTOTAL", p.diskTotal > 0 ? gb(p.diskTotal) : "—");
+  setText("H-DISKFREE", p.diskTotal > 0 ? gb(p.diskFree) : "—");
 }
 function paintBattery() {
   if (document.hidden || view !== "battery") return;
@@ -1554,12 +1577,19 @@ function paintBattery() {
   const pct = document.querySelector("[data-k='BatPct']");
   if (pct) pct.textContent = s.battery >= 0 ? s.battery + "%" : "—";
   const temp = document.querySelector("[data-k='BatTemp']");
-  if (temp) {
-    if (s.tempKnown) temp.textContent = Number(s.temp || 0).toFixed(1) + "°C";
-    else temp.remove();
-  }
+  if (temp) temp.textContent = s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "—";
+  const therm = document.querySelector("[data-k='BatTherm']");
+  if (therm) therm.textContent = s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "—";
+  const heat = document.querySelector("[data-k='BatHeatStatus']");
+  if (heat) heat.textContent = heatLabel(s);
   const state = document.querySelector("[data-k='BatState']");
   if (state) state.textContent = s.state || "Battery";
+  const voltage = document.querySelector("[data-k='BatVoltage']");
+  if (voltage) voltage.textContent = s.voltage > 0 ? Number(s.voltage).toFixed(3) + " V" : "—";
+  const current = document.querySelector("[data-k='BatCurrent']");
+  if (current) current.textContent = s.currentMa != null && Number.isFinite(Number(s.currentMa)) ? s.currentMa + " mA" : "—";
+  const charge = document.querySelector("[data-k='BatCharge']");
+  if (charge) charge.textContent = s.chargeMah != null && Number.isFinite(Number(s.chargeMah)) ? s.chargeMah + " mAh" : "—";
   if (document.getElementById("batwin")) paintBatGraphic(s);
 }
 function paintGraph() {
@@ -1615,9 +1645,9 @@ function hardwarePage() {
     + row("Hardware", hw(p.hardware))
     + row("Platform", hw(s.platform))
     + row("CPU", p.cpuinfo)
-    + row("Cores", p.cores ? String(p.cores) : String((p.coresLive || []).length || ""))
-    + row("Governor", (p.clocks && p.clocks[0] && p.clocks[0].gov) || "")
-    + row("Load", p.load1 || "")
+    + twLive("Cores", "", liveSpan("H-CORES", p.cores ? String(p.cores) : String((p.coresLive || []).length || "—")))
+    + twLive("Governor", "", liveSpan("H-GOV", (p.clocks && p.clocks[0] && p.clocks[0].gov) || "—"))
+    + twLive("Load", "", liveSpan("H-LOAD1", p.load1 || "—"))
     + twLive("Temperatures", "Meridian Core", liveSpan("H-TEMP", tlmLine()))
     + coreGrid(p)
     + (window.MeridianTW ? MeridianTW.acts(share) : share);
@@ -1629,24 +1659,28 @@ function hardwarePage() {
   if (vendor && !sameText(vendor, maker) && !/^samsung/i.test(vendor)) gpu += row("Vendor", vendor);
   const vulkan = hw(p.vulkan);
   if (vulkan && !sameText(vulkan, renderer)) gpu += row("Vulkan", vulkan);
-  if (p.gpuHz > 0) gpu += twLive("Clock now", "", liveSpan("H-GPU", p.gpuHz + " MHz"));
+  gpu += twLive("Clock now", "", liveSpan("H-GPU", p.gpuHz > 0 ? p.gpuHz + " MHz" : "—"));
   const gk = window.G4 && G4.tele && G4.tele.last && G4.tele.last.clk && G4.tele.last.clk.gpu;
-  if (gk) gpu += twLive("Limit", "", liveSpan("H-GPULIM", gk.limit ? gk.limit + " MHz" + (gk.hw ? " of " + gk.hw + " MHz" : "") : "not readable"));
-  if (p.gpuLoad >= 0) gpu += twLive("Load", "", liveSpan("H-LOAD", p.gpuLoad + "%"));
+  gpu += twLive("Limit", "", liveSpan("H-GPULIM", gk && gk.limit ? gk.limit + " MHz" + (gk.hw ? " of " + gk.hw + " MHz" : "") : "—"));
+  const gpuLoadKnown = Number.isFinite(Number(p.gpuLoad)) && Number(p.gpuLoad) >= 0;
+  gpu += twLive("Load", "", liveSpan("H-LOAD", gpuLoadKnown ? p.gpuLoad + "%" : "—"));
   const display = row("Resolution", s.width && s.height ? s.width + " × " + s.height : "")
     + row("Refresh", s.hz ? s.hz + " Hz" : "")
     + row("Density", s.dpi ? s.dpi + " dpi" : "");
-  const memory = row("RAM", gb(p.memTotal))
+  const memoryKnown = Number(p.memTotal) > 0;
+  const memory = twLive("RAM", "", liveSpan("H-MEMTOTAL", memoryKnown ? gb(p.memTotal) : "—"))
     + row("Type", hw(p.ramType))
-    + row("Available", gb(p.memFree))
-    + row("Cached", gb(p.memCached))
-    + row("Free", gb(p.memRaw))
-    + row("Virtual", p.swapTotal ? gb(p.swapFree) + " free of " + gb(p.swapTotal) : "");
+    + twLive("Available", "", liveSpan("H-MEMAVAIL", memoryKnown ? gb(p.memFree) : "—"))
+    + twLive("Cached", "", liveSpan("H-MEMCACHED", memoryKnown ? gb(p.memCached) : "—"))
+    + twLive("Free", "", liveSpan("H-MEMRAW", memoryKnown ? gb(p.memRaw) : "—"))
+    + twLive("Virtual", "", liveSpan("H-SWAP", p.swapTotal > 0 ? gb(p.swapFree) + " free of " + gb(p.swapTotal) : "—"));
   const ratio = p.zramOrig > 0 && p.zramComp > 0 ? (p.zramOrig / p.zramComp).toFixed(1) + "×" : "";
-  const zramLine = p.zramTotal ? gb(p.zramOrig) + " of " + gb(p.zramTotal) + (ratio ? " · " + ratio : "") : "No ZRAM reading on this phone.";
+  const zramLine = p.zramTotal > 0 ? gb(p.zramOrig) + " of " + gb(p.zramTotal) + (ratio ? " · " + ratio : "") : "No ZRAM data reported.";
   const copy = '<button class="tw-b" type="button" id="copymdreport">' + esc(t("copyMarkdown")) + '</button>';
-  const storage = row("Size", gb(p.diskTotal)) + row("Free", gb(p.diskFree)) + (p.ufs ? row("UFS", hw(p.ufs)) : "")
-    + row("ZRAM", zramLine) + (window.MeridianTW ? MeridianTW.acts(copy) : copy);
+  const storage = twLive("Size", "", liveSpan("H-DISKTOTAL", p.diskTotal > 0 ? gb(p.diskTotal) : "—"))
+    + twLive("Free", "", liveSpan("H-DISKFREE", p.diskTotal > 0 ? gb(p.diskFree) : "—"))
+    + (p.ufs ? row("UFS", hw(p.ufs)) : "")
+    + twLive("ZRAM", "", liveSpan("H-ZRAM", zramLine)) + (window.MeridianTW ? MeridianTW.acts(copy) : copy);
   const adv = advCard(t("advHardwareG").replace("{tuning}", t("titleTuning")).replace("{killer}", t("titleKiller")), [["tuning", t("titleTuning")], ["killer", t("titleKiller")]]);
   return twPage(t("titleHardware"), [
     ["cpu", "Processor", cpu + adv],
@@ -1661,26 +1695,34 @@ function batteryPage() {
   const adv = advCard(t("advBatteryG").replace("{tuning}", t("titleTuning")), [["tuning", t("titleTuning")]]);
   const charge = '<p class="tw-note" data-k="BatState">' + esc(s.state || "Battery") + '</p>'
     + '<b class="batpct" data-k="BatPct">' + (s.battery >= 0 ? s.battery + "%" : "—") + '</b>'
-    + (s.tempKnown ? '<p class="tw-note" data-k="BatTemp">' + Number(s.temp || 0).toFixed(1) + "°C</p>" : "")
+    + '<p class="tw-note" data-k="BatTemp">' + (s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "—") + '</p>'
     + batGraphic(s)
-    + row("Voltage", s.voltage ? Number(s.voltage).toFixed(3) + " V" : "")
-    + row("Current", s.currentMa ? s.currentMa + " mA" : "")
-    + row("Charge", s.chargeMah ? s.chargeMah + " mAh" : "");
-  const therm = row("Battery temperature", s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "")
-    + (window.MeridianTW ? MeridianTW.row("Status", heatLabel(s), '<i class="linkdot ' + heatTone(s) + '" aria-hidden="true"></i>') : "");
+    + twLive("Voltage", "", liveSpan("BatVoltage", s.voltage > 0 ? Number(s.voltage).toFixed(3) + " V" : "—"))
+    + twLive("Current", "", liveSpan("BatCurrent", s.currentMa != null && Number.isFinite(Number(s.currentMa)) ? s.currentMa + " mA" : "—"))
+    + twLive("Charge", "", liveSpan("BatCharge", s.chargeMah != null && Number.isFinite(Number(s.chargeMah)) ? s.chargeMah + " mAh" : "—"));
+  const therm = row("Battery temperature", liveSpan("BatTherm", s.tempKnown ? Number(s.temp || 0).toFixed(1) + "°C" : "—"))
+    + twLive("Status", "", liveSpan("BatHeatStatus", heatLabel(s)));
   return twPage(t("titleBattery"), [["charge", "Charge", charge + adv], ["heat", "Thermals", therm + adv]]);
 }
 // Android thermal status (PowerManager): 0 none, 1 light, 2 moderate, 3 severe and above. Falls back to battery temperature.
+function thermalStatus(s) {
+  const raw = s && s.thermalStatus;
+  const n = Number(raw);
+  return raw !== null && raw !== undefined && raw !== "" && Number.isInteger(n) && n >= 0 && n <= 6 ? n : null;
+}
 function heatLevel(s) {
-  const st = Number(s && s.thermalStatus);
-  if (st >= 3) return 2;
-  if (st >= 1) return 1;
-  if (st === 0) return 0;
-  const t = Number(s && s.temp) || 0;
-  if (!(s && s.tempKnown)) return -1;
+  const st = thermalStatus(s);
+  if (st !== null) return st >= 3 ? 2 : st >= 1 ? 1 : 0;
+  const t = Number(s && s.temp);
+  if (!(s && s.tempKnown) || !Number.isFinite(t)) return -1;
   return t >= 45 ? 2 : t >= 40 ? 1 : 0;
 }
-function heatLabel(s) { const l = heatLevel(s); return l === 2 ? "Hot" : l === 1 ? "Warm" : l === 0 ? "Normal" : "Not reported"; }
+function heatLabel(s) {
+  const st = thermalStatus(s);
+  if (st !== null) return ["Normal", "Light", "Moderate", "Severe", "Critical", "Emergency", "Shutdown"][st];
+  const l = heatLevel(s);
+  return l === 2 ? "Hot" : l === 1 ? "Warm" : l === 0 ? "Normal" : "Not reported";
+}
 function heatTone(s) { const l = heatLevel(s); return l === 2 ? "off" : l === 1 ? "warm" : l === 0 ? "on" : ""; }
 let openCmd = "";
 function cmdRows(cmd) {
@@ -2708,20 +2750,54 @@ function settingsPage() {
 // --- Game profiles (E) and Benchmark (F) ---
 const GP_KEY = "g-profiles";
 const BENCH_KEY = "g-bench";
-function gpLoad() {
+const GP_CORE_MIGRATED = "g-profile-core-migrated";
+function gpLocalLoad() {
+  /* Standalone: prefer the WebView copy written by the last successful UI edit, then Android prefs. */
   try {
-    if (typeof MeridianPhone !== "undefined" && MeridianPhone.profilesLoad) {
-      const raw = MeridianPhone.profilesLoad();
-      const a = JSON.parse(raw || "[]");
+    const local = localStorage.getItem(GP_KEY);
+    if (local != null) {
+      const a = JSON.parse(local);
       if (Array.isArray(a)) return a;
     }
   } catch (e) {}
-  try { return JSON.parse(localStorage.getItem(GP_KEY) || "[]"); } catch (e) { return []; }
+  try {
+    if (typeof MeridianPhone !== "undefined" && MeridianPhone.profilesLoad) {
+      const a = JSON.parse(MeridianPhone.profilesLoad() || "[]");
+      if (Array.isArray(a)) return a;
+    }
+  } catch (e) {}
+  return [];
+}
+function gpLoad() {
+  /* Core owns the shared profile port while its WorkService is available. */
+  if (gpCore() && window.MeridianBus) {
+    try {
+      const shared = MeridianBus.read("prm.games");
+      if (shared && Array.isArray(shared.data)) {
+        let migrated = false;
+        try { migrated = localStorage.getItem(GP_CORE_MIGRATED) === "1"; } catch (e) {}
+        if (!migrated) {
+          const legacy = gpLocalLoad();
+          if (!shared.data.length && legacy.length) {
+            /* First Core connection: preserve profiles made before the shared port existed. */
+            if (gpPublish(legacy)) {
+              try { localStorage.setItem(GP_CORE_MIGRATED, "1"); } catch (e) {}
+              return legacy;
+            }
+            return legacy; // keep the legacy list visible and retry the sync next time
+          }
+          try { localStorage.setItem(GP_CORE_MIGRATED, "1"); } catch (e) {}
+        }
+        return shared.data;
+      }
+    } catch (e) {}
+  }
+  return gpLocalLoad();
 }
 /* 2.5.0: with Meridian Core installed, Core watches the game profiles (MeridianWork watch): the profiles are in Core's shared data
    (gaming/profiles), Core applies one when its game comes to the front and puts the settings back when it leaves, with Gaming
    closed. Without Core, Gaming's own profile watch as before. */
-function gpCore() { return !!(window.MeridianWork && window.MeridianData) && MeridianWork.available() === "1"; }
+function gpCore() { return !!(window.MeridianWork && window.MeridianData && window.MeridianBus) && MeridianWork.available() === "1"; }
 function gpSave(list) {
   const next = list || [], json = JSON.stringify(next), core = gpCore();
   let localSaved = false, nativeSaved = false;
@@ -2755,11 +2831,16 @@ function gpStatus() {
     /* Prefer a still-running standalone watcher until its owner snapshot has been restored. */
     const localWatch = !!st.watch, localActive = String(st.active || ""), pendingRestore = !!st.pendingRestore;
     const w = window.MeridianBus ? MeridianBus.read("tlm.watch") : null;
-    const coreWatch = !!(w && w.data.on), coreGame = w ? String(w.data.game || "") : "";
+    const coreWatch = !!(w && w.data.on);
+    const rawCoreGame = w ? String(w.data.game || "") : "";
+    const coreGame = rawCoreGame === "unknown" ? "" : rawCoreGame;
+    const corePendingRestore = !coreWatch && !!rawCoreGame;
     const coreCanWatch = !!st.coreUsageAccess;
     st.coreWatch = coreWatch;
+    st.corePendingRestore = corePendingRestore;
+    st.pendingRestore = pendingRestore || corePendingRestore;
     st.overlap = coreWatch && (localWatch || !!localActive || pendingRestore);
-    if (localWatch || localActive || pendingRestore || (coreWatch && !coreCanWatch)) {
+    if (localWatch || localActive || pendingRestore || corePendingRestore || (coreWatch && !coreCanWatch)) {
       st.watch = localWatch || coreWatch; st.active = localActive || coreGame; st.core = false; st.handoff = true;
     } else if (coreCanWatch) {
       st.watch = coreWatch; st.active = coreGame;
@@ -2785,9 +2866,11 @@ function gpWatchSet(on) {
       localStopped = String(MeridianPhone.profilesWatch("0")) === "off";
       local = JSON.parse(MeridianPhone.profilesStatus() || "{}");
     } catch (e) { return false; }
-    return coreStopped && localStopped && !local.active && !local.pendingRestore;
+    const after = gpStatus();
+    return coreStopped && !after.coreWatch && !after.corePendingRestore && localStopped && !local.active && !local.pendingRestore;
   }
-  /* A previous standalone owner must restore its snapshot before either watcher can start. */
+  /* A previous Core or standalone owner must restore its snapshot before either watcher can start. */
+  if (status.pendingRestore || status.corePendingRestore) return false;
   try { if (String(MeridianPhone.profilesWatch("0")) !== "off") return false; } catch (e) { return false; }
   let local = {};
   try { local = JSON.parse(MeridianPhone.profilesStatus() || "{}"); } catch (e) { return false; }
@@ -4366,17 +4449,17 @@ mFamilyPrefsPull();
   var T = G4.tele = { on: false, timer: 0, every: 2000, busy: false, prev: null, n: 0, last: null, hist: { cpu: [], load: [], gpu: [], temp: [], mw: [] }, subs: [], wantFg: false, err: '' };
   function num(x) { var n = Number(x); return isFinite(n) ? n : 0; }
   function parse(out) {
-    var r = { cores: [], mem: {}, temps: [], gpu: {}, bat: {}, ts: 0, fg: '' }, stat = {};
+    var r = { cores: [], mem: {}, temps: [], gpu: {}, bat: {}, ts: null, fg: '' }, stat = {};
     String(out || '').split('\n').forEach(function (l) {
       var p = l.trim().split(/\s+/);
       if (/^cpu\d*$/.test(p[0])) { var v = p.slice(1, 9).map(num), idle = v[3] + v[4], tot = v.reduce(function (a, b) { return a + b; }, 0); stat[p[0]] = [tot, idle]; }
       else if (p[0] === 'F') r.cores.push({ i: num(p[1]), cur: num(p[2]) / 1000, max: num(p[3]) / 1000, on: p[4] !== '0' });
       else if (/^(MemTotal|MemAvailable|SwapTotal|SwapFree):$/.test(p[0])) r.mem[p[0].slice(0, -1)] = num(p[1]) / 1024;
-      else if (p[0] === 'GB') { var g = l.slice(3).match(/[0-9.]+/g) || []; r.gpu.busy = g.length >= 2 && num(g[1]) > 0 && num(g[1]) !== 100 ? num(g[0]) / num(g[1]) * 100 : num(g[0]); }
+      else if (p[0] === 'GB') { var g = l.slice(3).match(/[0-9.]+/g) || []; if (g.length) { var g0 = Number(g[0]), g1 = g.length > 1 ? Number(g[1]) : NaN; if (Number.isFinite(g0)) r.gpu.busy = g.length >= 2 && Number.isFinite(g1) && g1 > 0 && g1 !== 100 ? g0 / g1 * 100 : g0; } }
       else if (p[0] === 'GV') r.gpu.gov = p.slice(1).join(' ');
-      else if (p[0] === 'BAT') { r.bat = { ua: num(p[1]), uv: num(p[2]), t: num(p[3]) / 10, st: p[4] || '' }; }
-      else if (p[0] === 'T' && p.length >= 3) { var tv = num(p[p.length - 1]); if (tv > 1000) tv /= 1000; if (tv > -30 && tv < 150) r.temps.push({ n: p.slice(1, -1).join(' '), t: tv }); }
-      else if (p[0] === 'TS') r.ts = num(p[1]);
+      else if (p[0] === 'BAT') { var ua = Number(p[1]), uv = Number(p[2]), bt = Number(p[3]); r.bat = { ua: Number.isFinite(ua) ? ua : null, uv: Number.isFinite(uv) ? uv : null, t: Number.isFinite(bt) ? bt / 10 : null, st: p[4] || '' }; }
+      else if (p[0] === 'T' && p.length >= 3) { var rawTemp = p[p.length - 1], tv = Number(rawTemp); if (rawTemp !== '' && Number.isFinite(tv)) { if (tv > 1000) tv /= 1000; if (tv > -30 && tv < 150) r.temps.push({ n: p.slice(1, -1).join(' '), t: tv }); } }
+      else if (p[0] === 'TS') { var ts = Number(p[1]); if (Number.isInteger(ts) && ts >= 0 && ts <= 6) r.ts = ts; }
       else if (p[0] === 'FG') r.fg = p[1] || '';
     });
     /* load from the change in /proc/stat since the last reading */
@@ -4386,11 +4469,11 @@ mFamilyPrefsPull();
     /* GPU MHz (Hz, kHz or MHz by driver, converted in MClock). maxMhz is the hardware max, never the current cap */
     clk(r, window.MClock ? MClock.parse(out) : null);
     /* battery current: µA on most phones (some report mA); sign is charge/discharge */
-    if (r.bat.ua) { var ma = Math.abs(r.bat.ua) > 20000 ? r.bat.ua / 1000 : r.bat.ua; r.bat.ma = ma; if (r.bat.uv) r.bat.w = Math.abs(ma) / 1000 * (r.bat.uv > 1e5 ? r.bat.uv / 1e6 : r.bat.uv / 1000); }
+    if (r.bat.ua != null) { var ma = Math.abs(r.bat.ua) > 20000 ? r.bat.ua / 1000 : r.bat.ua; r.bat.ma = ma; if (r.bat.uv != null && r.bat.uv > 0) r.bat.w = Math.abs(ma) / 1000 * (r.bat.uv > 1e5 ? r.bat.uv / 1e6 : r.bat.uv / 1000); }
     var cpuT = r.temps.filter(function (x) { return /cpu|big|little|mid|cluster|soc|ap_/i.test(x.n); }).map(function (x) { return x.t; });
     var gpuT = r.temps.filter(function (x) { return /gpu|g3d/i.test(x.n); }).map(function (x) { return x.t; });
     var skin = r.temps.filter(function (x) { return /skin|therm|quiet|shell/i.test(x.n); }).map(function (x) { return x.t; });
-    r.cpuTemp = cpuT.length ? Math.max.apply(null, cpuT) : 0; r.gpuTemp = gpuT.length ? Math.max.apply(null, gpuT) : 0; r.skinTemp = skin.length ? Math.max.apply(null, skin) : 0;
+    r.cpuTemp = cpuT.length ? Math.max.apply(null, cpuT) : null; r.gpuTemp = gpuT.length ? Math.max.apply(null, gpuT) : null; r.skinTemp = skin.length ? Math.max.apply(null, skin) : null;
     var on = r.cores.filter(function (c) { return c.on && c.cur; });
     r.avgGHz = on.length ? on.reduce(function (a, c) { return a + c.cur; }, 0) / on.length / 1000 : 0;
     return r;
@@ -4401,7 +4484,7 @@ mFamilyPrefsPull();
     if (r.gpu.busy == null && r.gpu.mhz && r.gpu.maxMhz) r.gpu.clockPct = r.gpu.mhz / r.gpu.maxMhz * 100;
   }
   function localRead() {   /* without Core: what an app may read itself */
-    var r = { cores: [], mem: {}, temps: [], gpu: {}, bat: {}, ts: 0, local: true };
+    var r = { cores: [], mem: {}, temps: [], gpu: {}, bat: {}, ts: null, local: true };
     try {
       var P = window.MeridianPhone;
       for (var i = 0; i < 16; i++) { var cur = num(P.sysRead('/sys/devices/system/cpu/cpu' + i + '/cpufreq/scaling_cur_freq')), max = num(P.sysRead('/sys/devices/system/cpu/cpu' + i + '/cpufreq/cpuinfo_max_freq')); if (!cur && !max) { if (i > 0) break; continue; } r.cores.push({ i: i, cur: cur / 1000, max: max / 1000, on: true }); }
@@ -4642,7 +4725,7 @@ mFamilyPrefsPull();
     var cell = function (k, v) { return '<div><small>' + E(k) + '</small><b>' + E(v) + '</b></div>'; }, h = '';
     if (cat === 'cpu' || cat === 'cores') { groups(r).forEach(function (cl) { var on = cl.cs.filter(function (c) { return c.on; }); var f = cl.p ? cl.p.now : on.length ? on.reduce(function (a, c) { return a + c.cur; }, 0) / on.length : 0; var ld = on.filter(function (c) { return c.load != null; }); h += cell(cl.label, (f ? (f / 1000).toFixed(2) + ' GHz' : '—') + (ld.length ? ' · ' + Math.round(ld.reduce(function (a, c) { return a + c.load; }, 0) / ld.length) + ' %' : '')); }); h += cell('CPU temp', r.cpuTemp ? r.cpuTemp.toFixed(1) + ' °C' : '—'); }
     else if (cat === 'gpu') h = cell('Now', r.gpu.mhz ? Math.round(r.gpu.mhz) + ' MHz' : '—') + cell('Limit', r.gpu.limitMhz ? r.gpu.limitMhz + ' MHz' : '—') + cell('Hardware max', r.gpu.maxMhz ? r.gpu.maxMhz + ' MHz' : '—') + cell('Load', r.gpu.busy != null ? Math.round(r.gpu.busy) + ' %' : '—') + cell('Temp', r.gpuTemp ? r.gpuTemp.toFixed(1) + ' °C' : '—') + cell('Governor', r.gpu.gov || '—');
-    else if (cat === 'thermal') { h = cell('Status', r.ts != null ? String(r.ts) + (r.ts >= 3 ? ' (throttling)' : r.ts ? ' (warm)' : ' (none)') : '—') + cell('CPU', r.cpuTemp ? r.cpuTemp.toFixed(1) + ' °C' : '—') + cell('GPU', r.gpuTemp ? r.gpuTemp.toFixed(1) + ' °C' : '—') + cell('Skin', r.skinTemp ? r.skinTemp.toFixed(1) + ' °C' : '—') + cell('Battery', r.bat.t ? r.bat.t.toFixed(1) + ' °C' : '—'); }
+    else if (cat === 'thermal') { h = cell('Android status', r.ts != null ? (['Normal', 'Light', 'Moderate', 'Severe', 'Critical', 'Emergency', 'Shutdown'][r.ts] || 'Status ' + r.ts) : '—') + cell('CPU', r.cpuTemp != null ? r.cpuTemp.toFixed(1) + ' °C' : '—') + cell('GPU', r.gpuTemp != null ? r.gpuTemp.toFixed(1) + ' °C' : '—') + cell('Skin', r.skinTemp != null ? r.skinTemp.toFixed(1) + ' °C' : '—') + cell('Battery', r.bat.t != null ? r.bat.t.toFixed(1) + ' °C' : '—'); }
     else if (cat === 'power') h = cell('Current', r.bat.ma != null ? Math.round(r.bat.ma) + ' mA' : '—') + cell('Voltage', r.bat.uv ? (r.bat.uv > 1e5 ? r.bat.uv / 1e6 : r.bat.uv / 1000).toFixed(2) + ' V' : '—') + cell('Power', r.bat.w != null ? r.bat.w.toFixed(2) + ' W' : '—') + cell('Battery', (r.bat.t ? r.bat.t.toFixed(1) + ' °C ' : '') + (r.bat.st || ''));
     else if (cat === 'memory') h = cell('Usable', r.mem.MemAvailable ? (r.mem.MemAvailable / 1024).toFixed(2) + ' GB' : '—') + cell('Total', r.mem.MemTotal ? (r.mem.MemTotal / 1024).toFixed(1) + ' GB' : '—') + cell('Swap used', r.mem.SwapTotal ? ((r.mem.SwapTotal - (r.mem.SwapFree || 0)) / 1024).toFixed(2) + ' GB' : '—');
     else if (cat === 'game') h = cell('In front', r.fg || '—') + cell('CPU', r.avgGHz ? r.avgGHz.toFixed(2) + ' GHz' : '—') + cell('GPU', r.gpu.busy != null ? Math.round(r.gpu.busy) + ' %' : '—') + cell('Power', r.bat.w != null ? r.bat.w.toFixed(2) + ' W' : '—');

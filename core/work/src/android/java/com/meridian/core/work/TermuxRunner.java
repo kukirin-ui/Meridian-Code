@@ -37,6 +37,12 @@ final class TermuxRunner {
         Elev.run(c, "pm grant " + c.getPackageName() + " com.termux.permission.RUN_COMMAND");
     }
 
+    /** Used only to migrate legacy watcher snapshots that predate the durable Termux-posture flag. */
+    static boolean installed(Context c) {
+        try { c.getPackageManager().getPackageInfo(RunCommand.PACKAGE, 0); return true; }
+        catch (Exception ignored) { return false; }
+    }
+
     private static Intent intent(String[] args) {
         return new Intent(RunCommand.ACTION).setClassName(RunCommand.PACKAGE, RunCommand.SERVICE)
             .putExtra(RunCommand.PATH, RunCommand.BASH).putExtra(RunCommand.ARGUMENTS, args)
