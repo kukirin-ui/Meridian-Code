@@ -17,7 +17,7 @@ const sectionStart = data.indexOf("@JavascriptInterface public String mirrorSect
 const sectionEnd = data.indexOf("private static int packVersion", sectionStart);
 const sectionMethod = data.slice(sectionStart, sectionEnd);
 const cacheStart = data.indexOf("private static void schedulePackSectionLocked");
-const cacheEnd = data.indexOf("private static volatile String mirrorPackJson", cacheStart);
+const cacheEnd = data.indexOf("private static final Object MIRROR_MEMORY", cacheStart);
 const cacheWorker = data.slice(cacheStart, cacheEnd);
 const bindingStart = data.indexOf("private void end(boolean ok)");
 const bindingEnd = data.indexOf("private static boolean fetch", bindingStart);
@@ -31,7 +31,7 @@ const indexMethod = mirror.slice(indexStart, indexEnd);
 
 ok(data.includes("MIRROR_SECTION.execute") && data.includes("meridian-mirror-section") && /setDaemon\(true\)/.test(data),
   "large pack section extraction has a dedicated daemon worker");
-ok(/mirrorPackExpectedVersion = version/.test(data) && /schedulePackSectionLocked\(version, web\)/.test(data),
+ok(/mirrorPack\.beginVersion\(version\)/.test(data) && /schedulePackSectionLocked\(version, web\)/.test(data),
   "mirror index detects pack-version changes and schedules background extraction");
 ok(sectionMethod.includes('if ("pack".equals(name))') && sectionMethod.includes("mirrorPack.take(expected)") &&
   sectionMethod.includes("mirrorPack.expectedVersion()") && sectionMethod.includes("schedulePackSectionLocked"),
