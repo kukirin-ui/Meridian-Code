@@ -4,7 +4,7 @@ Repository: `kukirin-ui/Meridian-Code`
 Baseline: `integration-audited`
 Implementation base: `core/work`
 Implementation branch: `engineering/core-audit-completion`
-Audit status: SOURCE REVIEW UPDATED — findings F-001–F-021 recorded; no sign-off until repository tests and Android device validation.
+Audit status: SOURCE REVIEW UPDATED — findings F-001–F-022 recorded; no sign-off until repository tests and Android device validation.
 
 ## Coverage in this pass
 
@@ -335,6 +335,30 @@ Correction:
 - Core's source contract test asserts that both IP families are installed before establishment and that route failures cannot be swallowed.
 
 Validation: source changes and tests are committed but not executed. Real-device routing tests remain required on API 33+ and pre-33 devices.
+
+### F-022 — Shared CoreAsync client used unbounded executor queues
+
+<badge>Source fix and regression coverage committed in `engineering/core-audit-completion`</badge>
+
+Confirmed cross-app defect in `bus/link/src/android/java/com/meridian/shell/CoreAsync.java`:
+- The shared Elevation client used three `Executors.newSingleThreadExecutor()` lanes for normal operations, live reads and state refresh. Each uses an unbounded pending queue.
+- A stalled Core Binder or repeated page calls could accumulate unbounded pending work in each family-app process.
+- The JavaScript bridge parsed an unbounded JSON string and accepted unbounded argument arrays/strings before sending them to Core; the native confirmation dialog also accepted unbounded command/title text.
+- A failed `WebView.post()` while opening the confirmation dialog could leave its one-shot token held until process teardown.
+
+Correction:
+- Reused the existing shared `BoundedCalls.lane` owner rather than creating a second queue utility: normal (16 waiting), live (4 waiting), and state (1 waiting) each have one daemon worker and finite queues.
+- All submissions use `BoundedCalls.start`; queue saturation returns a retryable busy response.
+- Added bounds for callback ID, operation name, JSON size, argument count/length, confirmation command and title before parse/dispatch/display.
+- Failed UI posting releases the one-shot confirmation token; the dialog refuses a destroyed Activity.
+- Added `bus/link/test/coreasynccontract-test.js`; existing `BoundedCallsTest` verifies finite queues, rejection, daemon threads and no execution of refused jobs.
+
+Cross-app trace:
+- `CoreAsync` is the shared family-app Binder client; `phone/elevation/web/meridian-priv.js` exposes its typed operation API to pages.
+- Gaming and Parallel phone-tuning tests assert they send operation names and text arguments, never shell commands; their refusal tests verify that a non-zero result stops subsequent steps.
+- Core's Elevation Binder enforces the signature permission, Core UID for raw methods, and typed caller allowlists. No second app-owned privileged runner was added.
+
+Validation: source and tests committed but not executed; the current GitHub Actions runner fails before job creation.
 
 ## Remaining audit work
 
