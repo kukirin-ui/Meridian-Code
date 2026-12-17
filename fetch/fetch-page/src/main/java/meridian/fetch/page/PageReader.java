@@ -19,12 +19,17 @@ public final class PageReader {
 
     public static final String CANNOT = "That page could not be read.";
 
-    public static String read(String url) { return read(url, PageReader::publicHost, true); }
+    public static String read(String url) { return read(url, PageReader::publicHost, true, null); }
+
+    /** Caller-owned cancellation handle; cancel() closes the active connection/stream. */
+    public static String read(String url, FetchCancellation cancellation) {
+        return read(url, PageReader::publicHost, true, cancellation);
+    }
 
     /** Test seam: callers may provide a local HTTP server and their own host predicate. Production uses pinned HTTPS. */
-    static String read(String url, Predicate<String> hostOk) { return read(url, hostOk, false); }
+    static String read(String url, Predicate<String> hostOk) { return read(url, hostOk, false, null); }
 
-    private static String read(String url, Predicate<String> hostOk, boolean pinned) {
+    private static String read(String url, Predicate<String> hostOk, boolean pinned, FetchCancellation cancellation) {
         if (url == null) return CANNOT;
         url = url.trim();
         if (url.isEmpty() || url.length() > 300) return CANNOT;
