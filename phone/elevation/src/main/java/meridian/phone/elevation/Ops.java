@@ -149,12 +149,16 @@ public final class Ops {
             case "sysfs.read": {
                 count(op, a, 1, MAX_READS);
                 StringBuilder out = new StringBuilder(), err = new StringBuilder();
+                int exit = 0;
                 for (int i = 0; i < a.length; i++) {
                     Answer r = k.read(path(a[i]));
                     out.append(i).append('=').append(r.exit == 0 ? r.out.trim() : "").append('\n');
-                    if (r.exit != 0) err.append(r.err).append('\n');
+                    if (r.exit != 0) {
+                        if (exit == 0) exit = r.exit;
+                        err.append(r.err).append('\n');
+                    }
                 }
-                return new Answer(0, out.toString(), err.toString().trim());
+                return new Answer(exit, out.toString(), err.toString().trim());
             }
             case "sysfs.write": {
                 count(op, a, 2, 2);
@@ -167,12 +171,16 @@ public final class Ops {
                 String[] ps = new String[a.length / 2], vs = new String[a.length / 2];
                 for (int i = 0; i < ps.length; i++) { ps[i] = path(a[2 * i]); vs[i] = value(a[2 * i + 1]); }
                 StringBuilder out = new StringBuilder(), err = new StringBuilder();
+                int exit = 0;
                 for (int i = 0; i < ps.length; i++) {
                     Answer r = writeOne(k, orig, ps[i], vs[i]);
                     for (String line : r.out.split("\n")) if (line.startsWith("MERIDIAN_") || line.startsWith("CORE_WHY=")) out.append(line).append('\n');
-                    if (!r.err.isEmpty()) err.append(r.err).append('\n');
+                    if (r.exit != 0) {
+                        if (exit == 0) exit = r.exit;
+                        if (!r.err.isEmpty()) err.append(r.err).append('\n');
+                    }
                 }
-                return new Answer(0, out.append("NOW=done\n").toString(), err.toString().trim());
+                return new Answer(exit, out.append(exit == 0 ? "NOW=done\n" : "NOW=partial\n").toString(), err.toString().trim());
             }
             case "vm.dropCaches": {
                 count(op, a, 0, 0);
@@ -191,13 +199,19 @@ public final class Ops {
             case "sysfs.restoreAll": {
                 count(op, a, 0, 0);
                 StringBuilder out = new StringBuilder(), err = new StringBuilder();
+                int exit = 0;
                 for (String p : new java.util.TreeSet<>(orig.paths())) {
                     String v = orig.get(p);
                     if (v == null || !SysFile.goodValue(v)) continue;
                     Answer w = k.write(path(p), v);
-                    if (w.exit != 0) { out.append("MERIDIAN_REFUSED ").append(p).append('\n'); err.append(w.err).append('\n'); }
+                    Answer verified = w.exit == 0 ? readBack(k, p, v) : new Answer(w.exit, "MERIDIAN_REFUSED " + p + "\n", w.err);
+                    if (verified.exit != 0) {
+                        if (exit == 0) exit = verified.exit;
+                        out.append("MERIDIAN_REFUSED ").append(p).append('\n');
+                        if (!verified.err.isEmpty()) err.append(verified.err).append('\n');
+                    }
                 }
-                return new Answer(0, out.append("NOW=done\n").toString(), err.toString().trim());
+                return new Answer(exit, out.append(exit == 0 ? "NOW=done\n" : "NOW=partial\n").toString(), err.toString().trim());
             }
             default: throw new Rejected("unknown operation " + op);
         }
@@ -222,8 +236,11 @@ public final class Ops {
 
     private static Answer readBack(Kernel k, String p, String want) throws IOException {
         Answer r = k.read(p);
-        String now = r.exit == 0 ? r.out.trim() : "";
-        return new Answer(0, "NOW=" + now + "\n" + (want != null && !want.equals(now) ? "MERIDIAN_REFUSED " + p + "\n" : ""), r.err);
+        if (r.exit != 0) return new Answer(r.exit, "MERIDIAN_NOACCESS " + p + "\n", r.err);
+        String now = r.out.trim();
+        boolean refused = want != null && !want.equals(now);
+        return new Answer(refused ? 1 : 0,
+            "NOW=" + now + "\n" + (refused ? "MERIDIAN_REFUSED " + p + "\n" : ""), r.err);
     }
 
     /** A first look at a path in Core (absolute, under /sys/ or /proc/sys/); the helper's SysFile decides after links. */
