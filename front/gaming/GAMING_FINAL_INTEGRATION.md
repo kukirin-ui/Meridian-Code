@@ -14,10 +14,12 @@ The current integrated Gaming Android implementation remains the source of truth
 ## Changes ported from the reviewed Gaming branch
 
 - Smart Gaming session summaries now distinguish recorded SurfaceFlinger frame rate from in-game FPS, and distinguish Android thermal status from direct CPU/GPU throttling.
-- Missing frame intervals remain unavailable (`null`) rather than being fabricated as zero FPS.
+- Missing frame intervals, empty-session FPS, 1% low and jank remain unavailable (`null`) rather than being fabricated as zero FPS; session cards and comparisons omit invalid runs.
 - Battery telemetry now records charging state explicitly; energy-per-frame and watt values are withheld when the power sample is not valid.
 - Forecast copy is explicitly labelled as a thermal trend estimate based on observed battery temperature / Android thermal status, not a measured throttling threshold or guaranteed time-to-throttle.
-- A profile start now fails before applying any requested display or Do Not Disturb setting if the required permission is unavailable. This prevents a partially applied profile from being treated as successful.
+- Home, Hardware and Battery keep telemetry placeholders mounted and preserve unknown CPU/GPU/memory/storage/battery values instead of adding false zero history points or leaving stale readings visible.
+- Legacy local game profiles migrate into Core's authoritative `prm.games` store once, while retaining the local list if the first sync cannot complete.
+- A profile start now preflights every requested display or Do Not Disturb permission before restoring or applying any profile, so an unavailable permission leaves the current active profile intact and is retried. This prevents a partially applied profile from being treated as successful.
 - Regression checks cover the missing telemetry and all-or-nothing permission preflight behavior.
 
 ## Modern Android guidance checked
