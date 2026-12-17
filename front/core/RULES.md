@@ -60,3 +60,16 @@ What this station must always and never do, and what checks each rule.
 18. Theme Studio's From my wallpaper makes a palette from the accent Android 12+ picked from the wallpaper, staged until
    Save like any palette; Meridian's theme stays the default, and older Android is told it needs 12.  
    Checked by: node tools/check/test_stations.js front/core (uefitest.js)
+
+
+## Cross-call responsiveness
+
+10. Mind statistics, trust aggregation, upkeep look, fix-library statistics and playbook listings must not execute on the WebView's synchronous bridge. They use `MeridianCore.start` and Core's dedicated knowledge-state executor; page tests must prove that `call` is not used for these methods and that the asynchronous result renders.
+
+11. Aurora's local state read uses `aurora.state` through `MeridianCore.start` and Core's dedicated Aurora-state executor. Do not call the Rust learner/model state aggregation from a synchronous WebView redraw.
+
+12. The Apps roster is a database/package-manager aggregation and must use `MeridianCore.start` on Core's dedicated roster-state executor. Its UI caches the snapshot and renders a checking/error state; tests must reject synchronous `call("roster")`.
+
+
+19. Every database-backed aggregation or potentially blocking state read used by Core's page must be classified by `CoreActivity.isLong()` and requested with `MeridianCore.start`; never perform Mind, Trust Ledger, family roster, Aurora Rust learner/model, Termux, network or multi-port reads inside a synchronous redraw. Each isolated executor must be shut down with the Activity, and the mock must preserve the JSON callback contract.  
+    Checked by: `node tools/check/test_stations.js front/core` (UEFI async bridge regressions); source call-chain audit in `docs/audits/CORE_CROSS_CALL_AUDIT_2026-12-17.md`.

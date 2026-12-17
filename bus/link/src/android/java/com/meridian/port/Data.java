@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import org.json.JSONObject;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -22,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 
 import meridian.bus.link.BoundedCalls;
@@ -271,19 +273,81 @@ public final class Data {
         try { w = Integer.parseInt(want == null ? "0" : want.trim()); } catch (NumberFormatException e) { w = 0; }
         synchronized (Data.class) {
             if (mirrorBuf == null || (w > 0 && mirrorBuf.getInt(8) < w)) { mapMirror(); if (mirrorBuf == null) return ""; }
-            return meridian.bus.ports.MirrorLayout.index(mirrorBuf);
+            String index = meridian.bus.ports.MirrorLayout.index(mirrorBuf);
+            int version = packVersion(index);
+            if (version >= 0 && mirrorPack.beginVersion(version)) schedulePackSectionLocked(version, web);
+            return index;
         }
     }
 
-    /** One section's JSON, read in place under the sequence lock; "" when it is not there or Core is writing for too long. */
+    /** The 7.5 MB pack is copied from shared memory on a worker; the page gets a cached one-shot result. */
     @JavascriptInterface public String mirrorSection(String name) {
+        if ("pack".equals(name)) {
+            int expected = mirrorPack.expectedVersion();
+            String cached = mirrorPack.take(expected);
+            if (cached != null) return cached;
+            synchronized (Data.class) {
+                if (mirrorBuf != null && expected >= 0) schedulePackSectionLocked(expected, web);
+            }
+            return "";
+        }
         synchronized (Data.class) { return mirrorBuf == null ? "" : meridian.bus.ports.MirrorLayout.section(mirrorBuf, name); }
     }
 
+    private static int packVersion(String index) {
+        try {
+            JSONObject root = new JSONObject(index);
+            JSONObject sections = root.optJSONObject("sections");
+            return sections == null ? -1 : sections.optInt("pack", -1);
+        } catch (Throwable t) { return -1; }
+    }
+
+    /* Called with Data.class held. MirrorLayout.section can copy megabytes, so it never runs on the WebView bridge thread. */
+    private static void schedulePackSectionLocked(final int version, final WebView target) {
+        if (mirrorBuf == null || !mirrorPack.beginLoad(version)) return;
+        final java.nio.ByteBuffer source = mirrorBuf;
+        try {
+            MIRROR_SECTION.execute(new Runnable() {
+                public void run() {
+                    String value = "";
+                    for (int attempt = 0; attempt < 3; attempt++) {
+                        boolean current;
+                        synchronized (MIRROR_MEMORY) {
+                            synchronized (Data.class) { current = mirrorBuf == source && mirrorPack.isExpected(version); }
+                            if (!current) break;
+                            if (packVersion(meridian.bus.ports.MirrorLayout.index(source)) == version) {
+                                String snapshot = meridian.bus.ports.MirrorLayout.section(source, "pack");
+                                /* The writer may publish between index() and section(); accept only a snapshot whose
+                                   section version is still the requested one after the CRC/sequence-lock read. */
+                                if (snapshot != null && snapshot.length() > 0 &&
+                                    packVersion(meridian.bus.ports.MirrorLayout.index(source)) == version) value = snapshot;
+                            }
+                        }
+                        if (value != null && value.length() > 0) break;
+                        try { Thread.sleep(120L); }
+                        catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                    }
+                    boolean ready = mirrorPack.complete(version, value);
+                    if (ready && target != null) MAIN.post(new Runnable() {
+                        public void run() {
+                            try { target.evaluateJavascript("window.dispatchEvent(new Event('meridian-pack-ready'))", null); }
+                            catch (Throwable t) { }
+                        }
+                    });
+                }
+            });
+        } catch (RejectedExecutionException e) { mirrorPack.fail(version); }
+    }
+
+    private static final Object MIRROR_MEMORY = new Object();
+    private static final meridian.bus.link.VersionedSnapshot mirrorPack = new meridian.bus.link.VersionedSnapshot();
     private static final long MIRROR_BIND_MS = 3000, MIRROR_RETRY_MS = 60000;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService MIRROR = Executors.newSingleThreadExecutor(new ThreadFactory() {
         public Thread newThread(Runnable r) { Thread t = new Thread(r, "meridian-mirror"); t.setDaemon(true); return t; }
+    });
+    private static final ExecutorService MIRROR_SECTION = Executors.newSingleThreadExecutor(new ThreadFactory() {
+        public Thread newThread(Runnable r) { Thread t = new Thread(r, "meridian-mirror-section"); t.setDaemon(true); return t; }
     });
     private static Binding mirrorBinding;            /* the binding under way, or null; guarded by Data.class */
     private static long mirrorFailedAt = -MIRROR_RETRY_MS;
@@ -291,7 +355,7 @@ public final class Data {
     /** Starts mapping Core's region in the background, unless a binding is under way or the last one failed within a minute. Holds Data.class. */
     private void mapMirror() {
         if (mirrorBinding != null || SystemClock.uptimeMillis() - mirrorFailedAt < MIRROR_RETRY_MS) return;
-        final Binding b = new Binding(ctx);
+        final Binding b = new Binding(ctx, web);
         mirrorBinding = b;
         MAIN.post(new Runnable() { public void run() { b.start(); } });
     }
@@ -299,10 +363,11 @@ public final class Data {
     /** One binding to MindService: connected, it fetches the region on the mirror thread and lets go; anything else ends it as failed. */
     private static final class Binding implements ServiceConnection {
         private final Context ctx;
+        private final WebView web;
         private boolean bound, over;                 /* main thread only */
         private final Runnable late = new Runnable() { public void run() { end(false); } };
 
-        Binding(Context c) { ctx = c; }
+        Binding(Context c, WebView w) { ctx = c; web = w; }
 
         void start() {
             try { bound = ctx.bindService(new Intent().setComponent(new ComponentName("com.meridian.core", meridian.bus.ports.MirrorLayout.SERVICE)), this, Context.BIND_AUTO_CREATE); }
@@ -335,6 +400,7 @@ public final class Data {
                 if (mirrorBinding == this) mirrorBinding = null;
                 mirrorFailedAt = ok ? -MIRROR_RETRY_MS : SystemClock.uptimeMillis();
             }
+            if (ok && web != null) try { web.evaluateJavascript("window.dispatchEvent(new Event('meridian-mirror-ready'))", null); } catch (Throwable t) { }
         }
 
         /** mirror thread: asks MindService for the region and maps it read-only; true when it is Core's region */
@@ -350,9 +416,12 @@ public final class Data {
                 java.nio.ByteBuffer b = m.mapReadOnly();
                 b.order(java.nio.ByteOrder.LITTLE_ENDIAN);
                 if (b.getInt(0) != meridian.bus.ports.MirrorLayout.MAGIC) { m.close(); return false; }
-                synchronized (Data.class) {
-                    if (mirrorMem != null) { try { ((android.os.SharedMemory) mirrorMem).close(); } catch (Throwable t) { } }
-                    mirrorMem = m; mirrorBuf = b;
+                synchronized (MIRROR_MEMORY) {
+                    synchronized (Data.class) {
+                        if (mirrorMem != null) { try { ((android.os.SharedMemory) mirrorMem).close(); } catch (Throwable t) { } }
+                        mirrorMem = m; mirrorBuf = b;
+                        mirrorPack.invalidate();
+                    }
                 }
                 return true;
             } catch (Throwable t) {
