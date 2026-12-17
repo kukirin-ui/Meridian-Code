@@ -441,7 +441,7 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
     webBusy = true; paint(); await new Promise(function (r) { setTimeout(r, 40); });
     const q = webKeywords(text);
     /* a local model gets the results' snippets only (no page reads) */
-    const wb = webBlock(q, noCard, tiny || !!local);
+    const wb = await webBlock(q, noCard, tiny || !!local);
     if (wb.text) { parts.push(wb.text); sources = wb.sources; web = true; query = q; engine = wb.engine; }
     else toast("Web search: " + String(wb.err).slice(0, 80));
     webBusy = false; webOnce = false;
