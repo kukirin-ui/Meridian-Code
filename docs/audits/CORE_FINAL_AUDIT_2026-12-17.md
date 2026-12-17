@@ -84,3 +84,19 @@ This preserves the existing renderer recovery, trusted local asset origin, navig
 4. Capture Perfetto/WebView memory traces on the target Galaxy device before claiming startup or renderer-memory performance improvements.
 
 **Status: PASS WITH LIMITATIONS — Core-only source changes ready for review; full station, Gradle, APK and device validation remain outstanding.**
+
+
+## Termux validation follow-up — 2026-12-17
+
+The first owner-run Core station run on the PR head exposed additional issues. The result was **2 station files failed**; it is not a pass and the PR must not be merged yet.
+
+Findings and corrective commits on this same PR branch:
+
+- `bridge-contract-test.js` found that the page's small synchronous `mirror.index` call had no native route. Added the explicit `MirrorApi.index()` route and its missing `MirrorApi` import in `CoreActivity`. The large `knowledge.pack` payload remains on its existing async worker route.
+- Aurora's action handler previously kept rendering the old cached state after a successful power/listening/model action. It now invalidates the snapshot and requests authoritative state again through `aurora.state`.
+- Explicit Health and Security refreshes now clear the stale snapshot while the asynchronous refresh is pending, so the UI accurately shows the checking state instead of presenting old data as current.
+- UEFI tests now wait for asynchronous model-port state and model-download progress. The async Health/Elevation tests wait for EZ Mode's initial state request to finish, then exercise the explicit delayed refresh path. The source-scope assertion was corrected to account for the complete declaration rather than expecting a semicolon after one variable in a comma-separated declaration.
+
+After these corrections, JavaScript syntax parsing passed for the changed page and station test files, and source inspection confirmed the `mirror.index` import/route. The complete station suite has **not yet been rerun** against this latest head. Android compilation and device tests are also still outstanding.
+
+**Current status: NOT MERGE-READY — latest Termux retest required.**
