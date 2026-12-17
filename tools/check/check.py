@@ -37,7 +37,7 @@ AREA_FILES = ("AGENTS.md", "RULES.md", "ROADMAP.md", "ORDER")
 
 def areas():
     # build: Gradle's own output at the root; native: the Rust workspace (kernel/rust's library), its own rules below
-    ignored = {"tools", "gradle", "atlas", "models", "docs", "build", "native"}
+    ignored = {"tools", "gradle", "atlas", "models", "docs", "build", "native", "reports"}
     for a in sorted(os.listdir(ROOT)):
         p = os.path.join(ROOT, a)
         if os.path.isdir(p) and not a.startswith(".") and a not in ignored:
