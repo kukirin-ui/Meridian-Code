@@ -9,6 +9,8 @@ const ok = (condition, name, detail) => {
 const root = path.join(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const session = read("src/android/java/com/meridian/core/elevation/pair/PairingSession.java");
+const outcome = read("src/main/java/com/meridian/core/elevation/pair/PairingOutcome.java");
+const outcomeTest = read("src/test/java/com/meridian/core/elevation/pair/PairingOutcomeTest.java");
 const elevation = read("src/android/java/com/meridian/core/elevation/Elevation.java");
 const manager = read("src/android/java/io/github/muntashirakon/adb/AbsAdbConnectionManager.java");
 const connection = read("src/android/java/io/github/muntashirakon/adb/PairingConnectionCtx.java");
@@ -25,7 +27,7 @@ ok(session.includes("manager.cancelPairing()") && session.includes("io.shutdownN
   "cancel stops discovery, interrupts the worker and closes an active pairing socket");
 ok(session.includes("manager.pair(host, port, code, pairingEpoch)") && manager.includes("mPairingEpoch.incrementAndGet()"),
   "a cancelled request cannot start a later socket using a fresh cancellation epoch");
-ok(session.includes("terminal.compareAndSet(false, true)") && session.includes("synchronized (lifecycleLock)"),
+ok(session.includes("outcome.succeed()") && session.includes("outcome.fail()") && session.includes("synchronized (lifecycleLock)"),
   "pair success/failure callbacks are one-shot and serialized with cancellation");
 const discoveryStopAt = session.indexOf("discovery.stop()");
 const terminalCallbackAt = session.lastIndexOf("cb.onPaired()");
@@ -59,5 +61,16 @@ ok(manager.includes("discoveryFailures.incrementAndGet()") && manager.includes("
   "shared ADB auto-discovery fails fast after NSD errors and always stops both discovery listeners");
 ok(manifest.includes('android.permission.CHANGE_WIFI_MULTICAST_STATE'),
   "Core manifest already declares multicast permission");
+
+ok(session.includes("if (!outcome.succeed()) return;") && session.includes("if (!outcome.cancel()) return;") &&
+  outcome.includes("synchronized boolean succeed()") && outcome.includes("if (cancelled || terminal) return false;"),
+  "a cancellation that wins before socket completion prevents the paired terminal state");
+ok(session.includes("synchronized (lifecycleLock) {") && session.includes("cb.onDiscovered(host, port)"),
+  "discovery notification is serialized with cancellation");
+ok(outcomeTest.includes("cancellationWinsBeforeSocketCompletion") &&
+  outcomeTest.includes("completedSuccessCannotBeRewrittenByLaterCancellation") &&
+  outcomeTest.includes("cancellationAndSuccessRaceHasExactlyOneWinner") && outcomeTest.includes("i < 500"),
+  "JVM tests cover both terminal orderings and 500 concurrent cancel/success races");
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
