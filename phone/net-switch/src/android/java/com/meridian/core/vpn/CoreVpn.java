@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import meridian.bus.ports.Ports;
+import meridian.phone.net.VpnRoutePolicy;
 
 /**
  * Hard offline. Android's own VPN, with no server behind it: the internet traffic of the family apps and Termux is routed
@@ -59,7 +60,7 @@ public class CoreVpn extends VpnService {
             b.addRoute("0.0.0.0", 0);
             try { b.addAddress("fd15:215::1", 128); b.addRoute("::", 0); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "an address was not added to the tunnel", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
             if (android.os.Build.VERSION.SDK_INT >= 33) {
-                for (String[] r : new String[][] { { "10.0.0.0", "8" }, { "172.16.0.0", "12" }, { "192.168.0.0", "16" }, { "169.254.0.0", "16" } }) {
+                for (String[] r : VpnRoutePolicy.localRanges()) {
                     try { b.excludeRoute(new android.net.IpPrefix(java.net.InetAddress.getByName(r[0]), Integer.parseInt(r[1]))); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "a private range was not excluded", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 }
             }
