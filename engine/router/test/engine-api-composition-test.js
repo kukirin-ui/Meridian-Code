@@ -1,0 +1,26 @@
+/* The engine.* API is a Core composition contract, not a second implementation of each engine rule. */
+"use strict";
+const fs = require("fs"), path = require("path");
+const root = path.resolve(__dirname, "../../..");
+let fails = 0;
+const ok = (c, n, detail) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && detail ? " | " + detail : "")); if (!c) fails++; };
+const read = p => fs.readFileSync(path.join(root, p), "utf8");
+const core = read("front/core/src/android/java/com/meridian/core/CoreApp.java");
+const station = JSON.parse(read("front/core/station.json"));
+const api = read("engine/router/src/android/java/com/meridian/core/engine/EngineApi.java");
+const ask = read("engine/router/src/main/java/meridian/engine/router/Ask.java");
+const provider = read("bus/ports/src/android/java/com/meridian/core/data/FamilyDataProvider.java");
+const methods = ["speed", "fit", "memory", "tokens", "learn", "pulse", "pack"];
+ok(/step\("EngineApi\.install", \(\) -> EngineApi\.install\(app\)\)/.test(core), "CoreApp wires EngineApi during attachBaseContext composition");
+ok(/FamilyDataProvider\.extend\("engine\."/.test(api) && /Ask\.answer\(method/.test(api), "engine.* is registered as one FamilyDataProvider extension and delegated to Ask");
+ok(methods.every(m => ask.includes('"engine.' + m + '"')), "Ask implements all seven engine.* operations");
+ok(station.after.includes("engine/router") && station.after.includes("engine/fit") && station.after.includes("engine/speed-predictor") && station.after.includes("library/learn-gate") && station.after.includes("care/pulse"), "Core declares Router and each direct owner dependency");
+ok(/synchronized \(FamilyDataProvider\.class\)/.test(provider) && /method\.startsWith\(e\.getKey\(\)\)/.test(provider), "FamilyDataProvider synchronizes extension lookup and dispatches by registered prefix");
+const consumers = [
+  ["engine/speed-predictor/web/speed-predict.js", /engine\.speed/],
+  ["engine/fit/web/chat-engine-fit.js", /engine\.(?:fit|memory|tokens)/],
+  ["library/pack/web/meridian-knowledge.js", /engine\.pack/]
+];
+ok(consumers.every(([p, re]) => re.test(read(p))), "speed, fit and Knowledge consumers call the registered engine.* API");
+console.log(fails ? fails + " failed" : "all passed");
+process.exit(fails ? 1 : 0);
