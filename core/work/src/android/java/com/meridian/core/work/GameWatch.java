@@ -324,7 +324,8 @@ final class GameWatch {
         if (v.length < 5) return false;
         String[] flags = lines.length >= 3 ? lines[2].trim().split("\\|") : new String[0];
         boolean gameModeSet = flags.length > 0 && "1".equals(flags[0]);
-        boolean modelsRequested = flags.length > 1 && "1".equals(flags[1]);
+        /* Old snapshots stored only the game-mode flag. If Termux exists, its own posture file is authoritative. */
+        boolean modelsRequested = flags.length > 1 ? "1".equals(flags[1]) : (modelsMoved || TermuxRunner.installed(s));
         String cmd = "set -e; settings put system screen_brightness " + num(v[0], "128") + "; settings put system screen_brightness_mode " + num(v[1], "1")
             + "; settings put system accelerometer_rotation " + num(v[2], "1") + "; settings put system screen_off_timeout " + num(v[3], "60000")
             + "; cmd notification set_dnd " + GamePosture.zenArg(v[4]) + "; "
