@@ -114,7 +114,7 @@ public final class MirrorApi {
 
     /** the mirror's table for Core's own page, read through the same reader the apps use; built the first time it is asked */
     public static String index() {
-        try { if (version() == 0) refresh(); } catch (Throwable ignored) { }
+        try { if (version() == 0) queue(); } catch (Throwable ignored) { }
         synchronized (MirrorApi.class) { return ro == null ? "" : MirrorLayout.index(ro); }
     }
 }
