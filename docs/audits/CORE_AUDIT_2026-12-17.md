@@ -4,7 +4,7 @@ Repository: `kukirin-ui/Meridian-Code`
 Baseline: `integration-audited`
 Implementation base: `core/work`
 Implementation branch: `engineering/core-audit-completion`
-Audit status: SOURCE REVIEW UPDATED — findings F-001–F-022 recorded; no sign-off until repository tests and Android device validation.
+Audit status: SOURCE REVIEW UPDATED — findings F-001–F-023 recorded; no sign-off until repository tests and Android device validation.
 
 ## Coverage in this pass
 
@@ -359,6 +359,22 @@ Cross-app trace:
 - Core's Elevation Binder enforces the signature permission, Core UID for raw methods, and typed caller allowlists. No second app-owned privileged runner was added.
 
 Validation: source and tests committed but not executed; the current GitHub Actions runner fails before job creation.
+
+### F-023 — Family page network state ignored the hard-offline VPN
+
+<badge>Source fix and regression coverage committed in `engineering/core-audit-completion`</badge>
+
+Confirmed state inconsistency in the shared `phone/net-switch/web/meridian-net.js`:
+- The page state exposed `hard`, but calculated `online` from only the per-app and family master switches.
+- When Core's VPN was active, a family page could therefore report `online=true` and allow its fetch/XHR/WebSocket/EventSource/window.open gate to attempt internet requests that Android would then drop.
+- The owner-facing reason described only the app/master switch, not the actual hard-offline service.
+
+Correction:
+- `online` now requires app switch on, master switch on, and `hard=false`.
+- `MeridianOffline(url)` returns a distinct hard-offline reason before any external request; local files and loopback remain allowed.
+- Added a functional Node VM regression test that covers active hard-offline state, external request refusal, loopback allowance, and restoration when hard-offline is off.
+
+Validation: test is committed but not executed; it is included in the expanded all-station test command.
 
 ## Remaining audit work
 
