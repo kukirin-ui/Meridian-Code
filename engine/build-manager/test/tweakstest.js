@@ -3,6 +3,7 @@
    file (hardware/cpu-clusters), and the port Tweaks edits.   node engine/build-manager/test/tweakstest.js */
 "use strict";
 const K = require("../../../tools/check/testkit.js");
+const fs = require("fs"), path = require("path");
 const a = K.app("chat");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + x : "")); if (!c) fails++; };
@@ -27,5 +28,15 @@ ok(s26 && s26.run.fa === "off" && s26.run.ctk === "f16" && soc.fa[0] === "off" &
 /* the port Tweaks edits: the one picked if it is a port, else the one worked in */
 a.run("X.llamaPort = 0;");
 ok(J("MeridianLlama.port()") === J("workPort()"), "nothing picked: Tweaks edits the port the owner works in");
+
+const envScript = a.run("TweaksPro.envScript(Object.assign(TweaksPro.cfg(), { driver: 'system', env: { GGML_VK_PREFER_HOST_MEMORY: '1' } }))");
+ok(/^set -e\n/.test(envScript) && /mv -f \$HOME\/\.meridian\/env.new/.test(envScript) && /\} \|\| true$/.test(envScript), "runtime environment writes fail closed while optional vulkaninfo diagnostics cannot turn a successful write into failure");
+ok(J("TweaksPro.envApplied({ ok: true, out: 'DRIVER system\\nexit 0' })") === true, "an ended Termux job is accepted only with shell exit 0");
+ok(J("TweaksPro.envApplied({ ok: true, out: 'NODRIVER radv\\nexit 0' })") === false && J("TweaksPro.envApplied({ ok: true, out: 'exit 3' })") === false && J("TweaksPro.envApplied({ ok: false, out: '' })") === false, "missing driver, nonzero exit and lost job all remain unapplied");
+const llamaUi = fs.readFileSync(path.join(__dirname, "..", "web", "tweaks-llama.js"), "utf8");
+ok(/T\.envApplied && T\.envApplied\(r\)/.test(llamaUi) && /b\.envDirty = !ok/.test(llamaUi), "the llama Tweaks auto-apply keeps dirty state when Termux fails");
+const proUi = fs.readFileSync(path.join(__dirname, "..", "web", "tweaks-pro.js"), "utf8");
+ok(/var out = String\(r && r\.out \|\| ""\)\.trim\(\), applied = envApplied\(r\)/.test(proUi) && /b\.envDirty = !applied/.test(proUi), "the Build Manager apply button reports the real Termux result");
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
