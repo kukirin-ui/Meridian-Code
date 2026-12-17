@@ -125,6 +125,7 @@ public class OpsTest {
     @Test public void aValueTheKernelDoesNotKeepIsReported() throws Exception {
         FakeKernel k = new FakeKernel(); k.files.put("/sys/kernel/gpu/gpu_max_clock", "900000"); k.stuck = "/sys/kernel/gpu/gpu_max_clock";
         Ops.Answer a = kernel("sysfs.write", new String[] { "/sys/kernel/gpu/gpu_max_clock", "800000" }, k, new Kept());
+        assertEquals(1, a.exit);
         assertEquals("NOW=900000\nMERIDIAN_REFUSED /sys/kernel/gpu/gpu_max_clock\n", a.out);
     }
 
@@ -141,6 +142,7 @@ public class OpsTest {
         Ops.Answer a = kernel("sysfs.read", new String[] { "/sys/a/b", "/proc/sys/c" }, k, new Kept());
         assertEquals("0=1\n1=\n", a.out);
         assertTrue(a.err.contains("not a file: /proc/sys/c"));
+        assertEquals(2, a.exit);
         String[] many = new String[33];
         for (int i = 0; i < many.length; i++) many[i] = "/sys/a/" + i;
         assertThrows(Ops.Rejected.class, () -> kernel("sysfs.read", many, k, new Kept()));
@@ -163,8 +165,23 @@ public class OpsTest {
         Ops.Answer all = kernel("sysfs.restoreAll", new String[0], k, o);
         assertEquals("2", k.files.get("/proc/sys/b"));
         assertEquals("3", k.files.get("/sys/c"));   /* never changed, never touched */
-        assertTrue(all.out.endsWith("NOW=done\n"));
+        assertEquals(1, all.exit);
+        assertTrue(all.out.endsWith("NOW=partial\n"));
+        assertTrue(all.out.contains("MERIDIAN_REFUSED /sys/a"));
         assertThrows(Ops.Rejected.class, () -> kernel("sysfs.restoreAll", new String[] { "/sys/a" }, k, o));
+    }
+
+    @Test public void readBackFailureAndMismatchAreNonZero() throws Exception {
+        FakeKernel k = new FakeKernel(); Kept o = new Kept();
+        k.files.put("/sys/a", "1");
+        k.stuck = "/sys/a";
+        Ops.Answer mismatch = kernel("sysfs.write", new String[] { "/sys/a", "2" }, k, o);
+        assertEquals(1, mismatch.exit);
+        assertTrue(mismatch.out.contains("MERIDIAN_REFUSED /sys/a"));
+        k.files.remove("/sys/a");
+        Ops.Answer unreadable = kernel("sysfs.restore", new String[] { "/sys/a" }, k, o);
+        assertEquals(2, unreadable.exit);
+        assertTrue(unreadable.out.contains("MERIDIAN_NOACCESS /sys/a"));
     }
 
     @Test public void writeAllWritesEachPairInOrderAndKeepsEachOriginal() throws Exception {
@@ -172,7 +189,8 @@ public class OpsTest {
         k.files.put("/sys/p0/scaling_min_freq", "400"); k.files.put("/sys/p0/scaling_max_freq", "2000"); k.files.put("/sys/g/max", "900");
         k.stuck = "/sys/g/max";
         Ops.Answer a = kernel("sysfs.writeAll", new String[] { "/sys/p0/scaling_min_freq", "1500", "/sys/p0/scaling_max_freq", "1500", "/sys/g/max", "700" }, k, o);
-        assertEquals("MERIDIAN_REFUSED /sys/g/max\nNOW=done\n", a.out);
+        assertEquals(1, a.exit);
+        assertEquals("MERIDIAN_REFUSED /sys/g/max\nNOW=partial\n", a.out);
         assertEquals("400", o.get("/sys/p0/scaling_min_freq"));
         assertEquals("900", o.get("/sys/g/max"));
         assertEquals("write /sys/p0/scaling_min_freq 1500", k.calls.get(1));
