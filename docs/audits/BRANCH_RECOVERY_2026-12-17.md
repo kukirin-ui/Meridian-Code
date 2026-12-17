@@ -91,3 +91,14 @@ node tools/check/test_stations.js front/gaming
 Result: 1 station test passed and 2 failed before assertions because `tools/node_modules/acorn` is absent. `profileplantest.js` passed. No dependency installation was attempted. Android/Gradle and physical-device tests were not run in this environment.
 
 The integration PR must rerun the affected tests on its own head. A GitHub Actions run and its actual job results are the authoritative CI evidence; a missing dependency is not a pass.
+
+
+## Follow-up dependency closure after the branch inventory
+
+The branch inventory was followed by a Core-first call-graph audit. It found additional defects that were not visible from branch ancestry alone. They are isolated in follow-up PRs against the same audited base:
+
+- PR #78: Core Knowledge/playbook/Aurora/family-roster aggregation moved off synchronous WebView redraws.
+- PR #79: ADB pairing cancellation/success race repaired; the original 14-point lifecycle test is preserved and extended.
+- PR #80: Termux environment apply status, RADV update lifecycle and Core-owned \`engine.*\` dispatcher registration repaired.
+
+These are follow-up dependency-closure repairs, not additional missing branches. They remain open pending review and CI/device validation.

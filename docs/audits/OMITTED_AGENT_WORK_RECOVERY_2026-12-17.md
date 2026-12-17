@@ -66,3 +66,16 @@ PR #76 is a later integration fix for Core async tests and Chat fetch-origin han
 ## Conclusion
 
 The missing work was not a wholesale missing agent merge. It was a set of follow-up commits on a stale descendant branch, mixed with already-integrated Parallel work and older implementations that must not be restored. PR #77 now recovers the confirmed Gaming lifecycle/benchmark gaps and records why the remaining branch differences are superseded or regressions.
+
+
+## Follow-up shared-function dependency audit
+
+The deeper review confirmed that branch ancestry alone does not establish that a cross-component behavior is correct. The follow-up PRs audit the callers, callees, owners and side effects around the discovered shared paths:
+
+- Core page → Core bridge → Mind/Trust Ledger, playbook owner, Aurora local model/voice owner and Maintenance roster.
+- Elevation UI → PairingSession → AdbMdns/Android NSD → ADB manager epoch/socket → PairingConnectionCtx/PairingAuthCtx → SPAKE2/JNI.
+- Build Manager UI → envScript → Termux job status/exit marker → runtime env file and Vulkan diagnostics.
+- Port Preset UI → useDriver → RADV archive freshness/extraction → loader/ICD file → next port start.
+- Core composition → FamilyDataProvider prefix → EngineApi handler → Ask → speed/fit/memory/token/learning/pulse/pack owners.
+
+Agent guidance now requires a transitive dependency-closure matrix, not only a file-level diff or a direct caller search. See \`agent/DEPENDENCY_CLOSURE.md\`.
