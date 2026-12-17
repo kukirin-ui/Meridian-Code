@@ -11,3 +11,6 @@ The per-app network switch is active through `MeridianNet`. The hard-offline VPN
 
 
 The family master network gate is fail-closed when Core is installed: an unavailable/malformed Core setting denies internet access. Only a genuinely absent Core falls back to the app-local switch.
+
+
+When the hard-offline tunnel is active on Android 13+, `VpnRoutePolicy` excludes IPv4 private/link-local/multicast and IPv6 ULA/link-local/multicast/loopback ranges, preserving local discovery and device-to-device routes.
