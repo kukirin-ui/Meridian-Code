@@ -971,6 +971,18 @@ function setSpeedNote() {
   const node = document.getElementById("speedout");
   if (node) node.textContent = speedText === "Testing…" ? t("testing") : speedText;
 }
+let speedTimer = 0;
+function stopSpeedUi(reason) {
+  if (!speedRunning) return;
+  if (speedTimer) clearInterval(speedTimer);
+  speedTimer = 0;
+  try { MeridianPhone.stopSpeed(); } catch (e) {}
+  speedRunning = false;
+  speedText = String(reason || "Speed test cancelled.");
+  const button = document.getElementById("speed");
+  if (button) button.disabled = false;
+  setSpeedNote();
+}
 let toastTimer = 0;
 function toast(text) {
   if (prefs.notices === false) return;
@@ -4083,7 +4095,7 @@ function bind() {
       setSpeedNote();
       try { MeridianPhone.startSpeed(); } catch (e) { speedText = "The test could not start."; speedRunning = false; speed.disabled = false; setSpeedNote(); return; }
       const started = Date.now();
-      const timer = setInterval(function () {
+      speedTimer = setInterval(function () {
         let raw = "";
         try { raw = String(MeridianPhone.speedStatus()); } catch (e) { raw = ""; }
         if (!raw || raw === "run") {
@@ -4091,7 +4103,8 @@ function bind() {
           try { MeridianPhone.stopSpeed(); } catch (e) {}
           raw = "{\"ok\":false,\"error\":\"The test timed out. Check the connection and try again.\"}";
         }
-        clearInterval(timer);
+        clearInterval(speedTimer);
+        speedTimer = 0;
         speedRunning = false;
         const btn = document.getElementById("speed");
         if (btn) btn.disabled = false;
