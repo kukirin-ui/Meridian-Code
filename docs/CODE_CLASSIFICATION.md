@@ -1,7 +1,8 @@
 # Complete code classification — audit/final-audit-gaming-core-recovery-20261217
 
-**Audited commit:** `4289758e8c6d4cc61a85110bc52973937c18ccc6`  
-**Scope:** every tracked blob returned by GitHub's recursive Git tree; 3448 files. This is a path-and-ownership classification, not a claim that every implementation has passed semantic review.  
+**Audited path baseline:** `4289758e8c6d4cc61a85110bc52973937c18ccc6`  
+**Path-set verification:** `9550798afec0993e8c56c6393b5e1a168b2808c8` (3 added paths, 0 removed paths since baseline).  
+**Scope:** every tracked path in the verified tree; 3451 files. This is a path-and-ownership classification, not a claim that every implementation has passed semantic review.  
 **Rule:** classify first by capability owner (station/area), then by artifact role. Do not move files merely to make the tree look uniform; station contracts, Gradle discovery, asset assembly, generated registries and build scripts must be updated together.
 
 ## 1. Repository areas
@@ -16,7 +17,7 @@
 | `care/` | 102 | health/maintenance/safety workflows |
 | `cloud/` | 30 | network/provider adapters |
 | `core/` | 127 | Core orchestration/services |
-| `docs/` | 167 | documentation/audits |
+| `docs/` | 168 | documentation/audits |
 | `engine/` | 274 | model runtime and routing |
 | `fetch/` | 56 | retrieval/fetch/cache |
 | `fixer/` | 404 | diagnostics and repair |
@@ -37,7 +38,7 @@
 | `RULES.md/` | 1 | repository area |
 | `settings.gradle/` | 1 | repository area |
 | `third/` | 87 | third-party sources |
-| `tools/` | 74 | build/check/generation tooling |
+| `tools/` | 76 | build/check/generation tooling |
 | `update/` | 35 | setup and release |
 | `voice/` | 72 | voice workflows |
 
@@ -53,10 +54,10 @@
 | operational-script | 345 |
 | frontend-or-static-asset | 293 |
 | station-metadata | 177 |
-| documentation/evidence | 167 |
+| documentation/evidence | 168 |
 | model-port/deployment-preset | 96 |
 | third-party/vendor-or-upstream | 87 |
-| developer-tooling/build-check-generation | 74 |
+| developer-tooling/build-check-generation | 76 |
 | native-rust/implementation-build | 31 |
 | ci/workflow | 7 |
 | repository-governance/build | 7 |
@@ -570,7 +571,7 @@ Every tracked file is listed below, grouped by its top-level owner and sorted by
 - `core/work/test/termuxrunnertest.js` — test/fixture
 - `core/work/test/workservicetest.js` — test/fixture
 
-### `docs/` (167)
+### `docs/` (168)
 
 - `docs/agents/00-COORDINATION-AND-BOUNDARIES.md` — documentation/evidence
 - `docs/agents/01-AGENT-CORE.md` — documentation/evidence
@@ -739,6 +740,7 @@ Every tracked file is listed below, grouped by its top-level owner and sorted by
 - `docs/REPOSITORY_STATUS.md` — documentation/evidence
 - `docs/SUITE-INVENTORY.txt` — documentation/evidence
 - `docs/CODE_CLASSIFICATION.md` — documentation/evidence
+- `docs/CODE_ORGANIZATION_PLAN.md` — documentation/evidence
 
 ### `engine/` (274)
 
@@ -3490,7 +3492,7 @@ Every tracked file is listed below, grouped by its top-level owner and sorted by
 - `third/themes/test/themestest.js` — third-party/vendor-or-upstream
 - `third/themes/web/theme-presets.js` — third-party/vendor-or-upstream
 
-### `tools/` (74)
+### `tools/` (76)
 
 - `tools/apksign.py` — developer-tooling/build-check-generation
 - `tools/build/android_deps.py` — developer-tooling/build-check-generation
@@ -3526,6 +3528,8 @@ Every tracked file is listed below, grouped by its top-level owner and sorted by
 - `tools/check/pageload.js` — developer-tooling/build-check-generation
 - `tools/check/README.md` — developer-tooling/build-check-generation
 - `tools/check/run-and-publish-report.sh` — developer-tooling/build-check-generation
+- `tools/check/run-audit-master.sh` — developer-tooling/build-check-generation
+- `tools/check/run-audit-suite.sh` — developer-tooling/build-check-generation
 - `tools/check/termux-connect.sh` — developer-tooling/build-check-generation
 - `tools/check/test_check.py` — developer-tooling/build-check-generation
 - `tools/check/test_pages.js` — developer-tooling/build-check-generation
