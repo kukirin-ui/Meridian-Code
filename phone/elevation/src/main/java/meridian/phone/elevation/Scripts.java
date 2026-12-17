@@ -426,6 +426,24 @@ final class Scripts {
     /** Every entry's name, in catalog order. */
     static Set<String> names() { return Collections.unmodifiableSet(ALL.keySet()); }
 
+    static boolean allowed(String op, String caller) {
+        if (Ops.CORE.equals(caller)) return true;
+        if (op == null || caller == null) return false;
+        if ("tune.probe".equals(op) || "gpu.info".equals(op)) return true;
+        if (op.startsWith("tune.")) return Ops.GAMING.equals(caller) || Ops.PARALLEL.equals(caller);
+        if (op.startsWith("doctor.") || "apps.stop".equals(op) || "pm.install".equals(op)
+                || "logs.collect".equals(op) || "vm.grant".equals(op) || "vm.revoke".equals(op)) return Ops.PARALLEL.equals(caller);
+        if (op.startsWith("iso.") || op.startsWith("rec.") || op.startsWith("fp.")
+                || op.startsWith("app.") || op.startsWith("game.") || op.startsWith("gfx.") || op.startsWith("sf.")) return Ops.GAMING.equals(caller);
+        return false;
+    }
+
+    /** Caller-aware entry point used by Ops; the unscoped overload is for catalog argument tests only. */
+    static String command(String op, String[] args, String caller) {
+        if (!allowed(op, caller)) throw new Ops.Rejected(op + ": this family app does not own the operation");
+        return command(op, args);
+    }
+
     /** The command for op with args; Ops.Rejected for an unknown entry, a wrong count or a value its pattern refuses. */
     static String command(String op, String[] args) {
         Script s = op == null ? null : ALL.get(op);
