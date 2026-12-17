@@ -18,7 +18,7 @@ ok(deadline >= 0 && auth > deadline && unlimited > auth && /SocketTimeoutExcepti
 const acceptStart = stream.indexOf("public static BufferedReader accept(InputStream in, String token)");
 const acceptEnd = stream.indexOf("private static final Pattern EXIT", acceptStart);
 const accept = acceptStart >= 0 && acceptEnd > acceptStart ? stream.slice(acceptStart, acceptEnd) : "";
-ok(accept.includes("pos >= token.length()") && !/readLine\\(\\)/.test(accept),
+ok(accept.includes("pos >= token.length()") && !accept.includes("readLine()"),
   "Termux authentication rejects a mismatched or oversized token line without readLine's unbounded allocation");
 
 console.log(fails ? fails + " failed" : "all passed");
