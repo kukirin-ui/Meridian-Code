@@ -232,3 +232,11 @@ The two earlier aggregate failures and the later suite-script failure were trace
 3. **Shell syntax list:** the suite passed `tools/check/test_stations.js` to `bash -n`, although it is JavaScript. Commit `1239cf8` removes that file from the Bash list; it remains checked by `node --check` in the following command.
 
 On the 18:32 UTC report (tested SHA `3d24d771bb4bde3e35877e4a4597efae9839b217`), Gaming station tests passed (5/5), Core Work station tests passed (2/2), the Gaming dependency graph parsed 44 script units, and Gaming page-load passed. The aggregate was marked FAIL solely because of the Bash/JavaScript mismatch above. The fix in `1239cf8` is source-reviewed but still needs a fresh master-run report. ADB was unavailable in the report environment; no Android device acceptance was performed.
+
+## Pull-request consolidation — 2026-12-17
+
+- PR #90 merged into `integration-audited` (merge commit `2a07658edafd55bf1f93d91b8b7a333b5bed28f7`).
+- PR #92 merged second into `integration-audited` (merge commit `8d16da9fe3f913c716eea9acb75d7cccb57bae4e`).
+- Historical PR #84 was closed as superseded; its valid work and corrected Gaming assertions are represented by the consolidated PRs, and its stale branch must not be merged separately.
+- The follow-up audit branch has no remaining file delta against `integration-audited`; it is behind only by the two merge commits and the subsequent test-runner/audit-document commits.
+- Test-runner syntax correction: `tools/check/run-audit-suite.sh` now checks shell scripts with `bash -n` and JavaScript with `node --check`.
