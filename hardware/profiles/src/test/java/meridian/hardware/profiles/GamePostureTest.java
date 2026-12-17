@@ -53,6 +53,9 @@ public final class GamePostureTest {
         g.models = "full"; assertArrayEquals(new int[] { 8080, 8081, 8082 }, g.pausePorts());
         g.models = "keep"; assertEquals("", g.termuxEnter());
         String leave = GamePosture.termuxLeave();
+        assertTrue(leave.startsWith("D=$HOME/.meridian\\nif ")); // Java must emit a real shell line break
+        assertTrue(leave.endsWith("fi\\n"));
+        assertFalse(leave.contains("\\\\n")); // never pass literal backslash-n text to bash
         assertTrue(leave.contains("kill -CONT"));
         assertTrue(leave.contains("llama-server|litert-server")); // both supported server binaries are resumed
         assertTrue(leave.contains("liveport")); // a reused PID on another model port is never modified
