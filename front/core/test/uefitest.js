@@ -399,6 +399,9 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
 }
 
   const security = page("?mock=1&ready=1");
+  /* page() boots EZ Mode first, which already requests elevation state; let that initial snapshot settle before
+     installing the delayed bridge probe used by this test. */
+  await waitFor(() => /running: Core reads with shell rights/.test(security.html()));
   const elevCall = security.c.MeridianCore.call, elevStart = security.c.MeridianCore.start;
   let elevChecks = 0, elevCallbacks = 0;
   security.c.MeridianCore.call = function (method, args) {
@@ -410,6 +413,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     return elevStart.call(this, method, args, cb);
   };
   security.c.coreView("security");
+  security.c.click("data-elev-refresh", "1");
   ok(/checking/.test(security.html()) && elevChecks === 1, "Security renders while live elevation state is checked asynchronously");
   await waitFor(() => elevCallbacks === 1 && /running: Core reads with shell rights/.test(security.html()));
   ok(/running: Core reads with shell rights/.test(security.html()) && elevChecks === 1, "Security receives the live elevation result through its callback");
@@ -417,6 +421,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(elevChecks === 2, "Security refresh starts a new asynchronous elevation check");
   await waitFor(() => elevCallbacks === 2);
   const health = page("?mock=1&ready=1");
+  /* EZ Mode also primes the health cache on first draw; wait for it before testing explicit async refresh. */
+  await waitFor(() => /Nothing needs you\.|\d+ things? need you\./.test(health.html()));
   const healthCall = health.c.MeridianCore.call, healthStart = health.c.MeridianCore.start;
   let healthChecks = 0, healthCallbacks = 0;
   health.c.MeridianCore.call = function (method, args) {
@@ -428,6 +434,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     return healthStart.call(this, method, args, cb);
   };
   health.c.coreView("health");
+  health.c.click("data-health-refresh", "1");
   ok(/Checking health/.test(health.html()) && healthChecks === 1, "Health renders a checking state while its aggregation runs asynchronously");
   await waitFor(() => healthCallbacks === 1 && !/Checking health/.test(health.html()));
   ok(!/Checking health/.test(health.html()) && healthChecks === 1, "Health renders the result from the asynchronous callback");
