@@ -39,8 +39,9 @@ ok(sectionMethod.includes('if ("pack".equals(name))') && sectionMethod.includes(
 ok(cacheWorker.includes("MIRROR_SECTION.execute") && cacheWorker.includes('MirrorLayout.section(source, "pack")') &&
   cacheWorker.includes("mirrorBuf == source") && cacheWorker.includes("mirrorPack.isExpected(version)") &&
   cacheWorker.includes("synchronized (MIRROR_MEMORY)") && cacheWorker.includes("Thread.sleep(120L)") &&
+  cacheWorker.includes("packVersion(meridian.bus.ports.MirrorLayout.index(source)) == version) value = snapshot") &&
   !/synchronized \\(Data\\.class\\)[\\s\\S]{0,500}MirrorLayout\\.section\\(source, "pack"\\)/.test(cacheWorker),
-  "background extraction retries the sequence lock without holding the WebView bridge monitor");
+  "background extraction retries the sequence lock, rechecks version after copy and avoids the bridge monitor");
 ok(fetchMethod.includes("synchronized (MIRROR_MEMORY)") && fetchMethod.includes("mirrorPack.invalidate()"),
   "a remap waits for an active snapshot read and invalidates the previous version cache");
 ok(snapshot.includes("beginVersion") && snapshot.includes("beginLoad") && snapshot.includes("complete") &&
