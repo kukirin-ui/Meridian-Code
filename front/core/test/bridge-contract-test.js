@@ -163,6 +163,7 @@ const vpnApp = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/
 const vpnSettings = fs.readFileSync(path.resolve(__dirname, "../../../core/settings/src/android/java/com/meridian/core/settings/SettingsApi.java"), "utf8");
 const vpnPage = fs.readFileSync(path.resolve(__dirname, "../web/core-page.js"), "utf8");
 const vpnService = fs.readFileSync(path.resolve(__dirname, "../../../phone/net-switch/src/android/java/com/meridian/core/vpn/CoreVpn.java"), "utf8");
+const vpnManifest = fs.readFileSync(path.resolve(__dirname, "../src/android/AndroidManifest.xml"), "utf8");
 assert(vpnActivity.includes('case "net.hard.state"') && vpnActivity.includes('case "net.hard.enable"') && vpnActivity.includes('case "net.hard.disable"'),
   "Core exposes hard-offline state, enable and disable routes");
 assert(vpnActivity.includes("VpnService.prepare(this)") && vpnActivity.includes("startActivityForResult(consent, REQUEST_HARD_VPN)"),
@@ -173,6 +174,12 @@ assert(vpnActivity.includes("CoreVpn.start(getApplicationContext())") && vpnActi
   "Core owns the VPN service start and stop calls");
 assert(vpnService.includes("VpnService.prepare(this) != null") && vpnService.indexOf("VpnService.prepare(this) != null") < vpnService.indexOf("if (tun == null) open()"),
   "the VPN service itself refuses to establish a tunnel without Android consent");
+assert(vpnService.includes("promoteToForeground()") && vpnService.includes("startForeground(NOTIFICATION, notification")
+  && vpnService.includes("setOngoing(true)") && vpnService.includes("stopForeground(true)"),
+  "the VPN service remains a foreground service with an ongoing notification and removes it on stop/revoke");
+assert(vpnManifest.includes("android:foregroundServiceType=\"systemExempted\"")
+  && vpnManifest.includes("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"),
+  "the VPN foreground service declares the Android 14 system-exempted type and permission");
 assert(vpnApp.includes("CoreVpn.onChange(on -> SettingsApi.setHardOffline(app, on))"),
   "Core records the VPN service's observed state, not the requested preference");
 assert(vpnSettings.includes("observed Android VPN service state") && vpnSettings.includes("containsKey(\"hard\")")
