@@ -14,7 +14,7 @@ import org.junit.Test;
 /** Core's typed operations: only named operations, only checked arguments; sysfs only through typed requests. */
 public class OpsTest {
     static final Ops.Canon SAME = p -> p;
-    static final String APP = "com.meridian.gaming";
+    static final String APP = "com.meridian.shell.gaming";
 
     static String run(String op, String... a) { return Ops.command(op, a, APP, SAME); }
     static Ops.Answer kernel(String op, String[] args, FakeKernel k, Kept o) throws java.io.IOException { return Ops.kernel(op, args, APP, k, o); }
@@ -194,7 +194,7 @@ public class OpsTest {
     }
 
     @Test public void installsOnlyApksFromTheAllowedFoldersAsTheCaller() {
-        assertEquals("pm install -r -i com.meridian.gaming '/storage/emulated/0/Download/Meridian/meridian-core-4.0.0.apk' 2>&1 | tail -n 2",
+        assertEquals("pm install -r -i com.meridian.shell.gaming '/storage/emulated/0/Download/Meridian/meridian-core-4.0.0.apk' 2>&1 | tail -n 2",
             run("pm.install", "/storage/emulated/0/Download/Meridian/meridian-core-4.0.0.apk"));
         for (String bad : new String[] { "/data/data/x/a.apk", "/storage/emulated/0/a.zip", "/storage/emulated/0/../../data/a.apk", "/storage/emulated/0/a'.apk",
             "/storage/emulated/0/$(id).apk", "relative.apk", "/storage/emulated/0/a.apk; reboot" })
