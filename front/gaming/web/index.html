@@ -2831,8 +2831,10 @@ function gpStatus() {
     /* Prefer a still-running standalone watcher until its owner snapshot has been restored. */
     const localWatch = !!st.watch, localActive = String(st.active || ""), pendingRestore = !!st.pendingRestore;
     const w = window.MeridianBus ? MeridianBus.read("tlm.watch") : null;
-    const coreWatch = !!(w && w.data.on), coreGame = w ? String(w.data.game || "") : "";
-    const corePendingRestore = !coreWatch && !!coreGame;
+    const coreWatch = !!(w && w.data.on);
+    const rawCoreGame = w ? String(w.data.game || "") : "";
+    const coreGame = rawCoreGame === "unknown" ? "" : rawCoreGame;
+    const corePendingRestore = !coreWatch && !!rawCoreGame;
     const coreCanWatch = !!st.coreUsageAccess;
     st.coreWatch = coreWatch;
     st.corePendingRestore = corePendingRestore;
