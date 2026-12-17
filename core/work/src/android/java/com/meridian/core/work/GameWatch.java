@@ -24,7 +24,7 @@ final class GameWatch {
     private static final long POLL_MS = 5000L;
     private HandlerThread thread; private Handler h;
     private volatile String pkg = "", recFile = "";
-    private volatile boolean on, guarded, modelsMoved;
+    private volatile boolean on, guarded, modelsMoved, pendingRestore, resumeAfterRestore;
     private volatile double guardC;
 
     GameWatch(WorkService s) { this.s = s; }
@@ -67,7 +67,7 @@ final class GameWatch {
         this.pendingRestore = pendingRestore;
         try {
             FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching)
-                .put("game", game == null ? "" : game).toString());
+                .put("game", game == null ? "" : game).put("pendingRestore", pendingRestore).toString());
         } catch (Throwable ignored) { android.util.Log.w("core.work", "watch state was not published", ignored); }
     }
 
