@@ -131,6 +131,7 @@ const helperAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example
   "S 105 16666667 16.7\nS 106 16666667 16.7\nS 107 16666667 16.7\nS 108 16666667 16.7\nS 109 16666667 16.7\n" +
   "BAT 0 0 0\n") + ")");
 ok(helperAnalytics.series[0].fps === null && helperAnalytics.series[1].fps > 0 &&
+   helperAnalytics.fps === null && helperAnalytics.low1 === null && helperAnalytics.jank === null &&
    helperAnalytics.thermalSamples === 0 && helperAnalytics.charging === null && helperAnalytics.w === null,
   "Smart Gaming keeps missing frame, thermal-status and battery-power samples unavailable", JSON.stringify(helperAnalytics));
 const chargingAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example.game base device\nS 100 16666667 16.7\nBAT 0 0 0 Charging\nT 100\nTS 1\n") + ")");
@@ -162,6 +163,14 @@ ok(/const GP_CORE_MIGRATED = "g-profile-core-migrated"/.test(gamingPage) &&
    /MeridianBus\.read\("prm\.games"\)/.test(gamingPage) &&
    /gpPublish\(legacy\)/.test(gamingPage),
   "legacy local game profiles migrate once into Core's authoritative prm.games store");
+
+
+ok(/liveSpan\("H-GPU"/.test(gamingPage) && /liveSpan\("H-LOAD"/.test(gamingPage) &&
+   /liveSpan\("H-DISKFREE"/.test(gamingPage) && /data-k="BatTemp"/.test(gamingPage) &&
+   /liveSpan\("BatTherm"/.test(gamingPage) && /liveSpan\("BatHeatStatus"/.test(gamingPage) &&
+   /liveSpan\("BatVoltage"/.test(gamingPage) && /liveSpan\("BatCurrent"/.test(gamingPage) &&
+   /liveSpan\("BatCharge"/.test(gamingPage),
+  "Hardware and Battery keep live placeholders mounted for late telemetry updates");
 
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
