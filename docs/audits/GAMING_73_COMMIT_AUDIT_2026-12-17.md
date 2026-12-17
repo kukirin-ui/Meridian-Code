@@ -217,5 +217,6 @@ PR #92 adds:
 - watcher state declaration/publication and restart-after-restore coverage;
 - real-newline, affinity-preflight, failure-propagation and durable model-restore checks;
 - bounded Termux authentication, socket handshake timeout, and oversized-token regression tests.
+- Gaming now consumes Core's explicit `tlm.watch.pendingRestore` field, and a fallback request that stops an active Core watcher returns without starting the standalone watcher in the same request. The user can retry after Core's asynchronous owner restore settles; a regression assertion covers this handoff.
 
 Runtime validation remains pending. The test environment has not executed Gradle/JUnit or station tests, and GitHub Actions has returned `startup_failure` before jobs were created. Do not treat the follow-up as runtime-verified until the commands in PR #92 pass in the configured Gradle/JDK environment.
