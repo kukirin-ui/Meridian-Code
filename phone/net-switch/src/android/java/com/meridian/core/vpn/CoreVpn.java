@@ -99,10 +99,17 @@ public class CoreVpn extends VpnService {
             b.setSession("Meridian hard offline");
             b.addAddress("10.215.0.1", 32);
             b.addRoute("0.0.0.0", 0);
-            try { b.addAddress("fd15:215::1", 128); b.addRoute("::", 0); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "an address was not added to the tunnel", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
+            /* Both address families are mandatory: a partial IPv4-only tunnel could let IPv6 internet traffic bypass hard offline. */
+            b.addAddress("fd15:215::1", 128);
+            b.addRoute("::", 0);
+            if (Build.VERSION.SDK_INT >= 33) {
+                /* A failed local exclusion would blackhole local-device traffic; do not establish a degraded tunnel. */
                 for (String[] r : VpnRoutePolicy.localRanges()) {
-                    try { b.excludeRoute(new android.net.IpPrefix(java.net.InetAddress.getByName(r[0]), Integer.parseInt(r[1]))); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "a private range was not excluded", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+                    try {
+                        b.excludeRoute(new android.net.IpPrefix(java.net.InetAddress.getByName(r[0]), Integer.parseInt(r[1])));
+                    } catch (Throwable failure) {
+                        throw new IllegalStateException("could not preserve local route " + r[0] + "/" + r[1], failure);
+                    }
                 }
             }
             /* Core is always installed, so the list is never empty: an empty list would route every app on the phone */
@@ -119,7 +126,10 @@ public class CoreVpn extends VpnService {
             }, "meridian-offline");
             drain.setDaemon(true);
             drain.start();
-        } catch (Throwable t) { close(); record(false); stopSelf(); }
+        } catch (Throwable t) {
+            android.util.Log.e("phone.net-switch", "hard-offline tunnel was not established; refusing partial routing", t);
+            close(); record(false); stopSelf();
+        }
     }
 
     private static void close() {
