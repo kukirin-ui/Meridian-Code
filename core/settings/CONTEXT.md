@@ -20,4 +20,4 @@ The shared family settings model. Core stores the canonical record and publishes
 Run `gradle :core:settings:test`.
 
 
-The `net.hard` field is currently serialized in Suite state but is not yet connected to CoreVpn's consent/start/stop lifecycle. It is not an enforced network control until that integration is completed.
+The `net.hard` field records the observed CoreVpn service state. `SettingsApi.setHardOffline` is the internal publisher used by the VPN lifecycle callback; the public `mind.suite` route rejects direct `net.hard` writes so a preference cannot masquerade as an established tunnel.
