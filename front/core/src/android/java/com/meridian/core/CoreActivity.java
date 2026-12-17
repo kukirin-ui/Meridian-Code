@@ -155,6 +155,17 @@ public class CoreActivity extends Activity {
         queueMaintenance();   /* at most every 5 minutes, by its own rule */
     }
 
+    private void reconcileHardOfflineOff() {
+        try {
+            work.execute(() -> {
+                try { com.meridian.core.settings.SettingsApi.setHardOffline(getApplicationContext(), false); }
+                catch (Throwable failure) { Log.w("core.vpn", "could not reconcile the inactive VPN state", failure); }
+            });
+        } catch (RejectedExecutionException full) {
+            Log.w("core.vpn", "VPN state reconciliation was deferred because Core's page worker is full", full);
+        }
+    }
+
     private void requestHardVpn() {
         if (hardVpnPending || isFinishing() || isDestroyed()) return;
         try {
@@ -164,7 +175,7 @@ public class CoreActivity extends Activity {
             startActivityForResult(consent, REQUEST_HARD_VPN);
         } catch (Throwable t) {
             hardVpnPending = false;
-            com.meridian.core.settings.SettingsApi.setHardOffline(getApplicationContext(), false);
+            reconcileHardOfflineOff();
             notifyHardVpn(false, "Android could not open VPN consent: " + String.valueOf(t.getMessage()));
         }
     }
@@ -174,7 +185,7 @@ public class CoreActivity extends Activity {
             CoreVpn.start(getApplicationContext());
             notifyHardVpn(true, "VPN permission granted; waiting for Android to establish the tunnel.");
         } catch (Throwable t) {
-            com.meridian.core.settings.SettingsApi.setHardOffline(getApplicationContext(), false);
+            reconcileHardOfflineOff();
             notifyHardVpn(false, "The hard-offline service could not start: " + String.valueOf(t.getMessage()));
         }
     }
@@ -195,7 +206,7 @@ public class CoreActivity extends Activity {
         hardVpnPending = false;
         if (resultCode == RESULT_OK) startHardVpn();
         else {
-            com.meridian.core.settings.SettingsApi.setHardOffline(getApplicationContext(), false);
+            reconcileHardOfflineOff();
             notifyHardVpn(false, "Android VPN permission was not granted; hard offline remains off.");
         }
     }
@@ -296,7 +307,6 @@ public class CoreActivity extends Activity {
                 case "net.hard.enable": runOnUiThread(() -> requestHardVpn()); return new JSONObject().put("ok", true).put("pending", true).toString();
                 case "net.hard.disable": runOnUiThread(() -> {
                     CoreVpn.stop(c);
-                    com.meridian.core.settings.SettingsApi.setHardOffline(c, false);
                     notifyHardVpn(false, "Stopping hard offline.");
                 }); return new JSONObject().put("ok", true).put("pending", true).toString();
                 /* the platform profile (hardware/platform via core/work PlatformKeeper): read is quick, build runs on the worker */
