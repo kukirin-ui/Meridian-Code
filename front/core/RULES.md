@@ -65,3 +65,5 @@ What this station must always and never do, and what checks each rule.
 ## Cross-call responsiveness
 
 10. Mind statistics, trust aggregation, upkeep look, fix-library statistics and playbook listings must not execute on the WebView's synchronous bridge. They use `MeridianCore.start` and Core's dedicated knowledge-state executor; page tests must prove that `call` is not used for these methods and that the asynchronous result renders.
+
+11. Aurora's local state read uses `aurora.state` through `MeridianCore.start` and Core's dedicated Aurora-state executor. Do not call the Rust learner/model state aggregation from a synchronous WebView redraw.

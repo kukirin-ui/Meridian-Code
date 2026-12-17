@@ -52,3 +52,18 @@ The Knowledge view synchronously called `knowledge.state` from `drawKnowledge()`
 
 - No changes to the Mind schema, Trust Ledger, fix-library storage, shared provider, model routing, port numbers, hardware telemetry or app ownership.
 - No branch deletion, force push or merge.
+
+
+## Additional confirmed cross-call defect repaired: Aurora state on the page thread
+
+The EZ home page and Aurora panel called `Auralis.handle(..., "state", ...)` through the synchronous `aurora` bridge. When Aurora's service was not running, `Auralis.state()` opened the local Rust learner to read its revision, then collected model and voice state. This is local work, but it can initialize JNI and open local data while the WebView JavaScript thread waits.
+
+### Repair
+
+- Added a dedicated `aurora.state` bridge route and classified it as long-running.
+- Added a dedicated `meridian-core-aurora-state` executor, shut down with CoreActivity.
+- The EZ home and Aurora panel now request the cached state through `MeridianCore.start`, show a checking/error state, and refresh only after the cache expires.
+- Preserved the existing `aurora` operation route for user actions; only the state aggregation moved.
+- Extended mock and regression tests to fail if the page calls `aurora.state` synchronously.
+
+The Rust learner, voice/model ownership and Auralis API remain unchanged.

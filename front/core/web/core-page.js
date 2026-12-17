@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", netProbeState = null, netProbePending = false, netProbeError = "";
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", netProbeState = null, netProbePending = false, netProbeError = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -262,6 +262,21 @@
     if (!playbooksStatePending && Date.now() - playbooksStateAt > 30000) requestPlaybooksState();
     return playbooksState;
   }
+  function requestAuroraState() {
+    if (auroraStatePending) return;
+    auroraStatePending = true;
+    start("aurora.state", {}, function (r) {
+      auroraStatePending = false;
+      auroraStateAt = Date.now();
+      if (r && r.ok !== false && (r.enabled != null || r.models || r.voice)) { auroraState = r; auroraStateError = ""; }
+      else { auroraStateError = (r && r.why) || "Core did not return Aurora's state"; }
+      if (panel === "aurora" || (panel === "main" && mode === "ez")) draw();
+    });
+  }
+  function currentAuroraState() {
+    if (!auroraStatePending && Date.now() - auroraStateAt > 15000) requestAuroraState();
+    return auroraState;
+  }
 
   /* ---------------------------------------------------------------- EZ mode */
   function caps() { var p = call("platform.profile", {}); return p && p.caps ? p : null; }
@@ -284,7 +299,7 @@
     h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + "%" : ""]]) + graph("bat"), "temperature");
     h += box("Wireless debugging", '<div><span class="u-dot ' + (el.state === 2 ? "ok" : el.paired ? "warn" : "") + '"></span> ' + esc(el.words || "unknown") + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="security">Security</button>'), "", "wide");
-    var aus = call("aurora", { op: "state", args: {} }) || {};
+    var aus = currentAuroraState() || {};
     h += box("Aurora", '<div><span class="u-dot ' + (aus.enabled === false ? "" : aus.on ? "ok" : "warn") + '"></span> ' + esc(aus.enabled === false ? "off in all five apps" : aus.on ? "listening" : "on, not listening") + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="aurora">Aurora</button>'), "", "wide");
     h += playbookBox();
@@ -575,8 +590,9 @@
   function au(op, args) { return call("aurora", { op: op, args: args || {} }); }
   function drawAurora() {
     if (!bridge()) return disconnected();
-    var st = au("state");
-    if (!st || st.ok === false && !st.off) return TW().empty("No answer", (st && st.why) || "");
+    var st = currentAuroraState();
+    if (!st) return TW().empty(auroraStatePending ? "Checking Aurora" : "Aurora unavailable", auroraStateError || "Core is reading Aurora’s local voice and model state.");
+    if (st.ok === false && !st.off) return TW().empty("No answer", st.why || "");
     var on = st.enabled !== false, h = "";
     h += box("Aurora", TW().seg([["on", "On"], ["off", "Off"]], on ? "on" : "off", "data-au-power")
       + '<div class="u-note">' + (on ? "On: she can listen, speak and help in all five apps." : "Off in all five apps: no listening, no wake word, no voice, no button. What she learned and her settings are kept.") + "</div>", on ? "on" : "off");

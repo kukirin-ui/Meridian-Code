@@ -166,8 +166,8 @@
     else if (method === "ports.browse") r = /^https:\/\/huggingface\.co\//.test(String(a.url || "")) && String(a.url).indexOf("@") < 0 ? { ok: true, note: "opened Hugging Face" } : { ok: false, why: "only huggingface.co" };
     else if (method === "theme.current") r = mockTheme;
     else if (method === "wallpaper.colour") r = { ok: true, hex: "#6a4cff" };   /* J10: what Android 12+ would give */
-    else if (method === "aurora") {
-      var aop = a.op, aa = a.args || {};
+    else if (method === "aurora" || method === "aurora.state") {
+      var aop = method === "aurora.state" ? "state" : a.op, aa = a.args || {};
       if (!mockAu.enabled && ["power", "state", "models", "profile", "proposals", "ledger", "stop", "hush"].indexOf(aop) < 0) r = { ok: false, off: true, why: "Aurora is off. Turn her on in Core › Aurora." };
       else if (aop === "power") { mockAu.enabled = !!aa.on; if (!aa.on) mockAu.on = false; r = Object.assign({ ok: true }, mockAu); }
       else if (aop === "state") {
@@ -234,7 +234,7 @@
     { id: "qwen3-embedding-0.6b", title: "Qwen3 Embedding 0.6B Q8_0", name: "Qwen3-Embedding-0.6B-Q8_0.gguf", size: 639150592, kind: "gguf", role: "embedding", licence: "Apache-2.0", why: "Core's search embeddings." }];
 
   function start(method, argsJson, cb) {
-    if (method === "ports.state" || method === "knowledge.state" || method === "playbooks.state") { var state = call(method, argsJson); if (typeof W[cb] === "function") W[cb](state); return String(++seq); }
+    if (method === "ports.state" || method === "knowledge.state" || method === "playbooks.state" || method === "aurora.state") { var state = call(method, argsJson); if (typeof W[cb] === "function") W[cb](state); return String(++seq); }
     var a = {}; try { a = JSON.parse(argsJson || "{}") || {}; } catch (e) { a = {}; }
     var id = a.id || method;
     busy[id] = { since: Date.now(), by: "mock", step: "running" };

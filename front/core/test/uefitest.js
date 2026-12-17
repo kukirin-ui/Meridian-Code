@@ -204,6 +204,7 @@ ok(/"setup\.check"\.equals\(m\)/.test(coreBridge) && /"setup\.removeOld"\.equals
 ok(/"health\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-health-state/.test(coreBridge) && /healthState\.execute\(job\)/.test(coreBridge) && /healthState\.shutdownNow\(\)/.test(coreBridge), "Core routes health aggregation to its own worker and shuts it down with the Activity");
 ok(/"elev\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-elevation-state/.test(coreBridge) && /elevationState\.execute\(job\)/.test(coreBridge) && /elevationState\.shutdownNow\(\)/.test(coreBridge), "Core routes live elevation probes to their own worker and shuts it down with the Activity");
 ok(/"knowledge\.state"\.equals\(m\)/.test(coreBridge) && /"playbooks\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-knowledge-state/.test(coreBridge) && /knowledgeState\.execute\(job\)/.test(coreBridge) && /knowledgeState\.shutdownNow\(\)/.test(coreBridge), "Core isolates Mind statistics and playbook reads from the WebView bridge thread");
+ok(/"aurora\.state"\.equals\(m\)/.test(coreBridge) && /meridian-core-aurora-state/.test(coreBridge) && /auroraState\.execute\(job\)/.test(coreBridge) && /auroraState\.shutdownNow\(\)/.test(coreBridge), "Core reads Aurora state away from the WebView bridge because it may open the local Rust learner");
 const src = fs.readFileSync(K.web("core-page.js"), "utf8");
 ok(/var drawnPanel = [^;]*setupCheckBusy = false[^;]*healthState = null[^;]*elevationState = null[^;]*elevationStateWatch = 0;/.test(src), "all asynchronous view state is declared in the strict-mode page scope");
 ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no hardware: the profile and the readings are Core's");
@@ -239,6 +240,30 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
     const loading = /Checking the Mind/.test(knowledgeAsync.html());
     const loaded = await waitFor(() => /Proven fixes/.test(knowledgeAsync.html()) && /The Mind/.test(knowledgeAsync.html()));
     ok(loading && loaded && started.includes("knowledge.state"), "Knowledge renders a checking state, then its Mind summary from the asynchronous bridge");
+  }
+
+  /* Aurora state can open the local Rust learner when its service is not running; it must not use synchronous call(). */
+  {
+    const auroraAsync = page("?mock=1&ready=1");
+    const originalCall = auroraAsync.c.MeridianCore.call;
+    const originalStart = auroraAsync.c.MeridianCore.start;
+    const started = [];
+    auroraAsync.c.MeridianCore.call = function (method, args) {
+      if (method === "aurora.state") throw new Error("aurora.state must not block the page");
+      return originalCall.call(this, method, args);
+    };
+    auroraAsync.c.MeridianCore.start = function (method, args, cb) {
+      if (method === "aurora.state") {
+        started.push(method);
+        setTimeout(function () { auroraAsync.c[cb](originalCall.call(auroraAsync.c.MeridianCore, method, args)); }, 80);
+        return "delayed-aurora-state";
+      }
+      return originalStart.call(this, method, args, cb);
+    };
+    auroraAsync.c.coreView("aurora");
+    const loading = /Checking Aurora/.test(auroraAsync.html());
+    const loaded = await waitFor(() => /Turbo/.test(auroraAsync.html()) && /Aurora/.test(auroraAsync.html()));
+    ok(loading && loaded && started.includes("aurora.state"), "Aurora renders a checking state, then its local state from the asynchronous bridge");
   }
 
   /* Elevation state is returned asynchronously; wait for its callback result, not an assumed device speed. */
