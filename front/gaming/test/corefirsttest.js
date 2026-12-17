@@ -140,5 +140,6 @@ ok(chargingAnalytics.charging === true && chargingAnalytics.thermalSamples === 1
 ok(/recorded FPS/.test(gamingHelper) && /not a direct CPU\/GPU throttling measurement/.test(gamingHelper) &&
    /Thermal trend estimate/.test(gamingPage),
   "Smart Gaming labels recorded frame data and thermal-status forecasts without claiming measured throttling");
-\nconsole.log(fails ? fails + " failed" : "all passed");
+
+console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
