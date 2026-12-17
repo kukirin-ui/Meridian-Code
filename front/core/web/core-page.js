@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, netProbeState = null, netProbePending = false, netProbeError = "";
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -87,10 +87,10 @@
     try { return JSON.parse(MeridianCore.call(method, JSON.stringify(args || {})) || "null"); }
     catch (e) { return { ok: false, why: String(e.message || e) }; }
   }
-  function start(method, args, done) {
+  function start(method, args, done, raw) {
     if (!W.MeridianCore || typeof MeridianCore.start !== "function") { done({ ok: false, why: "not connected" }); return; }
     var name = "meridianCoreCb" + (++cbN);
-    W[name] = function (json) { try { delete W[name]; } catch (e) {} var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
+    W[name] = function (json) { try { delete W[name]; } catch (e) {} if (raw) { done(typeof json === "string" ? json : ""); return; } var o; try { o = JSON.parse(json); } catch (e2) { o = { ok: false, why: String(json) }; } done(o); };
     MeridianCore.start(method, JSON.stringify(args || {}), name);
   }
 
@@ -231,6 +231,68 @@
     return elevationState;
   }
 
+  /* Database-backed Knowledge and playbook summaries are fetched through start(), never synchronously in a redraw. */
+  function requestKnowledgeState() {
+    if (knowledgeStatePending) return;
+    knowledgeStatePending = true;
+    start("knowledge.state", {}, function (r) {
+      knowledgeStatePending = false;
+      knowledgeStateAt = Date.now();
+      if (r && r.ok && r.mind) { knowledgeState = r; knowledgeStateError = ""; }
+      else { knowledgeStateError = (r && r.why) || "Core did not return the Knowledge summary"; }
+      if (panel === "knowledge") draw();
+    });
+  }
+  function currentKnowledgeState() {
+    if (!knowledgeStatePending && Date.now() - knowledgeStateAt > 30000) requestKnowledgeState();
+    return knowledgeState;
+  }
+  function requestPlaybooksState() {
+    if (playbooksStatePending) return;
+    playbooksStatePending = true;
+    start("playbooks.state", {}, function (r) {
+      playbooksStatePending = false;
+      playbooksStateAt = Date.now();
+      if (r && r.ok && Array.isArray(r.playbooks)) { playbooksState = r; playbooksStateError = ""; }
+      else { playbooksStateError = (r && r.why) || "Core did not return the playbooks"; }
+      if (panel === "main" && mode === "ez") draw();
+    });
+  }
+  function currentPlaybooksState() {
+    if (!playbooksStatePending && Date.now() - playbooksStateAt > 30000) requestPlaybooksState();
+    return playbooksState;
+  }
+  function requestAuroraState() {
+    if (auroraStatePending) return;
+    auroraStatePending = true;
+    start("aurora.state", {}, function (r) {
+      auroraStatePending = false;
+      auroraStateAt = Date.now();
+      if (r && r.ok !== false && (r.enabled != null || r.models || r.voice)) { auroraState = r; auroraStateError = ""; }
+      else { auroraStateError = (r && r.why) || "Core did not return Aurora's state"; }
+      if (panel === "aurora" || (panel === "main" && mode === "ez")) draw();
+    });
+  }
+  function currentAuroraState() {
+    if (!auroraStatePending && Date.now() - auroraStateAt > 15000) requestAuroraState();
+    return auroraState;
+  }
+  function requestRosterState() {
+    if (rosterStatePending) return;
+    rosterStatePending = true;
+    start("roster", {}, function (r) {
+      rosterStatePending = false;
+      rosterStateAt = Date.now();
+      if (r && r.apps && typeof r.apps === "object") { rosterState = r; rosterStateError = ""; }
+      else { rosterStateError = (r && r.why) || "Core did not return the family roster"; }
+      if (panel === "apps") draw();
+    });
+  }
+  function currentRosterState() {
+    if (!rosterStatePending && Date.now() - rosterStateAt > 30000) requestRosterState();
+    return rosterState;
+  }
+
   /* ---------------------------------------------------------------- EZ mode */
   function caps() { var p = call("platform.profile", {}); return p && p.caps ? p : null; }
   function drawEz() {
@@ -252,7 +314,7 @@
     h += box("Battery", '<div class="u-big" data-live="bat">' + esc(deg(r && r.battery)) + "</div>" + kv([["Level", r && r.batt ? r.batt.level + "%" : ""]]) + graph("bat"), "temperature");
     h += box("Wireless debugging", '<div><span class="u-dot ' + (el.state === 2 ? "ok" : el.paired ? "warn" : "") + '"></span> ' + esc(el.words || "unknown") + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="security">Security</button>'), "", "wide");
-    var aus = call("aurora", { op: "state", args: {} }) || {};
+    var aus = currentAuroraState() || {};
     h += box("Aurora", '<div><span class="u-dot ' + (aus.enabled === false ? "" : aus.on ? "ok" : "warn") + '"></span> ' + esc(aus.enabled === false ? "off in all five apps" : aus.on ? "listening" : "on, not listening") + "</div>"
       + TW().acts('<button type="button" class="tw-b" data-go="aurora">Aurora</button>'), "", "wide");
     h += playbookBox();
@@ -262,8 +324,8 @@
 
   /* ---------------------------------------------------------------- Main */
   function playbookBox() {
-    var s = call("playbooks.state", {});
-    if (!s) return "";
+    var s = currentPlaybooksState();
+    if (!s) return TW().empty(playbooksStatePending ? "Checking engineering playbooks" : "Playbooks unavailable", playbooksStateError || "Core is reading the Mind.");
     var list = s.playbooks || [], seen = list.filter(function (p) { return p.trust === "OBSERVED" || p.trust === "VERIFIED"; }).length;
     var words = list.length ? list.length + " kept in the Mind · " + seen + " observed by a Sandbox drill" : "Parallel has not stored them yet: open Parallel once.";
     return box("Engineering playbooks", '<div class="u-note">' + esc(words) + "</div>"
@@ -474,8 +536,8 @@
   function num(v) { return Number(v) || 0; }
   function drawKnowledge() {
     if (!bridge()) return disconnected();
-    var k = call("knowledge.state", {});
-    if (!k || !k.ok) return TW().empty("No answer", (k && k.why) || "");
+    var k = currentKnowledgeState();
+    if (!k) return TW().empty(knowledgeStatePending ? "Checking the Mind" : "Knowledge unavailable", knowledgeStateError || "Core is reading the Mind, Trust Ledger and fix library.");
     var m = k.mind || {}, t = k.trust || {}, lk = k.look || {}, f = k.fixes || {};
     var h = box("The Mind", kv([["Cards", String(num(m.card))], ["Skills", String(num(m.skill))], ["Contexts", String(num(m.ctx))], ["Documents", String(num(m.doc))], ["Outcomes kept", String(num(m.outcomes))], ["Retired", String(num(m.retired))]]), "Core's one store");
     var labels = ["VERIFIED", "OBSERVED", "SOURCE", "UNVERIFIED", "FAILED"], all = 0;
@@ -543,8 +605,9 @@
   function au(op, args) { return call("aurora", { op: op, args: args || {} }); }
   function drawAurora() {
     if (!bridge()) return disconnected();
-    var st = au("state");
-    if (!st || st.ok === false && !st.off) return TW().empty("No answer", (st && st.why) || "");
+    var st = currentAuroraState();
+    if (!st) return TW().empty(auroraStatePending ? "Checking Aurora" : "Aurora unavailable", auroraStateError || "Core is reading Aurora’s local voice and model state.");
+    if (st.ok === false && !st.off) return TW().empty("No answer", st.why || "");
     var on = st.enabled !== false, h = "";
     h += box("Aurora", TW().seg([["on", "On"], ["off", "Off"]], on ? "on" : "off", "data-au-power")
       + '<div class="u-note">' + (on ? "On: she can listen, speak and help in all five apps." : "Off in all five apps: no listening, no wake word, no voice, no button. What she learned and her settings are kept.") + "</div>", on ? "on" : "off");
@@ -628,8 +691,9 @@
     return h;
   }
   function drawApps() {
-    var s = call("roster", {});
-    if (!s) return disconnected();
+    if (!bridge()) return disconnected();
+    var s = currentRosterState();
+    if (!s) return TW().empty(rosterStatePending ? "Checking family apps" : "Apps unavailable", rosterStateError || "Core is checking installed apps and their shared check-ins.");
     var apps = s.apps || {}, names = Object.keys(apps);
     if (!names.length) return TW().empty("No apps", "Core has not seen the family yet.");
     return names.map(function (id) {
@@ -1304,17 +1368,55 @@
   /* the theme module publishes through MeridianData.pub; on Core's page that is Core's own bridge, for prm.theme only */
   function dataShim() {
     if (W.MeridianData || !bridge()) return;
-    /* the pack browser (meridian-knowledge.js) reads the mirror. On Core's own page the bridge is MeridianCore, and the
-       pack is the one library/pack already serves. This is that read, not a second pack. */
+    var packMirrorText = "", packMirrorPending = false, packMirrorVersion = -1, packMirrorLoadedVersion = -1, packMirrorRetryAt = 0, packIndexRetry = 0;
+    function requestPackMirror() {
+      if (packMirrorPending || packMirrorVersion < 0 || packMirrorLoadedVersion === packMirrorVersion || Date.now() < packMirrorRetryAt) return;
+      packMirrorPending = true;
+      var requestedVersion = packMirrorVersion;
+      start("knowledge.pack", {}, function (raw) {
+        packMirrorPending = false;
+        if (requestedVersion !== packMirrorVersion) { requestPackMirror(); return; }
+        if (typeof raw === "string" && raw.length > 0) {
+          packMirrorText = raw;
+          packMirrorLoadedVersion = packMirrorVersion;
+          packMirrorRetryAt = 0;
+          try { W.dispatchEvent(new Event("meridian-pack-ready")); } catch (e) {}
+        } else {
+          packMirrorRetryAt = Date.now() + 500;
+          setTimeout(requestPackMirror, 500);
+        }
+      }, true);
+    }
+    function mirrorIndex() {
+      var index = "";
+      try { index = MeridianCore.call("mirror.index", "{}") || ""; } catch (e) {}
+      if (!index) {
+        if (!packIndexRetry) packIndexRetry = setTimeout(function () { packIndexRetry = 0; mirrorIndex(); }, 500);
+        return "";
+      }
+      try {
+        var o = JSON.parse(index), v = o && o.sections ? Number(o.sections.pack) : -1;
+        if (v >= 0 && v !== packMirrorVersion) {
+          packMirrorVersion = v;
+          packMirrorText = "";
+          packMirrorLoadedVersion = -1;
+          packMirrorRetryAt = 0;
+        }
+        requestPackMirror();
+      } catch (e2) {}
+      return index;
+    }
     W.MeridianData = {
       pub: function (port, json) { return MeridianCore.call("data.pub", JSON.stringify({ port: port, v: json })); },
-      mirrorIndex: function () { return JSON.stringify({ sections: { pack: 1 } }); },
+      mirrorIndex: mirrorIndex,
       mirrorSection: function (name) {
         if (name !== "pack") return "";
-        try { var o = JSON.parse(MeridianCore.call("knowledge.pack", "{}") || "null"); return o && o.cards ? JSON.stringify(o) : ""; }
-        catch (e) { return ""; }
+        if (packMirrorText) { var value = packMirrorText; packMirrorText = ""; return value; }
+        requestPackMirror();
+        return "";
       }
     };
+    mirrorIndex();
   }
   function boot() {
     dataShim();

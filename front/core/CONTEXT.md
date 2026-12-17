@@ -23,9 +23,9 @@ refresh the roster and the automatic repairs. onCreate starts the memory governo
 
 `com.meridian.core.CoreActivity` answers the page's methods, each one line into the part that owns it: health.state,
 health.repair, health.leave, health.mode, roster, setup.state, setup.check, termux.connect, setup.run, diagnostics.run, care.last, care.run, learn.state, learn.run,
-survival, net.probe, core.info. `diagnostics.run` runs the bundled Termux collector and writes a bounded, filtered report to Downloads when Termux shared-storage access exists, otherwise to `~/.meridian/diagnostics`. The long ones (health.repair, care.run, learn.run, setup.run, diagnostics.run, termux.connect) only run through start, on
-a worker thread. The Network panel invokes `net.probe` through start because the shared probe may block; `CoreActivity.isLong()` also classifies it as long-running, so synchronous `call()` rejects it. `termux.connect` uses MeridianSetup.connectionCheck: a bounded `echo MERIDIAN_OK` job through the existing
-Core WorkService/RUN_COMMAND path; installed status alone never counts as a successful connection. `?mock=1` still runs the page without Java.
+survival, net.probe, core.info, knowledge.state, knowledge.pack, playbooks.state, playbooks.check, aurora.state, and the typed elevation, platform, telemetry and model-port routes. `diagnostics.run` runs the bundled Termux collector and writes a bounded, filtered report to Downloads when Termux shared-storage access exists, otherwise to `~/.meridian/diagnostics`.
+
+The long/aggregating operations are only reachable through `MeridianCore.start`; synchronous `call()` rejects them. They include health/elevation state, health repair, Caretaker and learning runs, setup checks/removal/run, Termux connection and diagnostics, network probes, model-port state/deep/fetch/stop/model/change/undo/shipped/get/files/Fit operations, platform profile builds, Mind Knowledge statistics, Mind playbook reads, Aurora local voice/model state, and the family Apps roster. Dedicated executors isolate health, elevation, setup, port, Knowledge/playbook, Aurora and roster reads; remaining long work uses Core's worker pool. All Activity-owned executors shut down in `onDestroy()`. Quick preference/provider snapshots and user actions that only enqueue work remain synchronous. The Network panel invokes `net.probe` through start because the shared probe may block; `CoreActivity.isLong()` also classifies it as long-running, so synchronous `call()` rejects it. `termux.connect` uses MeridianSetup.connectionCheck: a bounded `echo MERIDIAN_OK` job through the existing Core WorkService/RUN_COMMAND path; installed status alone never counts as a successful connection. `?mock=1` still runs the page without Java.
 
 `phone/elevation`'s `libmeridian_spake2` is built by `tools/build/build-spake2.sh` from the BoringSSL pin in `tools/build/natives.json` and packed into Core's APK. `Spake2Context` loads it. Pairing does not keep a second copy of the exchange.
 
@@ -45,3 +45,12 @@ Core's page has Aurora's settings, not her window: her window is in Chat, Parall
 tile in Quick Settings (`AuroraTile`) and Core's "Aurora" icon shortcut both go through `AuroraOpen`, a see-through
 screen that opens the first of those apps on the phone at `meridian://open/aurora` and closes; with none of them it opens
 Core's Aurora page. The "Health" shortcut opens Core's Health page.
+
+
+## Cross-call responsiveness
+
+The Knowledge tab's Mind statistics, trust counts, upkeep look and fix-library summary, plus the EZ page's engineering playbooks, are database-backed reads. The page requests them through `MeridianCore.start`; `CoreActivity` runs both on its dedicated knowledge-state executor. Do not move these reads back into synchronous `MeridianCore.call` redraw paths. The UI shows a checking state while the result is being collected.
+
+Aurora's state is also asynchronous: the local Rust learner may need to be opened when Aurora's service is not running. Core uses `aurora.state` on its own executor; page redraws must not call the state operation synchronously.
+
+The Apps page reads the family roster asynchronously. Roster construction checks each family package, reads shared check-ins/crash records and may append ledger transitions; Core runs it on its dedicated roster-state executor. Do not call `roster` synchronously from a page redraw.
