@@ -108,6 +108,8 @@ p.c.coreView("monitor");
 ok(/CPU clocks/.test(p.html()) && /data-graph="temps"/.test(p.html()) && /data-graph="clk"/.test(p.html()), "Monitor: live temperatures, clocks, memory and GPU load as graphs");
 
 p.c.coreView("boot");
+/* Port state is requested through the asynchronous bridge. Wait for the returned state before asserting its controls. */
+await waitFor(() => /data-port-start="8081"/.test(p.html()));
 ok(/8080 · main/.test(p.html()) && /2 of 4 answer now/.test(p.html()) && /20 min idle/.test(p.html()) && /data-port-start="8081"/.test(p.html()), "Boot: every model port, how it starts and whether it answers; a down one can be started");
 p.c.click("data-port-start", "8081");
 ok(/Core starts 8081 if it fits in RAM/.test(p.html()), "Start goes through Core's wake job (RAM first)");
