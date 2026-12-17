@@ -67,13 +67,14 @@ final class GameWatch {
         this.pendingRestore = pendingRestore;
         try {
             FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching)
-                .put("game", game == null ? "" : game).put("pendingRestore", pendingRestore).toString());
+                .put("game", game == null ? "" : game).toString());
         } catch (Throwable ignored) { android.util.Log.w("core.work", "watch state was not published", ignored); }
     }
 
     void set(boolean want) {
         if (!want) {
             on = false;
+            resumeAfterRestore = false;
             String saved = savedPackage();
             if (saved.length() == 0) saved = pkg;
             state(false, saved, saved.length() > 0);
@@ -103,7 +104,7 @@ final class GameWatch {
             if (saved.length() == 0) saved = pkg;
             if (saved.length() == 0) {
                 if (hasSavedSnapshot()) {
-                    state(false, "", true);
+                    state(false, "unknown", true);
                     android.util.Log.e("core.work", "watch.prev exists but its owner header is invalid; retaining it for manual recovery");
                     me.postDelayed(this, POLL_MS);
                     return;
@@ -116,6 +117,13 @@ final class GameWatch {
                     "Profile restore is still pending; the saved owner settings were kept.", 1,
                     "Android refused one or more restore operations. Grant the required access and retry.", 0);
                 me.postDelayed(this, POLL_MS);
+                return;
+            }
+            if (resumeAfterRestore) {
+                resumeAfterRestore = false;
+                on = true;
+                state(true, "", false);
+                me.post(tick);
                 return;
             }
             state(false, "", false);
@@ -131,26 +139,39 @@ final class GameWatch {
             /* The durable owner snapshot survives a Core process/service restart; reconcile it before looking for a new profile. */
             String saved = savedPackage();
             if (saved.length() == 0 && hasSavedSnapshot()) {
-                state(on, "", true);
+                on = false; resumeAfterRestore = true;
+                state(false, "unknown", true);
                 android.util.Log.e("core.work", "watch.prev exists but its owner header is invalid; refusing to overwrite it");
                 me.postDelayed(this, POLL_MS);
                 return;
             }
             if (saved.length() > 0 && !saved.equals(fg)) {
-                if (!leave(saved)) { state(on, saved, true); me.postDelayed(this, POLL_MS); return; }
+                if (!leave(saved)) {
+                    on = false; resumeAfterRestore = true; state(false, saved, true);
+                    me.removeCallbacks(this); me.post(restorePending); return;
+                }
                 pkg = "";
             }
             if (pkg.length() > 0 && !pkg.equals(fg)) {
-                if (!leave(pkg)) { state(on, pkg, true); me.postDelayed(this, POLL_MS); return; }
+                if (!leave(pkg)) {
+                    on = false; resumeAfterRestore = true; state(false, pkg, true);
+                    me.removeCallbacks(this); me.post(restorePending); return;
+                }
                 pkg = "";
             }
             if (!fg.equals(pkg)) {
                 JSONObject next = profile(fg);
                 if (next != null) {
                     if (enter(fg, next)) pkg = fg;
-                    else { state(on, fg, true); me.postDelayed(this, POLL_MS); return; }
+                    else {
+                        on = false; resumeAfterRestore = true; state(false, fg, true);
+                        me.removeCallbacks(this); me.post(restorePending); return;
+                    }
                 } else if (saved.length() > 0 && saved.equals(fg)) {
-                    if (!leave(saved)) { state(on, saved, true); me.postDelayed(this, POLL_MS); return; }
+                    if (!leave(saved)) {
+                        on = false; resumeAfterRestore = true; state(false, saved, true);
+                        me.removeCallbacks(this); me.post(restorePending); return;
+                    }
                     pkg = "";
                 }
             }
