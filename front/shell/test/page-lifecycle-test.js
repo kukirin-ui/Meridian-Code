@@ -45,7 +45,7 @@ check(/await webBlock\(q, noCard/.test(agent),
   "Agent context waits for web research before building model context");
 check(/cancelPageFetches\(\)/.test(chatFront),
   "Chat Stop cancels active research fetches");
-check(!/\\bpickSend\\b/.test(phonePage),
+check(!/pickSend/.test(phonePage),
   "Phone page has no dangling reference to the removed pickSend state");
 check(/function page\(\)[\s\S]*?MeridianTW\.nav\(SECS, s, "data-pgsec", "Tweaks"\)/.test(phonePage),
   "Phone page always renders the normal Tweaks navigation after model-picker state removal");
