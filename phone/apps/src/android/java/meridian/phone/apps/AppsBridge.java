@@ -28,10 +28,29 @@ public final class AppsBridge {
         });
     }
 
-    public void openApp(final String pkg) {
-        if (pkg == null) return;
+    public interface AppLaunchCallback { void complete(boolean launched, String reason); }
+
+    /** Fire-and-forget compatibility path retained for existing family apps. */
+    public void openApp(final String pkg) { openApp(pkg, null); }
+
+    /** Gaming can observe the actual startActivity result instead of treating a swallowed exception as success. */
+    public void openApp(final String pkg, final AppLaunchCallback callback) {
+        if (pkg == null || pkg.length() == 0) {
+            if (callback != null) callback.complete(false, "No package was supplied.");
+            return;
+        }
         act.runOnUiThread(() -> {
-            try { Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg); if (i != null) act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { }
+            try {
+                Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg);
+                if (i == null) {
+                    if (callback != null) callback.complete(false, "Android has no launch activity for " + pkg + ".");
+                    return;
+                }
+                act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                if (callback != null) callback.complete(true, "");
+            } catch (Exception e) {
+                if (callback != null) callback.complete(false, e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
+            }
         });
     }
 
