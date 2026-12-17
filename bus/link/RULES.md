@@ -19,3 +19,6 @@ What this station must always and never do, and what checks each rule.
    Checked by: FamilyPrefsRulesTest.theKeysAreTheOneList, onlyTheSevenKeysPass
 2. The newest copy wins, Core's first; an unchanged write is not made  
    Checked by: FamilyPrefsRulesTest.theNewestCopyWinsAndCoreFirst, anUnchangedWriteIsNotMade
+
+3. CoreAsync must use the shared `BoundedCalls` factory for every async Binder lane; queue saturation must return busy and never create unbounded threads or pending work. Bridge payloads must be bounded before JSON parsing or native dialog display.  
+   Checked by: `bus/link/test/coreasynccontract-test.js` and `BoundedCallsTest`.
