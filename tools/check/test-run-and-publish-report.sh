@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+trap 'rc=$?; printf "SELFTEST_FAIL line=%s command=%s exit=%s\n" "$LINENO" "$BASH_COMMAND" "$rc" >&2; exit "$rc"' ERR
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RUNNER="$HERE/run-and-publish-report.sh"
 bash -n "$RUNNER"
