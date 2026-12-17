@@ -1,7 +1,7 @@
 # Complete code classification — audit/final-audit-gaming-core-recovery-20261217
 
-**Audited commit:** `6e38c91b9b99523aab6c85be41336f91686e6b1a`  
-**Scope:** every tracked blob returned by GitHub's recursive Git tree; 3447 files. This is a path-and-ownership classification, not a claim that every implementation has passed semantic review.  
+**Audited commit:** `567a129309167efe916ffe62038de68605541155`  
+**Scope:** every tracked blob returned by GitHub's recursive Git tree; 3448 files. This is a path-and-ownership classification, not a claim that every implementation has passed semantic review.  
 **Rule:** classify first by capability owner (station/area), then by artifact role. Do not move files merely to make the tree look uniform; station contracts, Gradle discovery, asset assembly, generated registries and build scripts must be updated together.
 
 ## 1. Repository areas
@@ -16,7 +16,7 @@
 | `care/` | 102 | health/maintenance/safety workflows |
 | `cloud/` | 30 | network/provider adapters |
 | `core/` | 127 | Core orchestration/services |
-| `docs/` | 166 | documentation/audits |
+| `docs/` | 167 | documentation/audits |
 | `engine/` | 274 | model runtime and routing |
 | `fetch/` | 56 | retrieval/fetch/cache |
 | `fixer/` | 404 | diagnostics and repair |
@@ -53,7 +53,7 @@
 | operational-script | 345 |
 | frontend-or-static-asset | 293 |
 | station-metadata | 177 |
-| documentation/evidence | 166 |
+| documentation/evidence | 167 |
 | model-port/deployment-preset | 96 |
 | third-party/vendor-or-upstream | 87 |
 | developer-tooling/build-check-generation | 74 |
@@ -570,7 +570,7 @@ Every tracked file is listed below, grouped by its top-level owner and sorted by
 - `core/work/test/termuxrunnertest.js` — test/fixture
 - `core/work/test/workservicetest.js` — test/fixture
 
-### `docs/` (166)
+### `docs/` (167)
 
 - `docs/agents/00-COORDINATION-AND-BOUNDARIES.md` — documentation/evidence
 - `docs/agents/01-AGENT-CORE.md` — documentation/evidence
@@ -738,6 +738,7 @@ Every tracked file is listed below, grouped by its top-level owner and sorted by
 - `docs/REPOSITORY_AUDIT.md` — documentation/evidence
 - `docs/REPOSITORY_STATUS.md` — documentation/evidence
 - `docs/SUITE-INVENTORY.txt` — documentation/evidence
+- `docs/CODE_CLASSIFICATION.md` — documentation/evidence
 
 ### `engine/` (274)
 
