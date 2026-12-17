@@ -2832,10 +2832,13 @@ function gpStatus() {
     const localWatch = !!st.watch, localActive = String(st.active || ""), pendingRestore = !!st.pendingRestore;
     const w = window.MeridianBus ? MeridianBus.read("tlm.watch") : null;
     const coreWatch = !!(w && w.data.on), coreGame = w ? String(w.data.game || "") : "";
+    const corePendingRestore = !coreWatch && !!coreGame;
     const coreCanWatch = !!st.coreUsageAccess;
     st.coreWatch = coreWatch;
+    st.corePendingRestore = corePendingRestore;
+    st.pendingRestore = pendingRestore || corePendingRestore;
     st.overlap = coreWatch && (localWatch || !!localActive || pendingRestore);
-    if (localWatch || localActive || pendingRestore || (coreWatch && !coreCanWatch)) {
+    if (localWatch || localActive || pendingRestore || corePendingRestore || (coreWatch && !coreCanWatch)) {
       st.watch = localWatch || coreWatch; st.active = localActive || coreGame; st.core = false; st.handoff = true;
     } else if (coreCanWatch) {
       st.watch = coreWatch; st.active = coreGame;
@@ -2861,9 +2864,11 @@ function gpWatchSet(on) {
       localStopped = String(MeridianPhone.profilesWatch("0")) === "off";
       local = JSON.parse(MeridianPhone.profilesStatus() || "{}");
     } catch (e) { return false; }
-    return coreStopped && localStopped && !local.active && !local.pendingRestore;
+    const after = gpStatus();
+    return coreStopped && !after.coreWatch && !after.corePendingRestore && localStopped && !local.active && !local.pendingRestore;
   }
-  /* A previous standalone owner must restore its snapshot before either watcher can start. */
+  /* A previous Core or standalone owner must restore its snapshot before either watcher can start. */
+  if (status.pendingRestore || status.corePendingRestore) return false;
   try { if (String(MeridianPhone.profilesWatch("0")) !== "off") return false; } catch (e) { return false; }
   let local = {};
   try { local = JSON.parse(MeridianPhone.profilesStatus() || "{}"); } catch (e) { return false; }
