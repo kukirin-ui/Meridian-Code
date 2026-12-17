@@ -34,7 +34,8 @@ public final class WebGet {
         if (url == null) return "ERR no url";
         if (url.length() > 2048) return "ERR url too long";
         String current = url;
-        for (int hop = 0; hop <= 5; hop++) {\n            if (cancellation != null && cancellation.isCancelled()) return "ERR cancelled";
+        for (int hop = 0; hop <= 5; hop++) {
+            if (cancellation != null && cancellation.isCancelled()) return "ERR cancelled";
             boolean ok = false;
             for (String a : allowed) if (current.startsWith(a)) { ok = true; break; }
             if (!ok) return "ERR host not allowed";
