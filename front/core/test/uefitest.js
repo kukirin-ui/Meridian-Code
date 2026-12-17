@@ -7,6 +7,12 @@ const K = require("../../../tools/check/testkit.js");
 const fs = require("fs"), vm = require("vm");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 400) : "")); if (!c) fails++; };
+const waitFor = async (predicate, timeoutMs) => {
+  const deadline = Date.now() + (timeoutMs || 2000);
+  while (!predicate() && Date.now() < deadline)
+    await new Promise(resolve => setTimeout(resolve, 10));
+  return predicate();
+};
 
 /* the theme engine's own colour arithmetic (contrast, fixes, one-colour palettes, the cleaner), from the real module */
 function engine() {
@@ -19,7 +25,7 @@ function engine() {
   return o;
 }
 
-function page(search) {
+function page(search, beforePage) {
   const store = {}, attrs = {}, classes = new Set(), props = {};
   const pageEl = { innerHTML: "", focused: "", querySelector(sel) {
     if (sel === ".u-main") return { scrollTop: 0 };
@@ -43,7 +49,9 @@ function page(search) {
   c.window = c; c.globalThis = c; vm.createContext(c);
   /* the theme module itself needs a real page; this stand-in publishes through the same MeridianData.pub the page hands it */
   c.MeridianTheme = Object.assign({}, engine(), { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, preview() { } });
-  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js", "core-theme-studio.js", "core-models.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  if (typeof beforePage === "function") beforePage(c);
+  for (const f of ["core-theme-studio.js", "core-models.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   /* a click on the first button whose attribute matches, as the page's own delegated handler sees it */
   c.click = function (attr, val) {
     const re = new RegExp("<button[^>]*" + attr + '="' + (val || '[^"]*') + '"[^>]*>');
@@ -441,12 +449,12 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   health.c.click("data-health-refresh", "1");
   ok(healthChecks === 2, "Health refresh starts another asynchronous aggregation");
   await waitFor(() => healthCallbacks === 2);
-  const home = page("?mock=1&ready=1");
-  const homeCall = home.c.MeridianCore.call, homeStart = home.c.MeridianCore.start;
   let homeHealthChecks = 0, homeHealthCallbacks = 0;
-  home.c.MeridianCore.call = function (method, args) { if (method === "health.state") throw new Error("home health must be async"); return homeCall.call(this, method, args); };
-  home.c.MeridianCore.start = function (method, args, cb) { if (method === "health.state") { homeHealthChecks++; setTimeout(function () { homeHealthCallbacks++; home.c[cb](homeCall.call(home.c, method, args)); }, 80); return "home-health"; } return homeStart.call(this, method, args, cb); };
-  home.c.coreMode("ez");
+  const home = page("?mock=1&ready=1", function (c) {
+    const homeCall = c.MeridianCore.call, homeStart = c.MeridianCore.start;
+    c.MeridianCore.call = function (method, args) { if (method === "health.state") throw new Error("home health must be async"); return homeCall.call(this, method, args); };
+    c.MeridianCore.start = function (method, args, cb) { if (method === "health.state") { homeHealthChecks++; setTimeout(function () { homeHealthCallbacks++; c[cb](homeCall.call(c, method, args)); }, 80); return "home-health"; } return homeStart.call(this, method, args, cb); };
+  });
   ok(/Checking health/.test(home.html()) && homeHealthChecks === 1, "EZ home also requests health asynchronously without a synchronous bridge call");
   await waitFor(() => homeHealthCallbacks === 1 && !/Checking health/.test(home.html()));
   ok(!/Checking health/.test(home.html()), "EZ home receives its health summary through the callback");
@@ -649,8 +657,17 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Termux is not installed\.[\s\S]{0,800}data-termux-install="1"[^>]*>Set up Termux/.test(hh), "Termux missing: Set up Termux, the same one tap as Setup's");
   ok(/Seat 2 \(8081\): seat2\.gguf is not on the phone\.[^<]*Where: Core › Boot › Model ports: pick a model that is on the phone, or download it again\./.test(hh), "a finding with no repair says where to do it");
   ok(/Core may not show notifications\.[\s\S]{0,600}data-repair="notify"/.test(hh) && /Downloads source code\. git is not installed; Qwen3-Embedding/.test(hh), "notifications have a Repair; setup names what is missing");
-  const pm = page("?mock=1");
-  pm.c.MeridianCore.call = (function (orig) { return function (m, a) { if (m === "health.state") return JSON.stringify({ ok: false, summary: "", needYou: 1, worthALook: 0, items: [{ id: "termuxperm", level: 2, title: "Core may not start Termux jobs.", why: "x", fix: "Allow Core to run commands in Termux: Android asks you", auto: false, where: "y" }], left: [], busy: {}, last: {} }); return orig(m, a); }; })(pm.c.MeridianCore.call);
+  const pm = page("?mock=1", function (c) {
+    const origStart = c.MeridianCore.start;
+    c.MeridianCore.start = function (m, a, cb) {
+      if (m === "health.state") {
+        const result = JSON.stringify({ ok: false, summary: "", needYou: 1, worthALook: 0, items: [{ id: "termuxperm", level: 2, title: "Core may not start Termux jobs.", why: "x", fix: "Allow Core to run commands in Termux: Android asks you", auto: false, where: "y" }], left: [], busy: {}, last: {} });
+        setTimeout(function () { c[cb](result); }, 10);
+        return "health-permission";
+      }
+      return origStart.call(this, m, a, cb);
+    };
+  });
   pm.c.coreView("health");
   await waitFor(() => /data-permit="1"/.test(pm.html()));
   ok(/data-permit="1"[^>]*>Allow/.test(pm.html()) && !/data-repair="termuxperm"/.test(pm.html()), "Termux's permission: Allow opens Android's own prompt");
@@ -659,7 +676,8 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/PASS: sample repair/.test(h.html()) && !/\{"ok":true/.test(h.html()), "a repair says the outcome in words, not the raw JSON");
   const asyncElevMock = page("?mock=1&ready=1");
   let asyncElevResult = null;
-  asyncElevMock.c.MeridianCore.start("elev.state", "{}", function (r) { asyncElevResult = JSON.parse(r); });
+  asyncElevMock.c.captureElevation = function (r) { asyncElevResult = typeof r === "string" ? JSON.parse(r) : r; };
+  asyncElevMock.c.MeridianCore.start("elev.state", "{}", "captureElevation");
   await wait();
   ok(asyncElevResult && asyncElevResult.state === 2 && /running: Core reads with shell rights/.test(asyncElevResult.words), "the mock bridge returns the live elevation result through start");
   const sec = page("?mock=1&ready=1");
