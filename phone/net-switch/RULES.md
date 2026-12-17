@@ -27,7 +27,7 @@ What this station must always and never do, and what checks each rule.
    Checked by: NetMasterPolicyTest; Android provider integration test still required.
 
 
-6. Hard-offline default routes must exclude local IPv4 and IPv6 private/link-local/multicast ranges on Android 13+; the tunnel must not blackhole local-device traffic.
+6. Hard-offline default routes must exclude local IPv4 private/link-local/multicast/limited-broadcast and IPv6 private/link-local/multicast ranges on Android 13+; the tunnel must not blackhole local-device traffic.
    Checked by: VpnRoutePolicyTest; Android VPN routing test still required.
 
 
