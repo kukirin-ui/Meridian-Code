@@ -49,7 +49,7 @@ ok(/function restoreNav\(s\) \{[\s\S]*?paintTlm\(\);/.test(gamingPage), "Gaming 
 ok(!/setInterval\(paintTlm/.test(gamingPage), "Gaming does not poll just to detect screen navigation");
 const gamingHelper = R("front/gaming/web/gaming-helper.js");
 ok(/var active = !D\.hidden && !!D\.getElementById\("gh"\) && GH\.sub === "home"/.test(gamingHelper), "Smart gaming subscribes only while its live home panel is visible");
-ok(/document\.addEventListener\("visibilitychange", function \(\) \{ if \(D\.hidden\) releaseTelemetry\(\); else if \(D\.getElementById\("gh"\)\) bind\(\); \}\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
+ok(/D\\.addEventListener\\("visibilitychange", function \\(\\) \\{\\s*if \\(D\\.hidden\\) releaseTelemetry\\(\\);\\s*else if \\(D\\.getElementById\\("gh"\\)\\) bind\\(\\);\\s*\\}\\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
 ok(/bench\.last = null/.test(gamingPage) && /bench\._nativeExtra = null; \/\//.test(gamingPage), "a new benchmark clears stale results and per-run native metadata");
 ok(/getShaderParameter\(vs, gl\.COMPILE_STATUS\)/.test(gamingPage) && /getShaderParameter\(fs, gl\.COMPILE_STATUS\)/.test(gamingPage), "WebGL benchmark rejects vertex and fragment shader compilation failures");
 ok(/getProgramParameter\(prog, gl\.LINK_STATUS\)/.test(gamingPage), "WebGL benchmark rejects program link failures");
@@ -84,6 +84,7 @@ a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), p
 const hottestBenchSnap = J("benchProbeSnap()");
 ok(hottestBenchSnap.temp === 76 && hottestBenchSnap.clock === 1200,
   "benchmark heat guard uses the hottest sensor zone and falls back to core clocks when the clocks array is empty", JSON.stringify(hottestBenchSnap));
+a.run(`localStorage.setItem("m-heat-stop", "45");`);
 a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), probe: { zones: { malformed: true }, clocks: { malformed: true } } }; }; probeAt = 0;`);
 const malformedBenchSnap = J("benchProbeSnap()");
 const malformedGuard = J("benchHeatStop(benchProbeSnap())");
@@ -93,14 +94,13 @@ a.run(`window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 
 const ownBenchSnap = J("benchProbeSnap()");
 ok(a.run("window.__benchOwn") === 1 && ownBenchSnap.temp === 39 && ownBenchSnap.clock === 1200,
   "benchmark falls back to PhoneRead only when Core has no fresh reading", JSON.stringify(ownBenchSnap));
-a.run(`localStorage.setItem("m-heat-stop", "45");`);
 const heatStates = J("[benchHeatStop({temp:44}), benchHeatStop({temp:45}), benchHeatStop({temp:null}), benchHeatStop({temp:'bad'})]");
 const thrownHeatState = J("(function () { const old = benchProbeSnap; benchProbeSnap = function () { throw new Error('sensor read failed'); }; const stopped = benchHeatStop(); benchProbeSnap = old; return stopped; })()");
 a.run(`localStorage.removeItem("m-heat-stop");`);
 ok(heatStates[0] === false && heatStates[1] === true && heatStates[2] === true && heatStates[3] === true && thrownHeatState === true,
   "a configured heat guard fails closed at the limit, on missing/malformed samples, and on sensor exceptions", JSON.stringify({ heatStates, thrownHeatState }));
-ok(/MeridianTelemetry\.want\(true, "gaming-bench"\)/.test(gamingPage) &&
-   /MeridianTelemetry\.want\(false, "gaming-bench"\)/.test(gamingPage),
+ok(/const telemetry = window\\.MeridianTelemetry;[\\s\\S]*?telemetry\\.want\\(true, "gaming-bench"\\)/.test(gamingPage) &&
+   /telemetry\\.want\\(false, "gaming-bench"\\)/.test(gamingPage),
   "benchmark owns Core telemetry only for the duration of a run");
 ok(/function stopBenchForBackground\(\)[\s\S]*?bench\.abort = true[\s\S]*?benchNativeAbort/.test(gamingPage),
   "a benchmark is aborted when Gaming is backgrounded or the page is left");
