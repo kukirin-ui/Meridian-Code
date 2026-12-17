@@ -491,7 +491,12 @@
     }, 1000);
     if (!portsState || !portsState.ports) {
       requestPortsState();
-      return TW().empty("Checking model ports", portsStateError || "Core is checking the local model servers.");
+      /* Native start() is asynchronous, but the page test/mock bridge may answer synchronously.
+         If the callback populated portsState during this call, continue rendering instead of
+         letting this outer draw overwrite the callback's completed render with the empty state. */
+      if (!portsState || !portsState.ports) {
+        return TW().empty("Checking model ports", portsStateError || "Core is checking the local model servers.");
+      }
     }
     if (!portsStatePending && Date.now() - portsStateAt > 5000) requestPortsState();
     var s = portsState;
@@ -602,7 +607,17 @@
     })(0);
   }
   var auWatch = 0;
-  function au(op, args) { return call("aurora", { op: op, args: args || {} }); }
+  function au(op, args) {
+    var result = call("aurora", { op: op, args: args || {} });
+    /* Aurora actions change authoritative state. Invalidate the cached snapshot and repaint from Core's async state route;
+       otherwise the controls report success while the page continues showing the previous listening/power state. */
+    if (result && result.ok && ["power", "start", "stop", "wake", "bargein", "learning", "download", "approve"].indexOf(op) >= 0) {
+      auroraState = null;
+      auroraStateAt = 0;
+      requestAuroraState();
+    }
+    return result;
+  }
   function drawAurora() {
     if (!bridge()) return disconnected();
     var st = currentAuroraState();
@@ -643,7 +658,15 @@
         return TW().row(p.title, mark, action);
       }).join(""), "");
       /* Core publishes progress and the final result through models.last. Keep polling only while a download is active. */
-      if (anyBusy && !auWatch) auWatch = W.setTimeout(function () { auWatch = 0; if (panel === "aurora") draw(); }, 1000);
+      if (anyBusy && !auWatch) auWatch = W.setTimeout(function () {
+        auWatch = 0;
+        /* Redrawing alone reuses the cached Aurora snapshot, so download progress never advances.
+           Request a fresh owner snapshot; its callback redraws the page with the newly published fraction. */
+        if (panel === "aurora" && !auroraStatePending) {
+          auroraStateAt = 0;
+          requestAuroraState();
+        }
+      }, 1000);
     }
     if (m && m.last) h += TW().pre(m.last);
     if (auNote) h += TW().pre(auNote);
@@ -1278,9 +1301,9 @@
       start("health.repair", { id: id }, function (r) { note = said(r); draw(); });
       return;
     }
-    if (b.hasAttribute("data-health-refresh")) { healthStateAt = 0; requestHealthState(); draw(); return; }
+    if (b.hasAttribute("data-health-refresh")) { healthState = null; healthStateAt = 0; requestHealthState(); draw(); return; }
     if (b.hasAttribute("data-net-refresh")) { netProbeState = null; netProbeError = ""; requestNetProbe(); draw(); return; }
-    if (b.hasAttribute("data-elev-refresh")) { elevationStateAt = 0; requestElevationState(); draw(); return; }
+    if (b.hasAttribute("data-elev-refresh")) { elevationState = null; elevationStateAt = 0; requestElevationState(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) {
       if (setupCheckBusy) return;
