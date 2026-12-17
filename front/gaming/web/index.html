@@ -2834,7 +2834,7 @@ function gpStatus() {
     const coreWatch = !!(w && w.data.on);
     const rawCoreGame = w ? String(w.data.game || "") : "";
     const coreGame = rawCoreGame === "unknown" ? "" : rawCoreGame;
-    const corePendingRestore = !coreWatch && !!rawCoreGame;
+    const corePendingRestore = !!(w && w.data.pendingRestore) || (!coreWatch && !!rawCoreGame);
     const coreCanWatch = !!st.coreUsageAccess;
     st.coreWatch = coreWatch;
     st.corePendingRestore = corePendingRestore;
