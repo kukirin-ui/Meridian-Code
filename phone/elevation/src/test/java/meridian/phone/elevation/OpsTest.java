@@ -72,6 +72,7 @@ public class OpsTest {
         assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.read", new String[] { "/sys/a" }, "com.meridian.chat", k, o));
         assertThrows(Ops.Rejected.class, () -> Ops.kernel("sysfs.write", new String[] { "/sys/a", "2" }, "com.meridian.chat", k, o));
         assertEquals("0=1\\n", Ops.kernel("sysfs.read", new String[] { "/sys/a" }, Ops.GAMING, k, o).out);
+        assertEquals(0, Ops.kernel("sysfs.read", new String[] { "/sys/a" }, Ops.GAMING, k, o).exit);
         assertEquals("0=1\\n", Ops.kernel("sysfs.read", new String[] { "/sys/a" }, Ops.PARALLEL, k, o).out);
         assertEquals("0=1\\n", Ops.kernel("sysfs.read", new String[] { "/sys/a" }, Ops.CORE, k, o).out);
     }
