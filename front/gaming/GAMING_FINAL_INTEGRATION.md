@@ -57,3 +57,13 @@ Source-level review and targeted regression checks are recorded in the PR. This 
 Device validation must include: profile permission-denied and restore paths; Core/Gaming watcher handoff; speed-test cancellation during connect/download/upload; benchmark cancellation and export teardown; FPS capture for SurfaceView, Vulkan and UI-rendered games; and thermal behavior during a sustained 15+ minute session.
 
 **Status: source integration completed with explicit device/Gradle blockers. No claim of full Android acceptance.**
+
+
+## Termux test feedback — 2026-12-17
+
+The first device-side station run exposed stale assertions in `corefirsttest.js`, not evidence that the underlying features were broken:
+- Smart Gaming's actual visibility listener uses `document.addEventListener` and a multiline callback; the test was matching a one-line form.
+- Benchmark telemetry ownership is implemented through a local `telemetry` reference; the test expected a direct `MeridianTelemetry.want` call.
+- The malformed-sensor heat-guard case ran before setting the heat threshold, so the guard was correctly disabled. The test now enables the 45 °C threshold before exercising malformed sensor data.
+
+These assertions have been corrected on this PR branch. The next Termux run must confirm the complete station suite and reveal whether the reported `SyntaxError: Unexpected end of input` remains. It has not been claimed as resolved without that run.
