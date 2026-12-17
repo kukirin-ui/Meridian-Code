@@ -1,7 +1,7 @@
 # Complete code classification — audit/final-audit-gaming-core-recovery-20261217
 
 **Audited path baseline:** `4289758e8c6d4cc61a85110bc52973937c18ccc6`  
-**Path-set verification:** `9550798afec0993e8c56c6393b5e1a168b2808c8` (3 added paths, 0 removed paths since baseline).  
+**Path-set verification:** `03188454d97d2e9c761a5fefef89a29fe8b28c67` (3 added paths, 0 removed paths since baseline; subsequent commits changed existing paths only).  
 **Scope:** every tracked path in the verified tree; 3451 files. This is a path-and-ownership classification, not a claim that every implementation has passed semantic review.  
 **Rule:** classify first by capability owner (station/area), then by artifact role. Do not move files merely to make the tree look uniform; station contracts, Gradle discovery, asset assembly, generated registries and build scripts must be updated together.
 
