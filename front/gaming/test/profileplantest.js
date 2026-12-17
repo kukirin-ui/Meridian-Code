@@ -31,9 +31,7 @@ ok(/askOp\('Confirm Isolate'[\s\S]*gameOp\('iso\.run'/.test(gamingWeb), "Isolate
 ok(/force-stop other running apps[\s\S]*may lose unsaved work/.test(gamingWeb), "Isolate confirmation explains the impact on other running apps");
 
 /* Permission preflight: do not partially apply a profile when one requested setting is unavailable. */
-ok(/if \(!plan\.isEmpty\(\) && !Settings\.System\.canWrite\(store\)\) return false;/.test(own) &&
-   /if \(prof\.optBoolean\("dnd", false\) && \(nm == null \|\| !nm\.isNotificationPolicyAccessGranted\(\)\)\) return false;/.test(own) &&
-   own.indexOf("Preflight every requested permission") < own.indexOf("Settings.System.putInt"),
+ok(/Preflight every requested permission[\s\S]*?if \(!plan\.isEmpty\(\) && !Settings\.System\.canWrite\(store\)\) return false;[\s\S]*?if \(prof\.optBoolean\("dnd", false\) && \(nm == null \|\| !nm\.isNotificationPolicyAccessGranted\(\)\)\) return false;[\s\S]*?if \(!plan\.isEmpty\(\)\) \{[\s\S]*?prev\.put\("displaySet", true\);/.test(own),
   "profile settings and Do Not Disturb permissions are checked before any setting is changed");
 
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
