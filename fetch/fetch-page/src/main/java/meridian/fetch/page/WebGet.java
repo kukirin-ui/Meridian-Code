@@ -107,7 +107,7 @@ public final class WebGet {
         }
         if (configuredOrigin == null || configuredOrigin.trim().isEmpty()) return false;
         try {
-            URL configured = java.net.URI.create(configuredOrigin.trim()).toURL();
+            URL configured = java.net.URI.create(configuredOrigin.trim().replace("{q}", "query")).toURL();
             if (configured.getUserInfo() != null) return false;
             if (requireHttps && !"https".equalsIgnoreCase(configured.getProtocol())) return false;
             return sameOrigin(candidate, configured);
