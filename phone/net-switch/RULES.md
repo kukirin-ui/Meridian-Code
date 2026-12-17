@@ -20,7 +20,7 @@ What this station must always and never do, and what checks each rule.
 
 
 4. The hard-offline flag must never be reported as active from a stored preference alone; it requires Android VPN consent, an established tunnel, and state reconciliation on revoke/destroy.
-   Checked by: CoreVpn device integration test still required.
+   Checked by: Core's `bridge-contract-test.js` source contract; Android consent, foreground notification, start/stop/revoke and route integration still require a device test.
 
 
 5. If Core is installed, an unreadable or malformed master switch must deny internet access; only an absent Core may default the family master gate to on.
@@ -29,3 +29,7 @@ What this station must always and never do, and what checks each rule.
 
 6. Hard-offline default routes must exclude local IPv4 and IPv6 private/link-local/multicast ranges on Android 13+; the tunnel must not blackhole local-device traffic.
    Checked by: VpnRoutePolicyTest; Android VPN routing test still required.
+
+
+7. The VPN service must promote to a foreground service with an ongoing notification before establishing the tunnel; on Android 14+ use the eligible `systemExempted` VPN type. The service must independently re-check consent and opt out of unsupported always-on mode.  
+   Checked by: Core `bridge-contract-test.js` manifest/service contract; Android 14+ runtime validation still required.
