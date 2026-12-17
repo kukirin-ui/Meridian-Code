@@ -73,3 +73,7 @@ What this station must always and never do, and what checks each rule.
 
 19. Every database-backed aggregation or potentially blocking state read used by Core's page must be classified by `CoreActivity.isLong()` and requested with `MeridianCore.start`; never perform Mind, Trust Ledger, family roster, Aurora Rust learner/model, Termux, network or multi-port reads inside a synchronous redraw. Each isolated executor must be shut down with the Activity, and the mock must preserve the JSON callback contract.  
     Checked by: `node tools/check/test_stations.js front/core` (UEFI async bridge regressions); source call-chain audit in `docs/audits/CORE_CROSS_CALL_AUDIT_2026-12-17.md`.
+
+
+20. Every Activity-owned bridge executor has a finite queue and an explicit rejection path. Saturation must return a retryable busy result; it must never run blocking work on the WebView caller thread or allocate an unbounded backlog. Lifecycle resubmission must tolerate saturation. On Activity teardown, invalidate the WebView reference, stop loading, detach the view from its parent, then destroy it.
+    Checked by: `node tools/check/test_stations.js front/core` (bridge-contract-test.js); Android WebView lifecycle and renderer-memory validation on device.
