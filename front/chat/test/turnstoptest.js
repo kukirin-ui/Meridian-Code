@@ -12,7 +12,7 @@ const front = fs.readFileSync(path.join(root, "front/chat/web/chat-front-chat.js
 const start = turn.indexOf("async function sendMessage()");
 const end = turn.indexOf("/* a Run button under a reply", start);
 const body = turn.slice(start, end);
-const busyAt = body.indexOf("busy = true; userStop = false; live = null; paint();");
+const busyAt = body.indexOf("busy = true; turnStarted = true; userStop = false; live = null; paint();");
 const readAt = body.indexOf("await fget(a.id)");
 ok(busyAt >= 0 && readAt > busyAt, "busy locks Send before the first asynchronous attachment read");
 ok(/if\(stop\) stop\.onclick=\(\)=>\{ if\(!busy\) return; userStop = true;/.test(front),
@@ -33,6 +33,7 @@ a.run("window.__guardStops = 0; window.__painted = 0; window.__toasts = []; pain
 a.run("pendingAtt = [{ id: 'newer', name: 'newer.txt' }]; busy = true; userStop = true; finishStoppedTurn({ id: 'order-room', messages: [] }, [{ id: 'older', name: 'older.txt' }], false);");
 ok(a.run("pendingAtt.map(function (x) { return x.id; }).join() === 'older,newer'"),
   "attachments already in the stopped message are restored before files added during preparation");
+a.run("pendingAtt = [{ id: 'one', name: 'one.txt' }]; busy = true; userStop = true; finishStoppedTurn({ id: 'first-stop', messages: [] }, [{ id: 'one', name: 'one.txt' }], false);");
 ok(a.run("busy === false && userStop === false && pendingAtt.length === 1 && pendingAtt[0].id === 'one'"),
   "Stop before the user message is saved restores attachments and releases the composer");
 ok(a.run("draft === 'retry this' && window.__toasts.some(function (x) { return /ready to retry/.test(x); }) && window.__stopRoom.messages.length === 0"),
