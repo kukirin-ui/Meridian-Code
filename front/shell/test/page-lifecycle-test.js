@@ -29,7 +29,7 @@ check(!host.includes("page.close();\\n        if (family") && /page\.close\(\);\
   "MainActivity teardown statements are valid separate Java source lines");
 check(/webGetAsync/.test(deck) && /meshReadPageAsync/.test(deck) && /FetchCancellation/.test(deck),
   "Deck exposes both cancellable asynchronous fetch operations");
-check(/new LinkedBlockingQueue\(16\)/.test(deck) && /fetchExecutor\.shutdownNow\(\)/.test(deck),
+check(/new LinkedBlockingQueue(?:<>)?\(16\)/.test(deck) && /fetchExecutor\.shutdownNow\(\)/.test(deck),
   "Deck bounds fetch work and shuts its executor down on close");
 check(/cancelFetches\(\)/.test(deck) && /token\.cancel\(\)/.test(deck),
   "Deck cancellation closes active request tokens");
