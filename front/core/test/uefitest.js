@@ -214,9 +214,9 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   /* Elevation state is returned asynchronously; do not assert its final words while the first request is pending. */
   a.c.coreView("security"); await wait();
   ok(/Pair device with pairing code/.test(a.html()) && /data-pair="1"/.test(a.html()) && /not paired/.test(a.html()), "Security: wireless debugging, its state and pairing");
-  ok(/USB debugging \\(port 5555\\)/.test(a.html()) && /data-usb="1"/.test(a.html()) && /adb tcpip 5555/.test(a.html()), "Security: USB debugging has its state and a Connect over USB button");
+  ok(/USB debugging \(port 5555\)/.test(a.html()) && /data-usb="1"/.test(a.html()) && /adb tcpip 5555/.test(a.html()), "Security: USB debugging has its state and a Connect over USB button");
   a.c.click("data-usb");
-  ok(/Allow USB debugging\\?/.test(a.html()), "Connect over USB says what Android will ask");
+  ok(/Allow USB debugging\?/.test(a.html()), "Connect over USB says what Android will ask");
 
   /* Health loads asynchronously; stage and discard its mode only after the callback paints the controls. */
   {
