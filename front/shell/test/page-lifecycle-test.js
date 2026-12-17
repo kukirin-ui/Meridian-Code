@@ -44,5 +44,9 @@ check(/await webBlock\(q, noCard/.test(agent),
   "Agent context waits for web research before building model context");
 check(/cancelPageFetches\(\)/.test(chatFront),
   "Chat Stop cancels active research fetches");
+check(/fetchGeneration\+\+/.test(fetch) && /generation !== fetchGeneration/.test(fetch),
+  "cancelled research cannot fall through to another search engine or page read");
+check(/!userStop && \(webWanted\(text\) \|\| autoWeb\)/.test(agent) && /if \(!userStop\) \{\s*const q = webKeywords/.test(agent),
+  "Agent Turn does not start web research after Stop during its preparation delay");
 console.log(failed ? failed + " failed" : "all passed");
 process.exit(failed ? 1 : 0);
