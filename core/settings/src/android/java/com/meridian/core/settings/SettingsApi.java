@@ -26,6 +26,20 @@ public final class SettingsApi {
     /** Core's own request to url: loopback always, the internet only while the owner allows it */
     public static boolean netAllowed(Context c, String url) { return Suite.netAllowed(state(c), url); }
 
+    /** Persist only the VPN service's observed state; a UI preference is never proof that the tunnel is active. */
+    public static synchronized void setHardOffline(Context context, boolean running) {
+        Context app = context.getApplicationContext();
+        Suite.State s = state(app);
+        if (s.netHard == running) return;
+        s.netHard = running;
+        s.at = System.currentTimeMillis();
+        String json = Suite.json(s);
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("v", json).apply();
+        MindApi.recorder().record("suite.set", "core", "suite", "internet hard " + (running ? "on" : "off"),
+            "observed Android VPN service state");
+        FamilyDataProvider.publish(app, "prm.suite", json);
+    }
+
     public static void install(final Context app) {
         FamilyDataProvider.publish(app, "prm.suite", Suite.json(state(app)));
         MindApi.addWrite("mind.suite", (c, in, who) -> {
@@ -35,6 +49,9 @@ public final class SettingsApi {
             Suite.State s = state(app);
             if (in.get("set") instanceof Map) {
                 @SuppressWarnings("unchecked") Map<String, Object> set = (Map<String, Object>) in.get("set");
+                if (set.get("net") instanceof Map && ((Map<String, Object>) set.get("net")).containsKey("hard")) {
+                    throw new IllegalArgumentException("hard offline is controlled by Core's Android VPN consent and service lifecycle");
+                }
                 List<String> what = new ArrayList<>(), errs = Suite.change(s, set, who, what);
                 if (!errs.isEmpty()) throw new IllegalArgumentException(String.join("; ", errs));
                 if (!what.isEmpty()) {
