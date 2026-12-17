@@ -446,7 +446,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   let homeHealthChecks = 0, homeHealthCallbacks = 0;
   home.c.MeridianCore.call = function (method, args) { if (method === "health.state") throw new Error("home health must be async"); return homeCall.call(this, method, args); };
   home.c.MeridianCore.start = function (method, args, cb) { if (method === "health.state") { homeHealthChecks++; setTimeout(function () { homeHealthCallbacks++; home.c[cb](homeCall.call(home.c, method, args)); }, 80); return "home-health"; } return homeStart.call(this, method, args, cb); };
-  home.c.coreView("main");
+  home.c.coreMode("ez");
   ok(/Checking health/.test(home.html()) && homeHealthChecks === 1, "EZ home also requests health asynchronously without a synchronous bridge call");
   await waitFor(() => homeHealthCallbacks === 1 && !/Checking health/.test(home.html()));
   ok(!/Checking health/.test(home.html()), "EZ home receives its health summary through the callback");
@@ -644,6 +644,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
      there is no repair (care/health SelfCheck) */
   const h = page("?mock=1&health=startup");
   h.c.coreView("health");
+  await waitFor(() => /Termux is not installed\./.test(h.html()));
   const hh = h.html();
   ok(/Termux is not installed\.[\s\S]{0,800}data-termux-install="1"[^>]*>Set up Termux/.test(hh), "Termux missing: Set up Termux, the same one tap as Setup's");
   ok(/Seat 2 \(8081\): seat2\.gguf is not on the phone\.[^<]*Where: Core › Boot › Model ports: pick a model that is on the phone, or download it again\./.test(hh), "a finding with no repair says where to do it");
@@ -651,6 +652,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   const pm = page("?mock=1");
   pm.c.MeridianCore.call = (function (orig) { return function (m, a) { if (m === "health.state") return JSON.stringify({ ok: false, summary: "", needYou: 1, worthALook: 0, items: [{ id: "termuxperm", level: 2, title: "Core may not start Termux jobs.", why: "x", fix: "Allow Core to run commands in Termux: Android asks you", auto: false, where: "y" }], left: [], busy: {}, last: {} }); return orig(m, a); }; })(pm.c.MeridianCore.call);
   pm.c.coreView("health");
+  await waitFor(() => /data-permit="1"/.test(pm.html()));
   ok(/data-permit="1"[^>]*>Allow/.test(pm.html()) && !/data-repair="termuxperm"/.test(pm.html()), "Termux's permission: Allow opens Android's own prompt");
   h.c.click("data-repair", "notify");
   await wait();
