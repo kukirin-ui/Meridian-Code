@@ -18,5 +18,13 @@ check(src.includes('cancelled.contains(id) ? "Stopped." : "The connection ended 
   "an IOException caused by explicit cancellation is reported as Stopped, not a generic network failure");
 check(src.includes("cancelled.remove(id);") && src.includes("live.remove(id);"),
   "request completion clears per-request cancellation and live-connection state");
+check(src.includes("Net.check(app, url)") && src.includes("private boolean browseAllowed(String url)"),
+  "the initial embedded-browser navigation obeys the app, family and hard-offline gates");
+check(src.includes("shouldInterceptRequest(WebView view, WebResourceRequest req)") &&
+  src.includes("return browseAllowed(target) ? null : blockedBrowseResponse(target)"),
+  "embedded-browser subresources are checked individually, including requests made after the page opens");
+check(src.includes('url.startsWith("https://") || Net.local(url)'),
+  "the embedded browser allows HTTPS and explicit local destinations, but not public cleartext HTTP");
+
 console.log(failed ? failed + " failed" : "all passed");
 process.exit(failed ? 1 : 0);
