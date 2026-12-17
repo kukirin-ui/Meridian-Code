@@ -5,7 +5,7 @@
  "name": "Net switch",
  "kind": "service",
  "state": "built",
- "purpose": "Android per-app and family master internet gates, Core's explicitly consented hard-offline VPN for Meridian family apps and Termux, plus shared DNS-pinned public HTTPS transport.",
+ "purpose": "Android internet switch and shared DNS-pinned public HTTPS transport; rejects non-public address ranges and preserves end-to-end TLS.",
  "after": [
   "bus/ports"
  ],
@@ -18,5 +18,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Per-app network switch plus Core-owned hard-offline VpnService lifecycle (Android consent, foreground notification, actual service state and explicit stop), VpnRoutePolicy local exclusions, and PinnedHttps DNS-pinned public HTTPS transport. Hard-offline is never represented as active by a preference alone."
+ "manual": "Internet switch plus PinnedHttps: resolve all DNS answers, reject private/shared/reserved addresses, connect to the validated IP through a loopback-only HTTPS CONNECT tunnel, and keep TLS verification against the original host. Public cleartext HTTP remains disabled."
 }
