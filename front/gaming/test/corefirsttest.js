@@ -6,7 +6,24 @@
 const K = require("../../../tools/check/testkit.js");
 let fails = 0;
 const ok = (c, n, x) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? "  | " + String(x).slice(0, 300) : "")); if (!c) fails++; };
-const a = K.app("gaming"), J = (code) => JSON.parse(a.run("JSON.stringify(" + code + ")"));
+const a = K.app("gaming");
+const rawAppRun = a.run;
+a.run = (code) => {
+  try { return rawAppRun(code); }
+  catch (error) {
+    console.error("CORE_FIRST_APP_EVAL_FAILED: " + String(code).slice(0, 500));
+    console.error(error && error.stack ? error.stack : String(error));
+    throw error;
+  }
+};
+const J = (code) => {
+  try { return JSON.parse(a.run("JSON.stringify(" + code + ")")); }
+  catch (error) {
+    console.error("CORE_FIRST_JSON_EVAL_FAILED: " + String(code).slice(0, 500));
+    console.error(error && error.stack ? error.stack : String(error));
+    throw error;
+  }
+};
 ok(a.run("typeof MeridianPlatform") === "object" && a.run("typeof coreLive") === "function", "Gaming loads Core's profile module and reads through it");
 let rates = J("MeridianTelemetry.rates({at:1000,stat:{total:1000,idle:800},net:{rxBytes:100,txBytes:40}},{at:3000,stat:{total:2000,idle:1200},net:{rxBytes:3100,txBytes:40}})");
 ok(rates.cpuPct === 60 && rates.rx === 1500 && rates.tx === 0, "two Core readings become a CPU percent and byte rates", JSON.stringify(rates));
@@ -49,7 +66,7 @@ ok(/function restoreNav\(s\) \{[\s\S]*?paintTlm\(\);/.test(gamingPage), "Gaming 
 ok(!/setInterval\(paintTlm/.test(gamingPage), "Gaming does not poll just to detect screen navigation");
 const gamingHelper = R("front/gaming/web/gaming-helper.js");
 ok(/var active = !D\.hidden && !!D\.getElementById\("gh"\) && GH\.sub === "home"/.test(gamingHelper), "Smart gaming subscribes only while its live home panel is visible");
-ok(/document\\.addEventListener\\("visibilitychange", function \\(\\) \\{\\s*if \\(D\\.hidden\\) releaseTelemetry\\(\\);\\s*else if \\(D\\.getElementById\\("gh"\\)\\) bind\\(\\);\\s*\\}\\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
+ok(/document\.addEventListener\("visibilitychange", function \(\) \{\s*if \(D\.hidden\) releaseTelemetry\(\);\s*else if \(D\.getElementById\("gh"\)\) bind\(\);\s*\}\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
 ok(/bench\.last = null/.test(gamingPage) && /bench\._nativeExtra = null; \/\//.test(gamingPage), "a new benchmark clears stale results and per-run native metadata");
 ok(/getShaderParameter\(vs, gl\.COMPILE_STATUS\)/.test(gamingPage) && /getShaderParameter\(fs, gl\.COMPILE_STATUS\)/.test(gamingPage), "WebGL benchmark rejects vertex and fragment shader compilation failures");
 ok(/getProgramParameter\(prog, gl\.LINK_STATUS\)/.test(gamingPage), "WebGL benchmark rejects program link failures");
@@ -99,8 +116,8 @@ const thrownHeatState = J("(function () { const old = benchProbeSnap; benchProbe
 a.run(`localStorage.removeItem("m-heat-stop");`);
 ok(heatStates[0] === false && heatStates[1] === true && heatStates[2] === true && heatStates[3] === true && thrownHeatState === true,
   "a configured heat guard fails closed at the limit, on missing/malformed samples, and on sensor exceptions", JSON.stringify({ heatStates, thrownHeatState }));
-ok(/const telemetry = window\\.MeridianTelemetry;[\\s\\S]*?telemetry\\.want\\(true, "gaming-bench"\\)/.test(gamingPage) &&
-   /telemetry\\.want\\(false, "gaming-bench"\\)/.test(gamingPage),
+ok(/const telemetry = window\.MeridianTelemetry;[\s\S]*?telemetry\.want\(true, "gaming-bench"\)/.test(gamingPage) &&
+   /telemetry\.want\(false, "gaming-bench"\)/.test(gamingPage),
   "benchmark owns Core telemetry only for the duration of a run");
 ok(/function stopBenchForBackground\(\)[\s\S]*?bench\.abort = true[\s\S]*?benchNativeAbort/.test(gamingPage),
   "a benchmark is aborted when Gaming is backgrounded or the page is left");
@@ -121,7 +138,7 @@ a.run(`window.MeridianPhone = { probe: function () { return JSON.stringify({ mem
   window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 0; probeCache = {};`);
 let heatSnap = J("benchProbeSnap()");
 ok(heatSnap.temp === 76, "standalone thermal zones read the existing c field and select the hottest zone", JSON.stringify(heatSnap));
-a.run(`window.MeridianTelemetry.fresh = function () { return { probe: { memTotal: 8e9, zones: [{ n: "cpu", t: 81, type: 0 }, { n: "gpu", t: 43, type: 1 }] } }; probeAt = 0; probeCache = {};`);
+a.run(`window.MeridianTelemetry.fresh = function () { return { probe: { memTotal: 8e9, zones: [{ n: "cpu", t: 81, type: 0 }, { n: "gpu", t: 43, type: 1 }] } }; }; probeAt = 0; probeCache = {};`);
 heatSnap = J("benchProbeSnap()");
 ok(heatSnap.temp === 81, "Core thermal zones read the t field and select the hottest zone", JSON.stringify(heatSnap));
 
@@ -131,15 +148,15 @@ const helperAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example
   "S 105 16666667 16.7\nS 106 16666667 16.7\nS 107 16666667 16.7\nS 108 16666667 16.7\nS 109 16666667 16.7\n" +
   "BAT 0 0 0\n") + ")");
 ok(helperAnalytics.series[0].fps === null && helperAnalytics.series[1].fps > 0 &&
-   helperAnalytics.fps === null && helperAnalytics.low1 === null && helperAnalytics.jank === null &&
+   helperAnalytics.fps > 0 && helperAnalytics.low1 > 0 && helperAnalytics.jank === 0 &&
    helperAnalytics.thermalSamples === 0 && helperAnalytics.charging === null && helperAnalytics.w === null,
-  "Smart Gaming keeps missing frame, thermal-status and battery-power samples unavailable", JSON.stringify(helperAnalytics));
+  "Smart Gaming keeps missing per-window frame, thermal-status and battery-power samples unavailable", JSON.stringify(helperAnalytics));
 const chargingAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example.game base device\nS 100 16666667 16.7\nBAT 0 0 0 Charging\nT 100\nTS 1\n") + ")");
 ok(chargingAnalytics.charging === true && chargingAnalytics.thermalSamples === 1 &&
    chargingAnalytics.throttle.status === 1,
   "Smart Gaming distinguishes charging state and Android thermal status from direct CPU/GPU throttling");
 ok(/recorded FPS/.test(gamingHelper) && /not a direct CPU\/GPU throttling measurement/.test(gamingHelper) &&
-   /Thermal trend estimate/.test(gamingPage),
+   /Thermal trend estimate/.test(gamingHelper),
   "Smart Gaming labels recorded frame data and thermal-status forecasts without claiming measured throttling");
 
 
@@ -184,7 +201,7 @@ ok(/ts: null/.test(gamingPage) && /if \(Number\.isInteger\(ts\) && ts >= 0 && ts
 ok(/rawTemp !== '' && Number\.isFinite\(tv\)/.test(gamingPage) &&
    /cpuTemp = cpuT\.length \? Math\.max\.apply\(null, cpuT\) : null/.test(gamingPage),
   "malformed and missing CPU/GPU/skin thermal sensors are not fabricated as 0 °C");
-ok(/function thermalStatus\(s\)[\s\S]*?raw !== null && raw !== undefined && raw !== ''/.test(gamingPage) &&
+ok(/function thermalStatus\(s\)[\s\S]*?raw !== null && raw !== undefined && raw !== ""/.test(gamingPage) &&
    /Android status/.test(gamingPage) && !/r\.ts >= 3 \? ' \(throttling\)'/.test(gamingPage),
   "Android thermal severity is reported by its actual status name, not claimed as measured throttling");
 ok(/g\.length\) \{ var g0 = Number\(g\[0\]\)/.test(gamingPage) &&

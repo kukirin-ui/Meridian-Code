@@ -2834,7 +2834,7 @@ function gpStatus() {
     const coreWatch = !!(w && w.data.on);
     const rawCoreGame = w ? String(w.data.game || "") : "";
     const coreGame = rawCoreGame === "unknown" ? "" : rawCoreGame;
-    const corePendingRestore = !coreWatch && !!rawCoreGame;
+    const corePendingRestore = !!(w && w.data.pendingRestore) || (!coreWatch && !!rawCoreGame);
     const coreCanWatch = !!st.coreUsageAccess;
     st.coreWatch = coreWatch;
     st.corePendingRestore = corePendingRestore;
@@ -2884,6 +2884,9 @@ function gpWatchSet(on) {
   if (coreAvailable && status.coreWatch) {
     try { if (String(MeridianWork.start("watch", "watch", JSON.stringify({ on: false }))) !== "ok") return false; }
     catch (e) { return false; }
+    /* Core restoration is asynchronous. End this request here; the user can retry after tlm.watch confirms that Core
+       released the owner snapshot. Never start the standalone watcher in the same request as Core's Stop. */
+    return false;
   }
   if (!status.usageAccess) return false;
   try { return String(MeridianPhone.profilesWatch("1")) === "on"; }

@@ -199,3 +199,26 @@ Then configure the existing Android build kit and run the supported Core/Gaming 
 The 73-commit history is reconciled at the file/behavior level; the stale branch is not merged. The valid frontend/profile changes are ported, current GamingPhone/GamingShell lifecycle improvements are preserved, and verified cross-module defects in Core's GameWatch and the Gaming app-launch result path are repaired on this branch.
 
 **Source review: PASS WITH LIMITATIONS. Full station runtime, Gradle/APK, report self-test/push, and physical-device acceptance remain pending. Do not merge until the local report confirms the remaining tests.**
+
+
+## Post-audit follow-up — PR #92
+
+A second source-level pass over the Core watcher and Termux model lifecycle found additional gaps after the initial 73-commit reconciliation:
+
+- `GameWatch` used `pendingRestore` and `resumeAfterRestore` without declaring them as fields, and did not publish the explicit `tlm.watch.pendingRestore` value.
+- A Start request received while a prior restore was pending could be dropped, including the stop/start race when no owner snapshot existed.
+- `GamePosture.termuxLeave()` contained double-escaped newline sequences; the generated command could contain literal backslash-n text instead of shell line breaks.
+- `termuxEnter()` did not fail closed when it could not capture a restorable affinity mask, and did not propagate all affinity/STOP failures.
+- `TermuxRunner.stream()` disabled the socket timeout before authenticating the loopback peer, while `TermuxStream.accept()` used unbounded `readLine()` on unauthenticated input.
+
+These follow-up repairs and focused regressions are isolated in PR #92, based on PR #90's final-audit head. Merge order is **PR #90 first, then PR #92**. The Health/Mind/Pulse audit branch has no overlapping changed paths.
+
+PR #92 adds:
+- watcher state declaration/publication and restart-after-restore coverage;
+- real-newline, affinity-preflight, failure-propagation and durable model-restore checks;
+- bounded Termux authentication, socket handshake timeout, and oversized-token regression tests.
+- Gaming now consumes Core's explicit `tlm.watch.pendingRestore` field, and a fallback request that stops an active Core watcher returns without starting the standalone watcher in the same request. The user can retry after Core's asynchronous owner restore settles; a regression assertion covers this handoff.
+- `GamePosture.termuxLeave()` now treats malformed PID/port/affinity records, partial final lines, and unreadable live `/proc` entries as incomplete recovery. It retains `posture.prev` rather than silently deleting the only recovery data; corresponding `GamePostureTest` assertions cover each branch.
+- Core's battery guard now ignores non-finite thresholds and readings (`NaN`/infinity) instead of applying a thermal cap from invalid telemetry; a Core Work regression assertion covers this guard.
+
+Runtime validation remains pending. The test environment has not executed Gradle/JUnit or station tests, and GitHub Actions has returned `startup_failure` before jobs were created. Do not treat the follow-up as runtime-verified until the commands in PR #92 pass in the configured Gradle/JDK environment.
