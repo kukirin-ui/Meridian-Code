@@ -120,7 +120,7 @@ assert(elevationService.includes('checkCallingOrSelfPermission("com.meridian.per
 assert(elevationService.includes("Binder.getCallingUid() != android.os.Process.myUid()"), "raw runCommand must be restricted to Core's own UID");
 assert(elevationService.includes("runOp(") && elevationService.includes("runConfirmed("), "family clients must use typed or explicitly confirmed operations");
 const elevation = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/Elevation.java"), "utf8");
-assert(elevation.includes("new PairingSession(app, manager)") && elevation.includes("session.pairWithCode(code, 30_000L"), "Elevation must delegate wireless pairing to the existing session");
+assert(elevation.includes("new PairingSession(app, manager)") && /(?:session|active)\.pairWithCode\(code, 30_000L/.test(elevation), "Elevation must delegate wireless pairing to the existing session");
 const pairingSession = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/pair/PairingSession.java"), "utf8");
 assert(pairingSession.includes('code.matches("\\\\d{6}")') && pairingSession.includes("AdbMdns.SERVICE_TYPE_TLS_PAIRING"), "pairing must validate the six-digit code and discover the pairing service");
 assert(pairingSession.includes("discovery.start()") && pairingSession.includes("discovery.stop()") && pairingSession.includes("manager.pair(hostStr, port, code)"), "pairing must use mDNS discovery and the existing ADB pairing manager");
