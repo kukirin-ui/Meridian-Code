@@ -6,9 +6,11 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import meridian.core.secrets.Secrets;
 import meridian.front.shell.Page;
-import meridian.phone.netswitch.Vpn;
+
 
 /**
  * The page's hfSearch and hfFiles, written in Java from the old shell's smali (Deck.hfSearch, hfFiles, hfDir,
@@ -17,10 +19,15 @@ import meridian.phone.netswitch.Vpn;
  */
 public final class HfBridge {
     final Context ctx; final Page page; final Secrets keys;
+    final BooleanSupplier vpnActive;
+    final Predicate<String> networkAllowed;
 
-    public HfBridge(Context ctx, Page page, Secrets keys) { this.ctx = ctx; this.page = page; this.keys = keys; }
+    public HfBridge(Context ctx, Page page, Secrets keys, BooleanSupplier vpnActive, Predicate<String> networkAllowed) {
+        this.ctx = ctx; this.page = page; this.keys = keys; this.vpnActive = vpnActive; this.networkAllowed = networkAllowed;
+    }
 
-    boolean blocked(boolean vpnOnly) { return vpnOnly && !Vpn.active(ctx); }
+    boolean blocked(boolean vpnOnly) { return vpnOnly && (vpnActive == null || !vpnActive.getAsBoolean()); }
+    boolean onlineAllowed() { try { return networkAllowed != null && networkAllowed.test(HfClient.BASE); } catch (Throwable ignored) { return false; } }
     String token() { return keys == null ? "" : keys.hfToken(); }
 
     /** hfDir: the app's models/hf folder (no backup) */
@@ -32,6 +39,7 @@ public final class HfBridge {
 
     public void search(final String q, final boolean vpnOnly) {
         new Thread(() -> {
+            if (!onlineAllowed()) { page.event("hf-search", "ok", Boolean.FALSE, "message", "Meridian's app, family or hard-offline network gate is closed; nothing was sent."); return; }
             if (blocked(vpnOnly)) { page.event("hf-search", "ok", Boolean.FALSE, "message", "VPN-only is on and no VPN is active; nothing was sent."); return; }
             try {
                 List<Map<String, Object>> r = HfClient.search(HfClient.BASE, q, token());
@@ -42,6 +50,7 @@ public final class HfBridge {
 
     public void files(final String repo, final boolean vpnOnly) {
         new Thread(() -> {
+            if (!onlineAllowed()) { page.event("hf-files", "repo", repo, "ok", Boolean.FALSE, "message", "Meridian's app, family or hard-offline network gate is closed; nothing was sent."); return; }
             if (blocked(vpnOnly)) { page.event("hf-files", "repo", repo, "ok", Boolean.FALSE, "message", "VPN-only is on and no VPN is active."); return; }
             try {
                 List<Object> f = HfClient.filesJson(HfClient.BASE, HfClient.files(HfClient.BASE, repo, token(), ram()), dir());
