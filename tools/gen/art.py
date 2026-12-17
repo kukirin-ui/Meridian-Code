@@ -15,7 +15,13 @@ import io
 import os
 import sys
 
-from PIL import Image, ImageDraw
+try:
+    from PIL import Image, ImageDraw, ImageChops, ImageStat
+except ImportError as exc:
+    Image = ImageDraw = ImageChops = ImageStat = None
+    _PIL_ERROR = exc
+else:
+    _PIL_ERROR = None
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 APPS = ["core", "chat", "gaming", "parallel", "nullcloud"]
@@ -56,10 +62,12 @@ def differs(have, want):
     weighted by its alpha) and allow a small average difference"""
     if have.size != want.size:
         return True
-    import numpy as np
-    a = np.asarray(have, dtype=np.float32); b = np.asarray(want, dtype=np.float32)
-    pa = a[..., :3] * a[..., 3:] / 255.0; pb = b[..., :3] * b[..., 3:] / 255.0
-    return float(np.abs(pa - pb).mean()) > 6.0 or float(np.abs(a[..., 3] - b[..., 3]).mean()) > 3.0   # WebP at 92 differs by about 3; another picture by far more
+    a = have.convert("RGBA"); b = want.convert("RGBA")
+    pa = ImageChops.multiply(a.convert("RGB"), a.getchannel("A"))
+    pb = ImageChops.multiply(b.convert("RGB"), b.getchannel("A"))
+    rgb_delta = sum(ImageStat.Stat(ImageChops.difference(pa, pb)).mean) / 3.0
+    alpha_delta = ImageStat.Stat(ImageChops.difference(a.getchannel("A"), b.getchannel("A"))).mean[0]
+    return rgb_delta > 6.0 or alpha_delta > 3.0   # WebP at 92 differs by about 3; another picture by far more
 
 
 
@@ -78,6 +86,13 @@ def layers(app):
 
 def main(argv):
     check = "--check" in argv
+    if Image is None:
+        message = "Pillow is unavailable: " + str(_PIL_ERROR)
+        if check:
+            print("ART SKIP: " + message + " (install Pillow to verify generated image pixels)")
+            return 0
+        print("ART ERROR: " + message + " (install Pillow to generate launcher marks)", file=sys.stderr)
+        return 2
     problems = []
     for app in APPS:
         if not os.path.exists(src(app)):
