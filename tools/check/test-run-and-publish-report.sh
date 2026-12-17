@@ -52,4 +52,21 @@ grep -q 'user-local-edit.txt' <<< "$REPORT"
 [[ -f "$REPO/user-local-edit.txt" ]] || { echo "FAIL: unrelated dirty file was lost"; exit 1; }
 git -C "$REPO" status --short | grep -q 'user-local-edit.txt'
 git -C "$REPO" status --short | grep -q "$REPORT_PATH"
-echo "PASS: failed test was captured, later tests ran, report-only branch published from exact tested SHA, source branch unchanged, unrelated edit preserved."
+set +e
+OUTPUT2=$(cd "$REPO" && bash tools/check/run-and-publish-report.sh 'printf "all-success-output\\n"' 2>&1)
+RC2=$?
+set -e
+[[ "$RC2" -eq 0 ]] || { echo "FAIL: expected successful test/publish exit 0, got $RC2"; echo "$OUTPUT2"; exit 1; }
+BRANCH2=$(printf '%s\\n' "$OUTPUT2" | sed -n 's/^REPORT_BRANCH=//p' | tail -n 1)
+PATH2=$(printf '%s\\n' "$OUTPUT2" | sed -n 's/^REPORT_PATH=//p' | tail -n 1)
+grep -q '^REPORT_PUBLISH=PASS
+ <<< "$OUTPUT2"
+[[ -n "$BRANCH2" && -n "$PATH2" && "$BRANCH2" != "$REPORT_BRANCH" ]]
+[[ "$(git --git-dir="$REMOTE" rev-parse "${BRANCH2}^")" == "$TESTED_SHA" ]]
+[[ "$(git --git-dir="$REMOTE" diff-tree --no-commit-id --name-only -r "$BRANCH2")" == "$PATH2" ]]
+REPORT2=$(git --git-dir="$REMOTE" show "${BRANCH2}:${PATH2}")
+grep -q 'all-success-output' <<< "$REPORT2"
+grep -q 'Exit code: 0' <<< "$REPORT2"
+[[ "$(git -C "$REPO" branch --show-current)" == "main" ]]
+[[ "$(git -C "$REPO" rev-parse HEAD)" == "$TESTED_SHA" ]]
+echo "PASS: both successful and failing runs publish report-only branches from the exact tested SHA; later tests run after failures; source branch and unrelated edits remain untouched."
