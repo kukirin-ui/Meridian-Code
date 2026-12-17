@@ -87,6 +87,7 @@ final class GameWatch {
         /* A pending restore owns the phone settings. Do not start a second watcher over it. */
         if (h != null) {
             if (!on) {
+                resumeAfterRestore = true; // remember Start while the previous owner snapshot is still being restored
                 String saved = savedPackage();
                 state(false, saved.length() > 0 ? saved : hasSavedSnapshot() ? "unknown" : "", true);
             }
@@ -110,6 +111,13 @@ final class GameWatch {
                     state(false, "unknown", true);
                     android.util.Log.e("core.work", "watch.prev exists but its owner header is invalid; retaining it for manual recovery");
                     me.postDelayed(this, POLL_MS);
+                    return;
+                }
+                if (resumeAfterRestore) {
+                    resumeAfterRestore = false;
+                    on = true;
+                    state(true, "", false);
+                    me.post(tick);
                     return;
                 }
                 state(false, "", false); finishStop(); return;
