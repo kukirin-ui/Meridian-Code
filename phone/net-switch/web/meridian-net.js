@@ -26,9 +26,20 @@ MeridianPage.provide("net.offline", function () { return window.MeridianOffline;
     var now = Date.now(); if (cache && now - at < 1000) return cache;
     var s = { app: true, master: true, online: true, hard: false };
     try {
-      if (W.MeridianNet && MeridianNet.state) { var n = JSON.parse(MeridianNet.state()); s.app = n.app !== false; s.master = n.master !== false; }
-      else if (W.HubNative) { var c = W.MeridianData && MeridianData.mind ? JSON.parse(MeridianData.mind("suite", "{}") || "{}") : {}; if (c.net) { s.app = c.net.core !== false; s.master = c.net.master !== false; } }
-      var su = suite(); if (su && su.net) { s.hard = !!su.net.hard; if (!W.MeridianNet && !W.HubNative) s.master = su.net.master !== false; }
+      var n = null;
+      if (W.MeridianNet && MeridianNet.state) {
+        n = JSON.parse(MeridianNet.state());
+        s.app = n.app !== false; s.master = n.master !== false;
+        if (typeof n.hard === "boolean") s.hard = n.hard;
+      } else if (W.HubNative) {
+        var c = W.MeridianData && MeridianData.mind ? JSON.parse(MeridianData.mind("suite", "{}") || "{}") : {};
+        if (c.net) { s.app = c.net.core !== false; s.master = c.net.master !== false; }
+      }
+      var su = suite();
+      if (su && su.net) {
+        if (!n || typeof n.hard !== "boolean") s.hard = !!su.net.hard;
+        if (!W.MeridianNet && !W.HubNative) s.master = su.net.master !== false;
+      }
     } catch (e) { }
     /* The service-level VPN is the final internet gate for family apps and Termux. Keep the shared state honest. */
     s.online = s.app && s.master && !s.hard;
