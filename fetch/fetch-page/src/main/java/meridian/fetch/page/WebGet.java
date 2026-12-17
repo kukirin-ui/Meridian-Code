@@ -9,7 +9,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * GET to the two search services the shell allows (Brave API and DuckDuckGo Lite), with one optional header.
+ * GET to Brave or DuckDuckGo Lite, or one exact owner-configured HTTPS search origin, with one optional header.
  * Production requests use pinned HTTPS and revalidate every redirect; response bodies are capped at 200,000 characters.
  */
 public final class WebGet {
