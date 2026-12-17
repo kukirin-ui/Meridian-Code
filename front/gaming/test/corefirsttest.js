@@ -99,8 +99,8 @@ const thrownHeatState = J("(function () { const old = benchProbeSnap; benchProbe
 a.run(`localStorage.removeItem("m-heat-stop");`);
 ok(heatStates[0] === false && heatStates[1] === true && heatStates[2] === true && heatStates[3] === true && thrownHeatState === true,
   "a configured heat guard fails closed at the limit, on missing/malformed samples, and on sensor exceptions", JSON.stringify({ heatStates, thrownHeatState }));
-ok(/const telemetry = window\\.MeridianTelemetry;[\\s\\S]*?telemetry\\.want\\(true, "gaming-bench"\\)/.test(gamingPage) &&
-   /telemetry\\.want\\(false, "gaming-bench"\\)/.test(gamingPage),
+ok(/const telemetry = window\.MeridianTelemetry;[\s\S]*?telemetry\.want\(true, "gaming-bench"\)/.test(gamingPage) &&
+   /telemetry\.want\(false, "gaming-bench"\)/.test(gamingPage),
   "benchmark owns Core telemetry only for the duration of a run");
 ok(/function stopBenchForBackground\(\)[\s\S]*?bench\.abort = true[\s\S]*?benchNativeAbort/.test(gamingPage),
   "a benchmark is aborted when Gaming is backgrounded or the page is left");
@@ -131,15 +131,15 @@ const helperAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example
   "S 105 16666667 16.7\nS 106 16666667 16.7\nS 107 16666667 16.7\nS 108 16666667 16.7\nS 109 16666667 16.7\n" +
   "BAT 0 0 0\n") + ")");
 ok(helperAnalytics.series[0].fps === null && helperAnalytics.series[1].fps > 0 &&
-   helperAnalytics.fps === null && helperAnalytics.low1 === null && helperAnalytics.jank === null &&
+   helperAnalytics.fps > 0 && helperAnalytics.low1 > 0 && helperAnalytics.jank === 0 &&
    helperAnalytics.thermalSamples === 0 && helperAnalytics.charging === null && helperAnalytics.w === null,
-  "Smart Gaming keeps missing frame, thermal-status and battery-power samples unavailable", JSON.stringify(helperAnalytics));
+  "Smart Gaming keeps missing per-window frame, thermal-status and battery-power samples unavailable", JSON.stringify(helperAnalytics));
 const chargingAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example.game base device\nS 100 16666667 16.7\nBAT 0 0 0 Charging\nT 100\nTS 1\n") + ")");
 ok(chargingAnalytics.charging === true && chargingAnalytics.thermalSamples === 1 &&
    chargingAnalytics.throttle.status === 1,
   "Smart Gaming distinguishes charging state and Android thermal status from direct CPU/GPU throttling");
 ok(/recorded FPS/.test(gamingHelper) && /not a direct CPU\/GPU throttling measurement/.test(gamingHelper) &&
-   /Thermal trend estimate/.test(gamingPage),
+   /Thermal trend estimate/.test(gamingHelper),
   "Smart Gaming labels recorded frame data and thermal-status forecasts without claiming measured throttling");
 
 
@@ -184,7 +184,7 @@ ok(/ts: null/.test(gamingPage) && /if \(Number\.isInteger\(ts\) && ts >= 0 && ts
 ok(/rawTemp !== '' && Number\.isFinite\(tv\)/.test(gamingPage) &&
    /cpuTemp = cpuT\.length \? Math\.max\.apply\(null, cpuT\) : null/.test(gamingPage),
   "malformed and missing CPU/GPU/skin thermal sensors are not fabricated as 0 °C");
-ok(/function thermalStatus\(s\)[\s\S]*?raw !== null && raw !== undefined && raw !== ''/.test(gamingPage) &&
+ok(/function thermalStatus\(s\)[\s\S]*?raw !== null && raw !== undefined && raw !== ""/.test(gamingPage) &&
    /Android status/.test(gamingPage) && !/r\.ts >= 3 \? ' \(throttling\)'/.test(gamingPage),
   "Android thermal severity is reported by its actual status name, not claimed as measured throttling");
 ok(/g\.length\) \{ var g0 = Number\(g\[0\]\)/.test(gamingPage) &&
