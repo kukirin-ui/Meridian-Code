@@ -7,3 +7,5 @@
 - Share intents are received by the shell and delivered through `ShellApp.newIntent` or `NullPhone.ready`. Text reaches `window.ncShared`; PDF URIs go to the existing `NcPdf` extractor.
 - The old token/server/request API is retired. Do not restore it. Do not add a second implementation of shared station capabilities.
 - Android bridge callbacks, receiver registrations, HTTP connections and background pool holds must be released with the Activity lifecycle.
+
+DownloadManager model downloads call the shared Net.check policy before a request is enqueued. Page fetches, Studio browser requests and radar jobs use their existing network-gated owners; do not add a direct HTTP path here.
