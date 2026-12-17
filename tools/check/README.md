@@ -7,7 +7,7 @@ cd ~/Meridian-Code && bash tools/check/run-audit-master.sh
 ```
 
 The master command:
-1. Fetches origin and fast-forwards `engineering/core-audit-completion`.
+1. Fetches origin, preserves `reports/`, refuses unexpected local edits, switches away from stale historical branches, and fast-forwards only when safe. If local and remote engineering history has diverged, it stops without resetting or overwriting anything.
 2. Enters the existing Debian 13 ARM64 proot environment using the established shared home and Termux-prefix binds.
 3. Reuses the existing Rust/Cargo installation at `~/meridian-kit/cargo` and Rustup at `~/meridian-kit/rustup`; it resolves Java 17 from Debian's active `java` executable (not the Termux host JVM) and does not reinstall toolchains.
 4. Verifies Rust, Cargo, cargo-ndk, Java and Gradle versions.
