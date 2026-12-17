@@ -47,6 +47,7 @@ public final class PageReaderTest {
             assertEquals("ERR host not allowed", WebGet.get(base + "/q", "", ""));
             assertEquals("ERR host not allowed", WebGet.get(base + "/redirect-search", "", "", new String[] { base + "/" }));
             assertTrue(WebGet.get(base + "/q", "X-Key", "configured", new String[0], base).contains("configured"));
+            assertTrue(WebGet.get(base + "/q", "X-Key", "template", new String[0], base + "/search?q={q}").contains("template"));
             assertEquals("ERR host not allowed", WebGet.get(base + "/redirect-search", "", "", new String[0], base));
             assertEquals("ERR host not allowed", WebGet.get(base + "/q", "", "", new String[0], base.replace("127.0.0.1", "localhost")));
             assertEquals("ERR no url", WebGet.get(null, "", ""));
