@@ -182,7 +182,8 @@ public class CoreActivity extends Activity {
     private void notifyHardVpn(boolean requested, String detail) {
         WebView current = web;
         if (current == null) return;
-        String script = "window.coreHardVpnChanged&&coreHardVpnChanged(" + requested + "," + JSONObject.quote(detail == null ? "" : detail) + ")";
+        String quoted = JSONObject.quote(detail == null ? "" : detail).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+        String script = "window.coreHardVpnChanged&&coreHardVpnChanged(" + requested + "," + quoted + ")";
         runOnUiThread(() -> { if (web == current) current.evaluateJavascript(script, null); });
     }
 
