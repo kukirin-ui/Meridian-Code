@@ -15,7 +15,7 @@ ok(page.includes('bridgeFetch("webGetAsync", [url, h || "", v || "", allowedOrig
   "the page sends the configured origin through the async bridge");
 ok(page.includes('encodeURIComponent(q), "", "", X.searxUrl)') && page.includes('webGet(u, "", "", X.customUrl)'),
   "SearXNG and Custom requests pass their own configured origin");
-ok(/return \/\^https:\\/\\//i.test(page) && /return \/\^https:\\/\\/\.\*\\\{q\\\}/i.test(page),
+ok(page.includes('return /^https:\\/\\//i.test(X.searxUrl || "")') && page.includes('return /^https:\\/\\/.*\\{q\\}/i.test(X.customUrl || "")'),
   "configured search endpoints require HTTPS");
 ok(deck.includes('webGetAsync(String id, String url, String header, String value, String allowedOrigin)') &&
    deck.includes('WebGet.get(url, header, value, allowedOrigin, token)'),
