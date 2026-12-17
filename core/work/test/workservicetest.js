@@ -27,5 +27,11 @@ ok(/resumeModels\(modelsRequested\)/.test(watch) && /TermuxRunner\.stream\(s, nu
   "model resume is confirmed through Termux before the recovery snapshot is cleared");
 ok(/set -e;/.test(watch) && /applied\.code != 0/.test(watch),
   "multi-command profile and heat-guard shell paths propagate intermediate failures");
+ok(/resumeAfterRestore = true/.test(watch) && /state\(false, saved, true\)/.test(watch) &&
+   /state\(true, "", false\)/.test(watch),
+  "a failed game transition pauses the watcher, restores its owner snapshot, then resumes polling");
+ok(/modelsMoved \|\| TermuxRunner\.installed\(s\)/.test(watch) &&
+   /static boolean installed\(Context c\)/.test(R("core/work/src/android/java/com/meridian/core/work/TermuxRunner.java")),
+  "legacy snapshots can restore Termux model posture after Core process restart");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
