@@ -2,7 +2,8 @@
 
 Date: 2026-12-17
 Base: `integration-audited`
-Working branch: `core/work`
+Implementation base: `core/work`
+Completion branch: `engineering/core-audit-completion`
 Scripts branch: `core/scripts`
 
 ## Ownership and scope
@@ -24,9 +25,9 @@ No feature is excluded merely because an earlier conversation mentioned an agent
 ## Branch policy
 
 - `integration-audited` remains the canonical baseline and merge target.
-- `core/work` is the only implementation branch for the full Core workstream.
-- `core/scripts` is reserved for standalone audit/test scripts and runners; no duplicate implementation work.
-- No per-feature or per-agent branches.
+- `engineering/core-audit-completion` is the single active implementation and integration branch for completing this Core audit, based directly on `core/work`.
+- Do not create per-feature or per-agent branches; all follow-up fixes and audit evidence stay on this branch.
+- `core/scripts` remains historical script work, not a second active implementation stream.
 - No merge until the relevant test suites, repository checks and diff review pass.
 - No APK build unless explicitly requested; use source checks and JVM/page tests first.
 
