@@ -43,7 +43,7 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
 
   /* Stop while pending web-pane sources are being read: planning must not continue into the model. */
   n.run("NcStudio.setMode('ACTIVE')");
-  n.run("NcStudio.add({url:'https://example.com/pending',title:'Pending source'})");
+  n.run("ncStudioAdd({url:'https://example.com/pending',title:'Pending source'})");
   const pendingRead = n.run("NcStudio.plan('pending source','report')");
   const readId = n.run("__pending");
   n.run("NcStudio.stop()");
@@ -86,7 +86,7 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
     "unread or contentless local research entries are never passed to Write as sources");
 
   n.run("NcStudio.setMode('ACTIVE')");
-  n.run("NcStudio.add({url:'https://example.com/truncated',title:'Truncated source'})");
+  n.run("ncStudioAdd({url:'https://example.com/truncated',title:'Truncated source'})");
   const truncatedPlan = n.run("NcStudio.plan('truncated source','report')");
   const truncatedId = n.run("__pending");
   n.run("ncStudioGot(" + JSON.stringify(truncatedId) + ", {status:200,truncated:true,parts:0})");
