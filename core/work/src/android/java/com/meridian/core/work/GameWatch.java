@@ -52,6 +52,40 @@ final class GameWatch {
         return end > 0 ? prev.substring(0, end).trim() : "";
     }
 
+    private boolean wanted() {
+        return "1".equals(FamilyDataProvider.read(s, "core", "watch.enabled"));
+    }
+
+    private void wanted(boolean value) {
+        FamilyDataProvider.write(s, "core", "watch.enabled", value ? "1" : "0");
+    }
+
+    /**
+     * Reconcile durable watcher intent before accepting a new profile. A saved owner snapshot is always restored first;
+     * only an explicit, persisted Watch-on request may resume polling after that restore succeeds.
+     */
+    boolean recover() {
+        boolean resume = wanted(), snapshot = hasSavedSnapshot();
+        if (!resume && !snapshot) return false;
+        resumeAfterRestore = resume;
+        if (snapshot) {
+            on = false;
+            String saved = savedPackage();
+            state(false, saved.length() > 0 ? saved : "unknown", true);
+            startThread();
+            h.post(restorePending);
+        } else {
+            on = true;
+            state(true, "", false);
+            startThread();
+            h.post(new Runnable() {
+                @Override public void run() { Elev.run(s, "appops set " + s.getPackageName() + " GET_USAGE_STATS allow"); }
+            });
+            h.post(tick);
+        }
+        return true;
+    }
+
     private void finishStop() {
         HandlerThread old = thread;
         h = null; thread = null; pkg = "";
@@ -73,6 +107,7 @@ final class GameWatch {
 
     void set(boolean want) {
         if (!want) {
+            wanted(false);
             on = false;
             resumeAfterRestore = false;
             String saved = savedPackage();
@@ -84,6 +119,7 @@ final class GameWatch {
             h.post(restorePending);
             return;
         }
+        wanted(true);
         /* A pending restore owns the phone settings. Do not start a second watcher over it. */
         if (h != null) {
             if (!on) {
