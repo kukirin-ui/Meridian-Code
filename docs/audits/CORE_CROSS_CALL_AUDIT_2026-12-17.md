@@ -80,3 +80,7 @@ The Apps panel called `roster` synchronously during redraw. `Maintenance.roster(
 - The Apps page now caches the roster, requests it through `MeridianCore.start`, and renders a checking/error state until it arrives.
 - The mock bridge and Core UEFI tests now exercise the asynchronous contract.
 
+
+## Current Core asynchronous bridge inventory
+
+The page-facing aggregation routes now covered by dedicated executors are `health.state`, `elev.state`, `knowledge.state`, `playbooks.state`, `aurora.state`, and `roster`. Termux/model/network operations remain on their existing dedicated or general worker routes. The Apps, Knowledge, EZ Aurora and Aurora panels cache their snapshots, show pending/error UI and never synchronously call these methods during redraw.
