@@ -214,7 +214,7 @@ Confirmed authority gap:
 
 Correction committed:
 - Raw Binder controls now require the Core UID; family apps receive a refusal and must use typed operations or the native one-shot confirmation dialog.
-- `Ops.kernel` now receives the verified caller package. Sysfs read/write/restore and VM cache dropping are limited to Core, Gaming and Parallel.
+- `Ops.kernel` now receives the verified caller package. Sysfs read/write/restore and VM cache dropping are limited to Core, Gaming and Parallel. The Gaming owner key is the manifest's actual package `com.meridian.shell.gaming` (not the older test label `com.meridian.gaming`).
 - Added `ElevationPolicyTest` and caller-restriction cases in `OpsTest`.
 
 Validation: source and tests committed; no Binder/device integration test executed. Existing family manifests and the shared `CoreAsync` client were traced; no in-repository direct raw-method caller was found.
