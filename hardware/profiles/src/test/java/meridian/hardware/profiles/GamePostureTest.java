@@ -50,6 +50,9 @@ public final class GamePostureTest {
         g.models = "full"; assertArrayEquals(new int[] { 8080, 8081, 8082 }, g.pausePorts());
         g.models = "keep"; assertEquals("", g.termuxEnter());
         String leave = GamePosture.termuxLeave();
+        assertTrue(t.contains("could not read model affinity")); // do not change affinity without a recoverable prior mask
+        assertTrue(t.contains("kill -STOP $p || exit 1")); // a failed stop is not reported as a successful posture
+        assertTrue(leave.contains("= unchanged")); // no affinity change needs no synthetic restore mask
         assertTrue(leave.contains("kill -CONT"));
         assertTrue(leave.contains("llama-server|litert-server")); // both supported server binaries are resumed
         assertTrue(leave.contains("liveport")); // a reused PID on another model port is never modified
