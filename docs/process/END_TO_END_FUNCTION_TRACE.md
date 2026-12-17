@@ -34,7 +34,7 @@ Search for the behavior by its public name, command/event/reading identifiers, d
 
 Use station metadata and contracts to identify ownership:
 
-1. Search station `station.json` declarations for the relevant command, reading, event, parameter, `uses` and `offers`.
+1. Inspect the station's `station.json` metadata and dependency declarations: Java dependencies are listed in `after`, and page dependencies are listed in `web_after`. Find the public command/event/API contract in the owning station's documentation and implementation; do not assume `station.json` contains a `uses`/`offers` schema.
 2. Find the station whose responsibility and declared interface own the behavior.
 3. Inspect duplicate implementations, wrappers, compatibility paths and old code. Determine whether each is an intentional adapter/consumer or an accidental second owner.
 4. Keep one authoritative implementation. If ownership is ambiguous or station declarations conflict, stop the implementation and document the conflict for resolution; do not create another copy.
@@ -90,7 +90,7 @@ Before writing code:
 1. Search for an existing implementation, helper, contract, test and generator. Reuse the canonical owner.
 2. Identify the smallest authoritative change that corrects the behavior.
 3. Update the station specification and `RULES.md` testable requirements when behavior or contract changes.
-4. Update `station.json` when declared commands, readings, events, parameters, `uses` or `offers` change.
+4. Update `station.json` when station metadata or Java/page dependencies change (`after` / `web_after`). Update the owning station's documented public contract and its tests when commands, readings, events, parameters or API behavior change.
 5. Update the owning implementation and every affected consumer.
 6. Add or update regression tests at the owner and consumer boundaries.
 7. Remove obsolete or competing implementation paths when the corrected source replaces them. Do not leave old and new implementations side by side.
