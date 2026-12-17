@@ -81,6 +81,8 @@ public final class GamingPhone {
     private void stopBench() {
         benchCancelRequested.set(true);
         bench.abort.set(true);
+        bench.result = null;
+        bench.status = "aborted";
         Thread worker = benchWorker;
         if (worker != null) worker.interrupt();
     }

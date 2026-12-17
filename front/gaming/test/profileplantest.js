@@ -20,7 +20,7 @@ ok(/if \(!apply\(pkg\)\)/.test(own) && /return false;/.test(own), "transient pro
 ok(/if \(!restore\(\)\)/.test(own) && /displaySet/.test(own) && /dndSet/.test(own), "a refused restore keeps the original settings snapshot and does not apply another profile");
 ok(/GameModeSnapshot\.currentMode\(listed\)/.test(own) && /GameModeSnapshot\.restoreMode\(prev\.optString\("gameMode", "standard"\)\)/.test(own), "standalone restores the previously active Game Mode instead of always forcing standard");
 ok(/sp\.edit\(\)\.putBoolean\("watch_on", was\)\.apply\(\)/.test(phone) && /return "fail";/.test(phone), "a failed start/stop request rolls back the persisted watcher preference");
-ok(/MeridianPhone\.profilesWatch\("0"\); \} catch \(e\) \{\}   \/\* one watcher: Core's \*\//.test(R("front/gaming/web/index.html")), "connected, only Core's watcher runs");
+ok(/function gpWatchSet\(on\)[\s\S]*?status\.coreUsageAccess[\s\S]*?MeridianPhone\.profilesWatch\("1"\)/.test(R("front/gaming/web/index.html")), "connected, Core owns watching when it has Usage Access; Gaming is the permission-gated fallback");
 
 ok(/final AtomicBoolean stopped = new AtomicBoolean\(false\)/.test(phone) && /if \(!stopped\.compareAndSet\(false, true\)\) return;/.test(phone), "GamingPhone stop is idempotent and closes its bridge lifecycle");
 ok(/bench\.abort\.set\(true\)/.test(phone) && /Thread bw = benchWorker;[\s\S]*bw\.interrupt\(\)/.test(phone) && /bench\.status = "aborted"/.test(phone), "Activity teardown aborts the native benchmark and publishes an aborted status");
