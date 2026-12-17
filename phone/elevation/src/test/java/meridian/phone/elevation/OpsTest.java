@@ -194,13 +194,13 @@ public class OpsTest {
     }
 
     @Test public void installsOnlyApksFromTheAllowedFoldersAsTheCaller() {
-        assertEquals("pm install -r -i com.meridian.shell.gaming '/storage/emulated/0/Download/Meridian/meridian-core-4.0.0.apk' 2>&1 | tail -n 2",
-            run("pm.install", "/storage/emulated/0/Download/Meridian/meridian-core-4.0.0.apk"));
+        assertEquals("pm install -r -i com.meridian.parallel '/storage/emulated/0/Download/Meridian/meridian-core-4.0.0.apk' 2>&1 | tail -n 2",
+            Ops.command("pm.install", new String[] { "/storage/emulated/0/Download/Meridian/meridian-core-4.0.0.apk" }, Ops.PARALLEL, SAME));
         for (String bad : new String[] { "/data/data/x/a.apk", "/storage/emulated/0/a.zip", "/storage/emulated/0/../../data/a.apk", "/storage/emulated/0/a'.apk",
             "/storage/emulated/0/$(id).apk", "relative.apk", "/storage/emulated/0/a.apk; reboot" })
-            assertThrows(bad, Ops.Rejected.class, () -> run("pm.install", bad));
+            assertThrows(bad, Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { bad }, Ops.PARALLEL, SAME));
         assertThrows(Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { "/sdcard/a.apk" }, "uid:2000", SAME));
-        assertThrows(Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { "/sdcard/a.apk" }, APP, p -> "/data/app/a.apk"));
+        assertThrows(Ops.Rejected.class, () -> Ops.command("pm.install", new String[] { "/sdcard/a.apk" }, Ops.PARALLEL, p -> "/data/app/a.apk"));
     }
 
     @Test(timeout = 30000) public void onlyParallelIsGivenItsTwoVmPermissions() {
