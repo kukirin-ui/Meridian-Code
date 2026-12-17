@@ -562,7 +562,7 @@
   D.addEventListener("input", function (ev) {
     if (ev.target && ev.target.id === "gh-q") { var q = ev.target.value.toLowerCase(); D.querySelectorAll("#gh .ghapp").forEach(function (r) { r.style.display = !q || r.textContent.toLowerCase().indexOf(q) >= 0 ? "" : "none"; }); }
   });
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && D.getElementById("gh")) bind(); });
+  document.addEventListener("visibilitychange", function () { if (D.hidden) releaseTelemetry(); else if (D.getElementById("gh")) bind(); });
 
   /* the look: the suite's accent and surfaces (CSS variables), so a theme changes it with the rest */
   (function () {
