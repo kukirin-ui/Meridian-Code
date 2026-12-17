@@ -26,6 +26,7 @@ public final class ChatShell implements ShellApp {
     FilesBridge files;
     Ears ears;
     ChatShare share;
+    Deck deck;
 
     public void attach(Activity act, WebView web) {
         MainActivity m = (MainActivity) act;
@@ -35,7 +36,8 @@ public final class ChatShell implements ShellApp {
         AgentPhone phone = new AgentPhone(act);
         ChatClient client = new ChatClient(keys, () -> Vpn.active(act));
         AgentBridge agent = new AgentBridge(act, m.page, new AgentExecutor(phone, client::completeWithTools, client::complete, null));
-        web.addJavascriptInterface(new Deck(act, web, m.termux, files, new AppsBridge(act), new DeviceBridge(act, web), keys, new HfBridge(act, m.page, keys), ears, agent), "MeridianPhone");
+        deck = new Deck(act, web, m.termux, files, new AppsBridge(act), new DeviceBridge(act, web), keys, new HfBridge(act, m.page, keys), ears, agent);
+        web.addJavascriptInterface(deck, "MeridianPhone");
         web.addJavascriptInterface(new BrainLink(act), "MeridianBrain");
         share = new ChatShare(act, m.page, files);
         web.addJavascriptInterface(share, "MeridianShare");
@@ -44,7 +46,7 @@ public final class ChatShell implements ShellApp {
 
     public void resume(Activity act, WebView web) { AgentPhone.host = act; if (ears != null) ears.resumed(); }
     public void pause(Activity act, WebView web) { AgentPhone.host = null; if (ears != null) ears.paused(); }
-    public void destroy(Activity act, WebView web) { AgentPhone.host = null; if (ears != null) ears.destroyed(); if (files != null) files.close(); }
+    public void destroy(Activity act, WebView web) { AgentPhone.host = null; if (ears != null) ears.destroyed(); if (deck != null) deck.close(); if (files != null) files.close(); }
     public void activityResult(Activity act, int request, int result, Intent data) { if (files != null) files.result(request, result, data); }
     public void permissions(Activity act, int request, String[] perms, int[] grants) { if (ears != null && request == Ears.PERMISSION_REQUEST) ears.permissionResult(); }
     /** a share that reaches Chat while it is open (MainActivity already set it as the intent) */
