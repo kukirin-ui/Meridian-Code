@@ -1,6 +1,6 @@
 # Complete code classification — audit/final-audit-gaming-core-recovery-20261217
 
-**Audited commit:** `567a129309167efe916ffe62038de68605541155`  
+**Audited commit:** `4289758e8c6d4cc61a85110bc52973937c18ccc6`  
 **Scope:** every tracked blob returned by GitHub's recursive Git tree; 3448 files. This is a path-and-ownership classification, not a claim that every implementation has passed semantic review.  
 **Rule:** classify first by capability owner (station/area), then by artifact role. Do not move files merely to make the tree look uniform; station contracts, Gradle discovery, asset assembly, generated registries and build scripts must be updated together.
 
