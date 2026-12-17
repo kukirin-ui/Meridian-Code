@@ -163,6 +163,7 @@
   function keyOf(p) { return ["m=" + (p.models || "keep"), "fps=" + (p.fps || 0), "gm=" + (p.gameMode || 0), "hz=" + (p.refresh || 0), "ds=" + (p.downscale || 0)].join(","); }
   function postureOf(key) { var o = {}; String(key || "").split(",").forEach(function (kv) { var a = kv.split("="); o[a[0]] = a[1]; }); return { models: o.m || "keep", fps: num(o.fps), gameMode: num(o.gm), refresh: num(o.hz), downscale: num(o.ds) }; }
   function autoTarget(s) {   /* the highest standard rate the game held: its average reached it and the 1% low stayed near */
+    if (!s || s.fps == null || s.low1 == null) return null;
     var t = 0, a = 0; LEVELS.forEach(function (L) { if (s.fps >= L * 0.97) { a = L; if (s.low1 >= L * 0.8) t = L; } });
     return t || a || LEVELS[0];   /* with heavy stutter: the highest standard rate its average reached */
   }
@@ -408,7 +409,7 @@
   }
   /* the sweet-spot curve: every judged session as a point, watts against 1% low; the front is the best each wattage reached */
   function curve(g) {
-    var pts = g.sessions.filter(function (s) { return s.w != null && s.dur >= 60; }); if (pts.length < 1) return "";
+    var pts = g.sessions.filter(function (s) { return s.w != null && s.low1 != null && s.dur >= 60; }); if (pts.length < 1) return "";
     var W0 = 320, H0 = 170, mx = Math.max.apply(null, pts.map(function (s) { return s.w; })) * 1.15, my = Math.max(g.target || 0, Math.max.apply(null, pts.map(function (s) { return s.low1; }))) * 1.15;
     var X = function (v) { return 30 + v / mx * (W0 - 40); }, Y = function (v) { return H0 - 20 - v / my * (H0 - 30); };
     var front = pts.slice().sort(function (a, b) { return a.w - b.w; }).reduce(function (f, s) { if (!f.length || s.low1 > f[f.length - 1].low1) f.push(s); return f; }, []);
@@ -518,7 +519,7 @@
     h += '<article class="ghcard' + (f.hot ? " hot" : "") + '"><div class="ghhead"><b>Thermal trend estimate</b></div><p class="ghfc" id="ghfc">' + E(f.text) + '</p></article>';
     h += '<div class="ghtiles"><button type="button" data-gh-sub="fp"><b>Silicon Fingerprint</b><small>' + (S.fp ? "measured " + new Date(S.fp.at).toLocaleDateString() : "not measured yet") + '</small></button><button type="button" data-gh-sub="lists"><b>Task lists</b><small>' + S.never.length + ' never · ' + S.ask.length + ' ask</small></button></div>';
     if (GH.report) h += GH.report;
-    h += '<p class="ghsub">Games</p><div class="ghgames">' + (games.length ? games.map(function (a) { var g = S.games[a.pkg], s = g && (bestOf(g, g.base) || g.sessions[g.sessions.length - 1]);   /* the setup that works, not the last try */ return '<button type="button" class="ghgame" data-gh-game="' + E(a.pkg) + '"><b>' + E(a.label) + '</b><small>' + (s ? Math.round(s.low1) + ' 1% low · ' + (s.jpf != null ? (s.jpf * 1000).toFixed(0) + ' mJ/frame' : '—') : 'not played with the helper yet') + '</small></button>'; }).join("") : '<p class="ghnote">No games found on this phone.</p>') + '</div>';
+    h += '<p class="ghsub">Games</p><div class="ghgames">' + (games.length ? games.map(function (a) { var g = S.games[a.pkg], s = g && (bestOf(g, g.base) || g.sessions[g.sessions.length - 1]);   /* the setup that works, not the last try */ return '<button type="button" class="ghgame" data-gh-game="' + E(a.pkg) + '"><b>' + E(a.label) + '</b><small>' + (s ? (s.low1 != null ? Math.round(s.low1) + ' 1% low' : 'frame data unavailable') + ' · ' + (s.jpf != null ? (s.jpf * 1000).toFixed(0) + ' mJ/frame' : '—') : 'not played with the helper yet') + '</small></button>'; }).join("") : '<p class="ghnote">No games found on this phone.</p>') + '</div>';
     return h;
   }
   function html() {
