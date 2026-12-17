@@ -355,6 +355,11 @@
 
   /* ---------------------------------------------------------------- Play: the plan, the owner's yes, then Core takes over */
   var GH = { sub: "home", pkg: "", plan: null, msg: "", report: null };
+  W.__gamingAppLaunchResult = function (launched, reason) {
+    if (launched) return;
+    GH.msg = "The profile is saved and watching, but Android could not open the game" + (reason ? ": " + reason : ".");
+    paint();
+  };
   function play(pkg, plan) {
     var list = W.gpLoad(), prof = list.filter(function (x) { return x.pkg === pkg; })[0];
     var kill = (plan.close || []).slice();
@@ -377,7 +382,15 @@
         paint(); return false;
       }
       game(pkg).planned = prof.helper.key; save();
-      try { MeridianPhone.openApp(pkg); } catch (e) { op("app.launch", [pkg]); }
+      try {
+        if (MeridianPhone.openApp(pkg) !== true) {
+          GH.msg = "The profile is saved, but Android could not queue the game launch. The game was not opened.";
+          paint(); return false;
+        }
+      } catch (e) {
+        GH.msg = "The profile is saved, but the game launch bridge failed. The game was not opened.";
+        paint(); return false;
+      }
       return true;
     };
     if (plan.models === "full" && W.G4 && G4.isoArgs) {
