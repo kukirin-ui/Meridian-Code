@@ -3,7 +3,7 @@
 Repository: `kukirin-ui/Meridian-Code`
 Baseline: `integration-audited`
 Implementation branch: `core/work`
-Audit status: OPEN — source pass in progress; no sign-off.
+Audit status: SOURCE REVIEW UPDATED — findings F-001–F-020 recorded; no sign-off until CI and Android device validation.
 
 ## Coverage in this pass
 
@@ -251,17 +251,28 @@ Correction committed:
 
 Validation: source and tests committed; not executed.
 
-### F-017 — Hard-offline VPN preference is not connected to the VPN lifecycle
+### F-017 — Hard-offline VPN preference was not connected to the VPN lifecycle
 
-<badge color="warning">Open integration gap</badge>
+<badge>Source implementation completed in `engineering/core-audit-completion`</badge>
 
-Confirmed:
-- `Suite.State` reads/writes `net.hard`, but `SettingsApi` does not start/stop `CoreVpn` when it changes.
-- `CoreActivity` exposes `net.probe` only; no `VpnService.prepare` consent flow or `CoreVpn.start/stop` route exists in the Core composition.
-- The `CoreVpn` implementation itself establishes IPv4 and IPv6 default routes and drops packets, but its `start()` contract explicitly assumes the owner has already granted Android VPN consent.
-- Therefore a persisted `net.hard=true` value is not proof that hard offline is running.
+Confirmed source-level gap:
+- `Suite.State.netHard` was persisted independently of the actual VPN service. Core exposed only `net.probe`; there was no owner consent, start/stop bridge or service-state publication.
+- A stored `net.hard=true` could therefore be mistaken for active enforcement even though no TUN interface existed.
 
-Status: OPEN. I did not silently wire a background VPN start without the required Android consent UX and revoke/state reconciliation. This needs a Core UI action, `VpnService.prepare` result handling, persisted-state reconciliation and Android device validation.
+Correction committed on the audit-completion branch:
+- Core's Network panel now exposes explicit enable/disable controls and warns that Android permits only one active VPN.
+- First enable calls `VpnService.prepare()`; Core starts the service only after Android returns `RESULT_OK`. Denial leaves the setting off.
+- `CoreVpn.onStartCommand` independently checks consent before establishing the tunnel.
+- The service promotes itself to a persistent foreground notification; Android 14+ declares and uses the eligible `systemExempted` VPN foreground-service type. The manifest opts out of always-on mode because Meridian provides an explicit owner toggle, not an always-on boot contract.
+- CoreApp connects `CoreVpn.onChange` to `SettingsApi.setHardOffline`. The setting and family provider now reflect the observed service state, not the requested preference. The public `mind.suite` route rejects direct writes to `net.hard`.
+- Explicit stop, `onRevoke`, and service destruction close the TUN descriptor and remove the foreground notification.
+
+**Validation boundary:** source and regression-contract tests are committed but have not run. Android consent, foreground-service eligibility on API 34+, actual TUN establishment, notification behavior, revoke, and route exclusions still require device testing. GitHub Actions run 50152387731 for the branch ended in `startup_failure` with zero jobs; this is not a pass or a test failure.
+
+Platform design was checked against Android's official `VpnService` lifecycle and foreground-service type documentation:
+- https://developer.android.com/reference/android/net/VpnService
+- https://developer.android.com/develop/connectivity/vpn
+- https://developer.android.com/about/versions/14/changes/fgs-types-required
 
 ### F-019 — Hard-offline VPN excluded IPv4 local routes but not IPv6 local traffic
 
@@ -293,11 +304,30 @@ Correction committed:
 
 Validation: source and tests committed; Android provider integration test not executed.
 
+### F-020 — Typed sysfs operations reported partial failure as success
+
+<badge>Source fix and regression coverage committed in `engineering/core-audit-completion`</badge>
+
+Confirmed defect in `phone/elevation/Ops.java`:
+- `sysfs.read` returned exit 0 even when one or more requested paths could not be read.
+- `readBack` always returned exit 0, including when the helper could not read the value back or the kernel silently retained a different value.
+- `sysfs.writeAll` continued after failed pairs but still returned exit 0 and `NOW=done`.
+- `sysfs.restoreAll` checked only the write syscall result, did not verify restored values, and still returned exit 0 and `NOW=done` when a restore failed.
+
+Correction:
+- Read operations aggregate a non-zero status if any path fails while retaining the indexed output shape.
+- Read-back returns non-zero for inaccessible or mismatched values.
+- Write-all and restore-all continue attempting all valid pairs, but report `NOW=partial` and a non-zero exit if any pair cannot be verified; `NOW=done` is reserved for full success.
+- Restore-all now reads every restored value back.
+- Regression tests cover partial reads, ignored writes, inaccessible read-back, partial write-all and partial restore-all. Existing Gaming and Parallel tests already stop chained actions on non-zero exit or refusal markers.
+
+Validation: test changes are committed but not executed. The branch's GitHub Actions push run ended in `startup_failure` with zero jobs.
+
 ## Remaining audit work
 
 1. Finish source tracing for every Core dependency declared by `front/core/station.json`, including Health, Pulse, Mind, setup, elevation, voice, mirror, survival, refresh and model routing.
-2. Finish the hard-offline owner-consent flow or formally scope it out with an explicit product decision.
+2. Validate the implemented hard-offline consent/foreground-service/start/stop/revoke flow on a real Android device, including API 34+ foreground-service eligibility and route exclusions.
 3. Review all cross-app callers and consumers of Core-owned ports, including Deck and Gaming's use of Core contracts.
-4. Run focused JVM tests, station JS tests and repository checks from Termux; no APK build unless requested.
+4. Run focused JVM tests, station JS tests and repository checks from Termux; GitHub Actions currently fails before job creation (`startup_failure`, zero jobs), so no automated pass is recorded. No APK build unless requested.
 5. Validate Android signature permissions, service lifecycle, Termux RUN_COMMAND, foreground-service policy, VPN consent/routing, storage, backup/restore and WebView lifecycle on a real device.
 6. Do not mark the audit complete until source coverage, regression tests, repository checks and the user's requested test evidence are accounted for.
