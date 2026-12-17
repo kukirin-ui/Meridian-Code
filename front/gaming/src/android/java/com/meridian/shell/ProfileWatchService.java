@@ -245,6 +245,13 @@ public final class ProfileWatchService extends Service {
         if (prof == null) return false;
         try {
             NotificationManager nm = (NotificationManager) store.getSystemService("notification");
+            /* Preflight every requested permission before restoring or applying any profile. If the
+               next game cannot be configured, keep the currently active profile intact and retry. */
+            Map<String, Integer> plan = ProfilePlan.settings(prof.has("brightness") ? prof.optInt("brightness", ProfilePlan.BRIGHT_DEFAULT) : null,
+                prof.optBoolean("autoBright", false), prof.has("rotate") ? prof.optBoolean("rotate", true) : null,
+                prof.has("timeout") ? prof.optInt("timeout", ProfilePlan.TIMEOUT_DEFAULT) : null);
+            if (!plan.isEmpty() && !Settings.System.canWrite(store)) return false;
+            if (prof.optBoolean("dnd", false) && (nm == null || !nm.isNotificationPolicyAccessGranted())) return false;
             /* the owner's settings are saved once a game (ProfilePlan.keep): after a restart mid-game the screen shows the
                game's values, which must not be saved as the owner's */
             String savedFor = prefs().getString(KEY_ACTIVE, ""), savedPrev = prefs().getString(KEY_PREV, "");
@@ -260,13 +267,6 @@ public final class ProfileWatchService extends Service {
                 prefs().edit().putString(KEY_PREV, prev.toString()).putString(KEY_ACTIVE, pkg).apply();
             }
             /* the screen: the one plan (hardware/profiles ProfilePlan), the same as Core's when connected */
-            Map<String, Integer> plan = ProfilePlan.settings(prof.has("brightness") ? prof.optInt("brightness", ProfilePlan.BRIGHT_DEFAULT) : null,
-                prof.optBoolean("autoBright", false), prof.has("rotate") ? prof.optBoolean("rotate", true) : null,
-                prof.has("timeout") ? prof.optInt("timeout", ProfilePlan.TIMEOUT_DEFAULT) : null);
-            // Preflight every requested permission before changing any user setting.
-            // A partial profile must not be reported as applied or leave half-applied state behind.
-            if (!plan.isEmpty() && !Settings.System.canWrite(store)) return false;
-            if (prof.optBoolean("dnd", false) && (nm == null || !nm.isNotificationPolicyAccessGranted())) return false;
             if (!plan.isEmpty()) {
                 prev.put("displaySet", true);
                 prefs().edit().putString(KEY_PREV, prev.toString()).apply();
