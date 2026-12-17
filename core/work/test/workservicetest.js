@@ -24,6 +24,16 @@ ok(appliedAt >= 0 && activeStateAt >= 0,
   "a successfully applied profile clears pendingRestore while Core continues watching");
 ok(/\.put\("pendingRestore", pendingRestore\)/.test(watch),
   "tlm.watch publishes explicit pending-restore ownership to Gaming and Core consumers");
+const setStart = watch.indexOf("void set(boolean want)");
+const restoreStart = watch.indexOf("private final Runnable restorePending");
+const tickStart = watch.indexOf("private final Runnable tick", restoreStart);
+const setBlock = setStart >= 0 && restoreStart > setStart ? watch.slice(setStart, restoreStart) : "";
+const restoreBlock = restoreStart >= 0 && tickStart > restoreStart ? watch.slice(restoreStart, tickStart) : "";
+ok(/if \\(h != null\\)[\\s\\S]*?if \\(!on\\) \\{\\s*resumeAfterRestore = true;/.test(setBlock),
+  "a Start request during pending restoration is remembered instead of being discarded");
+ok(/if \\(saved.length\\(\\) == 0\\) \\{[\\s\\S]*?if \\(resumeAfterRestore\\)[\\s\\S]*?me.post\\(tick\\);[\\s\\S]*?finishStop\\(\\);/.test(restoreBlock),
+  "a restart resumes watching after restore even when there was no active profile snapshot");
+
 ok(/savedPackage\(\)/.test(watch) && /watch\.prev/.test(watch) && /hasSavedSnapshot\(\)/.test(watch),
   "a restarted watcher reconciles its durable owner snapshot instead of relying only on in-memory package state");
 ok(/!was\.ok \|\| was\.code != 0 \|\| !more\.ok \|\| more\.code != 0/.test(watch),
