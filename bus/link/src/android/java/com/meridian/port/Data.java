@@ -275,13 +275,7 @@ public final class Data {
             if (mirrorBuf == null || (w > 0 && mirrorBuf.getInt(8) < w)) { mapMirror(); if (mirrorBuf == null) return ""; }
             String index = meridian.bus.ports.MirrorLayout.index(mirrorBuf);
             int version = packVersion(index);
-            if (version >= 0 && version != mirrorPackExpectedVersion) {
-                mirrorPackExpectedVersion = version;
-                mirrorPackLoadedVersion = -1;
-                mirrorPackJson = null;
-                mirrorPackLoading = false;
-                schedulePackSectionLocked(version, web);
-            }
+            if (version >= 0 && mirrorPack.beginVersion(version)) schedulePackSectionLocked(version, web);
             return index;
         }
     }
@@ -289,22 +283,11 @@ public final class Data {
     /** The 7.5 MB pack is copied from shared memory on a worker; the page gets a cached one-shot result. */
     @JavascriptInterface public String mirrorSection(String name) {
         if ("pack".equals(name)) {
-            String cached = mirrorPackJson;
-            int expected = mirrorPackExpectedVersion;
-            if (cached != null && expected >= 0 && mirrorPackLoadedVersion == expected) {
-                synchronized (Data.class) {
-                    if (mirrorPackJson == cached && mirrorPackLoadedVersion == expected) {
-                        mirrorPackJson = null;
-                        mirrorPackLoadedVersion = -1;
-                    }
-                }
-                return cached;
-            }
+            int expected = mirrorPack.expectedVersion();
+            String cached = mirrorPack.take(expected);
+            if (cached != null) return cached;
             synchronized (Data.class) {
-                if (mirrorBuf != null && mirrorPackExpectedVersion >= 0 && !mirrorPackLoading &&
-                    mirrorPackLoadedVersion != mirrorPackExpectedVersion) {
-                    schedulePackSectionLocked(mirrorPackExpectedVersion, web);
-                }
+                if (mirrorBuf != null && expected >= 0) schedulePackSectionLocked(expected, web);
             }
             return "";
         }
@@ -321,33 +304,25 @@ public final class Data {
 
     /* Called with Data.class held. MirrorLayout.section can copy megabytes, so it never runs on the WebView bridge thread. */
     private static void schedulePackSectionLocked(final int version, final WebView target) {
-        if (mirrorPackLoading || mirrorBuf == null) return;
+        if (mirrorBuf == null || !mirrorPack.beginLoad(version)) return;
         final java.nio.ByteBuffer source = mirrorBuf;
-        mirrorPackLoading = true;
         try {
             MIRROR_SECTION.execute(new Runnable() {
                 public void run() {
                     String value = "";
                     for (int attempt = 0; attempt < 3; attempt++) {
-                        synchronized (Data.class) {
-                            if (mirrorBuf != source || mirrorPackExpectedVersion != version) break;
+                        boolean current;
+                        synchronized (MIRROR_MEMORY) {
+                            synchronized (Data.class) { current = mirrorBuf == source && mirrorPack.isExpected(version); }
+                            if (!current) break;
                             if (packVersion(meridian.bus.ports.MirrorLayout.index(source)) == version)
                                 value = meridian.bus.ports.MirrorLayout.section(source, "pack");
-                            if (value != null && value.length() > 0) {
-                                mirrorPackJson = value;
-                                mirrorPackLoadedVersion = version;
-                                break;
-                            }
                         }
+                        if (value != null && value.length() > 0) break;
                         try { Thread.sleep(120L); }
                         catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
                     }
-                    boolean ready;
-                    synchronized (Data.class) {
-                        if (mirrorBuf == source && mirrorPackExpectedVersion == version) mirrorPackLoading = false;
-                        ready = mirrorBuf == source && mirrorPackExpectedVersion == version &&
-                            mirrorPackLoadedVersion == version && mirrorPackJson != null;
-                    }
+                    boolean ready = mirrorPack.complete(version, value);
                     if (ready && target != null) MAIN.post(new Runnable() {
                         public void run() {
                             try { target.evaluateJavascript("window.dispatchEvent(new Event('meridian-pack-ready'))", null); }
@@ -356,12 +331,11 @@ public final class Data {
                     });
                 }
             });
-        } catch (RejectedExecutionException e) { mirrorPackLoading = false; }
+        } catch (RejectedExecutionException e) { mirrorPack.fail(version); }
     }
 
-    private static volatile String mirrorPackJson;
-    private static volatile int mirrorPackExpectedVersion = -1, mirrorPackLoadedVersion = -1;
-    private static boolean mirrorPackLoading;             /* guarded by Data.class */
+    private static final Object MIRROR_MEMORY = new Object();
+    private static final meridian.bus.link.VersionedSnapshot mirrorPack = new meridian.bus.link.VersionedSnapshot();
     private static final long MIRROR_BIND_MS = 3000, MIRROR_RETRY_MS = 60000;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService MIRROR = Executors.newSingleThreadExecutor(new ThreadFactory() {
@@ -437,10 +411,12 @@ public final class Data {
                 java.nio.ByteBuffer b = m.mapReadOnly();
                 b.order(java.nio.ByteOrder.LITTLE_ENDIAN);
                 if (b.getInt(0) != meridian.bus.ports.MirrorLayout.MAGIC) { m.close(); return false; }
-                synchronized (Data.class) {
-                    if (mirrorMem != null) { try { ((android.os.SharedMemory) mirrorMem).close(); } catch (Throwable t) { } }
-                    mirrorMem = m; mirrorBuf = b;
-                    mirrorPackJson = null; mirrorPackExpectedVersion = -1; mirrorPackLoadedVersion = -1; mirrorPackLoading = false;
+                synchronized (MIRROR_MEMORY) {
+                    synchronized (Data.class) {
+                        if (mirrorMem != null) { try { ((android.os.SharedMemory) mirrorMem).close(); } catch (Throwable t) { } }
+                        mirrorMem = m; mirrorBuf = b;
+                        mirrorPack.invalidate();
+                    }
                 }
                 return true;
             } catch (Throwable t) {
