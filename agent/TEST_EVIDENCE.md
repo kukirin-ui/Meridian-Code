@@ -19,3 +19,16 @@ For each command, record:
 - Run the narrow station tests first, then repository-wide checks, then build/test workflows.
 - A test count must match the test runner output. Never estimate or inflate counts.
 - If a baseline test is already failing, reproduce it on the target SHA and isolate whether the change caused it.
+
+
+## Cross-component evidence
+
+For a shared or composed feature, tests must cover the changed node and its dependency edges, not only the edited file:
+
+- owner implementation contract;
+- every public bridge/provider/port adapter changed;
+- representative consumers from each affected app/station;
+- failure, timeout, cancellation, retry, pause/resume and destroy paths for asynchronous work;
+- data/permission/resource ownership where the dependency graph crosses a subsystem boundary.
+
+The PR must link its dependency-closure matrix and identify tests that could not run. A static source check is not a substitute for a JVM, Android, emulator or device test when those behaviors are involved.
