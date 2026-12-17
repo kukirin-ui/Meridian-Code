@@ -21,3 +21,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: PageReaderTest.onlyPublicHosts, readsTextAsTheOldShell (including redirect checks), and PinnedHttpsTest.
 3. What the page gets is text: tags, scripts and styles out, at most 4,000 characters; the old words for every refusal.  
    Checked by: PageReaderTest.readsTextAsTheOldShell, textKeepsAtMost4000.
+
+4. A caller-owned `FetchCancellation` closes the active stream and connection; cancelled reads return the established refusal/cancellation result and must not continue consuming the response. Existing callers without a token preserve prior behavior. Checked by: `PageReaderTest.pageReaderCancellationClosesActiveRead` and `PageReaderTest.webGetCancellationClosesActiveRead`. Checked by Deck's asynchronous request/token bridge, Chat's Promise-based web pipeline, Stop cancellation, and ChatShell teardown source-contract checks. DNS resolution before connection registration is not interruptible.

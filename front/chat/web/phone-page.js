@@ -146,7 +146,6 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
   function setSlot(m, n) {
     var hold = meshBusy(); if (hold) { toast(hold); return; }
     var p = pipeState(), cur = slotOf(m);
-    if (n === 1 && pickSend && (draft || "").trim() && window.__useLocal) { p.fixer = m.id; saveX(); window.__useLocal(m); return; }
     /* 2.6.58: a model shown as 1 only because it is loaded (fixerModel's fallback) is not chosen yet: a tap on its 1 chooses it
        (before, the tap "cleared" a choice that did not exist and the router kept sending to another model) */
     if (n === 1 && cur === 1 && p.fixer !== m.id && X.mesh.lock !== m.id) cur = 0;
@@ -362,7 +361,6 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
   function page() {
     var r = readPhone(), s = sec();
     var head = MeridianTW.head("Tweaks", tempsHtml(temps()), '<button type="button" class="x-ib sm" id="xsclose" aria-label="Close">' + svg("back") + '</button>').replace('class="tw-hd"', 'class="pg-h tw-hd"').replace('<div class="pg-strip">', '<div class="pg-strip" id="pghtemps">');
-    if (pickSend) return '<div class="x-sheet pg tw3">' + head + '<p class="tw-note">Choose the model that answers; your message goes out then.</p>' + modelCard() + '</div>';
     return '<div class="x-sheet pg tw3">' + head
       + MeridianTW.nav(SECS, s, "data-pgsec", "Tweaks")
       + '<div class="pg-body tw-page" data-pgsecnow="' + s + '">' + body(s, r) + '</div></div>';
@@ -387,9 +385,9 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     Array.prototype.forEach.call(document.querySelectorAll("[data-pglive]"), function (el) { el.onchange = function () { X.liveRead = el.value; saveX(); liveTick(); }; });
     var q = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
     q("[data-pgsec]").forEach(function (b) { b.onclick = function () { X.tweaksSec = b.getAttribute("data-pgsec"); pg.fp = ""; saveX(); paint(); var sh = document.querySelector(".x-sheet.pg"); if (sh) sh.scrollTop = 0; var on = document.querySelector('[data-pgsec].on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" }); }; });
-    if (window.MeridianAutoTune && !pickSend && sec() === "auto") MeridianAutoTune.wire(paint, llamaModel());
-    if (window.MeridianLlama && !pickSend && sec() === "llama") MeridianLlama.wire();
-    if (window.MeridianMoE && !pickSend && sec() === "pipe") MeridianMoE.wire(paint);
+    if (window.MeridianAutoTune && sec() === "auto") MeridianAutoTune.wire(paint, llamaModel());
+    if (window.MeridianLlama && sec() === "llama") MeridianLlama.wire();
+    if (window.MeridianMoE && sec() === "pipe") MeridianMoE.wire(paint);
     q("[data-pgpipe]").forEach(function (b) { b.onclick = function () { X.pipeSeg = b.getAttribute("data-pgpipe"); saveX(); paint(); }; });
     q("[data-pgfp]").forEach(function (b) { b.onclick = function () { pg.fp = b.getAttribute("data-pgfp"); paint(); }; });
     q("[data-pgfpx]").forEach(function (b) { b.onclick = function () { pg.fp = ""; paint(); }; });
@@ -425,7 +423,7 @@ MeridianPage.provide("chat.phonepage", function () { return window.PhonePage; })
     q("[data-pgslot]").forEach(function (bt) { bt.onclick = function () { var m = slotModel(Number(bt.getAttribute("data-pgslot"))); if (!m) { toast("Tick " + bt.getAttribute("data-pgslot") + " on a model below"); return; } pg.llamaFor = m.id; pg.open.llama = true; paint(); var el = document.querySelector('[data-pgopen="llama"]'); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }; });
     q("[data-pgset]").forEach(function (bt) { bt.onclick = function () { var id = bt.getAttribute("data-pgset"); if (!slotOf(pipeModel(id) || {})) { toast("Settings open for models 1, 2 and 3. Tick a number first."); return; } pg.llamaFor = id; pg.open.llama = true; paint(); var el = document.querySelector('[data-pgopen="llama"]'); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }; });
     q("[data-pgadd]").forEach(function (bt) { bt.onclick = function () { var m = addFound("add:" + bt.getAttribute("data-pgadd")); if (m) toast(m.name + " added. Tap a port number on it to use it."); paint(); }; });
-    q("[data-pgchat]").forEach(function (bt) { bt.onclick = function () { var on = bt.getAttribute("data-pgchat"); if (on === "online") { if (typeof ONLINE_OFF !== "undefined" && ONLINE_OFF) { toast(ONLINE_OFF); return; } setChoice("online"); if (pickSend && (draft || "").trim()) { pickSend = false; xsheet = null; paint(); doSend(); return; } toast("Chat answers online"); } else { setChoice("local"); var f = fixerModel(); X.mesh.lock = f ? f.id : ""; saveX(); toast("Chat answers with 1"); } paint(); }; });
+    q("[data-pgchat]").forEach(function (bt) { bt.onclick = function () { var on = bt.getAttribute("data-pgchat"); if (on === "online") { if (typeof ONLINE_OFF !== "undefined" && ONLINE_OFF) { toast(ONLINE_OFF); return; } setChoice("online"); toast("Chat answers online"); } else { setChoice("local"); var f = fixerModel(); X.mesh.lock = f ? f.id : ""; saveX(); toast("Chat answers with 1"); } paint(); }; });
     q("[data-pgrm]").forEach(function (bt) {
       bt.onclick = function () {
         var i = Number(bt.getAttribute("data-pgrm")), m = X.mesh.models[i]; if (!m) return;

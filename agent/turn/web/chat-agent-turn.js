@@ -437,13 +437,15 @@ async function gatherContext(text, modelB, hasAtt, tiny, local) {
   /* 3.0.00: a local model does not search for every question it has no card for (it read pages for minutes); online seats do */
   const autoWeb = !local && noCard && X.web !== "off" && !hasAtt && used.indexOf("dictionary") < 0 && webAsk(text);
   let web = false, query = "", engine = "";
-  if ((webWanted(text) || autoWeb) && webMayLeave(local, text) && vpnOk()) {
+  if (!userStop && (webWanted(text) || autoWeb) && webMayLeave(local, text) && vpnOk()) {
     webBusy = true; paint(); await new Promise(function (r) { setTimeout(r, 40); });
-    const q = webKeywords(text);
-    /* a local model gets the results' snippets only (no page reads) */
-    const wb = webBlock(q, noCard, tiny || !!local);
-    if (wb.text) { parts.push(wb.text); sources = wb.sources; web = true; query = q; engine = wb.engine; }
-    else toast("Web search: " + String(wb.err).slice(0, 80));
+    if (!userStop) {
+      const q = webKeywords(text);
+      /* a local model gets the results' snippets only (no page reads) */
+      const wb = await webBlock(q, noCard, tiny || !!local);
+      if (wb.text) { parts.push(wb.text); sources = wb.sources; web = true; query = q; engine = wb.engine; }
+      else if (!userStop) toast("Web search: " + String(wb.err).slice(0, 80));
+    }
     webBusy = false; webOnce = false;
   }
   /* no card and no web results: the model is told NO CARD (discovery only) */

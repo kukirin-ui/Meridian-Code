@@ -5,6 +5,11 @@ import static org.junit.Assert.*;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 
 /** The old meshReadPage and webGet against a local server (the host rule is checked on its own). */
@@ -51,6 +56,62 @@ public final class PageReaderTest {
         assertTrue("[2606:4700:4700::1111]", PageReader.publicHost("[2606:4700:4700::1111]"));
         for (String h : new String[] { null, "", "localhost", "intranet", "printer.local", "0.0.0.0", "127.0.0.1", "10.1.2.3", "100.64.0.1", "192.0.2.1", "192.168.1.1", "169.254.1.1", "172.16.0.1", "172.31.9.9", "198.18.0.1", "203.0.113.1", "::1" })
             assertFalse(h, PageReader.publicHost(h));
+    }
+
+
+    private static void slow(com.sun.net.httpserver.HttpExchange x, CountDownLatch entered) throws java.io.IOException {
+        x.getResponseHeaders().set("Content-Type", "text/plain");
+        x.sendResponseHeaders(200, 0);
+        try {
+            x.getResponseBody().write("start".getBytes(StandardCharsets.UTF_8));
+            x.getResponseBody().flush();
+            entered.countDown();
+            while (true) {
+                try { Thread.sleep(100); } catch (InterruptedException ignored) { }
+                x.getResponseBody().write("still-reading".getBytes(StandardCharsets.UTF_8));
+                x.getResponseBody().flush();
+            }
+        } catch (java.io.IOException closed) {
+        } finally { x.close(); }
+    }
+
+    @Test public void pageReaderCancellationClosesActiveRead() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/slow", x -> slow(x, entered)); s.start();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        FetchCancellation cancellation = new FetchCancellation();
+        try {
+            String url = "http://127.0.0.1:" + s.getAddress().getPort() + "/slow";
+            Future<String> result = pool.submit(() -> PageReader.read(url, h -> true, cancellation));
+            assertTrue("server received request", entered.await(3, TimeUnit.SECONDS));
+            cancellation.cancel();
+            assertEquals(PageReader.CANNOT, result.get(3, TimeUnit.SECONDS));
+            assertTrue(cancellation.isCancelled());
+        } finally { cancellation.cancel(); pool.shutdownNow(); s.stop(0); }
+    }
+
+    @Test public void webGetCancellationClosesActiveRead() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/slow", x -> slow(x, entered)); s.start();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        FetchCancellation cancellation = new FetchCancellation();
+        try {
+            String base = "http://127.0.0.1:" + s.getAddress().getPort() + "/";
+            Future<String> result = pool.submit(() -> WebGet.get(base + "slow", "", "", new String[] { base }, cancellation));
+            assertTrue("server received request", entered.await(3, TimeUnit.SECONDS));
+            cancellation.cancel();
+            assertEquals("ERR cancelled", result.get(3, TimeUnit.SECONDS));
+            assertTrue(cancellation.isCancelled());
+        } finally { cancellation.cancel(); pool.shutdownNow(); s.stop(0); }
+    }
+
+    @Test public void preCancelledOperationsDoNotStart() {
+        FetchCancellation cancellation = new FetchCancellation();
+        cancellation.cancel();
+        assertEquals(PageReader.CANNOT, PageReader.read("not a url", h -> true, cancellation));
+        assertEquals("ERR cancelled", WebGet.get("https://api.search.brave.com/", "", "", cancellation));
     }
 
     @Test public void textKeepsAtMost4000() { assertEquals(4000, PageReader.text("x".repeat(5000)).length()); }

@@ -19,17 +19,26 @@ public final class PageReader {
 
     public static final String CANNOT = "That page could not be read.";
 
-    public static String read(String url) { return read(url, PageReader::publicHost, true); }
+    public static String read(String url) { return read(url, PageReader::publicHost, true, null); }
+
+    /** Caller-owned cancellation handle; cancel() closes the active connection/stream. */
+    public static String read(String url, FetchCancellation cancellation) {
+        return read(url, PageReader::publicHost, true, cancellation);
+    }
 
     /** Test seam: callers may provide a local HTTP server and their own host predicate. Production uses pinned HTTPS. */
-    static String read(String url, Predicate<String> hostOk) { return read(url, hostOk, false); }
+    static String read(String url, Predicate<String> hostOk) { return read(url, hostOk, false, null); }
+    static String read(String url, Predicate<String> hostOk, FetchCancellation cancellation) {
+        return read(url, hostOk, false, cancellation);
+    }
 
-    private static String read(String url, Predicate<String> hostOk, boolean pinned) {
+    private static String read(String url, Predicate<String> hostOk, boolean pinned, FetchCancellation cancellation) {
         if (url == null) return CANNOT;
         url = url.trim();
         if (url.isEmpty() || url.length() > 300) return CANNOT;
         String current = url;
         for (int hop = 0; hop <= 5; hop++) {
+            if (cancellation != null && cancellation.isCancelled()) return CANNOT;
             HttpURLConnection c = null;
             try {
                 URL u = java.net.URI.create(current).toURL();
@@ -42,7 +51,9 @@ public final class PageReader {
                 c.setReadTimeout(8000);
                 c.setInstanceFollowRedirects(false);
                 c.setRequestProperty("User-Agent", "Parallel/1.0.0");
+                if (cancellation != null && !cancellation.attach(c)) return CANNOT;
                 int code = c.getResponseCode();
+                if (cancellation != null && cancellation.isCancelled()) return CANNOT;
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String location = c.getHeaderField("Location");
                     c.disconnect();
@@ -58,15 +69,19 @@ public final class PageReader {
                     if (!t.startsWith("text/") && !t.contains("json") && !t.contains("xml") && !t.contains("html")) return "That page is not text.";
                 }
                 InputStream in = c.getInputStream();
+                if (cancellation != null && !cancellation.attach(in)) return CANNOT;
                 StringBuilder body = new StringBuilder();
                 try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
                     char[] buf = new char[2048];
                     while (body.length() < 200001) {
+                        if (cancellation != null && cancellation.isCancelled()) return CANNOT;
                         int n = reader.read(buf, 0, Math.min(buf.length, 200001 - body.length()));
                         if (n < 0) break;
                         if (n == 0) continue;
                         body.append(buf, 0, n);
                     }
+                } finally {
+                    if (cancellation != null) cancellation.detach(in);
                 }
                 int end = Math.min(200000, body.length());
                 if (end > 0 && end < body.length() && Character.isHighSurrogate(body.charAt(end - 1)) && Character.isLowSurrogate(body.charAt(end))) end--;
@@ -75,6 +90,7 @@ public final class PageReader {
             } catch (Exception e) {
                 return CANNOT;
             } finally {
+                if (cancellation != null) cancellation.detach(c);
                 if (c != null) c.disconnect();
             }
         }
