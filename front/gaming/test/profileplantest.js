@@ -35,4 +35,5 @@ ok(/if \(!plan\.isEmpty\(\) && !Settings\.System\.canWrite\(store\)\) return fal
    /if \(prof\.optBoolean\("dnd", false\) && \(nm == null \|\| !nm\.isNotificationPolicyAccessGranted\(\)\)\) return false;/.test(own) &&
    own.indexOf("Preflight every requested permission") < own.indexOf("Settings.System.putInt"),
   "profile settings and Do Not Disturb permissions are checked before any setting is changed");
-\nconsole.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
+
+console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
