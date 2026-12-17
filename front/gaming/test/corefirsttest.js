@@ -49,7 +49,7 @@ ok(/function restoreNav\(s\) \{[\s\S]*?paintTlm\(\);/.test(gamingPage), "Gaming 
 ok(!/setInterval\(paintTlm/.test(gamingPage), "Gaming does not poll just to detect screen navigation");
 const gamingHelper = R("front/gaming/web/gaming-helper.js");
 ok(/var active = !D\.hidden && !!D\.getElementById\("gh"\) && GH\.sub === "home"/.test(gamingHelper), "Smart gaming subscribes only while its live home panel is visible");
-ok(/document\.addEventListener\("visibilitychange", function \(\) \{ if \(D\.hidden\) releaseTelemetry\(\); else if \(D\.getElementById\("gh"\)\) bind\(\); \}\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
+ok(/document\\.addEventListener\\("visibilitychange", function \\(\\) \\{\\s*if \\(D\\.hidden\\) releaseTelemetry\\(\\);\\s*else if \\(D\\.getElementById\\("gh"\\)\\) bind\\(\\);\\s*\\}\\)/.test(gamingHelper), "Smart Gaming releases its telemetry subscription when the WebView backgrounds and rebinds only when visible");
 ok(/bench\.last = null/.test(gamingPage) && /bench\._nativeExtra = null; \/\//.test(gamingPage), "a new benchmark clears stale results and per-run native metadata");
 ok(/getShaderParameter\(vs, gl\.COMPILE_STATUS\)/.test(gamingPage) && /getShaderParameter\(fs, gl\.COMPILE_STATUS\)/.test(gamingPage), "WebGL benchmark rejects vertex and fragment shader compilation failures");
 ok(/getProgramParameter\(prog, gl\.LINK_STATUS\)/.test(gamingPage), "WebGL benchmark rejects program link failures");
@@ -84,6 +84,7 @@ a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), p
 const hottestBenchSnap = J("benchProbeSnap()");
 ok(hottestBenchSnap.temp === 76 && hottestBenchSnap.clock === 1200,
   "benchmark heat guard uses the hottest sensor zone and falls back to core clocks when the clocks array is empty", JSON.stringify(hottestBenchSnap));
+a.run(`localStorage.setItem("m-heat-stop", "45");`);
 a.run(`window.MeridianTelemetry.fresh = function () { return { at: Date.now(), probe: { zones: { malformed: true }, clocks: { malformed: true } } }; }; probeAt = 0;`);
 const malformedBenchSnap = J("benchProbeSnap()");
 const malformedGuard = J("benchHeatStop(benchProbeSnap())");
@@ -93,14 +94,13 @@ a.run(`window.MeridianTelemetry.fresh = function () { return null; }; probeAt = 
 const ownBenchSnap = J("benchProbeSnap()");
 ok(a.run("window.__benchOwn") === 1 && ownBenchSnap.temp === 39 && ownBenchSnap.clock === 1200,
   "benchmark falls back to PhoneRead only when Core has no fresh reading", JSON.stringify(ownBenchSnap));
-a.run(`localStorage.setItem("m-heat-stop", "45");`);
 const heatStates = J("[benchHeatStop({temp:44}), benchHeatStop({temp:45}), benchHeatStop({temp:null}), benchHeatStop({temp:'bad'})]");
 const thrownHeatState = J("(function () { const old = benchProbeSnap; benchProbeSnap = function () { throw new Error('sensor read failed'); }; const stopped = benchHeatStop(); benchProbeSnap = old; return stopped; })()");
 a.run(`localStorage.removeItem("m-heat-stop");`);
 ok(heatStates[0] === false && heatStates[1] === true && heatStates[2] === true && heatStates[3] === true && thrownHeatState === true,
   "a configured heat guard fails closed at the limit, on missing/malformed samples, and on sensor exceptions", JSON.stringify({ heatStates, thrownHeatState }));
-ok(/MeridianTelemetry\.want\(true, "gaming-bench"\)/.test(gamingPage) &&
-   /MeridianTelemetry\.want\(false, "gaming-bench"\)/.test(gamingPage),
+ok(/const telemetry = window\\.MeridianTelemetry;[\\s\\S]*?telemetry\\.want\\(true, "gaming-bench"\\)/.test(gamingPage) &&
+   /telemetry\\.want\\(false, "gaming-bench"\\)/.test(gamingPage),
   "benchmark owns Core telemetry only for the duration of a run");
 ok(/function stopBenchForBackground\(\)[\s\S]*?bench\.abort = true[\s\S]*?benchNativeAbort/.test(gamingPage),
   "a benchmark is aborted when Gaming is backgrounded or the page is left");
@@ -124,5 +124,59 @@ ok(heatSnap.temp === 76, "standalone thermal zones read the existing c field and
 a.run(`window.MeridianTelemetry.fresh = function () { return { probe: { memTotal: 8e9, zones: [{ n: "cpu", t: 81, type: 0 }, { n: "gpu", t: 43, type: 1 }] } }; probeAt = 0; probeCache = {};`);
 heatSnap = J("benchProbeSnap()");
 ok(heatSnap.temp === 81, "Core thermal zones read the t field and select the hottest zone", JSON.stringify(heatSnap));
+
+/* Smart Gaming must not turn missing telemetry into zero or claim Android thermal status is direct throttling. */
+const helperAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example.game base device\n" +
+  "S 100 16666667\nS 101 16666667\nS 102 16666667\nS 103 16666667\nS 104 16666667\n" +
+  "S 105 16666667 16.7\nS 106 16666667 16.7\nS 107 16666667 16.7\nS 108 16666667 16.7\nS 109 16666667 16.7\n" +
+  "BAT 0 0 0\n") + ")");
+ok(helperAnalytics.series[0].fps === null && helperAnalytics.series[1].fps > 0 &&
+   helperAnalytics.fps === null && helperAnalytics.low1 === null && helperAnalytics.jank === null &&
+   helperAnalytics.thermalSamples === 0 && helperAnalytics.charging === null && helperAnalytics.w === null,
+  "Smart Gaming keeps missing frame, thermal-status and battery-power samples unavailable", JSON.stringify(helperAnalytics));
+const chargingAnalytics = J("GHelper.analyze(" + JSON.stringify("H 100 com.example.game base device\nS 100 16666667 16.7\nBAT 0 0 0 Charging\nT 100\nTS 1\n") + ")");
+ok(chargingAnalytics.charging === true && chargingAnalytics.thermalSamples === 1 &&
+   chargingAnalytics.throttle.status === 1,
+  "Smart Gaming distinguishes charging state and Android thermal status from direct CPU/GPU throttling");
+ok(/recorded FPS/.test(gamingHelper) && /not a direct CPU\/GPU throttling measurement/.test(gamingHelper) &&
+   /Thermal trend estimate/.test(gamingPage),
+  "Smart Gaming labels recorded frame data and thermal-status forecasts without claiming measured throttling");
+
+
+/* Dashboard values must distinguish unavailable counters from a measured zero. */
+ok(/if \(!n\) return;[\s\S]*hist\.push\(Math\.round\(sum \/ n\)\)/.test(gamingPage) &&
+   /if \(!Number\.isFinite\(load\) \|\| load < 0\) return;[\s\S]*ghist\.push\(Math\.max\(0, Math\.min\(100, load\)\)\)/.test(gamingPage),
+  "missing CPU clock and GPU load samples do not become false zero history points");
+ok(/gaugeHtml\("GPU", gpuN == null \? "—" : gpuN/.test(gamingPage) &&
+   /gaugeHtml\("MEM", memPctN == null \? "—" : memPctN/.test(gamingPage) &&
+   /gaugeHtml\("BAT", s\.battery >= 0 \? s\.battery : "—"/.test(gamingPage),
+  "Home keeps CPU, GPU, memory and battery gauge slots visible while telemetry is unavailable");
+ok(/setText\("H-GPU", p\.gpuHz > 0 \? p\.gpuHz \+ " MHz" : "—"\)/.test(gamingPage) &&
+   /setText\("H-LOAD", Number\.isFinite\(Number\(p\.gpuLoad\)\) && Number\(p\.gpuLoad\) >= 0 \? p\.gpuLoad \+ "%" : "—"\)/.test(gamingPage) &&
+   /setText\("H-DISKFREE", p\.diskTotal > 0 \? gb\(p\.diskFree\) : "—"\)/.test(gamingPage),
+  "Hardware clears stale CPU/GPU/memory/storage values to unavailable when the next sample is missing");
+ok(/data-k="BatTemp"/.test(gamingPage) && /liveSpan\("BatTherm"/.test(gamingPage) &&
+   /liveSpan\("BatHeatStatus"/.test(gamingPage) && /liveSpan\("BatVoltage"/.test(gamingPage) &&
+   /liveSpan\("BatCurrent"/.test(gamingPage) && /liveSpan\("BatCharge"/.test(gamingPage),
+  "Battery keeps live thermal, voltage, current and charge placeholders mounted");
+ok(/const GP_CORE_MIGRATED = "g-profile-core-migrated"/.test(gamingPage) &&
+   /MeridianBus\.read\("prm\.games"\)/.test(gamingPage) &&
+   /gpPublish\(legacy\)/.test(gamingPage),
+  "legacy local game profiles migrate once into Core's authoritative prm.games store");
+
+
+ok(/liveSpan\("H-GPU"/.test(gamingPage) && /liveSpan\("H-LOAD"/.test(gamingPage) &&
+   /liveSpan\("H-DISKFREE"/.test(gamingPage) && /data-k="BatTemp"/.test(gamingPage) &&
+   /liveSpan\("BatTherm"/.test(gamingPage) && /liveSpan\("BatHeatStatus"/.test(gamingPage) &&
+   /liveSpan\("BatVoltage"/.test(gamingPage) && /liveSpan\("BatCurrent"/.test(gamingPage) &&
+   /liveSpan\("BatCharge"/.test(gamingPage),
+  "Hardware and Battery keep live placeholders mounted for late telemetry updates");
+
+
+ok(/if \(!s \|\| s\.fps == null \|\| s\.low1 == null\) return null;/.test(gamingHelper) &&
+   /s\.low1 != null && s\.dur >= 60/.test(gamingHelper) &&
+   /frame data unavailable/.test(gamingHelper),
+  "empty frame sessions are excluded from target selection, efficiency curves and game summaries");
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
