@@ -18,6 +18,10 @@ ok(!/onDestroy\(\)\s*\{\s*if \(watch\.running\(\)\) watch\.set\(false\)/.test(sr
   "service teardown does not enqueue a restore and immediately destroy its owner");
 ok(/private volatile boolean on, guarded, modelsMoved, pendingRestore, resumeAfterRestore;/.test(watch),
   "watcher recovery state is declared and visible across Core threads");
+const appliedAt = watch.indexOf('"Profile applied: "');
+const activeStateAt = watch.lastIndexOf("state(on, p, false);", appliedAt);
+ok(appliedAt >= 0 && activeStateAt >= 0,
+  "a successfully applied profile clears pendingRestore while Core continues watching");
 ok(/\.put\("pendingRestore", pendingRestore\)/.test(watch),
   "tlm.watch publishes explicit pending-restore ownership to Gaming and Core consumers");
 ok(/savedPackage\(\)/.test(watch) && /watch\.prev/.test(watch) && /hasSavedSnapshot\(\)/.test(watch),
