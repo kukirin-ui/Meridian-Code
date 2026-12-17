@@ -26,6 +26,9 @@ public final class WebGet {
 
     /** Test seam for local HTTP servers; production always uses the pinned HTTPS path above. */
     static String get(String url, String header, String value, String[] allowed) { return get(url, header, value, allowed, false, null); }
+    static String get(String url, String header, String value, String[] allowed, FetchCancellation cancellation) {
+        return get(url, header, value, allowed, false, cancellation);
+    }
 
     private static String get(String url, String header, String value, String[] allowed, boolean pinned, FetchCancellation cancellation) {
         if (url == null) return "ERR no url";
