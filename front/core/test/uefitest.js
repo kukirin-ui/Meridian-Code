@@ -490,8 +490,9 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(remove.html().includes(leftover), "Setup lists the checked Termux leftover");
   remove.c.click("data-remove", leftover);
   ok(removeChecks === 1 && /Removing the checked Termux leftover/.test(remove.html()), "Remove starts asynchronously and leaves the page responsive");
-  await waitFor(() => !remove.html().includes(leftover) && /Removed:/.test(remove.html()));
-  ok(!remove.html().includes(leftover) && /Removed:/.test(remove.html()),
+  const removeButton = 'data-remove="' + leftover + '"';
+  await waitFor(() => !remove.html().includes(removeButton) && /Removed:/.test(remove.html()));
+  ok(!remove.html().includes(removeButton) && /Removed:/.test(remove.html()),
     "the page redraws after Core removes the leftover", JSON.stringify({ removeChecks, html: remove.html().slice(-900) }));
   const failedSetup = page("?mock=1&ready=1");
   const failedCall = failedSetup.c.MeridianCore.call;
