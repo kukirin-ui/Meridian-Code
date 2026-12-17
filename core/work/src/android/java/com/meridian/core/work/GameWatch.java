@@ -30,7 +30,7 @@ final class GameWatch {
     GameWatch(WorkService s) { this.s = s; }
 
     boolean running() { return h != null; }
-    boolean restoring() { return h != null && !on; }
+    boolean restoring() { return pendingRestore || (h != null && !on); }
     String game() { return pkg; }
 
     private void startThread() {
@@ -64,6 +64,7 @@ final class GameWatch {
     private void state(boolean watching, String game) { state(watching, game, false); }
 
     private void state(boolean watching, String game, boolean pendingRestore) {
+        this.pendingRestore = pendingRestore;
         try {
             FamilyDataProvider.publish(s, "tlm.watch", new JSONObject().put("on", watching)
                 .put("game", game == null ? "" : game).put("pendingRestore", pendingRestore).toString());
@@ -84,7 +85,7 @@ final class GameWatch {
         }
         /* A pending restore owns the phone settings. Do not start a second watcher over it. */
         if (h != null) {
-            if (!on) state(false, savedPackage());
+            if (!on) state(false, savedPackage(), true);
             return;
         }
         on = true;
@@ -102,7 +103,7 @@ final class GameWatch {
             if (saved.length() == 0) saved = pkg;
             if (saved.length() == 0) {
                 if (hasSavedSnapshot()) {
-                    state(false, "");
+                    state(false, "", true);
                     android.util.Log.e("core.work", "watch.prev exists but its owner header is invalid; retaining it for manual recovery");
                     me.postDelayed(this, POLL_MS);
                     return;
@@ -110,7 +111,7 @@ final class GameWatch {
                 state(false, "", false); finishStop(); return;
             }
             if (!leave(saved)) {
-                state(false, saved);
+                state(false, saved, true);
                 WorkService.put(s, "gaming", "watch-restore-" + System.currentTimeMillis(), "error", "watch",
                     "Profile restore is still pending; the saved owner settings were kept.", 1,
                     "Android refused one or more restore operations. Grant the required access and retry.", 0);
@@ -130,6 +131,7 @@ final class GameWatch {
             /* The durable owner snapshot survives a Core process/service restart; reconcile it before looking for a new profile. */
             String saved = savedPackage();
             if (saved.length() == 0 && hasSavedSnapshot()) {
+                state(on, "", true);
                 android.util.Log.e("core.work", "watch.prev exists but its owner header is invalid; refusing to overwrite it");
                 me.postDelayed(this, POLL_MS);
                 return;
@@ -148,7 +150,7 @@ final class GameWatch {
                     if (enter(fg, next)) pkg = fg;
                     else { state(on, fg, true); me.postDelayed(this, POLL_MS); return; }
                 } else if (saved.length() > 0 && saved.equals(fg)) {
-                    if (!leave(saved)) { state(on, saved); me.postDelayed(this, POLL_MS); return; }
+                    if (!leave(saved)) { state(on, saved, true); me.postDelayed(this, POLL_MS); return; }
                     pkg = "";
                 }
             }
@@ -304,7 +306,7 @@ final class GameWatch {
             + GamePosture.RECORDER_STOP;
         Elev.Result restored = Elev.run(s, cmd);
         if (!restored.ok || restored.code != 0) {
-            state(on, p);
+            state(on, p, true);
             WorkService.put(s, "gaming", "watch-restore-" + System.currentTimeMillis(), "error", "watch",
                 "Owner settings were not fully restored; the saved snapshot was retained.", restored.code, restored.err, 0);
             return false;
