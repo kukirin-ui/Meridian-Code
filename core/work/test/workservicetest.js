@@ -2,6 +2,7 @@
 const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, "..", "..", "..");
 const src = fs.readFileSync(path.join(ROOT, "core/work/src/android/java/com/meridian/core/work/WorkService.java"), "utf8");
+const watch = fs.readFileSync(path.join(ROOT, "core/work/src/android/java/com/meridian/core/work/GameWatch.java"), "utf8");
 let fails = 0;
 const ok = (condition, name) => { console.log((condition ? "ok   " : "FAIL ") + name); if (!condition) fails++; };
 ok(/public synchronized int onStartCommand\(Intent in, int flags, int startId\)/.test(src),
@@ -10,5 +11,21 @@ ok(/private synchronized void done\(\)/.test(src),
   "idle completion cannot stop the service between lastStart and registration of the new work");
 ok(/private static volatile WorkService self;/.test(src),
   "background completion threads observe the current WorkService instance");
+ok(/watch\.restoring\(\) \? "Restoring game settings"/.test(src) && /void watchFinished\(\) \{ done\(\); \}/.test(src),
+  "Core keeps the foreground service alive until the game profile restore worker completes");
+ok(!/onDestroy\(\)\s*\{\s*if \(watch\.running\(\)\) watch\.set\(false\)/.test(src),
+  "service teardown does not enqueue a restore and immediately destroy its owner");
+ok(/savedPackage\(\)/.test(watch) && /watch\.prev/.test(watch) && /hasSavedSnapshot\(\)/.test(watch),
+  "a restarted watcher reconciles its durable owner snapshot instead of relying only on in-memory package state");
+ok(/!was\.ok \|\| was\.code != 0 \|\| !more\.ok \|\| more\.code != 0/.test(watch),
+  "profile application refuses to proceed without a valid owner settings snapshot");
+ok(/!screen\.ok \|\| screen\.code != 0/.test(watch) && /!posture\.ok \|\| posture\.code != 0/.test(watch),
+  "profile is not marked active when either shell operation exits unsuccessfully");
+ok(/!restored\.ok \|\| restored\.code != 0/.test(watch) && /saved snapshot was retained/.test(watch),
+  "failed owner-setting restore preserves the only recovery snapshot");
+ok(/resumeModels\(modelsRequested\)/.test(watch) && /TermuxRunner\.stream\(s, null, GamePosture\.termuxLeave\(\)/.test(watch),
+  "model resume is confirmed through Termux before the recovery snapshot is cleared");
+ok(/set -e;/.test(watch) && /applied\.code != 0/.test(watch),
+  "multi-command profile and heat-guard shell paths propagate intermediate failures");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
