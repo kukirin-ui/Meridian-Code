@@ -64,6 +64,8 @@ ok(/resumeModels\(modelsRequested\)/.test(watch) && /TermuxRunner\.stream\(s, nu
   "model resume is confirmed through Termux before the recovery snapshot is cleared");
 ok(/set -e;/.test(watch) && /applied\.code != 0/.test(watch),
   "multi-command profile and heat-guard shell paths propagate intermediate failures");
+ok(/!Double\.isFinite\(guardC\)/.test(watch) && /!Double\.isFinite\(t\)/.test(watch),
+  "battery guard ignores missing, NaN and infinite thresholds/readings instead of applying a fabricated thermal cap");
 ok(/resumeAfterRestore = true/.test(watch) && /state\(false, saved, true\)/.test(watch) &&
    /state\(true, "", false\)/.test(watch),
   "a failed game transition pauses the watcher, restores its owner snapshot, then resumes polling");
