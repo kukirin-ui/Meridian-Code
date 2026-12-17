@@ -266,6 +266,12 @@
    "url": "meridian:manual/troubleshooting#core-is-not-allowed-to-run-termux-commands"
   },
   {
+   "id": "meridian-man-troubleshooting-termux-is-installed-but-co-e97d09c4",
+   "title": "Meridian troubleshooting: Termux is installed but Core cannot connect",
+   "body": "Open Core › Settings › System › Termux and tap Connect Termux or Reconnect Termux. Core sends a real `echo MERIDIAN_OK` command through its existing Termux worker; CONNECTED means Termux returned the expected result. If the page says Termux is missing, install Termux and Termux:API. If it asks for permission, allow Core's Run commands in Termux permission in Android app permissions. If it reports that external commands are disabled, open Termux and enable `allow-external-apps`, then reconnect. DISCONNECTED is not the same as ADB wireless debugging: ADB pairing under Core › Settings › Security does not grant Termux command access.",
+   "url": "meridian:manual/troubleshooting#termux-is-installed-but-core-cannot-connect"
+  },
+  {
    "id": "meridian-man-troubleshooting-a-download-waits-for-wi-fi-f49a3238",
    "title": "Meridian troubleshooting: A download waits for Wi-Fi, or Core's internet is off",
    "body": "Models download by themselves on Wi-Fi. Core › Settings › Meridian setup › Download now uses mobile data instead. If Core's internet is off, turn it on in Core › Settings › Internet. \"No internet when something needed it\" means Wi-Fi or mobile data was down: check them and Core's Internet switch.",
@@ -336,12 +342,6 @@
    "title": "Meridian troubleshooting: A model answer is slow, or stops",
    "body": "Each model job's route (job, port, every server tried and why) is in Core. A seat job waits for its own server while another app uses it; a chain job takes the next free one. If answers stop on long work, the phone is short on memory or hot: see the Flight recorder, Gaming's heat numbers and Chat › Fit.",
    "url": "meridian:manual/troubleshooting#a-model-answer-is-slow-or-stops"
-  },
-  {
-   "id": "meridian-man-troubleshooting-termux-is-installed-but-co-e97d09c4",
-   "title": "Meridian troubleshooting: Termux is installed but Core cannot connect",
-   "body": "Open Core › Settings › System › Termux and tap Connect Termux or Reconnect Termux. Core sends a real `echo MERIDIAN_OK` command through its existing Termux worker; CONNECTED means Termux returned the expected result. If the page says Termux is missing, install Termux and Termux:API. If it asks for permission, allow Core's Run commands in Termux permission in Android app permissions. If it reports that external commands are disabled, open Termux and enable `allow-external-apps`, then reconnect. DISCONNECTED is not the same as ADB wireless debugging: ADB pairing under Core › Settings › Security does not grant Termux command access.",
-   "url": "meridian:manual/troubleshooting#termux-is-installed-but-core-cannot-connect"
   },
   {
    "id": "meridian-man-chat-page-view-home",
