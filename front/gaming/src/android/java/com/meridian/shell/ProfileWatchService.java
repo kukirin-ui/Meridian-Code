@@ -263,7 +263,11 @@ public final class ProfileWatchService extends Service {
             Map<String, Integer> plan = ProfilePlan.settings(prof.has("brightness") ? prof.optInt("brightness", ProfilePlan.BRIGHT_DEFAULT) : null,
                 prof.optBoolean("autoBright", false), prof.has("rotate") ? prof.optBoolean("rotate", true) : null,
                 prof.has("timeout") ? prof.optInt("timeout", ProfilePlan.TIMEOUT_DEFAULT) : null);
-            if (!plan.isEmpty() && Settings.System.canWrite(store)) {
+            // Preflight every requested permission before changing any user setting.
+            // A partial profile must not be reported as applied or leave half-applied state behind.
+            if (!plan.isEmpty() && !Settings.System.canWrite(store)) return false;
+            if (prof.optBoolean("dnd", false) && (nm == null || !nm.isNotificationPolicyAccessGranted())) return false;
+            if (!plan.isEmpty()) {
                 prev.put("displaySet", true);
                 prefs().edit().putString(KEY_PREV, prev.toString()).apply();
                 for (Map.Entry<String, Integer> e : plan.entrySet()) {
@@ -271,7 +275,7 @@ public final class ProfileWatchService extends Service {
                         throw new IllegalStateException("A profile setting was not applied");
                 }
             }
-            if (prof.optBoolean("dnd", false) && nm != null && nm.isNotificationPolicyAccessGranted()) {
+            if (prof.optBoolean("dnd", false)) {
                 prev.put("dndSet", true);
                 prefs().edit().putString(KEY_PREV, prev.toString()).apply();
                 nm.setInterruptionFilter(2);
