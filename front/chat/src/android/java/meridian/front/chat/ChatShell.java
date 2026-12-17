@@ -37,7 +37,7 @@ public final class ChatShell implements ShellApp {
         AgentPhone phone = new AgentPhone(act);
         ChatClient client = new ChatClient(keys, () -> Vpn.active(act), url -> Net.allowed(act, url), Net::local);
         AgentBridge agent = new AgentBridge(act, m.page, new AgentExecutor(phone, client::completeWithTools, client::complete, null));
-        deck = new Deck(act, web, m.termux, files, new AppsBridge(act), new DeviceBridge(act, web), keys, new HfBridge(act, m.page, keys), ears, agent);
+        deck = new Deck(act, web, m.termux, files, new AppsBridge(act), new DeviceBridge(act, web), keys, new HfBridge(act, m.page, keys, () -> Vpn.active(act), url -> Net.allowed(act, url)), ears, agent);
         web.addJavascriptInterface(deck, "MeridianPhone");
         web.addJavascriptInterface(new BrainLink(act), "MeridianBrain");
         share = new ChatShare(act, m.page, files);
