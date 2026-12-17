@@ -55,7 +55,8 @@ ok(/app\.newIntent\(this, i\)/.test(activity) &&
 ok(/s\.bridge\.onResult\(act, request, result, data\)/.test(shell), "picker results route through the shell activity result");
 ok(/android:mimeType="text\/plain"/.test(manifest) &&
    /android:mimeType="application\/pdf"/.test(manifest), "manifest advertises text and PDF shares");
-ok(/android:name="com\.meridian\.shell\.TermuxResult" android:exported="false"/.test(manifest),
+const termuxReceiver = manifest.match(/<receiver\b[^>]*android:name="com\.meridian\.shell\.TermuxResult"[^>]*>/);
+ok(!!termuxReceiver && /android:exported="false"/.test(termuxReceiver[0]),
   "manifest Termux receiver is not exported");
 
 ok(/ConnectionObserver/.test(net) && /observer\.cancelled\(\)/.test(net) &&
