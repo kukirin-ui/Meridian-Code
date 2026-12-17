@@ -33,7 +33,7 @@ set -e
 REPORT_BRANCH=$(printf '%s\n' "$OUTPUT" | sed -n 's/^REPORT_BRANCH=//p' | tail -n 1)
 REPORT_PATH=$(printf '%s\n' "$OUTPUT" | sed -n 's/^REPORT_PATH=//p' | tail -n 1)
 REPORTED_SHA=$(printf '%s\n' "$OUTPUT" | sed -n 's/^TESTED_SHA=//p' | tail -n 1)
-grep -q '^REPORT_PUBLISH=PASS$' <<< "$OUTPUT" || { echo "FAIL: expected first report publication"; printf '%s\\n' "$OUTPUT"; exit 1; }
+grep -q '^REPORT_PUBLISH=PASS$' <<< "$OUTPUT" || { echo "FAIL: expected first report publication"; printf '%s\n' "$OUTPUT"; exit 1; }
 [[ -n "$REPORT_BRANCH" && -n "$REPORT_PATH" ]] || { echo "FAIL: missing report branch/path"; echo "$OUTPUT"; exit 1; }
 [[ "$REPORTED_SHA" == "$TESTED_SHA" ]] || { echo "FAIL: tested SHA changed: $REPORTED_SHA != $TESTED_SHA"; exit 1; }
 PARENT=$(git --git-dir="$REMOTE" rev-parse "${REPORT_BRANCH}^")
