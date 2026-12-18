@@ -84,7 +84,10 @@ public class ScriptsTest {
         assertTrue(stop.contains("enabled_accessibility_services") && workstation.contains("enabled_accessibility_services"));
         assertTrue(stop.contains("com.google.android.gms") && workstation.contains("com.google.android.gms"));
         assertTrue(stop.contains("com.samsung.android.bixby.agent") && workstation.contains("com.samsung.android.bixby.agent"));
-        assertFalse(stop.contains("com.android.systemui com.android.phone com.android.server.telecom"));
+        /* one list, not a second copy: both scripts carry the shared lists, and the never-touch names appear once in each */
+        assertTrue(stop.contains(Scripts.ISO_LISTS) && workstation.contains(Scripts.ISO_LISTS));
+        assertEquals(1, stop.split("com\\.android\\.server\\.telecom", -1).length - 1);
+        assertEquals(1, workstation.split("com\\.android\\.server\\.telecom", -1).length - 1);
     }
 
     @Test public void quotesNewlinesAndShellTextAreRefused() {
