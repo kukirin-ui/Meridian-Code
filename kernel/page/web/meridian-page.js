@@ -81,6 +81,7 @@
     "residency.syncSoon": ["engine/residency-manager", "sync the ports' residency soon (was the global fwSyncSoon)"],
     "router": ["engine/router", "the model router of the page (meridian-router.js) (was the global MeridianRouter)"],
     "sandbox": ["fixer/sandbox", "Sandbox (was the global MeridianSandbox)"],
+    "knowledge.pack": ["library/pack", "Knowledge Pack search, card and semantic retrieval API"],
     "search.embedding": ["engine/search-index", "the embedding search (was the global MeridianEmbeddingSearch)"],
     "search.model": ["engine/search-index", "the search model (was the global MeridianSearchModel)"],
     "secrets": ["core/secrets", "the family's secrets (was the global MeridianSecrets)"],
