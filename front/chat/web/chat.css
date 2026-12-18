@@ -432,7 +432,9 @@ details.pg-d[open]>summary::after{transform:rotate(-135deg);margin-bottom:-2px}
 .pg-grid>label>input[type=range].pg-r{margin-bottom:8px}
 .pg-note{font-size:12px;color:var(--x-mut);margin:6px 0 0}
 /* the header: the connection button back in the right corner (the model button left the header) */
-.x-top>.mshell-head{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+/* the header buttons keep their size (the word "Connected" stays inside its button); the model pill gives way instead */
+.x-top>.mshell-head{flex:1 0 auto;display:flex;align-items:center;gap:10px}
+.x-top>.mshell-head>.mshell-btn{flex:none}
 .x-top>.mshell-head>[data-mshell-conn]{margin-left:auto}
 .pg-c details.x-mset{margin-top:8px}
 
