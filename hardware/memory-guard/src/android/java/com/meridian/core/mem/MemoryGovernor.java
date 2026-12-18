@@ -6,7 +6,6 @@ import android.os.Debug;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
-import android.provider.Settings;
 import android.os.SystemClock;
 import android.util.Log;
 import android.webkit.WebView;
@@ -14,9 +13,6 @@ import android.webkit.WebView;
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.pulse.Beats;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -33,10 +29,11 @@ import meridian.hardware.memoryguard.MemRules;
 import meridian.hardware.memoryguard.MemRules.State;
 import meridian.hardware.memoryguard.MemTop;
 import meridian.kernel.json.Json;
+import org.json.JSONObject;
 
 /**
  * Core's Memory Governor (from the owner's Meridian Core Runtime v3.2.2, fitted to Core):
- *  - one per Core process, started by Core's Application; it reads /proc/meminfo (ActivityManager when that cannot be read)
+ *  - one per Core process, started by Core's Application; it consumes Core's authoritative tlm.phone memory reading
  *    and Core's own PSS every 30 s, every 5 s while the state is LOW or CRITICAL, and takes Android's trim signals (they count
  *    for 60 s, or until two healthy samples in a row);
  *  - the state (MemRules: hysteresis, so it does not flap) goes to the family on tlm.mem, only when it changes;
@@ -186,50 +183,29 @@ public final class MemoryGovernor {
         catch (java.util.concurrent.RejectedExecutionException stopped) { Log.i(TAG, "no beat: the governor stopped"); }
     }
 
+    /** Memory data comes only from Core's phone telemetry; no second /proc or Settings reader lives here. */
     private static boolean readSystem(ActivityManager am) {
-        long total = -1, avail = -1, swapTotal = -1, swapFree = -1;
-        try {
-            File f = new File("/proc/meminfo");
-            if (f.canRead()) try (BufferedReader br = new BufferedReader(new FileReader(f))) {
-                for (String line; (line = br.readLine()) != null; ) {
-                    if (line.startsWith("MemTotal:")) total = MemRules.parseKb(line);
-                    else if (line.startsWith("MemAvailable:")) avail = MemRules.parseKb(line);
-                    else if (line.startsWith("SwapTotal:")) swapTotal = MemRules.parseKb(line);
-                    else if (line.startsWith("SwapFree:")) swapFree = MemRules.parseKb(line);
-                    if (total > 0 && avail >= 0 && (swapTotal >= 0 && swapFree >= 0)) break;
-                }
-            }
-        } catch (Exception e) { Log.w(TAG, "/proc/meminfo not readable", e); }
-        double physical = MemRules.percent(avail, total);
-        boolean ramPlus = ramPlusEnabled();
-        double p = MemRules.percentWithVirtual(avail, total, swapFree, swapTotal, ramPlus);
-        if (physical >= 0) {
-            reading(p >= 0 ? p : physical, physical, avail / 1024, total / 1024,
-                swapTotal >= 0 && swapFree >= 0 ? swapFree / 1024 : -1,
-                swapTotal >= 0 && swapFree >= 0 ? swapTotal / 1024 : -1, ramPlus && p >= 0, "proc_meminfo");
-            return true;
-        }
-        if (am != null) try {
-            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo(); am.getMemoryInfo(mi);
-            p = MemRules.percent(mi.availMem, mi.totalMem);
-            if (p >= 0) { reading(p, p, mi.availMem >> 20, mi.totalMem >> 20, -1, -1, false, "activity_manager"); return true; }
-        } catch (Exception e) { Log.w(TAG, "ActivityManager memory not readable", e); }
-        return false;
-    }
-
-    private static boolean ramPlusEnabled() {
         Context c = ctx;
         if (c == null) return false;
-        for (String key : new String[] { "ram_expand_size", "zram_size" }) {
-            try {
-                String value = Settings.Global.getString(c.getContentResolver(), key);
-                if (value == null || value.trim().isEmpty()) value = Settings.Secure.getString(c.getContentResolver(), key);
-                if (value == null) continue;
-                long n = Long.parseLong(value.trim());
-                if (n == 2 || n == 4 || n == 6 || n == 8 || n == 12 || n == 2048 || n == 4096 || n == 6144 || n == 8192 || n == 12288) return true;
-            } catch (Exception ignored) { }
+        try {
+            String json = FamilyDataProvider.portData(c, "tlm.phone", null);
+            if (json == null) return false;
+            JSONObject r = new JSONObject(json);
+            long totalKb = r.optLong("memTotal", -1), availKb = r.optLong("memAvail", -1);
+            long swapTotalKb = r.optLong("swapTotal", -1), swapFreeKb = r.optLong("swapFree", -1);
+            double physical = r.optDouble("physicalAvailPct", -1);
+            double combined = r.optDouble("availPct", -1);
+            boolean virtual = r.optBoolean("ramPlusEnabled", false) && combined >= 0;
+            if (physical < 0 || combined < 0 || totalKb <= 0 || availKb < 0) return false;
+            reading(combined, physical, availKb / 1024, totalKb / 1024,
+                swapTotalKb >= 0 && swapFreeKb >= 0 ? swapFreeKb / 1024 : -1,
+                swapTotalKb >= 0 && swapFreeKb >= 0 ? swapTotalKb / 1024 : -1,
+                virtual, "tlm.phone");
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "Core phone memory telemetry is not readable", e);
+            return false;
         }
-        return false;
     }
 
     private static void reading(double p, double physical, long a, long t, long sf, long st, boolean virtual, String s) {

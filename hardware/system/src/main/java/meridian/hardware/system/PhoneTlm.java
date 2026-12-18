@@ -104,6 +104,19 @@ public final class PhoneTlm {
         String[][] names = { { "MemTotal", "memTotal" }, { "MemAvailable", "memAvail" }, { "SwapTotal", "swapTotal" }, { "SwapFree", "swapFree" } };
         for (String[] n : names) if (mem.containsKey(n[0])) sb.append(",\"").append(n[1]).append("\":").append(mem.get(n[0]));
         if (ramPlusMb >= 0) sb.append(",\"ramPlusMB\":").append(ramPlusMb);
+        long memTotal = mem.containsKey("MemTotal") ? mem.get("MemTotal") : -1;
+        long memAvailable = mem.containsKey("MemAvailable") ? mem.get("MemAvailable") : -1;
+        long swapTotal = mem.containsKey("SwapTotal") ? mem.get("SwapTotal") : -1;
+        long swapFree = mem.containsKey("SwapFree") ? mem.get("SwapFree") : -1;
+        double physicalAvailPct = memoryPercent(memAvailable, memTotal, -1, -1, 0);
+        double combinedAvailPct = memoryPercent(memAvailable, memTotal, swapFree, swapTotal, ramPlusMb);
+        if (physicalAvailPct >= 0) sb.append(",\"physicalAvailPct\":").append(round1(physicalAvailPct));
+        if (combinedAvailPct >= 0) {
+            sb.append(",\"availPct\":").append(round1(combinedAvailPct));
+            sb.append(",\"physicalUsedPct\":").append(round1(100 - physicalAvailPct));
+            sb.append(",\"memUsedPct\":").append(round1(100 - combinedAvailPct));
+            sb.append(",\"ramPlusEnabled\":").append(ramPlusMb > 0 && swapTotal > 0);
+        }
         if (batt.containsKey("level") || batt.containsKey("status") || batt.containsKey("health")) {
             sb.append(",\"batt\":{"); boolean f = true;
             for (String k : new String[] { "level", "status", "health" }) if (batt.containsKey(k)) { if (!f) sb.append(','); f = false; sb.append('"').append(k).append("\":").append(batt.get(k)); }
@@ -159,6 +172,26 @@ public final class PhoneTlm {
         }
         return sb.append('}').toString();
     }
+
+    /** One authoritative available-memory calculation for the UI and Memory Governor. Inputs and swap are kB. */
+    public static double memoryPercent(long available, long total, long swapFree, long swapTotal, long ramPlusMb) {
+        double physical = percent(available, total);
+        if (physical < 0 || ramPlusMb <= 0) return physical;
+        if (swapTotal <= 0 || swapFree < 0 || swapFree > swapTotal) return physical;
+        long virtualKb = Math.min(swapTotal, ramPlusMb * 1024L);
+        long freeKb = Math.min(swapFree, virtualKb);
+        if (Long.MAX_VALUE - total < virtualKb || Long.MAX_VALUE - available < freeKb) return physical;
+        double combined = percent(available + freeKb, total + virtualKb);
+        return combined >= 0 ? combined : physical;
+    }
+
+    private static double percent(long available, long total) {
+        if (total <= 0 || available < 0 || available > total) return -1;
+        double p = (double) available * 100.0 / total;
+        return Double.isFinite(p) && p >= 0 && p <= 100 ? p : -1;
+    }
+
+    private static double round1(double n) { return Math.round(n * 10.0) / 10.0; }
 
     /** Samsung RAM Plus setting, in MiB; -1 when the helper could not read a supported setting. */
     static long ramPlusMb(String out) {
