@@ -36,6 +36,11 @@ public final class PhoneTlmTest {
             && j.contains("\"disk\":{\"dataTotal\":240000000,\"dataFree\":61000000,\"sharedTotal\":240000000,\"sharedFree\":60500000}")
             && j.contains("\"gpuBusy\":37.0") && !j.contains("\"props\"") && !j.contains("\"features\""));
     }
+    @Test public void samsungRamPlusSettingIsReadOnceByThePhoneTelemetryOwner() {
+        assertTrue(PhoneTlm.json(OUT + "RAMPLUS\n8\n", 1).contains("\"ramPlusMB\":8192"));
+        assertTrue(PhoneTlm.json(OUT + "RAMPLUS\n0\n", 1).contains("\"ramPlusMB\":0"));
+        assertTrue(PhoneTlm.ramPlusMb(OUT + "RAMPLUS\nunknown\n") == -1);
+    }
     @Test public void batteryServiceOnlyWhenTheThermalServiceHasNone() {
         String j = PhoneTlm.json("BATT\n  level: 50\n  temperature: 287\n", 1);
         assertTrue(j, j.contains("\"battery\":28.7") && j.contains("\"zones\":[]"));

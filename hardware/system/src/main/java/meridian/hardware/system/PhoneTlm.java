@@ -45,6 +45,7 @@ public final class PhoneTlm {
         b.append("dumpsys thermalservice 2>/dev/null | sed -n '/Current temperatures from HAL/,/Current cooling devices/p'\n");
         b.append("echo \"TS|$(dumpsys thermalservice 2>/dev/null | grep -m1 -i 'Thermal Status' | grep -oE '[0-9]+' | head -n 1)\"\n");
         b.append("echo MEM; grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo\n");
+        b.append("echo RAMPLUS; settings get global ram_expand_size 2>/dev/null; settings get global zram_size 2>/dev/null\n");
         b.append("echo BATT; dumpsys battery 2>/dev/null | grep -E '^  (level|status|health|temperature):'\n");
         b.append(CLOCKS).append('\n');
         b.append("df -k /data /storage/emulated/0 2>/dev/null | awk 'NR>1{print \"DF|\" $NF \"|\" $2 \"|\" $4}'\n");
@@ -79,6 +80,7 @@ public final class PhoneTlm {
             while (bm.find()) { try { batt.put(bm.group(1), Integer.parseInt(bm.group(2))); } catch (NumberFormatException e) { /* The text is not a number; the fallback already around this call stands. https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String) */ } }
         }
         if (z.isEmpty() && mem.isEmpty() && batt.isEmpty()) return null;
+        long ramPlusMb = ramPlusMb(out);
 
         double cpu = -999, gpu = -999, bat = -999;
         StringBuilder sb = new StringBuilder("{\"at\":").append(at).append(",\"zones\":[");
@@ -101,6 +103,7 @@ public final class PhoneTlm {
         if (ts != null && ts.matches("\\d+")) sb.append(",\"status\":").append(ts);
         String[][] names = { { "MemTotal", "memTotal" }, { "MemAvailable", "memAvail" }, { "SwapTotal", "swapTotal" }, { "SwapFree", "swapFree" } };
         for (String[] n : names) if (mem.containsKey(n[0])) sb.append(",\"").append(n[1]).append("\":").append(mem.get(n[0]));
+        if (ramPlusMb >= 0) sb.append(",\"ramPlusMB\":").append(ramPlusMb);
         if (batt.containsKey("level") || batt.containsKey("status") || batt.containsKey("health")) {
             sb.append(",\"batt\":{"); boolean f = true;
             for (String k : new String[] { "level", "status", "health" }) if (batt.containsKey(k)) { if (!f) sb.append(','); f = false; sb.append('"').append(k).append("\":").append(batt.get(k)); }
@@ -155,6 +158,25 @@ public final class PhoneTlm {
             }
         }
         return sb.append('}').toString();
+    }
+
+    /** Samsung RAM Plus setting, in MiB; -1 when the helper could not read a supported setting. */
+    static long ramPlusMb(String out) {
+        if (out == null) return -1;
+        int at = out.indexOf("RAMPLUS\n");
+        if (at < 0) return -1;
+        String[] lines = out.substring(at + 8).split("\n");
+        for (String line : lines) {
+            String s = line.trim();
+            if (s.isEmpty() || "null".equalsIgnoreCase(s) || "-1".equals(s)) continue;
+            try {
+                long n = Long.parseLong(s);
+                if (n == 0) return 0;
+                if (n == 2 || n == 4 || n == 6 || n == 8 || n == 12) return n * 1024;
+                if (n == 2048 || n == 4096 || n == 6144 || n == 8192 || n == 12288) return n;
+            } catch (NumberFormatException ignored) { }
+        }
+        return -1;
     }
 
     private static String row(String out, String tag) {
