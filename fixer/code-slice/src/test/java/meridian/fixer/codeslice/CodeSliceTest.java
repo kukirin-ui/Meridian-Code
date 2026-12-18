@@ -13,6 +13,17 @@ public class CodeSliceTest {
         return new CodeSlice.Source(path, L);
     }
 
+    @Test public void JavaAndKotlinErrorsLocateTheirSourceAndMethods() {
+        CodeSlice.Source java = new CodeSlice.Source("src/Main.java", List.of("class Main {", "    public void runTask() {", "        missing();", "    }", "}"));
+        CodeSlice.Source kotlin = new CodeSlice.Source("src/Worker.kt", List.of("class Worker {", "    suspend fun runTask() {", "        missing()", "    }", "}"));
+        assertEquals("src/Main.java:3", CodeSlice.locations("src/Main.java:3: error: cannot find symbol", List.of(java)).get(0).toString());
+        assertEquals("src/Worker.kt:3", CodeSlice.locations("src/Worker.kt:3:5: error: Unresolved reference: missing", List.of(kotlin)).get(0).toString());
+        CodeSlice.Source swift = new CodeSlice.Source("Sources/App.swift", List.of("func run() {", "    missing()", "}"));
+        assertEquals("Sources/App.swift:2", CodeSlice.locations("Sources/App.swift:2: error: cannot find symbol", List.of(swift)).get(0).toString());
+        assertTrue(Lang.definition("java", "runTask").matcher("    public void runTask() {").find());
+        assertTrue(Lang.definition("kotlin", "runTask").matcher("    suspend fun runTask() {").find());
+    }
+
     @Test public void aShortProgramIsShownWhole() {
         CodeSlice.Source f = py("main.py", 3);
         CodeSlice.Slice s = CodeSlice.slice(new CodeSlice.Failure("python", "  File \"main.py\", line 30, in f1\nTypeError", 1, ""), List.of(f));

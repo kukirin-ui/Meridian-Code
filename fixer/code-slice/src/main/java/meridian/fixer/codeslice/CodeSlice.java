@@ -20,7 +20,7 @@ import meridian.kernel.jscompat.Js;
  *   locations(error, files)                 the file:line places an error names, the failing one first
  *   numbered(file, segment)                 a segment as the model reads it: "12| code"
  *
- * Ten languages through one table (Lang). The same answers as Parallel's meridian-diag-fix.js (CodeSliceSameAsOldTest).
+ * Twelve languages through one table (Lang). The same answers as Parallel's meridian-diag-fix.js (CodeSliceSameAsOldTest).
  * Nothing here runs or asks anything; it only reads text.
  */
 public final class CodeSlice {
@@ -76,7 +76,7 @@ public final class CodeSlice {
     private static final Pattern[] LOC = {
         Js.re("File \"([^\"]+)\", line (\\d+)"),                                         /* Python traceback and SyntaxError */
         Js.re("-->\\s*([^\\s:]+):(\\d+):\\d+"),                                         /* rustc */
-        Js.re("(?:^|[\\s(])((?:\\.{0,2}\\/)?[\\w.\\/-]+\\.(?:c|h|cc|cpp|cxx|hpp|go|rs|js|mjs|cjs|ts|lua|rb|py|sh)):(\\d+)(?::\\d+)?", Js.M),   /* gcc/clang/go/node/tsc/lua/ruby */
+        Js.re("(?:^|[\\s(])((?:\\.{0,2}\\/)?[\\w.\\/-]+\\.[A-Za-z0-9_+-]+):(\\d+)(?::\\d+)?", Js.M),   /* gcc/clang/go/node/tsc/lua/ruby */
         Js.re("([\\w.\\/-]+\\.(?:ts|tsx))\\((\\d+),\\d+\\)"),                          /* tsc --pretty false */
         Js.re("([\\w.\\/-]+\\.(?:sh|bash)): line (\\d+)")                               /* bash */
     };

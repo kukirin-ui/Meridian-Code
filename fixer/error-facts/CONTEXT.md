@@ -1,6 +1,6 @@
 # Error facts
 
-What an error text says, in 10 languages: the file:line places in reading order, unknown names, the compiler's suggestions, a missing module, syntax or not, the error class, the output lines that differ.
+What an error text says, in 12 programming languages: the file:line places in reading order, unknown names, the compiler's suggestions, a missing module, syntax or not, the error class, the output lines that differ.
 
 - Kind: converter · state: built · after: program, kernel/jscompat
 
