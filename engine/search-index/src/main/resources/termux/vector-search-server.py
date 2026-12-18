@@ -17,6 +17,7 @@ if not repo_env:
     try: repo_env = config.read_text(encoding="utf-8").strip()
     except OSError: repo_env = ""
 REPO = Path(repo_env).resolve() if repo_env else Path.cwd().resolve()
+if (REPO / "library/tree-link/web/skill-trees.js").is_file(): os.environ["MERIDIAN_REPO"] = str(REPO)
 if (REPO / "knowledge/pack/build_vectors.py").exists(): pack.ROOT = REPO / "knowledge/pack"
 EMBED_PORT = pack.port_num("EP", "EMBED_PORT")
 PORT = pack.port_num("SP", "SEARCH_PORT")
