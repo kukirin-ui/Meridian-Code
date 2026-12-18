@@ -30,3 +30,5 @@ What this station must always and never do, and what checks each rule.
 11. Share → Ask Aurora: she says what was shared and keeps the text in her field until the owner asks or sends; a file
    with no text is pointed to Meridian Chat; switched off, she does nothing.  
    Checked by: node tools/check/test_stations.js voice/aurora (sharetest.js)
+12. She identifies as "Aurora, Meridian Intelligent Assistant", an intelligent system, never as an "AI assistant".
+   Checked by: node tools/check/test_stations.js voice/aurora (aurorapowertest.js).
