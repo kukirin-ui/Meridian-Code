@@ -48,12 +48,12 @@ public final class ChatClientTest {
     }
 
     @Test public void productionNetworkAndOnlinePoliciesApplyToDirectAgentRequests() throws Exception {
-        String external = "{\\"provider\\":\\"custom\\",\\"baseUrl\\":\\"https://api.example.com/v1\\",\\"model\\":\\"m\\",\\"messages\\":[{\\"role\\":\\"user\\",\\"content\\":\\"hi\\"}]}";
+        String external = "{\"provider\":\"custom\",\"baseUrl\":\"https://api.example.com/v1\",\"model\":\"m\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}";
         ChatClient networkOff = new ChatClient(keys(), () -> false, url -> false, url -> false, () -> true);
         assertEquals("offline", new JSONObject(networkOff.complete(external)).getString("error"));
         ChatClient onlineOff = new ChatClient(keys(), () -> false, url -> true, url -> false, () -> false);
         assertEquals("online-off", new JSONObject(onlineOff.complete(external)).getString("error"));
-        String local = "{\\"provider\\":\\"custom\\",\\"baseUrl\\":\\"http://127.0.0.1:8080/v1\\",\\"model\\":\\"m\\",\\"messages\\":[]}";
+        String local = "{\"provider\":\"custom\",\"baseUrl\":\"http://127.0.0.1:8080/v1\",\"model\":\"m\",\"messages\":[]}";
         ChatClient localAllowed = new ChatClient(keys(), () -> false, url -> true, url -> true, () -> false);
         assertEquals("bad-messages", new JSONObject(localAllowed.complete(local)).getString("error"));
     }
