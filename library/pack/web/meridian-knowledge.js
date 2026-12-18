@@ -168,7 +168,13 @@
   /* Typed semantic sidecar results. Recipe fusion remains fix-only; ICM consumes skill IDs separately. */
   function semanticSearch(query, opt) {
     opt = opt || {};
-    if (!VECTOR_REMOTE) return Promise.resolve([]);
+    if (!VECTOR_REMOTE) {
+      var ES = W.MeridianEmbeddingSearch;
+      if (ES && typeof ES.refresh === "function") return ES.refresh().then(function () {
+        return VECTOR_REMOTE ? semanticSearch(query, opt) : [];
+      }).catch(function () { return []; });
+      return Promise.resolve([]);
+    }
     var controller = typeof AbortController === "function" ? new AbortController() : null, timer;
     var timeout = new Promise(function (resolve) { timer = setTimeout(function () { if (controller) controller.abort(); resolve(null); }, 1500); });
     var remote = Promise.resolve().then(function () {
