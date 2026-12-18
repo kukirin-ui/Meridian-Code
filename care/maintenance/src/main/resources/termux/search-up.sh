@@ -53,7 +53,7 @@ TS=(); command -v taskset >/dev/null 2>&1 && TS=(taskset -c "$SCORES")
 echo "STEP 1/4 checking what search needs"
 # One port, one private executable. No Termux PATH fallback and no implicit build substitution.
 PD="$M/ports/$EP"; SERVER="$PD/bin/llama-server"
-[ -x "$SERVER" ] || fail "NOBUILD port $EP has no private build at $SERVER"
+[ -x "$SERVER" ] || fail "Search by meaning cannot start: the model server for port $EP is not built yet. Setup builds it."
 [ -f "$PD/env" ] && . "$PD/env"
 [ -d "$PD/lib" ] && export LD_LIBRARY_PATH="$PD/lib:$PD/bin:${LD_LIBRARY_PATH:-}"
 echo "OK llama.cpp: private build for port $EP"

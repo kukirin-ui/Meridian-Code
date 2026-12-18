@@ -119,7 +119,8 @@ ok(JSON.parse(p.store["meridian-core-uefi"]).style === "amber" && JSON.parse(p.s
 p.c.coreView("main"); p.c.click("data-pb", "check");
 ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
 p.c.coreView("monitor");
-ok(/CPU temperature/.test(p.html()) && /°C · now 41\.0/.test(p.html()) && /GPU temperature/.test(p.html())
+ok(/CPU temperature<span>°C/.test(p.html()) && /<dt>Now<\/dt><dd data-live="cpu">41\.0/.test(p.html()) && /GPU temperature/.test(p.html())
+  && /CPU clocks/.test(p.html()) && /Physical used/.test(p.html())
   && /Memory used/.test(p.html()) && /Battery temperature/.test(p.html()) && /Battery level/.test(p.html())
   && /data-graph="cpu"/.test(p.html()) && /data-graph="level"/.test(p.html()),
   "Monitor draws only available readings as separate charts with units and the latest value");
@@ -143,7 +144,7 @@ ok(/CPU temperature/.test(p.html()) && /°C · now 41\.0/.test(p.html()) && /GPU
     };
   });
   fresh.c.coreMode("adv"); fresh.c.coreView("monitor");
-  ok(!/No reading yet/.test(fresh.html()) && /CPU temperature/.test(fresh.html()) && /now 41\.2/.test(fresh.html()),
+  ok(!/No reading yet/.test(fresh.html()) && /CPU temperature/.test(fresh.html()) && /data-live="cpu">41\.2/.test(fresh.html()),
     "Monitor accepts an available reading even when its timestamp is absent");
   const empty = page("?mock=1&ready=1", function (c) {
     const real = c.MeridianCore.call;

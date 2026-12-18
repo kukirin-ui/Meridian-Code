@@ -295,6 +295,15 @@ public final class SelfCheck {
         }
     }
 
+    /** what a beat says on Health: only a beat that is late, never ran or fails says something (its error, else its note).
+     *  beatFindings shows every node that says something, as the old Core did, so a beat that ended well must say
+     *  nothing here: its note ("1 ran, 0 skipped") was shown with Repair as if something were wrong. */
+    public static String beatSay(Pulse.State st, String note, String err) {
+        if (st != Pulse.State.LATE && st != Pulse.State.NEVER && st != Pulse.State.FAILING) return null;
+        String e = err == null ? "" : err.trim(), n = note == null ? "" : note.trim();
+        return !e.isEmpty() ? e : n;
+    }
+
     /** the finding for one judged station of the pulse: LATE and NEVER are worth a look, FAILING needs the owner */
     public static List<Finding> beatFindings(Node n, Set<String> said) {
         List<Finding> out = new ArrayList<>();

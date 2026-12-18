@@ -141,7 +141,7 @@ public final class Maintenance {
                 JSONObject d = new JSONObject(env).optJSONObject("data"); if (d == null) continue;
                 Pulse.Beat b = Pulse.parse(d.toString()); if (b == null) continue;
                 Pulse.State st = b.off ? Pulse.State.OFF : b.ok ? Pulse.State.OK : Pulse.State.FAILING;
-                nodes.add(new SelfCheck.Node(b.id, b.id, st, b.ok ? (b.note == null ? "" : b.note) : (b.err == null ? "" : b.err), BEAT_REPAIR.get(b.id), null));
+                nodes.add(new SelfCheck.Node(b.id, b.id, st, SelfCheck.beatSay(st, b.note, b.err), BEAT_REPAIR.get(b.id), null));
             } catch (Throwable ignored) { android.util.Log.w("care.maintenance", "a stored record was not JSON", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
         }
         f.pulse = nodes;
