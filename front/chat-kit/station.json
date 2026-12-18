@@ -9,8 +9,6 @@
  "after": [],
  "web_after": [
   "bus/ports",
-  "hardware/cpu-clusters",
-  "hardware/system",
   "kernel/page",
   "kernel/text",
   "phone/termux-jobs"
