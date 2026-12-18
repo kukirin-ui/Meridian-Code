@@ -279,6 +279,7 @@ public class CoreActivity extends Activity {
             JSONObject a = argsJson == null || argsJson.isEmpty() ? new JSONObject() : new JSONObject(argsJson);
             switch (method == null ? "" : method) {
                 case "health.state": return Maintenance.state(c).toString();
+                case "gov.state": return meridian.kernel.json.Json.json(com.meridian.core.governor.CoreGovernor.state(c));
                 case "board.state": return meridian.kernel.json.Json.json(com.meridian.core.board.CoreBoard.state(c, a.optString("owner", "").isEmpty() ? null : a.optString("owner"), a.optBoolean("force", false)));
                 case "journal.find": return meridian.kernel.json.Json.json(com.meridian.core.journal.CoreJournal.find(c, a.optString("kind", ""), a.optBoolean("thisBuild", false), a.optString("text", ""), a.optInt("limit", 200)));
                 case "health.repair": return Maintenance.repair(c, a.optString("id"), "owner").toString();
@@ -462,7 +463,7 @@ public class CoreActivity extends Activity {
 
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
-    static boolean isLong(String m) { return "board.state".equals(m) || "journal.find".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "mode.apply".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m)
+    static boolean isLong(String m) { return "gov.state".equals(m) || "board.state".equals(m) || "journal.find".equals(m) || "mode.state".equals(m) || "mode.list".equals(m) || "mode.apply".equals(m) || "mode.restore".equals(m) || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m)
         || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
 
     private final class Bridge {

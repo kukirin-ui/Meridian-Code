@@ -41,7 +41,8 @@
   "update/setup",
   "fixer/checks",
   "core/board",
-  "core/journal"
+  "core/journal",
+  "core/governor"
  ],
  "web_after": [
   "steps",

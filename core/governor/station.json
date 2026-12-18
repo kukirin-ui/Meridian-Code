@@ -1,0 +1,19 @@
+{
+ "station": 1,
+ "area": "core",
+ "id": "governor",
+ "name": "Governor",
+ "kind": "service",
+ "state": "built",
+ "purpose": "Who gets the phone: every heavy job (a model, a build, a download, indexing, upkeep, Aurora's microphone) asks first and gets yes, wait (why) or no (why). It knows RAM, the big cores, the GPU, heat, battery, the network and the microphone; a higher job may pause a lower one that can pause, and nothing is killed half-way.",
+ "after": [
+  "kernel/json",
+  "core/board",
+  "bus/ports"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Who gets the phone: every heavy job (a model, a build, a download, indexing, upkeep, Aurora's microphone) asks first and gets yes, wait (why) or no (why). It knows RAM, the big cores, the GPU, heat, battery, the network and the microphone; a higher job may pause a lower one that can pause, and nothing is killed half-way.",
+ "probe": "com.meridian.core.governor.GovernorProbe"
+}

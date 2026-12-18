@@ -16,6 +16,7 @@ on:
       - 'cloud/platforms/**'
       - 'core/board/**'
       - 'core/constitution/**'
+      - 'core/governor/**'
       - 'core/journal/**'
       - 'core/ledger/**'
       - 'core/reasoner/**'

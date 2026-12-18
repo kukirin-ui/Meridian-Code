@@ -301,6 +301,24 @@
    "probe": ""
   },
   {
+   "id": "core/governor",
+   "name": "Governor",
+   "kind": "service",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Who gets the phone: every heavy job (a model, a build, a download, indexing, upkeep, Aurora's microphone) asks first and gets yes, wait (why) or no (why). It knows RAM, the big cores, the GPU, heat, battery, the network and the microphone; a higher job may pause a lower one that can pause, and nothing is killed half-way.",
+   "depends": [
+    "kernel/json",
+    "core/board",
+    "bus/ports"
+   ],
+   "category": "board",
+   "probe": "com.meridian.core.governor.GovernorProbe"
+  },
+  {
    "id": "core/hub",
    "name": "Hub",
    "kind": "service",
@@ -1406,7 +1424,8 @@
     "update/setup",
     "fixer/checks",
     "core/board",
-    "core/journal"
+    "core/journal",
+    "core/governor"
    ],
    "category": "case",
    "probe": ""
@@ -3085,6 +3104,18 @@
    "kernel/db"
   ],
   [
+   "core/governor",
+   "kernel/json"
+  ],
+  [
+   "core/governor",
+   "core/board"
+  ],
+  [
+   "core/governor",
+   "bus/ports"
+  ],
+  [
    "core/journal",
    "kernel/db"
   ],
@@ -3775,6 +3806,10 @@
   [
    "front/core",
    "core/journal"
+  ],
+  [
+   "front/core",
+   "core/governor"
   ],
   [
    "front/gaming",

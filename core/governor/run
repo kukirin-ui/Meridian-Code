@@ -1,0 +1,4 @@
+#!/bin/sh
+# governor run
+echo "LIBRARY governor: used inside the system, nothing to run alone"
+exit 0
