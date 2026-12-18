@@ -12,5 +12,8 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): cpu clusters."
+ "manual": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): cpu clusters.",
+ "web_after": [
+  "kernel/page"
+ ]
 }
