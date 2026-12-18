@@ -3,8 +3,8 @@
 MeridianPage.provide("search.embedding", function () { return window.MeridianEmbeddingSearch; });
 (function (W) {
   "use strict";
-  var KEY = "meridian-search-embeddings-enabled-v1", enabled = true, state = { ready: false, index: false, embedding: false, dim: 0, count: 0, pack: "", reason: "" };
-  var CACHE = new Map(), CACHE_MAX = 64;
+  var KEY = "meridian-search-embeddings-enabled-v1", enabled = true, state = { ready: false, index: false, embedding: false, dim: 0, count: 0, pack: "", model: "", embeddingModel: "", reason: "" };
+  var CACHE = new Map(), CACHE_MAX = 64, cacheIdentity = null;
   function cacheGet(q) { var k = String(q || "").trim().toLowerCase(); if (!k || !CACHE.has(k)) return null; var v = CACHE.get(k); CACHE.delete(k); CACHE.set(k, v); return v; }
   function cacheSet(q, v) { var k = String(q || "").trim().toLowerCase(); if (!k) return; if (CACHE.has(k)) CACHE.delete(k); CACHE.set(k, v); if (CACHE.size > CACHE_MAX) CACHE.delete(CACHE.keys().next().value); }
   try { var saved = W.localStorage.getItem(KEY); if (saved !== null) enabled = saved === "1"; } catch (e) {}
@@ -32,7 +32,7 @@ MeridianPage.provide("search.embedding", function () { return window.MeridianEmb
     var base = searchBase();
     if (!base) { state.ready = false; state.index = false; state.embedding = false; state.reason = "Search services offline"; apply(); return Promise.resolve(state); }
     return W.fetch(base + "/health", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("search proxy offline"); return r.json(); })
-      .then(function (d) { state.ready = !!d.ready; state.index = !!d.index; state.embedding = !!d.embedding; state.dim = Number(d.dim) || 0; state.count = Number(d.count) || 0; state.pack = d.pack || ""; var bd = d.build || {}; state.rebuilding = !!d.rebuilding; state.build = bd; state.reason = state.ready ? "Ready" : bd.problem ? bd.problem + " Fix it in Core › Boot › Search index." : d.rebuilding ? "Index being built again for " + (d.embedding_model || "the new model") + (bd.total ? ": " + bd.done + " / " + bd.total + " cards" : "") + " (keyword search meanwhile)" : !state.index ? "Index missing" : !state.embedding ? "Embedding server offline" : "Not ready"; apply(); return state; })
+      .then(function (d) { var model = d.model || "", embeddingModel = d.embedding_model || ""; var identity = [d.pack || "", model, embeddingModel, Number(d.dim) || 0, Number(d.count) || 0].join("|"); if (cacheIdentity !== null && identity !== cacheIdentity) CACHE.clear(); cacheIdentity = identity; state.ready = !!d.ready; state.index = !!d.index; state.embedding = !!d.embedding; state.dim = Number(d.dim) || 0; state.count = Number(d.count) || 0; state.pack = d.pack || ""; state.model = model; state.embeddingModel = embeddingModel; var bd = d.build || {}; state.rebuilding = !!d.rebuilding; state.build = bd; state.reason = state.ready ? "Ready" : bd.problem ? bd.problem + " Fix it in Core › Boot › Search index." : d.rebuilding ? "Index being built again for " + (d.embedding_model || "the new model") + (bd.total ? ": " + bd.done + " / " + bd.total + " cards" : "") + " (keyword search meanwhile)" : !state.index ? "Index missing" : !state.embedding ? "Embedding server offline" : "Not ready"; apply(); return state; })
       .catch(function () { state.ready = false; state.index = false; state.embedding = false; state.reason = "Search services offline"; apply(); return state; });
   }
   W.MeridianEmbeddingSearch = { enabled: function () { return enabled; }, setEnabled: setEnabled, state: function () { return Object.assign({}, state); }, refresh: refresh, apply: apply };
