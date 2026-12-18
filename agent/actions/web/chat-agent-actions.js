@@ -160,7 +160,7 @@ function toolExec(cmd, stop) {
     let n = 0;
     const t = setInterval(function () {
       n++;
-      const halt = (typeof userStop !== "undefined" && userStop) || (typeof stop === "function" && stop());
+      const halt = (MeridianPage.need("agent.turnState") || {}).userStop || (typeof stop === "function" && stop());
       if (halt) { clearInterval(t); jobCancel(j.id); resolve({ started: true, stopped: true, code: 143, out: "", why: "Stopped by you." }); return; }
       const st = jobStatusOf(j.id);
       if (st && st.lost) { clearInterval(t); resolve({ started: false, stopped: false, code: null, out: "", why: "That job is no longer running in this chat." }); return; }
