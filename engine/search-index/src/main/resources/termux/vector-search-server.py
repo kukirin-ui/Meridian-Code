@@ -170,7 +170,7 @@ def build_state(index, stale, embed_ok):
     last = "\n".join(tail[-25:])
     if not stale and index.rows and not out["total"]: return out
     if re.search(r"No space left", last): out.update(problem="The phone ran out of space while building the index.", fix="space")
-    elif re.search(r"knowledge pack|no fix cards|export not found", last): out.update(problem="The knowledge pack is missing: the index has nothing to read.", fix="setup")
+    elif re.search(r"knowledge pack|Knowledge Tree|no fix cards|export not found", last): out.update(problem="The knowledge pack is missing: the index has nothing to read.", fix="setup")
     elif re.search(r"dimension changed|mixed dimensions", last): out.update(problem="The embedding model changed in the middle of the build.", fix="fresh")
     elif re.search(r"Connection refused|URLError|timed out|Remote end closed|HTTP Error 5", last) or (stale and not embed_ok):
         out.update(problem="The embedding port did not answer, so the build could not go on.", fix="start-embedding")
