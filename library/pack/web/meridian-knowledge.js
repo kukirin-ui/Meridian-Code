@@ -134,7 +134,7 @@
     if (!VECTOR_INDEX && !VECTOR_REMOTE) return Promise.resolve(forModel(query, modelB, opt));
     var controller = typeof AbortController === "function" ? new AbortController() : null, timer;
     var timeout = new Promise(function (resolve) { timer = setTimeout(function () { if (controller) controller.abort(); resolve(null); }, 1500); });
-    var vectorPromise = VECTOR_REMOTE ? Promise.resolve().then(function () { return VECTOR_REMOTE(String(query || ""), { signal: controller && controller.signal }); }).then(function (raw) {
+    var vectorPromise = VECTOR_REMOTE ? Promise.resolve().then(function () { return VECTOR_REMOTE(String(query || ""), { signal: controller && controller.signal, kind: "fix" }); }).then(function (raw) {
       if (!Array.isArray(raw)) return [];
       return raw.map(function (h) { var c = card(h && h.id); var cos = Number(h && h.cosine); return c && c.kind === "fix" && Number.isFinite(cos) && cos >= 0.55 ? { id: c.id, cosine: Math.min(1, cos) } : null; }).filter(Boolean).slice(0, 10);
     }).catch(function () { return []; }) : vectorSearch(query, 10, controller && controller.signal).then(function (vv) {
@@ -172,7 +172,7 @@
     var controller = typeof AbortController === "function" ? new AbortController() : null, timer;
     var timeout = new Promise(function (resolve) { timer = setTimeout(function () { if (controller) controller.abort(); resolve(null); }, 1500); });
     var remote = Promise.resolve().then(function () {
-      return VECTOR_REMOTE(String(query || ""), { signal: controller && controller.signal });
+      return VECTOR_REMOTE(String(query || ""), { signal: controller && controller.signal, kind: "skill" });
     }).then(function (raw) {
       if (!Array.isArray(raw)) return [];
       return raw.map(function (h) {
