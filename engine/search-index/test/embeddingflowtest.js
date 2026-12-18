@@ -68,7 +68,7 @@ const E = win.MeridianEmbeddingSearch;
   assert.strictEqual(calls, 7, "indexed card count change invalidates cached results");
 
   E.setEnabled(false);
-  assert.deepStrictEqual(await E.search("why does adb fail", { kind: "skill" }), [], "disabled semantic search fails closed");
+  assert.deepStrictEqual(Array.from(await E.search("why does adb fail", { kind: "skill" })), [], "disabled semantic search fails closed");
   E.setEnabled(true);
   assert.strictEqual(stored, "1");
   console.log("all embedding-search cache identity checks passed");
