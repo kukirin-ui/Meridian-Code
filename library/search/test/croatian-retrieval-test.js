@@ -11,7 +11,7 @@ const win = {
 };
 const context = { window: win, X: { skills: {} }, console, Set, String, Object, Array, Math, RegExp, Date, Promise };
 const source = fs.readFileSync(require("path").join(__dirname, "..", "web", "chat-library-search.js"), "utf8");
-vm.runInNewContext(source + "\\nglobalThis.__toks = toks; globalThis.__pickSkills = pickSkills;", context);
+vm.runInNewContext(source + "\nglobalThis.__toks = toks; globalThis.__pickSkills = pickSkills;", context);
 
 const accented = Array.from(context.__toks("računalo čćžšđ"));
 const plain = Array.from(context.__toks("racunalo cczsdj"));
