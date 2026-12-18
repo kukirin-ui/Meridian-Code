@@ -435,11 +435,15 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
        the keyboard over the page instead of making it shorter) */
     veil.addEventListener("focusin", function (e) { if (e.target.matches && e.target.matches("input,textarea")) veil.classList.add("kb"); });
     veil.addEventListener("focusout", function () { setTimeout(function () { if (veil && !(D.activeElement && veil.contains(D.activeElement) && D.activeElement.matches("input,textarea"))) veil.classList.remove("kb"); }, 0); });
-    veil.addEventListener("click", function (e) { if (e.target === veil || e.target.classList.contains("mdk-x")) close(); });
+    veil.addEventListener("click", function (e) { if (e.target === veil || e.target.classList.contains("mdk-x")) closeSheet(); });
     D.addEventListener("keydown", keys, true);
     return sh;
   }
-  function keys(e) { if (e.key === "Escape") { e.preventDefault(); close(); } }
+  function keys(e) { if (e.key === "Escape") { e.preventDefault(); closeSheet(); } }
+  /* Close on a sheet: one step back, as Android Back does (back()): to the Command deck when the deck opened it, else to the page */
+  function closeSheet() { var h = veil && veil._mdkHome; close(); if (h && !D.querySelector(".mdk-gv")) open(); }
+  /* Close on a live view or Pulse: the same, for the layer it shuts */
+  function shutBack(v, shut) { return function () { var h = v._mdkHome; shut(); if (h && !D.querySelector(".mdk-gv") && !veil) open(); }; }
 
   /* ---------------------------------------------------------------- the Command deck */
   function label(e) {
@@ -575,13 +579,13 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
         o.pins[APP] = l.slice(0, 8); save(o); pins = o.pins[APP]; vibe(); paint();
         return;
       }
-      var r = e.target.closest("[data-i]"); if (r) { var a2 = shown[+r.getAttribute("data-i")]; close(); a2.run(); }
+      var r = e.target.closest("[data-i]"); if (r) { var a2 = shown[+r.getAttribute("data-i")]; close(); a2.run(); fromDeck(); }
     };
     q.addEventListener("input", function () { sel = 0; paint(); });
     q.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown") { sel = Math.min(shown.length - 1, sel + 1); paint(); e.preventDefault(); }
       else if (e.key === "ArrowUp") { sel = Math.max(0, sel - 1); paint(); e.preventDefault(); }
-      else if (e.key === "Enter" && shown[sel]) { var a = shown[sel]; close(); a.run(); }
+      else if (e.key === "Enter" && shown[sel]) { var a = shown[sel]; close(); a.run(); fromDeck(); }
     });
     paint();
     if (W.matchMedia && W.matchMedia("(pointer:fine)").matches) setTimeout(function () { q.focus(); }, 60);
@@ -843,9 +847,9 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     /* 3.0.33 opened from Core's black hole: the page comes in as the end of the zoom (Motion off: at once) */
     if (opts.enter && !still()) v.classList.add("mdk-zoomin");
     v._mdkClose = shut;
-    v.querySelector(".mdk-x:not([data-vb])").onclick = shut;
+    v.querySelector(".mdk-x:not([data-vb])").onclick = shutBack(v, shut);
     v.querySelector(".top").addEventListener("click", function (e) { var x = e.target.closest("[data-vb]"); if (x) opts.buttons[+x.getAttribute("data-vb")].run(); });
-    function k2(e) { if (e.key === "Escape") { e.preventDefault(); shut(); } }
+    function k2(e) { if (e.key === "Escape") { e.preventDefault(); shutBack(v, shut)(); } }
     D.addEventListener("keydown", k2, true);
     var g = graph(v, data, { fit: !!opts.fit, onPick: function (n, near) {
       if (!n) { info.classList.remove("on"); return; }
@@ -1587,10 +1591,10 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
       + '<div class="pv-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-pt="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join("") + '</div><div class="pv-body"></div>';
     D.body.appendChild(v); pvEl = v;
     function shut() { v.remove(); if (pvEl === v) pvEl = null; phoneWatch(); D.removeEventListener("keydown", k3, true); W.removeEventListener("meridian-radar", onRadar); }
-    function k3(e) { if (e.key === "Escape") { e.preventDefault(); shut(); } }
+    function k3(e) { if (e.key === "Escape") { e.preventDefault(); shutBack(v, shut)(); } }
     function onRadar() { if (cur === "radar" || cur === "morning") show(cur); }
     v._mdkClose = shut; D.addEventListener("keydown", k3, true); W.addEventListener("meridian-radar", onRadar);
-    v.querySelector(".pv-x").onclick = shut;
+    v.querySelector(".pv-x").onclick = shutBack(v, shut);
     v.querySelector(".mdk-ph").onclick = function () { show("morning"); };
     var body = v.querySelector(".pv-body"), cur = "";
     function show(t) {
