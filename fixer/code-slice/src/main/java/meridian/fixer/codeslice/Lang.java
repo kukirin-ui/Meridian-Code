@@ -4,7 +4,7 @@ import java.util.regex.Pattern;
 import meridian.kernel.jscompat.Js;
 
 /**
- * What the slice needs to know about a language, in one table for all ten: how a block is shaped (Python by indent, Ruby
+ * What the slice needs to know about a language, in one table for all twelve: how a block is shaped (Python by indent, Ruby
  * and Lua by "end", Bash and the brace languages by braces), what a function header looks like, how a function of a given
  * name is defined, and where the program starts. A new language is one entry here, nothing anywhere else.
  */
@@ -24,7 +24,7 @@ final class Lang {
     private static final Pattern HEAD_PYTHON = Js.re("^\\s*(async\\s+)?(def|class)\\s+\\w+"),
         HEAD_RUBY = Js.re("^\\s*(def|class|module)\\s+"), HEAD_LUA = Js.re("^\\s*(local\\s+)?function\\b"),
         HEAD_BASH = Js.re("^\\s*(function\\s+\\w+|\\w+\\s*\\(\\s*\\))"),
-        HEAD_BRACE = Js.re("^[A-Za-z_][^;]*\\)\\s*(const\\s*)?(->\\s*[^{]+)?\\{?\\s*$|^\\s*(pub\\s+)?(async\\s+)?fn\\s+\\w+|^func\\s+|^\\s*(export\\s+)?(async\\s+)?function\\b|^\\s*(public|private|static|async|\\w+)\\s*\\w*\\s*\\([^;]*\\)\\s*\\{\\s*$");
+        HEAD_BRACE = Js.re("^[A-Za-z_][^;]*\\)\\s*(const\\s*)?(->\\s*[^{]+)?\\{?\\s*$|^\\s*(pub\\s+)?(async\\s+)?(?:fn|fun)\\s+\\w+|^func\\s+|^\\s*(export\\s+)?(async\\s+)?function\\b|^\\s*(public|private|static|async|\\w+)\\s*\\w*\\s*\\([^;]*\\)\\s*\\{\\s*$");
 
     /** a line that starts a function, class or module */
     static Pattern head(Kind k) {
@@ -49,6 +49,10 @@ final class Lang {
             case "rust": return Js.re("^\\s*(pub(\\([^)]*\\))?\\s+)?(const\\s+)?(async\\s+)?(unsafe\\s+)?fn\\s+" + n + "\\b");
             case "javascript": case "typescript":
                 return Js.re("^\\s*(export\\s+)?(async\\s+)?function\\s*\\*?\\s*" + n + "\\b|^\\s*(export\\s+)?(const|let|var)\\s+" + n + "\\s*=\\s*(async\\s+)?(function|\\(|\\w+\\s*=>)|^\\s*(static\\s+|async\\s+|public\\s+|private\\s+)*" + n + "\\s*\\([^)]*\\)\\s*(:\\s*[^={]+)?\\{\\s*$");
+            case "java":
+                return Js.re("^\\s*(?:(?:public|protected|private|static|final|abstract|synchronized|native|default|override)\\s+)*(?:[\\w.$<>?,\\[\\] ]+\\s+)?" + n + "\\s*\\([^;]*\\)\\s*(?:throws [\\w., ]+\\s*)?\\{\\s*$");
+            case "kotlin":
+                return Js.re("^\\s*(?:(?:public|protected|private|internal|open|override|suspend|inline|tailrec|operator|infix|external)\\s+)*fun\\s+(?:<[^>]+>\\s*)?" + n + "\\s*\\(|^\\s*(?:(?:public|protected|private|internal|override)\\s+)*" + n + "\\s*\\([^)]*\\)\\s*[:=]");
             default: return Js.re("^[A-Za-z_][\\w\\s\\*&:<>,]*\\b" + n + "\\s*\\([^;]*$");   /* C, C++ */
         }
     }

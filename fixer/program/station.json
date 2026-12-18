@@ -5,7 +5,7 @@
  "name": "Program",
  "kind": "converter",
  "state": "built",
- "purpose": "A program as the repair engine reads it, in 10 languages: files as lines, strings and comments masked, the names in a line, functions and the scope of a line, names close to a misspelt one.",
+ "purpose": "A program as the repair engine reads it, in 12 languages: files as lines, strings and comments masked, the names in a line, functions and the scope of a line, names close to a misspelt one.",
  "after": [
   "kernel/jscompat"
  ],
@@ -18,5 +18,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "A program as the repair engine reads it, in 10 languages: files as lines, strings and comments masked, the names in a line, functions and the scope of a line, names close to a misspelt one."
+ "manual": "A program as the repair engine reads it, in 12 languages: files as lines, strings and comments masked, the names in a line, functions and the scope of a line, names close to a misspelt one."
 }

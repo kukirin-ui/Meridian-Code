@@ -8,7 +8,7 @@ A long program to the part the error is about: the named lines, their whole func
 
 src/main/java/meridian/fixer/codeslice, tested in src/test/java (CI: gradle test).
 
-One public class, four calls; ten languages through one table (Lang), so a new language is one entry there:
+One public class, four calls; twelve languages through one table (Lang), so a new language is one entry there:
 
     CodeSlice.slice(failure, files)                  what the model is shown: the whole program (300 lines or less), or
                                                      segments: each named line with its function, the functions those
@@ -22,7 +22,7 @@ Where the error names no line: names it mentions, then the print of the first ex
 
 ## Held to the old answers
 
-golden.js runs the old JavaScript in node over 702 generated programs (all ten languages, 40 to 3200 lines, one or two
+golden.js runs the old JavaScript in node over 702 generated programs (the ten legacy languages, 40 to 3200 lines, one or two
 files; errors in every form it reads, names only, wrong output, none) and writes src/test/resources (cases.json.gz,
 golden-slice.json). CodeSliceSameAsOldTest must give exactly the same; a change of one budget fails it.
 

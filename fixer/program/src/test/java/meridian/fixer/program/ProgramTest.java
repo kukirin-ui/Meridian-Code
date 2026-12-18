@@ -4,6 +4,17 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class ProgramTest {
+    @Test public void recognizesSourceLanguagesByFileExtensionAcrossPathSeparators() {
+        assertEquals("java", Program.languageOf("app/src/main/java/com/meridian/Core.java"));
+        assertEquals("kotlin", Program.languageOf("app\\src\\main\\kotlin\\Core.kt"));
+        assertEquals("kotlin", Program.languageOf("build.gradle.kts"));
+        assertEquals("typescript", Program.languageOf("src/ui/page.tsx"));
+        assertEquals("", Program.languageOf("README"));
+        assertEquals("unknown", Program.languageOf("archive.unknown"));
+        assertEquals("swift", Program.languageOf("Sources/App.swift"));
+        assertTrue(Program.functions(new Program.File("Sources/App.swift", java.util.Arrays.asList("func run() {", "  missing()", "}")), "swift").isEmpty());
+    }
+
     @Test public void fileTakesAnImmutableSnapshotOfItsLines() {
         java.util.List<String> source = new java.util.ArrayList<>();
         source.add("def before():");

@@ -1,6 +1,6 @@
 # Program
 
-A program as the repair engine reads it, in 10 languages: files as lines, strings and comments masked, the names in a line, functions and the scope of a line, names close to a misspelt one.
+A program as the repair engine reads it, in 12 languages: files as lines, strings and comments masked, the names in a line, functions and the scope of a line, names close to a misspelt one.
 
 - Kind: converter · state: built · after: kernel/jscompat
 

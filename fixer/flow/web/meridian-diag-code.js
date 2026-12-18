@@ -15,19 +15,19 @@
   var q = D.util.q;
   var LANGS = {
     python: { name: "Python", ext: "py" }, javascript: { name: "JavaScript", ext: "js" }, cpp: { name: "C++", ext: "cpp" }, c: { name: "C", ext: "c" }, shell: { name: "Shell script", ext: "sh" },
-    json: { name: "JSON", ext: "json" }, yaml: { name: "YAML", ext: "yml" }, env: { name: ".env file", ext: "env" }, sql: { name: "SQL", ext: "sql" }, toml: { name: "TOML", ext: "toml" }
+    java: { name: "Java", ext: "java" }, kotlin: { name: "Kotlin", ext: "kt" }, json: { name: "JSON", ext: "json" }, yaml: { name: "YAML", ext: "yml" }, env: { name: ".env file", ext: "env" }, sql: { name: "SQL", ext: "sql" }, toml: { name: "TOML", ext: "toml" }
   };
 
   /* ---------- what was pasted: code, and in which language ---------- */
   /* code copied out of a chat or a web page often keeps its Markdown fence (```sql ... ```): the language is read from inside it,
      and the fence itself is reported as a finding, because a program fed the text as it is fails on it */
   var FENCE = /^\s*```[ \t]*([\w+#.-]*)[ \t]*\n([\s\S]*?)\n?\s*```\s*$/;
-  var FENCE_LANG = { py: "python", python: "python", js: "javascript", javascript: "javascript", node: "javascript", c: "c", cpp: "cpp", "c++": "cpp", sh: "shell", bash: "shell", shell: "shell", json: "json", yaml: "yaml", yml: "yaml", env: "env", dotenv: "env", sql: "sql", toml: "toml" };
+  var FENCE_LANG = { py: "python", python: "python", js: "javascript", javascript: "javascript", node: "javascript", c: "c", cpp: "cpp", "c++": "cpp", sh: "shell", bash: "shell", shell: "shell", json: "json", yaml: "yaml", yml: "yaml", env: "env", dotenv: "env", sql: "sql", toml: "toml", java: "java", kt: "kotlin", kotlin: "kotlin", kts: "kotlin" };
   function forLang(k) { return LANGS[k] ? { lang: k, name: LANGS[k].name, ext: LANGS[k].ext, score: 9, picked: true } : null; }
   function detect(text) {
     var fm = String(text || "").replace(/\r/g, "").match(FENCE);
-    if (fm) { var inner = detect(fm[2]), hinted = FENCE_LANG[(fm[1] || "").toLowerCase()];
-      if (hinted && LANGS[hinted] && (!inner || inner.lang !== hinted)) inner = { lang: hinted, name: LANGS[hinted].name, ext: LANGS[hinted].ext, score: 9 };
+    if (fm) { var inner = detect(fm[2]), tag = (fm[1] || "").toLowerCase(), hinted = FENCE_LANG[tag] || tag;
+      if (hinted && (!inner || inner.lang !== hinted)) { var profile = LANGS[hinted] || null; inner = { lang: hinted, name: profile ? profile.name : hinted, ext: profile ? profile.ext : hinted, score: 9, picked: true }; }
       return inner; }
     var t = String(text || "").replace(/\r/g, ""), lines = t.split("\n").filter(function (l) { return l.trim(); });
     if (lines.length < 2 && t.length < 60 && !/[{};]\s*$/.test(t)) return null;
@@ -35,14 +35,14 @@
     /* data and config first: they are recognised by their whole shape, not by keywords */
     var body = lines.filter(function (l) { return !/^\s*(#|\/\/|--)/.test(l); }), share = function (re) { return body.length ? body.filter(function (l) { return re.test(l); }).length / body.length : 0; };
     function as(k) { return { lang: k, name: LANGS[k].name, ext: LANGS[k].ext, score: 9 }; }
-    var codey = /\b(function|const|let|var|def|class|import|#include|return)\b|=>/.test(t);
+    var codey = /\b(function|const|let|var|def|class|import|#include|return|public|private|protected|static|package|interface|enum|extends|implements|fun|val|object|suspend|override)\b|=>/.test(t);
     /* TOML: [sections] or [[arrays]] with key = value lines, or key = "quoted" lines only */
     if (!codey && body.length >= 1 && (/^\s*\[\[?[\w.\-" ]+\]\]?\s*$/m.test(t) && share(/^\s*\[\[?[\w.\-" ]+\]\]?\s*$|^\s*[\w.\-"]+\s*=\s*\S/) >= 0.8 || share(/^\s*[\w.-]+\s*=\s*(?:"[^"\n]*"|'[^'\n]*'|\d[\d._]*|true|false|\[)/) >= 0.8 && share(/^\s*[A-Z_][A-Z0-9_]*\s*=/) < 0.6)) return as("toml");
     if (/^\s*[\[{]/.test(t) && /[\]}],?\s*$/.test(t) && /["']?[\w$-]+["']?\s*:/.test(t) && !codey) return as("json");
     if (!/^#!/.test(t) && body.length >= 2 && share(/^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_.-]*\s*=\s*[^=]*$/) >= 0.75 && share(/^\s*(?:export\s+)?[A-Z_][A-Z0-9_]*\s*=/) >= 0.6 && !/\$\(|`|\bif \[|;\s*then\b|\bfi\b/.test(t) && !codey) return as("env");
     if (/^\s*(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|CREATE\s+(?:TABLE|INDEX|VIEW)|ALTER\s+TABLE|DROP\s+(?:TABLE|INDEX|VIEW)|WITH\s+\w+\s+AS)\b/im.test(t) && !codey && !/[`$]\{|\bdb\.|\bexecute\(/.test(t) && share(/^\s*(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|WITH|FROM|WHERE|SET|VALUES|JOIN|LEFT|RIGHT|INNER|ORDER|GROUP|HAVING|LIMIT|AND|OR|ON|\(|\)|[\w"`.]+\s+[\w()]+[, ]|\w+,?$|.*;\s*$)/i) >= 0.8) return as("sql");
     if (body.length >= 2 && !codey && !/[;{]\s*$/m.test(t) && share(/^\s*(?:-\s+)?["']?[\w .\/-]+["']?\s*:(?:\s|$)|^\s*-\s+\S|^\s*---\s*$/) >= 0.7 && !/^\s*(?:if|for|while|elif|else|try|except|with)\b.*:\s*$/m.test(t)) return as("yaml");
-    var s = { python: 0, javascript: 0, cpp: 0, c: 0, shell: 0 };
+    var s = { python: 0, javascript: 0, cpp: 0, c: 0, shell: 0, java: 0, kotlin: 0 };
     function add(k, re, w) { var m = t.match(re); if (m) s[k] += (w || 1) * Math.min(m.length, 4); }
     add("python", /^\s*def \w+\(.*\):\s*$/gm, 4); add("python", /^\s*(?:from \S+ )?import [\w., ]+$/gm, 3); add("python", /^\s*(?:if|for|while|elif|else|try|except|with|class)\b.*:\s*(?:#.*)?$/gm, 2); add("python", /\bself\.|\bprint\(|\blen\(|\bNone\b|\bTrue\b|\bFalse\b|^\s*#(?!include|!|define)/gm, 1);
     add("javascript", /\b(?:const|let|var)\s+[\w${}\[\], ]+\s*=/g, 3); add("javascript", /\bfunction\s*\w*\s*\(|=>\s*[{(]|\basync\s+(?:function|\()/g, 3); add("javascript", /\bawait\s|\bconsole\.\w+\(|\brequire\(|===|!==|`[^`]*\$\{/g, 2);
@@ -52,6 +52,10 @@
     add("shell", /^\s*(?:if|elif|while|until)\s+(?:\[\[?|test\b|!|\w+\s)[^\n]*;\s*then\s*$|^\s*then\s*$/gm, 5); add("shell", /^\s*for\s+\w+\s+in\b[^\n]*;\s*do\s*$|^\s*(?:fi|done|esac)\s*$/gm, 4);
     add("shell", /^#!.*\b(?:ba|z|da)?sh\b/gm, 6); add("shell", /^\s*(?:if \[|fi\b|done\b|esac\b|then\b|for \w+ in )|\$\{?\w+\}?|\becho\b/gm, 1);
     if (s.cpp > 0) s.c = Math.max(0, s.c - 3);
+    add("java", /^\s*package\s+[\w.]+\s*;|^\s*import\s+(?:static\s+)?[\w.*]+\s*;|^\s*(?:public\s+)?class\s+\w+|^\s*public\s+static\s+void\s+main\s*\(/gm, 5);
+    add("java", /\bSystem\.out\.|\bnew\s+[A-Z]\w*\s*\(|@Override|\bimplements\s+[A-Z]\w*/g, 3);
+    add("kotlin", /^\s*package\s+[\w.]+|^\s*import\s+[\w.*]+|^\s*(?:(?:data|sealed|enum|annotation)\s+)?class\s+\w+|^\s*(?:suspend\s+)?fun\s+\w+\s*\(/gm, 5);
+    add("kotlin", /\b(?:val|var)\s+\w+\s*[:=]|\bprintln\(|\bobject\s*[:{]|\bwhen\s*\(/g, 3);
     var best = Object.keys(s).sort(function (a, b) { return s[b] - s[a]; })[0];
     if (s[best] < 5 && !(best === "javascript" && s[best] >= 3 && /;\s*$/.test(t))) return null;
     return { lang: best, name: LANGS[best].name, ext: LANGS[best].ext, score: s[best] };
@@ -258,6 +262,7 @@
       fs.forEach(function (x) { x.source = "tool:" + t.tool; if (fenced && x.line > 0) x.line += 1; F.push(x); });
       trail.push(row);
     });
+    if (det.lang === "java" || det.lang === "kotlin" || !LANGS[det.lang]) trail.push({ id: "cc.language.generic", label: det.name + " compiler-backed checks", cmd: "", out: "", rc: null, result: "unknown", note: "language recognized; compiler and linter checks are not configured for this language yet" });
     var P = patterns(det.lang, String(text));
     if (det.lang === "json") trail.push({ id: "cc.json.parse", label: "The JSON parser (in the app) can read it", cmd: "", out: "", rc: null, note: "", result: P.some(function (p) { return /^tool:JSON/.test(p.source); }) ? "fail" : "pass" });
     /* a tool's finding on a line makes the pattern finding for the same line a duplicate only when they say the same thing */

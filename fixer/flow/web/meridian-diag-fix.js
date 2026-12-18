@@ -53,14 +53,14 @@
   var SMALL_LINES = 300;     /* a program this short goes to the model whole */
   var MAX_LINES = 300, MIN_LINES = 50, AROUND = 20, CALLEE_LINES = 60, BLOCK_MAX = 150, MAX_PROGRAM = 5000;
   var ERR_CHARS = 4000, ASK_MS = 300000;
-  var LABEL = { python: "Python", c: "C", cpp: "C++", javascript: "JavaScript", typescript: "TypeScript", bash: "Bash", go: "Go", rust: "Rust", lua: "Lua", ruby: "Ruby" };
+  var LABEL = { python: "Python", c: "C", cpp: "C++", javascript: "JavaScript", typescript: "TypeScript", bash: "Bash", go: "Go", rust: "Rust", lua: "Lua", ruby: "Ruby", java: "Java", kotlin: "Kotlin" };
   var KEYWORDS = /^(if|for|while|switch|return|sizeof|catch|function|elif|print|printf|puts|len|range|int|str|float|list|dict|set|tuple|new|typeof|match|defer|go|fn|func|def|end|then|do|and|or|not|in|is|let|const|var|local|require|include|static_cast|reinterpret_cast|const_cast|dynamic_cast)$/;
 
   /* ---------- where the error points: [{ file, line }] in the order the error names them ---------- */
   var LOC = [
     /File "([^"]+)", line (\d+)/g,                     /* Python traceback and SyntaxError */
     /-->\s*([^\s:]+):(\d+):\d+/g,                      /* rustc */
-    /(?:^|[\s(])((?:\.{0,2}\/)?[\w.\/-]+\.(?:c|h|cc|cpp|cxx|hpp|go|rs|js|mjs|cjs|ts|lua|rb|py|sh)):(\d+)(?::\d+)?/gm,   /* gcc/clang/go/node/tsc/lua/ruby */
+    /(?:^|[\s(])((?:\.{0,2}\/)?[\w.\/-]+\.[A-Za-z0-9_+-]+):(\d+)(?::\d+)?/gm,   /* gcc/clang/go/node/tsc/lua/ruby */
     /([\w.\/-]+\.(?:ts|tsx))\((\d+),\d+\)/g,           /* tsc --pretty false */
     /([\w.\/-]+\.(?:sh|bash)): line (\d+)/g            /* bash */
   ];
