@@ -244,6 +244,10 @@ final class GameWatch {
         WorkService.put(s, "gaming", "watch-" + System.currentTimeMillis(), "done", "watch", "Battery guard: " + t + " °C, screen capped at 60 Hz", 0, "", 0);
     }
 
+    /** the owner's "resume now" from Core's question (WorkService.gateAnswer): the models leave their game cores if they
+     *  were moved, the same step as below */
+    void resumeModels() { resumeModels(false); }
+
     /** the models continue on their own cores (the owner's "resume now", or the game left) */
     private boolean resumeModels(boolean requested) {
         if (requested || modelsMoved) {

@@ -111,7 +111,7 @@ public final class NcBridge {
     }
 
     /** Release Activity-owned callbacks and sockets before the shared shell destroys its WebView. */
-    void close() {
+    public void close() {
         if (closed) return;
         closed = true;
         synchronized (live) {

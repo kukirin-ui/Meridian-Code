@@ -11,6 +11,7 @@ import org.json.JSONObject;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import meridian.core.work.IdleCallback;
 import meridian.hardware.system.PhoneRead;
 import meridian.hardware.system.PhoneTlm;
 

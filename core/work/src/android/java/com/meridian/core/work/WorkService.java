@@ -31,6 +31,7 @@ import meridian.kernel.tasks.Tasks;
 
 import meridian.bus.ports.PortRules;
 import meridian.core.settings.Suite;
+import meridian.core.work.TermuxCancellation;
 import meridian.core.work.TermuxStream;
 import meridian.core.work.WorkJob;
 import meridian.core.work.WorkRecord;

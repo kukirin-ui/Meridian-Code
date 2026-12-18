@@ -34,6 +34,13 @@ final class NcNet {
         boolean truncated;
     }
 
+    /** a model server on this phone: an http link to loopback (the bridge's checks before a model call) */
+    static boolean isLocal(String u) {
+        if (u == null) return false;
+        try { URL url = java.net.URI.create(u).toURL(); return "http".equalsIgnoreCase(url.getProtocol()) && isLocal(url); }
+        catch (Exception e) { return false; }
+    }
+
     static boolean isLocal(URL url) {
         String host = url.getHost();
         return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)
