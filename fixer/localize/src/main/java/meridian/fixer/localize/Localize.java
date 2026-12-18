@@ -128,7 +128,7 @@ public final class Localize {
     private static final Pattern LIT_NL = Js.re("\\\\n$"), LIT_TAB = Js.re("\\\\t");
     static List<String> changedIds(String line, String lang, String want, String got) {
         Fmt f = fmtOf(line, lang);
-        List<String> all = new ArrayList<>(); for (String x : Program.idsIn(Program.mask(line, lang))) if (!Program.PRINT.matcher(x).find()) all.add(x);
+        List<String> all = new ArrayList<>(); for (String x : Program.idsIn(Program.mask(line, lang), lang)) if (!Program.PRINT.matcher(x).find()) all.add(x);
         if (f.exprs.isEmpty()) return all;
         StringBuilder src = new StringBuilder("^");
         for (int i = 0; i < f.pieces.size(); i++) { if (i > 0) src.append("(.*?)"); src.append(Program.esc(Js.replace(LIT_TAB, Js.replace(LIT_NL, f.pieces.get(i), "", false), "\t", true))); }
@@ -156,15 +156,15 @@ public final class Localize {
             for (int u = q.line - 2; u >= sc.a - 1 && u >= 0; u--) {
                 String tu = q.F.L.get(u); if (Program.blank(tu)) continue;
                 int iu = Program.indentOf(tu).length(); boolean branch = BRANCH.matcher(tu).find();
-                if (iu < ind) { ind = iu; if (branch) queue.add(new Q(q.F, u + 1, Program.idsIn(Program.mask(tu, lang)), q.w * 0.85, q.d + 1)); }
-                else if (branch && iu == ind && guardExits(q.F.L, u)) queue.add(new Q(q.F, u + 1, Program.idsIn(Program.mask(tu, lang)), q.w * 0.8, q.d + 1));
+                if (iu < ind) { ind = iu; if (branch) queue.add(new Q(q.F, u + 1, Program.idsIn(Program.mask(tu, lang), lang), q.w * 0.85, q.d + 1)); }
+                else if (branch && iu == ind && guardExits(q.F.L, u)) queue.add(new Q(q.F, u + 1, Program.idsIn(Program.mask(tu, lang), lang), q.w * 0.8, q.d + 1));
             }
             for (String id : q.ids) {
                 Pattern re = assignRe(id); boolean local = false;
-                for (int i = sc.a - 1; i < sc.b; i++) if (i != q.line - 1 && re.matcher(q.F.L.get(i)).find()) { local = true; queue.add(new Q(q.F, i + 1, Program.idsIn(Program.mask(q.F.L.get(i), lang)), q.w * 0.85, q.d + 1)); }
+                for (int i = sc.a - 1; i < sc.b; i++) if (i != q.line - 1 && re.matcher(q.F.L.get(i)).find()) { local = true; queue.add(new Q(q.F, i + 1, Program.idsIn(Program.mask(q.F.L.get(i), lang), lang), q.w * 0.85, q.d + 1)); }
                 if (!local || isGlobal(prog, id, lang)) for (File G : prog) for (int j = 0; j < G.L.size(); j++) {
                     String tj = G.L.get(j);
-                    if ((G != q.F || j < sc.a - 1 || j >= sc.b) && re.matcher(tj).find()) queue.add(new Q(G, j + 1, Program.idsIn(Program.mask(tj, lang)), q.w * 0.6, q.d + 1));
+                    if ((G != q.F || j < sc.a - 1 || j >= sc.b) && re.matcher(tj).find()) queue.add(new Q(G, j + 1, Program.idsIn(Program.mask(tj, lang), lang), q.w * 0.6, q.d + 1));
                 }
             }
             for (String name : callsIn(Program.mask(t, lang), lang)) {
@@ -173,7 +173,7 @@ public final class Localize {
                 for (int i = fn.a; i <= fn.b; i++) {
                     String tl = HF.L.get(i - 1);
                     if (!Program.blank(tl)) addW(map, HF.path, i, q.w * 0.35);
-                    if (RETURN_HEAD.matcher(tl).find()) queue.add(new Q(HF, i, Program.idsIn(Program.mask(Js.replace(RETURN_HEAD, tl, "", false), lang)), q.w * 0.75, q.d + 1));
+                    if (RETURN_HEAD.matcher(tl).find()) queue.add(new Q(HF, i, Program.idsIn(Program.mask(Js.replace(RETURN_HEAD, tl, "", false), lang), lang), q.w * 0.75, q.d + 1));
                 }
                 callees(HF, fn, prog, lang, q.w * 0.25, map, 2);
             }
@@ -204,7 +204,7 @@ public final class Localize {
     private static final Pattern CALLS_SH = Js.re("(?:^|[;&|(]\\s*|\\$\\(\\s*|\\bthen\\s+|\\bdo\\s+|\\bif\\s+|!\\s+)([A-Za-z_][\\w-]*)"), CALLS = Js.re("\\b([A-Za-z_]\\w*)\\s*\\(");
     public static List<String> callsIn(String t, String lang) {
         List<String> out = new ArrayList<>(); Matcher m = ("bash".equals(lang) ? CALLS_SH : CALLS).matcher(t);
-        while (m.find()) if (!Program.KEYWORDS.contains(m.group(1)) && !out.contains(m.group(1))) out.add(m.group(1));
+        while (m.find()) if (!Program.keyword(m.group(1), lang) && !out.contains(m.group(1))) out.add(m.group(1));
         return out;
     }
     public static Pattern assignRe(String id) {
