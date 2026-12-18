@@ -13,20 +13,20 @@ MeridianPage.provide("search.embedding", function () { return window.MeridianEmb
     var p = W.MeridianBus && MeridianBus.model ? MeridianBus.model("search") : 0;
     return p > 0 ? "http://127.0.0.1:" + p : "";
   }
-  function apply() {
-    var K = W.MeridianKnowledge;
-    if (!K || !K.setRemoteVectorSearch) return;
-    if (!enabled || !state.ready) { K.setRemoteVectorSearch(null); return; }
-    K.setRemoteVectorSearch(function (query, opt) {
-      var signal = opt && opt.signal;
-      var q = String(query || "").slice(0, 2000), kind = opt && (opt.kind === "fix" || opt.kind === "skill") ? opt.kind : "all", hit = cacheGet(q, kind);
-      if (hit) return Promise.resolve(hit);
-      var base = searchBase();
-      if (!base) return Promise.reject(new Error("the port table has no search index"));
-      return W.fetch(base + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, limit: 10, kind: kind === "all" ? undefined : kind }), signal: signal })
-        .then(function (r) { if (!r.ok) throw new Error("semantic search HTTP " + r.status); return r.json(); })
-        .then(function (d) { var res = Array.isArray(d.results) ? d.results : []; cacheSet(q, res, kind); return res; });
-    });
+  /* Search is exposed through MeridianPage's capability; the lower library never needs this station's global. */
+  function apply() { return !!(enabled && state.ready); }
+  function search(query, opt) {
+    opt = opt || {};
+    if (!enabled || !state.ready) return Promise.resolve([]);
+    var signal = opt.signal;
+    var q = String(query || "").slice(0, 2000), kind = opt.kind === "fix" || opt.kind === "skill" ? opt.kind : "all";
+    var hit = cacheGet(q, kind);
+    if (hit) return Promise.resolve(hit);
+    var base = searchBase();
+    if (!base) return Promise.reject(new Error("the port table has no search index"));
+    return W.fetch(base + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, limit: 10, kind: kind === "all" ? undefined : kind }), signal: signal })
+      .then(function (r) { if (!r.ok) throw new Error("semantic search HTTP " + r.status); return r.json(); })
+      .then(function (d) { var res = Array.isArray(d.results) ? d.results : []; cacheSet(q, res, kind); return res; });
   }
   function refresh() {
     var base = searchBase();
@@ -35,7 +35,7 @@ MeridianPage.provide("search.embedding", function () { return window.MeridianEmb
       .then(function (d) { state.ready = !!d.ready; state.index = !!d.index; state.embedding = !!d.embedding; state.dim = Number(d.dim) || 0; state.count = Number(d.count) || 0; state.pack = d.pack || ""; var bd = d.build || {}; state.rebuilding = !!d.rebuilding; state.build = bd; state.reason = state.ready ? "Ready" : bd.problem ? bd.problem + " Fix it in Core › Boot › Search index." : d.rebuilding ? "Index being built again for " + (d.embedding_model || "the new model") + (bd.total ? ": " + bd.done + " / " + bd.total + " cards" : "") + " (keyword search meanwhile)" : !state.index ? "Index missing" : !state.embedding ? "Embedding server offline" : "Not ready"; apply(); return state; })
       .catch(function () { state.ready = false; state.index = false; state.embedding = false; state.reason = "Search services offline"; apply(); return state; });
   }
-  W.MeridianEmbeddingSearch = { enabled: function () { return enabled; }, setEnabled: setEnabled, state: function () { return Object.assign({}, state); }, refresh: refresh, apply: apply };
+  W.MeridianEmbeddingSearch = { enabled: function () { return enabled; }, setEnabled: setEnabled, state: function () { return Object.assign({}, state); }, refresh: refresh, apply: apply, search: search };
   // probe the local proxy only once it has answered before (Models › Refresh/Start marks it): a phone without the
   // search services gets no request every 30 s and no refused-connection errors in the console
   var SEEN = "meridian-search-proxy-seen-v1";
@@ -44,6 +44,6 @@ MeridianPage.provide("search.embedding", function () { return window.MeridianEmb
   refresh = function () { return refresh0().then(function (v) { if (v.ready || v.index || v.embedding) { try { W.localStorage.setItem(SEEN, "1"); } catch (e) {} } return v; }); };
   W.MeridianEmbeddingSearch.refresh = refresh;
   function boot() { apply(); if (seen()) refresh(); }
-  if (W.MeridianKnowledge) boot(); else W.addEventListener("load", boot);
+  boot();
   W.setInterval(function () { if (enabled && seen()) refresh(); }, 30000);
 })(window);
