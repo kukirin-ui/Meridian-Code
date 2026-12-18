@@ -107,7 +107,7 @@ ok(any(t.startswith(PREFIXES[2]) for t in SEEN), "EmbeddingGemma's cards were wr
 SEEN.clear(); code_, res = search("gamma delta")
 ok(code_ == 200 and res["results"] and res["results"][0]["id"] == "c1" and SEEN[0].startswith(PREFIXES[1]), "searches work again, the question written EmbeddingGemma's way", [res, SEEN[:1]])
 log = (home / ".meridian" / "index-build.log").read_text() if (home / ".meridian" / "index-build.log").exists() else ""
-ok("DONE 3 cards" in log, "the background build wrote its log", log[-300:])
+ok("DONE 4 cards" in log, "the background build wrote its log", log[-300:])
 
 # the build fails (the embedding port answers 500): the server reads its own log and names the fix; Boot's fix runs it
 MODEL.update(name="/data/models/other-embed.gguf", dim=8, broken=True)
