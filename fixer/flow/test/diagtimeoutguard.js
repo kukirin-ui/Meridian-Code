@@ -24,7 +24,7 @@ function findExecutable(name) {
 for (const x of ["date", "head", "sh"]) fs.symlinkSync(findExecutable(x), path.join(bin, x));
 const script = D.probeScript(s, [{ id: "t.hang", cmd: `touch '${marker}'; sleep 10` }], { bare: true });
 const f = path.join(dir, "probe.sh"); fs.writeFileSync(f, script);
-const run = cp.spawnSync("/bin/sh", [f], { encoding: "utf8", env: { PATH: bin } });
+const run = cp.spawnSync(path.join(bin, "sh"), [f], { encoding: "utf8", env: { PATH: bin } });
 const pr = D.parseProbe(run.stdout || "");
 D.applyEvidence(s, pr);
 ok(run.status === 0, "fallback probe shell exits cleanly", String(run.stderr || "").slice(0, 100));
