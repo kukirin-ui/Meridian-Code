@@ -66,7 +66,7 @@ def load_cards():
     # Index the same generated tree manifest and Markdown bodies that ICM loads.
     repo = Path(os.environ.get("MERIDIAN_REPO", "")).expanduser()
     manifest = repo / "library/tree-link/web/skill-trees.js"
-    for candidate in (ROOT.parents[4], ROOT.parents[5], ROOT.parents[6]):
+    for candidate in list(ROOT.parents)[4:7]:
         if not manifest.is_file() and (candidate / "library/tree-link/web/skill-trees.js").is_file():
             repo, manifest = candidate, candidate / "library/tree-link/web/skill-trees.js"
     workspace = repo / "library/tree-link/web/skills-workspace"
