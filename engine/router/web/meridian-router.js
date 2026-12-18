@@ -223,11 +223,12 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
     used.forEach(function (u) { if ((u.src === "skill" || u.src === "recipe" || u.src === "learned") && !s[u.id]) { s[u.id] = { v: u.version, src: u.src }; dirty = true; } });
     if (dirty) saveSeen(s);
   }
+  function knowledgePack() { try { return typeof MeridianPage !== "undefined" && MeridianPage.need ? MeridianPage.need("knowledge.pack") || null : null; } catch (e) { return null; } }
   function learnedById(id) { try { return (W.MeridianLearn ? W.MeridianLearn.all() : []).filter(function (c) { return c.id === id; })[0] || null; } catch (e) { return null; } }
   function learnedText(c) { return String(c.intent || "") + "\n" + String(c.method || ""); }
   /* the current version of a card, "" when it no longer exists */
   function versionNow(id, src) {
-    if (src === "recipe") { var K = W.MeridianKnowledge, c = K && K.card ? K.card(id) : null; return Promise.resolve(c ? fnv(c.body) : ""); }
+    if (src === "recipe") { var K = knowledgePack(), c = K && K.card ? K.card(id) : null; return Promise.resolve(c ? fnv(c.body) : ""); }
     if (src === "learned") { var l = learnedById(id); return Promise.resolve(l ? fnv(learnedText(l)) : ""); }
     return loadBody(id).then(function (b) { return b ? fnv(b) : ""; });
   }
@@ -312,7 +313,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   }
   /* recipes from the pack (meridian-knowledge.js) with its own forModel thresholds: a wrong recipe misleads more than none */
   function recipesFor(q, kinds, k) {
-    var K = W.MeridianKnowledge; if (!K || !K.search) return [];
+    var K = knowledgePack(); if (!K || !K.search) return [];
     var hits = []; try { hits = K.search(q, { kinds: kinds, k: k, minScore: 14, minCover: 0.55 }) || []; } catch (e) { hits = []; }
     return hits.map(function (h) {
       var c = h.card;
@@ -330,7 +331,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   /* Semantic hits are advisory candidates only: resolve IDs against the live tree index,
      then let the existing body loader, thresholds and token budget decide what can enter context. */
   function semanticSkillHits(query, ix, only, limit) {
-    var K = W.MeridianKnowledge;
+    var K = knowledgePack();
     if (!K || typeof K.semanticSearch !== "function") return Promise.resolve([]);
     return withTimeout(K.semanticSearch(query, { limit: 10 }), 1550, []).then(function (hits) {
       return (hits || []).map(function (h) {
