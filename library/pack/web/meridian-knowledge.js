@@ -428,4 +428,5 @@
   W.MeridianKnowledge = { reindex: reindex, pack: function () { look(true); return { version: D.version, cards: D.cards.length, fromCore: packV !== null }; }, search: search, forModel: forModel, forModelAsync: forModelAsync, setVectors: setVectors, setRemoteVectorSearch: setRemoteVectorSearch, semanticSearch: semanticSearch, vectorSearch: vectorSearch, encodeVectors: encodeVectors, decodeVectors: decodeVectors, agent: agent, turn: turn, prefixFor: prefixFor, sizeFor: sizeFor, family: FAMILY, familyOf: famOf, compact: compact, card: card, isTask: isTask, stats: stats, label: label, route: route,
     commands: commands, browse: browse, close: close, isOpen: function () { return !!UI; }, helpers: HELPERS, app: APP,
     setApp: function (a) { APP = a || ""; W.MeridianKnowledge.app = APP; W.MeridianKnowledge.prefixSmall = prefixFor(APP); }, version: D.version, prefixApex: D.prefixApex, prefixSmall: prefixFor(APP) };
+  if (typeof MeridianPage !== "undefined" && MeridianPage.provide) MeridianPage.provide("knowledge.pack", function () { return W.MeridianKnowledge; });
 })();
