@@ -75,7 +75,7 @@ function meshAdapterSet(m) {
   const rank = function (a) { return a.slot === pin ? 3e15 : a.slot === "chat" ? 2e15 : (rec[a.slot] || 0); };
   return all.slice().sort(function (a, b) { return rank(b) - rank(a); }).slice(0, ADAPTER_MAX).sort(function (a, b) { return a.file < b.file ? -1 : 1; });
 }
-function xclipse() { return /xclipse/i.test(gpuName()); }
+function xclipse() { const readGpuName = MeridianPage.need("hardware.gpuName"); return /xclipse/i.test(typeof readGpuName === "function" ? readGpuName() : ""); }
 /* 3.0.00 SME2: llama.cpp reads GGML_KLEIDIAI_SME as a thread cap (unset = auto-detect, 0 = off, N = at most N threads).
    The old switch wrote 1, which held SME2 to one thread: Auto leaves it unset (and drops a stale 1 from Drivers' env). */
 function smeMode(v) { v = String(v == null ? "" : v); return v === "off" ? "off" : /^[1-8]$/.test(v) ? v : "auto"; }
@@ -155,7 +155,7 @@ function meshTs(tu) {
 }
 function tuneMigrate(t) {
   if (!t || t.v37) return t;
-  if (t.cpumask && !t.cores) t.cores = maskCores(t.cpumask);
+  if (t.cpumask && !t.cores) { const convertMask = MeridianPage.need("hardware.cpuMask"); if (typeof convertMask === "function") t.cores = convertMask(t.cpumask); }
   if (t.ropes && !/^[24]$/.test(String(t.ropes))) delete t.ropes;
   ADV_GONE.forEach(function (k) { delete t[k]; });
   t.v37 = 1; return t;
