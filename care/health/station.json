@@ -10,7 +10,8 @@
   "care/pulse",
   "kernel/health",
   "kernel/json",
-  "bus/ports"
+  "bus/ports",
+  "core/board"
  ],
  "runs": "on-demand",
  "every_min": 0,

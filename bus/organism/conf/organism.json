@@ -140,7 +140,8 @@
     "care/pulse",
     "kernel/health",
     "kernel/json",
-    "bus/ports"
+    "bus/ports",
+    "core/board"
    ],
    "category": "power",
    "probe": ""
@@ -168,7 +169,8 @@
     "care/survival",
     "library/learn-export",
     "care/health",
-    "update/setup"
+    "update/setup",
+    "core/board"
    ],
    "category": "power",
    "probe": ""
@@ -311,6 +313,26 @@
    "depends": [],
    "category": "board",
    "probe": ""
+  },
+  {
+   "id": "core/journal",
+   "name": "Journal",
+   "kind": "store",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "Everything that happened, in one place: each change of a fact on the Board and each job's outcome, with the build it happened in; a repeat of the same thing within minutes is one line with a count. The Flight recorder and Pulse are its views.",
+   "depends": [
+    "kernel/db",
+    "kernel/json",
+    "core/secrets",
+    "bus/ports",
+    "core/board"
+   ],
+   "category": "board",
+   "probe": "com.meridian.core.journal.JournalProbe"
   },
   {
    "id": "core/ledger",
@@ -1382,7 +1404,9 @@
     "hardware/battery",
     "library/learn-export",
     "update/setup",
-    "fixer/checks"
+    "fixer/checks",
+    "core/board",
+    "core/journal"
    ],
    "category": "case",
    "probe": ""
@@ -2917,6 +2941,10 @@
    "bus/ports"
   ],
   [
+   "care/health",
+   "core/board"
+  ],
+  [
    "care/maintenance",
    "kernel/care"
   ],
@@ -2967,6 +2995,10 @@
   [
    "care/maintenance",
    "update/setup"
+  ],
+  [
+   "care/maintenance",
+   "core/board"
   ],
   [
    "care/pulse",
@@ -3051,6 +3083,26 @@
   [
    "core/constitution",
    "kernel/db"
+  ],
+  [
+   "core/journal",
+   "kernel/db"
+  ],
+  [
+   "core/journal",
+   "kernel/json"
+  ],
+  [
+   "core/journal",
+   "core/secrets"
+  ],
+  [
+   "core/journal",
+   "bus/ports"
+  ],
+  [
+   "core/journal",
+   "core/board"
   ],
   [
    "core/ledger",
@@ -3715,6 +3767,14 @@
   [
    "front/core",
    "fixer/checks"
+  ],
+  [
+   "front/core",
+   "core/board"
+  ],
+  [
+   "front/core",
+   "core/journal"
   ],
   [
    "front/gaming",

@@ -111,6 +111,8 @@ public final class SelfCheck {
         public List<String[]> inventory = List.of();
         /** Android lets Core show notifications (Android 13+: the permission; before: the app's notification switch) */
         public boolean notifications = true;
+        /** the Board (core/board): every station's facts as its probe last saw them */
+        public List<meridian.core.board.Fact> board = List.of();
     }
 
     /* ---------------------------------------------------------------- what is wrong now */
@@ -237,7 +239,28 @@ public final class SelfCheck {
         /* the pulse, with its real repair; a repair already listed is not said twice */
         Set<String> said = new HashSet<>();
         for (Finding x : out) said.add(x.id);
+        out.addAll(boardFindings(f.board, said));
         for (Node node : f.pulse) out.addAll(beatFindings(node, said));
+        return out;
+    }
+
+    /** stations whose state Health already reads from the same source itself (setup's inventory and Termux's apps); the
+     *  Board's facts of these are not said a second time. Each moves off this list when Health reads only the Board. */
+    public static final Set<String> READ_HERE = Set.of("update/setup");
+
+    /** the Board's facts that need a look: a problem, or something only the owner can do. One finding each; a repair
+     *  already listed (or a station Health reads itself) is not said twice. Only the owner's turn is level 2. */
+    public static List<Finding> boardFindings(List<meridian.core.board.Fact> board, Set<String> said) {
+        List<Finding> out = new ArrayList<>();
+        if (board == null) return out;
+        for (meridian.core.board.Fact x : board) {
+            if (READ_HERE.contains(x.owner) || !(x.needsYou || x.state.problem())) continue;
+            if (!x.repair.isEmpty() && said.contains(x.repair)) continue;
+            String fix = x.repair.isEmpty() ? null : FIX_TEXT.get(x.repair);
+            String why = x.evidence.isEmpty() ? "" : "Seen: " + x.evidence + ".";
+            out.add(new Finding("board:" + x.id, x.needsYou || x.state == meridian.core.board.Fact.State.FAILED ? 2 : 1, x.words, why, fix, false,
+                fix == null ? (x.needsYou ? "Only you can do this" : "Ask Aurora about " + x.owner) : null));
+        }
         return out;
     }
 

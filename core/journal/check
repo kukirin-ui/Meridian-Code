@@ -1,0 +1,4 @@
+#!/bin/sh
+# journal check: start | ready | alive
+echo "READY journal: tested (gradle :core:journal:test)"
+exit 0

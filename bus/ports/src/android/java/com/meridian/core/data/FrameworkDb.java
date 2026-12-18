@@ -11,10 +11,10 @@ import java.util.concurrent.Callable;
 
 import meridian.kernel.db.Db;
 
-/** kernel/db's Db on the framework's SQLite (Core's port database, family-data.db). */
-final class FrameworkDb implements Db {
+/** kernel/db's Db on the framework's SQLite (Core's port database, family-data.db; the Journal, core/journal). */
+public final class FrameworkDb implements Db {
     private final SQLiteDatabase d;
-    FrameworkDb(SQLiteDatabase d) { this.d = d; }
+    public FrameworkDb(SQLiteDatabase d) { this.d = d; }
 
     @Override public void exec(String sql, Object... args) { if (args.length == 0) d.execSQL(sql); else d.execSQL(sql, args); }
 
