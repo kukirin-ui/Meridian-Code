@@ -262,7 +262,7 @@
       fs.forEach(function (x) { x.source = "tool:" + t.tool; if (fenced && x.line > 0) x.line += 1; F.push(x); });
       trail.push(row);
     });
-    if (det.lang === "java" || det.lang === "kotlin" || !LANGS[det.lang]) trail.push({ id: "cc.language.generic", label: det.name + " compiler-backed checks", cmd: "", out: "", rc: null, result: "unknown", note: "language recognized, but no language-specific compiler or linter adapter is configured yet" });
+    if (det.lang === "java" || det.lang === "kotlin" || !LANGS[det.lang]) trail.push({ id: "cc.language.generic", label: det.name + " compiler-backed checks", cmd: "", out: "", rc: null, result: "unknown", note: "language recognized; compiler and linter checks are not configured for this language yet" });
     var P = patterns(det.lang, String(text));
     if (det.lang === "json") trail.push({ id: "cc.json.parse", label: "The JSON parser (in the app) can read it", cmd: "", out: "", rc: null, note: "", result: P.some(function (p) { return /^tool:JSON/.test(p.source); }) ? "fail" : "pass" });
     /* a tool's finding on a line makes the pattern finding for the same line a duplicate only when they say the same thing */
