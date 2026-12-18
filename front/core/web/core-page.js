@@ -155,7 +155,7 @@
     return "BAT " + Math.round(Number(info.battery) / 10) + "°";
   }
   function deg(v) { return v == null || v <= -999 ? "—" : Number(v).toFixed(1) + " °C"; }
-  function memPct(r) { return r && r.memTotal ? (r.memTotal - (r.memAvail || 0)) / r.memTotal * 100 : null; }
+  function memPct(r) { return r && r.memUsedPct != null && isFinite(Number(r.memUsedPct)) ? Number(r.memUsedPct) : null; }
   /* the clock rows of a reading: one current MHz per CPU cluster (C|path|cpus|cur|max|hw|min|capacity) */
   function clusters(r) {
     var out = []; String(r && r.clk || "").split("\n").forEach(function (l) { var f = l.split("|"); if (f[0] === "C" && f.length >= 5) out.push({ cpus: f[2], cur: Math.round((Number(f[3]) || 0) / 1000), max: Math.round((Number(f[5] || f[4]) || 0) / 1000) }); });
@@ -308,7 +308,7 @@
     h += box("CPU", '<div class="u-big" data-live="cpu">' + esc(deg(r && r.cpu)) + "</div>" + kv([["Cores", c.cores ? c.cores + (cl ? " · " + cl : "") : ""]]) + graph("cpu"), "temperature");
     h += box("GPU", '<div class="u-big" data-live="gpu">' + esc(deg(r && r.gpu)) + "</div>" + kv([["GPU", c.gpu || ""], ["Vulkan", c.vulkan || ""]]) + graph("gpu"), "temperature");
     var mp = memPct(r);
-    h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used</small></div>" + bar(mp, "mem") + kv([["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""]]) + graph("mem"), "");
+    h += box("Memory", '<div class="u-big"><span data-live="mem">' + (mp == null ? "—" : mp.toFixed(0)) + "</span><small>% used" + (r && r.ramPlusEnabled ? " · with virtual RAM" : "") + "</small></div>" + bar(mp, "mem") + kv([["Physical used", r && r.physicalUsedPct != null ? Number(r.physicalUsedPct).toFixed(1) + " %" : ""], ["RAM", c.ramMb ? Math.round(c.ramMb / 1024) + " GB" : ""]]) + graph("mem"), "");
     var dk = r && r.disk, du = dk && dk.dataTotal ? (dk.dataTotal - dk.dataFree) / dk.dataTotal * 100 : null;
     h += box("Storage", '<div class="u-big">' + (du == null ? "—" : du.toFixed(0)) + "<small>% used</small></div>" + bar(du) + kv([["Type", c.storage || ""], ["/data free", dk && dk.dataFree ? (dk.dataFree / 1048576).toFixed(1) + " GB" : ""]]), "");
     h += box("Health", '<div><span class="u-dot ' + (hs.needYou ? "bad" : "ok") + '"></span> ' + esc(hs.summary || (healthStatePending ? "Checking health…" : healthStateError || "Checking health…")) + "</div>"
@@ -409,7 +409,7 @@
       + '<div class="u-legend"><span><i style="background:var(--u-a)"></i>CPU</span><span><i style="background:var(--u-b)"></i>GPU</span><span><i style="background:var(--u-warn)"></i>Battery</span></div>', "°C");
     h += box("CPU clocks", kv(cl.map(function (c, i) { return ["cpus " + c.cpus, c.cur + " / " + c.max + " MHz", "c" + i]; })) + graph("clk", true), "MHz");
     var mp = memPct(r);
-    h += box("Memory", kv([["Used", mp == null ? "" : mp.toFixed(1) + " %", "mem"], ["Available", r.memAvail ? Math.round(r.memAvail / 1024) + " MB" : ""], ["Swap free", r.swapTotal ? Math.round(r.swapFree / 1024) + " / " + Math.round(r.swapTotal / 1024) + " MB" : ""]]) + bar(mp, "mem") + graph("mem", true), "%");
+    h += box("Memory", kv([["Used" + (r.ramPlusEnabled ? " · with virtual RAM" : ""), mp == null ? "" : mp.toFixed(1) + " %", "mem"], ["Physical used", r.physicalUsedPct == null ? "" : Number(r.physicalUsedPct).toFixed(1) + " %"], ["Available", r.memAvail ? Math.round(r.memAvail / 1024) + " MB" : ""], ["Swap free", r.swapTotal ? Math.round(r.swapFree / 1024) + " / " + Math.round(r.swapTotal / 1024) + " MB" : ""]]) + bar(mp, "mem") + graph("mem", true), "%");
     if (r.gpuBusy != null) h += box("GPU load", kv([["Busy", r.gpuBusy + " %", "busy"]]) + graph("busy", true), "%");
     return h;
   }

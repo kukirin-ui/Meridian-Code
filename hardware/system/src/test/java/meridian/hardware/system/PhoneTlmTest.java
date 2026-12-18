@@ -37,9 +37,21 @@ public final class PhoneTlmTest {
             && j.contains("\"gpuBusy\":37.0") && !j.contains("\"props\"") && !j.contains("\"features\""));
     }
     @Test public void samsungRamPlusSettingIsReadOnceByThePhoneTelemetryOwner() {
-        assertTrue(PhoneTlm.json(OUT + "RAMPLUS\n8\n", 1).contains("\"ramPlusMB\":8192"));
+        String enabled = PhoneTlm.json(OUT + "RAMPLUS\n8\n", 1);
+        assertTrue(enabled.contains("\"ramPlusMB\":8192"));
+        assertTrue(enabled.contains("\"ramPlusEnabled\":true"));
+        assertTrue(enabled.contains("\"memUsedPct\":"));
+        String disabled = PhoneTlm.json(OUT + "RAMPLUS\n0\n", 1);
+        assertTrue(disabled.contains("\"ramPlusEnabled\":false"));
+        assertTrue(disabled.contains("\"memUsedPct\":"));
         assertTrue(PhoneTlm.json(OUT + "RAMPLUS\n0\n", 1).contains("\"ramPlusMB\":0"));
         assertTrue(PhoneTlm.ramPlusMb(OUT + "RAMPLUS\nunknown\n") == -1);
+    }
+    @Test public void oneMemoryCalculationFeedsPhysicalAndVirtualPercentages() {
+        assertEquals(10.0, PhoneTlm.memoryPercent(100, 1000, 900, 1000, 0), 0.0001);
+        assertEquals(50.0, PhoneTlm.memoryPercent(100, 1000, 900, 1000, 1024), 0.0001);
+        assertEquals(10.0, PhoneTlm.memoryPercent(100, 1000, 900, 1000, -1), 0.0001);
+        assertEquals(10.0, PhoneTlm.memoryPercent(100, 1000, 0, 0, 8192), 0.0001);
     }
     @Test public void batteryServiceOnlyWhenTheThermalServiceHasNone() {
         String j = PhoneTlm.json("BATT\n  level: 50\n  temperature: 287\n", 1);

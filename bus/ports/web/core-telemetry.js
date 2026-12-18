@@ -11,7 +11,7 @@
                                           30 s so the next call is fresh (null without Core)
      MeridianTelemetry.next(fn)           fn(reading) with the first reading Core makes after this call (fn(null) after 8 s without one)
    The fields: { at, zones:[{n,t,type}], cpu, gpu, battery, status, memTotal, memAvail, swapTotal, swapFree, batt:{level,status,
-   health}, net, load1, stat:{total,idle}, clk, gpuBusy, disk:{dataTotal,dataFree,sharedTotal,sharedFree} } (hardware/system PhoneTlm.java writes them; memory in kB, temperatures in °C, cpu is a temperature).
+   health}, net, load1, stat:{total,idle}, clk, gpuBusy, disk:{dataTotal,dataFree,sharedTotal,sharedFree}, ramPlusMB, physicalAvailPct, availPct, physicalUsedPct, memUsedPct, ramPlusEnabled } (hardware/system PhoneTlm.java writes them; memory in kB, temperatures in °C, cpu is a temperature).
    cpuPct (0–100, from stat) and rx/tx (bytes per second, from net) are added here once two readings exist. They are not sensors.
    What does not change (the device's names, the chip, the CPU's features) is not a reading: it is MeridianPlatform's (prm.platform). */
 (function () {
