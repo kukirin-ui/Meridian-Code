@@ -201,6 +201,10 @@ public class CarriedTest {
         assertEquals("Daily learning failed: disk full.", g.title);
         assertTrue("no repair: Aurora answers", g.fix == null && g.where.contains("Aurora"));
         assertEquals("OK says nothing", 0, SelfCheck.beatFindings(new SelfCheck.Node("a", "A", Pulse.State.OK, null, "", ""), new HashSet<>()).size());
+        assertEquals("a beat that ended well says nothing, whatever its note", null, SelfCheck.beatSay(Pulse.State.OK, "1 ran, 0 skipped", null));
+        assertEquals("a beat switched off says nothing", null, SelfCheck.beatSay(Pulse.State.OFF, "off", null));
+        assertEquals("a failing beat says its error", "exit 1", SelfCheck.beatSay(Pulse.State.FAILING, "note", "exit 1"));
+        assertEquals("a late beat says its note when it has no error", "ran 3 days ago", SelfCheck.beatSay(Pulse.State.LATE, "ran 3 days ago", ""));
     }
 
     @Test public void theRepairsScoreFromTheLedger() {

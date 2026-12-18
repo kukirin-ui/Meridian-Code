@@ -424,11 +424,24 @@
     var h = "", cpu = latest("cpu", r && r.cpu), gpu = latest("gpu", r && r.gpu);
     var mem = latest("mem", r ? memPct(r) : null), bat = latest("bat", r && r.battery);
     var level = latest("level", r && r.batt ? r.batt.level : null);
-    if (readingValue(cpu)) h += box("CPU temperature", graph("cpu", true), "°C · now " + Number(cpu).toFixed(1));
-    if (readingValue(gpu)) h += box("GPU temperature", graph("gpu", true), "°C · now " + Number(gpu).toFixed(1));
-    if (readingValue(mem)) h += box("Memory used", graph("mem", true), "% · now " + Number(mem).toFixed(0));
-    if (readingValue(bat)) h += box("Battery temperature", graph("bat", true), "°C · now " + Number(bat).toFixed(1));
-    if (readingValue(level)) h += box("Battery level", graph("level", true), "% · now " + Number(level).toFixed(0));
+    /* each chart: its title, its unit, and the value now in a live line (it changes every second with the chart) */
+    function chart(title, unit, key, liveKey, value, rows) {
+      return box(title, kv([["Now", value, liveKey]].concat(rows || [])) + graph(key, true), unit);
+    }
+    if (readingValue(cpu)) h += chart("CPU temperature", "°C", "cpu", "cpu", deg(cpu), [["Thermal status", r && r.status != null ? String(r.status) : ""]]);
+    if (readingValue(gpu)) h += chart("GPU temperature", "°C", "gpu", "gpu", deg(gpu));
+    if (r) {
+      var cl = clusters(r);
+      if (cl.length) h += box("CPU clocks", kv(cl.map(function (c, i) { return ["cpus " + c.cpus, c.cur + " / " + c.max + " MHz", "c" + i]; })) + graph("clk", true), "MHz");
+    }
+    if (readingValue(mem)) h += chart("Memory used", "%", "mem", "mem", Number(mem).toFixed(1) + " %", [
+      ["Counted with", r && r.ramPlusEnabled ? "virtual RAM (RAM Plus)" : ""],
+      ["Physical used", r && r.physicalUsedPct != null ? Number(r.physicalUsedPct).toFixed(1) + " %" : ""],
+      ["Available", r && r.memAvail ? Math.round(r.memAvail / 1024) + " MB" : ""],
+      ["Swap free", r && r.swapTotal ? Math.round(r.swapFree / 1024) + " / " + Math.round(r.swapTotal / 1024) + " MB" : ""]]);
+    if (r && r.gpuBusy != null) h += chart("GPU load", "%", "busy", "busy", r.gpuBusy + " %");
+    if (readingValue(bat)) h += chart("Battery temperature", "°C", "bat", "bat", deg(bat));
+    if (readingValue(level)) h += chart("Battery level", "%", "level", "level", Number(level).toFixed(0) + " %");
     return h || TW().empty("No reading yet", "Core reads through wireless debugging; the first available reading appears here.");
   }
 
@@ -1280,7 +1293,7 @@
       level: [{ v: hist.level, at: histAt.level, c: wn }], busy: [{ v: hist.busy, at: histAt.busy, c: b }],
       temps: [{ v: hist.cpu, at: histAt.cpu, c: a }, { v: hist.gpu, at: histAt.gpu, c: b }, { v: hist.bat, at: histAt.bat, c: wn }],
       clk: [{ v: hist.c0, at: histAt.c0, c: a }, { v: hist.c1, at: histAt.c1, c: b }, { v: hist.c2, at: histAt.c2, c: wn }] };
-    var spans = { cpu: 10, gpu: 10, bat: 6, mem: 10, busy: 20, temps: 12, clk: 600 };
+    var spans = { cpu: 10, gpu: 10, bat: 6, mem: 10, busy: 20, level: 10, temps: 12, clk: 600 };
     Array.prototype.forEach.call(D.querySelectorAll("canvas[data-graph]"), function (cv) { var k = cv.getAttribute("data-graph"); lines(cv, map[k] || [], spans[k]); });
   }
   function live() {
@@ -1292,6 +1305,7 @@
     set("cpu", deg(r.cpu)); set("gpu", deg(r.gpu)); set("bat", deg(r.battery));
     var mp = memPct(r); if (mp != null) { set("mem", mode === "ez" ? mp.toFixed(0) : mp.toFixed(1) + " %"); Array.prototype.forEach.call(D.querySelectorAll('[data-bar="mem"] i'), function (el) { el.style.width = mp.toFixed(1) + "%"; }); }
     if (r.gpuBusy != null) set("busy", r.gpuBusy + " %");
+    if (r.batt && readingValue(r.batt.level)) set("level", Number(r.batt.level).toFixed(0) + " %");
     clusters(r).forEach(function (c, i) { set("c" + i, c.cur + " / " + c.max + " MHz"); });
     paint();
   }
@@ -1318,10 +1332,13 @@
     if (chartFrame && typeof W.cancelAnimationFrame === "function") W.cancelAnimationFrame(chartFrame);
     chartFrame = 0;
   }
-  function chartMotion() {
+  var chartPaintedAt = 0;
+  function chartMotion(t) {
     chartFrame = 0;
     if (!W.document || W.document.hidden || mode !== "adv" || panel !== "monitor") return;
-    paint();
+    /* about 20 frames a second: the line moves ~17 px a second, so this is as smooth as 60 and costs a third */
+    var now = typeof t === "number" ? t : Date.now();
+    if (now - chartPaintedAt >= 50) { chartPaintedAt = now; paint(); }
     if (typeof W.requestAnimationFrame === "function") chartFrame = W.requestAnimationFrame(chartMotion);
   }
   function startChartMotion() {
