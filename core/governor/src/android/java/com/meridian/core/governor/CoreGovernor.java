@@ -1,0 +1,82 @@
+package com.meridian.core.governor;
+
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.BatteryManager;
+import java.util.List;
+import java.util.Map;
+import meridian.core.governor.Governor;
+
+/**
+ * The Governor in Core. The phone's state is read when a decision is made, from what Android gives at once without a
+ * helper (memory, battery, network), so it is never stale and costs nothing between decisions:
+ *   RAM: ActivityManager's total and available; what Meridian's own holding jobs use is taken off, the rest is other apps.
+ *   heat: the battery's temperature (the phone's body); battery: level and charging, from the sticky battery broadcast.
+ *   network: Wi-Fi (or ethernet) versus mobile data, from the active network.
+ * A heavy job asks with ask() and releases with release(); a granted job that must pause is told through its pause list.
+ */
+public final class CoreGovernor {
+    private CoreGovernor() { }
+
+    private static final Governor G = new Governor();
+
+    public static Governor governor() { return G; }
+
+    /** read the phone into the Governor now */
+    public static void readPhone(Context c) {
+        Governor.Phone p = new Governor.Phone();
+        try {
+            ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo(); am.getMemoryInfo(mi);
+            p.ramTotalMb = mi.totalMem >> 20;
+            p.ramUsedByOthersMb = Math.max(0, ((mi.totalMem - mi.availMem) >> 20) - G.holdingRamMb());
+        } catch (Throwable e) { android.util.Log.w("core.governor", "memory was not read", e); }
+        try {
+            Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (b != null) {
+                int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                if (level >= 0 && scale > 0) p.batteryPct = Math.round(level * 100f / scale);
+                int st = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                p.charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
+                p.tempC = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0;
+            }
+        } catch (Throwable e) { android.util.Log.w("core.governor", "the battery was not read", e); }
+        try {
+            ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            Network n = cm.getActiveNetwork();
+            NetworkCapabilities nc = n == null ? null : cm.getNetworkCapabilities(n);
+            p.wifi = nc != null && (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
+            p.mobileData = nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+        } catch (Throwable e) { android.util.Log.w("core.governor", "the network was not read", e); }
+        p.bigCores = Math.max(2, Math.round(Runtime.getRuntime().availableProcessors() * 0.4f));
+        G.phone(p);
+    }
+
+    /** a heavy job asks for its share; the phone is read first */
+    public static Governor.Answer ask(Context c, String job, Governor.Rank rank, Governor.Need need, boolean pausable, long maxMs) {
+        readPhone(c);
+        Governor.Answer a = G.ask(job, rank, need, pausable, maxMs, System.currentTimeMillis());
+        com.meridian.core.board.CoreBoard.poke(c, "core/governor");
+        return a;
+    }
+
+    /** the job is done; returns the waiting jobs that now run */
+    public static List<Governor.Lease> release(Context c, long id) {
+        readPhone(c);
+        List<Governor.Lease> l = G.release(id, System.currentTimeMillis());
+        com.meridian.core.board.CoreBoard.poke(c, "core/governor");
+        return l;
+    }
+
+    /** the page's gov.state */
+    public static Map<String, Object> state(Context c) {
+        readPhone(c);
+        G.tick(System.currentTimeMillis());
+        return G.toMap();
+    }
+}
