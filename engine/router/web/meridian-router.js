@@ -227,7 +227,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   function learnedText(c) { return String(c.intent || "") + "\n" + String(c.method || ""); }
   /* the current version of a card, "" when it no longer exists */
   function versionNow(id, src) {
-    if (src === "recipe") { var K = MeridianKnowledge, c = K && K.card ? K.card(id) : null; return Promise.resolve(c ? fnv(c.body) : ""); }
+    if (src === "recipe") { var K = W.MeridianKnowledge, c = K && K.card ? K.card(id) : null; return Promise.resolve(c ? fnv(c.body) : ""); }
     if (src === "learned") { var l = learnedById(id); return Promise.resolve(l ? fnv(learnedText(l)) : ""); }
     return loadBody(id).then(function (b) { return b ? fnv(b) : ""; });
   }
