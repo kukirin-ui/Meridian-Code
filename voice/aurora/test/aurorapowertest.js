@@ -17,7 +17,7 @@ a.run("window.__auro = '1'");
 ok(a.run("MeridianAurora.enabled()") === true, "Core says on: she is on again");
 const src = fs.readFileSync(path.join(__dirname, "..", "web", "meridian-aurora.js"), "utf8");
 ok(src.includes("— MI ASSISTANT —") && !src.includes("AI ASSISTANT"), "her label is MI assistant, not AI assistant");
-ok(src.includes("the Meridian Intelligence assistant"), "she introduces herself as the Meridian Intelligence assistant");
+ok(src.includes("Aurora, Meridian Intelligent Assistant") && src.includes("Meridian's intelligent assistant"), "she identifies as Meridian Intelligent Assistant and uses the agreed introduction");
 ok(!/forModel\(q,\s*4/.test(src) && src.includes("Jobs.model(\"aurora\"") && !src.includes("port.tlm.work."), "cards follow the routed model, and she waits with MeridianJobs");
 ok(/Jobs\.cap\(16384\)/.test(src) && !/cap\(1024\)/.test(src), "she asks for a 16k answer, not 1024");
 ok(/steps:\s*false/.test(src), "her answer is not written onto an engine's steps sheet");
