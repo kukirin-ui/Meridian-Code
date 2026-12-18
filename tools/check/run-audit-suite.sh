@@ -19,4 +19,6 @@ exec bash "$RUNNER" \
   "bash tools/check/test-run-and-publish-report.sh" \
   "git diff --check" \
   "gradle --no-daemon test --rerun-tasks" \
+  "node tools/check/test_stations.js engine/search-index" \
+  "node tools/check/test_stations.js library/search" \
   "node tools/check/test_stations.js"
