@@ -16,7 +16,8 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
   var ST = { busy: "", msg: "", out: "", tests: [], status: null };
   function e(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
-  function cfg() { if (!X.search || typeof X.search !== "object") X.search = {}; var c = X.search; Object.keys(DEF).forEach(function (k) { if (c[k] === undefined) c[k] = DEF[k]; }); return c; }
+  function chatState() { return MeridianPage.need("chat.state"); }
+  function cfg() { var S = chatState().state; if (!S.search || typeof S.search !== "object") S.search = {}; var c = S.search; Object.keys(DEF).forEach(function (k) { if (c[k] === undefined) c[k] = DEF[k]; }); return c; }
   function int(v, lo, hi, d) { v = Number(v); return isFinite(v) && v >= lo && v <= hi ? Math.round(v) : d; }
   function clean(c) {
     return { off: !!c.off, threads: int(c.threads, 1, 16, 2), cores: /^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(String(c.cores || "")) ? String(c.cores) : "0-5",
@@ -133,7 +134,7 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
   }
   function use(i, repaint) {
     var t = ST.tests[i]; if (!t) return; var c = cfg();
-    c.threads = t.s.threads; c.cores = t.s.cores; c.ngl = t.s.ngl; c.batch = t.s.batch; c.ubatch = t.s.ubatch; c.off = false; saveX();
+    c.threads = t.s.threads; c.cores = t.s.cores; c.ngl = t.s.ngl; c.batch = t.s.batch; c.ubatch = t.s.ubatch; c.off = false; chatState().save();
     apply(repaint);
   }
 
@@ -170,7 +171,7 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
     root.addEventListener("click", function (ev) {
       var b = ev.target.closest && ev.target.closest("button"); if (!b || b.disabled) return;
       var c = cfg();
-      if (b.hasAttribute("data-smon")) { c.off = b.getAttribute("data-smon") === "0"; saveX(); apply(repaint); }
+      if (b.hasAttribute("data-smon")) { c.off = b.getAttribute("data-smon") === "0"; chatState().save(); apply(repaint); }
       else if (b.getAttribute("data-sm") === "apply") apply(repaint);
       else if (b.getAttribute("data-sm") === "tune") tune(repaint);
       else if (b.getAttribute("data-sm") === "check") check(repaint);
@@ -178,7 +179,7 @@ MeridianPage.provide("search.model", function () { return window.MeridianSearchM
     });
     root.addEventListener("change", function (ev) {
       var k = ev.target.getAttribute && ev.target.getAttribute("data-smk"); if (!k) return;
-      var c = cfg(); c[k] = ev.target.value; var cl = clean(c); c[k] = cl[k]; saveX();
+      var c = cfg(); c[k] = ev.target.value; var cl = clean(c); c[k] = cl[k]; chatState().save();
       var row = ev.target.closest(".tw-opt"); if (row) { row.classList.remove("saved"); void row.offsetWidth; row.classList.add("saved"); }
     });
   }
