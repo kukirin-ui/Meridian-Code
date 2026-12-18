@@ -315,7 +315,7 @@ final class Scripts {
             + "  cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND ignore >/dev/null 2>&1 || FAIL=1\n"
             + "  am set-standby-bucket \"$p\" restricted >/dev/null 2>&1 || FAIL=1\n"
             + "done < \"$SNAP\"\n"
-            + "if [ \"$FAIL\" -ne 0 ]; then while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1; done < \"$SNAP\"; rm -f \"$SNAP\"; echo APPLY_FAILED; exit 1; fi\n"
+            + "if [ \"$FAIL\" -ne 0 ]; then RFAIL=0; while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1 || RFAIL=1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1 || RFAIL=1; done < \"$SNAP\"; if [ \"$RFAIL\" -ne 0 ]; then echo APPLY_PARTIAL; exit 1; fi; rm -f \"$SNAP\"; echo APPLY_FAILED; exit 1; fi\n"
             + "echo ACTIVE\n");
         add("mode.restore", null, 0, "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; [ -s \"$SNAP\" ] || { echo OFF; exit 0; }; FAIL=0\n"
             + "while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1 || FAIL=1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1 || FAIL=1; done < \"$SNAP\"\n"
