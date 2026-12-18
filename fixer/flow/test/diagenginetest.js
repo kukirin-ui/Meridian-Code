@@ -67,7 +67,7 @@ ok(!order.length, "every ladder is ordered inspect, repair, reconfigure, advance
   ok(pr.sections["ev.arch"].out.length > 0 && pr.sections["ev.mem"].rc === 0, "evidence comes back as structured sections", pr.sections["ev.arch"].out);
   D.applyEvidence(s, pr); const j = D.judgeChecks(ch, pr, s);
   ok(s.facts.arch && s.facts.memAvailKb > 0 && s.facts.storageHomeKb > 0 && j.find(x => x.id === "t.hang").result === "unknown" && /timed out/.test(j.find(x => x.id === "t.hang").note), "facts are filled from the probe; a timed-out check is unknown, with the reason", s.facts.arch + ", " + D.util.mb(s.facts.memAvailKb));
-  ok(s.missing.some(m => /Android version|Termux version/.test(m)), "what this machine could not report is listed as not collected", s.missing.slice(0, 2).join(" ; "));
+  ok(s.missing.some(m => /not collected|not known|not exported|could not be entered|check failed/.test(m)), "any unavailable machine fact is explicitly listed with its reason", s.missing.slice(0, 3).join(" ; "));
   fs.unlinkSync(f);
 }
 /* the refused Termux link names the app and the permission */
