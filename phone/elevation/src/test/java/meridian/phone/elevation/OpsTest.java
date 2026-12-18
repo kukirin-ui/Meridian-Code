@@ -44,12 +44,12 @@ public class OpsTest {
 
     @Test public void fixedOperationsTakeNoArguments() {
         assertTrue(run("gpu.info").startsWith("dumpsys gpu"));
-        assertTrue(run("logs.collect").startsWith("logcat -d -b all"));
+        assertTrue(Ops.command("logs.collect", new String[0], Ops.CORE, SAME).startsWith("logcat -d -b all"));   /* Core and Parallel only */
         assertTrue(run("tune.probe").startsWith("echo TUNE_BEGIN\n") && run("tune.probe").endsWith("echo TUNE_END"));
         assertFalse(run("tune.probe").contains(" > /sys") || run("tune.probe").contains("echo 1 >"));
         assertThrows(Ops.Rejected.class, () -> run("tune.probe", "/sys/x"));
         assertThrows(Ops.Rejected.class, () -> run("gpu.info", "x"));
-        assertThrows(Ops.Rejected.class, () -> run("logs.collect", "; reboot"));
+        assertThrows(Ops.Rejected.class, () -> Ops.command("logs.collect", new String[] { "; reboot" }, Ops.CORE, SAME));
     }
 
     @Test public void scriptCatalogIsScopedToItsOwningFamilyApp() {
@@ -57,8 +57,8 @@ public class OpsTest {
         assertThrows(Ops.Rejected.class, () -> Ops.command("doctor.wifiCycle", new String[0], "com.meridian.gaming", SAME));
         assertThrows(Ops.Rejected.class, () -> Ops.command("iso.stop", new String[0], "com.meridian.parallel", SAME));
         assertThrows(Ops.Rejected.class, () -> Ops.command("apps.stop", new String[] { "kill", "1", "1", "0" }, "com.meridian.nullcloud", SAME));
-        assertTrue(Ops.command("tune.therm", new String[0], Ops.GAMING, SAME).startsWith("set --"));
-        assertTrue(Ops.command("tune.therm", new String[0], Ops.PARALLEL, SAME).startsWith("set --"));
+        assertTrue(Ops.command("tune.therm", new String[] { "3" }, Ops.GAMING, SAME).startsWith("set --"));
+        assertTrue(Ops.command("tune.therm", new String[] { "3" }, Ops.PARALLEL, SAME).startsWith("set --"));
         assertTrue(Ops.command("doctor.wifiCycle", new String[0], Ops.PARALLEL, SAME).startsWith("set --"));
     }
 
@@ -80,6 +80,7 @@ public class OpsTest {
 
     @Test public void dropCachesIsRestrictedToCoreGamingAndParallel() throws Exception {
         FakeKernel k = new FakeKernel(); Kept o = new Kept();
+        k.files.put(Ops.DROP_CACHES, "0");   /* the file is there, as on the phone; the fake refuses a write to a missing one */
         assertThrows(Ops.Rejected.class, () -> Ops.kernel("vm.dropCaches", new String[0], "com.meridian.chat", k, o));
         assertEquals("NOW=done\n", Ops.kernel("vm.dropCaches", new String[0], Ops.GAMING, k, o).out);
         assertEquals("NOW=done\n", Ops.kernel("vm.dropCaches", new String[0], Ops.PARALLEL, k, o).out);
