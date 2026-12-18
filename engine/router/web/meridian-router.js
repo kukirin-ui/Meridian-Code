@@ -415,8 +415,13 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
       var only = function (e) { if (picked.recipes.some(function (r) { return r.id === e.id; })) return false; try { return !o.filter || o.filter(e.id) !== false; } catch (x) { return true; } };
       var ix = skills(), hs = pick(ix, qc, { only: only, ids: ids, k: picked.recipes.length ? 1 : 2 });
       steps = semanticSkillHits(task, ix, only, picked.recipes.length ? 1 : 2).then(function (sem) {
-        sem.forEach(function (sh) { if (!hs.some(function (h) { return h.e.id === sh.e.id; }) && hs.length < (picked.recipes.length ? 1 : 2)) hs.push(sh); });
+        sem.forEach(function (sh) {
+          var at = hs.findIndex(function (h) { return h.e.id === sh.e.id; });
+          if (at >= 0) hs[at].rel = Math.max(hs[at].rel, sh.rel);
+          else hs.push(sh);
+        });
         hs.sort(function (a, b) { return b.rel - a.rel; });
+        hs = hs.slice(0, picked.recipes.length ? 1 : 2);
         why.push(hs.length + " skill card(s), " + picked.recipes.length + " library recipe(s); semantic candidates fused with lexical ranking");
         return hs.reduce(function (p, hh) { return p.then(function () { return skillEntry(hh, why).then(function (s) { if (s) picked.skills.push(s); }); }); }, Promise.resolve());
       });
