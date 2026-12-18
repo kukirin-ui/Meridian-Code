@@ -25,7 +25,7 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "Aurora: voice, ears and wake word in Core, offline.",
+ "manual": "Aurora, Meridian Intelligent Assistant: an intelligent system for voice, ears and wake word in Core, offline.",
  "jvm_only": [
   "kernel/android-json"
  ],

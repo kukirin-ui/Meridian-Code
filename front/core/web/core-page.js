@@ -42,7 +42,7 @@
     survival: "Core's state from what it can check, and which writes the Mind takes now.",
     knowledge: "What Core knows: the Mind's records by kind and trust, what upkeep would find, and the fixes the apps proved.",
     theme: "One theme for the whole suite: start from a look, then change colours, effects, shape, type, icons, background or one app's parts. Core's own screen keeps this UEFI look. It changes on Save & Exit.",
-    aurora: "Aurora, the voice of all five apps. The master switch turns her off everywhere at once: the microphone is released and nothing listens. Her switches act at once.",
+    aurora: "Aurora, Meridian Intelligent Assistant: the intelligent system and voice of all five apps. Her master switch turns her off everywhere at once; the microphone is released and nothing listens.",
     apps: "The family apps Core has seen, and whether they are in step with this Core.",
     termux: "Termux integration and its installation checks, handled through Core's existing Termux setup bridge.",
     setup: "What this phone needs for Meridian, and what Core installs.",
@@ -627,8 +627,10 @@
     if (!st) return TW().empty(auroraStatePending ? "Checking Aurora" : "Aurora unavailable", auroraStateError || "Core is reading Aurora’s local voice and model state.");
     if (st.ok === false && !st.off) return TW().empty("No answer", st.why || "");
     var on = st.enabled !== false, h = "";
-    h += box("Aurora", TW().seg([["on", "On"], ["off", "Off"]], on ? "on" : "off", "data-au-power")
+    h += box("Aurora, Meridian Intelligent Assistant", TW().seg([["on", "On"], ["off", "Off"]], on ? "on" : "off", "data-au-power")
       + '<div class="u-note">' + (on ? "On: she can listen, speak and help in all five apps." : "Off in all five apps: no listening, no wake word, no voice, no button. What she learned and her settings are kept.") + "</div>", on ? "on" : "off");
+    h += box("Voice studio", TW().acts('<button type="button" class="tw-b pri" id="vsopen">Open Voice studio</button>')
+      + '<div class="u-note">Set Aurora’s voice, speed, pronunciation and first meeting. Changes are shared by all five apps.</div>');
     if (on) {
       if (!turbo.asked) { turbo.asked = true; W.setTimeout(function () { turboAsk("state"); }, 0); }
       h += box("Turbo", TW().seg([["on", "On"], ["off", "Off"]], turbo.state === "on" ? "on" : "off", "data-au-turbo")
