@@ -35,5 +35,7 @@ a.run(`prefs.theme = "light"; savePrefs(prefs);`);
 ok(J("loadPrefs().theme") === "light", "settings are kept and read back");
 ok(J("MeridianPage.need('app.prefs').theme") === "light", "Chat hands its settings in to the page's lower parts (kernel/page)");
 ok(a.run("MeridianPage.has('agent.turnState')") === true && J("MeridianPage.need('agent.turnState').userStop") === false, "the active agent turn hands its stop intent to lower actions through a typed page capability");
+ok(a.run("MeridianPage.has('hardware.cpuMask')") === true && J("MeridianPage.need('hardware.cpuMask')('0x3C0')") === "6-9", "Chat receives CPU mask conversion from the hardware owner through kernel/page");
+ok(a.run("MeridianPage.has('hardware.gpuName')") === true && a.run("typeof MeridianPage.need('hardware.gpuName')") === "function", "Chat receives the GPU renderer reader from the hardware owner through kernel/page");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
