@@ -77,6 +77,18 @@
       "url": "https://repo1.maven.org/maven2/io/freund/adrian/android/virtualmachine/avf-stubs/1.0/avf-stubs-1.0.aar",
       "sha256": "470940cef86a521d4f502887ea65b4f29050d5056ee9002c76f0c3e9d8d98b64",
       "dex": false
+    },
+    "commons-io:commons-io:2.16.1": {
+      "url": "https://repo1.maven.org/maven2/commons-io/commons-io/2.16.1/commons-io-2.16.1.jar",
+      "sha256": "f41f7baacd716896447ace9758621f62c1c6b0a91d89acee488da26fc477c84f"
+    },
+    "commons-codec:commons-codec:1.17.1": {
+      "url": "https://repo1.maven.org/maven2/commons-codec/commons-codec/1.17.1/commons-codec-1.17.1.jar",
+      "sha256": "f9f6cb103f2ddc3c99a9d80ada2ae7bf0685111fd6bffccb72033d1da4e6ff23"
+    },
+    "org.apache.commons:commons-lang3:3.16.0": {
+      "url": "https://repo1.maven.org/maven2/org/apache/commons/commons-lang3/3.16.0/commons-lang3-3.16.0.jar",
+      "sha256": "08709dd74d602b705ce4017d26544210056a4ba583d5b20c09373406fe7a00f8"
     }
   }
 }

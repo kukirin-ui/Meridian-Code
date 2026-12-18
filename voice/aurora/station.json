@@ -31,7 +31,10 @@
  ],
  "android": {
   "maven": [
-   "org.apache.commons:commons-compress:1.27.1"
+   "org.apache.commons:commons-compress:1.27.1",
+   "commons-io:commons-io:2.16.1",
+   "commons-codec:commons-codec:1.17.1",
+   "org.apache.commons:commons-lang3:3.16.0"
   ],
   "native": "libsherpa-onnx-jni.so and libonnxruntime.so (arm64-v8a) from sherpa-onnx v2.0.3, pinned by SHA-256 in Core's build"
  }
