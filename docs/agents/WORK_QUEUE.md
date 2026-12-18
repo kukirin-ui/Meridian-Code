@@ -80,7 +80,7 @@ The Termux report identified four station failures, a Java compile failure, and 
 - NullCloud late-response regression: the test yields one microtask after starting Write so the model request is in flight before Stop is issued; it then verifies the late callback cannot publish a draft.
 - Cloud Java tests: corrected over-escaped JSON literals in `ChatClientTest.java`, which were preventing Java compilation.
 - Router: recipe lookups now read the exported `window.MeridianKnowledge` object rather than an undeclared lexical global.
-- Architecture: moved the Chat-specific Termux UI and port-stop adapters out of lower-level `phone/termux-jobs` and `engine/stop-port` into `front/chat-kit`. Updated the Chat asset map and station ownership/dependencies to remove the page/service cycle.
+- Architecture (corrected ownership pass): the first move exposed that the port-preset and stop-port JavaScript adapters were also Chat page code, not engine-owned browser services. Moved `chat-engine-port-preset.js`, `ports-page.js`, `preset-from-page.js`, and `chat-engine-stop-port.js` into `front/chat-kit/web/`; updated the Chat asset map; removed those page adapters from `engine/port-preset/web/` and `engine/stop-port/web/`. Their station manifests no longer depend on the Chat page. `front/chat-kit` now declares the actual lower-level runtime dependencies (`bus/ports`, `hardware/cpu-clusters`, `hardware/system`, `kernel/page`, `kernel/text`, `phone/termux-jobs`).
 - Agent stop intent: added the `agent.turnState` page capability. Agent Actions now reads stop intent through that handoff instead of probing an upward global.
 
 **Not yet re-run:** all changes above are source edits on the engineering branch. The four focused station tests, Gradle/JUnit, `tools/check/check.py`, JS dependency report generation, manual/inventory/CI-path generators, and full master audit must be re-run against the latest branch SHA before merge. Do not treat the previous report as evidence for the new SHA.
@@ -99,3 +99,18 @@ python3 tools/check/check.py --check
 ```
 
 Review and commit only the generated changes produced by these commands; then run the report-backed master suite. Keep the report branch separate from the engineering branch.
+
+### Follow-up architecture ownership correction (latest)
+
+The Termux JS dependency output correctly caught that the initial adapter move was incomplete: chat-engine-port-preset.js still consumed Chat's meshTuneFor and related page state while being registered under engine/port-preset. The same ownership issue applied to the Ports settings page and its preset bridge, and the Stop Port adapter was Chat page integration rather than an engine page API.
+
+The complete ownership correction is now committed on engineering/core-audit-completion:
+
+- Moved chat-engine-port-preset.js, ports-page.js, and preset-from-page.js from engine/port-preset/web/ to front/chat-kit/web/.
+- Moved chat-engine-stop-port.js from engine/stop-port/web/ to front/chat-kit/web/.
+- Updated Chat's asset manifest to load all four files from their new owner.
+- Removed the four old engine-owned copies.
+- Removed the page dependency lists from engine/port-preset/station.json and engine/stop-port/station.json.
+- Made front/chat-kit/station.json own the lower-level browser dependencies used by these adapters.
+
+This is a source/ownership correction, not yet a passing-test claim. Regenerate the registry, JS coupling report, manual, station inventory and CI path filters from the latest branch, inspect the generated diff, then run the focused and full audits on that exact SHA.
