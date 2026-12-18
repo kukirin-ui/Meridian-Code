@@ -227,7 +227,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   function learnedText(c) { return String(c.intent || "") + "\n" + String(c.method || ""); }
   /* the current version of a card, "" when it no longer exists */
   function versionNow(id, src) {
-    if (src === "recipe") { var K = W.MeridianKnowledge, c = K && K.card ? K.card(id) : null; return Promise.resolve(c ? fnv(c.body) : ""); }
+    if (src === "recipe") { var K = MeridianKnowledge, c = K && K.card ? K.card(id) : null; return Promise.resolve(c ? fnv(c.body) : ""); }
     if (src === "learned") { var l = learnedById(id); return Promise.resolve(l ? fnv(learnedText(l)) : ""); }
     return loadBody(id).then(function (b) { return b ? fnv(b) : ""; });
   }
@@ -312,7 +312,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   }
   /* recipes from the pack (meridian-knowledge.js) with its own forModel thresholds: a wrong recipe misleads more than none */
   function recipesFor(q, kinds, k) {
-    var K = W.MeridianKnowledge; if (!K || !K.search) return [];
+    var K = MeridianKnowledge; if (!K || !K.search) return [];
     var hits = []; try { hits = K.search(q, { kinds: kinds, k: k, minScore: 14, minCover: 0.55 }) || []; } catch (e) { hits = []; }
     return hits.map(function (h) {
       var c = h.card;
@@ -325,6 +325,19 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
     return loadBody(e.id).then(function (b) {
       if (!b) { why.push(e.id + " picked but its body is not reachable in this app"); return null; }
       return { id: e.id, title: e.title, version: fnv(b), src: "skill", rel: hit.rel, text: "--- SKILL CARD " + e.id + " v" + fnv(b) + " (" + e.title + ") ---\n" + contractOf(b) };
+    });
+  }
+  /* Semantic hits are advisory candidates only: resolve IDs against the live tree index,
+     then let the existing body loader, thresholds and token budget decide what can enter context. */
+  function semanticSkillHits(query, ix, only, limit) {
+    var K = MeridianKnowledge;
+    if (!K || typeof K.semanticSearch !== "function") return Promise.resolve([]);
+    return withTimeout(K.semanticSearch(query, { limit: 10 }), 1550, []).then(function (hits) {
+      return (hits || []).map(function (h) {
+        var at = ix.at[h.id], e = at === undefined ? null : ix.list[at].e, rel = Number(h.cosine);
+        if (!e || !Number.isFinite(rel) || rel < 0.55 || (only && !only(e))) return null;
+        return { e: e, rel: Math.min(1, rel), hits: 2, semantic: true };
+      }).filter(Boolean).sort(function (a, b) { return b.rel - a.rel; }).slice(0, limit || 2);
     });
   }
   /* a pool the caller passes in (Chat's shared-library recipes): same index rule as skill cards, built once per pool */
@@ -370,17 +383,27 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
           return skillEntry({ e: ix.list[ix.at[want]].e, rel: 1 }, why).then(function (s2) { return s2 ? (s ? [s, s2] : s2) : s; });
         };
         if (id && ix.at[id] !== undefined) { why.push(id + " pinned: types, interfaces and errors of " + (LANG_NAME[lang] || lang)); return Promise.resolve(skillEntry({ e: ix.list[ix.at[id]].e, rel: 1 }, why)).then(plus); }
-        var h = pick(ix, terms(err), { only: function (e) { return e.tree === "code"; } })[0];
-        if (!h) why.push("no skill card for " + (LANG_NAME[lang] || lang || "this language") + " above the bar");
-        return h ? skillEntry(h, why) : null;
+        var codeOnly = function (e) { return e.tree === "code"; };
+        var h = pick(ix, terms(err), { only: codeOnly })[0];
+        return semanticSkillHits(err, ix, codeOnly, 1).then(function (sem) {
+          if (sem.length && (!h || sem[0].rel > h.rel)) { h = sem[0]; why.push(h.e.id + " selected by semantic similarity"); }
+          if (!h) why.push("no skill card for " + (LANG_NAME[lang] || lang || "this language") + " above the bar");
+          return h ? skillEntry(h, why) : null;
+        });
       }).then(function (s) { if (s) picked.skills = Array.isArray(s) ? s : [s]; picked.recipes = recipesFor(err, ["fix", "method"], 1); });
     } else if (kind === "code") {
       /* one focused contract per part: the part's own topic, or the language card when nothing fits better */
       var part = o.part || {}, q = terms([task, part.what || "", part.path || ""].join(" ")), lc = LANG_CARD[lang];
-      var h = pick(skills(), q, { only: function (e) { return e.tree === "code"; }, boost: function (e) { return e.id === lc ? THRESH : 0; }, ids: idsIn(task) })[0];
-      if (h) why.push(h.e.id + (h.e.id === lc ? " (the " + (LANG_NAME[lang] || lang) + " contract)" : " fits this part best") + ", rel " + h.rel.toFixed(2));
-      else why.push("no code skill card above the bar");
-      steps = (h ? skillEntry(h, why) : Promise.resolve(null)).then(function (s) { if (s) picked.skills = [s]; });
+      var codeOnly = function (e) { return e.tree === "code"; };
+      var h = pick(skills(), q, { only: codeOnly, boost: function (e) { return e.id === lc ? THRESH : 0; }, ids: idsIn(task) })[0];
+      var codeIx = skills();
+      steps = semanticSkillHits([task, part.what || "", part.path || ""].join(" "), codeIx, codeOnly, 1).then(function (sem) {
+        /* Explicit language contracts remain pinned; semantic ranking may improve only the unpinned choice. */
+        if (!(h && lc && h.e.id === lc) && sem.length && (!h || sem[0].rel > h.rel)) { h = sem[0]; why.push(h.e.id + " selected by semantic similarity"); }
+        if (h) why.push(h.e.id + (h.e.id === lc ? " (the " + (LANG_NAME[lang] || lang) + " contract)" : " fits this part best") + ", rel " + h.rel.toFixed(2));
+        else why.push("no code skill card above the bar");
+        return h ? skillEntry(h, why) : null;
+      }).then(function (s) { if (s) picked.skills = [s]; });
     } else if (kind === "plan") {
       steps = provenFor(String(task || ""), ctx, "plan").then(function (p) {
         picked.proven = p; picked.recipes = recipesFor(String(task || ""), ["fix"], 2);
@@ -390,9 +413,18 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
       var qc = terms(task), ids = idsIn(task);
       picked.recipes = poolFor(o.pool, qc, 1, ids);
       var only = function (e) { if (picked.recipes.some(function (r) { return r.id === e.id; })) return false; try { return !o.filter || o.filter(e.id) !== false; } catch (x) { return true; } };
-      var hs = pick(skills(), qc, { only: only, ids: ids, k: picked.recipes.length ? 1 : 2 });
-      why.push(hs.length + " skill card(s), " + picked.recipes.length + " library recipe(s) above " + THRESH);
-      steps = hs.reduce(function (p, hh) { return p.then(function () { return skillEntry(hh, why).then(function (s) { if (s) picked.skills.push(s); }); }); }, Promise.resolve());
+      var ix = skills(), hs = pick(ix, qc, { only: only, ids: ids, k: picked.recipes.length ? 1 : 2 });
+      steps = semanticSkillHits(task, ix, only, picked.recipes.length ? 1 : 2).then(function (sem) {
+        sem.forEach(function (sh) {
+          var at = hs.findIndex(function (h) { return h.e.id === sh.e.id; });
+          if (at >= 0) hs[at].rel = Math.max(hs[at].rel, sh.rel);
+          else hs.push(sh);
+        });
+        hs.sort(function (a, b) { return b.rel - a.rel; });
+        hs = hs.slice(0, picked.recipes.length ? 1 : 2);
+        why.push(hs.length + " skill card(s), " + picked.recipes.length + " library recipe(s); semantic candidates fused with lexical ranking");
+        return hs.reduce(function (p, hh) { return p.then(function () { return skillEntry(hh, why).then(function (s) { if (s) picked.skills.push(s); }); }); }, Promise.resolve());
+      });
     }
     return steps.then(function () { return finish(kind, budget, picked, why); }, function (e) { why.push("router error: " + (e && e.message || e)); return finish(kind, budget, { proven: [], learned: [], skills: [], recipes: [] }, why); });
   }

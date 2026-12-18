@@ -17,6 +17,7 @@ if not repo_env:
     try: repo_env = config.read_text(encoding="utf-8").strip()
     except OSError: repo_env = ""
 REPO = Path(repo_env).resolve() if repo_env else Path.cwd().resolve()
+if (REPO / "library/tree-link/web/skill-trees.js").is_file(): os.environ["MERIDIAN_REPO"] = str(REPO)
 if (REPO / "knowledge/pack/build_vectors.py").exists(): pack.ROOT = REPO / "knowledge/pack"
 EMBED_PORT = pack.port_num("EP", "EMBED_PORT")
 PORT = pack.port_num("SP", "SEARCH_PORT")
@@ -89,7 +90,7 @@ class Index:
         if c is None:
             self.by_id = {x["id"]: x for x in self.cards}; c = self.by_id.get(card_id) or {}
         return (str(c.get("title", "")) + "\n" + str(c.get("problem", "")) + "\n" + str(c.get("body", "")))[:1500]
-    def search(self, query, limit=10):
+    def search(self, query, limit=10, kind=None):
         if not self.rows: return []
         st = self.stale()
         if st: raise Rebuilding(*st)
@@ -99,7 +100,13 @@ class Index:
         for card_id, row, scale in zip(self.ids, self.rows, self.scales):
             dot=sum(float(vec[i])*((row[i] if row[i] < 128 else row[i]-256)*scale) for i in range(self.dim))
             cosine=dot/norm
-            if math.isfinite(cosine) and cosine >= 0.45: scores.append({"id": card_id, "cosine": min(1.0, cosine)})
+            if math.isfinite(cosine) and cosine >= 0.45:
+                card = self.by_id.get(card_id) if hasattr(self, "by_id") else None
+                if card is None:
+                    self.by_id = {x["id"]: x for x in self.cards}; card = self.by_id.get(card_id) or {}
+                card_kind = card.get("kind", "fix")
+                if kind and card_kind != kind: continue
+                scores.append({"id": card_id, "kind": card_kind, "cosine": min(1.0, cosine)})
         scores.sort(key=lambda x:x["cosine"], reverse=True)
         ranked = RERANK.order(query, scores[:30], self.text)
         if ranked is not None: return ranked[:n]
@@ -164,7 +171,7 @@ def build_state(index, stale, embed_ok):
     last = "\n".join(tail[-25:])
     if not stale and index.rows and not out["total"]: return out
     if re.search(r"No space left", last): out.update(problem="The phone ran out of space while building the index.", fix="space")
-    elif re.search(r"knowledge pack|no fix cards|export not found", last): out.update(problem="The knowledge pack is missing: the index has nothing to read.", fix="setup")
+    elif re.search(r"knowledge pack|Knowledge Tree|no fix cards|export not found", last): out.update(problem="The knowledge pack is missing: the index has nothing to read.", fix="setup")
     elif re.search(r"dimension changed|mixed dimensions", last): out.update(problem="The embedding model changed in the middle of the build.", fix="fresh")
     elif re.search(r"Connection refused|URLError|timed out|Remote end closed|HTTP Error 5", last) or (stale and not embed_ok):
         out.update(problem="The embedding port did not answer, so the build could not go on.", fix="start-embedding")
@@ -287,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
             if length < 1 or length > 8192: return self.send_json(400,{"error":"bad request size"})
             body=json.loads(self.rfile.read(length)); query=str(body.get("query",""))[:2000]
             if not query.strip(): return self.send_json(400,{"error":"empty query"})
-            self.send_json(200,{"results":INDEX.search(query, body.get("limit",10))})
+            self.send_json(200,{"results":INDEX.search(query, body.get("limit",10), body.get("kind") if body.get("kind") in ("fix", "skill") else None)})
         except Rebuilding as e:
             EMBEDDER.rebuild(e.now)
             self.send_json(503,{"error":str(e), "rebuilding":True, "index_model":e.was, "embedding_model":e.now})

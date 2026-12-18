@@ -20,6 +20,12 @@ for f in ("build_vectors.py", "vector-search-server.py"): shutil.copy(SRC / f, c
 (root / "shared" / "web").mkdir(parents=True)
 cards = [{"id": "c%d" % i, "kind": "fix", "title": t, "problem": t, "body": t} for i, t in enumerate(["alpha beta", "gamma delta", "epsilon zeta"])]
 (root / "shared" / "web" / "knowledge-pack.json").write_text(json.dumps({"cards": cards}))
+workspace = root / "library" / "tree-link" / "web" / "skills-workspace" / "test"
+workspace.mkdir(parents=True)
+(workspace / "S-01.md").write_text("# Knowledge Tree routing\nSemantic retrieval for Knowledge Tree routing.\n", encoding="utf-8")
+manifest = {"code": {"skills": [{"id": "S-01", "title": "Knowledge Tree routing", "card": "test/S-01.md"}]}}
+tree_dir = root / "library" / "tree-link" / "web"
+(tree_dir / "skill-trees.js").write_text("const SKILL_TREES = " + json.dumps(manifest) + ";\\n", encoding="utf-8")
 
 MODEL = {"name": "/data/models/Qwen3-Embedding-0.6B-Q8_0.gguf", "dim": 16, "broken": False}
 SEEN = []
@@ -49,12 +55,12 @@ def free():
 ep, sp = free(), free()
 emb = ThreadingHTTPServer(("127.0.0.1", ep), Emb); threading.Thread(target=emb.serve_forever, daemon=True).start()
 env = dict(os.environ, HOME=str(home), EP=str(ep), SP=str(sp), MERIDIAN_EMBED_RECHECK="0.5")
-env.pop("MERIDIAN_REPO", None)
+env["MERIDIAN_REPO"] = str(root)
 
 def build(model, *extra):
     return subprocess.run([sys.executable, str(code / "build_vectors.py"), "--url", "http://127.0.0.1:%d" % ep, "--model", model, *extra], env=env, cwd=str(tmp), capture_output=True, text=True, timeout=60)
 r = build("Qwen3-Embedding-0.6B-Q8_0.gguf")
-ok(r.returncode == 0 and "DONE 3 cards" in r.stdout, "the index is built for Qwen3 Embedding", r.stdout + r.stderr)
+ok(r.returncode == 0 and "DONE 4 cards" in r.stdout, "the index is built for Qwen3 Embedding", r.stdout + r.stderr)
 ok(all(not t.startswith(PREFIXES) for t in SEEN), "Qwen3 Embedding's cards carry no prefix", SEEN[:2])
 vecf = next((home / ".meridian").glob("cards-*.vec"))
 lock = open(vecf.with_suffix(vecf.suffix + ".lock"), "w"); fcntl.flock(lock, fcntl.LOCK_EX)
@@ -65,8 +71,10 @@ fcntl.flock(lock, fcntl.LOCK_UN); lock.close()
 srv = subprocess.Popen([sys.executable, str(code / "vector-search-server.py"), "--port", str(sp)], env=env, cwd=str(tmp), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 def get(path):
     with urllib.request.urlopen("http://127.0.0.1:%d%s" % (sp, path), timeout=5) as res: return json.loads(res.read())
-def search(q):
-    req = urllib.request.Request("http://127.0.0.1:%d/search" % sp, data=json.dumps({"query": q}).encode(), headers={"Content-Type": "application/json"})
+def search(q, kind=None):
+    body = {"query": q}
+    if kind: body["kind"] = kind
+    req = urllib.request.Request("http://127.0.0.1:%d/search" % sp, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=5) as res: return res.status, json.loads(res.read())
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read())
@@ -77,6 +85,12 @@ ok(h.get("ready") and h.get("model") == "Qwen3-Embedding-0.6B-Q8_0.gguf" and not
 SEEN.clear(); code_, res = search("alpha beta")
 ok(code_ == 200 and res["results"] and res["results"][0]["id"] == "c0", "a search finds the card", res)
 ok(SEEN and SEEN[0].startswith(PREFIXES[0]), "the question is written Qwen3 Embedding's way", SEEN[:1])
+code_, skill_res = search("Knowledge Tree routing", "skill")
+ok(code_ == 200 and skill_res["results"] and skill_res["results"][0]["id"] == "skill:S-01" and skill_res["results"][0]["kind"] == "skill",
+   "a typed skill search returns only the namespaced Knowledge Tree card", skill_res)
+code_, fix_res = search("alpha beta", "fix")
+ok(code_ == 200 and fix_res["results"] and fix_res["results"][0]["id"] == "c0" and fix_res["results"][0]["kind"] == "fix",
+   "a typed fix search keeps recipe cards separate", fix_res)
 
 MODEL.update(name="/data/models/embeddinggemma-300M-Q8_0.gguf", dim=12)   # Core › Boot changed the embedding model
 time.sleep(0.8)

@@ -131,10 +131,11 @@
   }
   function forModelAsync(query, modelB, opt) {
     opt = opt || {};
-    if (!VECTOR_INDEX && !VECTOR_REMOTE) return Promise.resolve(forModel(query, modelB, opt));
+    var remote = remoteSearch();
+    if (!VECTOR_INDEX && !remote) return Promise.resolve(forModel(query, modelB, opt));
     var controller = typeof AbortController === "function" ? new AbortController() : null, timer;
     var timeout = new Promise(function (resolve) { timer = setTimeout(function () { if (controller) controller.abort(); resolve(null); }, 1500); });
-    var vectorPromise = VECTOR_REMOTE ? Promise.resolve().then(function () { return VECTOR_REMOTE(String(query || ""), { signal: controller && controller.signal }); }).then(function (raw) {
+    var vectorPromise = remote ? Promise.resolve().then(function () { return remote(String(query || ""), { signal: controller && controller.signal, kind: "fix" }); }).then(function (raw) {
       if (!Array.isArray(raw)) return [];
       return raw.map(function (h) { var c = card(h && h.id); var cos = Number(h && h.cosine); return c && c.kind === "fix" && Number.isFinite(cos) && cos >= 0.55 ? { id: c.id, cosine: Math.min(1, cos) } : null; }).filter(Boolean).slice(0, 10);
     }).catch(function () { return []; }) : vectorSearch(query, 10, controller && controller.signal).then(function (vv) {
@@ -165,6 +166,48 @@
   var VECTOR_INDEX = null, VECTOR_REMOTE = null;
   /* Optional vector sidecar: absent or invalid means the keyword engine is unchanged. */
   function setRemoteVectorSearch(fn) { VECTOR_REMOTE = typeof fn === "function" ? fn : null; return !!VECTOR_REMOTE; }
+  /* Search-index is a higher engine station: the library receives its implementation through the declared page capability. */
+  function embeddingBridge() {
+    if (typeof MeridianPage === "undefined" || !MeridianPage.need) return null;
+    return MeridianPage.need("search.embedding") || null;
+  }
+  function remoteSearch() {
+    if (typeof VECTOR_REMOTE === "function") return VECTOR_REMOTE;
+    var bridge = embeddingBridge();
+    if (!bridge || typeof bridge.search !== "function") return null;
+    var state = typeof bridge.state === "function" ? bridge.state() : null;
+    return state && state.ready ? bridge.search : null;
+  }
+  /* Typed semantic sidecar results. Recipe fusion remains fix-only; ICM consumes skill IDs separately. */
+  function semanticSearchWith(remote, query, opt) {
+    opt = opt || {};
+    var controller = typeof AbortController === "function" ? new AbortController() : null, timer;
+    var timeout = new Promise(function (resolve) { timer = setTimeout(function () { if (controller) controller.abort(); resolve(null); }, 1500); });
+    var request = Promise.resolve().then(function () {
+      return remote(String(query || ""), { signal: controller && controller.signal, kind: "skill" });
+    }).then(function (raw) {
+      if (!Array.isArray(raw)) return [];
+      return raw.map(function (h) {
+        var id = String(h && h.id || ""), cosine = Number(h && h.cosine), kind = String(h && h.kind || "");
+        if (kind !== "skill" || id.indexOf("skill:") !== 0 || !Number.isFinite(cosine) || cosine < 0.55) return null;
+        return { id: id.slice(6), cosine: Math.min(1, cosine), kind: kind };
+      }).filter(Boolean).slice(0, Math.max(1, Math.min(10, Number(opt.limit) || 10)));
+    }).catch(function () { return []; });
+    return Promise.race([request, timeout]).then(function (hits) { return hits === null ? [] : hits; })
+      .finally(function () { clearTimeout(timer); });
+  }
+  function semanticSearch(query, opt) {
+    var remote = remoteSearch();
+    if (remote) return semanticSearchWith(remote, query, opt);
+    var bridge = embeddingBridge();
+    if (bridge && typeof bridge.refresh === "function") {
+      return bridge.refresh().then(function () {
+        var refreshed = remoteSearch();
+        return refreshed ? semanticSearchWith(refreshed, query, opt) : [];
+      }).catch(function () { return []; });
+    }
+    return Promise.resolve([]);
+  }
   function setVectors(v) {
     if (!v || !Number.isInteger(v.dim) || v.dim < 1 || v.dim > 4096 || !Array.isArray(v.ids) ||
         !(v.vec instanceof Int8Array) || !(v.scale instanceof Float32Array) || typeof v.embed !== "function") { VECTOR_INDEX = null; return false; }
@@ -382,7 +425,7 @@
     var cb = UI && UI.opt && UI.opt.onClose; UI = null;
     if (cb) try { cb(); } catch (e) {}
   }
-  W.MeridianKnowledge = { reindex: reindex, pack: function () { look(true); return { version: D.version, cards: D.cards.length, fromCore: packV !== null }; }, search: search, forModel: forModel, forModelAsync: forModelAsync, setVectors: setVectors, setRemoteVectorSearch: setRemoteVectorSearch, vectorSearch: vectorSearch, encodeVectors: encodeVectors, decodeVectors: decodeVectors, agent: agent, turn: turn, prefixFor: prefixFor, sizeFor: sizeFor, family: FAMILY, familyOf: famOf, compact: compact, card: card, isTask: isTask, stats: stats, label: label, route: route,
+  W.MeridianKnowledge = { reindex: reindex, pack: function () { look(true); return { version: D.version, cards: D.cards.length, fromCore: packV !== null }; }, search: search, forModel: forModel, forModelAsync: forModelAsync, setVectors: setVectors, setRemoteVectorSearch: setRemoteVectorSearch, semanticSearch: semanticSearch, vectorSearch: vectorSearch, encodeVectors: encodeVectors, decodeVectors: decodeVectors, agent: agent, turn: turn, prefixFor: prefixFor, sizeFor: sizeFor, family: FAMILY, familyOf: famOf, compact: compact, card: card, isTask: isTask, stats: stats, label: label, route: route,
     commands: commands, browse: browse, close: close, isOpen: function () { return !!UI; }, helpers: HELPERS, app: APP,
     setApp: function (a) { APP = a || ""; W.MeridianKnowledge.app = APP; W.MeridianKnowledge.prefixSmall = prefixFor(APP); }, version: D.version, prefixApex: D.prefixApex, prefixSmall: prefixFor(APP) };
 })();
