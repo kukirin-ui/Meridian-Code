@@ -161,15 +161,28 @@ ok(/CPU temperature/.test(p.html()) && /°C · now 41\.0/.test(p.html()) && /GPU
 }
 (async function () {
 {
-  const clock = page("?mock=1&ready=1");
+  let fakeNow = Math.floor(Date.now() / 1000) * 1000 + 100;
+  let clockPulse = null, timerId = 0;
+  const clock = page("?mock=1&ready=1", function (c) {
+    const NativeDate = Date;
+    c.Date = class extends NativeDate {
+      constructor() { super(...(arguments.length ? arguments : [fakeNow])); }
+      static now() { return fakeNow; }
+    };
+    c.setTimeout = function (fn) { clockPulse = fn; return ++timerId; };
+    c.clearTimeout = function () { };
+  });
   let coreCalls = 0;
   const real = clock.c.MeridianCore.call;
   clock.c.MeridianCore.call = function () { coreCalls++; return real.apply(this, arguments); };
   const before = (clock.html().match(/data-live="clock"><b>([^<]+)<\/b>/) || [])[1];
   const count = coreCalls;
-  await new Promise(resolve => setTimeout(resolve, 1150));
+  fakeNow += 1000;
+  const pulse = clockPulse;
+  if (pulse) pulse();
   const after = (clock.html().match(/data-live="clock"><b>([^<]+)<\/b>/) || [])[1];
-  ok(before !== after && coreCalls === count, "The clock updates on its own second timer without calling Core");
+  ok(!!pulse && before !== after && coreCalls === count, "The clock updates on its own second timer without calling Core",
+    JSON.stringify({ before, after, pulse: !!pulse, coreCalls, count }));
 }
 })();
 
