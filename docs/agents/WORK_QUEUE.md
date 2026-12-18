@@ -50,3 +50,22 @@ Record exact SHA, command, exit code and full output. Distinguish missing tools,
 - Do not weaken, skip or fake tests to obtain a green result.
 - Do not commit `node_modules`, local caches, credentials, signing material or report output.
 - Android device verification and APK builds remain separate evidence; no APK build is requested here.
+
+## Knowledge retrieval follow-up after PR #100
+
+- Source baseline for this follow-up: `26c15e4ffe6fdf93bd3d07ea6c01a972aa32cc8a`; implementation branch: `engineering/core-audit-completion`.
+- Ported the useful, non-stale parts of PR #96 rather than merging its 48-commit-behind branch.
+- `engine/search-index/web/embedding-search.js`: the semantic result cache is now keyed by card kind and query as before, and is invalidated whenever the health identity changes: Knowledge Pack hash, index model, serving embedding model, vector dimension, or indexed card count. Cache is also cleared when the search service becomes unavailable, so offline/recovery does not reuse an old result set.
+- `library/search/web/chat-library-search.js`: one shared tokenizer now folds Croatian diacritics (including đ) before tokenization and includes common Croatian stop words. This path is shared by skill-card, Knowledge Tree Q&A, and recipe retrieval.
+- Regression tests updated/added: `engine/search-index/test/embeddingflowtest.js` covers kind-separated caching and all five identity dimensions; `library/search/test/croatian-retrieval-test.js` covers accented/unaccented skill, Knowledge Tree Q&A, and recipe retrieval.
+- These are source changes and test additions only. The new tests have **not** been executed in this session. They must be run on the exact branch SHA using the two focused station filters and the full report-backed master suite. Do not mark them PASS until the report contains their real exit codes and output.
+
+### Required focused verification for the retrieval follow-up
+
+```sh
+node tools/check/test_stations.js engine/search-index
+node tools/check/test_stations.js library/search
+bash tools/check/run-audit-master.sh
+```
+
+The master command runs the complete checker, page/station tests, syntax checks, Gradle/JUnit suite and publishes exact evidence to a report-only branch. A report-upload PASS is not a test PASS. No APK build or device test is requested in this phase.
