@@ -293,15 +293,16 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/USB debugging \(port 5555\)/.test(a.html()) && /data-usb="1"/.test(a.html()) && /adb tcpip 5555/.test(a.html()), "Security: USB debugging has its state and a Connect over USB button");
   {
     const mm = page("?mock=1&ready=1"); mm.c.coreMode("adv"); mm.c.coreView("security");
-    await waitFor(() => /Meridian mode/.test(mm.html()) && /WhatsApp/.test(mm.html()));
+    await waitFor(() => /Workstation mode/.test(mm.html()) && /WhatsApp/.test(mm.html()));
     ok(/data-mode-on="1"/.test(mm.html()) && /Messaging apps are left alone unless you select them/.test(mm.html())
-      && /data-mode-msg="com.whatsapp"/.test(mm.html()), "Security exposes Meridian mode and opt-in messaging apps with the notification warning");
+      && /data-mode-msg="com.whatsapp"/.test(mm.html()), "Security exposes Workstation mode and opt-in messaging apps with the notification warning");
     mm.c.click("data-mode-on", "1");
-    await waitFor(() => /Meridian mode is on/.test(mm.html()));
-    ok(/data-mode-off="1"/.test(mm.html()), "turning Meridian mode on exposes its reversible restore action");
+    /* "while Workstation mode is on" is also in the messaging note: wait for the apply result itself */
+    await waitFor(() => /Previous settings are saved for restore/.test(mm.html()));
+    ok(/data-mode-off="1"/.test(mm.html()), "turning Workstation mode on exposes its reversible restore action");
     mm.c.click("data-mode-off", "1");
     await waitFor(() => /Previous app settings restored/.test(mm.html()));
-    ok(/data-mode-on="1"/.test(mm.html()), "turning Meridian mode off restores and returns to the off state");
+    ok(/data-mode-on="1"/.test(mm.html()), "turning Workstation mode off restores and returns to the off state");
   }
   a.c.click("data-usb");
   ok(/Allow USB debugging\?/.test(a.html()), "Connect over USB says what Android will ask");

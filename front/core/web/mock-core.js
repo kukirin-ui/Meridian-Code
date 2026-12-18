@@ -199,10 +199,10 @@
       : { state: "done", kind: "turbo", text: mockTurbo.on ? "Turbo is on. Port 8080: 10 threads on cores 0-9, all layers on the GPU, context 32768 (was 4 threads, cores 6-9, 40 GPU layers, context 8192). Port 8080 answered again after 74 s." : "Turbo is off: port 8080 runs with its own preset again." };
     else if (method === "ports.result") r = { ok: true, state: "waiting" };
     else if (method === "tlm.phone") r = mockTlm();
-    else if (method === "mode.state") r = { ok: true, out: mockMeridianMode ? "ACTIVE\\n" : "OFF\\n" };
+    else if (method === "mode.state") r = { ok: true, out: mockMeridianMode ? "ACTIVE\n" : "OFF\n" };
     else if (method === "mode.list") r = { ok: true, apps: [{ pkg: "com.whatsapp", label: "WhatsApp" }] };
-    else if (method === "mode.apply") { mockMeridianMode = true; r = { ok: true, out: "ACTIVE\\n" }; }
-    else if (method === "mode.restore") { mockMeridianMode = false; r = { ok: true, out: "OFF\\n" }; }
+    else if (method === "mode.apply") { mockMeridianMode = true; r = { ok: true, out: "ACTIVE\n" }; }
+    else if (method === "mode.restore") { mockMeridianMode = false; r = { ok: true, out: "OFF\n" }; }
     else if (method === "elev.state") r = qv("level") === "app" ? { ok: true, state: -1, paired: false, usb: false, endpoint: "", mode: "shell", words: "not paired" } : { ok: true, state: 2, paired: true, usb: false, endpoint: "192.168.1.20:37099", mode: "shell", words: "running: Core reads with shell rights" };
     else if (method === "elev.reconnect") r = { ok: true };
     else if (method === "elev.usb") r = { ok: true, note: "connecting over adb tcpip 5555: if the phone asks \"Allow USB debugging?\", tick Always allow and confirm" };
@@ -247,7 +247,7 @@
     setTimeout(function () {
       delete busy[id];
       var r;
-      if (method === "elev.state") r = JSON.parse(call(method, argsJson));
+      if (method === "elev.state" || /^mode\./.test(method)) r = JSON.parse(call(method, argsJson));
       else if (method === "health.state") r = health();
       else if (method === "health.repair" && String(a.id).indexOf("index:") === 0) r = { ok: true, outcome: "UNRESOLVED", note: "building the index for embeddinggemma-300M-Q8_0.gguf" };
       else if (method === "health.repair") {

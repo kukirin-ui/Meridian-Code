@@ -989,14 +989,16 @@
       }, ms);
     });
   }
+  /* reading the mode's state is not an action: a tap on Turn on / Turn off is never swallowed by a refresh (its own flag) */
+  var meridianModeChecking = false;
   function requestMeridianMode() {
-    if (meridianModeBusy || meridianModeChecked) return;
-    meridianModeBusy = true;
+    if (meridianModeChecking || meridianModeChecked) return;
+    meridianModeChecking = true;
     start("mode.state", {}, function (r) {
       meridianModeState = r && r.ok ? String(r.out || "").trim() : "unavailable";
       if (r && r.why) meridianModeNote = r.why;
       start("mode.list", {}, function (apps) {
-        meridianModeBusy = false;
+        meridianModeChecking = false;
         meridianModeChecked = true;
         meridianModeApps = apps && apps.ok && Array.isArray(apps.apps) ? apps.apps : [];
         if (panel === "security") draw();
@@ -1006,34 +1008,34 @@
   function drawSecurity() {
     if (!bridge()) return disconnected();
     var e = currentElevationState() || {};
-    if (!meridianModeChecked && !meridianModeBusy) requestMeridianMode();
+    if (!meridianModeChecked && !meridianModeChecking) requestMeridianMode();
     var h = box("Wireless debugging", kv([["State", e.words || (elevationStatePending ? "checking…" : elevationStateError || "unknown")], ["Helper", e.mode === "root" ? "root (uid 0, started through su)" : e.mode === "shell" ? "shell user (uid 2000, started over ADB)" : "checking for root…"], ["Paired", e.paired ? "yes" : "no"], ["USB debugging (port 5555)", e.usb ? "adb answers on port 5555" : "no answer"], ["Last address", e.endpoint || ""]])
       + '<div class="u-note">Pair opens Wireless debugging. Tap Pair device with pairing code there, then pull the notification shade down and type the six digits into Meridian Core\'s notification: Settings stays open.</div>'
       + '<div class="u-note">No Wi-Fi, or no pairing code: turn on USB debugging in Developer options, connect the phone to a computer once and run <b>adb tcpip 5555</b> (it lasts until the phone restarts), unplug, then tap Connect over USB. The first time Android asks "Allow USB debugging?": tick Always allow.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-pair="1">Pair</button><button type="button" class="tw-b" data-usb="1">Connect over USB</button><button type="button" class="tw-b" data-reconnect="1">Reconnect</button><button type="button" class="tw-b" data-elev-refresh="1">Refresh state</button>')
       + (pairNote ? '<div class="u-note">' + esc(pairNote) + "</div>" : ""), e.state === 2 ? "running" : "");
-    var mm = '<div class="u-note">Meridian mode stops eligible apps once, then restricts their background activity through Android. Core saves the previous AppOps and standby-bucket settings so Turn off can restore them, including after a reboot.</div>';
+    var mm = '<div class="u-note">Workstation mode stops the apps running in the background once (your own apps and the preinstalled Samsung and Google apps that run on their own), then Android keeps them asleep while you work. Google Play services stay on, so notifications keep working. Core saves the previous AppOps and standby-bucket settings so Turn off can restore them, including after a reboot.</div>';
     if (e.state !== 2) {
-      mm += '<div class="u-note">Pair Core with Wireless debugging first. Meridian mode is unavailable until the shell helper is connected.</div>'
+      mm += '<div class="u-note">Pair Core with Wireless debugging first. Workstation mode is unavailable until the shell helper is connected.</div>'
         + TW().acts('<button type="button" class="tw-b" data-pair="1">Pair Core</button>');
     } else {
-      mm += '<div class="u-note">Messaging apps are left alone unless you select them. Selecting one can delay or stop its notifications while Meridian mode is on.</div>';
+      mm += '<div class="u-note">Messaging apps are left alone unless you select them. Selecting one can delay or stop its notifications while Workstation mode is on.</div>';
       if (meridianModeApps.length) {
         meridianModeApps.forEach(function (app) {
           mm += '<label class="u-mode-app"><input type="checkbox" data-mode-msg="' + esc(app.pkg) + '"> ' + esc(app.label || app.pkg) + '</label>';
         });
-      } else if (meridianModeBusy) mm += '<div class="u-note">Checking installed messaging apps…</div>';
+      } else if (meridianModeChecking) mm += '<div class="u-note">Checking installed messaging apps…</div>';
       else mm += '<div class="u-note">No supported messaging apps were found, or Core could not read the list.</div>';
       if (meridianModeState === "ACTIVE") {
-        mm += '<div class="u-note">Meridian mode is on. The original restrictions are saved on the phone.</div>'
+        mm += '<div class="u-note">Workstation mode is on. The original restrictions are saved on the phone.</div>'
           + TW().acts('<button type="button" class="tw-b" data-mode-off="1"' + (meridianModeBusy ? " disabled" : "") + '>Turn off and restore</button>');
       } else {
         mm += '<div class="u-note">Apps that are never touched: phone and dialer, default SMS, alarms and clocks, active VPN, keyboard, launcher, accessibility services, Termux and all Meridian apps.</div>'
-          + TW().acts('<button type="button" class="tw-b pri" data-mode-on="1"' + (meridianModeBusy ? " disabled" : "") + '>Turn on Meridian mode</button>');
+          + TW().acts('<button type="button" class="tw-b pri" data-mode-on="1"' + (meridianModeBusy ? " disabled" : "") + '>Turn on Workstation mode</button>');
       }
       if (meridianModeNote) mm += TW().pre(meridianModeNote);
     }
-    h += box("Meridian mode", mm, meridianModeState === "ACTIVE" ? "running" : "");
+    h += box("Workstation mode", mm, meridianModeState === "ACTIVE" ? "running" : "");
     h += box("What it gives Core", '<div class="u-note">Shell rights without root: the full Platform profile (drivers, Vulkan, NPU, storage), the live readings (temperatures, clocks) and app control for Gaming. Every command goes through Core\'s guard and its log.</div>');
     return h;
   }
@@ -1406,12 +1408,12 @@
       if (meridianModeBusy || eModeBusy()) return;
       var selectedMessages = [], msgNodes = W.document.querySelectorAll ? W.document.querySelectorAll('[data-mode-msg]') : [];
       Array.prototype.forEach.call(msgNodes, function (n) { if (n.checked) selectedMessages.push(n.getAttribute("data-mode-msg")); });
-      meridianModeBusy = true; meridianModeNote = "Applying Meridian mode…"; draw();
+      meridianModeBusy = true; meridianModeNote = "Applying Workstation mode…"; draw();
       start("mode.apply", { messaging: selectedMessages.join(",") }, function (r) {
         meridianModeBusy = false;
         meridianModeState = r && r.ok && /ACTIVE/.test(r.out || "") ? "ACTIVE" : "unavailable";
-        meridianModeNote = meridianModeState === "ACTIVE" ? "Meridian mode is on. Previous settings are saved for restore." :
-          (r && r.why) || (/VPN_ACTIVE/.test(r && r.out || "") ? "An active VPN was detected. Turn off the VPN before enabling Meridian mode." : "Meridian mode could not be enabled.");
+        meridianModeNote = meridianModeState === "ACTIVE" ? "Workstation mode is on. Previous settings are saved for restore." :
+          (r && r.why) || (/APPLY_PARTIAL/.test(r && r.out || "") ? "Workstation mode could not be applied to every app, and not every app could be put back. The saved settings are kept: tap Turn off and restore." : "Workstation mode could not be turned on. Nothing was changed.");
         meridianModeChecked = false; requestMeridianMode(); draw();
       });
       return;

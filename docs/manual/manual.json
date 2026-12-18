@@ -1354,7 +1354,7 @@
   {
    "id": "meridian-man-station-hardware-memory-guard",
    "title": "Memory guard (hardware/memory-guard)",
-   "body": "# Memory guard every reading of the phone, read once in Core and given to the apps (Gaming shows them): memory guard. - Kind: service · state: planned · after: -",
+   "body": "# Memory guard Core reads memory once and gives the readings to the apps. With Samsung RAM Plus enabled, valid active swap is included in the combined capacity used for pressure decisions; physical and combined free shares are both published. - Kind: service · state: planned · after: -",
    "url": "meridian:station/hardware/memory-guard"
   },
   {
@@ -1804,7 +1804,7 @@
   {
    "id": "meridian-man-station-voice-aurora",
    "title": "Aurora (voice/aurora)",
-   "body": "# Aurora Aurora: aurora. - Kind: service · state: planned · after: -",
+   "body": "# Aurora Aurora, Meridian Intelligent Assistant: the intelligent system for voice, ears, wake word, and shared assistance across all five Meridian apps. Her voice and settings live in Core and stay on the phone. - Kind: service · state: built · after: bus/ports, core/settings, care/survival, voice/wake, third/sherpa-onnx, kernel/rust",
    "url": "meridian:station/voice/aurora"
   },
   {
@@ -1816,7 +1816,7 @@
   {
    "id": "meridian-man-station-voice-speak",
    "title": "Speak (voice/speak)",
-   "body": "# Speak Aurora: speak. - Kind: service · state: planned · after: -",
+   "body": "# Speak The single shared Voice studio and speech interface for Aurora. Apps load this station's studio rather than maintaining copies; Core exposes it from Core › Voice, and the other family apps expose the same studio from their Command deck. - Kind: service · state: built · after: -",
    "url": "meridian:station/voice/speak"
   },
   {
