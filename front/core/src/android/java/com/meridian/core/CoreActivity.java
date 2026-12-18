@@ -341,8 +341,24 @@ public class CoreActivity extends Activity {
                     runOnUiThread(() -> { try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, open).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { android.util.Log.w("front.core", "the screen did not open", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } });
                     return new JSONObject().put("ok", true).put("note", "opened Hugging Face").toString();
                 }
+                case "mode.list": {
+                    com.meridian.core.elevation.ElevationResult result =
+                        com.meridian.core.elevation.Elevation.get(c).runOp("com.meridian.core", method, new String[0]);
+                    if (!result.isOk()) return new JSONObject().put("ok", false).put("why", result.stderr).toString();
+                    org.json.JSONArray apps = new org.json.JSONArray();
+                    for (String line : result.stdout.split("\\n")) {
+                        if (!line.startsWith("MSG|")) continue;
+                        String pkg = line.substring(4).trim();
+                        if (!pkg.matches("[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z0-9_]+)+")) continue;
+                        try {
+                            android.content.pm.ApplicationInfo ai = c.getPackageManager().getApplicationInfo(pkg, 0);
+                            CharSequence label = c.getPackageManager().getApplicationLabel(ai);
+                            apps.put(new JSONObject().put("pkg", pkg).put("label", label == null ? pkg : label.toString()));
+                        } catch (Exception ignored) { android.util.Log.w("front.core", "messaging app label was unavailable", ignored); }
+                    }
+                    return new JSONObject().put("ok", true).put("apps", apps).toString();
+                }
                 case "mode.state":
-                case "mode.list":
                 case "mode.apply":
                 case "mode.restore": {
                     String op = method;
