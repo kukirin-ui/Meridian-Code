@@ -89,7 +89,7 @@ class Index:
         if c is None:
             self.by_id = {x["id"]: x for x in self.cards}; c = self.by_id.get(card_id) or {}
         return (str(c.get("title", "")) + "\n" + str(c.get("problem", "")) + "\n" + str(c.get("body", "")))[:1500]
-    def search(self, query, limit=10):
+    def search(self, query, limit=10, kind=None):
         if not self.rows: return []
         st = self.stale()
         if st: raise Rebuilding(*st)
@@ -103,7 +103,9 @@ class Index:
                 card = self.by_id.get(card_id) if hasattr(self, "by_id") else None
                 if card is None:
                     self.by_id = {x["id"]: x for x in self.cards}; card = self.by_id.get(card_id) or {}
-                scores.append({"id": card_id, "kind": card.get("kind", "fix"), "cosine": min(1.0, cosine)})
+                card_kind = card.get("kind", "fix")
+                if kind and card_kind != kind: continue
+                scores.append({"id": card_id, "kind": card_kind, "cosine": min(1.0, cosine)})
         scores.sort(key=lambda x:x["cosine"], reverse=True)
         ranked = RERANK.order(query, scores[:30], self.text)
         if ranked is not None: return ranked[:n]
@@ -291,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
             if length < 1 or length > 8192: return self.send_json(400,{"error":"bad request size"})
             body=json.loads(self.rfile.read(length)); query=str(body.get("query",""))[:2000]
             if not query.strip(): return self.send_json(400,{"error":"empty query"})
-            self.send_json(200,{"results":INDEX.search(query, body.get("limit",10))})
+            self.send_json(200,{"results":INDEX.search(query, body.get("limit",10), body.get("kind") if body.get("kind") in ("fix", "skill") else None)})
         except Rebuilding as e:
             EMBEDDER.rebuild(e.now)
             self.send_json(503,{"error":str(e), "rebuilding":True, "index_model":e.was, "embedding_model":e.now})
