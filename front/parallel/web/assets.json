@@ -2,6 +2,7 @@
  "_doc": "Parallel's www/. Shared files are pointers to the station that owns them. Nothing here is a second copy of that file. img/bg/parallel.js is loaded by mfx-gl.js, not by a script tag. The android/hardware/biometrics stub is not shipped.",
  "include": {
   "meridian-page.js": "kernel/page/web/meridian-page.js",
+  "meridian-clock.js": "kernel/clock/web/meridian-clock.js",
   "meridian-open.js": "front/shell/web/meridian-open.js",
   "meridian-whatsnew.js": "front/shell/web/meridian-whatsnew.js",
   "port.js": "bus/ports/web/port.js",

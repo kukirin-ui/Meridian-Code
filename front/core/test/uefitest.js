@@ -55,7 +55,7 @@ function page(search, beforePage) {
   c.window = c; c.globalThis = c; vm.createContext(c);
   /* the theme module itself needs a real page; this stand-in publishes through the same MeridianData.pub the page hands it */
   c.MeridianTheme = Object.assign({}, engine(), { publish(t) { const d = t ? Object.assign({}, t, { v: 1 }) : { v: 1, name: "Meridian", reset: true }; return JSON.parse(c.MeridianData.pub("prm.theme", JSON.stringify(d))); }, preview() { } });
-  for (const f of ["meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
+  for (const f of ["meridian-clock.js", "meridian-tw.js", "meridian-looks.js", "theme-presets.js", "meridian-icons.js", "mock-core.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   if (typeof beforePage === "function") beforePage(c);
   for (const f of ["core-theme-studio.js", "core-models.js", "core-page.js"]) vm.runInContext(fs.readFileSync(K.web(f), "utf8"), c, { filename: f });
   /* a click on the first button whose attribute matches, as the page's own delegated handler sees it */
@@ -125,15 +125,16 @@ ok(/CPU temperature<span>°C/.test(p.html()) && /<dt>Now<\/dt><dd data-live="cpu
   && /data-graph="cpu"/.test(p.html()) && /data-graph="level"/.test(p.html()),
   "Monitor draws only available readings as separate charts with units and the latest value");
 {
-  const intervals = [];
-  const monitor = page("?mock=1&ready=1", function (c) {
-    const real = c.setInterval;
-    c.setInterval = function (fn, ms) { intervals.push(ms); return real(fn, ms); };
-  });
+  /* one clock for the whole page: no timer of its own, one job a second for the clock and the readings */
+  let ownIntervals = 0;
+  const monitor = page("?mock=1&ready=1", function (c) { c.setInterval = function () { ownIntervals++; return 0; }; });
   monitor.c.coreMode("adv"); monitor.c.coreView("monitor");
-  ok(intervals.includes(1000), "Monitor polls Core every second while visible");
+  const roster = monitor.c.MeridianClock.roster();
+  const second = roster.filter(j => j.name === "core.second");
+  ok(ownIntervals === 0 && second.length === 1 && second[0].every === 1,
+    "Monitor, EZ and the header's clock ride one job a second on the page's clock; the page keeps no timer of its own", JSON.stringify(roster));
   monitor.c.coreMode("ez");
-  ok(intervals.includes(2000), "EZ mode keeps its two-second reading interval");
+  ok(monitor.c.MeridianClock.roster().filter(j => j.name === "core.second").length === 1, "EZ uses the same job, not a second one");
 }
 {
   const fresh = page("?mock=1&ready=1", function (c) {
@@ -173,16 +174,17 @@ ok(/CPU temperature<span>°C/.test(p.html()) && /<dt>Now<\/dt><dd data-live="cpu
     c.setTimeout = function (fn) { clockPulse = fn; return ++timerId; };
     c.clearTimeout = function () { };
   });
+  clock.c.coreMode("adv"); clock.c.coreView("platform");   /* a view that shows no live readings */
   let coreCalls = 0;
   const real = clock.c.MeridianCore.call;
-  clock.c.MeridianCore.call = function () { coreCalls++; return real.apply(this, arguments); };
+  clock.c.MeridianCore.call = function (m) { if (m === "tlm.phone") coreCalls++; return real.apply(this, arguments); };
   const before = (clock.html().match(/data-live="clock"><b>([^<]+)<\/b>/) || [])[1];
   const count = coreCalls;
   fakeNow += 1000;
   const pulse = clockPulse;
   if (pulse) pulse();
   const after = (clock.html().match(/data-live="clock"><b>([^<]+)<\/b>/) || [])[1];
-  ok(!!pulse && before !== after && coreCalls === count, "The clock updates on its own second timer without calling Core",
+  ok(!!pulse && before !== after && coreCalls === count, "The clock updates on the page's one clock, and reads no readings from Core where none are shown",
     JSON.stringify({ before, after, pulse: !!pulse, coreCalls, count }));
 }
 })();

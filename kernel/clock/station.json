@@ -1,0 +1,14 @@
+{
+ "station": 1,
+ "area": "kernel",
+ "id": "clock",
+ "name": "Clock",
+ "kind": "rule",
+ "state": "built",
+ "purpose": "The one clock of every Meridian page: one beat each second on the wall clock's second, which every repeating job in the page rides (the header's clock, live readings, state watches, polls). Nothing ticks while the page is hidden unless it asks to; it knows every job, how often it runs and how long it takes.",
+ "after": [],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "The one clock of every Meridian page: one beat each second on the wall clock's second, which every repeating job in the page rides (the header's clock, live readings, state watches, polls). Nothing ticks while the page is hidden unless it asks to; it knows every job, how often it runs and how long it takes."
+}

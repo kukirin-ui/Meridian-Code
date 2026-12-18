@@ -10,6 +10,7 @@
   "meridian-nav.css": "front/theme/web/meridian-nav.css",
   "mock-core.js": "front/core/web/mock-core.js",
   "meridian-page.js": "kernel/page/web/meridian-page.js",
+  "meridian-clock.js": "kernel/clock/web/meridian-clock.js",
   "meridian-open.js": "front/shell/web/meridian-open.js",
   "meridian-whatsnew.js": "front/shell/web/meridian-whatsnew.js",
   "meridian-secrets.js": "core/secrets/web/meridian-secrets.js",

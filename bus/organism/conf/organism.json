@@ -1737,6 +1737,20 @@
    "probe": ""
   },
   {
+   "id": "kernel/clock",
+   "name": "Clock",
+   "kind": "rule",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "The one clock of every Meridian page: one beat each second on the wall clock's second, which every repeating job in the page rides (the header's clock, live readings, state watches, polls). Nothing ticks while the page is hidden unless it asks to; it knows every job, how often it runs and how long it takes.",
+   "depends": [],
+   "category": "board",
+   "probe": ""
+  },
+  {
    "id": "kernel/db",
    "name": "Database",
    "kind": "rule",

@@ -334,7 +334,7 @@ public class InventoryTest {
             + "const Q=[];function flush(){for(let i=0;i<20&&Q.length;i++)Q.splice(0).forEach(function(f){f();});}"
             + "c.window=c;c.globalThis=c;vm.createContext(c);"
             + "function load(rel){vm.runInContext(fs.readFileSync(path.join(root,rel),'utf8'),c,{filename:rel});}"
-            + "load('front/theme/web/meridian-tw.js');load('front/core/web/mock-core.js');load('front/core/web/core-page.js');"
+            + "load('kernel/clock/web/meridian-clock.js');load('front/theme/web/meridian-tw.js');load('front/core/web/mock-core.js');load('front/core/web/core-page.js');"
             + "flush();function html(){return pageEl.innerHTML;}"
             + "function need(s){if(html().indexOf(s)<0){console.error('missing '+s+'\\n'+html().slice(0,500));process.exit(2);}}"
             + "function ban(s){if(html().indexOf(s)>=0){console.error('banned '+s);process.exit(3);}}"

@@ -58,6 +58,7 @@ on:
       - 'hardware/task-killer/**'
       - 'kernel/bandit/**'
       - 'kernel/care/**'
+      - 'kernel/clock/**'
       - 'kernel/db/**'
       - 'kernel/health/**'
       - 'kernel/jscompat/**'
