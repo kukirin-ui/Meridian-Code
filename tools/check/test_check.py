@@ -76,6 +76,15 @@ def first_built(root, area):
     raise SystemExit("no built station in " + area)
 
 
+def pillow_missing():
+    """tools/gen/art.py checks the launcher marks' pixels only with Pillow; without it the check says ART SKIP"""
+    try:
+        import PIL  # noqa: F401
+        return None
+    except Exception:
+        return "Pillow is not installed: pkg install python-pillow (Termux) or pip install pillow"
+
+
 def cases(root):
     a = first_built(root, "kernel")          # a station that others need
     b = first_built(root, "library")
@@ -94,7 +103,7 @@ def cases(root):
 
     return [
         ("diagnosis tools copy is old", lambda: open(os.path.join(root, "fixer", "diag-tools", "script", "monitor.py"), "a").write("\n# changed\n"), "meridian-diag-tools.js is not what fixer/diag-tools/script gives"),
-        ("an app's header mark is not its launcher art", lambda: __import__("shutil").copyfile(os.path.join(root, "front", "theme", "web", "img", "apps", "core.webp"), os.path.join(root, "front", "theme", "web", "img", "apps", "chat.webp")), "chat.webp is not what its launcher art makes"),
+        ("an app's header mark is not its launcher art", lambda: __import__("shutil").copyfile(os.path.join(root, "front", "theme", "web", "img", "apps", "core.webp"), os.path.join(root, "front", "theme", "web", "img", "apps", "chat.webp")), "chat.webp is not what its launcher art makes", pillow_missing),
         ("backup copies a folder", lambda: open(os.path.join(root, "front", "chat", "src", "android", "res", "xml", "backup_rules.xml"), "a").write('<!-- <include domain="file" path="." /> -->'), "is not what core/secrets/conf/backup.json gives"),
         ("backup switched off in a manifest", lambda: swap(os.path.join(root, "front", "core", "src", "android", "AndroidManifest.xml"), 'android:allowBackup="true"', 'android:allowBackup="false"'), "the manifest's backup attributes"),
         ("unknown state", lambda: edit_json(os.path.join(root, a, "station.json"), lambda d: d.update(state="finished")), "state must be one of"),
@@ -156,8 +165,15 @@ def main():
         base = subprocess.run(check, cwd=wt, capture_output=True, text=True)
         if base.returncode != 0:
             raise SystemExit("the unbroken copy already fails, so no case can be judged:\n" + base.stdout + base.stderr)
-        bad = 0
-        for name, breakit, want in cases(wt):
+        bad = 0; skipped = 0
+        for case in cases(wt):
+            name, breakit, want = case[:3]
+            missing = case[3]() if len(case) > 3 else None
+            if missing:
+                # the rule's own checker skips without this tool (and says so), so the case cannot be judged here
+                print("skipped " + name + "  (" + missing + ")")
+                skipped += 1
+                continue
             breakit()
             r = subprocess.run(check, cwd=wt, capture_output=True, text=True)
             out = r.stdout + r.stderr
@@ -166,7 +182,7 @@ def main():
             bad += not ok
             sh(["git", "checkout", "--", "."], wt); sh(["git", "clean", "-fdq"], wt)
             sync()
-        print("%d case(s) missed" % bad if bad else "every case caught")
+        print(("%d case(s) missed" % bad if bad else "every case caught") + (", %d skipped (see above)" % skipped if skipped else ""))
         sys.exit(1 if bad else 0)
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=ROOT, capture_output=True)
