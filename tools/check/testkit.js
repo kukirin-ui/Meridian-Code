@@ -72,9 +72,10 @@ function readOnly(cmds) {
   return r.stdout.trim().split("\n").map((x) => x.trim() === "true");
 }
 /* an app's whole page started as tools/check/pageload.js starts it (its stand-in browser): K.app("chat") -> { ctx, run(code) }.
+   K.app("chat", { window: {...} }) sets those names on the page before its scripts run.
    A station's part is tested where it lives, with every other part of the page around it. */
-function app(name) {
-  const vm = require("vm"), r = require(path.join(ROOT, "tools", "check", "pageload.js")).load(name);
+function app(name, opts) {
+  const vm = require("vm"), r = require(path.join(ROOT, "tools", "check", "pageload.js")).load(name, opts);
   if (r.errors.length) throw new Error("testkit: " + name + " does not start: " + r.errors.join("; "));
   return { ctx: r.ctx, run: (code) => vm.runInContext(code, r.ctx) };
 }

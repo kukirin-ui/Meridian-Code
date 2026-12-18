@@ -1,7 +1,9 @@
 /* NullCloud Studio cancellation and trust-boundary regressions. */
 "use strict";
 const K = require("../../../tools/check/testkit.js");
-const n = K.app("nullcloud");
+/* the phone gives the page its NC bridge (NullShell); a stand-in here, its calls are set where a check needs them */
+const NC = new Proxy({}, { get: (o, k) => k in o ? o[k] : (typeof k === "string" ? () => "" : undefined) });   /* every call answers "" until a check sets it */
+const n = K.app("nullcloud", { window: { NC } });
 let fails = 0;
 const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!c && extra ? " | " + extra : "")); if (!c) fails++; };
 
@@ -104,6 +106,9 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
   window.pickRoute = function () { return { ctx: 8192 }; };
   window.llmStream = function () { return new Promise(function (resolve) { window.__resolveLLM = resolve; }); };`);
   const planning = n.run("NcStudio.plan('late model response','report')");
+  /* the plan reads the pending pages first (readPending), then asks the model: Stop comes while the model is answering */
+  for (let i = 0; i < 50 && !n.run("typeof window.__resolveLLM === 'function'"); i++) await new Promise((r) => setImmediate(r));
+  ok(n.run("typeof window.__resolveLLM === 'function'"), "the plan reached the model before Stop");
   n.run("NcStudio.stop()");
   n.run("__resolveLLM({ok:true,text:'## A plan: details'})");
   const planStopped = await planning;

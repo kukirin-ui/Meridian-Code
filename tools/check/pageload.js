@@ -27,7 +27,7 @@ function storage() {
   return { getItem: k => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: k => { m.delete(String(k)); },
     clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } };
 }
-function load(app) {
+function load(app, opts) {
   const g = graph(app)[app];
   const names = new Set(); g.scripts.forEach(s => s.defines.forEach(n => names.add(n)));
   /* the same unit texts jsgraph read */
@@ -49,6 +49,8 @@ function load(app) {
     if (e.isDirectory()) walk(p); else if (e.name.endsWith(".java")) { const t = fs.readFileSync(p, "utf8"), rx = /addJavascriptInterface\([^;]*?"([A-Za-z_$][\w$]*)"\s*\)/g; let m; while ((m = rx.exec(t))) nat.add(m[1]); } } })(ROOT);
   /* no native bridge: each app must work without them (the page is also opened in a browser for its tests) */
   g0.window = g0; g0.self = g0; g0.globalThis = g0;
+  /* a test may set what a real page gets before its scripts run (opts.window: { __mf: { onlineOn: true } }) */
+  if (opts && opts.window) Object.assign(g0, opts.window);
   const ctx = vm.createContext(g0);
   const errors = [];
   for (const u of units) {
