@@ -31,21 +31,6 @@ TARGETS="aarch64-linux-android armv7-linux-androideabi x86_64-linux-android"
 CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 PATH="$CARGO_HOME/bin:$PATH"; export PATH
 
-# Termux is not a supported rustup host. Its Rust package is patched for Android/Bionic;
-# use that compiler for the host JNI library used by JVM tests. Android cross-APK builds
-# still belong in the supported Debian/Linux build environment.
-if [ -n "${TERMUX_VERSION:-}" ]; then
-  if ! command -v rustc >/dev/null 2>&1 || ! command -v cargo >/dev/null 2>&1; then
-    echo "Termux host tests need Termux's Rust package. Install it with: pkg install rust" >&2
-    exit 2
-  fi
-  RUSTC_VERSION=$(rustc --version | awk '{print $2}')
-  CARGO_VERSION=$(cargo --version | awk '{print $2}')
-  echo "Termux Rust host: rustc $RUSTC_VERSION; cargo $CARGO_VERSION"
-  echo "Using Termux's patched Android host toolchain; rustup and cargo-ndk cross-target setup are skipped."
-  exit 0
-fi
-
 if ! command -v rustup >/dev/null 2>&1; then
   case "$(uname -m)" in
     x86_64) HOST=x86_64-unknown-linux-gnu ;;
