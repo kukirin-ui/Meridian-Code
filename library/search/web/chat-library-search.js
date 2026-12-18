@@ -10,7 +10,7 @@ function cardBranch(id) {
   return CARDBR[id] || "13";
 }
 
-const STOP = new Set("the and for with that this from what how why who are you your can could would should will about into have has had was were not but all any its our out use using just like make made get got does did done want need please give tell show also than then them they there here when where which while more most some such very only over under after before again been being one two sto sta tko gdje kada koji koja koje koju kojima kakav kakva kakvo jos vec nego samo opet vrlo mnogo malo zato dok sam smo ste bio bila bilo bili bile nisu jesam jesi".split(" "));
+const STOP = new Set("the and for with that this from what how why who are you your can could would should will about into have has had was were not but all any its our out use using just like make made get got does did done want need please give tell show also than then them they there here when where which while more most some such very only over under after before again been being one two sto sta tko gdje kada kako koji koja koje koju kojima kakav kakva kakvo jos vec nego samo opet vrlo mnogo malo zato dok sam smo ste bio bila bilo bili bile nisu jesam jesi".split(" "));
 let SKIDX = null;
 /* ---------- shared library: recipes made by the online builder ---------- */
 let LIB = { manifest: null, items: [] }, LIBIDX = null, libBusy = "";
