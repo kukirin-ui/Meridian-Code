@@ -845,7 +845,7 @@
     var titles = [["termux", "Termux"], ["pkg", "Packages"], ["model", "Models"], ["bin", "Ports"], ["search", "Search"]];
     var h = "";
     if (s.why) h += TW().stat(s.why, "bad");
-    var job = setupJob(s);
+    var job = setupJob(s), setupRunning = stepRunning(s);
     if (job) h += '<div class="u-note">' + esc(job.detail || "Termux is working. This line is the step it last printed.") + "</div>";
     if (job && typeof job.progress === "number" && isFinite(job.progress)) h += bar(job.progress * 100);
     titles.forEach(function (pair) {
@@ -860,7 +860,7 @@
           if (it.state !== "ok" && it.state !== "bad") missingPackages++;
         });
         h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + " Install starts Termux's setup and installs every missing package in one job.</div>";
-        if (missingPackages && !job) h += '<button type="button" class="tw-b pri u-setup-install-all" data-start="setup.run" data-install-missing="1">Install everything missing</button>';
+        if (missingPackages && !setupRunning) h += '<button type="button" class="tw-b pri u-setup-install-all" data-start="setup.run" data-install-missing="1">Install everything missing</button>';
         function packageDrawer(title, rows) {
           if (!rows.length) return;
           var installed = rows.filter(function (it) { return it.state === "ok"; }).length;
@@ -870,7 +870,7 @@
           if (!Object.prototype.hasOwnProperty.call(setupDrawerOpen, title)) setupDrawerOpen[title] = !complete;
           var open = setupDrawerOpen[title], key = "setup-drawer-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
           var rowsHtml = rows.map(function (it) {
-            var go = !job && it.state !== "ok" && it.state !== "bad";
+            var go = !setupRunning && it.state !== "ok" && it.state !== "bad";
             return TW().row(it.words || it.id, pkgMark(it.state, job), go ? goBtn("setup.run", "Install") : "");
           }).join("");
           h += '<section class="u-setup-drawer' + (open ? ' is-open' : '') + '"><button type="button" class="u-setup-drawer-head" data-setup-drawer="' + esc(title) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="' + key + '"><span class="u-setup-drawer-name">' + esc(title) + '</span><span class="u-dot ' + stateClass + '"></span><span class="u-setup-drawer-count">' + installed + ' of ' + rows.length + ' installed</span><span class="u-setup-drawer-arrow" aria-hidden="true">›</span></button><div class="u-setup-drawer-body" id="' + key + '" aria-hidden="' + (open ? "false" : "true") + '">' + rowsHtml + '</div></section>';
@@ -881,7 +881,7 @@
       }
       list.forEach(function (it) {
         var setupable = pair[0] === "search" || pair[0] === "model" || pair[0] === "bin" || (it.id || "").indexOf("engine:") === 0;
-        var go = !job && setupable && it.state && it.state !== "ok";
+        var go = !setupRunning && setupable && it.state && it.state !== "ok";
         h += TW().row(it.words || it.id, it.state || "", go ? goBtn("setup.run", "Run setup") : "");
       });
     });
@@ -900,7 +900,7 @@
     });
     if (note) h += TW().pre(note);
     h += TW().acts(goBtn("setup.run", "Run setup", true) + '<button type="button" class="tw-b" data-check="1">Look again</button>');
-    if (job && !watch) watchSetup();
+    if (setupRunning && !watch) watchSetup();
     return h;
   }
   /* Termux command access is verified through the existing RUN_COMMAND job probe.
