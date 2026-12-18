@@ -20,6 +20,7 @@
 # each shipped preset to ~/.meridian/ports/PORT/preset.env when that file is not already there. A LiteRT-LM port also
 # gets an empty dispatch folder and a cache folder. Vendor libraries are not in the bundle.
 #   cmake PORT RECIPE MODE [FLAGS...]
+#   A prebuilt recipe is `prebuilt <kind> <url> <sha256> <bytes>`: the ready-built engine for that port.
 #   search CARDS PORT
 #   retired PORT
 # Setup writes ~/.meridian/installed.json when it finishes: the bundle version, the models and their checksums,
@@ -36,8 +37,11 @@ own_embedding() {
   [ -n "$f" ] && [ -s "$f" ]
 }
 
-# the packages this setup installs, in the order the inventory lists them (termux-api is its own item)
-PKG_ORDER=(llama-cpp python nodejs npm clang make curl util-linux git unzip rsync libpopt openssl-tool cmake ninja openssl vulkan-headers vulkan-loader-android shaderc opencl-headers ocl-icd clinfo)
+# the packages this setup always installs, in the order the inventory lists them (termux-api is its own item).
+# clang, make, cmake, ninja, vulkan-headers, shaderc, opencl-headers, ocl-icd and clinfo are not here: they are
+# only for compiling an engine yourself (Core's Setup page, "Build tools"). llama-cpp stays, because a phone
+# whose CPU cannot run the ready-built engine falls back to that package.
+PKG_ORDER=(llama-cpp python nodejs npm curl util-linux git unzip rsync libpopt openssl-tool openssl vulkan-loader-android)
 SOURCE_REPO=""; SOURCE_REF=""
 declare -A PKG_WANT
 for _p in "${PKG_ORDER[@]}"; do PKG_WANT[$_p]=""; done
@@ -88,7 +92,24 @@ bytes_of() {
   if [ -d "$1" ]; then du -sb "$1" 2>/dev/null | awk '{print $1; exit}'; else wc -c < "$1" | tr -d ' '; fi
 }
 
-# Hash only the per-port shared libraries shipped beside a source build. Package builds use Termux's runtime libraries.
+# ARM feature line (Android /proc/cpuinfo "Features :"). A desktop has flags, not Features: that is not a phone.
+cpu_arm_features() {
+  local f=${MERIDIAN_CPUINFO:-/proc/cpuinfo} line
+  [ -r "$f" ] || return 1
+  line=$(awk 'BEGIN{IGNORECASE=1} $1=="Features" {print; exit}' "$f" || true)
+  [ -n "$line" ] || return 1
+  printf '%s' "$line"
+}
+# 0: this ARM CPU has i8mm, bf16 and asimdhp (it can run the ready-built engine).
+# 1: it is an ARM CPU and one of those is missing. 2: there is no ARM feature line.
+cpu_prebuilt() {
+  local line
+  line=$(cpu_arm_features) || return 2
+  case " $line " in *" i8mm "*) ;; *) return 1 ;; esac
+  case " $line " in *" bf16 "*) ;; *) return 1 ;; esac
+  case " $line " in *" asimdhp "*) ;; *) return 1 ;; esac
+  return 0
+}
 runtime_lib_sha() {
   local dir=$1
   if [ ! -d "$dir" ]; then printf none; return 0; fi
@@ -166,6 +187,15 @@ inventory_line() {
     state=$(bin_state "${BIN_PORT[$i]}" "${BIN_SHA[$i]}")
     items+=("{\"id\":\"$(jesc "bin:${BIN_PORT[$i]}")\",\"state\":\"$state\"}")
   done
+  # a phone whose CPU cannot run the ready-built engine: one sentence, and setup uses Termux's llama-server instead
+  if cpu_prebuilt; then :; else
+    local cpu_rc=$?
+    if [ "$cpu_rc" = 1 ]; then
+      local pre=0 spec
+      for spec in "${CMAKE_FLAGS[@]}"; do case $spec in prebuilt*) pre=1 ;; esac; done
+      [ "$pre" = 1 ] && items+=("{\"id\":\"engine:cpu\",\"state\":\"ok\"}")
+    fi
+  fi
   of=$SEARCH_CARDS; cards=0; state=missing
   local progress="" vec="" f n
   for f in "$M"/cards-*.vec.progress.json; do [ -f "$f" ] && progress=$f; done
@@ -309,6 +339,45 @@ D=$(cd "$(dirname "$0")/.." && pwd)
 E="${MERIDIAN_ENGINE:-$HOME/.meridian/engine}"
 PYTHONPATH="$D/lib/python${PYTHONPATH:+:$PYTHONPATH}" exec python3 "$E/start-port/script/litert-server.py" "$@"
 LAUNCH
+  elif [ "$mode" = prebuilt ]; then
+    # flags: <kind> <url> <sha256> <bytes>. kind is the recipe's word (gpu or cpu); the package is the sha256.
+    local kind="" url="" pkgsha="" bytes="" cache file got sz record
+    set -- $flags
+    kind=${1:-}; url=${2:-}; pkgsha=${3:-}; bytes=${4:-}
+    case "$url" in *://*) ;; *) url=$kind; pkgsha=$2; bytes=$3; kind="" ;; esac
+    if [ -z "$url" ] || [ -z "$pkgsha" ] || [ "$pkgsha" = "-" ] || [ -z "${bytes:-}" ] || [ "$bytes" = 0 ]; then
+      echo "FAILED The ready-built engine is not published yet."; rm -rf "$stage"; return 1
+    fi
+    cpu_prebuilt
+    local cpu_rc=$?
+    if [ "$cpu_rc" = 1 ]; then
+      echo "NOTE This phone's CPU cannot run the ready-built engine, so setup used Termux's llama-server instead."
+      command -v llama-server >/dev/null 2>&1 || { echo "FAILED llama-server package is missing"; rm -rf "$stage"; return 1; }
+      cp "$(command -v llama-server)" "$dest" || { rm -rf "$stage"; return 1; }
+      mode=package
+    fi
+    if [ "$mode" = prebuilt ]; then
+      if [ "${MERIDIAN_METERED:-}" = 1 ]; then
+        echo "FAILED The ready-built engine waits for Wi-Fi or Download now."; rm -rf "$stage"; return 1
+      fi
+      cache="$M/cache/engine"; file="$cache/$pkgsha.tar.gz"; mkdir -p "$cache"
+      if [ -f "$file" ]; then
+        got=$(sha256sum "$file" | cut -c1-64); sz=$(wc -c < "$file" | tr -d ' ')
+        if [ "$got" != "$pkgsha" ] || [ "$sz" != "$bytes" ]; then rm -f "$file"; fi
+      fi
+      if [ ! -f "$file" ]; then
+        curl -fsSL --retry 3 -C - -o "$file.part" "$url" || { rm -f "$file.part"; echo "FAILED The ready-built engine did not download."; rm -rf "$stage"; return 1; }
+        mv "$file.part" "$file" || { rm -rf "$stage"; return 1; }
+      fi
+      got=$(sha256sum "$file" | cut -c1-64); sz=$(wc -c < "$file" | tr -d ' ')
+      if [ "$got" != "$pkgsha" ] || [ "$sz" != "$bytes" ]; then
+        rm -f "$file"
+        echo "FAILED The ready-built engine did not match its checksum, so it was not installed."
+        rm -rf "$stage"; return 1
+      fi
+      tar -xzf "$file" -C "$stage" || { echo "FAILED The ready-built engine did not unpack."; rm -rf "$stage"; return 1; }
+      [ -f "$stage/bin/llama-server" ] || { echo "FAILED The ready-built engine has no llama-server."; rm -rf "$stage"; return 1; }
+    fi
   elif [ "$mode" = source ]; then
     ensure_llama_source || { rm -rf "$stage"; return 1; }
     command -v cmake >/dev/null 2>&1 || { echo "FAILED cmake is required for a source build"; rm -rf "$stage"; return 1; }
@@ -338,7 +407,7 @@ LAUNCH
   chmod +x "$dest" || { rm -rf "$stage"; return 1; }
   got=$(sha256sum "$dest" | cut -c1-64)
   libs=none
-  [ "$mode" = source ] && libs=$(runtime_lib_sha "$libdir")
+  if [ "$mode" = source ] || [ "$mode" = prebuilt ]; then libs=$(runtime_lib_sha "$libdir"); fi
   printf '%s %s %s\n' "$sha" "$got" "$libs" > "$M/built/$port.new" || { rm -rf "$stage"; return 1; }
   # Replace the executable and its private libraries together, preserving the previous working build on failure.
   backup_bin="$portdir/.bin.previous"; backup_lib="$portdir/.lib.previous"
@@ -476,7 +545,7 @@ need() { command -v "$1" >/dev/null 2>&1; }
 packages_ok() {
   local p c
   for p in "${PKG_ORDER[@]}" termux-api; do dpkg -s "$p" >/dev/null 2>&1 || return 1; done
-  for c in llama-server python3 node npm clang curl git unzip rsync openssl cmake ninja glslc; do need "$c" || return 1; done
+  for c in llama-server python3 node npm curl git unzip rsync openssl; do need "$c" || return 1; done
 }
 tools_ok() {
   local ver have
@@ -527,9 +596,9 @@ PY
   merge_built
 }
 
-step 1 "Termux packages: model runtime, development utilities, pinned source build tools, Python, Node.js/npm, C/C++ and Termux:API"
-# The source-built GPU ports need git, CMake/Ninja, Vulkan headers/loader, shaderc (glslc), and the OpenCL headers/loader.
-# llama-cpp is still installed for the CPU/package ports; each port receives its own private executable.
+step 1 "Termux packages: model runtime, Python, Node.js and Termux:API"
+# llama-cpp stays installed: a phone that cannot run the ready-built engine uses that package.
+# Compiling (clang, cmake, ninja, the Vulkan and OpenCL headers) is not installed here.
 if packages_ok; then echo "OK packages"
 else
   PKGS="${PKG_ORDER[*]} termux-api"
@@ -538,7 +607,7 @@ else
     yes | pkg update -y >/dev/null 2>&1 || true
     yes | pkg install -y $MISSING 2>&1 | tail -n 3 || fail "packages did not install:$MISSING (check Termux's internet, then Continue)"
   fi
-  for c in llama-server python3 node npm clang curl git unzip rsync openssl cmake ninja glslc; do need "$c" || fail "$c is still missing after installing"; done
+  for c in llama-server python3 node npm curl git unzip rsync openssl; do need "$c" || fail "$c is still missing after installing"; done
   echo "OK packages"
 fi
 build_bins || exit 1

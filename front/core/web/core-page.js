@@ -879,6 +879,7 @@
           if (it.state !== "ok" && it.state !== "bad") missingPackages++;
         });
         h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + " Install starts Termux's setup and installs every missing package in one job.</div>";
+        h += '<div class="u-note">Build tools: only to compile an engine yourself. Not installed by setup: clang, make, cmake, ninja, vulkan-headers, shaderc, opencl-headers, ocl-icd and clinfo.</div>';
         if (missingPackages && !setupRunning) h += '<button type="button" class="tw-b pri u-setup-install-all" data-start="setup.run" data-install-missing="1">Install everything missing</button>';
         function packageDrawer(title, rows) {
           if (!rows.length) return;
@@ -909,6 +910,14 @@
       groups.other.forEach(function (it) {
         var go = !job && (it.id || "").indexOf("engine:") === 0 && it.state && it.state !== "ok";
         h += TW().row(it.words || it.id, it.state || "", go ? goBtn("setup.run", "Run setup") : "");
+      });
+    }
+    var offers = (s.presets || []).filter(function (p) { return p && p.available && !p.installed && !p.asked; });
+    if (offers.length) {
+      h += TW().title("A model, offered once");
+      offers.forEach(function (p) {
+        var gb = typeof p.gb === "number" ? (p.gb + " GB") : "";
+        h += TW().row(p.title || p.id, gb, '<button type="button" class="tw-b pri" data-offer="' + esc(p.id) + '">Install</button>');
       });
     }
     var old = s.old || [];
@@ -1615,6 +1624,13 @@
       var line = at("data-copy");
       b.disabled = true;
       copyText(line, function (ok) { b.disabled = false; b.textContent = ok ? "Copied" : "Copy unavailable"; });
+      return;
+    }
+    if (b.hasAttribute("data-offer")) {
+      var offer = at("data-offer");
+      call("setup.answer", { id: offer, yes: true });
+      note = "Installing the model.";
+      draw();
       return;
     }
     if (b.hasAttribute("data-start")) {
