@@ -56,6 +56,8 @@
     "debug": ["fixer/trace-debug", "debugger (was the global MeridianDebug)"],
     "diag": ["fixer/flow", "diagnosis (was the global MeridianDiag)"],
     "fit.store": ["engine/fit", "the fits that ran (was the global fitStore)"],
+    "hardware.cpuMask": ["hardware/cpu-clusters", "convert a CPU affinity mask into core ranges"],
+    "hardware.gpuName": ["hardware/system", "the GPU renderer name reported by the Chat page"],
     "forge": ["fixer/code", "Forge (was the global MeridianForge)"],
     "lab.modules": ["lab/android", "the Android Lab's module versions (was the global MeridianModules)"],
     "learn.trainAll": ["library/learn-export", "what was learned, as training rows (was the global trainAll)"],
