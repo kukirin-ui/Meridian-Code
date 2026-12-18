@@ -36,6 +36,9 @@ ok(knowledge.includes('kind: "fix"') && knowledge.includes('kind: "skill"') && k
   "recipe fusion stays fix-only while ICM gets a separate skill retrieval API");
 ok(router.includes("semanticSkillHits") && router.includes("selected by semantic similarity"),
   "ICM fuses semantic skill candidates with its lexical ranking");
+ok(page.includes('"chat.state": ["front/chat-kit"') && read("front/chat-kit/web/chat-kit.js").includes('MeridianPage.provide("chat.state"') &&
+   read("engine/search-index/web/search-model.js").includes('MeridianPage.need("chat.state")') && !read("engine/search-index/web/search-model.js").includes("saveX()"),
+  "Search model receives Chat state and persistence through the page capability");
 ok(page.includes('"knowledge.pack": ["library/pack"') && knowledge.includes('MeridianPage.provide("knowledge.pack"') &&
    router.includes('MeridianPage.need("knowledge.pack")') && !router.includes("W.MeridianKnowledge") &&
    !searchStation.web_after.includes("library/pack") && packStation.web_after.includes("kernel/page") &&
