@@ -24,7 +24,7 @@ ok(at >= 0 && all.length > 0, "generated Knowledge Tree manifest is readable");
 ok(codeSkills.length > 0 && missing.length === 0, "all indexed Code Master skill bodies exist");
 ok(builder.includes('"skill:" + skill_id') && builder.includes('"kind": "skill"') && builder.includes("skills-workspace"),
   "vector builder embeds namespaced skill IDs and their source Markdown");
-ok(server.includes('body.get("kind")') && server.includes('"kind": card_kind'),
+ok(server.includes('body.get("kind")') && server.includes('"kind": card_kind') && server.includes('os.environ["MERIDIAN_REPO"] = str(REPO)'),
   "semantic API preserves card type and accepts a type filter");
 ok(client.includes('kind: opt && (opt.kind === "fix" || opt.kind === "skill") ? opt.kind : undefined'),
   "local browser bridge forwards typed retrieval filters");
