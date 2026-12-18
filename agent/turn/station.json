@@ -12,7 +12,6 @@
  ],
  "web_after": [
   "actions",
-  "rescue",
   "engine/adapter-manager",
   "engine/model-catalog",
   "engine/stop-port",
@@ -24,6 +23,8 @@
   "library/learn-export",
   "media/diagram",
   "media/stage",
+  "phone/files",
+  "rescue",
   "voice/ears"
  ],
  "runs": "on-demand",

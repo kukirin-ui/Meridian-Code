@@ -6,14 +6,15 @@
  "kind": "service",
  "state": "built",
  "purpose": "Shared public HTTPS page reader and allowlisted search-service GET helper for Chat and Parallel.",
- "after": ["phone/net-switch"],
+ "after": [
+  "phone/net-switch"
+ ],
  "web_after": [
   "front/chat-kit",
   "kernel/text",
   "lang/translate",
   "library/learn-gate",
-  "library/search",
-  "phone/net-switch"
+  "library/search"
  ],
  "runs": "on-demand",
  "every_min": 0,
