@@ -90,7 +90,8 @@ The Termux report identified four station failures, a Java compile failure, and 
 ```sh
 python3 tools/gen/registry.py
 python3 tools/check/jsdeps.py --declare
-python3 tools/check/jsdeps.py
+python3 tools/check/jsdeps.py --check  # inspect; do not baseline new upward/loop edges
+python3 tools/check/jsdeps.py          # regenerate docs/baseline only after the diff is understood
 python3 tools/gen/manual.py
 python3 tools/gen/genstations.py
 python3 tools/gen/ci_paths.py
