@@ -69,3 +69,32 @@ bash tools/check/run-audit-master.sh
 ```
 
 The master command now records both focused retrieval test groups before the full station suite, then runs the complete checker, page tests, syntax checks and Gradle/JUnit suite; it publishes exact evidence to a report-only branch. A report-upload PASS is not a test PASS. No APK build or device test is requested in this phase.
+
+## Audit repair pass — report SHA 431f5ba
+
+The Termux report identified four station failures, a Java compile failure, and stale architecture/generated artifacts. Repairs now committed to `engineering/core-audit-completion` after the report baseline:
+
+- Search index: corrected the background log assertion to expect the four-card fixture (three recipe cards plus one Knowledge Tree skill); semantic cache identity and Croatian retrieval tests remain intact.
+- Fixer diagnostics: ESLint CLI selection now detects the installed major version and uses the matching no-config flag (ESLint 8: `--no-eslintrc`; ESLint 9+: `--no-config-lookup`).
+- Chat native timeout regression: the fixture now forces the loopback custom provider path so it actually reaches the native agent bridge and registers the 15-minute timeout.
+- NullCloud late-response regression: the test yields one microtask after starting Write so the model request is in flight before Stop is issued; it then verifies the late callback cannot publish a draft.
+- Cloud Java tests: corrected over-escaped JSON literals in `ChatClientTest.java`, which were preventing Java compilation.
+- Router: recipe lookups now read the exported `window.MeridianKnowledge` object rather than an undeclared lexical global.
+- Architecture: moved the Chat-specific Termux UI and port-stop adapters out of lower-level `phone/termux-jobs` and `engine/stop-port` into `front/chat-kit`. Updated the Chat asset map and station ownership/dependencies to remove the page/service cycle.
+- Agent stop intent: added the `agent.turnState` page capability. Agent Actions now reads stop intent through that handoff instead of probing an upward global.
+
+**Not yet re-run:** all changes above are source edits on the engineering branch. The four focused station tests, Gradle/JUnit, `tools/check/check.py`, JS dependency report generation, manual/inventory/CI-path generators, and full master audit must be re-run against the latest branch SHA before merge. Do not treat the previous report as evidence for the new SHA.
+
+### Required generated-artifact refresh before the next master audit
+
+```sh
+python3 tools/gen/registry.py
+python3 tools/check/jsdeps.py --declare
+python3 tools/check/jsdeps.py
+python3 tools/gen/manual.py
+python3 tools/gen/genstations.py
+python3 tools/gen/ci_paths.py
+python3 tools/check/check.py --check
+```
+
+Review and commit only the generated changes produced by these commands; then run the report-backed master suite. Keep the report branch separate from the engineering branch.
