@@ -26,7 +26,6 @@ on:
       - 'engine/port-preset/**'
       - 'engine/residency-manager/**'
       - 'engine/router/**'
-      - 'engine/search-index/**'
       - 'engine/speed-predictor/**'
       - 'engine/start-port/**'
       - 'engine/stop-port/**'
