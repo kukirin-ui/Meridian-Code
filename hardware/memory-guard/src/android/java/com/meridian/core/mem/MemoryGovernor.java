@@ -136,7 +136,7 @@ public final class MemoryGovernor {
     /** Physical RAM pressure remains the state input; swap is reported separately because compressed zRAM is not equivalent to RAM. */
     public static String describe() {
         String s = effective.name() + (valid ? ", " + availMb + " of " + totalMb + " MB RAM free (" + String.format(Locale.US, "%.1f", availPct) + "%), Core " + pssMb + " MB" : ", readings not valid");
-        if (valid && swapTotalMb > 0 && swapFreeMb >= 0) s += ", swap " + (swapTotalMb - swapFreeMb) + " of " + swapTotalMb + " MB used";
+        if (valid && swapTotalMb > 0 && swapFreeMb >= 0 && swapFreeMb <= swapTotalMb) s += ", swap " + (swapTotalMb - swapFreeMb) + " of " + swapTotalMb + " MB used";
         return s;
     }
 
