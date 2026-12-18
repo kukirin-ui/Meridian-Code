@@ -2,6 +2,7 @@
 board                              built     kernel/json, bus/organism, bus/ports
 constitution                       built     kernel/json, kernel/proof, library/mind, kernel/db
 hub                                merged    -
+journal                            built     kernel/db, kernel/json, core/secrets, bus/ports, core/board
 ledger                             built     library/mind, kernel/db
 reasoner                           built     core/settings, fixer/hitting-sets, kernel/bandit, kernel/json, library/mind
 secrets                            built     cloud/platforms

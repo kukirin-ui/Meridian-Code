@@ -136,6 +136,12 @@ public final class CoreApp extends Application {
         });
 
         Refresh.after(c -> { Maintenance.roster(c); Maintenance.auto(c); });
+        /* every change on the Board is a line in the Journal: what it was, what it is, in which build */
+        com.meridian.core.board.CoreBoard.onChanges((c, changes) -> {
+            for (meridian.core.board.Board.Change x : changes)
+                com.meridian.core.journal.CoreJournal.write(c, meridian.core.journal.Journal.CHANGE, x.id,
+                    x.from == null ? null : x.from.word(), x.to == null ? "gone" : x.to.word(), x.words, null);
+        });
         Refresh.after(MeridianSetup::check);
 
         /* cap.now (MeridianCap in every app): whether Core's helper runs, and whether as root (HelperMode, chosen once when

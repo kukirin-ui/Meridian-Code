@@ -25,6 +25,9 @@ public final class CoreBoard {
     private CoreBoard() { }
 
     public static final String NS = "board";
+    /** who hears every change (Core's composition root hands the Journal in: CoreApp), so the Board needs no history of its own */
+    private static volatile java.util.function.BiConsumer<Context, List<Board.Change>> listener;
+    public static void onChanges(java.util.function.BiConsumer<Context, List<Board.Change>> l) { listener = l; }
     private static final Object LOCK = new Object();
     private static volatile Looks looks;
     private static final ExecutorService LANE = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "meridian-board"); t.setDaemon(true); return t; });
@@ -81,6 +84,9 @@ public final class CoreBoard {
         return looks(c).board().of(owner);
     }
 
+    /** every fact on the Board as it stands (no new look) */
+    public static List<Fact> facts(Context c) { return looks(c).board().all(); }
+
     /** a station changed something: its probe looks again soon, off the caller's thread */
     public static void poke(final Context c, final String owner) {
         final Context a = c.getApplicationContext();
@@ -90,6 +96,7 @@ public final class CoreBoard {
     static void publish(Context c, Map<String, Object> m, List<Board.Change> ch) {
         try { FamilyDataProvider.write(c, NS, "state", Json.json(m)); }
         catch (Throwable e) { android.util.Log.w("core.board", "the Board was not published", e); }
-        for (Board.Change x : ch) android.util.Log.i("core.board", x.toString());
+        java.util.function.BiConsumer<Context, List<Board.Change>> l = listener;
+        if (l != null && !ch.isEmpty()) try { l.accept(c, ch); } catch (Throwable e) { android.util.Log.w("core.board", "the changes were not handed on", e); }
     }
 }

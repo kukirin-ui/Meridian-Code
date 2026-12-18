@@ -1,0 +1,24 @@
+{
+ "station": 1,
+ "area": "core",
+ "id": "journal",
+ "name": "Journal",
+ "kind": "store",
+ "state": "built",
+ "purpose": "Everything that happened, in one place: each change of a fact on the Board and each job's outcome, with the build it happened in; a repeat of the same thing within minutes is one line with a count. The Flight recorder and Pulse are its views.",
+ "after": [
+  "kernel/db",
+  "kernel/json",
+  "core/secrets",
+  "bus/ports",
+  "core/board"
+ ],
+ "runs": "on-demand",
+ "every_min": 0,
+ "repair": "",
+ "manual": "Everything that happened, in one place: each change of a fact on the Board and each job's outcome, with the build it happened in; a repeat of the same thing within minutes is one line with a count. The Flight recorder and Pulse are its views.",
+ "test_with": [
+  "library/test-db"
+ ],
+ "probe": "com.meridian.core.journal.JournalProbe"
+}
