@@ -104,6 +104,7 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
   window.pickRoute = function () { return { ctx: 8192 }; };
   window.llmStream = function () { return new Promise(function (resolve) { window.__resolveLLM = resolve; }); };`);
   const planning = n.run("NcStudio.plan('late model response','report')");
+  await Promise.resolve(); /* let plan() enter ask() before simulating a late model callback */
   n.run("NcStudio.stop()");
   n.run("__resolveLLM({ok:true,text:'## A plan: details'})");
   const planStopped = await planning;
