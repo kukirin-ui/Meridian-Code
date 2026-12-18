@@ -86,6 +86,22 @@ final class PhoneReader {
         if (!j.has("memTotal") && p != null && p.optLong("memTotal") > 0) {
             j.put("memTotal", p.optLong("memTotal") / 1024); j.put("memAvail", p.optLong("memFree") / 1024);
         }
+        /* Keep the same memory percentages available even when the elevated helper is not paired. */
+        if (!j.has("physicalAvailPct")) {
+            long total = j.optLong("memTotal", -1), available = j.optLong("memAvail", -1);
+            long swapTotal = j.optLong("swapTotal", -1), swapFree = j.optLong("swapFree", -1);
+            double physical = PhoneTlm.memoryPercent(available, total, -1, -1, 0);
+            double combined = PhoneTlm.memoryPercent(available, total, swapFree, swapTotal, j.optLong("ramPlusMB", 0));
+            if (physical >= 0) {
+                j.put("physicalAvailPct", physical);
+                j.put("physicalUsedPct", Math.round((100 - physical) * 10.0) / 10.0);
+            }
+            if (combined >= 0) {
+                j.put("availPct", combined);
+                j.put("memUsedPct", Math.round((100 - combined) * 10.0) / 10.0);
+                j.put("ramPlusEnabled", j.optLong("ramPlusMB", 0) > 0 && swapTotal > 0);
+            }
+        }
         last = j;
         FamilyDataProvider.publish(c, "tlm.phone", j.toString());
     }
