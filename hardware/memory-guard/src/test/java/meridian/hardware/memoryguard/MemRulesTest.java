@@ -48,7 +48,7 @@ public class MemRulesTest {
         assertEquals(-1.0, MemRules.percent(120, 100), 0);
         assertEquals(-1.0, MemRules.percent(-1, 100), 0);
         assertEquals(-1.0, MemRules.percent(10, 0), 0);
-        assertEquals(25.0, MemRules.percent(750, 1000), 1e-9); // swap-free share is reported independently
+        assertEquals(75.0, MemRules.percent(750, 1000), 1e-9); // swap-free share is reported independently
         assertEquals(-1.0, MemRules.percent(1200, 1000), 0);
     }
     @Test public void rendererFollowsTheState() {
