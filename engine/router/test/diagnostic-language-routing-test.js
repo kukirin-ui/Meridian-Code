@@ -12,6 +12,11 @@ const router = read("engine/router/web/meridian-router.js");
 const tree = read("library/tree-link/web/skill-trees.js");
 const cards = read("library/pack/web/skill-cards.js");
 const card = read("library/tree-link/web/skills-workspace/agents/1-code/tier-3-specialisations/L-25-mobile-and-android-development/references/L-25.md");
+const repairSource = read("fixer/template-repair/web/meridian-repair.js");
+const vm = require("vm");
+const repairSandbox = { window: {}, MeridianPage: { provide: function () {} }, module: { exports: {} } };
+vm.runInNewContext(repairSource, repairSandbox);
+const repair = repairSandbox.module.exports;
 
 ok(/var LANG_CARD = \{[^}]*java:\s*"L-25"[^}]*kotlin:\s*"L-25"/.test(router),
   "Java and Kotlin diagnostics pin the Android/JVM language contract");
@@ -25,6 +30,11 @@ ok(/"L-25":\{"t":"code","title":"Mobile and Android development"/.test(cards),
   "the pinned skill body is shipped in the lazy card bundle");
 ok(/Kotlin or Java/.test(card) && /Proof of mastery/.test(card),
   "the shipped contract covers both JVM languages and defines proof");
+
+ok(repair.skillsFor("java", "crash").includes("L-25"),
+  "Fixer includes the Java language card alongside crash diagnostics");
+ ok(repair.skillsFor("kotlin", "type").includes("L-25"),
+  "Fixer includes the Kotlin language card alongside type diagnostics");
 
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
