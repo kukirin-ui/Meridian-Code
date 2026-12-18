@@ -14,10 +14,10 @@ import java.util.Map;
 public final class Registry {
     /** one function of the system */
     public static final class Node {
-        public final String id, name, kind, state, home, runs, repair, purpose, category; public final int everyMin; public final List<String> depends;
+        public final String id, name, kind, state, home, runs, repair, purpose, category, probe; public final int everyMin; public final List<String> depends;
         Node(String[] r) {
             id = r[0]; name = r[1]; kind = r[2]; state = r[3]; home = r[4]; runs = r[5]; everyMin = Integer.parseInt(r[6]); repair = r[7];
-            depends = r[8].isEmpty() ? List.of() : List.of(r[8].split(",")); purpose = r[9]; category = r.length > 10 ? r[10] : "";
+            depends = r[8].isEmpty() ? List.of() : List.of(r[8].split(",")); purpose = r[9]; category = r.length > 10 ? r[10] : ""; probe = r.length > 11 ? r[11] : "";
         }
         public boolean built() { return "built".equals(state); }
     }

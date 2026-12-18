@@ -81,6 +81,9 @@ public final class AuralisModels {
 
     private static volatile String busy, last;
     private static volatile float progress;
+    /** the pack being downloaded now (null: none) and how far it is (0..1): for the Board's look */
+    static String busyId() { return busy; }
+    static float busyProgress() { return progress; }
     private static long lastTick;
 
     public static JSONObject state(Context c) {

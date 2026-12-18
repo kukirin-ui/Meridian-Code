@@ -46,6 +46,15 @@ public final class Refresh {
 
     /** the refresh; force: even when this versionCode was refreshed already (MY_PACKAGE_REPLACED, a reinstall) */
     public static synchronized Map<String, Object> run(Context c, String why, boolean force) {
+        running = true;
+        try { return runNow(c, why, force); }
+        finally { running = false; com.meridian.core.board.CoreBoard.poke(c, "library/refresh"); }
+    }
+
+    /** a refresh is running now (the Board's look says so) */
+    static volatile boolean running;
+
+    private static Map<String, Object> runNow(Context c, String why, boolean force) {
         Map<String, Object> o = new LinkedHashMap<>();
         try {
             long code = 0; String name = "";

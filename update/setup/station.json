@@ -11,7 +11,8 @@
   "lang/translate",
   "core/settings",
   "core/work",
-  "bus/ports"
+  "bus/ports",
+  "core/board"
  ],
  "runs": "on-demand",
  "every_min": 0,
@@ -20,5 +21,6 @@
  "jvm_only": [
   "kernel/android-json"
  ],
- "termux_bundle": "Core's build reads conf/termux-bundle.json and packs termux/meridian-termux.tgz into Core's assets: the search tools and the knowledge pack, each file from the station that owns it. The setup script, the model list and the search starter sit beside the archive."
+ "termux_bundle": "Core's build reads conf/termux-bundle.json and packs termux/meridian-termux.tgz into Core's assets: the search tools and the knowledge pack, each file from the station that owns it. The setup script, the model list and the search starter sit beside the archive.",
+ "probe": "com.meridian.core.setup.SetupProbe"
 }
