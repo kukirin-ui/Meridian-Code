@@ -10,12 +10,12 @@ function cardBranch(id) {
   return CARDBR[id] || "13";
 }
 
-const STOP = new Set("the and for with that this from what how why who are you your can could would should will about into have has had was were not but all any its our out use using just like make made get got does did done want need please give tell show also than then them they there their here when where which while more most some such very only over under after before again been being one two".split(" "));
+const STOP = new Set("the and for with that this from what how why who are you your can could would should will about into have has had was were not but all any its our out use using just like make made get got does did done want need please give tell show also than then them they there here when where which while more most some such very only over under after before again been being one two sto sta tko gdje kada koji koja koje koju kojima kakav kakva kakvo jos vec nego samo opet vrlo mnogo malo zato dok sam smo ste bio bila bilo bili bile nisu jesam jesi".split(" "));
 let SKIDX = null;
 /* ---------- shared library: recipes made by the online builder ---------- */
 let LIB = { manifest: null, items: [] }, LIBIDX = null, libBusy = "";
 
-function toks(t) { return String(t || "").toLowerCase().replace(/[^a-z0-9+#\- ]+/g, " ").split(/\s+/).filter(function (w) { return w.length > 2 && !STOP.has(w); }).map(function (w) { return w.length > 5 ? w.replace(/(ing|ies|es|s)$/, "") : w; }); }
+function toks(t) { var s = String(t || "").toLowerCase(); try { s = s.normalize("NFKD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {} s = s.replace(/đ/g, "d").replace(/[^a-z0-9+#\- ]+/g, " "); return s.split(/\s+/).filter(function (w) { return w.length > 2 && !STOP.has(w); }).map(function (w) { return w.length > 5 ? w.replace(/(ing|ies|es|s)$/, "") : w; }); }
 function skillIndex() {
   if (SKIDX) return SKIDX;
   const cards = window.SKILL_CARDS || {}; const docs = []; const df = {};
