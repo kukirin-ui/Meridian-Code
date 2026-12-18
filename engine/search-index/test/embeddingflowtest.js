@@ -17,7 +17,7 @@ const win = {
   /* the search port comes from the bus's port table now (8086 in ports.json), not a fixed address */
   MeridianBus: { model: (job) => job === "search" ? 8086 : 0 }
 };
-vm.runInNewContext(__K.page + '\\n' + fs.readFileSync(__K.web('embedding-search.js'),'utf8'), { window:win, MeridianBus: win.MeridianBus, Promise, Error, Object, String, JSON });
+vm.runInNewContext(__K.page + '\n' + fs.readFileSync(__K.web('embedding-search.js'),'utf8'), { window:win, MeridianBus: win.MeridianBus, Promise, Error, Object, String, JSON });
 const E = win.MeridianEmbeddingSearch;
 assert(E.enabled(), 'default enabled');
 E.refresh().then(async st => {
