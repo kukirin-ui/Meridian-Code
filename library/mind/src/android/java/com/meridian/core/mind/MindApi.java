@@ -3,7 +3,6 @@ package com.meridian.core.mind;
 import android.content.Context;
 import android.os.Bundle;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import meridian.kernel.json.Json;
+import meridian.library.mind.Methods;
 import meridian.library.mind.Mind;
 import meridian.library.mind.Split;
 
@@ -45,20 +45,19 @@ public final class MindApi {
         Recorder r = recorder; if (r != null) r.record(event, actor, subject, decision, reason.length() > 300 ? reason.substring(0, 300) : reason);
     }
 
-    private static final Map<String, Method> METHODS = new LinkedHashMap<>();
-    private static final java.util.Set<String> WRITE_METHODS = new java.util.HashSet<>();
+    /** the methods and what each may change (library/mind Methods: the rules, tested on the JVM) */
+    private static final Methods<Method> METHODS = new Methods<>();
     private static volatile Gate gate;
     private static Mind mind;
 
     /** Register a read-only method. It is not blocked by Survival Mode. */
-    public static synchronized void add(String method, Method m) { METHODS.put(method, m); WRITES.remove(method); WRITE_METHODS.remove(method); }
+    public static void add(String method, Method m) { METHODS.read(method, m); }
     /** Register a non-database write (for example shared preferences); Survival still gates it. */
-    public static synchronized void addWrite(String method, Method m) { METHODS.put(method, m); WRITES.remove(method); WRITE_METHODS.add(method); }
+    public static void addWrite(String method, Method m) { METHODS.write(method, m); }
     /** a method that reads and then changes: it runs with that database's writer held (the lowest of the databases it
      *  writes, in Split's lock order), so two calls never interleave; every other method reads on the readers, unblocked */
-    public static synchronized void add(String method, String writes, Method m) { Split.rank(writes); METHODS.put(method, m); WRITES.put(method, writes); WRITE_METHODS.add(method); }
-    private static final Map<String, String> WRITES = new LinkedHashMap<>();
-    static synchronized boolean writeRequired(String method) { return WRITE_METHODS.contains(method); }
+    public static void add(String method, String writes, Method m) { METHODS.write(method, writes, m); }
+    static boolean writeRequired(String method) { return METHODS.writeRequired(method); }
 
     /** another store's part of mind.query (the fix library's fixes and lessons, the learned cards): hits shaped like the
      *  Mind's {id, kind, title, text, trust, url?, score, why}; kinds null means every kind */
@@ -85,7 +84,7 @@ public final class MindApi {
     public static void gate(Gate g) { gate = g; }
     /** may an app's write go in now: null yes, else why not (Core's own writes always) */
     public static String writeGate(String method, String caller, int bytes) { Gate g = gate; return g == null || "core".equals(caller) ? null : g.write(method, caller, bytes); }
-    public static int utf8Length(String text) { return text == null ? 0 : text.getBytes(StandardCharsets.UTF_8).length; }
+    public static int utf8Length(String text) { return Methods.utf8Length(text); }
     public static boolean storageCritical() { Gate g = gate; return g != null && g.storageCritical(); }
 
     private static String env;
@@ -127,10 +126,10 @@ public final class MindApi {
             String raw = x == null || x.getString("v") == null ? "{}" : x.getString("v");
             Object in = Json.parse(raw);
             if (!(in instanceof Map)) throw new IllegalArgumentException("the input is a JSON object");
-            Method m; String writes; boolean isWrite;
-            synchronized (MindApi.class) { m = METHODS.get(method); writes = WRITES.get(method); isWrite = writeRequired(method); }
-            if (m == null) throw new IllegalArgumentException("unknown Mind method " + method);
-            final Map<String, Object> input = (Map<String, Object>) in; final Method mm = m;
+            Methods.Entry<Method> entry = METHODS.get(method);
+            if (entry == null) throw new IllegalArgumentException("unknown Mind method " + method);
+            final String writes = entry.db; final boolean isWrite = entry.write;
+            final Map<String, Object> input = (Map<String, Object>) in; final Method mm = entry.code;
             if (writes == null) {
                 if (isWrite) {
                     String no = writeGate(method, caller, utf8Length(raw));
