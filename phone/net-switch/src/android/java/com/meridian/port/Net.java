@@ -103,8 +103,8 @@ public final class Net {
         boolean a = appOn(ctx), m = masterOn(ctx), hard = hardOffline;
         try { return new JSONObject().put("app", a).put("master", m).put("hard", hard)
             .put("online", NetMasterPolicy.online(a, m, hard)).toString(); }
-        catch (Throwable t) { return "{\\"app\\":" + a + ",\\"master\\":" + m + ",\\"hard\\":" + hard +
-            ",\\"online\\":" + NetMasterPolicy.online(a, m, hard) + "}"; }
+        catch (Throwable t) { return "{\"app\":" + a + ",\"master\":" + m + ",\"hard\":" + hard +
+            ",\"online\":" + NetMasterPolicy.online(a, m, hard) + "}"; }
     }
     @JavascriptInterface public String set(boolean on) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply();
