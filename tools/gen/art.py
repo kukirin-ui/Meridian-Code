@@ -63,8 +63,8 @@ def differs(have, want):
     if have.size != want.size:
         return True
     a = have.convert("RGBA"); b = want.convert("RGBA")
-    pa = ImageChops.multiply(a.convert("RGB"), a.getchannel("A"))
-    pb = ImageChops.multiply(b.convert("RGB"), b.getchannel("A"))
+    pa = ImageChops.multiply(a.convert("RGB"), a.getchannel("A").convert("RGB"))
+    pb = ImageChops.multiply(b.convert("RGB"), b.getchannel("A").convert("RGB"))
     rgb_delta = sum(ImageStat.Stat(ImageChops.difference(pa, pb)).mean) / 3.0
     alpha_delta = ImageStat.Stat(ImageChops.difference(a.getchannel("A"), b.getchannel("A"))).mean[0]
     return rgb_delta > 6.0 or alpha_delta > 3.0   # WebP at 92 differs by about 3; another picture by far more
