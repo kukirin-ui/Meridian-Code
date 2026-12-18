@@ -36,8 +36,10 @@ ok(knowledge.includes('kind: "fix"') && knowledge.includes('kind: "skill"') && k
   "recipe fusion stays fix-only while ICM gets a separate skill retrieval API");
 ok(router.includes("semanticSkillHits") && router.includes("selected by semantic similarity"),
   "ICM fuses semantic skill candidates with its lexical ranking");
-ok(!searchStation.web_after.includes("library/pack") && packStation.web_after.includes("kernel/page") &&
-   routerStation.web_after.includes("library/pack") && !routerStation.web_after.includes("engine/search-index"),
-  "station order follows the capability boundary: search provider, knowledge library, then ICM");
+ok(page.includes('"knowledge.pack": ["library/pack"') && knowledge.includes('MeridianPage.provide("knowledge.pack"') &&
+   router.includes('MeridianPage.need("knowledge.pack")') && !router.includes("W.MeridianKnowledge") &&
+   !searchStation.web_after.includes("library/pack") && packStation.web_after.includes("kernel/page") &&
+   !routerStation.web_after.includes("library/pack") && !routerStation.web_after.includes("engine/search-index"),
+  "Knowledge Pack is handed to ICM through the page capability without an upward station dependency");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
