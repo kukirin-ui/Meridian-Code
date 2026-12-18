@@ -41,10 +41,11 @@ The page is drawn as a UEFI setup screen (`web/core-page.js`, styles in `web/cor
 
 ## Aurora tile and shortcut
 
-Core's page has Aurora's settings, not her window: her window is in Chat, Parallel, Gaming and NullCloud. So the Aurora
-tile in Quick Settings (`AuroraTile`) and Core's "Aurora" icon shortcut both go through `AuroraOpen`, a see-through
-screen that opens the first of those apps on the phone at `meridian://open/aurora` and closes; with none of them it opens
-Core's Aurora page. The "Health" shortcut opens Core's Health page.
+Core's page has Aurora's settings and the shared Voice studio; her conversational window remains in Chat, Parallel,
+Gaming and NullCloud. The same Voice studio is loaded from voice/speak, never copied into Core. The Aurora tile in Quick
+Settings (`AuroraTile`) and Core's "Aurora" icon shortcut still go through `AuroraOpen`, a see-through screen that opens
+the first of those apps on the phone at `meridian://open/aurora` and closes; with none of them it opens Core's Aurora page.
+The "Health" shortcut opens Core's Health page.
 
 
 ## Cross-call responsiveness

@@ -252,7 +252,7 @@
     if (S.el) return;
     style();
     var v = D.createElement("div"); v.className = "vs-view"; v.setAttribute("role", "dialog"); v.setAttribute("aria-label", "Voice studio");
-    v.innerHTML = '<div class="vs-top"><div><b>Aurora, Meridian Intelligent Assistant</b><small>Voice studio · made on this phone</small></div><button type="button" class="vs-close">Close</button></div>'
+    v.innerHTML = '<div class="vs-top"><div><b>Voice studio</b><small>Aurora · made on this phone</small></div><button type="button" class="vs-close">Close</button></div>'
       + '<div class="vs-tabs">' + [["voice", "Voice"], ["better", "Better"], ["words", "Words"], ["ears", "Ears"]].map(function (t) { return '<button type="button" data-vs-tab="' + t[0] + '">' + t[1] + '</button>'; }).join("") + '</div>'
       + '<div class="vs-body"></div><div class="vs-msg" hidden></div>';
     D.body.appendChild(v); S.el = v;

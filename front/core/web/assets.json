@@ -14,7 +14,6 @@
   "meridian-whatsnew.js": "front/shell/web/meridian-whatsnew.js",
   "meridian-secrets.js": "core/secrets/web/meridian-secrets.js",
   "meridian-watch.js": "front/shell/web/meridian-watch.js",
-  "meridian-voice-studio.js": "voice/speak/web/meridian-voice-studio.js",
   "meridian-steps.js": "front/steps/web/meridian-steps.js",
   "meridian-theme.js": "front/theme/web/meridian-theme.js",
   "meridian-looks.js": "front/theme/web/meridian-looks.js",

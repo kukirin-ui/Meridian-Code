@@ -937,7 +937,7 @@
     seatFor(Jobs).then(function (b) {
       var sc = screen();
       var extra = within([manualFor(q), scriptFor(q), chatSide(), cardsFor(q, hit, b)]);
-      var sys = "You are Aurora, Meridian Intelligent Assistant: an intelligent system serving Meridian Family, five Android apps on this phone (Core, Chat, Gaming, Parallel, NullCloud). "
+      var sys = "You are Aurora, the Meridian Intelligence assistant of Meridian Family, five Android apps on this phone (Core, Chat, Gaming, Parallel, NullCloud). "
         + "Follow the conversation: the earlier turns come after this, so answer what is asked now in their light, and do not repeat what you already said. "
         + "Talk warmly and naturally, like a friend who knows this system well, in the language of the question. "
         + "A simple question gets two or three short sentences; when the question needs it, answer fully, step by step. "
@@ -1024,9 +1024,9 @@
     var s = load(); if (s.met) { if (s.tour && !core()) setTimeout(appTour, 1500); return; }
     if (!intro()) return;
     var n = name();
-    if (n) { s.met = Date.now(); save(s); return say("Hi " + n + ", I'm Aurora, Meridian's intelligent assistant. Shall I show you around, or would you rather explore on your own?", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]); }
+    if (n) { s.met = Date.now(); save(s); return say("Hi " + n + ", I'm Aurora, the Meridian Intelligence assistant. Shall I show you around, or would you rather explore on your own?", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]); }
     s.asking = "name"; save(s);
-    say("Hi, I'm Aurora, Meridian's intelligent assistant. I live in Meridian Core and help you with all five apps, on this phone, with the internet off if you like. What should I call you?", [C("Skip", function () { var s2 = load(); s2.asking = ""; s2.met = Date.now(); save(s2); say("Okay. Shall I show you around, or would you rather explore on your own?", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]); })]);
+    say("Hi, I'm Aurora, the Meridian Intelligence assistant. I live in Meridian Core and help you with all five apps, on this phone, with the internet off if you like. What should I call you?", [C("Skip", function () { var s2 = load(); s2.asking = ""; s2.met = Date.now(); save(s2); say("Okay. Shall I show you around, or would you rather explore on your own?", [C("Show me around", function () { step(true); }, true), C("I'll explore myself", function () { alone(); })]); })]);
     setTimeout(function () { var i = box && box.querySelector("input"); if (i) i.placeholder = "Your name"; }, 0);
   }
 

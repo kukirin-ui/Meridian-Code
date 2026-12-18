@@ -77,3 +77,6 @@ What this station must always and never do, and what checks each rule.
 
 20. Every Activity-owned bridge executor has a finite queue and an explicit rejection path. Saturation must return a retryable busy result; it must never run blocking work on the WebView caller thread or allocate an unbounded backlog. Lifecycle resubmission must tolerate saturation. On Activity teardown, invalidate the WebView reference, stop loading, detach the view from its parent, then destroy it.
     Checked by: `node tools/check/test_stations.js front/core` (bridge-contract-test.js); Android WebView lifecycle and renderer-memory validation on device.
+
+21. Core loads the one Voice studio owned by voice/speak; Core › Voice opens that shared studio, not a second implementation. Aurora is named "Aurora, Meridian Intelligent Assistant" in Core's Voice tab.
+    Checked by: `node tools/check/test_stations.js front/core` (uefitest.js).
