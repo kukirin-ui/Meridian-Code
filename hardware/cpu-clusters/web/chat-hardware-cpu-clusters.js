@@ -7,3 +7,5 @@ function maskCores(mask) {
   const r = []; on.forEach(function (c) { const l = r[r.length - 1]; if (l && l[1] === c - 1) l[1] = c; else r.push([c, c]); });
   return r.map(function (x) { return x[0] === x[1] ? String(x[0]) : x[0] + "-" + x[1]; }).join(",");
 }
+
+MeridianPage.provide("hardware.cpuMask", function () { return maskCores; });
