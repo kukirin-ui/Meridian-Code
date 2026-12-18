@@ -65,35 +65,38 @@ def load_cards():
     # Skill cards are a separate Knowledge Tree source, not recipe-pack cards.
     # Index the same generated tree manifest and Markdown bodies that ICM loads.
     repo = Path(os.environ.get("MERIDIAN_REPO", "")).expanduser()
-    if not repo.is_dir():
-        for candidate in (ROOT.parents[4], ROOT.parents[5], ROOT.parents[6]):
-            if (candidate / "library/tree-link/web/skill-trees.js").is_file():
-                repo = candidate; break
     manifest = repo / "library/tree-link/web/skill-trees.js"
+    for candidate in (ROOT.parents[4], ROOT.parents[5], ROOT.parents[6]):
+        if not manifest.is_file() and (candidate / "library/tree-link/web/skill-trees.js").is_file():
+            repo, manifest = candidate, candidate / "library/tree-link/web/skill-trees.js"
     workspace = repo / "library/tree-link/web/skills-workspace"
-    if manifest.is_file() and workspace.is_dir():
-        source = manifest.read_text(encoding="utf-8")
-        marker = "const SKILL_TREES = "
-        at = source.find(marker)
-        if at < 0:
-            raise RuntimeError("generated skill tree manifest export not found")
-        trees, _ = json.JSONDecoder().raw_decode(source[at + len(marker):])
-        seen = {c["id"] for c in cards}
-        for tree_name, tree in trees.items():
-            for skill in tree.get("skills", []):
-                skill_id, rel = str(skill.get("id", "")), str(skill.get("card", ""))
-                if not skill_id or not rel or skill_id in seen or Path(rel).is_absolute() or ".." in Path(rel).parts:
-                    continue
-                body_path = workspace / rel
-                try:
-                    body = body_path.read_text(encoding="utf-8")
-                except OSError:
-                    continue
-                cards.append({"id": "skill:" + skill_id, "kind": "skill", "title": skill.get("title", ""),
-                              "problem": tree_name, "body": body})
-                seen.add(skill_id)
+    if not manifest.is_file() or not workspace.is_dir():
+        raise RuntimeError("Knowledge Tree source unavailable; refusing to build a fixes-only semantic index")
+    source = manifest.read_text(encoding="utf-8")
+    marker = "const SKILL_TREES = "
+    at = source.find(marker)
+    if at < 0:
+        raise RuntimeError("generated skill tree manifest export not found")
+    trees, _ = json.JSONDecoder().raw_decode(source[at + len(marker):])
+    seen = {c["id"] for c in cards}
+    skill_count = 0
+    for tree_name, tree in trees.items():
+        for skill in tree.get("skills", []):
+            skill_id, rel = str(skill.get("id", "")), str(skill.get("card", ""))
+            if not skill_id or not rel or skill_id in seen or Path(rel).is_absolute() or ".." in Path(rel).parts:
+                continue
+            body_path = workspace / rel
+            try:
+                body = body_path.read_text(encoding="utf-8")
+            except OSError as e:
+                raise RuntimeError("Knowledge Tree body missing for " + skill_id + ": " + str(e))
+            cards.append({"id": "skill:" + skill_id, "kind": "skill", "title": skill.get("title", ""),
+                          "problem": tree_name, "body": body})
+            seen.add(skill_id); skill_count += 1
     if not cards or not any(c.get("kind") == "fix" for c in cards):
         raise RuntimeError("built pack contained no fix cards")
+    if not skill_count:
+        raise RuntimeError("Knowledge Tree manifest contained no indexable skill cards")
     return cards
 
 
