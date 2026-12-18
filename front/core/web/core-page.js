@@ -1015,7 +1015,7 @@
     var mm = '<div class="u-note">Meridian mode stops eligible apps once, then restricts their background activity through Android. Core saves the previous AppOps and standby-bucket settings so Turn off can restore them, including after a reboot.</div>';
     if (e.state !== 2) {
       mm += '<div class="u-note">Pair Core with Wireless debugging first. Meridian mode is unavailable until the shell helper is connected.</div>'
-        + TW().acts('<button type="button" class="tw-b" data-go="security">Open pairing</button>');
+        + TW().acts('<button type="button" class="tw-b" data-pair="1">Pair Core</button>');
     } else {
       mm += '<div class="u-note">Messaging apps are left alone unless you select them. Selecting one can delay or stop its notifications while Meridian mode is on.</div>';
       if (meridianModeApps.length) {
@@ -1427,7 +1427,7 @@
       });
       return;
     }
-    if (b.hasAttribute("data-elev-refresh")) { elevationState = null; elevationStateAt = 0; requestElevationState(); draw(); return; }
+    if (b.hasAttribute("data-elev-refresh")) { elevationState = null; elevationStateAt = 0; meridianModeChecked = false; requestElevationState(); requestMeridianMode(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
     if (b.hasAttribute("data-remove")) {
       if (setupCheckBusy) return;
