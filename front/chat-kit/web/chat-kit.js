@@ -19,6 +19,7 @@ MeridianPage.provide("app.busy", function () { return busy; });
 MeridianPage.provide("app.live", function () { return live; });
 MeridianPage.provide("app.prefs", function () { return prefs; });
 MeridianPage.provide("app.view", function () { return view; });
+MeridianPage.provide("chat.state", function () { return { state: X, save: saveX }; });
 
 function rescueSeat() {
   return (cfg.seats || []).find(function (s) {
