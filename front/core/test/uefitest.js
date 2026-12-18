@@ -113,7 +113,50 @@ ok(JSON.parse(p.store["meridian-core-uefi"]).style === "amber" && JSON.parse(p.s
 p.c.coreView("main"); p.c.click("data-pb", "check");
 ok(/Sent to Parallel/.test(p.html()), "the playbook check goes to Parallel");
 p.c.coreView("monitor");
-ok(/CPU clocks/.test(p.html()) && /data-graph="temps"/.test(p.html()) && /data-graph="clk"/.test(p.html()), "Monitor: live temperatures, clocks, memory and GPU load as graphs");
+ok(/CPU temperature/.test(p.html()) && /°C · now 41\.0/.test(p.html()) && /GPU temperature/.test(p.html())
+  && /Memory used/.test(p.html()) && /Battery temperature/.test(p.html()) && /Battery level/.test(p.html())
+  && /data-graph="cpu"/.test(p.html()) && /data-graph="level"/.test(p.html()),
+  "Monitor draws only available readings as separate charts with units and the latest value");
+{
+  const intervals = [];
+  const monitor = page("?mock=1&ready=1", function (c) {
+    const real = c.setInterval;
+    c.setInterval = function (fn, ms) { intervals.push(ms); return real(fn, ms); };
+  });
+  monitor.c.coreMode("adv"); monitor.c.coreView("monitor");
+  ok(intervals.includes(1000), "Monitor polls Core every second while visible");
+  monitor.c.coreMode("ez");
+  ok(intervals.includes(2000), "EZ mode keeps its two-second reading interval");
+}
+{
+  const fresh = page("?mock=1&ready=1", function (c) {
+    const real = c.MeridianCore.call;
+    c.MeridianCore.call = function (method, args) {
+      if (method === "tlm.phone") return JSON.stringify({ cpu: 41.2, gpu: 37.4, battery: 36.8, memUsedPct: 74, batt: { level: 76 } });
+      return real.call(this, method, args);
+    };
+  });
+  fresh.c.coreMode("adv"); fresh.c.coreView("monitor");
+  ok(!/No reading yet/.test(fresh.html()) && /CPU temperature/.test(fresh.html()) && /now 41\.2/.test(fresh.html()),
+    "Monitor accepts an available reading even when its timestamp is absent");
+  const empty = page("?mock=1&ready=1", function (c) {
+    const real = c.MeridianCore.call;
+    c.MeridianCore.call = function (method, args) { return method === "tlm.phone" ? "null" : real.call(this, method, args); };
+  });
+  empty.c.coreMode("adv"); empty.c.coreView("monitor");
+  ok(/No reading yet/.test(empty.html()), "Monitor says No reading yet only when no reading exists");
+}
+{
+  const clock = page("?mock=1&ready=1");
+  let coreCalls = 0;
+  const real = clock.c.MeridianCore.call;
+  clock.c.MeridianCore.call = function () { coreCalls++; return real.apply(this, arguments); };
+  const before = (clock.html().match(/data-live="clock">([^<]+)<\/div>/) || [])[1];
+  const count = coreCalls;
+  await new Promise(resolve => setTimeout(resolve, 1150));
+  const after = (clock.html().match(/data-live="clock">([^<]+)<\/div>/) || [])[1];
+  ok(before !== after && coreCalls === count, "The clock updates on its own second timer without calling Core");
+}
 
 
 p.c.coreView("knowledge");
