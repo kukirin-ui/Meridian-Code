@@ -24,6 +24,7 @@
   if (W.MeridianPage) return;
   var CAPS = {
     "adapters": ["engine/adapter-manager", "LoRA adapter slots (was the global MeridianAdapters)"],
+    "agent.turnState": ["agent/turn", "read-only state of the active Chat turn (owner stop intent)"],
     "app.applyChrome": ["app", "apply the window chrome (Chat) (was the global applyChrome)"],
     "app.applyPref": ["app", "apply one setting: applyPref(key) (was the global applyPref)"],
     "app.applySkin": ["app", "apply the app's skin (was the global applySkin)"],
