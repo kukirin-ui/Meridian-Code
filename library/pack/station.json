@@ -11,8 +11,8 @@
  ],
  "web_after": [
   "front/chat-kit",
-  "learn-gate",
-  "kernel/page"
+  "kernel/page",
+  "learn-gate"
  ],
  "from": {
   "repo": "clean-meridian",
