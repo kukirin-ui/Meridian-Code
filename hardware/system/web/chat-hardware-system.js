@@ -37,3 +37,5 @@ function gpuName() {
   }
   return GPU_NAME || "";
 }
+
+MeridianPage.provide("hardware.gpuName", function () { return gpuName; });
