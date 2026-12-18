@@ -145,6 +145,13 @@ ok(/CPU temperature/.test(p.html()) && /°C · now 41\.0/.test(p.html()) && /GPU
   });
   empty.c.coreMode("adv"); empty.c.coreView("monitor");
   ok(/No reading yet/.test(empty.html()), "Monitor says No reading yet only when no reading exists");
+  const history = page("?mock=1&ready=1");
+  history.c.coreView("monitor");
+  const historyCall = history.c.MeridianCore.call;
+  history.c.MeridianCore.call = function (method, args) { return method === "tlm.phone" ? "null" : historyCall.call(this, method, args); };
+  history.c.coreView("monitor");
+  ok(!/No reading yet/.test(history.html()) && /data-graph="cpu"/.test(history.html()),
+    "a missing current response does not hide a chart that already has readings");
 }
 (async function () {
 {
@@ -695,11 +702,15 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/Model engine[\s\S]{0,300}1 of 1 installed/.test(su.html()) && /Languages[\s\S]{0,300}1 of 1 installed/.test(su.html())
     && /Graphics: Vulkan[\s\S]{0,300}0 of 1 installed/.test(su.html()) && /Graphics: OpenCL[\s\S]{0,300}0 of 1 installed/.test(su.html()),
     "Setup groups known packages into drawers and reports installed counts");
-  ok(/u-setup-drawer is-open[\s\S]{0,180}Graphics: Vulkan/.test(su.html()) && /u-setup-drawer-head[\s\S]{0,200}Model engine/.test(su.html()),
+  ok(/<section class="u-setup-drawer is-open"><button[^>]*data-setup-drawer="Graphics: Vulkan"/.test(su.html())
+    && /<section class="u-setup-drawer"><button[^>]*data-setup-drawer="Model engine"/.test(su.html()),
     "missing package drawers start open and complete drawers start closed");
   su.c.click("data-setup-drawer", "Graphics: Vulkan");
-  ok(/Graphics: Vulkan/.test(su.html()) && !/u-setup-drawer is-open[^>]*>[\s\S]{0,240}Graphics: Vulkan/.test(su.html()),
-    "a package drawer header toggles its open state");
+  ok(/<section class="u-setup-drawer"><button[^>]*data-setup-drawer="Graphics: Vulkan"/.test(su.html()),
+    "a package drawer closes when its header is tapped");
+  su.c.click("data-setup-drawer", "Graphics: Vulkan");
+  ok(/<section class="u-setup-drawer is-open"><button[^>]*data-setup-drawer="Graphics: Vulkan"/.test(su.html()),
+    "a closed package drawer opens again when its header is tapped");
   let bulkRuns = 0;
   const setupStart = su.c.MeridianCore.start;
   su.c.MeridianCore.start = function (method, args, cb) { if (method === "setup.run") bulkRuns++; return setupStart.call(this, method, args, cb); };
