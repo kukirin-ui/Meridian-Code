@@ -1032,6 +1032,7 @@
       } else return r;
     }
     if (r.why) return String(r.why);
+    if (method === "health.repair" && r.outcome) return String(r.outcome) + (r.note ? ": " + String(r.note) : "");
     if (method === "setup.run") {
       if (alreadyRunning || r.running) return "Setup is already running.";
       if (r.ready) {
@@ -1526,7 +1527,7 @@
     if (b.hasAttribute("data-repair")) {
       var id = at("data-repair");
       b.disabled = true;
-      start("health.repair", { id: id }, function (r) { note = said(r); draw(); });
+      start("health.repair", { id: id }, function (r) { note = said(r, "health.repair"); draw(); });
       return;
     }
     if (b.hasAttribute("data-health-refresh")) { healthState = null; healthStateAt = 0; requestHealthState(); draw(); return; }

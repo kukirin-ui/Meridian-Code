@@ -795,7 +795,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(/data-permit="1"[^>]*>Allow/.test(pm.html()) && !/data-repair="termuxperm"/.test(pm.html()), "Termux's permission: Allow opens Android's own prompt");
   h.c.click("data-repair", "notify");
   await wait();
-  ok(/PASS: sample repair/.test(h.html()) && !/\{"ok":true/.test(h.html()), "a repair says the outcome in words, not the raw JSON");
+  ok(/PASS: sample repair/.test(h.html()) && !/\{"ok":true/.test(h.html()), "a repair says its outcome and note in words, not the raw JSON");
   const asyncElevMock = page("?mock=1&ready=1");
   let asyncElevResult = null;
   asyncElevMock.c.captureElevation = function (r) { asyncElevResult = typeof r === "string" ? JSON.parse(r) : r; };
