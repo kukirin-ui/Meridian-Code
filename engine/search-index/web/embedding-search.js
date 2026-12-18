@@ -23,7 +23,7 @@ MeridianPage.provide("search.embedding", function () { return window.MeridianEmb
       if (hit) return Promise.resolve(hit);
       var base = searchBase();
       if (!base) return Promise.reject(new Error("the port table has no search index"));
-      return W.fetch(base + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, limit: 10 }), signal: signal })
+      return W.fetch(base + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, limit: 10, kind: opt && (opt.kind === "fix" || opt.kind === "skill") ? opt.kind : undefined }), signal: signal })
         .then(function (r) { if (!r.ok) throw new Error("semantic search HTTP " + r.status); return r.json(); })
         .then(function (d) { var res = Array.isArray(d.results) ? d.results : []; cacheSet(q, res); return res; });
     });
