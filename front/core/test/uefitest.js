@@ -146,6 +146,7 @@ ok(/CPU temperature/.test(p.html()) && /°C · now 41\.0/.test(p.html()) && /GPU
   empty.c.coreMode("adv"); empty.c.coreView("monitor");
   ok(/No reading yet/.test(empty.html()), "Monitor says No reading yet only when no reading exists");
 }
+(async function () {
 {
   const clock = page("?mock=1&ready=1");
   let coreCalls = 0;
@@ -157,6 +158,7 @@ ok(/CPU temperature/.test(p.html()) && /°C · now 41\.0/.test(p.html()) && /GPU
   const after = (clock.html().match(/data-live="clock"><b>([^<]+)<\/b>/) || [])[1];
   ok(before !== after && coreCalls === count, "The clock updates on its own second timer without calling Core");
 }
+})();
 
 
 p.c.coreView("knowledge");
@@ -740,6 +742,7 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   jb.c.coreView("setup");
   ok(/5\/8 Search by meaning: reading every card once — 412 \/ 3553/.test(jb.html()) && /class="u-bar"/.test(jb.html()) && /installing/.test(jb.html()) && /llama-cpp is installed/.test(jb.html()),
     "while the index is building, the page shows the real card count and a bar from that count");
+  ok(!/data-install-missing="1"/.test(jb.html()), "bulk install stays hidden while any setup step is running");
   /* one tap: Termux and Termux:API from their GitHub releases, each step on the work-steps sheet */
   const g = page("?mock=1&gate=termux");
   const sheet = { steps: [], ends: [] };
