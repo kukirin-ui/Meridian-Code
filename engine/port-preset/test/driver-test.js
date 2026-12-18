@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path");
 let fails = 0;
 const ok = (c, n, detail) => { console.log((c ? "ok   " : "FAIL ") + n + (!c && detail ? " | " + detail : "")); if (!c) fails++; };
-const src = fs.readFileSync(path.join(__dirname, "..", "web", "ports-page.js"), "utf8");
+const src = fs.readFileSync(path.join(__dirname, "..", "..", "..", "front", "chat-kit", "web", "ports-page.js"), "utf8");
 const useStart = src.indexOf("  function useDriver(port, drv) {");
 const useEnd = src.indexOf("\n\n  function mb(kb)", useStart);
 const use = src.slice(useStart, useEnd);
