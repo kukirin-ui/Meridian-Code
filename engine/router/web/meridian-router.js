@@ -227,7 +227,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   function learnedText(c) { return String(c.intent || "") + "\n" + String(c.method || ""); }
   /* the current version of a card, "" when it no longer exists */
   function versionNow(id, src) {
-    if (src === "recipe") { var K = W.MeridianKnowledge, c = K && K.card ? K.card(id) : null; return Promise.resolve(c ? fnv(c.body) : ""); }
+    if (src === "recipe") { var K = MeridianKnowledge, c = K && K.card ? K.card(id) : null; return Promise.resolve(c ? fnv(c.body) : ""); }
     if (src === "learned") { var l = learnedById(id); return Promise.resolve(l ? fnv(learnedText(l)) : ""); }
     return loadBody(id).then(function (b) { return b ? fnv(b) : ""; });
   }
@@ -312,7 +312,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   }
   /* recipes from the pack (meridian-knowledge.js) with its own forModel thresholds: a wrong recipe misleads more than none */
   function recipesFor(q, kinds, k) {
-    var K = W.MeridianKnowledge; if (!K || !K.search) return [];
+    var K = MeridianKnowledge; if (!K || !K.search) return [];
     var hits = []; try { hits = K.search(q, { kinds: kinds, k: k, minScore: 14, minCover: 0.55 }) || []; } catch (e) { hits = []; }
     return hits.map(function (h) {
       var c = h.card;
@@ -330,7 +330,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   /* Semantic hits are advisory candidates only: resolve IDs against the live tree index,
      then let the existing body loader, thresholds and token budget decide what can enter context. */
   function semanticSkillHits(query, ix, only, limit) {
-    var K = W.MeridianKnowledge;
+    var K = MeridianKnowledge;
     if (!K || typeof K.semanticSearch !== "function") return Promise.resolve([]);
     return withTimeout(K.semanticSearch(query, { limit: 10 }), 1550, []).then(function (hits) {
       return (hits || []).map(function (h) {
