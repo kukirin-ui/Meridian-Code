@@ -62,6 +62,11 @@ import meridian.engine.router.Router;
  */
 public class WorkService extends Service {
     public static final String ACTION = "com.meridian.core.WORK";
+
+    /** Core-owned long-lived reader lease; callers renew it while their service needs current phone telemetry. */
+    public static void phoneLease(Context context, String owner, boolean on) {
+        PhoneReader.lease(context, owner, on, null);
+    }
     private static final int NOTE = 7410;
     /** Core's job threads (kernel/tasks): one per running job. 16 at once = the eight model ports (8080-8087), each
      *  streaming one answer, plus up to eight Termux jobs (TermuxJobs allows 1 to 8 slots; Android stops child processes

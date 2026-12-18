@@ -12,6 +12,7 @@ import android.webkit.WebView;
 
 import com.meridian.core.data.FamilyDataProvider;
 import com.meridian.core.pulse.Beats;
+import com.meridian.core.work.WorkService;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -55,7 +56,7 @@ public final class MemoryGovernor {
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
     private static volatile Context ctx;
     private static volatile ScheduledExecutorService exec;
-    private static volatile ScheduledFuture<?> task;
+    private static volatile ScheduledFuture<?> task, phoneLeaseTask;
     private static volatile long intervalSec = NORMAL_INTERVAL_SEC;
     private static volatile Listener listener;
     private static volatile WeakReference<WebView> webRef;
@@ -72,6 +73,10 @@ public final class MemoryGovernor {
         ctx = context.getApplicationContext();
         if (!RUNNING.compareAndSet(false, true)) return;
         exec = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "meridian-memgov"); t.setDaemon(true); return t; });
+        phoneLeaseTask = exec.scheduleWithFixedDelay(() -> {
+            try { WorkService.phoneLease(ctx, "memory-governor", true); }
+            catch (Throwable t) { Log.w(TAG, "phone telemetry lease could not be renewed", t); }
+        }, 0, 10, TimeUnit.SECONDS);
         schedule(NORMAL_INTERVAL_SEC, 0);
     }
 
