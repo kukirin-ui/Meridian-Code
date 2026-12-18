@@ -76,12 +76,32 @@ final class Scripts {
     static final String BENCH_ON = "mkdir -p /data/local/tmp/.meridian\n"
             + "f=/data/local/tmp/.meridian/refresh-orig; [ -f $f ] || echo \"$(settings get system peak_refresh_rate) $(settings get system min_refresh_rate)\" > $f\n"
             + "settings put system peak_refresh_rate 60.0; settings put system min_refresh_rate 60.0; svc power stayon usb\n";
-    static final String ISO_LISTS = "KEEP=\" com.meridian.core com.termux com.termux.api com.termux.x11 com.termux.boot com.android.systemui com.android.phone com.android.server.telecom com.android.webview com.google.android.trichromelibrary com.samsung.android.honeyboard com.sec.android.app.launcher com.android.providers.media com.samsung.android.game.gos com.samsung.android.game.gametools com.android.bluetooth com.samsung.android.networkstack com.android.networkstack $* \"\n"
-            + "[ \"$G\" = 1 ] && KEEP=\"$KEEP com.google.android.gms com.google.android.gsf com.android.vending com.google.android.play.games \"\n"
-            + "EXTRA=\"\"; [ \"$X\" = 1 ] && EXTRA=\"com.samsung.android.bixby.agent com.samsung.android.app.spage com.samsung.android.app.tips com.sec.android.app.shealth com.samsung.android.voc com.sec.android.app.samsungapps com.sec.android.app.sbrowser com.google.android.youtube com.google.android.gm com.google.android.googlequicksearchbox com.android.chrome com.google.android.apps.photos com.samsung.android.app.sharelive com.samsung.android.visionintelligence com.facebook.services com.facebook.appmanager\"; [ \"$G\" = 1 ] || EXTRA=\"$EXTRA com.google.android.gms com.google.android.gsf com.android.vending com.google.android.play.games\"\n"
-            + "IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); HP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1)\n"
-            + "KEEP=\"$KEEP $IME $HP \"\n"
+    /* One never-touch list for every operation that stops or restricts other apps (Isolate, the task killer's apps.stop,
+       Workstation mode): Termux, Meridian, the system's own parts, the keyboard and launcher, the phone, SMS and dialer
+       apps, accessibility services, clocks and alarms, and the app that runs an active VPN. KEEPX: more packages the
+       caller keeps. Sets KEEP (" a b c ", for case matching). */
+    static final String NEVER = "KEEP=\" com.meridian.core com.meridian.chat com.meridian.parallel com.meridian.nullcloud com.meridian.shell.gaming com.termux com.termux.api com.termux.x11 com.termux.boot"
+        + " com.android.systemui com.android.phone com.android.server.telecom com.android.webview com.google.android.webview com.google.android.trichromelibrary com.samsung.android.honeyboard"
+        + " com.sec.android.app.launcher com.android.providers.media com.samsung.android.game.gos com.samsung.android.game.gametools com.android.bluetooth com.android.nfc"
+        + " com.samsung.android.networkstack com.android.networkstack com.sec.android.app.clockpackage com.google.android.deskclock com.android.deskclock $KEEPX \"\n"
+        + "IME=$(settings get secure enabled_input_methods 2>/dev/null | tr ':;' '\\n\\n' | cut -d/ -f1 | tr '\\n' ' '); HP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1)\n"
+        + "ROLES=$(for r in SMS DIALER; do cmd role get-role-holders android.app.role.$r 2>/dev/null; done | tr '\\n;' '  ')\n"
+        + "ACC=$(settings get secure enabled_accessibility_services 2>/dev/null | tr ':' '\\n' | cut -d/ -f1 | tr '\\n' ' ')\n"
+        + "VPN=$(settings get secure always_on_vpn_app 2>/dev/null | grep -v null); for u in $(dumpsys connectivity 2>/dev/null | grep -A3 'TRANSPORT_VPN' | grep -oE 'OwnerUid: [0-9]+' | grep -oE '[0-9]+' | sort -u); do VPN=\"$VPN $(pm list packages -U 2>/dev/null | grep -E \" uid:$u(,|$)\" | cut -d: -f2 | cut -d' ' -f1)\"; done\n"
+        + "KEEP=\"$KEEP $IME $HP $ROLES $ACC $VPN \"\n";
+    /* the Google services (kept unless G=0) and the preinstalled apps that run in the background on their own (X=1) */
+    static final String GMS_PKGS = "com.google.android.gms com.google.android.gsf com.android.vending com.google.android.play.games";
+    static final String EXTRA_PKGS = "com.samsung.android.bixby.agent com.samsung.android.app.spage com.samsung.android.app.tips com.sec.android.app.shealth com.samsung.android.voc com.sec.android.app.samsungapps com.sec.android.app.sbrowser com.google.android.youtube com.google.android.gm com.google.android.googlequicksearchbox com.android.chrome com.google.android.apps.photos com.samsung.android.app.sharelive com.samsung.android.visionintelligence com.facebook.services com.facebook.appmanager";
+    /* NEVER, then what may be stopped: G=1 keeps the Google services; X=1 adds the preinstalled background apps. Sets KEEP and
+       STOPOK (every third-party app, plus EXTRA). */
+    static final String ISO_LISTS = NEVER
+            + "[ \"$G\" = 1 ] && KEEP=\"$KEEP " + GMS_PKGS + " \"\n"
+            + "EXTRA=\"\"; [ \"$X\" = 1 ] && EXTRA=\"" + EXTRA_PKGS + "\"; [ \"$G\" = 1 ] || EXTRA=\"$EXTRA " + GMS_PKGS + "\"\n"
             + "STOPOK=\" $(pm list packages -3 2>/dev/null | cut -d: -f2 | tr \"\\n\" \" \") $EXTRA \"\n";
+    /* how Workstation mode recognises a messaging app (opt-in: their notifications stop while the mode is on) */
+    static final String MSG_RE = "messag|chat|signal|telegram|whatsapp|discord|viber|line|skype|slack|teams|snapchat|instagram|facebook|wechat|threema|element|kik|imo|zoom|meet";
+    /* where Workstation mode keeps what it changed, so Off puts every app back exactly (phone files: ~/.meridian/<place>/<area>-<id>) */
+    static final String WS_SNAP = "MD=\"$HOME/.meridian/core\"; SNAP=\"$MD/workstation-mode.tsv\"; OLD=\"$HOME/.meridian/meridian-mode.tsv\"; [ -s \"$OLD\" ] && [ ! -s \"$SNAP\" ] && mkdir -p \"$MD\" && mv \"$OLD\" \"$SNAP\"\n";
     static final String KEEP_READ = "b=$(am get-standby-bucket com.termux 2>/dev/null); w=$(dumpsys deviceidle whitelist 2>/dev/null | grep -c com.termux); if [ \"$w\" -gt 0 ] && [ \"$b\" = 10 -o \"$b\" = active ]; then echo \"NOW=on\"; else echo \"NOW=off\"; fi; echo \"standby bucket: $b, whitelisted: $w\"\n";
 
     static {
@@ -249,16 +269,17 @@ final class Scripts {
             + "echo \"$1\" > /data/local/tmp/meridian-gm\n"
             + "echo \"NOW=$(cmd game list-modes \"$1\" 2>/dev/null | head -n 2 | tr \"\\n\" \" \")\"\n", new Arg("PKG", PKG), new Arg("MODE", Pattern.compile("1|2|3")), new Arg("DS", Pattern.compile("1\\.0|0\\.[5-9]")), new Arg("FPS", Pattern.compile("0|30|40|45|60|90|120")));
         add("game.mode.reset", null, 0, "cmd game reset \"$1\"; cmd game mode standard \"$1\"\n", new Arg("PKG", PKG));
-        add("iso.run", new Arg("PKG", PKG), 64, "G=$1; X=$2; shift 2\n"
+        add("iso.run", new Arg("PKG", PKG), 64, "G=$1; X=$2; shift 2; KEEPX=\"$*\"\n"
             + ISO_LISTS
             + "B=$(grep MemAvailable /proc/meminfo | awk '{print $2}'); echo \"MEMB $B\"\n"
             + "for p in $(ps -A -o NAME 2>/dev/null | grep -E \"^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+\" | sed \"s/:.*//\" | sort -u); do\n"
-            + "  case \"$p\" in *clock*|*alarm*) continue;; esac\n            + "  case \"$KEEP\" in *\" $p \"*) continue;; esac\n"
+            + "  case \"$p\" in *clock*|*alarm*) continue;; esac\n"
+            + "  case \"$KEEP\" in *\" $p \"*) continue;; esac\n"
             + "  case \"$STOPOK\" in *\" $p \"*) am force-stop \"$p\" 2>/dev/null && echo \"STOP $p\";; esac\n"
             + "done\n"
             + "sleep 3; A=$(grep MemAvailable /proc/meminfo | awk '{print $2}'); echo \"MEMA $A\"\n", new Arg("GMS", Pattern.compile("0|1")), new Arg("EXTRAS", Pattern.compile("0|1")));
         add("iso.watch", new Arg("PKG", PKG), 64, "cat > /data/local/tmp/meridian-isolate.sh <<'MERIDIAN_EOS'\n"
-            + "G=$1; X=$2; shift 2; T=\" $* \"; miss=0\n"
+            + "G=$1; X=$2; shift 2; T=\" $* \"; KEEPX=\"$*\"; miss=0\n"
             + "while :; do\n"
             + "  fg=$(dumpsys activity activities 2>/dev/null | grep -m1 -E \"topResumedActivity|mResumedActivity\" | grep -oE \"[A-Za-z0-9_.]+/\" | head -n1 | tr -d /)\n"
             + "  case \"$T\" in *\" $fg \"*) miss=0\n"
@@ -288,36 +309,41 @@ final class Scripts {
             + "alive() { for p in $P; do [ -d /proc/$p ] && return 0; done; return 1; }\n"
             + "R=\"\"; F=\"\"; while alive; do R=\"$R $(cat $b/current_now)\"; F=\"$F $(cat /sys/devices/system/cpu/cpu$1/cpufreq/scaling_cur_freq)\"; sleep 0.25; done; wait\n"
             + "echo \"RUN $(cut -d\" \" -f1 /proc/uptime) $T0 $B0 $(cat $b/temp) $(cat $b/voltage_now)\"; echo \"CUR $R\"; echo \"FRQ $F\"\n", new Arg("BYTES", Pattern.compile("[1-9][0-9]{0,10}")));
-        add("mode.state", null, 0, "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; if [ -s \"$SNAP\" ]; then echo ACTIVE; else echo OFF; fi\n");
-        add("mode.list", null, 0, "pm list packages -3 2>/dev/null | cut -d: -f2 | grep -Ei 'messag|chat|signal|telegram|whatsapp|discord|viber|line|skype|slack|teams|snapchat|instagram|facebook|wechat|threema|element|kik|imo|zoom|meet' | while read p; do [ -n \"$p\" ] && echo \"MSG|$p\"; done\n");
-        add("mode.apply", new Arg("MESSAGING", Pattern.compile("([A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+,?)*")), 0,
-            "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; TMP=\"$SNAP.tmp\"; mkdir -p \"$MD\" || exit 1\n"
-            + "if dumpsys connectivity 2>/dev/null | grep -q 'TRANSPORT_VPN'; then echo VPN_ACTIVE; exit 1; fi\n"
+        /* Workstation mode (Core only): every app that may be stopped (third-party apps and the preinstalled background apps,
+           the never-touch list excepted) is stopped once and kept from running in the background (appops
+           RUN_ANY_IN_BACKGROUND ignore, standby bucket restricted) until it is switched off. Before anything changes, each
+           app's previous appops value and bucket go to the snapshot; Off (mode.restore) puts them back and only then drops
+           the snapshot. No timer: Android keeps them asleep. Messaging apps only when the owner picked them ($1, commas):
+           their notifications stop while the mode is on. The Google services are kept: without them other apps' notifications stop. */
+        add("mode.state", null, 0, WS_SNAP + "if [ -s \"$SNAP\" ]; then echo ACTIVE; else echo OFF; fi\n");
+        add("mode.list", null, 0, "pm list packages -3 2>/dev/null | cut -d: -f2 | grep -Ei '" + MSG_RE + "' | while read p; do [ -n \"$p\" ] && echo \"MSG|$p\"; done\n");
+        add("mode.apply", null, 0, WS_SNAP + "TMP=\"$SNAP.tmp\"; mkdir -p \"$MD\" || exit 1\n"
             + "[ -s \"$SNAP\" ] && { echo ACTIVE; exit 0; }\n"
-            + "SEL=\",$1,\"; KEEP=\" com.termux com.termux.api com.termux.x11 com.termux.boot com.meridian.core com.meridian.chat com.meridian.parallel com.meridian.nullcloud com.meridian.shell.gaming com.android.systemui com.android.phone com.android.server.telecom com.android.webview com.google.android.webview com.google.android.trichromelibrary com.samsung.android.honeyboard com.sec.android.app.clockpackage com.google.android.deskclock com.android.deskclock com.android.bluetooth com.android.nfc \"\n"
-            + "IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); IMES=$(settings get secure enabled_input_methods 2>/dev/null | tr ':;' '  '); HOMEAPP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1); SMS=$(cmd role get-role-holders android.app.role.SMS 2>/dev/null | head -n1); DIAL=$(cmd role get-role-holders android.app.role.DIALER 2>/dev/null | head -n1)\n"
-            + "KEEP=\"$KEEP $IME $IMES $HOMEAPP $SMS $DIAL \"; ACC=$(settings get secure enabled_accessibility_services 2>/dev/null | tr ':' ' '); KEEP=\"$KEEP $ACC \"\n"
-            + "MESSAGING=\",$(pm list packages -3 2>/dev/null | cut -d: -f2 | grep -Ei 'messag|chat|signal|telegram|whatsapp|discord|viber|line|skype|slack|teams|snapchat|instagram|facebook|wechat|threema|element|kik|imo|zoom|meet' | tr '\\n' ','),\"\n"
-            + ": > \"$TMP\" || exit 1; echo '# Meridian mode snapshot v1' >> \"$TMP\"\n"
-            + "for p in $(pm list packages -3 2>/dev/null | cut -d: -f2); do case \"$p\" in com.meridian.*|com.termux*) continue;; esac\n"
+            + "SEL=\",$1,\"; G=1; X=1; KEEPX=\"\"\n"
+            + ISO_LISTS
+            + "MESSAGING=\",$(pm list packages -3 2>/dev/null | cut -d: -f2 | grep -Ei '" + MSG_RE + "' | tr '\\n' ','),\"\n"
+            + ": > \"$TMP\" || exit 1; echo '# Workstation mode snapshot v1' >> \"$TMP\"\n"
+            + "for p in $STOPOK; do case \"$p\" in com.meridian.*|com.termux*|'') continue;; esac\n"
             + "  case \"$p\" in *clock*|*alarm*) continue;; esac\n"
             + "  case \"$KEEP\" in *\" $p \"*) continue;; esac\n"
+            + "  pm path \"$p\" >/dev/null 2>&1 || continue\n"
             + "  case \"$MESSAGING\" in *\",$p,\"*) case \"$SEL\" in *\",$p,\"*) :;; *) continue;; esac;; esac\n"
             + "  op=$(cmd appops get \"$p\" RUN_ANY_IN_BACKGROUND 2>/dev/null | awk -F': *' '/RUN_ANY_IN_BACKGROUND:/ {split($2,a,/[^a-zA-Z_]/); print a[1]; exit}'); [ -n \"$op\" ] || op=default\n"
             + "  case \"$op\" in allow|ignore|deny|default|foreground) :;; *) echo \"SNAPSHOT_FAILED|$p|appops\"; rm -f \"$TMP\"; exit 1;; esac\n"
             + "  bucket=$(am get-standby-bucket \"$p\" 2>/dev/null); case \"$bucket\" in active) bucket=10;; working_set) bucket=20;; frequent) bucket=30;; rare) bucket=40;; restricted) bucket=45;; never) bucket=50;; esac\n"
-            + "  case \"$bucket\" in 10|20|30|40|45|50) :;; *) echo \"SNAPSHOT_FAILED|$p|bucket\"; rm -f \"$TMP\"; exit 1;; esac\n"
+            + "  case \"$bucket\" in 5|10|20|30|40|45|50) :;; *) echo \"SNAPSHOT_FAILED|$p|bucket\"; rm -f \"$TMP\"; exit 1;; esac\n"
             + "  printf '%s|%s|%s\\n' \"$p\" \"$op\" \"$bucket\" >> \"$TMP\" || { rm -f \"$TMP\"; exit 1; }\n"
             + "done\n"
             + "mv \"$TMP\" \"$SNAP\" || exit 1\n"
-            + "FAIL=0; while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac\n"
+            + "FAIL=0; N=0; while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac\n"
             + "  if ps -A -o NAME 2>/dev/null | grep -Eq \"^$p(:|$)\"; then am force-stop \"$p\" >/dev/null 2>&1 || FAIL=1; fi\n"
             + "  cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND ignore >/dev/null 2>&1 || FAIL=1\n"
             + "  am set-standby-bucket \"$p\" restricted >/dev/null 2>&1 || FAIL=1\n"
+            + "  N=$((N+1))\n"
             + "done < \"$SNAP\"\n"
             + "if [ \"$FAIL\" -ne 0 ]; then RFAIL=0; while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1 || RFAIL=1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1 || RFAIL=1; done < \"$SNAP\"; if [ \"$RFAIL\" -ne 0 ]; then echo APPLY_PARTIAL; exit 1; fi; rm -f \"$SNAP\"; echo APPLY_FAILED; exit 1; fi\n"
-            + "echo ACTIVE\n");
-        add("mode.restore", null, 0, "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; [ -s \"$SNAP\" ] || { echo OFF; exit 0; }; FAIL=0\n"
+            + "echo \"ACTIVE $N\"\n", new Arg("MESSAGING", Pattern.compile("([A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+,?)*")));
+        add("mode.restore", null, 0, WS_SNAP + "[ -s \"$SNAP\" ] || { echo OFF; exit 0; }; FAIL=0\n"
             + "while IFS='|' read -r p op bucket; do case \"$p\" in ''|\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1 || FAIL=1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1 || FAIL=1; done < \"$SNAP\"\n"
             + "if [ \"$FAIL\" -ne 0 ]; then echo RESTORE_PARTIAL; exit 1; fi; rm -f \"$SNAP\"; echo OFF\n");
         add("app.launch", null, 0, "monkey -p \"$1\" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; true\n", new Arg("PKG", PKG));
