@@ -103,6 +103,8 @@ const section = (name, fn) => SECTIONS.push([name, fn]);
 /* ------------------------------------------------------------------ the engine alone */
 section("unit", async () => {
   ok(D.LIMIT === 2, "[18] the session limit is 2");
+  ok(D.util.isLib("/data/data/com.termux/files/usr/lib/python3.11/json/__init__.py") === true, "[15] Termux Python standard-library frames are identified as library code");
+  ok(D.util.isLib("/data/data/com.termux/files/usr/tmp/meridian-debug/sample.py") === false, "[15] Termux user source files are not misidentified as library code");
   ok(D.langOf("/a/b.py") === "python" && D.langOf("x.mjs") === "javascript" && D.langOf("x.cpp") === "cpp" && D.langOf("x.txt") === null, "language from the file name");
   ok(!D.createSession({ id: "a1", file: "/x/y z/it's \"ü\".py" }).error, "[11] a path with spaces, quotes and non-ASCII letters is accepted");
   ok(!!D.createSession({ id: "a1", file: "/x/a\nq.py" }).error, "[11] a path with a line break is refused");
