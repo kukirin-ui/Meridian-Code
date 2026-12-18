@@ -1,16 +1,17 @@
 # Meridian engineering work queue
 
-Updated: 2026-12-18
+Updated: 2026-12-18 (after PR #100 merge)
 Repository: kukirin-ui/Meridian-Code
 Canonical integration branch: integration-audited
 Single active engineering branch: engineering/core-audit-completion
 
 ## Current source baseline
 
-- Current integration HEAD before this follow-up: 968becf7f34a1c3cdc00754419e4eeab048380f9.
-- PR #94 is merged at fd6f25dac9999395450510970a92abe5eab4b763.
-- The previous engineering branch tip was 558d286645425a02cf22a92d8a95bd7ed9dbd2e6; it diverged from integration after PR #94 and was five commits ahead / one commit behind.
-- This follow-up preserves those five commits as history while placing the resulting tree on the current integration baseline.
+- `integration-audited` HEAD: `26c15e4ffe6fdf93bd3d07ea6c01a972aa32cc8a` (merge commit for PR #100).
+- PR #100 (`feat(search): fuse semantic Knowledge Tree skills into ICM routing`) is merged into `integration-audited`.
+- `engineering/core-audit-completion` was safely fast-forwarded from `7226f412efbe90e4712fe4f6c8c82279044b716a` to the same integration HEAD; GitHub compare confirms both branches are identical.
+- The earlier 27-error / 10-station-failure evidence remains historical and must not be reused as a result for this SHA.
+- PR #96 / `feat/knowledge-retrieval-tuning` remains open and divergent (8 commits ahead, 48 behind at this baseline). Its changes are not assumed integrated; inspect and port only after the current baseline suite is recorded. Do not merge that stale branch directly.
 
 ## Ported follow-up changes
 
