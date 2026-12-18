@@ -88,17 +88,32 @@ if [ -d "$W/deps/lib/arm64-v8a" ]; then
   mkdir -p "$W/apk/lib/arm64-v8a"
   cp "$W/deps/lib/arm64-v8a/"*.so "$W/apk/lib/arm64-v8a/" 2>/dev/null || true
 fi
-python3 - "$W/base.apk" "$W/apk" "$W/dex" << 'PY'
+# every station's Java resources (src/main/resources) at the APK's root, where getResourceAsStream finds them on the
+# phone: Aurora's manual, the release history, the knowledge pack, the fault model, the glossary. Without them these
+# parts ran on the phone with nothing to read.
+python3 tools/build/chat_sources.py --resources "$ST" > "$W/resources.txt"
+python3 - "$W/base.apk" "$W/apk" "$W/dex" "$W/resources.txt" << 'PY'
 import os, sys, zipfile
-apk, tree, dex = sys.argv[1:]
+apk, tree, dex, res = sys.argv[1:]
 with zipfile.ZipFile(apk, "a") as z:
+    names = set(z.namelist())
     for dirpath, _, files in os.walk(tree):
         for f in files:
             p = os.path.join(dirpath, f)
             z.write(p, os.path.relpath(p, tree))
+    n = 0
+    for line in open(res, encoding="utf-8").read().splitlines():
+        rel, src = line.split("\t")
+        if rel in names or rel.startswith(("assets/", "res/", "lib/", "META-INF/")) or rel in ("AndroidManifest.xml", "resources.arsc"):
+            sys.exit("a station's resource would overwrite the APK's own " + rel + " (" + src + ")")
+        z.write(src, rel); n += 1
     for f in sorted(os.listdir(dex)):
         if f.startswith("classes") and f.endswith(".dex"):
             z.write(os.path.join(dex, f), f)
+print("resources: %d Java resource files packed" % n)
 PY
+if grep -q "^meridian-docs/manual.json	" "$W/resources.txt"; then
+  unzip -l "$W/base.apk" | grep -q " meridian-docs/manual.json$" || { echo "the manual is not in the APK" >&2; exit 1; }
+fi
 cp "$W/base.apk" "$OUT/meridian-$APP-$VNAME-unsigned.apk"
 echo "built $OUT/meridian-$APP-$VNAME-unsigned.apk ($(wc -l < "$W/sources.txt") Java files, versionCode $VCODE)"
