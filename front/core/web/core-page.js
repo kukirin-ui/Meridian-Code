@@ -17,7 +17,9 @@
   };
   var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0, meridianModeState = "", meridianModeApps = [], meridianModeBusy = false, meridianModeChecked = false, meridianModeNote = "";
   var look = loadLook(), pend = {};
-  var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
+  var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] };
+  var histAt = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] }, HMAX = 60, lastR = null;
+  var tickDelay = 0, clockTick = 0, chartFrame = 0;
 
   /* the Advanced tabs: id, label, its sub-tabs ([id, label]); the first sub-tab is where the tab opens */
   var TABS = [
@@ -36,7 +38,7 @@
     look: "How this screen looks. Every change waits for Save & Exit.",
     about: "Core's version, uptime and memory, as Core reports them.",
     platform: "The Hardware Capability Profile: what this phone is and can do, built once by Core. Each row says where its value came from.",
-    monitor: "Live readings from Core (every 2 s while this screen is open). They are not stored here.",
+    monitor: "Live readings from Core (every second while Monitor is visible). They are not stored here.",
     boot: "The model servers Core routes to, in port order: how each starts, whether it answers, and what runs there. Start checks RAM first, unless Fit is off.",
     health: "What Core found, and what it can repair. Read mode only reports; Write mode lets Core repair.",
     survival: "Core's state from what it can check, and which writes the Mind takes now.",
@@ -400,18 +402,31 @@
   }
 
   /* ---------------------------------------------------------------- Monitor */
+  function readingValue(v) { return v != null && isFinite(Number(v)) && Number(v) > -999; }
+  function hasMonitorReading(r) {
+    return !!r && (readingValue(r.cpu) || readingValue(r.gpu) || readingValue(r.battery)
+      || memPct(r) != null || !!(r.batt && readingValue(r.batt.level)));
+  }
+  function latest(k, fallback) {
+    var values = hist[k];
+    return values && values.length ? values[values.length - 1] : fallback;
+  }
   function drawMonitor() {
     if (!bridge()) return disconnected();
-    var r = call("tlm.phone", {}); if (r && r.at) take(r); else r = lastR;
-    if (!r) return TW().empty("No reading yet", "Core reads through wireless debugging; the first reading comes in a few seconds.") + box("", graph("cpu", true));
-    var cl = clusters(r), h = "";
-    h += box("Temperatures", kv([["CPU", deg(r.cpu), "cpu"], ["GPU", deg(r.gpu), "gpu"], ["Battery", deg(r.battery), "bat"], ["Thermal status", r.status == null ? "" : String(r.status)]]) + graph("temps", true)
-      + '<div class="u-legend"><span><i style="background:var(--u-a)"></i>CPU</span><span><i style="background:var(--u-b)"></i>GPU</span><span><i style="background:var(--u-warn)"></i>Battery</span></div>', "°C");
-    h += box("CPU clocks", kv(cl.map(function (c, i) { return ["cpus " + c.cpus, c.cur + " / " + c.max + " MHz", "c" + i]; })) + graph("clk", true), "MHz");
-    var mp = memPct(r);
-    h += box("Memory", kv([["Used" + (r.ramPlusEnabled ? " · with virtual RAM" : ""), mp == null ? "" : mp.toFixed(1) + " %", "mem"], ["Physical used", r.physicalUsedPct == null ? "" : Number(r.physicalUsedPct).toFixed(1) + " %"], ["Available", r.memAvail ? Math.round(r.memAvail / 1024) + " MB" : ""], ["Swap free", r.swapTotal ? Math.round(r.swapFree / 1024) + " / " + Math.round(r.swapTotal / 1024) + " MB" : ""]]) + bar(mp, "mem") + graph("mem", true), "%");
-    if (r.gpuBusy != null) h += box("GPU load", kv([["Busy", r.gpuBusy + " %", "busy"]]) + graph("busy", true), "%");
-    return h;
+    var r = call("tlm.phone", {});
+    if (hasMonitorReading(r)) {
+      if (!r.at) r = Object.assign({}, r, { at: Date.now() });
+      take(r);
+    } else r = lastR;
+    var h = "", cpu = latest("cpu", r && r.cpu), gpu = latest("gpu", r && r.gpu);
+    var mem = latest("mem", r ? memPct(r) : null), bat = latest("bat", r && r.battery);
+    var level = latest("level", r && r.batt ? r.batt.level : null);
+    if (readingValue(cpu)) h += box("CPU temperature", graph("cpu", true), "°C · now " + Number(cpu).toFixed(1));
+    if (readingValue(gpu)) h += box("GPU temperature", graph("gpu", true), "°C · now " + Number(gpu).toFixed(1));
+    if (readingValue(mem)) h += box("Memory used", graph("mem", true), "% · now " + Number(mem).toFixed(0));
+    if (readingValue(bat)) h += box("Battery temperature", graph("bat", true), "°C · now " + Number(bat).toFixed(1));
+    if (readingValue(level)) h += box("Battery level", graph("level", true), "% · now " + Number(level).toFixed(0));
+    return h || TW().empty("No reading yet", "Core reads through wireless debugging; the first available reading appears here.");
   }
 
   /* ---------------------------------------------------------------- Boot: the model ports */
@@ -1164,6 +1179,7 @@
     scrollWanted = newMain && y && newMain.scrollTop < y - 1 ? y : 0;
     if (newTabs && x) newTabs.scrollLeft = x;
     paint();
+    syncLive();
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
     if (focusCategoryAfterDraw) {
       focusCategoryAfterDraw = false;
@@ -1184,8 +1200,14 @@
   function take(r) {
     if (!r || !r.at || (lastR && lastR.at === r.at)) { if (r && r.at) lastR = r; return; }
     lastR = r;
-    function push(k, v) { if (v == null || isNaN(v)) return; hist[k].push(v); if (hist[k].length > HMAX) hist[k].shift(); }
+    function push(k, v) {
+      if (v == null || isNaN(v)) return;
+      var now = Number(r.at) || Date.now(), values = hist[k], times = histAt[k];
+      values.push(Number(v)); times.push(now);
+      while (times.length && (times.length > HMAX || now - times[0] > 60000)) { times.shift(); values.shift(); }
+    }
     push("cpu", r.cpu); push("gpu", r.gpu); push("bat", r.battery); push("mem", memPct(r)); push("busy", r.gpuBusy);
+    push("level", r.batt && r.batt.level);
     clusters(r).slice(0, 3).forEach(function (c, i) { push("c" + i, c.cur); });
     still();
   }
@@ -1198,7 +1220,8 @@
     var dpr = W.devicePixelRatio || 1, w = cv.clientWidth || 300, h = cv.clientHeight || 64;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    var all = []; series.forEach(function (s) { all = all.concat(s.v); });
+    var all = [], now = Date.now();
+    series.forEach(function (s) { all = all.concat(s.v); });
     if (!all.length) return;
     var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), want = span || 1;
     if (hi - lo < want) { var mid = (hi + lo) / 2; lo = mid - want / 2; hi = mid + want / 2; }
@@ -1206,30 +1229,44 @@
     g.strokeStyle = css("--u-line", "rgba(110,170,255,.17)"); g.lineWidth = 1;
     for (var i = 1; i < 4; i++) { var y = Math.round(h * i / 4) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     series.forEach(function (s) {
-      if (s.v.length < 2) return;
-      var step = w / (HMAX - 1), x0 = w - (s.v.length - 1) * step;
+      if (!s.v.length) return;
+      var points = [];
+      s.v.forEach(function (v, k) {
+        var age = Math.max(0, now - (s.at && s.at[k] != null ? s.at[k] : now - (s.v.length - 1 - k) * 1000));
+        if (age > 60000) return;
+        var value = v;
+        if (k === s.v.length - 1 && k > 0) {
+          var p = Math.min(1, age / 1000), ease = 1 - Math.pow(1 - p, 3);
+          value = s.v[k - 1] + (v - s.v[k - 1]) * ease;
+        }
+        points.push({ x: w - age / 60000 * w, y: h - (value - lo) / (hi - lo) * h });
+      });
+      if (!points.length) return;
       g.beginPath();
-      s.v.forEach(function (v, k) { var x = x0 + k * step, y = h - (v - lo) / (hi - lo) * h; if (k) g.lineTo(x, y); else g.moveTo(x, y); });
-      g.strokeStyle = s.c; g.lineWidth = 1.4; g.shadowColor = s.c; g.shadowBlur = 6; g.stroke(); g.shadowBlur = 0;
-      if (series.length === 1) {
-        g.lineTo(w, h); g.lineTo(x0, h); g.closePath();
+      points.forEach(function (p, k) { if (k) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); });
+      g.strokeStyle = s.c; g.lineWidth = 1.5; g.shadowColor = s.c; g.shadowBlur = 6; g.stroke(); g.shadowBlur = 0;
+      if (points.length === 1) { g.beginPath(); g.arc(points[0].x, points[0].y, 2, 0, Math.PI * 2); g.fillStyle = s.c; g.fill(); }
+      if (series.length === 1 && points.length > 1) {
+        g.lineTo(points[points.length - 1].x, h); g.lineTo(points[0].x, h); g.closePath();
         var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, s.c); gr.addColorStop(1, "transparent");
-        g.globalAlpha = .16; g.fillStyle = gr; g.fill(); g.globalAlpha = 1;
+        g.globalAlpha = .14; g.fillStyle = gr; g.fill(); g.globalAlpha = 1;
       }
     });
   }
   function paint() {
     var D = W.document; if (!D || !D.querySelectorAll) return;
     var a = css("--u-a", "#4fd1ff"), b = css("--u-b", "#a78bfa"), wn = css("--u-warn", "#ffcf5a");
-    var map = { cpu: [{ v: hist.cpu, c: a }], gpu: [{ v: hist.gpu, c: b }], bat: [{ v: hist.bat, c: wn }], mem: [{ v: hist.mem, c: a }], busy: [{ v: hist.busy, c: b }],
-      temps: [{ v: hist.cpu, c: a }, { v: hist.gpu, c: b }, { v: hist.bat, c: wn }], clk: [{ v: hist.c0, c: a }, { v: hist.c1, c: b }, { v: hist.c2, c: wn }] };
+    var map = { cpu: [{ v: hist.cpu, at: histAt.cpu, c: a }], gpu: [{ v: hist.gpu, at: histAt.gpu, c: b }],
+      bat: [{ v: hist.bat, at: histAt.bat, c: wn }], mem: [{ v: hist.mem, at: histAt.mem, c: a }],
+      level: [{ v: hist.level, at: histAt.level, c: wn }], busy: [{ v: hist.busy, at: histAt.busy, c: b }],
+      temps: [{ v: hist.cpu, at: histAt.cpu, c: a }, { v: hist.gpu, at: histAt.gpu, c: b }, { v: hist.bat, at: histAt.bat, c: wn }],
+      clk: [{ v: hist.c0, at: histAt.c0, c: a }, { v: hist.c1, at: histAt.c1, c: b }, { v: hist.c2, at: histAt.c2, c: wn }] };
     var spans = { cpu: 10, gpu: 10, bat: 6, mem: 10, busy: 20, temps: 12, clk: 600 };
     Array.prototype.forEach.call(D.querySelectorAll("canvas[data-graph]"), function (cv) { var k = cv.getAttribute("data-graph"); lines(cv, map[k] || [], spans[k]); });
   }
   function live() {
-    var D = W.document; if (!D || !D.querySelectorAll) return;
-    var ck = D.querySelector('[data-live="clock"]'); if (ck) ck.innerHTML = clockHtml();
-    if (!(mode === "ez" || panel === "monitor")) return;
+    var D = W.document; if (!D || D.hidden || !D.querySelectorAll) return;
+    if (!(mode === "ez" || (mode === "adv" && panel === "monitor"))) return;
     var r = call("tlm.phone", {}); if (!r || !r.at) return;
     take(r);
     var set = function (k, t) { Array.prototype.forEach.call(D.querySelectorAll('[data-live="' + k + '"]'), function (el) { el.textContent = t; }); };
@@ -1239,7 +1276,52 @@
     clusters(r).forEach(function (c, i) { set("c" + i, c.cur + " / " + c.max + " MHz"); });
     paint();
   }
-  function startLive() { if (tick || typeof setInterval !== "function" || !W.document || !W.document.querySelector) return; tick = setInterval(function () { if (!W.document.hidden) live(); }, 2000); }
+  function stopLive() {
+    if (tick) { W.clearInterval(tick); tick = 0; }
+    tickDelay = 0;
+  }
+  function stopClock() {
+    if (clockTick) { W.clearTimeout(clockTick); clockTick = 0; }
+  }
+  function clockPulse() {
+    clockTick = 0;
+    var D = W.document;
+    if (!D || D.hidden) return;
+    var ck = D.querySelector('[data-live="clock"]');
+    if (ck) ck.innerHTML = clockHtml();
+    clockTick = W.setTimeout(clockPulse, 1000 - new Date().getMilliseconds());
+  }
+  function startClock() {
+    if (clockTick || !W.document || W.document.hidden || typeof W.setTimeout !== "function") return;
+    clockTick = W.setTimeout(clockPulse, 1000 - new Date().getMilliseconds());
+  }
+  function stopChartMotion() {
+    if (chartFrame && typeof W.cancelAnimationFrame === "function") W.cancelAnimationFrame(chartFrame);
+    chartFrame = 0;
+  }
+  function chartMotion() {
+    chartFrame = 0;
+    if (!W.document || W.document.hidden || mode !== "adv" || panel !== "monitor") return;
+    paint();
+    if (typeof W.requestAnimationFrame === "function") chartFrame = W.requestAnimationFrame(chartMotion);
+  }
+  function startChartMotion() {
+    if (!chartFrame && W.document && !W.document.hidden && mode === "adv" && panel === "monitor"
+        && typeof W.requestAnimationFrame === "function") chartFrame = W.requestAnimationFrame(chartMotion);
+  }
+  function syncLive() {
+    var D = W.document;
+    if (!D || D.hidden) { stopLive(); stopClock(); stopChartMotion(); return; }
+    startClock();
+    var delay = mode === "adv" && panel === "monitor" ? 1000 : mode === "ez" ? 2000 : 0;
+    if (!delay) stopLive();
+    else if (!tick || tickDelay !== delay) {
+      stopLive(); tickDelay = delay;
+      tick = W.setInterval(live, delay);
+    }
+    if (mode === "adv" && panel === "monitor") startChartMotion(); else stopChartMotion();
+  }
+  function startLive() { syncLive(); }
 
   /* ---------------------------------------------------------------- setup's watch (as before) */
   function stopWatch() { if (watch) { clearInterval(watch); watch = 0; } }
@@ -1616,6 +1698,7 @@
       W.document.addEventListener("touchstart", down, { passive: true }); W.document.addEventListener("touchmove", down, { passive: true });
       W.document.addEventListener("touchend", up, { passive: true }); W.document.addEventListener("touchcancel", up, { passive: true });
       W.document.addEventListener("scroll", function () { scrollAt = Date.now(); }, true);
+      W.document.addEventListener("visibilitychange", syncLive);
     }
     drawNow();
     startLive();
