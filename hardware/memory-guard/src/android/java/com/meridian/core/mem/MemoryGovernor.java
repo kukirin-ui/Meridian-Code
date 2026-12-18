@@ -62,7 +62,7 @@ public final class MemoryGovernor {
     private static volatile Listener listener;
     private static volatile WeakReference<WebView> webRef;
     private static volatile State effective = State.NORMAL, systemState = State.NORMAL, processState = State.NORMAL, trimState = State.NORMAL;
-    private static volatile long trimUntil, availMb = -1, totalMb = -1, pssMb = -1, topAt, lastBeat;
+    private static volatile long trimUntil, availMb = -1, totalMb = -1, swapFreeMb = -1, swapTotalMb = -1, pssMb = -1, topAt, lastBeat;
     private static volatile int healthy, failed;
     private static volatile boolean valid, published, topReading;
     private static volatile String reason = "startup", source = "unavailable";
@@ -133,9 +133,11 @@ public final class MemoryGovernor {
         return o;
     }
 
-    /** "NORMAL, 2310 of 11400 MB free (20.3%), Core 212 MB" */
+    /** Physical RAM pressure remains the state input; swap is reported separately because compressed zRAM is not equivalent to RAM. */
     public static String describe() {
-        return effective.name() + (valid ? ", " + availMb + " of " + totalMb + " MB free (" + String.format(Locale.US, "%.1f", availPct) + "%), Core " + pssMb + " MB" : ", readings not valid");
+        String s = effective.name() + (valid ? ", " + availMb + " of " + totalMb + " MB RAM free (" + String.format(Locale.US, "%.1f", availPct) + "%), Core " + pssMb + " MB" : ", readings not valid");
+        if (valid && swapTotalMb > 0 && swapFreeMb >= 0) s += ", swap " + (swapTotalMb - swapFreeMb) + " of " + swapTotalMb + " MB used";
+        return s;
     }
 
     private static synchronized void schedule(long periodSec, long delaySec) {
@@ -183,28 +185,30 @@ public final class MemoryGovernor {
     }
 
     private static boolean readSystem(ActivityManager am) {
-        long total = -1, avail = -1;
+        long total = -1, avail = -1, swapTotal = -1, swapFree = -1;
         try {
             File f = new File("/proc/meminfo");
             if (f.canRead()) try (BufferedReader br = new BufferedReader(new FileReader(f))) {
                 for (String line; (line = br.readLine()) != null; ) {
                     if (line.startsWith("MemTotal:")) total = MemRules.parseKb(line);
                     else if (line.startsWith("MemAvailable:")) avail = MemRules.parseKb(line);
-                    if (total > 0 && avail >= 0) break;
+                    else if (line.startsWith("SwapTotal:")) swapTotal = MemRules.parseKb(line);
+                    else if (line.startsWith("SwapFree:")) swapFree = MemRules.parseKb(line);
+                    if (total > 0 && avail >= 0 && (swapTotal >= 0 && swapFree >= 0)) break;
                 }
             }
         } catch (Exception e) { Log.w(TAG, "/proc/meminfo not readable", e); }
         double p = MemRules.percent(avail, total);
-        if (p >= 0) { reading(p, avail / 1024, total / 1024, "proc_meminfo"); return true; }
+        if (p >= 0) { reading(p, avail / 1024, total / 1024, swapTotal >= 0 && swapFree >= 0 ? swapFree / 1024 : -1, swapTotal >= 0 && swapFree >= 0 ? swapTotal / 1024 : -1, "proc_meminfo"); return true; }
         if (am != null) try {
             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo(); am.getMemoryInfo(mi);
             p = MemRules.percent(mi.availMem, mi.totalMem);
-            if (p >= 0) { reading(p, mi.availMem >> 20, mi.totalMem >> 20, "activity_manager"); return true; }
+            if (p >= 0) { reading(p, mi.availMem >> 20, mi.totalMem >> 20, -1, -1, "activity_manager"); return true; }
         } catch (Exception e) { Log.w(TAG, "ActivityManager memory not readable", e); }
         return false;
     }
 
-    private static void reading(double p, long a, long t, String s) { availPct = p; availMb = a; totalMb = t; source = s; }
+    private static void reading(double p, long a, long t, long sf, long st, String s) { availPct = p; availMb = a; totalMb = t; swapFreeMb = sf; swapTotalMb = st; source = s; }
 
     private static long readPss(ActivityManager am) {
         try { Debug.MemoryInfo mi = new Debug.MemoryInfo(); Debug.getMemoryInfo(mi); long pss = mi.getTotalPss(); if (pss > 0) return pss / 1024; }
@@ -245,6 +249,9 @@ public final class MemoryGovernor {
         o.put("state", effective.name()); o.put("at", (double) System.currentTimeMillis());
         o.put("availPct", valid ? Math.round(availPct * 10.0) / 10.0 : -1.0);
         o.put("availMB", (double) (valid ? availMb : -1)); o.put("totalMB", (double) (valid ? totalMb : -1));
+        o.put("swapFreeMB", (double) (valid ? swapFreeMb : -1));
+        o.put("swapTotalMB", (double) (valid ? swapTotalMb : -1));
+        o.put("swapUsedPct", (double) (valid && swapTotalMb > 0 && swapFreeMb >= 0 && swapFreeMb <= swapTotalMb ? Math.round((swapTotalMb - swapFreeMb) * 1000.0 / swapTotalMb) / 10.0 : -1));
         o.put("pssMB", (double) (valid ? pssMb : -1)); o.put("valid", valid);
         o.put("source", valid ? source : "unavailable"); o.put("reason", why.length() > 120 ? why.substring(0, 120) : why);
         return o;
