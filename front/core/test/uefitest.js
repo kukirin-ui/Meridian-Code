@@ -647,6 +647,21 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   su.c.coreView("setup"); await wait(); su.c.coreView("setup");
   ok(/ordinary Termux packages from Termux\u2019s official repository\. To download: 8\.7 MB/.test(su.html()) && /Runs the AI models on the phone\. llama-cpp is installed/.test(su.html()) && /to install/.test(su.html()) && /installed/.test(su.html()) && /data-start="setup.run">Install/.test(su.html()),
     "Setup lists the packages in plain words, says they are Termux's own, marks each, and a missing one has Install", (su.html().match(/ordinary[^<]{0,180}/) || [""])[0]);
+  ok(/Model engine[\s\S]{0,300}1 of 1 installed/.test(su.html()) && /Languages[\s\S]{0,300}1 of 1 installed/.test(su.html())
+    && /Graphics: Vulkan[\s\S]{0,300}0 of 1 installed/.test(su.html()) && /Graphics: OpenCL[\s\S]{0,300}0 of 1 installed/.test(su.html()),
+    "Setup groups known packages into drawers and reports installed counts");
+  ok(/u-setup-drawer is-open[\s\S]{0,180}Graphics: Vulkan/.test(su.html()) && /u-setup-drawer-head[\s\S]{0,200}Model engine/.test(su.html()),
+    "missing package drawers start open and complete drawers start closed");
+  su.c.click("data-setup-drawer", "Graphics: Vulkan");
+  ok(/Graphics: Vulkan/.test(su.html()) && !/u-setup-drawer is-open[^>]*>[\s\S]{0,240}Graphics: Vulkan/.test(su.html()),
+    "a package drawer header toggles its open state");
+  let bulkRuns = 0;
+  const setupStart = su.c.MeridianCore.start;
+  su.c.MeridianCore.start = function (method, args, cb) { if (method === "setup.run") bulkRuns++; return setupStart.call(this, method, args, cb); };
+  su.c.click("data-install-missing", "1"); await wait();
+  ok(bulkRuns === 1, "Install everything missing invokes the existing setup.run job");
+  ok(/Files from older Meridian versions/.test(su.html()) && /Folders and scripts that older versions of Meridian left in Termux\. Remove frees the space; nothing here is used any more\./.test(su.html()),
+    "Setup explains old-version leftovers in plain words");
   ok(/The cpu build is out of date[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a model build that is out of date has Run setup");
   ok(/Search does not answer[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a search index that is not built has Run setup, the job that builds it");
   const api = page("?mock=1&api=0");
