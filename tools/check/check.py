@@ -60,6 +60,9 @@ def main():
     # the pages' hidden coupling (docs/JS_COUPLING.md): no new undeclared call between stations' page code, and the list only shrinks
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "jsdeps.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
+    # every Java file parses, src/android too (compiled only in an APK build)
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "javasyntax.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # the page's SoC presets are what hardware/cpu-clusters/conf/soc-presets.json gives (tools/gen/gensoc.py)
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen", "gensoc.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
