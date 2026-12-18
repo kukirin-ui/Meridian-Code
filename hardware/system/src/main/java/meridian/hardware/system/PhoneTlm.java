@@ -115,7 +115,7 @@ public final class PhoneTlm {
             sb.append(",\"availPct\":").append(round1(combinedAvailPct));
             sb.append(",\"physicalUsedPct\":").append(round1(100 - physicalAvailPct));
             sb.append(",\"memUsedPct\":").append(round1(100 - combinedAvailPct));
-            sb.append(",\"ramPlusEnabled\":").append(ramPlusMb > 0 && swapTotal > 0);
+            sb.append(",\"ramPlusEnabled\":").append(ramPlusMb > 0 && swapTotal > 0 && swapFree >= 0 && swapFree <= swapTotal);
         }
         if (batt.containsKey("level") || batt.containsKey("status") || batt.containsKey("health")) {
             sb.append(",\"batt\":{"); boolean f = true;
