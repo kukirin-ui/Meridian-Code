@@ -10,7 +10,6 @@
   "kernel/json"
  ],
  "web_after": [
-  "engine/search-index",
   "kernel/page",
   "learn-gate"
  ],
