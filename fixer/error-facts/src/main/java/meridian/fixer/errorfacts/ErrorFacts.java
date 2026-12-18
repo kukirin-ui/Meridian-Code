@@ -13,7 +13,7 @@ import meridian.fixer.program.Program;
 import meridian.kernel.jscompat.Js;
 
 /**
- * What an error text says, for the repair engine, in the 10 languages: the file:line places it names (in the order a
+ * What an error text says, for the repair engine, in twelve programming languages: the file:line places it names (in the order a
  * reader meets them; Python's traceback reversed, its failing frame is last), the unknown names, the compiler's own
  * suggestions, a missing module, whether it is a syntax error, its class, and for a wrong output the lines that differ.
  * From Parallel's meridian-repair.js (LOC, locations, NAME_RX, namesIn, suggestions, MOD_RX, missingModule, STD,
@@ -27,7 +27,7 @@ public final class ErrorFacts {
 
     static final Pattern[] LOC = {
         Js.re("File \"([^\"]+)\", line (\\d+)"), Js.re("-->\\s*([^\\s:]+):(\\d+):\\d+"), Js.re("([\\w.\\/-]+\\.(?:ts|tsx))\\((\\d+),\\d+\\)"),
-        Js.re("([\\w.\\/-]+\\.(?:sh|bash)): line (\\d+)"), Js.re("(?:^|[\\s(\\[])((?:\\.{0,2}\\/)?[\\w.\\/-]+\\.(?:c|h|cc|cpp|cxx|hpp|go|rs|js|mjs|cjs|ts|lua|rb|py|sh)):(\\d+)", Js.M)
+        Js.re("([\\w.\\/-]+\\.(?:sh|bash)): line (\\d+)"), Js.re("(?:^|[\\s(\\[])((?:\\.{0,2}\\/)?[\\w.\\/-]+\\.[A-Za-z0-9_+-]+):(\\d+)", Js.M)
     };
     private static final Pattern TRACEBACK = Js.re("Traceback \\(most recent call last\\)");
     public static List<Loc> locations(String text, List<Program.File> prog) {
@@ -52,7 +52,7 @@ public final class ErrorFacts {
         Js.re("\\b(\\w+) is not defined"), Js.re("\\b(?:[\\w.]+\\.)?(\\w+) is not a function"), Js.re("(?:^|: )([\\w-]+): command not found", Js.M), Js.re("undefined: (\\w+)"),
         Js.re("cannot find (?:function|value|type|macro|struct|trait)(?: `[\\w:]*::)? `?(\\w+)`"), Js.re("no method named `(\\w+)`"), Js.re("has no attribute '(\\w+)'"),
         Js.re("undefined (?:local variable or )?method [`'](\\w+[?!]?)'"), Js.re("\\((?:global|field|method|upvalue|local) '(\\w+)'\\)"), Js.re("Cannot find name '(\\w+)'"),
-        Js.re("unknown type name '(\\w+)'"), Js.re("no member named '(\\w+)'"), Js.re("Property '(\\w+)' does not exist"), Js.re("uninitialized constant (\\w+)"), Js.re("identifier \"(\\w+)\" is undefined")
+        Js.re("unknown type name '(\\w+)'"), Js.re("no member named '(\\w+)'"), Js.re("Property '(\\w+)' does not exist"), Js.re("uninitialized constant (\\w+)"), Js.re("identifier \"(\\w+)\" is undefined"), Js.re("symbol:\\s*(?:class|variable|method|package)\\s+([A-Za-z_$][\\w$]*)"), Js.re("Unresolved reference:?\\s+([A-Za-z_$][\\w$]*)")
     };
     public static List<String> namesIn(String text) {
         List<String> out = new ArrayList<>();
@@ -71,7 +71,7 @@ public final class ErrorFacts {
     static final Pattern[] MOD_RX = {
         Js.re("No module named '([\\w.]+)'"), Js.re("'([\\w.\\/+-]+)' file not found"), Js.re("fatal error: ([\\w.\\/+-]+): No such file or directory"), Js.re("Cannot find module '([^']+)'"),
         Js.re("line \\d+: ([^:\\n]+): No such file or directory"), Js.re("module '([\\w.\\/]+)' not found"), Js.re("cannot load such file -- ([\\w.\\/]+)"),
-        Js.re("package ([\\w.\\/]+) is not in (?:GOROOT|std)"), Js.re("cannot find package \"([^\"]+)\""), Js.re("unresolved import `([\\w:]+)`"), Js.re("file not found for module `(\\w+)`")
+        Js.re("package ([\\w.\\/]+) is not in (?:GOROOT|std)"), Js.re("cannot find package \"([^\"]+)\""), Js.re("unresolved import `([\\w:]+)`"), Js.re("file not found for module `(\\w+)`"), Js.re("package ([\\w.]+) does not exist"), Js.re("Unresolved reference: ([A-Za-z_][\\w.]*)")
     };
     public static String missingModule(String text) { for (Pattern re : MOD_RX) { Matcher m = re.matcher(text); if (m.find()) return m.group(1); } return null; }
 
@@ -86,20 +86,24 @@ public final class ErrorFacts {
         STD.put("rust", "std::collections::HashMap std::collections::HashSet std::collections::BTreeMap std::collections::VecDeque std::fs std::io std::fmt std::fs::File std::io::Write std::io::Read std::io::BufRead std::io::BufReader");
         STD.put("lua", "string table math io os"); STD.put("ruby", "set json stringio");
         STD.put("typescript", STD.get("javascript"));
+        STD.put("java", "java.lang java.util java.io java.nio java.net java.time java.math java.text java.security java.sql java.util.concurrent javax.crypto javax.net");
+        STD.put("kotlin", "kotlin kotlin.collections kotlin.io kotlin.ranges kotlin.sequences kotlin.text kotlin.math kotlin.coroutines kotlin.jvm java.lang java.util java.io java.nio");
         BUILTINS.put("javascript", Arrays.asList("toUpperCase toLowerCase slice substring split join reverse replace replaceAll includes indexOf trim padStart padEnd repeat charAt charCodeAt startsWith endsWith map filter reduce forEach push pop shift unshift sort concat toFixed parseInt parseFloat length log".split(" ")));
         BUILTINS.put("python", Arrays.asList("upper lower strip split join replace append extend insert pop remove sort reverse items keys values get startswith endswith find count format isdigit isalpha range len print sum min max sorted enumerate".split(" ")));
         BUILTINS.put("go", Arrays.asList("Println Printf Sprintf Itoa Atoi ToUpper ToLower Split Join Contains Repeat TrimSpace len append".split(" ")));
         BUILTINS.put("typescript", BUILTINS.get("javascript"));
+        BUILTINS.put("java", Arrays.asList("toString equals hashCode getClass clone notify notifyAll wait length size isEmpty contains add remove put get set stream map filter reduce forEach collect close read write".split(" ")));
+        BUILTINS.put("kotlin", Arrays.asList("toString equals hashCode length size isEmpty contains add remove put get set map filter fold forEach let also apply run use".split(" ")));
     }
 
-    private static final Pattern SYNTAX = Js.re("SyntaxError|syntax error|IndentationError|[Ee]xpected [`'\"]?[;:)\\]}]|expected (?:one of|expression|declaration|statement)|Unexpected (?:token|end|identifier|string|number)|unexpected end of file|end of input|'(?:end|then|do|\\)|\\]|\\})' expected|unexpected end-of-input|expecting (?:end|'\\)')|unclosed delimiter|was never closed|missing \\) after|missing terminating|unterminated|EOF while|unmatched");
+    private static final Pattern SYNTAX = Js.re("SyntaxError|syntax error|IndentationError|[Ee]xpected [`'\"]?[;:)\\]}]|expected (?:one of|expression|declaration|statement)|Unexpected (?:token|end|identifier|string|number)|unexpected end of file|end of input|'(?:end|then|do|\\)|\\]|\\})' expected|unexpected end-of-input|expecting (?:end|'\\)')|unclosed delimiter|was never closed|missing \\) after|missing terminating|unterminated|EOF while|unmatched|reached end of file while parsing|class, interface, enum, or record expected|Expecting a top level declaration|Expecting .+");
     public static boolean isSyntax(String text) { return SYNTAX.matcher(text).find(); }
 
     private static final Pattern DIFFERS = Js.re("stdout differs");
     /** a wrong output (the tool is diff, or the text says the output differs) */
     public static boolean isDiff(Map<String, Object> error) { return error != null && ("diff".equals(error.get("tool")) || DIFFERS.matcher(text(error)).find()); }
 
-    private static final Pattern TIMEOUT = Js.re("timed out", Js.I), NAME = Js.re("not defined|undeclared|was not declared|cannot find symbol|NameError|ReferenceError|undefined (reference|variable|name)", Js.I),
+    private static final Pattern TIMEOUT = Js.re("timed out", Js.I), NAME = Js.re("not defined|undeclared|was not declared|cannot find symbol|Unresolved reference|NameError|ReferenceError|undefined (reference|variable|name)", Js.I),
         IMPORT = Js.re("ModuleNotFound|No module|cannot find module|No such file|import|include", Js.I), TYPE = Js.re("TypeError|type mismatch|incompatible|invalid operands|cannot convert", Js.I);
     public static String errClass(Map<String, Object> error) {
         String t = text(error);
