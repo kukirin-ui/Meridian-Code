@@ -13,6 +13,7 @@
   "kernel/page",
   "library/learn-gate",
   "library/mind",
+  "library/pack",
   "library/search",
   "media/diagram",
   "phone/termux-jobs"

@@ -9,6 +9,7 @@
  "after": [],
  "web_after": [
   "bus/ports",
+  "front/chat-kit",
   "kernel/page",
   "kernel/text"
  ],

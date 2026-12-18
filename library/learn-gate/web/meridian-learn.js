@@ -472,10 +472,10 @@ window.MeridianLearn = (function () {
     var all = [title, intent, f.context, method, f.sources].join("\n");
     for (var i = 0; i < SECRET_RX.length; i++) if (SECRET_RX[i].test(all)) return i < 2 ? "secret" : i < 5 ? "personal data" : "price";
     /* a copy of a card the model was given this turn is not new knowledge */
-    var K = window.MeridianKnowledge, mw = {}, n = 0; words4(method).forEach(function (w) { if (!mw[w]) { mw[w] = 1; n++; } });
+    var card = MeridianPage.need("knowledge.card"), mw = {}, n = 0; words4(method).forEach(function (w) { if (!mw[w]) { mw[w] = 1; n++; } });
     var given = (opt && opt.injected) || [];
     for (var j = 0; j < given.length && n >= 4; j++) {
-      var c = null; try { c = K && K.card(given[j]); } catch (e) {}
+      var c = null; try { c = card ? card(given[j]) : null; } catch (e) {}
       if (!c) c = all_().filter(function (x) { return x.id === given[j]; })[0];
       if (!c) continue;
       var body = " " + (c.body || (c.title + " " + c.intent + " " + c.method)).toLowerCase() + " ", hit = 0;
