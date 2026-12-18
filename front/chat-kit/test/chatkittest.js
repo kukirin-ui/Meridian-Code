@@ -34,5 +34,6 @@ ok(J("CFGS") >= 1, "saving the online seats tells the family (the cfg event)");
 a.run(`prefs.theme = "light"; savePrefs(prefs);`);
 ok(J("loadPrefs().theme") === "light", "settings are kept and read back");
 ok(J("MeridianPage.need('app.prefs').theme") === "light", "Chat hands its settings in to the page's lower parts (kernel/page)");
+ok(a.run("MeridianPage.has('agent.turnState')") === true && J("MeridianPage.need('agent.turnState').userStop") === false, "the active agent turn hands its stop intent to lower actions through a typed page capability");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
