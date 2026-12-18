@@ -35,8 +35,8 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   var KINDS = { diagnose: 1, code: 1, plan: 1, chat: 1 };
 
   /* the language -> the one skill card that holds its types, interfaces and errors (the pinned contract in Diagnose) */
-  var LANG_CARD = { python: "L-11", c: "L-12", cpp: "L-12", javascript: "L-13", typescript: "L-13", rust: "L-14", go: "L-14", bash: "L-05" };
-  var LANG_NAME = { python: "Python", c: "C", cpp: "C++", javascript: "JavaScript", typescript: "TypeScript", rust: "Rust", go: "Go", bash: "Bash", lua: "Lua", ruby: "Ruby" };
+  var LANG_CARD = { python: "L-11", c: "L-12", cpp: "L-12", javascript: "L-13", typescript: "L-13", rust: "L-14", go: "L-14", bash: "L-05", java: "L-25", kotlin: "L-25" };
+  var LANG_NAME = { python: "Python", c: "C", cpp: "C++", javascript: "JavaScript", typescript: "TypeScript", rust: "Rust", go: "Go", bash: "Bash", lua: "Lua", ruby: "Ruby", java: "Java", kotlin: "Kotlin" };
   /* Code Master tags: titles alone are too short to route code tasks; these are the words those tasks really use */
   var CODE_TAGS = {
     "L-01": "read reading understand file files repository codebase where", "L-02": "write spec specification requirement implement feature function",
@@ -54,13 +54,13 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
     "L-19": "review critique design", "L-20": "performance slow speed fast profile profiling optimize benchmark",
     "L-21": "security secure vulnerability injection secret auth", "L-22": "static analysis checker lint linter mypy",
     "L-23": "backend server api rest http endpoint service", "L-24": "frontend html css web page ui browser dom",
-    "L-25": "android app apk mobile kotlin java webview gradle", "L-26": "operating linux kernel process network socket",
+    "L-25": "android app apk mobile kotlin java webview gradle javac kotlinc unresolved reference cannot find symbol package does not exist gradle compiler jvm", "L-26": "operating linux kernel process network socket",
     "L-27": "database sql sqlite query distributed", "L-28": "machine learning ml model llm llama gguf inference",
     "L-29": "devops ci cd pipeline deploy docker observability monitoring", "L-30": "compiler interpreter parser lexer grammar",
     "L-31": "learn new language framework quickly", "L-32": "self learning loop practice", "L-33": "agent agentic icm workspace skill card",
     "L-34": "specialist depth expert", "L-35": "formal verification proof prove invariant", "L-36": "architecture large scale modules"
   };
-  var CODE_LANGS = { "L-11": ["python"], "L-12": ["c", "cpp"], "L-13": ["javascript", "typescript"], "L-14": ["rust", "go"], "L-05": ["bash"] };
+  var CODE_LANGS = { "L-11": ["python"], "L-12": ["c", "cpp"], "L-13": ["javascript", "typescript"], "L-14": ["rust", "go"], "L-05": ["bash"], "L-25": ["java", "kotlin"] };
 
   /* ---------- the policy: at most 5 lines distilled from POLICY.md (Facts) and agent.md (How Meridian works a task).
      Only the lines for what is really attached go out, so the routing text stays small. ---------- */
