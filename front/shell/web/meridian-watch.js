@@ -204,7 +204,7 @@ MeridianPage.provide("shell.watch", function () { return window.MeridianWatch; }
   function startStatus() {
     pull(); paintTab();
     try { if (W.MeridianBus) { MeridianBus.subscribe("evr.log", function () { pull(); }); MeridianBus.subscribe("tlm.mem", function (d) { var was = mem && mem.state; mem = d; paintTab(); if (d && d.state && was && d.state !== was && d.state !== "NORMAL") show({ what: "Memory " + d.state + (d.availPct != null ? ", " + Math.round(d.availPct) + "% free" : ""), level: d.state === "CRITICAL" ? "error" : "warn", from: "core", at: Date.now() }); }); } } catch (e) { }
-    setInterval(function () { if (!D.hidden) { pull(); paintTab(); } }, 15000);
+    W.MeridianClock.every(15, function () { pull(); paintTab(); }, { name: "shell.watch" });
   }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", startStatus); else setTimeout(startStatus, 0);
 

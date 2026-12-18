@@ -415,7 +415,8 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   function phoneWatch() {
     var on = !!(veil && veil.querySelector(".mdk-ph")) || !!(pvEl && pvEl.querySelector(".mdk-ph")), T = W.MeridianTelemetry;
     try { if (T) { if (on && !phHooked) { phHooked = true; T.on(function () { if (phTimer) phonePaint(); }); } T.want(on, "deck"); } } catch (e) { }
-    clearInterval(phTimer); phTimer = on ? setInterval(function () { if (!D.hidden) phonePaint(); }, 5000) : 0;
+    if (phTimer && phTimer.stop) phTimer.stop();
+    phTimer = on ? W.MeridianClock.every(5, function () { phonePaint(); }, { name: "deck.phone" }) : 0;
     if (on) phonePaint();
   }
   var bdAt = 0, bdVal = false;
@@ -599,7 +600,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     style();
     var body = el("div", "mdk-list", ""), sh = sheet("Running tasks · the whole family", body), timer = 0;
     function paint() {
-      if (!D.body.contains(sh)) { clearInterval(timer); return; }
+      if (!D.body.contains(sh)) { if (timer && timer.stop) timer.stop(); return; }
       var all = jobs().filter(function (j) { return j.state === "running" || Date.now() - (j.at || 0) < 30 * 60 * 1000; }).slice(0, 40);
       body.innerHTML = all.length ? all.map(function (j, i) {
         var col = j.state === "running" ? j.app.c : j.state === "done" ? "#3ddc97" : j.state === "cancelled" ? "#8a93a6" : "#ff4d6d";
@@ -609,7 +610,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
       }).join("") : '<p style="opacity:.65;margin:14px 4px">Nothing is running in the family. Work you start in any app shows here while it runs, so you can go on with something else.</p>';
     }
     body.onclick = function (e) { var r = e.target.closest("[data-app]"); if (!r) return; var a = APPS.filter(function (x) { return x.id === r.getAttribute("data-app"); })[0]; close(); if (a) openApp(a); };
-    paint(); timer = setInterval(paint, 1000);
+    paint(); timer = W.MeridianClock.every(1, paint, { name: "deck.tray" });
     return sh;
   }
 
@@ -1777,7 +1778,7 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   }
   var wakeSeen = 0, wakeT = 0, wakeUntil = 0;
   /* 3.0.12: Core's microphone on (auralis/state, which Core writes as its ears start and stop): looked at once in 5 s;
-     with it off nothing is asked of Core twice a second, there is nothing to hear */
+     with it off nothing is asked of Core once a second, there is nothing to hear */
   var micAt = 0, micOn = false;
   function micLive(M) {
     var now = Date.now();
@@ -1819,11 +1820,12 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
   }
   function withCore() {
     pulse();
-    setInterval(leaseWatch, 20000);
-    setInterval(heardWatch, 450);
+    /* the lease keeps Parallel working after you leave this page, so it runs while hidden */
+    W.MeridianClock.every(20, leaseWatch, { name: "deck.lease", hidden: true });
+    W.MeridianClock.every(1, heardWatch, { name: "deck.heard" });
     var lw = 0; D.addEventListener("meridian-autofeed", function () { if (Date.now() - lw > 5000) { lw = Date.now(); leaseWatch(); } });
     try { if (W.MeridianBus) APPS.forEach(function (a) { MeridianBus.subscribe("tlm.work." + a.id, pulse); }); } catch (e) { }
-    setInterval(function () { if (!D.hidden) pulse(); }, 4000);
+    W.MeridianClock.every(4, function () { pulse(); }, { name: "deck.pulse" });
     try { if (W.MeridianBus && MeridianBus.subscribe) MeridianBus.subscribe("cmd." + APP, takeGo); } catch (e) { }
     setTimeout(takeGo, 1200);
     D.addEventListener("visibilitychange", function () { if (!D.hidden) setTimeout(takeGo, 400); });
