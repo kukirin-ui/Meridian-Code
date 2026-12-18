@@ -3,7 +3,8 @@
    sherpa-onnx, on the phone). Every app asks Core; nothing runs in Termux, nothing leaves the phone, no port is used.
    The one setting, "speak answers", is kept in Core (voice/prefs), so it is the same in all five apps.
      MeridianVoice.ready()          true when she can speak (her voice is on the phone, in Core)
-     MeridianVoice.say(text)        speak (always, when asked directly); stop()
+     MeridianVoice.say(text)        speak (always, when asked directly); Core's answer { ok } or { ok:false, why }; stop()
+     MeridianVoice.sayWhy()         a moment after say: why she is not speaking ("" when nothing went wrong)
      MeridianVoice.listen(cb)       first call: she listens (as while holding to talk) until you pause or call again; cb(text, err)
      MeridianVoice.resume()         3.0.15: her ears back on in an app when you had them on (Core's PendingIntent)
      MeridianVoice.why()            3.0.15: why her ears are off, in Core's words ("" when nothing is missing)
@@ -27,7 +28,11 @@
   var cv = { at: 0, s: null };
   function state() { if (Date.now() - cv.at > 5000) cv = { at: Date.now(), s: core("state") }; return cv.s || {}; }
   function ready() { var s = state(); return !!(s.models && s.models.voice && s.models.voice.ready); }
-  function say(text) { var t = plain(text); if (t) core("say", { text: t }); }
+  /* Core's answer comes back: { ok } or { ok:false, why } (her voice not on the phone, Core not answering: null) */
+  function say(text) { var t = plain(text); return t ? core("say", { text: t }) : { ok: false, why: "nothing to say" }; }
+  /* after a say: why she is not speaking ("" while she speaks or nothing went wrong). Core speaks on its own thread, so a
+     failure there (her voice model, the audio) shows only in her state a moment later */
+  function sayWhy() { cv.at = 0; var v = (state() || {}).voice || {}; return v.speaking ? "" : String(v.why || ""); }
   function stop() { core("hush"); }
   function heard() { try { return JSON.parse((W.MeridianData && MeridianData.get("auralis", "heard")) || "null"); } catch (e) { return null; } }
 
@@ -113,6 +118,6 @@
   function speaks() { return !!prefs().speak; }
   function setSpeaks(on) { try { var p = prefs(); p.speak = !!on; MeridianData.put("voice", "prefs", JSON.stringify(p)); } catch (e) { } }
 
-  W.MeridianVoice = { ready: ready, say: say, stop: stop, listen: listen, listening: function () { return listening; }, busy: function () { return listening || waiting; }, speaks: speaks, setSpeaks: setSpeaks, plain: plain,
+  W.MeridianVoice = { ready: ready, say: say, sayWhy: sayWhy, stop: stop, listen: listen, listening: function () { return listening; }, busy: function () { return listening || waiting; }, speaks: speaks, setSpeaks: setSpeaks, plain: plain,
     resume: resume, why: why };
 })();

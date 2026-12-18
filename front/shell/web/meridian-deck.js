@@ -1610,7 +1610,15 @@ MeridianPage.provide("shell.deck", function () { return window.MeridianDeck; });
     }
     v.querySelector(".pv-tabs").onclick = function (e) { var b = e.target.closest("[data-pt]"); if (b) { vibe(6); show(b.getAttribute("data-pt")); } };
     body.onclick = function (e) {
-      if (e.target.closest("[data-read]")) { try { var br2 = P.brief(); MeridianVoice.say((new Date().getHours() < 12 ? "Good morning. " : "") + br2.lines.map(function (x) { return x.text; }).join(" ")); } catch (x) { } return; }
+      if (e.target.closest("[data-read]")) {
+        /* Read it to me: Aurora reads the brief (Core speaks it). What went wrong is said on screen, never nothing */
+        try {
+          var br2 = P.brief(), rr = MeridianVoice.say((new Date().getHours() < 12 ? "Good morning. " : "") + br2.lines.map(function (x) { return x.text; }).join(" "));
+          if (!rr || rr.ok === false) toast("Aurora could not read it: " + ((rr && rr.why) || "Meridian Core did not answer. Open Core once, then try again."));
+          else { toast("Aurora is reading the brief."); setTimeout(function () { var w = MeridianVoice.sayWhy ? MeridianVoice.sayWhy() : ""; if (w) toast("Aurora stopped: " + w); }, 2500); }
+        } catch (x) { toast("Aurora could not read it: " + (x && x.message || x)); }
+        return;
+      }
       var g = e.target.closest("[data-go]"); if (g) { try { goTo(JSON.parse(g.getAttribute("data-go"))); } catch (x) { } return; }
       var t = e.target.closest("[data-tab]"); if (t) show(t.getAttribute("data-tab"));
       var r = e.target.closest("[data-radar-now]"); if (r) { try { if (W.MeridianStudio && MeridianStudio.radar) { MeridianStudio.radar("now"); toast("Radar is reading its sources…"); } else { goTo({ app: "nullcloud" }); } } catch (x) { } }
