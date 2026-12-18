@@ -1,5 +1,5 @@
 # Memory guard
 
-every reading of the phone, read once in Core and given to the apps (Gaming shows them): memory guard.
+Core reads memory once and gives the readings to the apps. With Samsung RAM Plus enabled, valid active swap is included in the combined capacity used for pressure decisions; physical and combined free shares are both published.
 
 - Kind: service · state: planned · after: -

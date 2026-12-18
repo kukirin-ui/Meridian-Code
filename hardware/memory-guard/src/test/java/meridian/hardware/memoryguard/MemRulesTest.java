@@ -51,6 +51,13 @@ public class MemRulesTest {
         assertEquals(75.0, MemRules.percent(750, 1000), 1e-9); // swap-free share is reported independently
         assertEquals(-1.0, MemRules.percent(1200, 1000), 0);
     }
+    @Test public void virtualMemoryIsIncludedOnlyWhenEnabledAndValid() {
+        assertEquals(20.0, MemRules.percentWithVirtual(100, 1000, 900, 1000, false), 1e-9);
+        assertEquals(50.0, MemRules.percentWithVirtual(100, 1000, 900, 1000, true), 1e-9);
+        assertEquals(20.0, MemRules.percentWithVirtual(100, 1000, 0, 0, true), -1.0);
+        assertEquals(-1.0, MemRules.percentWithVirtual(100, 1000, 1200, 1000, true), 0);
+        assertEquals(-1.0, MemRules.percentWithVirtual(-1, 1000, 900, 1000, true), 0);
+    }
     @Test public void rendererFollowsTheState() {
         /* 3.0.30: Meridian is never offered first: important and not waived at every state */
         assertArrayEquals(new int[] { 2, 0 }, MemRules.rendererPolicy(State.NORMAL));

@@ -23,5 +23,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :hardware:memory-guard:test (MemRulesTest trimLevels, rendererFollowsTheState)
 4. The biggest processes come first (PSS, else RSS); nothing readable is nothing, not zero.  
    Checked by: gradle :hardware:memory-guard:test (MemTopTest)
-5. Physical RAM decides NORMAL/LOW/CRITICAL. Swap is reported separately; zRAM/RAM Plus must never be added to physical RAM or double-counted as a second swap pool. Missing swap readings remain -1, not zero.  
+5. When Samsung RAM Plus is enabled and valid active swap readings exist, system pressure uses physical plus virtual capacity; physical share remains separately reported. When disabled or unknown, physical RAM alone is used. Swap is never counted twice.  
    Checked by: gradle :hardware:memory-guard:test (MemRulesTest percentIsChecked); Core telemetry review.
