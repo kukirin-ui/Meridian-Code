@@ -49,6 +49,10 @@
     {
       "name": "packages.json",
       "from": "update/setup/src/main/resources/termux/packages.json"
+    },
+    {
+      "name": "engines.json",
+      "from": "update/setup/conf/engines.json"
     }
   ],
   "archive": [

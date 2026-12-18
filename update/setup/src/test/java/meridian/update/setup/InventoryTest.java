@@ -27,11 +27,10 @@ public class InventoryTest {
     static final String BIN_SHA = "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb";
     static final String[] PORTS = { "8080", "8081", "8082", "8083", "8084", "8085" };
     static final String[][] PKGS = {
-        { "llama-cpp", "0.0.1" }, { "python", "3.12.0" }, { "nodejs", "22.0.0" }, { "npm", "12.2.3" }, { "clang", "18.0.0" },
-        { "make", "4.4" }, { "curl", "8.5.0" }, { "util-linux", "2.39" },
-        { "git", "2.48.0" }, { "unzip", "6.0" }, { "rsync", "3.2.5" }, { "libpopt", "1.19" }, { "openssl-tool", "3.6.5" }, { "cmake", "3.31.0" }, { "ninja", "1.12.0" }, { "openssl", "3.4.0" },
-        { "vulkan-headers", "1.4.0" }, { "vulkan-loader-android", "1.4.0" }, { "shaderc", "2025.0" },
-        { "opencl-headers", "2025.0" }, { "ocl-icd", "2.3.0" }, { "clinfo", "3.0" } };
+        { "llama-cpp", "0.0.1" }, { "python", "3.12.0" }, { "nodejs", "22.0.0" }, { "npm", "12.2.3" },
+        { "curl", "8.5.0" }, { "util-linux", "2.39" },
+        { "git", "2.48.0" }, { "unzip", "6.0" }, { "rsync", "3.2.5" }, { "libpopt", "1.19" }, { "openssl-tool", "3.6.5" },
+        { "openssl", "3.4.0" }, { "vulkan-loader-android", "1.4.0" } };
 
     static String sample() throws Exception {
         try (InputStream in = InventoryTest.class.getResourceAsStream("/inventory-sample.json")) {
@@ -225,10 +224,9 @@ public class InventoryTest {
         assertTrue(w.contains("pkg libpopt\n"));
         assertTrue(w.contains("pkg openssl-tool\n"));
         assertTrue(w.contains("pkg npm\n"));
-        assertTrue(w.contains("pkg cmake\n"));
-        assertTrue(w.contains("pkg ninja\n"));
-        assertTrue(w.contains("pkg vulkan-headers\n"));
-        assertTrue(w.contains("pkg shaderc\n"));
+        assertTrue(w.contains("pkg vulkan-loader-android\n"));
+        for (String gone : new String[] { "clang", "make", "cmake", "ninja", "vulkan-headers", "shaderc", "opencl-headers", "ocl-icd", "clinfo" })
+            assertFalse("build tool stays off the always-installed list: " + gone, w.contains("pkg " + gone + "\n"));
         assertTrue(w.contains("source " + Inventory.LLAMA_REPO + " " + Inventory.LLAMA_REF + "\n"));
         String gpuRecipe = recipeText(Ports.named("gpu"));
         assertEquals(Inventory.sha256(gpuRecipe + "\\nsource " + Inventory.LLAMA_REPO + " " + Inventory.LLAMA_REF),
@@ -237,12 +235,17 @@ public class InventoryTest {
         assertTrue(w.contains("model embedding m.gguf abc 11\n"));
         String cpu = String.valueOf(Ports.named("cpu"));
         String text = recipeText(Ports.named("cpu"));
-        assertEquals("package", recipeText(8082));
-        assertEquals("package", recipeText(8084));
-        assertEquals("package", recipeText(8085));
-        String sha = Inventory.sha256(text);
+        assertEquals("prebuilt cpu", recipeText(8082));
+        assertEquals("prebuilt cpu", recipeText(8084));
+        assertEquals("prebuilt cpu", recipeText(8085));
+        assertEquals("prebuilt gpu", recipeText(8080));
+        assertEquals("prebuilt gpu", recipeText(8081));
+        assertTrue(recipeText(8083).startsWith("source "));
+        String sha = Inventory.recipeSha(text);
         assertTrue(w.contains("bin " + cpu + " " + sha + "\n"));
-        assertTrue(w.contains("cmake " + cpu + " " + sha + " " + text + "\n"));
+        assertTrue(w.contains("cmake " + cpu + " " + sha + " " + text + " "));
+        assertTrue(w.contains("meridian-engine-cpu-" + Inventory.LLAMA_REF.substring(0, 12) + "-android-arm64.tar.gz"));
+        assertTrue(w.contains(" - 0\n"));
         assertTrue(w.contains("bin " + Ports.named("main") + " "));
         assertTrue(w.contains("bin " + Ports.model("embedding") + " "));
         assertTrue(w.contains("search 0 " + Ports.model("search") + "\n"));
@@ -383,8 +386,9 @@ public class InventoryTest {
                 String recipe = Inventory.recipeSha(recipeText(Integer.parseInt(p)));
                 assertEquals(p, recipe, bins.getJSONObject(p).getString("recipe"));
                 assertEquals(p, sha(home.resolve(".meridian/ports/" + p + "/bin/llama-server")), bins.getJSONObject(p).getString("file"));
-                if (recipeText(Integer.parseInt(p)).startsWith("source ")) {
-                    assertTrue("source build records its private runtime libraries: " + p, bins.getJSONObject(p).has("libs"));
+                String rt = recipeText(Integer.parseInt(p));
+                if (rt.startsWith("source ") || rt.startsWith("prebuilt")) {
+                    assertTrue("a built engine records its private runtime libraries: " + p, bins.getJSONObject(p).has("libs"));
                     assertEquals(p, runtimeLibSha(home.resolve(".meridian/ports/" + p + "/lib")), bins.getJSONObject(p).getString("libs"));
                 } else {
                     assertFalse("package build does not claim copied source libraries: " + p, bins.getJSONObject(p).has("libs"));
@@ -403,7 +407,8 @@ public class InventoryTest {
             assertEquals("the LiteRT-LM port's build is found by its launcher", "ok", inv.item("bin:" + lit).state);
             String other = Inventory.sha256(gpuText);
             assertNotEquals(other, Inventory.sha256(cpuText));
-            Files.writeString(want, w.replace("bin " + cpu + " " + Inventory.sha256(cpuText) + "\n", "bin " + cpu + " " + other + "\n"));
+            String cpuSha = Inventory.recipeSha(cpuText);
+            Files.writeString(want, w.replace("bin " + cpu + " " + cpuSha + "\n", "bin " + cpu + " " + other + "\n"));
             inv = Inventory.fromOutput(run(home, bin, List.of("bash", SCRIPT, "--check", want.toString()), null, null));
             assertEquals(0, lastCode);
             assertEquals("old", inv.item("bin:" + cpu).state);
@@ -415,15 +420,188 @@ public class InventoryTest {
         } finally { delete(tmp); }
     }
 
+    /** engines.json's llamaRef is the pin, and ports that share a package share its url, sha256 and size */
+    @Test public void everyEngineRefIsThePinAndSharedPackagesMatch() throws Exception {
+        JSONObject e = new JSONObject(Files.readString(Path.of("conf/engines.json")));
+        for (String p : new String[] { "8080", "8081", "8082", "8084", "8085" })
+            assertEquals(p, Inventory.LLAMA_REF, e.getJSONObject(p).getString("llamaRef"));
+        assertEquals(e.getJSONObject("8080").toString(), e.getJSONObject("8081").toString());
+        assertEquals(e.getJSONObject("8082").toString(), e.getJSONObject("8084").toString());
+        assertEquals(e.getJSONObject("8082").toString(), e.getJSONObject("8085").toString());
+        assertNotEquals(e.getJSONObject("8080").getString("url"), e.getJSONObject("8082").getString("url"));
+        assertEquals(Inventory.recipeSha(recipeText(8080)), Inventory.recipeSha(recipeText(8081)));
+        assertEquals(Inventory.recipeSha(recipeText(8082)), Inventory.recipeSha(recipeText(8084)));
+        assertEquals(Inventory.recipeSha(recipeText(8082)), Inventory.recipeSha(recipeText(8085)));
+    }
+
+    /** the embedding step never asks, and the 4B offer is one preset and one download */
+    @Test public void embeddingIsInstalledWithoutAskingAndThe4BOfferIsOneDownload() throws Exception {
+        String script = Files.readString(Path.of(SCRIPT));
+        int at = script.indexOf("step 3 ");
+        assertTrue(at > 0);
+        String step = script.substring(at, script.indexOf("step 4", at));
+        assertFalse(step.contains("read -p") || step.contains("y/n") || step.toLowerCase().contains("ask"));
+        assertTrue(step.contains("fetch "));
+        assertEquals(1, script.split("if \\[ \"\\$BIG\" = big \\]", -1).length - 1);
+        JSONObject models = new JSONObject(Files.readString(Path.of("src/main/resources/termux/models.json")));
+        assertEquals(1, models.getJSONArray("presets").length());
+        JSONObject preset = models.getJSONArray("presets").getJSONObject(0);
+        assertEquals("qwen3.5-4b-meridian14", preset.getString("id"));
+        assertEquals(14, preset.getJSONArray("adapters").length());
+        assertEquals(25, preset.getJSONArray("files").length());
+        String pageFile = Files.isRegularFile(Path.of("../../front/core/web/core-page.js"))
+            ? "../../front/core/web/core-page.js" : "front/core/web/core-page.js";
+        String page = Files.readString(Path.of(pageFile));
+        assertEquals(1, page.split("data-offer=\"", -1).length - 1);
+        assertTrue(page.contains("!p.asked"));
+        assertTrue(page.contains("Build tools: only to compile an engine yourself"));
+        String java = Files.readString(Path.of("src/android/java/com/meridian/core/setup/MeridianSetup.java"));
+        assertTrue(java.contains("preset != null ? \"big\" : \"\""));
+        String start = Files.isRegularFile(Path.of("../../engine/start-port/script/start.sh"))
+            ? "../../engine/start-port/script/start.sh" : "engine/start-port/script/start.sh";
+        assertTrue(Files.readString(Path.of(start)).contains("--reranking --pooling rank"));
+    }
+
+    @Test public void aGoodPrebuiltInstallsAndASharedPackageDownloadsOnce() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-prebuilt");
+        try {
+            Pkg pkg = pack(tmp);
+            Path home = tmp.resolve("home"), bin = tmp.resolve("bin"), log = tmp.resolve("curl.log");
+            Files.createDirectories(home); Files.createDirectories(bin);
+            curl(bin, pkg.tar, log);
+            String sha = "recipe-shared";
+            String line = "cmake %s " + sha + " prebuilt gpu https://example.test/engine.tar.gz " + pkg.sha + " " + pkg.bytes + "\n"
+                + "bin %s " + sha + "\n";
+            Path want = tmp.resolve("want");
+            Files.writeString(want, "bundle 4\n" + String.format(line, "8080", "8080") + String.format(line, "8081", "8081"));
+            String out = run(home, bin, List.of("bash", SCRIPT, "--build", want.toString()), null, null, Map.of("MERIDIAN_CPUINFO", cpuinfo(tmp, true).toString()));
+            assertEquals(out, 0, lastCode);
+            assertEquals(1, Files.readAllLines(log).size());
+            assertEquals("prebuilt-server\n", Files.readString(home.resolve(".meridian/ports/8080/bin/llama-server")));
+            assertEquals("prebuilt-server\n", Files.readString(home.resolve(".meridian/ports/8081/bin/llama-server")));
+            assertEquals("so\n", Files.readString(home.resolve(".meridian/ports/8080/lib/libllama.so")));
+            JSONObject bins = new JSONObject(Files.readString(home.resolve(".meridian/installed.json"))).getJSONObject("bins");
+            assertEquals(sha, bins.getJSONObject("8080").getString("recipe"));
+            assertTrue(bins.getJSONObject("8080").has("libs"));
+            assertTrue(bins.getJSONObject("8081").has("libs"));
+        } finally { delete(tmp); }
+    }
+
+    @Test public void aWrongChecksumIsRefusedAndDeleted() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-badsha");
+        try {
+            Pkg pkg = pack(tmp);
+            Path home = tmp.resolve("home"), bin = tmp.resolve("bin"), log = tmp.resolve("curl.log");
+            Files.createDirectories(home); Files.createDirectories(bin);
+            curl(bin, pkg.tar, log);
+            String bad = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+            Path want = tmp.resolve("want");
+            Files.writeString(want, "bundle 4\ncmake 8082 r prebuilt cpu https://example.test/engine.tar.gz " + bad + " " + pkg.bytes + "\nbin 8082 r\n");
+            String out = run(home, bin, List.of("bash", SCRIPT, "--build", want.toString()), null, null, null);
+            assertNotEquals(0, lastCode);
+            assertTrue(out, out.contains("The ready-built engine did not match its checksum, so it was not installed."));
+            assertFalse(Files.exists(home.resolve(".meridian/cache/engine/" + bad + ".tar.gz")));
+            assertFalse(Files.exists(home.resolve(".meridian/ports/8082/bin/llama-server")));
+        } finally { delete(tmp); }
+    }
+
+    @Test public void anUnpublishedEngineIsRefusedBeforeAnyDownload() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-unpub");
+        try {
+            Path home = tmp.resolve("home"), bin = tmp.resolve("bin"), log = tmp.resolve("curl.log");
+            Files.createDirectories(home); Files.createDirectories(bin);
+            Files.writeString(bin.resolve("curl"), "#!/bin/sh\necho called >> \"${MERIDIAN_CURL_LOG:?}\"\nexit 1\n");
+            bin.resolve("curl").toFile().setExecutable(true);
+            Path want = tmp.resolve("want");
+            Files.writeString(want, "bundle 4\ncmake 8082 r prebuilt cpu https://example.test/engine.tar.gz - 0\nbin 8082 r\n");
+            String out = run(home, bin, List.of("bash", SCRIPT, "--build", want.toString()), null, null, Map.of("MERIDIAN_CURL_LOG", log.toString()));
+            assertNotEquals(0, lastCode);
+            assertTrue(out, out.contains("The ready-built engine is not published yet."));
+            assertEquals(0, Files.exists(log) ? Files.readAllLines(log).size() : 0);
+            assertFalse(Files.exists(home.resolve(".meridian/cache/engine")));
+        } finally { delete(tmp); }
+    }
+
+    @Test public void aWeakCpuUsesTermuxPackageAndACapableCpuUsesThePrebuilt() throws Exception {
+        Path tmp = Files.createTempDirectory("setup-cpu");
+        try {
+            Pkg pkg = pack(tmp);
+            Path weakHome = tmp.resolve("weak"), ableHome = tmp.resolve("able"), bin = tmp.resolve("bin"), log = tmp.resolve("curl.log");
+            Files.createDirectories(weakHome); Files.createDirectories(ableHome); Files.createDirectories(bin);
+            curl(bin, pkg.tar, log);
+            Files.writeString(bin.resolve("llama-server"), "package-server\n");
+            bin.resolve("llama-server").toFile().setExecutable(true);
+            Path want = tmp.resolve("want");
+            Files.writeString(want, "bundle 4\ncmake 8082 r prebuilt cpu https://example.test/engine.tar.gz " + pkg.sha + " " + pkg.bytes + "\nbin 8082 r\n");
+            String weak = run(weakHome, bin, List.of("bash", SCRIPT, "--build", want.toString()), null, null, Map.of("MERIDIAN_CPUINFO", cpuinfo(tmp, false).toString()));
+            assertEquals(weak, 0, lastCode);
+            assertTrue(weak, weak.contains("This phone's CPU cannot run the ready-built engine, so setup used Termux's llama-server instead."));
+            assertEquals("package-server\n", Files.readString(weakHome.resolve(".meridian/ports/8082/bin/llama-server")));
+            assertFalse(Files.exists(weakHome.resolve(".meridian/cache/engine/" + pkg.sha + ".tar.gz")));
+            String check = run(weakHome, bin, List.of("bash", SCRIPT, "--check", want.toString()), null, null, Map.of("MERIDIAN_CPUINFO", cpuinfo(tmp, false).toString()));
+            Inventory inv = Inventory.fromOutput(check);
+            assertEquals("ok", inv.item("engine:cpu").state);
+            assertEquals("This phone's CPU cannot run the ready-built engine, so setup used Termux's llama-server instead.",
+                step(inv.steps(), "engine:cpu").words);
+            if (Files.exists(log)) Files.delete(log);
+            String able = run(ableHome, bin, List.of("bash", SCRIPT, "--build", want.toString()), null, null, Map.of("MERIDIAN_CPUINFO", cpuinfo(tmp, true).toString()));
+            assertEquals(able, 0, lastCode);
+            assertFalse(able.contains("cannot run the ready-built engine"));
+            assertEquals("prebuilt-server\n", Files.readString(ableHome.resolve(".meridian/ports/8082/bin/llama-server")));
+            assertEquals(1, Files.readAllLines(log).size());
+            Path meter = tmp.resolve("meter");
+            Files.createDirectories(meter);
+            String metered = run(meter, bin, List.of("bash", SCRIPT, "--build", want.toString()), null, null,
+                Map.of("MERIDIAN_CPUINFO", cpuinfo(tmp, true).toString(), "MERIDIAN_METERED", "1"));
+            assertNotEquals(0, lastCode);
+            assertTrue(metered, metered.contains("The ready-built engine waits for Wi-Fi or Download now."));
+            assertEquals(1, Files.readAllLines(log).size());
+        } finally { delete(tmp); }
+    }
+
+    static final class Pkg { final Path tar; final String sha; final long bytes; Pkg(Path tar, String sha, long bytes) { this.tar = tar; this.sha = sha; this.bytes = bytes; } }
+
+    static Pkg pack(Path tmp) throws Exception {
+        Path stage = tmp.resolve("stage"), tar = tmp.resolve("engine.tar.gz");
+        Files.createDirectories(stage.resolve("bin")); Files.createDirectories(stage.resolve("lib"));
+        Files.writeString(stage.resolve("bin/llama-server"), "prebuilt-server\n");
+        Files.writeString(stage.resolve("lib/libllama.so"), "so\n");
+        Files.writeString(stage.resolve("LICENSE-llama.cpp"), "MIT\n");
+        Files.writeString(stage.resolve("engine.json"), "{}\n");
+        Process p = new ProcessBuilder("tar", "-czf", tar.toString(), "-C", stage.toString(), "bin", "lib", "LICENSE-llama.cpp", "engine.json").start();
+        assertEquals(0, p.waitFor());
+        return new Pkg(tar, sha(tar), Files.size(tar));
+    }
+
+    static void curl(Path bin, Path tar, Path log) throws Exception {
+        String t = tar.toString().replace("'", "'\\''"), l = log.toString().replace("'", "'\\''");
+        Files.writeString(bin.resolve("curl"), "#!/bin/sh\nout=\nwhile [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2;; -C|--retry) shift 2;; *) shift;; esac; done\nprintf '1\\n' >> '" + l + "'\ncp '" + t + "' \"$out\"\n");
+        bin.resolve("curl").toFile().setExecutable(true);
+    }
+
+    static Path cpuinfo(Path tmp, boolean able) throws Exception {
+        Path f = tmp.resolve(able ? "cpu-able" : "cpu-weak");
+        String features = able
+            ? "fp asimd aes pmull sha1 sha2 crc32 atomics fphp asimdhp i8mm bf16"
+            : "fp asimd aes pmull sha1 sha2 crc32 atomics fphp asimdhp";
+        Files.writeString(f, "processor\t: 0\nFeatures\t: " + features + "\n");
+        return f;
+    }
+
     static int lastCode;
 
     static String run(Path home, Path bin, List<String> cmd, Path stub, Path log) throws Exception {
+        return run(home, bin, cmd, stub, log, null);
+    }
+
+    static String run(Path home, Path bin, List<String> cmd, Path stub, Path log, Map<String, String> extra) throws Exception {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         Map<String, String> env = pb.environment();
         env.put("HOME", home.toString());
         env.put("PATH", bin + ":/usr/bin:/bin");
         if (stub != null) env.put("MERIDIAN_BUILD", stub.toString());
         if (log != null) env.put("MERIDIAN_BUILD_LOG", log.toString());
+        if (extra != null) env.putAll(extra);
         pb.redirectErrorStream(true);
         Process p = pb.start();
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);

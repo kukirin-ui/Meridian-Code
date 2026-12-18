@@ -1,14 +1,10 @@
 {
- "about": "What each Termux package Core's setup installs is for, in plain words. The list itself is PKG_ORDER in meridian-setup.sh (one place); InventoryTest fails when a package there has no line here. All of them are ordinary Termux packages from Termux's official repository.",
+ "about": "What each Termux package Core's setup installs is for, in plain words. The list itself is PKG_ORDER in meridian-setup.sh (one place); InventoryTest fails when a package there has no line here. All of them are ordinary Termux packages from Termux's official repository. build_tools are not installed by setup: they are only for compiling an engine yourself.",
  "setup": {
   "llama-cpp": "Runs the AI models on the phone",
   "python": "Runs Meridian's search and helper scripts",
   "nodejs": "Runs and tests JavaScript programs (Parallel's sandbox)",
   "npm": "Installs JavaScript tools for Node.js",
-  "clang": "The compiler: builds C and C++ programs and Meridian's own faster model server",
-  "make": "A build tool for C and C++ programs",
-  "cmake": "A build tool for C and C++ programs (Meridian's model server builds with it)",
-  "ninja": "A fast build tool that CMake uses",
   "git": "Downloads source code",
   "curl": "Downloads files",
   "unzip": "Unpacks downloaded files",
@@ -17,13 +13,19 @@
   "util-linux": "Keeps the models on the phone's fast CPU cores (taskset)",
   "openssl": "Safe downloads and checksums",
   "openssl-tool": "Safe downloads and checksums (the openssl command)",
-  "vulkan-headers": "Lets the models use the graphics chip (Vulkan): what a build needs",
   "vulkan-loader-android": "Lets the models use the graphics chip (Vulkan) through Android's own driver",
+  "termux-api": "Lets Termux use phone features (battery, sensors, notifications)"
+ },
+ "build_tools": {
+  "clang": "The compiler: builds C and C++ programs and Meridian's own faster model server",
+  "make": "A build tool for C and C++ programs",
+  "cmake": "A build tool for C and C++ programs (Meridian's model server builds with it)",
+  "ninja": "A fast build tool that CMake uses",
+  "vulkan-headers": "Lets the models use the graphics chip (Vulkan): what a build needs",
   "shaderc": "Lets the models use the graphics chip (Vulkan): compiles its shaders",
   "opencl-headers": "The other route to the graphics chip (OpenCL): what a build needs",
   "ocl-icd": "The other route to the graphics chip (OpenCL)",
-  "clinfo": "Checks what the graphics chip offers over OpenCL",
-  "termux-api": "Lets Termux use phone features (battery, sensors, notifications)"
+  "clinfo": "Checks what the graphics chip offers over OpenCL"
  },
  "when_needed": {
   "openjdk-21": "Java programs (Parallel asks first)",

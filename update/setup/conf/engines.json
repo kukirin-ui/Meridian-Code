@@ -1,0 +1,33 @@
+{
+  "about": "Where setup downloads each port's ready-built engine. The URL is not live until Alen uploads the package the build script writes; sha256 is empty and bytes is 0 until he pastes the real values. A test fails when llamaRef is not Inventory.LLAMA_REF. Ports that share a package share the url, sha256 and bytes.",
+  "8080": {
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-android-arm64.tar.gz",
+    "sha256": "",
+    "bytes": 0,
+    "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
+  },
+  "8081": {
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-gpu-9aeaa889c6f6-android-arm64.tar.gz",
+    "sha256": "",
+    "bytes": 0,
+    "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
+  },
+  "8082": {
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-cpu-9aeaa889c6f6-android-arm64.tar.gz",
+    "sha256": "",
+    "bytes": 0,
+    "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
+  },
+  "8084": {
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-cpu-9aeaa889c6f6-android-arm64.tar.gz",
+    "sha256": "",
+    "bytes": 0,
+    "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
+  },
+  "8085": {
+    "url": "https://github.com/kukirin-ui/meridian-releases/releases/download/engines/meridian-engine-cpu-9aeaa889c6f6-android-arm64.tar.gz",
+    "sha256": "",
+    "bytes": 0,
+    "llamaRef": "9aeaa889c6f6b1bb8073a4788c76b139de9229eb"
+  }
+}

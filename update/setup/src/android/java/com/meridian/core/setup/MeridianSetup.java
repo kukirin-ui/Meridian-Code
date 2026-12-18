@@ -169,9 +169,11 @@ public final class MeridianSetup {
         try { inv = lookTermux(c); }
         catch (Exception e) { set(c, "termuxsetup", "failed", e.getMessage() == null ? "Termux did not answer" : e.getMessage(), null); return; }
         if (inv.ready(String.valueOf(VERSION))) { prefs(c).edit().putInt("termuxSetupVersion", VERSION).apply(); set(c, "termuxsetup", "done"); look(c); return; }
-        /* the big file (the embedding model) is there: what is left is small, so mobile data is no reason to wait */
+        /* a missing embedding model or a missing engine is a large download; what is left after those is small */
         Inventory.Item model = inv.item("model:embedding");
-        if (model == null || !"ok".equals(model.state)) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return; } }
+        boolean heavy = model == null || !"ok".equals(model.state);
+        if (!heavy) for (Inventory.Item i : inv.items) if (i.id != null && i.id.startsWith("bin:") && !"ok".equals(i.state)) heavy = true;
+        if (heavy) { String wait = canDownload(c); if (wait != null) { set(c, "termuxsetup", "needs", wait, null); return; } }
         else if (!netOk(c)) { set(c, "termuxsetup", "needs", "Core's internet is off (Settings › Internet)", null); return; }
         termuxSetup(c, null);
     }
@@ -223,11 +225,17 @@ public final class MeridianSetup {
         return out;
     }
 
+    /** update/setup/conf/engines.json, packed beside the setup script so the phone's want line names each package */
+    static String engines(Context c) {
+        String s = resource(c, "engines.json");
+        return s == null ? "" : s;
+    }
+
     /** the want file and the setup script, as one Termux job that only looks */
     static String checkBody(Context c) {
         String script = resource(c, "meridian-setup.sh");
         if (script == null) return null;
-        String want = Inventory.want(manifest(c).toString(), VERSION, recipes(c));
+        String want = Inventory.want(manifest(c).toString(), VERSION, recipes(c), engines(c));
         return "set -- --check <(cat <<'MERIDIAN_WANT'\n" + want + "MERIDIAN_WANT\n)\n" + script;
     }
 
@@ -342,10 +350,16 @@ public final class MeridianSetup {
             boolean all = !w.isEmpty() && have.contains("|" + w + "|");
             JSONArray ad = p.optJSONArray("adapters");
             if (ad != null) for (int j = 0; j < ad.length(); j++) if (!have.contains("|" + base + "." + ad.getString(j) + ".lora.gguf|")) all = false;
+            long bytes = whole == null ? 0L : whole.optLong("size", 0L);
+            JSONArray fs = p.optJSONArray("files");
+            if (fs != null && fs.length() > 0) {
+                bytes = 0L;
+                for (int j = 0; j < fs.length(); j++) { JSONObject f = fs.optJSONObject(j); if (f != null) bytes += f.optLong("size", 0L); }
+            }
             boolean pinned = whole != null && !whole.optString("sha").isEmpty();
             out.put(new JSONObject().put("id", p.optString("id")).put("title", p.optString("title")).put("about", p.optString("about"))
                 .put("installed", all).put("asked", prefs(c).getBoolean("asked:" + p.optString("id"), false)).put("available", pinned)
-                .put("gb", Math.round((whole == null ? 0L : whole.optLong("size", 0L)) / 1e8) / 10.0)
+                .put("gb", Math.round(bytes / 1e8) / 10.0)
                 .put("busy", p.optString("id").equals(prefs(c).getString("busyPreset", ""))));
         }
         return out;
@@ -382,7 +396,7 @@ public final class MeridianSetup {
         try (InputStream in = c.getAssets().open("termux/meridian-termux.tgz")) { ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[1 << 16]; for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n); bundle = b.toByteArray(); }
         String script = resource(c, "meridian-setup.sh");
         if (script == null) { set(c, "termuxsetup", "failed", "Core's setup script is missing from this build", null); return; }
-        String want = Inventory.want(m.toString(), VERSION, recipes(c));
+        String want = Inventory.want(m.toString(), VERSION, recipes(c), engines(c));
         final ServerSocket ss = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")); ss.setSoTimeout(15 * 60 * 1000);
         byte[] tb = new byte[16]; new SecureRandom().nextBytes(tb);
         StringBuilder th = new StringBuilder(); for (byte b : tb) th.append(String.format("%02x", b));

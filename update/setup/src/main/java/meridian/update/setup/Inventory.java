@@ -110,7 +110,7 @@ public final class Inventory {
         if (packagesJson == null) return m;
         try {
             JSONObject o = new JSONObject(packagesJson);
-            for (String part : new String[] { "setup", "when_needed" }) {
+            for (String part : new String[] { "setup", "build_tools", "when_needed" }) {
                 JSONObject x = o.optJSONObject(part);
                 if (x == null) continue;
                 for (java.util.Iterator<String> k = x.keys(); k.hasNext(); ) { String n = k.next(); m.put(n, x.getString(n)); }
@@ -140,16 +140,21 @@ public final class Inventory {
      * recipe's checksum on its bin line and the recipe itself on a cmake line. The setup script holds neither.
      */
     public static String want(String manifestJson, int bundle) {
-        return want(manifestJson, bundle, recipesFromDisk());
+        return want(manifestJson, bundle, recipesFromDisk(), enginesText());
     }
 
     /** the same list, with each port's build recipe (the text of its build.env) supplied by the caller */
     public static String want(String manifestJson, int bundle, Map<String, String> recipes) {
+        return want(manifestJson, bundle, recipes, enginesText());
+    }
+
+    /** the same list; enginesJson is update/setup/conf/engines.json (on the phone, the asset of that file) */
+    public static String want(String manifestJson, int bundle, Map<String, String> recipes, String enginesJson) {
+        JSONObject engines = enginesObject(enginesJson);
         StringBuilder b = new StringBuilder();
         b.append("bundle ").append(bundle).append('\n');
-        for (String p : new String[] { "llama-cpp", "python", "nodejs", "npm", "clang", "make", "curl", "util-linux",
-            "git", "unzip", "rsync", "libpopt", "openssl-tool", "cmake", "ninja", "openssl", "vulkan-headers", "vulkan-loader-android", "shaderc",
-            "opencl-headers", "ocl-icd", "clinfo" }) b.append("pkg ").append(p).append('\n');
+        for (String p : new String[] { "llama-cpp", "python", "nodejs", "npm", "curl", "util-linux",
+            "git", "unzip", "rsync", "libpopt", "openssl-tool", "openssl", "vulkan-loader-android" }) b.append("pkg ").append(p).append('\n');
         try {
             JSONObject m = new JSONObject(manifestJson == null || manifestJson.isEmpty() ? "{}" : manifestJson);
             JSONArray emb = m.optJSONArray("embedding");
@@ -165,9 +170,17 @@ public final class Inventory {
             text = text.trim().replaceAll("\\s+", " ");
             if (text.isEmpty()) b.append("bin ").append(row[0]).append('\n');
             else {
-                String sha = recipeSha(text);
+                String sha = recipeSha(text, row[0], engines);
                 b.append("bin ").append(row[0]).append(' ').append(sha).append('\n');
-                b.append("cmake ").append(row[0]).append(' ').append(sha).append(' ').append(text).append('\n');
+                b.append("cmake ").append(row[0]).append(' ').append(sha).append(' ').append(text);
+                if (text.startsWith("prebuilt")) {
+                    JSONObject e = engines == null ? null : engines.optJSONObject(row[0]);
+                    String url = e == null ? "" : e.optString("url");
+                    String esha = e == null ? "" : e.optString("sha256");
+                    if (esha.isEmpty()) esha = "-";
+                    if (!url.isEmpty()) b.append(' ').append(url).append(' ').append(esha).append(' ').append(e == null ? 0 : e.optLong("bytes"));
+                }
+                b.append('\n');
             }
         }
         boolean sourceBuild = false;
@@ -200,10 +213,49 @@ public final class Inventory {
         return m;
     }
 
-    /** The source revision is part of the recipe identity, so a pin update invalidates only source-built ports. */
+    /** The source revision is part of a source recipe, and the package checksum is part of a prebuilt one. */
     static String recipeSha(String text) {
+        return recipeSha(text, portForRecipe(text), enginesObject(enginesText()));
+    }
+
+    static String recipeSha(String text, String port, JSONObject engines) {
         String normalized = text == null ? "" : text.trim().replaceAll("\\s+", " ");
-        return sha256(normalized.startsWith("source ") ? normalized + "\\nsource " + LLAMA_REPO + " " + LLAMA_REF : normalized);
+        if (normalized.startsWith("source ")) return sha256(normalized + "\\nsource " + LLAMA_REPO + " " + LLAMA_REF);
+        if (normalized.startsWith("prebuilt")) return sha256(normalized + "\\nengine " + engineStamp(port, engines));
+        return sha256(normalized);
+    }
+
+    /** sha256, llamaRef and bytes of this port's package, so a new engine makes the port old */
+    static String engineStamp(String port, JSONObject engines) {
+        JSONObject e = engines == null || port == null ? null : engines.optJSONObject(port);
+        if (e == null) return "  0";
+        return e.optString("sha256") + " " + e.optString("llamaRef") + " " + e.optLong("bytes");
+    }
+
+    /** a port whose build.env is this text, so recipeSha(text) matches the stamp want() writes for that package */
+    static String portForRecipe(String text) {
+        String normalized = text == null ? "" : text.trim().replaceAll("\\s+", " ");
+        for (Map.Entry<String, String> e : recipesFromDisk().entrySet()) {
+            String t = e.getValue() == null ? "" : e.getValue().trim().replaceAll("\\s+", " ");
+            if (t.equals(normalized)) return e.getKey();
+        }
+        return "";
+    }
+
+    static String enginesText() {
+        for (String p : new String[] { "conf/engines.json", "../../update/setup/conf/engines.json" }) {
+            try {
+                Path f = Path.of(p);
+                if (Files.isRegularFile(f)) return Files.readString(f);
+            } catch (Exception ignored) { }
+        }
+        return "";
+    }
+
+    static JSONObject enginesObject(String json) {
+        if (json == null || json.isBlank()) return new JSONObject();
+        try { return new JSONObject(json); }
+        catch (JSONException e) { return new JSONObject(); }
     }
 
     static String sha256(String text) {
@@ -249,6 +301,7 @@ public final class Inventory {
             return who + " (" + port + "): " + file + ("ok".equals(i.state) ? " is on the phone." : " is not on the phone.");
         }
         if ("search:up".equals(id)) return "ok".equals(i.state) ? "Search answers." : "Search does not answer.";
+        if ("engine:cpu".equals(id)) return "This phone's CPU cannot run the ready-built engine, so setup used Termux's llama-server instead.";
         if ("engine:learn-merge".equals(id)) return "ok".equals(i.state) ? "The daily learning merge is installed."
             : "The daily learning merge is not installed, so what the apps learn is not added to the training data.";
         return id + " is " + blank(i.state, "unknown") + ".";
