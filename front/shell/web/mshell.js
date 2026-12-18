@@ -415,11 +415,11 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
     if (r === "busy") { toast("Termux is busy with a job. Try again when it finishes."); return "busy"; }
     if (r !== "ok") return txHandOff(line, msg);
     txBusy = true; paintHead();
-    var n = 0, timer = setInterval(function () {
+    var n = 0, timer = window.MeridianClock.every(1, function () {
       n += 1;
       var s = null; try { s = JSON.parse(P.jobStatus()); } catch (e) { s = null; }
-      if ((!s || !s.done) && n < 12) return;
-      clearInterval(timer); txBusy = false;
+      if ((!s || !s.done) && n < 6) return;
+      timer.stop(); txBusy = false;
       if (s && s.done && /MERIDIAN_TERMUX_OK/.test(String(s.out || ""))) { txSet(true); toast("Termux connected"); try { if (typeof appLinked === "function") appLinked(); } catch (e) { } return; }
       if (!s || !s.done) { try { orig.cancel(); } catch (e) { } }
       paintHead();
@@ -435,11 +435,11 @@ MeridianPage.provide("shell.familyui", function () { return window.MeridianFamil
       if (r === "busy") { if (say) toast("Termux is connected and busy with a job."); return; }
       if (r !== "ok") { if (say) toast("Termux did not take the command (" + (r || "error") + ")."); txSet(false); if (say) txConnect(); return; }
       txBusy = true; paintHead();
-      var t0 = Date.now(), n = 0, timer = setInterval(function () {
+      var t0 = Date.now(), n = 0, timer = window.MeridianClock.every(1, function () {
         n += 1;
         var s = null; try { s = JSON.parse(P.jobStatus()); } catch (e) { s = null; }
-        if ((!s || !s.done) && n < 20) return;
-        clearInterval(timer); txBusy = false;
+        if ((!s || !s.done) && n < 10) return;
+        timer.stop(); txBusy = false;
         if (s && s.done && /MERIDIAN_TERMUX_OK/.test(String(s.out || ""))) { txSet(true); if (say) toast("Termux answered in " + ((Date.now() - t0) / 1000).toFixed(1) + " s"); return; }
         if (!s || !s.done) { try { orig.cancel(); } catch (e) { } }
         txSet(false); if (say) toast("Termux did not answer. Tap Connect.");
