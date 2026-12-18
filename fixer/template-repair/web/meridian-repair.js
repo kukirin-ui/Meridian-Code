@@ -1116,7 +1116,7 @@ MeridianPage.provide("repair", function () { return window.MeridianRepair; });
   /* ---------- the skill tree (2.6.27): which Code Master skills a fix uses. The kind of error gives the main skill, the
      language and the patterns that fixed it add theirs; surgical editing, the debugging method and the self-learning loop
      are in every fix. One map for the cards, the router and the counters. ---------- */
-  var SK_LANG = { python: "L-11", c: "L-12", cpp: "L-12", javascript: "L-13", typescript: "L-13", rust: "L-14", go: "L-14", bash: "L-05", lua: "L-10", ruby: "L-10" };
+  var SK_LANG = { python: "L-11", c: "L-12", cpp: "L-12", javascript: "L-13", typescript: "L-13", rust: "L-14", go: "L-14", bash: "L-05", lua: "L-10", ruby: "L-10", java: "L-25", kotlin: "L-25" };
   var SK_CLS = { diff: "L-16", crash: "L-17", import: "L-07", type: "L-22", timeout: "L-20" };
   var SK_PAT = { "off-by-one": "L-08", operator: "L-08", invert: "L-08", "return": "L-08", args: "L-08", widen: "L-09", "null-guard": "L-21", donor: "L-18",
                  replay: "L-32", "missing-import": "L-07", "undefined-name": "L-10", type: "L-22", syntax: "L-10", close: "L-26" };
