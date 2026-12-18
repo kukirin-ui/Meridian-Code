@@ -18,10 +18,9 @@ const knowledge = read("library/pack/web/meridian-knowledge.js");
 const router = read("engine/router/web/meridian-router.js");
 const searchStation = JSON.parse(read("engine/search-index/station.json"));
 const routerStation = JSON.parse(read("engine/router/station.json"));
-const codeSkills = all.filter(s => s.tree === "code");
-const missing = codeSkills.filter(s => !fs.existsSync(path.join(root, "library/tree-link/web/skills-workspace", s.card)));
+const missing = all.filter(s => !fs.existsSync(path.join(root, "library/tree-link/web/skills-workspace", s.card)));
 ok(at >= 0 && all.length > 0, "generated Knowledge Tree manifest is readable");
-ok(codeSkills.length > 0 && missing.length === 0, "all indexed Code Master skill bodies exist");
+ok(all.length > 0 && missing.length === 0, "all indexed Knowledge Tree skill bodies exist");
 ok(builder.includes('"skill:" + skill_id') && builder.includes('"kind": "skill"') && builder.includes("skills-workspace"),
   "vector builder embeds namespaced skill IDs and their source Markdown");
 ok(server.includes('body.get("kind")') && server.includes('"kind": card_kind') && server.includes('os.environ["MERIDIAN_REPO"] = str(REPO)'),
