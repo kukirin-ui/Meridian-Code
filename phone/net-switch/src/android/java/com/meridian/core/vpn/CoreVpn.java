@@ -80,7 +80,7 @@ public class CoreVpn extends VpnService {
         }
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        Notification notification = builder.setSmallIcon(com.meridian.core.R.drawable.ic_stat_meridian)
+        Notification notification = builder.setSmallIcon(statIcon())
             .setContentTitle("Meridian hard offline")
             .setContentText("Internet traffic for Meridian apps and Termux is blocked.")
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -158,5 +158,11 @@ public class CoreVpn extends VpnService {
             o.put("reached", false); o.put("ms", (double) (System.currentTimeMillis() - t0)); o.put("why", String.valueOf(t.getMessage() == null ? t : t.getMessage()));
         } finally { try { s.close(); } catch (Throwable ignored) { /* A failure from close during cleanup must not discard the first exception. https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.2 */ } }
         return o;
+    }
+
+    /** Core's status icon by name: the build makes no R class (aapt2 link without --java), so R.drawable is not there */
+    private int statIcon() {
+        int id = getResources().getIdentifier("ic_stat_meridian", "drawable", getPackageName());
+        return id != 0 ? id : android.R.drawable.stat_sys_warning;
     }
 }

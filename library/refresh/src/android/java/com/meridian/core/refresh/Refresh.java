@@ -89,7 +89,7 @@ public final class Refresh {
                 why + ": " + rel + " release cards and " + man.size() + " manual cards (" + written + " written, " + retired + " retired, " + refused + " refused, " + failed + " failed); maintenance and roster looked again");
         } catch (Throwable t) { o.put("ok", false); o.put("why", String.valueOf(t.getMessage())); }
         boolean ok = Boolean.TRUE.equals(o.get("ok"));
-        Beats.mark(c, "core.refresh", ok, 0, why + ": " + o.get("cards") + " cards (" + o.get("manual") + " from the manual)", ok ? null : "partial refresh; " + failed + " card operation(s) failed and will be retried on next Core start");
+        Beats.mark(c, "core.refresh", ok, 0, why + ": " + o.get("cards") + " cards (" + o.get("manual") + " from the manual)", ok ? null : "partial refresh; " + o.get("failed") + " card operation(s) failed and will be retried on next Core start");
         return o;
     }
 
