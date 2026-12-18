@@ -662,7 +662,7 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
   }
   var PROMPT = { pdb: /^(\(Pdb\) )+/, node: /^(debug> )+/, lldb: /^(\(lldb\) )+/, gdb: /^(\(gdb\) )+/ };
   function unprompt(tool, l) { return PROMPT[tool] ? l.replace(PROMPT[tool], "") : l; }
-  function isLib(file) { return !file || /^node:|^<|\/(site-packages|dist-packages|node_modules)\/|\/lib\/python\d|^\/usr\/|^\/lib|^\/system\/|\/data\/data\/com\.termux\/files\/usr\//.test(file); }
+  function isLib(file) { return !file || /^node:|^<|\/(site-packages|dist-packages|node_modules)\/|\/lib\/python\d|^\/usr\/|^\/lib|^\/system\//.test(file); }
   function ownFile(s, f) { return f === alias(s) || baseOf(f) === alias(s) || (s.real && f === s.real) ? s.file : f; }
 
   function parseStack(s, lines) {
@@ -1008,6 +1008,6 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
     stopScript: stopScript, stopAllScript: stopAllScript, snapshotScript: snapshotScript,
     readAnswer: readAnswer, readSession: readSession, jobLost: jobLost, userStopped: userStopped, forget: forget, preview: preview, useTool: useTool,
     sourceScript: sourceScript, readSource: readSource, setSource: setSource, listScript: listScript, parseList: parseList,
-    probeScript: probeScript, parseProbe: parseProbe, open: open, onOpen: onOpen, util: { jsNames: jsNames, clean: clean, breakRefusal: breakRefusal, missing: missing }
+    probeScript: probeScript, parseProbe: parseProbe, open: open, onOpen: onOpen, util: { jsNames: jsNames, clean: clean, breakRefusal: breakRefusal, missing: missing, isLib: isLib }
   };
 })(typeof window !== "undefined" ? window : globalThis);
