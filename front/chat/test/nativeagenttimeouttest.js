@@ -10,14 +10,14 @@ const ok = (condition, name, detail) => {
 (async function () {
   const a = K.app("chat");
   a.run("window.__agentTimers = []; window.__clearedAgentTimers = []; window.__cancelledAgentJobs = []; window.__agentSeq = 0;"
-    + "window.MeridianPhone = {}; window.MeridianWork = { available: function () { return '0'; } };"
+    + "cfg.baseUrl = 'http://127.0.0.1:8080/v1'; window.MeridianPhone = {}; window.MeridianWork = { available: function () { return '0'; } };"
     + "MeridianPhone.agentStart = function () { return 'native-timeout-' + (++window.__agentSeq); };"
     + "MeridianPhone.agentCancel = function (id) { window.__cancelledAgentJobs.push(id); };"
     + "window.MeridianOffline = function () { return ''; };"
     + "globalThis.setTimeout = window.setTimeout = function (fn, ms) { var id = 700 + window.__agentTimers.length; window.__agentTimers.push({ fn: fn, ms: ms, id: id }); return id; };"
     + "globalThis.clearTimeout = window.clearTimeout = function (id) { window.__clearedAgentTimers.push(id); };");
   a.run("window.__nativeTimeoutPromise = startTurn([{ role: 'user', content: 'question' }],"
-    + "{ id: 'online', name: 'Online', mode: 'local', provider: 'custom', model: 'test-model' });");
+    + "{ id: 'local', name: 'Local', mode: 'online', provider: 'custom', model: 'test-model' });");
   ok(a.run("pending['native-timeout-1'] && window.__agentTimers.some(function (timer) { return timer.ms === 900000 && timer.id === pending['native-timeout-1'].timer; })"),
     "native bridge waits register a bounded timer alongside the resolver");
   a.run("window.__agentTimers.filter(function (timer) { return timer.ms === 900000; })[0].fn();");
@@ -30,7 +30,7 @@ const ok = (condition, name, detail) => {
     "the timed-out native job is cancelled and removed from pending");
 
   a.run("window.__nativeDonePromise = startTurn([{ role: 'user', content: 'second question' }],"
-    + "{ id: 'online', name: 'Online', mode: 'local', provider: 'custom', model: 'test-model' });");
+    + "{ id: 'local', name: 'Local', mode: 'online', provider: 'custom', model: 'test-model' });");
   a.run("__meridianEvent({ type: 'agent-done', id: 'native-timeout-2', result: { ok: true, content: 'done' } });");
   await a.run("window.__nativeDonePromise.then(function (result) { window.__nativeDoneResult = result; });");
   ok(a.run("window.__clearedAgentTimers.includes(window.__agentTimers.filter(function (timer) { return timer.ms === 900000; })[1].id)"
