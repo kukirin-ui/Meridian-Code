@@ -72,7 +72,7 @@ same() {
   p=$1
   case "$p" in ''|*[!0-9]*) return 1;; esac
   [ -r "$PROC/$p/cmdline" ] || return 1
-  cmd=$(tr "\0" " " < "$PROC/$p/cmdline" 2>/dev/null) || return 1
+  cmd=$({ tr "\0" " " < "$PROC/$p/cmdline"; } 2>/dev/null) || return 1
   case "$cmd" in *llama-server*|*litert-server*) ;; *) return 1;; esac
   echo "$cmd" | grep -q -- "--port $PORT " || return 1
 }
@@ -84,7 +84,7 @@ holder_ok() {
   hp=$1; port=$2
   case "$hp" in ''|*[!0-9]*) return 1;; esac
   [ -r "$PROC/$hp/cmdline" ] || return 1
-  cmd=$(tr "\0" " " < "$PROC/$hp/cmdline" 2>/dev/null) || return 1
+  cmd=$({ tr "\0" " " < "$PROC/$hp/cmdline"; } 2>/dev/null) || return 1
   case "$cmd" in *meridian-hold*) ;; *) return 1;; esac
   case " $cmd " in *" $port "*) return 0;; esac
   return 1
@@ -120,7 +120,7 @@ signal_old() {
 OLD=""
 for p in $(pgrep -x 'llama-server|litert-server'); do
   [ -r "$PROC/$p/cmdline" ] || continue
-  C=$(tr "\0" " " < "$PROC/$p/cmdline" 2>/dev/null) || continue
+  C=$({ tr "\0" " " < "$PROC/$p/cmdline"; } 2>/dev/null) || continue
   case "$C" in *"--port $PORT "*) OLD="$OLD $p"; case "$C" in *" $X "*) curl -s -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"' && { echo "UP $PORT"; exit 0; };; esac;; esac
 done
 ask_holder

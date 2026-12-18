@@ -21,7 +21,8 @@ ours() {
   p=$1; want=$2
   case "$p" in ''|*[!0-9]*) return 1;; esac
   [ -r "$PROC/$p/cmdline" ] || return 1
-  cmd=$(tr "\0" " " < "$PROC/$p/cmdline" 2>/dev/null) || return 1
+  # the process may end between the check and the read: the shell reports a failed < before 2> applies, so the group
+  cmd=$({ tr "\0" " " < "$PROC/$p/cmdline"; } 2>/dev/null) || return 1
   case "$cmd" in
     *llama-server*|*litert-server*) ;;
     *) return 1;;
@@ -35,7 +36,7 @@ holder_ok() {
   hp=$1; port=$2
   case "$hp" in ''|*[!0-9]*) return 1;; esac
   [ -r "$PROC/$hp/cmdline" ] || return 1
-  cmd=$(tr "\0" " " < "$PROC/$hp/cmdline" 2>/dev/null) || return 1
+  cmd=$({ tr "\0" " " < "$PROC/$hp/cmdline"; } 2>/dev/null) || return 1
   case "$cmd" in *meridian-hold*) ;; *) return 1;; esac
   case " $cmd " in *" $port "*) return 0;; esac
   return 1
