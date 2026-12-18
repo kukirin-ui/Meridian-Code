@@ -57,6 +57,9 @@ public class OpsTest {
         assertThrows(Ops.Rejected.class, () -> Ops.command("doctor.wifiCycle", new String[0], "com.meridian.gaming", SAME));
         assertThrows(Ops.Rejected.class, () -> Ops.command("iso.stop", new String[0], "com.meridian.parallel", SAME));
         assertThrows(Ops.Rejected.class, () -> Ops.command("apps.stop", new String[] { "kill", "1", "1", "0" }, "com.meridian.nullcloud", SAME));
+        assertThrows(Ops.Rejected.class, () -> Ops.command("mode.apply", new String[] { "" }, Ops.PARALLEL, SAME));
+        assertTrue(Ops.command("mode.apply", new String[] { "" }, Ops.CORE, SAME).contains("RUN_ANY_IN_BACKGROUND ignore"));
+        assertTrue(Ops.command("mode.restore", new String[0], Ops.CORE, SAME).contains("RESTORE_PARTIAL"));
         assertTrue(Ops.command("tune.therm", new String[] { "3" }, Ops.GAMING, SAME).startsWith("set --"));
         assertTrue(Ops.command("tune.therm", new String[] { "3" }, Ops.PARALLEL, SAME).startsWith("set --"));
         assertTrue(Ops.command("doctor.wifiCycle", new String[0], Ops.PARALLEL, SAME).startsWith("set --"));

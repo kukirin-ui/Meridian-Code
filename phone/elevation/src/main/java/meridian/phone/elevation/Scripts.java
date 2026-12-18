@@ -288,6 +288,36 @@ final class Scripts {
             + "alive() { for p in $P; do [ -d /proc/$p ] && return 0; done; return 1; }\n"
             + "R=\"\"; F=\"\"; while alive; do R=\"$R $(cat $b/current_now)\"; F=\"$F $(cat /sys/devices/system/cpu/cpu$1/cpufreq/scaling_cur_freq)\"; sleep 0.25; done; wait\n"
             + "echo \"RUN $(cut -d\" \" -f1 /proc/uptime) $T0 $B0 $(cat $b/temp) $(cat $b/voltage_now)\"; echo \"CUR $R\"; echo \"FRQ $F\"\n", new Arg("BYTES", Pattern.compile("[1-9][0-9]{0,10}")));
+        add("mode.state", null, 0, "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; if [ -s \"$SNAP\" ]; then echo ACTIVE; else echo OFF; fi\\n");
+        add("mode.list", null, 0, "for p in com.whatsapp org.telegram.messenger com.facebook.orca com.google.android.apps.messaging com.samsung.android.messaging com.discord com.viber.voip jp.naver.line.android com.skype.raider com.Slack com.microsoft.teams com.snapchat.android; do pm path \"$p\" >/dev/null 2>&1 && echo \"MSG|$p\"; done\\n");
+        add("mode.apply", new Arg("MESSAGING", Pattern.compile("([A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z0-9_]+)+,?)*")), 0,
+            "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; TMP=\"$SNAP.tmp\"; mkdir -p \"$MD\" || exit 1\\n"
+            + "[ -s \"$SNAP\" ] && { echo ACTIVE; exit 0; }\\n"
+            + "SEL=\",$1,\"; KEEP=\" com.termux com.termux.api com.termux.x11 com.termux.boot com.meridian.core com.meridian.chat com.meridian.parallel com.meridian.nullcloud com.meridian.shell.gaming com.android.systemui com.android.phone com.android.server.telecom com.android.webview com.google.android.webview com.google.android.trichromelibrary com.samsung.android.honeyboard com.sec.android.app.clockpackage com.google.android.deskclock com.android.deskclock com.android.bluetooth com.android.nfc \"\\n"
+            + "IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); HOMEAPP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1); SMS=$(cmd role get-role-holders android.app.role.SMS 2>/dev/null | head -n1); DIAL=$(cmd role get-role-holders android.app.role.DIALER 2>/dev/null | head -n1)\\n"
+            + "KEEP=\"$KEEP $IME $HOMEAPP $SMS $DIAL \"; ACC=$(settings get secure enabled_accessibility_services 2>/dev/null | tr ':' ' '); KEEP=\"$KEEP $ACC \"\\n"
+            + "MESSAGING=\",com.whatsapp,org.telegram.messenger,com.facebook.orca,com.google.android.apps.messaging,com.samsung.android.messaging,com.discord,com.viber.voip,jp.naver.line.android,com.skype.raider,com.Slack,com.microsoft.teams,com.snapchat.android,\"\\n"
+            + ": > \"$TMP\" || exit 1; echo '# Meridian mode snapshot v1' >> \"$TMP\"\\n"
+            + "for p in $(pm list packages -3 2>/dev/null | cut -d: -f2); do case \"$p\" in com.meridian.*|com.termux*) continue;; esac\\n"
+            + "  case \"$KEEP\" in *\" $p \"*) continue;; esac\\n"
+            + "  case \"$MESSAGING\" in *\",$p,\"*) case \"$SEL\" in *\",$p,\"*) :;; *) continue;; esac;; esac\\n"
+            + "  op=$(cmd appops get \"$p\" RUN_ANY_IN_BACKGROUND 2>/dev/null | sed -n 's/.*RUN_ANY_IN_BACKGROUND: *\\\\([^ ;]*\\\\).*/\\\\1/p' | head -n1); [ -n \"$op\" ] || op=default\\n"
+            + "  case \"$op\" in allow|ignore|deny|default|foreground) :;; *) echo \"SNAPSHOT_FAILED|$p|appops\"; rm -f \"$TMP\"; exit 1;; esac\\n"
+            + "  bucket=$(am get-standby-bucket \"$p\" 2>/dev/null | tr -d '\\\\r'); case \"$bucket\" in active) bucket=10;; working_set) bucket=20;; frequent) bucket=30;; rare) bucket=40;; restricted) bucket=45;; never) bucket=50;; esac\\n"
+            + "  case \"$bucket\" in 10|20|30|40|45|50) :;; *) echo \"SNAPSHOT_FAILED|$p|bucket\"; rm -f \"$TMP\"; exit 1;; esac\\n"
+            + "  printf '%s\\\\t%s\\\\t%s\\\\n' \"$p\" \"$op\" \"$bucket\" >> \"$TMP\" || { rm -f \"$TMP\"; exit 1; }\\n"
+            + "done\\n"
+            + "mv \"$TMP\" \"$SNAP\" || exit 1\\n"
+            + "FAIL=0; while IFS=\\\\t read -r p op bucket; do case \"$p\" in ''|\\\\#*) continue;; esac\\n"
+            + "  if ps -A -o NAME 2>/dev/null | grep -Eq \"^$p(:|$)\"; then am force-stop \"$p\" >/dev/null 2>&1 || FAIL=1; fi\\n"
+            + "  cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND ignore >/dev/null 2>&1 || FAIL=1\\n"
+            + "  am set-standby-bucket \"$p\" restricted >/dev/null 2>&1 || FAIL=1\\n"
+            + "done < \"$SNAP\"\\n"
+            + "if [ \"$FAIL\" -ne 0 ]; then while IFS=\\\\t read -r p op bucket; do case \"$p\" in ''|\\\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1; done < \"$SNAP\"; rm -f \"$SNAP\"; echo APPLY_FAILED; exit 1; fi\\n"
+            + "echo ACTIVE\\n");
+        add("mode.restore", null, 0, "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; [ -s \"$SNAP\" ] || { echo OFF; exit 0; }; FAIL=0\\n"
+            + "while IFS=\\\\t read -r p op bucket; do case \"$p\" in ''|\\\\#*) continue;; esac; cmd appops set \"$p\" RUN_ANY_IN_BACKGROUND \"$op\" >/dev/null 2>&1 || FAIL=1; am set-standby-bucket \"$p\" \"$bucket\" >/dev/null 2>&1 || FAIL=1; done < \"$SNAP\"\\n"
+            + "if [ \"$FAIL\" -ne 0 ]; then echo RESTORE_PARTIAL; exit 1; fi; rm -f \"$SNAP\"; echo OFF\\n");
         add("app.launch", null, 0, "monkey -p \"$1\" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; true\n", new Arg("PKG", PKG));
         add("app.background", null, 0, "cmd appops set \"$1\" RUN_ANY_IN_BACKGROUND $2; cmd appops get \"$1\" RUN_ANY_IN_BACKGROUND\n", new Arg("PKG", PKG), new Arg("MODE", Pattern.compile("ignore|allow")));
         add("apps.stop", null, 0, "KEEP=\" com.termux com.termux.api com.termux.x11 com.termux.boot com.android.systemui com.android.phone com.android.server.telecom com.android.webview com.google.android.webview com.google.android.trichromelibrary com.samsung.android.honeyboard com.sec.android.app.launcher com.android.providers.media com.android.bluetooth com.samsung.android.networkstack com.android.networkstack \"\n"
@@ -431,6 +461,7 @@ final class Scripts {
         if (op == null || caller == null) return false;
         if ("tune.probe".equals(op) || "gpu.info".equals(op)) return true;
         if (op.startsWith("tune.")) return Ops.GAMING.equals(caller) || Ops.PARALLEL.equals(caller);
+        if (op.startsWith("mode.")) return Ops.CORE.equals(caller);
         if (op.startsWith("doctor.") || "apps.stop".equals(op) || "pm.install".equals(op)
                 || "logs.collect".equals(op) || "vm.grant".equals(op) || "vm.revoke".equals(op)) return Ops.PARALLEL.equals(caller);
         if (op.startsWith("iso.") || op.startsWith("rec.") || op.startsWith("fp.")
