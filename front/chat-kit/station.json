@@ -9,8 +9,8 @@
  "after": [],
  "web_after": [
   "bus/ports",
-  "kernel/page",
   "engine/stop-port",
+  "kernel/page",
   "phone/termux-jobs"
  ],
  "runs": "on-demand",
