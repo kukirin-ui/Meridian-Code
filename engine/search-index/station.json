@@ -11,7 +11,8 @@
   "bus/ports",
   "front/chat-kit",
   "kernel/page",
-  "phone/termux-jobs"
+  "phone/termux-jobs",
+  "library/pack"
  ],
  "runs": "on-demand",
  "every_min": 0,
