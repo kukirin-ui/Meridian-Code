@@ -56,6 +56,15 @@ public final class MemRules {
         try { long v = Long.parseLong(p[0]); return v >= 0 ? v : -1; } catch (RuntimeException e) { return -1; }
     }
 
+    /** Available share of physical plus active virtual memory; virtual is included only when RAM Plus is enabled. */
+    public static double percentWithVirtual(long available, long total, long swapFree, long swapTotal, boolean virtualEnabled) {
+        double physical = percent(available, total);
+        if (!virtualEnabled) return physical;
+        if (physical < 0 || swapTotal <= 0 || swapFree < 0 || swapFree > swapTotal) return -1;
+        if (Long.MAX_VALUE - total < swapTotal || Long.MAX_VALUE - available < swapFree) return -1;
+        return percent(available + swapFree, total + swapTotal);
+    }
+
     /** available / total as a percent in 0..100, or -1 when the numbers cannot be right */
     public static double percent(long available, long total) {
         if (total <= 0 || available < 0 || available > total) return -1;

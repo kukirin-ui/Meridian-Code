@@ -6,6 +6,7 @@ import android.os.Debug;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.provider.Settings;
 import android.os.SystemClock;
 import android.util.Log;
 import android.webkit.WebView;
@@ -66,7 +67,8 @@ public final class MemoryGovernor {
     private static volatile int healthy, failed;
     private static volatile boolean valid, published, topReading;
     private static volatile String reason = "startup", source = "unavailable";
-    private static volatile double availPct = -1;
+    private static volatile double availPct = -1, physicalAvailPct = -1;
+    private static volatile boolean virtualEnabled;
     private static volatile MemTop.Top top;
 
     public static synchronized void init(Context context) {
@@ -133,9 +135,9 @@ public final class MemoryGovernor {
         return o;
     }
 
-    /** Physical RAM pressure remains the state input; swap is reported separately because compressed zRAM is not equivalent to RAM. */
+    /** RAM Plus uses the active swap pool as virtual capacity; physical and combined shares remain separately visible. */
     public static String describe() {
-        String s = effective.name() + (valid ? ", " + availMb + " of " + totalMb + " MB RAM free (" + String.format(Locale.US, "%.1f", availPct) + "%), Core " + pssMb + " MB" : ", readings not valid");
+        String s = effective.name() + (valid ? ", RAM " + String.format(Locale.US, "%.1f", physicalAvailPct) + "% free" + (virtualEnabled ? " · with virtual RAM " + String.format(Locale.US, "%.1f", availPct) + "%" : "") + ", Core " + pssMb + " MB" : ", readings not valid");
         if (valid && swapTotalMb > 0 && swapFreeMb >= 0 && swapFreeMb <= swapTotalMb) s += ", swap " + (swapTotalMb - swapFreeMb) + " of " + swapTotalMb + " MB used";
         return s;
     }
@@ -198,17 +200,42 @@ public final class MemoryGovernor {
                 }
             }
         } catch (Exception e) { Log.w(TAG, "/proc/meminfo not readable", e); }
-        double p = MemRules.percent(avail, total);
-        if (p >= 0) { reading(p, avail / 1024, total / 1024, swapTotal >= 0 && swapFree >= 0 ? swapFree / 1024 : -1, swapTotal >= 0 && swapFree >= 0 ? swapTotal / 1024 : -1, "proc_meminfo"); return true; }
+        double physical = MemRules.percent(avail, total);
+        boolean ramPlus = ramPlusEnabled();
+        double p = MemRules.percentWithVirtual(avail, total, swapFree, swapTotal, ramPlus);
+        if (physical >= 0) {
+            reading(p >= 0 ? p : physical, physical, avail / 1024, total / 1024,
+                swapTotal >= 0 && swapFree >= 0 ? swapFree / 1024 : -1,
+                swapTotal >= 0 && swapFree >= 0 ? swapTotal / 1024 : -1, ramPlus && p >= 0, "proc_meminfo");
+            return true;
+        }
         if (am != null) try {
             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo(); am.getMemoryInfo(mi);
             p = MemRules.percent(mi.availMem, mi.totalMem);
-            if (p >= 0) { reading(p, mi.availMem >> 20, mi.totalMem >> 20, -1, -1, "activity_manager"); return true; }
+            if (p >= 0) { reading(p, p, mi.availMem >> 20, mi.totalMem >> 20, -1, -1, false, "activity_manager"); return true; }
         } catch (Exception e) { Log.w(TAG, "ActivityManager memory not readable", e); }
         return false;
     }
 
-    private static void reading(double p, long a, long t, long sf, long st, String s) { availPct = p; availMb = a; totalMb = t; swapFreeMb = sf; swapTotalMb = st; source = s; }
+    private static boolean ramPlusEnabled() {
+        Context c = ctx;
+        if (c == null) return false;
+        for (String key : new String[] { "ram_expand_size", "zram_size" }) {
+            try {
+                String value = Settings.Global.getString(c.getContentResolver(), key);
+                if (value == null || value.trim().isEmpty()) value = Settings.Secure.getString(c.getContentResolver(), key);
+                if (value == null) continue;
+                long n = Long.parseLong(value.trim());
+                if (n == 2 || n == 4 || n == 6 || n == 8 || n == 12 || n == 2048 || n == 4096 || n == 6144 || n == 8192 || n == 12288) return true;
+            } catch (Exception ignored) { }
+        }
+        return false;
+    }
+
+    private static void reading(double p, double physical, long a, long t, long sf, long st, boolean virtual, String s) {
+        availPct = p; physicalAvailPct = physical; availMb = a; totalMb = t;
+        swapFreeMb = sf; swapTotalMb = st; virtualEnabled = virtual; source = s;
+    }
 
     private static long readPss(ActivityManager am) {
         try { Debug.MemoryInfo mi = new Debug.MemoryInfo(); Debug.getMemoryInfo(mi); long pss = mi.getTotalPss(); if (pss > 0) return pss / 1024; }
@@ -248,6 +275,8 @@ public final class MemoryGovernor {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("state", effective.name()); o.put("at", (double) System.currentTimeMillis());
         o.put("availPct", valid ? Math.round(availPct * 10.0) / 10.0 : -1.0);
+        o.put("physicalAvailPct", valid ? Math.round(physicalAvailPct * 10.0) / 10.0 : -1.0);
+        o.put("virtualEnabled", valid && virtualEnabled);
         o.put("availMB", (double) (valid ? availMb : -1)); o.put("totalMB", (double) (valid ? totalMb : -1));
         o.put("swapFreeMB", (double) (valid ? swapFreeMb : -1));
         o.put("swapTotalMB", (double) (valid ? swapTotalMb : -1));
