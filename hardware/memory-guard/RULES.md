@@ -23,3 +23,5 @@ What this station must always and never do, and what checks each rule.
    Checked by: gradle :hardware:memory-guard:test (MemRulesTest trimLevels, rendererFollowsTheState)
 4. The biggest processes come first (PSS, else RSS); nothing readable is nothing, not zero.  
    Checked by: gradle :hardware:memory-guard:test (MemTopTest)
+5. Physical RAM decides NORMAL/LOW/CRITICAL. Swap is reported separately; zRAM/RAM Plus must never be added to physical RAM or double-counted as a second swap pool. Missing swap readings remain -1, not zero.  
+   Checked by: gradle :hardware:memory-guard:test (MemRulesTest percentIsChecked); Core telemetry review.
