@@ -43,6 +43,7 @@ const CORE_PENDING = "m-core-pending";
 const TOOLS_MIN = 80;
 /* 3.0.00 this turn's route (the Intelligence Router) and whether the owner pressed Stop */
 var turnRoute = null, userStop = false;   /* var: read by coreResult, which can run before this line during start-up */
+MeridianPage.provide("agent.turnState", function () { return { userStop: !!userStop }; });
 /* 3.0.00 a maths or logic problem in words (numbers and a question of quantity, or "solve", "prove") thinks too: model cards
    recommend thinking mode for reasoning tasks, and a word problem is where a small model guesses without it */
 const THINK_MATH_RX = /\b(solve|prove|equation|probability|how many|how much|how long|how far|average|ratio|percent(age)?|riješi|dokaži|jednadžb|vjerojatnost|koliko|prosjek|omjer|postot)/i;
