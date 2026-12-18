@@ -17,7 +17,8 @@ import meridian.hardware.system.PhoneTlm;
 
 /**
  * tlm.phone: the family's one reader of the phone. An app that shows readings asks with kind "phone" (on) and renews every
- * 10 s; each ask is a lease of 30 s. While a lease is alive Core reads every 2 s and publishes tlm.phone: what any app may
+ * 10 s; each ask is a lease of 30 s. While a lease is alive Core reads every 2 s (every second while a page that shows live
+ * readings is asking: Core's EZ and Monitor) and publishes tlm.phone: what any app may
  * read (hardware/system PhoneRead: probe and status, no ADB needed) and, when the elevated helper answers, what only it
  * can read (PhoneTlm.cmd: the thermal HAL, the clocks, the battery service). Without the helper the first part still
  * goes out, so a connected app never reads the phone itself. The device's names, the chip and the CPU's
@@ -31,6 +32,11 @@ final class PhoneReader {
     private static HandlerThread thread; private static Handler h;
     private static volatile JSONObject last;
     private static final IdleCallback IDLE = new IdleCallback();
+
+    /** a page that shows live readings asked within the last 3 s: read every second (the page's clock beats each second) */
+    private static volatile long fastUntil;
+    static void fast() { fastUntil = System.currentTimeMillis() + 3000L; }
+    static long period() { return System.currentTimeMillis() < fastUntil ? 1000L : 2000L; }
 
     static boolean on() { long now = System.currentTimeMillis(); for (Long t : LEASE.values()) if (t > now) return true; return false; }
 
@@ -56,7 +62,7 @@ final class PhoneReader {
                 try { read(ac); } catch (Throwable ignored) { android.util.Log.w("core.work", "a phone reading was not taken", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
                 synchronized (PhoneReader.class) {
                     if (h == me && !on()) { idle = IDLE.take(); stop(); }
-                    else if (h == me) me.postDelayed(this, 2000);
+                    else if (h == me) me.postDelayed(this, period());
                 }
                 if (idle != null) idle.run();
             } });

@@ -61,6 +61,9 @@ def main():
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "jsdeps.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # every Java file parses, src/android too (compiled only in an APK build)
+    # every repeating job of a page rides the page's one clock (kernel/clock); the list of files with their own timers only shrinks
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "clockuse.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # every part that can break has a probe for the Board (core/board), and the waiting list only shrinks
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "probes.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())

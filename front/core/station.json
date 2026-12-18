@@ -43,6 +43,7 @@
  ],
  "web_after": [
   "steps",
+  "kernel/clock",
   "third/themes"
  ],
  "runs": "on-demand",

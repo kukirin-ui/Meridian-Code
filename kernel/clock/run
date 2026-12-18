@@ -1,0 +1,4 @@
+#!/bin/sh
+# clock run
+echo "PAGE clock: page code, every app loads it right after kernel/page"
+exit 0

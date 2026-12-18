@@ -54,6 +54,7 @@ on:
       - 'hardware/system/**'
       - 'hardware/task-killer/**'
       - 'kernel/bandit/**'
+      - 'kernel/clock/**'
       - 'kernel/db/**'
       - 'kernel/health/**'
       - 'kernel/jscompat/**'

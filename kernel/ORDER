@@ -2,6 +2,7 @@
 android-json                       built     -
 bandit                             built     -
 care                               built     bandit
+clock                              built     -
 db                                 built     -
 detector                           built     -
 health                             built     -

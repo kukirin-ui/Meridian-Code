@@ -11,6 +11,7 @@ public final class CoreReadings {
     /** asks for readings for the next 30 s and gives the newest one (null until the first reading is made) */
     public static String phone(Context c) {
         PhoneReader.lease(c, "core-page", true, null);
+        PhoneReader.fast();
         JSONObject j = PhoneReader.latest();
         return j == null ? null : j.toString();
     }

@@ -535,6 +535,7 @@
  },
  "include": {
   "meridian-page.js": "kernel/page/web/meridian-page.js",
+  "meridian-clock.js": "kernel/clock/web/meridian-clock.js",
   "meridian-open.js": "front/shell/web/meridian-open.js",
   "meridian-whatsnew.js": "front/shell/web/meridian-whatsnew.js",
   "port.js": "bus/ports/web/port.js",

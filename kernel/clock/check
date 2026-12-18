@@ -1,0 +1,4 @@
+#!/bin/sh
+# clock check: start | ready | alive
+echo "READY clock: tested (node tools/check/test_stations.js kernel/clock)"
+exit 0

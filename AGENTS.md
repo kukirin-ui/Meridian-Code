@@ -1,15 +1,17 @@
 # Repository engineering instructions
 
-## Single-operator workflow
+## Who works here
 
-This repository is being maintained in this workstream by exactly one human operator and one ChatGPT engineering assistant.
+This repository has one owner (Alen) and several engineering agents: Claude, Grok and the OpenAI agent. Claude owns the
+system's design and reviews every other agent's commits before the owner builds them.
 
-- Do not spawn, assign, invoke, or depend on additional AI agents, subagents, bots, or parallel engineering workers.
-- Do not split implementation, review, testing, documentation, or integration into agent-owned tasks.
-- The ChatGPT assistant is the sole active engineering executor and integrator; the user reviews results, runs device-side commands when needed, and supplies test evidence.
+- Each agent works only on the task it was given (a task file such as GROK-TASKS-1.md or OPENAI-TASKS-2.md) and only on
+  the files that task names. Something outside the task is a question in the agent's report, never an edit.
+- Do not spawn further agents or bots of your own.
+- The owner reviews results, runs device-side commands and supplies test evidence from the phone.
 - Work sequentially: inspect the owning source and its callers/contracts, make a bounded change, run the relevant checks, inspect the complete diff, then commit.
 - Work only on `integration-audited`, the one branch of this repository. Fetch and rebase before every push; never force-push. Do not create per-agent or per-feature branches.
-- All Meridian applications and capabilities are in scope: Core, Chat, Parallel, Gaming, NullCloud, Health, Doctor/diagnostics, Mind, Pulse, Deck, and every other repository subsystem. Do not apply historical exclusions or assume that a component is off-limits.
+- Any Meridian part may be the subject of a task (Core, Chat, Parallel, Gaming, NullCloud, Health, Doctor, Mind, Pulse, Deck and every other subsystem); within a task, its named files are the scope.
 - Before changing any component, trace its owning source, callers, contracts, dependencies, data flow, and downstream consumers. Preserve explicit interfaces and test cross-component effects; do not make untraced or unrelated edits.
 - Do not merge until the relevant local tests, repository checks, and full diff review have passed.
 - GitHub Actions availability is not a substitute for local validation. A workflow startup failure caused by unavailable hosted-runner minutes is neither a code-test failure nor a passing test result.

@@ -15,11 +15,14 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0, meridianModeState = "", meridianModeApps = [], meridianModeBusy = false, meridianModeChecked = false, meridianModeNote = "";
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0, meridianModeState = "", meridianModeApps = [], meridianModeBusy = false, meridianModeChecked = false, meridianModeNote = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] };
   var histAt = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [], level: [] }, HMAX = 60, lastR = null;
-  var tickDelay = 0, clockTick = 0, chartFrame = 0;
+  var clockJob = null, chartFrame = 0;
+  /* every repeating job of this page rides the one clock of the page (kernel/clock): one beat a second, on the second */
+  function every(seconds, fn, name) { return W.MeridianClock.every(seconds, fn, { name: "core." + name }); }
+  function stopJob(j) { if (j && typeof j.stop === "function") j.stop(); return 0; }
 
   /* the Advanced tabs: id, label, its sub-tabs ([id, label]); the first sub-tab is where the tab opens */
   var TABS = [
@@ -194,14 +197,14 @@
     });
   }
   function stopHealthStateWatch() {
-    if (healthStateWatch) { clearInterval(healthStateWatch); healthStateWatch = 0; }
+    healthStateWatch = stopJob(healthStateWatch);
   }
   function keepHealthStateFresh() {
     if ((panel !== "health") && (panel !== "main" || mode !== "ez")) { stopHealthStateWatch(); return; }
-    if (!healthStateWatch && typeof setInterval === "function") healthStateWatch = setInterval(function () {
+    if (!healthStateWatch) healthStateWatch = every(2, function () {
       if ((panel !== "health") && (panel !== "main" || mode !== "ez")) { stopHealthStateWatch(); return; }
       if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
-    }, 2000);
+    }, "health");
     if (!healthStatePending && Date.now() - healthStateAt > 30000) requestHealthState();
   }
   function currentHealthState() {
@@ -221,14 +224,14 @@
     });
   }
   function stopElevationStateWatch() {
-    if (elevationStateWatch) { clearInterval(elevationStateWatch); elevationStateWatch = 0; }
+    elevationStateWatch = stopJob(elevationStateWatch);
   }
   function keepElevationStateFresh() {
     if (panel !== "security" && (panel !== "main" || mode !== "ez")) { stopElevationStateWatch(); return; }
-    if (!elevationStateWatch && typeof setInterval === "function") elevationStateWatch = setInterval(function () {
+    if (!elevationStateWatch) elevationStateWatch = every(2, function () {
       if (panel !== "security" && (panel !== "main" || mode !== "ez")) { stopElevationStateWatch(); return; }
       if (!elevationStatePending && Date.now() - elevationStateAt > 15000) requestElevationState();
-    }, 2000);
+    }, "security");
     if (!elevationStatePending && Date.now() - elevationStateAt > 15000) requestElevationState();
   }
   function currentElevationState() {
@@ -514,14 +517,14 @@
     });
   }
   function stopPortStateWatch() {
-    if (portStateWatch) { clearInterval(portStateWatch); portStateWatch = 0; }
+    portStateWatch = stopJob(portStateWatch);
   }
   function drawBoot() {
     if (!bridge()) return disconnected();
-    if (!portStateWatch && typeof setInterval === "function") portStateWatch = setInterval(function () {
+    if (!portStateWatch) portStateWatch = every(1, function () {
       if (panel !== "boot") { stopPortStateWatch(); return; }
       if (!portsStatePending && Date.now() - portsStateAt > 5000) requestPortsState();
-    }, 1000);
+    }, "ports");
     if (!portsState || !portsState.ports) {
       requestPortsState();
       /* Native start() is asynchronous, but the page test/mock bridge may answer synchronously.
@@ -534,7 +537,7 @@
     if (!portsStatePending && Date.now() - portsStateAt > 5000) requestPortsState();
     var s = portsState;
     var dl = call("ports.progress", {}), progress = dl && dl.progress ? dl.progress : {};
-    if (!fetchWatch && Object.keys(progress).length) fetchWatch = setInterval(function () { if (panel !== "boot") { stopFetchWatch(); return; } draw(); }, 1000);
+    if (!fetchWatch && Object.keys(progress).length) fetchWatch = every(1, function () { if (panel !== "boot") { stopFetchWatch(); return; } draw(); }, "fetch");
     var dm = {}; (deep && deep.ports || []).forEach(function (d) { dm[d.port] = d; });
     var CM = W.CoreModels; if (CM) CM.load(modelsCtx());
     var up = s.ports.filter(function (p) { return p.health !== "DOWN"; }).length;
@@ -1309,24 +1312,12 @@
     clusters(r).forEach(function (c, i) { set("c" + i, c.cur + " / " + c.max + " MHz"); });
     paint();
   }
-  function stopLive() {
-    if (tick) { W.clearInterval(tick); tick = 0; }
-    tickDelay = 0;
-  }
-  function stopClock() {
-    if (clockTick) { W.clearTimeout(clockTick); clockTick = 0; }
-  }
-  function clockPulse() {
-    clockTick = 0;
-    var D = W.document;
-    if (!D || D.hidden) return;
-    var ck = D.querySelector('[data-live="clock"]');
-    if (ck) ck.innerHTML = clockHtml();
-    clockTick = W.setTimeout(clockPulse, 1000 - new Date().getMilliseconds());
-  }
-  function startClock() {
-    if (clockTick || !W.document || W.document.hidden || typeof W.setTimeout !== "function") return;
-    clockTick = W.setTimeout(clockPulse, 1000 - new Date().getMilliseconds());
+  /* the header's clock and the live readings: one job on the page's clock, every second. It reads Core only while
+     something on screen shows readings (EZ, Monitor); the header's clock and MEM/BAT need no read of their own. */
+  function second() {
+    var D = W.document; if (!D) return;
+    var ck = D.querySelector('[data-live="clock"]'); if (ck) ck.innerHTML = clockHtml();
+    live();
   }
   function stopChartMotion() {
     if (chartFrame && typeof W.cancelAnimationFrame === "function") W.cancelAnimationFrame(chartFrame);
@@ -1346,22 +1337,15 @@
         && typeof W.requestAnimationFrame === "function") chartFrame = W.requestAnimationFrame(chartMotion);
   }
   function syncLive() {
+    if (!clockJob) clockJob = every(1, second, "second");
     var D = W.document;
-    if (!D || D.hidden) { stopLive(); stopClock(); stopChartMotion(); return; }
-    startClock();
-    var delay = mode === "adv" && panel === "monitor" ? 1000 : mode === "ez" ? 2000 : 0;
-    if (!delay) stopLive();
-    else if (!tick || tickDelay !== delay) {
-      stopLive(); tickDelay = delay;
-      tick = W.setInterval(live, delay);
-    }
-    if (mode === "adv" && panel === "monitor") startChartMotion(); else stopChartMotion();
+    if (!D || D.hidden || mode !== "adv" || panel !== "monitor") stopChartMotion(); else startChartMotion();
   }
   function startLive() { syncLive(); }
 
   /* ---------------------------------------------------------------- setup's watch (as before) */
-  function stopWatch() { if (watch) { clearInterval(watch); watch = 0; } }
-  function stopFetchWatch() { if (fetchWatch) { clearInterval(fetchWatch); fetchWatch = 0; } fetchingPort = 0; }
+  function stopWatch() { watch = stopJob(watch); }
+  function stopFetchWatch() { fetchWatch = stopJob(fetchWatch); fetchingPort = 0; }
   function gateId(s) { return s && s.gate && s.gate.id ? s.gate.id : ""; }
   function stepRunning(s) {
     var steps = (s && s.steps) || [];
@@ -1371,7 +1355,7 @@
   function watchSetup() {
     stopWatch();
     var prev = "", idle = 0;
-    watch = setInterval(function () {
+    watch = every(1, function () {
       if (panel !== "setup") { stopWatch(); return; }
       var s = call("setup.state", {}) || {};
       var job = setupJob(s), running = stepRunning(s);
@@ -1379,7 +1363,7 @@
       if (sig !== prev) { prev = sig; idle = 0; draw(); return; }
       /* nothing running: stop after a few quiet reads. A running job is followed until it changes, with no 54-second cut-off. */
       if (!running && ++idle > 3) stopWatch();
-    }, 1200);
+    }, "setup");
   }
   /** Setup until this Core's inventory is ready; otherwise EZ Mode. No answer yet is Setup. */
   function firstPanel(state) {
@@ -1492,7 +1476,7 @@
       var fp = Number(at("data-port-fetch"));
       if (fetchingPort) return;
       fetchingPort = fp; note = "downloading the model for " + fp + "…"; draw();
-      fetchWatch = setInterval(function () { if (panel !== "boot" || !fetchingPort) { stopFetchWatch(); return; } draw(); }, 1000);
+      fetchWatch = every(1, function () { if (panel !== "boot" || !fetchingPort) { stopFetchWatch(); return; } draw(); }, "fetch");
       start("ports.fetch", { port: fp }, function (r) { stopFetchWatch(); note = r && r.ok ? r.note : "Not downloaded: " + ((r && r.why) || "no answer"); draw(); });
       return;
     }
