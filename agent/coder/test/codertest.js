@@ -184,7 +184,7 @@ const BREAK = "TOOL: edit\nPATH: calc.py\n<<<<<<< SEARCH\n    return a * b\n====
   fs.writeFileSync(path.join(rdir, "a.rs"), "fn main() { let x = 1; }\n");
   let red = coderOp("~/projects/r", "edit", { path: "a.rs", search: "let x = 1;", replace: "let x = 1", turn: 9 });
   if (have("rustc")) ok(red.ok === false && /put back/.test(red.why || "") && /let x = 1;/.test(fs.readFileSync(path.join(rdir, "a.rs"), "utf8")), "a Rust edit rustc rejects is put back", red.why);
-  else ok(red.ok === true && /let x = 1\n/.test(fs.readFileSync(path.join(rdir, "a.rs"), "utf8")), "without rustc a Rust edit is kept: no invented parser", red);
+  else { const rustText = fs.readFileSync(path.join(rdir, "a.rs"), "utf8"); ok(red.ok === true && /let x = 1/.test(rustText) && !/let x = 1;/.test(rustText), "without rustc a Rust edit is kept: no invented parser", { result: red, file: rustText }); }
 
   /* 10 Ochiai for the other languages, the same rule: a line only a failing test ran is named, and a missing tool invents nothing */
   function rank(dir, file, line) {
