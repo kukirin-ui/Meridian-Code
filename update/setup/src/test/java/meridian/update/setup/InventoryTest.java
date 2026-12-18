@@ -327,7 +327,7 @@ public class InventoryTest {
         String js = "const fs=require('fs'),vm=require('vm'),path=require('path');"
             + "const root=" + org.json.JSONObject.quote(root.toAbsolutePath().toString()) + ";"
             + "const pageEl={innerHTML:''};"
-            + "const document={readyState:'complete',addEventListener(){},getElementById(id){return id==='page'?pageEl:null;}};"
+            + "const document={readyState:'complete',addEventListener(){},getElementById(id){return id==='page'?pageEl:null;},querySelector(){return null;}};"
             + "const c={console,document,location:{search:'?mock=1'},navigator:{},"
             /* the mock answers later (setTimeout): its answers wait in Q and flush() delivers them, as the phone's would */
             + "setTimeout(f){Q.push(f);return Q.length;},clearTimeout(){},setInterval(){return 1;},clearInterval(){}};"
