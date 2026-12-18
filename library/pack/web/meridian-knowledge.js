@@ -174,7 +174,9 @@
   function remoteSearch() {
     if (typeof VECTOR_REMOTE === "function") return VECTOR_REMOTE;
     var bridge = embeddingBridge();
-    return bridge && typeof bridge.search === "function" ? bridge.search : null;
+    if (!bridge || typeof bridge.search !== "function") return null;
+    var state = typeof bridge.state === "function" ? bridge.state() : null;
+    return state && state.ready ? bridge.search : null;
   }
   /* Typed semantic sidecar results. Recipe fusion remains fix-only; ICM consumes skill IDs separately. */
   function semanticSearchWith(remote, query, opt) {
