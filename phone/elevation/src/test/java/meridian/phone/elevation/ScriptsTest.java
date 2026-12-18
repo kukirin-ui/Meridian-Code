@@ -77,6 +77,16 @@ public class ScriptsTest {
         }
     }
 
+    @Test public void stopAndWorkstationUseOneNeverTouchAndPackagePolicy() {
+        String stop = Scripts.text("apps.stop");
+        String workstation = Scripts.text("mode.apply");
+        assertTrue(stop.contains("VPN=") && workstation.contains("VPN="));
+        assertTrue(stop.contains("enabled_accessibility_services") && workstation.contains("enabled_accessibility_services"));
+        assertTrue(stop.contains("com.google.android.gms") && workstation.contains("com.google.android.gms"));
+        assertTrue(stop.contains("com.samsung.android.bixby.agent") && workstation.contains("com.samsung.android.bixby.agent"));
+        assertFalse(stop.contains("com.android.systemui com.android.phone com.android.server.telecom"));
+    }
+
     @Test public void quotesNewlinesAndShellTextAreRefused() {
         for (String bad : new String[] { "model'", "model\n", "model; reboot", "$(id)", "model ", "", "MODEL" })
             assertThrows(bad, Ops.Rejected.class, () -> Scripts.command("tune.profile", new String[] { bad }));

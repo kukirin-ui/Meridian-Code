@@ -348,19 +348,13 @@ final class Scripts {
             + "if [ \"$FAIL\" -ne 0 ]; then echo RESTORE_PARTIAL; exit 1; fi; rm -f \"$SNAP\"; echo OFF\n");
         add("app.launch", null, 0, "monkey -p \"$1\" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; true\n", new Arg("PKG", PKG));
         add("app.background", null, 0, "cmd appops set \"$1\" RUN_ANY_IN_BACKGROUND $2; cmd appops get \"$1\" RUN_ANY_IN_BACKGROUND\n", new Arg("PKG", PKG), new Arg("MODE", Pattern.compile("ignore|allow")));
-        add("apps.stop", null, 0, "KEEP=\" com.termux com.termux.api com.termux.x11 com.termux.boot com.android.systemui com.android.phone com.android.server.telecom com.android.webview com.google.android.webview com.google.android.trichromelibrary com.samsung.android.honeyboard com.sec.android.app.launcher com.android.providers.media com.android.bluetooth com.samsung.android.networkstack com.android.networkstack \"\n"
-            + "GMSL=\"com.google.android.gms com.google.android.gsf com.android.vending\"\n"
-            + "if [ \"$3\" = 1 ]; then KEEP=\"$KEEP$GMSL \"; EXTRA=\"\"; else EXTRA=\" $GMSL\"; fi\n"
-            + "[ \"$4\" = 1 ] && EXTRA=\"com.samsung.android.bixby.agent com.samsung.android.app.spage com.samsung.android.app.tips com.sec.android.app.shealth com.samsung.android.voc com.sec.android.app.samsungapps com.sec.android.app.sbrowser com.google.android.youtube com.google.android.gm com.google.android.googlequicksearchbox com.android.chrome com.google.android.apps.photos com.samsung.android.app.sharelive com.samsung.android.visionintelligence com.facebook.services com.facebook.appmanager$EXTRA\"\n"
-            + "IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); HP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1)\n"
-            + "KEEP=\"$KEEP $IME $HP \"\n"
-            + "STOPOK=\" $(pm list packages -3 2>/dev/null | cut -d: -f2 | tr \"\\n\" \" \") $EXTRA \"\n"
+        add("apps.stop", null, 0, "HOW=$1; G=$3; X=$4; KEEPX=\"\"\n" + ISO_LISTS
             + "if [ \"$2\" = 1 ]; then L=$(ps -A -o NAME 2>/dev/null | grep -E \"^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+\" | sed \"s/:.*//\" | sort -u); else L=$(pm list packages -3 2>/dev/null | cut -d: -f2); fi\n"
             + "N=0\n"
             + "for p in $L; do\n"
             + "  case \"$p\" in com.meridian.*|com.termux*) continue;; esac\n"
             + "  case \"$KEEP\" in *\" $p \"*) continue;; esac\n"
-            + "  case \"$STOPOK\" in *\" $p \"*) if [ \"$1\" = kill ]; then am kill \"$p\" 2>/dev/null && N=$((N+1)); else am force-stop \"$p\" 2>/dev/null && N=$((N+1)); fi;; esac\n"
+            + "  case \"$STOPOK\" in *\" $p \"*) if [ \"$HOW\" = kill ]; then am kill \"$p\" 2>/dev/null && N=$((N+1)); else am force-stop \"$p\" 2>/dev/null && N=$((N+1)); fi;; esac\n"
             + "done\n"
             + "echo \"STOPPED $N\"\n", new Arg("HOW", Pattern.compile("kill|force-stop")), new Arg("RUNNING", Pattern.compile("0|1")), new Arg("GMS", Pattern.compile("0|1")), new Arg("EXTRAS", Pattern.compile("0|1")));
         add("doctor.netState", null, 0, "echo \"AIRPLANE=$(settings get global airplane_mode_on)\"\n"
