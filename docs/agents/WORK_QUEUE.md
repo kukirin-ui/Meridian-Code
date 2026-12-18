@@ -11,7 +11,7 @@ Single active engineering branch: engineering/core-audit-completion
 - PR #100 (`feat(search): fuse semantic Knowledge Tree skills into ICM routing`) is merged into `integration-audited`.
 - `engineering/core-audit-completion` was safely fast-forwarded from `7226f412efbe90e4712fe4f6c8c82279044b716a` to the same integration HEAD; GitHub compare confirms both branches are identical.
 - The earlier 27-error / 10-station-failure evidence remains historical and must not be reused as a result for this SHA.
-- PR #96 / `feat/knowledge-retrieval-tuning` remains open and divergent (8 commits ahead, 48 behind at this baseline). Its changes are not assumed integrated; inspect and port only after the current baseline suite is recorded. Do not merge that stale branch directly.
+- PR #96 / `feat/knowledge-retrieval-tuning` was closed as superseded after its useful changes were ported and expanded in draft PR #101. Its old branch is retained for provenance and was not merged.
 
 ## Ported follow-up changes
 
@@ -53,7 +53,7 @@ Record exact SHA, command, exit code and full output. Distinguish missing tools,
 
 ## Knowledge retrieval follow-up after PR #100
 
-- Source baseline for this follow-up: `26c15e4ffe6fdf93bd3d07ea6c01a972aa32cc8a`; implementation branch: `engineering/core-audit-completion`.
+- Source baseline for this follow-up: `26c15e4ffe6fdf93bd3d07ea6c01a972aa32cc8a`; implementation branch: `engineering/core-audit-completion`; current head: `a39c7a6041959338a759814b08f82f171541f50e`; draft PR: #101.
 - Ported the useful, non-stale parts of PR #96 rather than merging its 48-commit-behind branch.
 - `engine/search-index/web/embedding-search.js`: the semantic result cache is now keyed by card kind and query as before, and is invalidated whenever the health identity changes: Knowledge Pack hash, index model, serving embedding model, vector dimension, or indexed card count. Cache is also cleared when the search service becomes unavailable, so offline/recovery does not reuse an old result set.
 - `library/search/web/chat-library-search.js`: one shared tokenizer now folds Croatian diacritics (including đ) before tokenization and includes common Croatian stop words. This path is shared by skill-card, Knowledge Tree Q&A, and recipe retrieval.
