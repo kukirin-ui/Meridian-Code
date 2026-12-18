@@ -25,7 +25,20 @@ public class RealShellTest {
                 return null;
             } catch (Exception e) { return e.getMessage(); }
         }
-        @Override public void stop(long id) { Process p = live.get(id); if (p != null) p.destroy(); }
+        @Override public void stop(long id) {
+            Process p = live.get(id);
+            if (p == null) return;
+            p.destroy();
+            try {
+                if (!p.waitFor(500, TimeUnit.MILLISECONDS)) {
+                    p.destroyForcibly();
+                    p.waitFor(500, TimeUnit.MILLISECONDS);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                p.destroyForcibly();
+            }
+        }
     }
 
     static void waitFor(TermuxJobs t, long id, long ms) throws InterruptedException {
