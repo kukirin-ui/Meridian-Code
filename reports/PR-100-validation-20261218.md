@@ -20,10 +20,12 @@ Code head reviewed: `8d401a0d0278a69455af5d9d752d06780a434e7e`
 
 ## Validation evidence
 
-- GitHub PR #100 is open and mergeable at the code head above.
-- Compare against `integration-audited`: 29 commits ahead, 0 commits behind.
-- GitHub Actions push run `50276976244` for the code head completed with conclusion `startup_failure`.
-- The run exposed no jobs; the station tests and Python checks therefore did not execute in that run.
+- At the recorded code head, PR #100 was open and mergeable; its compare was 29 commits ahead and 0 behind.
+- The validation report was then committed as `cdcc946f2e256ceb7f0d4e6b482fa51ca20b5597`; the branch became 30 commits ahead and 0 behind.
+- GitHub Actions push run `50276976244` for code head `8d401a0d0278a69455af5d9d752d06780a434e7e` completed with conclusion `startup_failure`.
+- The report commit triggered check run `50277090571`, also with conclusion `startup_failure`.
+- Both runs exposed no jobs; station tests and Python checks therefore did not execute.
+- A retry request for run `50277090571` was rejected by GitHub with HTTP 403 (`This workflow run cannot be retried`).
 - No local Termux test execution was available from this session.
 - No test is marked passed by this report. Reindex, semantic routing, JS dependency, Python checks, and Android builds remain pending execution.
 
