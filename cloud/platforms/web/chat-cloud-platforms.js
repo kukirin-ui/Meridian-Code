@@ -15,8 +15,8 @@ function seatCards(){
 /* 3.0.30 the owner's decision: online models are switched off for now (local models only). Chat's own turns (startTurn), the
    teacher (teacherAsk) and the Online choice stop here; the other apps are stopped in Chat's CloudGate with the same words
    (CloudGate.ONLINE_OFF). The provider settings and keys stay as they are, so switching it back on is this one line.
-   Test pages only: tests/bridges.js (window.__mf, which no app has) sets onlineOn, so the online features keep their tests
-   while they are off; tests/onlineofftest.js checks the switch itself with it unset. */
+   Test pages only: K.app("chat", { window: { __mf: { onlineOn: true } } }) (tools/check/testkit.js; window.__mf, which no app has) sets onlineOn, so the online features keep their tests
+   while they are off; a page started without it keeps the switch off. */
 const ONLINE_OFF = window.__mf && window.__mf.onlineOn ? "" : "Online models are switched off in Meridian for now (local models only).";
 // Online providers, all through the OpenAI-compatible chat API. Checked on the providers' official pages on 15.11.2026.
 // The phone side holds the same base URLs (d0.smali); the page only sends the id.

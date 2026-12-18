@@ -8,7 +8,8 @@ const ok = (condition, name, detail) => {
   if (!condition) fails++;
 };
 (async function () {
-  const a = K.app("chat");
+  /* online models are off in the apps (cloud/platforms ONLINE_OFF); the native bridge is what is tested, so this page has them on */
+  const a = K.app("chat", { window: { __mf: { onlineOn: true } } });
   a.run("window.__agentTimers = []; window.__clearedAgentTimers = []; window.__cancelledAgentJobs = []; window.__agentSeq = 0;"
     + "window.MeridianPhone = {};"
     + "MeridianPhone.agentStart = function () { return 'native-timeout-' + (++window.__agentSeq); };"
