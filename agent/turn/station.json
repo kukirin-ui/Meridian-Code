@@ -12,6 +12,7 @@
  ],
  "web_after": [
   "actions",
+  "rescue",
   "engine/adapter-manager",
   "engine/model-catalog",
   "fetch/fetch-page",
@@ -23,7 +24,6 @@
   "media/diagram",
   "media/stage",
   "phone/files",
-  "rescue",
   "voice/ears"
  ],
  "runs": "on-demand",
