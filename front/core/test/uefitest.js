@@ -151,10 +151,10 @@ ok(/CPU temperature/.test(p.html()) && /°C · now 41\.0/.test(p.html()) && /GPU
   let coreCalls = 0;
   const real = clock.c.MeridianCore.call;
   clock.c.MeridianCore.call = function () { coreCalls++; return real.apply(this, arguments); };
-  const before = (clock.html().match(/data-live="clock">([^<]+)<\/div>/) || [])[1];
+  const before = (clock.html().match(/data-live="clock"><b>([^<]+)<\/b>/) || [])[1];
   const count = coreCalls;
   await new Promise(resolve => setTimeout(resolve, 1150));
-  const after = (clock.html().match(/data-live="clock">([^<]+)<\/div>/) || [])[1];
+  const after = (clock.html().match(/data-live="clock"><b>([^<]+)<\/b>/) || [])[1];
   ok(before !== after && coreCalls === count, "The clock updates on its own second timer without calling Core");
 }
 
@@ -705,7 +705,33 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   ok(bulkRuns === 1, "Install everything missing invokes the existing setup.run job");
   ok(/Files from older Meridian versions/.test(su.html()) && /Folders and scripts that older versions of Meridian left in Termux\. Remove frees the space; nothing here is used any more\./.test(su.html()),
     "Setup explains old-version leftovers in plain words");
-  ok(/The cpu build is out of date[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a model build that is out of date has Run setup");
+  {
+    const started = page("?mock=1");
+    started.c.coreView("setup");
+    started.c.click("data-start", "setup.run"); await wait();
+    ok(/Setup started\./.test(started.html()) && !/"id":/.test(started.html()) && !/\{/.test(started.html()),
+      "Run setup reports a short status sentence and never exposes its JSON answer");
+    const running = page("?mock=1&job=1");
+    running.c.coreView("setup");
+    running.c.click("data-start", "setup.run"); await wait();
+    ok(/Setup is already running\./.test(running.html()), "Run setup does not report a second start while a setup step is running");
+    const finished = page("?mock=1", function (c) {
+      const original = c.MeridianCore.start;
+      c.MeridianCore.start = function (method, args, cb) {
+        if (method === "setup.run") { setTimeout(function () { c[cb](JSON.stringify({ ready: true, lines: [{ state: "ok" }, { state: "ok" }, { state: "bad" }] })); }, 10); return "setup-finished"; }
+        return original.call(this, method, args, cb);
+      };
+    });
+    finished.c.coreView("setup");
+    finished.c.click("data-start", "setup.run"); await wait();
+    ok(/Setup finished: 2 installed, 1 failed\./.test(finished.html()), "Run setup reports the installed and failed counts when finished");
+  }
+  {
+    const care = page("?mock=1&ready=1");
+    care.c.coreView("care"); care.c.click("data-start", "care.run"); await wait();
+    ok(/sample upkeep/.test(care.html()) && !/PASS: sample upkeep/.test(care.html()), "action answers prefer their note over the outcome code");
+  }
+    ok(/The cpu build is out of date[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a model build that is out of date has Run setup");
   ok(/Search does not answer[\s\S]{0,240}data-start="setup.run">Run setup/.test(su.html()), "a search index that is not built has Run setup, the job that builds it");
   const api = page("?mock=1&api=0");
   api.c.coreView("setup");

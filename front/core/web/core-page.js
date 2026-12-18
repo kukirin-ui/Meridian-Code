@@ -1020,13 +1020,23 @@
     return h;
   }
 
-  function said(r) {
+  function said(r, method, alreadyRunning) {
     if (r == null) return "no answer";
     if (typeof r === "string") return r;
-    if (r.ok === false && r.why) return r.why;
-    if (r.note) return (r.outcome ? r.outcome + ": " : "") + r.note;
+    if (r.why) return String(r.why);
+    if (method === "setup.run") {
+      if (alreadyRunning || r.running) return "Setup is already running.";
+      if (r.ready) {
+        var lines = Array.isArray(r.lines) ? r.lines : [];
+        var installed = lines.filter(function (it) { return it && it.state === "ok"; }).length;
+        var failed = lines.filter(function (it) { return it && it.state === "bad"; }).length;
+        return "Setup finished: " + installed + " installed, " + failed + " failed.";
+      }
+      return "Setup started.";
+    }
+    if (r.note) return String(r.note);
     if (r.outcome) return String(r.outcome);
-    return JSON.stringify(r, null, 2);
+    return "Done.";
   }
   function followSecurity() {
     [4000, 12000, 30000, 50000].forEach(function (ms) {
@@ -1600,13 +1610,14 @@
     if (b.hasAttribute("data-start")) {
       if (jobBusy) return;
       var method = at("data-start");
+      var setupAlreadyRunning = method === "setup.run" && stepRunning(call("setup.state", {}) || {});
       jobBusy = method;
       note = method === "diagnostics.run" ? "Running the check in Termux…" : method === "care.run" ? "Running upkeep…" : method === "learn.run" ? "Exporting what the apps learned…" : "working…";
       draw();
       start(method, {}, function (r) {
         jobBusy = "";
         if (method === "diagnostics.run") note = r && r.ok ? "The check finished." : "The check did not finish: " + ((r && (r.why || r.err)) || "no answer");
-        else note = said(r);
+        else note = said(r, method, setupAlreadyRunning);
         draw();
         if (method === "setup.run") watchSetup();
       });
