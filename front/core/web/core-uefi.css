@@ -199,3 +199,22 @@ html[data-uefi] body nav.mf-nav.mf-flow button.on { box-shadow: inset 0 1px 0 rg
 
 html[data-uefi] .u-mode-app { display: flex; align-items: center; gap: 9px; padding: 7px 0; color: var(--u-fg); font-size: .92em; }
 html[data-uefi] .u-mode-app input { accent-color: var(--u-a); width: 18px; height: 18px; }
+
+
+/* Setup package drawers: compact firmware-style headers, with a short, reversible open/close motion. */
+.u-setup-install-all { margin: 0 0 8px; }
+.u-setup-drawer { border-top: 1px solid var(--u-line2); }
+.u-setup-drawer:last-child { border-bottom: 1px solid var(--u-line2); }
+.u-setup-drawer-head { width: 100%; min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 6px 4px;
+  border: 0; border-bottom: 1px solid var(--u-line); background: transparent; color: var(--u-fg); text-align: left; cursor: pointer; }
+.u-setup-drawer-name { color: var(--u-a); font: 700 10.5px/1.2 var(--u-sans); letter-spacing: .12em; text-transform: uppercase; }
+.u-setup-drawer-count { margin-left: auto; color: var(--u-mut); font: 10px/1.2 var(--u-mono); white-space: nowrap; }
+.u-setup-drawer-arrow { color: var(--u-a); font: 20px/1 var(--u-sans); transform: rotate(0deg); transition: transform 180ms ease; }
+.u-setup-drawer.is-open .u-setup-drawer-arrow { transform: rotate(90deg); }
+.u-setup-drawer-body { max-height: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none;
+  transition: max-height 200ms ease, opacity 160ms ease, visibility 0s linear 200ms; }
+.u-setup-drawer.is-open .u-setup-drawer-body { max-height: 2400px; opacity: 1; visibility: visible; pointer-events: auto;
+  transition: max-height 200ms ease, opacity 160ms ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce) {
+  .u-setup-drawer-arrow, .u-setup-drawer-body { transition: none !important; }
+}

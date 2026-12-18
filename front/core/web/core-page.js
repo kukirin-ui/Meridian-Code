@@ -730,6 +730,20 @@
       return TW().row(id, [a.status, a.why].filter(Boolean).join(" · "), dot + ver);
     }).join("");
   }
+  /* Package IDs are the single source for the Setup drawer grouping; unknown packages stay visible in Other. */
+  var PKG_DRAWERS = [
+    { title: "Model engine", ids: ["llama-cpp"] },
+    { title: "Languages", ids: ["python", "nodejs", "npm"] },
+    { title: "Build tools", ids: ["clang", "make", "cmake", "ninja", "binutils"] },
+    { title: "Graphics: Vulkan", ids: ["vulkan-headers", "vulkan-loader-android", "shaderc"] },
+    { title: "Graphics: OpenCL", ids: ["opencl-headers", "ocl-icd", "clinfo"] },
+    { title: "Files and network", ids: ["curl", "git", "unzip", "rsync", "libpopt", "openssl", "openssl-tool"] },
+    { title: "System", ids: ["util-linux"] },
+    { title: "Termux add-ons", ids: ["termux-api", "termux:api"] }
+  ];
+  var PKG_DRAWER_BY_ID = {};
+  PKG_DRAWERS.forEach(function (drawer) { drawer.ids.forEach(function (id) { PKG_DRAWER_BY_ID[id] = drawer.title; }); });
+  var setupDrawerOpen = {};
   function kindOf(id) {
     id = id || "";
     /* termux:api is the Termux package, installed by setup, not the Termux app */
@@ -823,12 +837,31 @@
       var list = groups[pair[0]];
       h += TW().title(pair[1], list.length ? "" : "none");
       if (pair[0] === "pkg" && list.length) {
-        var dl = s.download;
-        h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + " Install starts Termux's setup. It installs every package on this list that is not here yet, in one job.</div>";
+        var dl = s.download, pkgGroups = {}, otherPackages = [], missingPackages = 0;
+        PKG_DRAWERS.forEach(function (drawer) { pkgGroups[drawer.title] = []; });
         list.forEach(function (it) {
-          var go = !job && it.state !== "ok" && it.state !== "bad";
-          h += TW().row(it.words || it.id, pkgMark(it.state, job), go ? goBtn("setup.run", "Install") : "");
+          var id = String(it.id || "").replace(/^pkg:/, ""), title = PKG_DRAWER_BY_ID[id];
+          if (title) pkgGroups[title].push(it); else otherPackages.push(it);
+          if (it.state !== "ok" && it.state !== "bad") missingPackages++;
         });
+        h += '<div class="u-note">These are ordinary Termux packages from Termux\u2019s official repository.' + (dl > 0 ? " To download: " + sizeOf(dl) + "." : "") + " Install starts Termux's setup and installs every missing package in one job.</div>";
+        if (missingPackages && !job) h += '<button type="button" class="tw-b pri u-setup-install-all" data-start="setup.run" data-install-missing="1">Install everything missing</button>';
+        function packageDrawer(title, rows) {
+          if (!rows.length) return;
+          var installed = rows.filter(function (it) { return it.state === "ok"; }).length;
+          var failed = rows.some(function (it) { return it.state === "bad"; });
+          var complete = installed === rows.length && !failed;
+          var stateClass = failed ? "bad" : complete ? "ok" : "warn";
+          if (!Object.prototype.hasOwnProperty.call(setupDrawerOpen, title)) setupDrawerOpen[title] = !complete;
+          var open = setupDrawerOpen[title], key = "setup-drawer-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+          var rowsHtml = rows.map(function (it) {
+            var go = !job && it.state !== "ok" && it.state !== "bad";
+            return TW().row(it.words || it.id, pkgMark(it.state, job), go ? goBtn("setup.run", "Install") : "");
+          }).join("");
+          h += '<section class="u-setup-drawer' + (open ? ' is-open' : '') + '"><button type="button" class="u-setup-drawer-head" data-setup-drawer="' + esc(title) + '" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="' + key + '"><span class="u-setup-drawer-name">' + esc(title) + '</span><span class="u-dot ' + stateClass + '"></span><span class="u-setup-drawer-count">' + installed + ' of ' + rows.length + ' installed</span><span class="u-setup-drawer-arrow" aria-hidden="true">›</span></button><div class="u-setup-drawer-body" id="' + key + '" aria-hidden="' + (open ? "false" : "true") + '">' + rowsHtml + '</div></section>';
+        }
+        PKG_DRAWERS.forEach(function (drawer) { packageDrawer(drawer.title, pkgGroups[drawer.title]); });
+        packageDrawer("Other", otherPackages);
         return;
       }
       list.forEach(function (it) {
@@ -845,7 +878,8 @@
       });
     }
     var old = s.old || [];
-    h += TW().title("Old leftovers", old.length ? "" : "none");
+    h += TW().title("Files from older Meridian versions", old.length ? "" : "none");
+    if (old.length) h += '<div class="u-note">Folders and scripts that older versions of Meridian left in Termux. Remove frees the space; nothing here is used any more.</div>';
     old.forEach(function (o) {
       h += TW().row(o.path, sizeOf(o.bytes) + (o.what ? " · " + o.what : ""), '<button type="button" class="tw-b" data-remove="' + esc(o.path) + '">Remove</button>');
     });
@@ -1378,6 +1412,11 @@
       draw();
       followSecurity();
       return;
+    }
+    if (b.hasAttribute("data-setup-drawer")) {
+      var drawerTitle = at("data-setup-drawer");
+      setupDrawerOpen[drawerTitle] = !setupDrawerOpen[drawerTitle];
+      draw(); return;
     }
     if (b.hasAttribute("data-details")) {
       var fold = b.parentElement && b.parentElement.nextElementSibling;
