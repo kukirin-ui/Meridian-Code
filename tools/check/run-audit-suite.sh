@@ -21,4 +21,11 @@ exec bash "$RUNNER" \
   "gradle --no-daemon test --rerun-tasks" \
   "node tools/check/test_stations.js engine/search-index" \
   "node tools/check/test_stations.js library/search" \
+  "node tools/check/test_stations.js fixer/diag-tools" \
+  "node tools/check/test_stations.js front/chat" \
+  "node tools/check/test_stations.js front/nullcloud" \
+  "node tools/check/test_stations.js engine/router" \
+  "node tools/check/test_stations.js front/chat-kit" \
+  "node tools/check/test_stations.js phone/termux-jobs" \
+  "node tools/check/test_stations.js engine/stop-port" \
   "node tools/check/test_stations.js"
