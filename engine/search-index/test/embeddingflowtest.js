@@ -1,6 +1,6 @@
 const __K = require(require("path").join(__dirname, "..", "..", "..", "tools", "check", "testkit.js"));
 const fs = require("fs"), vm = require("vm"), assert = require("assert");
-let stored = null, calls = 0, generation = 1;
+let stored = null, calls = 0, generation = 1, healthOffline = false;
 const health = {
   ready: true, index: true, embedding: true, dim: 1024, count: 3553,
   pack: "pack-v1", model: "index-model-v1.gguf", embedding_model: "embed-model-v1.gguf"
@@ -8,7 +8,7 @@ const health = {
 const win = {
   localStorage: { getItem: () => stored, setItem: (k, v) => { stored = v; } },
   fetch: async (url, opts) => {
-    if (url.endsWith("/health")) return { ok: true, json: async () => Object.assign({}, health) };
+    if (url.endsWith("/health")) return healthOffline ? { ok: false, json: async () => ({}) } : { ok: true, json: async () => Object.assign({}, health) };
     assert.strictEqual(url, "http://127.0.0.1:8086/search");
     calls++;
     const body = JSON.parse(opts.body);
@@ -66,6 +66,15 @@ const E = win.MeridianEmbeddingSearch;
   data = await E.search("why does adb fail", { kind: "skill" });
   assert.strictEqual(data[0].id, "generation-6");
   assert.strictEqual(calls, 7, "indexed card count change invalidates cached results");
+
+  healthOffline = true;
+  await E.refresh();
+  assert.strictEqual(E.state().ready, false, "health failure marks semantic search unavailable");
+  healthOffline = false;
+  await E.refresh();
+  data = await E.search("why does adb fail", { kind: "skill" });
+  assert.strictEqual(data[0].id, "generation-6");
+  assert.strictEqual(calls, 8, "service recovery does not reuse the pre-outage cache");
 
   E.setEnabled(false);
   assert.deepStrictEqual(Array.from(await E.search("why does adb fail", { kind: "skill" })), [], "disabled semantic search fails closed");
