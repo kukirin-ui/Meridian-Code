@@ -99,7 +99,7 @@ final class PhoneReader {
             if (combined >= 0) {
                 j.put("availPct", combined);
                 j.put("memUsedPct", Math.round((100 - combined) * 10.0) / 10.0);
-                j.put("ramPlusEnabled", j.optLong("ramPlusMB", 0) > 0 && swapTotal > 0);
+                j.put("ramPlusEnabled", j.optLong("ramPlusMB", 0) > 0 && swapTotal > 0 && swapFree >= 0 && swapFree <= swapTotal);
             }
         }
         last = j;
