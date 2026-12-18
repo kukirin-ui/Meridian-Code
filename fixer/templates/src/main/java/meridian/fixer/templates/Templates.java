@@ -81,7 +81,7 @@ public final class Templates {
         List<Cand> out = new ArrayList<>(); List<String> sugg = ErrorFacts.suggestions(ctx.text);
         for (String bad : ErrorFacts.namesIn(ctx.text)) {
             List<String> pool = new ArrayList<>();
-            for (File F : ctx.prog) for (String t : F.L) pool.addAll(Program.idsIn(Program.mask(t, ctx.lang)));
+            for (File F : ctx.prog) for (String t : F.L) pool.addAll(Program.idsIn(Program.mask(t, ctx.lang), ctx.lang));
             List<String> b = ErrorFacts.BUILTINS.get(ctx.lang); if (b != null) pool.addAll(b);
             List<String> pick0 = new ArrayList<>(); for (String s : sugg) if (!s.equals(bad)) pick0.add(s);
             pick0.addAll(Program.nearest(bad, pool, 3));
@@ -446,7 +446,7 @@ public final class Templates {
         Map<String, String> flip = new HashMap<>(); String[] fl = { "true", "false", "false", "true", "True", "False", "False", "True", "0", "1", "1", "0" }; for (int i = 0; i < fl.length; i += 2) flip.put(fl[i], fl[i + 1]);
         if ((k = RET_CONST.matcher(m)).find()) add(out, replaceLine("return", "returns " + flip.get(k.group(2)) + " instead of " + k.group(2), F, n, slice(s, 0, k.group(1).length()) + flip.get(k.group(2)) + slice(s, k.group().length()), 0));
         List<String> locals = new ArrayList<>();
-        for (int i = scope.a; i <= scope.b; i++) for (String x : Program.idsIn(Program.mask(i - 1 < F.L.size() ? F.L.get(i - 1) : "", lang))) if (!locals.contains(x)) locals.add(x);
+        for (int i = scope.a; i <= scope.b; i++) for (String x : Program.idsIn(Program.mask(i - 1 < F.L.size() ? F.L.get(i - 1) : "", lang), lang)) if (!locals.contains(x)) locals.add(x);
         if ((k = RET_NAME.matcher(m)).find()) {
             String v = k.group(2), head = k.group(1); List<Object[]> c = new ArrayList<>();
             for (String x : locals) if (!x.equals(v) && !CONSTANT.matcher(x).find()) c.add(new Object[] { x, (double) Program.dist(x, v) / Math.max(x.length(), v.length()) });
@@ -465,7 +465,7 @@ public final class Templates {
         String s = F.L.get(n - 1), m = Program.mask(s, lang); List<Cand> out = new ArrayList<>(); Matcher k = CALL_NAME.matcher(m);
         while (k.find()) {
             String name = k.group(1); int open = k.end() - 1;
-            if (Program.KEYWORDS.contains(name) || Program.PRINT.matcher(name).find()) continue;
+            if (Program.keyword(name, lang) || Program.PRINT.matcher(name).find()) continue;
             int depth = 0, i = open; List<Integer> cut = new ArrayList<>(); cut.add(open);
             for (; i < m.length(); i++) {
                 char ch = m.charAt(i);
@@ -498,7 +498,7 @@ public final class Templates {
 
     static List<Cand> lonePatterns(Ctx ctx) {
         Map<String, Integer> cnt = new LinkedHashMap<>(); Map<String, Object[]> where = new HashMap<>(); List<Cand> out = new ArrayList<>();
-        for (File F : ctx.prog) for (int i = 0; i < F.L.size(); i++) for (String x : Program.idsIn(Program.mask(F.L.get(i), ctx.lang))) { cnt.merge(x, 1, Integer::sum); where.put(x, new Object[] { F, i }); }
+        for (File F : ctx.prog) for (int i = 0; i < F.L.size(); i++) for (String x : Program.idsIn(Program.mask(F.L.get(i), ctx.lang), ctx.lang)) { cnt.merge(x, 1, Integer::sum); where.put(x, new Object[] { F, i }); }
         List<String> many = new ArrayList<>(); for (String x : cnt.keySet()) if (cnt.get(x) >= 2 && x.length() >= 3) many.add(x);
         for (String x : cnt.keySet()) {
             if (cnt.get(x) != 1 || x.length() < 4) continue;

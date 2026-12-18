@@ -61,9 +61,12 @@ public final class Program {
         + "undefined new delete this self super sizeof case switch default try catch except finally raise throw with yield pub mut use mod impl match loop "
         + "package go defer range map chan type interface select echo printf print puts require module begin unless until when then esac auto bool string std "
         /* the old keyword set was a plain JavaScript object, so the names every object has counted as keywords too */
-        + "constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf __proto__ __defineGetter__ __defineSetter__ __lookupGetter__ __lookupSetter__ " 
-        + "public private protected static final abstract native synchronized transient volatile strictfp package import extends implements interface enum record throws throw try catch finally this super instanceof new null true false boolean byte short int long char float double void var assert " 
-        + "fun val object companion open override internal sealed data suspend inline reified lateinit by where when is as in out infix operator tailrec expect actual typealias").split("\\s+")));
+        + "constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf __proto__ __defineGetter__ __defineSetter__ __lookupGetter__ __lookupSetter__").split("\\s+")));
+    /** Java's and Kotlin's own keywords: keywords only in a Java or Kotlin program. In the other languages they are ordinary
+     *  names (Python's open(), data, object), so the shared set above stays the old one and the repair answers stay the same */
+    public static final Set<String> JVM_KEYWORDS = new HashSet<>(Arrays.asList(("public private protected final abstract native synchronized transient volatile strictfp extends implements record throws instanceof boolean byte short assert fun val object companion open override internal sealed data suspend inline reified lateinit by where out infix operator tailrec expect actual typealias").split("\\s+")));
+    /** a keyword of this language (the shared set, plus Java's and Kotlin's own for those two) */
+    public static boolean keyword(String name, String lang) { return KEYWORDS.contains(name) || ("java".equals(lang) || "kotlin".equals(lang)) && JVM_KEYWORDS.contains(name); }
     public static final Pattern PRINT = Js.re("\\b(print|printf|println|puts|echo|console\\.log|io\\.write|fmt\\.Print\\w*|cout|write|format|fprintf)\\b|print!|println!");
 
     /** a JavaScript regular expression's escape of a text (as the old esc) */
@@ -105,7 +108,9 @@ public final class Program {
     }
 
     private static final Pattern ID = Js.re("[A-Za-z_][A-Za-z0-9_]*");
-    public static List<String> idsIn(String text) { List<String> o = new ArrayList<>(); for (String x : Js.all(ID, text)) if (!KEYWORDS.contains(x)) o.add(x); return o; }
+    public static List<String> idsIn(String text) { return idsIn(text, ""); }
+    /** the names in a text, this language's keywords left out */
+    public static List<String> idsIn(String text, String lang) { List<String> o = new ArrayList<>(); for (String x : Js.all(ID, text)) if (!keyword(x, lang)) o.add(x); return o; }
 
     /** the files of a case: text, else broken */
     public static List<File> of(List<Map<String, Object>> files) {
@@ -142,7 +147,7 @@ public final class Program {
         for (int i = 0; i < F.L.size(); i++) {
             Matcher m = re.matcher(F.L.get(i)); if (!m.find()) continue;
             String name = null; for (int g = 2; g <= m.groupCount(); g += 2) if (m.group(g) != null && !m.group(g).isEmpty()) { name = m.group(g); break; }
-            if (name == null || KEYWORDS.contains(name) && !"main".equals(name)) continue;
+            if (name == null || keyword(name, lang) && !"main".equals(name)) continue;
             int end = endOf(F.L, i, fam);
             if (end > i || "py".equals(fam)) out.add(new Fn(name, i + 1, end + 1, false));
         }
