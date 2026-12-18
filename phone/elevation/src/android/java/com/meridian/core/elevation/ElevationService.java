@@ -11,6 +11,7 @@ import android.os.RemoteException;
 import androidx.annotation.Nullable;
 
 import meridian.phone.elevation.CallerIdentity;
+import meridian.phone.elevation.ElevationPolicy;
 
 /**
  * Binder service exposed to Meridian family apps. Protected by the signature
@@ -28,7 +29,7 @@ public final class ElevationService extends Service {
            (runOp) or a command its user approved in its own dialog (runConfirmed) */
         @Override public ElevationResult runCommand(String command) {
             String caller = enforce();
-            if (Binder.getCallingUid() != android.os.Process.myUid()) {
+            if (!ElevationPolicy.coreOnly(Binder.getCallingUid(), android.os.Process.myUid())) {
                 return new ElevationResult(2, "", "runCommand is only for Meridian Core itself; send a typed operation (runOp) or a command the user approved (runConfirmed)");
             }
             if (command == null) return new ElevationResult(2, "", "null command");
@@ -37,24 +38,28 @@ public final class ElevationService extends Service {
 
         @Override public ElevationResult forceStop(String pkg) {
             String caller = enforce();
+            if (!ElevationPolicy.coreOnly(Binder.getCallingUid(), android.os.Process.myUid())) return new ElevationResult(2, "", "forceStop is Core-only; family apps must use a typed operation or user-confirmed command");
             if (pkg == null) return new ElevationResult(2, "", "null pkg");
             return Elevation.get(ElevationService.this).forceStop(caller, pkg);
         }
 
         @Override public ElevationResult dumpsys(String service, String[] args) {
             String caller = enforce();
+            if (!ElevationPolicy.coreOnly(Binder.getCallingUid(), android.os.Process.myUid())) return new ElevationResult(2, "", "dumpsys is Core-only; family apps must use a typed operation or user-confirmed command");
             if (service == null) return new ElevationResult(2, "", "null service");
             return Elevation.get(ElevationService.this).dumpsys(caller, service, args);
         }
 
         @Override public ElevationResult setGameMode(String pkg, String mode) {
             String caller = enforce();
+            if (!ElevationPolicy.coreOnly(Binder.getCallingUid(), android.os.Process.myUid())) return new ElevationResult(2, "", "setGameMode is Core-only; family apps must use a typed operation or user-confirmed command");
             if (pkg == null || mode == null) return new ElevationResult(2, "", "null arg");
             return Elevation.get(ElevationService.this).setGameMode(caller, pkg, mode);
         }
 
         @Override public ElevationResult settingsPut(String namespace, String key, String value) {
             String caller = enforce();
+            if (!ElevationPolicy.coreOnly(Binder.getCallingUid(), android.os.Process.myUid())) return new ElevationResult(2, "", "settingsPut is Core-only; family apps must use a typed operation or user-confirmed command");
             if (namespace == null || key == null || value == null) {
                 return new ElevationResult(2, "", "null arg");
             }
@@ -63,6 +68,7 @@ public final class ElevationService extends Service {
 
         @Override public ElevationResult setPriority(String pkg, String level) {
             String caller = enforce();
+            if (!ElevationPolicy.coreOnly(Binder.getCallingUid(), android.os.Process.myUid())) return new ElevationResult(2, "", "setPriority is Core-only; family apps must use a typed operation or user-confirmed command");
             if (pkg == null || level == null) return new ElevationResult(2, "", "null arg");
             return Elevation.get(ElevationService.this).setPriority(caller, pkg, level);
         }

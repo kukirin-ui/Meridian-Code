@@ -8,6 +8,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import meridian.cloud.platforms.Providers;
 import meridian.core.secrets.Secrets;
 import org.json.JSONArray;
@@ -19,9 +20,35 @@ import org.json.JSONObject;
  * words; the cost is the provider's, else $0.15 per million prompt tokens and $0.60 per million reply tokens.
  */
 public final class ChatClient {
-    private final Secrets secrets; private final BooleanSupplier vpn;
+    private final Secrets secrets;
+    private final BooleanSupplier vpn;
+    private final Predicate<String> networkAllowed, localUrl;
+    private final BooleanSupplier onlineEnabled;
 
-    public ChatClient(Secrets secrets, BooleanSupplier vpnActive) { this.secrets = secrets; this.vpn = vpnActive; }
+    /** Production constructor: the caller injects the shared phone network gate; Cloud's product policy remains central. */
+    public ChatClient(Secrets secrets, BooleanSupplier vpnActive, Predicate<String> networkAllowed, Predicate<String> localUrl) {
+        this(secrets, vpnActive, networkAllowed, localUrl, OnlinePolicy::enabled);
+    }
+
+    /** Test seam for the loopback HTTP fixture; production callers must use the network-gated constructor. */
+    ChatClient(Secrets secrets, BooleanSupplier vpnActive) {
+        this(secrets, vpnActive, url -> true, url -> true, () -> true);
+    }
+
+    ChatClient(Secrets secrets, BooleanSupplier vpnActive, Predicate<String> networkAllowed, Predicate<String> localUrl, BooleanSupplier onlineEnabled) {
+        this.secrets = secrets; this.vpn = vpnActive;
+        this.networkAllowed = networkAllowed; this.localUrl = localUrl; this.onlineEnabled = onlineEnabled;
+    }
+
+    private String gateError(String base) {
+        if (networkAllowed == null || !networkAllowed.test(base)) {
+            return err("offline", "Offline: the internet is switched off by Meridian's app, family or hard-offline gate.");
+        }
+        if (localUrl == null || !localUrl.test(base)) {
+            if (onlineEnabled == null || !onlineEnabled.getAsBoolean()) return err("online-off", OnlinePolicy.OFF_WHY);
+        }
+        return null;
+    }
 
     static String err(String code, String message) {
         try { return new JSONObject().put("ok", false).put("error", code).put("message", message).toString(); } catch (Exception e) { return "{\"ok\":false,\"error\":\"fail\"}"; }
@@ -87,6 +114,8 @@ public final class ChatClient {
             if (key == null || key.length() == 0) return err("no-key", "Add an API key for this provider in Settings (stored encrypted on this phone).");
             String base = resolveBase(provider, req);
             if (base == null) return err("bad-url", "Custom provider needs an https base URL ending with a /v1 style path.");
+            String gate = gateError(base);
+            if (gate != null) return gate;
             String model = Providers.model(provider, req.optString("model", ""));
             if (model.isEmpty()) return err("no-model", "Write the model id in Settings.");
             JSONArray msgs = req.optJSONArray("messages");
@@ -121,6 +150,8 @@ public final class ChatClient {
             if (key == null || key.length() == 0) return err("no-key", "Add an API key for this provider in Settings.");
             String base = resolveBase(provider, req);
             if (base == null) return err("bad-url", "Custom base URL must be https://, or http://127.0.0.1 / http://localhost for a server on this phone.");
+            String gate = gateError(base);
+            if (gate != null) return gate;
             String model = Providers.model(provider, req.optString("model", ""));
             if (model.isEmpty()) return err("no-model", "Write the model id in Settings.");
             JSONArray msgs = req.optJSONArray("messages");

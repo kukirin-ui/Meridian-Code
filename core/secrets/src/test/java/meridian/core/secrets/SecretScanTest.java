@@ -33,6 +33,16 @@ public class SecretScanTest {
         assertTrue(SecretScan.scan(null).isEmpty());
     }
 
+    @Test public void depthAndSizeLimitsFailClosed() {
+        Object deep = GH;
+        for (int i = 0; i < 8; i++) deep = java.util.Collections.singletonMap("level", deep);
+        assertTrue(String.join(",", SecretScan.scanValues(deep)).contains("scan-incomplete x1"));
+
+        Map<String, Object> large = new LinkedHashMap<>();
+        large.put("body", "a".repeat(40001) + GH);
+        assertTrue(String.join(",", SecretScan.scanValues(large)).contains("scan-incomplete x1"));
+    }
+
     @Test public void scanValuesLooksAtValuesNotKeys() {
         Map<String, Object> card = new LinkedHashMap<>();
         card.put("title", "x"); card.put("token", "short"); card.put("keys", Arrays.asList("token", "auth"));

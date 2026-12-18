@@ -16,8 +16,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.security.SecureRandom;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import meridian.bus.link.BindGate;
+import meridian.bus.link.BoundedCalls;
 
 /** 2.5.0 standalone: compiled into Chat, Gaming and Parallel by tools/build/build-app.sh and attached in each MainActivity.onCreate;
  * binds Meridian Core's elevation service (com.meridian.core, permission ELEVATION). Was the merged app's com.meridian.hub.CoreAsync.
@@ -33,9 +33,12 @@ public class CoreAsync {
     private static final String DESC = "com.meridian.core.elevation.IElevationService";
     private static volatile int lastState = -1;
     private static volatile long stateAt = 0;
-    private static final ExecutorService RUN = Executors.newSingleThreadExecutor();
-    private static final ExecutorService LIVE = Executors.newSingleThreadExecutor();
-    private static final ExecutorService STATE = Executors.newSingleThreadExecutor();
+    private static final ExecutorService RUN = BoundedCalls.lane("MeridianCoreAsync-run", 1, 1, 16);
+    private static final ExecutorService LIVE = BoundedCalls.lane("MeridianCoreAsync-live", 1, 1, 4);
+    private static final ExecutorService STATE = BoundedCalls.lane("MeridianCoreAsync-state", 1, 1, 1);
+    private static final Object STATE_GATE = new Object();
+    private static final int MAX_ID_CHARS = 128, MAX_OP_CHARS = 64, MAX_ARGS_JSON_CHARS = 32768;
+    private static final int MAX_ARGS = 64, MAX_ARG_CHARS = 4096, MAX_CONFIRM_CHARS = 32768;
     private final WebView web;
     private final Context ctx;
 
@@ -133,9 +136,14 @@ public class CoreAsync {
     @JavascriptInterface
     public int state() {
         long now = System.currentTimeMillis();
-        if (now - stateAt > 3000) {
-            stateAt = now;
-            STATE.execute(new Runnable() { public void run() { lastState = readState(ctx); } });
+        if (now - stateAt > 3000) synchronized (STATE_GATE) {
+            now = System.currentTimeMillis();
+            if (now - stateAt > 3000) {
+                stateAt = now;
+                if (!BoundedCalls.start(STATE, new Runnable() { public void run() { lastState = readState(ctx); } })) {
+                    Log.w(TAG, "Core state refresh lane is busy; retaining the last known state");
+                }
+            }
         }
         return lastState;
     }
@@ -146,16 +154,30 @@ public class CoreAsync {
      */
     @JavascriptInterface
     public void op(final String id, final String op, final String argsJson, final boolean live) {
+        if (id == null || id.length() == 0 || id.length() > MAX_ID_CHARS || !id.matches("[A-Za-z0-9_.-]+")) {
+            reply(id != null && id.length() <= MAX_ID_CHARS ? id : "", "{\"ok\":0,\"err\":\"invalid operation id\"}"); return;
+        }
+        if (op == null || op.length() == 0 || op.length() > MAX_OP_CHARS || !op.matches("[A-Za-z][A-Za-z0-9.]*")) {
+            reply(id, "{\"ok\":0,\"err\":\"invalid operation name\"}"); return;
+        }
+        if (argsJson != null && argsJson.length() > MAX_ARGS_JSON_CHARS) {
+            reply(id, "{\"ok\":0,\"err\":\"operation arguments are too large\"}"); return;
+        }
         final String[] args;
         try {
             org.json.JSONArray a = new org.json.JSONArray(argsJson == null ? "[]" : argsJson);
+            if (a.length() > MAX_ARGS) throw new org.json.JSONException("too many arguments");
             args = new String[a.length()];
             for (int i = 0; i < args.length; i++) {
                 if (!(a.get(i) instanceof String)) throw new org.json.JSONException("argument " + i + " is not text");
                 args[i] = a.getString(i);
+                if (args[i] == null || args[i].length() > MAX_ARG_CHARS) throw new org.json.JSONException("argument " + i + " is too long");
             }
         } catch (org.json.JSONException bad) { reply(id, "{\"ok\":1,\"exit\":2,\"code\":2,\"out\":\"\",\"err\":" + q("bad arguments: " + bad.getMessage()) + "}"); return; }
-        (live ? LIVE : RUN).execute(new Runnable() { public void run() { String r = opNow(ctx, op, args); if (!live && r.indexOf("\"ok\":1") > 0) lastState = 1; reply(id, r); } });
+        ExecutorService lane = live ? LIVE : RUN;
+        if (!BoundedCalls.start(lane, new Runnable() { public void run() { String r = opNow(ctx, op, args); if (!live && r.indexOf("\"ok\":1") > 0) lastState = 1; reply(id, r); } })) {
+            reply(id, "{\"ok\":0,\"err\":\"Core is busy; try again.\"}");
+        }
     }
 
     /* The confirm dialog: one at a time. Its token is made with the dialog and lives only here and in the Run button's
@@ -189,7 +211,13 @@ public class CoreAsync {
      */
     @JavascriptInterface
     public void confirmRun(final String id, final String title, final String command) {
+        if (id == null || id.length() == 0 || id.length() > MAX_ID_CHARS || !id.matches("[A-Za-z0-9_.-]+")) {
+            reply(id != null && id.length() <= MAX_ID_CHARS ? id : "", "{\"ok\":0,\"err\":\"invalid confirmation id\"}"); return;
+        }
         final String cmd = command == null ? "" : command;
+        if (cmd.length() > MAX_CONFIRM_CHARS || (title != null && title.length() > 160)) {
+            reply(id, "{\"ok\":0,\"err\":\"confirmation content is too large\"}"); return;
+        }
         if (cmd.trim().isEmpty()) { reply(id, "{\"ok\":0,\"err\":\"empty command\"}"); return; }
         final String token;
         synchronized (gate) {
@@ -197,13 +225,15 @@ public class CoreAsync {
             token = newToken();
             gateToken = token;
         }
-        web.post(new Runnable() { public void run() { show(id, title, cmd, token); } });
+        if (!web.post(new Runnable() { public void run() { show(id, title, cmd, token); } })) {
+            if (take(token)) reply(id, DECLINED);
+        }
     }
 
     private void show(final String id, String title, final String cmd, final String token) {
         Context ui = web.getContext();
         /* the WebView is made with its Activity (MainActivity: new WebView(this)); a dialog needs that window */
-        if (!(ui instanceof Activity) || ((Activity) ui).isFinishing()) { if (take(token)) reply(id, DECLINED); return; }
+        if (!(ui instanceof Activity) || ((Activity) ui).isFinishing() || ((Activity) ui).isDestroyed()) { if (take(token)) reply(id, DECLINED); return; }
         float dp = ui.getResources().getDisplayMetrics().density;
         TextView body = new TextView(ui);
         body.setText(cmd);
@@ -220,7 +250,9 @@ public class CoreAsync {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton("Run", (d, w) -> {
                     if (!take(token)) return;
-                    RUN.execute(new Runnable() { public void run() { String r = confirmedNow(ctx, cmd); if (r.indexOf("\"ok\":1") > 0) lastState = 1; reply(id, r); } });
+                    if (!BoundedCalls.start(RUN, new Runnable() { public void run() { String r = confirmedNow(ctx, cmd); if (r.indexOf("\"ok\":1") > 0) lastState = 1; reply(id, r); } })) {
+                        reply(id, "{\"ok\":0,\"err\":\"Core is busy; try again.\"}");
+                    }
                 })
                 /* Run takes the token first (Android calls the button, then dismisses), so this answers only Cancel and Back */
                 .setOnDismissListener(d -> { if (take(token)) reply(id, DECLINED); })

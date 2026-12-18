@@ -47,10 +47,12 @@ public final class LibApi {
             {
                 final FixLibrary l = lib(app);
                 if ("lib.put".equals(method)) {
-                    String no = MindApi.writeGate(method, caller, v == null ? 0 : v.length());
-                    /* a put reads and then changes: the fix library's writer held; it also teaches the Mind (lower in the lock order) */
-                    ans = no != null ? no("Survival Mode: " + no + "; keep it and send it again")
-                        : AndroidDb.get(app, Split.FIXES).write(() -> l.put(v, caller, MindApi.storageCritical(), in -> MindApi.mind(app).put(in, "core")));
+                    /* The gate is rechecked while the fixes writer is held; payload size is UTF-8 bytes. */
+                    ans = AndroidDb.get(app, Split.FIXES).write(() -> {
+                        String blocked = MindApi.writeGate(method, caller, MindApi.utf8Length(v));
+                        return blocked != null ? no("Survival Mode: " + blocked + "; keep it and send it again")
+                            : l.put(v, caller, MindApi.storageCritical(), in -> MindApi.mind(app).put(in, "core"));
+                    });
                 } else if ("lib.search".equals(method)) ans = l.search(a);
                 else if ("lib.get".equals(method)) ans = l.get(a.get("id") instanceof String ? (String) a.get("id") : k);
                 else if ("lib.stats".equals(method)) ans = l.stats();

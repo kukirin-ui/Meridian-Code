@@ -79,8 +79,16 @@ for COMMAND in "$@"; do
     echo "----------------------------------------------------------------"
   } >> "$REPORT"
   : > "$TMP_OUTPUT"
-  if (cd "$ROOT" && bash -c "$COMMAND") > "$TMP_OUTPUT" 2>&1; then RC=0; else RC=$?; TEST_FAILED=1; fi
+  echo ">>> START COMMAND $COMMAND_NO: $COMMAND"
+  # Stream output to the terminal while retaining an exact copy in the report.
+  if (cd "$ROOT" && bash -c "$COMMAND") 2>&1 | tee "$TMP_OUTPUT"; then
+    RC=0
+  else
+    RC=$?
+    TEST_FAILED=1
+  fi
   cat "$TMP_OUTPUT" >> "$REPORT"
+  echo "<<< END COMMAND $COMMAND_NO (exit $RC)"
   echo "Exit code: $RC" >> "$REPORT"
   echo "Finished UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$REPORT"
   echo >> "$REPORT"

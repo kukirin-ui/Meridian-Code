@@ -39,3 +39,8 @@ Moved unchanged from Clean-Meridian's Core elevation module (apps/core/android/e
 - `ElevationService.enforce()` first checks the family signature permission, then resolves the Binder UID through `CallerIdentity.requireUniquePackage`.
 - A UID with no package, a blank package entry, or multiple packages is rejected. This avoids treating the order of `getPackagesForUid()` as a security boundary for operations such as `vm.grant`.
 - JVM regression coverage: `CallerIdentityTest`.
+
+
+## Caller authority
+
+The raw Binder methods (runCommand, forceStop, dumpsys, setGameMode, settingsPut, setPriority) are Core-UID-only. Family apps use the typed `runOp` surface with per-operation caller policy, or `runConfirmed` through CoreAsync's native one-shot confirmation dialog. Sysfs controls and VM cache dropping are limited to Core, Gaming and Parallel. The script catalog is caller-scoped: tuning to Gaming/Parallel, isolate/recording/game/display to Gaming, and doctor/app-stop/package-install/log collection to Parallel.

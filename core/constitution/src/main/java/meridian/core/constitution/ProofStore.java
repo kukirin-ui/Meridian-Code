@@ -36,7 +36,7 @@ public final class ProofStore {
         Map<String, Object> p = in.get("proof") instanceof Map ? (Map<String, Object>) in.get("proof") : new LinkedHashMap<>();
         List<String> miss = Proof.missing(p);
         Constitution.Verdict v = c.permit(suspended, action, p);
-        String decision = v.permitted() ? "permitted" : miss.isEmpty() ? "refused" : "proposal";
+        String decision = v.permitted() ? "permitted" : "C4".equals(v.rule) && !miss.isEmpty() ? "proposal" : "refused";
         String id = "p-" + clip(ids.get(), 18);
         db.exec("INSERT INTO proof (id, at, actor, action, json, missing, decision, env) VALUES (?,?,?,?,?,?,?,?)", id, now.getAsLong(), caller, action, Json.json(p), String.join(",", miss), decision, env);
         Map<String, Object> r = new LinkedHashMap<>();

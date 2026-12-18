@@ -3,8 +3,10 @@ package com.meridian.shell;
 import android.app.Activity;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import com.meridian.port.Net;
 import meridian.agent.turn.AgentBridge;
 import meridian.cloud.platforms.OpenRouterModels;
+import meridian.cloud.complete.OnlinePolicy;
 import meridian.core.secrets.Secrets;
 import meridian.engine.modelstore.HfBridge;
 import meridian.fetch.page.PageReader;
@@ -78,7 +80,18 @@ public final class Deck implements AutoCloseable {
     @JavascriptInterface public boolean hasProviderKey(String p) { return keys != null && keys.hasProviderKeyFor(p); }
     @JavascriptInterface public String saveApiKey(String k) { return keys == null ? "fail" : keys.saveApiKey(k); }
     @JavascriptInterface public String saveProviderKey(String p, String k) { return keys == null ? "fail" : keys.saveProviderKey(p, k); }
-    @JavascriptInterface public String openRouterModels() { return keys == null || !keys.hasApiKey() ? "{\"ok\":false,\"error\":\"no-key\"}" : OpenRouterModels.fetch(keys.apiKey()); }
+    @JavascriptInterface public String openRouterModels() {
+        if (keys == null || !keys.hasApiKey()) return "{\"ok\":false,\"error\":\"no-key\"}";
+        if (OnlinePolicy.ONLINE_OFF) {
+            try { return new JSONObject().put("ok", false).put("error", "online-off").put("message", OnlinePolicy.OFF_WHY).toString(); }
+            catch (Exception ignored) { return "{\\"ok\\":false,\\"error\\":\\"online-off\\"}"; }
+        }
+        try { Net.check(act, "https://openrouter.ai/api/v1/models"); return OpenRouterModels.fetch(keys.apiKey()); }
+        catch (Exception blocked) {
+            try { return new JSONObject().put("ok", false).put("error", "offline").put("message", String.valueOf(blocked.getMessage())).toString(); }
+            catch (Exception ignored) { return "{\"ok\":false,\"error\":\"offline\"}"; }
+        }
+    }
 
     /* fetch/fetch-page: asynchronous calls are cancellable from Chat Stop and Activity teardown. */
     private void deliverFetchResult(String id, String payload, FetchCancellation token) {
@@ -98,8 +111,12 @@ public final class Deck implements AutoCloseable {
         try {
             fetchExecutor.execute(() -> {
                 String result;
-                try { result = "page".equals(kind) ? PageReader.read(url, token) : WebGet.get(url, header, value, allowedOrigin, token); }
-                catch (RuntimeException e) { result = "page".equals(kind) ? PageReader.CANNOT : "ERR fetch failed"; }
+                try {
+                    Net.check(act, url);
+                    result = "page".equals(kind) ? PageReader.read(url, token) : WebGet.get(url, header, value, allowedOrigin, token);
+                } catch (java.io.IOException blocked) {
+                    result = "ERR " + String.valueOf(blocked.getMessage());
+                } catch (RuntimeException e) { result = "page".equals(kind) ? PageReader.CANNOT : "ERR fetch failed"; }
                 finally { fetches.remove(id, token); }
                 deliverFetchResult(id, result, token);
             });
@@ -115,8 +132,14 @@ public final class Deck implements AutoCloseable {
     @Override public void close() { if (!closed.compareAndSet(false, true)) return; cancelFetches(); fetchExecutor.shutdownNow(); }
 
     /* fetch/fetch-page */
-    @JavascriptInterface public String webGet(String url, String header, String value) { return WebGet.get(url, header, value); }
-    @JavascriptInterface public String meshReadPage(String url) { return PageReader.read(url); }
+    @JavascriptInterface public String webGet(String url, String header, String value) {
+        try { Net.check(act, url); return WebGet.get(url, header, value); }
+        catch (java.io.IOException blocked) { return "ERR " + String.valueOf(blocked.getMessage()); }
+    }
+    @JavascriptInterface public String meshReadPage(String url) {
+        try { Net.check(act, url); return PageReader.read(url); }
+        catch (java.io.IOException blocked) { return "ERR " + String.valueOf(blocked.getMessage()); }
+    }
 
     /* engine/model-store */
     @JavascriptInterface public void hfSearch(String q, boolean vpnOnly) { hf.search(q, vpnOnly); }

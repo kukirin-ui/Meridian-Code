@@ -68,6 +68,8 @@ ok(/MAX_PDF_BYTES = 100L \* 1024 \* 1024/.test(net) && /long room = MAX_PDF_BYTE
 ok(/getCharSequenceExtra\(Intent\.EXTRA_TEXT\)/.test(phone), "text share accepts CharSequence payloads");
 ok(/a\.runOnUiThread\(\(\) -> \{[\s\S]*a\.requestPermissions/.test(bridge) &&
    /permissionPending/.test(bridge), "Termux permission prompts are serialized and dispatched on the UI thread");
+ok(bridge.includes("Net.check(a, url)"),
+  "DownloadManager model downloads obey the shared app, family and hard-offline network gate");
 ok(/source\.getScheme\(\)/.test(bridge) && /source\.getUserInfo\(\)/.test(bridge) &&
    /huggingface\.co/.test(bridge), "model downloads are HTTPS-only and restricted to the catalog host");
 ok(/s\.bridge\.onPerm\(act, request, grants\)/.test(shell),

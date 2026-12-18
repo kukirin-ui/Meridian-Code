@@ -125,7 +125,7 @@ assert(termuxDone.includes('WorkService.put(c, app, id, ran ? "done" : "error"')
 
 const elevationService = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/ElevationService.java"), "utf8");
 assert(elevationService.includes('checkCallingOrSelfPermission("com.meridian.permission.ELEVATION")'), "Elevation Binder calls must enforce the signature permission");
-assert(elevationService.includes("Binder.getCallingUid() != android.os.Process.myUid()"), "raw runCommand must be restricted to Core's own UID");
+assert(elevationService.includes("ElevationPolicy.coreOnly(Binder.getCallingUid(), android.os.Process.myUid())") && elevationService.includes("runCommand is only for Meridian Core itself"), "raw runCommand must be restricted to Core's own UID by the shared elevation policy");
 assert(elevationService.includes("runOp(") && elevationService.includes("runConfirmed("), "family clients must use typed or explicitly confirmed operations");
 const elevation = fs.readFileSync(path.resolve(__dirname, "../../../phone/elevation/src/android/java/com/meridian/core/elevation/Elevation.java"), "utf8");
 assert(elevation.includes("new PairingSession(app, manager)") && /\w+\.pairWithCode\(code, 30_000L/.test(elevation), "Elevation must delegate wireless pairing to the existing session");
@@ -156,6 +156,46 @@ const nativeRoutes = new Set([...source.matchAll(/case\s+"([^"]+)"\s*:/g)].map((
 for (const method of [...directCalls, ...directStarts]) assert(nativeRoutes.has(method), "Core page method has no native route: " + method);
 const longRoutes = section("    static boolean isLong(String m)", "    private final class Bridge");
 assert(longRoutes.includes('"net.probe".equals(m)'), "network probe must use the asynchronous worker bridge");
+
+/* Hard offline is a real Android VPN lifecycle, never a persisted preference pretending to be enforcement. */
+const vpnActivity = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/CoreActivity.java"), "utf8");
+const vpnApp = fs.readFileSync(path.resolve(__dirname, "../src/android/java/com/meridian/core/CoreApp.java"), "utf8");
+const vpnSettings = fs.readFileSync(path.resolve(__dirname, "../../../core/settings/src/android/java/com/meridian/core/settings/SettingsApi.java"), "utf8");
+const vpnPage = fs.readFileSync(path.resolve(__dirname, "../web/core-page.js"), "utf8");
+const vpnService = fs.readFileSync(path.resolve(__dirname, "../../../phone/net-switch/src/android/java/com/meridian/core/vpn/CoreVpn.java"), "utf8");
+const vpnManifest = fs.readFileSync(path.resolve(__dirname, "../src/android/AndroidManifest.xml"), "utf8");
+assert(vpnActivity.includes('case "net.hard.state"') && vpnActivity.includes('case "net.hard.enable"') && vpnActivity.includes('case "net.hard.disable"'),
+  "Core exposes hard-offline state, enable and disable routes");
+assert(vpnActivity.includes("VpnService.prepare(this)") && vpnActivity.includes("startActivityForResult(consent, REQUEST_HARD_VPN)"),
+  "enabling hard offline must obtain Android VPN consent before starting the service");
+assert(vpnActivity.includes("onActivityResult(int requestCode, int resultCode, Intent data)") && vpnActivity.includes("resultCode == RESULT_OK"),
+  "only Android's granted consent result may start the VPN");
+assert(vpnActivity.includes("CoreVpn.start(getApplicationContext())") && vpnActivity.includes("CoreVpn.stop(c)"),
+  "Core owns the VPN service start and stop calls");
+assert(vpnService.includes("VpnService.prepare(this) != null") && vpnService.indexOf("VpnService.prepare(this) != null") < vpnService.indexOf("if (tun == null) open()"),
+  "the VPN service itself refuses to establish a tunnel without Android consent");
+assert(vpnService.includes('b.addAddress("fd15:215::1", 128);') && vpnService.includes('b.addRoute("::", 0);')
+  && vpnService.indexOf('b.addRoute("::", 0);') < vpnService.indexOf("tun = b.establish()"),
+  "IPv6 address and default route must be installed before establishing the hard-offline tunnel");
+assert(!vpnService.includes("an address was not added to the tunnel") && !vpnService.includes("a private range was not excluded"),
+  "IPv6 routing and Android 13+ local exclusions must fail the tunnel rather than silently establish a degraded route set");
+assert(vpnService.includes("promoteToForeground()") && vpnService.includes("startForeground(NOTIFICATION, notification")
+  && vpnService.includes("setOngoing(true)") && vpnService.includes("stopForeground(true)"),
+  "the VPN service remains a foreground service with an ongoing notification and removes it on stop/revoke");
+assert(vpnManifest.includes("android:foregroundServiceType=\"systemExempted\"")
+  && vpnManifest.includes("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"),
+  "the VPN foreground service declares the Android 14 system-exempted type and permission");
+assert(vpnManifest.includes('android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false"'),
+  "the manually consented hard-offline service opts out of unsupported system always-on mode");
+assert(vpnApp.includes("CoreVpn.onChange(on -> SettingsApi.setHardOffline(app, on))"),
+  "Core records the VPN service's observed state, not the requested preference");
+assert(vpnSettings.includes("observed Android VPN service state") && vpnSettings.includes("containsKey(\"hard\")")
+  && vpnSettings.includes("hard offline is controlled by Core's Android VPN consent and service lifecycle"),
+  "the shared settings API refuses direct writes to the hard-offline bit");
+assert(vpnPage.includes('data-hard-enable="1"') && vpnPage.includes('data-hard-disable="1"')
+  && vpnPage.includes("This replaces any other active Android VPN"),
+  "Core's Network panel exposes explicit enable/disable controls and warns that Android allows one VPN");
+
 for (const method of directStarts) assert(longRoutes.includes('"' + method + '"'), "Core page start target is not classified long-running: " + method);
 /* Guard the actual checked-in page inventory; every literal method above is also verified against a native route. */
 assert(directCalls.size >= 24 && directStarts.size >= 26, "Core bridge inventory must include the complete literal page call/start surface");

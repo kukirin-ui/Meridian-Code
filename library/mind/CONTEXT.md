@@ -45,3 +45,8 @@ old `meridian-mind.db` (Split.copy: schema, rows with rowids, indexes, a count p
 `meridian-mind.db.pre-split`; if anything fails, Core stays on the old file with one pool, and Core's Survival page says
 so with the waits (`databases`, `knowledgeWaits`). A page's search or draw (`MeridianData.mind` query, rank) waits at
 most 1.5 s; writes are never cut short.
+
+
+## Survival write gate
+
+MindApi gates only methods registered as writes. Database-writing methods are registered with their owning Split database; non-database mutations use `addWrite`. Read-only calls (query, stats, card lists, trust reads and Reasoner solve) remain available during RECOVERY and STORAGE_CRITICAL. The Reasoner learn operation is conditionally gated inside its handler; it must not cause solve requests to be blocked.

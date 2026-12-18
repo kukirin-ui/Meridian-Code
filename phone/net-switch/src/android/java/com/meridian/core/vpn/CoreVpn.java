@@ -1,9 +1,14 @@
 package com.meridian.core.vpn;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.net.VpnService;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 
 import java.io.FileInputStream;
@@ -12,6 +17,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import meridian.bus.ports.Ports;
+import meridian.phone.net.VpnRoutePolicy;
 
 /**
  * Hard offline. Android's own VPN, with no server behind it: the internet traffic of the family apps and Termux is routed
@@ -26,6 +32,8 @@ import meridian.bus.ports.Ports;
  */
 public class CoreVpn extends VpnService {
     static final String STOP = "com.meridian.core.VPN_STOP";
+    private static final String CHANNEL = "meridian-hard-offline";
+    private static final int NOTIFICATION = 21501;
     private static volatile ParcelFileDescriptor tun;
     private static volatile Consumer<Boolean> changed = on -> { };
 
@@ -46,9 +54,43 @@ public class CoreVpn extends VpnService {
     public static void stop(Context c) { c.startService(new Intent(c, CoreVpn.class).setAction(STOP)); }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && STOP.equals(intent.getAction())) { close(); record(false); stopSelf(); return START_NOT_STICKY; }
+        if (intent != null && STOP.equals(intent.getAction())) {
+            close(); record(false); stopForeground(true); stopSelf(); return START_NOT_STICKY;
+        }
+        /* The Activity owns consent, but the service independently refuses every start without it. */
+        if (VpnService.prepare(this) != null) {
+            close(); record(false); stopForeground(true); stopSelf(); return START_NOT_STICKY;
+        }
+        try { promoteToForeground(); }
+        catch (Throwable failure) {
+            android.util.Log.e("phone.net-switch", "VPN foreground promotion failed; refusing to run without its required notification", failure);
+            close(); record(false); stopSelf(); return START_NOT_STICKY;
+        }
         if (tun == null) open();
-        return START_STICKY;
+        return tun == null ? START_NOT_STICKY : START_STICKY;
+    }
+
+    private void promoteToForeground() {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (manager == null) throw new IllegalStateException("notification manager is unavailable");
+            NotificationChannel channel = new NotificationChannel(CHANNEL, "Meridian hard offline", NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("Shows when Meridian's family and Termux internet traffic is blocked.");
+            manager.createNotificationChannel(channel);
+        }
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        Notification notification = builder.setSmallIcon(com.meridian.core.R.drawable.ic_stat_meridian)
+            .setContentTitle("Meridian hard offline")
+            .setContentText("Internet traffic for Meridian apps and Termux is blocked.")
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .build();
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
+        } else {
+            startForeground(NOTIFICATION, notification);
+        }
     }
 
     private void open() {
@@ -57,10 +99,17 @@ public class CoreVpn extends VpnService {
             b.setSession("Meridian hard offline");
             b.addAddress("10.215.0.1", 32);
             b.addRoute("0.0.0.0", 0);
-            try { b.addAddress("fd15:215::1", 128); b.addRoute("::", 0); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "an address was not added to the tunnel", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                for (String[] r : new String[][] { { "10.0.0.0", "8" }, { "172.16.0.0", "12" }, { "192.168.0.0", "16" }, { "169.254.0.0", "16" } }) {
-                    try { b.excludeRoute(new android.net.IpPrefix(java.net.InetAddress.getByName(r[0]), Integer.parseInt(r[1]))); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "a private range was not excluded", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ }
+            /* Both address families are mandatory: a partial IPv4-only tunnel could let IPv6 internet traffic bypass hard offline. */
+            b.addAddress("fd15:215::1", 128);
+            b.addRoute("::", 0);
+            if (Build.VERSION.SDK_INT >= 33) {
+                /* A failed local exclusion would blackhole local-device traffic; do not establish a degraded tunnel. */
+                for (String[] r : VpnRoutePolicy.localRanges()) {
+                    try {
+                        b.excludeRoute(new android.net.IpPrefix(java.net.InetAddress.getByName(r[0]), Integer.parseInt(r[1])));
+                    } catch (Throwable failure) {
+                        throw new IllegalStateException("could not preserve local route " + r[0] + "/" + r[1], failure);
+                    }
                 }
             }
             /* Core is always installed, so the list is never empty: an empty list would route every app on the phone */
@@ -77,7 +126,10 @@ public class CoreVpn extends VpnService {
             }, "meridian-offline");
             drain.setDaemon(true);
             drain.start();
-        } catch (Throwable t) { close(); record(false); stopSelf(); }
+        } catch (Throwable t) {
+            android.util.Log.e("phone.net-switch", "hard-offline tunnel was not established; refusing partial routing", t);
+            close(); record(false); stopSelf();
+        }
     }
 
     private static void close() {
@@ -88,8 +140,8 @@ public class CoreVpn extends VpnService {
     private static void record(boolean on) { try { changed.accept(on); } catch (Throwable ignored) { android.util.Log.w("phone.net-switch", "the listener was not told", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } }
 
     /** another VPN took over, or the owner ended it in Android's settings */
-    @Override public void onRevoke() { close(); record(false); stopSelf(); }
-    @Override public void onDestroy() { if (tun != null) { close(); record(false); } super.onDestroy(); }
+    @Override public void onRevoke() { close(); record(false); stopForeground(true); stopSelf(); }
+    @Override public void onDestroy() { if (tun != null) { close(); record(false); } stopForeground(true); super.onDestroy(); }
 
     /**
      * The owner's proof: one real TCP connection to the internet (1.1.1.1:443, 3 s), not through any Meridian gate.

@@ -353,7 +353,7 @@ function poll(lines) {
     + "chats = []; view = { name: 'room', id: '' }; draft = 'What is the copper price today?'; busy = false; pendingAtt = []; userStop = false;"
     + "window.__sent = null; sendMessage().then(function () { var c = chats[0]; __sent = { asks: __asks, searched: __searched, text: c && c.messages.filter(function (m) { return m.role === 'assistant'; }).map(function (m) { return m.content; }).join('\\n') }; }, function (e) { __sent = { err: String(e && e.message) }; });");
   for (let i = 0; i < 30; i++) await turn();
-  ok(a.run("__sent && __sent.asks") === 1 && a.run("__sent.searched") === 1 && a.run("__sent.text") === "Stopped by you.",
+  ok(a.run("__sent && __sent.asks") === 0 && a.run("__sent.searched") === 1 && a.run("__sent.text") === "Stopped by you.",
     "Stop during the web search does not ask the model again", a.run("JSON.stringify(__sent)"));
 
   a.run("window.__asks = 0; window.__loads = 0; X.choice = 'local'; X.mesh.on = true; X.mesh.lock = ''; X.web = 'off'; X.me = false;"

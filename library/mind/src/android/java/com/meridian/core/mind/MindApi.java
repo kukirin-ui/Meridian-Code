@@ -3,6 +3,7 @@ package com.meridian.core.mind;
 import android.content.Context;
 import android.os.Bundle;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,14 +46,19 @@ public final class MindApi {
     }
 
     private static final Map<String, Method> METHODS = new LinkedHashMap<>();
+    private static final java.util.Set<String> WRITE_METHODS = new java.util.HashSet<>();
     private static volatile Gate gate;
     private static Mind mind;
 
-    public static synchronized void add(String method, Method m) { METHODS.put(method, m); }
+    /** Register a read-only method. It is not blocked by Survival Mode. */
+    public static synchronized void add(String method, Method m) { METHODS.put(method, m); WRITES.remove(method); WRITE_METHODS.remove(method); }
+    /** Register a non-database write (for example shared preferences); Survival still gates it. */
+    public static synchronized void addWrite(String method, Method m) { METHODS.put(method, m); WRITES.remove(method); WRITE_METHODS.add(method); }
     /** a method that reads and then changes: it runs with that database's writer held (the lowest of the databases it
      *  writes, in Split's lock order), so two calls never interleave; every other method reads on the readers, unblocked */
-    public static synchronized void add(String method, String writes, Method m) { Split.rank(writes); METHODS.put(method, m); WRITES.put(method, writes); }
+    public static synchronized void add(String method, String writes, Method m) { Split.rank(writes); METHODS.put(method, m); WRITES.put(method, writes); WRITE_METHODS.add(method); }
     private static final Map<String, String> WRITES = new LinkedHashMap<>();
+    static synchronized boolean writeRequired(String method) { return WRITE_METHODS.contains(method); }
 
     /** another store's part of mind.query (the fix library's fixes and lessons, the learned cards): hits shaped like the
      *  Mind's {id, kind, title, text, trust, url?, score, why}; kinds null means every kind */
@@ -79,6 +85,7 @@ public final class MindApi {
     public static void gate(Gate g) { gate = g; }
     /** may an app's write go in now: null yes, else why not (Core's own writes always) */
     public static String writeGate(String method, String caller, int bytes) { Gate g = gate; return g == null || "core".equals(caller) ? null : g.write(method, caller, bytes); }
+    public static int utf8Length(String text) { return text == null ? 0 : text.getBytes(StandardCharsets.UTF_8).length; }
     public static boolean storageCritical() { Gate g = gate; return g != null && g.storageCritical(); }
 
     private static String env;
@@ -120,12 +127,25 @@ public final class MindApi {
             String raw = x == null || x.getString("v") == null ? "{}" : x.getString("v");
             Object in = Json.parse(raw);
             if (!(in instanceof Map)) throw new IllegalArgumentException("the input is a JSON object");
-            String no = writeGate(method, caller, raw.length());
-            if (no != null) throw new IllegalStateException(no);
-            Method m; String writes; synchronized (MindApi.class) { m = METHODS.get(method); writes = WRITES.get(method); }
+            Method m; String writes; boolean isWrite;
+            synchronized (MindApi.class) { m = METHODS.get(method); writes = WRITES.get(method); isWrite = writeRequired(method); }
             if (m == null) throw new IllegalArgumentException("unknown Mind method " + method);
             final Map<String, Object> input = (Map<String, Object>) in; final Method mm = m;
-            r = writes == null ? m.call(ctx, input, caller) : AndroidDb.get(ctx, writes).write(() -> mm.call(ctx, input, caller));
+            if (writes == null) {
+                if (isWrite) {
+                    String no = writeGate(method, caller, utf8Length(raw));
+                    if (no != null) throw new IllegalStateException(no);
+                }
+                r = mm.call(ctx, input, caller);
+            } else {
+                r = AndroidDb.get(ctx, writes).write(() -> {
+                    if (isWrite) {
+                        String no = writeGate(method, caller, utf8Length(raw));
+                        if (no != null) throw new IllegalStateException(no);
+                    }
+                    return mm.call(ctx, input, caller);
+                });
+            }
         } catch (Throwable e) {
             r = new LinkedHashMap<>(); r.put("ok", false); r.put("why", e.getMessage() == null ? e.toString() : e.getMessage());
         }

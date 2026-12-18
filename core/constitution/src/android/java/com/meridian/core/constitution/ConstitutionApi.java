@@ -74,7 +74,7 @@ public final class ConstitutionApi {
             else MindApi.recorder().record("proof.permit", who, action, "permitted", r.get("id") + ": " + intent);
             return r;
         });
-        MindApi.add("mind.verify", Split.KNOWLEDGE, (ctx, in, who) -> {
+        MindApi.add("mind.verify", Split.LEDGER, (ctx, in, who) -> {
             Map<String, Object> r = proofs(app).verify(who, in);
             boolean ok = Boolean.TRUE.equals(r.get("verified"));
             String action = String.valueOf(r.remove("action")), result = String.valueOf(r.remove("result"));

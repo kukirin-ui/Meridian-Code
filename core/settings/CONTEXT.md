@@ -18,3 +18,6 @@ The shared family settings model. Core stores the canonical record and publishes
 `SettingsApi` stores and publishes the shared settings, accepts validated changes and records changes through the Core recorder. `FamilyPrefs` and `FamilyPrefsProvider` implement the small family preference provider contract.
 
 Run `gradle :core:settings:test`.
+
+
+The `net.hard` field records the observed CoreVpn service state. `SettingsApi.setHardOffline` is the internal publisher used by the VPN lifecycle callback; the public `mind.suite` route rejects direct `net.hard` writes so a preference cannot masquerade as an established tunnel.

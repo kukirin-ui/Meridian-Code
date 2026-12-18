@@ -13,6 +13,8 @@
    Checked by: WorkRecordTest (aRefusedRecordSaysWhy).
 2. A streamed job is read only from the connection that sends its own token; its pid, output and exit code come back.  
    Checked by: TermuxStreamTest.
+2a. A streamed Termux job remembers cancellation even when the request races ahead of the PID event; a request received before launch prevents the script from starting, and a late PID is terminated. Terminal cleanup removes cancellation state so reused IDs do not inherit it.  
+   Checked by: TermuxCancellationTest and WorkService station checks.
 3. Core opens only family apps, with safe values, and closes only an app it opened that is not on screen.  
    Checked by: WakeCmdTest.
 4. The sender of a job is the app Android names on its "who" PendingIntent, not what the job says.  

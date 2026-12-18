@@ -26,12 +26,36 @@ public final class SettingsApi {
     /** Core's own request to url: loopback always, the internet only while the owner allows it */
     public static boolean netAllowed(Context c, String url) { return Suite.netAllowed(state(c), url); }
 
+    /** Persist only the VPN service's observed state; a UI preference is never proof that the tunnel is active. */
+    public static synchronized void setHardOffline(Context context, boolean running) {
+        Context app = context.getApplicationContext();
+        Suite.State s = state(app);
+        if (s.netHard == running) return;
+        s.netHard = running;
+        s.at = System.currentTimeMillis();
+        String json = Suite.json(s);
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("v", json).apply();
+        FamilyDataProvider.publish(app, "prm.suite", json);
+        try {
+            MindApi.recorder().record("suite.set", "core", "suite", "internet hard " + (running ? "on" : "off"),
+                "observed Android VPN service state");
+        } catch (Throwable failure) {
+            android.util.Log.w("core.settings", "the VPN state changed but its ledger record could not be written", failure);
+        }
+    }
+
     public static void install(final Context app) {
         FamilyDataProvider.publish(app, "prm.suite", Suite.json(state(app)));
-        MindApi.add("mind.suite", (c, in, who) -> {
+        MindApi.addWrite("mind.suite", (c, in, who) -> {
+            synchronized (SettingsApi.class) {
+            String blocked = MindApi.writeGate("mind.suite", who, MindApi.utf8Length(Json.json(in)));
+            if (blocked != null) throw new IllegalStateException(blocked);
             Suite.State s = state(app);
             if (in.get("set") instanceof Map) {
                 @SuppressWarnings("unchecked") Map<String, Object> set = (Map<String, Object>) in.get("set");
+                if (set.get("net") instanceof Map && ((Map<String, Object>) set.get("net")).containsKey("hard")) {
+                    throw new IllegalArgumentException("hard offline is controlled by Core's Android VPN consent and service lifecycle");
+                }
                 List<String> what = new ArrayList<>(), errs = Suite.change(s, set, who, what);
                 if (!errs.isEmpty()) throw new IllegalArgumentException(String.join("; ", errs));
                 if (!what.isEmpty()) {
@@ -45,6 +69,7 @@ public final class SettingsApi {
             @SuppressWarnings("unchecked") Map<String, Object> out = (Map<String, Object>) Json.parse(Suite.json(s));
             out.put("ok", true);
             return out;
+            }
         });
     }
 }

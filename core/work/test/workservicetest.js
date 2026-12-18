@@ -32,6 +32,20 @@ ok(watch.includes("private volatile boolean on, guarded, modelsMoved, pendingRes
   "watcher recovery state is declared and visible across Core threads");
 ok(watch.includes('.put("pendingRestore", pendingRestore)'),
   "tlm.watch publishes explicit pending-restore ownership to Gaming and Core consumers");
+ok(/TermuxCancellation\.begin\(app \+ ":" \+ id\)/.test(src) && /TermuxCancellation\.finish\(key\)/.test(src),
+  "every WorkService job opens and closes an explicit cancellation lifecycle");
+ok(/TermuxCancellation\.cancel\(key\)/.test(src),
+  "a cancel request is recorded even before Termux has published its process id");
+ok(/WorkService\.cancellationRequested\(key\)/.test(termux) && /if \(WorkService\.cancellationRequested\(key\)\) cancel\(c, key\)/.test(termux),
+  "a late Termux PID is immediately terminated when cancellation arrived before its PID event");
+ok(/out\.cancelled = key != null && \(WorkService\.cancellationRequested\(key\)/.test(termux),
+  "the streamed result retains cancellation state even when no PID was received");
+ok(/r\.cancelled \? "cancelled" : r\.err\.length\(\) > 0 \? "error" : "done"/.test(src),
+  "a cancelled stream reports cancelled instead of a connection-timeout error");
+ok(/if \(key != null && WorkService\.cancellationRequested\(key\)\) \{ out\.cancelled = true; return out; \}/.test(termux),
+  "a cancellation queued before the worker starts prevents Termux from launching the script");
+ok(/if \(key != null && WorkService\.cancellationRequested\(key\)\) \{\s*out\.cancelled = true;\s*ss\.close\(\);\s*return out;/.test(termux),
+  "a cancellation received after channel setup but before RUN_COMMAND also prevents launch");
 const appliedAt = watch.indexOf('"Profile applied: "');
 const activeStateAt = watch.lastIndexOf("state(on, p, false);", appliedAt);
 ok(appliedAt >= 0 && activeStateAt >= 0,
