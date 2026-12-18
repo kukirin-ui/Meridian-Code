@@ -262,12 +262,14 @@
     if (!playbooksStatePending && Date.now() - playbooksStateAt > 30000) requestPlaybooksState();
     return playbooksState;
   }
+  var auroraStateAgain = false;   /* an action came while a request was out: ask again when it lands */
   function requestAuroraState() {
     if (auroraStatePending) return;
     auroraStatePending = true;
     start("aurora.state", {}, function (r) {
       auroraStatePending = false;
       auroraStateAt = Date.now();
+      if (auroraStateAgain) { auroraStateAgain = false; auroraStateAt = 0; W.setTimeout(requestAuroraState, 0); }
       if (r && r.ok !== false && (r.enabled != null || r.models || r.voice)) { auroraState = r; auroraStateError = ""; }
       else { auroraStateError = (r && r.why) || "Core did not return Aurora's state"; }
       if (panel === "aurora" || (panel === "main" && mode === "ez")) draw();
@@ -612,9 +614,10 @@
     /* Aurora actions change authoritative state. Invalidate the cached snapshot and repaint from Core's async state route;
        otherwise the controls report success while the page continues showing the previous listening/power state. */
     if (result && result.ok && ["power", "start", "stop", "wake", "bargein", "learning", "download", "approve"].indexOf(op) >= 0) {
-      auroraState = null;
+      /* the last snapshot stays on screen until the new one arrives: emptying it first drew a short page for a moment,
+         which blinked and threw the scroll back to the top (the Voice tab's Download) */
       auroraStateAt = 0;
-      requestAuroraState();
+      if (auroraStatePending) auroraStateAgain = true; else requestAuroraState();
     }
     return result;
   }
@@ -1071,6 +1074,7 @@
     if (moving()) { if (!drawWait && typeof W.setTimeout === "function") drawWait = W.setTimeout(function () { drawWait = 0; draw(); }, 150); return; }
     drawNow();
   }
+  var scrollWanted = 0;
   function drawNow() {
     var root = W.document && W.document.getElementById ? W.document.getElementById("page") : null;
     if (!root || !W.MeridianTW) return;
@@ -1078,10 +1082,13 @@
        (Boot's ports report every few seconds) threw the page back to the top, so it could not be scrolled */
     var oldMain = root.querySelector ? root.querySelector(".u-main") : null, oldTabs = root.querySelector ? root.querySelector(".u-tabs") : null;
     var keep = drawnPanel === mode + ":" + panel, y = keep && oldMain ? oldMain.scrollTop : 0, x = oldTabs ? oldTabs.scrollLeft : 0;
+    /* a panel that was shorter for one draw (its data on the way) could not hold the place: the next draw goes back to it */
+    if (keep && scrollWanted > y) y = scrollWanted;
     root.innerHTML = frame(body());
     drawnPanel = mode + ":" + panel;
     var newMain = root.querySelector ? root.querySelector(".u-main") : null, newTabs = root.querySelector ? root.querySelector(".u-tabs") : null;
     if (newMain && y) newMain.scrollTop = y;
+    scrollWanted = newMain && y && newMain.scrollTop < y - 1 ? y : 0;
     if (newTabs && x) newTabs.scrollLeft = x;
     paint();
     if (panel === "theme" && W.CoreThemeStudio) W.CoreThemeStudio.paint(root, studio);
