@@ -341,6 +341,17 @@ public class CoreActivity extends Activity {
                     runOnUiThread(() -> { try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, open).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { android.util.Log.w("front.core", "the screen did not open", ignored); /* Log.w records the failure instead of dropping it. https://developer.android.com/reference/android/util/Log#w(java.lang.String,%20java.lang.String,%20java.lang.Throwable) */ } });
                     return new JSONObject().put("ok", true).put("note", "opened Hugging Face").toString();
                 }
+                case "mode.state":
+                case "mode.list":
+                case "mode.apply":
+                case "mode.restore": {
+                    String op = method;
+                    String[] args = "mode.apply".equals(op) ? new String[] { a.optString("messaging", "") } : new String[0];
+                    com.meridian.core.elevation.ElevationResult result =
+                        com.meridian.core.elevation.Elevation.get(c).runOp("com.meridian.core", op, args);
+                    return new JSONObject().put("ok", result.isOk()).put("out", result.stdout)
+                        .put("why", result.stderr).put("code", result.exitCode).toString();
+                }
                 /* the live readings, leased like an app's (tlm.phone) */
                 case "tlm.phone": { String ph = com.meridian.core.work.CoreReadings.phone(c); return ph != null ? ph : no("no reading yet"); }
                 /* wireless debugging (phone/elevation): what the shell-level profile and the live readings need */
@@ -433,7 +444,7 @@ public class CoreActivity extends Activity {
 
     private boolean closing() { return isFinishing() || isDestroyed(); }
 
-    static boolean isLong(String m) { return "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m)
+    static boolean isLong(String m) { return m != null && m.startsWith("mode.") || "elev.state".equals(m) || "health.state".equals(m) || "health.repair".equals(m) || "care.run".equals(m) || "learn.run".equals(m) || "setup.run".equals(m) || "setup.check".equals(m) || "setup.removeOld".equals(m) || "diagnostics.run".equals(m)
         || "termux.connect".equals(m) || "net.probe".equals(m) || "ports.state".equals(m) || "platform.ensure".equals(m) || "platform.rebuild".equals(m) || "ports.deep".equals(m) || "ports.stop".equals(m) || "ports.fetch".equals(m) || "ports.models".equals(m) || "ports.change".equals(m) || "ports.undo".equals(m) || "ports.shipped".equals(m) || "ports.get".equals(m) || "ports.files".equals(m) || "search.state".equals(m) || "ports.fit".equals(m) || "knowledge.state".equals(m) || "playbooks.state".equals(m) || "aurora.state".equals(m) || "roster".equals(m) || "knowledge.pack".equals(m); }
 
     private final class Bridge {
