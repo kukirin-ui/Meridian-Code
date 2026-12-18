@@ -33,7 +33,6 @@
   "engine/build-manager",
   "engine/model-catalog",
   "engine/search-index",
-  "engine/stop-port",
   "fixer/flow",
   "chat-kit",
   "workspace-selector",
