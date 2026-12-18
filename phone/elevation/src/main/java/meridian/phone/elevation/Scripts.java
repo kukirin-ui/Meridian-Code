@@ -253,7 +253,7 @@ final class Scripts {
             + ISO_LISTS
             + "B=$(grep MemAvailable /proc/meminfo | awk '{print $2}'); echo \"MEMB $B\"\n"
             + "for p in $(ps -A -o NAME 2>/dev/null | grep -E \"^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+\" | sed \"s/:.*//\" | sort -u); do\n"
-            + "  case \"$KEEP\" in *\" $p \"*) continue;; esac\n"
+            + "  case \"$p\" in *clock*|*alarm*) continue;; esac\n            + "  case \"$KEEP\" in *\" $p \"*) continue;; esac\n"
             + "  case \"$STOPOK\" in *\" $p \"*) am force-stop \"$p\" 2>/dev/null && echo \"STOP $p\";; esac\n"
             + "done\n"
             + "sleep 3; A=$(grep MemAvailable /proc/meminfo | awk '{print $2}'); echo \"MEMA $A\"\n", new Arg("GMS", Pattern.compile("0|1")), new Arg("EXTRAS", Pattern.compile("0|1")));
@@ -291,10 +291,12 @@ final class Scripts {
         add("mode.state", null, 0, "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; if [ -s \"$SNAP\" ]; then echo ACTIVE; else echo OFF; fi\n");
         add("mode.list", null, 0, "for p in com.whatsapp org.telegram.messenger com.facebook.orca com.google.android.apps.messaging com.samsung.android.messaging com.discord com.viber.voip jp.naver.line.android com.skype.raider com.Slack com.microsoft.teams com.snapchat.android; do pm path \"$p\" >/dev/null 2>&1 && echo \"MSG|$p\"; done\n");
         add("mode.apply", new Arg("MESSAGING", Pattern.compile("([A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+,?)*")), 0,
-            "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; TMP=\"$SNAP.tmp\"; mkdir -p \"$MD\" || exit 1\n"
+            "MD=\"$HOME/.meridian\"; SNAP=\"$MD/meridian-mode.tsv\"; TMP=\"$SNAP.tmp\"; mkdir -p \"$MD\" || exit 1\n            + "if dumpsys connectivity 2>/dev/null | grep -q 'TRANSPORT_VPN'; then echo VPN_ACTIVE; exit 1; fi\n"
+            + ""
             + "[ -s \"$SNAP\" ] && { echo ACTIVE; exit 0; }\n"
             + "SEL=\",$1,\"; KEEP=\" com.termux com.termux.api com.termux.x11 com.termux.boot com.meridian.core com.meridian.chat com.meridian.parallel com.meridian.nullcloud com.meridian.shell.gaming com.android.systemui com.android.phone com.android.server.telecom com.android.webview com.google.android.webview com.google.android.trichromelibrary com.samsung.android.honeyboard com.sec.android.app.clockpackage com.google.android.deskclock com.android.deskclock com.android.bluetooth com.android.nfc \"\n"
-            + "IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); HOMEAPP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1); SMS=$(cmd role get-role-holders android.app.role.SMS 2>/dev/null | head -n1); DIAL=$(cmd role get-role-holders android.app.role.DIALER 2>/dev/null | head -n1)\n"
+            + "IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1); HOMEAPP=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n1 | cut -d/ -f1); SMS=$(cmd role get-role-holders android.app.role.SMS 2>/dev/null | head -n1); DIAL=$(cmd role get-role-holders android.app.role.DIALER 2>/dev/null | head -n1)\n            + "IMES=$(settings get secure enabled_input_methods 2>/dev/null | tr ':;' '  '); KEEP=\"$KEEP $IME $IMES $HOMEAPP $SMS $DIAL \"\n"
+            + ""
             + "KEEP=\"$KEEP $IME $HOMEAPP $SMS $DIAL \"; ACC=$(settings get secure enabled_accessibility_services 2>/dev/null | tr ':' ' '); KEEP=\"$KEEP $ACC \"\n"
             + "MESSAGING=\",com.whatsapp,org.telegram.messenger,com.facebook.orca,com.google.android.apps.messaging,com.samsung.android.messaging,com.discord,com.viber.voip,jp.naver.line.android,com.skype.raider,com.Slack,com.microsoft.teams,com.snapchat.android,\"\n"
             + ": > \"$TMP\" || exit 1; echo '# Meridian mode snapshot v1' >> \"$TMP\"\n"
