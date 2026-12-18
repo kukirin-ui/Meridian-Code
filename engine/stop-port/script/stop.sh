@@ -57,8 +57,11 @@ ask_holder() {
   i=0
   while [ "$i" -lt 50 ]; do
     busy=0; hold=0
-    port_busy "$port" && busy=1
+    # the holder ends after its server (it waits for it), so read the holder first: a holder seen gone means the
+    # server was already gone when port_busy looks. The other order can see the server, then a gone holder, and
+    # report a server that has in fact stopped as still there.
     holder_ok "$hp" "$port" && hold=1
+    port_busy "$port" && busy=1
     if [ "$busy" = 0 ] && [ "$hold" = 0 ]; then return 0; fi
     if [ "$busy" = 1 ] && [ "$hold" = 0 ]; then return 2; fi
     sleep 0.2
