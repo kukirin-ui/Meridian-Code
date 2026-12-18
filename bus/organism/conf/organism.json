@@ -836,7 +836,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "What an error text says, in 10 languages: the file:line places in reading order, unknown names, the compiler's suggestions, a missing module, syntax or not, the error class, the output lines that differ.",
+   "purpose": "What an error text says, in 12 programming languages: the file:line places in reading order, unknown names, the compiler's suggestions, a missing module, syntax or not, the error class, the output lines that differ.",
    "depends": [
     "fixer/program",
     "kernel/jscompat"
@@ -1026,7 +1026,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "A program as the repair engine reads it, in 10 languages: files as lines, strings and comments masked, the names in a line, functions and the scope of a line, names close to a misspelt one.",
+   "purpose": "A program as the repair engine reads it, in 12 languages: files as lines, strings and comments masked, the names in a line, functions and the scope of a line, names close to a misspelt one.",
    "depends": [
     "kernel/jscompat"
    ],
@@ -1497,7 +1497,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "Gaming's speed test: ping (the lowest of three small downloads), down (2 MB) and up (256 KiB to Cloudflare) (GamingSpeed). Moved from front/gaming unchanged.",
+   "purpose": "Gaming's speed test: ping, download and upload phases with one shared cancellation owner that disconnects the active HTTP connection.",
    "depends": [],
    "category": "sensors"
   },
@@ -2363,7 +2363,7 @@
    "runs": "on-demand",
    "everyMin": 0,
    "repair": "",
-   "purpose": "what Android and Termux give: files.",
+   "purpose": "Android/Termux file operations and bounded attachment picker/reader for Chat; attachments are delivered to the page only while the owning bridge remains alive.",
    "depends": [
     "phone/termux-jobs"
    ],
