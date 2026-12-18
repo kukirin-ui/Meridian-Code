@@ -25,6 +25,7 @@ import com.meridian.core.refresh.Refresh;
 import com.meridian.core.settings.SettingsApi;
 import com.meridian.core.setup.MeridianSetup;
 import com.meridian.core.survival.Survival;
+import com.meridian.core.vpn.CoreVpn;
 import com.meridian.core.work.AppWake;
 
 import org.json.JSONObject;
@@ -83,6 +84,7 @@ public final class CoreApp extends Application {
         step("Survival.install", () -> Survival.install(app));                     /* the Mind's write gate (storage, recovery) */
         step("ConstitutionApi.install", () -> ConstitutionApi.install(app));
         step("SettingsApi.install", () -> SettingsApi.install(app));
+        step("CoreVpn.state", () -> CoreVpn.onChange(on -> SettingsApi.setHardOffline(app, on)));
         step("ReasonApi.install", () -> ReasonApi.install(app));
         step("EpisodesApi.install", () -> EpisodesApi.install(app));
         step("LibApi.install", () -> LibApi.install(app));                       /* lib.* */

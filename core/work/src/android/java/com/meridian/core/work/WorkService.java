@@ -107,7 +107,9 @@ public class WorkService extends Service {
         for (String a : Leases.TASKS.keySet()) Leases.drop(this, a);
         self = null;
         for (String[] j : WorkJob.leftovers(pool.stop(), new java.util.HashSet<>(RUNNING.keySet()))) {
-            RUNNING.remove(WorkJob.key(j[0], j[1]));
+            String key = WorkJob.key(j[0], j[1]);
+            RUNNING.remove(key);
+            TermuxCancellation.finish(key);
             put(this, j[0], j[1], "error", "termux", "", 0, "Core stopped before this job ended. Start it again.", 0);
         }
         super.onDestroy();
@@ -164,8 +166,9 @@ public class WorkService extends Service {
         } catch (Throwable ignored) { }
     }
 
-    private void begin(String app, String id, String what) { RUNNING.put(app + ":" + id, what); foreground(what); }
-    private void end(String app, String id) { RUNNING.remove(app + ":" + id); done(); }
+    private void begin(String app, String id, String what) { RUNNING.put(app + ":" + id, what); TermuxCancellation.begin(app + ":" + id); foreground(what); }
+    private void end(String app, String id) { String key = app + ":" + id; RUNNING.remove(key); TermuxCancellation.finish(key); done(); }
+    static boolean cancellationRequested(String key) { return TermuxCancellation.requested(key); }
     private void doneLater() { done(); }
 
     /** Called by GameWatch only after its restore has completed and its worker has exited. */
@@ -395,6 +398,7 @@ public class WorkService extends Service {
 
     private void cancel(String app, String id) {
         String key = app + ":" + id;
+        TermuxCancellation.cancel(key);
         Gate g = GATES.get(key);
         if (g != null) { g.cancelled = true; synchronized (g) { g.notifyAll(); } }
         HttpURLConnection c = LIVE.remove(key);
@@ -666,7 +670,7 @@ public class WorkService extends Service {
             public void pid(int pid) { }
             public void text(String s) { put(WorkService.this, app, id, "running", "termux", s, 0, "", System.currentTimeMillis() - t0); }
         }, 30000);
-        put(this, app, id, r.err.length() > 0 ? "error" : r.cancelled ? "cancelled" : "done", "termux", r.text, r.code, r.err, System.currentTimeMillis() - t0);
+        put(this, app, id, r.cancelled ? "cancelled" : r.err.length() > 0 ? "error" : "done", "termux", r.text, r.code, r.cancelled ? "" : r.err, System.currentTimeMillis() - t0);
         end(app, id);
     }
 
@@ -680,7 +684,9 @@ public class WorkService extends Service {
 
     /** TermuxDone wrote a job's answer */
     static void termuxEnded(Context c, String app, String id, boolean ok, String out) {
-        RUNNING.remove(app + ":" + id);
+        String key = app + ":" + id;
+        RUNNING.remove(key);
+        TermuxCancellation.finish(key);
         Hooks hk = hooks;
         if (hk != null) try { hk.termuxDone(c, app, id, ok, out); } catch (Throwable ignored) { }
         if (self != null) self.done();

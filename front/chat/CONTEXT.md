@@ -93,3 +93,5 @@ Fix my code (opens Parallel at the Fixer through `MeridianPhone.openScreen`), Ho
   off the right edge and now stay on screen with their words cut by …. Long header titles are cut the same way.
 - Contrast: no text under WCAG AA in the theme's colours; two hits ("Set up", "Open Model") were dark text on the accent
   gradient, which the measure could not read as a background.
+
+Native network paths in Deck (PageReader, WebGet, OpenRouter catalog) call the shared Net.check gate. HfBridge receives the same gate from ChatShell. Direct Agent completions use ChatClient with the same network gate and the shared OnlinePolicy; no alternate network-policy path is permitted.

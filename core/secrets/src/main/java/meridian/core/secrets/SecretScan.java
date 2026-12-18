@@ -34,15 +34,40 @@ public final class SecretScan {
         return out;
     }
 
-    /** scan every string value of a parsed JSON value (keys left out: a field named "token" is not a secret), depth-bounded */
-    public static List<String> scanValues(Object json) { return scan(strings(json, new StringBuilder(), 0).toString()); }
+    /** scan every string value of a parsed JSON value (keys left out: a field named "token" is not a secret).
+     * If the depth/size limit is reached, fail closed with scan-incomplete rather than silently skipping values. */
+    public static List<String> scanValues(Object json) {
+        StringBuilder b = new StringBuilder();
+        boolean[] incomplete = { false };
+        collect(json, b, 0, incomplete);
+        List<String> out = scan(b.toString());
+        if (incomplete[0]) out.add("scan-incomplete x1");
+        return out;
+    }
 
-    static StringBuilder strings(Object v, StringBuilder b, int depth) {
-        if (depth > 6 || b.length() > 40000) return b;
-        if (v instanceof String) b.append((String) v).append('\n');
-        else if (v instanceof Map) for (Object x : ((Map<?, ?>) v).values()) strings(x, b, depth + 1);
-        else if (v instanceof List) for (Object x : (List<?>) v) strings(x, b, depth + 1);
-        return b;
+    private static final int MAX_SCAN_CHARS = 40000;
+
+    private static void collect(Object v, StringBuilder b, int depth, boolean[] incomplete) {
+        if (incomplete[0]) return;
+        if (depth > 6 || b.length() >= MAX_SCAN_CHARS) { incomplete[0] = true; return; }
+        if (v instanceof String) {
+            String text = (String) v;
+            int room = MAX_SCAN_CHARS - b.length();
+            int take = Math.min(text.length(), room);
+            b.append(text, 0, take);
+            if (take < text.length() || b.length() >= MAX_SCAN_CHARS) incomplete[0] = true;
+            else b.append('\n');
+        } else if (v instanceof Map) {
+            for (Object x : ((Map<?, ?>) v).values()) {
+                collect(x, b, depth + 1, incomplete);
+                if (incomplete[0]) break;
+            }
+        } else if (v instanceof List) {
+            for (Object x : (List<?>) v) {
+                collect(x, b, depth + 1, incomplete);
+                if (incomplete[0]) break;
+            }
+        }
     }
 
     private static int count(Matcher m) { int n = 0; while (m.find()) n++; return n; }

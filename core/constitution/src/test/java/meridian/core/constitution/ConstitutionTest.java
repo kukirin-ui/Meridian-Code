@@ -34,6 +34,12 @@ public class ConstitutionTest {
         assertNull(c.permit(false, "chat.answer", null).why);
     }
 
+    @Test public void proofAndVerificationUseTheSameLedgerWriter() throws Exception {
+        String api = Files.readString(Paths.get("src/android/java/com/meridian/core/constitution/ConstitutionApi.java"));
+        assertTrue(api.contains("MindApi.add(\"mind.proof\", Split.LEDGER"));
+        assertTrue(api.contains("MindApi.add(\"mind.verify\", Split.LEDGER"));
+    }
+
     @SuppressWarnings("unchecked")
     @Test public void proofsInTheMindDatabase() throws Exception {
         try (PyDb db = new PyDb()) {
@@ -49,6 +55,8 @@ public class ConstitutionTest {
             in.put("proof", new LinkedHashMap<>());
             assertEquals("proposal", s.propose(c, false, "gaming", in, "").get("decision"));
             assertEquals("refused", s.propose(c, true, "gaming", new LinkedHashMap<>(Map.of("action", "helper.apply", "proof", full())), "").get("decision"));
+            assertEquals("suspension is an unconditional refusal, even with incomplete proof", "refused",
+                s.propose(c, true, "gaming", new LinkedHashMap<>(Map.of("action", "helper.apply", "proof", new LinkedHashMap<>())), "").get("decision"));
         }
     }
 }

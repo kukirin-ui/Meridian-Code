@@ -12,3 +12,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: `node tools/check/test_stations.js front/nullcloud` (`androidbridgetest.js`) and focused Android PDF tests.
 4. Missing descriptors, renderer failures and truncation are reported; incomplete extraction is never presented as complete text.  
    Checked by: NullCloud PDF import regression tests and device validation.
+
+## Its own
+
+1. PDF extraction enforces the declared byte, page and output-character limits and reports unsupported Android versions explicitly.
+   Checked by: `node tools/check/test_stations.js front/nullcloud` (`androidbridgetest.js`) and focused Android PDF tests.

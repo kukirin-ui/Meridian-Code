@@ -13,14 +13,15 @@ import java.util.regex.Pattern;
  * <ul>
  * <li>gpu.info: the GPU's dumpsys and its graphics properties.</li>
  * <li>logs.collect: the last 8000 log lines, 3000 kernel lines and the properties (Labs' symptom search).</li>
- * <li>pm.install PATH: installs an .apk under /storage/emulated/0, /sdcard or /data/local/tmp, the calling app as installer.</li>
+ * <li>pm.install PATH: Core/Parallel only; installs an .apk under /storage/emulated/0, /sdcard or /data/local/tmp.</li>
+ * <li>logs.collect: Core/Parallel only; returns the bounded diagnostic log sample.</li>
  * <li>sysfs.read PATH...: each file as "N=value" (up to 32 paths).</li>
  * <li>sysfs.write PATH VALUE: keeps the original (once, in Core), writes, reads back ("NOW=..."; "MERIDIAN_REFUSED PATH"
  *     when the kernel kept another value).</li>
  * <li>sysfs.restore PATH: writes the kept original back.</li>
- * <li>sysfs.writeAll PATH VALUE...: sysfs.write for each pair in order (up to 16), "NOW=done" at the end (the CPU and GPU
+ * <li>sysfs.writeAll PATH VALUE...: sysfs.write for each pair in order (up to 16), "NOW=done" only when all pairs verify; otherwise exit is non-zero and the response says "NOW=partial" (the CPU and GPU
  *     lock and step-down buttons, whose values the page takes from the scan).</li>
- * <li>sysfs.restoreAll: writes every kept original back (Gaming's Reset all).</li>
+ * <li>sysfs.restoreAll: writes and verifies every kept original back; reports a non-zero partial result if any path cannot be restored (Gaming's Reset all).</li>
  * <li>vm.dropCaches: writes 3 to /proc/sys/vm/drop_caches; nothing is kept or read back, the file is write-only
  *     (https://docs.kernel.org/admin-guide/sysctl/vm.html#drop-caches).</li>
  * <li>tune.probe: Gaming's tuning scan (CPU policies, the GPU and its nodes, thermal, zram, SoC), read only.</li>
@@ -29,7 +30,7 @@ import java.util.regex.Pattern;
  *     them "for development purposes" (framework-virtualization README,
  *     https://android.googlesource.com/platform/packages/modules/Virtualization/+/refs/heads/main/libs/framework-virtualization/README.md).
  *     The text is fixed: no argument reaches it.</li>
- * <li>every entry of {@link Scripts}, Core's script catalog: fixed text, arguments only as checked positional parameters.</li>
+ * <li>every entry of {@link Scripts}, Core's script catalog: fixed text, checked positional parameters and a caller allowlist.</li>
  * </ul>
  * The sysfs operations never build a command: kernel() sends Core's helper its typed "read" and "write" requests, which
  * check the path (absolute, no . or .., a file under /sys/ or /proc/sys/ after every link is resolved) and the value
@@ -55,6 +56,8 @@ public final class Ops {
     static final Pattern PACKAGE = Pattern.compile("[a-zA-Z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+");
     static final int MAX_READS = 32;
     static final String PARALLEL = "com.meridian.parallel";
+    static final String GAMING = "com.meridian.shell.gaming";
+    static final String CORE = "com.meridian.core";
     static final String VM_GRANT = "pm grant com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE && pm grant com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE && echo NOW=granted || { pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE >/dev/null 2>&1; pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE >/dev/null 2>&1; echo NOW=failed; exit 1; }";
     static final String VM_REVOKE = "r1=0; r2=0; pm revoke com.meridian.parallel android.permission.MANAGE_VIRTUAL_MACHINE || r1=$?; pm revoke com.meridian.parallel android.permission.USE_CUSTOM_VIRTUAL_MACHINE || r2=$?; if [ \"$r1\" -eq 0 ] && [ \"$r2\" -eq 0 ]; then echo NOW=revoked; else echo NOW=failed; exit 1; fi";
 
@@ -71,7 +74,10 @@ public final class Ops {
         for (String x : a) if (x == null) throw new Rejected(op + ": an argument is missing");
         switch (op) {
             case "gpu.info": count(op, a, 0, 0); return GPU_INFO;
-            case "logs.collect": count(op, a, 0, 0); return LOGS;
+            case "logs.collect":
+                count(op, a, 0, 0);
+                if (!(CORE.equals(caller) || PARALLEL.equals(caller))) throw new Rejected("logs.collect: only Core and Parallel may collect device logs");
+                return LOGS;
             case "tune.probe": count(op, a, 0, 0); return PROBE;
             case "vm.grant":
             case "vm.revoke": {
@@ -81,12 +87,13 @@ public final class Ops {
             }
             case "pm.install": {
                 count(op, a, 1, 1);
+                if (!(CORE.equals(caller) || PARALLEL.equals(caller))) throw new Rejected("pm.install: only Core and Parallel may install packages");
                 if (caller == null || !PACKAGE.matcher(caller).matches()) throw new Rejected("pm.install: the caller is not an app");
                 return "pm install -r -i " + caller + " '" + apk(a[0], canon) + "' 2>&1 | tail -n 2";
             }
             default:
                 if (typed(op)) throw new Rejected(op + " is a typed request (kernel), not a command");
-                return Scripts.command(op, a);
+                return Scripts.command(op, a, caller);
         }
     }
 
@@ -128,19 +135,30 @@ public final class Ops {
     static final int MAX_PAIRS = 16;
 
     /** A sysfs operation through the helper's typed requests; Rejected before any request for wrong arguments. */
-    public static Answer kernel(String op, String[] args, Kernel k, Originals orig) throws IOException {
+    public static Answer kernel(String op, String[] args, String caller, Kernel k, Originals orig) throws IOException {
         String[] a = args == null ? new String[0] : args;
         for (String x : a) if (x == null) throw new Rejected(op + ": an argument is missing");
+        if (op != null && op.startsWith("sysfs.")
+                && !(CORE.equals(caller) || GAMING.equals(caller) || PARALLEL.equals(caller))) {
+            throw new Rejected(op + ": only Core and Gaming may access hardware sysfs controls");
+        }
+        if ("vm.dropCaches".equals(op) && !(CORE.equals(caller) || GAMING.equals(caller) || PARALLEL.equals(caller))) {
+            throw new Rejected(op + ": only Core and Parallel may drop VM caches");
+        }
         switch (op == null ? "" : op) {
             case "sysfs.read": {
                 count(op, a, 1, MAX_READS);
                 StringBuilder out = new StringBuilder(), err = new StringBuilder();
+                int exit = 0;
                 for (int i = 0; i < a.length; i++) {
                     Answer r = k.read(path(a[i]));
                     out.append(i).append('=').append(r.exit == 0 ? r.out.trim() : "").append('\n');
-                    if (r.exit != 0) err.append(r.err).append('\n');
+                    if (r.exit != 0) {
+                        if (exit == 0) exit = r.exit;
+                        err.append(r.err).append('\n');
+                    }
                 }
-                return new Answer(0, out.toString(), err.toString().trim());
+                return new Answer(exit, out.toString(), err.toString().trim());
             }
             case "sysfs.write": {
                 count(op, a, 2, 2);
@@ -153,12 +171,16 @@ public final class Ops {
                 String[] ps = new String[a.length / 2], vs = new String[a.length / 2];
                 for (int i = 0; i < ps.length; i++) { ps[i] = path(a[2 * i]); vs[i] = value(a[2 * i + 1]); }
                 StringBuilder out = new StringBuilder(), err = new StringBuilder();
+                int exit = 0;
                 for (int i = 0; i < ps.length; i++) {
                     Answer r = writeOne(k, orig, ps[i], vs[i]);
                     for (String line : r.out.split("\n")) if (line.startsWith("MERIDIAN_") || line.startsWith("CORE_WHY=")) out.append(line).append('\n');
-                    if (!r.err.isEmpty()) err.append(r.err).append('\n');
+                    if (r.exit != 0) {
+                        if (exit == 0) exit = r.exit;
+                        if (!r.err.isEmpty()) err.append(r.err).append('\n');
+                    }
                 }
-                return new Answer(0, out.append("NOW=done\n").toString(), err.toString().trim());
+                return new Answer(exit, out.append(exit == 0 ? "NOW=done\n" : "NOW=partial\n").toString(), err.toString().trim());
             }
             case "vm.dropCaches": {
                 count(op, a, 0, 0);
@@ -177,13 +199,19 @@ public final class Ops {
             case "sysfs.restoreAll": {
                 count(op, a, 0, 0);
                 StringBuilder out = new StringBuilder(), err = new StringBuilder();
+                int exit = 0;
                 for (String p : new java.util.TreeSet<>(orig.paths())) {
                     String v = orig.get(p);
                     if (v == null || !SysFile.goodValue(v)) continue;
                     Answer w = k.write(path(p), v);
-                    if (w.exit != 0) { out.append("MERIDIAN_REFUSED ").append(p).append('\n'); err.append(w.err).append('\n'); }
+                    Answer verified = w.exit == 0 ? readBack(k, p, v) : new Answer(w.exit, "MERIDIAN_REFUSED " + p + "\n", w.err);
+                    if (verified.exit != 0) {
+                        if (exit == 0) exit = verified.exit;
+                        out.append("MERIDIAN_REFUSED ").append(p).append('\n');
+                        if (!verified.err.isEmpty()) err.append(verified.err).append('\n');
+                    }
                 }
-                return new Answer(0, out.append("NOW=done\n").toString(), err.toString().trim());
+                return new Answer(exit, out.append(exit == 0 ? "NOW=done\n" : "NOW=partial\n").toString(), err.toString().trim());
             }
             default: throw new Rejected("unknown operation " + op);
         }
@@ -208,8 +236,11 @@ public final class Ops {
 
     private static Answer readBack(Kernel k, String p, String want) throws IOException {
         Answer r = k.read(p);
-        String now = r.exit == 0 ? r.out.trim() : "";
-        return new Answer(0, "NOW=" + now + "\n" + (want != null && !want.equals(now) ? "MERIDIAN_REFUSED " + p + "\n" : ""), r.err);
+        if (r.exit != 0) return new Answer(r.exit, "MERIDIAN_NOACCESS " + p + "\n", r.err);
+        String now = r.out.trim();
+        boolean refused = want != null && !want.equals(now);
+        return new Answer(refused ? 1 : 0,
+            "NOW=" + now + "\n" + (refused ? "MERIDIAN_REFUSED " + p + "\n" : ""), r.err);
     }
 
     /** A first look at a path in Core (absolute, under /sys/ or /proc/sys/); the helper's SysFile decides after links. */

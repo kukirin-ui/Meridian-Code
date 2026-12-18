@@ -19,20 +19,20 @@ interface IElevationService {
      */
     ElevationResult runCommand(String command);
 
-    /** am force-stop <pkg>. */
+    /** Core UID only: am force-stop <pkg>. Family apps must use runOp or runConfirmed. */
     ElevationResult forceStop(String pkg);
 
-    /** dumpsys <service> [args...]. */
+    /** Core UID only: dumpsys <service> [args...]. */
     ElevationResult dumpsys(String service, in String[] args);
 
-    /** cmd game mode <mode> <pkg> (e.g. performance/battery/standard). */
+    /** Core UID only: cmd game mode <mode> <pkg> (e.g. performance/battery/standard). */
     ElevationResult setGameMode(String pkg, String mode);
 
-    /** settings put <namespace> <key> <value> (namespace: system/secure/global). */
+    /** Core UID only: settings put <namespace> <key> <value> (namespace: system/secure/global). */
     ElevationResult settingsPut(String namespace, String key, String value);
 
     /**
-     * Per-app priority the shell uid can actually set.
+     * Core UID only. Per-app priority the shell uid can actually set.
      * level is "high" or "normal".
      * high: standby active, Doze whitelist, game mode performance, background app ops.
      * normal puts those back.

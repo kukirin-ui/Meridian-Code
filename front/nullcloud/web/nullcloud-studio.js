@@ -574,7 +574,7 @@
     var unsourced = [], dangling = {};
     String(text).split("\n").forEach(function (l) {
       if (/^\s*(#|$)/.test(l)) return;
-      l.split(/(?<=[.!?])\s+/).forEach(function (s) { if (s.trim().length > 25 && !/\[\d+\]/.test(s)) unsourced.push(s.trim()); });
+      l.split(/(?<=[.!?])\s+/).forEach(function (s) { if (s.trim().length >= 25 && !/\[\d+\]/.test(s)) unsourced.push(s.trim()); });
       (l.match(/\[(\d+)\]/g) || []).forEach(function (m) { var k = Number(m.slice(1, -1)); if (k < 1 || k > n) dangling[k] = 1; });
     });
     return { unsourced: unsourced, dangling: Object.keys(dangling).map(Number), verification: "not_performed", supportVerified: false };

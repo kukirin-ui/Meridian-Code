@@ -17,3 +17,5 @@ NullCloud's Research Studio fetch bridge and Morning Radar.
 - The worker checks cancellation before opening each redirect hop, immediately after publishing a newly opened connection into `live`, and while streaming response parts. The post-registration check closes the race where Stop arrives between the preflight check and `live.put`.
 - An IOException after explicit cancellation is surfaced as `Stopped.`; ordinary premature network termination remains a distinct error.
 - Regression contract: `node tools/check/test_stations.js fetch/studio` (`studio-cancel-test.js`).
+
+The embedded browser checks the shared network policy before opening and on every WebView resource/navigation request. It permits HTTPS and explicitly local destinations only; app/master/hard-offline changes are enforced while the page remains open.

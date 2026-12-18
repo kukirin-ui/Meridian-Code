@@ -12,6 +12,7 @@ import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -21,6 +22,7 @@ import android.widget.TextView;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -29,11 +31,14 @@ import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import com.meridian.port.Net;
 
 /**
  * 3.0.00: window.MeridianStudio, NullCloud's Studio (Write, Learn, Scrape). Attached after Port.attach in MainActivity.
@@ -250,16 +255,41 @@ public final class NcStudio {
 
     /* ---------------------------------------------------------------- the web, unchanged, in a pane */
 
+    private boolean browseAllowed(String url) {
+        if (url == null || !(url.startsWith("https://") || Net.local(url))) return false;
+        try { return Net.allowed(app, url); } catch (Throwable ignored) { return false; }
+    }
+
+    private WebResourceResponse blockedBrowseResponse(String url) {
+        byte[] body = ("Offline: Meridian's app, family or hard-offline network gate blocked " + String.valueOf(url))
+            .getBytes(StandardCharsets.UTF_8);
+        return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked by Meridian network policy",
+            java.util.Collections.<String, String>emptyMap(), new ByteArrayInputStream(body));
+    }
+
     @JavascriptInterface
     public void browse(final String url) {
         final WebView host = web.get();
-        if (host == null || url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
+        if (host == null) return;
+        try { Net.check(app, url); }
+        catch (java.io.IOException blocked) {
+            ui.post(() -> android.widget.Toast.makeText(app, String.valueOf(blocked.getMessage()), android.widget.Toast.LENGTH_SHORT).show());
+            return;
+        }
+        if (!browseAllowed(url)) {
+            ui.post(() -> android.widget.Toast.makeText(app, "Only HTTPS or a local destination can be opened here.", android.widget.Toast.LENGTH_SHORT).show());
+            return;
+        }
         ui.post(new Runnable() { public void run() {
-            try { open(host, url); } catch (Throwable t) { }
+            try { open(host, url); } catch (Throwable t) { Log.w("MeridianStudio", "could not open the web pane", t); }
         }});
     }
 
     private void open(final WebView host, String url) {
+        if (!browseAllowed(url)) {
+            android.widget.Toast.makeText(host.getContext(), "Meridian's network switch blocks this page.", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
         Context ctx = host.getContext();
         if (pane != null) { try { pane.dismiss(); } catch (Throwable ignored) { } }
         final Dialog d = new Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
@@ -289,9 +319,12 @@ public final class NcStudio {
         v.getSettings().setJavaScriptEnabled(true);
         v.getSettings().setDomStorageEnabled(true);
         v.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                String target = String.valueOf(req.getUrl());
+                return browseAllowed(target) ? null : blockedBrowseResponse(target);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                String s = String.valueOf(req.getUrl());
-                return !(s.startsWith("https://") || s.startsWith("http://"));   /* other schemes (intent:, market:) stay out */
+                return !browseAllowed(String.valueOf(req.getUrl()));
             }
             @Override public void onPageFinished(WebView view, String u) { title.setText(view.getTitle() == null ? u : view.getTitle()); }
         });

@@ -26,23 +26,52 @@ MeridianPage.provide("net.offline", function () { return window.MeridianOffline;
     var now = Date.now(); if (cache && now - at < 1000) return cache;
     var s = { app: true, master: true, online: true, hard: false };
     try {
-      if (W.MeridianNet && MeridianNet.state) { var n = JSON.parse(MeridianNet.state()); s.app = n.app !== false; s.master = n.master !== false; }
-      else if (W.HubNative) { var c = W.MeridianData && MeridianData.mind ? JSON.parse(MeridianData.mind("suite", "{}") || "{}") : {}; if (c.net) { s.app = c.net.core !== false; s.master = c.net.master !== false; } }
-      var su = suite(); if (su && su.net) { s.hard = !!su.net.hard; if (!W.MeridianNet && !W.HubNative) s.master = su.net.master !== false; }
+      var n = null;
+      if (W.MeridianNet && MeridianNet.state) {
+        n = JSON.parse(MeridianNet.state());
+        s.app = n.app !== false; s.master = n.master !== false;
+        if (typeof n.hard === "boolean") s.hard = n.hard;
+      } else if (W.HubNative) {
+        var c = W.MeridianData && MeridianData.mind ? JSON.parse(MeridianData.mind("suite", "{}") || "{}") : {};
+        if (c.net) { s.app = c.net.core !== false; s.master = c.net.master !== false; }
+      }
+      var su = suite();
+      if (su && su.net) {
+        if (!n || typeof n.hard !== "boolean") s.hard = !!su.net.hard;
+        if (!W.MeridianNet && !W.HubNative) s.master = su.net.master !== false;
+      }
     } catch (e) { }
-    s.online = s.app && s.master;
+    /* The service-level VPN is the final internet gate for family apps and Termux. Keep the shared state honest. */
+    s.online = s.app && s.master && !s.hard;
     cache = s; at = now; return s;
+  }
+  function localIpv4(h) {
+    if (h === "255.255.255.255") return true;
+    var p = h.split(".");
+    if (p.length !== 4 || !p.every(function (v) { return /^\d{1,3}$/.test(v) && Number(v) <= 255; })) return false;
+    var a = Number(p[0]), b = Number(p[1]);
+    return a === 10 || a === 127 || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a >= 224 && a <= 239);
+  }
+  function localHost(host) {
+    var h = String(host || "").replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+    if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h === "appassets.androidplatform.net") return true;
+    if (localIpv4(h)) return true;
+    var mapped = h.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+    if (mapped && localIpv4(mapped[1])) return true;
+    return h === "::1" || /^f[cd][0-9a-f]{2}:/i.test(h) || /^fe[89ab][0-9a-f]:/i.test(h) || /^ff[0-9a-f]{2}:/i.test(h);
   }
   function local(url) {
     var u; try { u = new URL(String(url), W.location.href); } catch (e) { return true; }
     if (/^(file|data|blob|about|content|javascript):$/.test(u.protocol)) return true;
     if (u.origin === W.location.origin) return true;
-    var h = u.hostname.replace(/^\[|\]$/g, "");
-    return h === "localhost" || h === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h) || h === "appassets.androidplatform.net";
+    return localHost(u.hostname);
   }
   function offline(url) {
     if (local(url)) return "";
-    var s = state(); if (s.online) return "";
+    var s = state();
+    if (s.hard) return "Offline: Meridian Core hard offline is active; family apps and Termux internet traffic are blocked.";
+    if (s.online) return "";
     return s.app ? "Offline: the internet is switched off for the whole family in Meridian Core." : "Offline: the internet is switched off for this app (Settings › Internet).";
   }
   W.MeridianOffline = offline;

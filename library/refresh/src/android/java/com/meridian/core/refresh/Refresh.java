@@ -53,7 +53,7 @@ public final class Refresh {
             catch (Exception e) { android.util.Log.w("MeridianRefresh", "Core cannot read its own version", e); }
             SharedPreferences sp = c.getSharedPreferences(STORE, Context.MODE_PRIVATE);
             if (!force && !RefreshCards.due(sp.getLong("code", -1), code)) { o.put("ok", true); o.put("skipped", "already refreshed for " + code); return o; }
-            int written = 0, same = 0, refused = 0, retired = 0;
+            int written = 0, same = 0, refused = 0, retired = 0, failed = 0;
             List<Card> cards = RefreshCards.cards(RefreshCards.history(), 3);
             int rel = cards.size();
             List<Card> man = RefreshCards.manual(RefreshCards.manualDoc());
@@ -62,32 +62,34 @@ public final class Refresh {
             SharedPreferences.Editor ed = sp.edit();
             Set<String> ids = new HashSet<>();
             for (Card k : cards) {
-                if (!SecretScan.scan(k.title + "\n" + k.body).isEmpty()) { refused++; continue; }   /* never stored with a secret in it */
+                if (!SecretScan.scan(k.title + "\n" + k.body).isEmpty()) { refused++; if (before.contains(k.id)) ids.add(k.id); continue; }   /* never stored with a secret in it */
                 String p = RefreshCards.print(k);
                 ids.add(k.id);
                 if (p.equals(sp.getString("p:" + k.id, ""))) { same++; continue; }
                 Map<String, Object> r = put(c, obj("kind", "ctx", "id", k.id, "title", k.title, "body", k.body, "url", k.url, "trust", "SOURCE"));
                 if (Boolean.TRUE.equals(r.get("ok"))) { written++; ed.putString("p:" + k.id, p); }
-                else android.util.Log.w("MeridianRefresh", "card " + k.id + " not stored: " + r.get("why"));
+                else { failed++; android.util.Log.w("MeridianRefresh", "card " + k.id + " not stored: " + r.get("why")); }
             }
             /* no history or no manual in this Core (a missing resource): nothing of that kind is retired on that account */
             for (String id : RefreshCards.gone(before, cards)) {
                 if (id.startsWith(RefreshCards.MANUAL) ? man.isEmpty() : rel == 0) { ids.add(id); continue; }
                 Map<String, Object> r = put(c, obj("kind", "ctx", "id", id, "retire", true, "reason", id.startsWith(RefreshCards.MANUAL) ? "no longer in Meridian's manual" : "no longer in Meridian's release history"));
                 if (Boolean.TRUE.equals(r.get("ok"))) { retired++; ed.remove("p:" + id); }
+                else { failed++; ids.add(id); android.util.Log.w("MeridianRefresh", "card " + id + " not retired: " + r.get("why")); }
             }
-            ed.putStringSet("ids", ids).putLong("code", code).putLong("at", System.currentTimeMillis()).apply();
+            /* A partial refresh must be retried on the next Core start; preserve ids whose retirement failed. */
+            ed.putStringSet("ids", ids).putLong("code", failed == 0 ? code : -1).putLong("at", System.currentTimeMillis()).apply();
             final Context a = c.getApplicationContext();
             Thread m = new Thread(() -> { for (Consumer<Context> h : AFTER) try { h.accept(a); } catch (Throwable e) { android.util.Log.w("MeridianRefresh", "after the refresh", e); } }, "meridian-refresh-maint");
             m.setDaemon(true); m.start();
-            o.put("ok", true); o.put("version", name); o.put("code", (double) code); o.put("at", (double) System.currentTimeMillis()); o.put("why", why);
+            o.put("ok", failed == 0); o.put("failed", (double) failed); o.put("version", name); o.put("code", (double) code); o.put("at", (double) System.currentTimeMillis()); o.put("why", why);
             o.put("cards", (double) ids.size()); o.put("manual", (double) man.size()); o.put("written", (double) written); o.put("same", (double) same); o.put("retired", (double) retired); o.put("refused", (double) refused);
             FamilyDataProvider.write(c, "aurora", "know", Json.json(o));
-            MindApi.recorder().record("refresh.version", "core", "release " + name + " (" + code + ")", "refreshed",
-                why + ": " + rel + " release cards and " + man.size() + " manual cards (" + written + " written, " + retired + " retired, " + refused + " refused); maintenance and roster looked again");
+            MindApi.recorder().record("refresh.version", "core", "release " + name + " (" + code + ")", failed == 0 ? "refreshed" : "partial; retry next Core start",
+                why + ": " + rel + " release cards and " + man.size() + " manual cards (" + written + " written, " + retired + " retired, " + refused + " refused, " + failed + " failed); maintenance and roster looked again");
         } catch (Throwable t) { o.put("ok", false); o.put("why", String.valueOf(t.getMessage())); }
         boolean ok = Boolean.TRUE.equals(o.get("ok"));
-        Beats.mark(c, "core.refresh", ok, 0, why + ": " + o.get("cards") + " cards (" + o.get("manual") + " from the manual)", ok ? null : String.valueOf(o.get("why")));
+        Beats.mark(c, "core.refresh", ok, 0, why + ": " + o.get("cards") + " cards (" + o.get("manual") + " from the manual)", ok ? null : "partial refresh; " + failed + " card operation(s) failed and will be retried on next Core start");
         return o;
     }
 

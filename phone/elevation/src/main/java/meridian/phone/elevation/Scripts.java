@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 /**
  * Core's script catalog: the fixed shell text behind the family apps' tuning, telemetry, Isolate and display controls.
  * The text was moved here word for word from the pages that used to build it (front/gaming, front/parallel), so a page
- * now only names an entry and gives its arguments.
+ * now only names an entry and gives its arguments. The caller-aware entry point enforces each script family's owner.
  * <p>
  * Every entry lists its arguments, each with a whole-value pattern; a pattern never admits a quote or a newline, and a
  * value with either is refused before any pattern is tried. The command is
@@ -425,6 +425,24 @@ final class Scripts {
 
     /** Every entry's name, in catalog order. */
     static Set<String> names() { return Collections.unmodifiableSet(ALL.keySet()); }
+
+    static boolean allowed(String op, String caller) {
+        if (Ops.CORE.equals(caller)) return true;
+        if (op == null || caller == null) return false;
+        if ("tune.probe".equals(op) || "gpu.info".equals(op)) return true;
+        if (op.startsWith("tune.")) return Ops.GAMING.equals(caller) || Ops.PARALLEL.equals(caller);
+        if (op.startsWith("doctor.") || "apps.stop".equals(op) || "pm.install".equals(op)
+                || "logs.collect".equals(op) || "vm.grant".equals(op) || "vm.revoke".equals(op)) return Ops.PARALLEL.equals(caller);
+        if (op.startsWith("iso.") || op.startsWith("rec.") || op.startsWith("fp.")
+                || op.startsWith("app.") || op.startsWith("game.") || op.startsWith("gfx.") || op.startsWith("sf.")) return Ops.GAMING.equals(caller);
+        return false;
+    }
+
+    /** Caller-aware entry point used by Ops; the unscoped overload is for catalog argument tests only. */
+    static String command(String op, String[] args, String caller) {
+        if (!allowed(op, caller)) throw new Ops.Rejected(op + ": this family app does not own the operation");
+        return command(op, args);
+    }
 
     /** The command for op with args; Ops.Rejected for an unknown entry, a wrong count or a value its pattern refuses. */
     static String command(String op, String[] args) {

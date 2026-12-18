@@ -35,7 +35,7 @@ ok(/The log has not printed a step yet/.test(kitSrc) && /lines\[lines\.length - 
 /* Google's SDK licence: both texts, one explicit yes, no download of those packages before it */
 ok(/id="lbxkitagree"/.test(kitSrc) && /dl\.google\.com\/android\/repository\/repository2-3\.xml/.test(kitSrc) && !/studio\/terms/.test(kitSrc), "the Android tab links the repository that holds both licence texts");
 ok(/on\("repo"\) && \(on\("licence"\) \|\| KIT\.agree\) && !KIT\.busy/.test(kitSrc), "Install stays disabled until the repo is here and the licence is accepted");
-ok(/MF_SDK_LICENCE=accepted/.test(kitSrc) && !/MF_SDK_LICENCE=no/.test(kitSrc) && !/MF_SDK_PREVIEW/.test(kitSrc) && /if \(KIT\.busy\) return;/.test(kitSrc), "the page passes accepted only when it starts the install, and a busy page does not start another");
+ok(/MF_SDK_LICENCE=accepted/.test(kitSrc) && !/MF_SDK_LICENCE=no/.test(kitSrc) && !/MF_SDK_PREVIEW/.test(kitSrc) && /if \(KIT\.busy \|\| KIT\.job\) return;/.test(kitSrc), "the page passes accepted only when it starts the install, and a busy page does not start another");
 ok(/24333f8a63b6825ea9c5514f83c2829b004d1fee/.test(kitSrc) && /84831b9409646a918e30573bab4c9c91346d8abd/.test(kitSrc), "Look accepts the marker only when both licence hashes are recorded");
 {
   const fs = require("fs"), path = require("path");

@@ -106,7 +106,7 @@ public class ScriptsTest {
     }
 
     @Test public void opsSendsCatalogEntriesToTheCatalog() {
-        assertEquals(Scripts.command("tune.therm", new String[] { "2" }), Ops.command("tune.therm", new String[] { "2" }, "com.meridian.gaming", p -> p));
+        assertEquals(Scripts.command("tune.therm", new String[] { "2" }), Ops.command("tune.therm", new String[] { "2" }, "com.meridian.shell.gaming", p -> p));
     }
 
     /* sh -n parses without running; the entries are run by Android's mksh, which reads the same POSIX grammar */
