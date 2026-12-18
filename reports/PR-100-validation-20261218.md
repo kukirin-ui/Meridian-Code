@@ -41,3 +41,12 @@ Code head reviewed: `8d401a0d0278a69455af5d9d752d06780a434e7e`
 ## Merge gate
 
 Do not merge PR #100 until the required checks have actually run and passed. A GitHub Actions startup failure is infrastructure failure, not a passing test result.
+
+## CI path filter follow-up
+
+The generated app workflow filters were updated so the three affected app workflows watch the Search Index station:
+- `.github/workflows/gaming.yml` — commit `a6a3e8ab1a87e09ef42ffef182deeaddbdc156f0`
+- `.github/workflows/nullcloud.yml` — commit `df7028bb6405e274e3f9bff0c5a6985d437b97f2`
+- `.github/workflows/parallel.yml` — commit `e5a917c45956d7f8a0dd1f796b7ceef6a0b7620a`
+
+The observed push runs for Gaming and Parallel also ended in `startup_failure` before jobs were created (`50277306151`, `50277323384`). No test result can be inferred from those runs. The NullCloud workflow produced no run associated with its workflow-file commit.
