@@ -7,7 +7,11 @@
  "state": "built",
  "purpose": "Stops what runs on one port and nothing else (TERM, 10 s, KILL).",
  "after": [],
- "web_after": [],
+ "web_after": [
+  "port-preset",
+  "front/chat-kit",
+  "phone/termux-jobs"
+ ],
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
