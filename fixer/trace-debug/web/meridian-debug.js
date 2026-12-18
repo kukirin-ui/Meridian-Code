@@ -662,7 +662,7 @@ MeridianPage.provide("debug", function () { return window.MeridianDebug; });
   }
   var PROMPT = { pdb: /^(\(Pdb\) )+/, node: /^(debug> )+/, lldb: /^(\(lldb\) )+/, gdb: /^(\(gdb\) )+/ };
   function unprompt(tool, l) { return PROMPT[tool] ? l.replace(PROMPT[tool], "") : l; }
-  function isLib(file) { return !file || /^node:|^<|\/(site-packages|dist-packages|node_modules)\/|\/lib\/python\d|^\/usr\/|^\/lib|^\/system\/|\/data\/data\/com\.termux\/files\/usr\//.test(file); }
+  function isLib(file) { return !file || /^node:|^<|\/(site-packages|dist-packages|node_modules)\/|\/lib\/python\d|^\/usr\/|^\/lib|^\/system\/|\/data\/data\/com\.termux\/files\/usr\/(?!tmp\/)/.test(file); }   /* Termux's own files, not its tmp/ (where programs and tests may live) */
   function ownFile(s, f) { return f === alias(s) || baseOf(f) === alias(s) || (s.real && f === s.real) ? s.file : f; }
 
   function parseStack(s, lines) {
