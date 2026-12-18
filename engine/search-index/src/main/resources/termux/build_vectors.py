@@ -40,16 +40,14 @@ def pack_hash(cards):
 
 
 def load_cards():
-    # Read the exact built pack consumed by the apps, not the separate card-index
-    # or source zip layout. This guarantees vectors correspond to the live IDs/text.
-    # 3.0.00: the pack lives in Core (shared/web/knowledge-pack.json, the mirror's "pack"); Core hands Termux the same file
+    # Read the exact built recipe pack consumed by apps.
     data = None
     for base in (ROOT.parent.parent, ROOT.parent.parent.parent):
         js = base / "shared" / "web" / "knowledge-pack.json"
         if js.exists():
             data = json.loads(js.read_text(encoding="utf-8")); break
     if data is None:
-        packed = (ROOT.parent.parent / "shared" / "web" / "meridian-knowledge.js")
+        packed = ROOT.parent.parent / "shared" / "web" / "meridian-knowledge.js"
         if not packed.exists():
             packed = ROOT.parent.parent.parent / "shared" / "web" / "meridian-knowledge.js"
         source = packed.read_text(encoding="utf-8")
@@ -60,11 +58,41 @@ def load_cards():
         data, _ = json.JSONDecoder().raw_decode(source[at + len(marker):])
     cards = []
     for item in data.get("cards", []):
-        if item.get("kind") != "fix":
-            continue
-        cards.append({"id": item["id"], "title": item.get("title", ""),
-                      "problem": item.get("problem", ""), "body": item.get("body", "")})
-    if not cards:
+        if item.get("kind") == "fix":
+            cards.append({"id": item["id"], "kind": "fix", "title": item.get("title", ""),
+                          "problem": item.get("problem", ""), "body": item.get("body", "")})
+
+    # Skill cards are a separate Knowledge Tree source, not recipe-pack cards.
+    # Index the same generated tree manifest and Markdown bodies that ICM loads.
+    repo = Path(os.environ.get("MERIDIAN_REPO", "")).expanduser()
+    if not repo.is_dir():
+        for candidate in (ROOT.parents[4], ROOT.parents[5], ROOT.parents[6]):
+            if (candidate / "library/tree-link/web/skill-trees.js").is_file():
+                repo = candidate; break
+    manifest = repo / "library/tree-link/web/skill-trees.js"
+    workspace = repo / "library/tree-link/web/skills-workspace"
+    if manifest.is_file() and workspace.is_dir():
+        source = manifest.read_text(encoding="utf-8")
+        marker = "const SKILL_TREES = "
+        at = source.find(marker)
+        if at < 0:
+            raise RuntimeError("generated skill tree manifest export not found")
+        trees, _ = json.JSONDecoder().raw_decode(source[at + len(marker):])
+        seen = {c["id"] for c in cards}
+        for tree_name, tree in trees.items():
+            for skill in tree.get("skills", []):
+                skill_id, rel = str(skill.get("id", "")), str(skill.get("card", ""))
+                if not skill_id or not rel or skill_id in seen or Path(rel).is_absolute() or ".." in Path(rel).parts:
+                    continue
+                body_path = workspace / rel
+                try:
+                    body = body_path.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                cards.append({"id": "skill:" + skill_id, "kind": "skill", "title": skill.get("title", ""),
+                              "problem": tree_name, "body": body})
+                seen.add(skill_id)
+    if not cards or not any(c.get("kind") == "fix" for c in cards):
         raise RuntimeError("built pack contained no fix cards")
     return cards
 
