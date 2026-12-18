@@ -312,7 +312,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   }
   /* recipes from the pack (meridian-knowledge.js) with its own forModel thresholds: a wrong recipe misleads more than none */
   function recipesFor(q, kinds, k) {
-    var K = MeridianKnowledge; if (!K || !K.search) return [];
+    var K = W.MeridianKnowledge; if (!K || !K.search) return [];
     var hits = []; try { hits = K.search(q, { kinds: kinds, k: k, minScore: 14, minCover: 0.55 }) || []; } catch (e) { hits = []; }
     return hits.map(function (h) {
       var c = h.card;
@@ -330,7 +330,7 @@ MeridianPage.provide("router", function () { return window.MeridianRouter; });
   /* Semantic hits are advisory candidates only: resolve IDs against the live tree index,
      then let the existing body loader, thresholds and token budget decide what can enter context. */
   function semanticSkillHits(query, ix, only, limit) {
-    var K = MeridianKnowledge;
+    var K = W.MeridianKnowledge;
     if (!K || typeof K.semanticSearch !== "function") return Promise.resolve([]);
     return withTimeout(K.semanticSearch(query, { limit: 10 }), 1550, []).then(function (hits) {
       return (hits || []).map(function (h) {
