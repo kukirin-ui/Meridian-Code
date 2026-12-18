@@ -19,8 +19,7 @@
   "front/chat-kit",
   "kernel/page",
   "lang/translate",
-  "library/tree-link",
-  "library/pack"
+  "library/tree-link"
  ],
  "runs": "on-demand",
  "every_min": 0,
