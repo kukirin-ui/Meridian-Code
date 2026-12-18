@@ -84,7 +84,7 @@ public final class Deck implements AutoCloseable {
         if (keys == null || !keys.hasApiKey()) return "{\"ok\":false,\"error\":\"no-key\"}";
         if (OnlinePolicy.ONLINE_OFF) {
             try { return new JSONObject().put("ok", false).put("error", "online-off").put("message", OnlinePolicy.OFF_WHY).toString(); }
-            catch (Exception ignored) { return "{\\"ok\\":false,\\"error\\":\\"online-off\\"}"; }
+            catch (Exception ignored) { return "{\"ok\":false,\"error\":\"online-off\"}"; }
         }
         try { Net.check(act, "https://openrouter.ai/api/v1/models"); return OpenRouterModels.fetch(keys.apiKey()); }
         catch (Exception blocked) {
