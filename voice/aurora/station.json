@@ -12,7 +12,8 @@
   "care/survival",
   "voice/wake",
   "third/sherpa-onnx",
-  "kernel/rust"
+  "kernel/rust",
+  "core/board"
  ],
  "web_after": [
   "kernel/page",
@@ -37,5 +38,6 @@
    "org.apache.commons:commons-lang3:3.16.0"
   ],
   "native": "libsherpa-onnx-jni.so and libonnxruntime.so (arm64-v8a) from sherpa-onnx v2.0.3, pinned by SHA-256 in Core's build"
- }
+ },
+ "probe": "com.meridian.core.auralis.AuroraProbe"
 }

@@ -12,7 +12,8 @@
    "repair": "",
    "purpose": "What Chat does on the owner's word: Termux commands, file jobs, builds and NullCloud commands, each held for a yes and logged.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "agent/coder",
@@ -25,7 +26,8 @@
    "repair": "",
    "purpose": "Parallel's Coder page: Write new (Code on request) and Work on a project, an agent that edits a project folder in Termux the way a coding agent does: the system gathers and checks by itself (no model), the model plans and edits through a small tool set, every change is checked, asked for and can be undone.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "agent/rescue",
@@ -38,7 +40,8 @@
    "repair": "",
    "purpose": "When the answering model fails a job, a stronger teacher model is asked to rescue it; the rescue is logged as a lesson.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "agent/turn",
@@ -54,7 +57,8 @@
     "front/shell",
     "phone/net-switch"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "bus/link",
@@ -74,7 +78,8 @@
     "phone/net-switch",
     "update/setup"
    ],
-   "category": "transmitters"
+   "category": "transmitters",
+   "probe": ""
   },
   {
    "id": "bus/organism",
@@ -87,7 +92,8 @@
    "repair": "",
    "purpose": "Core's knowledge of the whole system: every function once (its station), where it runs, what it needs and who needs it, generated from the stations themselves.",
    "depends": [],
-   "category": "transmitters"
+   "category": "transmitters",
+   "probe": ""
   },
   {
    "id": "bus/ports",
@@ -103,7 +109,8 @@
     "kernel/json",
     "kernel/db"
    ],
-   "category": "transmitters"
+   "category": "transmitters",
+   "probe": ""
   },
   {
    "id": "care/folder-guard",
@@ -116,7 +123,8 @@
    "repair": "",
    "purpose": "Every folder holds only what its rules allow: walks the phone's ~/.meridian (or any tree), reports what is missing and what does not belong. Reports, never deletes.",
    "depends": [],
-   "category": "power"
+   "category": "power",
+   "probe": ""
   },
   {
    "id": "care/health",
@@ -134,7 +142,8 @@
     "kernel/json",
     "bus/ports"
    ],
-   "category": "power"
+   "category": "power",
+   "probe": ""
   },
   {
    "id": "care/maintenance",
@@ -161,7 +170,8 @@
     "care/health",
     "update/setup"
    ],
-   "category": "power"
+   "category": "power",
+   "probe": ""
   },
   {
    "id": "care/pulse",
@@ -176,7 +186,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "power"
+   "category": "power",
+   "probe": ""
   },
   {
    "id": "care/supervisor",
@@ -189,7 +200,8 @@
    "repair": "",
    "purpose": "Restarts a station that dies, by its rule; past its limit it leaves it stopped and records why. No state of its own beyond the restart history.",
    "depends": [],
-   "category": "power"
+   "category": "power",
+   "probe": ""
   },
   {
    "id": "care/survival",
@@ -212,7 +224,8 @@
     "bus/ports",
     "kernel/tasks"
    ],
-   "category": "power"
+   "category": "power",
+   "probe": ""
   },
   {
    "id": "cloud/complete",
@@ -229,7 +242,8 @@
     "core/secrets",
     "phone/net-switch"
    ],
-   "category": "network"
+   "category": "network",
+   "probe": ""
   },
   {
    "id": "cloud/platforms",
@@ -244,7 +258,26 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "network"
+   "category": "network",
+   "probe": ""
+  },
+  {
+   "id": "core/board",
+   "name": "Board",
+   "kind": "store",
+   "state": "built",
+   "home": "core",
+   "runs": "on-demand",
+   "everyMin": 0,
+   "repair": "",
+   "purpose": "The one truth about what is on the phone and whether it works: every part's facts, each from a probe that looks at reality (files, apps, permissions, versions), never at a remembered flag. Health, Setup, Pulse, the Deck, the Voice page and Aurora read it; none keeps its own copy.",
+   "depends": [
+    "kernel/json",
+    "bus/organism",
+    "bus/ports"
+   ],
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "core/constitution",
@@ -262,7 +295,8 @@
     "library/mind",
     "kernel/db"
    ],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "core/hub",
@@ -275,7 +309,8 @@
    "repair": "",
    "purpose": "Historical Core composition-root station; merged into front/core and retained only as migration evidence.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "core/ledger",
@@ -291,7 +326,8 @@
     "library/mind",
     "kernel/db"
    ],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "core/reasoner",
@@ -310,7 +346,8 @@
     "kernel/json",
     "library/mind"
    ],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "core/secrets",
@@ -325,7 +362,8 @@
    "depends": [
     "cloud/platforms"
    ],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "core/settings",
@@ -342,7 +380,8 @@
     "library/mind",
     "bus/ports"
    ],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "core/work",
@@ -368,7 +407,8 @@
     "engine/port-health",
     "kernel/tasks"
    ],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "engine/adapter-manager",
@@ -383,7 +423,8 @@
    "depends": [
     "engine/gguf-reader"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/backup-chain",
@@ -396,7 +437,8 @@
    "repair": "",
    "purpose": "The order a job falls back in when a world is down or busy.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/bench-runner",
@@ -414,7 +456,8 @@
     "engine/port-preset",
     "library/mind"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/build-manager",
@@ -427,7 +470,8 @@
    "repair": "",
    "purpose": "One build per preset, built once, copied into each world that uses it; never two builds at a time.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/fit",
@@ -443,7 +487,8 @@
     "engine/gguf-reader",
     "kernel/jscompat"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/gguf-reader",
@@ -459,7 +504,8 @@
     "kernel/json",
     "kernel/jscompat"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/model-catalog",
@@ -474,7 +520,8 @@
    "depends": [
     "engine/gguf-reader"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/model-store",
@@ -489,7 +536,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/port-health",
@@ -505,7 +553,8 @@
     "engine/router",
     "kernel/json"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/port-preset",
@@ -518,7 +567,8 @@
    "repair": "",
    "purpose": "Every port's preset (role, build, model, flags) in one format: kept, checked and changed here, the same way for every port.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/proven-settings",
@@ -538,7 +588,8 @@
     "engine/gguf-reader",
     "kernel/json"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/residency-manager",
@@ -558,7 +609,8 @@
     "engine/port-preset",
     "engine/gguf-reader"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/router",
@@ -578,7 +630,8 @@
     "engine/fit",
     "care/pulse"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/search-index",
@@ -591,7 +644,8 @@
    "repair": "",
    "purpose": "The vectors of every card, and the cosine search over them.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/speed-predictor",
@@ -609,7 +663,8 @@
     "kernel/jscompat",
     "kernel/json"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/start-port",
@@ -624,7 +679,8 @@
    "depends": [
     "engine/port-preset"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "engine/stop-port",
@@ -637,7 +693,8 @@
    "repair": "",
    "purpose": "Stops what runs on one port and nothing else (TERM, 10 s, KILL).",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fetch/cache",
@@ -650,7 +707,8 @@
    "repair": "",
    "purpose": "NullCloud's fetched pages kept in parts on the phone (PartStore): write, read a part, drop, stats, clear; ids name no path; full below the storage floor. Taken out of the Studio, with JVM tests.",
    "depends": [],
-   "category": "network"
+   "category": "network",
+   "probe": ""
   },
   {
    "id": "fetch/download",
@@ -665,7 +723,8 @@
    "depends": [
     "phone/net-switch"
    ],
-   "category": "network"
+   "category": "network",
+   "probe": ""
   },
   {
    "id": "fetch/fetch-page",
@@ -680,7 +739,8 @@
    "depends": [
     "phone/net-switch"
    ],
-   "category": "network"
+   "category": "network",
+   "probe": ""
   },
   {
    "id": "fetch/pdf",
@@ -693,7 +753,8 @@
    "repair": "",
    "purpose": "PDF text on the phone with Android's own PDF reader (NcPdf). Moved from front/nullcloud unchanged.",
    "depends": [],
-   "category": "network"
+   "category": "network",
+   "probe": ""
   },
   {
    "id": "fetch/studio",
@@ -710,7 +771,8 @@
     "fetch/cache",
     "phone/net-switch"
    ],
-   "category": "network"
+   "category": "network",
+   "probe": ""
   },
   {
    "id": "fixer/audit",
@@ -725,7 +787,8 @@
    "depends": [
     "fixer/ladder"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/autofeed",
@@ -738,7 +801,8 @@
    "repair": "",
    "purpose": "The Auto feed (the generator feeds Diagnose and every proven fix becomes a card) and the error generator (meridian-autofeed.js, meridian-gen.js, meridian-gen-data.js). Moved from Parallel's page unchanged.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/causes",
@@ -753,7 +817,8 @@
    "depends": [
     "fixer/checks"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/checks",
@@ -769,7 +834,8 @@
     "fixer/families",
     "bus/ports"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/code-slice",
@@ -786,7 +852,8 @@
     "kernel/jscompat",
     "kernel/json"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/code",
@@ -799,7 +866,8 @@
    "repair": "",
    "purpose": "Code on request and the production line: codegen, its checks, saving the output to Termux, Forge, multi-program projects (meridian-codegen*.js, meridian-code-engine.js, meridian-forge.js, meridian-project.js). Moved from Parallel's page unchanged.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/ddmin",
@@ -812,7 +880,8 @@
    "repair": "",
    "purpose": "Shrinks a failing input to a 1-minimal one that still fails (Zeller's ddmin), within a test budget.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/diag-tools",
@@ -825,7 +894,8 @@
    "repair": "",
    "purpose": "The two read-only tools Parallel's Diagnose writes into Termux: analyze.py runs the code analysers that are installed on a project folder, monitor.py reads the phone's state (memory, storage, temperature, battery, Termux processes and logs); nothing is changed.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/error-facts",
@@ -841,7 +911,8 @@
     "fixer/program",
     "kernel/jscompat"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/evidence",
@@ -854,7 +925,8 @@
    "repair": "",
    "purpose": "A failure to a snapshot: what ran, what it printed, how it ended, facts about the phone; secrets removed, what is missing listed.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/families",
@@ -869,7 +941,8 @@
    "depends": [
     "fixer/evidence"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/fingerprint",
@@ -885,7 +958,8 @@
     "fixer/evidence",
     "kernel/text"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/flow",
@@ -898,7 +972,8 @@
    "repair": "",
    "purpose": "Diagnose: the diagnostic engine and its methods, the code check, the bridge to the model-based engine, the code-fix step, and the doctor (meridian-diag*.js, meridian-doctor.js). Moved from Parallel's page unchanged.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/hitting-sets",
@@ -911,7 +986,8 @@
    "repair": "",
    "purpose": "Every minimal set of components that has a member in every conflict (Reiter's HS-tree with closing and reuse), and the entropy of a distribution.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/isisnot",
@@ -926,7 +1002,8 @@
    "depends": [
     "fixer/evidence"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/ladder",
@@ -943,7 +1020,8 @@
     "fixer/checks",
     "kernel/proof"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/localize",
@@ -961,7 +1039,8 @@
     "fixer/sbfl",
     "kernel/jscompat"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/mbd",
@@ -979,7 +1058,8 @@
     "kernel/json",
     "kernel/jscompat"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/model-record",
@@ -996,7 +1076,8 @@
     "kernel/jscompat",
     "kernel/json"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/model-repair",
@@ -1015,7 +1096,8 @@
     "kernel/jscompat",
     "kernel/json"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/program",
@@ -1030,7 +1112,8 @@
    "depends": [
     "kernel/jscompat"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/recipes",
@@ -1043,7 +1126,8 @@
    "repair": "",
    "purpose": "The Recipe Compiler: from \"it worked once\" to a recipe safe to run again (meridian-recipes.js). Moved from Parallel's page unchanged.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/repro",
@@ -1056,7 +1140,8 @@
    "repair": "",
    "purpose": "Reproduce and Recipes, the Fixer's pages for keeping a failure as a package that runs again and turning what worked into a recipe (meridian-repro.js, meridian-repro-train.js, meridian-lab.js). Moved from Labs to the Fixer.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/sandbox",
@@ -1069,7 +1154,8 @@
    "repair": "",
    "purpose": "The Sandbox: generated programs run in Termux, queued by memory (meridian-sandbox.js, meridian-sandbox-run.js). Moved from Parallel's page unchanged.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/sbfl",
@@ -1084,7 +1170,8 @@
    "depends": [
     "kernel/jscompat"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/struct",
@@ -1102,7 +1189,8 @@
     "fixer/sbfl",
     "kernel/json"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/system-model",
@@ -1119,7 +1207,8 @@
     "kernel/json",
     "kernel/jscompat"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/template-repair",
@@ -1137,7 +1226,8 @@
     "fixer/program",
     "kernel/jscompat"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/templates",
@@ -1157,7 +1247,8 @@
     "kernel/jscompat",
     "kernel/json"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "fixer/trace-debug",
@@ -1170,7 +1261,8 @@
    "repair": "",
    "purpose": "Training traces for the owner's models (off by default) and the debugger engine (meridian-trace.js, meridian-debug.js). Moved from Parallel's page unchanged.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "front/chat-kit",
@@ -1183,7 +1275,8 @@
    "repair": "",
    "purpose": "Chat's page ground: the saved state every part of the Chat page shares (prefs, cfg, chats, X, the files store), the redraw request the app fills, and the small page tools (toast, haptic, icons, status line).",
    "depends": [],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/chat",
@@ -1215,7 +1308,8 @@
     "update/setup",
     "voice/ears"
    ],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/core-hub",
@@ -1228,7 +1322,8 @@
    "repair": "",
    "purpose": "the apps: core hub.",
    "depends": [],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/core-page",
@@ -1241,7 +1336,8 @@
    "repair": "",
    "purpose": "the apps: core page.",
    "depends": [],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/core",
@@ -1288,7 +1384,8 @@
     "update/setup",
     "fixer/checks"
    ],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/gaming",
@@ -1314,7 +1411,8 @@
     "hardware/network",
     "hardware/profiles"
    ],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/nullcloud",
@@ -1335,7 +1433,8 @@
     "fetch/studio",
     "kernel/tasks"
    ],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/parallel",
@@ -1358,7 +1457,8 @@
     "hardware/battery",
     "lab/vm"
    ],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/shell",
@@ -1375,7 +1475,8 @@
     "care/health",
     "phone/termux-jobs"
    ],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/steps",
@@ -1388,7 +1489,8 @@
    "repair": "",
    "purpose": "One sheet for the whole family: what an engine (Fixer, Lab, Code on request, Coder, Media) is doing, step by step, as it does it; opened from a pill while the work runs. Its Diagram button draws that same run.",
    "depends": [],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/theme",
@@ -1401,7 +1503,8 @@
    "repair": "",
    "purpose": "the apps: theme.",
    "depends": [],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "front/workspace-selector",
@@ -1414,7 +1517,8 @@
    "repair": "",
    "purpose": "The world the owner is working in; it changes what he edits, never where requests go.",
    "depends": [],
-   "category": "case"
+   "category": "case",
+   "probe": ""
   },
   {
    "id": "hardware/battery",
@@ -1427,7 +1531,8 @@
    "repair": "",
    "purpose": "every reading of the phone, read once in Core and given to the apps (Gaming shows them): battery.",
    "depends": [],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/bench",
@@ -1440,7 +1545,8 @@
    "repair": "",
    "purpose": "Gaming's bench: the CPU, GPU and memory runs with the heat stop (GamingBench), and the bench card's signature in the Android key store (BenchKey). Moved from front/gaming unchanged.",
    "depends": [],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/cpu-clusters",
@@ -1455,7 +1561,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/game-bubble",
@@ -1468,7 +1575,8 @@
    "repair": "",
    "purpose": "Gaming's overlay bubble over a game (GameBubbleService: FPS, the kill list, the refresh guide) and the shell runner it and the profile watch use (ShellRun: Core's elevation first, then rish, Termux, su). Moved from front/gaming; the bubble now opens the app's own launcher instead of naming Gaming's MainActivity.",
    "depends": [],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/memory-guard",
@@ -1486,7 +1594,8 @@
     "core/work",
     "care/survival"
    ],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/net-speed",
@@ -1499,7 +1608,8 @@
    "repair": "",
    "purpose": "Gaming's speed test: ping, download and upload phases with one shared cancellation owner that disconnects the active HTTP connection.",
    "depends": [],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/network",
@@ -1512,7 +1622,8 @@
    "repair": "",
    "purpose": "The phone's network as Gaming shows it: transport and signal bars, the network's name, its posture (VPN, links, DNS, addresses, listening ports) (NetRead). Taken out of Gaming's GamingRead unchanged; GamingRead asks it.",
    "depends": [],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/platform",
@@ -1527,7 +1638,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/profiles",
@@ -1543,7 +1655,8 @@
     "engine/router",
     "bus/ports"
    ],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/system",
@@ -1560,7 +1673,8 @@
     "hardware/network",
     "hardware/battery"
    ],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "hardware/task-killer",
@@ -1575,7 +1689,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "kernel/android-json",
@@ -1588,7 +1703,8 @@
    "repair": "",
    "purpose": "Android's org.json (JSONObject, JSONArray, JSONException, JSONTokener) for tests on the JVM only: code written for the phone compiles and runs in tests with the JSON behaviour Android gives; never packed into an app (the phone has its own).",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/bandit",
@@ -1601,7 +1717,8 @@
    "repair": "",
    "purpose": "Which action to try: one Beta-Bernoulli arm per action and context, with forgetting; Thompson sampling chooses, the mean ranks.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/care",
@@ -1616,7 +1733,8 @@
    "depends": [
     "kernel/bandit"
    ],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/db",
@@ -1629,7 +1747,8 @@
    "repair": "",
    "purpose": "The one SQLite interface every store is written against (exec, rows, tx, write), and the pool that lets many threads use one file at once: one writer, a few readers, a read never waits for a write, one lock order between databases.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/detector",
@@ -1642,7 +1761,8 @@
    "repair": "",
    "purpose": "Has a metric moved: EWMA baseline plus two-sided CUSUM; ignores spikes, signals a sustained shift once.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/health",
@@ -1655,7 +1775,8 @@
    "repair": "",
    "purpose": "Survival Mode: ONLINE, DEGRADED, STORAGE_CRITICAL or RECOVERY from what Core can check, and which writes each allows.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/jscompat",
@@ -1668,7 +1789,8 @@
    "repair": "",
    "purpose": "Where JavaScript and Java differ (\\b, \\s, trim, toFixed, object key order, UTF-16 units), written once, so a station rewritten from the old JavaScript gives the old answers.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/json",
@@ -1681,7 +1803,8 @@
    "repair": "",
    "purpose": "JSON for every station: a strict reader (RFC 8259) and a writer it reads back the same.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/page",
@@ -1694,7 +1817,8 @@
    "repair": "",
    "purpose": "How a lower part of an app's page reaches a higher one without depending on it: the higher part hands a named capability in (provide), the lower part asks for it (need); every name and the station that hands it in are in one table (CAPS), checked by tools/check/jsdeps.py.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/proof",
@@ -1707,7 +1831,8 @@
    "repair": "",
    "purpose": "When an action may run (eight parts of a transaction) and when a fix that worked may become a recipe (necessity, negative, goal).",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/rhythm",
@@ -1720,7 +1845,8 @@
    "repair": "",
    "purpose": "The phone's week learned in 168 hourly bins of use and charging; the rest window for upkeep.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/rust",
@@ -1733,7 +1859,8 @@
    "repair": "",
    "purpose": "Meridian's Rust core (native/, libmeridian_jni.so) seen from Java: the Learning Kernel (learning how you speak, the bandit of mind.rank and mind.outcome) and the Retrieval Engine (the fix library's query words and ranking, the Mind's hit ranking), the same answers as the Java they replaced, bit for bit.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/tasks",
@@ -1746,7 +1873,8 @@
    "repair": "",
    "purpose": "The bounded thread pools of a process, one owner for all of them: named threads, a fixed number at once, a bounded line, a clear answer when full, measured use, and a stop when their owner ends.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/text",
@@ -1759,7 +1887,8 @@
    "repair": "",
    "purpose": "Text to numbers: tokens, PATH abstraction (strings, paths, hex, numbers become slots), BM25, TF-IDF cosine, SimHash near-duplicates.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/trust",
@@ -1772,7 +1901,8 @@
    "repair": "",
    "purpose": "Five evidence labels (UNVERIFIED, INFERRED, SOURCE, OBSERVED, VERIFIED), how a record moves between them, and the scope a label holds in (Android version and phone).",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "kernel/unify",
@@ -1787,7 +1917,8 @@
    "depends": [
     "kernel/text"
    ],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "lab/android",
@@ -1800,7 +1931,8 @@
    "repair": "",
    "purpose": "Android Lab: android.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "lab/lab",
@@ -1813,7 +1945,8 @@
    "repair": "",
    "purpose": "Labs: one place for testing Android on this phone (the test engine, the knowledge tree, the library of sources, the GitHub runner, the Android generator and map, the Android VM) (meridian-labs*.js, meridian-android-gen.js, meridian-android-map.js). Reproduce and Recipes moved to the Fixer (fixer/repro).",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "lab/labs-runner",
@@ -1826,7 +1959,8 @@
    "repair": "",
    "purpose": "Work a phone cannot do, on GitHub, started by Parallel's Labs: a virtual Android phone booted and tested on the KVM runner, and the Android Common Kernel built for this phone's branch; each run's results.json comes back to Labs.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "lab/vm",
@@ -1842,7 +1976,8 @@
     "kernel/json",
     "kernel/tasks"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "lang/translate",
@@ -1859,7 +1994,8 @@
     "core/settings",
     "bus/ports"
    ],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "library/card-outcomes",
@@ -1872,7 +2008,8 @@
    "repair": "",
    "purpose": "Core's knowledge: card outcomes.",
    "depends": [],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/card-search",
@@ -1887,7 +2024,8 @@
    "depends": [
     "kernel/rust"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/card",
@@ -1902,7 +2040,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/episodes",
@@ -1921,7 +2060,8 @@
     "library/mind",
     "kernel/db"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/fixes",
@@ -1942,7 +2082,8 @@
     "kernel/trust",
     "kernel/db"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/heal",
@@ -1955,7 +2096,8 @@
    "repair": "",
    "purpose": "The ICM heal: one bash script that puts the Interpretable Context Methodology layout back in every knowledge folder (missing card fields, a skill's contract and output/, a tree's bibliography, an old mesh.json as the model list), never deleting a card or following a link out; a second run changes nothing. Moved from Parallel's page (MeridianIcmHeal.script).",
    "depends": [],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/index",
@@ -1971,7 +2113,8 @@
     "library/words",
     "kernel/jscompat"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/learn-dups",
@@ -1986,7 +2129,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/learn-export",
@@ -2004,7 +2148,8 @@
     "core/work",
     "bus/ports"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/learn-gate",
@@ -2019,7 +2164,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/learn-merge",
@@ -2032,7 +2178,8 @@
    "repair": "",
    "purpose": "Every day, in Termux, merges what the family learned in use (Core's exports in Download/meridian-train) into the training data in ~/.meridian/data/library-learn-merge/train: passed work only, no secrets, no row twice, a slot's new version only past its minimum; no repository clone is needed.",
    "depends": [],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/learned",
@@ -2054,7 +2201,8 @@
     "library/learn-gate",
     "library/mind"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/mind",
@@ -2074,7 +2222,8 @@
     "kernel/db",
     "kernel/rust"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/mirror",
@@ -2091,7 +2240,8 @@
     "kernel/json",
     "library/mind"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/model-context",
@@ -2108,7 +2258,8 @@
     "library/pack",
     "kernel/jscompat"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/pack",
@@ -2123,7 +2274,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/query",
@@ -2139,7 +2291,8 @@
     "library/words",
     "kernel/jscompat"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/refresh",
@@ -2157,9 +2310,11 @@
     "library/mind",
     "bus/ports",
     "care/survival",
-    "care/maintenance"
+    "care/maintenance",
+    "core/board"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": "com.meridian.core.refresh.RefreshProbe"
   },
   {
    "id": "library/search",
@@ -2176,7 +2331,8 @@
     "library/query",
     "kernel/text"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/test-db",
@@ -2192,7 +2348,8 @@
     "kernel/json",
     "kernel/db"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/tree-link",
@@ -2207,7 +2364,8 @@
    "depends": [
     "library/card"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/vectors",
@@ -2222,7 +2380,8 @@
    "depends": [
     "kernel/json"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "library/words",
@@ -2237,7 +2396,8 @@
    "depends": [
     "kernel/jscompat"
    ],
-   "category": "storage"
+   "category": "storage",
+   "probe": ""
   },
   {
    "id": "media/diagram",
@@ -2252,7 +2412,8 @@
    "depends": [
     "media/render"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "media/render",
@@ -2265,7 +2426,8 @@
    "repair": "",
    "purpose": "The media painter. A scene becomes a picture, frames, a lit solid, an SVG and a WAV. It paints only the operations the scene names. The same scene is the same picture.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "media/score-card",
@@ -2280,7 +2442,8 @@
    "depends": [
     "media/render"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "media/stage",
@@ -2293,7 +2456,8 @@
    "repair": "",
    "purpose": "The media engine: one page. The knowledge tree, then one job named media. A scene is painted by the renderer. Without a scene the stage draws only words it knows. JavaScript is run by Code's Sandbox, and a pass is saved.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "peer/mesh",
@@ -2309,7 +2473,8 @@
     "bus/ports",
     "core/work"
    ],
-   "category": "network"
+   "category": "network",
+   "probe": ""
   },
   {
    "id": "phone/apps",
@@ -2324,7 +2489,8 @@
    "depends": [
     "front/shell"
    ],
-   "category": "transmitters"
+   "category": "transmitters",
+   "probe": ""
   },
   {
    "id": "phone/device-actions",
@@ -2337,7 +2503,8 @@
    "repair": "",
    "purpose": "what Android and Termux give: device actions.",
    "depends": [],
-   "category": "transmitters"
+   "category": "transmitters",
+   "probe": ""
   },
   {
    "id": "phone/elevation",
@@ -2352,7 +2519,8 @@
    "depends": [
     "kernel/tasks"
    ],
-   "category": "transmitters"
+   "category": "transmitters",
+   "probe": ""
   },
   {
    "id": "phone/files",
@@ -2367,7 +2535,8 @@
    "depends": [
     "phone/termux-jobs"
    ],
-   "category": "transmitters"
+   "category": "transmitters",
+   "probe": ""
   },
   {
    "id": "phone/net-switch",
@@ -2382,7 +2551,8 @@
    "depends": [
     "bus/ports"
    ],
-   "category": "transmitters"
+   "category": "transmitters",
+   "probe": ""
   },
   {
    "id": "phone/termux-jobs",
@@ -2395,7 +2565,8 @@
    "repair": "",
    "purpose": "Every Termux job by number: queued by priority, started when a slot is free, its answer routed back to that job only, stopped only by its owner or its own time limit. No caller ever waits on, reads or stops another caller's job.",
    "depends": [],
-   "category": "transmitters"
+   "category": "transmitters",
+   "probe": ""
   },
   {
    "id": "ports/8080",
@@ -2411,7 +2582,8 @@
     "engine/port-preset",
     "engine/start-port"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "ports/8081",
@@ -2427,7 +2599,8 @@
     "engine/port-preset",
     "engine/start-port"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "ports/8082",
@@ -2443,7 +2616,8 @@
     "engine/port-preset",
     "engine/start-port"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "ports/8083",
@@ -2459,7 +2633,8 @@
     "engine/port-preset",
     "engine/start-port"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "ports/8084",
@@ -2475,7 +2650,8 @@
     "engine/port-preset",
     "engine/start-port"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "ports/8085",
@@ -2491,7 +2667,8 @@
     "engine/port-preset",
     "engine/start-port"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "ports/8086",
@@ -2504,7 +2681,8 @@
    "repair": "",
    "purpose": "Port 8086, the search index server (vectors, then the reranker): everything for this port in one place.",
    "depends": [],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "ports/8087",
@@ -2520,7 +2698,8 @@
     "engine/port-preset",
     "engine/start-port"
    ],
-   "category": "processor"
+   "category": "processor",
+   "probe": ""
   },
   {
    "id": "third/qrcodegen",
@@ -2533,7 +2712,8 @@
    "repair": "",
    "purpose": "Nayuki's QR encoder (MIT). Gaming's bench card asks it for a matrix. The six smali classes are not copied.",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "third/sherpa-onnx",
@@ -2546,7 +2726,8 @@
    "repair": "",
    "purpose": "The sherpa-onnx Java bindings (k2-fsa, Apache-2.0), vendored unchanged: keyword spotting, streaming recognition and offline speech for Aurora. The native libraries are fetched at build time (tools/build/natives.json).",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "third/themes",
@@ -2559,7 +2740,8 @@
    "repair": "",
    "purpose": "The credited colour palettes of Core's Theme tab (Catppuccin, Dracula, Nord, Rosé Pine, Everforest, Kanagawa, Gruvbox, Tokyo Night, Solarized, One Dark), each read from the project's own files by tools/gen/themepresets.py, with each licence as the project ships it; and the licences of the icon sets in front/theme (Lucide, Tabler, Phosphor).",
    "depends": [],
-   "category": "board"
+   "category": "board",
+   "probe": ""
   },
   {
    "id": "update/release",
@@ -2572,7 +2754,8 @@
    "repair": "",
    "purpose": "Version and hash rules every family install checks: only a newer version, only the bytes that were announced.",
    "depends": [],
-   "category": "power"
+   "category": "power",
+   "probe": ""
   },
   {
    "id": "update/setup",
@@ -2589,9 +2772,11 @@
     "lang/translate",
     "core/settings",
     "core/work",
-    "bus/ports"
+    "bus/ports",
+    "core/board"
    ],
-   "category": "power"
+   "category": "power",
+   "probe": "com.meridian.core.setup.SetupProbe"
   },
   {
    "id": "voice/aurora",
@@ -2609,9 +2794,11 @@
     "care/survival",
     "voice/wake",
     "third/sherpa-onnx",
-    "kernel/rust"
+    "kernel/rust",
+    "core/board"
    ],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": "com.meridian.core.auralis.AuroraProbe"
   },
   {
    "id": "voice/ears",
@@ -2624,7 +2811,8 @@
    "repair": "",
    "purpose": "Aurora: ears.",
    "depends": [],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "voice/speak",
@@ -2637,7 +2825,8 @@
    "repair": "",
    "purpose": "Aurora: speak.",
    "depends": [],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   },
   {
    "id": "voice/wake",
@@ -2652,7 +2841,8 @@
    "depends": [
     "third/sherpa-onnx"
    ],
-   "category": "sensors"
+   "category": "sensors",
+   "probe": ""
   }
  ],
  "edges": [
@@ -2819,6 +3009,18 @@
   [
    "cloud/platforms",
    "kernel/json"
+  ],
+  [
+   "core/board",
+   "kernel/json"
+  ],
+  [
+   "core/board",
+   "bus/organism"
+  ],
+  [
+   "core/board",
+   "bus/ports"
   ],
   [
    "core/constitution",
@@ -3905,6 +4107,10 @@
    "care/maintenance"
   ],
   [
+   "library/refresh",
+   "core/board"
+  ],
+  [
    "library/search",
    "library/index"
   ],
@@ -4045,6 +4251,10 @@
    "bus/ports"
   ],
   [
+   "update/setup",
+   "core/board"
+  ],
+  [
    "voice/aurora",
    "bus/ports"
   ],
@@ -4067,6 +4277,10 @@
   [
    "voice/aurora",
    "kernel/rust"
+  ],
+  [
+   "voice/aurora",
+   "core/board"
   ],
   [
    "voice/wake",

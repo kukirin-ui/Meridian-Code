@@ -12,7 +12,8 @@
   "library/mind",
   "bus/ports",
   "care/survival",
-  "care/maintenance"
+  "care/maintenance",
+  "core/board"
  ],
  "runs": "on-demand",
  "every_min": 0,
@@ -20,5 +21,6 @@
  "manual": "Refresh: what is new reaches Aurora by itself.",
  "test_with": [
   "library/test-db"
- ]
+ ],
+ "probe": "com.meridian.core.refresh.RefreshProbe"
 }

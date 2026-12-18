@@ -53,6 +53,8 @@ public final class MeridianSetup {
     static final int VERSION = 4;
     static volatile boolean running;
     static volatile Inventory last;
+    /** when Termux's --check gave the last inventory (0: not since Core started) */
+    static volatile long lastAt;
     static final JSONObject state = new JSONObject();
     static final String[][] STEPS = {
         { "aurora", "Aurora: voice, ears and wake word", "She speaks, hears you and wakes on her name, on the phone, with the internet off." },
@@ -239,7 +241,7 @@ public final class MeridianSetup {
     }
 
     static void remember(Context c, Inventory inv) {
-        last = inv;
+        last = inv; lastAt = System.currentTimeMillis();
         synchronized (state) {
             try {
                 JSONArray lines = new JSONArray(), old = new JSONArray();
@@ -251,6 +253,7 @@ public final class MeridianSetup {
             } catch (Exception ignored) { }
         }
         publish(c);
+        com.meridian.core.board.CoreBoard.poke(c, "update/setup");
     }
 
     /** A real, bounded RUN_COMMAND handshake. Installation or permission alone never counts as connected. */
@@ -459,10 +462,51 @@ public final class MeridianSetup {
     public static void redoTermux(Context c) { prefs(c).edit().remove("termuxSetupVersion").apply(); tick(c, false); }
 
     /** what the page shows (Core data setup/state is the same). gate is the one Termux step still missing, or absent. */
+    /** the facts on the Board each step stands for; a step is done when all are ok */
+    static final String[][] STEP_FACTS = {
+        { "aurora", "voice/aurora:ears", "voice/aurora:voice", "voice/aurora:wake" },
+        { "termux", "update/setup:termux", "update/setup:permission" } };
+
+    /** a step as the Board sees it now: done, waiting (something it stands for is not there), or null (the Board cannot say) */
+    static String fromBoard(Context c, String step) {
+        try {
+            for (String[] sf : STEP_FACTS) {
+                if (!sf[0].equals(step)) continue;
+                boolean all = true;
+                for (int i = 1; i < sf.length; i++) {
+                    String owner = sf[i].substring(0, sf[i].indexOf(':'));
+                    meridian.core.board.Fact f = null;
+                    for (meridian.core.board.Fact x : com.meridian.core.board.CoreBoard.of(c, owner)) if (x.id.equals(sf[i])) f = x;
+                    if (f == null || f.state == meridian.core.board.Fact.State.UNKNOWN) return null;
+                    all &= f.state == meridian.core.board.Fact.State.OK;
+                }
+                return all ? "done" : "waiting";
+            }
+            if ("termuxsetup".equals(step)) {
+                List<meridian.core.board.Fact> fs = com.meridian.core.board.CoreBoard.of(c, "update/setup");
+                boolean seen = false, all = true;
+                for (meridian.core.board.Fact f : fs) {
+                    if (f.id.equals("update/setup:inventory")) { if (f.state != meridian.core.board.Fact.State.OK) return null; seen = true; continue; }
+                    String part = f.part();
+                    if (part.equals("termux") || part.equals("termux-api") || part.equals("permission") || part.equals("external") || part.equals("check")) continue;
+                    all &= f.state == meridian.core.board.Fact.State.OK;
+                }
+                return seen ? (all ? "done" : "waiting") : null;
+            }
+        } catch (Throwable e) { android.util.Log.w("MeridianSetup", "the Board was not read", e); }
+        return null;
+    }
+
     public static JSONObject stateJson(Context c) {
         synchronized (state) {
             try {
                 for (String[] s : STEPS) step(s[0]);
+                if (!running) for (String[] s : STEPS) {   /* the Board says what is there now; the steps only remember the run */
+                    String seen = fromBoard(c, s[0]);
+                    JSONObject st = step(s[0]);
+                    if ("done".equals(seen)) st.put("state", "done").put("detail", JSONObject.NULL).put("progress", JSONObject.NULL);
+                    else if ("waiting".equals(seen) && "done".equals(st.optString("state"))) st.put("state", "waiting");
+                }
                 state.put("presets", presetsJson(c));
                 JSONObject o = new JSONObject(state.toString());
                 if (!o.has("ready")) o.put("ready", prefs(c).getInt("termuxSetupVersion", -1) == VERSION);

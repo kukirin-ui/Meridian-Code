@@ -1,0 +1,4 @@
+#!/bin/sh
+# board run
+echo "LIBRARY board: used inside the system, nothing to run alone"
+exit 0

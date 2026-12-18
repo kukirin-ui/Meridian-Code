@@ -27,7 +27,7 @@ STATES = {"planned", "proposed", "merged", "built"}
 # every field a station.json may have; a new field is added here on purpose, so a typo ("aftre") is never silently ignored
 FIELDS = {"station", "area", "id", "name", "kind", "state", "purpose", "after", "runs", "every_min", "repair", "manual",
           "from", "test_with", "jvm_only", "android", "offers", "commands", "readings", "events", "parameters", "apk", "uses", "home",
-          "termux_bundle", "into", "web_after"}
+          "termux_bundle", "into", "web_after", "probe"}
 RUNS = ("always", "on-demand", "daily", "weekly", "core-open", "dormant")
 # the only names a station folder may hold (build/ is Gradle's output and is not tracked)
 ALLOWED = {"script", "web", "station.json", "CONTEXT.md", "RULES.md", "TASK.md", "run", "check", "conf", "data", "log", "src", "build",
@@ -61,6 +61,9 @@ def main():
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "jsdeps.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # every Java file parses, src/android too (compiled only in an APK build)
+    # every part that can break has a probe for the Board (core/board), and the waiting list only shrinks
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "probes.py"), "--check"], capture_output=True, text=True)
+    if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check", "javasyntax.py"), "--check"], capture_output=True, text=True)
     if r.returncode != 0: errs.append((r.stdout + r.stderr).strip())
     # the page's SoC presets are what hardware/cpu-clusters/conf/soc-presets.json gives (tools/gen/gensoc.py)
