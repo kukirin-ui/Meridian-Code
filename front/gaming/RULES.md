@@ -13,7 +13,7 @@ What this station must always and never do, and what checks each rule.
 4. The app does not claim device/runtime validation from static checks.  
    Checked by: the completion report records actual local checks separately from physical-device validation.
 
-## Gaming-specific rules
+## Its own
 
 1. Gaming's page starts without an error.  
    Checked by: `node tools/check/pageload.js --check gaming`.
