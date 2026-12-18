@@ -9,8 +9,10 @@
  "after": [],
  "web_after": [
   "bus/ports",
-  "engine/stop-port",
+  "hardware/cpu-clusters",
+  "hardware/system",
   "kernel/page",
+  "kernel/text",
   "phone/termux-jobs"
  ],
  "runs": "on-demand",
