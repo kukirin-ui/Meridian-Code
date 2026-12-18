@@ -15,7 +15,7 @@
     if (ok) start("platform.ensure", {}, function () { });
     draw();
   };
-  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0;
+  var drawnPanel = "", mode = "ez", panel = "main", note = "", cbN = 0, watch = 0, fetchWatch = 0, fetchingPort = 0, tick = 0, platSec = "", pairNote = "", deep = null, stopArm = 0, fitOn = null, fitAsk = false, portsState = null, portsStateAt = 0, portsStatePending = false, portsStateError = "", portStateWatch = 0, setupCheckBusy = false, setupCheckAttempted = false, setupCheckResult = null, setupCheckError = "", healthState = null, healthStateAt = 0, healthStatePending = false, healthStateError = "", healthStateWatch = 0, elevationState = null, elevationStateAt = 0, elevationStatePending = false, elevationStateError = "", elevationStateWatch = 0, knowledgeState = null, knowledgeStateAt = 0, knowledgeStatePending = false, knowledgeStateError = "", playbooksState = null, playbooksStateAt = 0, playbooksStatePending = false, playbooksStateError = "", auroraState = null, auroraStateAt = 0, auroraStatePending = false, auroraStateError = "", rosterState = null, rosterStateAt = 0, rosterStatePending = false, rosterStateError = "", netProbeState = null, netProbePending = false, netProbeError = "", hardVpnState = null, hardVpnNote = "", hardVpnPolls = 0, meridianModeState = "", meridianModeApps = [], meridianModeBusy = false, meridianModeChecked = false, meridianModeNote = "";
   var look = loadLook(), pend = {};
   var hist = { cpu: [], gpu: [], bat: [], mem: [], busy: [], c0: [], c1: [], c2: [] }, HMAX = 90, lastR = null;
 
@@ -989,14 +989,51 @@
       }, ms);
     });
   }
+  function requestMeridianMode() {
+    if (meridianModeBusy || meridianModeChecked) return;
+    meridianModeBusy = true;
+    start("mode.state", {}, function (r) {
+      meridianModeState = r && r.ok ? String(r.out || "").trim() : "unavailable";
+      if (r && r.why) meridianModeNote = r.why;
+      start("mode.list", {}, function (apps) {
+        meridianModeBusy = false;
+        meridianModeChecked = true;
+        meridianModeApps = apps && apps.ok && Array.isArray(apps.apps) ? apps.apps : [];
+        if (panel === "security") draw();
+      });
+    });
+  }
   function drawSecurity() {
     if (!bridge()) return disconnected();
     var e = currentElevationState() || {};
+    if (!meridianModeChecked && !meridianModeBusy) requestMeridianMode();
     var h = box("Wireless debugging", kv([["State", e.words || (elevationStatePending ? "checking…" : elevationStateError || "unknown")], ["Helper", e.mode === "root" ? "root (uid 0, started through su)" : e.mode === "shell" ? "shell user (uid 2000, started over ADB)" : "checking for root…"], ["Paired", e.paired ? "yes" : "no"], ["USB debugging (port 5555)", e.usb ? "adb answers on port 5555" : "no answer"], ["Last address", e.endpoint || ""]])
       + '<div class="u-note">Pair opens Wireless debugging. Tap Pair device with pairing code there, then pull the notification shade down and type the six digits into Meridian Core\'s notification: Settings stays open.</div>'
       + '<div class="u-note">No Wi-Fi, or no pairing code: turn on USB debugging in Developer options, connect the phone to a computer once and run <b>adb tcpip 5555</b> (it lasts until the phone restarts), unplug, then tap Connect over USB. The first time Android asks "Allow USB debugging?": tick Always allow.</div>'
       + TW().acts('<button type="button" class="tw-b pri" data-pair="1">Pair</button><button type="button" class="tw-b" data-usb="1">Connect over USB</button><button type="button" class="tw-b" data-reconnect="1">Reconnect</button><button type="button" class="tw-b" data-elev-refresh="1">Refresh state</button>')
       + (pairNote ? '<div class="u-note">' + esc(pairNote) + "</div>" : ""), e.state === 2 ? "running" : "");
+    var mm = '<div class="u-note">Meridian mode stops eligible apps once, then restricts their background activity through Android. Core saves the previous AppOps and standby-bucket settings so Turn off can restore them, including after a reboot.</div>';
+    if (e.state !== 2) {
+      mm += '<div class="u-note">Pair Core with Wireless debugging first. Meridian mode is unavailable until the shell helper is connected.</div>'
+        + TW().acts('<button type="button" class="tw-b" data-go="security">Open pairing</button>');
+    } else {
+      mm += '<div class="u-note">Messaging apps are left alone unless you select them. Selecting one can delay or stop its notifications while Meridian mode is on.</div>';
+      if (meridianModeApps.length) {
+        meridianModeApps.forEach(function (app) {
+          mm += '<label class="u-mode-app"><input type="checkbox" data-mode-msg="' + esc(app.pkg) + '"> ' + esc(app.label || app.pkg) + '</label>';
+        });
+      } else if (meridianModeBusy) mm += '<div class="u-note">Checking installed messaging apps…</div>';
+      else mm += '<div class="u-note">No supported messaging apps were found, or Core could not read the list.</div>';
+      if (meridianModeState === "ACTIVE") {
+        mm += '<div class="u-note">Meridian mode is on. The original restrictions are saved on the phone.</div>'
+          + TW().acts('<button type="button" class="tw-b" data-mode-off="1"' + (meridianModeBusy ? " disabled" : "") + '>Turn off and restore</button>');
+      } else {
+        mm += '<div class="u-note">Apps that are never touched: phone and dialer, default SMS, alarms and clocks, active VPN, keyboard, launcher, accessibility services, Termux and all Meridian apps.</div>'
+          + TW().acts('<button type="button" class="tw-b pri" data-mode-on="1"' + (meridianModeBusy ? " disabled" : "") + '>Turn on Meridian mode</button>');
+      }
+      if (meridianModeNote) mm += TW().pre(meridianModeNote);
+    }
+    h += box("Meridian mode", mm, meridianModeState === "ACTIVE" ? "running" : "");
     h += box("What it gives Core", '<div class="u-note">Shell rights without root: the full Platform profile (drivers, Vulkan, NPU, storage), the live readings (temperatures, clocks) and app control for Gaming. Every command goes through Core\'s guard and its log.</div>');
     return h;
   }
@@ -1200,6 +1237,7 @@
     if (k.indexOf("look.") === 0 && String(cur) === String(v)) delete pend[k]; else pend[k] = v;
     applyLook(); draw();
   }
+  function eModeBusy() { return meridianModeBusy; }
   function onClick(ev) {
     var b = ev.target && ev.target.closest ? ev.target.closest("button") : null;
     if (!b || b.disabled) return;
@@ -1363,6 +1401,31 @@
       var disable = call("net.hard.disable", {});
       if (!disable || disable.ok === false) hardVpnNote = (disable && disable.why) || "Core could not stop the VPN service.";
       hardVpnState = null; draw(); watchHardVpn(false); return;
+    }
+    if (b.hasAttribute("data-mode-on")) {
+      if (meridianModeBusy || eModeBusy()) return;
+      var selectedMessages = [], msgNodes = W.document.querySelectorAll ? W.document.querySelectorAll('[data-mode-msg]') : [];
+      Array.prototype.forEach.call(msgNodes, function (n) { if (n.checked) selectedMessages.push(n.getAttribute("data-mode-msg")); });
+      meridianModeBusy = true; meridianModeNote = "Applying Meridian mode…"; draw();
+      start("mode.apply", { messaging: selectedMessages.join(",") }, function (r) {
+        meridianModeBusy = false;
+        meridianModeState = r && r.ok && /ACTIVE/.test(r.out || "") ? "ACTIVE" : "unavailable";
+        meridianModeNote = meridianModeState === "ACTIVE" ? "Meridian mode is on. Previous settings are saved for restore." :
+          (r && r.why) || (/VPN_ACTIVE/.test(r && r.out || "") ? "An active VPN was detected. Turn off the VPN before enabling Meridian mode." : "Meridian mode could not be enabled.");
+        meridianModeChecked = false; requestMeridianMode(); draw();
+      });
+      return;
+    }
+    if (b.hasAttribute("data-mode-off")) {
+      if (meridianModeBusy) return;
+      meridianModeBusy = true; meridianModeNote = "Restoring the previous app settings…"; draw();
+      start("mode.restore", {}, function (r) {
+        meridianModeBusy = false;
+        meridianModeState = r && r.ok && /OFF/.test(r.out || "") ? "OFF" : "ACTIVE";
+        meridianModeNote = meridianModeState === "OFF" ? "Previous app settings restored." : (r && r.why) || "Restore was incomplete. The saved snapshot is still available; try again.";
+        meridianModeChecked = false; requestMeridianMode(); draw();
+      });
+      return;
     }
     if (b.hasAttribute("data-elev-refresh")) { elevationState = null; elevationStateAt = 0; requestElevationState(); draw(); return; }
     if (b.hasAttribute("data-leave")) { call("health.leave", { id: at("data-leave") }); draw(); return; }
