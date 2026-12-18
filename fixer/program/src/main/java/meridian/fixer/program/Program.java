@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 import meridian.kernel.jscompat.Js;
 
 /**
- * A program as the repair engine reads it, for 10 languages: its files as lines, comments and strings masked, the names in
+ * A program as the repair engine reads it, for twelve languages: its files as lines, comments and strings masked, the names in
  * a line, the functions and the scope that holds a line, and names close to a misspelt one. From Parallel's
  * meridian-repair.js (FAM, KEYWORDS, mask, idsIn, progOf, fileOf, FN_HEAD, functions, endOf, scopeOf, findFn, dist,
  * nearest, PRINT), the same results.
@@ -33,15 +33,37 @@ public final class Program {
 
     public static final Map<String, String> FAM = new HashMap<>();
     static {
-        String[] f = { "python", "py", "ruby", "rb", "lua", "lua", "bash", "sh", "c", "brace", "cpp", "brace", "javascript", "brace", "typescript", "brace", "go", "brace", "rust", "brace" };
+        String[] f = { "python", "py", "ruby", "rb", "lua", "lua", "bash", "sh", "c", "brace", "cpp", "brace", "javascript", "brace", "typescript", "brace", "go", "brace", "rust", "brace", "java", "brace", "kotlin", "brace" };
         for (int i = 0; i < f.length; i += 2) FAM.put(f[i], f[i + 1]);
     }
+    /** Source language by file extension; unknown extensions stay unknown instead of guessing. */
+    public static final Map<String, String> EXT_LANG = new HashMap<>();
+    static {
+        String[][] extensions = {
+            {"py","python"}, {"js","javascript"}, {"mjs","javascript"}, {"cjs","javascript"}, {"ts","typescript"}, {"tsx","typescript"},
+            {"c","c"}, {"h","c"}, {"cc","cpp"}, {"cpp","cpp"}, {"cxx","cpp"}, {"hpp","cpp"},
+            {"sh","bash"}, {"bash","bash"}, {"go","go"}, {"rs","rust"}, {"lua","lua"}, {"rb","ruby"},
+            {"java","java"}, {"kt","kotlin"}, {"kts","kotlin"}
+        };
+        for (String[] e : extensions) EXT_LANG.put(e[0], e[1]);
+    }
+    public static String languageOf(String path) {
+        if (path == null) return "";
+        String name = path.replace('\\', '/');
+        int slash = name.lastIndexOf("/"); if (slash >= 0) name = name.substring(slash + 1);
+        int dot = name.lastIndexOf("."); if (dot < 0 || dot == name.length() - 1) return "";
+        String ext = name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        return EXT_LANG.getOrDefault(ext, ext);
+    }
+
     public static final Set<String> KEYWORDS = new HashSet<>(Arrays.asList(("if else elif elsif elseif for while do done fi then end return break continue def class function func fn let const var local "
         + "int long char void double float unsigned signed static struct enum typedef include import from as in is not and or true false True False None nil null "
         + "undefined new delete this self super sizeof case switch default try catch except finally raise throw with yield pub mut use mod impl match loop "
         + "package go defer range map chan type interface select echo printf print puts require module begin unless until when then esac auto bool string std "
         /* the old keyword set was a plain JavaScript object, so the names every object has counted as keywords too */
-        + "constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf __proto__ __defineGetter__ __defineSetter__ __lookupGetter__ __lookupSetter__").split("\\s+")));
+        + "constructor hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString valueOf __proto__ __defineGetter__ __defineSetter__ __lookupGetter__ __lookupSetter__ " 
+        + "public private protected static final abstract native synchronized transient volatile strictfp package import extends implements interface enum record throws throw try catch finally this super instanceof new null true false boolean byte short int long char float double void var assert " 
+        + "fun val object companion open override internal sealed data suspend inline reified lateinit by where when is as in out infix operator tailrec expect actual typealias").split("\\s+")));
     public static final Pattern PRINT = Js.re("\\b(print|printf|println|puts|echo|console\\.log|io\\.write|fmt\\.Print\\w*|cout|write|format|fprintf)\\b|print!|println!");
 
     /** a JavaScript regular expression's escape of a text (as the old esc) */
@@ -110,13 +132,13 @@ public final class Program {
         FN_HEAD.put("rb", Js.re("^(\\s*)def\\s+(?:self\\.)?(\\w+[?!]?)"));
         FN_HEAD.put("lua", Js.re("^(\\s*)(?:local\\s+)?function\\s+(?:[\\w.:]*[.:])?(\\w+)\\s*\\(|^(\\s*)(?:local\\s+)?(\\w+)\\s*=\\s*function\\b"));
         FN_HEAD.put("sh", Js.re("^(\\s*)(?:function\\s+)?([A-Za-z_][\\w-]*)\\s*\\(\\s*\\)\\s*\\{?\\s*$|^(\\s*)function\\s+([A-Za-z_][\\w-]*)\\s*\\{?\\s*$"));
-        FN_HEAD.put("brace", Js.re("^(\\s*)(?:export\\s+)?(?:async\\s+)?function\\s*\\*?\\s*(\\w+)\\s*\\(|^(\\s*)(?:pub(?:\\([^)]*\\))?\\s+)?(?:async\\s+)?(?:unsafe\\s+)?fn\\s+(\\w+)|^(\\s*)func\\s+(?:\\([^)]*\\)\\s*)?(\\w+)\\s*[\\[(]|^()[A-Za-z_][\\w\\s\\*&:<>,]*?[\\s\\*&](\\w+)\\s*\\([^;]*\\)\\s*(?:const\\s*)?\\{?\\s*$|^(\\s+)(?:static\\s+|async\\s+)?(\\w+)\\s*\\([^;]*\\)\\s*\\{\\s*$"));
+        FN_HEAD.put("brace", Js.re("^(\\s*)(?:export\\s+)?(?:async\\s+)?function\\s*\\*?\\s*(\\w+)\\s*\\(|^(\\s*)(?:pub(?:\\([^)]*\\))?\\s+)?(?:async\\s+)?(?:unsafe\\s+)?(?:fn|fun)\\s+(\\w+)|^(\\s*)func\\s+(?:\\([^)]*\\)\\s*)?(\\w+)\\s*[\\[(]|^()[A-Za-z_][\\w\\s\\*&:<>,]*?[\\s\\*&](\\w+)\\s*\\([^;]*\\)\\s*(?:const\\s*)?\\{?\\s*$|^(\\s+)(?:static\\s+|async\\s+)?(\\w+)\\s*\\([^;]*\\)\\s*\\{\\s*$"));
     }
 
     /** the functions of a file (none for a script without any: callers use the whole file) */
     public static List<Fn> functions(File F, String lang) {
         if (F.fns != null) return F.fns;
-        String fam = FAM.get(lang); Pattern re = FN_HEAD.get(fam); List<Fn> out = new ArrayList<>();
+        String fam = FAM.get(lang); if (fam == null) return java.util.Collections.emptyList(); Pattern re = FN_HEAD.get(fam); List<Fn> out = new ArrayList<>();
         for (int i = 0; i < F.L.size(); i++) {
             Matcher m = re.matcher(F.L.get(i)); if (!m.find()) continue;
             String name = null; for (int g = 2; g <= m.groupCount(); g += 2) if (m.group(g) != null && !m.group(g).isEmpty()) { name = m.group(g); break; }
