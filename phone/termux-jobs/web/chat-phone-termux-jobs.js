@@ -14,7 +14,6 @@ const JOBS = { seq: 0, cur: 0, done: {}, label: {}, t0: {}, quiet: {} };
 let jobPillT = 0;
 /* read the real size of models that were not read yet, one at a time, when Termux is free */
 let autoSizing = false;
-let roleBusy = "";
 /* ---- speed test run: one at a time (llama-bench needs the whole phone, so every llama-server stops first, the reader
    too). tu: the settings to test with, role "reader" when the reader's own settings are tested. Resolves when stored. */
 let benchBusy = "";

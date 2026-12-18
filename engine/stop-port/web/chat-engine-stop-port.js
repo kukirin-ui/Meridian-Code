@@ -38,3 +38,62 @@ function roleStop(r) {
     return true;
   });
 }
+
+/* A model leaves Chat's list only after every server of it has stopped: its helper and judge roles, then port 8080.
+   The list's state (meshDropId, meshBusy, meshStarting) is the page ground's (front/chat-kit); the stopping is here. */
+function meshDrop(m) {
+  if (!m || !(X.mesh && X.mesh.models || []).some(function (x) { return x.id === m.id; })) return Promise.resolve({ ok: false, why: "That model is not in the list." });
+  if (meshDropId) return Promise.resolve({ ok: false, why: meshBusy() });
+  const startHold = meshStarting();
+  if (startHold) return Promise.resolve({ ok: false, why: startHold });
+  meshDropId = m.id;
+  const p = pipeState();
+  const roles = ROLE_KEYS.filter(function (r) { return p.up[r] === m.id; });
+  const stopped = [], still = [];
+  let step = "";
+  let chain = Promise.resolve(true);
+  roles.forEach(function (r) {
+    chain = chain.then(function (prev) {
+      if (prev === false) { still.push(r); return false; }
+      step = r;
+      return roleStop(r).then(function (ok) {
+        if (ok === false) { still.push(r); return false; }
+        stopped.push(r); return true;
+      });
+    });
+  });
+  const fail = function (why) {
+    if (step && stopped.indexOf(step) < 0 && still.indexOf(step) < 0) still.push(step);
+    if (X.mesh.loaded) X.mesh.phase = still.indexOf("fixer") >= 0 ? "unknown" : "running";
+    else X.mesh.phase = still.length ? "unknown" : "stopped";
+    meshDropId = "";
+    saveX(); chatFire("engine"); if (typeof paint === "function") paint();
+    return { ok: false, partial: stopped.length > 0, stopped: stopped.slice(), still: still.slice(), why: why };
+  };
+  /* A rejection from roleStop or the port-8080 stop skips the next then's success.
+     MDN: the onRejected of the following then receives it. Returning a result here fulfills the caller's promise,
+     so a toast cannot treat a thrown stop as a removal. The list is still untouched. */
+  return chain.then(function (ok) {
+    if (ok !== false && X.mesh && X.mesh.loaded === m.id) {
+      step = "fixer";
+      return termuxRun(killPort(MAIN_PORT), 40).then(function (res) {
+        if (!portStopResult(MAIN_PORT, res && res.out).gone) { still.push("fixer"); return false; }
+        X.mesh.loaded = ""; stopped.push("fixer"); return true;
+      });
+    }
+    return ok !== false;
+  }).then(function (ok) {
+    if (ok === false) return fail(m.name + " was not removed. " + (still.length ? still.join(" and ") : "the server") + " is still running it.");
+    const i = X.mesh.models.findIndex(function (x) { return x.id === m.id; });
+    if (i >= 0) X.mesh.models.splice(i, 1);
+    if (X.mesh.lock === m.id) X.mesh.lock = "";
+    if (X.mesh.loaded === m.id) X.mesh.loaded = "";
+    ["fixer", "helper", "judge"].forEach(function (k) { if (p[k] === m.id) p[k] = ""; });
+    if (typeof chats !== "undefined") chats.forEach(function (c) { if (c.meshOn) delete c.meshOn[m.id]; });
+    if (typeof saveChats === "function" && typeof chats !== "undefined") saveChats(chats);
+    if (!X.mesh.loaded) X.mesh.phase = "stopped";
+    meshDropId = "";
+    saveX(); chatFire("engine"); chatFire("ports"); if (typeof paint === "function") paint();
+    return { ok: true, partial: false, stopped: stopped.slice(), still: [], why: m.name + " was removed from the list. The file stays." };
+  }, function () { return fail(m.name + " was not removed. The stop did not finish."); });
+}

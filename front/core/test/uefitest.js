@@ -130,6 +130,8 @@ ok(/The Mind/.test(p.html()) && /Proven fixes/.test(p.html()) && /OBSERVED/.test
   kp.c.document.body = knode();
   kp.c.document.head = knode();
   kp.c.document.createElement = function () { return knode(); };
+  /* Core's page loads kernel/page first (front/core/web/index.html); the pack hands its card lookup in there */
+  vm.runInContext(fs.readFileSync(require("path").join(__dirname, "../../../kernel/page/web/meridian-page.js"), "utf8"), kp.c, { filename: "meridian-page.js" });
   vm.runInContext(fs.readFileSync(require("path").join(__dirname, "../../../library/pack/web/meridian-knowledge.js"), "utf8"), kp.c, { filename: "meridian-knowledge.js" });
   kp.c.coreView("knowledge");
   ok(/data-pack="1"/.test(kp.html()) && /One pack, kept by Core/.test(kp.html()), "Knowledge offers the one pack, not a second tree");

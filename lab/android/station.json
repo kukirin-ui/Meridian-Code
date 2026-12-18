@@ -15,6 +15,7 @@
   "kernel/page",
   "library/learn-gate",
   "library/mind",
+  "library/pack",
   "library/search",
   "phone/termux-jobs",
   "voice/aurora"

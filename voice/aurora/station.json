@@ -17,6 +17,7 @@
  "web_after": [
   "kernel/page",
   "library/learn-gate",
+  "library/pack",
   "media/diagram",
   "phone/termux-jobs",
   "speak"

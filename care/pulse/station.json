@@ -13,7 +13,8 @@
   "bus/ports",
   "library/card-search",
   "library/learn-gate",
-  "library/mind"
+  "library/mind",
+  "library/pack"
  ],
  "runs": "on-demand",
  "every_min": 0,

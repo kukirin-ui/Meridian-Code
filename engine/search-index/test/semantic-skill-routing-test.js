@@ -36,8 +36,18 @@ ok(knowledge.includes('kind: "fix"') && knowledge.includes('kind: "skill"') && k
   "recipe fusion stays fix-only while ICM gets a separate skill retrieval API");
 ok(router.includes("semanticSkillHits") && router.includes("selected by semantic similarity"),
   "ICM fuses semantic skill candidates with its lexical ranking");
+/* the router runs after the pack when its web_after or its after reaches it (tools/check/jsdeps.py --declare leaves out a
+   station its after already reaches) */
+const stationDir = n => n.includes("/") ? n : (fs.readdirSync(root).map(d => d + "/" + n).find(d => fs.existsSync(path.join(root, d, "station.json"))) || n);
+function reaches(from, to, seen = new Set()) {
+  if (from === to) return true;
+  if (seen.has(from) || !fs.existsSync(path.join(root, from, "station.json"))) return false;
+  seen.add(from);
+  const st = JSON.parse(read(from + "/station.json"));
+  return [...(st.web_after || []), ...(st.after || [])].map(stationDir).some(n => reaches(n, to, seen));
+}
 ok(!searchStation.web_after.includes("library/pack") && packStation.web_after.includes("kernel/page") &&
-   routerStation.web_after.includes("library/pack") && !routerStation.web_after.includes("engine/search-index"),
+   reaches("engine/router", "library/pack") && !routerStation.web_after.includes("engine/search-index"),
   "station order follows the capability boundary: search provider, knowledge library, then ICM");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);
