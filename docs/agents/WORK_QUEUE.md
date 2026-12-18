@@ -53,7 +53,7 @@ Record exact SHA, command, exit code and full output. Distinguish missing tools,
 
 ## Knowledge retrieval follow-up after PR #100
 
-- Source baseline for this follow-up: `26c15e4ffe6fdf93bd3d07ea6c01a972aa32cc8a`; implementation branch: `engineering/core-audit-completion`; current head: `a39c7a6041959338a759814b08f82f171541f50e`; draft PR: #101.
+- Source baseline for this follow-up: `26c15e4ffe6fdf93bd3d07ea6c01a972aa32cc8a`; implementation branch: `engineering/core-audit-completion`; retrieval implementation commit: `a39c7a6041959338a759814b08f82f171541f50e`; draft PR: #101.
 - Ported the useful, non-stale parts of PR #96 rather than merging its 48-commit-behind branch.
 - `engine/search-index/web/embedding-search.js`: the semantic result cache is now keyed by card kind and query as before, and is invalidated whenever the health identity changes: Knowledge Pack hash, index model, serving embedding model, vector dimension, or indexed card count. Cache is also cleared when the search service becomes unavailable, so offline/recovery does not reuse an old result set.
 - `library/search/web/chat-library-search.js`: one shared tokenizer now folds Croatian diacritics (including đ) before tokenization and includes common Croatian stop words. This path is shared by skill-card, Knowledge Tree Q&A, and recipe retrieval.
@@ -68,4 +68,4 @@ node tools/check/test_stations.js library/search
 bash tools/check/run-audit-master.sh
 ```
 
-The master command runs the complete checker, page/station tests, syntax checks, Gradle/JUnit suite and publishes exact evidence to a report-only branch. A report-upload PASS is not a test PASS. No APK build or device test is requested in this phase.
+The master command now records both focused retrieval test groups before the full station suite, then runs the complete checker, page tests, syntax checks and Gradle/JUnit suite; it publishes exact evidence to a report-only branch. A report-upload PASS is not a test PASS. No APK build or device test is requested in this phase.
