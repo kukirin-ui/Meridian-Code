@@ -10,7 +10,18 @@ const st = { getItem: () => "0", setItem: () => {} };
 const s = D.snapshot({ cmd: "sleep 10", out: "", cwd: "" }, st);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "diag-timeout-guard-"));
 const bin = path.join(dir, "bin"), marker = path.join(dir, "should-not-run"); fs.mkdirSync(bin);
-for (const x of ["date", "head", "sh"]) fs.symlinkSync(cp.execFileSync("which", [x], { encoding: "utf8" }).trim(), path.join(bin, x));
+function findExecutable(name) {
+  for (const dir of (process.env.PATH || "").split(path.delimiter)) {
+    if (!dir) continue;
+    const candidate = path.join(dir, name);
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      if (fs.statSync(candidate).isFile()) return candidate;
+    } catch (_) {}
+  }
+  throw new Error("required test utility not found on PATH: " + name);
+}
+for (const x of ["date", "head", "sh"]) fs.symlinkSync(findExecutable(x), path.join(bin, x));
 const script = D.probeScript(s, [{ id: "t.hang", cmd: `touch '${marker}'; sleep 10` }], { bare: true });
 const f = path.join(dir, "probe.sh"); fs.writeFileSync(f, script);
 const run = cp.spawnSync("/bin/sh", [f], { encoding: "utf8", env: { PATH: bin } });
