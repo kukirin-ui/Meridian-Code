@@ -131,7 +131,7 @@ const ok = (c, name, extra) => { console.log((c ? "ok   " : "FAIL ") + name + (!
   n.run("localStorage.setItem = window.__librarySetItem");
 
   /* Model presets share one persisted download slot; starting a second must not orphan the first. */
-  n.run("cfg.dl = {id:'active-download',dm:'download-1'}; window.__downloadCalls = 0; NC.download = function () { window.__downloadCalls++; return 'new-download'; };");
+  n.run("cfg.dl = {id:'active-download',dm:'download-1'}; window.__downloadCalls = 0; window.NC = window.NC || {}; window.NC.download = function () { window.__downloadCalls++; return 'new-download'; };");
   n.run("startDownload(CATALOG[0].id)");
   const blockedPreset = n.run("presetCard(CATALOG[1], false, 8)");
   ok(n.run("__downloadCalls") === 0 && n.run("cfg.dl.id") === "active-download"
