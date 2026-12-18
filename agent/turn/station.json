@@ -14,7 +14,6 @@
   "actions",
   "engine/adapter-manager",
   "engine/model-catalog",
-  "engine/stop-port",
   "fetch/fetch-page",
   "fixer/flow",
   "front/chat-kit",
