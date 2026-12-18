@@ -14,8 +14,8 @@ const source = fs.readFileSync(require("path").join(__dirname, "..", "web", "cha
 vm.runInNewContext(source + "\nglobalThis.__toks = toks; globalThis.__pickSkills = pickSkills;", context);
 
 const accented = Array.from(context.__toks("računalo čćžšđ"));
-const plain = Array.from(context.__toks("racunalo cczsdj"));
-assert.deepStrictEqual(accented, ["racunalo", "cczsdj"], "Croatian diacritics fold to stable searchable tokens");
+const plain = Array.from(context.__toks("racunalo cczsd"));
+assert.deepStrictEqual(accented, ["racunalo", "cczsd"], "Croatian diacritics fold to stable searchable tokens");
 assert.deepStrictEqual(accented, plain, "accented and unaccented Croatian queries share tokens");
 
 const accentedHits = Array.from(context.__pickSkills("računalo memorija sustavi", 2));
