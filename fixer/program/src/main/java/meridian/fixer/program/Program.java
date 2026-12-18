@@ -52,7 +52,8 @@ public final class Program {
         String name = path.replace('\\', '/');
         int slash = name.lastIndexOf("/"); if (slash >= 0) name = name.substring(slash + 1);
         int dot = name.lastIndexOf("."); if (dot < 0 || dot == name.length() - 1) return "";
-        String ext = name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);\n        return EXT_LANG.getOrDefault(ext, ext);
+        String ext = name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        return EXT_LANG.getOrDefault(ext, ext);
     }
 
     public static final Set<String> KEYWORDS = new HashSet<>(Arrays.asList(("if else elif elsif elseif for while do done fi then end return break continue def class function func fn let const var local "
