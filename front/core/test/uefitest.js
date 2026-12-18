@@ -39,6 +39,12 @@ function page(search, beforePage) {
   let clicks = null; const inputs = {};
   /* querySelector answers the studio's own inputs and text box from the drawn page: their value attribute or text */
   const query = function (sel) {
+    if (sel === '[data-live="clock"]') {
+      return { set innerHTML(value) {
+        pageEl.innerHTML = pageEl.innerHTML.replace(/(<div class="u-clock" data-live="clock">)[\s\S]*?(<\/div>)/,
+          function (_, open, close) { return open + value + close; });
+      } };
+    }
     const m = /^\[([\w-]+)\]$/.exec(sel); if (!m) return null;
     const tag = pageEl.innerHTML.match(new RegExp("<(input|textarea)[^>]*" + m[1] + '="[^"]*"[^>]*>([^<]*)')); if (!tag) return null;
     const v = (tag[0].match(/value="([^"]*)"/) || [])[1];
@@ -396,13 +402,14 @@ ok(!/getprop|\/proc\/|\/sys\/|vulkaninfo|dumpsys/.test(src), "the page reads no 
   const retry = page("?mock=1&ready=1");
   retry.c.coreView("health"); await wait(); retry.c.click("data-mode", "write"); retry.c.coreView("exit");
   const original = retry.c.MeridianCore.call;
+  let healthModeAttempts = 0;
   retry.c.MeridianCore.call = function (method, args) {
-    if (method === "health.mode") return JSON.stringify({ ok: false, why: "fixture failure" });
+    if (method === "health.mode") { healthModeAttempts++; return JSON.stringify({ ok: false, why: "fixture failure" }); }
     return original(method, args);
   };
   retry.c.click("data-save", "1");
-  ok(/Health mode was not saved: fixture failure/.test(retry.html()) && /● 1/.test(retry.html()),
-    "failed health-mode update stays pending for retry");
+  ok(healthModeAttempts === 1 && /Health mode was not saved: fixture failure/.test(retry.html()) && /● 1/.test(retry.html()),
+    "failed health-mode update stays pending for retry", retry.html().slice(-500));
 }
 
 /* Tab semantics, editor-native arrows, focus restoration and the advertised UEFI hotkeys. */

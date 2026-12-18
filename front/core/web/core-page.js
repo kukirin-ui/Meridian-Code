@@ -86,8 +86,11 @@
   function bridge() { return W.MeridianCore && typeof MeridianCore.call === "function"; }
   function call(method, args) {
     if (!bridge()) return null;
-    try { return JSON.parse(MeridianCore.call(method, JSON.stringify(args || {})) || "null"); }
-    catch (e) { return { ok: false, why: String(e.message || e) }; }
+    try {
+      var result = MeridianCore.call(method, JSON.stringify(args || {}));
+      if (result == null || result === "") return null;
+      return typeof result === "string" ? JSON.parse(result) : result;
+    } catch (e) { return { ok: false, why: String(e.message || e) }; }
   }
   function start(method, args, done, raw) {
     if (!W.MeridianCore || typeof MeridianCore.start !== "function") { done({ ok: false, why: "not connected" }); return; }
@@ -1022,7 +1025,12 @@
 
   function said(r, method, alreadyRunning) {
     if (r == null) return "no answer";
-    if (typeof r === "string") return r;
+    if (typeof r === "string") {
+      var text = r.trim();
+      if (text.charAt(0) === "{" || text.charAt(0) === "[") {
+        try { r = JSON.parse(text); } catch (e) { return r; }
+      } else return r;
+    }
     if (r.why) return String(r.why);
     if (method === "setup.run") {
       if (alreadyRunning || r.running) return "Setup is already running.";
