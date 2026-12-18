@@ -4,9 +4,15 @@ MeridianPage.provide("search.embedding", function () { return window.MeridianEmb
 (function (W) {
   "use strict";
   var KEY = "meridian-search-embeddings-enabled-v1", enabled = true, state = { ready: false, index: false, embedding: false, dim: 0, count: 0, pack: "", reason: "" };
-  var CACHE = new Map(), CACHE_MAX = 64;
+  var CACHE = new Map(), CACHE_MAX = 64, cacheIdentity = null;
   function cacheGet(q, kind) { var k = String(kind || "all") + ":" + String(q || "").trim().toLowerCase(); if (!k || !CACHE.has(k)) return null; var v = CACHE.get(k); CACHE.delete(k); CACHE.set(k, v); return v; }
   function cacheSet(q, v, kind) { var k = String(kind || "all") + ":" + String(q || "").trim().toLowerCase(); if (!k) return; if (CACHE.has(k)) CACHE.delete(k); CACHE.set(k, v); if (CACHE.size > CACHE_MAX) CACHE.delete(CACHE.keys().next().value); }
+  function clearCache() { CACHE.clear(); cacheIdentity = null; }
+  function syncCacheIdentity(d) {
+    var identity = [d.pack || "", d.model || "", d.embedding_model || "", Number(d.dim) || 0, Number(d.count) || 0].join("|");
+    if (cacheIdentity !== identity) CACHE.clear();
+    cacheIdentity = identity;
+  }
   try { var saved = W.localStorage.getItem(KEY); if (saved !== null) enabled = saved === "1"; } catch (e) {}
   function setEnabled(v) { enabled = !!v; try { W.localStorage.setItem(KEY, enabled ? "1" : "0"); } catch (e) {} apply(); return enabled; }
   function searchBase() {
@@ -30,10 +36,10 @@ MeridianPage.provide("search.embedding", function () { return window.MeridianEmb
   }
   function refresh() {
     var base = searchBase();
-    if (!base) { state.ready = false; state.index = false; state.embedding = false; state.reason = "Search services offline"; apply(); return Promise.resolve(state); }
+    if (!base) { clearCache(); state.ready = false; state.index = false; state.embedding = false; state.reason = "Search services offline"; apply(); return Promise.resolve(state); }
     return W.fetch(base + "/health", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("search proxy offline"); return r.json(); })
-      .then(function (d) { state.ready = !!d.ready; state.index = !!d.index; state.embedding = !!d.embedding; state.dim = Number(d.dim) || 0; state.count = Number(d.count) || 0; state.pack = d.pack || ""; var bd = d.build || {}; state.rebuilding = !!d.rebuilding; state.build = bd; state.reason = state.ready ? "Ready" : bd.problem ? bd.problem + " Fix it in Core › Boot › Search index." : d.rebuilding ? "Index being built again for " + (d.embedding_model || "the new model") + (bd.total ? ": " + bd.done + " / " + bd.total + " cards" : "") + " (keyword search meanwhile)" : !state.index ? "Index missing" : !state.embedding ? "Embedding server offline" : "Not ready"; apply(); return state; })
-      .catch(function () { state.ready = false; state.index = false; state.embedding = false; state.reason = "Search services offline"; apply(); return state; });
+      .then(function (d) { syncCacheIdentity(d); state.ready = !!d.ready; state.index = !!d.index; state.embedding = !!d.embedding; state.dim = Number(d.dim) || 0; state.count = Number(d.count) || 0; state.pack = d.pack || ""; var bd = d.build || {}; state.rebuilding = !!d.rebuilding; state.build = bd; state.reason = state.ready ? "Ready" : bd.problem ? bd.problem + " Fix it in Core › Boot › Search index." : d.rebuilding ? "Index being built again for " + (d.embedding_model || "the new model") + (bd.total ? ": " + bd.done + " / " + bd.total + " cards" : "") + " (keyword search meanwhile)" : !state.index ? "Index missing" : !state.embedding ? "Embedding server offline" : "Not ready"; apply(); return state; })
+      .catch(function () { clearCache(); state.ready = false; state.index = false; state.embedding = false; state.reason = "Search services offline"; apply(); return state; });
   }
   W.MeridianEmbeddingSearch = { enabled: function () { return enabled; }, setEnabled: setEnabled, state: function () { return Object.assign({}, state); }, refresh: refresh, apply: apply, search: search };
   // probe the local proxy only once it has answered before (Models › Refresh/Start marks it): a phone without the
