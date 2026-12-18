@@ -99,7 +99,11 @@ class Index:
         for card_id, row, scale in zip(self.ids, self.rows, self.scales):
             dot=sum(float(vec[i])*((row[i] if row[i] < 128 else row[i]-256)*scale) for i in range(self.dim))
             cosine=dot/norm
-            if math.isfinite(cosine) and cosine >= 0.45:\n                card = self.by_id.get(card_id) if hasattr(self, "by_id") else None\n                if card is None:\n                    self.by_id = {x["id"]: x for x in self.cards}; card = self.by_id.get(card_id) or {}\n                scores.append({"id": card_id, "kind": card.get("kind", "fix"), "cosine": min(1.0, cosine)})
+            if math.isfinite(cosine) and cosine >= 0.45:
+                card = self.by_id.get(card_id) if hasattr(self, "by_id") else None
+                if card is None:
+                    self.by_id = {x["id"]: x for x in self.cards}; card = self.by_id.get(card_id) or {}
+                scores.append({"id": card_id, "kind": card.get("kind", "fix"), "cosine": min(1.0, cosine)})
         scores.sort(key=lambda x:x["cosine"], reverse=True)
         ranked = RERANK.order(query, scores[:30], self.text)
         if ranked is not None: return ranked[:n]
