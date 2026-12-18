@@ -10,7 +10,7 @@ Writes under <out dir>:
     lib/arm64-v8a/   .so files that go in the APK
 Prints one line per thing it fetched.
 """
-import hashlib, io, json, os, shutil, sys, tarfile, urllib.request, zipfile
+import hashlib, io, json, os, re, shutil, sys, tarfile, urllib.parse, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "build"))
@@ -103,7 +103,46 @@ def rust_core(app, stations, out, libdir):
     print("native %s" % rc["lib"])
 
 
+
+def pin_maven(coord, url):
+    """Download a Maven artifact, calculate its digest, and add its immutable pin."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.+-]+", coord):
+        sys.exit("invalid Maven coordinate: " + coord)
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+        sys.exit("refusing non-HTTPS or invalid URL: " + url)
+    if parsed.fragment:
+        sys.exit("URL must not contain a fragment: " + url)
+    h = hashlib.sha256()
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": "Meridian-android-deps/1"})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            if response.status != 200:
+                sys.exit("download failed for %s: HTTP %s" % (coord, response.status))
+            while True:
+                block = response.read(1 << 20)
+                if not block:
+                    break
+                h.update(block)
+    except Exception as exc:
+        sys.exit("could not download %s: %s" % (coord, exc))
+    digest = h.hexdigest()
+    existing = PIN["maven"].get(coord)
+    if existing is not None and existing.get("sha256") != digest:
+        sys.exit("refusing to replace existing pin for %s\\n  pinned %s\\n  got    %s" %
+                 (coord, existing.get("sha256", "(missing)"), digest))
+    PIN["maven"][coord] = {"url": url, "sha256": digest}
+    path = os.path.join(ROOT, "tools", "build", "natives.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(PIN, f, indent=2, ensure_ascii=False)
+        f.write("\\n")
+    print("%s %s" % (coord, digest))
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--pin":
+        pin_maven(sys.argv[2], sys.argv[3])
+        return
     if len(sys.argv) != 4: sys.exit("usage: android_deps.py <start station> <out dir> <app>")
     start, out, app = sys.argv[1:]
     stations = chat_sources.closure(start)
