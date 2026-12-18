@@ -14,3 +14,8 @@ What this station must always and never do, and what checks each rule.
    Checked by: `node tools/check/test_stations.js front/nullcloud` (`androidbridgetest.js`) and Android download tests.
 5. When the station fails, it does not publish an incomplete response as a complete source.  
    Checked by: NullCloud source-ingestion regression tests and device fetch validation.
+
+## Its own
+
+1. Download responses remain bounded by the declared size and storage reserve; incomplete transfers are never reported as complete.
+   Checked by: `node tools/check/test_stations.js front/nullcloud` (`androidbridgetest.js`) and focused Android download tests.
