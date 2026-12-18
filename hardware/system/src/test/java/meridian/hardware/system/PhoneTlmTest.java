@@ -1,5 +1,6 @@
 package meridian.hardware.system;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -37,9 +38,12 @@ public final class PhoneTlmTest {
             && j.contains("\"gpuBusy\":37.0") && !j.contains("\"props\"") && !j.contains("\"features\""));
     }
     @Test public void samsungRamPlusSettingIsReadOnceByThePhoneTelemetryOwner() {
-        String enabled = PhoneTlm.json(OUT + "RAMPLUS\n8\n", 1);
+        /* RAM Plus counts only with valid swap readings (ed40c2cc): the enabled case carries SwapTotal/SwapFree */
+        String withSwap = OUT.replace("MemAvailable:    4200000 kB\n", "MemAvailable:    4200000 kB\nSwapTotal:   8388608 kB\nSwapFree:   7000000 kB\n");
+        String enabled = PhoneTlm.json(withSwap + "RAMPLUS\n8\n", 1);
         assertTrue(enabled.contains("\"ramPlusMB\":8192"));
         assertTrue(enabled.contains("\"ramPlusEnabled\":true"));
+        assertTrue(PhoneTlm.json(OUT + "RAMPLUS\n8\n", 1).contains("\"ramPlusEnabled\":false"));   /* no swap readings: physical only */
         assertTrue(enabled.contains("\"memUsedPct\":"));
         String disabled = PhoneTlm.json(OUT + "RAMPLUS\n0\n", 1);
         assertTrue(disabled.contains("\"ramPlusEnabled\":false"));
