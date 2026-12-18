@@ -20,7 +20,7 @@
   "kernel/page",
   "lang/translate",
   "library/tree-link",
-  "engine/search-index"
+  "library/pack"
  ],
  "runs": "on-demand",
  "every_min": 0,
