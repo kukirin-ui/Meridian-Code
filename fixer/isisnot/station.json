@@ -12,5 +12,5 @@
  "runs": "on-demand",
  "every_min": 0,
  "repair": "",
- "manual": "For a failure no family knows: Kepner-Tregoe Problem Analysis, failing cases against similar passing ones."
+ "manual": "For a failure no family knows: Kepner-Tregoe Problem Analysis, failing cases against similar passing ones. Running: Core compares each port's failed runs with its working ones and says on the Board what only the failed ones had."
 }
