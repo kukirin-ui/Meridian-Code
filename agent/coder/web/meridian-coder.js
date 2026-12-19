@@ -425,7 +425,15 @@ def get_jadx():
         urllib.request.urlretrieve(asset["browser_download_url"], tmp)
         got = hashlib.sha256(open(tmp, "rb").read()).hexdigest()
         if got != want: os.remove(tmp); return "the download does not match GitHub's checksum: removed"
-        zipfile.ZipFile(tmp).extractall(JADX_DIR); os.remove(tmp)
+        zf = zipfile.ZipFile(tmp)
+        for e in zf.infolist():
+            n = e.filename
+            if n.startswith("/") or ".." in n.split("/") or n.startswith("\\"):
+                zf.close(); os.remove(tmp); return "the zip climbs out of the tools folder: removed"
+            dest = os.path.realpath(os.path.join(JADX_DIR, n))
+            if dest != JADX_DIR and not dest.startswith(JADX_DIR + os.sep):
+                zf.close(); os.remove(tmp); return "the zip climbs out of the tools folder: removed"
+        zf.extractall(JADX_DIR); zf.close(); os.remove(tmp)
         for b in ("jadx", "jadx-gui"):
             pth = os.path.join(JADX_DIR, "bin", b)
             if os.path.isfile(pth): os.chmod(pth, 0o755)

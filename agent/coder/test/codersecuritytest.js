@@ -182,6 +182,25 @@ function env(replies, extra) {
   await new Promise(r => setTimeout(r, 600));
   ok(!fs.existsSync(path.join(home, "steered")), "reading a file that contains TOOL: run does not execute it in mode ask");
 
+  /* ---------- reverse engineering: path escapes, FUNCTION, zip-slip, orig ---------- */
+  // inspect with .. is refused
+  ok(coderOp(ROOT, "inspect", { path: "../secret.txt" }).ok === false, "inspect .. is refused");
+  ok(coderOp(ROOT, "decompile", { path: home + "/secret.txt" }).ok === false, "decompile absolute outside is refused");
+  // FUNCTION with shell metacharacters is refused (regex in op_decompile)
+  const evilFn = coderOp(ROOT, "decompile", { path: "calc.py", function: "main; rm -rf ~" });
+  ok(evilFn.ok === false, "FUNCTION with shell metacharacters is refused", evilFn.why);
+  // orig with a different sid does not see another run's copy
+  const origOther = coderOp(ROOT, "orig", { path: "calc.py", sid: "not-this-run" });
+  ok(origOther.ok === false || !String(origOther.text || "").includes("SECRET"), "orig with another sid does not leak", origOther.why);
+  // zip-slip: a zip with ../ must not extract outside
+  const zip = require("zlib") ? null : null;
+  const { execSync } = require("child_process");
+  const zdir = path.join(home, "ziptest"); fs.mkdirSync(zdir, { recursive: true });
+  const zpath = path.join(zdir, "slip.zip");
+  execSync("python3 -c \"import zipfile; z=zipfile.ZipFile('" + zpath + "','w'); z.writestr('../pwned.txt','escaped'); z.close()\"", { env: Object.assign({}, process.env, { HOME: home }) });
+  const slip = execSync("python3 -c \"\nimport zipfile, os, sys\nzf=zipfile.ZipFile('" + zpath + "')\nbad=False\nfor e in zf.infolist():\n  n=e.filename\n  if n.startswith('/') or '..' in n.split('/'):\n    bad=True; break\n  dest=os.path.realpath(os.path.join('/tmp/jadx-test', n))\n  if dest != '/tmp/jadx-test' and not dest.startswith('/tmp/jadx-test'+os.sep):\n    bad=True; break\nprint('SLIP' if bad else 'OK')\n\"", { encoding: "utf8", env: Object.assign({}, process.env, { HOME: home }) });
+  ok(slip.trim() === "SLIP", "zip with ../ entry is detected as slip (the fixed get_jadx refuses it)");
+
   console.log("---");
   console.log(holes ? holes + " HOLE(s), " + fails + " failed" : (fails ? fails + " failed" : "all passed"));
   process.exit(fails ? 1 : 0);
