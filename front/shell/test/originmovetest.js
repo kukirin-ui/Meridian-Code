@@ -96,7 +96,7 @@ function bridge(mode, staged) {
 function origin() { return { localStorage: storage(), indexedDB: idb() }; }
 async function run(o, b) {
   const ctx = { MeridianOriginMove: b, localStorage: o.localStorage, indexedDB: o.indexedDB, btoa, atob, Blob, File, setTimeout, Promise,
-    setInterval(f) { f(); return 7; }, clearInterval(id) { if (id === 7) b.stopped++; } };
+    MeridianClock: { every(s, fn) { fn(); return { stop() { b.stopped++; }, setEvery() { return this; } }; } } };
   ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
