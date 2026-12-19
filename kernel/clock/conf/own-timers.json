@@ -11,7 +11,6 @@
   "fixer/autofeed/web/meridian-autofeed.js": 1,
   "fixer/repro/web/meridian-lab.js": 1,
   "fixer/sandbox/web/meridian-sandbox.js": 1,
-  "front/nullcloud/web/nullcloud-studio.js": 1,
   "front/shell/web/meridian-origin-move.js": 1,
   "front/steps/web/meridian-steps.js": 2,
   "front/theme/web/meridian-fx.js": 2,
