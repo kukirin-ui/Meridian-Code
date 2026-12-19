@@ -303,13 +303,14 @@
      is a hint (wantsWork), never a gate (docs/audit/ROUTER-REVIEW.md 1). */
   /* a word's edges are any letter's, not only ASCII's, so "što piše" and "želim" count (ROUTER-REVIEW 13) */
   var WORK = /(?<![\p{L}\p{N}_])(make|create|build|write|code|program|generate|fix|repair|refactor|test|debug|change|add|draw|render|paint|design|animate|summari[sz]e|sum up|tl;?dr|read|fetch|scrape|extract|convert|port|need|want|set up|setup|sort|zip|install|run|compile|automate|napravi|napiši|napisi|izradi|kreiraj|isprogramiraj|programiraj|popravi|testiraj|nacrtaj|animiraj|dodaj|promijeni|složi|slozi|instaliraj|pokreni|sažmi|sazmi|pročitaj|procitaj|izvuci|prevedi|treba mi|trebam|hoću|hocu|želim|zelim)(?![\p{L}\p{N}_])/iu;
-  var SMALL = /^(hi|hello|hey|yo|thanks|thank you|thx|ok|okay|cool|nice|great|bye|good (morning|night|evening|afternoon)|how are you|bok|hej|hvala|hvala ti|pozdrav|dobro jutro|dobar dan|dobra večer|laku noć|može|moze|super|kako si)( aurora)?[\s!.?,]*$/i;
+  var SMALL = /^(hi|hello|hey|yo|thanks( a lot| so much| again)?|thank you( so much| very much)?|thx|ty|ok|okay|ok cool|okay cool|got it|sounds good|no problem|np|lol|haha+|hehe+|cool|nice|great|bye|good (morning|night|evening|afternoon)|how are you|bok|hej|hvala|hvala ti|pozdrav|dobro jutro|dobar dan|dobra večer|laku noć|može|moze|super|kako si|hvala puno|hvala lijepa|fala)( aurora)?[\s!.?,]*$/i;
   var ASK = /^((and|but|so|also|ok|okay|i|a|ali|pa|onda)[\s,]+)?(what|what's|whats|why|how|who|when|where|which|is|are|was|does|do|did|should|explain|define|tell me about|što|sto|šta|sta|zašto|zasto|kako|tko|gdje|kada|kad|koji|koja|koje|je li|jel|objasni|reci mi)\b/i;
   var LINK = /https?:\/\/\S+|\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app|hr|eu|de|uk|co|gov|edu|info|me|ai)(?:\/\S*)?/gi;
   var WEBASK = /(?<![\p{L}\p{N}_])(read|summari[sz]e|summary|sum (it )?up|tl;?dr|gist|key (points|takeaways)|takeaways|extract|compare what|what does .{0,40} say|what'?s (on|in)|check|open|fetch|scrape|download|translate|pročitaj|procitaj|sažmi|sazmi|sažetak|sazetak|izvuci|što piše|sto pise|usporedi|prevedi|otvori|preuzmi)(?![\p{L}\p{N}_])/iu;
   var CODEISH = /[;{}]|\w\([^)]*\)|\w\s*=\s*\S/;
   function wantsWork(text) { var t = String(text || ""); return WORK.test(t) || /https?:\/\/|(^|\s)(~\/|\/sdcard\/|\/storage\/)|Traceback|\bapk\b/i.test(t); }
-  function smalltalk(t) { return t.length <= 40 && SMALL.test(t); }
+  /* thanks, a laugh, or only emoji ("👍") wake nothing either (ROUTER-REVIEW 15) */
+  function smalltalk(t) { return t.length <= 40 && (SMALL.test(t) || /^[\p{Extended_Pictographic}\u200d\ufe0f\s!.]+$/u.test(t)); }
   function plainQuestion(t) { return ASK.test(t) && !WORK.test(t); }
   function noLinks(t) { return String(t).replace(LINK, " ").replace(/\s+/g, " ").trim(); }
   /* a pasted error, one line or many: the Fixer's whole purpose (ROUTER-REVIEW 2) */

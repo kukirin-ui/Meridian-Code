@@ -54,6 +54,7 @@ function core(available) {
   ok(rt("make an android app like the one on https://example.com/app") === "codegen" && !R("fix my project, the docs are at https://example.com/docs") && rt("tldr of example.com/report-2026") === "web", "a link is NullCloud's only when it is to be read");
   ok(!R("draw an icon for my apk") && !R("what is an apk file") && !R("explain what ./configure does") && rt("run ./build.sh and fix what fails") === "coder", "apk and ./ are words unless the request makes or works on them");
   ok(D._smalltalk("hvala!") && D._smalltalk("good morning aurora") && !D._smalltalk("python thing that sorts my camera pics into folders per month"), "small talk is Chat's by rule");
+  ok(D._smalltalk("thanks a lot") && D._smalltalk("lol") && D._smalltalk("👍") && D._smalltalk("ok cool") && !D._smalltalk("👍 now make it blue"), "thanks, a laugh and emoji alone are small talk too (ROUTER-REVIEW 15)");
   ok(rt("što piše na example.com/upute") === "web" && D.wantsWork("želim aplikaciju koja broji korake"), "a word that starts or ends with a Croatian letter counts (ROUTER-REVIEW 13)");
   const before0 = embedCalls;
   ok((await D.pick("what is an apk file")).route === "chat" && (await D.pick("thanks")).by === "rule" && embedCalls === before0, "small talk and plain questions wake nothing");
