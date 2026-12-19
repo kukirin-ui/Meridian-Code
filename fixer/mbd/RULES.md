@@ -16,4 +16,4 @@ What this station must always and never do, and what checks each rule.
 ## Its own
 
 1. Gives the same diagnoses, probabilities, ranked checks, next check, repair and explanation as the old meridian-mbd.js over 663 states.  
-   Checked by: gradle :fixer:mbd:test (MbdSameAsOldTest)
+   Checked by: node fixer/mbd/test/mbdgoldentest.js (the page engine against the old answers; the Java copy was removed 2026-12-19)

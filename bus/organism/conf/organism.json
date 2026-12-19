@@ -978,12 +978,7 @@
    "everyMin": 0,
    "repair": "",
    "purpose": "Consistency-based diagnosis from evidence: diagnoses with probabilities, the check that tells most (GDE), a repair only when confirmed, and all of it in words; Android's network measurements as evidence.",
-   "depends": [
-    "fixer/system-model",
-    "fixer/hitting-sets",
-    "kernel/json",
-    "kernel/jscompat"
-   ],
+   "depends": [],
    "category": "processor",
    "probe": ""
   },
@@ -1090,24 +1085,6 @@
    "purpose": "Structural retrieval over proven fixes, model-free: which earlier fix looks most like this failure (shape, TF-IDF, BM25), and templates mined from proven fixes of the same shape. Runs in Meridian's Rust core (native/retrieval structural), which Core asks for every app (fixer.rankCards, fixer.topSimilar, fixer.mineTemplates); held bit for bit to the page's meridian-struct.js by this station's golden file.",
    "depends": [
     "kernel/rust"
-   ],
-   "category": "processor",
-   "probe": ""
-  },
-  {
-   "id": "fixer/system-model",
-   "name": "System model",
-   "kind": "store",
-   "state": "built",
-   "home": "parallel",
-   "runs": "on-demand",
-   "everyMin": 0,
-   "repair": "",
-   "purpose": "The system the diagnosis reasons from: components with priors and dependencies, aliases, templates and maps (mbd-system.json), and what can explain a failure or is cleared by a success.",
-   "depends": [
-    "fixer/hitting-sets",
-    "kernel/json",
-    "kernel/jscompat"
    ],
    "category": "processor",
    "probe": ""
@@ -3278,22 +3255,6 @@
    "kernel/jscompat"
   ],
   [
-   "fixer/mbd",
-   "fixer/system-model"
-  ],
-  [
-   "fixer/mbd",
-   "fixer/hitting-sets"
-  ],
-  [
-   "fixer/mbd",
-   "kernel/json"
-  ],
-  [
-   "fixer/mbd",
-   "kernel/jscompat"
-  ],
-  [
    "fixer/model-record",
    "kernel/jscompat"
   ],
@@ -3312,18 +3273,6 @@
   [
    "fixer/struct",
    "kernel/rust"
-  ],
-  [
-   "fixer/system-model",
-   "fixer/hitting-sets"
-  ],
-  [
-   "fixer/system-model",
-   "kernel/json"
-  ],
-  [
-   "fixer/system-model",
-   "kernel/jscompat"
   ],
   [
    "fixer/template-repair",

@@ -1,4 +1,0 @@
-#!/bin/sh
-# system-model run
-echo "LIBRARY system-model: used by other stations, nothing to run alone"
-exit 0

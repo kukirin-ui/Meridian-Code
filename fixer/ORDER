@@ -10,6 +10,7 @@ fingerprint                        built     evidence, kernel/text
 flow                               built     -
 hitting-sets                       built     -
 isisnot                            built     evidence
+mbd                                built     -
 model-record                       built     kernel/jscompat, kernel/json
 program                            built     kernel/jscompat
 error-facts                        built     program, kernel/jscompat
@@ -19,8 +20,6 @@ sandbox                            built     -
 sbfl                               built     kernel/jscompat
 localize                           built     error-facts, program, sbfl, kernel/jscompat
 struct                             built     kernel/rust
-system-model                       built     hitting-sets, kernel/json, kernel/jscompat
-mbd                                built     system-model, hitting-sets, kernel/json, kernel/jscompat
 templates                          built     localize, error-facts, program, sbfl, kernel/jscompat, kernel/json
 template-repair                    built     templates, error-facts, program, kernel/jscompat
 trace-debug                        built     -

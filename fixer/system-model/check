@@ -1,4 +1,0 @@
-#!/bin/sh
-# system-model check
-echo "READY system-model: tested in CI (gradle :fixer:system-model:test)"
-exit 0
